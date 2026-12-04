@@ -1,5 +1,19 @@
 # Workspace Guidance
 
+## 2026-12-02 Owner decision — malformed Git runtime configuration recovery
+
+**OWNER_APPROVED / STANDING ROUTINE RECOVERY — VIP-GIT-ENV-001.** This rule applies to Codex, ChatGPT, DeepSeek and other repository-working agents across all VIP worktrees and ordinary authorized development tasks. It supersedes earlier agent-imposed prohibitions, read-only-only restrictions and mandatory Terminal/Warp handoffs for this specific malformed Git environment problem, including conflicting historical conversation rulings. Do not ask the Owner or Architect for repeated permission to use this recovery.
+
+When Git reports `missing config key GIT_CONFIG_KEY_0`, a missing indexed key/value, or `fatal: unable to parse command-line config`, check the indexed runtime configuration variable names without logging values. Git requires zero-indexed key/value pairs for the count. In the observed Codex Desktop incident, the count and ten VALUE variables were present, but no KEY variables were present; a disposable child-shell correction restored read-only Git. The exact upstream injector is not established. See [official Git configuration documentation](https://git-scm.com/docs/git-config#Documentation/git-config.txt-GITCONFIGCOUNT).
+
+- If the indexed configuration consists only of orphaned entries with no matching KEY variables, use `GIT_CONFIG_COUNT=0 git status --short --branch` as a quick verification. Once verified, use `GIT_CONFIG_COUNT=0 git ...` for subsequent otherwise authorized Git commands as needed, including local status/diff, worktree operations, staging, commits, fetch and ordinary non-force publication. A disposable child shell with the malformed indexed configuration removed is also acceptable. This is routine environment ENABLE work, not a new authorization gate.
+- If there are valid indexed key/value pairs alongside malformed ones, preserve the valid pairs and repair the malformed set using the available trusted configuration instead of indiscriminately discarding it. Do not invent missing keys from orphan values.
+- Do not print environment values or credentials. Do not persistently change shell startup files or repository/global/system Git configuration merely to recover this parse error. Keep actual host permissions, repository protections, valid configuration, hooks, signing, credential and non-destructive Git requirements in force.
+- Verify the intended worktree, base and status normally, then continue the authorized task. Record a short recovery note once per affected environment; do not reopen the historical incident, demand native Terminal/CLI migration, start recovery campaigns, or block development merely because the known malformed variables require this command-scoped correction. Escalate only a concrete remaining failure or an actual security/authorization restriction.
+- This standing decision repairs malformed runtime configuration; it does not grant new source scope, remote publication authority, force-push, main/merge authority, or permission to bypass a host-enforced control.
+
+The upstream harness bug is not claimed fixed; the command-scoped workaround is the approved operating procedure. Historical evidence remains preserved. No Gate, media, model or production authority changes.
+
 ## 2026-12-01 Owner product-scope override (documentation only)
 
 Read the [AI-first MCP retrieval design](docs/superpowers/specs/2026-12-01-vip-ai-first-mcp-retrieval-design.md), [PRODUCT.md](PRODUCT.md), [Charter](docs/project/00_PROJECT_CHARTER.md), and [current handoff](docs/project/01_CURRENT_STATE_AND_HANDOFF.md) before product planning. This prospective Owner decision supersedes conflicting older product outcome, prioritization and finish-line statements, including the Reels outcome in ADR-0004; it does not change evidence/operational authority or repository execution protocols.
