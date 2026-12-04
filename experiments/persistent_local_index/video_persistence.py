@@ -4,10 +4,12 @@ from __future__ import annotations
 import json
 import math
 import re
+import stat
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 
 
 def canonical_json_bytes(value: object) -> bytes:
@@ -958,7 +960,8 @@ def recover_video_revision(store: VideoStore) -> tuple[int, int]:
 
 
 def _validate_committed_prefix(store: VideoStore, rows: int, committed_bytes: int,
-                               *, allow_stale_mirror: bool = False) -> bool:
+                               *, allow_stale_mirror: bool = False,
+                               vector_payload: bytes | None = None) -> bool:
     conn = store.connection
     identity = store.identity
     if type(rows) is not int or rows < 0 or rows > len(identity.expected_coverage):
@@ -994,10 +997,18 @@ def _validate_committed_prefix(store: VideoStore, rows: int, committed_bytes: in
     windows = conn.execute("SELECT * FROM video_windows ORDER BY vector_row_id").fetchall()
     if len(windows) != rows:
         raise ValueError("VIDEO_COMMITTED_WINDOW_COUNT_MISMATCH")
-    with store.paths.vectors.open("rb") as handle:
+    if vector_payload is None:
+        vector_handle = store.paths.vectors.open("rb")
+    else:
+        vector_handle = None
+    try:
         for row in windows:
-            handle.seek(row["vector_row_id"] * store.identity.space["dimension"] * 4)
-            vector_bytes = handle.read(store.identity.space["dimension"] * 4)
+            offset = row["vector_row_id"] * store.identity.space["dimension"] * 4
+            if vector_payload is None:
+                vector_handle.seek(offset)
+                vector_bytes = vector_handle.read(store.identity.space["dimension"] * 4)
+            else:
+                vector_bytes = vector_payload[offset:offset + store.identity.space["dimension"] * 4]
             if len(vector_bytes) != store.identity.space["dimension"] * 4 or _domain_sha(b"VIP07:VIDEO-WINDOW-VECTOR:v1\x00", vector_bytes) != row["vector_sha256"]:
                 raise ValueError("VIDEO_COMMITTED_VECTOR_CORRUPT")
             vector = np.frombuffer(vector_bytes, dtype="<f4")
@@ -1080,6 +1091,9 @@ def _validate_committed_prefix(store: VideoStore, rows: int, committed_bytes: in
                 raise ValueError("VIDEO_COMMITTED_ROW_BINDINGS_INVALID")
             if _domain_sha(b"VIP07:VIDEO-PROCESSOR-RECEIPT:v1\x00", bytes(receipt["canonical_json"])) != receipt["receipt_sha256"] or receipt["receipt_sha256"] != row["processor_receipt_sha256"]:
                 raise ValueError("VIDEO_COMMITTED_RECEIPT_CORRUPT")
+    finally:
+        if vector_handle is not None:
+            vector_handle.close()
     expected_outcomes = {}
     for item in identity.declared_inventory:
         required = [index for index, coverage in enumerate(identity.expected_coverage) if any(binding["occurrence_id"] == item["occurrence_id"] for binding in coverage["occurrence_bindings"])]
@@ -1130,10 +1144,11 @@ def _read_finalization_intent(store: VideoStore) -> dict[str, object] | None:
     raise ValueError("VIDEO_FINALIZATION_ALREADY_STARTED")
 
 
-def _validate_complete_revision(store: VideoStore, rows: int, committed_bytes: int) -> None:
+def _validate_complete_revision(store: VideoStore, rows: int, committed_bytes: int,
+                                *, vector_payload: bytes | None = None) -> None:
     if rows > len(store.identity.expected_coverage):
         raise ValueError("VIDEO_COVERAGE_WINDOW_SET_MISMATCH")
-    _validate_committed_prefix(store, rows, committed_bytes)
+    _validate_committed_prefix(store, rows, committed_bytes, vector_payload=vector_payload)
     if rows != len(store.identity.expected_coverage):
         raise ValueError("VIDEO_COVERAGE_INCOMPLETE")
 
@@ -1201,7 +1216,12 @@ def _logical_records_sha256(conn: sqlite3.Connection) -> str:
 
 
 def _validate_seal_payload(paths: VideoRevisionPaths, identity: VideoIdentity,
-                           seal: Mapping[str, object], *, require_receipt_file: bool = True) -> None:
+                           seal: Mapping[str, object], *, require_receipt_file: bool = True,
+                           manifest_payload: bytes | None = None,
+                           seal_payload: bytes | None = None,
+                           database_payload: bytes | None = None,
+                           vector_payload: bytes | None = None,
+                           database_fd: int | None = None) -> None:
     seal_fields = {
         "schema_id", "generation_id", "revision_id", "space_id", "policy_id", "d01_fingerprint",
         "declared_inventory_sha256", "expected_coverage_sha256", "immutable_manifest_sha256",
@@ -1232,8 +1252,9 @@ def _validate_seal_payload(paths: VideoRevisionPaths, identity: VideoIdentity,
         raise ValueError("VIDEO_SEAL_IDENTITY_INVALID")
     for key in ("logical_records_sha256", "sqlite_file_sha256", "vector_file_sha256"):
         _require_digest(seal.get(key), f"SEAL_{key.upper()}")
-    if (not paths.manifest.is_file() or paths.manifest.read_bytes() != canonical_json_bytes(identity.manifest)
-            or _domain_sha(b"VIP07:VIDEO-MANIFEST:v1\x00", paths.manifest.read_bytes()) != identity.immutable_manifest_sha256):
+    persisted_manifest = paths.manifest.read_bytes() if manifest_payload is None else manifest_payload
+    if (not paths.manifest.is_file() or persisted_manifest != canonical_json_bytes(identity.manifest)
+            or _domain_sha(b"VIP07:VIDEO-MANIFEST:v1\x00", persisted_manifest) != identity.immutable_manifest_sha256):
         raise ValueError("VIDEO_MANIFEST_DIGEST_MISMATCH")
     intent = {
         "schema_id": "vip07.video-finalization-intent.v1",
@@ -1245,26 +1266,32 @@ def _validate_seal_payload(paths: VideoRevisionPaths, identity: VideoIdentity,
         raise ValueError("VIDEO_FINALIZATION_INTENT_INVALID")
     if require_receipt_file and (
         not paths.seal_receipt.is_file()
-        or paths.seal_receipt.read_bytes() != canonical_json_bytes(dict(seal))
+        or (paths.seal_receipt.read_bytes() if seal_payload is None else seal_payload)
+        != canonical_json_bytes(dict(seal))
     ):
         raise ValueError("VIDEO_SEAL_RECEIPT_MISMATCH")
-    if (hashlib.sha256(paths.database.read_bytes()).hexdigest() != seal["sqlite_file_sha256"]
-            or hashlib.sha256(paths.vectors.read_bytes()).hexdigest() != seal["vector_file_sha256"]):
+    persisted_database = paths.database.read_bytes() if database_payload is None else database_payload
+    persisted_vectors = paths.vectors.read_bytes() if vector_payload is None else vector_payload
+    if (hashlib.sha256(persisted_database).hexdigest() != seal["sqlite_file_sha256"]
+            or hashlib.sha256(persisted_vectors).hexdigest() != seal["vector_file_sha256"]):
         raise ValueError("VIDEO_SEALED_PAYLOAD_DIGEST_MISMATCH")
     for suffix in ("-wal", "-shm", "-journal"):
         if Path(str(paths.database) + suffix).exists():
             raise ValueError("VIDEO_SQLITE_SIDECAR_REMAINS")
-    db = sqlite3.connect(f"file:{paths.database}?mode=ro&immutable=1", uri=True)
+    if database_payload is not None and database_fd is None:
+        raise ValueError("VIDEO_DATABASE_SNAPSHOT_DESCRIPTOR_REQUIRED")
+    db = (_open_video_database_snapshot(database_fd) if database_fd is not None else
+          sqlite3.connect(f"file:{paths.database}?mode=ro&immutable=1", uri=True))
     db.row_factory = sqlite3.Row
     try:
         rows, committed_bytes = _video_committed_counts(db)
         _require_video_geometry(rows, committed_bytes, identity.space["dimension"] * 4)
         store = VideoStore(paths, identity, db, object())
-        _validate_complete_revision(store, rows, committed_bytes)
+        _validate_complete_revision(store, rows, committed_bytes, vector_payload=vector_payload)
         if (type(seal.get("committed_window_count")) is not int
                 or type(seal.get("committed_vector_bytes")) is not int
                 or (seal["committed_window_count"], seal["committed_vector_bytes"]) != (rows, committed_bytes)
-                or paths.vectors.stat().st_size != committed_bytes
+                or (len(persisted_vectors) if vector_payload is not None else paths.vectors.stat().st_size) != committed_bytes
                 or committed_bytes != rows * identity.space["dimension"] * 4):
             raise ValueError("VIDEO_SEALED_STATE_MISMATCH")
         if _logical_records_sha256(db) != seal["logical_records_sha256"]:
@@ -1368,18 +1395,40 @@ def _admission_receipt_sha256(receipt: Mapping[str, object]) -> str:
     )
 
 
+def _open_video_database_snapshot(fd: int) -> sqlite3.Connection:
+    # /dev/fd keeps SQLite on the already-opened, hashed file object while the
+    # reader holds its cooperative shared lock; no second path lookup is used.
+    os.lseek(fd, 0, os.SEEK_SET)
+    connection = sqlite3.connect(f"file:/dev/fd/{fd}?mode=ro&immutable=1", uri=True)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys=ON")
+    return connection
+
+
 def _identity_from_persisted(paths: VideoRevisionPaths, generation_id: str,
-                            revision_id: str) -> VideoIdentity:
-    manifest = parse_canonical_json(paths.manifest.read_bytes())
+                            revision_id: str, *, manifest_payload: bytes | None = None,
+                            database_payload: bytes | None = None,
+                            database_fd: int | None = None) -> VideoIdentity:
+    manifest = parse_canonical_json(
+        paths.manifest.read_bytes() if manifest_payload is None else manifest_payload
+    )
     if (manifest.get("video_generation_id"), manifest.get("video_revision_id")) != (generation_id, revision_id):
         raise ValueError("VIDEO_MANIFEST_IDENTITY_MISMATCH")
     generation = manifest.get("generation")
     if type(generation) is not dict or set(generation) != set(_GENERATION_FIELDS):
         raise ValueError("VIDEO_GENERATION_FIELDS_INVALID")
-    inventory = tuple({key: row[key] for key in _INVENTORY_FIELDS} for row in sorted(
-        _read_manifest_inventory_from_database(paths.database), key=lambda row: row["inventory_ordinal"]
-    ))
-    coverage = _read_manifest_coverage_from_database(paths.database)
+    if database_payload is not None and database_fd is None:
+        raise ValueError("VIDEO_DATABASE_SNAPSHOT_DESCRIPTOR_REQUIRED")
+    connection = _open_video_database_snapshot(database_fd) if database_fd is not None else None
+    source: Path | sqlite3.Connection = paths.database if connection is None else connection
+    try:
+        inventory = tuple({key: row[key] for key in _INVENTORY_FIELDS} for row in sorted(
+            _read_manifest_inventory_from_database(source), key=lambda row: row["inventory_ordinal"]
+        ))
+        coverage = _read_manifest_coverage_from_database(source)
+    finally:
+        if connection is not None:
+            connection.close()
     identity = build_video_identity(VideoBuildSpec(
         space=manifest["space"], policy=manifest["policy"],
         runtime_identity=generation["runtime_identity"], declared_inventory=inventory,
@@ -1441,17 +1490,20 @@ def publish_video_admission(paths: VideoRevisionPaths, seal: Mapping[str, object
 
 
 def _read_manifest_inventory_from_database(database: Path) -> tuple[dict[str, object], ...]:
-    db = sqlite3.connect(f"file:{database}?mode=ro&immutable=1", uri=True)
+    db = (database if isinstance(database, sqlite3.Connection) else
+          sqlite3.connect(f"file:{database}?mode=ro&immutable=1", uri=True))
     try:
         return tuple(dict(zip(_INVENTORY_FIELDS, row)) for row in db.execute(
             "SELECT inventory_ordinal,occurrence_id,source_revision_id,source_sha256,authorization_ref FROM video_source_inventory ORDER BY inventory_ordinal"
         ))
     finally:
-        db.close()
+        if not isinstance(database, sqlite3.Connection):
+            db.close()
 
 
-def _read_manifest_coverage_from_database(database: Path) -> tuple[dict[str, object], ...]:
-    db = sqlite3.connect(f"file:{database}?mode=ro&immutable=1", uri=True)
+def _read_manifest_coverage_from_database(database: Path | sqlite3.Connection) -> tuple[dict[str, object], ...]:
+    db = (database if isinstance(database, sqlite3.Connection) else
+          sqlite3.connect(f"file:{database}?mode=ro&immutable=1", uri=True))
     try:
         db.row_factory = sqlite3.Row
         result = []
@@ -1463,11 +1515,16 @@ def _read_manifest_coverage_from_database(database: Path) -> tuple[dict[str, obj
             result.append(item)
         return tuple(result)
     finally:
-        db.close()
+        if not isinstance(database, sqlite3.Connection):
+            db.close()
 
 
-def verify_admitted_video_revision(paths: VideoRevisionPaths,
-                                   expected_trust: AdmissionTrustExpectation) -> dict[str, object]:
+def _verify_admitted_video_revision_snapshot(
+    paths: VideoRevisionPaths,
+    expected_trust: AdmissionTrustExpectation,
+    payloads: Mapping[str, bytes] | None = None,
+    *, database_fd: int | None = None,
+) -> dict[str, object]:
     if type(expected_trust) is not AdmissionTrustExpectation:
         raise ValueError("VIDEO_ADMISSION_TRUST_EXPECTATION_REQUIRED")
     if (type(expected_trust.video_generation_id) is not str
@@ -1479,17 +1536,22 @@ def verify_admitted_video_revision(paths: VideoRevisionPaths,
     )
     if expected_paths.root != paths.root:
         raise ValueError("VIDEO_REVISION_PATH_IDENTITY_MISMATCH")
-    if not paths.manifest.is_file() or not paths.database.is_file() or not paths.vectors.is_file():
+    if payloads is None and (not paths.manifest.is_file() or not paths.database.is_file() or not paths.vectors.is_file()):
         raise ValueError("VIDEO_REVISION_INCOMPLETE")
-    if not paths.seal_receipt.is_file() or not paths.admission_receipt.is_file():
+    if payloads is None and (not paths.seal_receipt.is_file() or not paths.admission_receipt.is_file()):
         raise ValueError("VIDEO_ADMISSION_RECEIPT_MISSING")
     for suffix in ("-wal", "-shm", "-journal"):
         if Path(str(paths.database) + suffix).exists():
             raise ValueError("VIDEO_READONLY_SQLITE_SIDECAR_PRESENT")
     try:
-        manifest = parse_canonical_json(paths.manifest.read_bytes())
-        seal = parse_canonical_json(paths.seal_receipt.read_bytes())
-        admission = parse_canonical_json(paths.admission_receipt.read_bytes())
+        manifest_bytes = paths.manifest.read_bytes() if payloads is None else payloads["manifest"]
+        database_bytes = paths.database.read_bytes() if payloads is None else payloads["database"]
+        vector_bytes = paths.vectors.read_bytes() if payloads is None else payloads["vectors"]
+        seal_bytes = paths.seal_receipt.read_bytes() if payloads is None else payloads["seal"]
+        admission_bytes = paths.admission_receipt.read_bytes() if payloads is None else payloads["admission"]
+        manifest = parse_canonical_json(manifest_bytes)
+        seal = parse_canonical_json(seal_bytes)
+        admission = parse_canonical_json(admission_bytes)
     except ValueError as exc:
         raise ValueError("VIDEO_ADMISSION_RECORD_INVALID") from exc
     if _admission_receipt_sha256(admission) != expected_trust.admission_receipt_sha256:
@@ -1521,11 +1583,21 @@ def verify_admitted_video_revision(paths: VideoRevisionPaths,
     if type(generation) is not dict or set(generation) != set(_GENERATION_FIELDS) or generation.get("schema_id") != "vip07.video-generation.v1":
         raise ValueError("VIDEO_GENERATION_FIELDS_INVALID")
     identity = _identity_from_persisted(
-        paths, expected_trust.video_generation_id, expected_trust.video_revision_id
+        paths, expected_trust.video_generation_id, expected_trust.video_revision_id,
+        manifest_payload=manifest_bytes if payloads is not None else None,
+        database_payload=database_bytes if payloads is not None else None,
+        database_fd=database_fd,
     )
     if _domain_sha(b"VIP07:VIDEO-MANIFEST:v1\x00", canonical_json_bytes(manifest)) != seal.get("immutable_manifest_sha256"):
         raise ValueError("VIDEO_MANIFEST_DIGEST_MISMATCH")
-    _validate_seal_payload(paths, identity, seal)
+    _validate_seal_payload(
+        paths, identity, seal,
+        manifest_payload=manifest_bytes if payloads is not None else None,
+        seal_payload=seal_bytes if payloads is not None else None,
+        database_payload=database_bytes if payloads is not None else None,
+        vector_payload=vector_bytes if payloads is not None else None,
+        database_fd=database_fd,
+    )
     if (seal.get("generation_id"), seal.get("revision_id")) != (
         expected_trust.video_generation_id, expected_trust.video_revision_id
     ):
@@ -1554,19 +1626,23 @@ def verify_admitted_video_revision(paths: VideoRevisionPaths,
         raise ValueError("VIDEO_ADMISSION_IDENTITY_INVALID")
     if _domain_sha(b"VIP07:VIDEO-SEAL-RECEIPT:v1\x00", canonical_json_bytes(seal)) != admission.get("seal_receipt_sha256"):
         raise ValueError("VIDEO_SEAL_RECEIPT_DIGEST_MISMATCH")
-    if hashlib.sha256(paths.database.read_bytes()).hexdigest() != seal.get("sqlite_file_sha256") or hashlib.sha256(paths.vectors.read_bytes()).hexdigest() != seal.get("vector_file_sha256"):
+    if hashlib.sha256(database_bytes).hexdigest() != seal.get("sqlite_file_sha256") or hashlib.sha256(vector_bytes).hexdigest() != seal.get("vector_file_sha256"):
         raise ValueError("VIDEO_SEALED_PAYLOAD_DIGEST_MISMATCH")
-    db = sqlite3.connect(f"file:{paths.database}?mode=ro&immutable=1", uri=True)
+    db = (_open_video_database_snapshot(database_fd) if database_fd is not None else
+          sqlite3.connect(f"file:{paths.database}?mode=ro&immutable=1", uri=True))
     db.row_factory = sqlite3.Row
     try:
         state = db.execute("SELECT * FROM video_generation_state WHERE singleton=1").fetchone()
-        rows, vector_bytes = _video_committed_counts(db)
-        _require_video_geometry(rows, vector_bytes, seal["vector_dimension"] * 4)
-        if state["qualification_mode"] != "SYNTHETIC" or rows != seal["committed_window_count"] or vector_bytes != seal["committed_vector_bytes"]:
+        rows, committed_vector_bytes = _video_committed_counts(db)
+        _require_video_geometry(rows, committed_vector_bytes, seal["vector_dimension"] * 4)
+        if state["qualification_mode"] != "SYNTHETIC" or rows != seal["committed_window_count"] or committed_vector_bytes != seal["committed_vector_bytes"]:
             raise ValueError("VIDEO_SEALED_STATE_MISMATCH")
         store = VideoStore(paths, identity, db, object())
-        _validate_complete_revision(store, rows, vector_bytes)
-        if paths.vectors.stat().st_size != vector_bytes or vector_bytes != rows * identity.space["dimension"] * 4:
+        _validate_complete_revision(
+            store, rows, committed_vector_bytes,
+            vector_payload=vector_bytes if payloads is not None else None,
+        )
+        if (len(vector_bytes) if payloads is not None else paths.vectors.stat().st_size) != committed_vector_bytes or committed_vector_bytes != rows * identity.space["dimension"] * 4:
             raise ValueError("VIDEO_SEALED_VECTOR_LENGTH_MISMATCH")
         if _logical_records_sha256(db) != seal.get("logical_records_sha256"):
             raise ValueError("VIDEO_LOGICAL_RECORDS_DIGEST_MISMATCH")
@@ -1575,3 +1651,212 @@ def verify_admitted_video_revision(paths: VideoRevisionPaths,
     return {"generation_id": expected_trust.video_generation_id,
             "revision_id": expected_trust.video_revision_id,
             "coverage_state": "COMPLETE", "decision": "ADMITTED"}
+
+
+def verify_admitted_video_revision(paths: VideoRevisionPaths,
+                                   expected_trust: AdmissionTrustExpectation) -> dict[str, object]:
+    return _verify_admitted_video_revision_snapshot(paths, expected_trust)
+
+
+MAX_ADMITTED_VIDEO_SNAPSHOT_BYTES = 64 * 1024 * 1024
+
+
+@dataclass(frozen=True)
+class VideoWindowOccurrence:
+    occurrence_id: str
+    source_revision_id: str
+    authorization_ref: str
+    temporal_binding_sha256: str
+
+
+@dataclass(frozen=True)
+class AdmittedVideoWindowRecord:
+    vector_row_id: int
+    expected_ordinal: int
+    metadata: Mapping[str, object]
+    occurrence_bindings: tuple[VideoWindowOccurrence, ...]
+    processor_receipt: Mapping[str, object]
+
+
+@dataclass(frozen=True)
+class AdmittedVideoRevisionSnapshot:
+    generation_id: str
+    revision_id: str
+    video_space_id: str
+    runtime_identity: str
+    space: Mapping[str, object]
+    policy: Mapping[str, object]
+    records: tuple[AdmittedVideoWindowRecord, ...]
+    vectors: tuple[bytes, ...]
+
+
+def _freeze_json_value(value: object) -> object:
+    if isinstance(value, dict):
+        return MappingProxyType({key: _freeze_json_value(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return tuple(_freeze_json_value(item) for item in value)
+    return value
+
+
+def _file_signature(path: Path) -> tuple[int, int, int, int, int]:
+    info = path.stat()
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError("VIDEO_SNAPSHOT_FILE_NOT_REGULAR")
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def _capture_admitted_video_payloads(
+    paths: VideoRevisionPaths,
+) -> tuple[dict[str, bytes], dict[str, tuple[int, int, int, int, int]], int]:
+    named_paths = {
+        "manifest": paths.manifest,
+        "database": paths.database,
+        "vectors": paths.vectors,
+        "seal": paths.seal_receipt,
+        "admission": paths.admission_receipt,
+    }
+    if any(not named_paths[key].is_file() for key in ("manifest", "database", "vectors")):
+        raise ValueError("VIDEO_REVISION_INCOMPLETE")
+    if any(not named_paths[key].is_file() for key in ("seal", "admission")):
+        raise ValueError("VIDEO_ADMISSION_RECEIPT_MISSING")
+    initial = {key: _file_signature(path) for key, path in named_paths.items()}
+    if sum(signature[2] for signature in initial.values()) > MAX_ADMITTED_VIDEO_SNAPSHOT_BYTES:
+        raise ValueError("VIDEO_ADMITTED_SNAPSHOT_LIMIT_EXCEEDED")
+    payloads: dict[str, bytes] = {}
+    signatures: dict[str, tuple[int, int, int, int, int]] = {}
+    captured_bytes = 0
+    database_fd: int | None = None
+    nofollow = getattr(os, "O_NOFOLLOW", 0)
+    try:
+        for key, path in named_paths.items():
+            fd = os.open(path, os.O_RDONLY | nofollow)
+            keep_fd = key == "database"
+            try:
+                before = os.fstat(fd)
+                before_signature = (
+                    before.st_dev, before.st_ino, before.st_size,
+                    before.st_mtime_ns, before.st_ctime_ns,
+                )
+                if not stat.S_ISREG(before.st_mode) or before_signature != initial[key]:
+                    raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
+                remaining_limit = MAX_ADMITTED_VIDEO_SNAPSHOT_BYTES - captured_bytes
+                if before.st_size > remaining_limit:
+                    raise ValueError("VIDEO_ADMITTED_SNAPSHOT_LIMIT_EXCEEDED")
+                chunks: list[bytes] = []
+                remaining = remaining_limit + 1
+                while remaining:
+                    chunk = os.read(fd, min(1024 * 1024, remaining))
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                    remaining -= len(chunk)
+                raw = b"".join(chunks)
+                after = os.fstat(fd)
+                after_signature = (
+                    after.st_dev, after.st_ino, after.st_size,
+                    after.st_mtime_ns, after.st_ctime_ns,
+                )
+                if (len(raw) != before.st_size or before_signature != after_signature
+                        or _file_signature(path) != before_signature):
+                    raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
+                payloads[key] = raw
+                signatures[key] = before_signature
+                captured_bytes += len(raw)
+            finally:
+                if keep_fd:
+                    database_fd = fd
+                else:
+                    os.close(fd)
+    except BaseException:
+        if database_fd is not None:
+            os.close(database_fd)
+        raise
+    if sum(map(len, payloads.values())) > MAX_ADMITTED_VIDEO_SNAPSHOT_BYTES:
+        if database_fd is not None:
+            os.close(database_fd)
+        raise ValueError("VIDEO_ADMITTED_SNAPSHOT_LIMIT_EXCEEDED")
+    if database_fd is None:
+        raise ValueError("VIDEO_DATABASE_SNAPSHOT_DESCRIPTOR_REQUIRED")
+    return payloads, signatures, database_fd
+
+
+def _ensure_admitted_payloads_unchanged(
+    paths: VideoRevisionPaths,
+    signatures: Mapping[str, tuple[int, int, int, int, int]],
+) -> None:
+    named_paths = {
+        "manifest": paths.manifest,
+        "database": paths.database,
+        "vectors": paths.vectors,
+        "seal": paths.seal_receipt,
+        "admission": paths.admission_receipt,
+    }
+    if any(_file_signature(named_paths[key]) != signature for key, signature in signatures.items()):
+        raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
+
+
+def read_admitted_video_revision(
+    paths: VideoRevisionPaths,
+    expected_trust: AdmissionTrustExpectation,
+) -> AdmittedVideoRevisionSnapshot:
+    """Read a bounded immutable snapshot from exactly the authenticated sealed payloads."""
+    from persistent_local_index.storage import WriterLock
+
+    with WriterLock.existing_shared(paths.lock):
+        payloads, signatures, database_fd = _capture_admitted_video_payloads(paths)
+        try:
+            _verify_admitted_video_revision_snapshot(
+                paths, expected_trust, payloads, database_fd=database_fd
+            )
+            identity = _identity_from_persisted(
+                paths, expected_trust.video_generation_id, expected_trust.video_revision_id,
+                manifest_payload=payloads["manifest"], database_payload=payloads["database"],
+                database_fd=database_fd,
+            )
+            db = _open_video_database_snapshot(database_fd)
+            try:
+                expected_ordinals = {
+                    item["window_fingerprint"]: item["expected_ordinal"]
+                    for item in identity.expected_coverage
+                }
+                records: list[AdmittedVideoWindowRecord] = []
+                vectors: list[bytes] = []
+                dimension = identity.space["dimension"]
+                for row in db.execute(
+                    "SELECT w.vector_row_id,w.window_fingerprint,w.metadata_json,r.canonical_json "
+                    "FROM video_windows w JOIN video_processor_receipts r USING(vector_row_id) "
+                    "ORDER BY w.vector_row_id"
+                ):
+                    row_id = row["vector_row_id"]
+                    metadata = parse_canonical_json(bytes(row["metadata_json"]))
+                    bindings = tuple(VideoWindowOccurrence(*binding) for binding in db.execute(
+                        "SELECT occurrence_id,source_revision_id,authorization_ref,temporal_binding_sha256 "
+                        "FROM video_window_occurrences WHERE vector_row_id=? ORDER BY occurrence_id",
+                        (row_id,),
+                    ))
+                    record = AdmittedVideoWindowRecord(
+                        vector_row_id=row_id,
+                        expected_ordinal=expected_ordinals[row["window_fingerprint"]],
+                        metadata=_freeze_json_value(metadata),
+                        occurrence_bindings=bindings,
+                        processor_receipt=_freeze_json_value(parse_canonical_json(bytes(row["canonical_json"]))),
+                    )
+                    records.append(record)
+                    offset = row_id * dimension * 4
+                    vector_payload = payloads["vectors"][offset:offset + dimension * 4]
+                    vectors.append(vector_payload)
+            finally:
+                db.close()
+            _ensure_admitted_payloads_unchanged(paths, signatures)
+            return AdmittedVideoRevisionSnapshot(
+                generation_id=identity.video_generation_id,
+                revision_id=identity.video_revision_id,
+                video_space_id=identity.video_space_id,
+                runtime_identity=identity.runtime_identity,
+                space=_freeze_json_value(dict(identity.space)),
+                policy=_freeze_json_value(dict(identity.policy)),
+                records=tuple(records),
+                vectors=tuple(vectors),
+            )
+        finally:
+            os.close(database_fd)

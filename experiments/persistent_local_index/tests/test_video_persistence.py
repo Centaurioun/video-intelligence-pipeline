@@ -1295,6 +1295,257 @@ def test_f68_ordered_append_restart_complete_admission(tmp_path):
     assert tuple(path.read_bytes() for path in (paths.database, paths.vectors, paths.manifest)) == payload_before
 
 
+def test_read_admitted_video_revision_returns_authenticated_window_vectors(tmp_path: Path):
+    import hashlib
+
+    from persistent_local_index.video_persistence import (
+        AdmissionDecision, AdmissionTrustExpectation, VideoBuildSpec, append_video_window,
+        begin_video_finalization, build_video_identity, open_video_revision,
+        publish_video_admission, resume_video_finalization, video_revision_paths,
+    )
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt
+
+    spec = VideoBuildSpec.synthetic_fixture()
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    with open_video_revision(paths, identity, create=True) as store:
+        expected = spec.expected_coverage[0]
+        window = OrderedVideoWindow(
+            expected["source_sha256"], expected["stream_index"], expected["start_pts"],
+            expected["end_pts_exclusive"], expected["timebase_num"], expected["timebase_den"],
+            expected["construction_id"], expected["sampling_policy_id"],
+            expected["sampling_policy_version"],
+            (OrderedVideoFrame("frame-0", expected["start_pts"], "b" * 64, None),),
+        )
+        receipt = ProcessorReceipt(
+            expected["window_fingerprint"], ("frame-0",), ("b" * 64,), 1,
+            None, "preflight", None, None,
+        )
+        append_video_window(
+            store, window, receipt, expected["occurrence_bindings"],
+            np.asarray([1.0, 0.0], dtype=np.float32),
+        )
+        begin_video_finalization(store)
+    seal = resume_video_finalization(paths, identity)
+    canonical = lambda value: json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+    ).encode()
+    admission = {
+        "schema_id": "vip07.video-admission-receipt.v1",
+        "generation_id": identity.video_generation_id,
+        "revision_id": identity.video_revision_id,
+        "seal_receipt_sha256": hashlib.sha256(
+            b"VIP07:VIDEO-SEAL-RECEIPT:v1\0" + canonical(seal)
+        ).hexdigest(),
+        "immutable_manifest_sha256": identity.immutable_manifest_sha256,
+        "logical_records_sha256": seal["logical_records_sha256"],
+        "coverage_state": "COMPLETE",
+        "decision": "ADMITTED",
+        "trusted_authorization_ref": "reader-synthetic-trust",
+    }
+    trust = AdmissionTrustExpectation(
+        identity.video_generation_id, identity.video_revision_id,
+        hashlib.sha256(
+            b"VIP07:VIDEO-ADMISSION-RECEIPT:v1\0" + canonical(admission)
+        ).hexdigest(),
+    )
+    publish_video_admission(
+        paths, seal, AdmissionDecision("ADMITTED", "reader-synthetic-trust"), trust
+    )
+
+    from persistent_local_index import video_persistence
+
+    reader = getattr(video_persistence, "read_admitted_video_revision", None)
+    assert callable(reader), "admitted reader must expose validated window records and vectors"
+    payload_before = tuple(path.read_bytes() for path in (paths.database, paths.vectors, paths.manifest))
+    snapshot = reader(paths, trust)
+    assert snapshot.generation_id == identity.video_generation_id
+    assert snapshot.revision_id == identity.video_revision_id
+    assert len(snapshot.records) == 1
+    assert snapshot.records[0].vector_row_id == 0
+    assert snapshot.records[0].metadata["window_fingerprint"] == expected["window_fingerprint"]
+    assert snapshot.records[0].metadata["start_pts"] == expected["start_pts"]
+    assert snapshot.vectors == (np.asarray([1.0, 0.0], dtype="<f4").tobytes(),)
+    assert type(snapshot.records) is tuple and type(snapshot.vectors) is tuple
+    with pytest.raises(TypeError):
+        snapshot.records[0].metadata["start_pts"] = -1
+    assert tuple(path.read_bytes() for path in (paths.database, paths.vectors, paths.manifest)) == payload_before
+    assert not any(Path(str(paths.database) + suffix).exists() for suffix in ("-wal", "-shm", "-journal"))
+
+
+def _admitted_reader_fixture(tmp_path: Path):
+    import hashlib
+
+    from persistent_local_index.video_persistence import (
+        AdmissionDecision, AdmissionTrustExpectation, VideoBuildSpec, append_video_window,
+        begin_video_finalization, build_video_identity, open_video_revision,
+        publish_video_admission, resume_video_finalization, video_revision_paths,
+    )
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt
+
+    spec = VideoBuildSpec.synthetic_fixture()
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    with open_video_revision(paths, identity, create=True) as store:
+        expected = spec.expected_coverage[0]
+        window = OrderedVideoWindow(
+            expected["source_sha256"], expected["stream_index"], expected["start_pts"],
+            expected["end_pts_exclusive"], expected["timebase_num"], expected["timebase_den"],
+            expected["construction_id"], expected["sampling_policy_id"],
+            expected["sampling_policy_version"],
+            (OrderedVideoFrame("frame-0", expected["start_pts"], "b" * 64, None),),
+        )
+        receipt = ProcessorReceipt(
+            expected["window_fingerprint"], ("frame-0",), ("b" * 64,), 1,
+            None, "preflight", None, None,
+        )
+        append_video_window(
+            store, window, receipt, expected["occurrence_bindings"],
+            np.asarray([1.0, 0.0], dtype=np.float32),
+        )
+        begin_video_finalization(store)
+    seal = resume_video_finalization(paths, identity)
+    canonical = lambda value: json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+    ).encode()
+    admission = {
+        "schema_id": "vip07.video-admission-receipt.v1",
+        "generation_id": identity.video_generation_id,
+        "revision_id": identity.video_revision_id,
+        "seal_receipt_sha256": hashlib.sha256(
+            b"VIP07:VIDEO-SEAL-RECEIPT:v1\0" + canonical(seal)
+        ).hexdigest(),
+        "immutable_manifest_sha256": identity.immutable_manifest_sha256,
+        "logical_records_sha256": seal["logical_records_sha256"],
+        "coverage_state": "COMPLETE",
+        "decision": "ADMITTED",
+        "trusted_authorization_ref": "reader-synthetic-trust",
+    }
+    trust = AdmissionTrustExpectation(
+        identity.video_generation_id, identity.video_revision_id,
+        hashlib.sha256(
+            b"VIP07:VIDEO-ADMISSION-RECEIPT:v1\0" + canonical(admission)
+        ).hexdigest(),
+    )
+    publish_video_admission(
+        paths, seal, AdmissionDecision("ADMITTED", "reader-synthetic-trust"), trust
+    )
+    return paths, trust, identity
+
+
+def test_admitted_video_reader_rejects_wrong_trust_and_snapshot_over_limit(tmp_path: Path, monkeypatch):
+    from dataclasses import replace
+
+    from persistent_local_index import video_persistence
+
+    paths, trust, _ = _admitted_reader_fixture(tmp_path)
+    before = tuple(path.read_bytes() for path in (
+        paths.manifest, paths.database, paths.vectors, paths.seal_receipt, paths.admission_receipt,
+    ))
+    wrong = replace(trust, admission_receipt_sha256="0" * 64)
+    with pytest.raises(ValueError, match="TRUST_DIGEST_MISMATCH"):
+        video_persistence.read_admitted_video_revision(paths, wrong)
+    monkeypatch.setattr(video_persistence, "MAX_ADMITTED_VIDEO_SNAPSHOT_BYTES", 1)
+    with pytest.raises(ValueError, match="SNAPSHOT_LIMIT_EXCEEDED"):
+        video_persistence.read_admitted_video_revision(paths, trust)
+    assert before == tuple(path.read_bytes() for path in (
+        paths.manifest, paths.database, paths.vectors, paths.seal_receipt, paths.admission_receipt,
+    ))
+
+
+def test_admitted_video_reader_detects_vector_replacement_after_validation_starts(tmp_path: Path, monkeypatch):
+    import os
+
+    from persistent_local_index import video_persistence
+
+    paths, trust, _ = _admitted_reader_fixture(tmp_path)
+    original_verify = video_persistence._verify_admitted_video_revision_snapshot
+    replaced = False
+
+    def replace_after_authentication(*args, **kwargs):
+        nonlocal replaced
+        result = original_verify(*args, **kwargs)
+        if kwargs.get("database_fd") is not None and not replaced:
+            replacement = paths.root / "replacement.tmp"
+            replacement.write_bytes(paths.vectors.read_bytes() + b"x")
+            os.replace(replacement, paths.vectors)
+            replaced = True
+        return result
+
+    monkeypatch.setattr(
+        video_persistence, "_verify_admitted_video_revision_snapshot", replace_after_authentication
+    )
+    with pytest.raises(ValueError, match="SNAPSHOT_FILE_CHANGED"):
+        video_persistence.read_admitted_video_revision(paths, trust)
+    assert replaced
+
+
+def test_admitted_video_reader_refuses_missing_payload_without_repair(tmp_path: Path):
+    from persistent_local_index import video_persistence
+
+    paths, trust, _ = _admitted_reader_fixture(tmp_path)
+    paths.vectors.unlink()
+    with pytest.raises(ValueError, match="VIDEO_REVISION_INCOMPLETE"):
+        video_persistence.read_admitted_video_revision(paths, trust)
+    assert not paths.vectors.exists()
+
+
+@pytest.mark.parametrize("payload_name", ["database", "vectors"])
+def test_admitted_video_reader_rejects_corrupt_authenticated_payload(tmp_path: Path, payload_name):
+    from persistent_local_index import video_persistence
+
+    paths, trust, _ = _admitted_reader_fixture(tmp_path)
+    payload_path = paths.database if payload_name == "database" else paths.vectors
+    original = payload_path.read_bytes()
+    payload_path.write_bytes(original + b"corruption")
+    with pytest.raises(ValueError, match="VIDEO_SEALED_PAYLOAD_DIGEST_MISMATCH"):
+        video_persistence.read_admitted_video_revision(paths, trust)
+    assert payload_path.read_bytes() == original + b"corruption"
+
+
+def test_unsealed_video_revision_is_not_read_or_repaired(tmp_path: Path):
+    from persistent_local_index.video_persistence import (
+        AdmissionTrustExpectation, VideoBuildSpec, build_video_identity,
+        open_video_revision, video_revision_paths,
+    )
+    from persistent_local_index import video_persistence
+
+    identity = build_video_identity(VideoBuildSpec.synthetic_fixture())
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    with open_video_revision(paths, identity, create=True):
+        pass
+    before = tuple(sorted(path.name for path in paths.root.iterdir()))
+    trust = AdmissionTrustExpectation(identity.video_generation_id, identity.video_revision_id, "0" * 64)
+    with pytest.raises(ValueError, match="VIDEO_ADMISSION_RECEIPT_MISSING"):
+        video_persistence.read_admitted_video_revision(paths, trust)
+    assert tuple(sorted(path.name for path in paths.root.iterdir())) == before
+
+
+def test_admitted_video_reader_detects_vector_mutation_during_consumption(tmp_path: Path, monkeypatch):
+    import os
+
+    from persistent_local_index import video_persistence
+
+    paths, trust, _ = _admitted_reader_fixture(tmp_path)
+    original_check = video_persistence._ensure_admitted_payloads_unchanged
+    mutated = False
+
+    def mutate_before_final_consistency_check(*args, **kwargs):
+        nonlocal mutated
+        replacement = paths.root / "vector-replacement.tmp"
+        replacement.write_bytes(paths.vectors.read_bytes() + b"x")
+        os.replace(replacement, paths.vectors)
+        mutated = True
+        return original_check(*args, **kwargs)
+
+    monkeypatch.setattr(
+        video_persistence, "_ensure_admitted_payloads_unchanged", mutate_before_final_consistency_check
+    )
+    with pytest.raises(ValueError, match="SNAPSHOT_FILE_CHANGED"):
+        video_persistence.read_admitted_video_revision(paths, trust)
+    assert mutated
+
+
 def test_f68_malformed_committed_mapping_refuses_recovery(tmp_path):
     from persistent_local_index.video_persistence import (
         build_video_identity, open_video_revision, recover_video_revision, video_revision_paths,
