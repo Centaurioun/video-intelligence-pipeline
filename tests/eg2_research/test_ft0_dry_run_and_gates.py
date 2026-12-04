@@ -165,6 +165,18 @@ class TestFT0ConfigAndGates(unittest.TestCase):
         self.assertTrue(gate_ok.authorized)
         self.assertEqual(gate_ok.blockers, ())
 
+        # LOCAL_MPS with max_cu_cap=0.0 is also authorized
+        from dataclasses import replace as _dc_replace
+        auth_local = _dc_replace(
+            auth_full,
+            accelerator_type="LOCAL_MPS",
+            max_cu_cap=0.0,
+            cloud_transfer_authorized=False,
+        )
+        gate_local = check_authorization_gate(cfg, auth_local)
+        self.assertEqual(gate_local.status, "AUTHORIZED")
+        self.assertTrue(gate_local.authorized)
+
     def test_r3_1_ft0_caps_and_new_gate_blockers(self) -> None:
         with self.assertRaises(ValueError):
             FT0Config(isolated_output_dir="/tmp/out", max_examples=0)

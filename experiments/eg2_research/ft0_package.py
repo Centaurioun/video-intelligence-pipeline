@@ -244,12 +244,14 @@ def check_authorization_gate(
     if not isinstance(auth.disclosure_boundary_ref, str) or not auth.disclosure_boundary_ref.strip():
         blockers.append("MISSING_DISCLOSURE_BOUNDARY_REF")
 
+    is_cloud = _is_cloud_accelerator(auth.accelerator_type)
     if (
         auth.max_cu_cap is None
         or isinstance(auth.max_cu_cap, bool)
         or not isinstance(auth.max_cu_cap, (int, float))
         or not math.isfinite(float(auth.max_cu_cap))
-        or float(auth.max_cu_cap) <= 0.0
+        or float(auth.max_cu_cap) < 0.0
+        or (is_cloud and float(auth.max_cu_cap) <= 0.0)
     ):
         blockers.append("INVALID_MAX_CU_CAP")
 

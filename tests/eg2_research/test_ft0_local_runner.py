@@ -9,12 +9,15 @@ import numpy as np
 
 from eg2_research.ft0_local_runner import (
     LOCAL_EG2_SNAPSHOT_FINGERPRINTS,
+    StageReceiptLedger,
+    build_reload_verification_script,
     generate_synthetic_ft0_triplet_fixture,
     run_local_ft0_experiment,
     run_synthetic_harness_smoke,
     select_trainable_vision_and_frozen_controls,
     verify_mnrl_batch_nondegenerate,
     verify_parameter_update_precision,
+    verify_reload_integrity,
 )
 from eg2_research.ft0_package import FT0AuthorizationPacket, FT0Config
 
@@ -68,6 +71,16 @@ class TestFT0LocalRunner(unittest.TestCase):
             select_trainable_vision_and_frozen_controls(
                 [("0.auto_model.text_model.weight", (64, 64), "torch.bfloat16")],
                 max_trainable_tensors=2,
+            )
+
+        with self.assertRaises(ValueError):
+            select_trainable_vision_and_frozen_controls(
+                [
+                    ("0.auto_model.text_model.weight", (64, 64), "torch.bfloat16"),
+                    ("0.auto_model.vision_tower.big.weight", (4096, 4096), "torch.bfloat16"),
+                ],
+                max_trainable_tensors=2,
+                max_trainable_scalars=5_000_000,
             )
 
     def test_mnrl_batch_size_1_requires_explicit_negative_to_be_nondegenerate(self) -> None:
@@ -127,6 +140,80 @@ class TestFT0LocalRunner(unittest.TestCase):
                 "roundtrip_within_atol",
             ):
                 self.assertTrue(receipt["predicates"][key], f"Predicate failed: {key}")
+
+    def test_build_reload_verification_script_compiles_and_captures_stderr(self) -> None:
+        import subprocess
+        import sys
+
+        script = build_reload_verification_script(
+            ckpt_dir=Path("outputs/nonexistent_ckpt"),
+            trainable_names=("0.model.vision_tower.weight",),
+            seed=20261204,
+            device="mps",
+        )
+        compile(script, "<reload_test>", "exec")
+        self.assertIn("\n", script)
+        self.assertNotIn("; with ", script)
+        proc = subprocess.run(
+            [sys.executable, "-c", script],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertTrue(proc.stderr.strip())
+
+    def test_stage_receipt_ledger_preserves_completed_stages_on_later_failure(self) -> None:
+        import json
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            rpath = Path(tmpdir) / "ft0_local_exec_receipt.json"
+            ledger = StageReceiptLedger(rpath)
+            ledger.record_stage("preflight", {"model_id": "google/embeddinggemma-2"})
+            ledger.record_stage("training_step", {"loss": 0.42, "grad_norms": {"w": 0.1}})
+            ledger.record_failure("fresh_process_reload", "RuntimeError: simulated failure", elapsed_seconds=1.5)
+
+            data = json.loads(rpath.read_text(encoding="utf-8"))
+            self.assertEqual(data["status"], "FT0_FAIL")
+            self.assertEqual(data["failed_stage"], "fresh_process_reload")
+            self.assertEqual(data["stages"]["preflight"]["model_id"], "google/embeddinggemma-2")
+            self.assertAlmostEqual(data["stages"]["training_step"]["loss"], 0.42)
+
+    def test_verify_reload_integrity_detects_silent_update_loss(self) -> None:
+        pre = {"w": np.zeros((2, 2), dtype=np.float64)}
+        post = {"w": np.array([[1e-4, 0.0], [0.0, 0.0]], dtype=np.float64)}
+
+        ok = verify_reload_integrity(
+            pre_trainable=pre,
+            post_trainable=post,
+            raw_ckpt_trainable=post,
+            runtime_reloaded_trainable=post,
+        )
+        self.assertTrue(ok["passed"])
+        self.assertTrue(ok["raw_fp32_exact"])
+        self.assertTrue(ok["runtime_nonzero_vs_baseline"])
+
+        silent_runtime_loss = verify_reload_integrity(
+            pre_trainable=pre,
+            post_trainable=post,
+            raw_ckpt_trainable=post,
+            runtime_reloaded_trainable=pre,
+        )
+        self.assertFalse(silent_runtime_loss["passed"])
+        self.assertTrue(
+            any(f.startswith("SILENT_UPDATE_LOSS_ON_RUNTIME_RELOAD") for f in silent_runtime_loss["failures"])
+        )
+
+        raw_mismatch = verify_reload_integrity(
+            pre_trainable=pre,
+            post_trainable=post,
+            raw_ckpt_trainable=pre,
+            runtime_reloaded_trainable=post,
+        )
+        self.assertFalse(raw_mismatch["passed"])
+        self.assertTrue(
+            any(f.startswith("RAW_CHECKPOINT_PARAM_MISMATCH") for f in raw_mismatch["failures"])
+        )
 
 
 if __name__ == "__main__":

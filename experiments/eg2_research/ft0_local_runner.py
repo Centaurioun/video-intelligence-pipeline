@@ -94,22 +94,27 @@ class ParameterSelectionPlan:
     trainable_names: tuple[str, ...]
     frozen_control_names: tuple[str, ...]
     selection_rule: str
+    trainable_scalar_count: int = 0
 
 
 def select_trainable_vision_and_frozen_controls(
     named_param_specs: Sequence[tuple[str, tuple[int, ...], str]],
     *,
     max_trainable_tensors: int = 4,
+    max_trainable_scalars: int = 5_000_000,
 ) -> ParameterSelectionPlan:
-    """Deterministically select <= max_trainable_tensors vision params and frozen controls."""
+    """Deterministically select <= max_trainable_tensors vision params within scalar cap."""
     if max_trainable_tensors < 1:
         raise ValueError("max_trainable_tensors must be >= 1")
+    if max_trainable_scalars < 1:
+        raise ValueError("max_trainable_scalars must be >= 1")
 
     float_specs = [
         (name, shape, dtype)
         for name, shape, dtype in named_param_specs
         if "float" in dtype.lower() or "bf16" in dtype.lower()
     ]
+    shape_map = {name: shape for name, shape, _dtype in float_specs}
     vision_all = [
         name
         for name, _shape, _dtype in float_specs
@@ -124,7 +129,24 @@ def select_trainable_vision_and_frozen_controls(
         if not any(ex in name.lower() for ex in ("position_embedding", "patch_embedding", "norm"))
     ]
     candidates = vision_preferred if vision_preferred else vision_all
-    trainable_names = tuple(candidates[-max_trainable_tensors:])
+
+    selected: list[str] = []
+    total_scalars = 0
+    for name in reversed(candidates):
+        if len(selected) >= max_trainable_tensors:
+            break
+        n_scalars = math.prod(shape_map[name])
+        if total_scalars + n_scalars <= max_trainable_scalars:
+            selected.append(name)
+            total_scalars += n_scalars
+    selected.reverse()
+
+    if not selected:
+        raise ValueError(
+            f"NO_VISION_PARAMETERS_FIT_SCALAR_CAP:{max_trainable_scalars}"
+        )
+
+    trainable_names = tuple(selected)
     trainable_set = set(trainable_names)
 
     frozen_controls = [
@@ -142,8 +164,9 @@ def select_trainable_vision_and_frozen_controls(
         trainable_names=trainable_names,
         frozen_control_names=tuple(frozen_controls[:4]),
         selection_rule=(
-            f"last_{max_trainable_tensors}_float_vision_params_excluding_norm_and_embeddings"
+            f"last_{max_trainable_tensors}_float_vision_params_within_{max_trainable_scalars}_scalars"
         ),
+        trainable_scalar_count=total_scalars,
     )
 
 
@@ -307,6 +330,158 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def _streaming_frozen_digest(model: Any, trainable_set: set[str]) -> tuple[str, int, int]:
+    """Compute O(1)-RAM streaming SHA-256 over ALL unselected (frozen) parameters."""
+    import torch
+
+    h = hashlib.sha256()
+    tensor_count = 0
+    scalar_count = 0
+    for name, p in model.named_parameters():
+        if name in trainable_set:
+            continue
+        h.update(name.encode("utf-8"))
+        arr = p.detach().cpu().contiguous().view(torch.uint8).numpy()
+        h.update(arr.tobytes())
+        tensor_count += 1
+        scalar_count += int(p.numel())
+    return h.hexdigest(), tensor_count, scalar_count
+
+
+def _dir_size_bytes(path: Path) -> int:
+    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+
+
+class StageReceiptLedger:
+    """Durable stage-level receipt writer that preserves completed stages on later failure."""
+
+    def __init__(self, receipt_path: Path) -> None:
+        self.receipt_path = Path(receipt_path)
+        self.receipt_path.parent.mkdir(parents=True, exist_ok=True)
+        self._data: dict[str, Any] = {
+            "status": "IN_PROGRESS",
+            "real_model_executed": True,
+            "stages": {},
+        }
+
+    def _flush(self) -> None:
+        self.receipt_path.write_text(
+            json.dumps(self._data, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+
+    def record_stage(self, stage_name: str, payload: dict[str, Any]) -> None:
+        self._data["stages"][stage_name] = payload
+        self._flush()
+
+    def record_failure(
+        self,
+        failed_stage: str,
+        error: str,
+        *,
+        elapsed_seconds: float,
+    ) -> dict[str, Any]:
+        self._data["status"] = "FT0_FAIL"
+        self._data["failed_stage"] = failed_stage
+        self._data["error"] = error
+        self._data["elapsed_seconds"] = elapsed_seconds
+        self._flush()
+        return dict(self._data)
+
+    def record_pass(self, summary: dict[str, Any]) -> dict[str, Any]:
+        self._data.update(summary)
+        self._data["status"] = "FT0_PASS"
+        self._flush()
+        return dict(self._data)
+
+
+def build_reload_verification_script(
+    *,
+    ckpt_dir: Path,
+    trainable_names: Sequence[str],
+    seed: int,
+    device: str = "mps",
+) -> str:
+    """Build a valid multiline Python script for fresh-process checkpoint reload verification."""
+    names_list = list(trainable_names)
+    lines = [
+        "import hashlib",
+        "import json",
+        "import numpy as np",
+        "import torch",
+        "from PIL import Image",
+        "from safetensors import safe_open",
+        "from sentence_transformers import SentenceTransformer",
+        "from eg2_research.ft0_local_runner import generate_synthetic_ft0_triplet_fixture",
+        "",
+        f"ckpt_path = {str(ckpt_dir)!r}",
+        f"names = {names_list!r}",
+        "raw_hashes = {}",
+        "raw_dtypes = {}",
+        "with safe_open(ckpt_path + '/model.safetensors', framework='pt', device='cpu') as f:",
+        "    keys = set(f.keys())",
+        "    for n in names:",
+        "        st_key = n[2:] if n.startswith('0.') else n",
+        "        if st_key in keys:",
+        "            t = f.get_tensor(st_key)",
+        "            raw_dtypes[n] = str(t.dtype)",
+        "            raw_hashes[n] = hashlib.sha256(t.detach().cpu().to(torch.float64).numpy().tobytes()).hexdigest()",
+        "",
+        f"m = SentenceTransformer(ckpt_path, device={device!r}, local_files_only=True)",
+        "named = dict(m.named_parameters())",
+        "t_hashes = {n: hashlib.sha256(named[n].detach().cpu().to(torch.float64).numpy().tobytes()).hexdigest() for n in names}",
+        "t_dtypes = {n: str(named[n].dtype) for n in names}",
+        f"f = generate_synthetic_ft0_triplet_fixture(seed={seed})",
+        f"with torch.no_grad(), torch.amp.autocast(device_type={device!r}, dtype=torch.bfloat16):",
+        "    e = m.encode([Image.fromarray(f.positive_rgb)], convert_to_numpy=True)",
+        "print(json.dumps({'raw_hashes': raw_hashes, 'raw_dtypes': raw_dtypes, 't_hashes': t_hashes, 't_dtypes': t_dtypes, 'emb': e[0].tolist()}))",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def verify_reload_integrity(
+    *,
+    pre_trainable: dict[str, np.ndarray],
+    post_trainable: dict[str, np.ndarray],
+    raw_ckpt_trainable: dict[str, np.ndarray],
+    runtime_reloaded_trainable: dict[str, np.ndarray],
+) -> dict[str, Any]:
+    """Verify both raw saved FP32 exactness and runtime BF16 reload preservation."""
+    failures: list[str] = []
+    raw_fp32_exact = True
+    runtime_nonzero_vs_baseline = True
+    per_tensor: dict[str, dict[str, Any]] = {}
+
+    for name in sorted(post_trainable):
+        pre_arr = np.asarray(pre_trainable[name], dtype=np.float64)
+        post_arr = np.asarray(post_trainable[name], dtype=np.float64)
+        raw_arr = np.asarray(raw_ckpt_trainable[name], dtype=np.float64)
+        rt_arr = np.asarray(runtime_reloaded_trainable[name], dtype=np.float64)
+
+        raw_max_diff = float(np.max(np.abs(raw_arr - post_arr)))
+        if raw_max_diff > 1e-6:
+            raw_fp32_exact = False
+            failures.append(f"RAW_CHECKPOINT_PARAM_MISMATCH:{name}")
+
+        rt_l2_vs_pre = float(np.linalg.norm(rt_arr - pre_arr))
+        if rt_l2_vs_pre <= 0.0:
+            runtime_nonzero_vs_baseline = False
+            failures.append(f"SILENT_UPDATE_LOSS_ON_RUNTIME_RELOAD:{name}")
+
+        per_tensor[name] = {
+            "raw_max_diff_vs_post": raw_max_diff,
+            "runtime_l2_diff_vs_pre": rt_l2_vs_pre,
+        }
+
+    return {
+        "passed": len(failures) == 0,
+        "raw_fp32_exact": raw_fp32_exact,
+        "runtime_nonzero_vs_baseline": runtime_nonzero_vs_baseline,
+        "failures": failures,
+        "per_tensor": per_tensor,
+    }
+
+
 def run_local_ft0_experiment(
     config: FT0Config,
     auth: FT0AuthorizationPacket,
@@ -328,159 +503,307 @@ def run_local_ft0_experiment(
     os.environ["TRANSFORMERS_OFFLINE"] = "1"
 
     t0 = time.monotonic()
+    out_dir = Path(output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
     m_dir = Path(model_dir)
     weights_file = m_dir / "model.safetensors"
-    pre_weights_sha = _sha256_file(weights_file)
-    if pre_weights_sha != LOCAL_EG2_SNAPSHOT_FINGERPRINTS["model.safetensors"]["sha256"]:
-        raise RuntimeError("BASELINE_WEIGHTS_SHA256_MISMATCH_BEFORE_RUN")
 
+    # Preflight 8-file SHA-256 + README license reconciliation
+    preflight_hashes: dict[str, str] = {}
+    for fname, expected in LOCAL_EG2_SNAPSHOT_FINGERPRINTS.items():
+        if fname in ("model_id", "license", "revision", "revision_status"):
+            continue
+        fpath = m_dir / fname
+        if not fpath.is_file():
+            raise RuntimeError(f"PREFLIGHT_MISSING_FILE:{fname}")
+        actual = _sha256_file(fpath)
+        exp_sha = expected["sha256"] if isinstance(expected, dict) else expected
+        if actual != exp_sha:
+            raise RuntimeError(f"PREFLIGHT_SHA256_MISMATCH:{fname}:{actual}!={exp_sha}")
+        preflight_hashes[fname] = actual
+
+    readme_path = m_dir / "README.md"
+    if not readme_path.is_file() or "license: apache-2.0" not in readme_path.read_text(encoding="utf-8")[:512]:
+        raise RuntimeError("PREFLIGHT_LICENSE_EVIDENCE_MISSING")
+
+    pre_weights_sha = preflight_hashes["model.safetensors"]
+
+    import gc
     import torch
     from PIL import Image
     from sentence_transformers import SentenceTransformer
     from sentence_transformers.sentence_transformer.losses import MultipleNegativesRankingLoss
 
-    torch.manual_seed(config.seed)
-    device = "mps" if torch.backends.mps.is_available() else "cpu"
-    model = SentenceTransformer(
-        str(m_dir),
-        device=device,
-        local_files_only=True,
-        model_kwargs={"torch_dtype": torch.bfloat16},
-    )
+    if not torch.backends.mps.is_available():
+        raise RuntimeError("STOP_MPS_UNAVAILABLE_NO_CPU_FALLBACK")
 
-    named_specs = [
-        (name, tuple(p.shape), str(p.dtype))
-        for name, p in model.named_parameters()
-    ]
-    plan = select_trainable_vision_and_frozen_controls(named_specs, max_trainable_tensors=4)
-    trainable_set = set(plan.trainable_names)
-    frozen_set = set(plan.frozen_control_names)
+    ledger = StageReceiptLedger(out_dir / "ft0_local_exec_receipt.json")
+    ledger.record_stage("preflight", {"preflight_hashes": preflight_hashes, "license": "apache-2.0", "device": "mps"})
+    current_stage = "model_load_and_selection"
+    try:
+        torch.manual_seed(config.seed)
+        device = "mps"
+        model = SentenceTransformer(
+            str(m_dir),
+            device=device,
+            local_files_only=True,
+            model_kwargs={"torch_dtype": torch.bfloat16},
+        )
+        mps_mem = {
+            "after_load_bytes": int(torch.mps.current_allocated_memory()),
+            "after_load_driver_bytes": int(torch.mps.driver_allocated_memory()),
+        }
 
-    for name, p in model.named_parameters():
-        if name in trainable_set:
-            p.data = p.data.to(torch.float32)
-            p.requires_grad_(True)
-        else:
-            p.requires_grad_(False)
+        named_specs = [
+            (name, tuple(p.shape), str(p.dtype))
+            for name, p in model.named_parameters()
+        ]
+        plan = select_trainable_vision_and_frozen_controls(
+            named_specs, max_trainable_tensors=4, max_trainable_scalars=5_000_000
+        )
+        trainable_set = set(plan.trainable_names)
 
-    pre_trainable = {
-        n: p.detach().cpu().to(torch.float64).numpy().copy()
-        for n, p in model.named_parameters() if n in trainable_set
-    }
-    pre_frozen = {
-        n: p.detach().cpu().to(torch.float64).numpy().copy()
-        for n, p in model.named_parameters() if n in frozen_set
-    }
+        for name, p in model.named_parameters():
+            if name in trainable_set:
+                p.data = p.data.to(torch.float32)
+                p.requires_grad_(True)
+                if p.device.type != "mps":
+                    raise RuntimeError(f"STOP_DEVICE_FALLBACK:{name}:{p.device}")
+            else:
+                p.requires_grad_(False)
 
-    fixture = generate_synthetic_ft0_triplet_fixture(seed=config.seed)
-    pos_img = Image.fromarray(fixture.positive_rgb)
-    neg_img = Image.fromarray(fixture.negative_rgb)
-
-    with torch.no_grad():
-        pre_emb = model.encode([pos_img], convert_to_numpy=True)
-
-    loss_fn = MultipleNegativesRankingLoss(model)
-    optimizer = torch.optim.AdamW(
-        [p for p in model.parameters() if p.requires_grad],
-        lr=config.learning_rate,
-    )
-    optimizer.zero_grad()
-    features = [
-        model.tokenize([fixture.anchor_text]),
-        model.tokenize([pos_img]),
-        model.tokenize([neg_img]),
-    ]
-    for feat in features:
-        for k, v in list(feat.items()):
-            if isinstance(v, torch.Tensor):
-                feat[k] = v.to(device)
-    labels = torch.tensor([0], device=device)
-    loss = loss_fn(features, labels)
-    if not torch.isfinite(loss):
-        raise RuntimeError("STOP_NONFINITE_LOSS")
-    loss.backward()
-
-    grad_norms = {
-        n: float(p.grad.detach().float().norm().item())
-        for n, p in model.named_parameters()
-        if n in trainable_set and p.grad is not None
-    }
-    if not grad_norms or not all(math.isfinite(g) and g > 0.0 for g in grad_norms.values()):
-        raise RuntimeError(f"STOP_ABSENT_OR_NONFINITE_GRADIENT: {grad_norms}")
-
-    optimizer.step()
-    with torch.no_grad():
-        post_emb = model.encode([pos_img], convert_to_numpy=True)
-
-    ckpt_dir = Path(config.isolated_output_dir)
-    ckpt_dir.mkdir(parents=True, exist_ok=True)
-    model.save_pretrained(str(ckpt_dir))
-
-    post_weights_sha = _sha256_file(weights_file)
-    if post_weights_sha != pre_weights_sha:
-        raise RuntimeError("STOP_BASELINE_WEIGHTS_MUTATED")
-
-    reload_cmd = [
-        sys.executable,
-        "-c",
-        (
-            "import json, numpy as np; from PIL import Image; "
-            "from sentence_transformers import SentenceTransformer; "
-            "from eg2_research.ft0_local_runner import generate_synthetic_ft0_triplet_fixture; "
-            f"m = SentenceTransformer({str(ckpt_dir)!r}, device={device!r}, local_files_only=True); "
-            f"f = generate_synthetic_ft0_triplet_fixture(seed={config.seed}); "
-            "e = m.encode([Image.fromarray(f.positive_rgb)], convert_to_numpy=True); "
-            f"print(json.dumps({{'shape': list(e.shape), 'norm': float(np.linalg.norm(e)), 'head': e[0, :4].tolist()}}))"
-        ),
-    ]
-    proc = subprocess.run(reload_cmd, capture_output=True, text=True, check=True)
-    reloaded_summary = json.loads(proc.stdout.strip().splitlines()[-1])
-
-    out_dir = Path(output_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    receipt = {
-        "status": "FT0_PASS",
-        "real_model_executed": True,
-        "elapsed_seconds": round(time.monotonic() - t0, 3),
-        "device": device,
-        "fixture_digest": fixture.fixture_digest,
-        "loss": float(loss.detach().item()),
-        "grad_norms": grad_norms,
-        "trainable_updates": {
-            n: verify_parameter_update_precision(
-                pre_trainable[n],
-                p.detach().cpu().to(torch.float64).numpy(),
-                grad_norm=grad_norms[n],
-            )
+        pre_all_frozen_sha, frozen_tensor_count, frozen_scalar_count = _streaming_frozen_digest(
+            model, trainable_set
+        )
+        pre_trainable = {
+            n: p.detach().cpu().to(torch.float64).numpy().copy()
             for n, p in model.named_parameters() if n in trainable_set
-        },
-        "frozen_controls": {
+        }
+        trainable_meta = {
+            n: {"shape": list(p.shape), "dtype": str(p.dtype), "device": str(p.device), "numel": int(p.numel())}
+            for n, p in model.named_parameters() if n in trainable_set
+        }
+        ledger.record_stage(
+            "model_load_and_selection",
+            {
+                "trainable_meta": trainable_meta,
+                "trainable_scalar_count": plan.trainable_scalar_count,
+                "selection_rule": plan.selection_rule,
+                "all_frozen_digest_pre": pre_all_frozen_sha,
+                "frozen_tensor_count": frozen_tensor_count,
+                "frozen_scalar_count": frozen_scalar_count,
+                "mps_memory_after_load": mps_mem,
+            },
+        )
+
+        current_stage = "training_step"
+        fixture = generate_synthetic_ft0_triplet_fixture(seed=config.seed)
+        pos_img = Image.fromarray(fixture.positive_rgb)
+        neg_img = Image.fromarray(fixture.negative_rgb)
+
+        with torch.no_grad(), torch.amp.autocast(device_type="mps", dtype=torch.bfloat16):
+            pre_emb = model.encode([pos_img], convert_to_numpy=True)
+
+        prompt_str = model.prompts.get(config.task_prompt_name)
+        features = [
+            model.preprocess([fixture.anchor_text], prompt=prompt_str),
+            model.preprocess([pos_img]),
+            model.preprocess([neg_img]),
+        ]
+        for feat in features:
+            for k, v in list(feat.items()):
+                if isinstance(v, torch.Tensor):
+                    feat[k] = v.to(device)
+
+        loss_fn = MultipleNegativesRankingLoss(model)
+        optimizer = torch.optim.AdamW(
+            [p for p in model.parameters() if p.requires_grad],
+            lr=config.learning_rate,
+        )
+        optimizer.zero_grad()
+        labels = torch.tensor([0], device=device)
+
+        with torch.amp.autocast(device_type="mps", dtype=torch.bfloat16):
+            loss = loss_fn(features, labels)
+        if not torch.isfinite(loss):
+            raise RuntimeError(f"STOP_NONFINITE_LOSS:{loss}")
+        loss.backward()
+
+        mps_mem["after_backward_bytes"] = int(torch.mps.current_allocated_memory())
+        grad_norms = {
+            n: float(p.grad.detach().float().norm().item())
+            for n, p in model.named_parameters()
+            if n in trainable_set and p.grad is not None
+        }
+        if len(grad_norms) != len(trainable_set) or not all(
+            math.isfinite(g) and g > 0.0 for g in grad_norms.values()
+        ):
+            raise RuntimeError(f"STOP_ABSENT_OR_NONFINITE_GRADIENT:{grad_norms}")
+
+        optimizer.step()
+        mps_mem["after_step_bytes"] = int(torch.mps.current_allocated_memory())
+
+        with torch.no_grad(), torch.amp.autocast(device_type="mps", dtype=torch.bfloat16):
+            post_emb = model.encode([pos_img], convert_to_numpy=True)
+        if not np.isfinite(post_emb).all():
+            raise RuntimeError("STOP_NONFINITE_POST_EMB")
+        fixed_input_l2_delta = float(np.linalg.norm(post_emb - pre_emb))
+        if fixed_input_l2_delta <= 0.0:
+            raise RuntimeError("STOP_FIXED_INPUT_EMBEDDING_UNCHANGED")
+
+        post_all_frozen_sha, _, _ = _streaming_frozen_digest(model, trainable_set)
+        if post_all_frozen_sha != pre_all_frozen_sha:
+            raise RuntimeError("STOP_FROZEN_PARAMETERS_MUTATED")
+
+        post_trainable = {
+            n: p.detach().cpu().to(torch.float64).numpy().copy()
+            for n, p in model.named_parameters() if n in trainable_set
+        }
+        trainable_updates = {
             n: verify_parameter_update_precision(
-                pre_frozen[n],
-                p.detach().cpu().to(torch.float64).numpy(),
-                grad_norm=0.0,
+                pre_trainable[n], post_trainable[n], grad_norm=grad_norms[n]
             )
-            for n, p in model.named_parameters() if n in frozen_set
-        },
-        "fixed_input_l2_delta": float(np.linalg.norm(post_emb - pre_emb)),
-        "baseline_weights_sha256_unchanged": pre_weights_sha == post_weights_sha,
-        "reloaded_summary": reloaded_summary,
-        "receipt_digest": sha256_digest({"loss": float(loss.detach().item()), "fixture": fixture.fixture_digest}),
-    }
-    (out_dir / "ft0_local_exec_receipt.json").write_text(
-        json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
-    return receipt
+            for n in trainable_set
+        }
+        if not any(u["updated"] for u in trainable_updates.values()):
+            raise RuntimeError(f"STOP_NO_TRAINABLE_UPDATE:{trainable_updates}")
+
+        ledger.record_stage(
+            "training_step",
+            {
+                "fixture_digest": fixture.fixture_digest,
+                "loss": float(loss.detach().item()),
+                "grad_norms": grad_norms,
+                "trainable_updates": trainable_updates,
+                "fixed_input_l2_delta": fixed_input_l2_delta,
+                "all_frozen_digest_post": post_all_frozen_sha,
+                "all_frozen_unchanged": True,
+                "mps_memory": dict(mps_mem),
+            },
+        )
+
+        current_stage = "checkpoint_save"
+        ckpt_dir = Path(config.isolated_output_dir)
+        ckpt_dir.mkdir(parents=True, exist_ok=True)
+        model.save_pretrained(str(ckpt_dir))
+
+        post_weights_sha = _sha256_file(weights_file)
+        if post_weights_sha != pre_weights_sha:
+            raise RuntimeError("STOP_BASELINE_WEIGHTS_MUTATED")
+
+        ckpt_size_bytes = _dir_size_bytes(ckpt_dir)
+        if ckpt_size_bytes > config.max_output_bytes:
+            raise RuntimeError(f"STOP_OUTPUT_CAP_EXCEEDED:{ckpt_size_bytes}>{config.max_output_bytes}")
+        ckpt_weights_sha = _sha256_file(ckpt_dir / "model.safetensors")
+
+        post_trainable_dump = {
+            n: {"sha256": u["post_sha256"]} for n, u in trainable_updates.items()
+        }
+        del optimizer, loss_fn, model, features
+        gc.collect()
+        torch.mps.empty_cache()
+        mps_mem["after_release_bytes"] = int(torch.mps.current_allocated_memory())
+
+        ledger.record_stage(
+            "checkpoint_save",
+            {
+                "checkpoint_dir": str(ckpt_dir),
+                "checkpoint_size_bytes": ckpt_size_bytes,
+                "checkpoint_weights_sha256": ckpt_weights_sha,
+                "baseline_weights_sha256_unchanged": True,
+                "mps_memory_after_release": mps_mem["after_release_bytes"],
+            },
+        )
+
+        current_stage = "fresh_process_reload"
+        reload_script = build_reload_verification_script(
+            ckpt_dir=ckpt_dir,
+            trainable_names=sorted(trainable_set),
+            seed=config.seed,
+            device=device,
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", reload_script],
+            capture_output=True, text=True, check=False,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"STOP_RELOAD_SUBPROCESS_FAILED(rc={proc.returncode}): {proc.stderr.strip()}"
+            )
+        rel = json.loads(proc.stdout.strip().splitlines()[-1])
+        reloaded_emb = np.asarray(rel["emb"], dtype=np.float64)[None, :]
+        roundtrip_max_abs_diff = float(np.max(np.abs(reloaded_emb - post_emb)))
+        roundtrip_within_atol = bool(roundtrip_max_abs_diff <= config.roundtrip_atol)
+        raw_fp32_exact = all(
+            rel["raw_hashes"].get(n) == post_trainable_dump[n]["sha256"]
+            for n in trainable_set
+        )
+        ckpt_cfg = json.loads((ckpt_dir / "config.json").read_text(encoding="utf-8"))
+        ckpt_proc = json.loads((ckpt_dir / "processor_config.json").read_text(encoding="utf-8"))
+        modalities_preserved = all(
+            k in ckpt_cfg for k in ("vision_config", "text_config", "audio_config")
+        ) and ckpt_proc.get("processor_class") == "EmbeddingGemma2Processor"
+
+        elapsed = round(time.monotonic() - t0, 3)
+        if elapsed > config.max_wall_clock_seconds:
+            raise RuntimeError(f"STOP_WALL_CLOCK_EXCEEDED:{elapsed}>{config.max_wall_clock_seconds}")
+        if not raw_fp32_exact or not roundtrip_within_atol or not modalities_preserved:
+            raise RuntimeError(
+                f"STOP_RELOAD_VERIFICATION_FAILED:raw_fp32={raw_fp32_exact},atol={roundtrip_within_atol},mod={modalities_preserved}"
+            )
+
+        ledger.record_stage(
+            "fresh_process_reload",
+            {
+                "raw_fp32_exact": raw_fp32_exact,
+                "raw_dtypes": rel["raw_dtypes"],
+                "reloaded_dtypes": rel["t_dtypes"],
+                "roundtrip_max_abs_diff": roundtrip_max_abs_diff,
+                "roundtrip_within_atol": roundtrip_within_atol,
+                "modalities_preserved": modalities_preserved,
+            },
+        )
+        return ledger.record_pass(
+            {
+                "elapsed_seconds": elapsed,
+                "device": device,
+                "fixture_digest": fixture.fixture_digest,
+                "loss": float(loss.detach().item()),
+                "grad_norms": grad_norms,
+                "trainable_scalar_count": plan.trainable_scalar_count,
+                "all_frozen_unchanged": True,
+                "fixed_input_l2_delta": fixed_input_l2_delta,
+                "baseline_weights_sha256_unchanged": True,
+                "checkpoint_size_bytes": ckpt_size_bytes,
+                "checkpoint_weights_sha256": ckpt_weights_sha,
+                "raw_fp32_exact": raw_fp32_exact,
+                "roundtrip_max_abs_diff": roundtrip_max_abs_diff,
+                "roundtrip_within_atol": roundtrip_within_atol,
+                "modalities_preserved": modalities_preserved,
+                "mps_memory": mps_mem,
+                "receipt_digest": sha256_digest({"loss": float(loss.detach().item()), "fixture": fixture.fixture_digest, "ckpt_sha": ckpt_weights_sha}),
+            }
+        )
+    except Exception as exc:
+        ledger.record_failure(
+            current_stage,
+            f"{type(exc).__name__}: {exc}",
+            elapsed_seconds=round(time.monotonic() - t0, 3),
+        )
+        raise
 
 
 __all__ = [
     "LOCAL_EG2_SNAPSHOT_FINGERPRINTS",
     "ParameterSelectionPlan",
+    "StageReceiptLedger",
     "SyntheticFT0TripletFixture",
+    "build_reload_verification_script",
     "generate_synthetic_ft0_triplet_fixture",
     "run_local_ft0_experiment",
     "run_synthetic_harness_smoke",
     "select_trainable_vision_and_frozen_controls",
     "verify_mnrl_batch_nondegenerate",
     "verify_parameter_update_precision",
+    "verify_reload_integrity",
 ]
