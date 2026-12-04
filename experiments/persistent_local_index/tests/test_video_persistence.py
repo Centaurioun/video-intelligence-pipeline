@@ -333,6 +333,20 @@ def test_recovery_validates_frame_evidence_before_truncating_aligned_tail(tmp_pa
         assert paths.vectors.read_bytes() == before
 
 
+def test_recovery_refuses_orphaned_committed_evidence_before_truncating_tail(tmp_path: Path):
+    from persistent_local_index.video_persistence import VideoBuildSpec, build_video_identity, open_video_revision, recover_video_revision, video_revision_paths
+
+    identity = build_video_identity(VideoBuildSpec.synthetic_fixture())
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    with open_video_revision(paths, identity, create=True) as store:
+        with sqlite3.connect(paths.database) as db:
+            db.execute("INSERT INTO video_window_frames VALUES (9,0,'orphan',0,?)", ("b" * 64,))
+        paths.vectors.write_bytes(b"tailtail")
+        with pytest.raises(ValueError, match="ORPHAN_EVIDENCE"):
+            recover_video_revision(store)
+        assert paths.vectors.read_bytes() == b"tailtail"
+
+
 def test_append_video_window_refuses_physical_tail_without_overwriting_it(tmp_path: Path):
     from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt
     from persistent_local_index.video_persistence import (

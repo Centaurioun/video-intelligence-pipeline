@@ -949,6 +949,11 @@ def _validate_committed_prefix(store: VideoStore, rows: int, committed_bytes: in
         raise ValueError("VIDEO_COMMITTED_EXPECTED_BINDINGS_MISMATCH")
     if tuple(row[0] for row in conn.execute("SELECT vector_row_id FROM video_windows ORDER BY vector_row_id")) != tuple(range(rows)):
         raise ValueError("VIDEO_COMMITTED_ROW_IDS_INVALID")
+    for table in ("video_window_frames", "video_window_occurrences", "video_processor_receipts"):
+        if conn.execute(f"SELECT 1 FROM {table} evidence LEFT JOIN video_windows w USING(vector_row_id) WHERE w.vector_row_id IS NULL LIMIT 1").fetchone():
+            raise ValueError("VIDEO_COMMITTED_ORPHAN_EVIDENCE")
+    if tuple(row[0] for row in conn.execute("SELECT vector_row_id FROM video_processor_receipts ORDER BY vector_row_id")) != tuple(range(rows)):
+        raise ValueError("VIDEO_COMMITTED_RECEIPT_ROW_SET_INVALID")
     windows = conn.execute("SELECT * FROM video_windows ORDER BY vector_row_id").fetchall()
     if len(windows) != rows:
         raise ValueError("VIDEO_COMMITTED_WINDOW_COUNT_MISMATCH")
