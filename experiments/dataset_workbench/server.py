@@ -1,7 +1,7 @@
 """Hardened loopback HTTP visual workbench server (127.0.0.1 only)."""
 from __future__ import annotations
 
-from collections import deque
+from collections import defaultdict, deque
 from contextlib import closing
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -20,11 +20,19 @@ import threading
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
+from eg2_research.contracts import SplitLeakageError
+
 from dataset_workbench.blind_prompt import render_blind_prompt
+from dataset_workbench.consensus import (
+    compute_panel_consensus,
+    consensus_config_for_preset,
+    report_to_dict,
+)
 from dataset_workbench.contact_sheet import (
     build_contact_sheet,
     build_session_permuted_sheets,
 )
+from dataset_workbench.curation import generate_mnrl_candidates
 from dataset_workbench.dedup import cluster_duplicates
 from dataset_workbench.export_eg2 import (
     export_silver_bundle,
@@ -37,9 +45,18 @@ from dataset_workbench.gallery import (
     rebuild_fts_index,
     search_gallery,
 )
+from dataset_workbench.media_io import load_rgb_image
+from dataset_workbench.mediapipe_adapter import run_optional_geometry_advisory
 from dataset_workbench.profiles import DomainProfile, load_domain_profile
+from dataset_workbench.queue import (
+    build_followup_and_audit_queue,
+    record_human_adjudication,
+)
 from dataset_workbench.review_ingest import ReviewValidationError, import_review_response
+from dataset_workbench.rules_engine import evaluate_anatomical_rules
 from dataset_workbench.schema import open_workspace_db
+from dataset_workbench.splitting import SplitAssignment, compute_source_aware_split
+from dataset_workbench.stats import compute_workbench_stats, stats_to_dict
 from dataset_workbench.vault import ingest_folder, update_asset_rights
 
 MAX_JSON_BODY_BYTES = 10 * 1024 * 1024  # 10 MiB
@@ -205,6 +222,193 @@ def _collect_dedup_clusters(db: sqlite3.Connection) -> dict[str, Any]:
         "redundant_assets": redundant_assets,
         "unclustered_assets": unclustered,
         "clusters": clusters,
+    }
+
+
+def _json_safe_server(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {str(k): _json_safe_server(v) for k, v in value.items()}
+    if hasattr(value, "items") and not isinstance(value, (str, bytes)):
+        return {str(k): _json_safe_server(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe_server(v) for v in value]
+    if hasattr(value, "__dataclass_fields__"):
+        return _json_safe_server(asdict(value))
+    return value
+
+
+def _load_latest_split_assignment(db: sqlite3.Connection) -> SplitAssignment | None:
+    row = db.execute(
+        """
+        SELECT split_version, split_digest
+        FROM dataset_splits
+        ORDER BY created_at DESC, rowid DESC
+        LIMIT 1
+        """
+    ).fetchone()
+    if row is None:
+        return None
+    split_version, split_digest = str(row[0]), str(row[1])
+    rows = db.execute(
+        """
+        SELECT asset_id, split_name, component_id, dup_cluster_id
+        FROM dataset_splits
+        WHERE split_version = ?
+        ORDER BY asset_id ASC
+        """,
+        (split_version,),
+    ).fetchall()
+    split_map: dict[str, str] = {}
+    comp_map: dict[str, str] = {}
+    dup_map: dict[str, str] = {}
+    for aid, sname, cid, dcid in rows:
+        aid_s = str(aid)
+        split_map[aid_s] = str(sname)
+        comp_map[aid_s] = str(cid)
+        if dcid:
+            dup_map[aid_s] = str(dcid)
+    return SplitAssignment(
+        split_version=split_version,
+        split_by_sample_id=split_map,
+        component_by_sample_id=comp_map,
+        dup_cluster_by_sample_id=dup_map,
+        split_digest=split_digest,
+    )
+
+
+def _build_queue_payload(
+    db: sqlite3.Connection,
+    profile: DomainProfile,
+    *,
+    audit_seed: str,
+    panel_profile: str,
+) -> dict[str, Any]:
+    cfg = consensus_config_for_preset(panel_profile)
+    consensus_rep = compute_panel_consensus(db, profile, config=cfg)
+    q_rep = build_followup_and_audit_queue(
+        db,
+        profile,
+        audit_seed=audit_seed,
+        config=cfg,
+        consensus_report=consensus_rep,
+    )
+
+    asset_meta: dict[str, dict[str, Any]] = {}
+    for aid, rel_vault, thumb_rel, fname, w, h in db.execute(
+        """
+        SELECT asset_id, original_relpath_vault, thumb_relpath,
+               original_filename, width, height
+        FROM assets
+        """
+    ).fetchall():
+        asset_meta[str(aid)] = {
+            "media_fullres_url": f"/media/originals/{Path(str(rel_vault)).name}" if rel_vault else None,
+            "media_thumb_url": f"/media/thumbs/{Path(str(thumb_rel)).name}" if thumb_rel else None,
+            "original_filename": str(fname),
+            "width": int(w),
+            "height": int(h),
+        }
+
+    rules_map: dict[tuple[str, str], dict[str, Any]] = {}
+    for aid, cid, outcome, checks_j, flags_j in db.execute(
+        """
+        SELECT asset_id, concept_id, rule_outcome, triggered_checks_json, advisory_flags_json
+        FROM rule_evaluations
+        """
+    ).fetchall():
+        rules_map[(str(aid), str(cid))] = {
+            "rule_outcome": str(outcome),
+            "triggered_checks": json.loads(str(checks_j or "[]")),
+            "advisory_flags": json.loads(str(flags_j or "[]")),
+        }
+
+    mp_map: dict[str, dict[str, Any]] = {}
+    for aid, status, flags_j, lower_vis, knees_j in db.execute(
+        """
+        SELECT asset_id, detection_status, advisory_flags_json,
+               lower_body_visibility, knee_angles_json
+        FROM mediapipe_advisory
+        ORDER BY created_at ASC, rowid ASC
+        """
+    ).fetchall():
+        mp_map[str(aid)] = {
+            "detection_status": str(status),
+            "advisory_flags": json.loads(str(flags_j or "[]")),
+            "lower_body_visibility": lower_vis,
+            "knee_angles_deg": json.loads(str(knees_j or "{}")),
+        }
+
+    adj_map: dict[tuple[str, str], dict[str, Any]] = {}
+    for adj_id, aid, cid, rel_state, q_origin, rev_id, blind_mode, notes, created_at in db.execute(
+        """
+        SELECT adjudication_id, asset_id, concept_id, relevance_state,
+               queue_origin, reviewer_id, blind_mode, notes, created_at
+        FROM human_adjudications
+        ORDER BY created_at ASC, rowid ASC
+        """
+    ).fetchall():
+        adj_map[(str(aid), str(cid))] = {
+            "adjudication_id": str(adj_id),
+            "relevance_state": str(rel_state),
+            "queue_origin": str(q_origin),
+            "reviewer_id": str(rev_id),
+            "blind_mode": bool(blind_mode),
+            "notes": notes,
+            "created_at": str(created_at),
+        }
+
+    cell_map = {(c.asset_id, c.concept_id): c for c in consensus_rep.cells}
+    enriched_items: list[dict[str, Any]] = []
+    for item in q_rep.items:
+        key = (item.asset_id, item.concept_id)
+        meta = asset_meta.get(item.asset_id, {})
+        cell = cell_map.get(key)
+        ai_votes: dict[str, Any] = {}
+        if cell is not None:
+            for fam, fs in cell.family_summaries.items():
+                ai_votes[fam] = {
+                    "modal_relevance": fs.modal_relevance,
+                    "modal_vote": fs.modal_vote,
+                    "modal_share": fs.modal_share,
+                    "valid_count": fs.valid_count,
+                    "total_sessions": fs.total_sessions,
+                    "observed_model_ids": list(fs.observed_model_ids),
+                    "relevance_counts": dict(fs.relevance_counts),
+                }
+        enriched_items.append(
+            {
+                "asset_id": item.asset_id,
+                "concept_id": item.concept_id,
+                "tier": item.tier,
+                "tier_label": item.tier_label,
+                "queue_reasons": list(item.queue_reasons),
+                "consensus_status": item.consensus_status,
+                "consensus_relevance": item.consensus_relevance,
+                "severity_score": item.severity_score,
+                "human_review_state": item.human_review_state,
+                "advisory_flags": list(item.advisory_flags),
+                "media_thumb_url": meta.get("media_thumb_url"),
+                "media_fullres_url": meta.get("media_fullres_url"),
+                "original_filename": meta.get("original_filename", ""),
+                "width": meta.get("width", 0),
+                "height": meta.get("height", 0),
+                "rule_evaluation": rules_map.get(key),
+                "mediapipe_advisory": mp_map.get(item.asset_id),
+                "ai_votes": ai_votes,
+                "human_adjudication": adj_map.get(key),
+            }
+        )
+
+    return {
+        "items": enriched_items,
+        "audit_sample_ids": list(q_rep.audit_sample_ids),
+        "audit_sample_keys": [list(k) for k in q_rep.audit_sample_keys],
+        "unanimous_error_rate": q_rep.unanimous_error_rate,
+        "wilson_ci_95": list(q_rep.wilson_ci_95) if q_rep.wilson_ci_95 is not None else None,
+        "recalibration_required": q_rep.recalibration_required,
+        "recalibration_concepts": list(q_rep.recalibration_concepts),
+        "concept_audit_metrics": _json_safe_server(q_rep.concept_audit_metrics),
+        "audit_summary": _json_safe_server(q_rep.audit_summary),
     }
 
 
@@ -874,6 +1078,228 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                     self._send_json(200, {"followups": packets})
                     return
 
+                if path == "/api/consensus":
+                    profile = _ensure_profile(db)
+                    panel_profile = (query.get("panel_profile", ["adaptive_1x1_starter"])[0] or "adaptive_1x1_starter").strip()
+                    cfg = consensus_config_for_preset(panel_profile)
+                    rep = compute_panel_consensus(db, profile, config=cfg)
+                    self._send_json(200, report_to_dict(rep))
+                    return
+
+                if path == "/api/rules":
+                    asset_filter = (query.get("asset_id", [""])[0] or "").strip() or None
+                    if asset_filter:
+                        r_rows = db.execute(
+                            """
+                            SELECT evaluation_id, asset_id, concept_id, rule_outcome,
+                                   triggered_checks_json, advisory_flags_json, created_at
+                            FROM rule_evaluations
+                            WHERE asset_id = ?
+                            ORDER BY asset_id ASC, concept_id ASC
+                            """,
+                            (asset_filter,),
+                        ).fetchall()
+                        mp_rows = db.execute(
+                            """
+                            SELECT advisory_id, asset_id, detection_status, advisory_flags_json,
+                                   lower_body_visibility, knee_angles_json, created_at
+                            FROM mediapipe_advisory
+                            WHERE asset_id = ?
+                            ORDER BY created_at DESC, rowid DESC
+                            """,
+                            (asset_filter,),
+                        ).fetchall()
+                    else:
+                        r_rows = db.execute(
+                            """
+                            SELECT evaluation_id, asset_id, concept_id, rule_outcome,
+                                   triggered_checks_json, advisory_flags_json, created_at
+                            FROM rule_evaluations
+                            ORDER BY asset_id ASC, concept_id ASC
+                            """
+                        ).fetchall()
+                        mp_rows = db.execute(
+                            """
+                            SELECT advisory_id, asset_id, detection_status, advisory_flags_json,
+                                   lower_body_visibility, knee_angles_json, created_at
+                            FROM mediapipe_advisory
+                            ORDER BY asset_id ASC
+                            """
+                        ).fetchall()
+                    self._send_json(
+                        200,
+                        {
+                            "rule_evaluations": [
+                                {
+                                    "evaluation_id": str(r[0]),
+                                    "asset_id": str(r[1]),
+                                    "concept_id": str(r[2]),
+                                    "rule_outcome": str(r[3]),
+                                    "triggered_checks": json.loads(str(r[4] or "[]")),
+                                    "advisory_flags": json.loads(str(r[5] or "[]")),
+                                    "created_at": str(r[6]),
+                                }
+                                for r in r_rows
+                            ],
+                            "mediapipe_advisories": [
+                                {
+                                    "advisory_id": str(m[0]),
+                                    "asset_id": str(m[1]),
+                                    "detection_status": str(m[2]),
+                                    "advisory_flags": json.loads(str(m[3] or "[]")),
+                                    "lower_body_visibility": m[4],
+                                    "knee_angles_deg": json.loads(str(m[5] or "{}")),
+                                    "created_at": str(m[6]),
+                                }
+                                for m in mp_rows
+                            ],
+                        },
+                    )
+                    return
+
+                if path == "/api/queue":
+                    profile = _ensure_profile(db)
+                    audit_seed = (query.get("audit_seed", ["audit_v1"])[0] or "audit_v1").strip()
+                    panel_profile = (query.get("panel_profile", ["adaptive_1x1_starter"])[0] or "adaptive_1x1_starter").strip()
+                    self._send_json(
+                        200,
+                        _build_queue_payload(
+                            db,
+                            profile,
+                            audit_seed=audit_seed,
+                            panel_profile=panel_profile,
+                        ),
+                    )
+                    return
+
+                if path == "/api/adjudicate":
+                    rows = db.execute(
+                        """
+                        SELECT adjudication_id, asset_id, concept_id, relevance_state,
+                               queue_origin, reviewer_id, blind_mode, notes, created_at
+                        FROM human_adjudications
+                        ORDER BY created_at DESC, rowid DESC
+                        """
+                    ).fetchall()
+                    self._send_json(
+                        200,
+                        {
+                            "adjudications": [
+                                {
+                                    "adjudication_id": str(r[0]),
+                                    "asset_id": str(r[1]),
+                                    "concept_id": str(r[2]),
+                                    "relevance_state": str(r[3]),
+                                    "queue_origin": str(r[4]),
+                                    "reviewer_id": str(r[5]),
+                                    "blind_mode": bool(r[6]),
+                                    "notes": r[7],
+                                    "created_at": str(r[8]),
+                                }
+                                for r in rows
+                            ]
+                        },
+                    )
+                    return
+
+                if path == "/api/split":
+                    assign = _load_latest_split_assignment(db)
+                    if assign is None:
+                        self._send_json(
+                            200,
+                            {
+                                "split_version": None,
+                                "split_digest": None,
+                                "split_counts": {"train": 0, "val": 0, "test": 0},
+                                "component_count": 0,
+                                "leakage_verified": False,
+                                "split_by_sample_id": {},
+                            },
+                        )
+                        return
+                    split_counts = {
+                        name: sum(1 for v in assign.split_by_sample_id.values() if v == name)
+                        for name in ("train", "val", "test")
+                    }
+                    self._send_json(
+                        200,
+                        {
+                            "split_version": assign.split_version,
+                            "split_digest": assign.split_digest,
+                            "split_counts": split_counts,
+                            "component_count": len(set(assign.component_by_sample_id.values())),
+                            "leakage_verified": True,
+                            "split_by_sample_id": dict(assign.split_by_sample_id),
+                        },
+                    )
+                    return
+
+                if path == "/api/curation":
+                    profile = _ensure_profile(db)
+                    batch_size = int((query.get("mnrl_batch_size", ["4"])[0] or "4").strip())
+                    panel_profile = (query.get("panel_profile", ["adaptive_1x1_starter"])[0] or "adaptive_1x1_starter").strip()
+                    cfg = consensus_config_for_preset(panel_profile)
+                    assign = _load_latest_split_assignment(db)
+                    if assign is None:
+                        self._send_json(
+                            200,
+                            {
+                                "triplet_count": 0,
+                                "positive_count": 0,
+                                "easy_negative_count": 0,
+                                "hard_negative_count": 0,
+                                "packed_batch_counts": {},
+                                "triplets": [],
+                                "packed_batches": {},
+                                "notice": "Run split (three_split) first to mine MNRL triplets.",
+                            },
+                        )
+                        return
+                    plan = generate_mnrl_candidates(
+                        db,
+                        profile,
+                        assign,
+                        mnrl_batch_size=batch_size,
+                        consensus_config=cfg,
+                    )
+                    self._send_json(
+                        200,
+                        {
+                            "split_version": assign.split_version,
+                            "mnrl_batch_size": batch_size,
+                            "triplet_count": len(plan.triplets),
+                            "positive_count": plan.positive_count,
+                            "easy_negative_count": plan.easy_negative_count,
+                            "hard_negative_count": plan.hard_negative_count,
+                            "packed_batch_counts": {
+                                str(bs): len(batches)
+                                for bs, batches in sorted(plan.packed_batches.items())
+                            },
+                            "triplets": [asdict(t) for t in plan.triplets],
+                            "packed_batches": {
+                                str(bs): [[asdict(t) for t in batch] for batch in batches]
+                                for bs, batches in sorted(plan.packed_batches.items())
+                            },
+                        },
+                    )
+                    return
+
+                if path == "/api/stats":
+                    profile = _ensure_profile(db)
+                    panel_profile = (query.get("panel_profile", ["adaptive_1x1_starter"])[0] or "adaptive_1x1_starter").strip()
+                    audit_seed = (query.get("audit_seed", ["stats_audit_v1"])[0] or "stats_audit_v1").strip()
+                    cfg = consensus_config_for_preset(panel_profile)
+                    assign = _load_latest_split_assignment(db)
+                    st = compute_workbench_stats(
+                        db,
+                        profile,
+                        split_assignment=assign,
+                        consensus_config=cfg,
+                        audit_seed=audit_seed,
+                    )
+                    self._send_json(200, stats_to_dict(st))
+                    return
+
                 if path == "/api/export-preview":
                     m_rows = db.execute(
                         """
@@ -883,19 +1309,35 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                         ORDER BY created_at DESC, rowid DESC
                         """
                     ).fetchall()
-                    manifests = [
-                        {
-                            "bundle_id": str(r[0]),
-                            "bundle_path": str(r[1]),
-                            "dataset_digest": str(r[2]),
-                            "split_digest": str(r[3]),
-                            "human_gold_accepted": bool(r[4]),
-                            "synthetic_only": bool(r[5]),
-                            "validation_valid": bool(r[6]),
-                            "created_at": str(r[7]),
-                        }
-                        for r in m_rows
-                    ]
+                    manifests = []
+                    for r in m_rows:
+                        bid = str(r[0])
+                        sidecars_map: dict[str, str] = {}
+                        manifest_file = ws / "exports" / "eg2_bundles" / bid / "manifest.json"
+                        manifest_rel = None
+                        if manifest_file.is_file():
+                            manifest_rel = f"exports/eg2_bundles/{bid}/manifest.json"
+                            try:
+                                mdoc = json.loads(manifest_file.read_text(encoding="utf-8"))
+                                for sc_name, sc_info in mdoc.get("sidecars", {}).items():
+                                    if isinstance(sc_info, dict) and "relpath" in sc_info:
+                                        sidecars_map[str(sc_name)] = str(sc_info["relpath"])
+                            except Exception:
+                                pass
+                        manifests.append(
+                            {
+                                "bundle_id": bid,
+                                "bundle_path": str(r[1]),
+                                "manifest_path": manifest_rel,
+                                "sidecars": sidecars_map,
+                                "dataset_digest": str(r[2]),
+                                "split_digest": str(r[3]),
+                                "human_gold_accepted": bool(r[4]),
+                                "synthetic_only": bool(r[5]),
+                                "validation_valid": bool(r[6]),
+                                "created_at": str(r[7]),
+                            }
+                        )
                     self._send_json(200, {"manifests": manifests})
                     return
         except ValueError as exc:
@@ -1180,11 +1622,231 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                         )
                         return
 
+                    if path == "/api/consensus":
+                        profile = _ensure_profile(db)
+                        panel_profile = str(body.get("panel_profile", "adaptive_1x1_starter")).strip()
+                        overrides: dict[str, Any] = {}
+                        if "modal_share_threshold" in body:
+                            overrides["modal_share_threshold"] = float(body["modal_share_threshold"])
+                        if "escalation_entropy_threshold" in body:
+                            overrides["escalation_entropy_threshold"] = float(
+                                body["escalation_entropy_threshold"]
+                            )
+                        if "audit_rate" in body:
+                            overrides["audit_rate"] = float(body["audit_rate"])
+                        cfg = consensus_config_for_preset(panel_profile, **overrides)
+                        asset_ids_raw = body.get("asset_ids")
+                        concept_ids_raw = body.get("concept_ids")
+                        rep = compute_panel_consensus(
+                            db,
+                            profile,
+                            config=cfg,
+                            asset_ids=[str(x) for x in asset_ids_raw] if asset_ids_raw else None,
+                            concept_ids=[str(x) for x in concept_ids_raw] if concept_ids_raw else None,
+                        )
+                        self._send_json(200, report_to_dict(rep))
+                        return
+
+                    if path == "/api/rules":
+                        profile = _ensure_profile(db)
+                        run_mp = bool(body.get("run_mediapipe", False))
+                        raw_mp_path = body.get("mediapipe_model_path")
+                        mp_path = Path(str(raw_mp_path)) if raw_mp_path else None
+                        asset_ids_raw = body.get("asset_ids")
+                        if asset_ids_raw:
+                            placeholders = ",".join("?" for _ in asset_ids_raw)
+                            target_rows = db.execute(
+                                f"SELECT asset_id, original_relpath_vault FROM assets WHERE asset_id IN ({placeholders}) ORDER BY asset_id ASC",
+                                tuple(str(x) for x in asset_ids_raw),
+                            ).fetchall()
+                        else:
+                            target_rows = db.execute(
+                                "SELECT asset_id, original_relpath_vault FROM assets ORDER BY asset_id ASC"
+                            ).fetchall()
+
+                        all_evals: list[dict[str, Any]] = []
+                        mp_results: list[dict[str, Any]] = []
+                        for aid_raw, rel_vault in target_rows:
+                            aid = str(aid_raw)
+                            mp_res = None
+                            if run_mp:
+                                rgb = load_rgb_image(ws / str(rel_vault))
+                                mp_res = run_optional_geometry_advisory(
+                                    rgb,
+                                    asset_id=aid,
+                                    model_path=mp_path,
+                                    db=db,
+                                )
+                                mp_results.append(
+                                    {
+                                        "asset_id": mp_res.asset_id,
+                                        "detection_status": mp_res.pose_observation.detection_status,
+                                        "advisory_flags": list(mp_res.advisory_flags),
+                                        "lower_body_visibility": mp_res.lower_body_visibility,
+                                        "knee_angles_deg": dict(mp_res.knee_angles_deg),
+                                    }
+                                )
+                            evals = evaluate_anatomical_rules(
+                                db, profile, aid, mediapipe_advisory=mp_res
+                            )
+                            for ev in evals:
+                                all_evals.append(asdict(ev))
+                        rebuild_fts_index(db, profile)
+                        self._send_json(
+                            200,
+                            {
+                                "evaluated_assets": len(target_rows),
+                                "mediapipe_enabled": run_mp,
+                                "rule_evaluations": all_evals,
+                                "mediapipe_advisories": mp_results,
+                            },
+                        )
+                        return
+
+                    if path == "/api/queue":
+                        profile = _ensure_profile(db)
+                        audit_seed = str(body.get("audit_seed", "audit_v1")).strip() or "audit_v1"
+                        panel_profile = str(
+                            body.get("panel_profile", "adaptive_1x1_starter")
+                        ).strip()
+                        self._send_json(
+                            200,
+                            _build_queue_payload(
+                                db,
+                                profile,
+                                audit_seed=audit_seed,
+                                panel_profile=panel_profile,
+                            ),
+                        )
+                        return
+
+                    if path == "/api/adjudicate":
+                        profile = _ensure_profile(db)
+                        notes_raw = body.get("notes")
+                        rec = record_human_adjudication(
+                            db,
+                            asset_id=str(body.get("asset_id", "")),
+                            concept_id=str(body.get("concept_id", "")),
+                            relevance_state=str(body.get("relevance_state", "")),
+                            queue_origin=str(body.get("queue_origin", "MANUAL_REVIEW")),
+                            reviewer_id=str(body.get("reviewer_id", "owner_local")),
+                            blind_mode=bool(body.get("blind_mode", True)),
+                            notes=str(notes_raw) if notes_raw is not None else None,
+                            profile=profile,
+                        )
+                        rebuild_fts_index(db, profile)
+                        self._send_json(200, asdict(rec))
+                        return
+
+                    if path == "/api/split":
+                        profile = _ensure_profile(db)
+                        split_mode = str(body.get("split_mode", "eval_only")).strip()
+                        seed = str(body.get("seed", "split_v1")).strip() or "split_v1"
+                        eligible_only = bool(body.get("eligible_only", True))
+                        assign = compute_source_aware_split(
+                            db,
+                            split_mode=split_mode,  # type: ignore[arg-type]
+                            seed=seed,
+                            eligible_only=eligible_only,
+                        )
+                        rebuild_fts_index(db, profile)
+                        split_counts = {
+                            name: sum(1 for v in assign.split_by_sample_id.values() if v == name)
+                            for name in ("train", "val", "test")
+                        }
+                        self._send_json(
+                            200,
+                            {
+                                "split_version": assign.split_version,
+                                "split_digest": assign.split_digest,
+                                "split_mode": split_mode,
+                                "split_counts": split_counts,
+                                "component_count": len(set(assign.component_by_sample_id.values())),
+                                "leakage_verified": True,
+                                "split_by_sample_id": dict(assign.split_by_sample_id),
+                                "component_by_sample_id": dict(assign.component_by_sample_id),
+                                "dup_cluster_by_sample_id": dict(assign.dup_cluster_by_sample_id),
+                            },
+                        )
+                        return
+
+                    if path == "/api/curation":
+                        profile = _ensure_profile(db)
+                        mnrl_batch_size = int(body.get("mnrl_batch_size", 4))
+                        split_mode = str(body.get("split_mode", "three_split")).strip()
+                        seed = str(body.get("seed", "split_v1")).strip() or "split_v1"
+                        panel_profile = str(
+                            body.get("panel_profile", "adaptive_1x1_starter")
+                        ).strip()
+                        require_training_rights = bool(body.get("require_training_rights", False))
+                        cfg = consensus_config_for_preset(panel_profile)
+                        assign = compute_source_aware_split(
+                            db,
+                            split_mode=split_mode,  # type: ignore[arg-type]
+                            seed=seed,
+                            eligible_only=True,
+                        )
+                        plan = generate_mnrl_candidates(
+                            db,
+                            profile,
+                            assign,
+                            mnrl_batch_size=mnrl_batch_size,
+                            consensus_config=cfg,
+                            require_training_rights=require_training_rights,
+                        )
+                        self._send_json(
+                            200,
+                            {
+                                "split_version": assign.split_version,
+                                "split_digest": assign.split_digest,
+                                "mnrl_batch_size": mnrl_batch_size,
+                                "triplet_count": len(plan.triplets),
+                                "positive_count": plan.positive_count,
+                                "easy_negative_count": plan.easy_negative_count,
+                                "hard_negative_count": plan.hard_negative_count,
+                                "packed_batch_counts": {
+                                    str(bs): len(batches)
+                                    for bs, batches in sorted(plan.packed_batches.items())
+                                },
+                                "triplets": [asdict(t) for t in plan.triplets],
+                                "packed_batches": {
+                                    str(bs): [[asdict(t) for t in batch] for batch in batches]
+                                    for bs, batches in sorted(plan.packed_batches.items())
+                                },
+                            },
+                        )
+                        return
+
+                    if path == "/api/stats":
+                        profile = _ensure_profile(db)
+                        panel_profile = str(
+                            body.get("panel_profile", "adaptive_1x1_starter")
+                        ).strip()
+                        audit_seed = str(body.get("audit_seed", "stats_audit_v1")).strip() or "stats_audit_v1"
+                        cfg = consensus_config_for_preset(panel_profile)
+                        assign = _load_latest_split_assignment(db)
+                        st = compute_workbench_stats(
+                            db,
+                            profile,
+                            split_assignment=assign,
+                            consensus_config=cfg,
+                            audit_seed=audit_seed,
+                        )
+                        self._send_json(200, stats_to_dict(st))
+                        return
+
                     if path == "/api/export-preview":
                         profile = _ensure_profile(db)
                         bundle_id = str(body.get("bundle_id", "ft1-silver-preview-v1"))
                         split_mode = str(body.get("split_mode", "eval_only"))
                         synthetic_only = bool(body.get("synthetic_only", False))
+                        split_seed = str(body.get("split_seed", "split_v1"))
+                        mnrl_batch_size = int(body.get("mnrl_batch_size", 4))
+                        audit_seed = str(body.get("audit_seed", "audit_v1"))
+                        panel_profile = str(
+                            body.get("panel_profile", "adaptive_1x1_starter")
+                        ).strip()
+                        cfg = consensus_config_for_preset(panel_profile)
                         preview = export_silver_bundle(
                             db,
                             ws,
@@ -1192,12 +1854,21 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                             bundle_id=bundle_id,
                             split_mode=split_mode,  # type: ignore[arg-type]
                             synthetic_only=synthetic_only,
+                            split_seed=split_seed,
+                            mnrl_batch_size=mnrl_batch_size,
+                            consensus_config=cfg,
+                            audit_seed=audit_seed,
                         )
                         self._send_json(
                             200,
                             {
                                 "bundle_id": preview.bundle_id,
                                 "bundle_path": preview.bundle_path,
+                                "bundle_dir": preview.bundle_dir,
+                                "manifest_path": preview.manifest_path,
+                                "sidecars": dict(preview.sidecars),
+                                "triplet_count": preview.triplet_count,
+                                "mnrl_batch_sizes": list(preview.mnrl_batch_sizes),
                                 "validation_valid": preview.validation_valid,
                                 "human_gold_accepted": preview.human_gold_accepted,
                                 "dataset_digest": preview.dataset_digest,
@@ -1213,7 +1884,7 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
         except FileNotFoundError as exc:
             self._send_json(404, {"error": str(exc)})
             return
-        except (ValueError, NotADirectoryError) as exc:
+        except (SplitLeakageError, ValueError, NotADirectoryError) as exc:
             self._send_json(400, {"error": str(exc)})
             return
 

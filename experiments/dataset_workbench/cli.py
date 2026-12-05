@@ -1,4 +1,4 @@
-"""Headless CLI parity entrypoint for the local-first Dataset Workbench."""
+"""Headless CLI parity entrypoint for the local-first Dataset Workbench (Phases 0-3)."""
 from __future__ import annotations
 
 import argparse
@@ -11,15 +11,29 @@ import sys
 from typing import Any, Sequence
 
 from dataset_workbench.blind_prompt import render_blind_prompt
+from dataset_workbench.consensus import (
+    compute_panel_consensus,
+    consensus_config_for_preset,
+    report_to_dict,
+)
 from dataset_workbench.contact_sheet import build_contact_sheet
+from dataset_workbench.curation import generate_mnrl_candidates
+from dataset_workbench.dedup import cluster_duplicates
 from dataset_workbench.export_eg2 import (
     export_silver_bundle,
     load_workspace_profile,
     serialize_domain_profile,
 )
+from dataset_workbench.gallery import rebuild_fts_index, search_gallery
+from dataset_workbench.media_io import load_rgb_image
+from dataset_workbench.mediapipe_adapter import run_optional_geometry_advisory
 from dataset_workbench.profiles import load_domain_profile
+from dataset_workbench.queue import build_followup_and_audit_queue
 from dataset_workbench.review_ingest import import_review_response
+from dataset_workbench.rules_engine import evaluate_anatomical_rules
 from dataset_workbench.schema import open_workspace_db
+from dataset_workbench.splitting import compute_source_aware_split
+from dataset_workbench.stats import compute_workbench_stats, stats_to_dict
 from dataset_workbench.vault import ingest_folder, update_asset_rights
 
 
@@ -36,8 +50,22 @@ def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _json_safe_cli(value: Any) -> Any:
+    if hasattr(value, "items") and not isinstance(value, dict):
+        return {str(k): _json_safe_cli(v) for k, v in value.items()}
+    if isinstance(value, dict):
+        return {str(k): _json_safe_cli(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe_cli(v) for v in value]
+    if hasattr(value, "__dataclass_fields__"):
+        return _json_safe_cli(asdict(value))
+    return value
+
+
 def _emit_json(payload: Any) -> None:
-    sys.stdout.write(json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+    sys.stdout.write(
+        json.dumps(_json_safe_cli(payload), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    )
     sys.stdout.flush()
 
 
@@ -89,6 +117,11 @@ def _cmd_import(args: argparse.Namespace) -> int:
             folder,
             default_source_domain=args.source_domain,
         )
+        try:
+            profile = load_workspace_profile(db)
+            rebuild_fts_index(db, profile)
+        except ValueError:
+            pass
     _emit_json(
         {
             "ingested_count": report.ingested_count,
@@ -135,6 +168,81 @@ def _cmd_set_rights(args: argparse.Namespace) -> int:
             "updated_count": len(target_ids),
             "asset_ids": target_ids,
             "rights": records[0],
+        }
+    )
+    return 0
+
+
+def _cmd_dedup(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace)
+    with closing(open_workspace_db(ws)) as db:
+        summary = cluster_duplicates(
+            db,
+            phash_threshold=args.phash_threshold,
+            dhash_threshold=args.dhash_threshold,
+            workspace_dir=ws,
+        )
+        try:
+            profile = load_workspace_profile(db)
+            rebuild_fts_index(db, profile)
+        except ValueError:
+            pass
+    _emit_json(
+        {
+            "total_assets": summary.total_assets,
+            "unique_clusters": summary.unique_clusters,
+            "duplicate_clusters": summary.duplicate_clusters,
+            "redundant_assets": summary.redundant_assets,
+            "exact_byte_edges": summary.exact_byte_edges,
+            "canonical_pixel_edges": summary.canonical_pixel_edges,
+            "perceptual_edges": summary.perceptual_edges,
+            "cluster_id_by_asset_id": dict(summary.cluster_id_by_asset_id),
+        }
+    )
+    return 0
+
+
+def _cmd_gallery(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace)
+    with closing(open_workspace_db(ws)) as db:
+        profile = load_workspace_profile(db)
+        if args.rebuild_fts:
+            rebuild_fts_index(db, profile)
+        page = search_gallery(
+            db,
+            profile,
+            query=args.query,
+            consensus_status=args.consensus_status,
+            dup_cluster_id=args.dup_cluster,
+            split=args.split,
+            limit=args.limit,
+            offset=args.offset,
+        )
+    _emit_json(
+        {
+            "query": page.query,
+            "normalized_query": page.normalized_query,
+            "total_count": page.total_count,
+            "limit": page.limit,
+            "offset": page.offset,
+            "ambiguous_term_warnings": list(page.ambiguous_term_warnings),
+            "items": [
+                {
+                    "asset_id": it.asset_id,
+                    "original_filename": it.original_filename,
+                    "thumb_relpath": it.thumb_relpath,
+                    "width": it.width,
+                    "height": it.height,
+                    "source_domain": it.source_domain,
+                    "dup_cluster_id": it.dup_cluster_id,
+                    "split_name": it.split_name,
+                    "consensus_status": it.consensus_status,
+                    "tagged_concepts": list(it.tagged_concepts),
+                    "bm25_score": it.bm25_score,
+                    "rights": dict(it.rights),
+                }
+                for it in page.items
+            ],
         }
     )
     return 0
@@ -212,6 +320,7 @@ def _cmd_ingest_review(args: argparse.Namespace) -> int:
             observed_model_id=args.model_id,
             allow_partial_recovery=args.allow_partial,
         )
+        rebuild_fts_index(db, profile)
     _emit_json(
         {
             "session_id": res.session_id,
@@ -229,6 +338,189 @@ def _cmd_ingest_review(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_consensus(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace)
+    cfg = consensus_config_for_preset(args.panel_profile)
+    with closing(open_workspace_db(ws)) as db:
+        profile = load_workspace_profile(db)
+        rep = compute_panel_consensus(db, profile, config=cfg)
+        payload = report_to_dict(rep)
+    _emit_json(payload)
+    return 0
+
+
+def _cmd_rules(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace)
+    model_path = Path(args.mediapipe_model) if args.mediapipe_model else None
+    with closing(open_workspace_db(ws)) as db:
+        profile = load_workspace_profile(db)
+        if args.asset_id:
+            target_rows = db.execute(
+                "SELECT asset_id, original_relpath_vault FROM assets WHERE asset_id = ?",
+                (args.asset_id,),
+            ).fetchall()
+            if not target_rows:
+                raise ValueError(f"UNKNOWN_ASSET_ID:{args.asset_id}")
+        else:
+            target_rows = db.execute(
+                "SELECT asset_id, original_relpath_vault FROM assets ORDER BY asset_id ASC"
+            ).fetchall()
+
+        all_evals: list[dict[str, Any]] = []
+        mp_results: list[dict[str, Any]] = []
+        for aid_raw, rel_vault in target_rows:
+            aid = str(aid_raw)
+            mp_res = None
+            if args.mediapipe:
+                rgb = load_rgb_image(ws / str(rel_vault))
+                mp_res = run_optional_geometry_advisory(
+                    rgb,
+                    asset_id=aid,
+                    model_path=model_path,
+                    db=db,
+                )
+                mp_results.append(
+                    {
+                        "asset_id": mp_res.asset_id,
+                        "detection_status": mp_res.pose_observation.detection_status,
+                        "advisory_flags": list(mp_res.advisory_flags),
+                        "lower_body_visibility": mp_res.lower_body_visibility,
+                        "knee_angles_deg": dict(mp_res.knee_angles_deg),
+                    }
+                )
+            evals = evaluate_anatomical_rules(db, profile, aid, mediapipe_advisory=mp_res)
+            for ev in evals:
+                all_evals.append(asdict(ev))
+        rebuild_fts_index(db, profile)
+
+    _emit_json(
+        {
+            "evaluated_assets": len(target_rows),
+            "mediapipe_enabled": bool(args.mediapipe),
+            "rule_evaluations": all_evals,
+            "mediapipe_advisories": mp_results,
+        }
+    )
+    return 0
+
+
+def _cmd_queue(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace)
+    cfg = consensus_config_for_preset(args.panel_profile)
+    with closing(open_workspace_db(ws)) as db:
+        profile = load_workspace_profile(db)
+        q_rep = build_followup_and_audit_queue(
+            db,
+            profile,
+            audit_seed=args.audit_seed,
+            config=cfg,
+        )
+    _emit_json(
+        {
+            "items": [asdict(it) for it in q_rep.items],
+            "audit_sample_ids": list(q_rep.audit_sample_ids),
+            "audit_sample_keys": [list(k) for k in q_rep.audit_sample_keys],
+            "unanimous_error_rate": q_rep.unanimous_error_rate,
+            "wilson_ci_95": list(q_rep.wilson_ci_95) if q_rep.wilson_ci_95 is not None else None,
+            "recalibration_required": q_rep.recalibration_required,
+            "recalibration_concepts": list(q_rep.recalibration_concepts),
+            "concept_audit_metrics": dict(q_rep.concept_audit_metrics),
+            "audit_summary": dict(q_rep.audit_summary),
+        }
+    )
+    return 0
+
+
+def _cmd_split(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace)
+    with closing(open_workspace_db(ws)) as db:
+        assign = compute_source_aware_split(
+            db,
+            split_mode=args.split_mode,
+            seed=args.seed,
+            eligible_only=not args.all_assets,
+        )
+        try:
+            profile = load_workspace_profile(db)
+            rebuild_fts_index(db, profile)
+        except ValueError:
+            pass
+    split_counts = {
+        name: sum(1 for v in assign.split_by_sample_id.values() if v == name)
+        for name in ("train", "val", "test")
+    }
+    _emit_json(
+        {
+            "split_version": assign.split_version,
+            "split_digest": assign.split_digest,
+            "split_mode": args.split_mode,
+            "split_counts": split_counts,
+            "component_count": len(set(assign.component_by_sample_id.values())),
+            "leakage_verified": True,
+            "split_by_sample_id": dict(assign.split_by_sample_id),
+            "component_by_sample_id": dict(assign.component_by_sample_id),
+            "dup_cluster_by_sample_id": dict(assign.dup_cluster_by_sample_id),
+        }
+    )
+    return 0
+
+
+def _cmd_mine_triplets(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace)
+    cfg = consensus_config_for_preset(args.panel_profile)
+    with closing(open_workspace_db(ws)) as db:
+        profile = load_workspace_profile(db)
+        assign = compute_source_aware_split(
+            db,
+            split_mode=args.split_mode,
+            seed=args.seed,
+            eligible_only=True,
+        )
+        plan = generate_mnrl_candidates(
+            db,
+            profile,
+            assign,
+            mnrl_batch_size=args.batch_size,
+            consensus_config=cfg,
+            require_training_rights=args.require_training_rights,
+        )
+    _emit_json(
+        {
+            "split_version": assign.split_version,
+            "split_digest": assign.split_digest,
+            "mnrl_batch_size": args.batch_size,
+            "triplet_count": len(plan.triplets),
+            "positive_count": plan.positive_count,
+            "easy_negative_count": plan.easy_negative_count,
+            "hard_negative_count": plan.hard_negative_count,
+            "packed_batch_counts": {
+                str(bs): len(batches) for bs, batches in sorted(plan.packed_batches.items())
+            },
+            "triplets": [asdict(t) for t in plan.triplets],
+            "packed_batches": {
+                str(bs): [[asdict(t) for t in batch] for batch in batches]
+                for bs, batches in sorted(plan.packed_batches.items())
+            },
+        }
+    )
+    return 0
+
+
+def _cmd_stats(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace)
+    cfg = consensus_config_for_preset(args.panel_profile)
+    with closing(open_workspace_db(ws)) as db:
+        profile = load_workspace_profile(db)
+        st = compute_workbench_stats(
+            db,
+            profile,
+            consensus_config=cfg,
+            audit_seed=args.audit_seed,
+        )
+    _emit_json(stats_to_dict(st))
+    return 0
+
+
 def _cmd_export_eg2(args: argparse.Namespace) -> int:
     ws = Path(args.workspace)
     with closing(open_workspace_db(ws)) as db:
@@ -240,11 +532,18 @@ def _cmd_export_eg2(args: argparse.Namespace) -> int:
             bundle_id=args.bundle_id,
             split_mode=args.split_mode,
             synthetic_only=args.synthetic_only,
+            split_seed=args.seed,
+            mnrl_batch_size=args.batch_size,
         )
     _emit_json(
         {
             "bundle_id": preview.bundle_id,
             "bundle_path": preview.bundle_path,
+            "bundle_dir": preview.bundle_dir,
+            "manifest_path": preview.manifest_path,
+            "sidecars": dict(preview.sidecars),
+            "triplet_count": preview.triplet_count,
+            "mnrl_batch_sizes": list(preview.mnrl_batch_sizes),
             "validation_valid": preview.validation_valid,
             "human_gold_accepted": preview.human_gold_accepted,
             "dataset_digest": preview.dataset_digest,
@@ -313,6 +612,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_rights.add_argument("--pii-redacted", type=_parse_bool, default=True)
     p_rights.set_defaults(func=_cmd_set_rights)
 
+    p_dedup = sub.add_parser("dedup", help="Run 4-tier exact and perceptual duplicate clustering")
+    p_dedup.add_argument("--workspace", required=True)
+    p_dedup.add_argument("--phash-threshold", type=int, default=8)
+    p_dedup.add_argument("--dhash-threshold", type=int, default=10)
+    p_dedup.set_defaults(func=_cmd_dedup)
+
+    p_gallery = sub.add_parser("gallery", help="Query FTS5 multilingual vault gallery")
+    p_gallery.add_argument("--workspace", required=True)
+    p_gallery.add_argument("--query", default="")
+    p_gallery.add_argument("--consensus-status", default=None)
+    p_gallery.add_argument("--split", default=None)
+    p_gallery.add_argument("--dup-cluster", default=None)
+    p_gallery.add_argument("--limit", type=int, default=50)
+    p_gallery.add_argument("--offset", type=int, default=0)
+    p_gallery.add_argument("--rebuild-fts", action="store_true")
+    p_gallery.set_defaults(func=_cmd_gallery)
+
     p_sheet = sub.add_parser("sheet", help="Build a numbered 4/6/9/12 blind contact sheet")
     p_sheet.add_argument("--workspace", required=True, help="Workspace directory path")
     p_sheet.add_argument("--grid", type=int, choices=(4, 6, 9, 12), default=6)
@@ -336,7 +652,63 @@ def build_parser() -> argparse.ArgumentParser:
     p_ingest.add_argument("--allow-partial", action="store_true")
     p_ingest.set_defaults(func=_cmd_ingest_review)
 
-    p_export = sub.add_parser("export-eg2", help="Export EG2-compatible FT1-SILVER DatasetBundle")
+    p_consensus = sub.add_parser("consensus", help="Compute model-family-aware silver panel consensus")
+    p_consensus.add_argument("--workspace", required=True)
+    p_consensus.add_argument(
+        "--panel-profile",
+        choices=("adaptive_1x1_starter", "silver_3x2", "silver_5x2"),
+        default="adaptive_1x1_starter",
+    )
+    p_consensus.set_defaults(func=_cmd_consensus)
+
+    p_rules = sub.add_parser("rules", help="Evaluate anatomical rules and optional MediaPipe advisory")
+    p_rules.add_argument("--workspace", required=True)
+    p_rules.add_argument("--asset-id", default=None)
+    p_rules.add_argument("--mediapipe", action="store_true")
+    p_rules.add_argument("--mediapipe-model", default=None)
+    p_rules.set_defaults(func=_cmd_rules)
+
+    p_queue = sub.add_parser("queue", help="Build 5-tier follow-up queue and seeded random audit")
+    p_queue.add_argument("--workspace", required=True)
+    p_queue.add_argument("--audit-seed", required=True)
+    p_queue.add_argument(
+        "--panel-profile",
+        choices=("adaptive_1x1_starter", "silver_3x2", "silver_5x2"),
+        default="adaptive_1x1_starter",
+    )
+    p_queue.set_defaults(func=_cmd_queue)
+
+    p_split = sub.add_parser("split", help="Compute 7-axis source-aware dataset split")
+    p_split.add_argument("--workspace", required=True)
+    p_split.add_argument("--split-mode", choices=("eval_only", "three_split"), required=True)
+    p_split.add_argument("--seed", required=True)
+    p_split.add_argument("--all-assets", action="store_true")
+    p_split.set_defaults(func=_cmd_split)
+
+    p_mine = sub.add_parser("mine-triplets", help="Mine MNRL-safe train triplets and packed batches")
+    p_mine.add_argument("--workspace", required=True)
+    p_mine.add_argument("--batch-size", type=int, default=4)
+    p_mine.add_argument("--split-mode", choices=("eval_only", "three_split"), default="three_split")
+    p_mine.add_argument("--seed", default="split_v1")
+    p_mine.add_argument(
+        "--panel-profile",
+        choices=("adaptive_1x1_starter", "silver_3x2", "silver_5x2"),
+        default="adaptive_1x1_starter",
+    )
+    p_mine.add_argument("--require-training-rights", action="store_true")
+    p_mine.set_defaults(func=_cmd_mine_triplets)
+
+    p_stats = sub.add_parser("stats", help="Compute coverage, agreement, audit CI, and power stats")
+    p_stats.add_argument("--workspace", required=True)
+    p_stats.add_argument(
+        "--panel-profile",
+        choices=("adaptive_1x1_starter", "silver_3x2", "silver_5x2"),
+        default="adaptive_1x1_starter",
+    )
+    p_stats.add_argument("--audit-seed", default="stats_audit_v1")
+    p_stats.set_defaults(func=_cmd_stats)
+
+    p_export = sub.add_parser("export-eg2", help="Export EG2-compatible FT1-SILVER DatasetBundle + 6 sidecars")
     p_export.add_argument("--workspace", required=True, help="Workspace directory path")
     p_export.add_argument("--bundle-id", required=True)
     p_export.add_argument(
@@ -345,6 +717,8 @@ def build_parser() -> argparse.ArgumentParser:
         default="eval_only",
     )
     p_export.add_argument("--synthetic-only", action="store_true")
+    p_export.add_argument("--seed", default="split_v1")
+    p_export.add_argument("--batch-size", type=int, default=4)
     p_export.set_defaults(func=_cmd_export_eg2)
 
     p_serve = sub.add_parser("serve", help="Run loopback HTTP visual workbench server")

@@ -1,10 +1,11 @@
-"""EG2-compatible DatasetBundle exporter & validation preview (FT1-SILVER firewall)."""
+"""EG2-compatible DatasetBundle exporter, 6 typed silver sidecars & manifest (FT1-SILVER firewall)."""
 from __future__ import annotations
 
-from collections import Counter, defaultdict
-from dataclasses import asdict, dataclass
+from collections import defaultdict
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from fractions import Fraction
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -22,27 +23,25 @@ from eg2_research.contracts import (
     QuerySpec,
     RightsRecord,
     SampleRecord,
-    SplitLeakageError,
     TripletRecord,
     validate_dataset_bundle,
-    validate_group_disjoint_splits,
 )
 from gate0.identity import opaque_id
-from gate0.split import relation_components
 from gate1.canonical_json import sha256_digest
 
+from dataset_workbench.consensus import (
+    ConsensusConfig,
+    ConsensusReport,
+    compute_panel_consensus,
+    report_to_dict,
+)
+from dataset_workbench.curation import CuratedTripletPlan, generate_mnrl_candidates
 from dataset_workbench.profiles import DomainProfile, load_domain_profile
+from dataset_workbench.splitting import SplitAssignment, compute_source_aware_split
+from dataset_workbench.stats import compute_workbench_stats, stats_to_dict
 
 _SAFE_BUNDLE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$", re.ASCII)
 
-_VOTE_TO_RELEVANCE: dict[str, tuple[str, int | None]] = {
-    "present_strict": ("STRICT", 3),
-    "present_broad_only": ("BROAD_ONLY", 1),
-    "absent": ("IRRELEVANT", 0),
-    "uncertain": ("UNKNOWN", None),
-    "not_visible_occluded": ("UNKNOWN", None),
-    "not_observed": ("UNJUDGED", None),
-}
 _RELEVANCE_TO_GRADE: dict[str, int | None] = {
     "STRICT": 3,
     "BROAD_ONLY": 1,
@@ -51,10 +50,19 @@ _RELEVANCE_TO_GRADE: dict[str, int | None] = {
     "UNJUDGED": None,
 }
 
+SILVER_SIDECAR_NAMES: tuple[str, ...] = (
+    "silver_rights_ledger.json",
+    "silver_dedup_clusters.json",
+    "silver_contact_sheets.json",
+    "silver_ai_sessions.jsonl",
+    "silver_consensus_and_metrics.json",
+    "silver_mediapipe_advisories.jsonl",
+)
+
 
 @dataclass(frozen=True)
 class ExportPreview:
-    """Validation receipt and digests for an exported FT1-SILVER DatasetBundle."""
+    """Validation receipt, digests, and sidecar paths for an exported FT1-SILVER DatasetBundle."""
 
     bundle_id: str
     bundle_path: str
@@ -64,6 +72,11 @@ class ExportPreview:
     split_digest: str
     split_counts: Mapping[str, int]
     errors: tuple[str, ...]
+    bundle_dir: str = ""
+    manifest_path: str = ""
+    sidecars: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    triplet_count: int = 0
+    mnrl_batch_sizes: tuple[int, ...] = ()
 
 
 def _utc_now_iso() -> str:
@@ -82,6 +95,21 @@ def _json_safe(value: Any) -> Any:
     if hasattr(value, "__dataclass_fields__"):
         return _json_safe(asdict(value))
     return value
+
+
+def _atomic_write_text(dest: Path, text: str) -> tuple[str, int]:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    raw = text.encode("utf-8")
+    fd, tmp_name = tempfile.mkstemp(prefix=".wb_exp_", dir=str(dest.parent))
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        tmp_path.write_bytes(raw)
+        os.replace(tmp_path, dest)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+    return hashlib.sha256(raw).hexdigest(), len(raw)
 
 
 def serialize_domain_profile(profile: DomainProfile) -> str:
@@ -166,159 +194,331 @@ def load_workspace_profile(db: sqlite3.Connection) -> DomainProfile:
     )
 
 
-def _modal_vote(votes: list[str]) -> str:
-    counts = Counter(votes)
-    if not counts:
-        return "not_observed"
-    ranked = counts.most_common()
-    if len(ranked) > 1 and ranked[0][1] == ranked[1][1]:
-        return "uncertain"
-    return ranked[0][0]
-
-
-def _compute_three_split(
-    samples: list[SampleRecord],
-    dup_clusters: Mapping[str, str | None],
-) -> dict[str, str]:
-    sample_ids = [s.sample_id for s in samples]
-    by_axis: list[dict[str, list[str]]] = [defaultdict(list) for _ in range(7)]
-    seen = set(sample_ids)
-    by_source: dict[str, list[str]] = by_axis[0]
-
-    for s in samples:
-        by_axis[0][s.source_id].append(s.sample_id)
-        by_axis[1][s.source_revision_sha256].append(s.sample_id)
-        by_axis[2][s.group_id].append(s.sample_id)
-        by_axis[3][s.performer_group_id].append(s.sample_id)
-        by_axis[4][s.session_id].append(s.sample_id)
-        if s.derived_from_asset_id is not None:
-            by_axis[5][s.derived_from_asset_id].append(s.sample_id)
-        d_cid = dup_clusters.get(s.sample_id)
-        if d_cid:
-            by_axis[6][d_cid].append(s.sample_id)
-
-    edges: list[tuple[str, str]] = []
-    for bucket in by_axis:
-        for members in bucket.values():
-            if len(members) > 1:
-                head = members[0]
-                for other in members[1:]:
-                    edges.append((head, other))
-    for s in samples:
-        if s.derived_from_asset_id is not None:
-            if s.derived_from_asset_id in seen:
-                edges.append((s.sample_id, s.derived_from_asset_id))
-            for src_match in by_source.get(s.derived_from_asset_id, ()):
-                edges.append((s.sample_id, src_match))
-
-    components = sorted(
-        relation_components(sample_ids, edges),
-        key=lambda comp: (-len(comp), comp[0]),
-    )
-    split_map: dict[str, str] = {}
-    if len(components) < 3:
-        cycle = ("train", "val", "test")
-        for idx, comp in enumerate(components):
-            target = cycle[idx % len(cycle)]
-            for sid in comp:
-                split_map[sid] = target
-        return split_map
-
-    # Reserve at least 1 component each for test, val, train, then fill ~60/20/20 by sample count.
-    counts = {"train": 0, "val": 0, "test": 0}
-    ordered_targets = ("test", "val", "train")
-    for idx, comp in enumerate(components):
-        if idx < 3:
-            target = ordered_targets[idx]
-        else:
-            # Assign remaining components to keep ratios near 0.60 train / 0.20 val / 0.20 test.
-            total_assigned = max(1, sum(counts.values()))
-            deficits = {
-                "train": 0.60 - counts["train"] / total_assigned,
-                "val": 0.20 - counts["val"] / total_assigned,
-                "test": 0.20 - counts["test"] / total_assigned,
-            }
-            target = max(deficits.items(), key=lambda item: (item[1], item[0]))[0]
-        counts[target] += len(comp)
-        for sid in comp:
-            split_map[sid] = target
-    return split_map
-
-
-def _validate_bundle_with_required_splits(
-    bundle: DatasetBundle,
+def _build_sidecars(
+    db: sqlite3.Connection,
+    profile: DomainProfile,
     *,
-    required_splits: frozenset[str],
-) -> tuple[bool, str, str, dict[str, int], tuple[str, ...]]:
-    if required_splits == SPLIT_NAMES:
-        report = validate_dataset_bundle(bundle, require_training_rights=False)
-        return (
-            report.valid,
-            report.dataset_digest,
-            report.split_digest,
-            dict(report.split_counts),
-            report.errors,
-        )
+    bundle_id: str,
+    exported_samples: list[SampleRecord],
+    split_assignment: SplitAssignment,
+    consensus_report: ConsensusReport,
+    triplet_plan: CuratedTripletPlan,
+    stats_dict: Mapping[str, Any],
+    created_at: str,
+) -> dict[str, str]:
+    sample_id_set = {s.sample_id for s in exported_samples}
+    split_by_sid = split_assignment.split_by_sample_id
 
-    errors: list[str] = []
-    if bundle.human_gold_accepted:
-        errors.append("SILVER_HUMAN_GOLD_FORBIDDEN")
-
-    samples_by_id = {s.sample_id: s for s in bundle.samples}
-    try:
-        validated_splits = validate_group_disjoint_splits(
-            bundle.samples,
-            bundle.split_by_sample_id,
-            required_splits=required_splits,
-        )
-    except (SplitLeakageError, ValueError) as exc:
-        errors.append(str(exc))
-        validated_splits = {
-            s.sample_id: bundle.split_by_sample_id.get(s.sample_id, "")
-            for s in bundle.samples
-        }
-
-    queries_by_id = {q.query_id: q for q in bundle.queries}
-    seen_pairs: set[tuple[str, str]] = set()
-    for j in bundle.judgments:
-        pair = (j.query_id, j.sample_id)
-        if pair in seen_pairs:
-            errors.append(f"DUPLICATE_JUDGMENT_PAIR:{j.query_id}:{j.sample_id}")
-        seen_pairs.add(pair)
-        if j.query_id not in queries_by_id:
-            errors.append(f"JUDGMENT_UNKNOWN_QUERY:{j.query_id}")
-        if j.sample_id not in samples_by_id:
-            errors.append(f"JUDGMENT_UNKNOWN_SAMPLE:{j.sample_id}")
-        if bundle.synthetic_only and not j.synthetic_only:
-            errors.append(f"NON_SYNTHETIC_JUDGMENT_IN_SYNTHETIC_BUNDLE:{j.query_id}:{j.sample_id}")
-
-    split_counts = {
-        name: sum(1 for s in bundle.samples if validated_splits.get(s.sample_id) == name)
-        for name in sorted(SPLIT_NAMES)
-    }
-    dataset_digest = sha256_digest(
-        {
-            "bundle_id": bundle.bundle_id,
-            "samples": _json_safe(bundle.samples),
-            "concepts": _json_safe(bundle.concepts),
-            "queries": _json_safe(bundle.queries),
-            "judgments": _json_safe(bundle.judgments),
-            "triplets": _json_safe(bundle.triplets),
-            "split_by_sample_id": {
-                str(k): str(v) for k, v in sorted(bundle.split_by_sample_id.items())
-            },
-            "synthetic_only": bundle.synthetic_only,
-            "human_gold_accepted": bundle.human_gold_accepted,
-        }
-    )
-    split_digest = sha256_digest(
-        {
-            "split_by_sample_id": {
-                str(k): str(v) for k, v in sorted(bundle.split_by_sample_id.items())
+    # 1. silver_rights_ledger.json
+    rights_rows = db.execute(
+        """
+        SELECT a.asset_id, a.source_id, a.source_domain,
+               r.catalogue_eligible, r.eval_eligible,
+               r.third_party_ai_processing_eligible, r.training_eligible,
+               r.minors_excluded, r.pii_redacted, r.derived_artifact_cleared,
+               r.license_or_grant_ref, r.retention_deletion_ref, r.updated_at
+        FROM assets a
+        JOIN asset_rights r ON a.asset_id = r.asset_id
+        ORDER BY a.asset_id ASC
+        """
+    ).fetchall()
+    rights_records = []
+    for row in rights_rows:
+        aid = str(row[0])
+        if aid not in sample_id_set:
+            continue
+        rights_records.append(
+            {
+                "asset_id": aid,
+                "source_id": str(row[1]),
+                "source_domain": str(row[2]),
+                "split": split_by_sid.get(aid),
+                "catalogue_eligible": bool(row[3]),
+                "eval_eligible": bool(row[4]),
+                "third_party_ai_processing_eligible": bool(row[5]),
+                "training_eligible": bool(row[6]),
+                "minors_excluded": bool(row[7]),
+                "pii_redacted": bool(row[8]),
+                "derived_artifact_cleared": bool(row[9]),
+                "license_or_grant_ref": str(row[10]),
+                "retention_deletion_ref": str(row[11]) if row[11] else None,
+                "updated_at": str(row[12]),
             }
+        )
+    rights_ledger_doc = {
+        "schema_version": "silver_rights_ledger.v1",
+        "bundle_id": bundle_id,
+        "dataset_tier": "SILVER_EXPLORATORY",
+        "human_gold_accepted": False,
+        "generated_at": created_at,
+        "record_count": len(rights_records),
+        "records": rights_records,
+    }
+
+    # 2. silver_dedup_clusters.json
+    dedup_rows = db.execute(
+        """
+        SELECT asset_id, original_sha256, canonical_pixel_sha256,
+               phash_hex, dhash_hex, ahash_hex,
+               source_id, group_id, performer_group_id, session_id, dup_cluster_id
+        FROM assets
+        ORDER BY asset_id ASC
+        """
+    ).fetchall()
+    clusters_map: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in dedup_rows:
+        aid = str(row[0])
+        if aid not in sample_id_set:
+            continue
+        cid = str(row[10]) if row[10] else f"unclustered_{aid}"
+        clusters_map[cid].append(
+            {
+                "asset_id": aid,
+                "original_sha256": str(row[1]),
+                "canonical_pixel_sha256": str(row[2]) if row[2] else None,
+                "phash_hex": str(row[3]) if row[3] else None,
+                "dhash_hex": str(row[4]) if row[4] else None,
+                "ahash_hex": str(row[5]) if row[5] else None,
+                "source_id": str(row[6]),
+                "group_id": str(row[7]),
+                "performer_group_id": str(row[8]),
+                "session_id": str(row[9]),
+                "split": split_by_sid.get(aid),
+            }
+        )
+    cluster_entries = [
+        {
+            "dup_cluster_id": cid,
+            "member_count": len(members),
+            "is_duplicate_cluster": len(members) > 1,
+            "asset_ids": [m["asset_id"] for m in members],
+            "members": members,
         }
-    )
-    return len(errors) == 0, dataset_digest, split_digest, split_counts, tuple(errors)
+        for cid, members in sorted(clusters_map.items())
+    ]
+    dedup_doc = {
+        "schema_version": "silver_dedup_clusters.v1",
+        "bundle_id": bundle_id,
+        "generated_at": created_at,
+        "total_assets": len(sample_id_set),
+        "unique_clusters": len(cluster_entries),
+        "duplicate_clusters": sum(1 for c in cluster_entries if c["is_duplicate_cluster"]),
+        "redundant_assets": sum(c["member_count"] - 1 for c in cluster_entries if c["is_duplicate_cluster"]),
+        "clusters": cluster_entries,
+    }
+
+    # 3. silver_contact_sheets.json
+    sheet_rows = db.execute(
+        """
+        SELECT sheet_id, profile_id, profile_sha256, grid_size,
+               presentation_seed, session_variant_id, sheet_sha256, prompt_sha256, created_at
+        FROM contact_sheets
+        ORDER BY created_at ASC, sheet_id ASC
+        """
+    ).fetchall()
+    sheets_entries: list[dict[str, Any]] = []
+    for srow in sheet_rows:
+        sid = str(srow[0])
+        tiles = db.execute(
+            """
+            SELECT slot_id, tile_index, asset_id, low_source_resolution
+            FROM contact_sheet_tiles
+            WHERE sheet_id = ?
+            ORDER BY tile_index ASC
+            """,
+            (sid,),
+        ).fetchall()
+        exported_tiles = [
+            {
+                "slot_id": str(t[0]),
+                "tile_index": int(t[1]),
+                "asset_id": str(t[2]),
+                "low_source_resolution": bool(t[3]),
+            }
+            for t in tiles
+            if str(t[2]) in sample_id_set
+        ]
+        if exported_tiles:
+            sheets_entries.append(
+                {
+                    "sheet_id": sid,
+                    "profile_id": str(srow[1]),
+                    "profile_sha256": str(srow[2]),
+                    "grid_size": int(srow[3]),
+                    "presentation_seed": srow[4],
+                    "session_variant_id": srow[5],
+                    "sheet_sha256": str(srow[6]),
+                    "prompt_sha256": srow[7],
+                    "created_at": str(srow[8]),
+                    "tiles": exported_tiles,
+                }
+            )
+    sheets_doc = {
+        "schema_version": "silver_contact_sheets.v1",
+        "bundle_id": bundle_id,
+        "generated_at": created_at,
+        "sheet_count": len(sheets_entries),
+        "sheets": sheets_entries,
+    }
+
+    # 4. silver_ai_sessions.jsonl
+    sess_rows = db.execute(
+        """
+        SELECT session_id, sheet_id, provider_family, observed_model_id,
+               profile_sha256, prompt_sha256, sheet_sha256,
+               raw_response_sha256, execution_mode, import_status, is_ai_silver, created_at
+        FROM ai_review_sessions
+        ORDER BY created_at ASC, session_id ASC
+        """
+    ).fetchall()
+    ai_session_lines: list[str] = []
+    for sr in sess_rows:
+        sess_id = str(sr[0])
+        tile_obs_rows = db.execute(
+            """
+            SELECT observation_id, slot_id, asset_id, image_observed, camera_angle,
+                   visibility_flags_json, anatomical_observations_json, concepts_json,
+                   abstention_reason, brief_visual_evidence, status, created_at
+            FROM ai_tile_observations
+            WHERE session_id = ?
+            ORDER BY slot_id ASC
+            """,
+            (sess_id,),
+        ).fetchall()
+        obs_list = [
+            {
+                "observation_id": str(tr[0]),
+                "slot_id": str(tr[1]),
+                "asset_id": str(tr[2]),
+                "image_observed": bool(tr[3]),
+                "camera_angle": tr[4],
+                "visibility_flags": json.loads(str(tr[5] or "[]")),
+                "anatomical_observations": json.loads(str(tr[6] or "{}")),
+                "concepts": json.loads(str(tr[7] or "{}")),
+                "abstention_reason": str(tr[8]),
+                "brief_visual_evidence": str(tr[9] or ""),
+                "status": str(tr[10]),
+                "created_at": str(tr[11]),
+            }
+            for tr in tile_obs_rows
+            if str(tr[2]) in sample_id_set
+        ]
+        if not obs_list:
+            continue
+        rec = {
+            "schema_version": "silver_ai_session.v1",
+            "bundle_id": bundle_id,
+            "session_id": sess_id,
+            "sheet_id": str(sr[1]),
+            "provider_family": str(sr[2]),
+            "observed_model_id": str(sr[3]),
+            "profile_sha256": str(sr[4]),
+            "prompt_sha256": str(sr[5]),
+            "sheet_sha256": str(sr[6]),
+            "raw_response_sha256": str(sr[7]),
+            "execution_mode": str(sr[8]),
+            "import_status": str(sr[9]),
+            "is_ai_silver": bool(sr[10]),
+            "human_gold_accepted": False,
+            "created_at": str(sr[11]),
+            "tiles": obs_list,
+        }
+        ai_session_lines.append(json.dumps(rec, sort_keys=True, ensure_ascii=False))
+    ai_sessions_jsonl = ("\n".join(ai_session_lines) + "\n") if ai_session_lines else ""
+
+    # 5. silver_consensus_and_metrics.json
+    consensus_payload = report_to_dict(consensus_report)
+    consensus_doc = {
+        "schema_version": "silver_consensus_and_metrics.v1",
+        "bundle_id": bundle_id,
+        "dataset_tier": "SILVER_EXPLORATORY",
+        "human_gold_accepted": False,
+        "generated_at": created_at,
+        "profile_id": profile.profile_id,
+        "profile_sha256": profile.profile_sha256,
+        "consensus_report": consensus_payload,
+        "workbench_stats": stats_dict,
+        "mnrl_summary": {
+            "triplet_count": len(triplet_plan.triplets),
+            "positive_count": triplet_plan.positive_count,
+            "easy_negative_count": triplet_plan.easy_negative_count,
+            "hard_negative_count": triplet_plan.hard_negative_count,
+            "packed_batch_counts": {
+                str(bs): len(batches)
+                for bs, batches in sorted(triplet_plan.packed_batches.items())
+            },
+        },
+    }
+
+    # 6. silver_mediapipe_advisories.jsonl
+    mp_by_asset: dict[str, dict[str, Any]] = {}
+    for row in db.execute(
+        """
+        SELECT advisory_id, asset_id, detection_status, advisory_flags_json,
+               lower_body_visibility, knee_angles_json, pose_observation_json, created_at
+        FROM mediapipe_advisory
+        ORDER BY created_at ASC, rowid ASC
+        """
+    ).fetchall():
+        aid = str(row[1])
+        if aid not in sample_id_set:
+            continue
+        mp_by_asset[aid] = {
+            "schema_version": "silver_mediapipe_advisory.v1",
+            "bundle_id": bundle_id,
+            "advisory_id": str(row[0]),
+            "asset_id": aid,
+            "detection_status": str(row[2]),
+            "advisory_flags": json.loads(str(row[3] or "[]")),
+            "lower_body_visibility": row[4],
+            "knee_angles_deg": json.loads(str(row[5] or "{}")),
+            "pose_observation": json.loads(str(row[6] or "{}")),
+            "performer_identity_established": False,
+            "absence_claim_permitted": False,
+            "created_at": str(row[7]),
+        }
+
+    mp_lines: list[str] = []
+    for sample in exported_samples:
+        aid = sample.sample_id
+        rec = mp_by_asset.get(aid)
+        if rec is None:
+            rec = {
+                "schema_version": "silver_mediapipe_advisory.v1",
+                "bundle_id": bundle_id,
+                "advisory_id": None,
+                "asset_id": aid,
+                "detection_status": "NOT_OBSERVED",
+                "advisory_flags": [],
+                "lower_body_visibility": None,
+                "knee_angles_deg": {},
+                "pose_observation": {
+                    "full_frame_sample_id": aid,
+                    "frame_pts": 0,
+                    "timebase_num": 1,
+                    "timebase_den": 1,
+                    "pose_count": 0,
+                    "detection_status": "NOT_OBSERVED",
+                    "visibility_score": None,
+                    "performer_identity_established": False,
+                    "absence_claim_permitted": False,
+                    "roi_boxes": [],
+                },
+                "performer_identity_established": False,
+                "absence_claim_permitted": False,
+                "created_at": created_at,
+            }
+        mp_lines.append(json.dumps(rec, sort_keys=True, ensure_ascii=False))
+    mediapipe_jsonl = "\n".join(mp_lines) + "\n"
+
+    return {
+        "silver_rights_ledger.json": json.dumps(rights_ledger_doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+        "silver_dedup_clusters.json": json.dumps(dedup_doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+        "silver_contact_sheets.json": json.dumps(sheets_doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+        "silver_ai_sessions.jsonl": ai_sessions_jsonl,
+        "silver_consensus_and_metrics.json": json.dumps(consensus_doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+        "silver_mediapipe_advisories.jsonl": mediapipe_jsonl,
+    }
 
 
 def export_silver_bundle(
@@ -329,8 +529,14 @@ def export_silver_bundle(
     bundle_id: str,
     split_mode: Literal["eval_only", "three_split"] = "eval_only",
     synthetic_only: bool = False,
+    split_seed: str = "split_v1",
+    mnrl_batch_size: int = 4,
+    consensus_config: ConsensusConfig | None = None,
+    audit_seed: str | int = "audit_v1",
+    gold_exclusion_bundle: DatasetBundle | None = None,
+    require_training_rights: bool = False,
 ) -> ExportPreview:
-    """Export an FT1-SILVER DatasetBundle JSON & manifest with human_gold_accepted=False."""
+    """Export an FT1-SILVER DatasetBundle, 6 typed silver sidecars, and versioned manifest."""
     if not isinstance(bundle_id, str) or not _SAFE_BUNDLE_ID_RE.fullmatch(bundle_id):
         raise ValueError(f"INVALID_BUNDLE_ID:{bundle_id!r}")
     if split_mode not in ("eval_only", "three_split"):
@@ -357,7 +563,7 @@ def export_silver_bundle(
         raise ValueError("NO_ELIGIBLE_ASSETS_FOR_EXPORT")
 
     samples: list[SampleRecord] = []
-    dup_clusters: dict[str, str | None] = {}
+    dup_clusters: dict[str, str] = {}
     for row in rows:
         (
             asset_id,
@@ -377,6 +583,7 @@ def export_silver_bundle(
             license_ref,
             retention_ref,
         ) = row
+        aid = str(asset_id)
         rights = RightsRecord(
             rights_cleared=bool(eval_ok or train_ok),
             training_cleared=bool(train_ok),
@@ -389,7 +596,7 @@ def export_silver_bundle(
         )
         samples.append(
             SampleRecord(
-                sample_id=str(asset_id),
+                sample_id=aid,
                 source_id=str(source_id),
                 source_revision_sha256=str(rev_sha),
                 group_id=str(group_id),
@@ -402,14 +609,27 @@ def export_silver_bundle(
                 synthetic_only=synthetic_only,
             )
         )
-        dup_clusters[str(asset_id)] = str(dup_cluster_id) if dup_cluster_id else None
+        if dup_cluster_id:
+            dup_clusters[aid] = str(dup_cluster_id)
 
-    if split_mode == "eval_only":
-        split_by_sample_id = {s.sample_id: "test" for s in samples}
-        required_splits = frozenset({"test"})
-    else:
-        split_by_sample_id = _compute_three_split(samples, dup_clusters)
-        required_splits = SPLIT_NAMES
+    cfg = consensus_config if consensus_config is not None else ConsensusConfig()
+    split_assignment = compute_source_aware_split(
+        db,
+        split_mode=split_mode,
+        seed=split_seed,
+        gold_exclusion_bundle=gold_exclusion_bundle,
+        eligible_only=True,
+    )
+    split_by_sample_id = dict(split_assignment.split_by_sample_id)
+    required_splits = frozenset({"test"}) if split_mode == "eval_only" else SPLIT_NAMES
+
+    consensus_report = compute_panel_consensus(
+        db,
+        profile,
+        config=cfg,
+        asset_ids=[s.sample_id for s in samples],
+    )
+    cell_by_pair = {(c.asset_id, c.concept_id): c for c in consensus_report.cells}
 
     # Collect human adjudications (latest per asset_id, concept_id)
     human_adj_by_pair: dict[tuple[str, str], dict[str, str]] = {}
@@ -420,7 +640,7 @@ def export_silver_bundle(
         ORDER BY created_at ASC, rowid ASC
         """
     ).fetchall()
-    observed_concepts: set[str] = set()
+    observed_concepts: set[str] = {c.concept_id for c in consensus_report.cells}
     for adj_id, asset_id, concept_id, rel_state, reviewer_id in adj_rows:
         human_adj_by_pair[(str(asset_id), str(concept_id))] = {
             "adjudication_id": str(adj_id),
@@ -428,28 +648,6 @@ def export_silver_bundle(
             "reviewer_id": str(reviewer_id),
         }
         observed_concepts.add(str(concept_id))
-
-    # Collect committed AI observations grouped by (asset_id, concept_id) -> provider_family -> votes
-    ai_votes_by_pair: dict[tuple[str, str], dict[str, list[str]]] = defaultdict(
-        lambda: defaultdict(list)
-    )
-    obs_rows = db.execute(
-        """
-        SELECT o.asset_id, s.provider_family, o.concepts_json
-        FROM ai_tile_observations o
-        JOIN ai_review_sessions s ON o.session_id = s.session_id
-        WHERE o.status = 'COMMITTED'
-        ORDER BY s.created_at ASC, o.rowid ASC
-        """
-    ).fetchall()
-    for asset_id, provider_family, concepts_json in obs_rows:
-        parsed_concepts = json.loads(str(concepts_json))
-        if not isinstance(parsed_concepts, Mapping):
-            continue
-        for cid, vote in parsed_concepts.items():
-            cid_str = str(cid)
-            ai_votes_by_pair[(str(asset_id), cid_str)][str(provider_family)].append(str(vote))
-            observed_concepts.add(cid_str)
 
     still_concepts = profile.still_frame_concepts()
     active_concept_ids = [cid for cid in still_concepts if cid in observed_concepts]
@@ -474,30 +672,39 @@ def export_silver_bundle(
                 grade = _RELEVANCE_TO_GRADE[rel_state]
                 reviewer_id = adj["reviewer_id"]
                 adjudication_ref: str | None = adj["adjudication_id"]
-                uncertainty: str | None = None if rel_state not in ("UNKNOWN", "UNJUDGED") else "HUMAN_ABSTAINED"
+                uncertainty: str | None = (
+                    None if rel_state not in ("UNKNOWN", "UNJUDGED") else "HUMAN_ABSTAINED"
+                )
                 is_human = True
             else:
-                fam_votes = ai_votes_by_pair.get(pair_key, {})
-                family_modals = {fam: _modal_vote(votes) for fam, votes in fam_votes.items() if votes}
+                cell = cell_by_pair.get(pair_key)
                 reviewer_id = "ai_silver_consensus"
                 adjudication_ref = None
                 is_human = False
-                if len(family_modals) >= 2 and len(set(family_modals.values())) == 1:
-                    consensus_vote = next(iter(family_modals.values()))
-                    rel_state, grade = _VOTE_TO_RELEVANCE.get(consensus_vote, ("UNKNOWN", None))
-                    uncertainty = None if rel_state not in ("UNKNOWN", "UNJUDGED") else consensus_vote
-                elif family_modals:
-                    rel_state = "UNKNOWN"
-                    grade = None
-                    uncertainty = (
-                        "SINGLE_FAMILY_ONLY"
-                        if len(family_modals) == 1
-                        else "CROSS_FAMILY_DISAGREEMENT"
-                    )
-                else:
+                if cell is None:
                     rel_state = "UNJUDGED"
                     grade = None
                     uncertainty = "NOT_OBSERVED"
+                elif cell.consensus_status == "AI_CONSENSUS_PROVISIONAL":
+                    rel_state = cell.consensus_relevance
+                    grade = _RELEVANCE_TO_GRADE[rel_state]
+                    uncertainty = None
+                elif cell.consensus_status == "ESCALATED_PENDING_REVIEW":
+                    rel_state = "UNKNOWN"
+                    grade = None
+                    uncertainty = (
+                        "|".join(cell.conflict_flags)
+                        if cell.conflict_flags
+                        else "ESCALATED_PENDING_REVIEW"
+                    )
+                else:
+                    rel_state = cell.consensus_relevance
+                    grade = _RELEVANCE_TO_GRADE[rel_state]
+                    uncertainty = (
+                        cell.consensus_vote
+                        if rel_state == "UNKNOWN"
+                        else "NOT_OBSERVED"
+                    )
 
             if synthetic_only:
                 evidence_class = "EDITORIAL_INFERENCE"
@@ -543,7 +750,24 @@ def export_silver_bundle(
         )
 
     export_concepts = tuple(profile.concept_by_id(cid) for cid in still_concepts)
-    triplets: tuple[TripletRecord, ...] = ()
+
+    if split_mode == "three_split":
+        triplet_plan = generate_mnrl_candidates(
+            db,
+            profile,
+            split_assignment,
+            mnrl_batch_size=mnrl_batch_size,
+            consensus_config=cfg,
+            require_training_rights=require_training_rights,
+        )
+    else:
+        triplet_plan = CuratedTripletPlan(
+            triplets=(),
+            packed_batches=MappingProxyType({1: []}),
+            positive_count=0,
+            easy_negative_count=0,
+            hard_negative_count=0,
+        )
 
     # Epistemic firewall: ALWAYS False for FT1-SILVER exports.
     human_gold_accepted = False
@@ -553,21 +777,42 @@ def export_silver_bundle(
         concepts=export_concepts,
         queries=tuple(queries),
         judgments=tuple(judgments),
-        triplets=triplets,
+        triplets=triplet_plan.triplets,
         split_by_sample_id=split_by_sample_id,
         synthetic_only=synthetic_only,
         human_gold_accepted=human_gold_accepted,
     )
 
-    valid, dataset_digest, split_digest, split_counts, errors = _validate_bundle_with_required_splits(
+    extra_axes = {"dup_cluster_id": dup_clusters} if dup_clusters else None
+    report = validate_dataset_bundle(
         bundle,
+        require_training_rights=require_training_rights,
         required_splits=required_splits,
+        extra_group_axes=extra_axes,
     )
+    valid = report.valid
+    dataset_digest = report.dataset_digest
+    split_digest = report.split_digest
+    split_counts = dict(report.split_counts)
+    errors = report.errors
 
+    wb_stats = compute_workbench_stats(
+        db,
+        profile,
+        split_assignment=split_assignment,
+        consensus_config=cfg,
+        audit_seed=audit_seed,
+    )
+    stats_dict = stats_to_dict(wb_stats)
+
+    created_at = _utc_now_iso()
     ws = Path(workspace_dir)
-    bundle_relpath = Path("exports/eg2_bundles") / f"{bundle_id}.json"
-    bundle_abs = ws / bundle_relpath
-    bundle_abs.parent.mkdir(parents=True, exist_ok=True)
+    bundle_dir_rel = Path("exports/eg2_bundles") / bundle_id
+    bundle_dir_abs = ws / bundle_dir_rel
+    bundle_dir_abs.mkdir(parents=True, exist_ok=True)
+
+    bundle_relpath = bundle_dir_rel / "dataset_bundle.json"
+    manifest_relpath = bundle_dir_rel / "manifest.json"
 
     bundle_doc = {
         "bundle_id": bundle.bundle_id,
@@ -576,6 +821,7 @@ def export_silver_bundle(
         "profile_version": profile.profile_version,
         "profile_sha256": profile.profile_sha256,
         "split_mode": split_mode,
+        "split_version": split_assignment.split_version,
         "synthetic_only": bundle.synthetic_only,
         "human_gold_accepted": False,
         "validation_valid": valid,
@@ -591,22 +837,79 @@ def export_silver_bundle(
         "split_by_sample_id": {
             str(k): str(v) for k, v in sorted(bundle.split_by_sample_id.items())
         },
+        "mnrl_packed_batch_counts": {
+            str(bs): len(batches)
+            for bs, batches in sorted(triplet_plan.packed_batches.items())
+        },
     }
 
-    fd, tmp_name = tempfile.mkstemp(prefix=".wb_bundle_", dir=str(bundle_abs.parent))
-    os.close(fd)
-    tmp_path = Path(tmp_name)
-    try:
-        tmp_path.write_text(
-            json.dumps(bundle_doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
-            encoding="utf-8",
-        )
-        os.replace(tmp_path, bundle_abs)
-    except Exception:
-        tmp_path.unlink(missing_ok=True)
-        raise
+    bundle_sha256, bundle_bytes = _atomic_write_text(
+        ws / bundle_relpath,
+        json.dumps(bundle_doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+    )
 
-    created_at = _utc_now_iso()
+    sidecar_contents = _build_sidecars(
+        db,
+        profile,
+        bundle_id=bundle_id,
+        exported_samples=samples,
+        split_assignment=split_assignment,
+        consensus_report=consensus_report,
+        triplet_plan=triplet_plan,
+        stats_dict=stats_dict,
+        created_at=created_at,
+    )
+    sidecar_relpaths: dict[str, str] = {}
+    sidecar_manifest_entries: dict[str, dict[str, Any]] = {}
+    for sc_name in SILVER_SIDECAR_NAMES:
+        sc_rel = bundle_dir_rel / sc_name
+        sc_sha, sc_size = _atomic_write_text(ws / sc_rel, sidecar_contents[sc_name])
+        sidecar_relpaths[sc_name] = sc_rel.as_posix()
+        sidecar_manifest_entries[sc_name] = {
+            "relpath": sc_rel.as_posix(),
+            "sha256": sc_sha,
+            "bytes": sc_size,
+        }
+
+    manifest_doc = {
+        "schema_version": "silver_dataset_manifest.v1",
+        "bundle_id": bundle_id,
+        "dataset_tier": "SILVER_EXPLORATORY",
+        "human_gold_accepted": False,
+        "synthetic_only": synthetic_only,
+        "split_mode": split_mode,
+        "split_version": split_assignment.split_version,
+        "profile_id": profile.profile_id,
+        "profile_version": profile.profile_version,
+        "profile_sha256": profile.profile_sha256,
+        "validation_valid": valid,
+        "dataset_digest": dataset_digest,
+        "split_digest": split_digest,
+        "split_counts": split_counts,
+        "triplet_count": len(bundle.triplets),
+        "mnrl_batch_sizes": sorted(triplet_plan.packed_batches.keys()),
+        "errors": list(errors),
+        "bundle_relpath": bundle_relpath.as_posix(),
+        "bundle_sha256": bundle_sha256,
+        "bundle_bytes": bundle_bytes,
+        "sidecars": sidecar_manifest_entries,
+        "stats_summary": {
+            "total_assets": wb_stats.total_assets,
+            "unique_dup_clusters": wb_stats.unique_dup_clusters,
+            "valid_coverage_rate": wb_stats.valid_coverage_rate,
+            "epistemic_abstention_rate": wb_stats.epistemic_abstention_rate,
+            "rule_conflict_rate": wb_stats.rule_conflict_rate,
+            "pabak": wb_stats.cross_family_metrics.get("pabak"),
+            "krippendorff_alpha_nominal": wb_stats.cross_family_metrics.get("krippendorff_alpha_nominal"),
+            "power_assessment": dict(wb_stats.power_assessment),
+        },
+        "created_at": created_at,
+    }
+    _atomic_write_text(
+        ws / manifest_relpath,
+        json.dumps(manifest_doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+    )
+
     with db:
         db.execute(
             """
@@ -643,11 +946,17 @@ def export_silver_bundle(
         split_digest=split_digest,
         split_counts=split_counts,
         errors=errors,
+        bundle_dir=bundle_dir_rel.as_posix(),
+        manifest_path=manifest_relpath.as_posix(),
+        sidecars=MappingProxyType(sidecar_relpaths),
+        triplet_count=len(bundle.triplets),
+        mnrl_batch_sizes=tuple(sorted(triplet_plan.packed_batches.keys())),
     )
 
 
 __all__ = [
     "ExportPreview",
+    "SILVER_SIDECAR_NAMES",
     "export_silver_bundle",
     "load_workspace_profile",
     "serialize_domain_profile",

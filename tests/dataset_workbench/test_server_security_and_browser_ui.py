@@ -149,7 +149,19 @@ def test_loopback_binding_and_http_security_hardening(tmp_path: Path) -> None:
         assert st_fetch_site == 403
 
         # 4. Reject /api/* without or with wrong X-Workbench-Token (403)
-        for api_path in ("/api/assets", "/api/gallery", "/api/dedup", "/api/followup"):
+        for api_path in (
+            "/api/assets",
+            "/api/gallery",
+            "/api/dedup",
+            "/api/followup",
+            "/api/consensus",
+            "/api/rules",
+            "/api/queue",
+            "/api/adjudicate",
+            "/api/split",
+            "/api/curation",
+            "/api/stats",
+        ):
             st_no_tok, hdr_no_tok, _ = _http_raw(port, "GET", api_path, headers={"Host": base_host})
             assert st_no_tok == 403
             assert "access-control-allow-origin" not in hdr_no_tok
@@ -431,6 +443,207 @@ def test_screens_1_to_3_apis_dedup_fts5_rights_permuted_partial_and_followup(
         server.server_close()
 
 
+def test_screens_4_and_5_apis_consensus_rules_queue_adjudicate_split_curation_stats_and_sidecars(
+    tmp_path: Path,
+) -> None:
+    ws = tmp_path / "ws_phase3_api"
+    assert workbench_cli(["init", "--workspace", str(ws), "--profile", "ballet_v2"]) == 0
+
+    src = tmp_path / "phase3_src"
+    from PIL import ImageDraw
+
+    for g_idx in range(4):
+        gdir = src / f"studio_{g_idx}"
+        gdir.mkdir(parents=True)
+        for i in range(2):
+            img = Image.new(
+                "RGB",
+                (340, 320),
+                (30 + 50 * g_idx, 50 + 40 * i, 90 + 25 * g_idx),
+            )
+            draw = ImageDraw.Draw(img)
+            # Distinct geometric layout per studio so perceptual hashing keeps studios separate
+            x0 = 20 + g_idx * 65 + i * 20
+            y0 = 20 + g_idx * 45
+            draw.rectangle((x0, y0, x0 + 80, y0 + 130), fill=(240, 220, 40), outline=(0, 0, 0))
+            draw.ellipse((240 - g_idx * 55, 180, 315 - g_idx * 55, 285), fill=(40, 200, 230))
+            img.save(gdir / f"ballet_pose_{g_idx}_{i}.png", format="PNG")
+
+    server = create_workbench_server(ws, host="127.0.0.1", port=0)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base_host = f"127.0.0.1:{port}"
+        _, _, raw_html = _http_raw(port, "GET", "/", headers={"Host": base_host})
+        token = _extract_workbench_token(raw_html.decode("utf-8"))
+
+        def _api(method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
+            req_headers = {"Host": base_host, "X-Workbench-Token": token}
+            raw_body: bytes | None = None
+            if body is not None:
+                raw_body = json.dumps(body).encode("utf-8")
+                req_headers["Content-Type"] = "application/json"
+                req_headers["Content-Length"] = str(len(raw_body))
+            st, _, raw = _http_raw(port, method, path, headers=req_headers, body=raw_body)
+            return st, json.loads(raw.decode("utf-8"))
+
+        st, imp = _api("POST", "/api/import", {"folder": str(src), "source_domain": "phase3_api"})
+        assert st == 200 and imp["ingested_count"] == 8
+
+        st, _ = _api(
+            "POST",
+            "/api/rights",
+            {
+                "all": True,
+                "catalogue_eligible": True,
+                "eval_eligible": True,
+                "third_party_ai_processing_eligible": True,
+                "training_eligible": True,
+                "minors_excluded": True,
+                "pii_redacted": True,
+                "derived_artifact_cleared": True,
+                "retention_deletion_ref": "ret_phase3_api",
+                "license_or_grant_ref": "owner_phase3_api",
+            },
+        )
+        assert st == 200
+
+        st, sheet_doc = _api(
+            "POST",
+            "/api/sheets",
+            {"grid_size": 9, "mode": "quick", "presentation_seed": "p3_seed"},
+        )
+        assert st == 200
+        sheet_id = sheet_doc["sheet_id"]
+        st, prompt_doc = _api("POST", "/api/prompts", {"sheet_id": sheet_id, "target_hint": "generic_vlm"})
+        assert st == 200
+
+        st, assets_doc = _api("GET", "/api/assets")
+        assert st == 200
+        fname_by_aid = {a["asset_id"]: a["original_filename"] for a in assets_doc["assets"]}
+
+        for family, model_id in (("openai_chatgpt", "gpt-p3"), ("google_gemini", "gem-p3")):
+            tiles = []
+            for tile in sheet_doc["tiles"]:
+                slot_id = tile["slot_id"]
+                aid = tile["asset_id"]
+                fname = fname_by_aid[aid]
+                # ballet_pose_{g_idx}_{i}.png
+                parts = fname.rsplit(".", 1)[0].split("_")
+                g_idx, i_idx = int(parts[2]), int(parts[3])
+                if g_idx == 0 and i_idx == 0:
+                    concepts = {"arabesque": "present_strict" if family == "openai_chatgpt" else "absent", "plie": "absent"}
+                    anat = {"working_leg_knee_state": "visibly_straight"}
+                elif g_idx == 0 and i_idx == 1:
+                    concepts = {"arabesque": "present_strict", "plie": "absent"}
+                    anat = {"working_leg_knee_state": "visibly_bent"}
+                elif i_idx == 0:
+                    concepts = {"arabesque": "present_strict", "plie": "absent"}
+                    anat = {"working_leg_knee_state": "visibly_straight"}
+                else:
+                    concepts = {"arabesque": "absent", "plie": "present_strict"}
+                    anat = {"working_leg_knee_state": "visibly_bent"}
+                tiles.append(
+                    {
+                        "slot_id": slot_id,
+                        "image_observed": True,
+                        "camera_angle": "profile_90",
+                        "visibility_flags": ["clear_full_body"],
+                        "anatomical_observations": anat,
+                        "concepts": concepts,
+                        "abstention_reason": "NONE",
+                        "brief_visual_evidence": "phase 3 ui test",
+                    }
+                )
+            st, rev = _api(
+                "POST",
+                "/api/reviews",
+                {
+                    "sheet_id": sheet_id,
+                    "provider_family": family,
+                    "observed_model_id": model_id,
+                    "raw_text": json.dumps(
+                        {
+                            "schema_version": "ft1_silver_panel_response.v1",
+                            "sheet_id": sheet_id,
+                            "profile_sha256": prompt_doc["profile_sha256"],
+                            "prompt_sha256": prompt_doc["prompt_sha256"],
+                            "provider_family": family,
+                            "observed_model_id": model_id,
+                            "tiles": tiles,
+                        }
+                    ),
+                },
+            )
+            assert st == 200 and rev["import_status"] == "COMMITTED"
+
+        # Screen 4 APIs: /api/consensus, /api/rules, /api/queue, /api/adjudicate
+        st, cons = _api("POST", "/api/consensus", {"panel_profile": "adaptive_1x1_starter"})
+        assert st == 200
+        assert cons["human_gold_accepted"] is False
+        assert "pabak" in cons["cross_family_metrics"]
+
+        st, rules = _api("POST", "/api/rules", {"run_mediapipe": True})
+        assert st == 200
+        assert rules["evaluated_assets"] == 8
+        assert any(r["rule_outcome"] == "RULE_CONFLICT" for r in rules["rule_evaluations"])
+
+        st, queue_doc = _api("GET", "/api/queue?audit_seed=p3_ui_audit")
+        assert st == 200
+        assert len(queue_doc["items"]) >= 2
+        assert queue_doc["items"][0]["media_fullres_url"].startswith("/media/originals/")
+
+        target_item = queue_doc["items"][0]
+        st, adj = _api(
+            "POST",
+            "/api/adjudicate",
+            {
+                "asset_id": target_item["asset_id"],
+                "concept_id": target_item["concept_id"],
+                "relevance_state": "STRICT",
+                "queue_origin": f"P{target_item['tier']}",
+                "blind_mode": True,
+                "notes": "verified in screen 4",
+            },
+        )
+        assert st == 200
+        assert adj["adjudication_id"].startswith("adj_")
+
+        # Screen 5 APIs: /api/split, /api/curation, /api/stats, /api/export-preview
+        st, split_doc = _api("POST", "/api/split", {"split_mode": "three_split", "seed": "p3_ui_split"})
+        assert st == 200
+        assert split_doc["leakage_verified"] is True
+        assert set(split_doc["split_counts"]) == {"train", "val", "test"}
+
+        st, cur_doc = _api(
+            "POST",
+            "/api/curation",
+            {"mnrl_batch_size": 2, "split_mode": "three_split", "seed": "p3_ui_split"},
+        )
+        assert st == 200
+        assert cur_doc["triplet_count"] >= 1
+        assert "triplets" in cur_doc
+
+        st, stats_doc = _api("GET", "/api/stats")
+        assert st == 200
+        assert stats_doc["total_assets"] == 8
+        assert "power_assessment" in stats_doc
+
+        st, exp_doc = _api(
+            "POST",
+            "/api/export-preview",
+            {"bundle_id": "p3-ui-silver-v1", "split_mode": "three_split"},
+        )
+        assert st == 200
+        assert exp_doc["validation_valid"] is True
+        assert exp_doc["human_gold_accepted"] is False
+        assert len(exp_doc["sidecars"]) == 6
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def test_app_js_uses_textcontent_only_zero_innerhtml() -> None:
     import ast
 
@@ -449,7 +662,7 @@ def test_app_js_uses_textcontent_only_zero_innerhtml() -> None:
                 imported_modules.add(alias.name)
         elif isinstance(node, ast.ImportFrom) and node.module:
             imported_modules.add(node.module)
-    for forbidden_phase3 in (
+    for required_phase3 in (
         "dataset_workbench.consensus",
         "dataset_workbench.rules_engine",
         "dataset_workbench.mediapipe_adapter",
@@ -458,9 +671,11 @@ def test_app_js_uses_textcontent_only_zero_innerhtml() -> None:
         "dataset_workbench.curation",
         "dataset_workbench.stats",
     ):
-        assert forbidden_phase3 not in imported_modules, (
-            f"Task 7 must not import Phase 3 module {forbidden_phase3}"
+        assert required_phase3 in imported_modules, (
+            f"Phase 3 server.py must wire {required_phase3}"
         )
+    for forbidden_ml in ("torch", "transformers"):
+        assert forbidden_ml not in imported_modules
 
 
 def test_native_headless_chrome_dom_hydration_xss_safety_and_request_logs(
@@ -497,11 +712,17 @@ def test_native_headless_chrome_dom_hydration_xss_safety_and_request_logs(
         assert proc.returncode == 0, f"Chrome failed: {proc.stderr}"
         dom = proc.stdout
 
-        # 1. Hydrated asset cards (ast_*) and all 5 navigation tabs present
+        # 1. Hydrated asset cards (ast_*), all 5 active navigation tabs, and Screen 4/5 controls present
         assert "ast_" in dom
         assert 'class="asset-card"' in dom or "asset-card" in dom
         for screen_name in ("gallery", "sheets", "reviews", "queue", "export"):
             assert f'data-screen="{screen_name}"' in dom
+        assert 'id="queue-blind-mode"' in dom
+        assert 'id="btn-save-adjudication"' in dom
+        assert 'id="stats-panel"' in dom
+        assert 'id="btn-run-split"' in dom
+        assert 'id="btn-mine-triplets"' in dom
+        assert "Awaiting `consensus`" not in dom
 
         # 2. XSS filename rendered strictly as escaped textContent, never injected as an element
         assert re.search(r"<img\b[^>]*onerror", dom, re.IGNORECASE) is None
@@ -512,11 +733,19 @@ def test_native_headless_chrome_dom_hydration_xss_safety_and_request_logs(
         assert 'data-workbench-ready="true"' in dom
         assert 'data-js-errors="0"' in dom
 
-        # 4. Server request log recorded 200 on GET /, GET /api/assets, and GET /media/thumbs/...
+        # 4. Server request log recorded 200 on GET /, GET /api/assets, /api/queue, /api/stats, and /media/thumbs/...
         logs = server.request_log
         assert any(e["method"] == "GET" and e["path"] == "/" and e["status"] == 200 for e in logs)
         assert any(
             e["method"] == "GET" and e["path"].startswith("/api/assets") and e["status"] == 200
+            for e in logs
+        )
+        assert any(
+            e["method"] == "GET" and e["path"].startswith("/api/queue") and e["status"] == 200
+            for e in logs
+        )
+        assert any(
+            e["method"] == "GET" and e["path"].startswith("/api/stats") and e["status"] == 200
             for e in logs
         )
         assert any(

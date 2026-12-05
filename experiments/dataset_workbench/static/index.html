@@ -244,29 +244,144 @@
       </div>
     </section>
 
-    <!-- Screen 4: Queue & Full-Res Audit (Phase 3 WP-NT-1C Shell) -->
+    <!-- Screen 4: Queue & Full-Res Audit (Phase 3 WP-NT-1C) -->
     <section id="screen-queue" class="screen" role="tabpanel" aria-labelledby="tab-queue">
-      <div class="panel-row">
-        <div class="card">
+      <div class="card">
+        <div class="toolbar">
           <h2>5-Tier Follow-Up &amp; Random Audit Queue</h2>
-          <p class="meta-line">Phase 3 (`WP-NT-1C`) shell: P1 Cross-Family Opposed, P2 Rule/Instability Conflict, P3 Occlusion/MediaPipe Advisory, P4 Hard-Negative Collision, and P5 15–20% Stratified Random Audit. Live wiring activates in Task 11.</p>
-          <div class="ledger-list">
-            <div class="ledger-item"><strong>P1–P5 Queue &amp; Wilson 95% CI Audit</strong><div class="meta-line">Awaiting `consensus`, `rules_engine`, `mediapipe_adapter`, and `queue` wiring (Task 11).</div></div>
-          </div>
+          <select id="queue-panel-profile" aria-label="Panel preset profile">
+            <option value="adaptive_1x1_starter" selected>adaptive_1x1_starter</option>
+            <option value="silver_3x2">silver_3x2</option>
+            <option value="silver_5x2">silver_5x2</option>
+          </select>
+          <input id="queue-audit-seed" type="text" value="audit_v1" aria-label="Stratified random audit seed" placeholder="audit_v1">
+          <select id="queue-tier-filter" aria-label="Filter queue by tier">
+            <option value="">All Tiers (P1–P5)</option>
+            <option value="1">P1 Opposed Family</option>
+            <option value="2">P2 Rule / Instability</option>
+            <option value="3">P3 Occluded / MediaPipe</option>
+            <option value="4">P4 Hard-Negative Collision</option>
+            <option value="5">P5 Random Audit (15–20%)</option>
+          </select>
+          <label><input id="queue-blind-mode" type="checkbox" checked> Blind Mode (Hide AI Votes Until Adjudicated)</label>
+          <button id="btn-run-consensus-rules" type="button">Run Consensus + Rules</button>
+          <button id="btn-run-rules-mp" type="button">Run Rules (+MediaPipe)</button>
+          <button id="btn-refresh-queue" type="button">Refresh Queue</button>
         </div>
+        <div id="queue-audit-banner" class="meta-line">Audit CI &amp; stop-trigger summary loading...</div>
+      </div>
+
+      <div class="queue-workspace">
         <div class="card">
-          <h2>Blind Full-Res Human Adjudication Loupe</h2>
-          <p class="meta-line">Keyboard hotkeys reserved for Phase 3 blind mode: <code>S</code> (STRICT), <code>B</code> (BROAD_ONLY), <code>I</code> (IRRELEVANT), <code>U</code> (UNKNOWN).</p>
-          <button type="button" disabled>Adjudicate (Phase 3 / Task 11)</button>
+          <h3>Priority Queue Items (<span id="queue-count">0</span>)</h3>
+          <div id="queue-list" class="ledger-list" aria-label="5-tier follow-up queue items"></div>
+        </div>
+
+        <div class="card" id="queue-loupe-card">
+          <div class="toolbar">
+            <h3>Full-Res Blind Adjudication Loupe</h3>
+            <div class="button-row">
+              <button id="btn-zoom-fit" type="button" data-zoom="fit">Fit</button>
+              <button id="btn-zoom-100" type="button" data-zoom="100">100%</button>
+              <button id="btn-zoom-150" type="button" data-zoom="150">150%</button>
+              <button id="btn-zoom-200" type="button" data-zoom="200">200%</button>
+            </div>
+          </div>
+          <div id="queue-selected-meta" class="meta-line">Select a queue item on the left to inspect full resolution and adjudicate.</div>
+          <div id="queue-viewer-frame" class="queue-viewer-frame">
+            <img id="queue-viewer-img" class="queue-viewer-img" alt="Full resolution queue item preview" hidden>
+          </div>
+          <div id="queue-advisory-badges" class="badge-row"></div>
+          <div id="queue-ai-votes" class="code-box" aria-live="polite">Blind Mode active: AI panel votes hidden until adjudication is saved or Blind Mode is toggled off.</div>
+
+          <div class="adjudication-bar">
+            <label for="adj-relevance">Human Adjudication (Hotkeys: S=STRICT, B=BROAD_ONLY, I=IRRELEVANT, U=UNKNOWN, Enter=Save)</label>
+            <div class="button-row" role="group" aria-label="Quick relevance hotkeys">
+              <button type="button" class="adj-choice-btn" data-rel="STRICT" id="btn-adj-strict">[S] STRICT</button>
+              <button type="button" class="adj-choice-btn" data-rel="BROAD_ONLY" id="btn-adj-broad">[B] BROAD_ONLY</button>
+              <button type="button" class="adj-choice-btn" data-rel="IRRELEVANT" id="btn-adj-irrelevant">[I] IRRELEVANT</button>
+              <button type="button" class="adj-choice-btn" data-rel="UNKNOWN" id="btn-adj-unknown">[U] UNKNOWN</button>
+            </div>
+            <div class="field-pair">
+              <div>
+                <label for="adj-relevance">Selected Relevance State</label>
+                <select id="adj-relevance">
+                  <option value="STRICT">STRICT</option>
+                  <option value="BROAD_ONLY">BROAD_ONLY</option>
+                  <option value="IRRELEVANT">IRRELEVANT</option>
+                  <option value="UNKNOWN">UNKNOWN</option>
+                </select>
+              </div>
+              <div>
+                <label for="adj-notes">Notes (optional)</label>
+                <input id="adj-notes" type="text" placeholder="Visual inspection notes...">
+              </div>
+            </div>
+            <div class="button-row">
+              <button id="btn-save-adjudication" type="button">Save Adjudication (Enter)</button>
+            </div>
+            <div id="adj-status" class="meta-line"></div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Screen 5: Build, Split & EG2 Export (Phase 3 Shell + EG2 Export Preview) -->
+    <!-- Screen 5: Build, Split, Stats & EG2 Export (Phase 3 WP-NT-1C) -->
     <section id="screen-export" class="screen" role="tabpanel" aria-labelledby="tab-export">
+      <div class="card">
+        <div class="toolbar">
+          <h2>Dataset Coverage, Agreement, Audit CI &amp; Power Stats</h2>
+          <button id="btn-refresh-stats" type="button">Refresh Live Stats</button>
+        </div>
+        <div id="stats-panel" class="stats-grid"></div>
+        <pre id="stats-detail" class="code-box"></pre>
+      </div>
+
       <div class="panel-row">
         <div class="card">
-          <h2>Export FT1-SILVER DatasetBundle</h2>
+          <h2>7-Axis Source-Aware Split &amp; Leakage Check</h2>
+          <div class="field-pair">
+            <div>
+              <label for="split-mode-input">Split Mode</label>
+              <select id="split-mode-input">
+                <option value="eval_only">eval_only (test only)</option>
+                <option value="three_split" selected>three_split (train/val/test)</option>
+              </select>
+            </div>
+            <div>
+              <label for="split-seed-input">Split Seed</label>
+              <input id="split-seed-input" type="text" value="split_v1">
+            </div>
+          </div>
+          <button id="btn-run-split" type="button">Compute 7-Axis Split</button>
+          <pre id="split-result" class="code-box"></pre>
+        </div>
+
+        <div class="card">
+          <h2>MNRL-Safe Triplet Mining &amp; Batch Packing</h2>
+          <div class="field-pair">
+            <div>
+              <label for="mnrl-batch-size">MNRL Batch Size</label>
+              <input id="mnrl-batch-size" type="number" min="1" max="16" value="4">
+            </div>
+            <div>
+              <label for="mnrl-require-rights">Rights Gate</label>
+              <select id="mnrl-require-rights">
+                <option value="false" selected>Exploratory (split train items)</option>
+                <option value="true">Strict training_eligible=true only</option>
+              </select>
+            </div>
+          </div>
+          <button id="btn-mine-triplets" type="button">Mine &amp; Pack MNRL Triplets</button>
+          <div id="curation-summary" class="meta-line"></div>
+          <div id="curation-preview-list" class="ledger-list"></div>
+        </div>
+      </div>
+
+      <div class="panel-row">
+        <div class="card">
+          <h2>Export FT1-SILVER DatasetBundle + 6 Sidecars</h2>
+          <div class="badge badge-silver">Epistemic Firewall: human_gold_accepted=false (GOLD_ACCEPTED=false)</div>
           <label for="export-bundle-id">Bundle ID</label>
           <input id="export-bundle-id" type="text" value="ft1-silver-preview-v1">
           <label for="export-split-mode">Split Mode</label>
@@ -277,16 +392,13 @@
           <div class="checkbox-row">
             <label><input id="export-synthetic" type="checkbox"> synthetic_only</label>
           </div>
-          <button id="btn-export-bundle" type="button">Export &amp; Validate Bundle</button>
+          <button id="btn-export-bundle" type="button">Export &amp; Validate Bundle (+6 Sidecars)</button>
           <pre id="export-result" class="code-box"></pre>
         </div>
+
         <div class="card">
-          <h2>Dataset Manifests &amp; Phase 3 Intelligence Shell</h2>
+          <h2>Versioned Silver Manifests &amp; 6 Typed Sidecars</h2>
           <div id="manifests-list" class="ledger-list"></div>
-          <div class="ledger-item">
-            <strong>Phase 3 (`WP-NT-1C`) Stats, 7-Axis Split &amp; MNRL Curation</strong>
-            <div class="meta-line">PABAK, Krippendorff's alpha, 7-axis split verification, MNRL triplet mining, and 6 silver sidecars wire in Task 11.</div>
-          </div>
         </div>
       </div>
     </section>

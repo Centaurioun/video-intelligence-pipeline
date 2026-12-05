@@ -7,6 +7,10 @@ const errorSentinel = document.getElementById("js-error-sentinel");
 let jsErrorCount = 0;
 let selectedAsset = null;
 let lastPromptText = "";
+let activeScreen = "gallery";
+let queueItems = [];
+let selectedQueueItem = null;
+let queueZoomMode = "fit";
 
 function recordJsError(err) {
   jsErrorCount += 1;
@@ -69,6 +73,7 @@ function makeTextEl(tag, className, text) {
 }
 
 function activateTab(targetScreen) {
+  activeScreen = targetScreen;
   const buttons = document.querySelectorAll(".tab-btn");
   const screens = document.querySelectorAll(".screen");
   for (const btn of buttons) {
@@ -468,10 +473,338 @@ async function loadManifests() {
       makeTextEl(
         "div",
         "meta-line",
-        `human_gold_accepted=${Boolean(m.human_gold_accepted)} path=${m.bundle_path}`
+        `human_gold_accepted=${Boolean(m.human_gold_accepted)} | path=${m.bundle_path}`
       )
     );
+    if (m.manifest_path) {
+      row.appendChild(makeTextEl("div", "meta-line", `manifest=${m.manifest_path}`));
+    }
+    const sidecars = m.sidecars || {};
+    const sidecarNames = Object.keys(sidecars).sort();
+    if (sidecarNames.length > 0) {
+      row.appendChild(
+        makeTextEl("div", "meta-line", `sidecars (${sidecarNames.length}): ${sidecarNames.join(", ")}`)
+      );
+    }
     list.appendChild(row);
+  }
+}
+
+function setAdjudicationChoice(relState) {
+  const sel = document.getElementById("adj-relevance");
+  if (sel) {
+    sel.value = relState;
+  }
+  for (const btn of document.querySelectorAll(".adj-choice-btn")) {
+    btn.classList.toggle("active", btn.getAttribute("data-rel") === relState);
+  }
+}
+
+function applyQueueZoom(mode) {
+  queueZoomMode = mode;
+  const img = document.getElementById("queue-viewer-img");
+  if (!img) {
+    return;
+  }
+  if (mode === "fit") {
+    img.classList.add("zoom-fit");
+    img.style.width = "";
+    img.style.maxWidth = "";
+  } else {
+    img.classList.remove("zoom-fit");
+    img.style.maxWidth = "none";
+    const pct = Number(mode);
+    if (Number.isFinite(pct) && pct > 0 && img.naturalWidth > 0) {
+      img.style.width = `${Math.round((img.naturalWidth * pct) / 100)}px`;
+    } else {
+      img.style.width = `${pct}%`;
+    }
+  }
+}
+
+function renderQueueViewer(item) {
+  selectedQueueItem = item;
+  const metaEl = document.getElementById("queue-selected-meta");
+  const imgEl = document.getElementById("queue-viewer-img");
+  const badgesEl = document.getElementById("queue-advisory-badges");
+  const aiBox = document.getElementById("queue-ai-votes");
+  const blindChecked = Boolean(document.getElementById("queue-blind-mode")?.checked);
+  const isSaved = item && item.human_review_state === "HUMAN_ADJUDICATED";
+  const hideAi = Boolean(blindChecked && !isSaved);
+
+  clearElement(badgesEl);
+  if (!item) {
+    if (metaEl) {
+      metaEl.textContent = "Select a queue item on the left to inspect full resolution and adjudicate.";
+    }
+    if (imgEl) {
+      imgEl.hidden = true;
+      imgEl.removeAttribute("src");
+    }
+    if (aiBox) {
+      aiBox.textContent = "No queue item selected.";
+    }
+    return;
+  }
+
+  if (metaEl) {
+    const fnamePart = hideAi ? "[blind-filename-hidden]" : item.original_filename;
+    metaEl.textContent = `P${item.tier} ${item.tier_label} | ${item.asset_id} | concept=${item.concept_id} | ${item.width}x${item.height} | state=${item.human_review_state} | ${fnamePart}`;
+  }
+  if (imgEl) {
+    const srcUrl = item.media_fullres_url || item.media_thumb_url || "";
+    if (srcUrl) {
+      imgEl.hidden = false;
+      imgEl.src = srcUrl;
+      imgEl.alt = item.asset_id;
+      imgEl.onload = () => applyQueueZoom(queueZoomMode);
+      applyQueueZoom(queueZoomMode);
+    } else {
+      imgEl.hidden = true;
+    }
+  }
+
+  if (badgesEl) {
+    badgesEl.appendChild(makeTextEl("span", "badge badge-warn", `P${item.tier}: ${item.tier_label}`));
+    if (item.rule_evaluation) {
+      const cls = item.rule_evaluation.rule_outcome === "RULE_CONFLICT" ? "badge badge-danger" : "badge";
+      badgesEl.appendChild(
+        makeTextEl("span", cls, `Rule: ${item.rule_evaluation.rule_outcome}`)
+      );
+    }
+    if (item.mediapipe_advisory) {
+      const mp = item.mediapipe_advisory;
+      const visText = mp.lower_body_visibility !== null && mp.lower_body_visibility !== undefined
+        ? ` lower_vis=${mp.lower_body_visibility}`
+        : "";
+      badgesEl.appendChild(
+        makeTextEl("span", "badge", `MediaPipe: ${mp.detection_status}${visText}`)
+      );
+    }
+    for (const flag of item.advisory_flags || []) {
+      badgesEl.appendChild(makeTextEl("span", "badge badge-warn", flag));
+    }
+  }
+
+  if (aiBox) {
+    if (hideAi) {
+      aiBox.textContent = "Blind Mode active: AI panel votes & consensus hidden until adjudication is saved or Blind Mode is toggled off.";
+    } else {
+      aiBox.textContent = JSON.stringify(
+        {
+          consensus_status: item.consensus_status,
+          consensus_relevance: item.consensus_relevance,
+          queue_reasons: item.queue_reasons,
+          ai_votes: item.ai_votes,
+          human_adjudication: item.human_adjudication,
+        },
+        null,
+        2
+      );
+    }
+  }
+
+  if (item.human_adjudication && item.human_adjudication.relevance_state) {
+    setAdjudicationChoice(item.human_adjudication.relevance_state);
+  }
+}
+
+function renderQueueList(data) {
+  const listEl = document.getElementById("queue-list");
+  const countEl = document.getElementById("queue-count");
+  const auditBanner = document.getElementById("queue-audit-banner");
+  const tierFilter = (document.getElementById("queue-tier-filter")?.value || "").trim();
+
+  const allItems = data.items || [];
+  queueItems = tierFilter
+    ? allItems.filter((it) => String(it.tier) === tierFilter)
+    : allItems;
+
+  if (countEl) {
+    countEl.textContent = String(queueItems.length);
+  }
+  if (auditBanner) {
+    const s = data.audit_summary || {};
+    const ci = s.wilson_ci_95 ? `[${s.wilson_ci_95[0]}, ${s.wilson_ci_95[1]}]` : "N/A";
+    const errText = s.unanimous_error_rate !== null && s.unanimous_error_rate !== undefined
+      ? String(s.unanimous_error_rate)
+      : "N/A";
+    auditBanner.textContent = `Random Audit (seed=${s.audit_seed || "audit_v1"}): eligible=${s.eligible_count ?? 0} | sampled=${s.sampled_count ?? 0} | audited=${s.audited_count ?? 0} | error_rate=${errText} | Wilson_95CI=${ci} | recalibration_required=${Boolean(s.recalibration_required)}`;
+  }
+
+  clearElement(listEl);
+  for (const item of queueItems) {
+    const row = document.createElement("div");
+    row.className = "ledger-item queue-item";
+    row.setAttribute("tabindex", "0");
+    row.setAttribute("role", "button");
+    if (
+      selectedQueueItem &&
+      selectedQueueItem.asset_id === item.asset_id &&
+      selectedQueueItem.concept_id === item.concept_id
+    ) {
+      row.classList.add("selected");
+    }
+    const selectFn = () => {
+      for (const n of listEl.querySelectorAll(".queue-item")) {
+        n.classList.remove("selected");
+      }
+      row.classList.add("selected");
+      renderQueueViewer(item);
+    };
+    row.addEventListener("click", selectFn);
+    row.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        selectFn();
+      }
+    });
+    row.appendChild(
+      makeTextEl("strong", "", `P${item.tier} | ${item.asset_id} | ${item.concept_id}`)
+    );
+    row.appendChild(
+      makeTextEl(
+        "div",
+        "meta-line",
+        `${item.tier_label} | state=${item.human_review_state} | severity=${item.severity_score}`
+      )
+    );
+    listEl.appendChild(row);
+  }
+
+  if (queueItems.length > 0) {
+    const match = selectedQueueItem
+      ? queueItems.find(
+          (it) =>
+            it.asset_id === selectedQueueItem.asset_id &&
+            it.concept_id === selectedQueueItem.concept_id
+        )
+      : null;
+    renderQueueViewer(match || queueItems[0]);
+  } else {
+    renderQueueViewer(null);
+  }
+}
+
+async function loadQueue() {
+  const panelProfile = document.getElementById("queue-panel-profile")?.value || "adaptive_1x1_starter";
+  const auditSeed = (document.getElementById("queue-audit-seed")?.value || "audit_v1").trim() || "audit_v1";
+  const params = new URLSearchParams({ panel_profile: panelProfile, audit_seed: auditSeed });
+  const data = await apiRequest(`/api/queue?${params.toString()}`);
+  renderQueueList(data);
+}
+
+async function saveCurrentAdjudication() {
+  if (!selectedQueueItem) {
+    setStatus("Select a queue item first before adjudicating");
+    return;
+  }
+  const rel = document.getElementById("adj-relevance")?.value || "UNKNOWN";
+  const notes = document.getElementById("adj-notes")?.value.trim() || null;
+  const blindMode = Boolean(document.getElementById("queue-blind-mode")?.checked);
+  const res = await apiRequest("/api/adjudicate", {
+    method: "POST",
+    body: JSON.stringify({
+      asset_id: selectedQueueItem.asset_id,
+      concept_id: selectedQueueItem.concept_id,
+      relevance_state: rel,
+      queue_origin: `P${selectedQueueItem.tier}`,
+      blind_mode: blindMode,
+      notes,
+    }),
+  });
+  const adjStatus = document.getElementById("adj-status");
+  if (adjStatus) {
+    adjStatus.textContent = `Saved ${res.adjudication_id}: ${res.asset_id} / ${res.concept_id} -> ${res.relevance_state}`;
+  }
+  setStatus(`Adjudicated ${res.asset_id} (${res.concept_id}) = ${res.relevance_state}`);
+  await Promise.all([loadQueue(), loadStats(), searchGalleryEndpoint()]);
+}
+
+function renderStats(data) {
+  const panel = document.getElementById("stats-panel");
+  const detail = document.getElementById("stats-detail");
+  clearElement(panel);
+
+  const cross = data.cross_family_metrics || {};
+  const audit = data.audit_summary || {};
+  const power = data.power_assessment || {};
+  const splits = data.split_counts || {};
+  const tiles = [
+    ["Total Assets", String(data.total_assets ?? 0)],
+    ["Unique Dup Clusters", String(data.unique_dup_clusters ?? 0)],
+    ["Valid Coverage", String(data.valid_coverage_rate ?? 0)],
+    ["Epistemic Abstention", String(data.epistemic_abstention_rate ?? 0)],
+    ["PABAK (Cross-Family)", cross.pabak !== null && cross.pabak !== undefined ? Number(cross.pabak).toFixed(4) : "N/A"],
+    ["Krippendorff α (Nom)", cross.krippendorff_alpha_nominal !== null && cross.krippendorff_alpha_nominal !== undefined ? Number(cross.krippendorff_alpha_nominal).toFixed(4) : "N/A"],
+    ["Rule Conflict Rate", String(data.rule_conflict_rate ?? 0)],
+    ["Audit Error / Wilson CI", `${audit.unanimous_error_rate ?? "N/A"} (${audit.wilson_ci_95 ? audit.wilson_ci_95.join("..") : "N/A"})`],
+    ["Splits (tr/val/te)", `${splits.train ?? 0}/${splits.val ?? 0}/${splits.test ?? 0}`],
+    ["Power Status", `${power.power_status || "UNVERIFIED"} (groups=${power.observed_groups ?? 0})`],
+    ["GOLD_ACCEPTED", String(Boolean(data.human_gold_accepted))],
+  ];
+  for (const [label, val] of tiles) {
+    const card = document.createElement("div");
+    card.className = "stat-tile";
+    card.appendChild(makeTextEl("div", "meta-line", label));
+    card.appendChild(makeTextEl("div", "stat-value", val));
+    panel.appendChild(card);
+  }
+  if (detail) {
+    detail.textContent = JSON.stringify(
+      {
+        rights_funnel: data.rights_funnel,
+        concept_counts: data.concept_counts,
+        within_family_metrics: data.within_family_metrics,
+        cross_family_summary: {
+          exact_modal_match_rate: cross.exact_modal_match_rate,
+          pabak: cross.pabak,
+          pi: cross.pi,
+          bi: cross.bi,
+          krippendorff_alpha_nominal: cross.krippendorff_alpha_nominal,
+          krippendorff_alpha_ordinal: cross.krippendorff_alpha_ordinal,
+          polarized_conflict_rate: cross.polarized_conflict_rate,
+        },
+        audit_summary: audit,
+        power_assessment: power,
+      },
+      null,
+      2
+    );
+  }
+}
+
+async function loadStats() {
+  const panelProfile = document.getElementById("queue-panel-profile")?.value || "adaptive_1x1_starter";
+  const auditSeed = (document.getElementById("queue-audit-seed")?.value || "audit_v1").trim() || "audit_v1";
+  const params = new URLSearchParams({ panel_profile: panelProfile, audit_seed: auditSeed });
+  const data = await apiRequest(`/api/stats?${params.toString()}`);
+  renderStats(data);
+}
+
+function renderCurationPreview(data) {
+  const sumEl = document.getElementById("curation-summary");
+  const listEl = document.getElementById("curation-preview-list");
+  if (sumEl) {
+    sumEl.textContent = data.notice
+      ? String(data.notice)
+      : `triplets=${data.triplet_count ?? 0} | STRICT_pos=${data.positive_count ?? 0} | easy_neg=${data.easy_negative_count ?? 0} | hard_neg=${data.hard_negative_count ?? 0} | packed=${JSON.stringify(data.packed_batch_counts || {})}`;
+  }
+  clearElement(listEl);
+  for (const t of (data.triplets || []).slice(0, 15)) {
+    const row = document.createElement("div");
+    row.className = "ledger-item";
+    row.appendChild(
+      makeTextEl("strong", "", `${t.concept_id} ("${t.anchor_query}") [${t.hard_negative_type}]`)
+    );
+    row.appendChild(
+      makeTextEl(
+        "div",
+        "meta-line",
+        `pos=${t.positive_sample_id} | neg=${t.negative_sample_id} | split=${t.split}`
+      )
+    );
+    listEl.appendChild(row);
   }
 }
 
@@ -691,14 +1024,156 @@ function wireActions() {
           bundle_id: document.getElementById("export-bundle-id").value.trim(),
           split_mode: document.getElementById("export-split-mode").value,
           synthetic_only: document.getElementById("export-synthetic").checked,
+          split_seed: document.getElementById("split-seed-input")?.value.trim() || "split_v1",
+          mnrl_batch_size: Number(document.getElementById("mnrl-batch-size")?.value || "4"),
+          audit_seed: document.getElementById("queue-audit-seed")?.value.trim() || "audit_v1",
+          panel_profile: document.getElementById("queue-panel-profile")?.value || "adaptive_1x1_starter",
         }),
       });
       document.getElementById("export-result").textContent = JSON.stringify(res, null, 2);
-      setStatus(`Exported bundle ${res.bundle_id} (valid=${res.validation_valid})`);
-      await loadManifests();
+      setStatus(`Exported bundle ${res.bundle_id} (valid=${res.validation_valid}, gold_accepted=${res.human_gold_accepted})`);
+      await Promise.all([loadManifests(), loadStats()]);
     } catch (err) {
       document.getElementById("export-result").textContent = `Error: ${err.message}`;
       setStatus(`Export failed: ${err.message}`);
+    }
+  });
+
+  // Screen 4: Queue, Rules, MediaPipe, Blind Mode, Zoom & Adjudication Hotkeys
+  document.getElementById("btn-run-consensus-rules")?.addEventListener("click", async () => {
+    try {
+      const panelProfile = document.getElementById("queue-panel-profile").value;
+      await apiRequest("/api/consensus", {
+        method: "POST",
+        body: JSON.stringify({ panel_profile: panelProfile }),
+      });
+      await apiRequest("/api/rules", {
+        method: "POST",
+        body: JSON.stringify({ run_mediapipe: false }),
+      });
+      await Promise.all([loadQueue(), loadStats(), searchGalleryEndpoint()]);
+      setStatus("Computed consensus + anatomical rules");
+    } catch (err) {
+      setStatus(`Consensus/Rules failed: ${err.message}`);
+    }
+  });
+
+  document.getElementById("btn-run-rules-mp")?.addEventListener("click", async () => {
+    try {
+      const res = await apiRequest("/api/rules", {
+        method: "POST",
+        body: JSON.stringify({ run_mediapipe: true }),
+      });
+      await Promise.all([loadQueue(), loadStats()]);
+      setStatus(`Evaluated rules + optional MediaPipe across ${res.evaluated_assets} asset(s)`);
+    } catch (err) {
+      setStatus(`Rules/MediaPipe failed: ${err.message}`);
+    }
+  });
+
+  document.getElementById("btn-refresh-queue")?.addEventListener("click", () => {
+    loadQueue().catch((err) => setStatus(`Queue refresh failed: ${err.message}`));
+  });
+  document.getElementById("queue-tier-filter")?.addEventListener("change", () => {
+    loadQueue().catch((err) => setStatus(`Queue filter failed: ${err.message}`));
+  });
+  document.getElementById("queue-blind-mode")?.addEventListener("change", () => {
+    renderQueueViewer(selectedQueueItem);
+  });
+
+  for (const zoomId of ["btn-zoom-fit", "btn-zoom-100", "btn-zoom-150", "btn-zoom-200"]) {
+    document.getElementById(zoomId)?.addEventListener("click", (ev) => {
+      const mode = ev.currentTarget.getAttribute("data-zoom") || "fit";
+      applyQueueZoom(mode);
+    });
+  }
+
+  for (const btn of document.querySelectorAll(".adj-choice-btn")) {
+    btn.addEventListener("click", () => {
+      const rel = btn.getAttribute("data-rel");
+      if (rel) {
+        setAdjudicationChoice(rel);
+      }
+    });
+  }
+  document.getElementById("adj-relevance")?.addEventListener("change", (ev) => {
+    setAdjudicationChoice(ev.target.value);
+  });
+  document.getElementById("btn-save-adjudication")?.addEventListener("click", () => {
+    saveCurrentAdjudication().catch((err) => setStatus(`Adjudication failed: ${err.message}`));
+  });
+
+  document.addEventListener("keydown", (ev) => {
+    if (activeScreen !== "queue") {
+      return;
+    }
+    const tag = ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : "";
+    if (tag === "input" || tag === "textarea" || tag === "select") {
+      return;
+    }
+    const key = ev.key.toLowerCase();
+    if (key === "s") {
+      ev.preventDefault();
+      setAdjudicationChoice("STRICT");
+    } else if (key === "b") {
+      ev.preventDefault();
+      setAdjudicationChoice("BROAD_ONLY");
+    } else if (key === "i") {
+      ev.preventDefault();
+      setAdjudicationChoice("IRRELEVANT");
+    } else if (key === "u") {
+      ev.preventDefault();
+      setAdjudicationChoice("UNKNOWN");
+    } else if (ev.key === "Enter" && selectedQueueItem) {
+      ev.preventDefault();
+      saveCurrentAdjudication().catch((err) => setStatus(`Adjudication failed: ${err.message}`));
+    }
+  });
+
+  // Screen 5: Stats, 7-Axis Split & MNRL Curation
+  document.getElementById("btn-refresh-stats")?.addEventListener("click", () => {
+    loadStats().catch((err) => setStatus(`Stats error: ${err.message}`));
+  });
+
+  document.getElementById("btn-run-split")?.addEventListener("click", async () => {
+    try {
+      const splitMode = document.getElementById("split-mode-input").value;
+      const seed = document.getElementById("split-seed-input").value.trim() || "split_v1";
+      const res = await apiRequest("/api/split", {
+        method: "POST",
+        body: JSON.stringify({ split_mode: splitMode, seed }),
+      });
+      document.getElementById("split-result").textContent = JSON.stringify(res, null, 2);
+      setStatus(`Split ${res.split_version}: leakage_verified=${res.leakage_verified}`);
+      await Promise.all([loadStats(), searchGalleryEndpoint()]);
+    } catch (err) {
+      document.getElementById("split-result").textContent = `Error: ${err.message}`;
+      setStatus(`Split failed: ${err.message}`);
+    }
+  });
+
+  document.getElementById("btn-mine-triplets")?.addEventListener("click", async () => {
+    try {
+      const batchSize = Number(document.getElementById("mnrl-batch-size").value || "4");
+      const splitMode = document.getElementById("split-mode-input").value;
+      const seed = document.getElementById("split-seed-input").value.trim() || "split_v1";
+      const reqRights = document.getElementById("mnrl-require-rights").value === "true";
+      const panelProfile = document.getElementById("queue-panel-profile").value;
+      const res = await apiRequest("/api/curation", {
+        method: "POST",
+        body: JSON.stringify({
+          mnrl_batch_size: batchSize,
+          split_mode: splitMode,
+          seed,
+          panel_profile: panelProfile,
+          require_training_rights: reqRights,
+        }),
+      });
+      renderCurationPreview(res);
+      setStatus(`Mined ${res.triplet_count} MNRL triplet(s) (pos=${res.positive_count}, hard_neg=${res.hard_negative_count})`);
+    } catch (err) {
+      document.getElementById("curation-summary").textContent = `Error: ${err.message}`;
+      setStatus(`MNRL mining failed: ${err.message}`);
     }
   });
 }
@@ -706,6 +1181,7 @@ function wireActions() {
 async function bootstrap() {
   wireNavigation();
   wireActions();
+  setAdjudicationChoice("STRICT");
   try {
     await Promise.all([
       loadInitialAssets(),
@@ -713,6 +1189,8 @@ async function bootstrap() {
       loadSheets(),
       loadReviews(),
       loadFollowups(),
+      loadQueue(),
+      loadStats(),
       loadManifests(),
     ]);
   } catch (err) {
