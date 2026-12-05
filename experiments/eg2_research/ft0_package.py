@@ -10,6 +10,7 @@ Adapts:
 """
 from __future__ import annotations
 
+from collections.abc import Set as AbstractSet
 from dataclasses import asdict, dataclass
 import hashlib
 import json
@@ -300,29 +301,215 @@ def check_authorization_gate(
     )
 
 
+@dataclass(frozen=True)
+class SampleConceptMaps:
+    """Per-sample positive, unknown, and negative concept sets derived from a DatasetBundle."""
+
+    sample_positive_concepts: dict[str, frozenset[str]]
+    sample_unknown_concepts: dict[str, frozenset[str]]
+    sample_negative_concepts: dict[str, frozenset[str]]
+
+    def to_dict(self) -> dict[str, dict[str, list[str]]]:
+        return {
+            "sample_positive_concepts": {
+                k: sorted(v) for k, v in sorted(self.sample_positive_concepts.items())
+            },
+            "sample_unknown_concepts": {
+                k: sorted(v) for k, v in sorted(self.sample_unknown_concepts.items())
+            },
+            "sample_negative_concepts": {
+                k: sorted(v) for k, v in sorted(self.sample_negative_concepts.items())
+            },
+        }
+
+
+def build_sample_concept_maps(bundle: DatasetBundle) -> SampleConceptMaps:
+    """Build per-sample positive, unknown, and negative concept maps from bundle judgments and train triplets."""
+    queries_by_id = {q.query_id: q for q in bundle.queries}
+    pos: dict[str, set[str]] = {}
+    unk: dict[str, set[str]] = {}
+    neg: dict[str, set[str]] = {}
+
+    for judgment in bundle.judgments:
+        query = queries_by_id.get(judgment.query_id)
+        concept_id = query.concept_id if query is not None else None
+        if not concept_id:
+            continue
+        if judgment.relevance_state in ("STRICT", "BROAD_ONLY"):
+            pos.setdefault(judgment.sample_id, set()).add(concept_id)
+        elif judgment.relevance_state in ("UNKNOWN", "UNJUDGED"):
+            unk.setdefault(judgment.sample_id, set()).add(concept_id)
+        elif judgment.relevance_state == "IRRELEVANT":
+            neg.setdefault(judgment.sample_id, set()).add(concept_id)
+
+    # Preserve train-triplet positive concept bindings when train judgments are not materialized.
+    for triplet in bundle.triplets:
+        if triplet.split == "train":
+            pos.setdefault(triplet.positive_sample_id, set()).add(triplet.concept_id)
+
+    return SampleConceptMaps(
+        sample_positive_concepts={k: frozenset(v) for k, v in sorted(pos.items())},
+        sample_unknown_concepts={k: frozenset(v) for k, v in sorted(unk.items())},
+        sample_negative_concepts={k: frozenset(v) for k, v in sorted(neg.items())},
+    )
+
+
+@dataclass(frozen=True)
+class MNRLNegativePoolSummary:
+    """Separates optimizer effective batch size from per-anchor MNRL contrastive negative pool size."""
+
+    per_device_train_batch_size: int
+    gradient_accumulation_steps: int
+    explicit_negatives_per_triplet: int
+    optimizer_effective_batch_size: int
+    in_batch_negatives_per_anchor: int
+    contrastive_negatives_per_anchor: int
+    gradient_accumulation_expands_negative_pool: bool = False
+    cross_batch_memory_enabled: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def describe_mnrl_negative_pool(
+    per_device_train_batch_size: int,
+    gradient_accumulation_steps: int = 1,
+    explicit_negatives_per_triplet: int = 1,
+) -> MNRLNegativePoolSummary:
+    """Compute optimizer effective batch size vs per-anchor InfoNCE negative pool size.
+
+    In standard MultipleNegativesRankingLoss, gradient accumulation averages
+    micro-batch gradients across steps and does NOT expand the per-anchor
+    in-batch contrastive negative pool (``per_device_train_batch_size - 1``).
+    """
+    if (
+        isinstance(per_device_train_batch_size, bool)
+        or not isinstance(per_device_train_batch_size, int)
+        or per_device_train_batch_size < 1
+    ):
+        raise ValueError("per_device_train_batch_size must be a positive integer")
+    if (
+        isinstance(gradient_accumulation_steps, bool)
+        or not isinstance(gradient_accumulation_steps, int)
+        or gradient_accumulation_steps < 1
+    ):
+        raise ValueError("gradient_accumulation_steps must be a positive integer")
+    if (
+        isinstance(explicit_negatives_per_triplet, bool)
+        or not isinstance(explicit_negatives_per_triplet, int)
+        or explicit_negatives_per_triplet < 0
+    ):
+        raise ValueError("explicit_negatives_per_triplet must be a non-negative integer")
+
+    in_batch_negs = per_device_train_batch_size - 1
+    return MNRLNegativePoolSummary(
+        per_device_train_batch_size=per_device_train_batch_size,
+        gradient_accumulation_steps=gradient_accumulation_steps,
+        explicit_negatives_per_triplet=explicit_negatives_per_triplet,
+        optimizer_effective_batch_size=per_device_train_batch_size * gradient_accumulation_steps,
+        in_batch_negatives_per_anchor=in_batch_negs,
+        contrastive_negatives_per_anchor=in_batch_negs + explicit_negatives_per_triplet,
+        gradient_accumulation_expands_negative_pool=False,
+        cross_batch_memory_enabled=False,
+    )
+
+
 def validate_mnrl_batches(
     triplets: Sequence[TripletRecord],
     batch_size: int,
+    *,
+    sample_positive_concepts: Mapping[str, AbstractSet[str]] | None = None,
+    sample_unknown_concepts: Mapping[str, AbstractSet[str]] | None = None,
+    sample_negative_concepts: Mapping[str, AbstractSet[str]] | None = None,
+    require_explicit_negative_verified: bool = False,
+    reject_duplicate_positives: bool | None = None,
 ) -> list[list[TripletRecord]]:
-    """Partition triplets into concept-safe batches for MultipleNegativesRankingLoss.
+    """Partition triplets into concept-safe and multi-label-compatible MNRL batches.
 
-    Refuses any batch with ``batch_size > 1`` containing two triplets that share
-    the same ``concept_id``, preventing in-batch false negatives.
+    Enforces per-triplet positive/negative compatibility across all batch sizes and
+    cross-triplet multi-label compatibility whenever ``len(batch) > 1``.
     """
     if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
         raise ValueError("batch_size must be a positive integer")
 
+    enforce_dup_positives = (
+        (sample_positive_concepts is not None)
+        if reject_duplicate_positives is None
+        else bool(reject_duplicate_positives)
+    )
+
     batches: list[list[TripletRecord]] = []
     for start in range(0, len(triplets), batch_size):
         batch = list(triplets[start : start + batch_size])
+
+        for triplet in batch:
+            pos_id = triplet.positive_sample_id
+            neg_id = triplet.negative_sample_id
+            cid = triplet.concept_id
+
+            if sample_unknown_concepts is not None and cid in sample_unknown_concepts.get(pos_id, ()):
+                raise ValueError(
+                    f"MNRL_POSITIVE_UNKNOWN: triplet {triplet.triplet_id!r} positive {pos_id!r} is UNKNOWN for {cid!r}"
+                )
+            if sample_negative_concepts is not None and cid in sample_negative_concepts.get(pos_id, ()):
+                raise ValueError(
+                    f"MNRL_POSITIVE_IS_IRRELEVANT: triplet {triplet.triplet_id!r} positive {pos_id!r} is marked IRRELEVANT for {cid!r}"
+                )
+            if sample_positive_concepts is not None and cid in sample_positive_concepts.get(neg_id, ()):
+                raise ValueError(
+                    f"MNRL_EXPLICIT_NEGATIVE_IS_POSITIVE: triplet {triplet.triplet_id!r} negative {neg_id!r} is positive for {cid!r}"
+                )
+            if sample_unknown_concepts is not None and cid in sample_unknown_concepts.get(neg_id, ()):
+                raise ValueError(
+                    f"MNRL_EXPLICIT_NEGATIVE_UNKNOWN: triplet {triplet.triplet_id!r} negative {neg_id!r} is UNKNOWN for {cid!r}"
+                )
+            if require_explicit_negative_verified:
+                verified_negs = (
+                    sample_negative_concepts.get(neg_id, ())
+                    if sample_negative_concepts is not None
+                    else ()
+                )
+                if cid not in verified_negs:
+                    raise ValueError(
+                        f"MNRL_EXPLICIT_NEGATIVE_UNVERIFIED: triplet {triplet.triplet_id!r} negative {neg_id!r} is not verified IRRELEVANT for {cid!r}"
+                    )
+
         if len(batch) > 1:
             seen_concepts: set[str] = set()
+            seen_positives: set[str] = set()
             for triplet in batch:
                 if triplet.concept_id in seen_concepts:
                     raise ValueError(
                         f"MNRL_IN_BATCH_CONCEPT_COLLISION: duplicate concept_id {triplet.concept_id!r} in batch starting at index {start}"
                     )
                 seen_concepts.add(triplet.concept_id)
+                if enforce_dup_positives:
+                    if triplet.positive_sample_id in seen_positives:
+                        raise ValueError(
+                            f"MNRL_IN_BATCH_DUPLICATE_POSITIVE: duplicate positive_sample_id {triplet.positive_sample_id!r} in batch starting at index {start}"
+                        )
+                    seen_positives.add(triplet.positive_sample_id)
+
+            if sample_positive_concepts is not None or sample_unknown_concepts is not None:
+                for idx_i, ti in enumerate(batch):
+                    for idx_j, tj in enumerate(batch):
+                        if idx_i == idx_j:
+                            continue
+                        for other_sid in (tj.positive_sample_id, tj.negative_sample_id):
+                            if (
+                                sample_positive_concepts is not None
+                                and ti.concept_id in sample_positive_concepts.get(other_sid, ())
+                            ):
+                                raise ValueError(
+                                    f"MNRL_MULTILABEL_IN_BATCH_FALSE_NEGATIVE: triplet {ti.triplet_id!r} concept {ti.concept_id!r} is positive on {other_sid!r} from triplet {tj.triplet_id!r}"
+                                )
+                            if (
+                                sample_unknown_concepts is not None
+                                and ti.concept_id in sample_unknown_concepts.get(other_sid, ())
+                            ):
+                                raise ValueError(
+                                    f"MNRL_MULTILABEL_IN_BATCH_UNKNOWN_COMPATIBILITY: triplet {ti.triplet_id!r} concept {ti.concept_id!r} is UNKNOWN on {other_sid!r} from triplet {tj.triplet_id!r}"
+                                )
         batches.append(batch)
     return batches
 
@@ -540,6 +727,8 @@ def run_ft0_dry_run(
     config: FT0Config,
     auth: FT0AuthorizationPacket,
     output_dir: Path,
+    *,
+    require_verified_negatives: bool = False,
 ) -> FT0DryRunReceipt:
     """Execute 100% offline FT0 dry-run, check authorization gate, and emit artifacts."""
     out_dir = Path(output_dir)
@@ -562,7 +751,15 @@ def run_ft0_dry_run(
                     f"FT0_IMAGE_SMOKE_FORBIDS_NON_IMAGE_SAMPLE:{t.triplet_id}:{sid}:{sample.modality}"
                 )
 
-    batches = validate_mnrl_batches(train_triplets, config.per_device_train_batch_size)
+    concept_maps = build_sample_concept_maps(bundle)
+    batches = validate_mnrl_batches(
+        train_triplets,
+        config.per_device_train_batch_size,
+        sample_positive_concepts=concept_maps.sample_positive_concepts,
+        sample_unknown_concepts=concept_maps.sample_unknown_concepts,
+        sample_negative_concepts=concept_maps.sample_negative_concepts,
+        require_explicit_negative_verified=require_verified_negatives,
+    )
 
     baseline_space = build_eg2_space(
         model_identity=config.model_id,
@@ -702,8 +899,12 @@ __all__ = [
     "FT0AuthorizationPacket",
     "FT0Config",
     "FT0DryRunReceipt",
+    "MNRLNegativePoolSummary",
+    "SampleConceptMaps",
+    "build_sample_concept_maps",
     "build_torch_ft0_trainer_args_lazy",
     "check_authorization_gate",
+    "describe_mnrl_negative_pool",
     "run_ft0_dry_run",
     "validate_mnrl_batches",
 ]
