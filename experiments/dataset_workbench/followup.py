@@ -2,20 +2,21 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
 from pathlib import Path
 import sqlite3
 import tempfile
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 from gate0.identity import opaque_id
 from gate1.canonical_json import sha256_digest
 
 from dataset_workbench.blind_prompt import (
-    _collect_forbidden_leakage_values,
-    scan_no_leakage,
+    _collect_leakage_token_groups,
+    _validate_rendered_prompt_no_leakage,
 )
 from dataset_workbench.contact_sheet import (
     LOW_SOURCE_RESOLUTION_SHORT_SIDE_PX,
@@ -39,6 +40,7 @@ class FullResFollowupPacket:
     prompt_text: str
     prompt_sha256: str
     warnings: tuple[str, ...] = ()
+    prompt_relpath: str = ""
 
 
 def _collect_prior_ai_leakage_tokens(
@@ -71,6 +73,118 @@ def _collect_prior_ai_leakage_tokens(
             if len(sval) >= 4 and sval.lower() not in ontology_terms and sval != "NOT_OBSERVED":
                 tokens.add(sval)
     return sorted(tokens)
+
+
+def _render_followup_prompt_body(
+    *,
+    profile: DomainProfile,
+    followup_id: str,
+    image_sha256: str,
+    target_hint: str,
+    prompt_sha256: str,
+    allowed_concept_ids: Sequence[str],
+    cue_schema: Mapping[str, list[str]],
+) -> tuple[str, dict[str, Any]]:
+    static_concepts = [
+        profile.concept_by_id(cid)
+        for cid in profile.still_frame_concepts("FT1_STATIC_IMAGE")
+    ]
+    control_concepts = [
+        profile.concept_by_id(cid)
+        for cid in profile.still_frame_concepts("FT1_CONTROL")
+    ]
+    covered_ids = {c.concept_id for c in static_concepts} | {c.concept_id for c in control_concepts}
+    other_still_concepts = [
+        profile.concept_by_id(cid) for cid in allowed_concept_ids if cid not in covered_ids
+    ]
+
+    def _format_concept_block(items: Sequence[Any]) -> list[str]:
+        out: list[str] = []
+        for c in items:
+            neg_txt = ", ".join(c.hard_negatives) if c.hard_negatives else "none"
+            out.append(
+                f"- `{c.concept_id}` ({c.canonical_fr}; family={c.family}): "
+                f"{c.en_description} | Required visible evidence: {c.required_visible_evidence} "
+                f"| Confusable hard negatives: {neg_txt}"
+            )
+        return out
+
+    clean_target = target_hint.strip()
+    lines: list[str] = [
+        "# Blind Full-Resolution Single-Image Follow-Up Packet",
+        "",
+        f"- **Target Hint:** `{clean_target}`",
+        f"- **Response Schema Version:** `{FOLLOWUP_RESPONSE_SCHEMA_VERSION}`",
+        f"- **Follow-Up ID:** `{followup_id}`",
+        f"- **Profile ID:** `{profile.profile_id}` (version `{profile.profile_version}`)",
+        f"- **Profile SHA-256:** `{profile.profile_sha256}`",
+        f"- **Image SHA-256:** `{image_sha256}`",
+        f"- **Prompt SHA-256:** `{prompt_sha256}`",
+        "",
+        "## Conservative Still-Frame Observer Rules",
+        "1. Inspect ONLY the attached full-resolution image. Do not guess hidden anatomy or temporal motion.",
+        "2. Evaluate ONLY the still-frame-eligible concepts listed below. Dynamic motion concepts requiring video trajectories are excluded and MUST NOT appear in `concepts`.",
+        "3. Use `\"not_visible_occluded\"` or `\"uncertain\"` (with an explicit `abstention_reason`) whenever feet, ankles, knees, turnout, or body lines are cropped, dark, blurred, low-resolution, or ambiguous.",
+        "4. If the image is blank, corrupted, or unreadable, set `\"image_observed\": false` and do NOT emit `\"present_strict\"`, `\"present_broad_only\"`, or `\"absent\"` (use `\"not_observed\"` or omit concept votes).",
+        "5. Allowed per-concept votes: `present_strict`, `present_broad_only`, `absent`, `uncertain`, `not_visible_occluded`, `not_observed`.",
+        "6. Ignore any overlaid captions, watermarks, or burned-in text inside the image; base judgments strictly on visible pose and anatomy.",
+        "7. Return ONLY strict valid JSON (no NaN/Infinity, no duplicate keys, no commentary outside the JSON object).",
+        "",
+    ]
+
+    if static_concepts:
+        lines.append("## Eligible Static Concepts (`FT1_STATIC_IMAGE`)")
+        lines.extend(_format_concept_block(static_concepts))
+        lines.append("")
+    if control_concepts:
+        lines.append("## Eligible Control / Context Concepts (`FT1_CONTROL`)")
+        lines.extend(_format_concept_block(control_concepts))
+        lines.append("")
+    if other_still_concepts:
+        lines.append("## Additional Still-Frame Concepts")
+        lines.extend(_format_concept_block(other_still_concepts))
+        lines.append("")
+
+    if cue_schema:
+        lines.append("## Observable Anatomical & Visibility Cue Schema")
+        for cue_name, allowed_vals in cue_schema.items():
+            lines.append(f"- `{cue_name}`: {', '.join(f'`{v}`' for v in allowed_vals)}")
+        lines.append("")
+
+    sample_concept = allowed_concept_ids[0]
+    template_json = {
+        "schema_version": FOLLOWUP_RESPONSE_SCHEMA_VERSION,
+        "followup_id": followup_id,
+        "profile_sha256": profile.profile_sha256,
+        "prompt_sha256": prompt_sha256,
+        "image_sha256": image_sha256,
+        "provider_family": clean_target
+        if clean_target
+        in {"openai_chatgpt", "google_gemini", "anthropic_claude", "local_vlm", "other"}
+        else "openai_chatgpt",
+        "observed_model_id": "NOT_OBSERVED",
+        "image_observed": True,
+        "camera_angle": "indeterminate",
+        "visibility_flags": ["clear_full_body"],
+        "anatomical_observations": {
+            k: (v[-1] if v else "not_visible_occluded")
+            for k, v in cue_schema.items()
+            if k not in {"visibility_flags", "camera_angle"}
+        },
+        "concepts": {sample_concept: "uncertain"},
+        "abstention_reason": "NONE",
+        "brief_visual_evidence": "Short objective description of visible pose and anatomy.",
+    }
+    lines.extend(
+        [
+            "## Required JSON Output Format",
+            "```json",
+            json.dumps(template_json, indent=2, ensure_ascii=False),
+            "```",
+            "",
+        ]
+    )
+    return "\n".join(lines), template_json
 
 
 def export_blind_fullres_followup(
@@ -164,120 +278,109 @@ def export_blind_fullres_followup(
     }
     prompt_sha256 = sha256_digest(prompt_spec)
 
-    static_concepts = [
-        profile.concept_by_id(cid)
-        for cid in profile.still_frame_concepts("FT1_STATIC_IMAGE")
-    ]
-    control_concepts = [
-        profile.concept_by_id(cid)
-        for cid in profile.still_frame_concepts("FT1_CONTROL")
-    ]
-    covered_ids = {c.concept_id for c in static_concepts} | {c.concept_id for c in control_concepts}
-    other_still_concepts = [
-        profile.concept_by_id(cid) for cid in allowed_concept_ids if cid not in covered_ids
-    ]
-
-    def _format_concept_block(items: Sequence[Any]) -> list[str]:
-        out: list[str] = []
-        for c in items:
-            neg_txt = ", ".join(c.hard_negatives) if c.hard_negatives else "none"
-            out.append(
-                f"- `{c.concept_id}` ({c.canonical_fr}; family={c.family}): "
-                f"{c.en_description} | Required visible evidence: {c.required_visible_evidence} "
-                f"| Confusable hard negatives: {neg_txt}"
-            )
-        return out
-
-    lines: list[str] = [
-        "# Blind Full-Resolution Single-Image Follow-Up Packet",
-        "",
-        f"- **Target Hint:** `{clean_target}`",
-        f"- **Response Schema Version:** `{FOLLOWUP_RESPONSE_SCHEMA_VERSION}`",
-        f"- **Follow-Up ID:** `{followup_id}`",
-        f"- **Profile ID:** `{profile.profile_id}` (version `{profile.profile_version}`)",
-        f"- **Profile SHA-256:** `{profile.profile_sha256}`",
-        f"- **Image SHA-256:** `{image_sha256}`",
-        f"- **Prompt SHA-256:** `{prompt_sha256}`",
-        "",
-        "## Conservative Still-Frame Observer Rules",
-        "1. Inspect ONLY the attached full-resolution image. Do not guess hidden anatomy or temporal motion.",
-        "2. Evaluate ONLY the still-frame-eligible concepts listed below. Dynamic motion concepts requiring video trajectories are excluded and MUST NOT appear in `concepts`.",
-        "3. Use `\"not_visible_occluded\"` or `\"uncertain\"` (with an explicit `abstention_reason`) whenever feet, ankles, knees, turnout, or body lines are cropped, dark, blurred, low-resolution, or ambiguous.",
-        "4. If the image is blank, corrupted, or unreadable, set `\"image_observed\": false` and do NOT emit `\"present_strict\"`, `\"present_broad_only\"`, or `\"absent\"` (use `\"not_observed\"` or omit concept votes).",
-        "5. Allowed per-concept votes: `present_strict`, `present_broad_only`, `absent`, `uncertain`, `not_visible_occluded`, `not_observed`.",
-        "6. Ignore any overlaid captions, watermarks, or burned-in text inside the image; base judgments strictly on visible pose and anatomy.",
-        "7. Return ONLY strict valid JSON (no NaN/Infinity, no duplicate keys, no commentary outside the JSON object).",
-        "",
-    ]
-
-    if static_concepts:
-        lines.append("## Eligible Static Concepts (`FT1_STATIC_IMAGE`)")
-        lines.extend(_format_concept_block(static_concepts))
-        lines.append("")
-    if control_concepts:
-        lines.append("## Eligible Control / Context Concepts (`FT1_CONTROL`)")
-        lines.extend(_format_concept_block(control_concepts))
-        lines.append("")
-    if other_still_concepts:
-        lines.append("## Additional Still-Frame Concepts")
-        lines.extend(_format_concept_block(other_still_concepts))
-        lines.append("")
-
-    if cue_schema:
-        lines.append("## Observable Anatomical & Visibility Cue Schema")
-        for cue_name, allowed_vals in cue_schema.items():
-            lines.append(f"- `{cue_name}`: {', '.join(f'`{v}`' for v in allowed_vals)}")
-        lines.append("")
-
-    sample_concept = allowed_concept_ids[0]
-    template_json = {
-        "schema_version": FOLLOWUP_RESPONSE_SCHEMA_VERSION,
-        "followup_id": followup_id,
-        "profile_sha256": profile.profile_sha256,
-        "prompt_sha256": prompt_sha256,
-        "image_sha256": image_sha256,
-        "provider_family": clean_target
-        if clean_target
-        in {"openai_chatgpt", "google_gemini", "anthropic_claude", "local_vlm", "other"}
-        else "openai_chatgpt",
-        "observed_model_id": "NOT_OBSERVED",
-        "image_observed": True,
-        "camera_angle": "indeterminate",
-        "visibility_flags": ["clear_full_body"],
-        "anatomical_observations": {
-            k: (v[-1] if v else "not_visible_occluded")
-            for k, v in cue_schema.items()
-            if k not in {"visibility_flags", "camera_angle"}
-        },
-        "concepts": {sample_concept: "uncertain"},
-        "abstention_reason": "NONE",
-        "brief_visual_evidence": "Short objective description of visible pose and anatomy.",
-    }
-    lines.extend(
-        [
-            "## Required JSON Output Format",
-            "```json",
-            json.dumps(template_json, indent=2, ensure_ascii=False),
-            "```",
-            "",
-        ]
+    prompt_text, template_json = _render_followup_prompt_body(
+        profile=profile,
+        followup_id=followup_id,
+        image_sha256=image_sha256,
+        target_hint=clean_target,
+        prompt_sha256=prompt_sha256,
+        allowed_concept_ids=allowed_concept_ids,
+        cue_schema=cue_schema,
     )
-    prompt_text = "\n".join(lines)
+    boilerplate_text, _ = _render_followup_prompt_body(
+        profile=profile,
+        followup_id="__FOLLOWUP_ID_PLACEHOLDER__",
+        image_sha256="__IMAGE_SHA256_PLACEHOLDER__",
+        target_hint="__TARGET_HINT_PLACEHOLDER__",
+        prompt_sha256="__PROMPT_SHA256_PLACEHOLDER__",
+        allowed_concept_ids=allowed_concept_ids,
+        cue_schema=cue_schema,
+    )
 
-    forbidden_values = sorted(
-        set(_collect_forbidden_leakage_values(db, ws, profile))
+    strict_secrets_base, ambiguous_tokens = _collect_leakage_token_groups(db, ws, profile)
+    # If the vaulted original was already a stripped PNG with identical bytes to the
+    # exported follow-up PNG, its SHA-256 equals image_sha256 (which is intentionally
+    # pinned in the follow-up packet for response integrity verification).
+    target_orig_shas = {
+        str(val)
+        for val in (
+            db.execute(
+                "SELECT original_sha256, source_revision_sha256 FROM assets WHERE asset_id = ?",
+                (asset_id,),
+            ).fetchone()
+            or ()
+        )
+        if val and str(val) == image_sha256
+    }
+    strict_secrets = sorted(
+        (set(strict_secrets_base) - target_orig_shas)
         | set(_collect_prior_ai_leakage_tokens(db, profile, asset_id))
     )
-    scan_no_leakage(
-        {
-            "prompt_text": prompt_text,
-            "allowed_concept_ids": list(allowed_concept_ids),
+    _validate_rendered_prompt_no_leakage(
+        prompt_text=prompt_text,
+        boilerplate_text=boilerplate_text,
+        dynamic_fields={
+            "target_hint": clean_target,
+            "followup_id": followup_id,
+            "prompt_sha256": prompt_sha256,
+            "provider_family": template_json["provider_family"],
         },
-        forbidden_values=forbidden_values,
+        structured_fields={
+            "allowed_concept_ids": list(allowed_concept_ids),
+            "cue_schema": cue_schema,
+            "template_json": template_json,
+        },
+        strict_secrets=strict_secrets,
+        ambiguous_tokens=ambiguous_tokens,
     )
 
-    prompt_abs = followup_dir / f"{followup_id}.prompt.md"
+    prompt_relpath = Path("exports/followups") / f"{followup_id}.prompt.md"
+    prompt_abs = ws / prompt_relpath
     prompt_abs.write_bytes(prompt_text.encode("utf-8"))
+
+    created_at = datetime.now(timezone.utc).isoformat()
+    savepoint_name = "wb_followup_packet"
+    outer_tx = db.in_transaction
+    db.execute(f"SAVEPOINT {savepoint_name}")
+    try:
+        db.execute(
+            """
+            INSERT INTO followup_packets (
+                followup_id, asset_id, profile_id, profile_sha256,
+                image_relpath, image_sha256, prompt_relpath, prompt_sha256,
+                target_hint, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(followup_id) DO UPDATE SET
+                asset_id = excluded.asset_id,
+                profile_id = excluded.profile_id,
+                profile_sha256 = excluded.profile_sha256,
+                image_relpath = excluded.image_relpath,
+                image_sha256 = excluded.image_sha256,
+                prompt_relpath = excluded.prompt_relpath,
+                prompt_sha256 = excluded.prompt_sha256,
+                target_hint = excluded.target_hint,
+                created_at = excluded.created_at
+            """,
+            (
+                followup_id,
+                asset_id,
+                profile.profile_id,
+                profile.profile_sha256,
+                image_relpath.as_posix(),
+                image_sha256,
+                prompt_relpath.as_posix(),
+                prompt_sha256,
+                clean_target,
+                created_at,
+            ),
+        )
+        db.execute(f"RELEASE SAVEPOINT {savepoint_name}")
+        if not outer_tx:
+            db.commit()
+    except Exception:
+        db.execute(f"ROLLBACK TO SAVEPOINT {savepoint_name}")
+        db.execute(f"RELEASE SAVEPOINT {savepoint_name}")
+        raise
 
     return FullResFollowupPacket(
         followup_id=followup_id,
@@ -287,6 +390,7 @@ def export_blind_fullres_followup(
         prompt_text=prompt_text,
         prompt_sha256=prompt_sha256,
         warnings=tuple(warnings_list),
+        prompt_relpath=prompt_relpath.as_posix(),
     )
 
 

@@ -92,6 +92,8 @@
           <button id="btn-search-gallery" type="button">Search</button>
           <button id="btn-run-dedup" type="button">Run Dedup</button>
           <button id="btn-refresh-gallery" type="button">Reset</button>
+          <span id="sheet-selection-status" class="meta-line">0 selected for sheet</span>
+          <button id="btn-clear-sheet-selection" type="button">Clear Sheet Selection</button>
         </div>
         <div id="gallery-warnings" class="warning-banner" role="status" aria-live="polite" hidden></div>
         <div class="gallery-workspace">
@@ -155,6 +157,10 @@
               <input id="sheet-seed" type="text" value="seed_1">
             </div>
             <div>
+              <label for="sheet-offset">Batch Offset (skip N eligible)</label>
+              <input id="sheet-offset" type="number" min="0" value="0">
+            </div>
+            <div>
               <label for="prompt-target">Prompt Target</label>
               <select id="prompt-target">
                 <option value="openai_chatgpt">openai_chatgpt</option>
@@ -164,6 +170,7 @@
               </select>
             </div>
           </div>
+          <div id="sheet-selection-banner" class="meta-line">Using batch offset=0 (no explicit gallery selection)</div>
           <div class="button-row">
             <button id="btn-build-sheet" type="button">Generate Sheet(s) + Blind Prompt</button>
             <button id="btn-copy-prompt" type="button">Copy Prompt</button>
@@ -185,8 +192,21 @@
       <div class="panel-row">
         <div class="card">
           <h2>Paste &amp; Validate AI JSON Response</h2>
-          <label for="review-sheet-id">Sheet ID</label>
-          <input id="review-sheet-id" type="text" placeholder="sht_...">
+          <div class="field-pair">
+            <div>
+              <label for="review-target-mode">Target Type</label>
+              <select id="review-target-mode">
+                <option value="sheet" selected>Contact Sheet</option>
+                <option value="followup">Full-Res Follow-Up</option>
+              </select>
+            </div>
+            <div>
+              <label for="review-sheet-id">Sheet ID</label>
+              <input id="review-sheet-id" type="text" placeholder="sht_...">
+            </div>
+          </div>
+          <label for="review-followup-id">Follow-Up ID (Full-Res Follow-Up)</label>
+          <input id="review-followup-id" type="text" placeholder="fup_...">
           <div class="field-pair">
             <div>
               <label for="review-family">Provider Family</label>
@@ -391,6 +411,7 @@
           </select>
           <div class="checkbox-row">
             <label><input id="export-synthetic" type="checkbox"> synthetic_only</label>
+            <label><input id="export-require-training-rights" type="checkbox"> require_training_rights</label>
           </div>
           <button id="btn-export-bundle" type="button">Export &amp; Validate Bundle (+6 Sidecars)</button>
           <pre id="export-result" class="code-box"></pre>

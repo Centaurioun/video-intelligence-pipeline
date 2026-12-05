@@ -5,22 +5,27 @@ import hashlib
 import json
 from pathlib import Path
 
+import sqlite3
+
 from PIL import Image
 import pytest
 
-from dataset_workbench.blind_prompt import render_blind_prompt
+from dataset_workbench.blind_prompt import PromptLeakageError, render_blind_prompt
 from dataset_workbench.contact_sheet import (
     ContactSheetRecord,
     build_contact_sheet,
     build_session_permuted_sheets,
 )
 from dataset_workbench.followup import (
+    FOLLOWUP_RESPONSE_SCHEMA_VERSION,
     FullResFollowupPacket,
     export_blind_fullres_followup,
 )
 from dataset_workbench.profiles import load_domain_profile
 from dataset_workbench.review_ingest import (
     ReviewImportResult,
+    ReviewValidationError,
+    import_followup_review_response,
     import_review_response,
 )
 from dataset_workbench.schema import open_workspace_db
@@ -353,3 +358,308 @@ def test_burned_in_text_overlay_flags_text_overlay_leakage_risk(tmp_path: Path) 
         pkt_clean = export_blind_fullres_followup(db, ws, profile, asset_ids[0])
         assert "TEXT_OVERLAY_LEAKAGE_RISK" in pkt_flagged.warnings
         assert "TEXT_OVERLAY_LEAKAGE_RISK" not in pkt_clean.warnings
+
+
+def test_followup_allows_common_vocabulary_filenames_and_blocks_real_leaks(tmp_path: Path) -> None:
+    src = tmp_path / "src_vocab"
+    src.mkdir()
+    common_names = [
+        "pose.jpg",
+        "ballet.png",
+        "stage.jpg",
+        "feet.png",
+        "frame.jpg",
+        "none.png",
+        "secret_dancer_01.jpg",
+    ]
+    for idx, fname in enumerate(common_names):
+        img = Image.new("RGB", (360, 320), (20 * idx + 15, 90, 150))
+        fmt = "JPEG" if fname.endswith(".jpg") else "PNG"
+        img.save(src / fname, format=fmt)
+
+    ws = tmp_path / "ballet"
+    with closing(open_workspace_db(ws)) as db:
+        profile = load_domain_profile("ballet_v2")
+        ingest_folder(db, ws, src, default_source_domain="ballet")
+        asset_ids = [
+            str(r[0])
+            for r in db.execute("SELECT asset_id FROM assets ORDER BY original_filename ASC").fetchall()
+        ]
+        for aid in asset_ids:
+            update_asset_rights(
+                db,
+                aid,
+                catalogue_eligible=True,
+                eval_eligible=True,
+                third_party_ai_processing_eligible=True,
+                training_eligible=False,
+                minors_excluded=True,
+                license_or_grant_ref="owner_eval_01",
+            )
+
+        pkt = export_blind_fullres_followup(
+            db, ws, profile, asset_ids[0], target_hint="google_gemini"
+        )
+        assert isinstance(pkt, FullResFollowupPacket)
+        assert (ws / pkt.prompt_relpath).exists()
+        for full_name in common_names:
+            assert full_name not in pkt.prompt_text
+        assert "secret_dancer_01" not in pkt.prompt_text
+
+        for leaky_hint in ("pose", "ballet", "pose.jpg", "secret_dancer_01"):
+            with pytest.raises(PromptLeakageError, match="LEAKAGE_DETECTED"):
+                export_blind_fullres_followup(
+                    db, ws, profile, asset_ids[0], target_hint=leaky_hint
+                )
+
+
+def test_followup_roundtrip_import_validation_migration_and_zero_orphan_raw_files(
+    tmp_path: Path,
+) -> None:
+    ws, db, profile, asset_ids = _setup_workspace(tmp_path, count=4)
+    target_aid = asset_ids[0]
+    with closing(db):
+        pkt = export_blind_fullres_followup(
+            db, ws, profile, target_aid, target_hint="openai_chatgpt"
+        )
+        assert pkt.prompt_relpath.endswith(f"{pkt.followup_id}.prompt.md")
+        assert (ws / pkt.prompt_relpath).exists()
+        fup_row = db.execute(
+            "SELECT asset_id, image_sha256, prompt_sha256, prompt_relpath FROM followup_packets WHERE followup_id = ?",
+            (pkt.followup_id,),
+        ).fetchone()
+        assert fup_row == (target_aid, pkt.image_sha256, pkt.prompt_sha256, pkt.prompt_relpath)
+
+        base_doc = {
+            "schema_version": FOLLOWUP_RESPONSE_SCHEMA_VERSION,
+            "followup_id": pkt.followup_id,
+            "profile_sha256": profile.profile_sha256,
+            "prompt_sha256": pkt.prompt_sha256,
+            "image_sha256": pkt.image_sha256,
+            "provider_family": "openai_chatgpt",
+            "observed_model_id": "gpt-fullres-1",
+            "image_observed": True,
+            "camera_angle": "profile_90",
+            "visibility_flags": ["clear_full_body"],
+            "anatomical_observations": {
+                "weight_bearing_state": "single_leg_supported",
+                "working_leg_knee_state": "visibly_straight",
+            },
+            "concepts": {"arabesque": "present_strict"},
+            "abstention_reason": "NONE",
+            "brief_visual_evidence": "Clear fullres arabesque line",
+        }
+
+        raw_dir = ws / "reviews" / "raw"
+        # Rejected follow-up imports must not leave orphan .raw.txt files
+        with pytest.raises(ReviewValidationError, match="IMAGE_SHA256_MISMATCH"):
+            import_followup_review_response(
+                db,
+                ws,
+                profile,
+                followup_id=pkt.followup_id,
+                provider_family="openai_chatgpt",
+                raw_text=json.dumps({**base_doc, "image_sha256": "0" * 64}),
+            )
+        with pytest.raises(ReviewValidationError, match="DYNAMIC_CONCEPT_FORBIDDEN"):
+            import_followup_review_response(
+                db,
+                ws,
+                profile,
+                followup_id=pkt.followup_id,
+                provider_family="openai_chatgpt",
+                raw_text=json.dumps({**base_doc, "concepts": {"passe": "present_strict"}}),
+            )
+        with pytest.raises(ReviewValidationError, match="UNOBSERVED_IMAGE_VOTE_FORBIDDEN"):
+            import_followup_review_response(
+                db,
+                ws,
+                profile,
+                followup_id=pkt.followup_id,
+                provider_family="openai_chatgpt",
+                raw_text=json.dumps(
+                    {
+                        **base_doc,
+                        "image_observed": False,
+                        "visibility_flags": [],
+                        "concepts": {"arabesque": "absent"},
+                    }
+                ),
+            )
+        with pytest.raises(ReviewValidationError, match="UNKNOWN_FOLLOWUP_ID"):
+            import_followup_review_response(
+                db,
+                ws,
+                profile,
+                followup_id="fup_missing",
+                provider_family="openai_chatgpt",
+                raw_text=json.dumps(base_doc),
+            )
+        assert not raw_dir.exists() or list(raw_dir.glob("*.raw.txt")) == []
+
+        # Also verify rejected contact-sheet import leaves zero orphan .raw.txt files
+        sheet = build_contact_sheet(db, ws, profile, asset_ids=asset_ids, grid_size=4)
+        sheet_pkt = render_blind_prompt(db, ws, profile, sheet.sheet_id)
+        with pytest.raises(ReviewValidationError, match="SHEET_ID_MISMATCH"):
+            import_review_response(
+                db,
+                ws,
+                profile,
+                sheet_id=sheet.sheet_id,
+                provider_family="openai_chatgpt",
+                raw_text=json.dumps(
+                    {
+                        "schema_version": "ft1_silver_panel_response.v1",
+                        "sheet_id": "sht_wrong",
+                        "profile_sha256": profile.profile_sha256,
+                        "prompt_sha256": sheet_pkt.prompt_sha256,
+                        "provider_family": "openai_chatgpt",
+                        "observed_model_id": "gpt-1",
+                        "tiles": [],
+                    }
+                ),
+            )
+        assert not raw_dir.exists() or list(raw_dir.glob("*.raw.txt")) == []
+
+        # Valid fenced single-image follow-up import persists cleanly
+        fenced = "```json\n" + json.dumps(base_doc, indent=2) + "\n```"
+        res = import_followup_review_response(
+            db,
+            ws,
+            profile,
+            followup_id=pkt.followup_id,
+            provider_family="openai_chatgpt",
+            raw_text=fenced,
+        )
+        assert isinstance(res, ReviewImportResult)
+        assert res.followup_id == pkt.followup_id
+        assert res.import_status == "COMMITTED"
+        assert res.committed_tiles == ("FULLRES",)
+        assert res.rejected_tiles == ()
+        assert (ws / res.raw_response_relpath).exists()
+
+        sess_row = db.execute(
+            "SELECT sheet_id, followup_id, sheet_sha256, import_status FROM ai_review_sessions WHERE session_id = ?",
+            (res.session_id,),
+        ).fetchone()
+        assert sess_row == (None, pkt.followup_id, pkt.image_sha256, "COMMITTED")
+
+        obs_row = db.execute(
+            "SELECT sheet_id, slot_id, asset_id, status FROM ai_tile_observations WHERE session_id = ?",
+            (res.session_id,),
+        ).fetchone()
+        assert obs_row == (pkt.followup_id, "FULLRES", target_aid, "COMMITTED")
+
+    # Legacy DB migration test: old ai_review_sessions (sheet_id NOT NULL, no followup_id)
+    legacy_ws = tmp_path / "ws_legacy"
+    legacy_ws.mkdir(parents=True)
+    legacy_db_path = legacy_ws / "workbench.sqlite"
+    with closing(sqlite3.connect(str(legacy_db_path))) as legacy_conn:
+        legacy_conn.execute("PRAGMA foreign_keys=ON")
+        legacy_conn.executescript(
+            """
+            CREATE TABLE assets (
+                asset_id TEXT PRIMARY KEY,
+                original_sha256 TEXT NOT NULL UNIQUE,
+                canonical_pixel_sha256 TEXT,
+                original_relpath_vault TEXT NOT NULL,
+                thumb_relpath TEXT,
+                original_filename TEXT NOT NULL,
+                source_domain TEXT NOT NULL DEFAULT 'manual_local',
+                source_id TEXT NOT NULL,
+                source_revision_sha256 TEXT NOT NULL,
+                group_id TEXT NOT NULL,
+                performer_group_id TEXT NOT NULL,
+                session_id TEXT NOT NULL,
+                derived_from_asset_id TEXT,
+                dup_cluster_id TEXT,
+                dhash_hex TEXT,
+                phash_hex TEXT,
+                ahash_hex TEXT,
+                width INTEGER NOT NULL,
+                height INTEGER NOT NULL,
+                mime_type TEXT,
+                has_burned_in_text_overlay INTEGER NOT NULL DEFAULT 0,
+                metadata_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE contact_sheets (
+                sheet_id TEXT PRIMARY KEY,
+                profile_id TEXT NOT NULL,
+                profile_sha256 TEXT NOT NULL,
+                grid_size INTEGER NOT NULL,
+                presentation_seed TEXT,
+                session_variant_id TEXT,
+                image_relpath TEXT NOT NULL,
+                sheet_sha256 TEXT NOT NULL,
+                prompt_sha256 TEXT,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE ai_review_sessions (
+                session_id TEXT PRIMARY KEY,
+                sheet_id TEXT NOT NULL REFERENCES contact_sheets(sheet_id) ON DELETE CASCADE,
+                provider_family TEXT NOT NULL,
+                observed_model_id TEXT NOT NULL DEFAULT 'NOT_OBSERVED',
+                profile_sha256 TEXT NOT NULL,
+                prompt_sha256 TEXT NOT NULL,
+                sheet_sha256 TEXT NOT NULL,
+                raw_response_relpath TEXT NOT NULL,
+                raw_response_sha256 TEXT NOT NULL,
+                execution_mode TEXT NOT NULL DEFAULT 'MANUAL_WEB_UI_EXPORT_IMPORT',
+                import_status TEXT NOT NULL,
+                is_ai_silver INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE ai_tile_observations (
+                observation_id TEXT PRIMARY KEY,
+                session_id TEXT NOT NULL REFERENCES ai_review_sessions(session_id) ON DELETE CASCADE,
+                sheet_id TEXT NOT NULL,
+                slot_id TEXT NOT NULL,
+                asset_id TEXT NOT NULL REFERENCES assets(asset_id) ON DELETE CASCADE,
+                image_observed INTEGER NOT NULL,
+                camera_angle TEXT,
+                visibility_flags_json TEXT NOT NULL DEFAULT '[]',
+                anatomical_observations_json TEXT NOT NULL DEFAULT '{}',
+                concepts_json TEXT NOT NULL DEFAULT '{}',
+                abstention_reason TEXT NOT NULL DEFAULT 'NONE',
+                brief_visual_evidence TEXT,
+                status TEXT NOT NULL DEFAULT 'COMMITTED',
+                raw_tile_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL
+            );
+            """
+        )
+        with legacy_conn:
+            legacy_conn.execute(
+                "INSERT INTO assets (asset_id, original_sha256, original_relpath_vault, original_filename, source_domain, source_id, source_revision_sha256, group_id, performer_group_id, session_id, width, height, created_at) VALUES ('ast_leg', 'sha_leg', 'vault/a.png', 'a.png', 'manual_local', 'src_1', 'sha_leg', 'grp_1', 'pgrp_1', 'sess_1', 300, 300, '2026-12-05T00:00:00Z')"
+            )
+            legacy_conn.execute(
+                "INSERT INTO contact_sheets VALUES ('sht_leg', 'ballet_v2', 'psha', 4, NULL, NULL, 'cache/s.png', 'ssha', 'prsha', '2026-12-05T00:00:00Z')"
+            )
+            legacy_conn.execute(
+                "INSERT INTO ai_review_sessions VALUES ('rev_leg', 'sht_leg', 'openai_chatgpt', 'gpt', 'psha', 'prsha', 'ssha', 'reviews/raw/rev_leg.raw.txt', 'rsha', 'MANUAL_WEB_UI_EXPORT_IMPORT', 'COMMITTED', 1, '2026-12-05T00:00:00Z')"
+            )
+            legacy_conn.execute(
+                "INSERT INTO ai_tile_observations VALUES ('obs_leg', 'rev_leg', 'sht_leg', 'T01', 'ast_leg', 1, 'profile_90', '[]', '{}', '{}', 'NONE', '', 'COMMITTED', '{}', '2026-12-05T00:00:00Z')"
+            )
+
+    with closing(open_workspace_db(legacy_ws)) as migrated:
+        # Existing rows preserved
+        assert migrated.execute(
+            "SELECT session_id, sheet_id, followup_id FROM ai_review_sessions WHERE session_id = 'rev_leg'"
+        ).fetchone() == ("rev_leg", "sht_leg", None)
+        assert migrated.execute(
+            "SELECT observation_id FROM ai_tile_observations WHERE session_id = 'rev_leg'"
+        ).fetchone() == ("obs_leg",)
+        # New follow-up session with sheet_id=NULL works
+        with migrated:
+            migrated.execute(
+                "INSERT INTO followup_packets VALUES ('fup_leg', 'ast_leg', 'ballet_v2', 'psha', 'exports/f.png', 'isha', 'exports/f.prompt.md', 'prsha', 'generic_vlm', '2026-12-05T00:00:00Z')"
+            )
+            migrated.execute(
+                "INSERT INTO ai_review_sessions (session_id, sheet_id, followup_id, provider_family, observed_model_id, profile_sha256, prompt_sha256, sheet_sha256, raw_response_relpath, raw_response_sha256, execution_mode, import_status, is_ai_silver, created_at) VALUES ('rev_fup', NULL, 'fup_leg', 'openai_chatgpt', 'gpt', 'psha', 'prsha', 'isha', 'reviews/raw/rev_fup.raw.txt', 'rsha2', 'MANUAL_WEB_UI_FOLLOWUP_IMPORT', 'COMMITTED', 1, '2026-12-05T00:00:00Z')"
+            )
+        # Re-opening migrated DB is idempotent
+    with closing(open_workspace_db(legacy_ws)) as reopened:
+        assert reopened.execute("SELECT COUNT(*) FROM ai_review_sessions").fetchone()[0] == 2
+

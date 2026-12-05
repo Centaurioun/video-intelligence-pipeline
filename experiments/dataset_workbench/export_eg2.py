@@ -77,6 +77,8 @@ class ExportPreview:
     sidecars: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     triplet_count: int = 0
     mnrl_batch_sizes: tuple[int, ...] = ()
+    recalibration_halted: bool = False
+    halted_concepts: tuple[str, ...] = ()
 
 
 def _utc_now_iso() -> str:
@@ -362,15 +364,32 @@ def _build_sidecars(
     }
 
     # 4. silver_ai_sessions.jsonl
-    sess_rows = db.execute(
-        """
-        SELECT session_id, sheet_id, provider_family, observed_model_id,
-               profile_sha256, prompt_sha256, sheet_sha256,
-               raw_response_sha256, execution_mode, import_status, is_ai_silver, created_at
-        FROM ai_review_sessions
-        ORDER BY created_at ASC, session_id ASC
-        """
-    ).fetchall()
+    sess_cols = {
+        str(r[1])
+        for r in db.execute("PRAGMA table_info(ai_review_sessions)").fetchall()
+    }
+    has_followup_col = "followup_id" in sess_cols
+    if has_followup_col:
+        sess_rows = db.execute(
+            """
+            SELECT session_id, sheet_id, provider_family, observed_model_id,
+                   profile_sha256, prompt_sha256, sheet_sha256,
+                   raw_response_sha256, execution_mode, import_status, is_ai_silver, created_at,
+                   followup_id
+            FROM ai_review_sessions
+            ORDER BY created_at ASC, session_id ASC
+            """
+        ).fetchall()
+    else:
+        sess_rows = db.execute(
+            """
+            SELECT session_id, sheet_id, provider_family, observed_model_id,
+                   profile_sha256, prompt_sha256, sheet_sha256,
+                   raw_response_sha256, execution_mode, import_status, is_ai_silver, created_at
+            FROM ai_review_sessions
+            ORDER BY created_at ASC, session_id ASC
+            """
+        ).fetchall()
     ai_session_lines: list[str] = []
     for sr in sess_rows:
         sess_id = str(sr[0])
@@ -409,7 +428,8 @@ def _build_sidecars(
             "schema_version": "silver_ai_session.v1",
             "bundle_id": bundle_id,
             "session_id": sess_id,
-            "sheet_id": str(sr[1]),
+            "sheet_id": str(sr[1]) if sr[1] is not None else None,
+            "followup_id": (str(sr[12]) if has_followup_col and sr[12] is not None else None),
             "provider_family": str(sr[2]),
             "observed_model_id": str(sr[3]),
             "profile_sha256": str(sr[4]),
@@ -759,6 +779,7 @@ def export_silver_bundle(
             mnrl_batch_size=mnrl_batch_size,
             consensus_config=cfg,
             require_training_rights=require_training_rights,
+            audit_seed=audit_seed,
         )
     else:
         triplet_plan = CuratedTripletPlan(
@@ -814,6 +835,18 @@ def export_silver_bundle(
     bundle_relpath = bundle_dir_rel / "dataset_bundle.json"
     manifest_relpath = bundle_dir_rel / "manifest.json"
 
+    mnrl_packed_triplet_counts = {
+        str(bs): sum(len(batch) for batch in batches)
+        for bs, batches in sorted(triplet_plan.packed_batches.items())
+    }
+    if mnrl_batch_size > 1:
+        packed_prefix_count = sum(
+            len(batch) for batch in triplet_plan.packed_batches.get(mnrl_batch_size, ())
+        )
+        mnrl_leftover_triplet_count = max(0, len(triplet_plan.triplets) - packed_prefix_count)
+    else:
+        mnrl_leftover_triplet_count = 0
+
     bundle_doc = {
         "bundle_id": bundle.bundle_id,
         "dataset_tier": "SILVER_EXPLORATORY",
@@ -837,10 +870,14 @@ def export_silver_bundle(
         "split_by_sample_id": {
             str(k): str(v) for k, v in sorted(bundle.split_by_sample_id.items())
         },
+        "recalibration_halted": triplet_plan.recalibration_halted,
+        "halted_concepts": list(triplet_plan.halted_concepts),
         "mnrl_packed_batch_counts": {
             str(bs): len(batches)
             for bs, batches in sorted(triplet_plan.packed_batches.items())
         },
+        "mnrl_packed_triplet_counts": mnrl_packed_triplet_counts,
+        "mnrl_leftover_triplet_count": mnrl_leftover_triplet_count,
     }
 
     bundle_sha256, bundle_bytes = _atomic_write_text(
@@ -902,6 +939,9 @@ def export_silver_bundle(
             "pabak": wb_stats.cross_family_metrics.get("pabak"),
             "krippendorff_alpha_nominal": wb_stats.cross_family_metrics.get("krippendorff_alpha_nominal"),
             "power_assessment": dict(wb_stats.power_assessment),
+            "recalibration_halted": triplet_plan.recalibration_halted,
+            "halted_concepts": list(triplet_plan.halted_concepts),
+            "unanimous_audit_error_rate": triplet_plan.unanimous_audit_error_rate,
         },
         "created_at": created_at,
     }
@@ -951,6 +991,8 @@ def export_silver_bundle(
         sidecars=MappingProxyType(sidecar_relpaths),
         triplet_count=len(bundle.triplets),
         mnrl_batch_sizes=tuple(sorted(triplet_plan.packed_batches.keys())),
+        recalibration_halted=triplet_plan.recalibration_halted,
+        halted_concepts=triplet_plan.halted_concepts,
     )
 
 

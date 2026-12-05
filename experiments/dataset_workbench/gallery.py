@@ -95,7 +95,8 @@ class GalleryPage:
 
 
 def _modal_vote(votes: list[str]) -> str:
-    counts = Counter(votes)
+    valid_votes = [v for v in votes if v and v != "not_observed"]
+    counts = Counter(valid_votes)
     if not counts:
         return "not_observed"
     ranked = counts.most_common()
@@ -214,18 +215,29 @@ def _collect_asset_signals(
         ORDER BY created_at ASC, rowid ASC
         """
     ).fetchall():
-        if str(rule_outcome) in {"RULE_CONFLICT", "INDETERMINATE"}:
+        if str(rule_outcome) in {"RULE_CONFLICT", "INDETERMINATE", "FAIL"}:
             rule_conflicts_by_asset[str(asset_id)].add(str(concept_id))
 
     splits_by_asset: dict[str, str | None] = {}
-    for asset_id, split_name in db.execute(
+    latest_split = db.execute(
         """
-        SELECT asset_id, split_name
+        SELECT split_version
         FROM dataset_splits
-        ORDER BY created_at ASC, rowid ASC
+        ORDER BY created_at DESC, rowid DESC
+        LIMIT 1
         """
-    ).fetchall():
-        splits_by_asset[str(asset_id)] = str(split_name)
+    ).fetchone()
+    if latest_split is not None:
+        for asset_id, split_name in db.execute(
+            """
+            SELECT asset_id, split_name
+            FROM dataset_splits
+            WHERE split_version = ?
+            ORDER BY created_at ASC, rowid ASC
+            """,
+            (str(latest_split[0]),),
+        ).fetchall():
+            splits_by_asset[str(asset_id)] = str(split_name)
 
     asset_ids = [
         str(r[0]) for r in db.execute("SELECT asset_id FROM assets ORDER BY asset_id ASC").fetchall()
@@ -270,12 +282,30 @@ def _collect_asset_signals(
                     concept_states.append("UNJUDGED")
                 continue
 
-            family_modals = {fam: _modal_vote(votes) for fam, votes in fam_votes.items() if votes}
-            within_unstable = any(
-                len(set(votes)) > 1 or (Counter(votes).most_common(1)[0][1] / len(votes)) < 0.80
-                for votes in fam_votes.values()
-                if votes
-            )
+            fam_valid_votes: dict[str, list[str]] = {}
+            for fam, votes in fam_votes.items():
+                valid_votes = [v for v in votes if v and v != "not_observed"]
+                if valid_votes:
+                    fam_valid_votes[fam] = valid_votes
+
+            if not fam_valid_votes:
+                if cid in rule_conflicts:
+                    concept_states.append("ESCALATED_PENDING_REVIEW")
+                else:
+                    concept_states.append("UNKNOWN")
+                continue
+
+            family_modals: dict[str, str] = {}
+            within_unstable = False
+            for fam, valid_votes in fam_valid_votes.items():
+                counts = Counter(valid_votes)
+                ranked = counts.most_common()
+                is_tie = len(ranked) > 1 and ranked[0][1] == ranked[1][1]
+                modal_share = ranked[0][1] / len(valid_votes)
+                if is_tie or modal_share < 0.80:
+                    within_unstable = True
+                family_modals[fam] = "uncertain" if is_tie else ranked[0][0]
+
             if any(v in _POSITIVE_AI_VOTES for v in family_modals.values()):
                 positive_cids.append(cid)
 
@@ -290,10 +320,13 @@ def _collect_asset_signals(
                     else:
                         concept_states.append("AI_CONSENSUS_PROVISIONAL")
             else:
+                single_vote = next(iter(family_modals.values()))
                 if cid in rule_conflicts or within_unstable:
                     concept_states.append("ESCALATED_PENDING_REVIEW")
-                else:
+                elif single_vote in {"uncertain", "not_visible_occluded", "not_observed"}:
                     concept_states.append("UNKNOWN")
+                else:
+                    concept_states.append("ESCALATED_PENDING_REVIEW")
 
         if "ESCALATED_PENDING_REVIEW" in concept_states:
             asset_status = "ESCALATED_PENDING_REVIEW"

@@ -9,7 +9,12 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from dataset_workbench.blind_prompt import BlindPromptPacket, render_blind_prompt
+from dataset_workbench.blind_prompt import (
+    BlindPromptPacket,
+    PromptLeakageError,
+    render_blind_prompt,
+    scan_no_leakage,
+)
 from dataset_workbench.contact_sheet import ContactSheetRecord, build_contact_sheet
 from dataset_workbench.profiles import load_domain_profile
 from dataset_workbench.review_ingest import (
@@ -422,3 +427,62 @@ def test_review_ingest_strict_validation_and_partial_recovery(tmp_path: Path) ->
             (full_res.session_id,),
         ).fetchone()
         assert sess_row == ("google_gemini", "gemini-test-1", 1, "COMMITTED")
+
+
+def test_blind_prompt_allows_common_vocabulary_filenames_and_blocks_real_leaks(tmp_path: Path) -> None:
+    src = tmp_path / "ballet" / "inputs"
+    src.mkdir(parents=True)
+    common_names = [
+        "pose.jpg",
+        "ballet.png",
+        "stage.jpg",
+        "feet.png",
+        "frame.jpg",
+        "none.png",
+        "secret_dancer_01.jpg",
+    ]
+    for idx, fname in enumerate(common_names):
+        img = Image.new("RGB", (360, 320), (20 * idx + 15, 90, 150))
+        fmt = "JPEG" if fname.endswith(".jpg") else "PNG"
+        img.save(src / fname, format=fmt)
+
+    ws = tmp_path / "ballet"
+    with closing(open_workspace_db(ws)) as db:
+        profile = load_domain_profile("ballet_v2")
+        ingest_folder(db, ws, src, default_source_domain="ballet")
+        asset_ids = [
+            str(r[0])
+            for r in db.execute("SELECT asset_id FROM assets ORDER BY original_filename ASC").fetchall()
+        ]
+        for aid in asset_ids:
+            update_asset_rights(
+                db,
+                aid,
+                catalogue_eligible=True,
+                eval_eligible=True,
+                third_party_ai_processing_eligible=True,
+                training_eligible=False,
+                minors_excluded=True,
+                license_or_grant_ref="owner_eval_01",
+            )
+
+        sheet = build_contact_sheet(
+            db, ws, profile, asset_ids=asset_ids[:4], grid_size=4, presentation_seed="vocab_seed"
+        )
+        pkt = render_blind_prompt(db, ws, profile, sheet.sheet_id, target_hint="openai_chatgpt")
+        assert isinstance(pkt, BlindPromptPacket)
+        for full_name in common_names:
+            assert full_name not in pkt.prompt_text
+        assert "secret_dancer_01" not in pkt.prompt_text
+
+        # Target hints matching asset stems or secret stems must still fail closed
+        for leaky_hint in ("pose", "ballet", "pose.jpg", "secret_dancer_01"):
+            with pytest.raises(PromptLeakageError, match="LEAKAGE_DETECTED"):
+                render_blind_prompt(db, ws, profile, sheet.sheet_id, target_hint=leaky_hint)
+
+        # Direct scan_no_leakage remains strict for direct callers
+        with pytest.raises(PromptLeakageError, match="LEAKAGE_DETECTED"):
+            scan_no_leakage({"text": "pose"}, forbidden_values=["pose"])
+        with pytest.raises(PromptLeakageError, match="LEAKAGE_DETECTED"):
+            scan_no_leakage({"text": "pose.jpg"}, forbidden_values=["pose.jpg"])
+

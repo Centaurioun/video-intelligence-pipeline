@@ -11,6 +11,22 @@ let activeScreen = "gallery";
 let queueItems = [];
 let selectedQueueItem = null;
 let queueZoomMode = "fit";
+const selectedSheetAssetIds = new Set();
+
+function updateSheetSelectionSummary() {
+  const count = selectedSheetAssetIds.size;
+  const statusEl = document.getElementById("sheet-selection-status");
+  if (statusEl) {
+    statusEl.textContent = `${count} selected for sheet`;
+  }
+  const bannerEl = document.getElementById("sheet-selection-banner");
+  const offsetVal = document.getElementById("sheet-offset")?.value || "0";
+  if (bannerEl) {
+    bannerEl.textContent = count > 0
+      ? `Using ${count} selected asset(s) from Screen 1 gallery`
+      : `Using batch offset=${offsetVal} (no explicit gallery selection)`;
+  }
+}
 
 function recordJsError(err) {
   jsErrorCount += 1;
@@ -269,8 +285,35 @@ function renderGalleryPayload(data) {
         `cat=${Boolean(r.catalogue_eligible)} eval=${Boolean(r.eval_eligible)} ai=${Boolean(r.third_party_ai_processing_eligible)} train=${Boolean(r.training_eligible)}`
       )
     );
+
+    const selLabel = document.createElement("label");
+    selLabel.className = "meta-line";
+    const selCb = document.createElement("input");
+    selCb.type = "checkbox";
+    selCb.className = "sheet-select-cb";
+    selCb.checked = selectedSheetAssetIds.has(asset.asset_id);
+    selCb.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+    });
+    selCb.addEventListener("change", (ev) => {
+      ev.stopPropagation();
+      if (selCb.checked) {
+        selectedSheetAssetIds.add(asset.asset_id);
+      } else {
+        selectedSheetAssetIds.delete(asset.asset_id);
+      }
+      updateSheetSelectionSummary();
+    });
+    selLabel.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+    });
+    selLabel.appendChild(selCb);
+    selLabel.appendChild(document.createTextNode(" Select for Sheet"));
+    card.appendChild(selLabel);
+
     grid.appendChild(card);
   }
+  updateSheetSelectionSummary();
   setStatus(`Loaded ${assets.length} asset(s) (total=${data.total_count ?? assets.length})`);
 }
 
@@ -360,14 +403,56 @@ async function loadSheets() {
     const tileMap = (sheet.tiles || []).map((t) => `${t.slot_id}=${t.asset_id}`).join(", ");
     card.appendChild(makeTextEl("div", "meta-line", tileMap));
 
+    const actionRow = document.createElement("div");
+    actionRow.className = "button-row";
+
+    const promptBtn = makeTextEl("button", "", "Generate / Copy Prompt");
+    promptBtn.type = "button";
+    promptBtn.addEventListener("click", async () => {
+      try {
+        const targetHint = document.getElementById("prompt-target")?.value || "generic_vlm";
+        const prompt = await apiRequest("/api/prompts", {
+          method: "POST",
+          body: JSON.stringify({ sheet_id: sheet.sheet_id, target_hint: targetHint }),
+        });
+        lastPromptText = prompt.prompt_text;
+        const promptOut = document.getElementById("prompt-output");
+        if (promptOut) {
+          promptOut.textContent = prompt.prompt_text;
+        }
+        const sheetInput = document.getElementById("review-sheet-id");
+        if (sheetInput) {
+          sheetInput.value = sheet.sheet_id;
+        }
+        const modeSelect = document.getElementById("review-target-mode");
+        if (modeSelect) {
+          modeSelect.value = "sheet";
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(prompt.prompt_text);
+          setStatus(`Generated & copied blind prompt for ${sheet.sheet_id}`);
+        } else {
+          setStatus(`Generated blind prompt for ${sheet.sheet_id}`);
+        }
+      } catch (err) {
+        setStatus(`Prompt generation failed: ${err.message}`);
+      }
+    });
+    actionRow.appendChild(promptBtn);
+
     const useBtn = makeTextEl("button", "", "Use in Screen 3 Review");
     useBtn.type = "button";
     useBtn.addEventListener("click", () => {
       document.getElementById("review-sheet-id").value = sheet.sheet_id;
+      const modeSelect = document.getElementById("review-target-mode");
+      if (modeSelect) {
+        modeSelect.value = "sheet";
+      }
       activateTab("reviews");
       setStatus(`Selected sheet ${sheet.sheet_id} for AI JSON import`);
     });
-    card.appendChild(useBtn);
+    actionRow.appendChild(useBtn);
+    card.appendChild(actionRow);
 
     if (sheet.media_sheet_url) {
       const img = document.createElement("img");
@@ -413,11 +498,12 @@ async function loadReviews() {
     row.appendChild(
       makeTextEl("strong", "", `${sess.session_id} [${sess.import_status}]`)
     );
+    const targetStr = sess.followup_id ? `followup=${sess.followup_id}` : `sheet=${sess.sheet_id}`;
     row.appendChild(
       makeTextEl(
         "div",
         "meta-line",
-        `sheet=${sess.sheet_id} family=${sess.provider_family} model=${sess.observed_model_id} committed=${sess.committed_count ?? sess.tile_count} unjudged=${sess.unjudged_count ?? 0}`
+        `${targetStr} family=${sess.provider_family} model=${sess.observed_model_id} committed=${sess.committed_count ?? sess.tile_count} unjudged=${sess.unjudged_count ?? 0}`
       )
     );
     list.appendChild(row);
@@ -436,14 +522,31 @@ async function loadFollowups() {
     row.appendChild(
       makeTextEl("div", "meta-line", `img_sha=${pkt.image_sha256} prompt_sha=${pkt.prompt_sha256}`)
     );
+    const fupActions = document.createElement("div");
+    fupActions.className = "button-row";
     if (pkt.media_followup_url) {
       const btn = makeTextEl("button", "", "Preview Packet");
       btn.type = "button";
       btn.addEventListener("click", () => {
         showFollowupPreview(pkt);
       });
-      row.appendChild(btn);
+      fupActions.appendChild(btn);
     }
+    const useFupBtn = makeTextEl("button", "", "Use in Follow-Up Review");
+    useFupBtn.type = "button";
+    useFupBtn.addEventListener("click", () => {
+      const fupIdEl = document.getElementById("review-followup-id");
+      if (fupIdEl) {
+        fupIdEl.value = pkt.followup_id;
+      }
+      const modeEl = document.getElementById("review-target-mode");
+      if (modeEl) {
+        modeEl.value = "followup";
+      }
+      setStatus(`Selected follow-up ${pkt.followup_id} for JSON import`);
+    });
+    fupActions.appendChild(useFupBtn);
+    row.appendChild(fupActions);
     list.appendChild(row);
   }
 }
@@ -457,6 +560,10 @@ function showFollowupPreview(pkt) {
     img.src = pkt.media_followup_url || "";
     img.alt = pkt.followup_id;
     promptPre.textContent = pkt.prompt_text || "";
+  }
+  const fupIdEl = document.getElementById("review-followup-id");
+  if (fupIdEl && pkt.followup_id) {
+    fupIdEl.value = pkt.followup_id;
   }
 }
 
@@ -786,9 +893,12 @@ function renderCurationPreview(data) {
   const sumEl = document.getElementById("curation-summary");
   const listEl = document.getElementById("curation-preview-list");
   if (sumEl) {
+    const haltNote = data.recalibration_halted
+      ? ` | RECALIBRATION_HALTED=[${(data.halted_concepts || []).join(", ")}]`
+      : "";
     sumEl.textContent = data.notice
       ? String(data.notice)
-      : `triplets=${data.triplet_count ?? 0} | STRICT_pos=${data.positive_count ?? 0} | easy_neg=${data.easy_negative_count ?? 0} | hard_neg=${data.hard_negative_count ?? 0} | packed=${JSON.stringify(data.packed_batch_counts || {})}`;
+      : `triplets=${data.triplet_count ?? 0} | STRICT_pos=${data.positive_count ?? 0} | easy_neg=${data.easy_negative_count ?? 0} | hard_neg=${data.hard_negative_count ?? 0} | packed=${JSON.stringify(data.packed_batch_counts || {})}${haltNote}`;
   }
   clearElement(listEl);
   for (const t of (data.triplets || []).slice(0, 15)) {
@@ -877,6 +987,9 @@ function wireActions() {
   document.getElementById("btn-import")?.addEventListener("click", async () => {
     try {
       const folder = document.getElementById("import-folder").value.trim();
+      if (!folder) {
+        throw new Error("FOLDER_PATH_REQUIRED");
+      }
       const sourceDomain = document.getElementById("import-source-domain").value.trim() || "manual_local";
       const res = await apiRequest("/api/import", {
         method: "POST",
@@ -888,6 +1001,17 @@ function wireActions() {
       setStatus(`Import failed: ${err.message}`);
     }
   });
+
+  document.getElementById("btn-clear-sheet-selection")?.addEventListener("click", () => {
+    selectedSheetAssetIds.clear();
+    for (const cb of document.querySelectorAll(".sheet-select-cb")) {
+      cb.checked = false;
+    }
+    updateSheetSelectionSummary();
+    setStatus("Cleared gallery sheet selection");
+  });
+
+  document.getElementById("sheet-offset")?.addEventListener("change", updateSheetSelectionSummary);
 
   document.getElementById("btn-rights-apply")?.addEventListener("click", async () => {
     try {
@@ -930,16 +1054,22 @@ function wireActions() {
       const intensity = document.getElementById("sheet-intensity").value;
       const sessionCount = Number(document.getElementById("sheet-session-count").value || "2");
       const seed = document.getElementById("sheet-seed").value.trim();
+      const offset = Number(document.getElementById("sheet-offset")?.value || "0");
       const targetHint = document.getElementById("prompt-target").value;
+      const reqBody = {
+        grid_size: gridSize,
+        mode,
+        intensity,
+        session_count: sessionCount,
+        presentation_seed: seed || null,
+        offset,
+      };
+      if (selectedSheetAssetIds.size > 0) {
+        reqBody.asset_ids = Array.from(selectedSheetAssetIds);
+      }
       const sheet = await apiRequest("/api/sheets", {
         method: "POST",
-        body: JSON.stringify({
-          grid_size: gridSize,
-          mode,
-          intensity,
-          session_count: sessionCount,
-          presentation_seed: seed || null,
-        }),
+        body: JSON.stringify(reqBody),
       });
       const prompt = await apiRequest("/api/prompts", {
         method: "POST",
@@ -976,17 +1106,33 @@ function wireActions() {
 
   document.getElementById("btn-ingest-review")?.addEventListener("click", async () => {
     try {
-      const payload = {
-        sheet_id: document.getElementById("review-sheet-id").value.trim(),
-        provider_family: document.getElementById("review-family").value,
-        observed_model_id: document.getElementById("review-model").value.trim() || "NOT_OBSERVED",
-        raw_text: document.getElementById("review-raw-text").value,
-        allow_partial_recovery: document.getElementById("review-allow-partial").checked,
-      };
-      const res = await apiRequest("/api/reviews", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
+      const targetMode = document.getElementById("review-target-mode")?.value || "sheet";
+      const providerFamily = document.getElementById("review-family").value;
+      const observedModelId = document.getElementById("review-model").value.trim() || "NOT_OBSERVED";
+      const rawText = document.getElementById("review-raw-text").value;
+      let res;
+      if (targetMode === "followup") {
+        res = await apiRequest("/api/followup-review", {
+          method: "POST",
+          body: JSON.stringify({
+            followup_id: document.getElementById("review-followup-id")?.value.trim() || "",
+            provider_family: providerFamily,
+            observed_model_id: observedModelId,
+            raw_text: rawText,
+          }),
+        });
+      } else {
+        res = await apiRequest("/api/reviews", {
+          method: "POST",
+          body: JSON.stringify({
+            sheet_id: document.getElementById("review-sheet-id").value.trim(),
+            provider_family: providerFamily,
+            observed_model_id: observedModelId,
+            raw_text: rawText,
+            allow_partial_recovery: document.getElementById("review-allow-partial").checked,
+          }),
+        });
+      }
       document.getElementById("review-result").textContent = JSON.stringify(res, null, 2);
       renderTileBreakdown(res.tile_breakdown || []);
       setStatus(`Imported session ${res.session_id} (${res.import_status})`);
@@ -1008,6 +1154,10 @@ function wireActions() {
       });
       document.getElementById("followup-result").textContent = JSON.stringify(pkt, null, 2);
       showFollowupPreview(pkt);
+      const modeEl = document.getElementById("review-target-mode");
+      if (modeEl) {
+        modeEl.value = "followup";
+      }
       setStatus(`Exported blind follow-up ${pkt.followup_id}`);
       await loadFollowups();
     } catch (err) {
@@ -1024,6 +1174,9 @@ function wireActions() {
           bundle_id: document.getElementById("export-bundle-id").value.trim(),
           split_mode: document.getElementById("export-split-mode").value,
           synthetic_only: document.getElementById("export-synthetic").checked,
+          require_training_rights: Boolean(
+            document.getElementById("export-require-training-rights")?.checked
+          ),
           split_seed: document.getElementById("split-seed-input")?.value.trim() || "split_v1",
           mnrl_batch_size: Number(document.getElementById("mnrl-batch-size")?.value || "4"),
           audit_seed: document.getElementById("queue-audit-seed")?.value.trim() || "audit_v1",
@@ -1159,12 +1312,14 @@ function wireActions() {
       const seed = document.getElementById("split-seed-input").value.trim() || "split_v1";
       const reqRights = document.getElementById("mnrl-require-rights").value === "true";
       const panelProfile = document.getElementById("queue-panel-profile").value;
+      const auditSeed = document.getElementById("queue-audit-seed")?.value.trim() || "audit_v1";
       const res = await apiRequest("/api/curation", {
         method: "POST",
         body: JSON.stringify({
           mnrl_batch_size: batchSize,
           split_mode: splitMode,
           seed,
+          audit_seed: auditSeed,
           panel_profile: panelProfile,
           require_training_rights: reqRights,
         }),

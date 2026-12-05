@@ -564,3 +564,54 @@ def test_within_family_thresholds_and_three_family_panel(tmp_path: Path) -> None
         assert cross["krippendorff_alpha_ordinal"] == pytest.approx(1.0, abs=1e-9)
         assert cross["pabak"] == pytest.approx(1.0, abs=1e-9)
 
+
+def test_fail_rule_outcome_escalates_cell_to_pending_review(tmp_path: Path) -> None:
+    ws, db, profile, asset_ids = _setup_workspace_with_images(tmp_path, 2)
+    with closing(db):  # type: ignore[arg-type]
+        sheet = build_contact_sheet(
+            db, ws, profile, asset_ids=asset_ids, grid_size=4, presentation_seed="seed_fail_rule", cell_size=128  # type: ignore[arg-type]
+        )
+        prompt = render_blind_prompt(db, ws, profile, sheet.sheet_id)  # type: ignore[arg-type]
+        slot_by_asset = {t.asset_id: t.slot_id for t in sheet.tiles}
+
+        agree_map = {
+            slot_by_asset[asset_ids[0]]: {"arabesque": "present_strict"},
+            slot_by_asset[asset_ids[1]]: {"arabesque": "present_strict"},
+        }
+        _submit_sheet_session(
+            db, ws, profile, sheet_id=sheet.sheet_id, prompt_sha256=prompt.prompt_sha256,
+            slot_ids=prompt.slot_ids, provider_family="openai_chatgpt",
+            observed_model_id="gpt-fail-test", concepts_by_slot=agree_map,
+        )
+        _submit_sheet_session(
+            db, ws, profile, sheet_id=sheet.sheet_id, prompt_sha256=prompt.prompt_sha256,
+            slot_ids=prompt.slot_ids, provider_family="google_gemini",
+            observed_model_id="gemini-fail-test", concepts_by_slot=agree_map,
+        )
+
+        with db:  # type: ignore[attr-defined]
+            db.execute(  # type: ignore[attr-defined]
+                """
+                INSERT INTO rule_evaluations (
+                    evaluation_id, asset_id, concept_id, rule_outcome,
+                    triggered_checks_json, advisory_flags_json, created_at
+                ) VALUES
+                    ('rev_fail_1', ?, 'arabesque', 'FAIL', '["custom_fail_rule"]', '[]', '2026-12-05T00:00:00Z'),
+                    ('rev_pass_2', ?, 'arabesque', 'PASS', '["custom_pass_rule"]', '[]', '2026-12-05T00:00:00Z')
+                """,
+                (asset_ids[0], asset_ids[1]),
+            )
+
+        report = compute_panel_consensus(db, profile, config=ConsensusConfig())  # type: ignore[arg-type]
+        by_asset = {c.asset_id: c for c in report.cells if c.concept_id == "arabesque"}
+
+        c_fail = by_asset[asset_ids[0]]
+        assert c_fail.consensus_status == "ESCALATED_PENDING_REVIEW"
+        assert c_fail.consensus_relevance == "UNKNOWN"
+        assert c_fail.consensus_vote == "uncertain"
+        assert "FAIL" in c_fail.conflict_flags
+
+        c_pass = by_asset[asset_ids[1]]
+        assert c_pass.consensus_status == "AI_CONSENSUS_PROVISIONAL"
+        assert c_pass.consensus_relevance == "STRICT"
+

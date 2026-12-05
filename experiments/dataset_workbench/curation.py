@@ -14,6 +14,7 @@ from gate0.identity import opaque_id
 
 from dataset_workbench.consensus import ConsensusConfig, compute_panel_consensus
 from dataset_workbench.profiles import DomainProfile
+from dataset_workbench.queue import build_followup_and_audit_queue
 from dataset_workbench.splitting import SplitAssignment
 
 _EASY_NEGATIVE_CONCEPTS: frozenset[str] = frozenset(
@@ -40,6 +41,9 @@ class CuratedTripletPlan:
     positive_count: int
     easy_negative_count: int
     hard_negative_count: int
+    recalibration_halted: bool = False
+    halted_concepts: tuple[str, ...] = ()
+    unanimous_audit_error_rate: float | None = None
 
 
 def _triplets_compatible(
@@ -207,10 +211,16 @@ def generate_mnrl_candidates(
     mnrl_batch_size: int = 4,
     consensus_config: ConsensusConfig | None = None,
     require_training_rights: bool = False,
+    audit_seed: str | int = "audit_v1",
+    enforce_audit_stop_trigger: bool = True,
 ) -> CuratedTripletPlan:
     """Mine train-only STRICT positives, easy negatives, and 3-tier verified IRRELEVANT hard negatives."""
     if isinstance(mnrl_batch_size, bool) or not isinstance(mnrl_batch_size, int) or mnrl_batch_size < 1:
         raise ValueError("mnrl_batch_size must be a positive integer")
+    if isinstance(audit_seed, bool) or not isinstance(audit_seed, (str, int)):
+        raise ValueError("audit_seed must be str or int")
+    if not isinstance(enforce_audit_stop_trigger, bool):
+        raise ValueError("enforce_audit_stop_trigger must be a bool")
 
     train_asset_ids = sorted(
         aid
@@ -283,6 +293,40 @@ def generate_mnrl_candidates(
 
     active_concepts = [cid for cid in still_concepts if cid in observed_concepts]
 
+    recalibration_halted = False
+    halted_concepts: tuple[str, ...] = ()
+    unanimous_audit_error_rate: float | None = None
+    halted_concept_set: set[str] = set()
+    if enforce_audit_stop_trigger:
+        queue_report = build_followup_and_audit_queue(
+            db,
+            profile,
+            audit_seed=audit_seed,
+            config=cfg,
+        )
+        unanimous_audit_error_rate = queue_report.unanimous_error_rate
+        if (
+            unanimous_audit_error_rate is not None
+            and unanimous_audit_error_rate > cfg.stop_trigger_overall_error
+        ):
+            halted_batches: dict[int, list[list[TripletRecord]]] = {1: []}
+            if mnrl_batch_size > 1:
+                halted_batches[mnrl_batch_size] = []
+            return CuratedTripletPlan(
+                triplets=(),
+                packed_batches=MappingProxyType(halted_batches),
+                positive_count=0,
+                easy_negative_count=0,
+                hard_negative_count=0,
+                recalibration_halted=True,
+                halted_concepts=tuple(active_concepts),
+                unanimous_audit_error_rate=unanimous_audit_error_rate,
+            )
+        if queue_report.recalibration_concepts:
+            recalibration_halted = True
+            halted_concepts = tuple(queue_report.recalibration_concepts)
+            halted_concept_set = set(halted_concepts)
+
     pos_map: dict[str, set[str]] = defaultdict(set)
     unk_map: dict[str, set[str]] = defaultdict(set)
     neg_map: dict[str, set[str]] = defaultdict(set)
@@ -305,6 +349,8 @@ def generate_mnrl_candidates(
     seen_triplet_keys: set[tuple[str, str, str]] = set()
 
     for cid in active_concepts:
+        if cid in halted_concept_set:
+            continue
         spec = profile.concept_by_id(cid)
         if spec.family in _EXCLUDED_ANCHOR_FAMILIES:
             continue
@@ -411,6 +457,9 @@ def generate_mnrl_candidates(
         positive_count=len(positive_pairs),
         easy_negative_count=easy_count,
         hard_negative_count=hard_count,
+        recalibration_halted=recalibration_halted,
+        halted_concepts=halted_concepts,
+        unanimous_audit_error_rate=unanimous_audit_error_rate,
     )
 
 

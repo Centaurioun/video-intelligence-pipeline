@@ -702,7 +702,7 @@ def compute_panel_consensus(
     for aid, cid, outcome in db.execute(
         "SELECT asset_id, concept_id, rule_outcome FROM rule_evaluations"
     ).fetchall():
-        if str(outcome) in ("RULE_CONFLICT", "INDETERMINATE"):
+        if str(outcome) in ("RULE_CONFLICT", "INDETERMINATE", "FAIL"):
             rule_conflicts_by_pair[(str(aid), str(cid))].append(str(outcome))
 
     target_assets = sorted(asset_filter) if asset_filter is not None else sorted(observed_assets)

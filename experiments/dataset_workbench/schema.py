@@ -85,9 +85,23 @@ CREATE TABLE IF NOT EXISTS contact_sheet_tiles (
     PRIMARY KEY (sheet_id, slot_id)
 );
 
+CREATE TABLE IF NOT EXISTS followup_packets (
+    followup_id TEXT PRIMARY KEY,
+    asset_id TEXT NOT NULL REFERENCES assets(asset_id) ON DELETE CASCADE,
+    profile_id TEXT NOT NULL,
+    profile_sha256 TEXT NOT NULL,
+    image_relpath TEXT NOT NULL,
+    image_sha256 TEXT NOT NULL,
+    prompt_relpath TEXT NOT NULL,
+    prompt_sha256 TEXT NOT NULL,
+    target_hint TEXT NOT NULL DEFAULT 'generic_vlm',
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS ai_review_sessions (
     session_id TEXT PRIMARY KEY,
-    sheet_id TEXT NOT NULL REFERENCES contact_sheets(sheet_id) ON DELETE CASCADE,
+    sheet_id TEXT REFERENCES contact_sheets(sheet_id) ON DELETE CASCADE,
+    followup_id TEXT REFERENCES followup_packets(followup_id) ON DELETE CASCADE,
     provider_family TEXT NOT NULL,
     observed_model_id TEXT NOT NULL DEFAULT 'NOT_OBSERVED',
     profile_sha256 TEXT NOT NULL,
@@ -179,17 +193,77 @@ CREATE TABLE IF NOT EXISTS dataset_manifests (
 """
 
 
+def _migrate_ai_review_sessions_if_needed(conn: sqlite3.Connection) -> None:
+    """Idempotently migrate legacy ai_review_sessions (NOT NULL sheet_id / missing followup_id)."""
+    cols = {
+        str(row[1]): int(row[3])
+        for row in conn.execute("PRAGMA table_info(ai_review_sessions)").fetchall()
+    }
+    if not cols or ("followup_id" in cols and cols.get("sheet_id", 0) == 0):
+        return
+
+    if conn.in_transaction:
+        conn.commit()
+    followup_select = "followup_id" if "followup_id" in cols else "NULL"
+    conn.execute("PRAGMA foreign_keys=OFF")
+    try:
+        with conn:
+            conn.execute(
+                """
+                CREATE TABLE ai_review_sessions_migrated (
+                    session_id TEXT PRIMARY KEY,
+                    sheet_id TEXT REFERENCES contact_sheets(sheet_id) ON DELETE CASCADE,
+                    followup_id TEXT REFERENCES followup_packets(followup_id) ON DELETE CASCADE,
+                    provider_family TEXT NOT NULL,
+                    observed_model_id TEXT NOT NULL DEFAULT 'NOT_OBSERVED',
+                    profile_sha256 TEXT NOT NULL,
+                    prompt_sha256 TEXT NOT NULL,
+                    sheet_sha256 TEXT NOT NULL,
+                    raw_response_relpath TEXT NOT NULL,
+                    raw_response_sha256 TEXT NOT NULL,
+                    execution_mode TEXT NOT NULL DEFAULT 'MANUAL_WEB_UI_EXPORT_IMPORT',
+                    import_status TEXT NOT NULL,
+                    is_ai_silver INTEGER NOT NULL DEFAULT 1,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                f"""
+                INSERT INTO ai_review_sessions_migrated (
+                    session_id, sheet_id, followup_id, provider_family, observed_model_id,
+                    profile_sha256, prompt_sha256, sheet_sha256, raw_response_relpath,
+                    raw_response_sha256, execution_mode, import_status, is_ai_silver, created_at
+                )
+                SELECT
+                    session_id, sheet_id, {followup_select}, provider_family, observed_model_id,
+                    profile_sha256, prompt_sha256, sheet_sha256, raw_response_relpath,
+                    raw_response_sha256, execution_mode, import_status, is_ai_silver, created_at
+                FROM ai_review_sessions
+                """
+            )
+            conn.execute("DROP TABLE ai_review_sessions")
+            conn.execute("ALTER TABLE ai_review_sessions_migrated RENAME TO ai_review_sessions")
+    finally:
+        conn.execute("PRAGMA foreign_keys=ON")
+
+
 def open_workspace_db(workspace_dir: Path) -> sqlite3.Connection:
     """Open (and initialize if needed) the custody SQLite DB in WAL mode."""
     ws = Path(workspace_dir)
     ws.mkdir(parents=True, exist_ok=True)
     db_path = ws / "workbench.sqlite"
     conn = sqlite3.connect(str(db_path))
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA busy_timeout=5000")
-    conn.execute("PRAGMA foreign_keys=ON")
-    with conn:
-        conn.executescript(SCHEMA_SQL)
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=5000")
+        conn.execute("PRAGMA foreign_keys=ON")
+        with conn:
+            conn.executescript(SCHEMA_SQL)
+        _migrate_ai_review_sessions_if_needed(conn)
+    except Exception:
+        conn.close()
+        raise
     return conn
 
 

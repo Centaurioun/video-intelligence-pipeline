@@ -772,3 +772,152 @@ def test_curation_respects_human_adjudications_rule_conflicts_and_small_concept_
         assert {t.concept_id for t in plan_resolved.triplets} == {"arabesque", "plie"}
         assert len(plan_resolved.packed_batches[4]) == 1
         assert len(plan_resolved.packed_batches[4][0]) == 2
+
+
+def test_three_split_fails_closed_without_training_rights_unless_explicit_fallback(
+    tmp_path: Path,
+) -> None:
+    specs = [
+        {"filename": "eval_1.png", "training_eligible": False, "eval_eligible": True},
+        {"filename": "eval_2.png", "training_eligible": False, "eval_eligible": True},
+        {"filename": "eval_3.png", "training_eligible": False, "eval_eligible": True},
+        {"filename": "eval_4.png", "training_eligible": False, "eval_eligible": True},
+    ]
+    _, db, _, _ = _create_assets_with_rights(tmp_path, specs)
+    with closing(db):
+        with pytest.raises(SplitLeakageError, match="TRAINING_RIGHTS_REQUIRED_FOR_THREE_SPLIT"):
+            compute_source_aware_split(db, split_mode="three_split", seed="no_train_seed")
+
+        fallback = compute_source_aware_split(
+            db,
+            split_mode="three_split",
+            seed="no_train_seed",
+            allow_eval_only_train_fallback=True,
+        )
+        assert set(fallback.split_by_sample_id.values()) == {"train", "val", "test"}
+
+
+def test_audit_stop_trigger_per_concept_and_overall_halts_triplet_promotion_and_export(
+    tmp_path: Path,
+) -> None:
+    from dataset_workbench.export_eg2 import export_silver_bundle
+    from dataset_workbench.queue import record_human_adjudication
+
+    specs = [
+        *({"filename": f"tr_{i:02d}.png", "training_eligible": True} for i in range(9)),
+        *({"filename": f"ev_{i:02d}.png", "training_eligible": False} for i in range(7)),
+    ]
+    ws, db, profile, by_name = _create_assets_with_rights(tmp_path, specs)
+    with closing(db):
+        assignment = compute_source_aware_split(db, split_mode="three_split", seed="stop_trigger_split")
+        train_ids = [by_name[f"tr_{i:02d}.png"] for i in range(9)]
+        assert all(assignment.split_by_sample_id[aid] == "train" for aid in train_ids)
+
+        votes: dict[str, dict[str, str]] = {}
+        for idx, aid in enumerate(train_ids):
+            if idx < 3:
+                votes[aid] = {"plie": "present_strict", "arabesque": "absent", "retire": "absent"}
+            elif idx < 6:
+                votes[aid] = {"plie": "absent", "arabesque": "present_strict", "retire": "absent"}
+            else:
+                votes[aid] = {"plie": "absent", "arabesque": "absent", "retire": "present_strict"}
+
+        _submit_1plus1_votes(
+            db,
+            ws,
+            profile,
+            asset_ids=train_ids,
+            chatgpt_votes=votes,
+            gemini_votes=votes,
+            seed="stop_trigger_sheet",
+        )
+
+        # 9 clean plie + 9 clean retire + 2 clean arabesque + 1 wrong arabesque
+        # -> overall error = 1/21 (~4.76% <= 10%), arabesque error = 1/3 (33.3% > 15%)
+        for idx in range(9):
+            aid = train_ids[idx]
+            rel_plie = "STRICT" if idx < 3 else "IRRELEVANT"
+            rel_retire = "STRICT" if idx >= 6 else "IRRELEVANT"
+            record_human_adjudication(
+                db, asset_id=aid, concept_id="plie", relevance_state=rel_plie, queue_origin="RANDOM_AUDIT"
+            )
+            record_human_adjudication(
+                db, asset_id=aid, concept_id="retire", relevance_state=rel_retire, queue_origin="RANDOM_AUDIT"
+            )
+        for idx, rel_arab in ((3, "STRICT"), (4, "STRICT"), (5, "IRRELEVANT")):
+            record_human_adjudication(
+                db, asset_id=train_ids[idx], concept_id="arabesque", relevance_state=rel_arab, queue_origin="RANDOM_AUDIT"
+            )
+
+        plan_per_concept = generate_mnrl_candidates(
+            db,
+            profile,
+            assignment,
+            mnrl_batch_size=2,
+            require_training_rights=True,
+            audit_seed="audit_per_concept",
+        )
+        assert plan_per_concept.recalibration_halted is True
+        assert "arabesque" in plan_per_concept.halted_concepts
+        assert plan_per_concept.unanimous_audit_error_rate == pytest.approx(1.0 / 21.0, abs=1e-6)
+        assert all(t.concept_id != "arabesque" for t in plan_per_concept.triplets)
+        assert any(t.concept_id == "plie" for t in plan_per_concept.triplets)
+        assert any(t.concept_id == "retire" for t in plan_per_concept.triplets)
+
+        preview_partial = export_silver_bundle(
+            db,
+            ws,
+            profile,
+            bundle_id="halt-arabesque-v1",
+            split_mode="three_split",
+            synthetic_only=True,
+            split_seed="stop_trigger_split",
+            mnrl_batch_size=2,
+            audit_seed="audit_per_concept",
+            require_training_rights=True,
+        )
+        assert preview_partial.recalibration_halted is True
+        assert "arabesque" in preview_partial.halted_concepts
+        bundle_doc = json.loads((ws / preview_partial.bundle_path).read_text(encoding="utf-8"))
+        manifest_doc = json.loads((ws / preview_partial.manifest_path).read_text(encoding="utf-8"))
+        assert all(t["concept_id"] != "arabesque" for t in bundle_doc["triplets"])
+        assert bundle_doc["recalibration_halted"] is True
+        assert "arabesque" in bundle_doc["halted_concepts"]
+        assert manifest_doc["stats_summary"]["recalibration_halted"] is True
+        assert "arabesque" in manifest_doc["stats_summary"]["halted_concepts"]
+        assert "mnrl_packed_triplet_counts" in bundle_doc
+        assert "mnrl_leftover_triplet_count" in bundle_doc
+
+        # Flip 2 plie adjudications -> 3/19 (~15.79% > 10% overall stop trigger) -> halt ALL promotion
+        for idx in (0, 1):
+            record_human_adjudication(
+                db, asset_id=train_ids[idx], concept_id="plie", relevance_state="IRRELEVANT", queue_origin="RANDOM_AUDIT"
+            )
+
+        plan_all = generate_mnrl_candidates(
+            db,
+            profile,
+            assignment,
+            mnrl_batch_size=2,
+            require_training_rights=True,
+            audit_seed="audit_overall",
+        )
+        assert plan_all.recalibration_halted is True
+        assert plan_all.triplets == ()
+        assert plan_all.positive_count == 0
+        assert {"arabesque", "plie", "retire"}.issubset(set(plan_all.halted_concepts))
+
+        preview_all = export_silver_bundle(
+            db,
+            ws,
+            profile,
+            bundle_id="halt-all-v1",
+            split_mode="three_split",
+            synthetic_only=True,
+            split_seed="stop_trigger_split",
+            mnrl_batch_size=2,
+            audit_seed="audit_overall",
+            require_training_rights=True,
+        )
+        assert preview_all.recalibration_halted is True
+        assert preview_all.triplet_count == 0

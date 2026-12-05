@@ -755,3 +755,263 @@ def test_native_headless_chrome_dom_hydration_xss_safety_and_request_logs(
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_server_input_validation_sheets_offset_and_ui_controls(tmp_path: Path) -> None:
+    from PIL import ImageDraw
+
+    src = tmp_path / "multi_grp_src"
+    for g in range(3):
+        gdir = src / f"studio_{g}"
+        gdir.mkdir(parents=True)
+        for i in range(2):
+            img = Image.new("RGB", (360, 320), (35 + 60 * g, 70 + 50 * i, 120))
+            draw = ImageDraw.Draw(img)
+            x0 = 20 + g * 80 + i * 25
+            y0 = 20 + g * 50
+            draw.rectangle((x0, y0, x0 + 90, y0 + 120), fill=(240, 210, 40), outline=(0, 0, 0))
+            draw.ellipse((250 - g * 65, 160, 330 - g * 65, 280), fill=(30, 210, 230))
+            img.save(gdir / f"sample_{g}_{i}.png", format="PNG")
+    ws = tmp_path / "ws"
+    assert workbench_cli(["init", "--workspace", str(ws), "--profile", "ballet_v2"]) == 0
+    assert workbench_cli(["import", "--workspace", str(ws), "--folder", str(src)]) == 0
+    assert (
+        workbench_cli(
+            [
+                "set-rights",
+                "--workspace",
+                str(ws),
+                "--all",
+                "--eval-eligible",
+                "true",
+                "--third-party-ai",
+                "true",
+                "--minors-excluded",
+                "true",
+                "--license-ref",
+                "owner_sec_test_01",
+            ]
+        )
+        == 0
+    )
+    server = create_workbench_server(ws, host="127.0.0.1", port=0)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base_host = f"127.0.0.1:{port}"
+        _, _, raw_html = _http_raw(port, "GET", "/", headers={"Host": base_host})
+        html_doc = raw_html.decode("utf-8")
+        token = _extract_workbench_token(html_doc)
+
+        def _api(method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
+            req_headers = {"Host": base_host, "X-Workbench-Token": token}
+            raw_body: bytes | None = None
+            if body is not None:
+                raw_body = json.dumps(body).encode("utf-8")
+                req_headers["Content-Type"] = "application/json"
+                req_headers["Content-Length"] = str(len(raw_body))
+            st, _, raw = _http_raw(port, method, path, headers=req_headers, body=raw_body)
+            return st, json.loads(raw.decode("utf-8"))
+
+        # Finding #2: empty / whitespace / missing folder rejected with 400 FOLDER_PATH_REQUIRED
+        for bad_import in ({}, {"folder": ""}, {"folder": "   "}, {"folder": None}):
+            st, err = _api("POST", "/api/import", bad_import)
+            assert st == 400
+            assert "FOLDER_PATH_REQUIRED" in err["error"]
+
+        # Finding #6: non-bool fields on POST /api/rights rejected with 400 INVALID_BOOL_FIELD
+        st, err = _api(
+            "POST",
+            "/api/rights",
+            {
+                "all": True,
+                "catalogue_eligible": True,
+                "eval_eligible": "false",
+                "third_party_ai_processing_eligible": True,
+                "minors_excluded": True,
+                "license_or_grant_ref": "owner_sec_test",
+            },
+        )
+        assert st == 400
+        assert "INVALID_BOOL_FIELD" in err["error"]
+
+        # Finding #7: non-int / TypeError numeric fields rejected with 400 instead of 500
+        for method, path, payload in (
+            ("GET", "/api/curation?mnrl_batch_size=abc", None),
+            ("POST", "/api/dedup", {"phash_threshold": [1, 2]}),
+            ("POST", "/api/sheets", {"grid_size": None}),
+            ("POST", "/api/curation", {"mnrl_batch_size": True}),
+            ("POST", "/api/export-preview", {"mnrl_batch_size": {"x": 1}}),
+        ):
+            st, err = _api(method, path, payload)
+            assert st == 400, f"expected 400 for {method} {path}, got {st}: {err}"
+
+        # Finding #4: POST /api/sheets supports offset to paginate past first grid_size assets (quick & permuted)
+        st, s_off0 = _api("POST", "/api/sheets", {"grid_size": 4, "mode": "quick", "offset": 0, "presentation_seed": "off_s"})
+        assert st == 200
+        st, s_off2 = _api("POST", "/api/sheets", {"grid_size": 4, "mode": "quick", "offset": 2, "presentation_seed": "off_s"})
+        assert st == 200
+        ids0 = [t["asset_id"] for t in s_off0["tiles"]]
+        ids2 = [t["asset_id"] for t in s_off2["tiles"]]
+        assert len(ids0) == 4 and len(ids2) == 4
+        assert ids0 != ids2
+
+        st, s_perm_off2 = _api(
+            "POST",
+            "/api/sheets",
+            {"grid_size": 4, "mode": "permuted", "intensity": "1+1", "offset": 2, "presentation_seed": "off_p"},
+        )
+        assert st == 200
+        assert len(s_perm_off2["sheets"]) == 2
+        assert {t["asset_id"] for t in s_perm_off2["sheets"][0]["tiles"]} == set(ids2)
+
+        # Minor-1: POST /api/export-preview forwards require_training_rights in three_split
+        st, exp_err = _api(
+            "POST",
+            "/api/export-preview",
+            {"bundle_id": "no-train-fail", "split_mode": "three_split", "require_training_rights": True},
+        )
+        assert st == 400
+        assert "TRAINING_RIGHTS_REQUIRED_FOR_THREE_SPLIT" in exp_err["error"]
+
+        # UI controls for Screen 2 offset, Screen 3 follow-up review mode, Screen 5 require_training_rights
+        for required_id in (
+            'id="sheet-offset"',
+            'id="review-target-mode"',
+            'id="review-followup-id"',
+            'id="export-require-training-rights"',
+        ):
+            assert required_id in html_doc, f"Missing UI control {required_id} in index.html"
+
+        static_dir = Path(__file__).resolve().parents[2] / "experiments" / "dataset_workbench" / "static"
+        app_js = (static_dir / "app.js").read_text(encoding="utf-8")
+        assert "/api/followup-review" in app_js
+        assert "FOLDER_PATH_REQUIRED" in app_js
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_followup_review_api_and_cli_roundtrip(tmp_path: Path) -> None:
+    ws, _ = _seed_workspace(tmp_path, filenames=("fup_test_01.png",), grant_rights=True)
+    server = create_workbench_server(ws, host="127.0.0.1", port=0)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base_host = f"127.0.0.1:{port}"
+        _, _, raw_html = _http_raw(port, "GET", "/", headers={"Host": base_host})
+        token = _extract_workbench_token(raw_html.decode("utf-8"))
+
+        def _api(method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
+            req_headers = {"Host": base_host, "X-Workbench-Token": token}
+            raw_body: bytes | None = None
+            if body is not None:
+                raw_body = json.dumps(body).encode("utf-8")
+                req_headers["Content-Type"] = "application/json"
+                req_headers["Content-Length"] = str(len(raw_body))
+            st, _, raw = _http_raw(port, method, path, headers=req_headers, body=raw_body)
+            return st, json.loads(raw.decode("utf-8"))
+
+        st, assets_doc = _api("GET", "/api/assets")
+        assert st == 200
+        asset_id = assets_doc["assets"][0]["asset_id"]
+
+        st, fup_doc = _api("POST", "/api/followup", {"asset_id": asset_id, "target_hint": "openai_chatgpt"})
+        assert st == 200
+        fup_id = fup_doc["followup_id"]
+
+        st, fup_list = _api("GET", "/api/followup")
+        assert st == 200
+        assert any(p["followup_id"] == fup_id and p["asset_id"] == asset_id for p in fup_list["followups"])
+
+        fup_resp = {
+            "schema_version": "ft1_silver_fullres_followup_response.v1",
+            "followup_id": fup_id,
+            "profile_sha256": fup_doc.get("profile_sha256") or "",
+            "prompt_sha256": fup_doc["prompt_sha256"],
+            "image_sha256": fup_doc["image_sha256"],
+            "provider_family": "openai_chatgpt",
+            "observed_model_id": "gpt-followup-test",
+            "image_observed": True,
+            "camera_angle": "profile_90",
+            "visibility_flags": ["clear_full_body"],
+            "anatomical_observations": {"working_leg_knee_state": "visibly_straight"},
+            "concepts": {"arabesque": "present_strict"},
+            "abstention_reason": "NONE",
+            "brief_visual_evidence": "Full-res follow-up check.",
+        }
+        # Fill profile_sha256 from /api/consensus or DB if not in POST /api/followup response
+        if not fup_resp["profile_sha256"]:
+            with closing(open_workspace_db(ws)) as db:
+                row = db.execute("SELECT profile_sha256 FROM domain_profiles LIMIT 1").fetchone()
+                assert row is not None
+                fup_resp["profile_sha256"] = str(row[0])
+
+        st, rev_doc = _api(
+            "POST",
+            "/api/followup-review",
+            {
+                "followup_id": fup_id,
+                "provider_family": "openai_chatgpt",
+                "observed_model_id": "gpt-followup-test",
+                "raw_text": json.dumps(fup_resp),
+            },
+        )
+        assert st == 200
+        assert rev_doc["import_status"] == "COMMITTED"
+        assert rev_doc["followup_id"] == fup_id
+
+        st, revs = _api("GET", "/api/reviews")
+        assert st == 200
+        matched = [s for s in revs["sessions"] if s["session_id"] == rev_doc["session_id"]]
+        assert len(matched) == 1
+        assert matched[0]["sheet_id"] is None
+        assert matched[0]["followup_id"] == fup_id
+
+        # Also test POST /api/reviews dispatch when followup_id is provided without sheet_id
+        fup_resp_claude = dict(fup_resp)
+        fup_resp_claude["provider_family"] = "anthropic_claude"
+        fup_resp_claude["observed_model_id"] = "claude-followup-api"
+        st, rev_via_reviews = _api(
+            "POST",
+            "/api/reviews",
+            {
+                "followup_id": fup_id,
+                "provider_family": "anthropic_claude",
+                "observed_model_id": "claude-followup-api",
+                "raw_text": json.dumps(fup_resp_claude),
+            },
+        )
+        assert st == 200
+        assert rev_via_reviews["import_status"] == "COMMITTED"
+        assert rev_via_reviews["followup_id"] == fup_id
+
+        # Also test CLI ingest-followup parity
+        fup_resp_gem = dict(fup_resp)
+        fup_resp_gem["provider_family"] = "google_gemini"
+        fup_resp_gem["observed_model_id"] = "gemini-followup-cli"
+        resp_file = tmp_path / "followup_gem.json"
+        resp_file.write_text(json.dumps(fup_resp_gem), encoding="utf-8")
+        assert (
+            workbench_cli(
+                [
+                    "ingest-followup",
+                    "--workspace",
+                    str(ws),
+                    "--followup-id",
+                    fup_id,
+                    "--provider-family",
+                    "google_gemini",
+                    "--model-id",
+                    "gemini-followup-cli",
+                    "--response-file",
+                    str(resp_file),
+                ]
+            )
+            == 0
+        )
+    finally:
+        server.shutdown()
+        server.server_close()

@@ -100,6 +100,7 @@ def _assign_three_split_components(
     components: list[tuple[str, tuple[str, ...], bool]],
     *,
     seed: str,
+    allow_eval_only_train_fallback: bool = False,
 ) -> dict[str, str]:
     """Deterministically assign connected components to train/val/test preserving training rights."""
     if len(components) < 3:
@@ -126,7 +127,11 @@ def _assign_three_split_components(
             split_map[aid] = target
 
     if not train_ok:
-        # Structural fallback when no assets are marked training_eligible=1 yet.
+        if not allow_eval_only_train_fallback:
+            raise SplitLeakageError(
+                "TRAINING_RIGHTS_REQUIRED_FOR_THREE_SPLIT: no assets with training_eligible=True"
+            )
+        # Structural fallback when explicitly permitted for exploratory non-training splits.
         ordered_all = sorted(components, key=_order_key)
         _place(ordered_all[0], "test")
         _place(ordered_all[1], "val")
@@ -186,6 +191,7 @@ def compute_source_aware_split(
     gold_phash_by_sample_id: Mapping[str, str] | None = None,
     gold_phash_threshold: int = 8,
     eligible_only: bool = True,
+    allow_eval_only_train_fallback: bool = False,
 ) -> SplitAssignment:
     """Compute a 7-axis leakage-disjoint split preserving all original lineage keys verbatim."""
     if split_mode not in ("eval_only", "three_split"):
@@ -194,6 +200,8 @@ def compute_source_aware_split(
         raise ValueError("seed must be a non-empty string")
     if isinstance(gold_phash_threshold, bool) or gold_phash_threshold < 0:
         raise ValueError("gold_phash_threshold must be a non-negative integer")
+    if not isinstance(allow_eval_only_train_fallback, bool):
+        raise ValueError("allow_eval_only_train_fallback must be a bool")
 
     where_clause = "WHERE (r.eval_eligible = 1 OR r.training_eligible = 1)" if eligible_only else ""
     rows = db.execute(
@@ -369,7 +377,11 @@ def compute_source_aware_split(
         split_by_sample = {aid: "test" for aid in asset_ids}
         required_splits = frozenset({"test"})
     else:
-        split_by_sample = _assign_three_split_components(annotated_components, seed=seed)
+        split_by_sample = _assign_three_split_components(
+            annotated_components,
+            seed=seed,
+            allow_eval_only_train_fallback=allow_eval_only_train_fallback,
+        )
         required_splits = SPLIT_NAMES
 
     validated_splits = validate_group_disjoint_splits(

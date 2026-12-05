@@ -166,6 +166,29 @@ def _parse_optional_bool(raw: str | None) -> bool | None:
     raise ValueError(f"INVALID_BOOL_QUERY_PARAM:{raw!r}")
 
 
+def _parse_strict_bool(body: dict[str, Any], key: str, default: bool) -> bool:
+    if key not in body:
+        return default
+    val = body[key]
+    if not isinstance(val, bool):
+        raise ValueError(f"INVALID_BOOL_FIELD:{key}: expected bool, got {type(val).__name__}")
+    return val
+
+
+def _parse_strict_int(val: Any, field_name: str) -> int:
+    if isinstance(val, bool) or not isinstance(val, (int, str)):
+        raise ValueError(f"INVALID_INT_FIELD:{field_name}")
+    if isinstance(val, str):
+        stripped = val.strip()
+        if not stripped:
+            raise ValueError(f"INVALID_INT_FIELD:{field_name}")
+        try:
+            return int(stripped)
+        except ValueError as exc:
+            raise ValueError(f"INVALID_INT_FIELD:{field_name}") from exc
+    return int(val)
+
+
 def _collect_dedup_clusters(db: sqlite3.Connection) -> dict[str, Any]:
     rows = db.execute(
         """
@@ -980,9 +1003,16 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
 
                 if path == "/api/reviews":
                     session_filter = (query.get("session_id", [""])[0] or "").strip()
+                    sess_cols = {
+                        str(r[1])
+                        for r in db.execute("PRAGMA table_info(ai_review_sessions)").fetchall()
+                    }
+                    has_followup_col = "followup_id" in sess_cols
+                    followup_select = "s.followup_id" if has_followup_col else "NULL AS followup_id"
                     sess_rows = db.execute(
-                        """
-                        SELECT s.session_id, s.sheet_id, s.provider_family, s.observed_model_id,
+                        f"""
+                        SELECT s.session_id, s.sheet_id, {followup_select},
+                               s.provider_family, s.observed_model_id,
                                s.import_status, s.is_ai_silver, s.raw_response_sha256, s.created_at,
                                COUNT(o.observation_id) AS tile_count,
                                SUM(CASE WHEN o.status = 'COMMITTED' THEN 1 ELSE 0 END) AS committed_count,
@@ -993,22 +1023,27 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                         ORDER BY s.created_at DESC, s.rowid DESC
                         """
                     ).fetchall()
-                    sessions = [
-                        {
-                            "session_id": str(r[0]),
-                            "sheet_id": str(r[1]),
-                            "provider_family": str(r[2]),
-                            "observed_model_id": str(r[3]),
-                            "import_status": str(r[4]),
-                            "is_ai_silver": bool(r[5]),
-                            "raw_response_sha256": str(r[6]),
-                            "created_at": str(r[7]),
-                            "tile_count": int(r[8]),
-                            "committed_count": int(r[9] or 0),
-                            "unjudged_count": int(r[10] or 0),
-                        }
-                        for r in sess_rows
-                    ]
+                    sessions = []
+                    for r in sess_rows:
+                        sheet_val = str(r[1]) if r[1] is not None else None
+                        followup_val = str(r[2]) if r[2] is not None else None
+                        sessions.append(
+                            {
+                                "session_id": str(r[0]),
+                                "sheet_id": sheet_val,
+                                "followup_id": followup_val,
+                                "target_id": sheet_val if sheet_val is not None else followup_val,
+                                "provider_family": str(r[3]),
+                                "observed_model_id": str(r[4]),
+                                "import_status": str(r[5]),
+                                "is_ai_silver": bool(r[6]),
+                                "raw_response_sha256": str(r[7]),
+                                "created_at": str(r[8]),
+                                "tile_count": int(r[9]),
+                                "committed_count": int(r[10] or 0),
+                                "unjudged_count": int(r[11] or 0),
+                            }
+                        )
                     observations: list[dict[str, Any]] = []
                     if session_filter:
                         obs_rows = db.execute(
@@ -1040,19 +1075,70 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                 if path == "/api/followup":
                     followup_dir = ws / "exports" / "followups"
                     packets: list[dict[str, Any]] = []
+                    seen_fup_ids: set[str] = set()
+                    has_fup_table = db.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='followup_packets'"
+                    ).fetchone()
+                    if has_fup_table is not None:
+                        fup_rows = db.execute(
+                            """
+                            SELECT followup_id, asset_id, profile_id, profile_sha256,
+                                   image_relpath, image_sha256, prompt_relpath, prompt_sha256,
+                                   target_hint, created_at
+                            FROM followup_packets
+                            ORDER BY created_at DESC, rowid DESC
+                            """
+                        ).fetchall()
+                        for r in fup_rows:
+                            fup_id = str(r[0])
+                            seen_fup_ids.add(fup_id)
+                            img_rel = str(r[4] or "")
+                            prompt_rel = str(r[6] or "")
+                            prompt_text = ""
+                            if prompt_rel:
+                                try:
+                                    prompt_text = _read_contained_nofollow(
+                                        ws, tuple(Path(prompt_rel).parts)
+                                    ).decode("utf-8")
+                                except (FileNotFoundError, PermissionError):
+                                    prompt_text = ""
+                            img_name = Path(img_rel).name if img_rel else ""
+                            media_url = (
+                                f"/media/followups/{img_name}"
+                                if img_name and (followup_dir / img_name).exists()
+                                else None
+                            )
+                            packets.append(
+                                {
+                                    "followup_id": fup_id,
+                                    "asset_id": str(r[1]),
+                                    "profile_id": str(r[2]),
+                                    "profile_sha256": str(r[3]),
+                                    "image_relpath": img_rel,
+                                    "image_sha256": str(r[5]),
+                                    "prompt_relpath": prompt_rel,
+                                    "prompt_sha256": str(r[7]),
+                                    "target_hint": str(r[8]),
+                                    "created_at": str(r[9]),
+                                    "media_followup_url": media_url,
+                                    "prompt_text": prompt_text,
+                                }
+                            )
                     if followup_dir.exists() and followup_dir.is_dir():
                         for prompt_file in sorted(
                             followup_dir.glob("fup_*.prompt.md"),
                             key=lambda p: p.stat().st_mtime,
                             reverse=True,
                         ):
+                            fup_id = prompt_file.name[: -len(".prompt.md")]
+                            if fup_id in seen_fup_ids:
+                                continue
                             try:
                                 text = _read_contained_nofollow(
                                     followup_dir, (prompt_file.name,)
                                 ).decode("utf-8")
                             except (FileNotFoundError, PermissionError):
                                 continue
-                            fup_id = prompt_file.name[: -len(".prompt.md")]
                             img_sha = ""
                             prompt_sha = ""
                             for line in text.splitlines():
@@ -1236,8 +1322,11 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
 
                 if path == "/api/curation":
                     profile = _ensure_profile(db)
-                    batch_size = int((query.get("mnrl_batch_size", ["4"])[0] or "4").strip())
+                    batch_size = _parse_strict_int(
+                        query.get("mnrl_batch_size", ["4"])[0] or "4", "mnrl_batch_size"
+                    )
                     panel_profile = (query.get("panel_profile", ["adaptive_1x1_starter"])[0] or "adaptive_1x1_starter").strip()
+                    audit_seed = (query.get("audit_seed", ["audit_v1"])[0] or "audit_v1").strip()
                     cfg = consensus_config_for_preset(panel_profile)
                     assign = _load_latest_split_assignment(db)
                     if assign is None:
@@ -1248,6 +1337,9 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                                 "positive_count": 0,
                                 "easy_negative_count": 0,
                                 "hard_negative_count": 0,
+                                "recalibration_halted": False,
+                                "halted_concepts": [],
+                                "unanimous_audit_error_rate": None,
                                 "packed_batch_counts": {},
                                 "triplets": [],
                                 "packed_batches": {},
@@ -1261,12 +1353,17 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                         assign,
                         mnrl_batch_size=batch_size,
                         consensus_config=cfg,
+                        audit_seed=audit_seed,
                     )
                     self._send_json(
                         200,
                         {
                             "split_version": assign.split_version,
                             "mnrl_batch_size": batch_size,
+                            "audit_seed": audit_seed,
+                            "recalibration_halted": plan.recalibration_halted,
+                            "halted_concepts": list(plan.halted_concepts),
+                            "unanimous_audit_error_rate": plan.unanimous_audit_error_rate,
                             "triplet_count": len(plan.triplets),
                             "positive_count": plan.positive_count,
                             "easy_negative_count": plan.easy_negative_count,
@@ -1340,7 +1437,7 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                         )
                     self._send_json(200, {"manifests": manifests})
                     return
-        except ValueError as exc:
+        except (ValueError, TypeError) as exc:
             self._send_json(400, {"error": str(exc)})
             return
 
@@ -1353,7 +1450,10 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                 with closing(open_workspace_db(ws)) as db:
                     if path == "/api/import":
                         profile = _ensure_profile(db)
-                        folder = Path(str(body.get("folder", "")))
+                        folder_raw = body.get("folder")
+                        if not isinstance(folder_raw, str) or not folder_raw.strip():
+                            raise ValueError("FOLDER_PATH_REQUIRED")
+                        folder = Path(folder_raw.strip())
                         source_domain = str(body.get("source_domain", "manual_local"))
                         report = ingest_folder(db, ws, folder, default_source_domain=source_domain)
                         rebuild_fts_index(db, profile)
@@ -1362,8 +1462,12 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
 
                     if path == "/api/dedup":
                         profile = _ensure_profile(db)
-                        phash_threshold = int(body.get("phash_threshold", 8))
-                        dhash_threshold = int(body.get("dhash_threshold", 10))
+                        phash_threshold = _parse_strict_int(
+                            body.get("phash_threshold", 8), "phash_threshold"
+                        )
+                        dhash_threshold = _parse_strict_int(
+                            body.get("dhash_threshold", 10), "dhash_threshold"
+                        )
                         summary = cluster_duplicates(
                             db,
                             phash_threshold=phash_threshold,
@@ -1388,7 +1492,12 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                         return
 
                     if path == "/api/rights":
-                        if body.get("all"):
+                        use_all = (
+                            _parse_strict_bool(body, "all", False)
+                            if body.get("all") is not None
+                            else False
+                        )
+                        if use_all:
                             asset_ids = [
                                 str(r[0])
                                 for r in db.execute(
@@ -1403,24 +1512,27 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                                 asset_ids = [str(body["asset_id"])]
                             else:
                                 raise ValueError("ASSET_IDS_REQUIRED")
+                        cat_ok = _parse_strict_bool(body, "catalogue_eligible", True)
+                        eval_ok = _parse_strict_bool(body, "eval_eligible", False)
+                        ai_ok = _parse_strict_bool(body, "third_party_ai_processing_eligible", False)
+                        train_ok = _parse_strict_bool(body, "training_eligible", False)
+                        minors_ok = _parse_strict_bool(body, "minors_excluded", False)
+                        derived_ok = _parse_strict_bool(body, "derived_artifact_cleared", False)
+                        pii_ok = _parse_strict_bool(body, "pii_redacted", True)
                         updated = []
                         for aid in asset_ids:
                             rec = update_asset_rights(
                                 db,
                                 aid,
-                                catalogue_eligible=bool(body.get("catalogue_eligible", True)),
-                                eval_eligible=bool(body.get("eval_eligible", False)),
-                                third_party_ai_processing_eligible=bool(
-                                    body.get("third_party_ai_processing_eligible", False)
-                                ),
-                                training_eligible=bool(body.get("training_eligible", False)),
-                                minors_excluded=bool(body.get("minors_excluded", False)),
+                                catalogue_eligible=cat_ok,
+                                eval_eligible=eval_ok,
+                                third_party_ai_processing_eligible=ai_ok,
+                                training_eligible=train_ok,
+                                minors_excluded=minors_ok,
                                 license_or_grant_ref=str(body.get("license_or_grant_ref", "")),
-                                derived_artifact_cleared=bool(
-                                    body.get("derived_artifact_cleared", False)
-                                ),
+                                derived_artifact_cleared=derived_ok,
                                 retention_deletion_ref=body.get("retention_deletion_ref"),
-                                pii_redacted=bool(body.get("pii_redacted", True)),
+                                pii_redacted=pii_ok,
                             )
                             updated.append(asdict(rec))
                         self._send_json(
@@ -1436,50 +1548,69 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                     if path == "/api/sheets":
                         profile = _ensure_profile(db)
                         asset_ids_raw = body.get("asset_ids")
+                        if asset_ids_raw is not None and not isinstance(asset_ids_raw, list):
+                            raise ValueError("INVALID_ASSET_IDS_LIST")
                         asset_ids = [str(x) for x in asset_ids_raw] if asset_ids_raw else None
-                        grid_size = int(body.get("grid_size", 6))
+                        grid_size = _parse_strict_int(body.get("grid_size", 6), "grid_size")
                         seed = body.get("presentation_seed")
                         clean_seed = str(seed) if seed is not None and str(seed).strip() else None
-                        cell_size = int(body.get("cell_size", 640))
+                        cell_size = _parse_strict_int(body.get("cell_size", 640), "cell_size")
+                        offset = _parse_strict_int(body.get("offset", 0), "offset")
+                        if offset < 0:
+                            raise ValueError(f"INVALID_OFFSET:{offset}")
                         mode = str(body.get("mode", "quick")).strip().lower()
                         intensity = str(body.get("intensity", "1+1")).strip().lower()
 
                         if mode not in {"quick", "permuted"}:
                             raise ValueError(f"INVALID_SHEET_MODE:{mode!r}")
 
-                        if mode == "permuted":
-                            if asset_ids is None:
-                                rows = db.execute(
-                                    """
-                                    SELECT a.asset_id
-                                    FROM assets a
-                                    JOIN asset_rights r ON a.asset_id = r.asset_id
-                                    WHERE r.third_party_ai_processing_eligible = 1 AND r.pii_redacted = 1
-                                    ORDER BY a.asset_id
-                                    LIMIT ?
-                                    """,
-                                    (grid_size,),
-                                ).fetchall()
-                                batch_ids = [str(r[0]) for r in rows]
-                                if not batch_ids:
-                                    total_assets = int(
-                                        db.execute("SELECT COUNT(*) FROM assets").fetchone()[0]
+                        selected_batch_ids = asset_ids
+                        if selected_batch_ids is None and (mode == "permuted" or offset > 0):
+                            rows = db.execute(
+                                """
+                                SELECT a.asset_id
+                                FROM assets a
+                                JOIN asset_rights r ON a.asset_id = r.asset_id
+                                WHERE r.third_party_ai_processing_eligible = 1 AND r.pii_redacted = 1
+                                ORDER BY a.asset_id
+                                LIMIT ? OFFSET ?
+                                """,
+                                (grid_size, offset),
+                            ).fetchall()
+                            selected_batch_ids = [str(r[0]) for r in rows]
+                            if not selected_batch_ids:
+                                total_assets = int(
+                                    db.execute("SELECT COUNT(*) FROM assets").fetchone()[0]
+                                )
+                                if total_assets > 0:
+                                    eligible_count = int(
+                                        db.execute(
+                                            """
+                                            SELECT COUNT(*)
+                                            FROM assets a
+                                            JOIN asset_rights r ON a.asset_id = r.asset_id
+                                            WHERE r.third_party_ai_processing_eligible = 1 AND r.pii_redacted = 1
+                                            """
+                                        ).fetchone()[0]
                                     )
-                                    if total_assets > 0:
+                                    if eligible_count == 0:
                                         raise ValueError(
                                             "THIRD_PARTY_AI_ELIGIBILITY_REQUIRED: no assets with third_party_ai_processing_eligible=True"
                                         )
-                                    raise ValueError("NO_ASSETS_FOR_CONTACT_SHEET")
-                            else:
-                                batch_ids = asset_ids
+                                    raise ValueError("NO_ASSETS_AT_OFFSET")
+                                raise ValueError("NO_ASSETS_FOR_CONTACT_SHEET")
 
+                        if mode == "permuted":
+                            assert selected_batch_ids is not None
                             raw_sessions = body.get("session_ids")
                             if isinstance(raw_sessions, list) and raw_sessions:
                                 session_ids = [str(s) for s in raw_sessions]
                             elif intensity in _INTENSITY_SESSIONS:
                                 session_ids = list(_INTENSITY_SESSIONS[intensity])
                             else:
-                                count = int(body.get("session_count", 2))
+                                count = _parse_strict_int(
+                                    body.get("session_count", 2), "session_count"
+                                )
                                 if count < 1 or count > 20:
                                     raise ValueError(f"INVALID_SESSION_COUNT:{count}")
                                 session_ids = [f"session_{i}" for i in range(1, count + 1)]
@@ -1488,7 +1619,7 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                                 db,
                                 ws,
                                 profile,
-                                batch_asset_ids=batch_ids,
+                                batch_asset_ids=selected_batch_ids,
                                 grid_size=grid_size,  # type: ignore[arg-type]
                                 session_ids=session_ids,
                                 cell_size=cell_size,
@@ -1505,7 +1636,7 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                             db,
                             ws,
                             profile,
-                            asset_ids=asset_ids,
+                            asset_ids=selected_batch_ids,
                             grid_size=grid_size,  # type: ignore[arg-type]
                             presentation_seed=clean_seed,
                             cell_size=cell_size,
@@ -1541,8 +1672,72 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                         )
                         return
 
+                    if path == "/api/followup-review" or (
+                        path == "/api/reviews"
+                        and body.get("followup_id")
+                        and not body.get("sheet_id")
+                    ):
+                        from dataset_workbench import review_ingest
+
+                        profile = _ensure_profile(db)
+                        followup_id = str(body.get("followup_id", ""))
+                        res = review_ingest.import_followup_review_response(
+                            db,
+                            ws,
+                            profile,
+                            followup_id=followup_id,
+                            provider_family=str(body.get("provider_family", "")),
+                            raw_text=str(body.get("raw_text", "")),
+                            observed_model_id=str(body.get("observed_model_id", "NOT_OBSERVED")),
+                            execution_mode=str(
+                                body.get("execution_mode", "MANUAL_WEB_UI_FOLLOWUP_IMPORT")
+                            ),
+                        )
+                        rebuild_fts_index(db, profile)
+                        tile_rows = db.execute(
+                            """
+                            SELECT slot_id, asset_id, status, image_observed, concepts_json,
+                                   abstention_reason, brief_visual_evidence
+                            FROM ai_tile_observations
+                            WHERE session_id = ?
+                            ORDER BY slot_id ASC
+                            """,
+                            (res.session_id,),
+                        ).fetchall()
+                        tile_breakdown = [
+                            {
+                                "slot_id": str(r[0]),
+                                "asset_id": str(r[1]),
+                                "status": str(r[2]),
+                                "image_observed": bool(r[3]),
+                                "concepts": json.loads(str(r[4])),
+                                "abstention_reason": str(r[5]),
+                                "brief_visual_evidence": str(r[6] or ""),
+                            }
+                            for r in tile_rows
+                        ]
+                        self._send_json(
+                            200,
+                            {
+                                "session_id": res.session_id,
+                                "followup_id": getattr(res, "followup_id", followup_id),
+                                "sheet_id": res.sheet_id,
+                                "provider_family": res.provider_family,
+                                "observed_model_id": res.observed_model_id,
+                                "import_status": res.import_status,
+                                "committed_tiles": list(res.committed_tiles),
+                                "rejected_tiles": list(res.rejected_tiles),
+                                "errors": list(res.errors),
+                                "raw_response_relpath": res.raw_response_relpath,
+                                "raw_response_sha256": res.raw_response_sha256,
+                                "tile_breakdown": tile_breakdown,
+                            },
+                        )
+                        return
+
                     if path == "/api/reviews":
                         profile = _ensure_profile(db)
+                        allow_partial = _parse_strict_bool(body, "allow_partial_recovery", False)
                         res = import_review_response(
                             db,
                             ws,
@@ -1551,7 +1746,7 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                             provider_family=str(body.get("provider_family", "")),
                             raw_text=str(body.get("raw_text", "")),
                             observed_model_id=str(body.get("observed_model_id", "NOT_OBSERVED")),
-                            allow_partial_recovery=bool(body.get("allow_partial_recovery", False)),
+                            allow_partial_recovery=allow_partial,
                         )
                         rebuild_fts_index(db, profile)
                         tile_rows = db.execute(
@@ -1598,7 +1793,9 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                         profile = _ensure_profile(db)
                         asset_id = str(body.get("asset_id", ""))
                         target_hint = str(body.get("target_hint", "generic_vlm"))
-                        require_ai = bool(body.get("require_third_party_ai_eligible", True))
+                        require_ai = _parse_strict_bool(
+                            body, "require_third_party_ai_eligible", True
+                        )
                         pkt = export_blind_fullres_followup(
                             db,
                             ws,
@@ -1612,6 +1809,8 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                             {
                                 "followup_id": pkt.followup_id,
                                 "asset_id": pkt.asset_id,
+                                "profile_id": profile.profile_id,
+                                "profile_sha256": profile.profile_sha256,
                                 "image_relpath": pkt.image_relpath,
                                 "media_followup_url": f"/media/followups/{Path(pkt.image_relpath).name}",
                                 "image_sha256": pkt.image_sha256,
@@ -1649,7 +1848,7 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
 
                     if path == "/api/rules":
                         profile = _ensure_profile(db)
-                        run_mp = bool(body.get("run_mediapipe", False))
+                        run_mp = _parse_strict_bool(body, "run_mediapipe", False)
                         raw_mp_path = body.get("mediapipe_model_path")
                         mp_path = Path(str(raw_mp_path)) if raw_mp_path else None
                         asset_ids_raw = body.get("asset_ids")
@@ -1723,6 +1922,7 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                     if path == "/api/adjudicate":
                         profile = _ensure_profile(db)
                         notes_raw = body.get("notes")
+                        blind_mode = _parse_strict_bool(body, "blind_mode", True)
                         rec = record_human_adjudication(
                             db,
                             asset_id=str(body.get("asset_id", "")),
@@ -1730,7 +1930,7 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                             relevance_state=str(body.get("relevance_state", "")),
                             queue_origin=str(body.get("queue_origin", "MANUAL_REVIEW")),
                             reviewer_id=str(body.get("reviewer_id", "owner_local")),
-                            blind_mode=bool(body.get("blind_mode", True)),
+                            blind_mode=blind_mode,
                             notes=str(notes_raw) if notes_raw is not None else None,
                             profile=profile,
                         )
@@ -1742,7 +1942,7 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                         profile = _ensure_profile(db)
                         split_mode = str(body.get("split_mode", "eval_only")).strip()
                         seed = str(body.get("seed", "split_v1")).strip() or "split_v1"
-                        eligible_only = bool(body.get("eligible_only", True))
+                        eligible_only = _parse_strict_bool(body, "eligible_only", True)
                         assign = compute_source_aware_split(
                             db,
                             split_mode=split_mode,  # type: ignore[arg-type]
@@ -1772,13 +1972,18 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
 
                     if path == "/api/curation":
                         profile = _ensure_profile(db)
-                        mnrl_batch_size = int(body.get("mnrl_batch_size", 4))
+                        mnrl_batch_size = _parse_strict_int(
+                            body.get("mnrl_batch_size", 4), "mnrl_batch_size"
+                        )
                         split_mode = str(body.get("split_mode", "three_split")).strip()
                         seed = str(body.get("seed", "split_v1")).strip() or "split_v1"
+                        audit_seed = str(body.get("audit_seed", "audit_v1")).strip() or "audit_v1"
                         panel_profile = str(
                             body.get("panel_profile", "adaptive_1x1_starter")
                         ).strip()
-                        require_training_rights = bool(body.get("require_training_rights", False))
+                        require_training_rights = _parse_strict_bool(
+                            body, "require_training_rights", False
+                        )
                         cfg = consensus_config_for_preset(panel_profile)
                         assign = compute_source_aware_split(
                             db,
@@ -1793,6 +1998,7 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                             mnrl_batch_size=mnrl_batch_size,
                             consensus_config=cfg,
                             require_training_rights=require_training_rights,
+                            audit_seed=audit_seed,
                         )
                         self._send_json(
                             200,
@@ -1800,6 +2006,10 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                                 "split_version": assign.split_version,
                                 "split_digest": assign.split_digest,
                                 "mnrl_batch_size": mnrl_batch_size,
+                                "audit_seed": audit_seed,
+                                "recalibration_halted": plan.recalibration_halted,
+                                "halted_concepts": list(plan.halted_concepts),
+                                "unanimous_audit_error_rate": plan.unanimous_audit_error_rate,
                                 "triplet_count": len(plan.triplets),
                                 "positive_count": plan.positive_count,
                                 "easy_negative_count": plan.easy_negative_count,
@@ -1839,10 +2049,15 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                         profile = _ensure_profile(db)
                         bundle_id = str(body.get("bundle_id", "ft1-silver-preview-v1"))
                         split_mode = str(body.get("split_mode", "eval_only"))
-                        synthetic_only = bool(body.get("synthetic_only", False))
+                        synthetic_only = _parse_strict_bool(body, "synthetic_only", False)
                         split_seed = str(body.get("split_seed", "split_v1"))
-                        mnrl_batch_size = int(body.get("mnrl_batch_size", 4))
+                        mnrl_batch_size = _parse_strict_int(
+                            body.get("mnrl_batch_size", 4), "mnrl_batch_size"
+                        )
                         audit_seed = str(body.get("audit_seed", "audit_v1"))
+                        require_training_rights = _parse_strict_bool(
+                            body, "require_training_rights", False
+                        )
                         panel_profile = str(
                             body.get("panel_profile", "adaptive_1x1_starter")
                         ).strip()
@@ -1858,6 +2073,7 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                             mnrl_batch_size=mnrl_batch_size,
                             consensus_config=cfg,
                             audit_seed=audit_seed,
+                            require_training_rights=require_training_rights,
                         )
                         self._send_json(
                             200,
@@ -1869,6 +2085,8 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                                 "sidecars": dict(preview.sidecars),
                                 "triplet_count": preview.triplet_count,
                                 "mnrl_batch_sizes": list(preview.mnrl_batch_sizes),
+                                "recalibration_halted": preview.recalibration_halted,
+                                "halted_concepts": list(preview.halted_concepts),
                                 "validation_valid": preview.validation_valid,
                                 "human_gold_accepted": preview.human_gold_accepted,
                                 "dataset_digest": preview.dataset_digest,
@@ -1884,7 +2102,7 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
         except FileNotFoundError as exc:
             self._send_json(404, {"error": str(exc)})
             return
-        except (SplitLeakageError, ValueError, NotADirectoryError) as exc:
+        except (SplitLeakageError, ValueError, TypeError, NotADirectoryError) as exc:
             self._send_json(400, {"error": str(exc)})
             return
 

@@ -24,6 +24,8 @@ from dataset_workbench.blind_prompt import (
 )
 from dataset_workbench.profiles import DomainProfile
 
+FOLLOWUP_RESPONSE_SCHEMA_VERSION = "ft1_silver_fullres_followup_response.v1"
+
 VALID_PROVIDER_FAMILIES: frozenset[str] = frozenset(
     {"openai_chatgpt", "google_gemini", "anthropic_claude", "local_vlm", "other"}
 )
@@ -65,6 +67,7 @@ class ReviewImportResult:
     errors: tuple[str, ...]
     raw_response_relpath: str
     raw_response_sha256: str
+    followup_id: str | None = None
 
 
 def _utc_now_iso() -> str:
@@ -420,12 +423,6 @@ def import_review_response(
 
     ws = Path(workspace_dir)
     raw_bytes, decoded_text = _to_utf8_bytes(raw_text)
-    session_id, raw_relpath, raw_sha256 = _persist_raw_append_only(
-        ws,
-        sheet_id=sheet_id,
-        provider_family=provider_family,
-        raw_bytes=raw_bytes,
-    )
 
     cleaned_json_text = _strip_markdown_fences(decoded_text)
     payload = _strict_json_loads(cleaned_json_text)
@@ -551,85 +548,97 @@ def import_review_response(
     created_at = _utc_now_iso()
     effective_prompt_sha = str(db_prompt_sha or payload_prompt_sha or "")
 
-    committed_slots: list[str] = []
-    with db:
-        db.execute(
-            """
-            INSERT INTO ai_review_sessions (
-                session_id, sheet_id, provider_family, observed_model_id,
-                profile_sha256, prompt_sha256, sheet_sha256,
-                raw_response_relpath, raw_response_sha256, execution_mode,
-                import_status, is_ai_silver, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
-            """,
-            (
-                session_id,
-                sheet_id,
-                provider_family,
-                resolved_model_id,
-                profile.profile_sha256,
-                effective_prompt_sha,
-                str(db_sheet_sha),
-                raw_relpath.as_posix(),
-                raw_sha256,
-                execution_mode,
-                import_status,
-                created_at,
-            ),
-        )
+    session_id, raw_relpath, raw_sha256 = _persist_raw_append_only(
+        ws,
+        sheet_id=sheet_id,
+        provider_family=provider_family,
+        raw_bytes=raw_bytes,
+    )
+    raw_abs = ws / raw_relpath
 
-        for slot_id, asset_id in slot_to_asset.items():
-            obs_id = opaque_id("obs", {"session_id": session_id, "slot_id": slot_id})
-            if slot_id in valid_tiles_by_slot:
-                tile = valid_tiles_by_slot[slot_id]
-                db.execute(
-                    """
-                    INSERT INTO ai_tile_observations (
-                        observation_id, session_id, sheet_id, slot_id, asset_id,
-                        image_observed, camera_angle, visibility_flags_json,
-                        anatomical_observations_json, concepts_json,
-                        abstention_reason, brief_visual_evidence, status,
-                        raw_tile_json, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'COMMITTED', ?, ?)
-                    """,
-                    (
-                        obs_id,
-                        session_id,
-                        sheet_id,
-                        slot_id,
-                        asset_id,
-                        int(tile["image_observed"]),
-                        tile["camera_angle"],
-                        json.dumps(tile["visibility_flags"], sort_keys=True),
-                        json.dumps(tile["anatomical_observations"], sort_keys=True),
-                        json.dumps(tile["concepts"], sort_keys=True),
-                        tile["abstention_reason"],
-                        tile["brief_visual_evidence"],
-                        json.dumps(tile["raw_tile"], sort_keys=True),
-                        created_at,
-                    ),
-                )
-                committed_slots.append(slot_id)
-            else:
-                db.execute(
-                    """
-                    INSERT INTO ai_tile_observations (
-                        observation_id, session_id, sheet_id, slot_id, asset_id,
-                        image_observed, camera_angle, visibility_flags_json,
-                        anatomical_observations_json, concepts_json,
-                        abstention_reason, brief_visual_evidence, status,
-                        raw_tile_json, created_at
-                    ) VALUES (?, ?, ?, ?, ?, 0, NULL, '[]', '{}', '{}', 'UNJUDGED', '', 'UNJUDGED', '{}', ?)
-                    """,
-                    (
-                        obs_id,
-                        session_id,
-                        sheet_id,
-                        slot_id,
-                        asset_id,
-                        created_at,
-                    ),
-                )
+    committed_slots: list[str] = []
+    try:
+        with db:
+            db.execute(
+                """
+                INSERT INTO ai_review_sessions (
+                    session_id, sheet_id, followup_id, provider_family, observed_model_id,
+                    profile_sha256, prompt_sha256, sheet_sha256,
+                    raw_response_relpath, raw_response_sha256, execution_mode,
+                    import_status, is_ai_silver, created_at
+                ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+                """,
+                (
+                    session_id,
+                    sheet_id,
+                    provider_family,
+                    resolved_model_id,
+                    profile.profile_sha256,
+                    effective_prompt_sha,
+                    str(db_sheet_sha),
+                    raw_relpath.as_posix(),
+                    raw_sha256,
+                    execution_mode,
+                    import_status,
+                    created_at,
+                ),
+            )
+
+            for slot_id, asset_id in slot_to_asset.items():
+                obs_id = opaque_id("obs", {"session_id": session_id, "slot_id": slot_id})
+                if slot_id in valid_tiles_by_slot:
+                    tile = valid_tiles_by_slot[slot_id]
+                    db.execute(
+                        """
+                        INSERT INTO ai_tile_observations (
+                            observation_id, session_id, sheet_id, slot_id, asset_id,
+                            image_observed, camera_angle, visibility_flags_json,
+                            anatomical_observations_json, concepts_json,
+                            abstention_reason, brief_visual_evidence, status,
+                            raw_tile_json, created_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'COMMITTED', ?, ?)
+                        """,
+                        (
+                            obs_id,
+                            session_id,
+                            sheet_id,
+                            slot_id,
+                            asset_id,
+                            int(tile["image_observed"]),
+                            tile["camera_angle"],
+                            json.dumps(tile["visibility_flags"], sort_keys=True),
+                            json.dumps(tile["anatomical_observations"], sort_keys=True),
+                            json.dumps(tile["concepts"], sort_keys=True),
+                            tile["abstention_reason"],
+                            tile["brief_visual_evidence"],
+                            json.dumps(tile["raw_tile"], sort_keys=True),
+                            created_at,
+                        ),
+                    )
+                    committed_slots.append(slot_id)
+                else:
+                    db.execute(
+                        """
+                        INSERT INTO ai_tile_observations (
+                            observation_id, session_id, sheet_id, slot_id, asset_id,
+                            image_observed, camera_angle, visibility_flags_json,
+                            anatomical_observations_json, concepts_json,
+                            abstention_reason, brief_visual_evidence, status,
+                            raw_tile_json, created_at
+                        ) VALUES (?, ?, ?, ?, ?, 0, NULL, '[]', '{}', '{}', 'UNJUDGED', '', 'UNJUDGED', '{}', ?)
+                        """,
+                        (
+                            obs_id,
+                            session_id,
+                            sheet_id,
+                            slot_id,
+                            asset_id,
+                            created_at,
+                        ),
+                    )
+    except Exception:
+        raw_abs.unlink(missing_ok=True)
+        raise
 
     return ReviewImportResult(
         session_id=session_id,
@@ -642,12 +651,221 @@ def import_review_response(
         errors=tuple(errors),
         raw_response_relpath=raw_relpath.as_posix(),
         raw_response_sha256=raw_sha256,
+        followup_id=None,
+    )
+
+
+def import_followup_review_response(
+    db: sqlite3.Connection,
+    workspace_dir: Path,
+    profile: DomainProfile,
+    *,
+    followup_id: str,
+    provider_family: str,
+    raw_text: str | bytes,
+    observed_model_id: str = "NOT_OBSERVED",
+    execution_mode: str = "MANUAL_WEB_UI_FOLLOWUP_IMPORT",
+) -> ReviewImportResult:
+    """Validate and persist a full-resolution single-image AI follow-up JSON response."""
+    if not isinstance(followup_id, str) or not followup_id.strip():
+        raise ReviewValidationError("followup_id must be a non-empty string", code="INVALID_FIELD_TYPE")
+    if not isinstance(provider_family, str) or provider_family not in VALID_PROVIDER_FAMILIES:
+        raise ReviewValidationError(
+            f"invalid provider_family {provider_family!r}",
+            code="INVALID_PROVIDER_FAMILY",
+        )
+    if not isinstance(observed_model_id, str) or not observed_model_id.strip():
+        raise ReviewValidationError(
+            "observed_model_id must be a non-empty string",
+            code="INVALID_FIELD_TYPE",
+        )
+    if not isinstance(execution_mode, str) or not execution_mode.strip():
+        raise ReviewValidationError(
+            "execution_mode must be a non-empty string",
+            code="INVALID_FIELD_TYPE",
+        )
+
+    fup_row = db.execute(
+        """
+        SELECT asset_id, profile_sha256, image_sha256, prompt_sha256
+        FROM followup_packets
+        WHERE followup_id = ?
+        """,
+        (followup_id,),
+    ).fetchone()
+    if fup_row is None:
+        raise ReviewValidationError(
+            f"unknown followup_id '{followup_id}'",
+            code="UNKNOWN_FOLLOWUP_ID",
+        )
+    db_asset_id, db_profile_sha, db_image_sha, db_prompt_sha = fup_row
+
+    ws = Path(workspace_dir)
+    raw_bytes, decoded_text = _to_utf8_bytes(raw_text)
+    cleaned_json_text = _strip_markdown_fences(decoded_text)
+    payload = _strict_json_loads(cleaned_json_text)
+    if not isinstance(payload, dict):
+        raise ReviewValidationError("top-level JSON payload must be an object", code="INVALID_TOP_LEVEL_TYPE")
+
+    schema_ver = payload.get("schema_version")
+    if schema_ver != FOLLOWUP_RESPONSE_SCHEMA_VERSION:
+        raise ReviewValidationError(
+            f"expected schema_version={FOLLOWUP_RESPONSE_SCHEMA_VERSION!r}, got {schema_ver!r}",
+            code="SCHEMA_VERSION_MISMATCH",
+        )
+
+    payload_fup_id = payload.get("followup_id")
+    if payload_fup_id != followup_id:
+        raise ReviewValidationError(
+            f"payload followup_id {payload_fup_id!r} != {followup_id!r}",
+            code="FOLLOWUP_ID_MISMATCH",
+        )
+
+    payload_profile_sha = payload.get("profile_sha256")
+    if payload_profile_sha != profile.profile_sha256 or payload_profile_sha != db_profile_sha:
+        raise ReviewValidationError(
+            f"profile_sha256 mismatch: got {payload_profile_sha!r}, expected {profile.profile_sha256!r}",
+            code="PROFILE_SHA256_MISMATCH",
+        )
+
+    payload_prompt_sha = payload.get("prompt_sha256")
+    if payload_prompt_sha != db_prompt_sha:
+        raise ReviewValidationError(
+            f"prompt_sha256 mismatch: got {payload_prompt_sha!r}, expected {db_prompt_sha!r}",
+            code="PROMPT_SHA256_MISMATCH",
+        )
+
+    payload_image_sha = payload.get("image_sha256")
+    if payload_image_sha != db_image_sha:
+        raise ReviewValidationError(
+            f"image_sha256 mismatch: got {payload_image_sha!r}, expected {db_image_sha!r}",
+            code="IMAGE_SHA256_MISMATCH",
+        )
+
+    payload_family = payload.get("provider_family")
+    if payload_family is not None and payload_family != provider_family:
+        raise ReviewValidationError(
+            f"provider_family mismatch: payload {payload_family!r} != {provider_family!r}",
+            code="PROVIDER_FAMILY_MISMATCH",
+        )
+
+    resolved_model_id = observed_model_id.strip()
+    payload_model_id = payload.get("observed_model_id")
+    if payload_model_id is not None:
+        if not isinstance(payload_model_id, str) or not payload_model_id.strip():
+            raise ReviewValidationError("observed_model_id must be a non-empty string", code="INVALID_FIELD_TYPE")
+        payload_model_clean = payload_model_id.strip()
+        if resolved_model_id == "NOT_OBSERVED":
+            resolved_model_id = payload_model_clean
+        elif payload_model_clean != "NOT_OBSERVED" and payload_model_clean != resolved_model_id:
+            raise ReviewValidationError(
+                f"observed_model_id mismatch: {payload_model_clean!r} != {resolved_model_id!r}",
+                code="MODEL_ID_MISMATCH",
+            )
+
+    allowed_concepts = set(profile.still_frame_concepts())
+    dynamic_concepts = {
+        c.concept_id for c in profile.concepts if c.concept_id not in allowed_concepts
+    }
+    tile_payload = dict(payload)
+    if "slot_id" not in tile_payload:
+        tile_payload["slot_id"] = "FULLRES"
+
+    slot_to_asset = {"FULLRES": str(db_asset_id)}
+    slot_id, clean_tile = _validate_tile_payload(
+        tile_payload,
+        slot_to_asset=slot_to_asset,
+        seen_slots=set(),
+        allowed_concepts=allowed_concepts,
+        dynamic_concepts=dynamic_concepts,
+    )
+
+    created_at = _utc_now_iso()
+    session_id, raw_relpath, raw_sha256 = _persist_raw_append_only(
+        ws,
+        sheet_id=followup_id,
+        provider_family=provider_family,
+        raw_bytes=raw_bytes,
+    )
+    raw_abs = ws / raw_relpath
+
+    try:
+        with db:
+            db.execute(
+                """
+                INSERT INTO ai_review_sessions (
+                    session_id, sheet_id, followup_id, provider_family, observed_model_id,
+                    profile_sha256, prompt_sha256, sheet_sha256,
+                    raw_response_relpath, raw_response_sha256, execution_mode,
+                    import_status, is_ai_silver, created_at
+                ) VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'COMMITTED', 1, ?)
+                """,
+                (
+                    session_id,
+                    followup_id,
+                    provider_family,
+                    resolved_model_id,
+                    profile.profile_sha256,
+                    str(db_prompt_sha),
+                    str(db_image_sha),
+                    raw_relpath.as_posix(),
+                    raw_sha256,
+                    execution_mode,
+                    created_at,
+                ),
+            )
+            obs_id = opaque_id("obs", {"session_id": session_id, "slot_id": slot_id})
+            db.execute(
+                """
+                INSERT INTO ai_tile_observations (
+                    observation_id, session_id, sheet_id, slot_id, asset_id,
+                    image_observed, camera_angle, visibility_flags_json,
+                    anatomical_observations_json, concepts_json,
+                    abstention_reason, brief_visual_evidence, status,
+                    raw_tile_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'COMMITTED', ?, ?)
+                """,
+                (
+                    obs_id,
+                    session_id,
+                    followup_id,
+                    slot_id,
+                    str(db_asset_id),
+                    int(clean_tile["image_observed"]),
+                    clean_tile["camera_angle"],
+                    json.dumps(clean_tile["visibility_flags"], sort_keys=True),
+                    json.dumps(clean_tile["anatomical_observations"], sort_keys=True),
+                    json.dumps(clean_tile["concepts"], sort_keys=True),
+                    clean_tile["abstention_reason"],
+                    clean_tile["brief_visual_evidence"],
+                    json.dumps(clean_tile["raw_tile"], sort_keys=True),
+                    created_at,
+                ),
+            )
+    except Exception:
+        raw_abs.unlink(missing_ok=True)
+        raise
+
+    return ReviewImportResult(
+        session_id=session_id,
+        sheet_id=followup_id,
+        provider_family=provider_family,
+        observed_model_id=resolved_model_id,
+        import_status="COMMITTED",
+        committed_tiles=(slot_id,),
+        rejected_tiles=(),
+        errors=(),
+        raw_response_relpath=raw_relpath.as_posix(),
+        raw_response_sha256=raw_sha256,
+        followup_id=followup_id,
     )
 
 
 __all__ = [
+    "FOLLOWUP_RESPONSE_SCHEMA_VERSION",
     "ReviewImportResult",
     "ReviewValidationError",
     "VALID_PROVIDER_FAMILIES",
+    "import_followup_review_response",
     "import_review_response",
 ]

@@ -338,6 +338,42 @@ def _cmd_ingest_review(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_ingest_followup(args: argparse.Namespace) -> int:
+    from dataset_workbench import review_ingest
+
+    ws = Path(args.workspace)
+    resp_path = Path(args.response_file)
+    raw_bytes = resp_path.read_bytes()
+    with closing(open_workspace_db(ws)) as db:
+        profile = load_workspace_profile(db)
+        res = review_ingest.import_followup_review_response(
+            db,
+            ws,
+            profile,
+            followup_id=args.followup_id,
+            provider_family=args.provider_family,
+            raw_text=raw_bytes,
+            observed_model_id=args.model_id,
+        )
+        rebuild_fts_index(db, profile)
+    _emit_json(
+        {
+            "session_id": res.session_id,
+            "followup_id": getattr(res, "followup_id", args.followup_id),
+            "sheet_id": res.sheet_id,
+            "provider_family": res.provider_family,
+            "observed_model_id": res.observed_model_id,
+            "import_status": res.import_status,
+            "committed_tiles": list(res.committed_tiles),
+            "rejected_tiles": list(res.rejected_tiles),
+            "errors": list(res.errors),
+            "raw_response_relpath": res.raw_response_relpath,
+            "raw_response_sha256": res.raw_response_sha256,
+        }
+    )
+    return 0
+
+
 def _cmd_consensus(args: argparse.Namespace) -> int:
     ws = Path(args.workspace)
     cfg = consensus_config_for_preset(args.panel_profile)
@@ -483,12 +519,17 @@ def _cmd_mine_triplets(args: argparse.Namespace) -> int:
             mnrl_batch_size=args.batch_size,
             consensus_config=cfg,
             require_training_rights=args.require_training_rights,
+            audit_seed=args.audit_seed,
         )
     _emit_json(
         {
             "split_version": assign.split_version,
             "split_digest": assign.split_digest,
             "mnrl_batch_size": args.batch_size,
+            "audit_seed": args.audit_seed,
+            "recalibration_halted": plan.recalibration_halted,
+            "halted_concepts": list(plan.halted_concepts),
+            "unanimous_audit_error_rate": plan.unanimous_audit_error_rate,
             "triplet_count": len(plan.triplets),
             "positive_count": plan.positive_count,
             "easy_negative_count": plan.easy_negative_count,
@@ -534,6 +575,8 @@ def _cmd_export_eg2(args: argparse.Namespace) -> int:
             synthetic_only=args.synthetic_only,
             split_seed=args.seed,
             mnrl_batch_size=args.batch_size,
+            audit_seed=args.audit_seed,
+            require_training_rights=args.require_training_rights,
         )
     _emit_json(
         {
@@ -544,6 +587,8 @@ def _cmd_export_eg2(args: argparse.Namespace) -> int:
             "sidecars": dict(preview.sidecars),
             "triplet_count": preview.triplet_count,
             "mnrl_batch_sizes": list(preview.mnrl_batch_sizes),
+            "recalibration_halted": preview.recalibration_halted,
+            "halted_concepts": list(preview.halted_concepts),
             "validation_valid": preview.validation_valid,
             "human_gold_accepted": preview.human_gold_accepted,
             "dataset_digest": preview.dataset_digest,
@@ -652,6 +697,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_ingest.add_argument("--allow-partial", action="store_true")
     p_ingest.set_defaults(func=_cmd_ingest_review)
 
+    p_ingest_fup = sub.add_parser(
+        "ingest-followup",
+        help="Validate and ingest a blind full-res follow-up AI JSON response",
+    )
+    p_ingest_fup.add_argument("--workspace", required=True, help="Workspace directory path")
+    p_ingest_fup.add_argument("--followup-id", required=True)
+    p_ingest_fup.add_argument("--provider-family", required=True)
+    p_ingest_fup.add_argument("--response-file", required=True)
+    p_ingest_fup.add_argument("--model-id", default="NOT_OBSERVED")
+    p_ingest_fup.set_defaults(func=_cmd_ingest_followup)
+
     p_consensus = sub.add_parser("consensus", help="Compute model-family-aware silver panel consensus")
     p_consensus.add_argument("--workspace", required=True)
     p_consensus.add_argument(
@@ -696,6 +752,7 @@ def build_parser() -> argparse.ArgumentParser:
         default="adaptive_1x1_starter",
     )
     p_mine.add_argument("--require-training-rights", action="store_true")
+    p_mine.add_argument("--audit-seed", default="audit_v1")
     p_mine.set_defaults(func=_cmd_mine_triplets)
 
     p_stats = sub.add_parser("stats", help="Compute coverage, agreement, audit CI, and power stats")
@@ -719,6 +776,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_export.add_argument("--synthetic-only", action="store_true")
     p_export.add_argument("--seed", default="split_v1")
     p_export.add_argument("--batch-size", type=int, default=4)
+    p_export.add_argument("--audit-seed", default="audit_v1")
+    p_export.add_argument("--require-training-rights", action="store_true")
     p_export.set_defaults(func=_cmd_export_eg2)
 
     p_serve = sub.add_parser("serve", help="Run loopback HTTP visual workbench server")

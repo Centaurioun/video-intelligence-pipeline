@@ -313,7 +313,7 @@ def test_gallery_facet_filters_and_pagination(tmp_path: Path) -> None:
                 """,
                 (by_name["c_human.png"],),
             )
-            # d_single_unknown: single family only
+            # d_single_unknown: single family uncertain -> UNKNOWN
             _insert_ai_review(
                 db,
                 session_id="rev_d1",
@@ -321,7 +321,7 @@ def test_gallery_facet_filters_and_pagination(tmp_path: Path) -> None:
                 provider_family="openai_chatgpt",
                 asset_id=by_name["d_single_unknown.png"],
                 slot_id="T03",
-                concepts={"retire": "present_strict"},
+                concepts={"retire": "uncertain"},
             )
 
             # dup_cluster_id and dataset_splits
@@ -527,3 +527,141 @@ def test_custom_performing_arts_profile_validation_registration_and_search(tmp_p
     bad_pid = dict(flamenco_payload, profile_id="../escape")
     with pytest.raises(ValueError, match="INVALID_PROFILE_ID"):
         validate_profile_payload(bad_pid)
+
+
+def test_gallery_aligns_splits_fail_rules_and_consensus_thresholds(tmp_path: Path) -> None:
+    src = tmp_path / "imgs"
+    src.mkdir()
+    _seed_image(src, "a_stale_split.png", (10, 20, 30))
+    _seed_image(src, "b_rule_fail.png", (40, 50, 60))
+    _seed_image(src, "c_four_of_five.png", (70, 80, 90))
+    _seed_image(src, "d_single_present.png", (100, 110, 120))
+    _seed_image(src, "e_single_occluded.png", (130, 140, 150))
+
+    ws = tmp_path / "ws"
+    profile = load_domain_profile("ballet_v2")
+    with closing(open_workspace_db(ws)) as db:
+        ingest_folder(db, ws, src)
+        by_name = {
+            row[1]: row[0]
+            for row in db.execute("SELECT asset_id, original_filename FROM assets").fetchall()
+        }
+        _insert_dummy_sheet(db, profile, "sht_align")
+        with db:
+            # 1. Older split_version (sv_1) has a_stale_split in 'train', newer sv_2 excludes it (assigns only c_four_of_five to 'val')
+            db.execute(
+                """
+                INSERT INTO dataset_splits (
+                    split_version, asset_id, split_name, component_id, dup_cluster_id, split_digest, created_at
+                ) VALUES
+                    ('sv_1', ?, 'train', 'comp_1', NULL, ?, '2026-12-05T00:00:00+00:00'),
+                    ('sv_2', ?, 'val', 'comp_2', NULL, ?, '2026-12-05T01:00:00+00:00')
+                """,
+                (
+                    by_name["a_stale_split.png"],
+                    "a" * 64,
+                    by_name["c_four_of_five.png"],
+                    "b" * 64,
+                ),
+            )
+
+            # 2. b_rule_fail: two families unanimously vote present_strict, but rule_evaluations has FAIL
+            for fam, sess in (("openai_chatgpt", "rev_f1"), ("google_gemini", "rev_f2")):
+                _insert_ai_review(
+                    db,
+                    session_id=sess,
+                    sheet_id="sht_align",
+                    provider_family=fam,
+                    asset_id=by_name["b_rule_fail.png"],
+                    slot_id="T01",
+                    concepts={"arabesque": "present_strict"},
+                )
+            db.execute(
+                """
+                INSERT INTO rule_evaluations (
+                    evaluation_id, asset_id, concept_id, rule_outcome,
+                    triggered_checks_json, advisory_flags_json, created_at
+                ) VALUES ('eval_fail_1', ?, 'arabesque', 'FAIL', '[]', '[]', '2026-12-05T00:00:00+00:00')
+                """,
+                (by_name["b_rule_fail.png"],),
+            )
+
+            # 3. c_four_of_five: 4/5 (0.80) present_strict + 1/5 absent in openai_chatgpt + 1 not_observed,
+            #    and 5/5 present_strict in google_gemini -> AI_CONSENSUS_PROVISIONAL
+            for i in range(4):
+                _insert_ai_review(
+                    db,
+                    session_id=f"rev_45_o_{i}",
+                    sheet_id="sht_align",
+                    provider_family="openai_chatgpt",
+                    asset_id=by_name["c_four_of_five.png"],
+                    slot_id="T02",
+                    concepts={"arabesque": "present_strict"},
+                )
+            _insert_ai_review(
+                db,
+                session_id="rev_45_o_4",
+                sheet_id="sht_align",
+                provider_family="openai_chatgpt",
+                asset_id=by_name["c_four_of_five.png"],
+                slot_id="T02",
+                concepts={"arabesque": "absent"},
+            )
+            _insert_ai_review(
+                db,
+                session_id="rev_45_o_no",
+                sheet_id="sht_align",
+                provider_family="openai_chatgpt",
+                asset_id=by_name["c_four_of_five.png"],
+                slot_id="T02",
+                concepts={"arabesque": "not_observed"},
+            )
+            for i in range(5):
+                _insert_ai_review(
+                    db,
+                    session_id=f"rev_45_g_{i}",
+                    sheet_id="sht_align",
+                    provider_family="google_gemini",
+                    asset_id=by_name["c_four_of_five.png"],
+                    slot_id="T02",
+                    concepts={"arabesque": "present_strict"},
+                )
+
+            # 4. d_single_present: single-family present_strict -> ESCALATED_PENDING_REVIEW
+            _insert_ai_review(
+                db,
+                session_id="rev_sp",
+                sheet_id="sht_align",
+                provider_family="openai_chatgpt",
+                asset_id=by_name["d_single_present.png"],
+                slot_id="T03",
+                concepts={"tendu": "present_strict"},
+            )
+
+            # 5. e_single_occluded: single-family not_visible_occluded -> UNKNOWN
+            _insert_ai_review(
+                db,
+                session_id="rev_so",
+                sheet_id="sht_align",
+                provider_family="openai_chatgpt",
+                asset_id=by_name["e_single_occluded.png"],
+                slot_id="T04",
+                concepts={"plie": "not_visible_occluded"},
+            )
+
+        rebuild_fts_index(db, profile)
+        all_items = {item.asset_id: item for item in search_gallery(db, profile, limit=20).items}
+
+        # Stale sv_1 train split ignored
+        assert all_items[by_name["a_stale_split.png"]].split_name is None
+        assert search_gallery(db, profile, split="train").total_count == 0
+        assert [i.asset_id for i in search_gallery(db, profile, split="val").items] == [
+            by_name["c_four_of_five.png"]
+        ]
+
+        # Status alignments with consensus.py
+        assert all_items[by_name["b_rule_fail.png"]].consensus_status == "ESCALATED_PENDING_REVIEW"
+        assert all_items[by_name["c_four_of_five.png"]].consensus_status == "AI_CONSENSUS_PROVISIONAL"
+        assert all_items[by_name["d_single_present.png"]].consensus_status == "ESCALATED_PENDING_REVIEW"
+        assert all_items[by_name["e_single_occluded.png"]].consensus_status == "UNKNOWN"
+
