@@ -6,75 +6,171 @@
   <title>VIP Dataset Workbench (FT1-SILVER)</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
-<body>
+<body data-workbench-ready="false" data-js-errors="0">
   <header class="topbar">
     <div class="brand">
       <h1>VIP Dataset Workbench</h1>
       <span class="badge badge-silver">FT1-SILVER (human_gold_accepted=false)</span>
     </div>
-    <nav class="tabs" aria-label="Workbench screens">
-      <button type="button" class="tab-btn active" data-screen="gallery">1. Gallery &amp; Rights</button>
-      <button type="button" class="tab-btn" data-screen="sheets">2. Sheets &amp; Prompts</button>
-      <button type="button" class="tab-btn" data-screen="reviews">3. AI JSON Import</button>
-      <button type="button" class="tab-btn" data-screen="export">4. EG2 Export</button>
+    <nav class="tabs" role="tablist" aria-label="Workbench screens">
+      <button type="button" role="tab" id="tab-gallery" class="tab-btn active" data-screen="gallery" aria-selected="true" aria-controls="screen-gallery">1. Gallery &amp; Import</button>
+      <button type="button" role="tab" id="tab-sheets" class="tab-btn" data-screen="sheets" aria-selected="false" aria-controls="screen-sheets" tabindex="-1">2. Contact Sheets &amp; Prompts</button>
+      <button type="button" role="tab" id="tab-reviews" class="tab-btn" data-screen="reviews" aria-selected="false" aria-controls="screen-reviews" tabindex="-1">3. AI JSON Import &amp; Follow-Up</button>
+      <button type="button" role="tab" id="tab-queue" class="tab-btn" data-screen="queue" aria-selected="false" aria-controls="screen-queue" tabindex="-1">4. Queue &amp; Full-Res Audit</button>
+      <button type="button" role="tab" id="tab-export" class="tab-btn" data-screen="export" aria-selected="false" aria-controls="screen-export" tabindex="-1">5. Build, Split &amp; EG2 Export</button>
     </nav>
-    <div id="status-banner" class="status-banner" role="status" aria-live="polite">Ready</div>
+    <div class="status-cluster">
+      <div id="status-banner" class="status-banner" role="status" aria-live="polite">Initializing...</div>
+      <div id="js-error-sentinel" class="error-sentinel" role="alert" aria-live="assertive" hidden></div>
+    </div>
   </header>
 
   <main class="container">
-    <section id="screen-gallery" class="screen active" aria-label="Gallery and Rights">
+    <!-- Screen 1: Gallery & Import -->
+    <section id="screen-gallery" class="screen active" role="tabpanel" aria-labelledby="tab-gallery">
       <div class="panel-row">
         <div class="card">
-          <h2>Import Local Folder</h2>
-          <label for="import-folder">Folder Path</label>
-          <input id="import-folder" type="text" placeholder="/path/to/images">
+          <h2>Bulk Import Local Folder</h2>
+          <label for="import-folder">Folder Path (read-only immutable intake)</label>
+          <input id="import-folder" type="text" placeholder="/path/to/candidate_images">
+          <label for="import-source-domain">Source Domain</label>
+          <input id="import-source-domain" type="text" value="manual_local">
           <button id="btn-import" type="button">Import Images</button>
         </div>
+
         <div class="card">
-          <h2>Set Rights (All Assets)</h2>
+          <h2>4-Flag Rights Governance</h2>
+          <label for="rights-target-mode">Target Scope</label>
+          <select id="rights-target-mode">
+            <option value="all" selected>All Assets</option>
+            <option value="selected">Selected Asset (Inspector)</option>
+          </select>
           <div class="checkbox-row">
+            <label><input id="rights-catalogue" type="checkbox" checked> catalogue_eligible</label>
             <label><input id="rights-eval" type="checkbox" checked> eval_eligible</label>
-            <label><input id="rights-ai" type="checkbox" checked> third_party_ai</label>
-            <label><input id="rights-minors" type="checkbox" checked> minors_excluded</label>
+            <label><input id="rights-ai" type="checkbox" checked> third_party_ai_processing_eligible</label>
+            <label><input id="rights-training" type="checkbox"> training_eligible</label>
           </div>
-          <label for="rights-license">license_or_grant_ref</label>
-          <input id="rights-license" type="text" value="owner_manual_eval_only">
-          <button id="btn-rights-all" type="button">Apply Rights to All</button>
+          <div class="checkbox-row">
+            <label><input id="rights-minors" type="checkbox" checked> minors_excluded</label>
+            <label><input id="rights-pii" type="checkbox" checked> pii_redacted</label>
+            <label><input id="rights-derived-cleared" type="checkbox"> derived_artifact_cleared</label>
+          </div>
+          <div class="field-pair">
+            <div>
+              <label for="rights-license">license_or_grant_ref</label>
+              <input id="rights-license" type="text" value="owner_manual_eval_only">
+            </div>
+            <div>
+              <label for="rights-retention">retention_deletion_ref (for training)</label>
+              <input id="rights-retention" type="text" placeholder="Optional unless training_eligible">
+            </div>
+          </div>
+          <button id="btn-rights-apply" type="button">Apply Rights</button>
         </div>
       </div>
+
       <div class="card">
         <div class="toolbar">
-          <h2>Vault Gallery</h2>
-          <input id="gallery-search" type="search" placeholder="Filter by filename or asset_id">
-          <button id="btn-refresh-gallery" type="button">Refresh</button>
+          <h2>FTS5 Multilingual Vault Gallery</h2>
+          <input id="gallery-search" type="search" aria-label="Search gallery FR EN TR" placeholder="Search FR/EN/TR (e.g. arabesk, plié, tendu, ast_...)">
+          <select id="filter-consensus" aria-label="Filter by consensus status">
+            <option value="">All Statuses</option>
+            <option value="AI_CONSENSUS_PROVISIONAL">AI_CONSENSUS_PROVISIONAL</option>
+            <option value="ESCALATED_PENDING_REVIEW">ESCALATED_PENDING_REVIEW</option>
+            <option value="HUMAN_AUDITED_SILVER">HUMAN_AUDITED_SILVER</option>
+            <option value="UNKNOWN">UNKNOWN</option>
+            <option value="UNJUDGED">UNJUDGED</option>
+          </select>
+          <select id="filter-rights" aria-label="Filter by eligibility flag">
+            <option value="">All Rights</option>
+            <option value="eval_eligible">eval_eligible=true</option>
+            <option value="third_party_ai_processing_eligible">third_party_ai=true</option>
+            <option value="training_eligible">training_eligible=true</option>
+          </select>
+          <input id="filter-dup-cluster" type="text" aria-label="Filter by dup_cluster_id" placeholder="dup_... (optional)">
+          <button id="btn-search-gallery" type="button">Search</button>
+          <button id="btn-run-dedup" type="button">Run Dedup</button>
+          <button id="btn-refresh-gallery" type="button">Reset</button>
         </div>
-        <div id="gallery-grid" class="gallery-grid"></div>
+        <div id="gallery-warnings" class="warning-banner" role="status" aria-live="polite" hidden></div>
+        <div class="gallery-workspace">
+          <div id="gallery-grid" class="gallery-grid" aria-label="Vault asset cards"></div>
+          <aside class="inspector-column" aria-label="Asset and Duplicate Cluster Inspector">
+            <div id="asset-inspector" class="card inspector-card">
+              <h3>Asset &amp; Full-Res Inspector</h3>
+              <p class="meta-line">Select an asset card to inspect full-res media, lineage, and 4-flag rights.</p>
+            </div>
+            <div class="card inspector-card">
+              <h3>Duplicate Clusters (4-Tier)</h3>
+              <div id="dedup-summary" class="meta-line"></div>
+              <div id="dedup-clusters-list" class="ledger-list"></div>
+            </div>
+          </aside>
+        </div>
       </div>
     </section>
 
-    <section id="screen-sheets" class="screen" aria-label="Contact Sheets and Prompts">
+    <!-- Screen 2: Contact Sheets & Prompts -->
+    <section id="screen-sheets" class="screen" role="tabpanel" aria-labelledby="tab-sheets">
       <div class="panel-row">
         <div class="card">
-          <h2>Build Blind Contact Sheet</h2>
-          <label for="sheet-grid-size">Grid Size</label>
-          <select id="sheet-grid-size">
-            <option value="4">4 (2x2)</option>
-            <option value="6" selected>6 (3x2)</option>
-            <option value="9">9 (3x3)</option>
-            <option value="12">12 (4x3)</option>
-          </select>
-          <label for="sheet-seed">Presentation Seed</label>
-          <input id="sheet-seed" type="text" value="seed_1">
-          <label for="prompt-target">Prompt Target</label>
-          <select id="prompt-target">
-            <option value="openai_chatgpt">openai_chatgpt</option>
-            <option value="google_gemini">google_gemini</option>
-            <option value="generic_vlm">generic_vlm</option>
-          </select>
-          <button id="btn-build-sheet" type="button">Generate Sheet + Blind Prompt</button>
+          <h2>Build Blind Contact Sheet &amp; Prompt</h2>
+          <div class="field-pair">
+            <div>
+              <label for="sheet-grid-size">Grid Size</label>
+              <select id="sheet-grid-size">
+                <option value="4">4 (2x2)</option>
+                <option value="6" selected>6 (3x2 recommended)</option>
+                <option value="9">9 (3x3)</option>
+                <option value="12">12 (4x3)</option>
+              </select>
+            </div>
+            <div>
+              <label for="sheet-mode">Sheet Permutation Mode</label>
+              <select id="sheet-mode">
+                <option value="quick" selected>Quick Shared Sheet</option>
+                <option value="permuted">Anti-Position-Bias Per-Session Permuted</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-pair">
+            <div>
+              <label for="sheet-intensity">Adaptive AI Panel Intensity</label>
+              <select id="sheet-intensity">
+                <option value="1+1" selected>1+1 Starter (1 ChatGPT + 1 Gemini)</option>
+                <option value="3+3">3+3 Silver Min (3 ChatGPT + 3 Gemini)</option>
+                <option value="5+5">5+5 Silver Target (5 ChatGPT + 5 Gemini)</option>
+                <option value="custom">Custom Session Count</option>
+              </select>
+            </div>
+            <div>
+              <label for="sheet-session-count">Custom Session Count (1–20)</label>
+              <input id="sheet-session-count" type="number" min="1" max="20" value="2">
+            </div>
+          </div>
+          <div class="field-pair">
+            <div>
+              <label for="sheet-seed">Presentation Seed</label>
+              <input id="sheet-seed" type="text" value="seed_1">
+            </div>
+            <div>
+              <label for="prompt-target">Prompt Target</label>
+              <select id="prompt-target">
+                <option value="openai_chatgpt">openai_chatgpt</option>
+                <option value="google_gemini">google_gemini</option>
+                <option value="anthropic_claude">anthropic_claude</option>
+                <option value="generic_vlm">generic_vlm</option>
+              </select>
+            </div>
+          </div>
+          <div class="button-row">
+            <button id="btn-build-sheet" type="button">Generate Sheet(s) + Blind Prompt</button>
+            <button id="btn-copy-prompt" type="button">Copy Prompt</button>
+          </div>
         </div>
         <div class="card">
-          <h2>Blind Prompt Preview</h2>
+          <h2>Blind Prompt Preview (Zero-Leakage Checked)</h2>
           <pre id="prompt-output" class="code-box"></pre>
         </div>
       </div>
@@ -84,37 +180,90 @@
       </div>
     </section>
 
-    <section id="screen-reviews" class="screen" aria-label="AI JSON Import">
+    <!-- Screen 3: AI JSON Import & Follow-Up -->
+    <section id="screen-reviews" class="screen" role="tabpanel" aria-labelledby="tab-reviews">
       <div class="panel-row">
         <div class="card">
-          <h2>Paste AI JSON Response</h2>
+          <h2>Paste &amp; Validate AI JSON Response</h2>
           <label for="review-sheet-id">Sheet ID</label>
           <input id="review-sheet-id" type="text" placeholder="sht_...">
-          <label for="review-family">Provider Family</label>
-          <select id="review-family">
-            <option value="openai_chatgpt">openai_chatgpt</option>
-            <option value="google_gemini">google_gemini</option>
-            <option value="anthropic_claude">anthropic_claude</option>
-            <option value="local_vlm">local_vlm</option>
-          </select>
-          <label for="review-model">Observed Model ID</label>
-          <input id="review-model" type="text" value="NOT_OBSERVED">
-          <label for="review-raw-text">Raw Response JSON (markdown fences auto-stripped)</label>
+          <div class="field-pair">
+            <div>
+              <label for="review-family">Provider Family</label>
+              <select id="review-family">
+                <option value="openai_chatgpt">openai_chatgpt</option>
+                <option value="google_gemini">google_gemini</option>
+                <option value="anthropic_claude">anthropic_claude</option>
+                <option value="local_vlm">local_vlm</option>
+                <option value="other">other</option>
+              </select>
+            </div>
+            <div>
+              <label for="review-model">Observed Model ID</label>
+              <input id="review-model" type="text" value="NOT_OBSERVED">
+            </div>
+          </div>
+          <label for="review-raw-text">Raw Response JSON (markdown fences auto-stripped; raw bytes saved immutably)</label>
           <textarea id="review-raw-text" rows="10" placeholder="{ ... }"></textarea>
           <div class="checkbox-row">
-            <label><input id="review-allow-partial" type="checkbox"> Allow Partial Recovery</label>
+            <label><input id="review-allow-partial" type="checkbox"> Allow Partial Recovery (PARTIAL_RECOVERED)</label>
           </div>
           <button id="btn-ingest-review" type="button">Validate &amp; Import Response</button>
           <pre id="review-result" class="code-box"></pre>
+          <h3>Tile Validation Breakdown</h3>
+          <div id="review-tile-breakdown" class="ledger-list"></div>
         </div>
-        <div class="card">
-          <h2>Persistent AI Review Sessions</h2>
-          <div id="reviews-list" class="ledger-list"></div>
+
+        <div class="stack-column">
+          <div class="card">
+            <h2>Blind Full-Res Follow-Up Packet Export</h2>
+            <label for="followup-asset-id">Asset ID</label>
+            <input id="followup-asset-id" type="text" placeholder="ast_...">
+            <label for="followup-target-hint">Target Hint</label>
+            <select id="followup-target-hint">
+              <option value="openai_chatgpt">openai_chatgpt</option>
+              <option value="google_gemini">google_gemini</option>
+              <option value="anthropic_claude">anthropic_claude</option>
+              <option value="generic_vlm" selected>generic_vlm</option>
+            </select>
+            <button id="btn-export-followup" type="button">Export Blind Full-Res Follow-Up</button>
+            <pre id="followup-result" class="code-box"></pre>
+            <div id="followup-preview-box" class="followup-preview" hidden>
+              <img id="followup-img-preview" alt="Blind full-resolution follow-up preview">
+              <pre id="followup-prompt-preview" class="code-box"></pre>
+            </div>
+            <h3>Exported Follow-Up Packets</h3>
+            <div id="followup-list" class="ledger-list"></div>
+          </div>
+
+          <div class="card">
+            <h2>Persistent AI Review Sessions</h2>
+            <div id="reviews-list" class="ledger-list"></div>
+          </div>
         </div>
       </div>
     </section>
 
-    <section id="screen-export" class="screen" aria-label="EG2 Export Preview">
+    <!-- Screen 4: Queue & Full-Res Audit (Phase 3 WP-NT-1C Shell) -->
+    <section id="screen-queue" class="screen" role="tabpanel" aria-labelledby="tab-queue">
+      <div class="panel-row">
+        <div class="card">
+          <h2>5-Tier Follow-Up &amp; Random Audit Queue</h2>
+          <p class="meta-line">Phase 3 (`WP-NT-1C`) shell: P1 Cross-Family Opposed, P2 Rule/Instability Conflict, P3 Occlusion/MediaPipe Advisory, P4 Hard-Negative Collision, and P5 15–20% Stratified Random Audit. Live wiring activates in Task 11.</p>
+          <div class="ledger-list">
+            <div class="ledger-item"><strong>P1–P5 Queue &amp; Wilson 95% CI Audit</strong><div class="meta-line">Awaiting `consensus`, `rules_engine`, `mediapipe_adapter`, and `queue` wiring (Task 11).</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Blind Full-Res Human Adjudication Loupe</h2>
+          <p class="meta-line">Keyboard hotkeys reserved for Phase 3 blind mode: <code>S</code> (STRICT), <code>B</code> (BROAD_ONLY), <code>I</code> (IRRELEVANT), <code>U</code> (UNKNOWN).</p>
+          <button type="button" disabled>Adjudicate (Phase 3 / Task 11)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screen 5: Build, Split & EG2 Export (Phase 3 Shell + EG2 Export Preview) -->
+    <section id="screen-export" class="screen" role="tabpanel" aria-labelledby="tab-export">
       <div class="panel-row">
         <div class="card">
           <h2>Export FT1-SILVER DatasetBundle</h2>
@@ -132,12 +281,29 @@
           <pre id="export-result" class="code-box"></pre>
         </div>
         <div class="card">
-          <h2>Dataset Manifests</h2>
+          <h2>Dataset Manifests &amp; Phase 3 Intelligence Shell</h2>
           <div id="manifests-list" class="ledger-list"></div>
+          <div class="ledger-item">
+            <strong>Phase 3 (`WP-NT-1C`) Stats, 7-Axis Split &amp; MNRL Curation</strong>
+            <div class="meta-line">PABAK, Krippendorff's alpha, 7-axis split verification, MNRL triplet mining, and 6 silver sidecars wire in Task 11.</div>
+          </div>
         </div>
       </div>
     </section>
   </main>
+
+  <div id="fullres-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-title">Full-Resolution Preview</h2>
+        <button id="btn-close-modal" type="button" aria-label="Close full-resolution preview">Close</button>
+      </div>
+      <div id="modal-meta" class="meta-line"></div>
+      <div class="modal-body">
+        <img id="modal-fullres-img" alt="Full resolution asset preview">
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="/static/app.js"></script>
 </body>
