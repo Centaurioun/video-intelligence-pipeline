@@ -1,0 +1,603 @@
+{
+  "_template_metadata": {
+    "template_version": "1.0",
+    "status": "SYNTHETIC_PLACEHOLDER_TEMPLATE_ONLY",
+    "note": "All IDs, SHA-256 digests, and judgments below are synthetic placeholders with zero real media, zero PII, and zero filesystem paths. Designed to validate 1:1 with cli.load_dataset_bundle_json and contracts.validate_dataset_bundle(..., require_training_rights=True).",
+    "staged_pilot_targets": {
+      "stage_1a_eval_only": {
+        "splits": ["test"],
+        "group_count_range": "12-15",
+        "estimated_stills": "72-120",
+        "validation_call": "contracts.validate_group_disjoint_splits(samples, split_by_sample_id, required_splits=frozenset({'test'}))"
+      },
+      "stage_1b_tier1_plumbing": {
+        "splits": ["train", "val", "test"],
+        "group_count_breakdown": "train >= 24, val >= 10, test = 10-14 (44-48 total)",
+        "estimated_stills": "180-280",
+        "validation_call": "contracts.validate_dataset_bundle(bundle, require_training_rights=True)"
+      },
+      "conditional_tier2_efficacy": {
+        "splits": ["train", "val", "test"],
+        "group_count_breakdown": "train >= 60-90, val >= 20-25, test >= 25-30 (105-145 total)",
+        "estimated_stills": "750-1080",
+        "power_caveat": "Contingent on Stage 1A/1B gates and empirical variance via eval_harness.assess_statistical_power"
+      }
+    },
+    "real_data_ingestion_checklist": [
+      "Flip bundle.synthetic_only and every sample.synthetic_only to false.",
+      "Flip bundle.human_gold_accepted to true ONLY after SME ontology signoff and dual-reviewer IAA >= 0.75.",
+      "Set every JudgmentRecord to synthetic_only=false, evidence_class='VISUALLY_OBSERVED', evidence_status='OBSERVED', plus uncertainty and adjudication_ref.",
+      "Note: cli._parse_rights currently omits derived_artifact_cleared and retention_deletion_ref when loading JSON; real non-synthetic ingestion must construct RightsRecord directly (or update cli._parse_rights in a separate code PR) so validate_dataset_bundle(require_training_rights=True) verifies both fields."
+    ]
+  },
+  "bundle_id": "lane-b-pilot-manifest-template-v1",
+  "synthetic_only": true,
+  "human_gold_accepted": false,
+  "concepts": [
+    {
+      "concept_id": "arabesque",
+      "canonical_fr": "arabesque",
+      "family": "static_pose",
+      "en_description": "ballet dancer standing on one supporting leg with working leg extended straight behind",
+      "tr_aliases": ["arabesk"],
+      "required_visible_evidence": "One supporting leg grounded and rear working leg visibly extended straight behind the torso; camera angle must reveal the knee line of the rear leg.",
+      "hard_negatives": ["attitude_derriere", "arabesk_music", "mouvement_ambigu"]
+    },
+    {
+      "concept_id": "attitude_derriere",
+      "canonical_fr": "attitude derrière",
+      "family": "static_pose",
+      "en_description": "ballet dancer standing on one leg with raised bent working leg behind",
+      "tr_aliases": ["atitüd", "atitud"],
+      "required_visible_evidence": "Held one-leg balance with raised rear working leg visibly bent at the knee behind the torso; oblique angles hiding knee bend must be marked UNKNOWN.",
+      "hard_negatives": ["arabesque", "mouvement_ambigu"]
+    },
+    {
+      "concept_id": "retire",
+      "canonical_fr": "retiré",
+      "family": "static_pose",
+      "en_description": "ballet dancer holding pointed working foot near the supporting knee",
+      "tr_aliases": ["retire"],
+      "required_visible_evidence": "Held static pose with raised bent working leg, turned-out thigh, and pointed foot clearly positioned near the supporting knee.",
+      "hard_negatives": ["passe", "plie"]
+    },
+    {
+      "concept_id": "plie",
+      "canonical_fr": "plié",
+      "family": "static_pose",
+      "en_description": "ballet dancer bending both knees with turned-out legs and grounded feet",
+      "tr_aliases": ["pile", "pliye"],
+      "required_visible_evidence": "Visible bilateral knee flexion in turned-out ballet stance with feet visible on the floor; unrelated athletic squats without turnout are negatives.",
+      "hard_negatives": ["retire", "danse_non_ballet"]
+    },
+    {
+      "concept_id": "tendu",
+      "canonical_fr": "tendu",
+      "family": "static_pose",
+      "en_description": "ballet dancer extending working leg with pointed foot touching the floor",
+      "tr_aliases": ["tendo"],
+      "required_visible_evidence": "Straight extended working leg with pointed foot clearly in contact with the floor while supporting leg bears weight; floor contact must be visible.",
+      "hard_negatives": ["degage", "plie"]
+    },
+    {
+      "concept_id": "pointe_demi_pointe",
+      "canonical_fr": "pointe / demi-pointe",
+      "family": "static_pose",
+      "en_description": "ballet dancer supported on pointe or demi-pointe with vertical alignment",
+      "tr_aliases": ["puant", "yarım puant", "yarim puant"],
+      "required_visible_evidence": "Visible weight-bearing support on pointe shoe tips (en pointe) or high balls of the feet (demi-pointe); wearing pointe shoes on flat feet is insufficient.",
+      "hard_negatives": ["plie", "releve"]
+    },
+    {
+      "concept_id": "studio_de_danse",
+      "canonical_fr": "studio de danse",
+      "family": "setting_garment",
+      "en_description": "bright or open dance rehearsal studio with a barre or mirrored wall",
+      "tr_aliases": ["bale stüdyosu", "dans stüdyosu", "prova salonu"],
+      "required_visible_evidence": "Interior rehearsal room cues including barre, mirrored wall, marley floor, or class formation; does not itself prove specific ballet step.",
+      "hard_negatives": ["theatre", "danse_non_ballet"]
+    },
+    {
+      "concept_id": "tutu",
+      "canonical_fr": "tutu",
+      "family": "setting_garment",
+      "en_description": "dancer wearing a structured visibly layered classical or romantic tutu skirt",
+      "tr_aliases": ["tütü", "bale eteği"],
+      "required_visible_evidence": "Structured layered net/tulle tutu geometry visible; distinguish from simple tied wrap skirts.",
+      "hard_negatives": ["danse_non_ballet", "objet_non_identifie"]
+    },
+    {
+      "concept_id": "arabesk_music",
+      "canonical_fr": "musique arabesk",
+      "family": "non_ballet",
+      "en_description": "Turkish arabesk music concert stage performance without classical ballet choreography",
+      "tr_aliases": ["arabesk müzik", "arabesk konser"],
+      "required_visible_evidence": "Vocalist or instrumentalist concert stage performance with no ballet technique.",
+      "hard_negatives": ["arabesque", "theatre"]
+    },
+    {
+      "concept_id": "non_visible_inconnu",
+      "canonical_fr": "non visible / inconnu",
+      "family": "unknown",
+      "en_description": "requested body part, action, garment, or setting cue is occluded, too small, or indeterminate",
+      "tr_aliases": ["belirsiz", "görünmüyor", "belirsiz hareket"],
+      "required_visible_evidence": "Necessary anatomical cue (e.g., feet, supporting knee, rear leg) is occluded, dark, or out of frame; maps to JudgmentRecord UNKNOWN (grade=None).",
+      "hard_negatives": ["aucun_indice_de_ballet"]
+    }
+  ],
+  "samples": [
+    {
+      "sample_id": "smp-tr-001",
+      "source_id": "src-tr-001",
+      "source_revision_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "group_id": "grp-tr-001",
+      "performer_group_id": "perf-tr-001",
+      "session_id": "sess-tr-001",
+      "derived_from_asset_id": null,
+      "modality": "image",
+      "temporal": null,
+      "synthetic_only": true,
+      "rights": {
+        "rights_cleared": true,
+        "training_cleared": true,
+        "cloud_transfer_cleared": false,
+        "minors_excluded": true,
+        "license_or_grant_ref": "TEMPLATE-ADULT-DEMO-GRANT-TR-001",
+        "pii_redacted": true,
+        "derived_artifact_cleared": true,
+        "retention_deletion_ref": "RETENTION-POLICY-V1"
+      }
+    },
+    {
+      "sample_id": "smp-tr-002",
+      "source_id": "src-tr-002",
+      "source_revision_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "group_id": "grp-tr-002",
+      "performer_group_id": "perf-tr-002",
+      "session_id": "sess-tr-002",
+      "derived_from_asset_id": null,
+      "modality": "image",
+      "temporal": null,
+      "synthetic_only": true,
+      "rights": {
+        "rights_cleared": true,
+        "training_cleared": true,
+        "cloud_transfer_cleared": false,
+        "minors_excluded": true,
+        "license_or_grant_ref": "TEMPLATE-ADULT-DEMO-GRANT-TR-002",
+        "pii_redacted": true,
+        "derived_artifact_cleared": true,
+        "retention_deletion_ref": "RETENTION-POLICY-V1"
+      }
+    },
+    {
+      "sample_id": "smp-tr-003",
+      "source_id": "src-tr-003",
+      "source_revision_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "group_id": "grp-tr-003",
+      "performer_group_id": "perf-tr-003",
+      "session_id": "sess-tr-003",
+      "derived_from_asset_id": null,
+      "modality": "image",
+      "temporal": null,
+      "synthetic_only": true,
+      "rights": {
+        "rights_cleared": true,
+        "training_cleared": true,
+        "cloud_transfer_cleared": false,
+        "minors_excluded": true,
+        "license_or_grant_ref": "TEMPLATE-ADULT-DEMO-GRANT-TR-003",
+        "pii_redacted": true,
+        "derived_artifact_cleared": true,
+        "retention_deletion_ref": "RETENTION-POLICY-V1"
+      }
+    },
+    {
+      "sample_id": "smp-tr-004",
+      "source_id": "src-tr-004",
+      "source_revision_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "group_id": "grp-tr-004",
+      "performer_group_id": "perf-tr-004",
+      "session_id": "sess-tr-004",
+      "derived_from_asset_id": null,
+      "modality": "image",
+      "temporal": null,
+      "synthetic_only": true,
+      "rights": {
+        "rights_cleared": true,
+        "training_cleared": true,
+        "cloud_transfer_cleared": false,
+        "minors_excluded": true,
+        "license_or_grant_ref": "TEMPLATE-ADULT-DEMO-GRANT-TR-004",
+        "pii_redacted": true,
+        "derived_artifact_cleared": true,
+        "retention_deletion_ref": "RETENTION-POLICY-V1"
+      }
+    },
+    {
+      "sample_id": "smp-tr-005",
+      "source_id": "src-tr-005",
+      "source_revision_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "group_id": "grp-tr-005",
+      "performer_group_id": "perf-tr-005",
+      "session_id": "sess-tr-005",
+      "derived_from_asset_id": null,
+      "modality": "image",
+      "temporal": null,
+      "synthetic_only": true,
+      "rights": {
+        "rights_cleared": true,
+        "training_cleared": true,
+        "cloud_transfer_cleared": false,
+        "minors_excluded": true,
+        "license_or_grant_ref": "TEMPLATE-ADULT-DEMO-GRANT-TR-005",
+        "pii_redacted": true,
+        "derived_artifact_cleared": true,
+        "retention_deletion_ref": "RETENTION-POLICY-V1"
+      }
+    },
+    {
+      "sample_id": "smp-tr-006",
+      "source_id": "src-tr-006",
+      "source_revision_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+      "group_id": "grp-tr-006",
+      "performer_group_id": "perf-tr-006",
+      "session_id": "sess-tr-006",
+      "derived_from_asset_id": null,
+      "modality": "image",
+      "temporal": null,
+      "synthetic_only": true,
+      "rights": {
+        "rights_cleared": true,
+        "training_cleared": true,
+        "cloud_transfer_cleared": false,
+        "minors_excluded": true,
+        "license_or_grant_ref": "TEMPLATE-ADULT-DEMO-GRANT-TR-006",
+        "pii_redacted": true,
+        "derived_artifact_cleared": true,
+        "retention_deletion_ref": "RETENTION-POLICY-V1"
+      }
+    },
+    {
+      "sample_id": "smp-va-001",
+      "source_id": "src-va-001",
+      "source_revision_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+      "group_id": "grp-va-001",
+      "performer_group_id": "perf-va-001",
+      "session_id": "sess-va-001",
+      "derived_from_asset_id": null,
+      "modality": "image",
+      "temporal": null,
+      "synthetic_only": true,
+      "rights": {
+        "rights_cleared": true,
+        "training_cleared": false,
+        "cloud_transfer_cleared": false,
+        "minors_excluded": true,
+        "license_or_grant_ref": "TEMPLATE-ADULT-DEMO-GRANT-VA-001",
+        "pii_redacted": true,
+        "derived_artifact_cleared": true,
+        "retention_deletion_ref": "RETENTION-POLICY-V1"
+      }
+    },
+    {
+      "sample_id": "smp-va-002",
+      "source_id": "src-va-002",
+      "source_revision_sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+      "group_id": "grp-va-002",
+      "performer_group_id": "perf-va-002",
+      "session_id": "sess-va-002",
+      "derived_from_asset_id": null,
+      "modality": "image",
+      "temporal": null,
+      "synthetic_only": true,
+      "rights": {
+        "rights_cleared": true,
+        "training_cleared": false,
+        "cloud_transfer_cleared": false,
+        "minors_excluded": true,
+        "license_or_grant_ref": "TEMPLATE-ADULT-DEMO-GRANT-VA-002",
+        "pii_redacted": true,
+        "derived_artifact_cleared": true,
+        "retention_deletion_ref": "RETENTION-POLICY-V1"
+      }
+    },
+    {
+      "sample_id": "smp-te-001",
+      "source_id": "src-te-001",
+      "source_revision_sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+      "group_id": "grp-te-001",
+      "performer_group_id": "perf-te-001",
+      "session_id": "sess-te-001",
+      "derived_from_asset_id": null,
+      "modality": "image",
+      "temporal": null,
+      "synthetic_only": true,
+      "rights": {
+        "rights_cleared": true,
+        "training_cleared": false,
+        "cloud_transfer_cleared": false,
+        "minors_excluded": true,
+        "license_or_grant_ref": "TEMPLATE-ADULT-DEMO-GRANT-TE-001",
+        "pii_redacted": true,
+        "derived_artifact_cleared": true,
+        "retention_deletion_ref": "RETENTION-POLICY-V1"
+      }
+    },
+    {
+      "sample_id": "smp-te-002",
+      "source_id": "src-te-002",
+      "source_revision_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "group_id": "grp-te-002",
+      "performer_group_id": "perf-te-002",
+      "session_id": "sess-te-002",
+      "derived_from_asset_id": null,
+      "modality": "image",
+      "temporal": null,
+      "synthetic_only": true,
+      "rights": {
+        "rights_cleared": true,
+        "training_cleared": false,
+        "cloud_transfer_cleared": false,
+        "minors_excluded": true,
+        "license_or_grant_ref": "TEMPLATE-ADULT-DEMO-GRANT-TE-002",
+        "pii_redacted": true,
+        "derived_artifact_cleared": true,
+        "retention_deletion_ref": "RETENTION-POLICY-V1"
+      }
+    },
+    {
+      "sample_id": "smp-te-003",
+      "source_id": "src-te-003",
+      "source_revision_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "group_id": "grp-te-003",
+      "performer_group_id": "perf-te-003",
+      "session_id": "sess-te-003",
+      "derived_from_asset_id": null,
+      "modality": "image",
+      "temporal": null,
+      "synthetic_only": true,
+      "rights": {
+        "rights_cleared": true,
+        "training_cleared": false,
+        "cloud_transfer_cleared": false,
+        "minors_excluded": true,
+        "license_or_grant_ref": "TEMPLATE-ADULT-DEMO-GRANT-TE-003",
+        "pii_redacted": true,
+        "derived_artifact_cleared": true,
+        "retention_deletion_ref": "RETENTION-POLICY-V1"
+      }
+    },
+    {
+      "sample_id": "smp-te-004",
+      "source_id": "src-te-004",
+      "source_revision_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "group_id": "grp-te-004",
+      "performer_group_id": "perf-te-004",
+      "session_id": "sess-te-004",
+      "derived_from_asset_id": null,
+      "modality": "image",
+      "temporal": null,
+      "synthetic_only": true,
+      "rights": {
+        "rights_cleared": true,
+        "training_cleared": false,
+        "cloud_transfer_cleared": false,
+        "minors_excluded": true,
+        "license_or_grant_ref": "TEMPLATE-ADULT-DEMO-GRANT-TE-004",
+        "pii_redacted": true,
+        "derived_artifact_cleared": true,
+        "retention_deletion_ref": "RETENTION-POLICY-V1"
+      }
+    }
+  ],
+  "split_by_sample_id": {
+    "smp-tr-001": "train",
+    "smp-tr-002": "train",
+    "smp-tr-003": "train",
+    "smp-tr-004": "train",
+    "smp-tr-005": "train",
+    "smp-tr-006": "train",
+    "smp-va-001": "val",
+    "smp-va-002": "val",
+    "smp-te-001": "test",
+    "smp-te-002": "test",
+    "smp-te-003": "test",
+    "smp-te-004": "test"
+  },
+  "queries": [
+    {
+      "query_id": "q-te-arabesque-fr",
+      "text": "arabesque",
+      "language": "FR",
+      "concept_id": "arabesque",
+      "modality": "image",
+      "judged_pool_complete": true,
+      "has_positive": true
+    },
+    {
+      "query_id": "q-te-attitude-en",
+      "text": "ballet dancer holding raised bent leg behind body",
+      "language": "EN",
+      "concept_id": "attitude_derriere",
+      "modality": "image",
+      "judged_pool_complete": true,
+      "has_positive": true
+    },
+    {
+      "query_id": "q-te-tendu-tr",
+      "text": "yerde parmak ucu ile bacak uzatma tendo",
+      "language": "TR",
+      "concept_id": "tendu",
+      "modality": "image",
+      "judged_pool_complete": false,
+      "has_positive": true
+    },
+    {
+      "query_id": "q-te-tutu-ctrl",
+      "text": "ballet dancer wearing a layered classical tutu",
+      "language": "EN",
+      "concept_id": "tutu",
+      "modality": "image",
+      "judged_pool_complete": true,
+      "has_positive": true
+    }
+  ],
+  "judgments": [
+    {
+      "query_id": "q-te-arabesque-fr",
+      "sample_id": "smp-te-001",
+      "reviewer_id": "rev-template-01",
+      "relevance_state": "STRICT",
+      "grade": 3,
+      "evidence_class": null,
+      "evidence_status": "SYNTHETIC_FIXTURE",
+      "rubric_version": "ballet_v2_pending_sme",
+      "synthetic_only": true
+    },
+    {
+      "query_id": "q-te-arabesque-fr",
+      "sample_id": "smp-te-002",
+      "reviewer_id": "rev-template-01",
+      "relevance_state": "IRRELEVANT",
+      "grade": 0,
+      "evidence_class": null,
+      "evidence_status": "SYNTHETIC_FIXTURE",
+      "rubric_version": "ballet_v2_pending_sme",
+      "synthetic_only": true
+    },
+    {
+      "query_id": "q-te-arabesque-fr",
+      "sample_id": "smp-te-003",
+      "reviewer_id": "rev-template-01",
+      "relevance_state": "BROAD_ONLY",
+      "grade": 1,
+      "evidence_class": null,
+      "evidence_status": "SYNTHETIC_FIXTURE",
+      "rubric_version": "ballet_v2_pending_sme",
+      "synthetic_only": true
+    },
+    {
+      "query_id": "q-te-arabesque-fr",
+      "sample_id": "smp-te-004",
+      "reviewer_id": "rev-template-01",
+      "relevance_state": "UNKNOWN",
+      "grade": null,
+      "evidence_class": null,
+      "evidence_status": "SYNTHETIC_FIXTURE",
+      "rubric_version": "ballet_v2_pending_sme",
+      "synthetic_only": true
+    },
+    {
+      "query_id": "q-te-attitude-en",
+      "sample_id": "smp-te-002",
+      "reviewer_id": "rev-template-01",
+      "relevance_state": "STRICT",
+      "grade": 3,
+      "evidence_class": null,
+      "evidence_status": "SYNTHETIC_FIXTURE",
+      "rubric_version": "ballet_v2_pending_sme",
+      "synthetic_only": true
+    },
+    {
+      "query_id": "q-te-attitude-en",
+      "sample_id": "smp-te-001",
+      "reviewer_id": "rev-template-01",
+      "relevance_state": "IRRELEVANT",
+      "grade": 0,
+      "evidence_class": null,
+      "evidence_status": "SYNTHETIC_FIXTURE",
+      "rubric_version": "ballet_v2_pending_sme",
+      "synthetic_only": true
+    },
+    {
+      "query_id": "q-te-tendu-tr",
+      "sample_id": "smp-te-003",
+      "reviewer_id": "rev-template-01",
+      "relevance_state": "STRICT",
+      "grade": 3,
+      "evidence_class": null,
+      "evidence_status": "SYNTHETIC_FIXTURE",
+      "rubric_version": "ballet_v2_pending_sme",
+      "synthetic_only": true
+    },
+    {
+      "query_id": "q-te-tendu-tr",
+      "sample_id": "smp-te-004",
+      "reviewer_id": "rev-template-01",
+      "relevance_state": "UNJUDGED",
+      "grade": null,
+      "evidence_class": null,
+      "evidence_status": "SYNTHETIC_FIXTURE",
+      "rubric_version": "ballet_v2_pending_sme",
+      "synthetic_only": true
+    },
+    {
+      "query_id": "q-te-tutu-ctrl",
+      "sample_id": "smp-te-004",
+      "reviewer_id": "rev-template-01",
+      "relevance_state": "STRICT",
+      "grade": 3,
+      "evidence_class": null,
+      "evidence_status": "SYNTHETIC_FIXTURE",
+      "rubric_version": "ballet_v2_pending_sme",
+      "synthetic_only": true
+    }
+  ],
+  "triplets": [
+    {
+      "triplet_id": "trp-001",
+      "anchor_query": "standing on one leg with straight back leg extended",
+      "concept_id": "arabesque",
+      "positive_sample_id": "smp-tr-001",
+      "negative_sample_id": "smp-tr-002",
+      "split": "train",
+      "hard_negative_type": "anatomical_neighbor_attitude_derriere"
+    },
+    {
+      "triplet_id": "trp-002",
+      "anchor_query": "raised bent rear leg ballet balance",
+      "concept_id": "attitude_derriere",
+      "positive_sample_id": "smp-tr-002",
+      "negative_sample_id": "smp-tr-001",
+      "split": "train",
+      "hard_negative_type": "anatomical_neighbor_arabesque"
+    },
+    {
+      "triplet_id": "trp-003",
+      "anchor_query": "held foot at supporting knee turnout",
+      "concept_id": "retire",
+      "positive_sample_id": "smp-tr-003",
+      "negative_sample_id": "smp-tr-004",
+      "split": "train",
+      "hard_negative_type": "anatomical_neighbor_plie"
+    },
+    {
+      "triplet_id": "trp-004",
+      "anchor_query": "turned-out bilateral knee bend on floor",
+      "concept_id": "plie",
+      "positive_sample_id": "smp-tr-004",
+      "negative_sample_id": "smp-tr-003",
+      "split": "train",
+      "hard_negative_type": "anatomical_neighbor_retire"
+    },
+    {
+      "triplet_id": "trp-005",
+      "anchor_query": "pointed foot touching floor with straight working leg",
+      "concept_id": "tendu",
+      "positive_sample_id": "smp-tr-005",
+      "negative_sample_id": "smp-tr-006",
+      "split": "train",
+      "hard_negative_type": "airborne_vs_grounded_or_pointe"
+    },
+    {
+      "triplet_id": "trp-006",
+      "anchor_query": "vertical balance on pointe tips or high demi-pointe",
+      "concept_id": "pointe_demi_pointe",
+      "positive_sample_id": "smp-tr-006",
+      "negative_sample_id": "smp-tr-005",
+      "split": "train",
+      "hard_negative_type": "flat_foot_contrast"
+    }
+  ]
+}
