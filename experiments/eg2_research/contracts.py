@@ -351,6 +351,7 @@ def validate_group_disjoint_splits(
     split_by_sample_id: Mapping[str, str],
     *,
     required_splits: frozenset[str] = SPLIT_NAMES,
+    extra_group_axes: Mapping[str, Mapping[str, str]] | None = None,
 ) -> dict[str, str]:
     """Fail closed if any connected leakage group spans multiple splits."""
     if not samples:
@@ -396,6 +397,26 @@ def validate_group_disjoint_splits(
         if assigned not in SPLIT_NAMES:
             raise SplitLeakageError(f"INVALID_SPLIT_ASSIGNMENT:{sid}:{assigned!r}")
 
+    extra_buckets: list[dict[str, list[str]]] = []
+    if extra_group_axes is not None:
+        if not isinstance(extra_group_axes, Mapping):
+            raise ValueError("extra_group_axes must be a Mapping[str, Mapping[str, str]] or None")
+        for axis_name, axis_map in extra_group_axes.items():
+            if not isinstance(axis_name, str) or not axis_name.strip():
+                raise ValueError("extra_group_axes keys must be non-empty strings")
+            if not isinstance(axis_map, Mapping):
+                raise ValueError(f"extra_group_axes[{axis_name!r}] must be a Mapping[str, str]")
+            bucket: dict[str, list[str]] = defaultdict(list)
+            for sid, group_val in axis_map.items():
+                if sid not in seen_ids or group_val is None:
+                    continue
+                if not isinstance(group_val, str) or not group_val:
+                    raise ValueError(
+                        f"extra_group_axes[{axis_name!r}][{sid!r}] must be a non-empty string"
+                    )
+                bucket[group_val].append(sid)
+            extra_buckets.append(bucket)
+
     edges: list[tuple[str, str]] = []
     for bucket in (
         by_source_id,
@@ -404,6 +425,7 @@ def validate_group_disjoint_splits(
         by_performer_group,
         by_session_id,
         by_derived_from,
+        *extra_buckets,
     ):
         for members in bucket.values():
             if len(members) > 1:
@@ -468,7 +490,11 @@ class DatasetValidationReport:
 
 
 def validate_dataset_bundle(
-    bundle: DatasetBundle, *, require_training_rights: bool = False
+    bundle: DatasetBundle,
+    *,
+    require_training_rights: bool = False,
+    required_splits: frozenset[str] = SPLIT_NAMES,
+    extra_group_axes: Mapping[str, Mapping[str, str]] | None = None,
 ) -> DatasetValidationReport:
     """Validate opaque IDs, temporal PTS, rights, splits, triplets, and gold boundaries."""
     errors: list[str] = []
@@ -502,7 +528,10 @@ def validate_dataset_bundle(
 
     try:
         validated_splits = validate_group_disjoint_splits(
-            bundle.samples, bundle.split_by_sample_id
+            bundle.samples,
+            bundle.split_by_sample_id,
+            required_splits=required_splits,
+            extra_group_axes=extra_group_axes,
         )
     except (SplitLeakageError, ValueError) as exc:
         errors.append(str(exc))

@@ -1203,13 +1203,20 @@ def evaluate_arm_rankings(
     bootstrap_seed: int = 20261204,
     query_group_ids: Mapping[str, str] | None = None,
     hard_negative_sample_ids_by_concept: Mapping[str, AbstractSet[str]] | None = None,
+    required_splits: frozenset[str] = SPLIT_NAMES,
+    extra_group_axes: Mapping[str, Mapping[str, str]] | None = None,
 ) -> ArmEvaluationReport:
     """Evaluate one arm's ranked outputs against a validated group-disjoint DatasetBundle."""
     if split not in SPLIT_NAMES:
         raise ValueError(f"INVALID_SPLIT:{split!r}")
     assert_query_candidate_compatible(query_space_id, space_id)
 
-    validation = validate_dataset_bundle(bundle, require_training_rights=False)
+    validation = validate_dataset_bundle(
+        bundle,
+        require_training_rights=False,
+        required_splits=required_splits,
+        extra_group_axes=extra_group_axes,
+    )
     if not validation.valid:
         raise ValueError(f"INVALID_DATASET_BUNDLE: {'; '.join(validation.errors)}")
 
