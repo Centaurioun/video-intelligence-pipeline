@@ -1,0 +1,1854 @@
+{
+  "schema_version": 1,
+  "generated_date": "2026-12-05",
+  "access_date": "2026-12-05",
+  "scope": "Lane A offline public-documentation dataset discovery and five-attribute suitability audit (zero media downloads, zero training).",
+  "attribute_contract": {
+    "publicly_documented": "bool + primary citation URL/DOI + access_date",
+    "actually_accessible": [
+      "ACCESSIBLE_PUBLIC",
+      "GATED_APPROVAL_REQUIRED",
+      "BROKEN_OR_UNAVAILABLE",
+      "NOT_OBSERVED"
+    ],
+    "training_permission_status": [
+      "VERIFIED_CLEARED",
+      "PROHIBITED_OR_NC_CONFLICT",
+      "UNSPECIFIED_OR_AMBIGUOUS",
+      "NOT_OBSERVED"
+    ],
+    "consent_minors_and_derivative_rights": {
+      "performer_consent_status": [
+        "VERIFIED",
+        "NOT_OBSERVED",
+        "INADEQUATE"
+      ],
+      "minors_exclusion_status": [
+        "VERIFIED_ADULT_ONLY",
+        "CONTAINS_MINORS_DISQUALIFIED",
+        "NOT_OBSERVED"
+      ],
+      "derivative_model_rights_status": [
+        "VERIFIED_CLEARED",
+        "SHAREALIKE_OR_RESTRICTED",
+        "NOT_OBSERVED"
+      ]
+    },
+    "scientific_suitability": {
+      "suitability_tier": [
+        "HIGH",
+        "MEDIUM",
+        "LOW",
+        "UNSUITABLE"
+      ],
+      "practical_usefulness": [
+        "PRIMARY_FT1_CANDIDATE",
+        "AUXILIARY_HARD_NEGATIVE_OR_POSE_PRIOR",
+        "EVAL_OR_BENCHMARK_ONLY",
+        "REJECTED"
+      ]
+    }
+  },
+  "datasets": [
+    {
+      "id": "ujannchor",
+      "name": "UJAnnChor (AnnChor Dataset)",
+      "category": "academic_ballet_dance",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://github.com/dvanderhaar/UJAnnChor"
+        ],
+        "citation_or_doi": "Bowditch & van der Haar, ICPR 2024 (AnnChor: A Video Dataset for Temporal Action Localization in Classical Ballet Choreography)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Annotations (JSON/CSV) and YouTube video manifests are directly public on GitHub; raw 720p videos are fetched externally via YouTube identifiers rather than hosted directly."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "CC BY-NC-SA 4.0 (annotations/dataset); YouTube ToS and uploader copyrights (videos)",
+        "commercial_training_allowed": false,
+        "notes": "Non-commercial and ShareAlike clauses bar commercial model training; YouTube scraping/downloading conflicts with platform ToS."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "CONTAINS_MINORS_DISQUALIFIED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Public YouTube rehearsal/performance/competition ballet clips lack performer ML consent and frequently include minor competitors."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "HIGH",
+        "modalities": [
+          "video"
+        ],
+        "ballet_concept_coverage": "100% classical ballet: 1,020 videos from 51 solos (20 variations each), 24,600+ temporal annotations across 11 core classical ballet classes (curated from 20 initial classes by ballet SMEs).",
+        "label_granularity": "segment",
+        "annotation_quality": "SME-curated 11-class classical ballet taxonomy with temporal start/end action boundaries in VGG VIA format; formal IAA kappa NOT_OBSERVED.",
+        "independent_group_count": 51,
+        "camera_stage_diversity": "High: real stage, competition, and rehearsal solo RGB video across multiple viewpoints and lighting conditions.",
+        "domain_match": "HIGH",
+        "practical_usefulness": "EVAL_OR_BENCHMARK_ONLY",
+        "notes": "Strictly isolated to non-commercial academic reference/benchmarking only if separately authorized; unusable for commercial FT1 training or distributable weights."
+      }
+    },
+    {
+      "id": "imperial_dance",
+      "name": "ImperialDance (DanceMVP)",
+      "category": "academic_ballet_dance",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://github.com/YunZhongNikki/ImperialDance-Dataset",
+          "https://github.com/YunZhongNikki/DanceMVP"
+        ],
+        "citation_or_doi": "Zhong & Demiris, AAAI 2024 (DanceMVP)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Motion arrays hosted via Google Drive link in GitHub README; music references are external YouTube/Bilibili IDs."
+      },
+      "training_permission_status": {
+        "status": "UNSPECIFIED_OR_AMBIGUOUS",
+        "license_summary": "NOT_OBSERVED (no LICENSE file in either repository root)",
+        "commercial_training_allowed": false,
+        "notes": "Absence of an explicit OSI/CC license leaves default copyright in force; requires explicit author permission before any use."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "NOT_OBSERVED",
+        "notes": "No public performer consent release, adult-only attestation, or derivative-weights clearance observed in repository docs."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "MEDIUM",
+        "modalities": [
+          "mocap_pose"
+        ],
+        "ballet_concept_coverage": "Includes classical Ballet alongside K-pop, Jazz, Hip-Hop, Urban (20 choreographies, up to 5 ballet choreographies ch0-ch4) across 3 skill tiers (Expert, Intermediate, Beginner).",
+        "label_granularity": "clip",
+        "annotation_quality": "OptiTrack 21-joint 100 fps skeletal captures with genre, choreography ID, and 3-tier expertise labels; ballet step-level IAA NOT_OBSERVED.",
+        "independent_group_count": 5,
+        "camera_stage_diversity": "None (studio OptiTrack 3D skeleton only; zero RGB video).",
+        "domain_match": "LOW",
+        "practical_usefulness": "EVAL_OR_BENCHMARK_ONLY",
+        "notes": "Requires explicit author license clearance even for academic use; lacks RGB visual modality required for FT1 image adaptation."
+      }
+    },
+    {
+      "id": "finedance",
+      "name": "FineDance",
+      "category": "academic_ballet_dance",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://github.com/li-ronghui/FineDance",
+          "https://arxiv.org/abs/2212.03741"
+        ],
+        "citation_or_doi": "Li et al., ICCV 2023 (arXiv:2212.03741)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Direct download via Google Drive and Baidu Yun links in official GitHub README."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Non-commercial scientific research license (NTU S-Lab License 1.0 pattern)",
+        "commercial_training_allowed": false,
+        "notes": "Explicitly limited to non-commercial scientific research; prohibits commercial, military, surveillance, or pornographic use."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "27 professional dancers; adult age attestation and commercial ML likeness releases NOT_OBSERVED; commercial derivative models prohibited."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "MEDIUM",
+        "modalities": [
+          "mocap_pose",
+          "audio"
+        ],
+        "ballet_concept_coverage": "~14.6 hours across 346 dances and 22 fine-grained genres; Ballet is 1 of 22 genres (no step-level ballet posture labels).",
+        "label_granularity": "sequence",
+        "annotation_quality": "Optical MoCap in SMPL-H (body + hands) with paired .wav audio and genre tags; step-level ballet annotation absent.",
+        "independent_group_count": 27,
+        "camera_stage_diversity": "None (optical MoCap studio only; no RGB video).",
+        "domain_match": "LOW",
+        "practical_usefulness": "AUXILIARY_HARD_NEGATIVE_OR_POSE_PRIOR",
+        "notes": "Useful only as non-commercial 3D skeletal/SMPL-H pose prior in academic ablations; unusable for RGB FT1 or commercial weights."
+      }
+    },
+    {
+      "id": "dd100_duolando",
+      "name": "DD100 (Duolando)",
+      "category": "academic_ballet_dance",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://github.com/lisiyao21/Duolando"
+        ],
+        "citation_or_doi": "Siyao et al., ICLR 2024 (Duolando: Follower GPT with Off-Line Reinforcement Learning for Dance Accompaniment)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "GATED_APPROVAL_REQUIRED",
+        "notes": "GitHub access instructions plus mandatory separate registration at smpl-x.is.tue.mpg.de for SMPL-X body models."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "NTU S-Lab License 1.0 + SMPL-X non-commercial license",
+        "commercial_training_allowed": false,
+        "notes": "Strictly non-commercial academic research only."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Commercial derivative model rights prohibited by NTU S-Lab and SMPL-X terms."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "MEDIUM",
+        "modalities": [
+          "mocap_pose",
+          "audio"
+        ],
+        "ballet_concept_coverage": "117 min (~6.5h individual motion, 167 takes / 100 choreographies) across 10 duet genres including classical ballet (Pas de deux).",
+        "label_granularity": "sequence",
+        "annotation_quality": "55-joint duet SMPL-X captures with paired audio and genre tags; no step-level ballet taxonomy.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "None (MoCap only; no RGB video).",
+        "domain_match": "LOW",
+        "practical_usefulness": "AUXILIARY_HARD_NEGATIVE_OR_POSE_PRIOR",
+        "notes": "Non-commercial duet kinematic prior only; no RGB visual frames and no commercial clearance."
+      }
+    },
+    {
+      "id": "aist_dance_db",
+      "name": "AIST Dance Video Database (AIST Dance DB)",
+      "category": "academic_ballet_dance",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://aistdancedb.ongaaccel.jp/"
+        ],
+        "citation_or_doi": "Tsuchida et al., ISMIR 2019 (AIST Dance Video Database)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "GATED_APPROVAL_REQUIRED",
+        "notes": "Requires submitting application form on official AIST portal; raw file redistribution prohibited."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "AIST Terms of Use (research-free; commercial product/model deployment requires separate AIST commercial license agreement)",
+        "commercial_training_allowed": false,
+        "notes": "Explicitly restricts downstream commercial models, systems, and outputs without a negotiated AIST commercial agreement."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "40 professional dancers; adult-only attestation NOT_OBSERVED in public ToS; derivative commercial models require AIST contract."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "video",
+          "audio"
+        ],
+        "ballet_concept_coverage": "13,939+ videos across 10 genres including Ballet Jazz (gJB/mJB); zero classical ballet vocabulary.",
+        "label_granularity": "clip",
+        "annotation_quality": "High camera/tempo/genre metadata quality, but zero classical ballet step annotations.",
+        "independent_group_count": 40,
+        "camera_stage_diversity": "Calibrated multi-view studio (up to 9 cameras + moving dolly) with 60 copyright-cleared music tracks.",
+        "domain_match": "LOW",
+        "practical_usefulness": "AUXILIARY_HARD_NEGATIVE_OR_POSE_PRIOR",
+        "notes": "Ballet Jazz is non-classical; usable only as non-commercial non-ballet/dance hard-negative studio video if formally applied for."
+      }
+    },
+    {
+      "id": "aist_plusplus",
+      "name": "AIST++ Dance Motion Dataset",
+      "category": "academic_ballet_dance",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://google.github.io/aistplusplus_dataset/"
+        ],
+        "citation_or_doi": "Li et al., ICCV 2021 (AI Choreographer: Music Conditioned 3D Dance Generation with AIST++)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "GATED_APPROVAL_REQUIRED",
+        "notes": "3D keypoints/SMPL annotations downloadable directly via GitHub; underlying RGB videos require AIST Dance DB form approval."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Dual-layered: Google 3D annotations CC BY 4.0; paired videos/music bound by AIST Dance DB commercial-restricted ToS",
+        "commercial_training_allowed": false,
+        "notes": "Annotations alone are CC BY 4.0, but paired video training triggers AIST commercial-agreement requirement."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "30 subjects from AIST Dance DB; commercial video-trained model weights require AIST license."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "video",
+          "mocap_pose",
+          "audio"
+        ],
+        "ballet_concept_coverage": "1,408 sequences across 10 AIST genres (Ballet Jazz, not classical ballet).",
+        "label_granularity": "keypoint",
+        "annotation_quality": "High 2D/3D keypoints, SMPL parameters, and 9-view camera calibrations; zero classical ballet step labels.",
+        "independent_group_count": 30,
+        "camera_stage_diversity": "Studio 9-camera multi-view.",
+        "domain_match": "LOW",
+        "practical_usefulness": "AUXILIARY_HARD_NEGATIVE_OR_POSE_PRIOR",
+        "notes": "Annotations useful for non-ballet multi-view pose geometry; lacks classical ballet postures and full RGB commercial clearance."
+      }
+    },
+    {
+      "id": "dancedb_ucy",
+      "name": "DanceDB (University of Cyprus)",
+      "category": "academic_ballet_dance",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://dancedb.cs.ucy.ac.cy/"
+        ],
+        "citation_or_doi": "Aristidou et al., Computer Graphics Lab, University of Cyprus",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "GATED_APPROVAL_REQUIRED",
+        "notes": "Requires portal registration and click-through license acceptance (also mirrored in SMPL .npz via gated AMASS)."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "UCY Software Copyright License for Non-Commercial Scientific Research Purposes",
+        "commercial_training_allowed": false,
+        "notes": "Strictly non-commercial academic/personal use; redistribution and commercial/surveillance uses prohibited."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Multiple named adult professional dancers documented, but global minors exclusion and ML weight clearance NOT_OBSERVED."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "mocap_pose",
+          "video"
+        ],
+        "ballet_concept_coverage": "Primarily Cypriot/Greek folk and expressive contemporary dance with limited ballet-infused contemporary clips; minimal classical ballet steps.",
+        "label_granularity": "sequence",
+        "annotation_quality": "Optical MoCap (FBX/C3D) + reference .mp4 + style/emotion labels; no classical ballet rubric.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "MoCap studio with reference video.",
+        "domain_match": "LOW",
+        "practical_usefulness": "AUXILIARY_HARD_NEGATIVE_OR_POSE_PRIOR",
+        "notes": "Non-commercial MoCap/expressive dance reference only."
+      }
+    },
+    {
+      "id": "motorica_dance",
+      "name": "Motorica Dance Dataset",
+      "category": "academic_ballet_dance",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://github.com/simonalexanderson/MotoricaDanceDataset"
+        ],
+        "citation_or_doi": "Alexanderson & Ericsson, SIGGRAPH 2023 (Listen, Denoise, Action!)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Direct download via GitHub / linked research storage."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Motorica AB Non-Commercial Academic Research Only (third-party copyrights on music)",
+        "commercial_training_allowed": false,
+        "notes": "Explicitly prohibits commercial ML model training without prior written consent from Motorica AB."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Commercial derivative ML models explicitly barred."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "UNSUITABLE",
+        "modalities": [
+          "mocap_pose",
+          "audio"
+        ],
+        "ballet_concept_coverage": "Zero ballet (explicitly covers Hip-hop, Krumping, Popping, Locking, Jazz, Charleston, Tap, Casual).",
+        "label_granularity": "sequence",
+        "annotation_quality": "120 fps OptiTrack MoCap (BVH/FBX); zero ballet coverage.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "None (MoCap studio only; no RGB video).",
+        "domain_match": "NONE",
+        "practical_usefulness": "REJECTED",
+        "notes": "Zero classical ballet coverage and non-commercial restriction."
+      }
+    },
+    {
+      "id": "choreomaster",
+      "name": "ChoreoMaster",
+      "category": "academic_ballet_dance",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://github.com/NetEase-GameAI/ChoreoMaster"
+        ],
+        "citation_or_doi": "Chen et al., SIGGRAPH 2021 (ChoreoMaster)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Accessible via GitHub repository links (1.48h / 160,136 frames at 30 fps)."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Non-commercial scientific research license",
+        "commercial_training_allowed": false,
+        "notes": "Commercial usage and derivative commercial weights prohibited."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Non-commercial restriction bars commercial derivative artifacts."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "UNSUITABLE",
+        "modalities": [
+          "mocap_pose",
+          "audio"
+        ],
+        "ballet_concept_coverage": "Zero classical ballet (paper explicitly notes classical ballet and 3-beat waltz are unsupported out of the box).",
+        "label_granularity": "sequence",
+        "annotation_quality": "FBX + music + rhythm/style JSON; zero ballet taxonomy.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "None (MoCap only; no RGB video).",
+        "domain_match": "NONE",
+        "practical_usefulness": "REJECTED",
+        "notes": "Explicitly excludes classical ballet and is non-commercial."
+      }
+    },
+    {
+      "id": "lets_dance",
+      "name": "Let's Dance",
+      "category": "academic_ballet_dance",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://arxiv.org/abs/1801.07388",
+          "https://github.com/xrenaa/Skeleton_Dance_Dataset"
+        ],
+        "citation_or_doi": "Castro et al., 2018 (arXiv:1801.07388)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "BROKEN_OR_UNAVAILABLE",
+        "notes": "Original Georgia Tech official dataset distribution URL has degraded/dropped; third-party skeleton scripts remain on GitHub."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "CC BY-NC-SA 4.0 (annotations) + third-party YouTube video copyrights",
+        "commercial_training_allowed": false,
+        "notes": "NC-SA license and YouTube-scraped videos block commercial training."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Scraped online YouTube videos with no performer consent or minors screening."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "video"
+        ],
+        "ballet_concept_coverage": "100 ~10s clips labeled 'Ballet' out of 1,000 clips across 10 genres; clip-level genre tag only (no step-level labels).",
+        "label_granularity": "clip",
+        "annotation_quality": "Coarse genre label only; 75% of frames contain >= 2 people.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "In-the-wild online dance videos.",
+        "domain_match": "MEDIUM",
+        "practical_usefulness": "REJECTED",
+        "notes": "Degraded distribution link, coarse clip-only labels, NC-SA license, and unverified online videos."
+      }
+    },
+    {
+      "id": "dancetrack",
+      "name": "DanceTrack",
+      "category": "academic_ballet_dance",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://github.com/DanceTrack/DanceTrack"
+        ],
+        "citation_or_doi": "Sun et al., CVPR 2022 (DanceTrack: Multi-Object Tracking in Uniform Appearance and Diverse Motion)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Direct download via official GitHub / project links."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Dual license: annotations CC BY 4.0, code MIT, dataset explicitly restricted to non-commercial research only",
+        "commercial_training_allowed": false,
+        "notes": "Underlying video dataset is non-commercial research only."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Online group dance footage lacks documented ML performer consent and adult-only verification."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "video"
+        ],
+        "ballet_concept_coverage": "Zero ballet step taxonomy; focuses on uniform-outfit group dance multi-object tracking (mostly pop/K-pop/modern).",
+        "label_granularity": "segment",
+        "annotation_quality": "High multi-object tracking bounding boxes and track IDs; zero ballet labels.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Stage and rehearsal multi-person clips.",
+        "domain_match": "LOW",
+        "practical_usefulness": "REJECTED",
+        "notes": "Non-commercial video dataset without classical ballet concepts or adult consent clearance."
+      }
+    },
+    {
+      "id": "aioz_gdance",
+      "name": "AIOZ-GDANCE",
+      "category": "academic_ballet_dance",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://aioz-ai.github.io/AIOZ-GDANCE/",
+          "https://github.com/aioz-ai/AIOZ-GDANCE"
+        ],
+        "citation_or_doi": "Le et al., CVPR 2023 (AIOZ-GDANCE)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Accessible via GitHub and Hugging Face (aiozai/AIOZ-GDANCE)."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Non-commercial scientific research license",
+        "commercial_training_allowed": false,
+        "notes": "Non-commercial restriction prohibits commercial model training."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Extracted from in-the-wild online group dance videos."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "UNSUITABLE",
+        "modalities": [
+          "mocap_pose",
+          "audio"
+        ],
+        "ballet_concept_coverage": "Negligible classical ballet (covers commercial/pop/electronic/Zumba group dances; 16.7h SMPL .pkl + .wav).",
+        "label_granularity": "sequence",
+        "annotation_quality": "Estimated SMPL from in-the-wild videos; no ballet step labels.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "In-the-wild group dance sources (released primarily as SMPL + audio).",
+        "domain_match": "NONE",
+        "practical_usefulness": "REJECTED",
+        "notes": "Irrelevant dance genres and non-commercial restriction."
+      }
+    },
+    {
+      "id": "wholodance",
+      "name": "WhoLoDancE",
+      "category": "academic_ballet_dance",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://cordis.europa.eu/project/id/688865"
+        ],
+        "citation_or_doi": "EU Horizon 2020 Grant Agreement #688865 (Whole-Body Interaction Learning for Dance Education, 2016-2018)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "GATED_APPROVAL_REQUIRED",
+        "notes": "Project deliverables/reports on Zenodo are public (CC-BY 4.0), whereas the multi-TB raw MoCap library is marked Restricted to EU consortium partners."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Consortium-restricted raw dataset; Zenodo deliverables CC-BY 4.0",
+        "commercial_training_allowed": false,
+        "notes": "Raw motion library is not publicly licensed for external commercial or general training."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "NOT_OBSERVED",
+        "notes": "Underlying performer consent agreements for external ML use are not publicly accessible."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "mocap_pose"
+        ],
+        "ballet_concept_coverage": "Conceptually strong (ballet, contemporary, flamenco, Greek folk annotated with Laban Movement Analysis), but raw data is inaccessible.",
+        "label_granularity": "segment",
+        "annotation_quality": "High LMA-informed expert dance ontology design in public deliverables; raw recordings inaccessible.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Consortium studio captures (inaccessible).",
+        "domain_match": "MEDIUM",
+        "practical_usefulness": "REJECTED",
+        "notes": "Public Zenodo papers/deliverables are useful strictly as LMA/ballet conceptual reference; raw media inaccessible."
+      }
+    },
+    {
+      "id": "phantomdance",
+      "name": "PhantomDance (DanceFormer)",
+      "category": "academic_ballet_dance",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://github.com/libuyu/PhantomDanceDataset",
+          "https://arxiv.org/abs/2103.10206"
+        ],
+        "citation_or_doi": "Li et al., AAAI 2022 (DanceFormer: Music Conditioned 3D Dance Generation with Parametric Motion Transformer, arXiv:2103.10206)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Dataset download links (Google Drive / Baidu NetDisk) and Unity3D toolkit published in GitHub repository."
+      },
+      "training_permission_status": {
+        "status": "UNSPECIFIED_OR_AMBIGUOUS",
+        "license_summary": "GitHub repository utilities under MIT License; separate dataset/music commercial rights UNSPECIFIED_OR_AMBIGUOUS",
+        "commercial_training_allowed": false,
+        "notes": "MIT license appears at repository level, while paired audio/music and motion asset clearance is NOT_OBSERVED in primary docs."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "NOT_OBSERVED",
+        "notes": "Animator-crafted 3D key poses rather than human RGB video, but dataset-level commercial derivative clearance NOT_OBSERVED."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "UNSUITABLE",
+        "modalities": [
+          "mocap_pose",
+          "audio"
+        ],
+        "ballet_concept_coverage": "13 stylized genres (e.g., Urban, Chinese Classical Dance, anime/idol choreography) in SMPL 24-joint format (~9.5h, 260 pairs); zero classical ballet vocabulary.",
+        "label_granularity": "sequence",
+        "annotation_quality": "Animator-authored key poses and parametric curves; synthetic CG animation without real ballet domain.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "None (synthetic 3D SMPL animations only; no real RGB footage).",
+        "domain_match": "NONE",
+        "practical_usefulness": "REJECTED",
+        "notes": "Animator-crafted synthetic non-ballet genres; unsuitable for classical ballet RGB inference."
+      }
+    },
+    {
+      "id": "transpondancer",
+      "name": "Transpondancer (AlphaPose-to-Ballet Code Pipeline)",
+      "category": "academic_ballet_dance",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://github.com/Yuning-J/Transpondancer"
+        ],
+        "citation_or_doi": "Yuning-J/Transpondancer GitHub repository",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Open-source GitHub repository containing code/classifier pipeline only (not a distributed cleared video dataset)."
+      },
+      "training_permission_status": {
+        "status": "UNSPECIFIED_OR_AMBIGUOUS",
+        "license_summary": "NOT_OBSERVED (code repository without verified cleared media corpus)",
+        "commercial_training_allowed": false,
+        "notes": "Software pipeline mapping AlphaPose skeletons to ballet terms; not a licensed training corpus."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "NOT_OBSERVED",
+        "notes": "No cleared performer dataset distributed."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "text_metadata"
+        ],
+        "ballet_concept_coverage": "References classical ballet pose labels (e.g., second arabesque, assemble) as classifier targets, not a ground-truth media dataset.",
+        "label_granularity": "none",
+        "annotation_quality": "Unverified heuristic/classifier pipeline; NOT_OBSERVED expert IAA.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "None (code repository only).",
+        "domain_match": "LOW",
+        "practical_usefulness": "REJECTED",
+        "notes": "Not a training/evaluation dataset."
+      }
+    },
+    {
+      "id": "kinetics_400_600_700",
+      "name": "Kinetics-400 / 600 / 700 (Dance Subsets)",
+      "category": "academic_ballet_dance",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://github.com/cvdfoundation/kinetics-dataset"
+        ],
+        "citation_or_doi": "Kay et al., 2017 / Carreira et al., 2018-2019 (DeepMind Kinetics)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Distributed as YouTube video IDs and CSV annotations; many original YouTube clips suffer link rot over time."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Metadata/annotations CC BY 4.0; underlying YouTube videos remain third-party copyrighted under YouTube ToS",
+        "commercial_training_allowed": false,
+        "notes": "YouTube ToS prohibits unauthorized downloading/scraping for model training datasets."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "CONTAINS_MINORS_DISQUALIFIED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "In-the-wild YouTube uploads include children/minors and lack performer GDPR/ML releases."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "video"
+        ],
+        "ballet_concept_coverage": "Contains coarse action label 'dancing ballet' without step-level classical ballet granularity.",
+        "label_granularity": "clip",
+        "annotation_quality": "Coarse 10s YouTube clip-level crowd-verified labels.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Unconstrained in-the-wild YouTube clips.",
+        "domain_match": "LOW",
+        "practical_usefulness": "REJECTED",
+        "notes": "YouTube copyright/ToS, link rot, presence of minors, and coarse class granularity disqualify ingestion."
+      }
+    },
+    {
+      "id": "ntu_rgb_d_120",
+      "name": "NTU RGB+D & NTU RGB+D 120",
+      "category": "academic_ballet_dance",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://rose1.ntu.edu.sg/dataset/actionRecognition/"
+        ],
+        "citation_or_doi": "Shahroudy et al., CVPR 2016; Liu et al., TPAMI 2019 (NTU RGB+D 120)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "GATED_APPROVAL_REQUIRED",
+        "notes": "Requires institutional registration and signed release agreement with NTU ROSE Lab."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "NTU Academic/Non-Commercial Research Release Agreement",
+        "commercial_training_allowed": false,
+        "notes": "Restricted strictly to non-commercial research and educational use."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "VERIFIED",
+        "minors_exclusion_status": "VERIFIED_ADULT_ONLY",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "NTU documentation explicitly confirms no children or vulnerable individuals participated (consented adults only), but commercial derivative rights are withheld."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "UNSUITABLE",
+        "modalities": [
+          "video",
+          "mocap_pose"
+        ],
+        "ballet_concept_coverage": "Zero ballet coverage (120 daily/health/mutual actions in Kinect lab setup).",
+        "label_granularity": "clip",
+        "annotation_quality": "High multi-view RGB+D+3D skeleton lab benchmark, zero ballet concepts.",
+        "independent_group_count": 106,
+        "camera_stage_diversity": "Indoor Kinect lab multi-view only.",
+        "domain_match": "NONE",
+        "practical_usefulness": "REJECTED",
+        "notes": "Adult-only consent is exemplary as a procedural reference, but zero ballet relevance and non-commercial restriction."
+      }
+    },
+    {
+      "id": "cmu_mocap",
+      "name": "CMU Graphics Lab Motion Capture Database",
+      "category": "movement_choreography_cultural",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "http://mocap.cs.cmu.edu/"
+        ],
+        "citation_or_doi": "Carnegie Mellon University Graphics Lab (NSF EIA-0196217)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Direct public download of ASF/AMC, C3D, and BVH files by subject/trial."
+      },
+      "training_permission_status": {
+        "status": "VERIFIED_CLEARED",
+        "license_summary": "Free for all uses including commercial and ML training (with NSF acknowledgment; direct resale of raw/converted data prohibited)",
+        "commercial_training_allowed": true,
+        "notes": "Copyright/IP use explicitly cleared for commercial products, though raw data cannot be resold."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "VERIFIED_CLEARED",
+        "notes": "Pre-GDPR 2000s optical marker MoCap lacks public age manifests and GDPR biometric releases; skeletal data omits RGB faces."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "mocap_pose"
+        ],
+        "ballet_concept_coverage": "2,605 sequences across 144 subjects, with very limited dance trials (primarily Subject 05 modern/ballet-adjacent trials e.g. 05_06, 05_07, 05_13).",
+        "label_granularity": "sequence",
+        "annotation_quality": "High-precision Vicon 3D marker trajectories; minimal trial descriptions without ballet step annotations.",
+        "independent_group_count": 144,
+        "camera_stage_diversity": "None (MoCap studio only; lacks modern RGB video).",
+        "domain_match": "LOW",
+        "practical_usefulness": "AUXILIARY_HARD_NEGATIVE_OR_POSE_PRIOR",
+        "notes": "Usable as a commercially permissive 3D skeletal pose prior; cannot supply RGB visual training data or classical ballet labels."
+      }
+    },
+    {
+      "id": "sfu_mocap",
+      "name": "SFU Motion Capture Database",
+      "category": "movement_choreography_cultural",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "http://mocap.cs.sfu.ca/"
+        ],
+        "citation_or_doi": "Simon Fraser University & National University of Singapore",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Direct download of BVH, C3D, FBX, and HDF files."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Free strictly for academic and research purposes (commercial products and resale prohibited)",
+        "commercial_training_allowed": false,
+        "notes": "Commercial restriction bars commercial model weights."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "No commercial derivative rights or GDPR releases documented."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "mocap_pose"
+        ],
+        "ballet_concept_coverage": "30 subjects across 12 categories including a small general dance subset (no classical ballet taxonomy).",
+        "label_granularity": "sequence",
+        "annotation_quality": "Studio optical MoCap without ballet step labels.",
+        "independent_group_count": 30,
+        "camera_stage_diversity": "None (MoCap only; no RGB video).",
+        "domain_match": "LOW",
+        "practical_usefulness": "REJECTED",
+        "notes": "Non-commercial MoCap without classical ballet specificity or RGB modality."
+      }
+    },
+    {
+      "id": "motion_bank_cla",
+      "name": "Motion Bank (Forsythe) & Choreographic Language Agent (CLA)",
+      "category": "movement_choreography_cultural",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://motionbank.org/"
+        ],
+        "citation_or_doi": "Motion Bank (Hochschule Mainz / The Forsythe Company) & OpenEnded Group CLA",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Web-viewable digital dance scores (Piecemaker, PM2GO); bulk media downloads vary by partner project."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Research/educational viewing; underlying choreographies remain copyrighted IP requiring direct rights-holder clearance",
+        "commercial_training_allowed": false,
+        "notes": "Public web viewing does not grant ML training or commercial reuse rights."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "No commercial ML likeness or derivative-weights clearance."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "video",
+          "text_metadata"
+        ],
+        "ballet_concept_coverage": "Contemporary choreographic scores (Forsythe/McGregor idioms), not codified classical ballet posture taxonomy.",
+        "label_granularity": "segment",
+        "annotation_quality": "High time-aligned choreographic score visualization for contemporary works; not classical ballet.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Multi-angle studio documentation.",
+        "domain_match": "LOW",
+        "practical_usefulness": "REJECTED",
+        "notes": "Valuable as qualitative inspiration for time-aligned dance UI/annotation tooling, unusable for ML training."
+      }
+    },
+    {
+      "id": "labanotation_xml_tooling",
+      "name": "Labanotation / Kinetography XML & Tooling (LabanotationSuite, LabanXML, MovementXML, ELAN)",
+      "category": "movement_choreography_cultural",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://github.com/microsoft/LabanotationSuite"
+        ],
+        "citation_or_doi": "Microsoft LabanotationSuite; Nakamura & Hachimura (LabanXML); Hatol (MovementXML); MPI ELAN",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Software tools and XML schemas are directly accessible on GitHub/academic hosts; large Labanotation-annotated classical ballet video corpora are NOT_OBSERVED."
+      },
+      "training_permission_status": {
+        "status": "VERIFIED_CLEARED",
+        "license_summary": "MIT License (LabanotationSuite software); schemas documented in academic papers; ethnographic corpora vary (often CC BY-NC)",
+        "commercial_training_allowed": false,
+        "notes": "Tooling is permissive MIT code, but it is software/schema tooling rather than a cleared media dataset."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "NOT_OBSERVED",
+        "notes": "Software schemas contain no human performer media; separate ethnographic corpora lack commercial ML clearances."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "text_metadata"
+        ],
+        "ballet_concept_coverage": "Time-aligned tiering (ELAN .eaf) and directional/spatial notation schemas (LabanXML/MovementXML), not a classical ballet video corpus.",
+        "label_granularity": "segment",
+        "annotation_quality": "Formal notation schema patterns.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "None (software and schema tooling only).",
+        "domain_match": "NONE",
+        "practical_usefulness": "REJECTED",
+        "notes": "Software/schema reference only; not a media dataset."
+      }
+    },
+    {
+      "id": "nypl_digital_collections",
+      "name": "NYPL Digital Collections (incl. Jerome Robbins Dance Division)",
+      "category": "movement_choreography_cultural",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://www.nypl.org/"
+        ],
+        "citation_or_doi": "New York Public Library Digital Collections & Jerome Robbins Dance Division",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Public REST API and IIIF endpoints for metadata and digitized archival holdings."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Bibliographic metadata CC0 1.0; digital media assets carry per-item copyright/privacy/publicity restrictions; API guidelines non-commercial",
+        "commercial_training_allowed": false,
+        "notes": "CC0 covers metadata only, not underlying dance photographs, films, or choreographic performances."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "CONTAINS_MINORS_DISQUALIFIED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Historical archival media lack ML biometric/likeness consent and include student/youth archival items."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "image",
+          "video",
+          "text_metadata"
+        ],
+        "ballet_concept_coverage": "Rich historical ballet photographs, programs, and archival dance holdings without step-level ML pose labels.",
+        "label_granularity": "unlabeled",
+        "annotation_quality": "Archival bibliographic metadata (dates, works, dancers); zero step-level pose/action bounding annotations.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Historical theatrical photography and archival prints.",
+        "domain_match": "MEDIUM",
+        "practical_usefulness": "REJECTED",
+        "notes": "Unsuitable for bulk ML training due to per-item rights, archival noise, and missing consent."
+      }
+    },
+    {
+      "id": "europeana",
+      "name": "Europeana Cultural Heritage / IIIF",
+      "category": "movement_choreography_cultural",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://www.europeana.eu/"
+        ],
+        "citation_or_doi": "Europeana Foundation IIIF Image/Presentation/Change Discovery APIs",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Public REST and IIIF APIs."
+      },
+      "training_permission_status": {
+        "status": "UNSPECIFIED_OR_AMBIGUOUS",
+        "license_summary": "Metadata CC0/CC-BY-SA; per-item media rights vary (CC0, CC-BY, in-copyright); IIIF is a protocol, not a license",
+        "commercial_training_allowed": false,
+        "notes": "Mixed rights across contributing institutions; museum CC0/CC-BY copyright tags do not clear GDPR/personality rights."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "CONTAINS_MINORS_DISQUALIFIED",
+        "derivative_model_rights_status": "NOT_OBSERVED",
+        "notes": "Identifiable persons in European museum/theatre holdings lack GDPR Art. 6/9 ML training consent."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "image",
+          "text_metadata"
+        ],
+        "ballet_concept_coverage": "Historical European theatre/ballet paintings, costumes, and archival stills; sparse modern RGB video or step labels.",
+        "label_granularity": "unlabeled",
+        "annotation_quality": "Curatorial metadata only; no ballet posture annotations.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Historical museum collections and scans.",
+        "domain_match": "LOW",
+        "practical_usefulness": "REJECTED",
+        "notes": "Domain mismatch (historical paintings/ephemera) plus GDPR/personality gaps."
+      }
+    },
+    {
+      "id": "jacobs_pillow_dance_interactive",
+      "name": "Jacob's Pillow Dance Interactive",
+      "category": "movement_choreography_cultural",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://danceinteractive.jacobspillow.org/"
+        ],
+        "citation_or_doi": "Jacob's Pillow Dance Interactive Curated Web Archive",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Streaming web viewing only; downloading and automated scraping are prohibited."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "All rights reserved; Terms of Use explicitly ban downloading, scraping, or automated reproduction",
+        "commercial_training_allowed": false,
+        "notes": "Strictly prohibited for dataset acquisition or ML training."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Full copyright and performer/choreographer rights retained."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "UNSUITABLE",
+        "modalities": [
+          "video"
+        ],
+        "ballet_concept_coverage": "Curated archival ballet and contemporary dance excerpts (legally barred from acquisition).",
+        "label_granularity": "clip",
+        "annotation_quality": "Curatorial notes only.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Historical theatrical stage recordings.",
+        "domain_match": "MEDIUM",
+        "practical_usefulness": "REJECTED",
+        "notes": "Explicit ToS prohibition on downloading/scraping."
+      }
+    },
+    {
+      "id": "wikimedia_commons_ballet",
+      "name": "Wikimedia Commons (Category:Ballet)",
+      "category": "open_licensed_media",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://commons.wikimedia.org/wiki/Category:Ballet",
+          "https://commons.wikimedia.org/wiki/Commons:Photographs_of_identifiable_people"
+        ],
+        "citation_or_doi": "Wikimedia Commons Category:Ballet & Commons:Photographs of identifiable people",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Direct file download and MediaWiki API access."
+      },
+      "training_permission_status": {
+        "status": "UNSPECIFIED_OR_AMBIGUOUS",
+        "license_summary": "Per-file copyright licenses (CC0, CC BY 4.0, CC BY-SA 4.0, Public Domain); CC BY-SA triggers copyleft ambiguity on model weights",
+        "commercial_training_allowed": false,
+        "notes": "Copyright licenses do NOT waive subject personality/privacy/GDPR rights as explicitly warned by Wikimedia Commons policy."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "CONTAINS_MINORS_DISQUALIFIED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Public stage/recital/competition photos include minors and lack GDPR Art. 6/9 ML training releases; CC BY-SA introduces ShareAlike risk."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "MEDIUM",
+        "modalities": [
+          "image"
+        ],
+        "ballet_concept_coverage": "High volume of still ballet photographs (stage, rehearsal, studio poses); minimal high-FPS video; crowd-sourced titles/captions rather than verified step labels.",
+        "label_granularity": "unlabeled",
+        "annotation_quality": "Unstandardized uploader filenames/categories requiring expert review; frequent pose mislabeling.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "High diversity across photographers, stages, rehearsals, and studios.",
+        "domain_match": "HIGH",
+        "practical_usefulness": "REJECTED",
+        "notes": "Rejected for commercial/adult ML training under EDPB Opinion 28/2024 and minors-exclusion policy; only non-identifiable setting/costume PD items could ever undergo separate legal audit."
+      }
+    },
+    {
+      "id": "smithsonian_open_access",
+      "name": "Smithsonian Open Access",
+      "category": "open_licensed_media",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://www.si.edu/openaccess",
+          "https://github.com/Smithsonian/OpenAccess"
+        ],
+        "citation_or_doi": "Smithsonian Institution Open Access CC0 Program",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Bulk JSON metadata on GitHub and free Content API via api.data.gov."
+      },
+      "training_permission_status": {
+        "status": "VERIFIED_CLEARED",
+        "license_summary": "CC0 1.0 Public Domain Dedication for Open Access designated items (subject to noted privacy/publicity caveats)",
+        "commercial_training_allowed": true,
+        "notes": "Copyright is CC0-cleared, but Smithsonian explicitly warns of privacy/publicity caveats on living-person portraits/photos."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "CONTAINS_MINORS_DISQUALIFIED",
+        "derivative_model_rights_status": "NOT_OBSERVED",
+        "notes": "Historical collections include archival school/youth ballet photographs and lack modern GDPR Art. 9 biometric releases."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "image",
+          "text_metadata"
+        ],
+        "ballet_concept_coverage": "Historical ballet stills, costumes, portraits, and scarce archival film; lacks modern ballet step taxonomy.",
+        "label_granularity": "unlabeled",
+        "annotation_quality": "Museum catalog descriptions only.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Historical archival prints, studio portraits, costume artifacts.",
+        "domain_match": "LOW",
+        "practical_usefulness": "REJECTED",
+        "notes": "Copyright-cleared (CC0) but unsuitable for modern RGB ballet posture training due to historical domain shift and unverified minors/privacy."
+      }
+    },
+    {
+      "id": "library_of_congress",
+      "name": "Library of Congress (Dance & Ballet Collections)",
+      "category": "open_licensed_media",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://www.loc.gov/collections/african-american-ballet-in-washington-dc-a-legacy-in-motion/about-this-collection/"
+        ],
+        "citation_or_doi": "Library of Congress JSON API & Performing Arts Collections",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Public web access and JSON API for computational research."
+      },
+      "training_permission_status": {
+        "status": "UNSPECIFIED_OR_AMBIGUOUS",
+        "license_summary": "Mixed per-item: US Public Domain vs in-copyright / donor-restricted contemporary dance materials",
+        "commercial_training_allowed": false,
+        "notes": "API availability does not grant copyright or publicity clearance; per-item rights audit required."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "CONTAINS_MINORS_DISQUALIFIED",
+        "derivative_model_rights_status": "NOT_OBSERVED",
+        "notes": "Archival collections include school/youth performances and lack ML biometric/likeness clearances."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "image",
+          "video",
+          "text_metadata"
+        ],
+        "ballet_concept_coverage": "Historical US dance/ballet photographs and archival films without step-level labels.",
+        "label_granularity": "unlabeled",
+        "annotation_quality": "Archival finding-aid metadata only.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Historical archival photos and digitized reels.",
+        "domain_match": "LOW",
+        "practical_usefulness": "REJECTED",
+        "notes": "Mixed rights, historical domain gap, and unverified minors/consent."
+      }
+    },
+    {
+      "id": "internet_archive",
+      "name": "Internet Archive",
+      "category": "open_licensed_media",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://archive.org/"
+        ],
+        "citation_or_doi": "Internet Archive Digital Collections & S3-like API",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Public web and API access."
+      },
+      "training_permission_status": {
+        "status": "UNSPECIFIED_OR_AMBIGUOUS",
+        "license_summary": "Mixed per-item (Public Domain, Creative Commons, orphaned, and in-copyright broadcast/film items)",
+        "commercial_training_allowed": false,
+        "notes": "Active copyright risks around mass digitization; requires strict per-item provenance verification."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "CONTAINS_MINORS_DISQUALIFIED",
+        "derivative_model_rights_status": "NOT_OBSERVED",
+        "notes": "No adult-only or ML biometric clearance across archival broadcasts."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "video",
+          "image",
+          "audio"
+        ],
+        "ballet_concept_coverage": "Historical ballet broadcasts and films with no step-level taxonomy.",
+        "label_granularity": "unlabeled",
+        "annotation_quality": "Uploader/archival item descriptions only.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Heterogeneous low-res archival broadcasts.",
+        "domain_match": "LOW",
+        "practical_usefulness": "REJECTED",
+        "notes": "Mixed copyright exposure, unverified minors, and absent ML likeness releases."
+      }
+    },
+    {
+      "id": "openverse",
+      "name": "Openverse",
+      "category": "open_licensed_media",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://openverse.org/",
+          "https://api.openverse.org/v1/"
+        ],
+        "citation_or_doi": "WordPress Foundation Openverse Federated CC Search & REST API",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "REST API with strict rate/pagination caps (20 req/min anonymous, 200/day, capped pagination depth)."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Indexed media carry per-item CC/CC0 licenses, but Openverse API ToS explicitly prohibit scraping and bulk data harvesting",
+        "commercial_training_allowed": false,
+        "notes": "Platform API ToS blocks automated dataset construction."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "CONTAINS_MINORS_DISQUALIFIED",
+        "derivative_model_rights_status": "NOT_OBSERVED",
+        "notes": "Aggregates public Flickr/Wikimedia/web images containing minors without GDPR ML releases."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "image",
+          "audio"
+        ],
+        "ballet_concept_coverage": "Unverified web-indexed CC images with noisy tags.",
+        "label_granularity": "unlabeled",
+        "annotation_quality": "Upstream alt-text/tags only.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Mixed web photography.",
+        "domain_match": "LOW",
+        "practical_usefulness": "REJECTED",
+        "notes": "API ToS forbids bulk harvesting and indexed photos lack adult/GDPR clearance."
+      }
+    },
+    {
+      "id": "unsplash",
+      "name": "Unsplash / Unsplash+",
+      "category": "open_licensed_media",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://unsplash.com/terms",
+          "https://unsplash.com/license"
+        ],
+        "citation_or_doi": "Unsplash Terms & Conditions / Unsplash License",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Public stock photo website and developer API."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Unsplash Terms & License explicitly prohibit ML/AI dataset creation and model training",
+        "commercial_training_allowed": false,
+        "notes": "Explicit contractual prohibition against ML/AI training and biometric tracking (and blocks EU TDM Art. 4(3))."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "CONTAINS_MINORS_DISQUALIFIED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Unsplash explicitly bars AI/ML model creation and contains mixed-age stock photography."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "UNSUITABLE",
+        "modalities": [
+          "image"
+        ],
+        "ballet_concept_coverage": "Commercial stock ballet aesthetics without verified technical pose taxonomy.",
+        "label_granularity": "unlabeled",
+        "annotation_quality": "Stock keyword tags only.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Editorial/stock studio photography.",
+        "domain_match": "MEDIUM",
+        "practical_usefulness": "REJECTED",
+        "notes": "Hard ToS prohibition on ML/AI training."
+      }
+    },
+    {
+      "id": "pexels",
+      "name": "Pexels",
+      "category": "open_licensed_media",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://www.pexels.com/terms-of-service/"
+        ],
+        "citation_or_doi": "Pexels Terms of Service",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Public stock photo/video site and API."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Pexels ToS strictly prohibits scraping, data mining, and automated extraction including for machine learning purposes",
+        "commercial_training_allowed": false,
+        "notes": "Explicit ToS prohibition bars third-party ML training."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "CONTAINS_MINORS_DISQUALIFIED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Third-party ML training prohibited; stock media includes minors."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "UNSUITABLE",
+        "modalities": [
+          "image",
+          "video"
+        ],
+        "ballet_concept_coverage": "Generic stock dance media without codified ballet labels.",
+        "label_granularity": "unlabeled",
+        "annotation_quality": "Stock tags only.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Stock photography/video.",
+        "domain_match": "MEDIUM",
+        "practical_usefulness": "REJECTED",
+        "notes": "Hard ToS prohibition on ML training."
+      }
+    },
+    {
+      "id": "pixabay",
+      "name": "Pixabay",
+      "category": "open_licensed_media",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://pixabay.com/service/terms/"
+        ],
+        "citation_or_doi": "Pixabay / Canva Content License Agreement",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Public stock media portal and API."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Canva Content License Agreement explicitly prohibits ML/AI purposes and identification of natural persons",
+        "commercial_training_allowed": false,
+        "notes": "Explicit contractual prohibition against ML/AI training and natural-person identification."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "CONTAINS_MINORS_DISQUALIFIED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Explicit ML prohibition and mixed-age stock photos."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "UNSUITABLE",
+        "modalities": [
+          "image",
+          "video"
+        ],
+        "ballet_concept_coverage": "Generic stock dance images without ballet step taxonomy.",
+        "label_granularity": "unlabeled",
+        "annotation_quality": "Stock tags only.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Stock media.",
+        "domain_match": "LOW",
+        "practical_usefulness": "REJECTED",
+        "notes": "Hard ToS prohibition on ML/AI training."
+      }
+    },
+    {
+      "id": "coco_wholebody",
+      "name": "COCO-WholeBody",
+      "category": "pose_estimation_mocap_benchmark",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://github.com/jin-s13/COCO-WholeBody"
+        ],
+        "citation_or_doi": "Jin et al., ECCV 2020 (Whole-Body Human Pose Estimation in the Wild)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Direct download of annotations paired with public MS COCO 2017 Flickr images."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Annotations CC BY 4.0 restricted to non-commercial research only (SenseTime); MS COCO images governed by Flickr ToS",
+        "commercial_training_allowed": false,
+        "notes": "Non-commercial research restriction on annotations and un-cleared Flickr subject rights."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "CONTAINS_MINORS_DISQUALIFIED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "MS COCO in-the-wild Flickr imagery explicitly includes children/minors without ML likeness consent."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "image",
+          "mocap_pose"
+        ],
+        "ballet_concept_coverage": "General 133 whole-body keypoints (body, feet, face, hands); zero classical ballet labels.",
+        "label_granularity": "keypoint",
+        "annotation_quality": "High 133-keypoint academic pose benchmark; irrelevant domain.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "In-the-wild everyday Flickr photography.",
+        "domain_match": "NONE",
+        "practical_usefulness": "REJECTED",
+        "notes": "Contains minors, non-commercial annotations, and lacks ballet semantics."
+      }
+    },
+    {
+      "id": "mpii_human_pose",
+      "name": "MPII Human Pose",
+      "category": "pose_estimation_mocap_benchmark",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://human-pose.mpi-inf.mpg.de/"
+        ],
+        "citation_or_doi": "Andriluka et al., CVPR 2014 (2D Human Pose Estimation: New Benchmark and State of the Art Analysis)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Direct download from MPI homepage."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "2-clause BSD for annotations/code; commercial use prohibited due to YouTube source copyrights",
+        "commercial_training_allowed": false,
+        "notes": "Non-commercial restriction and YouTube source frames."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "CONTAINS_MINORS_DISQUALIFIED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "YouTube everyday-activity frames include minors and lack ML consent."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "UNSUITABLE",
+        "modalities": [
+          "image",
+          "mocap_pose"
+        ],
+        "ballet_concept_coverage": "~25k images across 410 everyday human activities; no classical ballet focus.",
+        "label_granularity": "keypoint",
+        "annotation_quality": "2D 16-joint human pose annotations; legacy benchmark.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "YouTube everyday activities.",
+        "domain_match": "NONE",
+        "practical_usefulness": "REJECTED",
+        "notes": "Non-commercial, includes minors, outdated 2D pose benchmark."
+      }
+    },
+    {
+      "id": "human3_6m",
+      "name": "Human3.6M",
+      "category": "pose_estimation_mocap_benchmark",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://vision.imar.ro/human3.6m"
+        ],
+        "citation_or_doi": "Ionescu et al., IEEE TPAMI 2014 (Human3.6M: Large Scale Datasets and Predictive Methods for 3D Human Sensing)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "GATED_APPROVAL_REQUIRED",
+        "notes": "Requires registration and signed academic license agreement at vision.imar.ro."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Academic Use Only (IMAR; prohibits commercial use and redistribution)",
+        "commercial_training_allowed": false,
+        "notes": "Strictly non-commercial academic research."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "VERIFIED_ADULT_ONLY",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "11 professional adult actors (6M, 5F); commercial ML derivative rights withheld."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "video",
+          "mocap_pose"
+        ],
+        "ballet_concept_coverage": "17 everyday lab scenarios (~3.6M 3D poses, 4 cameras, Vicon, ToF depth); zero ballet.",
+        "label_granularity": "keypoint",
+        "annotation_quality": "Calibrated Vicon 3D ground truth; zero ballet labels.",
+        "independent_group_count": 11,
+        "camera_stage_diversity": "Single indoor MoCap lab.",
+        "domain_match": "NONE",
+        "practical_usefulness": "AUXILIARY_HARD_NEGATIVE_OR_POSE_PRIOR",
+        "notes": "Non-commercial academic 3D human pose geometry baseline only."
+      }
+    },
+    {
+      "id": "amass",
+      "name": "AMASS (Archive of Motion Capture as Surface Shapes)",
+      "category": "pose_estimation_mocap_benchmark",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://amass.is.tue.mpg.de/"
+        ],
+        "citation_or_doi": "Mahmood et al., ICCV 2019 (AMASS: Archive of Motion Capture as Surface Shapes)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "GATED_APPROVAL_REQUIRED",
+        "notes": "Requires registration and license acceptance at MPI Perceiving Systems portal."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "MPI Non-Commercial Scientific Research License + SMPL/MANO non-commercial terms",
+        "commercial_training_allowed": false,
+        "notes": "Explicitly prohibits commercial use of data and trained models/weights."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Unifies 15 legacy MoCap databases; global minors screening NOT_OBSERVED; commercial weights prohibited."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "MEDIUM",
+        "modalities": [
+          "mocap_pose"
+        ],
+        "ballet_concept_coverage": "300+ subjects, 11,000+ motions (>40h) in unified SMPL/SMPL-X; includes DanceDB and CMU dance subsets without step-level ballet tags.",
+        "label_granularity": "sequence",
+        "annotation_quality": "Unified SMPL/SMPL-X fits across 15 MoCap collections; lacks classical ballet labels.",
+        "independent_group_count": 300,
+        "camera_stage_diversity": "None (MoCap meshes/parameters only; no RGB video).",
+        "domain_match": "LOW",
+        "practical_usefulness": "AUXILIARY_HARD_NEGATIVE_OR_POSE_PRIOR",
+        "notes": "Non-commercial 3D kinematic prior only; barred from commercial weights and lacks RGB modality."
+      }
+    },
+    {
+      "id": "posetrack_21",
+      "name": "PoseTrack / PoseTrack21",
+      "category": "pose_estimation_mocap_benchmark",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://posetrack.net/",
+          "https://github.com/anDoer/PoseTrack21"
+        ],
+        "citation_or_doi": "Andriluka et al., CVPR 2018; Doering et al., CVPR 2022 (PoseTrack21)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "GATED_APPROVAL_REQUIRED",
+        "notes": "Requires signed agreement and email token."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Non-commercial scientific research only",
+        "commercial_training_allowed": false,
+        "notes": "Non-commercial restriction bars commercial models."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "CONTAINS_MINORS_DISQUALIFIED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Derived from MPII/YouTube crowds and sports containing minors without ML releases."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "UNSUITABLE",
+        "modalities": [
+          "video",
+          "mocap_pose"
+        ],
+        "ballet_concept_coverage": "Multi-person video pose tracking; zero classical ballet concepts.",
+        "label_granularity": "keypoint",
+        "annotation_quality": "2D multi-person pose tracking; no ballet labels.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "In-the-wild sports and crowd clips.",
+        "domain_match": "NONE",
+        "practical_usefulness": "REJECTED",
+        "notes": "Non-commercial, includes minors, zero ballet relevance."
+      }
+    },
+    {
+      "id": "finegym",
+      "name": "FineGYM",
+      "category": "pose_estimation_mocap_benchmark",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://sdolivia.github.io/FineGym"
+        ],
+        "citation_or_doi": "Shao et al., CVPR 2020 (FineGym: A Hierarchical Video Dataset for Fine-grained Action Understanding)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Annotations direct via GitHub/project site; videos fetched via YouTube links."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "CC BY-NC-SA 4.0 / non-commercial annotations; YouTube broadcast copyrights",
+        "commercial_training_allowed": false,
+        "notes": "NC-SA and YouTube video copyrights block commercial training."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "CONTAINS_MINORS_DISQUALIFIED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Competitive gymnastics prominently features minor athletes without ML consent."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "LOW",
+        "modalities": [
+          "video"
+        ],
+        "ballet_concept_coverage": "Hierarchical element-level sports gymnastics (beam, floor, vault, bars); biomechanical/taxonomy inspiration only, zero classical ballet.",
+        "label_granularity": "segment",
+        "annotation_quality": "High hierarchical element-level temporal boundary rigor; domain is gymnastics rather than ballet.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Televised gymnastics broadcasts.",
+        "domain_match": "LOW",
+        "practical_usefulness": "REJECTED",
+        "notes": "Disqualified by minors, NC-SA license, YouTube copyrights, and gymnastics domain; hierarchical rubric design is useful reference only."
+      }
+    },
+    {
+      "id": "penn_action",
+      "name": "Penn Action",
+      "category": "pose_estimation_mocap_benchmark",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://dreamdragon.github.io/PennAction"
+        ],
+        "citation_or_doi": "Zhang et al., ICCV 2013 (From Actemes to Action: A Strongly-supervised Representation for Detailed Action Understanding)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Direct tarball download (Penn_Action.tar.gz)."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "Academic/Research use only (YouTube/consumer source videos)",
+        "commercial_training_allowed": false,
+        "notes": "Non-commercial academic use only."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Consumer YouTube videos without performer ML consent."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "UNSUITABLE",
+        "modalities": [
+          "video",
+          "mocap_pose"
+        ],
+        "ballet_concept_coverage": "2,326 videos across 15 sports/fitness actions with 2D keypoints; zero ballet.",
+        "label_granularity": "keypoint",
+        "annotation_quality": "2D keypoints on 15 sports actions; low resolution.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Consumer YouTube sports videos.",
+        "domain_match": "NONE",
+        "practical_usefulness": "REJECTED",
+        "notes": "Irrelevant sports actions and academic-only terms."
+      }
+    },
+    {
+      "id": "sportshhi",
+      "name": "SportsHHI",
+      "category": "pose_estimation_mocap_benchmark",
+      "publicly_documented": {
+        "documented": true,
+        "primary_urls": [
+          "https://github.com/MCG-NJU/SportsHHI"
+        ],
+        "citation_or_doi": "Wu et al., CVPR 2024 (SportsHHI: A Dataset for Human-Human Interaction Detection in Sports Videos)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "ACCESSIBLE_PUBLIC",
+        "notes": "Direct GitHub and Hugging Face links."
+      },
+      "training_permission_status": {
+        "status": "PROHIBITED_OR_NC_CONFLICT",
+        "license_summary": "CC BY-NC 4.0 (annotations)",
+        "commercial_training_allowed": false,
+        "notes": "Non-commercial license bars commercial model training."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "INADEQUATE",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "SHAREALIKE_OR_RESTRICTED",
+        "notes": "Club/national-team sports broadcast clips without ML likeness releases."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "UNSUITABLE",
+        "modalities": [
+          "video"
+        ],
+        "ballet_concept_coverage": "160 basketball and volleyball videos across 34 HHI classes; zero ballet.",
+        "label_granularity": "segment",
+        "annotation_quality": "Keyframe bounding boxes and interaction labels for ball sports.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Broadcast sports footage.",
+        "domain_match": "NONE",
+        "practical_usefulness": "REJECTED",
+        "notes": "Non-commercial and zero ballet relevance."
+      }
+    },
+    {
+      "id": "commissioned_adult_demonstrator_corpus",
+      "name": "Commissioned Adult (18+) Classical Ballet Demonstrator Corpus (Target Strategy)",
+      "category": "commissioned_adult_demonstrator",
+      "publicly_documented": {
+        "documented": false,
+        "primary_urls": [],
+        "citation_or_doi": "Internal protocol in 10_BALLET_ONTOLOGY_AND_LABEL_STRATEGY.md §7 (governed by GDPR Art. 4(14)/6/9/17, EDPB Opinion 28/2024, EU AI Act Art. 10)",
+        "access_date": "2026-12-05"
+      },
+      "actually_accessible": {
+        "status": "NOT_OBSERVED",
+        "notes": "Planned commissioning target; zero demonstrator media captured or stored in workspace."
+      },
+      "training_permission_status": {
+        "status": "NOT_OBSERVED",
+        "license_summary": "Target contract requires bespoke written commercial ML + cloud-transfer + derivative-weights clearance (RightsRecord.rights_cleared=True, training_cleared=True)",
+        "commercial_training_allowed": null,
+        "notes": "Not yet executed; ingestion fails closed in contracts.validate_dataset_bundle(require_training_rights=True) until signed RightsRecord entries exist."
+      },
+      "consent_minors_and_derivative_rights": {
+        "performer_consent_status": "NOT_OBSERVED",
+        "minors_exclusion_status": "NOT_OBSERVED",
+        "derivative_model_rights_status": "NOT_OBSERVED",
+        "notes": "Target protocol mandates explicit GDPR Art. 6(1)(a)/(b) + Art. 9(2)(a) consent, government-ID 18+ age verification (minors_excluded=True), derived_artifact_cleared=True, and versioned retention_deletion_ref prior to capture."
+      },
+      "scientific_suitability": {
+        "suitability_tier": "HIGH",
+        "modalities": [
+          "image",
+          "video"
+        ],
+        "ballet_concept_coverage": "Designed 1:1 against ballet_concept_ontology_v2.json (6 FT1 static poses + FT1 controls + deliberate hard-negative sequences + FT2 dynamic actions).",
+        "label_granularity": "segment",
+        "annotation_quality": "Planned blind dual-reviewer adjudication under O22 5-state rubric with Cohen's kappa / Krippendorff's alpha tracking and SME verification.",
+        "independent_group_count": "NOT_OBSERVED",
+        "camera_stage_diversity": "Designed multi-viewpoint, studio/stage lighting, attire/costume diversity, and group-disjoint session tracking across >=20-30 independent groups.",
+        "domain_match": "HIGH",
+        "practical_usefulness": "PRIMARY_FT1_CANDIDATE",
+        "notes": "Only legally and scientifically viable primary candidate for commercially cleared, adult-only FT1 static-image adaptation and distributable model weights once commissioned."
+      }
+    }
+  ]
+}

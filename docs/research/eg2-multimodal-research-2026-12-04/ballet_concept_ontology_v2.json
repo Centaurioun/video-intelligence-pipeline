@@ -1,0 +1,864 @@
+{
+  "schema_version": 2,
+  "ontology_id": "ballet_concept_ontology_v2",
+  "generated_date": "2026-12-05",
+  "expert_validation_status": "PENDING_BALLET_SME_REVIEW",
+  "reconciled_sources": [
+    "<vip-eg2-spike-repo>@78a34995:docs/research/ballet/concepts-v1.md (C01-C28)",
+    "<vip-eg2-spike-repo>@78a34995:docs/research/ballet/ballet-vocabulary-en-tr.csv (248 glossary entries)",
+    "experiments/eg2_research/baselines.py:BALLET_ALIAS_TABLE (12 concepts)",
+    "docs/research/embeddinggemma2-cookbook-2026-12-01/FINE_TUNING_RESEARCH.md (§3 6 static + 4 dynamic)",
+    "experiments/eg2_research/synthetic_fixtures.py (_build_concepts)"
+  ],
+  "external_ontology_anchors": {
+    "getty_aat_ballet": {
+      "uri": "http://vocab.getty.edu/page/aat/300054145",
+      "label": "ballet (discipline)",
+      "license": "ODC-By 1.0"
+    },
+    "getty_aat_dance": {
+      "uri": "http://vocab.getty.edu/page/aat/300054144",
+      "label": "dance",
+      "license": "ODC-By 1.0"
+    },
+    "dance_ontology_owl": {
+      "doi": "10.5281/zenodo.14641847",
+      "license": "CC-BY-4.0",
+      "note": "Formal OWL ontology linking Labanotation-inspired movement structure and cultural dance metadata"
+    }
+  },
+  "concepts": [
+    {
+      "concept_id": "arabesque",
+      "canonical_fr": "arabesque",
+      "family": "static_pose",
+      "en_description": "ballet dancer standing on one supporting leg with working leg extended straight behind",
+      "tr_aliases": [
+        "arabesk"
+      ],
+      "required_visible_evidence": "One supporting leg grounded and rear working leg visibly extended straight behind the torso; camera angle must reveal the knee line of the rear leg.",
+      "hard_negatives": [
+        "attitude_derriere",
+        "arabesk_music",
+        "mouvement_ambigu"
+      ],
+      "experiment_scope": "FT1_STATIC_IMAGE",
+      "still_frame_sufficient": true,
+      "temporal_evidence_requirement": "Single still frame sufficient when supporting leg, torso orientation, and straight rear knee line are unoccluded; continuous balance hold adds confidence in video.",
+      "school_variation_notes": "First/second/third/fourth arabesque arm and shoulder orientations vary across Vaganova, RAD, Cecchetti, and French schools; all share straight rear working leg.",
+      "turkish_ambiguity_notes": "Turkish 'arabesk' collides strongly with Turkish popular 'arabesk music' (arabesk_music). Visual or textual disambiguation required; never equate 'arabesk' alone with ballet.",
+      "v1_concept_ids": [
+        "C01"
+      ],
+      "alias_table_concept_id": "arabesque",
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §3 static #1",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "attitude_derriere",
+      "canonical_fr": "attitude derrière",
+      "family": "static_pose",
+      "en_description": "ballet dancer standing on one leg with raised bent working leg behind",
+      "tr_aliases": [
+        "atitüd",
+        "atitud"
+      ],
+      "required_visible_evidence": "Held one-leg balance with raised rear working leg visibly bent at the knee behind the torso; oblique angles hiding knee bend must be marked UNKNOWN.",
+      "hard_negatives": [
+        "arabesque",
+        "mouvement_ambigu"
+      ],
+      "experiment_scope": "FT1_STATIC_IMAGE",
+      "still_frame_sufficient": true,
+      "temporal_evidence_requirement": "Single still frame sufficient if rear knee flexion angle and supporting leg stance are clearly visible.",
+      "school_variation_notes": "Reconciles C02 (Attitude general) narrowed to derrière for FT1 static contrast against arabesque; Cecchetti vs Vaganova differ in working-knee turnout height vs heel alignment; attitude devant/à la seconde are excluded from strict attitude_derriere.",
+      "turkish_ambiguity_notes": "Turkish users frequently type 'atitud' without umlaut (atitüd -> atitud); handled via normalize_lookup_text.",
+      "v1_concept_ids": [
+        "C02"
+      ],
+      "alias_table_concept_id": "attitude_derriere",
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §3 static #2",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "retire",
+      "canonical_fr": "retiré",
+      "family": "static_pose",
+      "en_description": "ballet dancer holding pointed working foot near the supporting knee",
+      "tr_aliases": [
+        "retire"
+      ],
+      "required_visible_evidence": "Held static pose with raised bent working leg, turned-out thigh, and pointed foot clearly positioned near the supporting knee.",
+      "hard_negatives": [
+        "passe",
+        "plie"
+      ],
+      "experiment_scope": "FT1_STATIC_IMAGE",
+      "still_frame_sufficient": true,
+      "temporal_evidence_requirement": "Still frame sufficient to verify held foot-at-knee posture; distinguish from passé (dynamic passage) when multi-frame motion shows transit.",
+      "school_variation_notes": "Many US/Balanchine contexts informally call the held position 'passé', whereas classical French/RAD/Vaganova/ABT pedagogy distinguishes held retiré from transitional passé.",
+      "turkish_ambiguity_notes": "Accentless 'retire' matches both French 'retiré' and English verb 'retire' in multilingual text; requires ballet domain context.",
+      "v1_concept_ids": [
+        "C04"
+      ],
+      "alias_table_concept_id": "retire",
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §3 static #3",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "plie",
+      "canonical_fr": "plié",
+      "family": "static_pose",
+      "en_description": "ballet dancer bending both knees with turned-out legs and grounded feet",
+      "tr_aliases": [
+        "pile",
+        "pliye"
+      ],
+      "required_visible_evidence": "Visible bilateral knee flexion in turned-out ballet stance with feet visible on the floor; unrelated athletic squats without turnout are negatives.",
+      "hard_negatives": [
+        "retire",
+        "danse_non_ballet"
+      ],
+      "experiment_scope": "FT1_STATIC_IMAGE",
+      "still_frame_sufficient": true,
+      "temporal_evidence_requirement": "Single still frame sufficient for generic held knee-flexion posture (FT1 parent plié); distinguishing demi-plié vs grand plié descent/return trajectories requires FT2 video.",
+      "school_variation_notes": "Parent static posture unifying C05 (demi-plié) and C06 (grand plié) for FT1; heel lift in second-position grand plié differs across schools.",
+      "turkish_ambiguity_notes": "Turkish phonetic spelling 'pile' collides with common Turkish word 'pile' (pleat/battery context); 'pliye' also appears in Turkish dance writing.",
+      "v1_concept_ids": [
+        "C05",
+        "C06"
+      ],
+      "alias_table_concept_id": "plie",
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §3 static #4",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "tendu",
+      "canonical_fr": "tendu",
+      "family": "static_pose",
+      "en_description": "ballet dancer extending working leg with pointed foot touching the floor",
+      "tr_aliases": [
+        "tendo"
+      ],
+      "required_visible_evidence": "Straight extended working leg with pointed foot clearly in contact with the floor while supporting leg bears weight; floor contact must be visible.",
+      "hard_negatives": [
+        "degage",
+        "plie"
+      ],
+      "experiment_scope": "FT1_STATIC_IMAGE",
+      "still_frame_sufficient": true,
+      "temporal_evidence_requirement": "FT1 static scope evaluates the held full-extension tendu posture with visible floor contact; FT2 video evaluates full slide-out and close-in battement tendu execution.",
+      "school_variation_notes": "French/Vaganova/RAD/Cecchetti differ in heel-forward presentation and brush timing, but share straight knee and grounded pointed toe at full extension.",
+      "turkish_ambiguity_notes": "Turkish phonetic misspelling 'tendo' is preserved in BALLET_ALIAS_TABLE.",
+      "v1_concept_ids": [
+        "C07"
+      ],
+      "alias_table_concept_id": "tendu",
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §3 static #5",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "pointe_demi_pointe",
+      "canonical_fr": "pointe / demi-pointe",
+      "family": "static_pose",
+      "en_description": "ballet dancer supported on pointe or demi-pointe with vertical alignment",
+      "tr_aliases": [
+        "puant",
+        "yarım puant",
+        "yarim puant"
+      ],
+      "required_visible_evidence": "Visible weight-bearing support on pointe shoe tips (en pointe) or high balls of the feet (demi-pointe); wearing pointe shoes on flat feet is insufficient.",
+      "hard_negatives": [
+        "plie",
+        "releve"
+      ],
+      "experiment_scope": "FT1_STATIC_IMAGE",
+      "still_frame_sufficient": true,
+      "temporal_evidence_requirement": "Single still frame sufficient to confirm static supported pointe/demi-pointe alignment; do not label dynamic 'relevé' (rising motion) from a static pose.",
+      "school_variation_notes": "Reconciles C19 (En pointe) and BALLET_ALIAS_TABLE ('pointe' -> 'pointe / demi-pointe') and FINE_TUNING_RESEARCH.md §3 static #6.",
+      "turkish_ambiguity_notes": "Turkish borrows phonetic 'puant' (pointe) and 'yarım puant' (demi-pointe); ASCII 'yarim puant' must also be matched.",
+      "v1_concept_ids": [
+        "C19"
+      ],
+      "alias_table_concept_id": "pointe",
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §3 static #6",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "studio_de_danse",
+      "canonical_fr": "studio de danse",
+      "family": "setting_garment",
+      "en_description": "bright or open dance rehearsal studio with a barre or mirrored wall",
+      "tr_aliases": [
+        "bale stüdyosu",
+        "dans stüdyosu",
+        "prova salonu"
+      ],
+      "required_visible_evidence": "Interior rehearsal room cues including barre, mirrored wall, marley floor, or class formation; does not itself prove specific ballet step.",
+      "hard_negatives": [
+        "theatre",
+        "danse_non_ballet"
+      ],
+      "experiment_scope": "FT1_CONTROL",
+      "still_frame_sufficient": true,
+      "temporal_evidence_requirement": "Single still frame sufficient to classify rehearsal studio setting.",
+      "school_variation_notes": "Setting control independent of ballet school.",
+      "turkish_ambiguity_notes": "Distinguish 'bale stüdyosu' from stage/performance 'sahne'/'tiyatro'.",
+      "v1_concept_ids": [
+        "C21"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §5 broad-scene noninferiority control",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "theatre",
+      "canonical_fr": "théâtre",
+      "family": "setting_garment",
+      "en_description": "performance venue with audience-facing raised stage, theatrical lighting, or curtains",
+      "tr_aliases": [
+        "bale sahnesi",
+        "tiyatro sahnesi"
+      ],
+      "required_visible_evidence": "Clear stage architectural or theatrical lighting/curtain/seating cues; stage appearance alone does not confirm classical ballet.",
+      "hard_negatives": [
+        "studio_de_danse",
+        "arabesk_music"
+      ],
+      "experiment_scope": "FT1_CONTROL",
+      "still_frame_sufficient": true,
+      "temporal_evidence_requirement": "Single still frame sufficient when theatrical stage cues are visible.",
+      "school_variation_notes": "Setting control independent of ballet school.",
+      "turkish_ambiguity_notes": "Concert stages (e.g., arabesk_music) share theatrical lighting; record movement/ballet evidence separately.",
+      "v1_concept_ids": [
+        "C22"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §5 broad-scene noninferiority control",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "tutu",
+      "canonical_fr": "tutu",
+      "family": "setting_garment",
+      "en_description": "dancer wearing a structured visibly layered classical or romantic tutu skirt",
+      "tr_aliases": [
+        "tütü",
+        "bale eteği"
+      ],
+      "required_visible_evidence": "Structured layered net/tulle tutu geometry visible; distinguish from simple tied wrap skirts.",
+      "hard_negatives": [
+        "danse_non_ballet",
+        "objet_non_identifie"
+      ],
+      "experiment_scope": "FT1_CONTROL",
+      "still_frame_sufficient": true,
+      "temporal_evidence_requirement": "Single still frame sufficient; costume presence does not prove a specific movement concept.",
+      "school_variation_notes": "Classical pancake/bell vs romantic calf-length tutus both qualify; wrap skirt is excluded.",
+      "turkish_ambiguity_notes": "Turkish 'tütü' preserves diacritics; ASCII 'tutu' also used.",
+      "v1_concept_ids": [
+        "C23"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §5 costume shortcut diagnostic",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "barre_practice",
+      "canonical_fr": "exercice à la barre",
+      "family": "setting_garment",
+      "en_description": "ballet rehearsal studio setting with dancers positioned along a wooden barre",
+      "tr_aliases": [
+        "bar çalışması",
+        "bar egzersizi"
+      ],
+      "required_visible_evidence": "Studio barre physically visible with dancer(s) using or positioned alongside it.",
+      "hard_negatives": [
+        "theatre",
+        "pirouette"
+      ],
+      "experiment_scope": "FT1_CONTROL",
+      "still_frame_sufficient": true,
+      "temporal_evidence_requirement": "Single still frame sufficient for setting/apparatus context; aligns with synthetic_fixtures.py.",
+      "school_variation_notes": "Shared across all classical ballet schools.",
+      "turkish_ambiguity_notes": "Turkish 'bar' can mean pub/barroom without 'çalışması'/'bale'; require dance context.",
+      "v1_concept_ids": [
+        "C21"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "experiments/eg2_research/synthetic_fixtures.py",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "danse_non_ballet",
+      "canonical_fr": "danse non-ballet",
+      "family": "non_ballet",
+      "en_description": "people performing a clearly non-ballet activity such as social dance, walking, or another sport",
+      "tr_aliases": [
+        "bale dışı dans",
+        "diğer etkinlik"
+      ],
+      "required_visible_evidence": "Positive visual evidence of an alternative non-ballet activity; absence of ballet cues alone is insufficient.",
+      "hard_negatives": [
+        "arabesque",
+        "plie"
+      ],
+      "experiment_scope": "FT1_CONTROL",
+      "still_frame_sufficient": true,
+      "temporal_evidence_requirement": "Single clear frame sufficient when alternative activity is unmistakable; ambiguous motion stays mouvement_ambigu.",
+      "school_variation_notes": "Negative control class.",
+      "turkish_ambiguity_notes": "None.",
+      "v1_concept_ids": [
+        "C24"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §5 non-ballet negative control",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054144"
+    },
+    {
+      "concept_id": "aucun_indice_de_ballet",
+      "canonical_fr": "aucun indice de ballet",
+      "family": "non_ballet",
+      "en_description": "visible scene contains no identifiable ballet movement, costume, or studio/stage cue",
+      "tr_aliases": [
+        "bale kanıtı yok"
+      ],
+      "required_visible_evidence": "Adequate scene visibility showing zero ballet movement, costume, or practice cues in the reviewed asset only.",
+      "hard_negatives": [
+        "danse_non_ballet",
+        "non_visible_inconnu"
+      ],
+      "experiment_scope": "FT1_CONTROL",
+      "still_frame_sufficient": true,
+      "temporal_evidence_requirement": "Evidence statement strictly bounded to the inspected frame/interval; never implies archive-level absence.",
+      "school_variation_notes": "Control state.",
+      "turkish_ambiguity_notes": "Distinguish from 'non_visible_inconnu' (occluded/dark).",
+      "v1_concept_ids": [
+        "C25"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §5 evidence-bounded negative control",
+      "getty_aat_ref": null
+    },
+    {
+      "concept_id": "arabesk_music",
+      "canonical_fr": "musique arabesk",
+      "family": "non_ballet",
+      "en_description": "Turkish arabesk music concert stage performance without classical ballet choreography",
+      "tr_aliases": [
+        "arabesk müzik",
+        "arabesk konser"
+      ],
+      "required_visible_evidence": "Vocalist or instrumentalist concert stage performance with no ballet technique.",
+      "hard_negatives": [
+        "arabesque",
+        "theatre"
+      ],
+      "experiment_scope": "FT1_CONTROL",
+      "still_frame_sufficient": true,
+      "temporal_evidence_requirement": "Single frame sufficient when musician/vocalist stage cues are clear without ballet movement.",
+      "school_variation_notes": "Mandatory lexical/cultural disambiguation control.",
+      "turkish_ambiguity_notes": "Directly targets the 'arabesk' (Turkish music genre) vs 'arabesque' (ballet pose) collision documented in 2026-12-01 spec §4 and baselines.py.",
+      "v1_concept_ids": [
+        "C24"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "experiments/eg2_research/baselines.py & synthetic_fixtures.py",
+      "getty_aat_ref": null
+    },
+    {
+      "concept_id": "non_visible_inconnu",
+      "canonical_fr": "non visible / inconnu",
+      "family": "unknown",
+      "en_description": "requested body part, action, garment, or setting cue is occluded, too small, or indeterminate",
+      "tr_aliases": [
+        "belirsiz",
+        "görünmüyor",
+        "belirsiz hareket"
+      ],
+      "required_visible_evidence": "Necessary anatomical cue (e.g., feet, supporting knee, rear leg) is occluded, dark, or out of frame; maps to JudgmentRecord UNKNOWN (grade=None).",
+      "hard_negatives": [
+        "aucun_indice_de_ballet"
+      ],
+      "experiment_scope": "FT1_CONTROL",
+      "still_frame_sufficient": true,
+      "temporal_evidence_requirement": "Abstention state; never coerce to IRRELEVANT (grade=0).",
+      "school_variation_notes": "Reconciles C26 and synthetic_fixtures.py 'unknown_pose'.",
+      "turkish_ambiguity_notes": "Preserves epistemic abstention across languages.",
+      "v1_concept_ids": [
+        "C26"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §3 & contracts.RELEVANCE_STATES",
+      "getty_aat_ref": null
+    },
+    {
+      "concept_id": "mouvement_ambigu",
+      "canonical_fr": "mouvement ambigu",
+      "family": "unknown",
+      "en_description": "movement or pose is visible but available evidence cannot separate competing ballet steps",
+      "tr_aliases": [
+        "belirsiz bale adımı",
+        "karışık hareket"
+      ],
+      "required_visible_evidence": "Competing interpretations exist and missing temporal or anatomical evidence prevents strict positive assignment; maps to UNKNOWN/UNJUDGED.",
+      "hard_negatives": [
+        "arabesque",
+        "attitude_derriere"
+      ],
+      "experiment_scope": "FT1_CONTROL",
+      "still_frame_sufficient": true,
+      "temporal_evidence_requirement": "Default disposition when single still images capture transient dynamic phases (e.g., passé or relevé) without temporal context.",
+      "school_variation_notes": "Abstention state for boundary ambiguity.",
+      "turkish_ambiguity_notes": "None.",
+      "v1_concept_ids": [
+        "C27"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §3",
+      "getty_aat_ref": null
+    },
+    {
+      "concept_id": "objet_non_identifie",
+      "canonical_fr": "objet non identifié",
+      "family": "object",
+      "en_description": "visible hand-held or stage object whose identity or ballet relevance is not established",
+      "tr_aliases": [
+        "tanımlanamayan nesne",
+        "sahne eşyası"
+      ],
+      "required_visible_evidence": "Object itself is visible; record only observable visual attributes without inferring theatrical purpose.",
+      "hard_negatives": [
+        "barre_practice",
+        "tutu"
+      ],
+      "experiment_scope": "FT1_CONTROL",
+      "still_frame_sufficient": true,
+      "temporal_evidence_requirement": "Abstention control for unresolved stage props.",
+      "school_variation_notes": "Preserves C28 unresolved-object query.",
+      "turkish_ambiguity_notes": "None.",
+      "v1_concept_ids": [
+        "C28"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "concepts-v1.md C28",
+      "getty_aat_ref": null
+    },
+    {
+      "concept_id": "passe",
+      "canonical_fr": "passé",
+      "family": "dynamic_motion",
+      "en_description": "ballet dancer passing working foot smoothly past the supporting knee in transition",
+      "tr_aliases": [
+        "passe",
+        "geçiş hareketi"
+      ],
+      "required_visible_evidence": "Visible temporal transition across ordered frames as working foot approaches, passes, and leaves the supporting leg/knee.",
+      "hard_negatives": [
+        "retire",
+        "developpe"
+      ],
+      "experiment_scope": "FT2_DYNAMIC_VIDEO",
+      "still_frame_sufficient": false,
+      "temporal_evidence_requirement": "Ordered video sequence required; FINE_TUNING_RESEARCH.md §3 explicitly forbids labeling passé as confirmed from one still image.",
+      "school_variation_notes": "Classical French/RAD/Vaganova distinguish transitional passé from held retiré; American usage sometimes conflates them.",
+      "turkish_ambiguity_notes": "Turkish 'passe' / 'pasaj' may appear in non-ballet sports commentary.",
+      "v1_concept_ids": [
+        "C03"
+      ],
+      "alias_table_concept_id": "passe",
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §3 explicit still-frame exclusion",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "demi_plie",
+      "canonical_fr": "demi-plié",
+      "family": "dynamic_motion",
+      "en_description": "shallow turned-out knee bend and recovery with heels remaining grounded",
+      "tr_aliases": [
+        "yarım pile",
+        "demi pile"
+      ],
+      "required_visible_evidence": "Temporal sequence showing shallow bilateral knee flexion from upright stance and return with heels grounded.",
+      "hard_negatives": [
+        "grand_plie",
+        "plie"
+      ],
+      "experiment_scope": "FT2_DYNAMIC_VIDEO",
+      "still_frame_sufficient": false,
+      "temporal_evidence_requirement": "Ordered video sequence required to confirm shallow depth trajectory and grounded heels.",
+      "school_variation_notes": "First/second/fourth/fifth positions vary slightly in turnout angle; heels remain grounded across schools.",
+      "turkish_ambiguity_notes": "Includes 'yarım pile' and 'demi pile'.",
+      "v1_concept_ids": [
+        "C05"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "concepts-v1.md C05",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "grand_plie",
+      "canonical_fr": "grand plié",
+      "family": "dynamic_motion",
+      "en_description": "deep turned-out knee bend descending into a low position and rising smoothly",
+      "tr_aliases": [
+        "büyük pile",
+        "gran pile"
+      ],
+      "required_visible_evidence": "Continuous deep bilateral knee bend exceeding demi-plié depth with feet visible through descent and recovery.",
+      "hard_negatives": [
+        "demi_plie",
+        "plie"
+      ],
+      "experiment_scope": "FT2_DYNAMIC_VIDEO",
+      "still_frame_sufficient": false,
+      "temporal_evidence_requirement": "Ordered video sequence required to confirm full descent/recovery and distinguish from deep crouch.",
+      "school_variation_notes": "Heel release timing in first/fourth/fifth positions varies across RAD, Vaganova, and Cecchetti.",
+      "turkish_ambiguity_notes": "Includes 'büyük pile' and phonetic 'gran pile'.",
+      "v1_concept_ids": [
+        "C06"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "concepts-v1.md C06",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "degage",
+      "canonical_fr": "dégagé",
+      "family": "dynamic_motion",
+      "en_description": "ballet dancer brushing straight working leg outward so pointed foot briefly leaves the floor",
+      "tr_aliases": [
+        "degaje"
+      ],
+      "required_visible_evidence": "Sequential brushing extension along floor followed by momentary visible gap between pointed toe and floor, then controlled close.",
+      "hard_negatives": [
+        "tendu",
+        "grand_battement"
+      ],
+      "experiment_scope": "FT2_DYNAMIC_VIDEO",
+      "still_frame_sufficient": false,
+      "temporal_evidence_requirement": "Ordered video sequence required to observe floor brush, airborne lift, and closing trajectory.",
+      "school_variation_notes": "Vaganova calls this 'battement tendu jeté'; RAD/Cecchetti/ABT commonly use 'battement dégagé' / 'battement glissé'.",
+      "turkish_ambiguity_notes": "Accentless 'degaje' preserved in BALLET_ALIAS_TABLE.",
+      "v1_concept_ids": [
+        "C08"
+      ],
+      "alias_table_concept_id": "degage",
+      "fine_tuning_research_ref": "concepts-v1.md C08 & BALLET_ALIAS_TABLE",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "developpe",
+      "canonical_fr": "développé",
+      "family": "dynamic_motion",
+      "en_description": "ballet dancer unfolding working leg smoothly from knee level into full extension",
+      "tr_aliases": [
+        "develope",
+        "developpe"
+      ],
+      "required_visible_evidence": "Continuous bent-to-straight unfolding of the working leg from retiré/knee height into sustained extension.",
+      "hard_negatives": [
+        "grand_battement",
+        "arabesque"
+      ],
+      "experiment_scope": "FT2_DYNAMIC_VIDEO",
+      "still_frame_sufficient": false,
+      "temporal_evidence_requirement": "Ordered video sequence required; a static held extension alone cannot prove unfolding vs straight lift.",
+      "school_variation_notes": "Devant, à la seconde, and derrière trajectories; Vaganova emphasizes passaged unfolding through retiré.",
+      "turkish_ambiguity_notes": "Phonetic 'develope' preserved in BALLET_ALIAS_TABLE.",
+      "v1_concept_ids": [
+        "C09"
+      ],
+      "alias_table_concept_id": "developpe",
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §3 dynamic #1",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "grand_battement",
+      "canonical_fr": "grand battement",
+      "family": "dynamic_motion",
+      "en_description": "dancer briskly swinging a straight working leg to high extension and lowering with control",
+      "tr_aliases": [
+        "gran batmon",
+        "yüksek bacak savuruşu"
+      ],
+      "required_visible_evidence": "Brisk upward swing and controlled lowering of a straight working leg across ordered frames.",
+      "hard_negatives": [
+        "developpe",
+        "degage"
+      ],
+      "experiment_scope": "FT2_DYNAMIC_VIDEO",
+      "still_frame_sufficient": false,
+      "temporal_evidence_requirement": "Ordered video sequence required to separate straight-leg swing from bent-to-straight développé unfolding.",
+      "school_variation_notes": "Cecchetti/RAD/Vaganova differ slightly in brush initiation and torso counter-tilt.",
+      "turkish_ambiguity_notes": "None.",
+      "v1_concept_ids": [
+        "C10"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §3 dynamic #1 hard negative",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "releve",
+      "canonical_fr": "relevé",
+      "family": "dynamic_motion",
+      "en_description": "ballet dancer rising vertically onto demi-pointe or pointe with vertical alignment",
+      "tr_aliases": [
+        "röleve",
+        "roleve"
+      ],
+      "required_visible_evidence": "Continuous vertical rise of feet/ankles from flat/plié onto demi-pointe or pointe across ordered frames.",
+      "hard_negatives": [
+        "pointe_demi_pointe",
+        "plie"
+      ],
+      "experiment_scope": "FT2_DYNAMIC_VIDEO",
+      "still_frame_sufficient": false,
+      "temporal_evidence_requirement": "Ordered video sequence required; FINE_TUNING_RESEARCH.md §3 explicitly forbids labeling relevé from a static raised frame.",
+      "school_variation_notes": "Cecchetti/RAD distinguish spring/snatch relevé from smooth élevé without plié, whereas Vaganova uses relevé more broadly.",
+      "turkish_ambiguity_notes": "Turkish phonetic 'röleve' / ASCII 'roleve' preserved in BALLET_ALIAS_TABLE.",
+      "v1_concept_ids": [
+        "C11"
+      ],
+      "alias_table_concept_id": "releve",
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §3 explicit still-frame exclusion",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "pirouette",
+      "canonical_fr": "pirouette",
+      "family": "dynamic_motion",
+      "en_description": "ballet dancer spinning in a controlled full turn on one supporting leg",
+      "tr_aliases": [
+        "piruet",
+        "pirüet"
+      ],
+      "required_visible_evidence": "Continuous 360-degree+ rotation around a single supporting leg over ordered frames; camera pan or static balance is insufficient.",
+      "hard_negatives": [
+        "chaines",
+        "retire"
+      ],
+      "experiment_scope": "FT2_DYNAMIC_VIDEO",
+      "still_frame_sufficient": false,
+      "temporal_evidence_requirement": "Ordered video sequence showing preparation, rotation on one support, and landing/finish.",
+      "school_variation_notes": "Vaganova, RAD, and French schools differ in fourth-position vs fifth-position preparation and spotting arm placement.",
+      "turkish_ambiguity_notes": "Turkish phonetic 'piruet' / 'pirüet' preserved in BALLET_ALIAS_TABLE.",
+      "v1_concept_ids": [
+        "C12"
+      ],
+      "alias_table_concept_id": "pirouette",
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §3 dynamic #2",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "chaines",
+      "canonical_fr": "chaînés",
+      "family": "dynamic_motion",
+      "en_description": "linked series of quick traveling turns stepping alternately as the dancer advances",
+      "tr_aliases": [
+        "şene",
+        "zincir dönüş"
+      ],
+      "required_visible_evidence": "Multiple linked half-turns with visible spatial travel and alternating foot weight transfers.",
+      "hard_negatives": [
+        "pirouette"
+      ],
+      "experiment_scope": "FT2_DYNAMIC_VIDEO",
+      "still_frame_sufficient": false,
+      "temporal_evidence_requirement": "Ordered video sequence required to observe alternating stepping travel.",
+      "school_variation_notes": "Also called 'tours chaînés déboulés'; execution varies between first-position demi-pointe steps across schools.",
+      "turkish_ambiguity_notes": "None.",
+      "v1_concept_ids": [
+        "C13"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "concepts-v1.md C13",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "saute",
+      "canonical_fr": "sauté",
+      "family": "dynamic_motion",
+      "en_description": "ballet dancer jumping airborne from takeoff through midair apex and landing",
+      "tr_aliases": [
+        "saute",
+        "sıçrama"
+      ],
+      "required_visible_evidence": "Clear takeoff plié, airborne suspension phase with both feet off floor, and controlled landing.",
+      "hard_negatives": [
+        "pirouette",
+        "arabesque"
+      ],
+      "experiment_scope": "FT2_DYNAMIC_VIDEO",
+      "still_frame_sufficient": false,
+      "temporal_evidence_requirement": "Ordered video sequence showing takeoff, apex, and landing; parent jump concept unifying specialized jumps (C14-C18).",
+      "school_variation_notes": "Reconciles BALLET_ALIAS_TABLE 'saute' and FINE_TUNING_RESEARCH.md §3 dynamic #3 with C14-C18 specialized jumps.",
+      "turkish_ambiguity_notes": "Accentless 'saute' collides with culinary French/English 'sauté' in non-dance corpora; require dancer/ballet context.",
+      "v1_concept_ids": [
+        "C14",
+        "C15",
+        "C16",
+        "C17",
+        "C18"
+      ],
+      "alias_table_concept_id": "saute",
+      "fine_tuning_research_ref": "FINE_TUNING_RESEARCH.md §3 dynamic #3",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "grand_jete",
+      "canonical_fr": "grand jeté",
+      "family": "dynamic_motion",
+      "en_description": "large traveling leap from one foot to the other with both legs extended widely in midair",
+      "tr_aliases": [
+        "gran jöte",
+        "büyük sıçrama"
+      ],
+      "required_visible_evidence": "Takeoff from one foot, airborne split-like leg extension with horizontal travel, and landing on opposite foot.",
+      "hard_negatives": [
+        "pas_de_chat",
+        "cabriole",
+        "saute"
+      ],
+      "experiment_scope": "FT2_DYNAMIC_VIDEO",
+      "still_frame_sufficient": false,
+      "temporal_evidence_requirement": "Ordered video sequence required to distinguish traveling leap from static floor split or midair freeze.",
+      "school_variation_notes": "Vaganova distinguishes grand jeté (straight brush) vs grand pas de chat / saut de chat (développé front leg).",
+      "turkish_ambiguity_notes": "None.",
+      "v1_concept_ids": [
+        "C14"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "concepts-v1.md C14",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "assemble",
+      "canonical_fr": "assemblé",
+      "family": "dynamic_motion",
+      "en_description": "jump bringing both legs together in the air before landing with feet joined",
+      "tr_aliases": [
+        "asamble"
+      ],
+      "required_visible_evidence": "Single-foot brush takeoff, airborne leg joining, and simultaneous two-foot landing.",
+      "hard_negatives": [
+        "sissonne",
+        "saute"
+      ],
+      "experiment_scope": "FT2_DYNAMIC_VIDEO",
+      "still_frame_sufficient": false,
+      "temporal_evidence_requirement": "Ordered video sequence required to confirm brush-and-join trajectory.",
+      "school_variation_notes": "Dessus/dessous/en avant/en arrière variants.",
+      "turkish_ambiguity_notes": "None.",
+      "v1_concept_ids": [
+        "C15"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "concepts-v1.md C15",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "pas_de_chat",
+      "canonical_fr": "pas de chat",
+      "family": "dynamic_motion",
+      "en_description": "traveling sideways jump in which legs lift sequentially one after the other",
+      "tr_aliases": [
+        "pa dö şa",
+        "kedi adımı"
+      ],
+      "required_visible_evidence": "Airborne lateral travel with sequential bent-leg lifts and alternating landing.",
+      "hard_negatives": [
+        "grand_jete",
+        "sissonne"
+      ],
+      "experiment_scope": "FT2_DYNAMIC_VIDEO",
+      "still_frame_sufficient": false,
+      "temporal_evidence_requirement": "Ordered video sequence required to verify sequential leg lift.",
+      "school_variation_notes": "Italian/Cecchetti vs Russian/Vaganova differ in thigh height and foot placement.",
+      "turkish_ambiguity_notes": "None.",
+      "v1_concept_ids": [
+        "C16"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "concepts-v1.md C16",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "sissonne",
+      "canonical_fr": "sissonne",
+      "family": "dynamic_motion",
+      "en_description": "jump springing from both feet and landing on one foot with the other leg opened or raised",
+      "tr_aliases": [
+        "sison"
+      ],
+      "required_visible_evidence": "Two-foot takeoff and distinct one-foot landing with working leg extended/opened (sissonne ouverte form).",
+      "hard_negatives": [
+        "assemble",
+        "pas_de_chat"
+      ],
+      "experiment_scope": "FT2_DYNAMIC_VIDEO",
+      "still_frame_sufficient": false,
+      "temporal_evidence_requirement": "Ordered video sequence required to confirm two-foot takeoff and one-foot landing.",
+      "school_variation_notes": "Scoped per concepts-v1.md C17 to one-foot landing forms; sissonne fermée excluded from strict positive.",
+      "turkish_ambiguity_notes": "None.",
+      "v1_concept_ids": [
+        "C17"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "concepts-v1.md C17",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "cabriole",
+      "canonical_fr": "cabriole",
+      "family": "dynamic_motion",
+      "en_description": "jump in which one extended leg strikes against the other in midair before landing",
+      "tr_aliases": [
+        "kabriyol"
+      ],
+      "required_visible_evidence": "Distinct airborne leg beat/strike between extended legs across consecutive frames.",
+      "hard_negatives": [
+        "grand_jete",
+        "saute"
+      ],
+      "experiment_scope": "FT2_DYNAMIC_VIDEO",
+      "still_frame_sufficient": false,
+      "temporal_evidence_requirement": "High-temporal-resolution ordered video required to observe midair leg beat.",
+      "school_variation_notes": "Devant, derrière, and à la seconde beats.",
+      "turkish_ambiguity_notes": "None.",
+      "v1_concept_ids": [
+        "C18"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "concepts-v1.md C18",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    },
+    {
+      "concept_id": "port_de_bras",
+      "canonical_fr": "port de bras",
+      "family": "dynamic_motion",
+      "en_description": "coordinated carriage and movement of arms through sequential ballet arm positions",
+      "tr_aliases": [
+        "por dö bra",
+        "kol hareketi"
+      ],
+      "required_visible_evidence": "Visible arm trajectory transitioning smoothly through more than one classical arm position.",
+      "hard_negatives": [
+        "arabesque",
+        "mouvement_ambigu"
+      ],
+      "experiment_scope": "FT2_DYNAMIC_VIDEO",
+      "still_frame_sufficient": false,
+      "temporal_evidence_requirement": "Ordered video sequence required; a static rounded arm pose alone is insufficient.",
+      "school_variation_notes": "Numbering of arm positions (1st–5th) differs markedly between Vaganova, Cecchetti, RAD, and French schools.",
+      "turkish_ambiguity_notes": "None.",
+      "v1_concept_ids": [
+        "C20"
+      ],
+      "alias_table_concept_id": null,
+      "fine_tuning_research_ref": "concepts-v1.md C20",
+      "getty_aat_ref": "http://vocab.getty.edu/page/aat/300054145"
+    }
+  ]
+}
