@@ -37,18 +37,19 @@
       "title": "Terminology/aliases + natural-language expansion",
       "priority_tier": "P1",
       "classification": "BUILD",
-      "repo_state_cross_check": "Lane B measured B0 bare FR/TR queries at P@1=0.0 (MRR=0.2107) vs. B1 at P@1=0.75 (MRR=0.8750, +0.6643 delta; UNDERPOWERED_EXPLORATORY on synthetic oracle metadata) with AMBIGUOUS_TERM:arabesk->(arabesque vs arabesk music). Reconciled 32-concept ontology in ballet_concept_ontology_v2.json (PENDING_BALLET_SME_REVIEW) and bridged via integration_candidates.py:CandidateRetrievalAdapter.",
+      "repo_state_cross_check": "Lane B measured B0 bare FR/TR queries at P@1=0.0 (MRR=0.2107) vs. B1 at P@1=0.75 (MRR=0.8750, +0.6643 delta; UNDERPOWERED_EXPLORATORY on synthetic oracle metadata) with AMBIGUOUS_TERM:arabesk->(arabesque vs arabesk music). Reconciled 32-concept ontology in ballet_concept_ontology_v2.json (PENDING_BALLET_SME_REVIEW), operationalized for SME signoff in pilot_package/01_ballet_sme_concept_review_worksheet.md, and bridged via integration_candidates.py:CandidateRetrievalAdapter.",
       "reusable_surfaces": [
         "spike@78a34995:docs/research/ballet/concepts-v1.md",
         "spike@78a34995:docs/research/ballet/ballet-vocabulary-en-tr.csv",
         "experiments/eg2_research/baselines.py:BALLET_ALIAS_TABLE",
         "experiments/eg2_research/baselines.py:expand_query_variants",
         "docs/research/eg2-multimodal-research-2026-12-04/ballet_concept_ontology_v2.json",
+        "docs/research/eg2-multimodal-research-2026-12-04/pilot_package/01_ballet_sme_concept_review_worksheet.md",
         "experiments/eg2_research/integration_candidates.py:CandidateRetrievalAdapter"
       ],
       "dependencies": [
         "O01",
-        "Ballet SME review of ballet_concept_ontology_v2.json (PENDING_BALLET_SME_REVIEW)"
+        "Ballet SME review of ballet_concept_ontology_v2.json via pilot_package/01_ballet_sme_concept_review_worksheet.md (PENDING_BALLET_SME_REVIEW)"
       ],
       "expected_value": "Improves non-training recall on French canonical terms, Turkish phonetic typos (e.g., atitud, piruet, pile), and English visual descriptions (Lane B +0.6643 MRR over bare B0) without broken multilingual mean vectors.",
       "failure_criteria": "Held-out real-archive P@5 or MRR fails to improve over B0 single-query baseline, SME ontology review rejects alias definitions, or ambiguous terms (e.g., arabesk music vs. arabesque pose) suppress non-ballet results.",
@@ -58,7 +59,8 @@
       "lane_findings_ref": [
         "docs/research/eg2-multimodal-research-2026-12-04/10_BALLET_ONTOLOGY_AND_LABEL_STRATEGY.md",
         "docs/research/eg2-multimodal-research-2026-12-04/12_M2_LANE_B_FEASIBILITY_REPORT.md §9",
-        "docs/research/eg2-multimodal-research-2026-12-04/13_INTEGRATION_CANDIDATES.md §1"
+        "docs/research/eg2-multimodal-research-2026-12-04/13_INTEGRATION_CANDIDATES.md §1",
+        "docs/research/eg2-multimodal-research-2026-12-04/pilot_package/01_ballet_sme_concept_review_worksheet.md"
       ]
     },
     {
@@ -120,25 +122,28 @@
       "title": "Image-reference search",
       "priority_tier": "P1",
       "classification": "EXPERIMENT",
-      "repo_state_cross_check": "Lane B measured image-to-video MRR=1.0, P@1=1.0 (UNDERPOWERED_EXPLORATORY, n_groups=5) on synthetic pool, but exposed negative silhouette_over_bg_margin=-0.011721 (same-background/different-pose 0.908787 > same-pose/different-background 0.897066). integration_candidates.py exposes additive experimental CandidateMultimodalQuery.from_image_reference with BACKGROUND_OVER_POSE_BIAS_WARNING while keeping vip_fvs.query_modality.QueryEnvelope DECLARED/NOT_AVAILABLE.",
+      "repo_state_cross_check": "Lane B measured image-to-video MRR=1.0, P@1=1.0 (UNDERPOWERED_EXPLORATORY, n_groups=5), but Lane C reconciliation (12_* §11.2, 16_* §3.1) showed silhouette_over_bg_margin=-0.011721 subtracted across two different query images (img_arabesque_stage vs img_arabesque_studio). Under matched-query inspection, fixed query img_arabesque_stage achieved P@1=1.0 (same-pose/different-bg 0.897066 beat different-pose/same-bg), while fixed query img_arabesque_studio lacked vid_arabesque_stage_vfr in the O05 pool (NOT_OBSERVED), with additional RGB-color and CFR/VFR container confounders (lane_b_fixtures.py). integration_candidates.py provides CandidateMultimodalQuery.from_image_reference (BACKGROUND_OVER_POSE_BIAS_WARNING) and design-only Probe P2 (build_o05_matched_query_roi_probe_spec, <= 32 inputs, PROPOSAL_ONLY_NOT_EXECUTED).",
       "reusable_surfaces": [
         "vip_fvs.query_modality.QueryEnvelope",
         "experiments/eg2_research/provenance.py:SpaceBinding",
         "experiments/eg2_research/contracts.py:validate_group_disjoint_splits",
-        "experiments/eg2_research/integration_candidates.py:CandidateMultimodalQuery"
+        "experiments/eg2_research/integration_candidates.py:CandidateMultimodalQuery",
+        "experiments/eg2_research/integration_candidates.py:build_o05_matched_query_roi_probe_spec"
       ],
       "dependencies": [
         "O01",
-        "O22"
+        "O22",
+        "Owner bounded execution grant for Probe P2 (<= 32 inputs, matched 2×2 + pre-frozen blinded CropTransform ROI)"
       ],
-      "expected_value": "Enables experimental visual example retrieval (image-to-video / image-to-image) for hard-to-describe poses or stage scenes while explicitly warning on background-over-pose bias pending M3 cross-source evaluation.",
-      "failure_criteria": "Held-out cross-source P@5 fails to beat text-only B1, background bias continues to override geometric pose silhouette across sources, or evaluation relies on same-source/same-performance leakage.",
+      "expected_value": "Enables experimental visual example retrieval (image-to-video / image-to-image) for hard-to-describe poses or stage scenes while explicitly testing and bounding background/color/container confounders via matched-query Probe P2 and M3 cross-source evaluation.",
+      "failure_criteria": "Held-out cross-source P@5 fails to beat text-only B1, matched-query controls confirm background/color bias overrides geometric pose silhouette across sources, or evaluation relies on same-source/same-performance leakage.",
       "resource_cost_class": "LOCAL_MPS",
       "target_milestone": "M3",
-      "evidence_state": "MEASURED_LANE_B_FEASIBLE_WITH_NEGATIVE_BG_BIAS_MARGIN",
+      "evidence_state": "MATCHED_QUERY_RECONCILED_AND_PROBE_P2_DESIGN_READY",
       "lane_findings_ref": [
-        "docs/research/eg2-multimodal-research-2026-12-04/12_M2_LANE_B_FEASIBILITY_REPORT.md §5",
-        "docs/research/eg2-multimodal-research-2026-12-04/13_INTEGRATION_CANDIDATES.md §1, §3"
+        "docs/research/eg2-multimodal-research-2026-12-04/12_M2_LANE_B_FEASIBILITY_REPORT.md §5, §11.2",
+        "docs/research/eg2-multimodal-research-2026-12-04/13_INTEGRATION_CANDIDATES.md §1, §3",
+        "docs/research/eg2-multimodal-research-2026-12-04/16_LANE_C_MULTIMODAL_RECONCILIATION_AND_PROBES.md §3.1, §5.2"
       ]
     },
     {
@@ -146,26 +151,30 @@
       "title": "Video-reference search",
       "priority_tier": "P1",
       "classification": "EXPERIMENT",
-      "repo_state_cross_check": "Lane B measured video-to-video MRR=0.8333, P@1=0.6667 (4/6 rank-1, UNDERPOWERED_EXPLORATORY, n_groups=7) reusing cached candidate vectors across CFR, VFR (1/1000), and NTSC (1/30000) SOURCE_PTS streams, with 2/6 misses on background/timebase/reversal shifts. integration_candidates.py:CandidateMultimodalQuery.from_video_reference enforces SOURCE_PTS TemporalCoordinate and rejects directional motion claims.",
+      "repo_state_cross_check": "Lane B measured video-to-video MRR=0.8333, P@1=0.6667 (4/6 rank-1, UNDERPOWERED_EXPLORATORY) across CFR, VFR (1/1000), and NTSC (1/30000) SOURCE_PTS streams, but Lane C audit (12_* §11.3, 16_* §3.2) disclosed 2/6 same-source phase variants (q_vid_retire_phase1, q_vid_plie_phase1 sharing identical source_revision_sha256 and static-pose pixels with targets), leaving 2/4 = 50% cross-source P@1; eval_harness.py also remediated the n_groups=7 candidate fan-out artifact. integration_candidates.py adds 6-axis fields on CandidateRecord, exclude_same_source_candidates, assert_reference_query_source_disjoint (SAME_SOURCE_VARIANT_DETECTED), and design-only Probe P3 (build_o06_source_disjoint_probe_spec, <= 32 inputs, BLOCKED_PENDING_O22_HUMAN_LABELED_PILOT).",
       "reusable_surfaces": [
         "vip_embed_spike.model.embed_video",
         "experiments/eg2_research/provenance.py:TemporalCoordinate",
         "experiments/eg2_research/provenance.py:validate_pts_manifest",
-        "experiments/eg2_research/integration_candidates.py:CandidateMultimodalQuery"
+        "experiments/eg2_research/integration_candidates.py:CandidateMultimodalQuery",
+        "experiments/eg2_research/integration_candidates.py:exclude_same_source_candidates",
+        "experiments/eg2_research/integration_candidates.py:assert_reference_query_source_disjoint",
+        "experiments/eg2_research/integration_candidates.py:build_o06_source_disjoint_probe_spec"
       ],
       "dependencies": [
         "O01",
         "O05",
-        "O22"
+        "O22 (strictly BLOCKED_PENDING_O22_HUMAN_LABELED_PILOT for Probe P3)"
       ],
-      "expected_value": "Supports experimental non-directional clip-reference retrieval across CFR/VFR/NTSC containers while preserving source-native integer PTS/timebase.",
-      "failure_criteria": "Retrieved top-K collapses to static background/costume resemblance without distinguishing dynamic motion across distinct events, misses compound across cross-background queries, or relies on seconds*FPS arithmetic.",
+      "expected_value": "Supports experimental non-directional clip-reference retrieval across CFR/VFR/NTSC containers while enforcing source-native integer PTS/timebase and 6-axis source-family disjointness.",
+      "failure_criteria": "Retrieved top-K collapses to static background/costume resemblance without distinguishing dynamic motion across distinct events, same-source/same-source_revision_sha256 leakage is not excluded fail-closed, or temporal claims rely on seconds*FPS arithmetic.",
       "resource_cost_class": "LOCAL_MPS",
       "target_milestone": "M3",
-      "evidence_state": "MEASURED_LANE_B_PARTIAL_CROSS_CONTAINER_P1_0667_WITH_BG_SENSITIVITY",
+      "evidence_state": "SOURCE_DISJOINT_HARDENED_2_OF_4_CROSS_SOURCE_P1_PROBE_P3_BLOCKED_ON_O22",
       "lane_findings_ref": [
-        "docs/research/eg2-multimodal-research-2026-12-04/12_M2_LANE_B_FEASIBILITY_REPORT.md §6",
-        "docs/research/eg2-multimodal-research-2026-12-04/13_INTEGRATION_CANDIDATES.md §1, §3"
+        "docs/research/eg2-multimodal-research-2026-12-04/12_M2_LANE_B_FEASIBILITY_REPORT.md §6, §11.3",
+        "docs/research/eg2-multimodal-research-2026-12-04/13_INTEGRATION_CANDIDATES.md §1, §3",
+        "docs/research/eg2-multimodal-research-2026-12-04/16_LANE_C_MULTIMODAL_RECONCILIATION_AND_PROBES.md §3.2, §5.3"
       ]
     },
     {
@@ -199,30 +208,34 @@
       "title": "Controlled EG2 fine-tuning",
       "priority_tier": "P1R",
       "classification": "EXPERIMENT",
-      "repo_state_cross_check": "FT0 closed terminally as FT0_PASS — COMPOSITE_EVIDENCE_WITH_POST_HOC_CHECKPOINT_VERIFICATION (08_FT0_TERMINAL_HANDOFF.md; 4 vision tensors, 3,932,160 scalars, 868 frozen tensors unchanged). Concrete FT1 dataset & experimental proposal complete in 11_FT1_DATASET_AND_EXPERIMENTAL_PROPOSAL.md (PROPOSAL_ONLY_NOT_EXECUTED; zero FT1 training run), gated on ballet SME review of ballet_concept_ontology_v2.json, PredeclaredThresholds.owner_approved_ref, Tier-2 group power (test >= 25-30 groups), and cleared commissioned_adult_demonstrator_corpus RightsRecord.",
+      "repo_state_cross_check": "FT0 closed terminally as FT0_PASS — COMPOSITE_EVIDENCE_WITH_POST_HOC_CHECKPOINT_VERIFICATION (08_*; 4 vision tensors, 3,932,160 scalars, 868 frozen tensors unchanged). Lane A evaluation & MNRL hardening (15_*, 11_* Amendment) verified and fixed all 6 Architect findings in eval_harness.py & ft0_package.py: fail-closed 7-predicate evaluate_ft1_predicate_matrix (separating statistical estimands, PowerAssumptionSpec conditional power vs >= 10 bootstrap floor and 25–30 one-sided vs 32–38 two-sided assumptions, exploratory results, and unratified numerical thresholds), strict 1:1 query_group_ids independence gating + 6-axis CandidateClusterDiagnostics, paired_group_bootstrap_ci, R0 margin, critical slices (setting_garment, non_ballet), test-split ConceptSpec.hard_negatives resolution, build_sample_concept_maps multi-label validate_mnrl_batches, and describe_mnrl_negative_pool separating optimizer effective batch from (per_device_train_batch_size - 1) + explicit_negatives. Lane B operationalized Stage 1A (12–15 eval-only groups) -> Stage 1B/Tier 1 (44–48 groups) -> Conditional Tier 2 (105–145 groups) in 17_* + pilot_package/* (PROPOSAL_ONLY_NOT_EXECUTED; zero FT1 training run).",
       "reusable_surfaces": [
-        "experiments/eg2_research/ft0_package.py",
+        "experiments/eg2_research/ft0_package.py (validate_mnrl_batches, build_sample_concept_maps, describe_mnrl_negative_pool)",
         "experiments/eg2_research/ft0_local_runner.py",
-        "experiments/eg2_research/eval_harness.py",
+        "experiments/eg2_research/eval_harness.py (evaluate_arm_rankings, compare_arms, evaluate_ft1_predicate_matrix, assess_statistical_power, paired_group_bootstrap_ci)",
         "experiments/eg2_research/contracts.py:validate_group_disjoint_splits",
         "persistent_local_index.model_space.SemanticSpace",
-        "docs/research/eg2-multimodal-research-2026-12-04/11_FT1_DATASET_AND_EXPERIMENTAL_PROPOSAL.md"
+        "docs/research/eg2-multimodal-research-2026-12-04/11_FT1_DATASET_AND_EXPERIMENTAL_PROPOSAL.md",
+        "docs/research/eg2-multimodal-research-2026-12-04/15_ARCHITECT_FINDINGS_AND_EVAL_HARDENING.md",
+        "docs/research/eg2-multimodal-research-2026-12-04/17_LANE_B_PRACTICAL_FT1_PILOT_PACKAGE.md"
       ],
       "dependencies": [
         "O01",
         "O22",
-        "O28 (commissioned_adult_demonstrator_corpus RightsRecord)",
-        "SME approval of ballet_concept_ontology_v2.json",
-        "Owner ratification of PredeclaredThresholds.owner_approved_ref and FT1 compute/data grant"
+        "O28 (commissioned_adult_demonstrator_corpus RightsRecord, Stage 1A -> Stage 1B -> Conditional Tier 2 gates G1–G3)",
+        "SME approval of ballet_concept_ontology_v2.json via pilot_package/01_*",
+        "Owner ratification of PredeclaredThresholds.owner_approved_ref, PowerAssumptionSpec, and FT1 compute/data grant"
       ],
-      "expected_value": "Tests whether genuine contrastive FT1 static-pose adaptation (building on FT0 composite pass) beats non-training B1 (>= +0.10 P@5) and frozen-vector R0 (>= +0.05 P@5) on powered group-disjoint test splits without broad-scene or video regression.",
-      "failure_criteria": "Fails dataset rights/IAA/MNRL batch-uniqueness gates, strips audio without restoration plan, regresses broad-scene (>0.05) or video (>0.03) retrieval, or fails to outperform B1 (+0.10) and R0 (+0.05) on powered independent test groups.",
+      "expected_value": "Tests whether genuine contrastive FT1 static-pose adaptation (building on FT0 composite pass) beats non-training B1 and frozen-vector R0 across the hardened 7-predicate efficacy matrix (evaluate_ft1_predicate_matrix) on conditionally powered, 1:1 cluster-independent test splits without broad-scene, critical-slice, hard-negative, or video regression.",
+      "failure_criteria": "Fails dataset rights/IAA/multi-label MNRL batch-compatibility gates, lacks verified 1:1 query_group_ids independence or CONDITIONAL_POWER_ASSUMPTIONS_MET, strips audio without restoration plan, regresses broad-scene/critical-slice/hard-negative/video guards, or fails to satisfy Owner-ratified B1 and R0 superiority predicates.",
       "resource_cost_class": "COLAB_GPU_BF16",
       "target_milestone": "M3",
-      "evidence_state": "FT0_COMPOSITE_PASS_CLOSED_AND_FT1_PROPOSAL_READY_NOT_EXECUTED",
+      "evidence_state": "FT0_CLOSED_EVAL_AND_MNRL_HARDENED_FT1_PROPOSAL_AND_PILOT_PACKAGE_READY_NOT_EXECUTED",
       "lane_findings_ref": [
         "docs/research/eg2-multimodal-research-2026-12-04/08_FT0_TERMINAL_HANDOFF.md",
-        "docs/research/eg2-multimodal-research-2026-12-04/11_FT1_DATASET_AND_EXPERIMENTAL_PROPOSAL.md"
+        "docs/research/eg2-multimodal-research-2026-12-04/11_FT1_DATASET_AND_EXPERIMENTAL_PROPOSAL.md",
+        "docs/research/eg2-multimodal-research-2026-12-04/15_ARCHITECT_FINDINGS_AND_EVAL_HARDENING.md",
+        "docs/research/eg2-multimodal-research-2026-12-04/17_LANE_B_PRACTICAL_FT1_PILOT_PACKAGE.md"
       ]
     },
     {
@@ -230,26 +243,30 @@
       "title": "Mixed multimodal query",
       "priority_tier": "P2",
       "classification": "EXPERIMENT",
-      "repo_state_cross_check": "NEGATIVE LANE B FINDING (INCONCLUSIVE_ZERO_DELTA / modality collapse): Single-vector interleaved '{text} <|image|>' matched image_only identically on 6/6 queries (delta=0.0 across all strict & broad metrics; cos(inter, img) 0.8284-0.8912 > cos(inter, txt) 0.7623-0.8256) and failed o09_q1 dark-stage override. Unweighted rrf_text_image resolved o09_q1 but degraded o09_q4/q5 due to weak text_only (MRR=0.4196). integration_candidates.py rejects single-vector interleaving (SingleVectorInterleavingRejectedError) and routes COMPOUND_TEXT_IMAGE via calibrated_late_fuse with weak-text gating.",
+      "repo_state_cross_check": "NEGATIVE LANE B FINDING WITH LANE C CORRECTION (12_* §11.1, 16_* §1–2): Single-vector interleaved '{text} <|image|>' vectors were NOT identical to image_only (cos(inter, img) = 0.828407–0.891150 < 1.0; cos(inter, txt) = 0.762341–0.825573); the delta = 0.0 (interleaved_vs_image_only) referred strictly to discrete retrieval metrics (P@1, P@5, MRR, nDCG@10) and 6/6 top1 identity on the 9-video pool, while text_only used prompt_name=\"Retrieval-query\" vs interleaved_eg2 prompt_name=None and processor/token counts were NOT_OBSERVED (null in inference_receipts.jsonl:33–50). integration_candidates.py rejects un-overridden single-vector interleaving (SingleVectorInterleavingRejectedError), hardens calibrated_late_fuse (explicit is_empirically_calibrated=False / UNVALIDATED_HEURISTIC_DEFAULT on 0.70/0.30, constant-text spread gating + explicit default (-1.0, 0.0) non-protection transparency, strict active-arm universe + scale-safe negative-score arm_min_penalty / require_intersection, and explicit compensatory_weighted_ranking vs conjunctive_threshold_gated constraint verification), and specifies design-only 7-arm Probe P1 (build_o09_diagnostic_probe_spec, <= 36 inputs, PROPOSAL_ONLY_NOT_EXECUTED).",
       "reusable_surfaces": [
         "experiments/eg2_research/baselines.py:rrf_fuse",
         "experiments/eg2_research/provenance.py:SpaceBinding",
         "experiments/eg2_research/integration_candidates.py:calibrated_late_fuse",
-        "experiments/eg2_research/integration_candidates.py:SingleVectorInterleavingRejectedError"
+        "experiments/eg2_research/integration_candidates.py:CalibratedFusionConfig",
+        "experiments/eg2_research/integration_candidates.py:SingleVectorInterleavingRejectedError",
+        "experiments/eg2_research/integration_candidates.py:build_o09_diagnostic_probe_spec"
       ],
       "dependencies": [
         "O05",
         "O04",
-        "O22"
+        "O22",
+        "Owner bounded execution grant for Probe P1 (<= 36 inputs) and val-split calibration before claiming empirical fusion weights"
       ],
-      "expected_value": "Replaces collapsed single-vector interleaving with calibrated/weighted late fusion across separate text and image arms for M3 compound-constraint evaluation while gating weak text arms.",
-      "failure_criteria": "Single-vector interleaved query remains collapsed to image_only (rejected fail-closed), or calibrated late fusion fails to outperform image_only and unweighted RRF on held-out human-labeled compound queries.",
+      "expected_value": "Isolates prompt-routing and token-consumption effects via bounded Probe P1 while routing COMPOUND_TEXT_IMAGE through negative-score-safe late fusion with explicit heuristic-default status, constant-text gating, and optional conjunctive constraint verification.",
+      "failure_criteria": "Probe P1 confirms text-token ablation invariance even with \"Retrieval-query\" and prefix placement, heuristic/conjunctive late fusion fails to outperform image_only and unweighted RRF on held-out human-labeled compound queries, or unvalidated weights are represented as empirically calibrated.",
       "resource_cost_class": "LOCAL_MPS",
       "target_milestone": "M3",
-      "evidence_state": "NEGATIVE_LANE_B_SINGLE_VECTOR_COLLAPSE_ROUTED_TO_CALIBRATED_LATE_FUSION",
+      "evidence_state": "O09_CORRECTED_CALIBRATED_FUSION_HARDENED_AND_PROBE_P1_DESIGN_READY",
       "lane_findings_ref": [
-        "docs/research/eg2-multimodal-research-2026-12-04/12_M2_LANE_B_FEASIBILITY_REPORT.md §7",
-        "docs/research/eg2-multimodal-research-2026-12-04/13_INTEGRATION_CANDIDATES.md §1, §2"
+        "docs/research/eg2-multimodal-research-2026-12-04/12_M2_LANE_B_FEASIBILITY_REPORT.md §7, §11.1",
+        "docs/research/eg2-multimodal-research-2026-12-04/13_INTEGRATION_CANDIDATES.md §1, §2",
+        "docs/research/eg2-multimodal-research-2026-12-04/16_LANE_C_MULTIMODAL_RECONCILIATION_AND_PROBES.md §1, §2, §5.1"
       ]
     },
     {
@@ -257,25 +274,27 @@
       "title": "Multi-scale / phase/overlap",
       "priority_tier": "P2",
       "classification": "EXPERIMENT",
-      "repo_state_cross_check": "NEGATIVE DIRECTIONAL FINDING IN LANE B: Order perturbation shifted cosine distance 7.70e-4 to 2.42e-3 (> 3.71e-5 BF16-FP32 noise floor), yet cos(fwd, rev)=0.9983-0.9992 and directional text-to-video scored 3/6 (50% chance; static_control beat rise by +0.0337). Processor retained 100% of 8/16/32 frames (986/1970/3938 tokens @ 140). integration_candidates.py holds directional motion claims (TemporalDirectionUnsupportedError) while keeping non-directional multi-scale/phase evaluation gated on M3 human labels.",
+      "repo_state_cross_check": "NEGATIVE DIRECTIONAL FINDING IN LANE B + MEDIAPIPE GEOMETRY SYNTHESIS (16_* §4.2): Order perturbation shifted cosine distance 7.70e-4 to 2.42e-3 (> 3.71e-5 noise floor), yet cos(fwd, rev)=0.9983–0.9992 and directional T2V scored 3/6 (50% chance; static_control beat rise by +0.0337). Processor retained 100% of 8/16/32 frames (986/1970/3938 tokens @ 140t). Synthesized MediaPipe Universal Embedder 440M (0.996997 4-frame reversal, no native video API) and max() extreme-value inflation across 10x FINE (1s/32f) windows per CONTEXT (10s/32f) parent. integration_candidates.py holds directional motion claims (TemporalDirectionUnsupportedError), and design-only Probe P3 (build_o06_source_disjoint_probe_spec) gates CONTEXT/ACTION/FINE per-profile parent dedup evaluation on O22 human labels (BLOCKED_PENDING_O22_HUMAN_LABELED_PILOT).",
       "reusable_surfaces": [
         "experiments/eg2_research/provenance.py:EG2Profile",
         "experiments/eg2_research/provenance.py:DEFAULT_EG2_PROFILES",
         "vip_embed_spike.ballet_mr.select_pts_grid",
-        "experiments/eg2_research/integration_candidates.py:TemporalDirectionUnsupportedError"
+        "experiments/eg2_research/integration_candidates.py:TemporalDirectionUnsupportedError",
+        "experiments/eg2_research/integration_candidates.py:build_o06_source_disjoint_probe_spec"
       ],
       "dependencies": [
         "O01",
         "O22"
       ],
-      "expected_value": "Measures true human-labeled precision/recall vs. indexing storage/compute trade-off across CONTEXT/ACTION/FINE window lengths, strides, and phase offsets while prohibiting unsupported temporal-direction claims.",
-      "failure_criteria": "Zero-shot EG2 fails to discriminate directional motion beyond chance (confirmed in Lane B), denser sampling/overlap yields negligible M3 retrieval gain while exceeding 400h budgets, or max-score variance inflates false positives.",
+      "expected_value": "Measures true human-labeled precision/recall vs. indexing storage/compute trade-off across CONTEXT/ACTION/FINE window lengths, strides, and phase offsets with per-profile parent deduplication while prohibiting unsupported temporal-direction claims and raw max() sub-window inflation.",
+      "failure_criteria": "Zero-shot EG2 fails to discriminate directional motion beyond chance (confirmed in Lane B), denser sampling/overlap yields negligible M3 retrieval gain while exceeding 400h budgets, or max() variance across FINE sub-windows inflates false positives.",
       "resource_cost_class": "HIGH_ARCHIVE_SCALE",
       "target_milestone": "M3",
-      "evidence_state": "NEGATIVE_LANE_B_DIRECTIONAL_DISCRIMINATION_100PCT_FRAME_RETENTION_OBSERVED",
+      "evidence_state": "NEGATIVE_DIRECTIONAL_AND_TEMPORAL_GEOMETRY_SYNTHESIZED_PROBE_P3_BLOCKED_ON_O22",
       "lane_findings_ref": [
         "docs/research/eg2-multimodal-research-2026-12-04/12_M2_LANE_B_FEASIBILITY_REPORT.md §8",
-        "docs/research/eg2-multimodal-research-2026-12-04/13_INTEGRATION_CANDIDATES.md §1"
+        "docs/research/eg2-multimodal-research-2026-12-04/13_INTEGRATION_CANDIDATES.md §1",
+        "docs/research/eg2-multimodal-research-2026-12-04/16_LANE_C_MULTIMODAL_RECONCILIATION_AND_PROBES.md §4.2, §5.3"
       ]
     },
     {
@@ -283,25 +302,28 @@
       "title": "Pose-derived ROI and group ROI",
       "priority_tier": "P2",
       "classification": "EXPERIMENT",
-      "repo_state_cross_check": "Spike 78a34995:results-v1.md WP2 (Factor C BLOCKED without frozen rectangles) & wp4-capability.md (MediaPipe Pose 60/60 studio vs 0/60 dark stage) + Cookbook Image_Segmentation.ipynb. O05 background bias (-0.011721) in Lane B increases motivation to test blinded dancer ROI crops in M3.",
+      "repo_state_cross_check": "Spike 78a34995:results-v1.md WP2 (Factor C BLOCKED without frozen rectangles) & wp4-capability.md (MediaPipe Pose Landmarker Lite v1 60/60 bright studio vs 0/60 dark stage) + 16_* §4.1 & §5.2 synthesis. O05 cross-query background bias (-0.011721) plus dark-stage detection asymmetry (absence_claim_permitted=False, performer_identity_established=False, full-frame floor/barre/ensemble context required alongside tight crops) motivate testing pre-frozen blinded CropTransform padded ROIs on identical SOURCE_PTS in design-only Probe P2 (build_o05_matched_query_roi_probe_spec, PROPOSAL_ONLY_NOT_EXECUTED).",
       "reusable_surfaces": [
         "experiments/eg2_research/mediapipe_boundary.py:CropTransform",
         "experiments/eg2_research/mediapipe_boundary.py:PoseObservation",
-        "experiments/eg2_research/provenance.py:TemporalCoordinate"
+        "experiments/eg2_research/provenance.py:TemporalCoordinate",
+        "experiments/eg2_research/integration_candidates.py:build_o05_matched_query_roi_probe_spec"
       ],
       "dependencies": [
         "O01",
         "O10",
-        "O22"
+        "O22",
+        "Pre-frozen blinded CropTransform manifest & Probe P2 Owner grant"
       ],
-      "expected_value": "Tests on identical PTS and blinded frozen rectangles whether dancer/group ROI crops mitigate background bias and improve small-subject stage retrieval without losing full-frame context.",
-      "failure_criteria": "Pose detector fails on stage lighting (missed recall), identity swaps across dancers corrupt clips, or ROI crop underperforms full-frame on blinded test labels.",
+      "expected_value": "Tests on identical SOURCE_PTS and pre-frozen blinded CropTransform rectangles whether dancer/group ROI crops mitigate background bias without amputating floor/barre/partner cues or fabricating absence from zero dark-stage detections.",
+      "failure_criteria": "Pose detector fails on stage lighting (missed recall treated as absence), identity swaps across dancers corrupt clips, unblinded rectangles bias Factor C scoring, or ROI crop underperforms full-frame on blinded test labels.",
       "resource_cost_class": "LOCAL_MPS",
       "target_milestone": "M3",
-      "evidence_state": "BLOCKED_ON_BLINDED_M3_RECTANGLES_AND_HUMAN_LABELS",
+      "evidence_state": "ROI_SYNTHESIZED_BLINDED_PROBE_P2_DESIGN_READY",
       "lane_findings_ref": [
         "docs/research/eg2-multimodal-research-2026-12-04/01_WORKSTREAMS_A_TO_F_CRITIQUE.md",
-        "docs/research/eg2-multimodal-research-2026-12-04/12_M2_LANE_B_FEASIBILITY_REPORT.md §5"
+        "docs/research/eg2-multimodal-research-2026-12-04/12_M2_LANE_B_FEASIBILITY_REPORT.md §5",
+        "docs/research/eg2-multimodal-research-2026-12-04/16_LANE_C_MULTIMODAL_RECONCILIATION_AND_PROBES.md §4.1, §5.2"
       ]
     },
     {
@@ -309,7 +331,7 @@
       "title": "Variable detail/processor budget",
       "priority_tier": "P2",
       "classification": "ADAPT",
-      "repo_state_cross_check": "Lane B measured 140 vs 280 soft tokens on 16 frames (1,970 -> 4,130 actual tokens, ~2.39x latency, 7.06 GiB MPS driver) with 100% frame retention under do_sample_frames=False; add_timestamps=True failed closed (ValueError: no fps in video metadata). integration_candidates.py:EG2InferenceProfile defaults BF16 + 140 soft tokens, enforces add_timestamps=False, and gates 280/FP32 behind experimental_opt_in=True.",
+      "repo_state_cross_check": "Lane B measured 140 vs 280 soft tokens on 16 frames (1,970 -> 4,130 actual tokens, ~2.39x latency, 7.06 GiB MPS driver) with 100% frame retention (do_sample_frames=False); add_timestamps=True failed closed (ValueError: no fps in video metadata). Synthesized with spike MR01 Factor B (16_* §4.2: 280 vs 140 tokens shifted mean cosine -0.017802, 0.76 top-10 overlap, 2.27 mean rank shift, max 13, unjudged). integration_candidates.py:EG2InferenceProfile defaults BF16 + 140 tokens, enforces add_timestamps=False, and gates 280/FP32 behind experimental_opt_in=True.",
       "reusable_surfaces": [
         "vip_embed_spike.model.processor_receipt",
         "experiments/eg2_research/provenance.py:EG2Profile",
@@ -320,14 +342,15 @@
       "dependencies": [
         "O01"
       ],
-      "expected_value": "Audits actual processor retained frames and input token counts across 140/280 budgets, locking BF16 + 140 tokens + add_timestamps=False as the safe deterministic default while isolating 280-token (7.06 GiB) opt-in profiles.",
+      "expected_value": "Audits actual processor retained frames and input token counts across 140/280 budgets, locking BF16 + 140 tokens + add_timestamps=False as the safe deterministic default while isolating 280-token (7.06 GiB) opt-in profiles pending judged accuracy gains.",
       "failure_criteria": "Processor silently drops frames or ignores token budget, add_timestamps=True crashes or assumes CFR on VFR streams, or 280-token doubling fails to improve human-labeled retrieval over 140 tokens.",
       "resource_cost_class": "LOCAL_MPS",
       "target_milestone": "M2",
-      "evidence_state": "MEASURED_LANE_B_140_VS_280_PROFILE_AND_ADD_TIMESTAMPS_FAIL_CLOSED",
+      "evidence_state": "MEASURED_LANE_B_140_VS_280_AND_MR01_FACTOR_B_SYNTHESIZED",
       "lane_findings_ref": [
         "docs/research/eg2-multimodal-research-2026-12-04/12_M2_LANE_B_FEASIBILITY_REPORT.md §8.3, §8.4",
-        "docs/research/eg2-multimodal-research-2026-12-04/13_INTEGRATION_CANDIDATES.md §1, §2"
+        "docs/research/eg2-multimodal-research-2026-12-04/13_INTEGRATION_CANDIDATES.md §1, §2",
+        "docs/research/eg2-multimodal-research-2026-12-04/16_LANE_C_MULTIMODAL_RECONCILIATION_AND_PROBES.md §4.2"
       ]
     },
     {
@@ -481,24 +504,27 @@
       "title": "Frozen-vector relevance reranker",
       "priority_tier": "P2",
       "classification": "EXPERIMENT",
-      "repo_state_cross_check": "Spike 78a34995:wp5-training-feasibility.md (1,538-param CPU linear projection) + FINE_TUNING_RESEARCH.md §2 Arm R0 + 11_FT1_DATASET_AND_EXPERIMENTAL_PROPOSAL.md §1.2, §3.2 (zero-reembed cost-justification comparator requiring FT1 P@5 - R0 P@5 >= +0.05).",
+      "repo_state_cross_check": "Spike 78a34995:wp5-training-feasibility.md (1,538-param CPU linear projection) + FINE_TUNING_RESEARCH.md §2 Arm R0 + 11_FT1_DATASET_AND_EXPERIMENTAL_PROPOSAL.md §1.2, §3.2 (zero-reembed cost-justification comparator). Hardened eval_harness.evaluate_ft1_predicate_matrix enforces min_r0_p_at_5_margin (+0.05 proposed, unratified), and 17_* Gate G2 checks frozen B1/R0 headroom on Stage-1A test (12–15 groups) before funding FT1 training shoots.",
       "reusable_surfaces": [
         "experiments/eg2_research/baselines.py:FrozenVectorReranker",
-        "experiments/eg2_research/eval_harness.py",
-        "experiments/eg2_research/contracts.py:TripletRecord"
+        "experiments/eg2_research/eval_harness.py (evaluate_ft1_predicate_matrix)",
+        "experiments/eg2_research/contracts.py:TripletRecord",
+        "docs/research/eg2-multimodal-research-2026-12-04/17_LANE_B_PRACTICAL_FT1_PILOT_PACKAGE.md"
       ],
       "dependencies": [
         "O01",
         "O02",
-        "O22"
+        "O22 (Stage-1A benchmark pilot)"
       ],
-      "expected_value": "Tests low-cost pairwise/linear reranking over frozen base embeddings + optional pose flags without re-embedding the 400-hour archive.",
+      "expected_value": "Tests low-cost pairwise/linear reranking over frozen base embeddings + optional pose flags without re-embedding the 400-hour archive, serving as both deployable zero-reembed baseline and FT1 cost-justification gate.",
       "failure_criteria": "Fails to improve held-out P@5/nDCG@10 over B1 alias+RRF baseline, overfits split artifacts, or requires re-embedding base archive vectors.",
       "resource_cost_class": "LOW_CPU",
       "target_milestone": "M3",
-      "evidence_state": "SPECIFIED_AS_ZERO_REEMBED_CONTROL_IN_FT1_PROPOSAL",
+      "evidence_state": "R0_MATRIX_GATE_WIRED_AND_STAGE1A_HEADROOM_GATE_DEFINED",
       "lane_findings_ref": [
-        "docs/research/eg2-multimodal-research-2026-12-04/11_FT1_DATASET_AND_EXPERIMENTAL_PROPOSAL.md §1.2, §3.2"
+        "docs/research/eg2-multimodal-research-2026-12-04/11_FT1_DATASET_AND_EXPERIMENTAL_PROPOSAL.md §1.2, §3.2",
+        "docs/research/eg2-multimodal-research-2026-12-04/15_ARCHITECT_FINDINGS_AND_EVAL_HARDENING.md",
+        "docs/research/eg2-multimodal-research-2026-12-04/17_LANE_B_PRACTICAL_FT1_PILOT_PACKAGE.md §6"
       ]
     },
     {
@@ -553,27 +579,34 @@
       "title": "Human feedback/relevance review",
       "priority_tier": "P2",
       "classification": "ADAPT",
-      "repo_state_cross_check": "Five-state rubric (STRICT/BROAD_ONLY/IRRELEVANT/UNKNOWN/UNJUDGED with grade=None preserved for UNKNOWN/UNJUDGED), blind dual-reviewer IAA (Cohen's kappa >= 0.75, Krippendorff's alpha >= 0.75), 6-axis leakage firewall (validate_group_disjoint_splits), and commissioned adult protocol specified in 10_BALLET_ONTOLOGY_AND_LABEL_STRATEGY.md & ballet_concept_ontology_v2.json (PENDING_BALLET_SME_REVIEW).",
+      "repo_state_cross_check": "Five-state rubric (STRICT/BROAD_ONLY/IRRELEVANT/UNKNOWN/UNJUDGED with grade=None preserved), blind dual-reviewer IAA (Cohen's kappa >= 0.75, Krippendorff's alpha >= 0.75), 6-axis leakage firewall (validate_group_disjoint_splits), and ballet_concept_ontology_v2.json (PENDING_BALLET_SME_REVIEW) operationalized in 17_* + pilot_package/{01,04,05}_* for staged execution (Stage 1A 12–15 test-only groups via required_splits=frozenset({\"test\"}) -> Stage 1B/Tier 1 44–48 groups -> Conditional Tier 2 105–145 groups). eval_harness.py (15_*) additionally enforces strict 1:1 query_group_ids independence gating and test-split ConceptSpec.hard_negatives resolution.",
       "reusable_surfaces": [
         "retrieval_quality.review_input.validate_review_csv",
         "retrieval_quality.review_input.score_synthetic",
         "src/gate0/labels.py",
         "experiments/eg2_research/contracts.py:JudgmentRecord",
         "experiments/eg2_research/contracts.py:validate_group_disjoint_splits",
-        "docs/research/eg2-multimodal-research-2026-12-04/10_BALLET_ONTOLOGY_AND_LABEL_STRATEGY.md"
+        "experiments/eg2_research/eval_harness.py:evaluate_arm_rankings",
+        "docs/research/eg2-multimodal-research-2026-12-04/10_BALLET_ONTOLOGY_AND_LABEL_STRATEGY.md",
+        "docs/research/eg2-multimodal-research-2026-12-04/pilot_package/01_ballet_sme_concept_review_worksheet.md",
+        "docs/research/eg2-multimodal-research-2026-12-04/pilot_package/04_positive_and_hard_negative_matrix.md",
+        "docs/research/eg2-multimodal-research-2026-12-04/pilot_package/05_annotation_and_adjudication_template.csv"
       ],
       "dependencies": [
         "O01",
-        "SME signoff on ballet_concept_ontology_v2.json"
+        "SME signoff on ballet_concept_ontology_v2.json via pilot_package/01_ballet_sme_concept_review_worksheet.md",
+        "Owner authorization for Stage 1A benchmark capture/review (12–15 adult groups)"
       ],
-      "expected_value": "Establishes blind, group-disjoint, rubric-bound human relevance judgments (STRICT/BROAD_ONLY/IRRELEVANT/UNKNOWN with grade=None preservation and kappa/alpha >= 0.75 IAA) required to unlock genuine M3 efficacy claims and FT1/FT2.",
-      "failure_criteria": "Judgments leak across any of the 6 split axes, coerce UNJUDGED/UNKNOWN to irrelevant (0), accept synthetic fixtures as human gold, fall below kappa/alpha 0.75 IAA, or skip reviewer/rubric provenance.",
+      "expected_value": "Establishes blind, 6-axis group-disjoint, rubric-bound human relevance judgments (STRICT/BROAD_ONLY/IRRELEVANT/UNKNOWN with grade=None preservation and kappa/alpha >= 0.75 IAA) plus 1:1 cluster-independent evaluation units required to unlock O05/O06/O09/O10 M3 efficacy claims and FT1/FT2.",
+      "failure_criteria": "Judgments leak across any of the 6 split axes, coerce UNJUDGED/UNKNOWN to irrelevant (0), accept synthetic fixtures as human gold, fall below kappa/alpha 0.75 IAA, inflate bootstrap n_groups via 1:N fan-out, or skip reviewer/rubric provenance.",
       "resource_cost_class": "HUMAN_ANNOTATION",
       "target_milestone": "M2",
-      "evidence_state": "PROTOCOL_AND_ONTOLOGY_V2_SPECIFIED_PENDING_SME_REVIEW",
+      "evidence_state": "OPERATIONAL_PILOT_TEMPLATES_AND_CLUSTER_INDEPENDENCE_GATE_READY_PENDING_SME_AND_OWNER",
       "lane_findings_ref": [
         "docs/research/eg2-multimodal-research-2026-12-04/10_BALLET_ONTOLOGY_AND_LABEL_STRATEGY.md §3, §4, §5",
-        "docs/research/eg2-multimodal-research-2026-12-04/11_FT1_DATASET_AND_EXPERIMENTAL_PROPOSAL.md §2.4"
+        "docs/research/eg2-multimodal-research-2026-12-04/11_FT1_DATASET_AND_EXPERIMENTAL_PROPOSAL.md §2.4",
+        "docs/research/eg2-multimodal-research-2026-12-04/15_ARCHITECT_FINDINGS_AND_EVAL_HARDENING.md",
+        "docs/research/eg2-multimodal-research-2026-12-04/17_LANE_B_PRACTICAL_FT1_PILOT_PACKAGE.md"
       ]
     },
     {
@@ -694,27 +727,37 @@
       "title": "Domain-specific training data expansion",
       "priority_tier": "P3",
       "classification": "DEFER",
-      "repo_state_cross_check": "Lane A five-attribute audit (09_DATASET_DISCOVERY_AND_SUITABILITY_REGISTER.md & dataset_suitability_register.json; 41 entries across 5 categories) verified zero existing public datasets simultaneously satisfy cleared commercial ML training, adult-only consent (minors_excluded), derivative-weights clearance, and classical ballet specificity. commissioned_adult_demonstrator_corpus (10_* §7) is the sole PRIMARY_FT1_CANDIDATE (NOT_OBSERVED until commissioned); ujannchor and imperial_dance are restricted to non-commercial EVAL_OR_BENCHMARK_ONLY.",
+      "repo_state_cross_check": "Lane A five-attribute audit (09_* & dataset_suitability_register.json; 41 entries) verified zero existing public datasets clear all requirements simultaneously. Lane B operational package (17_* + pilot_package/*) added asset-by-asset reconsideration across 4 separated dimensions (Copyright, Performer Consent, Privacy/GDPR & 18+, Project Policy) in pilot_package/source_reconsideration_matrix.json (1 PRIMARY_COMMISSIONED_PATH: commissioned_adult_demonstrator_corpus; 10 BILATERAL_OUTREACH_CANDIDATE incl. ujannchor 18+ soloists, aist_dance_db/aist_plusplus non-ballet hard negatives, MoCap priors; 6 ASSET_LEVEL_NON_IDENTIFIABLE_CONTROL_AUDIT non-person CC0/CC BY 4.0 controls avoiding CC BY-SA; 24 CATEGORICALLY_DISQUALIFIED), ready operational forms (02_*, 03_*, 06_*, 07_*, 08_* ASSUMED_PLANNING_ESTIMATE), and Go/No-Go gates (G1–G3) staging Stage 1A (12–15 eval-only groups) -> Stage 1B/Tier 1 (44–48 groups) -> Conditional Tier 2 (105–145 groups). Note: real non-synthetic ingestion requires derived_artifact_cleared=True and retention_deletion_ref via Python RightsRecord construction or an explicit cli._parse_rights extension.",
       "reusable_surfaces": [
         "experiments/eg2_research/contracts.py:RightsRecord",
         "experiments/eg2_research/contracts.py:validate_group_disjoint_splits",
         "docs/research/eg2-multimodal-research-2026-12-04/dataset_suitability_register.json",
-        "docs/research/eg2-multimodal-research-2026-12-04/10_BALLET_ONTOLOGY_AND_LABEL_STRATEGY.md"
+        "docs/research/eg2-multimodal-research-2026-12-04/10_BALLET_ONTOLOGY_AND_LABEL_STRATEGY.md",
+        "docs/research/eg2-multimodal-research-2026-12-04/17_LANE_B_PRACTICAL_FT1_PILOT_PACKAGE.md",
+        "docs/research/eg2-multimodal-research-2026-12-04/pilot_package/02_performer_capture_checklist.md",
+        "docs/research/eg2-multimodal-research-2026-12-04/pilot_package/03_pose_by_pose_shot_list.md",
+        "docs/research/eg2-multimodal-research-2026-12-04/pilot_package/06_asset_rights_and_training_permission_checklist.csv",
+        "docs/research/eg2-multimodal-research-2026-12-04/pilot_package/07_pilot_dataset_manifest_template.json",
+        "docs/research/eg2-multimodal-research-2026-12-04/pilot_package/08_capture_and_annotation_workload_estimate.md",
+        "docs/research/eg2-multimodal-research-2026-12-04/pilot_package/source_reconsideration_matrix.json"
       ],
       "dependencies": [
         "O08 (FT1/FT2 pilot outcomes)",
         "O22",
-        "Commissioned 18+ demonstrator RightsRecord (derived_artifact_cleared=True, retention_deletion_ref)"
+        "Stage 1A/1B Go/No-Go gates (G1–G3)",
+        "Commissioned 18+ demonstrator RightsRecord (derived_artifact_cleared=True, retention_deletion_ref, per-asset 06_* clearance) and empirical power confirmation via eval_harness.assess_statistical_power"
       ],
-      "expected_value": "Scales commissioned adult (18+) demonstrator clips with verified GDPR/biometric/derivative-weights releases and Tier-2 group power (>= 25-30 test groups) only under explicit Owner authorization.",
-      "failure_criteria": "Any inclusion of minors, uncleared web/stock/YouTube scrapes, unverified AI-generated ballet images, unreviewed archive media, missing retention_deletion_ref/derived_artifact_cleared, or cross-split source-family leakage.",
+      "expected_value": "Scales commissioned adult (18+) demonstrator clips and cleared asset-level controls with verified GDPR/biometric/derivative-weights releases from Stage 1A (12–15 eval-only groups) through Stage 1B (44–48 groups) to Conditional Tier 2 (105–145 groups) only as measurable Go/No-Go gates pass under explicit Owner authorization.",
+      "failure_criteria": "Any inclusion of minors, uncleared web/stock/YouTube scrapes, CC BY-SA weight-copyleft ambiguity, unverified AI-generated ballet images, unreviewed archive media, missing retention_deletion_ref/derived_artifact_cleared, or cross-split source-family leakage.",
       "resource_cost_class": "HUMAN_ANNOTATION",
       "target_milestone": "DEFER",
-      "evidence_state": "AUDITED_41_SOURCES_ZERO_PUBLIC_CLEARED_COMMISSIONED_ADULT_PRIMARY_CANDIDATE",
+      "evidence_state": "PRACTICAL_STAGED_PILOT_PACKAGE_AND_41_SOURCE_RECONSIDERATION_READY_PENDING_OWNER_GRANT",
       "lane_findings_ref": [
         "docs/research/eg2-multimodal-research-2026-12-04/09_DATASET_DISCOVERY_AND_SUITABILITY_REGISTER.md",
         "docs/research/eg2-multimodal-research-2026-12-04/dataset_suitability_register.json",
-        "docs/research/eg2-multimodal-research-2026-12-04/10_BALLET_ONTOLOGY_AND_LABEL_STRATEGY.md §7"
+        "docs/research/eg2-multimodal-research-2026-12-04/10_BALLET_ONTOLOGY_AND_LABEL_STRATEGY.md §7",
+        "docs/research/eg2-multimodal-research-2026-12-04/17_LANE_B_PRACTICAL_FT1_PILOT_PACKAGE.md",
+        "docs/research/eg2-multimodal-research-2026-12-04/pilot_package/source_reconsideration_matrix.json"
       ]
     }
   ]
