@@ -14,6 +14,7 @@ from typing import Any
 from eg2_research.contracts import RightsRecord
 from gate0.identity import opaque_id
 
+from dataset_workbench.dedup import cluster_duplicates, compute_image_fingerprints
 from dataset_workbench.media_io import (
     DEFAULT_MAX_PIXELS,
     SUPPORTED_IMAGE_EXTENSIONS,
@@ -147,7 +148,8 @@ def ingest_folder(
             # Decode & validate pixel cap/integrity BEFORE creating vault files or DB rows.
             rgb = load_rgb_image(fpath, max_pixels=max_pixels)
             height, width = int(rgb.shape[0]), int(rgb.shape[1])
-            canonical_pixel_sha256 = hashlib.sha256(rgb.tobytes()).hexdigest()
+            fingerprints = compute_image_fingerprints(rgb)
+            canonical_pixel_sha256 = fingerprints.canonical_pixel_sha256
 
             asset_id = opaque_id("ast", {"original_sha256": file_sha256})
             ext = fpath.suffix.lower()
@@ -196,9 +198,10 @@ def ingest_folder(
                     original_relpath_vault, thumb_relpath, original_filename,
                     source_domain, source_id, source_revision_sha256,
                     group_id, performer_group_id, session_id,
-                    derived_from_asset_id, width, height, mime_type,
+                    derived_from_asset_id, dhash_hex, phash_hex, ahash_hex,
+                    width, height, mime_type,
                     has_burned_in_text_overlay, metadata_json, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, 0, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, 0, ?, ?)
                 """,
                 (
                     asset_id,
@@ -213,6 +216,9 @@ def ingest_folder(
                     group_id,
                     performer_group_id,
                     session_id,
+                    fingerprints.dhash_hex,
+                    fingerprints.phash_hex,
+                    fingerprints.ahash_hex,
                     width,
                     height,
                     mime_type or "application/octet-stream",
@@ -239,6 +245,13 @@ def ingest_folder(
                 (asset_id, searchable),
             )
             ingested_ids.append(asset_id)
+
+        if (
+            ingested_ids
+            or db.execute("SELECT 1 FROM assets WHERE dup_cluster_id IS NULL LIMIT 1").fetchone()
+            is not None
+        ):
+            cluster_duplicates(db)
 
         db.execute(f"RELEASE SAVEPOINT {savepoint_name}")
         if not outer_tx:
