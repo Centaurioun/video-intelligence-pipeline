@@ -96,6 +96,18 @@ def _parse_temporal(raw: Mapping[str, Any] | None) -> TemporalCoordinate | None:
 def _parse_rights(raw: Mapping[str, Any]) -> RightsRecord:
     if not isinstance(raw, Mapping):
         raise ValueError("rights must be a mapping")
+    derived_artifact_cleared = (
+        _require_bool(raw["derived_artifact_cleared"], "rights.derived_artifact_cleared")
+        if "derived_artifact_cleared" in raw and raw["derived_artifact_cleared"] is not None
+        else None
+    )
+    retention_deletion_ref: str | None = None
+    if "retention_deletion_ref" in raw and raw["retention_deletion_ref"] is not None:
+        retention_deletion_ref = _require_str(
+            raw["retention_deletion_ref"], "rights.retention_deletion_ref"
+        )
+        if not retention_deletion_ref.strip():
+            raise ValueError("rights.retention_deletion_ref must be a non-empty string")
     return RightsRecord(
         rights_cleared=_require_bool(raw["rights_cleared"], "rights.rights_cleared"),
         training_cleared=_require_bool(raw["training_cleared"], "rights.training_cleared"),
@@ -103,6 +115,8 @@ def _parse_rights(raw: Mapping[str, Any]) -> RightsRecord:
         minors_excluded=_require_bool(raw["minors_excluded"], "rights.minors_excluded"),
         license_or_grant_ref=_require_str(raw["license_or_grant_ref"], "rights.license_or_grant_ref"),
         pii_redacted=_require_bool(raw["pii_redacted"], "rights.pii_redacted"),
+        derived_artifact_cleared=derived_artifact_cleared,
+        retention_deletion_ref=retention_deletion_ref,
     )
 
 
@@ -204,6 +218,16 @@ def load_dataset_bundle_json(path: Path) -> DatasetBundle:
                 _require_bool(j["synthetic_only"], "judgment.synthetic_only")
                 if "synthetic_only" in j
                 else True
+            ),
+            uncertainty=(
+                _require_str(j["uncertainty"], "judgment.uncertainty")
+                if "uncertainty" in j and j["uncertainty"] is not None
+                else None
+            ),
+            adjudication_ref=(
+                _require_str(j["adjudication_ref"], "judgment.adjudication_ref")
+                if "adjudication_ref" in j and j["adjudication_ref"] is not None
+                else None
             ),
         )
         for j in payload["judgments"]

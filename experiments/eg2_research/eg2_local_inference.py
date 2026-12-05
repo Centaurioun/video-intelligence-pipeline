@@ -143,6 +143,8 @@ class LaneBResourceGuard:
         max_encoded_inputs: int = MAX_ENCODED_INPUTS,
         max_mps_seconds: float = MAX_MPS_SECONDS,
         max_artifact_bytes: int = MAX_ARTIFACT_BYTES,
+        phase_input_caps: Mapping[str, int] | None = None,
+        phase_mps_caps: Mapping[str, float] | None = None,
     ) -> None:
         self._lock = threading.RLock()
         self.output_dir = Path(output_dir)
@@ -154,10 +156,24 @@ class LaneBResourceGuard:
         self.max_mps_seconds = _validate_non_negative_float(max_mps_seconds, "max_mps_seconds")
         self.max_artifact_bytes = _validate_non_negative_int(max_artifact_bytes, "max_artifact_bytes")
 
+        self.phase_input_caps: dict[str, int] = {}
+        for k, v in (phase_input_caps or {}).items():
+            if not isinstance(k, str) or not k.strip():
+                raise ValueError(f"phase_input_caps keys must be non-empty strings, got {k!r}")
+            self.phase_input_caps[k] = _validate_non_negative_int(v, f"phase_input_caps[{k!r}]")
+
+        self.phase_mps_caps: dict[str, float] = {}
+        for k, v in (phase_mps_caps or {}).items():
+            if not isinstance(k, str) or not k.strip():
+                raise ValueError(f"phase_mps_caps keys must be non-empty strings, got {k!r}")
+            self.phase_mps_caps[k] = _validate_non_negative_float(v, f"phase_mps_caps[{k!r}]")
+
         self._registered_asset_ids: list[str] = []
         self.encoded_inputs_used: int = 0
         self.per_experiment_input_counts: dict[str, int] = {}
+        self.per_phase_input_counts: dict[str, int] = {}
         self.cumulative_mps_seconds: float = 0.0
+        self.per_phase_mps_seconds: dict[str, float] = {}
         self.artifact_bytes_used: int = 0
 
         with self._lock:
@@ -231,6 +247,71 @@ class LaneBResourceGuard:
             self.cumulative_mps_seconds = _validate_non_negative_float(
                 raw.get("cumulative_mps_seconds", 0.0), "cumulative_mps_seconds"
             )
+
+            raw_per_phase_inputs = raw.get("per_phase_input_counts", {})
+            if not isinstance(raw_per_phase_inputs, Mapping):
+                raise CeilingExceededError(
+                    "CORRUPT_RESOURCE_LEDGER: per_phase_input_counts must be an object"
+                )
+            validated_phase_inputs: dict[str, int] = {}
+            for k, v in raw_per_phase_inputs.items():
+                if not isinstance(k, str) or not k.strip():
+                    raise CeilingExceededError(
+                        "CORRUPT_RESOURCE_LEDGER: per_phase_input_counts keys must be non-empty strings"
+                    )
+                validated_phase_inputs[k] = _validate_non_negative_int(
+                    v, f"per_phase_input_counts[{k!r}]"
+                )
+            self.per_phase_input_counts = validated_phase_inputs
+
+            raw_per_phase_mps = raw.get("per_phase_mps_seconds", {})
+            if not isinstance(raw_per_phase_mps, Mapping):
+                raise CeilingExceededError(
+                    "CORRUPT_RESOURCE_LEDGER: per_phase_mps_seconds must be an object"
+                )
+            validated_phase_mps: dict[str, float] = {}
+            for k, v in raw_per_phase_mps.items():
+                if not isinstance(k, str) or not k.strip():
+                    raise CeilingExceededError(
+                        "CORRUPT_RESOURCE_LEDGER: per_phase_mps_seconds keys must be non-empty strings"
+                    )
+                validated_phase_mps[k] = _validate_non_negative_float(
+                    v, f"per_phase_mps_seconds[{k!r}]"
+                )
+            self.per_phase_mps_seconds = validated_phase_mps
+
+            raw_phase_in_caps = raw.get("phase_input_caps", {})
+            if not isinstance(raw_phase_in_caps, Mapping):
+                raise CeilingExceededError(
+                    "CORRUPT_RESOURCE_LEDGER: phase_input_caps must be an object"
+                )
+            for k, v in raw_phase_in_caps.items():
+                if not isinstance(k, str) or not k.strip():
+                    raise CeilingExceededError(
+                        "CORRUPT_RESOURCE_LEDGER: phase_input_caps keys must be non-empty strings"
+                    )
+                persisted_cap = _validate_non_negative_int(v, f"phase_input_caps[{k!r}]")
+                if k in self.phase_input_caps:
+                    self.phase_input_caps[k] = min(self.phase_input_caps[k], persisted_cap)
+                else:
+                    self.phase_input_caps[k] = persisted_cap
+
+            raw_phase_mps_caps = raw.get("phase_mps_caps", {})
+            if not isinstance(raw_phase_mps_caps, Mapping):
+                raise CeilingExceededError(
+                    "CORRUPT_RESOURCE_LEDGER: phase_mps_caps must be an object"
+                )
+            for k, v in raw_phase_mps_caps.items():
+                if not isinstance(k, str) or not k.strip():
+                    raise CeilingExceededError(
+                        "CORRUPT_RESOURCE_LEDGER: phase_mps_caps keys must be non-empty strings"
+                    )
+                persisted_cap_f = _validate_non_negative_float(v, f"phase_mps_caps[{k!r}]")
+                if k in self.phase_mps_caps:
+                    self.phase_mps_caps[k] = min(self.phase_mps_caps[k], persisted_cap_f)
+                else:
+                    self.phase_mps_caps[k] = persisted_cap_f
+
             persisted_artifact_bytes = _validate_non_negative_int(
                 raw.get("artifact_bytes_used", 0), "artifact_bytes_used"
             )
@@ -256,6 +337,22 @@ class LaneBResourceGuard:
                 if not isinstance(k, str) or not k.strip():
                     raise ValueError(f"experiment_id key must be a non-empty string, got {k!r}")
                 _validate_non_negative_int(v, f"per_experiment_input_counts[{k!r}]")
+            for k, v in self.per_phase_input_counts.items():
+                if not isinstance(k, str) or not k.strip():
+                    raise ValueError(f"phase_id key must be a non-empty string, got {k!r}")
+                cnt = _validate_non_negative_int(v, f"per_phase_input_counts[{k!r}]")
+                if k in self.phase_input_caps and cnt > self.phase_input_caps[k]:
+                    raise CeilingExceededError(
+                        f"PHASE_INPUT_CEILING_EXCEEDED:{k}:{cnt} > {self.phase_input_caps[k]}"
+                    )
+            for k, v in self.per_phase_mps_seconds.items():
+                if not isinstance(k, str) or not k.strip():
+                    raise ValueError(f"phase_id key must be a non-empty string, got {k!r}")
+                sec = _validate_non_negative_float(v, f"per_phase_mps_seconds[{k!r}]")
+                if k in self.phase_mps_caps and sec > self.phase_mps_caps[k]:
+                    raise CeilingExceededError(
+                        f"PHASE_MPS_TIME_CEILING_EXCEEDED:{k}:{sec:.3f}s > {self.phase_mps_caps[k]:.3f}s"
+                    )
 
             if assets_created > self.max_assets:
                 raise CeilingExceededError(
@@ -283,8 +380,16 @@ class LaneBResourceGuard:
                 "max_encoded_inputs": self.max_encoded_inputs,
                 "encoded_inputs_used": self.encoded_inputs_used,
                 "per_experiment_input_counts": dict(sorted(self.per_experiment_input_counts.items())),
+                "per_phase_input_counts": dict(sorted(self.per_phase_input_counts.items())),
+                "phase_input_caps": dict(sorted(self.phase_input_caps.items())),
                 "max_mps_seconds": self.max_mps_seconds,
                 "cumulative_mps_seconds": round(self.cumulative_mps_seconds, 6),
+                "per_phase_mps_seconds": {
+                    k: round(v, 6) for k, v in sorted(self.per_phase_mps_seconds.items())
+                },
+                "phase_mps_caps": {
+                    k: round(v, 6) for k, v in sorted(self.phase_mps_caps.items())
+                },
                 "max_artifact_bytes": self.max_artifact_bytes,
                 "artifact_bytes_used": self.artifact_bytes_used,
                 "optimizer_steps": 0,
@@ -341,12 +446,20 @@ class LaneBResourceGuard:
             self.check_artifact_footprint()
             return self.assets_created
 
-    def reserve_inputs(self, delta: int, *, experiment_id: str) -> dict[str, Any]:
+    def reserve_inputs(
+        self,
+        delta: int,
+        *,
+        experiment_id: str,
+        phase_id: str | None = None,
+    ) -> dict[str, Any]:
         """Reserve `delta` individual encoded inputs and flush ledger BEFORE encode."""
         if isinstance(delta, bool) or not isinstance(delta, int) or delta < 1:
             raise ValueError(f"delta must be a positive integer, got {delta!r}")
         if not isinstance(experiment_id, str) or not experiment_id.strip():
             raise ValueError("experiment_id must be a non-empty string")
+        if phase_id is not None and (not isinstance(phase_id, str) or not phase_id.strip()):
+            raise ValueError("phase_id must be a non-empty string or None")
 
         with self._lock:
             self.artifact_bytes_used = _dir_size_bytes(self.output_dir)
@@ -355,11 +468,21 @@ class LaneBResourceGuard:
                 raise CeilingExceededError(
                     f"INPUT_CEILING_EXCEEDED: {self.encoded_inputs_used} + {delta} > {self.max_encoded_inputs}"
                 )
+            if phase_id is not None and phase_id in self.phase_input_caps:
+                cur_phase_inputs = self.per_phase_input_counts.get(phase_id, 0)
+                if cur_phase_inputs + delta > self.phase_input_caps[phase_id]:
+                    raise CeilingExceededError(
+                        f"PHASE_INPUT_CEILING_EXCEEDED:{phase_id}:{cur_phase_inputs} + {delta} > {self.phase_input_caps[phase_id]}"
+                    )
 
             self.encoded_inputs_used += delta
             self.per_experiment_input_counts[experiment_id] = (
                 self.per_experiment_input_counts.get(experiment_id, 0) + delta
             )
+            if phase_id is not None:
+                self.per_phase_input_counts[phase_id] = (
+                    self.per_phase_input_counts.get(phase_id, 0) + delta
+                )
             return self.flush()
 
     def record_mps_elapsed(
@@ -367,10 +490,17 @@ class LaneBResourceGuard:
         elapsed_seconds: float,
         *,
         experiment_id: str | None = None,
+        phase_id: str | None = None,
     ) -> dict[str, Any]:
         elapsed = _validate_non_negative_float(elapsed_seconds, "elapsed_seconds")
+        if phase_id is not None and (not isinstance(phase_id, str) or not phase_id.strip()):
+            raise ValueError("phase_id must be a non-empty string or None")
         with self._lock:
             self.cumulative_mps_seconds += elapsed
+            if phase_id is not None:
+                self.per_phase_mps_seconds[phase_id] = (
+                    self.per_phase_mps_seconds.get(phase_id, 0.0) + elapsed
+                )
             self.artifact_bytes_used = _dir_size_bytes(self.output_dir)
             payload = self.flush()
             self._assert_within_limits()
@@ -582,6 +712,12 @@ class InferenceResult:
     mps_allocated_bytes: int | None
     mps_driver_bytes: int | None
     vector: np.ndarray
+    input_ids: list[int] | None = None
+    input_ids_sha256: str | None = None
+    image_soft_token_count: int | None = None
+    text_token_count: int | None = None
+    non_special_text_token_count: int | None = None
+    resolved_prompt_text: str | None = None
 
     def to_receipt_dict(self) -> dict[str, Any]:
         return {
@@ -603,7 +739,135 @@ class InferenceResult:
             "process_rss_bytes": self.process_rss_bytes,
             "mps_allocated_bytes": self.mps_allocated_bytes,
             "mps_driver_bytes": self.mps_driver_bytes,
+            "input_ids": self.input_ids,
+            "input_ids_sha256": self.input_ids_sha256,
+            "image_soft_token_count": self.image_soft_token_count,
+            "text_token_count": self.text_token_count,
+            "non_special_text_token_count": self.non_special_text_token_count,
+            "resolved_prompt_text": self.resolved_prompt_text,
         }
+
+
+def _resolve_special_token_ids(model: Any) -> tuple[int, set[int]]:
+    """Resolve image_token_id and all special token IDs from model config & tokenizer."""
+    image_token_id = 258880
+    special_ids: set[int] = set()
+    mod0 = None
+    try:
+        mod0 = model[0]
+    except Exception:
+        mod0 = None
+
+    if mod0 is not None:
+        tokenizer = getattr(mod0, "tokenizer", None)
+        if tokenizer is not None:
+            raw_special = getattr(tokenizer, "all_special_ids", None)
+            if raw_special is not None:
+                for tok in raw_special:
+                    if isinstance(tok, int) and not isinstance(tok, bool):
+                        special_ids.add(int(tok))
+            for attr in ("bos_token_id", "eos_token_id", "pad_token_id"):
+                val = getattr(tokenizer, attr, None)
+                if isinstance(val, int) and not isinstance(val, bool):
+                    special_ids.add(int(val))
+
+        auto_cfg = getattr(getattr(mod0, "auto_model", None), "config", None)
+        if auto_cfg is not None:
+            raw_img_id = getattr(auto_cfg, "image_token_id", None)
+            if isinstance(raw_img_id, int) and not isinstance(raw_img_id, bool):
+                image_token_id = int(raw_img_id)
+            for attr in (
+                "image_token_id",
+                "boi_token_id",
+                "eoi_token_id",
+                "video_token_id",
+                "audio_token_id",
+                "bos_token_id",
+                "eos_token_id",
+                "pad_token_id",
+            ):
+                val = getattr(auto_cfg, attr, None)
+                if isinstance(val, int) and not isinstance(val, bool):
+                    special_ids.add(int(val))
+            text_cfg = getattr(auto_cfg, "text_config", None)
+            if text_cfg is not None:
+                for attr in ("bos_token_id", "eos_token_id", "pad_token_id"):
+                    val = getattr(text_cfg, attr, None)
+                    if isinstance(val, int) and not isinstance(val, bool):
+                        special_ids.add(int(val))
+
+    special_ids.add(image_token_id)
+    return image_token_id, special_ids
+
+
+def _collect_preprocess_receipt(
+    model: Any,
+    inputs: Sequence[Any],
+    prompt_name: str | None,
+    *,
+    task: str | None = None,
+    processing_kwargs: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Run model.preprocess and extract exact token IDs, SHA-256, and soft/text token counts."""
+    if prompt_name is not None:
+        prompts = getattr(model, "prompts", None)
+        if not isinstance(prompts, Mapping) or prompt_name not in prompts:
+            raise ValueError(f"MISSING_PROMPT_NAME:{prompt_name!r}")
+        prompt_str: str | None = str(prompts[prompt_name])
+    else:
+        prompt_str = None
+
+    prep_kwargs: dict[str, Any] = {"prompt": prompt_str}
+    if task is not None:
+        prep_kwargs["task"] = task
+    if processing_kwargs is not None:
+        prep_kwargs["processing_kwargs"] = processing_kwargs
+
+    batch = model.preprocess(list(inputs), **prep_kwargs)
+    if not isinstance(batch, Mapping) or "input_ids" not in batch:
+        raise RuntimeError("PREPROCESS_RECEIPT_MISSING_INPUT_IDS")
+
+    raw_ids = batch["input_ids"]
+    if hasattr(raw_ids, "detach"):
+        raw_ids = raw_ids.detach()
+    if hasattr(raw_ids, "cpu"):
+        raw_ids = raw_ids.cpu()
+    if hasattr(raw_ids, "tolist"):
+        raw_ids = raw_ids.tolist()
+    else:
+        raw_ids = np.asarray(raw_ids).tolist()
+
+    if isinstance(raw_ids, list) and raw_ids and isinstance(raw_ids[0], list):
+        if len(raw_ids) == 1:
+            flat_ids = [int(x) for x in raw_ids[0]]
+        else:
+            flat_ids = [int(x) for row in raw_ids for x in row]
+    else:
+        flat_ids = [int(x) for x in raw_ids]
+
+    input_ids_sha256 = hashlib.sha256(
+        json.dumps(flat_ids, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    actual_input_token_count = len(flat_ids)
+    image_token_id, special_ids = _resolve_special_token_ids(model)
+    image_soft_token_count = sum(1 for tid in flat_ids if tid == image_token_id)
+    text_token_count = actual_input_token_count - image_soft_token_count
+    non_special_text_token_count = sum(1 for tid in flat_ids if tid not in special_ids)
+    input_tensor_shapes = {
+        str(k): [int(d) for d in v.shape]
+        for k, v in batch.items()
+        if hasattr(v, "shape")
+    }
+    return {
+        "resolved_prompt_text": prompt_str,
+        "input_ids": flat_ids,
+        "input_ids_sha256": input_ids_sha256,
+        "actual_input_token_count": actual_input_token_count,
+        "image_soft_token_count": image_soft_token_count,
+        "text_token_count": text_token_count,
+        "non_special_text_token_count": non_special_text_token_count,
+        "input_tensor_shapes": input_tensor_shapes,
+    }
 
 
 def _to_pil_if_available(image_array_or_pil: Any) -> Any:
@@ -639,6 +903,7 @@ class EG2LocalInferenceClient:
         receipts_path: Path | str | None = None,
         model_override: Any = None,
         spike_module_override: Any = None,
+        active_phase_id: str | None = None,
     ) -> None:
         if dtype == "float16":
             raise ValueError("FP16 is forbidden for EmbeddingGemma 2")
@@ -652,6 +917,7 @@ class EG2LocalInferenceClient:
         self.receipts_path = Path(receipts_path) if receipts_path is not None else None
         self.model: Any = model_override
         self._spike_module: Any = spike_module_override
+        self.active_phase_id: str | None = active_phase_id
 
     def _get_spike_module(self) -> Any:
         if self._spike_module is not None:
@@ -664,12 +930,18 @@ class EG2LocalInferenceClient:
         self._spike_module = importlib.import_module("vip_embed_spike.model")
         return self._spike_module
 
-    def load(self, *, dtype: str | None = None) -> Any:
+    def load(
+        self,
+        *,
+        dtype: str | None = None,
+        phase_id: str | None = None,
+    ) -> Any:
         enforce_offline_env()
         if dtype is not None:
             if dtype == "float16":
                 raise ValueError("FP16 is forbidden for EmbeddingGemma 2")
             self.dtype = dtype
+        effective_phase = phase_id if phase_id is not None else self.active_phase_id
         spike_mod = self._get_spike_module()
         if self.model is not None:
             return self.model
@@ -681,7 +953,11 @@ class EG2LocalInferenceClient:
                 param.requires_grad_(False)
         if hasattr(self.model, "eval"):
             self.model.eval()
-        self.guard.record_mps_elapsed(time.monotonic() - t0, experiment_id="model_load")
+        self.guard.record_mps_elapsed(
+            time.monotonic() - t0,
+            experiment_id="model_load",
+            phase_id=effective_phase,
+        )
         return self.model
 
     def release_model(self) -> None:
@@ -690,10 +966,10 @@ class EG2LocalInferenceClient:
             self.model = None
         _release_mps_memory()
 
-    def _ensure_loaded(self) -> tuple[Any, Any]:
+    def _ensure_loaded(self, *, phase_id: str | None = None) -> tuple[Any, Any]:
         spike_mod = self._get_spike_module()
         if self.model is None:
-            self.load()
+            self.load(phase_id=phase_id)
         return self.model, spike_mod
 
     def _no_grad_ctx(self):
@@ -719,23 +995,43 @@ class EG2LocalInferenceClient:
         asset_ids: Sequence[str],
         experiment_id: str,
         space_id: str,
-        prompt_name: str = "Retrieval-query",
+        prompt_name: str | None = "Retrieval-query",
+        capture_processor_receipt: bool = False,
+        phase_id: str | None = None,
     ) -> list[InferenceResult]:
         if len(texts) != len(asset_ids):
             raise ValueError("texts and asset_ids must have equal length")
         if not texts:
             return []
 
-        model, spike_mod = self._ensure_loaded()
-        self.guard.reserve_inputs(len(texts), experiment_id=experiment_id)
+        effective_phase = phase_id if phase_id is not None else self.active_phase_id
+        model, spike_mod = self._ensure_loaded(phase_id=effective_phase)
+        self.guard.reserve_inputs(
+            len(texts), experiment_id=experiment_id, phase_id=effective_phase
+        )
 
         results: list[InferenceResult] = []
         t_start = time.monotonic()
         with self._no_grad_ctx():
             for text, asset_id in zip(texts, asset_ids):
                 t0 = time.monotonic()
+                receipt_info: dict[str, Any] = {}
+                if capture_processor_receipt:
+                    receipt_task = "query" if prompt_name is not None else None
+                    receipt_info = _collect_preprocess_receipt(
+                        model, [text], prompt_name, task=receipt_task
+                    )
                 if prompt_name == "Retrieval-query":
                     vec, pre_norm = spike_mod.embed_query(model, text)
+                elif prompt_name is None:
+                    raw = model.encode(
+                        [text],
+                        prompt_name=None,
+                        convert_to_numpy=True,
+                        normalize_embeddings=False,
+                        show_progress_bar=False,
+                    )[0]
+                    vec, pre_norm = spike_mod.normalize_embedding(raw)
                 else:
                     raw = model.encode_query(
                         text,
@@ -758,8 +1054,8 @@ class EG2LocalInferenceClient:
                         ordered_frames_sha256=None,
                         processor_options={"prompt_name": prompt_name, "dtype": self.dtype},
                         processor_retained_frame_count=None,
-                        actual_input_token_count=None,
-                        input_tensor_shapes=None,
+                        actual_input_token_count=receipt_info.get("actual_input_token_count"),
+                        input_tensor_shapes=receipt_info.get("input_tensor_shapes"),
                         embedding_dim=int(vec.shape[0]),
                         pre_norm_l2=float(pre_norm),
                         space_id=space_id,
@@ -768,9 +1064,19 @@ class EG2LocalInferenceClient:
                         mps_allocated_bytes=mps_alloc,
                         mps_driver_bytes=mps_drv,
                         vector=np.asarray(vec, dtype=np.float32),
+                        input_ids=receipt_info.get("input_ids"),
+                        input_ids_sha256=receipt_info.get("input_ids_sha256"),
+                        image_soft_token_count=receipt_info.get("image_soft_token_count"),
+                        text_token_count=receipt_info.get("text_token_count"),
+                        non_special_text_token_count=receipt_info.get("non_special_text_token_count"),
+                        resolved_prompt_text=receipt_info.get("resolved_prompt_text"),
                     )
                 )
-        self.guard.record_mps_elapsed(time.monotonic() - t_start, experiment_id=experiment_id)
+        self.guard.record_mps_elapsed(
+            time.monotonic() - t_start,
+            experiment_id=experiment_id,
+            phase_id=effective_phase,
+        )
         self._append_receipts(results)
         return results
 
@@ -782,14 +1088,20 @@ class EG2LocalInferenceClient:
         source_sha256s: Sequence[str],
         experiment_id: str,
         space_id: str,
+        prompt_name: str | None = None,
+        capture_processor_receipt: bool = False,
+        phase_id: str | None = None,
     ) -> list[InferenceResult]:
         if not (len(images) == len(asset_ids) == len(source_sha256s)):
             raise ValueError("images, asset_ids, and source_sha256s must have equal length")
         if not images:
             return []
 
-        model, spike_mod = self._ensure_loaded()
-        self.guard.reserve_inputs(len(images), experiment_id=experiment_id)
+        effective_phase = phase_id if phase_id is not None else self.active_phase_id
+        model, spike_mod = self._ensure_loaded(phase_id=effective_phase)
+        self.guard.reserve_inputs(
+            len(images), experiment_id=experiment_id, phase_id=effective_phase
+        )
 
         results: list[InferenceResult] = []
         t_start = time.monotonic()
@@ -797,12 +1109,20 @@ class EG2LocalInferenceClient:
             for img, asset_id, src_sha in zip(images, asset_ids, source_sha256s):
                 t0 = time.monotonic()
                 prepared = _to_pil_if_available(img)
-                raw = model.encode(
-                    [{"image": prepared}],
-                    convert_to_numpy=True,
-                    normalize_embeddings=False,
-                    show_progress_bar=False,
-                )[0]
+                payload = {"image": prepared}
+                receipt_info: dict[str, Any] = {}
+                if capture_processor_receipt:
+                    receipt_info = _collect_preprocess_receipt(
+                        model, [payload], prompt_name
+                    )
+                encode_kwargs: dict[str, Any] = {
+                    "convert_to_numpy": True,
+                    "normalize_embeddings": False,
+                    "show_progress_bar": False,
+                }
+                if prompt_name is not None:
+                    encode_kwargs["prompt_name"] = prompt_name
+                raw = model.encode([payload], **encode_kwargs)[0]
                 vec, pre_norm = spike_mod.normalize_embedding(raw)
                 dt = time.monotonic() - t0
                 mps_alloc, mps_drv = _mps_memory_stats()
@@ -815,10 +1135,14 @@ class EG2LocalInferenceClient:
                         temporal_coordinate=None,
                         frame_order_mode=None,
                         ordered_frames_sha256=None,
-                        processor_options={"modality": "image", "dtype": self.dtype},
+                        processor_options={
+                            "modality": "image",
+                            "prompt_name": prompt_name,
+                            "dtype": self.dtype,
+                        },
                         processor_retained_frame_count=None,
-                        actual_input_token_count=None,
-                        input_tensor_shapes=None,
+                        actual_input_token_count=receipt_info.get("actual_input_token_count"),
+                        input_tensor_shapes=receipt_info.get("input_tensor_shapes"),
                         embedding_dim=int(vec.shape[0]),
                         pre_norm_l2=float(pre_norm),
                         space_id=space_id,
@@ -827,9 +1151,19 @@ class EG2LocalInferenceClient:
                         mps_allocated_bytes=mps_alloc,
                         mps_driver_bytes=mps_drv,
                         vector=np.asarray(vec, dtype=np.float32),
+                        input_ids=receipt_info.get("input_ids"),
+                        input_ids_sha256=receipt_info.get("input_ids_sha256"),
+                        image_soft_token_count=receipt_info.get("image_soft_token_count"),
+                        text_token_count=receipt_info.get("text_token_count"),
+                        non_special_text_token_count=receipt_info.get("non_special_text_token_count"),
+                        resolved_prompt_text=receipt_info.get("resolved_prompt_text"),
                     )
                 )
-        self.guard.record_mps_elapsed(time.monotonic() - t_start, experiment_id=experiment_id)
+        self.guard.record_mps_elapsed(
+            time.monotonic() - t_start,
+            experiment_id=experiment_id,
+            phase_id=effective_phase,
+        )
         self._append_receipts(results)
         return results
 
@@ -846,13 +1180,18 @@ class EG2LocalInferenceClient:
         space_id: str,
         token_budget: int = 140,
         add_timestamps: bool = False,
+        capture_processor_receipt: bool = False,
+        phase_id: str | None = None,
     ) -> InferenceResult:
         frame_list = [np.ascontiguousarray(f, dtype=np.uint8) for f in frames]
         if not frame_list:
             raise ValueError("frames must be non-empty")
 
-        model, spike_mod = self._ensure_loaded()
-        self.guard.reserve_inputs(1, experiment_id=experiment_id)
+        effective_phase = phase_id if phase_id is not None else self.active_phase_id
+        model, spike_mod = self._ensure_loaded(phase_id=effective_phase)
+        self.guard.reserve_inputs(
+            1, experiment_id=experiment_id, phase_id=effective_phase
+        )
 
         options = {
             "do_sample_frames": False,
@@ -861,7 +1200,15 @@ class EG2LocalInferenceClient:
             "add_timestamps": bool(add_timestamps),
         }
         t0 = time.monotonic()
+        receipt_info: dict[str, Any] = {}
         with self._no_grad_ctx():
+            if capture_processor_receipt:
+                receipt_info = _collect_preprocess_receipt(
+                    model,
+                    [{"video": frame_list}],
+                    None,
+                    processing_kwargs={"video": options},
+                )
             if not add_timestamps:
                 vec, pre_norm, proc_receipt = spike_mod.embed_video(
                     model, frame_list, int(token_budget)
@@ -899,7 +1246,9 @@ class EG2LocalInferenceClient:
                 vec, pre_norm = spike_mod.normalize_embedding(raw)
 
         dt = time.monotonic() - t0
-        self.guard.record_mps_elapsed(dt, experiment_id=experiment_id)
+        self.guard.record_mps_elapsed(
+            dt, experiment_id=experiment_id, phase_id=effective_phase
+        )
         mps_alloc, mps_drv = _mps_memory_stats()
         res = InferenceResult(
             experiment_id=experiment_id,
@@ -911,8 +1260,10 @@ class EG2LocalInferenceClient:
             ordered_frames_sha256=ordered_frames_sha256,
             processor_options={**options, "dtype": self.dtype},
             processor_retained_frame_count=proc_receipt.get("processor_retained_frame_count"),
-            actual_input_token_count=proc_receipt.get("actual_input_token_count"),
-            input_tensor_shapes=proc_receipt.get("input_tensor_shapes"),
+            actual_input_token_count=proc_receipt.get("actual_input_token_count")
+            or receipt_info.get("actual_input_token_count"),
+            input_tensor_shapes=proc_receipt.get("input_tensor_shapes")
+            or receipt_info.get("input_tensor_shapes"),
             embedding_dim=int(vec.shape[0]),
             pre_norm_l2=float(pre_norm),
             space_id=space_id,
@@ -921,6 +1272,12 @@ class EG2LocalInferenceClient:
             mps_allocated_bytes=mps_alloc,
             mps_driver_bytes=mps_drv,
             vector=np.asarray(vec, dtype=np.float32),
+            input_ids=receipt_info.get("input_ids"),
+            input_ids_sha256=receipt_info.get("input_ids_sha256"),
+            image_soft_token_count=receipt_info.get("image_soft_token_count"),
+            text_token_count=receipt_info.get("text_token_count"),
+            non_special_text_token_count=receipt_info.get("non_special_text_token_count"),
+            resolved_prompt_text=receipt_info.get("resolved_prompt_text"),
         )
         self._append_receipts([res])
         return res
@@ -934,14 +1291,19 @@ class EG2LocalInferenceClient:
         experiment_id: str,
         space_id: str,
         prompt_name: str | None = None,
+        capture_processor_receipt: bool = False,
+        phase_id: str | None = None,
     ) -> list[InferenceResult]:
         if not (len(items) == len(asset_ids) == len(source_sha256s)):
             raise ValueError("items, asset_ids, and source_sha256s must have equal length")
         if not items:
             return []
 
-        model, spike_mod = self._ensure_loaded()
-        self.guard.reserve_inputs(len(items), experiment_id=experiment_id)
+        effective_phase = phase_id if phase_id is not None else self.active_phase_id
+        model, spike_mod = self._ensure_loaded(phase_id=effective_phase)
+        self.guard.reserve_inputs(
+            len(items), experiment_id=experiment_id, phase_id=effective_phase
+        )
 
         results: list[InferenceResult] = []
         t_start = time.monotonic()
@@ -953,6 +1315,11 @@ class EG2LocalInferenceClient:
                     "text": str(item["text"]),
                     "image": _to_pil_if_available(item["image"]),
                 }
+                receipt_info: dict[str, Any] = {}
+                if capture_processor_receipt:
+                    receipt_info = _collect_preprocess_receipt(
+                        model, [payload], prompt_name
+                    )
                 encode_kwargs: dict[str, Any] = {
                     "convert_to_numpy": True,
                     "normalize_embeddings": False,
@@ -982,8 +1349,8 @@ class EG2LocalInferenceClient:
                             "dtype": self.dtype,
                         },
                         processor_retained_frame_count=None,
-                        actual_input_token_count=None,
-                        input_tensor_shapes=None,
+                        actual_input_token_count=receipt_info.get("actual_input_token_count"),
+                        input_tensor_shapes=receipt_info.get("input_tensor_shapes"),
                         embedding_dim=int(vec.shape[0]),
                         pre_norm_l2=float(pre_norm),
                         space_id=space_id,
@@ -992,9 +1359,19 @@ class EG2LocalInferenceClient:
                         mps_allocated_bytes=mps_alloc,
                         mps_driver_bytes=mps_drv,
                         vector=np.asarray(vec, dtype=np.float32),
+                        input_ids=receipt_info.get("input_ids"),
+                        input_ids_sha256=receipt_info.get("input_ids_sha256"),
+                        image_soft_token_count=receipt_info.get("image_soft_token_count"),
+                        text_token_count=receipt_info.get("text_token_count"),
+                        non_special_text_token_count=receipt_info.get("non_special_text_token_count"),
+                        resolved_prompt_text=receipt_info.get("resolved_prompt_text"),
                     )
                 )
-        self.guard.record_mps_elapsed(time.monotonic() - t_start, experiment_id=experiment_id)
+        self.guard.record_mps_elapsed(
+            time.monotonic() - t_start,
+            experiment_id=experiment_id,
+            phase_id=effective_phase,
+        )
         self._append_receipts(results)
         return results
 
