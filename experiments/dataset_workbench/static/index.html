@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VIP Dataset Workbench (FT1-SILVER)</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>VIP Dataset Workbench</h1>
+      <span class="badge badge-silver">FT1-SILVER (human_gold_accepted=false)</span>
+    </div>
+    <nav class="tabs" aria-label="Workbench screens">
+      <button type="button" class="tab-btn active" data-screen="gallery">1. Gallery &amp; Rights</button>
+      <button type="button" class="tab-btn" data-screen="sheets">2. Sheets &amp; Prompts</button>
+      <button type="button" class="tab-btn" data-screen="reviews">3. AI JSON Import</button>
+      <button type="button" class="tab-btn" data-screen="export">4. EG2 Export</button>
+    </nav>
+    <div id="status-banner" class="status-banner" role="status" aria-live="polite">Ready</div>
+  </header>
+
+  <main class="container">
+    <section id="screen-gallery" class="screen active" aria-label="Gallery and Rights">
+      <div class="panel-row">
+        <div class="card">
+          <h2>Import Local Folder</h2>
+          <label for="import-folder">Folder Path</label>
+          <input id="import-folder" type="text" placeholder="/path/to/images">
+          <button id="btn-import" type="button">Import Images</button>
+        </div>
+        <div class="card">
+          <h2>Set Rights (All Assets)</h2>
+          <div class="checkbox-row">
+            <label><input id="rights-eval" type="checkbox" checked> eval_eligible</label>
+            <label><input id="rights-ai" type="checkbox" checked> third_party_ai</label>
+            <label><input id="rights-minors" type="checkbox" checked> minors_excluded</label>
+          </div>
+          <label for="rights-license">license_or_grant_ref</label>
+          <input id="rights-license" type="text" value="owner_manual_eval_only">
+          <button id="btn-rights-all" type="button">Apply Rights to All</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <h2>Vault Gallery</h2>
+          <input id="gallery-search" type="search" placeholder="Filter by filename or asset_id">
+          <button id="btn-refresh-gallery" type="button">Refresh</button>
+        </div>
+        <div id="gallery-grid" class="gallery-grid"></div>
+      </div>
+    </section>
+
+    <section id="screen-sheets" class="screen" aria-label="Contact Sheets and Prompts">
+      <div class="panel-row">
+        <div class="card">
+          <h2>Build Blind Contact Sheet</h2>
+          <label for="sheet-grid-size">Grid Size</label>
+          <select id="sheet-grid-size">
+            <option value="4">4 (2x2)</option>
+            <option value="6" selected>6 (3x2)</option>
+            <option value="9">9 (3x3)</option>
+            <option value="12">12 (4x3)</option>
+          </select>
+          <label for="sheet-seed">Presentation Seed</label>
+          <input id="sheet-seed" type="text" value="seed_1">
+          <label for="prompt-target">Prompt Target</label>
+          <select id="prompt-target">
+            <option value="openai_chatgpt">openai_chatgpt</option>
+            <option value="google_gemini">google_gemini</option>
+            <option value="generic_vlm">generic_vlm</option>
+          </select>
+          <button id="btn-build-sheet" type="button">Generate Sheet + Blind Prompt</button>
+        </div>
+        <div class="card">
+          <h2>Blind Prompt Preview</h2>
+          <pre id="prompt-output" class="code-box"></pre>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Generated Contact Sheets</h2>
+        <div id="sheets-list" class="sheets-list"></div>
+      </div>
+    </section>
+
+    <section id="screen-reviews" class="screen" aria-label="AI JSON Import">
+      <div class="panel-row">
+        <div class="card">
+          <h2>Paste AI JSON Response</h2>
+          <label for="review-sheet-id">Sheet ID</label>
+          <input id="review-sheet-id" type="text" placeholder="sht_...">
+          <label for="review-family">Provider Family</label>
+          <select id="review-family">
+            <option value="openai_chatgpt">openai_chatgpt</option>
+            <option value="google_gemini">google_gemini</option>
+            <option value="anthropic_claude">anthropic_claude</option>
+            <option value="local_vlm">local_vlm</option>
+          </select>
+          <label for="review-model">Observed Model ID</label>
+          <input id="review-model" type="text" value="NOT_OBSERVED">
+          <label for="review-raw-text">Raw Response JSON (markdown fences auto-stripped)</label>
+          <textarea id="review-raw-text" rows="10" placeholder="{ ... }"></textarea>
+          <div class="checkbox-row">
+            <label><input id="review-allow-partial" type="checkbox"> Allow Partial Recovery</label>
+          </div>
+          <button id="btn-ingest-review" type="button">Validate &amp; Import Response</button>
+          <pre id="review-result" class="code-box"></pre>
+        </div>
+        <div class="card">
+          <h2>Persistent AI Review Sessions</h2>
+          <div id="reviews-list" class="ledger-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-export" class="screen" aria-label="EG2 Export Preview">
+      <div class="panel-row">
+        <div class="card">
+          <h2>Export FT1-SILVER DatasetBundle</h2>
+          <label for="export-bundle-id">Bundle ID</label>
+          <input id="export-bundle-id" type="text" value="ft1-silver-preview-v1">
+          <label for="export-split-mode">Split Mode</label>
+          <select id="export-split-mode">
+            <option value="eval_only" selected>eval_only (test only)</option>
+            <option value="three_split">three_split (train/val/test)</option>
+          </select>
+          <div class="checkbox-row">
+            <label><input id="export-synthetic" type="checkbox"> synthetic_only</label>
+          </div>
+          <button id="btn-export-bundle" type="button">Export &amp; Validate Bundle</button>
+          <pre id="export-result" class="code-box"></pre>
+        </div>
+        <div class="card">
+          <h2>Dataset Manifests</h2>
+          <div id="manifests-list" class="ledger-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
