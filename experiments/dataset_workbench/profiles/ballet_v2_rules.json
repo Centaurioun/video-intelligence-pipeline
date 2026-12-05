@@ -1,0 +1,227 @@
+{
+  "profile_id": "ballet_v2",
+  "rules_version": "2.0.0",
+  "anatomical_cue_schema": {
+    "weight_bearing_state": [
+      "single_leg_supported",
+      "two_leg_supported",
+      "pointe_or_demi_pointe_supported",
+      "airborne_or_none",
+      "not_visible_occluded"
+    ],
+    "working_leg_knee_state": [
+      "visibly_straight",
+      "visibly_bent",
+      "not_applicable",
+      "not_visible_occluded"
+    ],
+    "turnout_observable": [
+      "turned_out_visible",
+      "parallel_or_neutral",
+      "not_visible_occluded"
+    ],
+    "floor_contact_state": [
+      "working_foot_touching_floor",
+      "working_foot_off_floor",
+      "both_feet_grounded",
+      "not_visible_occluded"
+    ],
+    "heel_elevation_state": [
+      "en_pointe",
+      "demi_pointe_raised",
+      "flat_grounded",
+      "not_visible_occluded"
+    ],
+    "torso_alignment": [
+      "upright_vertical",
+      "arabesque_forward_tilt",
+      "angled_or_curved",
+      "not_visible_occluded"
+    ],
+    "visibility_flags": [
+      "clear_full_body",
+      "feet_occluded",
+      "lower_legs_cropped",
+      "rear_knee_occluded",
+      "dark_stage_low_contrast",
+      "motion_blur",
+      "low_resolution"
+    ],
+    "camera_angle": [
+      "frontal_0",
+      "oblique_45",
+      "profile_90",
+      "rear_180",
+      "elevated_or_overhead",
+      "indeterminate"
+    ]
+  },
+  "rule_definitions": [
+    {
+      "rule_id": "arabesque_straight_rear_knee_conflict",
+      "concept_id": "arabesque",
+      "outcome": "RULE_CONFLICT",
+      "when": {
+        "field": "working_leg_knee_state",
+        "equals": "visibly_bent"
+      },
+      "rationale": "Arabesque requires a straight raised rear working leg; visibly bent rear knee contradicts arabesque (check attitude_derriere)."
+    },
+    {
+      "rule_id": "arabesque_rear_knee_occluded",
+      "concept_id": "arabesque",
+      "outcome": "INDETERMINATE",
+      "when_any": [
+        {
+          "field": "working_leg_knee_state",
+          "equals": "not_visible_occluded"
+        },
+        {
+          "field": "visibility_flags",
+          "contains": "rear_knee_occluded"
+        }
+      ],
+      "rationale": "Rear working knee line is occluded; arabesque vs attitude_derriere cannot be confirmed."
+    },
+    {
+      "rule_id": "attitude_derriere_bent_knee_conflict",
+      "concept_id": "attitude_derriere",
+      "outcome": "RULE_CONFLICT",
+      "when": {
+        "field": "working_leg_knee_state",
+        "equals": "visibly_straight"
+      },
+      "rationale": "Attitude derriere requires a bent raised rear working leg; straight rear knee contradicts attitude_derriere."
+    },
+    {
+      "rule_id": "attitude_derriere_rear_knee_occluded",
+      "concept_id": "attitude_derriere",
+      "outcome": "INDETERMINATE",
+      "when_any": [
+        {
+          "field": "working_leg_knee_state",
+          "equals": "not_visible_occluded"
+        },
+        {
+          "field": "visibility_flags",
+          "contains": "rear_knee_occluded"
+        }
+      ],
+      "rationale": "Rear knee flexion is occluded."
+    },
+    {
+      "rule_id": "retire_bent_single_leg_conflict",
+      "concept_id": "retire",
+      "outcome": "RULE_CONFLICT",
+      "when_any": [
+        {
+          "field": "working_leg_knee_state",
+          "equals": "visibly_straight"
+        },
+        {
+          "field": "weight_bearing_state",
+          "equals": "two_leg_supported"
+        }
+      ],
+      "rationale": "Retire requires single-leg balance with bent working leg and pointed foot near supporting knee."
+    },
+    {
+      "rule_id": "plie_bilateral_flexion_conflict",
+      "concept_id": "plie",
+      "outcome": "RULE_CONFLICT",
+      "when_any": [
+        {
+          "field": "working_leg_knee_state",
+          "equals": "visibly_straight"
+        },
+        {
+          "field": "floor_contact_state",
+          "equals": "working_foot_off_floor"
+        }
+      ],
+      "rationale": "Plie requires grounded feet with visible knee flexion."
+    },
+    {
+      "rule_id": "plie_feet_occluded",
+      "concept_id": "plie",
+      "outcome": "INDETERMINATE",
+      "when_any": [
+        {
+          "field": "visibility_flags",
+          "contains": "feet_occluded"
+        },
+        {
+          "field": "visibility_flags",
+          "contains": "lower_legs_cropped"
+        }
+      ],
+      "rationale": "Turned-out grounded stance cannot be verified when feet or lower legs are occluded."
+    },
+    {
+      "rule_id": "tendu_floor_contact_conflict",
+      "concept_id": "tendu",
+      "outcome": "RULE_CONFLICT",
+      "when_any": [
+        {
+          "field": "floor_contact_state",
+          "equals": "working_foot_off_floor"
+        },
+        {
+          "field": "working_leg_knee_state",
+          "equals": "visibly_bent"
+        }
+      ],
+      "rationale": "Tendu requires a straight working leg with pointed foot touching the floor; airborne foot suggests degage/dynamic pose."
+    },
+    {
+      "rule_id": "tendu_feet_occluded",
+      "concept_id": "tendu",
+      "outcome": "INDETERMINATE",
+      "when_any": [
+        {
+          "field": "floor_contact_state",
+          "equals": "not_visible_occluded"
+        },
+        {
+          "field": "visibility_flags",
+          "contains": "feet_occluded"
+        },
+        {
+          "field": "visibility_flags",
+          "contains": "lower_legs_cropped"
+        }
+      ],
+      "rationale": "Floor contact of the pointed working foot is not visible."
+    },
+    {
+      "rule_id": "pointe_demi_pointe_heel_conflict",
+      "concept_id": "pointe_demi_pointe",
+      "outcome": "RULE_CONFLICT",
+      "when": {
+        "field": "heel_elevation_state",
+        "equals": "flat_grounded"
+      },
+      "rationale": "Pointe/demi-pointe requires weight-bearing heel elevation; flat grounded feet do not qualify."
+    },
+    {
+      "rule_id": "pointe_demi_pointe_feet_occluded",
+      "concept_id": "pointe_demi_pointe",
+      "outcome": "INDETERMINATE",
+      "when_any": [
+        {
+          "field": "heel_elevation_state",
+          "equals": "not_visible_occluded"
+        },
+        {
+          "field": "visibility_flags",
+          "contains": "feet_occluded"
+        },
+        {
+          "field": "visibility_flags",
+          "contains": "lower_legs_cropped"
+        }
+      ],
+      "rationale": "Feet/ankles are occluded; heel elevation cannot be confirmed."
+    }
+  ]
+}
