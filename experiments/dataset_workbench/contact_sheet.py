@@ -32,6 +32,7 @@ GRID_DIMENSIONS: dict[int, tuple[int, int]] = {
 }
 MATTE_GRAY_RGB: tuple[int, int, int] = (128, 128, 128)  # #808080
 LOW_SOURCE_RESOLUTION_SHORT_SIDE_PX = 256
+TEXT_OVERLAY_LEAKAGE_RISK = "TEXT_OVERLAY_LEAKAGE_RISK"
 _BADGE_STRIP_HEIGHT_PX = 40
 
 # Minimal 5x7 uppercase bitmap font fallback if Pillow is unavailable
@@ -75,6 +76,7 @@ class ContactSheetRecord:
     sheet_sha256: str
     tiles: tuple[ContactSheetTile, ...]
     created_at: str
+    warnings: tuple[str, ...] = ()
 
 
 def _utc_now_iso() -> str:
@@ -258,7 +260,7 @@ def build_contact_sheet(
         if low_res:
             flags.append("LOW_SOURCE_RESOLUTION")
         if text_overlay:
-            flags.append("TEXT_OVERLAY_LEAKAGE_RISK")
+            flags.append(TEXT_OVERLAY_LEAKAGE_RISK)
 
         tile_rgb = _resize_down_only(rgb, max_w=avail_w, max_h=avail_h)
         dst_h, dst_w = int(tile_rgb.shape[0]), int(tile_rgb.shape[1])
@@ -352,6 +354,12 @@ def build_contact_sheet(
                 ),
             )
 
+    sheet_warnings: list[str] = []
+    if any(t.low_source_resolution for t in tiles):
+        sheet_warnings.append("LOW_SOURCE_RESOLUTION")
+    if any(TEXT_OVERLAY_LEAKAGE_RISK in t.flags for t in tiles):
+        sheet_warnings.append(TEXT_OVERLAY_LEAKAGE_RISK)
+
     return ContactSheetRecord(
         sheet_id=sheet_id,
         profile_id=profile.profile_id,
@@ -363,7 +371,65 @@ def build_contact_sheet(
         sheet_sha256=sheet_sha256,
         tiles=tuple(tiles),
         created_at=created_at,
+        warnings=tuple(sheet_warnings),
     )
+
+
+def build_session_permuted_sheets(
+    db: sqlite3.Connection,
+    workspace_dir: Path,
+    profile: DomainProfile,
+    *,
+    batch_asset_ids: Sequence[str],
+    grid_size: Literal[4, 6, 9, 12] = 6,
+    session_ids: Sequence[str],
+    cell_size: int = 640,
+    presentation_seed: str | None = None,
+) -> list[ContactSheetRecord]:
+    """Build deterministic per-session permuted sheets (seed_{batch,session}) for anti-position-bias."""
+    if isinstance(batch_asset_ids, (str, bytes)):
+        raise ValueError("batch_asset_ids must be a sequence of asset_id strings")
+    batch_list = [str(aid) for aid in batch_asset_ids]
+    if not batch_list:
+        raise ValueError("EMPTY_ASSET_IDS")
+    if isinstance(session_ids, (str, bytes)):
+        raise ValueError("session_ids must be a sequence of session_id strings")
+
+    clean_sessions: list[str] = []
+    seen_sessions: set[str] = set()
+    for raw_sid in session_ids:
+        if not isinstance(raw_sid, str) or not raw_sid.strip():
+            raise ValueError("INVALID_SESSION_ID: session_id must be a non-empty string")
+        sid = raw_sid.strip()
+        if sid in seen_sessions:
+            raise ValueError(f"DUPLICATE_SESSION_ID:{sid}")
+        seen_sessions.add(sid)
+        clean_sessions.append(sid)
+
+    if not clean_sessions:
+        raise ValueError("EMPTY_SESSION_IDS")
+    if presentation_seed is not None and (not isinstance(presentation_seed, str) or not presentation_seed):
+        raise ValueError("presentation_seed must be a non-empty string or None")
+
+    batch_seed = presentation_seed or sha256_digest(
+        {
+            "batch_asset_ids": sorted(batch_list),
+            "grid_size": int(grid_size),
+        }
+    )
+    return [
+        build_contact_sheet(
+            db,
+            workspace_dir,
+            profile,
+            asset_ids=batch_list,
+            grid_size=grid_size,
+            presentation_seed=batch_seed,
+            cell_size=cell_size,
+            session_variant_id=sid,
+        )
+        for sid in clean_sessions
+    ]
 
 
 __all__ = [
@@ -372,5 +438,7 @@ __all__ = [
     "GRID_DIMENSIONS",
     "LOW_SOURCE_RESOLUTION_SHORT_SIDE_PX",
     "MATTE_GRAY_RGB",
+    "TEXT_OVERLAY_LEAKAGE_RISK",
     "build_contact_sheet",
+    "build_session_permuted_sheets",
 ]

@@ -143,7 +143,7 @@ def _persist_raw_append_only(
 
 
 def _strip_markdown_fences(text: str) -> str:
-    stripped = text.strip()
+    stripped = text.lstrip("\ufeff").strip()
     if stripped.startswith("```"):
         lines = stripped.splitlines()
         if len(lines) >= 2 and lines[0].lstrip().startswith("```") and lines[-1].strip() == "```":
@@ -511,6 +511,8 @@ def import_review_response(
             errors.append(str(exc))
             if isinstance(raw_slot, str) and raw_slot.strip():
                 s_clean = raw_slot.strip()
+                if exc.code == "DUPLICATE_SLOT_ID":
+                    valid_tiles_by_slot.pop(s_clean, None)
                 if s_clean not in rejected_slots_list:
                     rejected_slots_list.append(s_clean)
                 if s_clean in slot_to_asset and s_clean not in seen_slots:
