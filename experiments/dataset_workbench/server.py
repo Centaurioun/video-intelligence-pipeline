@@ -189,6 +189,51 @@ def _parse_strict_int(val: Any, field_name: str) -> int:
     return int(val)
 
 
+def _parse_strict_float(val: Any, field_name: str) -> float:
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        raise ValueError(f"INVALID_FLOAT_FIELD:{field_name}")
+    return float(val)
+
+
+def _parse_required_str(body: dict[str, Any], key: str, *, allow_empty: bool = False) -> str:
+    if key not in body:
+        raise ValueError(f"INVALID_STRING_FIELD:{key}")
+    val = body[key]
+    if not isinstance(val, str):
+        raise ValueError(f"INVALID_STRING_FIELD:{key}")
+    if not allow_empty and not val.strip():
+        raise ValueError(f"INVALID_STRING_FIELD:{key}")
+    return val
+
+
+def _parse_optional_str(
+    body: dict[str, Any],
+    key: str,
+    default: str | None = None,
+    *,
+    allow_none: bool = False,
+) -> str | None:
+    if key not in body:
+        return default
+    val = body[key]
+    if val is None:
+        if allow_none:
+            return None
+        raise ValueError(f"INVALID_STRING_FIELD:{key}")
+    if not isinstance(val, str):
+        raise ValueError(f"INVALID_STRING_FIELD:{key}")
+    return val
+
+
+def _parse_optional_str_list(body: dict[str, Any], key: str) -> list[str] | None:
+    if key not in body or body[key] is None:
+        return None
+    raw = body[key]
+    if not isinstance(raw, list) or not all(isinstance(x, str) and x.strip() for x in raw):
+        raise ValueError(f"INVALID_STRING_LIST_FIELD:{key}")
+    return list(raw)
+
+
 def _collect_dedup_clusters(db: sqlite3.Connection) -> dict[str, Any]:
     rows = db.execute(
         """
@@ -456,6 +501,7 @@ class WorkbenchHTTPServer(ThreadingHTTPServer):
 
     daemon_threads = True
     allow_reuse_address = True
+    request_queue_size = 64
 
     def __init__(self, workspace_dir: Path, *, host: str = "127.0.0.1", port: int = 0) -> None:
         if host != "127.0.0.1":
@@ -1454,7 +1500,8 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                         if not isinstance(folder_raw, str) or not folder_raw.strip():
                             raise ValueError("FOLDER_PATH_REQUIRED")
                         folder = Path(folder_raw.strip())
-                        source_domain = str(body.get("source_domain", "manual_local"))
+                        source_domain = _parse_optional_str(body, "source_domain", "manual_local")
+                        assert source_domain is not None
                         report = ingest_folder(db, ws, folder, default_source_domain=source_domain)
                         rebuild_fts_index(db, profile)
                         self._send_json(200, asdict(report))
@@ -1505,11 +1552,11 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                                 ).fetchall()
                             ]
                         else:
-                            raw_ids = body.get("asset_ids")
-                            if isinstance(raw_ids, list):
-                                asset_ids = [str(x) for x in raw_ids]
-                            elif body.get("asset_id"):
-                                asset_ids = [str(body["asset_id"])]
+                            raw_ids = _parse_optional_str_list(body, "asset_ids")
+                            if raw_ids is not None:
+                                asset_ids = raw_ids
+                            elif body.get("asset_id") is not None:
+                                asset_ids = [_parse_required_str(body, "asset_id")]
                             else:
                                 raise ValueError("ASSET_IDS_REQUIRED")
                         cat_ok = _parse_strict_bool(body, "catalogue_eligible", True)
@@ -1519,6 +1566,11 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                         minors_ok = _parse_strict_bool(body, "minors_excluded", False)
                         derived_ok = _parse_strict_bool(body, "derived_artifact_cleared", False)
                         pii_ok = _parse_strict_bool(body, "pii_redacted", True)
+                        license_ref = _parse_optional_str(body, "license_or_grant_ref", "")
+                        assert license_ref is not None
+                        retention_ref = _parse_optional_str(
+                            body, "retention_deletion_ref", None, allow_none=True
+                        )
                         updated = []
                         for aid in asset_ids:
                             rec = update_asset_rights(
@@ -1529,9 +1581,9 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                                 third_party_ai_processing_eligible=ai_ok,
                                 training_eligible=train_ok,
                                 minors_excluded=minors_ok,
-                                license_or_grant_ref=str(body.get("license_or_grant_ref", "")),
+                                license_or_grant_ref=license_ref,
                                 derived_artifact_cleared=derived_ok,
-                                retention_deletion_ref=body.get("retention_deletion_ref"),
+                                retention_deletion_ref=retention_ref,
                                 pii_redacted=pii_ok,
                             )
                             updated.append(asdict(rec))
@@ -1547,19 +1599,18 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
 
                     if path == "/api/sheets":
                         profile = _ensure_profile(db)
-                        asset_ids_raw = body.get("asset_ids")
-                        if asset_ids_raw is not None and not isinstance(asset_ids_raw, list):
-                            raise ValueError("INVALID_ASSET_IDS_LIST")
-                        asset_ids = [str(x) for x in asset_ids_raw] if asset_ids_raw else None
+                        asset_ids = _parse_optional_str_list(body, "asset_ids") or None
                         grid_size = _parse_strict_int(body.get("grid_size", 6), "grid_size")
-                        seed = body.get("presentation_seed")
-                        clean_seed = str(seed) if seed is not None and str(seed).strip() else None
+                        seed = _parse_optional_str(body, "presentation_seed", None, allow_none=True)
+                        clean_seed = seed.strip() if seed is not None and seed.strip() else None
                         cell_size = _parse_strict_int(body.get("cell_size", 640), "cell_size")
                         offset = _parse_strict_int(body.get("offset", 0), "offset")
                         if offset < 0:
                             raise ValueError(f"INVALID_OFFSET:{offset}")
-                        mode = str(body.get("mode", "quick")).strip().lower()
-                        intensity = str(body.get("intensity", "1+1")).strip().lower()
+                        mode = (_parse_optional_str(body, "mode", "quick") or "").strip().lower()
+                        intensity = (
+                            (_parse_optional_str(body, "intensity", "1+1") or "").strip().lower()
+                        )
 
                         if mode not in {"quick", "permuted"}:
                             raise ValueError(f"INVALID_SHEET_MODE:{mode!r}")
@@ -1602,9 +1653,9 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
 
                         if mode == "permuted":
                             assert selected_batch_ids is not None
-                            raw_sessions = body.get("session_ids")
-                            if isinstance(raw_sessions, list) and raw_sessions:
-                                session_ids = [str(s) for s in raw_sessions]
+                            raw_sessions = _parse_optional_str_list(body, "session_ids")
+                            if raw_sessions:
+                                session_ids = raw_sessions
                             elif intensity in _INTENSITY_SESSIONS:
                                 session_ids = list(_INTENSITY_SESSIONS[intensity])
                             else:
@@ -1650,8 +1701,9 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
 
                     if path == "/api/prompts":
                         profile = _ensure_profile(db)
-                        sheet_id = str(body.get("sheet_id", ""))
-                        target_hint = str(body.get("target_hint", "generic_vlm"))
+                        sheet_id = _parse_optional_str(body, "sheet_id", "")
+                        target_hint = _parse_optional_str(body, "target_hint", "generic_vlm")
+                        assert sheet_id is not None and target_hint is not None
                         pkt = render_blind_prompt(
                             db, ws, profile, sheet_id, target_hint=target_hint
                         )
@@ -1680,18 +1732,31 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                         from dataset_workbench import review_ingest
 
                         profile = _ensure_profile(db)
-                        followup_id = str(body.get("followup_id", ""))
+                        followup_id = _parse_optional_str(body, "followup_id", "")
+                        provider_family = _parse_optional_str(body, "provider_family", "")
+                        raw_text = _parse_optional_str(body, "raw_text", "")
+                        observed_model_id = _parse_optional_str(
+                            body, "observed_model_id", "NOT_OBSERVED"
+                        )
+                        execution_mode = _parse_optional_str(
+                            body, "execution_mode", "MANUAL_WEB_UI_FOLLOWUP_IMPORT"
+                        )
+                        assert (
+                            followup_id is not None
+                            and provider_family is not None
+                            and raw_text is not None
+                            and observed_model_id is not None
+                            and execution_mode is not None
+                        )
                         res = review_ingest.import_followup_review_response(
                             db,
                             ws,
                             profile,
                             followup_id=followup_id,
-                            provider_family=str(body.get("provider_family", "")),
-                            raw_text=str(body.get("raw_text", "")),
-                            observed_model_id=str(body.get("observed_model_id", "NOT_OBSERVED")),
-                            execution_mode=str(
-                                body.get("execution_mode", "MANUAL_WEB_UI_FOLLOWUP_IMPORT")
-                            ),
+                            provider_family=provider_family,
+                            raw_text=raw_text,
+                            observed_model_id=observed_model_id,
+                            execution_mode=execution_mode,
                         )
                         rebuild_fts_index(db, profile)
                         tile_rows = db.execute(
@@ -1738,14 +1803,26 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                     if path == "/api/reviews":
                         profile = _ensure_profile(db)
                         allow_partial = _parse_strict_bool(body, "allow_partial_recovery", False)
+                        sheet_id = _parse_optional_str(body, "sheet_id", "")
+                        provider_family = _parse_optional_str(body, "provider_family", "")
+                        raw_text = _parse_optional_str(body, "raw_text", "")
+                        observed_model_id = _parse_optional_str(
+                            body, "observed_model_id", "NOT_OBSERVED"
+                        )
+                        assert (
+                            sheet_id is not None
+                            and provider_family is not None
+                            and raw_text is not None
+                            and observed_model_id is not None
+                        )
                         res = import_review_response(
                             db,
                             ws,
                             profile,
-                            sheet_id=str(body.get("sheet_id", "")),
-                            provider_family=str(body.get("provider_family", "")),
-                            raw_text=str(body.get("raw_text", "")),
-                            observed_model_id=str(body.get("observed_model_id", "NOT_OBSERVED")),
+                            sheet_id=sheet_id,
+                            provider_family=provider_family,
+                            raw_text=raw_text,
+                            observed_model_id=observed_model_id,
                             allow_partial_recovery=allow_partial,
                         )
                         rebuild_fts_index(db, profile)
@@ -1791,8 +1868,9 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
 
                     if path == "/api/followup":
                         profile = _ensure_profile(db)
-                        asset_id = str(body.get("asset_id", ""))
-                        target_hint = str(body.get("target_hint", "generic_vlm"))
+                        asset_id = _parse_optional_str(body, "asset_id", "")
+                        target_hint = _parse_optional_str(body, "target_hint", "generic_vlm")
+                        assert asset_id is not None and target_hint is not None
                         require_ai = _parse_strict_bool(
                             body, "require_third_party_ai_eligible", True
                         )
@@ -1823,25 +1901,31 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
 
                     if path == "/api/consensus":
                         profile = _ensure_profile(db)
-                        panel_profile = str(body.get("panel_profile", "adaptive_1x1_starter")).strip()
+                        panel_profile = (
+                            _parse_optional_str(body, "panel_profile", "adaptive_1x1_starter") or ""
+                        ).strip()
                         overrides: dict[str, Any] = {}
                         if "modal_share_threshold" in body:
-                            overrides["modal_share_threshold"] = float(body["modal_share_threshold"])
+                            overrides["modal_share_threshold"] = _parse_strict_float(
+                                body["modal_share_threshold"], "modal_share_threshold"
+                            )
                         if "escalation_entropy_threshold" in body:
-                            overrides["escalation_entropy_threshold"] = float(
-                                body["escalation_entropy_threshold"]
+                            overrides["escalation_entropy_threshold"] = _parse_strict_float(
+                                body["escalation_entropy_threshold"], "escalation_entropy_threshold"
                             )
                         if "audit_rate" in body:
-                            overrides["audit_rate"] = float(body["audit_rate"])
+                            overrides["audit_rate"] = _parse_strict_float(
+                                body["audit_rate"], "audit_rate"
+                            )
                         cfg = consensus_config_for_preset(panel_profile, **overrides)
-                        asset_ids_raw = body.get("asset_ids")
-                        concept_ids_raw = body.get("concept_ids")
+                        asset_ids_raw = _parse_optional_str_list(body, "asset_ids")
+                        concept_ids_raw = _parse_optional_str_list(body, "concept_ids")
                         rep = compute_panel_consensus(
                             db,
                             profile,
                             config=cfg,
-                            asset_ids=[str(x) for x in asset_ids_raw] if asset_ids_raw else None,
-                            concept_ids=[str(x) for x in concept_ids_raw] if concept_ids_raw else None,
+                            asset_ids=asset_ids_raw or None,
+                            concept_ids=concept_ids_raw or None,
                         )
                         self._send_json(200, report_to_dict(rep))
                         return
@@ -1849,14 +1933,16 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                     if path == "/api/rules":
                         profile = _ensure_profile(db)
                         run_mp = _parse_strict_bool(body, "run_mediapipe", False)
-                        raw_mp_path = body.get("mediapipe_model_path")
-                        mp_path = Path(str(raw_mp_path)) if raw_mp_path else None
-                        asset_ids_raw = body.get("asset_ids")
+                        raw_mp_path = _parse_optional_str(
+                            body, "mediapipe_model_path", None, allow_none=True
+                        )
+                        mp_path = Path(raw_mp_path) if raw_mp_path and raw_mp_path.strip() else None
+                        asset_ids_raw = _parse_optional_str_list(body, "asset_ids")
                         if asset_ids_raw:
                             placeholders = ",".join("?" for _ in asset_ids_raw)
                             target_rows = db.execute(
                                 f"SELECT asset_id, original_relpath_vault FROM assets WHERE asset_id IN ({placeholders}) ORDER BY asset_id ASC",
-                                tuple(str(x) for x in asset_ids_raw),
+                                tuple(asset_ids_raw),
                             ).fetchall()
                         else:
                             target_rows = db.execute(
@@ -1904,9 +1990,11 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
 
                     if path == "/api/queue":
                         profile = _ensure_profile(db)
-                        audit_seed = str(body.get("audit_seed", "audit_v1")).strip() or "audit_v1"
-                        panel_profile = str(
-                            body.get("panel_profile", "adaptive_1x1_starter")
+                        audit_seed = (
+                            _parse_optional_str(body, "audit_seed", "audit_v1") or ""
+                        ).strip() or "audit_v1"
+                        panel_profile = (
+                            _parse_optional_str(body, "panel_profile", "adaptive_1x1_starter") or ""
                         ).strip()
                         self._send_json(
                             200,
@@ -1921,17 +2009,29 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
 
                     if path == "/api/adjudicate":
                         profile = _ensure_profile(db)
-                        notes_raw = body.get("notes")
+                        notes_raw = _parse_optional_str(body, "notes", None, allow_none=True)
                         blind_mode = _parse_strict_bool(body, "blind_mode", True)
+                        asset_id = _parse_optional_str(body, "asset_id", "")
+                        concept_id = _parse_optional_str(body, "concept_id", "")
+                        relevance_state = _parse_optional_str(body, "relevance_state", "")
+                        queue_origin = _parse_optional_str(body, "queue_origin", "MANUAL_REVIEW")
+                        reviewer_id = _parse_optional_str(body, "reviewer_id", "owner_local")
+                        assert (
+                            asset_id is not None
+                            and concept_id is not None
+                            and relevance_state is not None
+                            and queue_origin is not None
+                            and reviewer_id is not None
+                        )
                         rec = record_human_adjudication(
                             db,
-                            asset_id=str(body.get("asset_id", "")),
-                            concept_id=str(body.get("concept_id", "")),
-                            relevance_state=str(body.get("relevance_state", "")),
-                            queue_origin=str(body.get("queue_origin", "MANUAL_REVIEW")),
-                            reviewer_id=str(body.get("reviewer_id", "owner_local")),
+                            asset_id=asset_id,
+                            concept_id=concept_id,
+                            relevance_state=relevance_state,
+                            queue_origin=queue_origin,
+                            reviewer_id=reviewer_id,
                             blind_mode=blind_mode,
-                            notes=str(notes_raw) if notes_raw is not None else None,
+                            notes=notes_raw,
                             profile=profile,
                         )
                         rebuild_fts_index(db, profile)
@@ -1940,8 +2040,8 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
 
                     if path == "/api/split":
                         profile = _ensure_profile(db)
-                        split_mode = str(body.get("split_mode", "eval_only")).strip()
-                        seed = str(body.get("seed", "split_v1")).strip() or "split_v1"
+                        split_mode = (_parse_optional_str(body, "split_mode", "eval_only") or "").strip()
+                        seed = (_parse_optional_str(body, "seed", "split_v1") or "").strip() or "split_v1"
                         eligible_only = _parse_strict_bool(body, "eligible_only", True)
                         assign = compute_source_aware_split(
                             db,
@@ -1975,11 +2075,13 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
                         mnrl_batch_size = _parse_strict_int(
                             body.get("mnrl_batch_size", 4), "mnrl_batch_size"
                         )
-                        split_mode = str(body.get("split_mode", "three_split")).strip()
-                        seed = str(body.get("seed", "split_v1")).strip() or "split_v1"
-                        audit_seed = str(body.get("audit_seed", "audit_v1")).strip() or "audit_v1"
-                        panel_profile = str(
-                            body.get("panel_profile", "adaptive_1x1_starter")
+                        split_mode = (_parse_optional_str(body, "split_mode", "three_split") or "").strip()
+                        seed = (_parse_optional_str(body, "seed", "split_v1") or "").strip() or "split_v1"
+                        audit_seed = (
+                            _parse_optional_str(body, "audit_seed", "audit_v1") or ""
+                        ).strip() or "audit_v1"
+                        panel_profile = (
+                            _parse_optional_str(body, "panel_profile", "adaptive_1x1_starter") or ""
                         ).strip()
                         require_training_rights = _parse_strict_bool(
                             body, "require_training_rights", False
@@ -2029,10 +2131,12 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
 
                     if path == "/api/stats":
                         profile = _ensure_profile(db)
-                        panel_profile = str(
-                            body.get("panel_profile", "adaptive_1x1_starter")
+                        panel_profile = (
+                            _parse_optional_str(body, "panel_profile", "adaptive_1x1_starter") or ""
                         ).strip()
-                        audit_seed = str(body.get("audit_seed", "stats_audit_v1")).strip() or "stats_audit_v1"
+                        audit_seed = (
+                            _parse_optional_str(body, "audit_seed", "stats_audit_v1") or ""
+                        ).strip() or "stats_audit_v1"
                         cfg = consensus_config_for_preset(panel_profile)
                         assign = _load_latest_split_assignment(db)
                         st = compute_workbench_stats(
@@ -2047,20 +2151,26 @@ class WorkbenchRequestHandler(BaseHTTPRequestHandler):
 
                     if path == "/api/export-preview":
                         profile = _ensure_profile(db)
-                        bundle_id = str(body.get("bundle_id", "ft1-silver-preview-v1"))
-                        split_mode = str(body.get("split_mode", "eval_only"))
+                        bundle_id = _parse_optional_str(body, "bundle_id", "ft1-silver-preview-v1")
+                        split_mode = _parse_optional_str(body, "split_mode", "eval_only")
                         synthetic_only = _parse_strict_bool(body, "synthetic_only", False)
-                        split_seed = str(body.get("split_seed", "split_v1"))
+                        split_seed = _parse_optional_str(body, "split_seed", "split_v1")
                         mnrl_batch_size = _parse_strict_int(
                             body.get("mnrl_batch_size", 4), "mnrl_batch_size"
                         )
-                        audit_seed = str(body.get("audit_seed", "audit_v1"))
+                        audit_seed = _parse_optional_str(body, "audit_seed", "audit_v1")
                         require_training_rights = _parse_strict_bool(
                             body, "require_training_rights", False
                         )
-                        panel_profile = str(
-                            body.get("panel_profile", "adaptive_1x1_starter")
+                        panel_profile = (
+                            _parse_optional_str(body, "panel_profile", "adaptive_1x1_starter") or ""
                         ).strip()
+                        assert (
+                            bundle_id is not None
+                            and split_mode is not None
+                            and split_seed is not None
+                            and audit_seed is not None
+                        )
                         cfg = consensus_config_for_preset(panel_profile)
                         preview = export_silver_bundle(
                             db,
