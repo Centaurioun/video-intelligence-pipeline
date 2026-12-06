@@ -733,7 +733,8 @@ def test_trusted_catalog_searches_persistent_generation_and_resolves_candidate(t
         allowed_inventory_root=None, source_playback_policy=None,
         expected_attestation_sha256="0" * 64, attribute_verified_occurrences=False,
         preview_cache_root=None, model_profile_json=None,
-        collections_db=str(tmp_path / "bridge-direct-collections.sqlite3"),
+        collections_db=str(index_root / "bridge-direct-collections.sqlite3"),
+        synthetic_recovery_config=None,
     ))
     def bridge_request(request_id, operation, arguments):
         return json.loads(bridge.handle_line(json.dumps({
@@ -760,7 +761,7 @@ def test_trusted_catalog_searches_persistent_generation_and_resolves_candidate(t
     process = subprocess.Popen(
         [sys.executable, "-m", "vip_fvs.bridge", "--manifest", str(manifest_path),
          "--index-root", str(index_root), "--fake-embedder", "--collections-db",
-         str(tmp_path / "bridge-process-collections.sqlite3")],
+         str(index_root / "bridge-process-collections.sqlite3")],
         cwd=repo_root, env=bridge_env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         stderr=subprocess.PIPE)
     def process_request(request_id, operation, arguments):
