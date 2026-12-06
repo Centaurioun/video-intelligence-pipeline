@@ -689,6 +689,8 @@ def _add_query_multi_subparser(subparsers: argparse._SubParsersAction[argparse.A
     query_multi.add_argument("--stream-index", type=_nonnegative_int, default=None)
     query_multi.add_argument("--expand-terminology", action="store_true",
                              help="add deterministic canonical aliases and fuse the exact query results")
+    query_multi.add_argument("--hybrid", action="store_true",
+                             help="run trusted hybrid dense + FTS5 lexical retrieval (requires startup-bound metadata snapshot)")
     query_multi.add_argument("--per-query-top-k", type=_positive_int, default=5,
                              help="candidate bound for each terminology query")
     query_multi.add_argument(
@@ -1705,6 +1707,7 @@ def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
     response_version = getattr(args, "response_version", "legacy")
     if (response_version == "discovery-v1" or args.command == "similar-multi"
             or getattr(args, "expand_terminology", False)
+            or getattr(args, "hybrid", False)
             or os.environ.get("VIP_FVS_ACTIVATION_SLOT")):
         from .discovery_service import DiscoveryRequest, discover
         from .trusted_discovery_context import build_trusted_discovery_context
@@ -1727,10 +1730,22 @@ def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
             stream_index=args.stream_index,
         )
         if args.command == "similar-multi":
-            if getattr(args, "expand_terminology", False):
+            if getattr(args, "expand_terminology", False) or getattr(args, "hybrid", False):
                 return {"operation": "similar-multi", "status": "ERROR",
                         "error_code": "INVALID_QUERY_MODE_COMBINATION", "candidates": []}
             return _similar_multi_discovery(args, envelope.text, context=context)
+        if getattr(args, "hybrid", False):
+            if envelope.text is None:
+                return {"operation": "query-point-hybrid", "status": "ERROR",
+                        "error_code": "TEXT_QUERY_REQUIRED", "candidates": []}
+            from .hybrid_product_serving import search_admitted_points_hybrid
+            return search_admitted_points_hybrid(
+                query=envelope.text,
+                context=context,
+                top_k=args.top_k,
+                per_query_top_k=args.per_query_top_k,
+                metadata_filter=active_filter if any(vars(active_filter).values()) else None,
+            )
         if getattr(args, "expand_terminology", False):
             if envelope.text is None:
                 return {"operation": "terminology-search", "status": "ERROR",

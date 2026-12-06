@@ -12,7 +12,6 @@ from .discovery_service import (
 from .hybrid_retrieval import (
     DensePointHit,
     HybridCandidate,
-    HybridStatus,
     HybridUnavailable,
     fuse_hybrid,
 )
@@ -22,10 +21,13 @@ from .lexical_sidecar import (
     LexicalSidecar,
     PointIdentity,
     SidecarState,
+    SidecarUnavailable,
 )
 from .multi_query import discover_with_terminology
 from .point_metadata_snapshot import (
     PointMetadataSnapshot,
+    _runtime_identity,
+    validate_derived_storage_separation,
     verify_canonical_point_evidence,
     verify_point_metadata_snapshot,
 )
@@ -38,9 +40,9 @@ def search_admitted_points_hybrid(
     *,
     query: str,
     context: DiscoveryExecutionContext,
-    sidecar_path: Path | None,
-    sidecar_storage_root: Path | None,
-    expected_snapshot_sha256: str,
+    sidecar_path: Path | None = None,
+    sidecar_storage_root: Path | None = None,
+    expected_snapshot_sha256: str | None = None,
     snapshot: PointMetadataSnapshot | None = None,
     top_k: int = 10,
     per_query_top_k: int = 10,
@@ -55,9 +57,27 @@ def search_admitted_points_hybrid(
         raise ValueError("INVALID_HYBRID_TOP_K")
     if not isinstance(context, DiscoveryExecutionContext):
         raise TypeError("DISCOVERY_CONTEXT_REQUIRED")
-    if type(expected_snapshot_sha256) is not str or _SHA256_RE.fullmatch(expected_snapshot_sha256) is None:
-        raise ValueError("INVALID_EXPECTED_METADATA_SNAPSHOT")
+    if metadata_filter is not None:
+        raise ValueError("HYBRID_METADATA_FILTER_UNSUPPORTED")
     _validate_index_root(Path(context.index_root))
+
+    trusted_snapshot = snapshot if snapshot is not None else getattr(context, "point_metadata_snapshot", None)
+    trusted_digest = expected_snapshot_sha256 or getattr(context, "expected_point_snapshot_sha256", None)
+    if type(trusted_digest) is not str or _SHA256_RE.fullmatch(trusted_digest) is None:
+        raise ValueError("INVALID_EXPECTED_METADATA_SNAPSHOT")
+    if not isinstance(trusted_snapshot, PointMetadataSnapshot):
+        raise ValueError("POINT_METADATA_SNAPSHOT_REQUIRED")
+
+    effective_sidecar = sidecar_path if sidecar_path is not None else getattr(context, "point_sidecar_path", None)
+    effective_derived_root = (
+        sidecar_storage_root if sidecar_storage_root is not None else getattr(context, "derived_storage_root", None)
+    )
+    if effective_sidecar is not None:
+        validate_derived_storage_separation(
+            Path(effective_sidecar),
+            effective_derived_root,
+            index_root=Path(context.index_root),
+        )
 
     entries = tuple(getattr(context.manifest, "entries", ()))
     if len(entries) != 1:
@@ -68,10 +88,7 @@ def search_admitted_points_hybrid(
         getattr(context, "active_generation_spec", None)
         or context.engine.build_generation_spec(context.semantic_space)
     )
-    runtime_id = (
-        getattr(getattr(context.runtime, "profile", None), "runtime_identity", None)
-        or getattr(context.runtime, "runtime_identity")
-    )
+    runtime_id = _runtime_identity(context.runtime)
     expected_scope = LexicalScope(
         generation_id=spec.generation_id,
         revision_id=entry.revision_id,
@@ -80,19 +97,20 @@ def search_admitted_points_hybrid(
         runtime_identity=runtime_id,
     )
 
-    if snapshot is not None:
-        verify_point_metadata_snapshot(
-            snapshot,
-            expected_snapshot_sha256=expected_snapshot_sha256,
-            expected_scope=expected_scope,
-        )
+    verified_snapshot = verify_point_metadata_snapshot(
+        trusted_snapshot,
+        expected_snapshot_sha256=trusted_digest,
+        expected_scope=expected_scope,
+        expected_manifest_digest=context.manifest.manifest_digest,
+        expected_attestation_sha256=getattr(context, "expected_attestation_sha256", None),
+    )
 
     term_result = discover_with_terminology(
         query,
         context=context,
         top_k=per_query_top_k,
         per_query_top_k=per_query_top_k,
-        metadata_filter=metadata_filter,
+        metadata_filter=None,
     )
     retrieval = term_result.retrieval
     if retrieval.status == "ABSTAIN":
@@ -101,7 +119,7 @@ def search_admitted_points_hybrid(
             "status": "ABSTAIN",
             "error_code": retrieval.error_code,
             "lexical_state": SidecarState.ABSENT.value,
-            "metadata_snapshot_id": expected_snapshot_sha256,
+            "metadata_snapshot_id": trusted_digest,
             "original_query": term_result.original_query,
             "terminology": {
                 "lookup_key": term_result.terminology.lookup_key,
@@ -114,10 +132,15 @@ def search_admitted_points_hybrid(
         }
 
     dense_hits: list[DensePointHit] = []
-    dense_keys: set[str] = set()
     for fused in retrieval.candidates:
         binding = _resolve_candidate_reference(context, fused.candidate.candidate_ref)
         internal = binding.candidate
+        if (
+            binding.generation_id != spec.generation_id
+            or binding.semantic_space_id != spec.space_id
+            or binding.source_revision_id != entry.revision_id
+        ):
+            raise HybridUnavailable("HYBRID_ACTIVE_CONTEXT_MISMATCH")
         if (
             not isinstance(binding.source_occurrence_id, str)
             or getattr(internal, "occurrence_identity_state", None) != "VERIFIED"
@@ -155,54 +178,70 @@ def search_admitted_points_hybrid(
             query=matched_query,
         )
         dense_hits.append(hit)
-        dense_keys.add(hit.point_key)
 
-    if sidecar_path is None or not Path(sidecar_path).exists():
+    if effective_sidecar is None or not Path(effective_sidecar).exists():
         lexical_result = LexicalSearchResult(
             SidecarState.ABSENT,
             expected_scope,
-            expected_snapshot_sha256,
+            trusted_digest,
             term_result.original_query,
             (),
         )
     else:
         sidecar = LexicalSidecar(
-            sidecar_path,
+            effective_sidecar,
             expected_scope,
-            expected_snapshot_sha256,
-            storage_root=sidecar_storage_root,
+            trusted_digest,
+            storage_root=effective_derived_root,
         )
+        trusted_lexical_records = [
+            record.to_lexical_source_record(expected_scope)
+            for record in verified_snapshot.records
+        ]
+        try:
+            sidecar.verify_matches_records(
+                trusted_lexical_records,
+                expected_metadata_snapshot_id=trusted_digest,
+            )
+        except SidecarUnavailable as exc:
+            raise HybridUnavailable(str(exc)) from exc
         lexical_result = sidecar.search(
             term_result.original_query,
             limit=per_query_top_k,
-            expected_metadata_snapshot_id=expected_snapshot_sha256,
+            expected_metadata_snapshot_id=trusted_digest,
         )
         if lexical_result.state is SidecarState.UNAVAILABLE:
             raise HybridUnavailable(lexical_result.error_code or "LEXICAL_SIDECAR_UNAVAILABLE")
 
-    lexical_only_identities = [
-        hit.identity for hit in lexical_result.hits if hit.point_key not in dense_keys
-    ]
-    if lexical_only_identities:
+    if lexical_result.hits:
+        digest_by_key = {
+            stable_key: record.source_digest
+            for record in verified_snapshot.records
+            for stable_key in (record.to_lexical_source_record(expected_scope).point_key,)
+        }
         try:
             verify_canonical_point_evidence(
                 context.index_root,
                 spec.generation_id,
                 context.manifest,
                 expected_revision_id=entry.revision_id,
-                identities=lexical_only_identities,
+                identities=[hit.identity for hit in lexical_result.hits],
+                spec=spec,
+                engine=context.engine,
+                expected_attestation_sha256=getattr(context, "expected_attestation_sha256", None),
+                source_digests=[digest_by_key[hit.point_key] for hit in lexical_result.hits],
                 inventory_payloads=context.inventory_payloads,
                 source_manifest_paths=context.source_manifest_paths,
                 allowed_inventory_root=context.allowed_inventory_root,
             )
         except Exception as exc:
-            raise HybridUnavailable(f"LEXICAL_CANONICAL_MATERIALIZATION_FAILED:{exc}") from exc
+            raise HybridUnavailable("LEXICAL_CANONICAL_MATERIALIZATION_FAILED") from exc
 
     hybrid_result = fuse_hybrid(
         dense_hits,
         lexical_result,
         expected_scope=expected_scope,
-        expected_metadata_snapshot_id=expected_snapshot_sha256,
+        expected_metadata_snapshot_id=trusted_digest,
         top_k=top_k,
     )
 
@@ -236,8 +275,8 @@ def _serialize_candidate(cand: HybridCandidate) -> dict[str, Any]:
         "has_dense_evidence": "DENSE" in channels,
         "has_lexical_evidence": "LEXICAL_FTS5" in channels,
         "dense_score": dense_payload.get("dense_score") if dense_payload is not None else None,
-        "lexical_text": cand.lexical_hit.text if cand.lexical_hit is not None else None,
-        "lexical_provenance_ref": cand.lexical_hit.provenance_ref if cand.lexical_hit is not None else None,
+        "exact_term_matches": list(cand.exact_term_matches),
+        "exact_term_provenance": [[term, prov] for term, prov in cand.exact_term_provenance],
         "source_revision_id": cand.identity.source_revision_id,
         "occurrence_id": cand.identity.occurrence_id,
         "source_sample_pts": cand.identity.source_sample_pts,

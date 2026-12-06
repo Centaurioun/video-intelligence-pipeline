@@ -103,6 +103,19 @@ class PersistentLocalSemanticIndexEngine:
             expected_stream_index=expected_stream_index,
         )
 
+    def resolve_canonical_points(
+        self, index_root: Path, spec: GenerationSpec, *,
+        source_sha256: str, stream_index: int,
+        expected_attestation_sha256: str | None = None,
+    ) -> tuple[search.LocatedSampleMeta, ...]:
+        return search.resolve_located_canonical_points(
+            index_root,
+            spec,
+            source_sha256=source_sha256,
+            stream_index=stream_index,
+            expected_attestation_sha256=expected_attestation_sha256,
+        )
+
 
 __all__ = [
     "GenerationSpec", "IndexSummary", "LocatedSearchHit", "SearchHit",

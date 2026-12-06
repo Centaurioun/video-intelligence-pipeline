@@ -1759,3 +1759,83 @@ def query_generation_similar(
                 expected_stream_index=expected_stream_index,
                 expected_attestation_sha256=expected_attestation_sha256,
             )
+
+
+def _resolve_located_canonical_points_locked(
+    index_root: Path,
+    live_spec: GenerationSpec,
+    *,
+    source_sha256: str,
+    stream_index: int,
+) -> tuple[LocatedSampleMeta, ...]:
+    generation, vectors, _active_mask, close_vectors = _open_generation_for_located_query(
+        index_root, live_spec
+    )
+    try:
+        committed_rows = int(vectors.shape[0])
+        if committed_rows == 0:
+            return ()
+        immutable = live_spec.schema_version == 2
+        conn = _connect_db_ro_guarded(generation, immutable=immutable)
+        try:
+            if not immutable:
+                conn.execute("BEGIN")
+            row_ids = [
+                int(row[0])
+                for row in conn.execute(
+                    "SELECT row_id FROM samples "
+                    "WHERE row_id >= 0 AND row_id < ? "
+                    "AND source_sha256 = ? AND stream_index = ? AND active = 1 "
+                    "ORDER BY row_id",
+                    (committed_rows, source_sha256, stream_index),
+                ).fetchall()
+            ]
+            if not immutable:
+                conn.rollback()
+        finally:
+            conn.close()
+        if not row_ids:
+            return ()
+        metadata = fetch_located_sample_metadata(
+            generation, committed_rows, row_ids, immutable=immutable,
+        )
+        return tuple(
+            metadata[row_id]
+            for row_id in row_ids
+            if row_id in metadata and metadata[row_id].active
+        )
+    finally:
+        close_vectors()
+
+
+def resolve_located_canonical_points(
+    index_root: Path,
+    live_spec: GenerationSpec,
+    *,
+    source_sha256: str,
+    stream_index: int,
+    expected_attestation_sha256: str | None = None,
+) -> tuple[LocatedSampleMeta, ...]:
+    """Resolve committed active canonical point metadata under generation/attestation locks."""
+    if live_spec.schema_version == 2 and expected_attestation_sha256 is None:
+        raise ValueError("GENERATION_ATTESTATION_REQUIRED")
+    paths = _validate_generation_tree_links(Path(index_root), live_spec)
+    creation_lock = Path(index_root) / "generations" / ".creation.lock"
+    _assert_optional_regular_single_link(creation_lock, "CREATION_LOCK")
+    _assert_optional_regular_single_link(paths.lock, "WRITER_LOCK")
+    root_context = (
+        WriterLock.existing_shared(creation_lock)
+        if live_spec.schema_version == 2
+        else nullcontext()
+    )
+    with root_context:
+        with WriterLock.existing_shared(paths.lock):
+            if live_spec.schema_version == 2 or expected_attestation_sha256 is not None:
+                from persistent_local_index.generation_provenance import verify_generation_attestation
+                verify_generation_attestation(paths, expected_attestation_sha256)
+            return _resolve_located_canonical_points_locked(
+                Path(index_root),
+                live_spec,
+                source_sha256=source_sha256,
+                stream_index=stream_index,
+            )

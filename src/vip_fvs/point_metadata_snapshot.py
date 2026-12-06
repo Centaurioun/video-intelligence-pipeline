@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,6 +24,48 @@ _VALID_LIFECYCLES = frozenset({"ACTIVE", "INACTIVE", "DELETED", "STALE"})
 
 def _valid_sha256(value: object) -> bool:
     return type(value) is str and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+
+
+def _runtime_identity(runtime: object) -> str:
+    profile = getattr(runtime, "profile", None)
+    if profile is not None and isinstance(getattr(profile, "runtime_identity", None), str):
+        return profile.runtime_identity
+    identity = getattr(runtime, "runtime_identity", None)
+    if isinstance(identity, str) and identity:
+        return identity
+    raise ValueError("RUNTIME_IDENTITY_REQUIRED")
+
+
+def validate_derived_storage_separation(
+    sidecar_path: Path,
+    storage_root: Path | None,
+    *,
+    index_root: Path,
+) -> Path:
+    """Ensure derived lexical storage is disjoint from canonical semantic storage."""
+    raw_sidecar = Path(sidecar_path)
+    raw_root = Path(storage_root) if storage_root is not None else raw_sidecar.parent
+    raw_index = Path(index_root)
+    for item in (raw_sidecar, raw_root, raw_index):
+        if "\x00" in os.fspath(item):
+            raise ValueError("DERIVED_STORAGE_PATH_NUL_REFUSED")
+        if ".." in item.parts:
+            raise ValueError("DERIVED_STORAGE_PATH_TRAVERSAL_REFUSED")
+        if item.is_symlink():
+            raise ValueError("DERIVED_STORAGE_SYMLINK_REFUSED")
+
+    canon_root = raw_index.resolve(strict=False)
+    derived_root = raw_root.resolve(strict=False)
+    derived_file = raw_sidecar.resolve(strict=False)
+    if (
+        derived_root == canon_root
+        or derived_root.is_relative_to(canon_root)
+        or canon_root.is_relative_to(derived_root)
+        or derived_file == canon_root
+        or derived_file.is_relative_to(canon_root)
+    ):
+        raise ValueError("DERIVED_STORAGE_CANNOT_ALIAS_CANONICAL_INDEX")
+    return derived_root
 
 
 @dataclass(frozen=True)
@@ -124,6 +167,8 @@ def compute_point_metadata_snapshot_digest(
     scope: LexicalScope,
     records: Sequence[PointMetadataSnapshotRecord],
     *,
+    manifest_digest: str,
+    expected_attestation_sha256: str | None = None,
     schema_id: str = POINT_METADATA_SNAPSHOT_SCHEMA,
 ) -> str:
     """Compute the deterministic content-bound snapshot digest."""
@@ -131,9 +176,15 @@ def compute_point_metadata_snapshot_digest(
         raise TypeError("LEXICAL_SCOPE_REQUIRED")
     if schema_id != POINT_METADATA_SNAPSHOT_SCHEMA:
         raise ValueError("POINT_METADATA_SNAPSHOT_SCHEMA_UNSUPPORTED")
+    if not _valid_sha256(manifest_digest):
+        raise ValueError("INVALID_MANIFEST_DIGEST")
+    if expected_attestation_sha256 is not None and not _valid_sha256(expected_attestation_sha256):
+        raise ValueError("INVALID_ATTESTATION_DIGEST")
     ordered = sorted(records, key=_record_sort_key)
     payload = {
         "schema_id": schema_id,
+        "manifest_digest": manifest_digest,
+        "expected_attestation_sha256": expected_attestation_sha256,
         "scope": {
             "generation_id": scope.generation_id,
             "revision_id": scope.revision_id,
@@ -155,6 +206,8 @@ class PointMetadataSnapshot:
 
     schema_id: str
     scope: LexicalScope
+    manifest_digest: str
+    expected_attestation_sha256: str | None
     records: tuple[PointMetadataSnapshotRecord, ...]
     snapshot_digest: str
 
@@ -163,6 +216,10 @@ class PointMetadataSnapshot:
             raise ValueError("POINT_METADATA_SNAPSHOT_SCHEMA_UNSUPPORTED")
         if not isinstance(self.scope, LexicalScope):
             raise TypeError("LEXICAL_SCOPE_REQUIRED")
+        if not _valid_sha256(self.manifest_digest):
+            raise ValueError("INVALID_MANIFEST_DIGEST")
+        if self.expected_attestation_sha256 is not None and not _valid_sha256(self.expected_attestation_sha256):
+            raise ValueError("INVALID_ATTESTATION_DIGEST")
         if any(not isinstance(item, PointMetadataSnapshotRecord) for item in self.records):
             raise ValueError("INVALID_POINT_METADATA_RECORD")
         if any(item.source_revision_id != self.scope.revision_id for item in self.records):
@@ -171,7 +228,11 @@ class PointMetadataSnapshot:
         if len(set(keys)) != len(keys):
             raise ValueError("DUPLICATE_POINT_METADATA_RECORD")
         expected = compute_point_metadata_snapshot_digest(
-            self.scope, self.records, schema_id=self.schema_id,
+            self.scope,
+            self.records,
+            manifest_digest=self.manifest_digest,
+            expected_attestation_sha256=self.expected_attestation_sha256,
+            schema_id=self.schema_id,
         )
         if self.snapshot_digest != expected:
             raise ValueError("POINT_METADATA_SNAPSHOT_DIGEST_MISMATCH")
@@ -180,6 +241,9 @@ class PointMetadataSnapshot:
 def build_point_metadata_snapshot(
     scope: LexicalScope,
     records: Iterable[PointMetadataSnapshotRecord],
+    *,
+    manifest_digest: str,
+    expected_attestation_sha256: str | None = None,
 ) -> PointMetadataSnapshot:
     """Build a canonical, content-bound point metadata snapshot."""
     if not isinstance(scope, LexicalScope):
@@ -189,10 +253,17 @@ def build_point_metadata_snapshot(
         raise ValueError("INVALID_POINT_METADATA_RECORD")
     if any(item.source_revision_id != scope.revision_id for item in items):
         raise ValueError("POINT_METADATA_SINGLE_REVISION_REQUIRED")
-    digest = compute_point_metadata_snapshot_digest(scope, items)
+    digest = compute_point_metadata_snapshot_digest(
+        scope,
+        items,
+        manifest_digest=manifest_digest,
+        expected_attestation_sha256=expected_attestation_sha256,
+    )
     return PointMetadataSnapshot(
         schema_id=POINT_METADATA_SNAPSHOT_SCHEMA,
         scope=scope,
+        manifest_digest=manifest_digest,
+        expected_attestation_sha256=expected_attestation_sha256,
         records=items,
         snapshot_digest=digest,
     )
@@ -203,20 +274,32 @@ def verify_point_metadata_snapshot(
     *,
     expected_snapshot_sha256: str,
     expected_scope: LexicalScope,
+    expected_manifest_digest: str,
+    expected_attestation_sha256: str | None = None,
 ) -> PointMetadataSnapshot:
-    """Fail closed unless snapshot schema, scope, and expected digest all match."""
+    """Fail closed unless snapshot schema, scope, manifest, attestation, and digest match."""
     if not isinstance(snapshot, PointMetadataSnapshot):
         raise ValueError("POINT_METADATA_SNAPSHOT_REQUIRED")
     if not isinstance(expected_scope, LexicalScope):
         raise TypeError("LEXICAL_SCOPE_REQUIRED")
     if not _valid_sha256(expected_snapshot_sha256):
         raise ValueError("INVALID_EXPECTED_METADATA_SNAPSHOT")
+    if not _valid_sha256(expected_manifest_digest):
+        raise ValueError("INVALID_MANIFEST_DIGEST")
     if snapshot.schema_id != POINT_METADATA_SNAPSHOT_SCHEMA:
         raise ValueError("POINT_METADATA_SNAPSHOT_SCHEMA_UNSUPPORTED")
     if snapshot.scope != expected_scope:
         raise ValueError("POINT_METADATA_SNAPSHOT_SCOPE_MISMATCH")
+    if snapshot.manifest_digest != expected_manifest_digest:
+        raise ValueError("POINT_METADATA_SNAPSHOT_MANIFEST_MISMATCH")
+    if snapshot.expected_attestation_sha256 != expected_attestation_sha256:
+        raise ValueError("POINT_METADATA_SNAPSHOT_ATTESTATION_MISMATCH")
     computed = compute_point_metadata_snapshot_digest(
-        snapshot.scope, snapshot.records, schema_id=snapshot.schema_id,
+        snapshot.scope,
+        snapshot.records,
+        manifest_digest=snapshot.manifest_digest,
+        expected_attestation_sha256=snapshot.expected_attestation_sha256,
+        schema_id=snapshot.schema_id,
     )
     if computed != snapshot.snapshot_digest or computed != expected_snapshot_sha256:
         raise ValueError("POINT_METADATA_SNAPSHOT_DIGEST_MISMATCH")
@@ -230,18 +313,29 @@ def verify_canonical_point_evidence(
     *,
     expected_revision_id: str,
     identities: Sequence[PointIdentity],
+    spec: object,
+    engine: object | None = None,
+    expected_attestation_sha256: str | None = None,
+    source_digests: Sequence[str] | None = None,
     inventory_payloads: Sequence[object] = (),
     source_manifest_paths: Sequence[str | Path] = (),
     allowed_inventory_root: str | Path | None = None,
 ) -> None:
-    """Verify each PointIdentity against the read-only canonical index and manifest."""
-    from persistent_local_index.storage import connect_db, generation_paths
+    """Verify each PointIdentity through the guarded canonical search resolver."""
+    from .multi_source_index import _check_manifest_binding
     from .multi_source_retrieval import _resolve_entry_occurrence
+    from .semantic_index import PersistentLocalSemanticIndexEngine
 
     entries = tuple(getattr(manifest, "entries", ()))
     if len(entries) != 1 or entries[0].revision_id != expected_revision_id:
         raise ValueError("HYBRID_SINGLE_SOURCE_REVISION_REQUIRED")
     entry = entries[0]
+    _check_manifest_binding(
+        index_root,
+        manifest,
+        generation_id=generation_id,
+        space_id=getattr(spec, "space_id", None),
+    )
     occ_id, occ_state = _resolve_entry_occurrence(
         entry,
         inventory_payloads=inventory_payloads,
@@ -251,35 +345,42 @@ def verify_canonical_point_evidence(
     if occ_state != "VERIFIED" or not occ_id:
         raise ValueError("HYBRID_OCCURRENCE_IDENTITY_UNVERIFIED")
 
-    paths = generation_paths(Path(index_root) / "generations" / generation_id)
-    if not paths.database.is_file():
-        raise ValueError("CANONICAL_POINT_INDEX_UNAVAILABLE")
+    if source_digests is not None:
+        if any(digest != entry.source_sha256 for digest in source_digests):
+            raise ValueError("LEXICAL_SOURCE_DIGEST_MISMATCH")
 
-    conn = connect_db(paths, readonly=True)
-    try:
-        for identity in identities:
-            if (identity.generation_id != generation_id
-                    or identity.source_revision_id != expected_revision_id
-                    or identity.occurrence_id != occ_id
-                    or identity.selected_stream_index != entry.selected_stream_index):
-                raise ValueError("LEXICAL_CANONICAL_MATERIALIZATION_MISMATCH")
-            rows = conn.execute(
-                "SELECT s.active FROM samples s "
-                "JOIN source_objects o ON o.source_sha256 = s.source_sha256 "
-                "WHERE s.source_sha256 = ? AND s.stream_index = ? "
-                "AND s.pts = ? AND s.timebase_num = ? AND s.timebase_den = ?",
-                (
-                    entry.source_sha256,
-                    identity.selected_stream_index,
-                    identity.source_sample_pts,
-                    identity.source_timebase_num,
-                    identity.source_timebase_den,
-                ),
-            ).fetchall()
-            if not any(row["active"] == 1 for row in rows):
-                raise ValueError("LEXICAL_CANONICAL_SAMPLE_INACTIVE_OR_MISSING")
-    finally:
-        conn.close()
+    resolver = engine if hasattr(engine, "resolve_canonical_points") else PersistentLocalSemanticIndexEngine()
+    located = resolver.resolve_canonical_points(
+        Path(index_root),
+        spec,
+        source_sha256=entry.source_sha256,
+        stream_index=entry.selected_stream_index,
+        expected_attestation_sha256=expected_attestation_sha256,
+    )
+    expected_location = str(entry.source_path)
+    for identity in identities:
+        if (identity.generation_id != generation_id
+                or identity.source_revision_id != expected_revision_id
+                or identity.occurrence_id != occ_id
+                or identity.selected_stream_index != entry.selected_stream_index):
+            raise ValueError("LEXICAL_CANONICAL_MATERIALIZATION_MISMATCH")
+        matches = [
+            meta
+            for meta in located
+            if (
+                meta.active
+                and meta.source_sha256 == entry.source_sha256
+                and meta.stream_index == identity.selected_stream_index
+                and meta.pts == identity.source_sample_pts
+                and meta.timebase_num == identity.source_timebase_num
+                and meta.timebase_den == identity.source_timebase_den
+                and expected_location in meta.registered_locations
+            )
+        ]
+        if not matches:
+            raise ValueError("LEXICAL_CANONICAL_SAMPLE_INACTIVE_OR_MISSING")
+        if len(matches) != 1:
+            raise ValueError("LEXICAL_CANONICAL_ATTRIBUTION_AMBIGUOUS")
 
 
 def materialize_point_lexical_sidecar(
@@ -291,6 +392,11 @@ def materialize_point_lexical_sidecar(
     storage_root: Path | None = None,
 ) -> LexicalSidecar:
     """Verify snapshot + canonical point evidence and build the derived FTS5 sidecar."""
+    validate_derived_storage_separation(
+        Path(sidecar_path),
+        storage_root,
+        index_root=Path(context.index_root),
+    )
     spec = (
         getattr(context, "active_generation_spec", None)
         or context.engine.build_generation_spec(context.semantic_space)
@@ -298,34 +404,32 @@ def materialize_point_lexical_sidecar(
     entries = tuple(getattr(context.manifest, "entries", ()))
     if len(entries) != 1:
         raise ValueError("HYBRID_SINGLE_SOURCE_REVISION_REQUIRED")
-    runtime_id = (
-        getattr(getattr(context.runtime, "profile", None), "runtime_identity", None)
-        or getattr(context.runtime, "runtime_identity")
-    )
     expected_scope = LexicalScope(
         generation_id=spec.generation_id,
         revision_id=entries[0].revision_id,
         representation="POINT",
         semantic_space_id=spec.space_id,
-        runtime_identity=runtime_id,
+        runtime_identity=_runtime_identity(context.runtime),
     )
     verified = verify_point_metadata_snapshot(
         snapshot,
         expected_snapshot_sha256=expected_snapshot_sha256,
         expected_scope=expected_scope,
+        expected_manifest_digest=context.manifest.manifest_digest,
+        expected_attestation_sha256=getattr(context, "expected_attestation_sha256", None),
     )
-    active_identities = [
-        record.to_point_identity(expected_scope)
-        for record in verified.records
-        if record.lifecycle == "ACTIVE"
-    ]
-    if active_identities:
+    active_records = [record for record in verified.records if record.lifecycle == "ACTIVE"]
+    if active_records:
         verify_canonical_point_evidence(
             context.index_root,
             spec.generation_id,
             context.manifest,
             expected_revision_id=entries[0].revision_id,
-            identities=active_identities,
+            identities=[record.to_point_identity(expected_scope) for record in active_records],
+            spec=spec,
+            engine=context.engine,
+            expected_attestation_sha256=getattr(context, "expected_attestation_sha256", None),
+            source_digests=[record.source_digest for record in active_records],
             inventory_payloads=context.inventory_payloads,
             source_manifest_paths=context.source_manifest_paths,
             allowed_inventory_root=context.allowed_inventory_root,
@@ -352,6 +456,7 @@ __all__ = [
     "build_point_metadata_snapshot",
     "compute_point_metadata_snapshot_digest",
     "materialize_point_lexical_sidecar",
+    "validate_derived_storage_separation",
     "verify_canonical_point_evidence",
     "verify_point_metadata_snapshot",
 ]

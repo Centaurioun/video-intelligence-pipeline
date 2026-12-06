@@ -54,8 +54,8 @@ def test_snapshot_digest_uses_approved_schema_and_domain_prefix():
     scope = _scope()
     rec_b = _record(occurrence_id="occ-2", pts=200, text="grand jete")
     rec_a = _record(occurrence_id="occ-1", pts=100, text="arabesque")
-    snap_1 = build_point_metadata_snapshot(scope, [rec_b, rec_a])
-    snap_2 = build_point_metadata_snapshot(scope, [rec_a, rec_b])
+    snap_1 = build_point_metadata_snapshot(scope, [rec_b, rec_a], manifest_digest="c" * 64)
+    snap_2 = build_point_metadata_snapshot(scope, [rec_a, rec_b], manifest_digest="c" * 64)
 
     assert snap_1.schema_id == POINT_METADATA_SNAPSHOT_SCHEMA == "vip07.point-metadata-snapshot.v1"
     assert POINT_METADATA_SNAPSHOT_DIGEST_DOMAIN == b"VIP07:POINT-METADATA-SNAPSHOT:v1\x00"
@@ -66,19 +66,21 @@ def test_snapshot_digest_uses_approved_schema_and_domain_prefix():
         snap_1,
         expected_snapshot_sha256=snap_1.snapshot_digest,
         expected_scope=scope,
+        expected_manifest_digest="c" * 64,
     )
     assert verified == snap_1
 
 
 def test_snapshot_verification_fails_closed_on_digest_or_scope_mismatch():
     scope = _scope()
-    snap = build_point_metadata_snapshot(scope, [_record()])
+    snap = build_point_metadata_snapshot(scope, [_record()], manifest_digest="c" * 64)
 
     with pytest.raises(ValueError, match="POINT_METADATA_SNAPSHOT_DIGEST_MISMATCH"):
         verify_point_metadata_snapshot(
             snap,
             expected_snapshot_sha256="f" * 64,
             expected_scope=scope,
+            expected_manifest_digest="c" * 64,
         )
 
     with pytest.raises(ValueError, match="POINT_METADATA_SNAPSHOT_SCOPE_MISMATCH"):
@@ -86,13 +88,22 @@ def test_snapshot_verification_fails_closed_on_digest_or_scope_mismatch():
             snap,
             expected_snapshot_sha256=snap.snapshot_digest,
             expected_scope=_scope(revision_id="rev-other"),
+            expected_manifest_digest="c" * 64,
+        )
+
+    with pytest.raises(ValueError, match="POINT_METADATA_SNAPSHOT_MANIFEST_MISMATCH"):
+        verify_point_metadata_snapshot(
+            snap,
+            expected_snapshot_sha256=snap.snapshot_digest,
+            expected_scope=scope,
+            expected_manifest_digest="d" * 64,
         )
 
 
 def test_snapshot_rejects_multi_revision_or_invalid_lifecycle():
     scope = _scope("rev-1")
     with pytest.raises(ValueError, match="POINT_METADATA_SINGLE_REVISION_REQUIRED"):
-        build_point_metadata_snapshot(scope, [_record(revision_id="rev-2")])
+        build_point_metadata_snapshot(scope, [_record(revision_id="rev-2")], manifest_digest="c" * 64)
 
     with pytest.raises(ValueError, match="INVALID_POINT_METADATA_RECORD"):
         _record(lifecycle="UNKNOWN")

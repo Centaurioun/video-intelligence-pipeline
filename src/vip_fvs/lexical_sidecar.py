@@ -463,6 +463,44 @@ class LexicalSidecar:
             return LexicalSearchResult(SidecarState.UNAVAILABLE, self.scope, snapshot,
                                        query, (), code)
 
+    def verify_matches_records(
+        self,
+        expected_records: Iterable[LexicalSourceRecord],
+        *,
+        expected_metadata_snapshot_id: str | None = None,
+    ) -> None:
+        """Verify the on-disk sidecar payload matches the trusted expected records."""
+        snapshot = expected_metadata_snapshot_id or self.metadata_snapshot_id
+        if not _valid_digest(snapshot):
+            raise SidecarUnavailable("INVALID_METADATA_SNAPSHOT_ID")
+        expected = tuple(sorted(expected_records, key=lambda item: item.point_key))
+        if not self.path.exists():
+            raise SidecarUnavailable("LEXICAL_SIDECAR_ABSENT")
+        try:
+            self._check_file_aliases()
+            with sqlite3.connect(self._readonly_uri(), uri=True) as db:
+                db.execute("PRAGMA query_only=ON")
+                db.execute("BEGIN")
+                metadata = self._read_metadata(db)
+                if metadata.metadata_snapshot_id != snapshot:
+                    raise SidecarUnavailable("LEXICAL_METADATA_SNAPSHOT_MISMATCH")
+                rows = db.execute(
+                    "SELECT point_key,source_revision_id,occurrence_id,sample_pts,"
+                    "timebase_num,timebase_den,selected_stream_index,"
+                    "occurrence_identity_state,stream_attribution_state,"
+                    "text,provenance_ref,source_digest,lifecycle FROM lexical"
+                ).fetchall()
+                actual = tuple(sorted(self._rows_to_records(rows), key=lambda item: item.point_key))
+                if metadata.payload_digest != self._payload_digest(self.scope, snapshot, actual):
+                    raise SidecarUnavailable("LEXICAL_PAYLOAD_DIGEST_MISMATCH")
+                db.commit()
+            if actual != expected:
+                raise SidecarUnavailable("LEXICAL_PAYLOAD_EQUIVALENCE_MISMATCH")
+        except SidecarUnavailable:
+            raise
+        except (sqlite3.Error, OSError, ValueError, TypeError) as exc:
+            raise SidecarUnavailable("LEXICAL_SIDECAR_CORRUPT_OR_UNREADABLE") from exc
+
 
 __all__ = ["LexicalHit", "LexicalScope", "LexicalSearchResult", "LexicalSidecar",
            "LexicalSourceRecord", "PointIdentity", "SCHEMA_VERSION", "SidecarState",

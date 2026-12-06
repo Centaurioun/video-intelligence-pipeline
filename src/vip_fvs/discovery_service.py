@@ -224,6 +224,10 @@ class DiscoveryExecutionContext:
     )
     active_generation_spec: object | None = field(default=None, repr=False, compare=False)
     activation_epoch: int | None = None
+    point_metadata_snapshot: object | None = field(default=None, repr=False, compare=False)
+    expected_point_snapshot_sha256: str | None = None
+    derived_storage_root: Path | None = None
+    point_sidecar_path: Path | None = None
     reference_store: DiscoveryReferenceStore = field(
         default_factory=DiscoveryReferenceStore, repr=False, compare=False
     )

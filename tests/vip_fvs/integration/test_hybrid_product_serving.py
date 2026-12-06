@@ -233,6 +233,7 @@ def _persist_three_point_fixture(tmp_path: Path):
                 lifecycle="ACTIVE",
             ),
         ],
+        manifest_digest=manifest_digest,
     )
     return context, scope, snapshot, paths.database
 
@@ -258,6 +259,7 @@ def test_w2_critical_acceptance_dense_overlapping_and_lexical_only_candidates(tm
         sidecar_path=sidecar_path,
         sidecar_storage_root=sidecar_dir,
         expected_snapshot_sha256=snapshot.snapshot_digest,
+        snapshot=snapshot,
         top_k=5,
         per_query_top_k=2,
     )
@@ -312,6 +314,7 @@ def test_w2_absent_sidecar_falls_back_to_dense_only(tmp_path):
         sidecar_path=tmp_path / "missing" / "points.fts5.sqlite",
         sidecar_storage_root=tmp_path / "missing",
         expected_snapshot_sha256=snapshot.snapshot_digest,
+        snapshot=snapshot,
         top_k=5,
         per_query_top_k=2,
     )
@@ -335,13 +338,14 @@ def test_w2_corrupt_or_mismatched_sidecar_fails_closed(tmp_path):
         storage_root=sidecar_dir,
     )
 
-    with pytest.raises(HybridUnavailable, match="LEXICAL_METADATA_SNAPSHOT_MISMATCH"):
+    with pytest.raises(ValueError, match="POINT_METADATA_SNAPSHOT_DIGEST_MISMATCH"):
         search_admitted_points_hybrid(
             query="arabesque",
             context=context,
             sidecar_path=sidecar_path,
             sidecar_storage_root=sidecar_dir,
             expected_snapshot_sha256="f" * 64,
+            snapshot=snapshot,
             top_k=5,
             per_query_top_k=2,
         )
@@ -354,6 +358,7 @@ def test_w2_corrupt_or_mismatched_sidecar_fails_closed(tmp_path):
             sidecar_path=sidecar_path,
             sidecar_storage_root=sidecar_dir,
             expected_snapshot_sha256=snapshot.snapshot_digest,
+            snapshot=snapshot,
             top_k=5,
             per_query_top_k=2,
         )
@@ -382,6 +387,7 @@ def test_w2_multi_revision_manifest_refused_in_single_revision_scope(tmp_path):
             sidecar_path=None,
             sidecar_storage_root=None,
             expected_snapshot_sha256=snapshot.snapshot_digest,
+            snapshot=snapshot,
             top_k=5,
             per_query_top_k=2,
         )
