@@ -1,0 +1,20 @@
+{
+  "schema_id": "vip07.wp-nt3-final-e2e-certification.v1",
+  "mcp_serialized_envelope_bytes": 5692,
+  "bridge_inspect_line_bytes": 5497,
+  "cli_stateless_bytes": 5372,
+  "pt_sha256": "a015cf6df853826cb5db40115457113b3bea7864d373c9bbc17e9140a876fa2a",
+  "vd_sha256": "8f6f5166401fdabaa09ad61a0fdba4d95f114443cf54157a12d0ba0a6bfef0c8",
+  "mcp_items_retrieval_status": [
+    "MATCHED",
+    "MATCHED"
+  ],
+  "bridge_items_retrieval_status": [
+    "MATCHED",
+    "MATCHED"
+  ],
+  "cli_items_retrieval_status": [
+    "NOT_OBSERVED",
+    "NOT_OBSERVED"
+  ]
+}
