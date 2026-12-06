@@ -482,6 +482,19 @@ class EG2QualificationSession:
             if not allow_nonqualifying_test_double or type(runtime) is not CheckedRealEG2Runtime:
                 raise ValueError("REAL_EG2_TEST_DOUBLE_CANNOT_QUALIFY")
         executed_ops = {entry.operation for entry in self.ledger if entry.status == "EXECUTED"}
+        video_profile = video_runtime.profile if video_runtime is not None else runtime.profile
+        inv_sha = hashlib.sha256(
+            json.dumps(list(artifact_inventory), sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest() if artifact_inventory else None
+        distinct_profiles = (
+            video_runtime is not None
+            and runtime.profile.profile_fingerprint != video_profile.profile_fingerprint
+        )
+        inv_committed = (
+            inv_sha is not None
+            and runtime.profile.artifact_inventory_sha256 == inv_sha
+            and video_profile.artifact_inventory_sha256 == inv_sha
+        )
         if (
             self.terminal_stopped
             or self.budget_violated
@@ -492,11 +505,16 @@ class EG2QualificationSession:
             or not artifact_inventory
             or not processor_observations
             or not self.resource_snapshots
-            or not persistence_evidence
-            or not retrieval_evidence
+            or not isinstance(persistence_evidence, dict)
+            or not isinstance(retrieval_evidence, dict)
+            or retrieval_evidence.get("point_hit_count", 0) <= 0
+            or retrieval_evidence.get("video_hit_count", 0) <= 0
+            or retrieval_evidence.get("incompatible_synthetic_read_refused") is not True
+            or retrieval_evidence.get("incompatible_profile_read_refused") is not True
+            or not distinct_profiles
+            or (controlled and not inv_committed)
         ):
             raise ValueError("REAL_EG2_QUALIFICATION_INCOMPLETE")
-        video_profile = video_runtime.profile if video_runtime is not None else runtime.profile
         is_qualified = bool(controlled)
         return {
             "schema_id": "vip07.real-eg2-qualification-receipt.v1",

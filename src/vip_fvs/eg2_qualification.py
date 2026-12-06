@@ -9,10 +9,12 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 import hashlib
+import io
 import json
 import math
 from pathlib import Path
 import signal
+import subprocess
 import threading
 import time
 
@@ -80,7 +82,7 @@ def _exercise_provisional_persistence_and_retrieval(
         frozen_revision=pt_profile.model_revision,
         weights_sha256=pt_profile.weights_sha256,
         processor_digest=pt_profile.processor_digest,
-        image_preprocessing_digest=hashlib.sha256(pt_profile.preprocessing_id.encode("utf-8")).hexdigest(),
+        image_preprocessing_digest=pt_profile.profile_fingerprint,
         text_preprocessing_contract=pt_profile.prompt_name,
         embedding_dim=pt_profile.dimension,
         dtype="float32",
@@ -245,9 +247,12 @@ def _exercise_provisional_persistence_and_retrieval(
 
     persistence_ev = {
         "point_generation_id": pt_spec.generation_id,
+        "point_profile_fingerprint": pt_profile.profile_fingerprint,
         "point_source_sha256": img_sha,
         "video_generation_id": vid_identity.video_generation_id,
         "video_revision_id": vid_identity.video_revision_id,
+        "video_profile_fingerprint": vid_profile.profile_fingerprint,
+        "video_source_kind": "synthetic_ordered_frame_sequence",
         "video_sqlite_file_sha256": seal.get("sqlite_file_sha256"),
         "video_seal_receipt_sha256": hashlib.sha256(vid_paths.seal_receipt.read_bytes()).hexdigest(),
         "provisional_receipt_sha256": prov_digest,
@@ -280,9 +285,9 @@ def run_bounded_eg2_qualification(
 ) -> dict[str, object]:
     """Execute the complete bounded P1.3 qualification campaign."""
     work_root = Path(work_root)
-    if work_root.exists() and any(work_root.iterdir()):
+    if work_root.exists():
         raise ValueError("EG2_WORK_ROOT_ALREADY_EXISTS")
-    work_root.mkdir(parents=True, exist_ok=True)
+    work_root.mkdir(parents=True, exist_ok=False)
 
     active_limits = limits or EG2ResourceLimits()
     session = EG2QualificationSession(active_limits, campaign_id=campaign_id)
@@ -372,6 +377,53 @@ def run_bounded_eg2_qualification(
                 signal.signal(signal.SIGALRM, old_handler)
 
 
+def run_with_process_watchdog(
+    command: Sequence[str],
+    *,
+    timeout_seconds: float,
+    work_root: Path,
+    campaign_id: str,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Supervise a single qualification subprocess with an external wall-clock timeout."""
+    work_root = Path(work_root)
+    if work_root.exists():
+        raise ValueError("EG2_WORK_ROOT_ALREADY_EXISTS")
+    proc = subprocess.Popen(
+        list(command),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+    )
+    try:
+        stdout, stderr = proc.communicate(timeout=float(timeout_seconds))
+    except subprocess.TimeoutExpired as exc:
+        proc.terminate()
+        try:
+            proc.wait(timeout=2.0)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=2.0)
+        work_root.mkdir(parents=True, exist_ok=True)
+        (work_root / "eg2_failure_receipt.json").write_text(
+            json.dumps(
+                {
+                    "schema_id": "vip07.real-eg2-failure-receipt.v1",
+                    "campaign_id": campaign_id,
+                    "terminal_stopped": True,
+                    "stop_reason": "EG2_WATCHDOG_PROCESS_TIMEOUT",
+                    "timeout_seconds": float(timeout_seconds),
+                },
+                indent=2,
+                sort_keys=True,
+            ),
+            encoding="utf-8",
+        )
+        raise TimeoutError("EG2_WATCHDOG_PROCESS_TIMEOUT") from exc
+    return subprocess.CompletedProcess(list(command), proc.returncode, stdout, stderr)
+
+
 def _main() -> int:
     import argparse
     from PIL import Image
@@ -389,23 +441,32 @@ def _main() -> int:
     args = parser.parse_args()
 
     work_root = Path(args.work_root)
+    if work_root.exists():
+        raise ValueError("EG2_WORK_ROOT_ALREADY_EXISTS")
+
     start_t = time.monotonic()
     processor_obs: list[dict[str, object]] = []
-    img = Image.new("RGB", (224, 224), color=(128, 64, 32))
-    img_path = work_root / "fixture_input.png"
-    work_root.mkdir(parents=True, exist_ok=True)
-    img.save(img_path, format="PNG")
-    img_bytes = img_path.read_bytes()
-    img_sha = hashlib.sha256(img_bytes).hexdigest()
-    img_path.unlink()
-    work_root.rmdir()
 
-    frames = tuple(
-        OrderedVideoFrame(f"f{i}", i * 1000, img_sha, Image.new("RGB", (224, 224), color=(i * 20, 40, 80)))
-        for i in range(4)
-    )
+    def _png_bytes(image: Image.Image) -> bytes:
+        buf = io.BytesIO()
+        image.save(buf, format="PNG")
+        return buf.getvalue()
+
+    img = Image.new("RGB", (224, 224), color=(128, 64, 32))
+    img_bytes = _png_bytes(img)
+
+    frame_list: list[OrderedVideoFrame] = []
+    frame_digests: list[str] = []
+    for i in range(4):
+        frame_img = Image.new("RGB", (224, 224), color=(i * 20, 40, 80))
+        frame_sha = hashlib.sha256(_png_bytes(frame_img)).hexdigest()
+        frame_digests.append(frame_sha)
+        frame_list.append(OrderedVideoFrame(f"f{i}", i * 1000, frame_sha, frame_img))
+    video_seq_sha = hashlib.sha256(
+        json.dumps(frame_digests, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
     window = OrderedVideoWindow(
-        source_sha256=img_sha,
+        source_sha256=video_seq_sha,
         stream_index=0,
         start_pts=0,
         end_pts_exclusive=4000,
@@ -414,7 +475,7 @@ def _main() -> int:
         construction_id="real-eg2-window-v1",
         sampling_policy_id="real-eg2-sampling-v1",
         sampling_policy_version=1,
-        frames=frames,
+        frames=tuple(frame_list),
     )
     inventory_box: list[dict[str, object]] = []
 

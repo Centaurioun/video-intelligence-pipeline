@@ -856,3 +856,43 @@ def test_real_eg2_representation_admission_rejects_test_doubles_and_admits_verif
     )
     # P13-R02 & P13-R09: self-asserted minimal receipt with mismatched/unverified digest refuses!
     assert decide_real_eg2_representation_admission(good).disposition != AdmissionDisposition.VERIFIED_REUSE
+
+    # F-T05: complete receipt with false incompatibility-refusal predicate refuses admission
+    bad_refusal_receipt = {
+        "schema_id": "vip07.real-eg2-qualification-receipt.v1",
+        "campaign_id": "camp-1",
+        "disposition": "QUALIFIED_REAL_EG2",
+        "qualification_mode": "REAL_EG2",
+        "is_qualified_real_eg2": True,
+        "is_test_double": False,
+        "profile_fingerprint": profile.profile_fingerprint,
+        "profiles": {"point_profile_fingerprint": "a" * 64, "video_profile_fingerprint": profile.profile_fingerprint},
+        "model_loads": 1,
+        "model_loaded": True,
+        "encoded_inputs": 6,
+        "artifact_inventory": [{"path": "model.safetensors", "observed_sha256": "1" * 64}],
+        "processor_observations": [{"modality": "video", "evidence_scope": "preflight"}],
+        "persistence_evidence": {"point_generation_id": "g1", "video_generation_id": "g2"},
+        "retrieval_evidence": {
+            "point_hit_count": 1,
+            "video_hit_count": 1,
+            "incompatible_synthetic_read_refused": False,
+            "incompatible_profile_read_refused": True,
+        },
+        "resource_snapshots": [{"elapsed_seconds": 1.0, "peak_rss_bytes": 100, "mps_allocated_bytes": 100, "mps_driver_bytes": 100, "temp_bytes": 100}],
+        "input_ledger": [
+            {"operation": "text", "status": "EXECUTED"},
+            {"operation": "image", "status": "EXECUTED"},
+            {"operation": "video", "status": "EXECUTED"},
+        ],
+    }
+    bad_digest = hashlib.sha256(canonical_json(bad_refusal_receipt).encode("utf-8")).hexdigest()
+    bad_ev = RealEG2RepresentationEvidence(
+        profile=profile,
+        expected_profile_fingerprint=profile.profile_fingerprint,
+        expected_campaign_id="camp-1",
+        expected_receipt_sha256=bad_digest,
+        qualification_receipt=bad_refusal_receipt,
+        is_test_double=False,
+    )
+    assert decide_real_eg2_representation_admission(bad_ev).disposition == AdmissionDisposition.INCOMPATIBLE

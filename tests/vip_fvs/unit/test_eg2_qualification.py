@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
+import sys
 import numpy as np
+from PIL import Image
 import pytest
 
 from vip_fvs.eg2_model_loader import (
@@ -28,7 +31,8 @@ def _fake_st_factory():
     recorded_calls = []
 
     class _FakeProcessor:
-        def __call__(self, *, images=None, videos=None, text=None, do_sample_frames=None, add_timestamps=None, return_tensors=None):
+        def __call__(self, *, images=None, videos=None, text=None, do_sample_frames=None, add_timestamps=None, return_tensors=None, **kwargs):
+            recorded_calls.append(("processor", bool(videos), do_sample_frames, add_timestamps, dict(kwargs)))
             if videos is not None:
                 return {
                     "input_ids": np.zeros((1, 144), dtype=np.int64),
@@ -82,7 +86,9 @@ def test_complete_model_free_campaign_with_fake_sentence_transformer(tmp_path):
                 def is_available():
                     return True
 
-    img_bytes = b"\x89PNG\r\n\x1a\nfake-png-content"
+    buf = io.BytesIO()
+    Image.new("RGB", (224, 224), color=(128, 64, 32)).save(buf, format="PNG")
+    img_bytes = buf.getvalue()
     img_sha = hashlib.sha256(img_bytes).hexdigest()
     frame = OrderedVideoFrame("f0", 10, img_sha, object())
     window = OrderedVideoWindow(
@@ -108,6 +114,9 @@ def test_complete_model_free_campaign_with_fake_sentence_transformer(tmp_path):
         }
         for p, exp in EG2_REQUIRED_ARTIFACTS
     ]
+    inv_sha = hashlib.sha256(
+        json.dumps(inventory, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
 
     work_root = tmp_path / "fresh_qual_run"
     receipt = run_bounded_eg2_qualification(
@@ -120,7 +129,7 @@ def test_complete_model_free_campaign_with_fake_sentence_transformer(tmp_path):
             weights_sha256="1" * 64,
             processor_digest="2" * 64,
             processor_observations_out=proc_obs,
-            artifact_inventory_sha256="3" * 64,
+            artifact_inventory_sha256=inv_sha,
             _sentence_transformer_cls=fake_st_cls,
             _torch_module=_FakeTorch,
             _offline_override_for_test=True,
@@ -214,3 +223,168 @@ def test_terminal_failure_writes_attributable_failure_receipt(tmp_path):
     assert fail_receipt["campaign_id"] == "camp-fail"
     assert fail_receipt["terminal_stopped"] is True
     assert "EG2_MPS_MEMORY_LIMIT_EXCEEDED" in fail_receipt["stop_reason"]
+
+
+def test_processor_retention_mapping_and_refusal_on_missing_evidence(tmp_path):
+    from collections.abc import Mapping
+
+    class _MappingResult(Mapping):
+        def __init__(self, data):
+            self._data = data
+
+        def __getitem__(self, k):
+            return self._data[k]
+
+        def __iter__(self):
+            return iter(self._data)
+
+        def __len__(self):
+            return len(self._data)
+
+    # F-T01 & F-T02: mapping-like processor result works; missing num_frames_per_video refuses BEFORE encode
+    class _MissingRetentionST:
+        def __init__(self, *_, **__):
+            self.encode_called = False
+            class _Mod:
+                class _Proc:
+                    def __call__(self, *, images=None, videos=None, text=None, **kwargs):
+                        if videos is not None:
+                            return _MappingResult({"input_ids": np.zeros((1, 144), dtype=np.int64)})
+                        return _MappingResult({"input_ids": np.zeros((1, 260), dtype=np.int64)})
+                processor = _Proc()
+            self._mod = _Mod()
+
+        def __getitem__(self, idx):
+            return self._mod
+
+        def encode_query(self, queries, **_):
+            return np.ones((len(queries), 768), dtype=np.float32)
+
+        def encode(self, inputs, **_):
+            self.encode_called = True
+            return np.ones((len(inputs), 768), dtype=np.float32)
+
+    class _FakeTorch:
+        bfloat16 = "bfloat16"
+        class backends:
+            class mps:
+                @staticmethod
+                def is_available():
+                    return True
+
+    obs = []
+    _, vid_rt = load_controlled_local_eg2_runtime(
+        model_root=tmp_path,
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256="1" * 64,
+        processor_digest="2" * 64,
+        processor_observations_out=obs,
+        _sentence_transformer_cls=_MissingRetentionST,
+        _torch_module=_FakeTorch,
+        _offline_override_for_test=True,
+    )
+    frame = OrderedVideoFrame("f0", 10, "a" * 64, object())
+    window = OrderedVideoWindow("b" * 64, 0, 0, 20, 1, 30, "real-eg2-window-v1", "real-eg2-sampling-v1", 1, (frame,))
+    with pytest.raises(ValueError, match="EG2_PROCESSOR_RETENTION_EVIDENCE_INVALID"):
+        vid_rt.encode_video_windows((window,))
+
+
+def test_existing_work_root_refuses_and_watchdog_terminates_stalled_process(tmp_path):
+    import sys
+    from vip_fvs.eg2_qualification import run_with_process_watchdog
+
+    # F-T04: existing work_root refuses without modifying existing file
+    existing = tmp_path / "existing_root"
+    existing.mkdir()
+    sentinel = existing / "keep.txt"
+    sentinel.write_text("untouched", encoding="utf-8")
+    with pytest.raises(ValueError, match="EG2_WORK_ROOT_ALREADY_EXISTS"):
+        run_bounded_eg2_qualification(
+            campaign_id="camp-existing",
+            work_root=existing,
+            artifact_verifier=lambda: [],
+            loader=lambda: None,
+            queries=("arabesque",),
+            images=(b"x",),
+            windows=(),
+            processor_observer=lambda: [],
+            resource_sampler=lambda: EG2ResourceSnapshot(0.1, 1024, 1024, 1024, 0),
+            limits=EG2ResourceLimits(),
+            allow_nonqualifying_test_double=True,
+        )
+    assert sentinel.read_text(encoding="utf-8") == "untouched"
+
+    # F-T07: independent process watchdog terminates stalled child and writes failure receipt
+    wd_root = tmp_path / "watchdog_run"
+    with pytest.raises(TimeoutError, match="EG2_WATCHDOG_PROCESS_TIMEOUT"):
+        run_with_process_watchdog(
+            [sys.executable, "-c", "import time; time.sleep(10)"],
+            timeout_seconds=0.2,
+            work_root=wd_root,
+            campaign_id="camp-watchdog",
+        )
+    wd_receipt = json.loads((wd_root / "eg2_failure_receipt.json").read_text(encoding="utf-8"))
+    assert wd_receipt["stop_reason"] == "EG2_WATCHDOG_PROCESS_TIMEOUT"
+    assert wd_receipt["terminal_stopped"] is True
+
+
+def test_executable_main_pathway_model_free_produces_nonqualifying_receipt(tmp_path, monkeypatch):
+    import vip_fvs.eg2_model_loader as loader_mod
+    import vip_fvs.eg2_qualification as qual_mod
+
+    fake_st_cls, _ = _fake_st_factory()
+
+    class _FakeTorch:
+        bfloat16 = "bfloat16"
+
+        class backends:
+            class mps:
+                @staticmethod
+                def is_available():
+                    return True
+
+    inventory = [
+        {
+            "path": p,
+            "expected_sha256": exp,
+            "observed_sha256": exp or ("1" * 64),
+            "matched_prior_commitment": exp is not None,
+            "upstream_authenticity_established": False,
+        }
+        for p, exp in EG2_REQUIRED_ARTIFACTS
+    ]
+    monkeypatch.setattr(loader_mod, "verify_eg2_artifact_inventory", lambda _root: inventory)
+    monkeypatch.setattr(
+        loader_mod,
+        "sample_local_mps_resources",
+        lambda _start, _work: EG2ResourceSnapshot(0.2, 1024, 1024, 2048, 512),
+    )
+    orig_load = loader_mod.load_controlled_local_eg2_runtime
+    monkeypatch.setattr(
+        loader_mod,
+        "load_controlled_local_eg2_runtime",
+        lambda **kw: orig_load(
+            **kw,
+            _sentence_transformer_cls=fake_st_cls,
+            _torch_module=_FakeTorch,
+            _offline_override_for_test=True,
+        ),
+    )
+    orig_run = qual_mod.run_bounded_eg2_qualification
+    monkeypatch.setattr(
+        qual_mod,
+        "run_bounded_eg2_qualification",
+        lambda **kw: orig_run(**{**kw, "allow_nonqualifying_test_double": True}),
+    )
+
+    work_root = tmp_path / "cli_run"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["vip_fvs.eg2_qualification", "--model-root", str(tmp_path), "--work-root", str(work_root), "--campaign-id", "camp-cli"],
+    )
+    assert qual_mod._main() == 0
+    cli_receipt = json.loads((work_root / "eg2_qualification_receipt.json").read_text(encoding="utf-8"))
+    assert cli_receipt["disposition"] == "MODEL_FREE_CAMPAIGN_VALIDATED"
+    assert cli_receipt["is_qualified_real_eg2"] is False
+    assert cli_receipt["encoded_inputs"] == 6

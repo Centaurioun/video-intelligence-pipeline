@@ -175,6 +175,8 @@ def load_controlled_local_eg2_runtime(
         return _l2_f32(vecs)
 
     def encode_video_windows(windows: Sequence[OrderedVideoWindow]) -> VideoEmbeddingBatch:
+        from collections.abc import Mapping, Sequence as Seq
+
         vectors_out: list[np.ndarray] = []
         receipts: list[ProcessorReceipt] = []
         for w in windows:
@@ -190,14 +192,32 @@ def load_controlled_local_eg2_runtime(
                 text=["<|video|>"],
                 do_sample_frames=False,
                 add_timestamps=False,
+                max_frames=len(frames),
+                max_soft_tokens=140,
                 return_tensors="pt",
             )
-            num_frames_seq = proc_out.get("num_frames_per_video") if isinstance(proc_out, dict) else None
-            measured_retained = int(num_frames_seq[0]) if num_frames_seq else len(frames)
+            if not isinstance(proc_out, Mapping):
+                raise ValueError("EG2_PROCESSOR_RETENTION_EVIDENCE_INVALID")
+            num_frames_seq = proc_out.get("num_frames_per_video")
+            if (
+                num_frames_seq is None
+                or isinstance(num_frames_seq, (str, bytes))
+                or not isinstance(num_frames_seq, (Seq, np.ndarray))
+                or len(num_frames_seq) != 1
+                or isinstance(num_frames_seq[0], bool)
+            ):
+                raise ValueError("EG2_PROCESSOR_RETENTION_EVIDENCE_INVALID")
+            try:
+                measured_retained = int(num_frames_seq[0])
+            except (TypeError, ValueError) as exc:
+                raise ValueError("EG2_PROCESSOR_RETENTION_EVIDENCE_INVALID") from exc
+            if measured_retained != len(frames):
+                raise ValueError("EG2_PROCESSOR_RETENTION_EVIDENCE_INVALID")
             processor_observations_out.append(
                 {
                     "modality": "video",
                     "configured_soft_tokens": 140,
+                    "configured_max_frames": len(frames),
                     "input_frames": len(frames),
                     "measured_num_frames_per_video": measured_retained,
                     "observed_input_tokens": int(proc_out["input_ids"].shape[1]),

@@ -218,6 +218,7 @@ def decide_real_eg2_representation_admission(
         return AdmissionDecision(AdmissionDisposition.INSUFFICIENT_EVIDENCE, "REAL_EG2_NOT_QUALIFIED")
     if (
         receipt.get("schema_id") != "vip07.real-eg2-qualification-receipt.v1"
+        or receipt.get("disposition") != "QUALIFIED_REAL_EG2"
         or not isinstance(evidence.expected_campaign_id, str)
         or not evidence.expected_campaign_id
         or receipt.get("campaign_id") != evidence.expected_campaign_id
@@ -229,12 +230,27 @@ def decide_real_eg2_representation_admission(
         or receipt.get("encoded_inputs", 0) <= 0
         or not receipt.get("artifact_inventory")
         or not receipt.get("processor_observations")
-        or not receipt.get("persistence_evidence")
-        or not receipt.get("retrieval_evidence")
+        or not isinstance(receipt.get("persistence_evidence"), dict)
+        or not isinstance(receipt.get("retrieval_evidence"), dict)
+        or not isinstance(receipt.get("profiles"), dict)
         or not receipt.get("resource_snapshots")
         or not isinstance(receipt.get("input_ledger"), list)
     ):
         return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "REAL_EG2_RECEIPT_MISMATCH")
+    retrieval_ev = receipt["retrieval_evidence"]
+    profiles = receipt["profiles"]
+    if (
+        type(retrieval_ev.get("point_hit_count")) is not int
+        or retrieval_ev.get("point_hit_count", 0) <= 0
+        or type(retrieval_ev.get("video_hit_count")) is not int
+        or retrieval_ev.get("video_hit_count", 0) <= 0
+        or retrieval_ev.get("incompatible_synthetic_read_refused") is not True
+        or retrieval_ev.get("incompatible_profile_read_refused") is not True
+        or not profiles.get("point_profile_fingerprint")
+        or not profiles.get("video_profile_fingerprint")
+        or profiles.get("point_profile_fingerprint") == profiles.get("video_profile_fingerprint")
+    ):
+        return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "REAL_EG2_ACCEPTANCE_PREDICATES_FAILED")
     executed_ops = {
         entry.get("operation")
         for entry in receipt["input_ledger"]
