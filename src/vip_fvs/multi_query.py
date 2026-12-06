@@ -15,7 +15,7 @@ from .discovery_service import (
     _resolve_candidate_reference,
     discover,
 )
-from .query_modality import TerminologyResolution, TerminologyStatus, resolve_terminology
+from .query_modality import TerminologyResolution, resolve_terminology
 
 
 MAX_FANOUT = 4
@@ -196,13 +196,22 @@ def discover_with_terminology(
     top_k: int = 5, per_query_top_k: int = 5,
     metadata_filter: MetadataFilter | None = None,
 ) -> TerminologySearchResult:
-    """Keep the original query and add only deterministic canonical aliases."""
+    """Keep the exact original query and add bounded catalog variants."""
     terminology = resolve_terminology(query)
-    queries = (query,)
-    if terminology.status is TerminologyStatus.ALIAS and terminology.canonical_terms:
-        queries += tuple(term for term in terminology.canonical_terms if term not in queries)
+    # Whitespace normalization is only a comparison key here. The exact
+    # original string remains the first search variant and in the result.
+    proposed = terminology.query_variants or (query,)
+    queries = [query]
+    seen = {" ".join(query.split())}
+    for variant in proposed:
+        key = " ".join(variant.split())
+        if key and key not in seen:
+            seen.add(key)
+            queries.append(variant)
+        if len(queries) == MAX_FANOUT:
+            break
     retrieval = discover_multi_query(
-        queries, context=context, top_k=top_k, per_query_top_k=per_query_top_k,
+        tuple(queries), context=context, top_k=top_k, per_query_top_k=per_query_top_k,
         metadata_filter=metadata_filter,
     )
     return TerminologySearchResult(query, terminology, retrieval)

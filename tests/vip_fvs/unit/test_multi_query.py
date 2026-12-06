@@ -61,18 +61,17 @@ def test_alias_expansion_keeps_original_and_canonical_query_and_returns_live_ref
 
 def test_turkish_alias_fanout_preserves_early_winner_candidate_refs_after_eviction():
     context = _context(capacity=2)
-    by_query = {
-        "plie": (_hit("plie", occurrence="occ-a", score=0.99),
-                 _hit("plie", occurrence="occ-b", pts=200, score=0.6)),
-        "plié": (_hit("plié", occurrence="occ-a", score=0.8),
-                 _hit("plié", occurrence="occ-c", pts=300, score=0.95)),
-    }
     with patch("vip_fvs.discovery_service._retrieve_multi_source", side_effect=lambda *a, **k:
-               SimpleNamespace(candidates=by_query[a[2]])):
+               SimpleNamespace(candidates=(
+                   _hit(a[2], occurrence="occ-a", score=0.99),
+                   _hit(a[2], occurrence="occ-b", pts=200, score=0.6),
+               ))):
         result = discover_with_terminology("plie", context=context, top_k=2,
                                            per_query_top_k=2)
 
-    assert result.retrieval.queries == ("plie", "plié")
+    assert result.retrieval.queries[0] == "plie"
+    assert "plié" in result.retrieval.queries
+    assert len(result.retrieval.queries) <= 4
     assert result.retrieval.status == "OK"
     assert result.retrieval.candidates[0].candidate.query == "plie"
     for fused in result.retrieval.candidates:
@@ -168,7 +167,77 @@ def test_compound_unknown_query_is_searched_verbatim():
                                metadata_filter_state="NOT_APPLICABLE", metadata_unknown_rows=0)
 
     with patch("vip_fvs.multi_query.discover", side_effect=search):
-        result = discover_with_terminology("plie bras", context=context)
+        result = discover_with_terminology("sahne ışığında çağdaş dans", context=context)
 
-    assert calls == ["plie bras"]
-    assert result.retrieval.queries == ("plie bras",)
+    assert calls == ["sahne ışığında çağdaş dans"]
+    assert result.retrieval.queries == ("sahne ışığında çağdaş dans",)
+
+
+def test_controlled_turkish_phrase_fans_out_once_and_keeps_original_query():
+    context = _context()
+    calls = []
+
+    def search(request, *, context):
+        calls.append(request.query)
+        return SimpleNamespace(status="NO_MATCH", candidates=(),
+                               metadata_filter_state="NOT_APPLICABLE", metadata_unknown_rows=0)
+
+    with patch("vip_fvs.multi_query.discover", side_effect=search):
+        result = discover_with_terminology("dansçı plie yapıyor", context=context)
+    assert calls[0] == "dansçı plie yapıyor"
+    assert "plié" in calls
+    assert len(calls) <= 4
+    assert result.original_query == "dansçı plie yapıyor"
+    assert result.terminology.catalog_version
+    assert result.terminology.matches[0].provenance.startswith("pinned-ontology:")
+
+
+def test_english_visual_description_variant_is_bounded_and_attributed():
+    context = _context()
+    calls = []
+
+    def search(request, *, context):
+        calls.append(request.query)
+        return SimpleNamespace(status="NO_MATCH", candidates=(),
+                               metadata_filter_state="NOT_APPLICABLE", metadata_unknown_rows=0)
+
+    with patch("vip_fvs.multi_query.discover", side_effect=search):
+        result = discover_with_terminology("dancer performs an arabesque", context=context)
+    assert "ballet dancer standing on one supporting leg with working leg extended straight behind" in calls
+    assert len(calls) <= 4
+    assert result.terminology.review_state == "PENDING_BALLET_SME_REVIEW"
+
+
+def test_total_fanout_includes_original_and_never_exceeds_four():
+    context = _context()
+    calls = []
+
+    def search(request, *, context):
+        calls.append(request.query)
+        return SimpleNamespace(status="NO_MATCH", candidates=(),
+                               metadata_filter_state="NOT_APPLICABLE", metadata_unknown_rows=0)
+
+    query = "dancer performs arabesque attitude plie tendu degage"
+    with patch("vip_fvs.multi_query.discover", side_effect=search):
+        result = discover_with_terminology(query, context=context)
+    assert len(calls) <= 4
+    assert result.retrieval.status == "NO_MATCH"
+
+
+def test_whitespace_equivalent_catalog_variant_does_not_consume_fanout_slot():
+    context = _context()
+    calls = []
+
+    def search(request, *, context):
+        calls.append(request.query)
+        return SimpleNamespace(status="NO_MATCH", candidates=(),
+                               metadata_filter_state="NOT_APPLICABLE", metadata_unknown_rows=0)
+
+    original = "  plie  "
+    with patch("vip_fvs.multi_query.discover", side_effect=search):
+        result = discover_with_terminology(original, context=context)
+
+    assert result.original_query == original
+    assert result.retrieval.queries[0] == original
+    assert sum(query.strip() == "plie" for query in calls) == 1
+    assert len(calls) <= 4
