@@ -43,6 +43,13 @@ _TOOLS = (
     types.Tool(name="candidate_detail", description="Resolve a candidate reference from this server session.", inputSchema={
         "type": "object", "properties": {"candidate_ref": {"type": "string"}},
         "required": ["candidate_ref"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="search_hybrid", description="Run trusted hybrid dense and FTS5 lexical POINT search.", inputSchema={
+        "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K,
+        "per_query_top_k": _TOP_K}, "required": ["query"], "additionalProperties": False},
+        annotations=_READ_ONLY),
+    types.Tool(name="search_video", description="Search admitted ordered-video windows.", inputSchema={
+        "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
+        "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
 )
 
 

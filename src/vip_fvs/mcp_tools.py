@@ -23,6 +23,28 @@ _SAFE_HANDLER_ERROR_CODES = _SAFE_ERROR_CODES | frozenset({
     "DISCOVERY_QUERY_TOO_LONG",
     "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED",
     "DISCOVERY_STORAGE_UNAVAILABLE",
+    "INVALID_HYBRID_QUERY",
+    "INVALID_HYBRID_TOP_K",
+    "HYBRID_METADATA_FILTER_UNSUPPORTED",
+    "POINT_METADATA_SNAPSHOT_REQUIRED",
+    "INVALID_EXPECTED_METADATA_SNAPSHOT",
+    "HYBRID_SINGLE_SOURCE_REVISION_REQUIRED",
+    "HYBRID_ACTIVE_CONTEXT_MISMATCH",
+    "HYBRID_DENSE_IDENTITY_UNVERIFIED",
+    "LEXICAL_CANONICAL_MATERIALIZATION_FAILED",
+    "LEXICAL_PAYLOAD_EQUIVALENCE_MISMATCH",
+    "LEXICAL_METADATA_SNAPSHOT_MISMATCH",
+    "LEXICAL_SIDECAR_UNAVAILABLE",
+    "LEXICAL_SIDECAR_CORRUPT_OR_UNREADABLE",
+    "DERIVED_STORAGE_CANNOT_ALIAS_CANONICAL_INDEX",
+    "VIDEO_QUERY_CHECKED_SYNTHETIC_RUNTIME_REQUIRED",
+    "VIDEO_QUERY_ADMISSION_IDENTITY_INVALID",
+    "VIDEO_QUERY_STORAGE_UNAVAILABLE",
+    "VIDEO_QUERY_PUBLIC_RESPONSE_UNSAFE_IDENTIFIER",
+    "INDEX_ROOT_PATH_NUL_REFUSED",
+    "INDEX_ROOT_UNREADABLE",
+    "INDEX_ROOT_SYMLINK_REFUSED",
+    "INDEX_ROOT_NOT_DIRECTORY",
 })
 
 
@@ -205,19 +227,90 @@ def build_search_intelligence_tool(context: object) -> Callable[..., dict[str, o
     return search_intelligence
 
 
-__all__ = ["build_search_tool", "build_candidate_detail_tool", "build_similarity_tool",
-           "build_search_intelligence_tool", "build_product_handlers"]
+def build_hybrid_point_search_tool(context: object) -> Callable[..., dict[str, object]]:
+    """Expose shared hybrid dense+FTS5 point retrieval from startup-bound trust."""
+    def search_hybrid(query: str, top_k: int = 10, per_query_top_k: int = 10) -> dict[str, object]:
+        try:
+            from .hybrid_product_serving import search_admitted_points_hybrid
+
+            return dict(search_admitted_points_hybrid(
+                query=query,
+                context=context,
+                top_k=top_k,
+                per_query_top_k=per_query_top_k,
+            ))
+        except Exception as exc:
+            return _error_response(exc)
+
+    return search_hybrid
 
 
-def build_product_handlers(**context_options: object) -> dict[str, Callable[..., dict[str, object]]]:
+def build_video_search_tool(
+    *,
+    index_root: object,
+    generation_id: str,
+    revision_id: str,
+    admission_receipt_sha256: str,
+    runtime: object,
+) -> Callable[..., dict[str, object]]:
+    """Expose shared ordered-video serving from startup-bound trust."""
+    from pathlib import Path
+
+    bound_root = Path(index_root)
+
+    def search_video(query: str, top_k: int = 10) -> dict[str, object]:
+        try:
+            from .video_serving import search_admitted_video
+
+            return dict(search_admitted_video(
+                index_root=bound_root,
+                generation_id=generation_id,
+                revision_id=revision_id,
+                admission_receipt_sha256=admission_receipt_sha256,
+                runtime=runtime,
+                query=query,
+                top_k=top_k,
+            ))
+        except Exception as exc:
+            return _error_response(exc)
+
+    return search_video
+
+
+__all__ = [
+    "build_search_tool",
+    "build_candidate_detail_tool",
+    "build_similarity_tool",
+    "build_search_intelligence_tool",
+    "build_hybrid_point_search_tool",
+    "build_video_search_tool",
+    "build_product_handlers",
+]
+
+
+def build_product_handlers(
+    *,
+    video_config: Mapping[str, object] | None = None,
+    **context_options: object,
+) -> dict[str, Callable[..., dict[str, object]]]:
     """Construct the existing read-only handlers from trusted process startup."""
     from .trusted_discovery_context import build_trusted_discovery_context
 
     context = build_trusted_discovery_context(**context_options)
-    return {
+    handlers: dict[str, Callable[..., dict[str, object]]] = {
         "search": build_search_tool(context),
         "candidate_detail": build_candidate_detail_tool(context),
         "similarity": build_similarity_tool(context),
         "search_intelligence": build_search_intelligence_tool(context),
+        "search_hybrid": build_hybrid_point_search_tool(context),
     }
+    if video_config is not None:
+        handlers["search_video"] = build_video_search_tool(
+            index_root=video_config["index_root"],
+            generation_id=str(video_config["generation_id"]),
+            revision_id=str(video_config["revision_id"]),
+            admission_receipt_sha256=str(video_config["admission_receipt_sha256"]),
+            runtime=video_config["runtime"],
+        )
+    return handlers
 
