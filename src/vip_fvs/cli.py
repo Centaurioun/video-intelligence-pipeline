@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import sqlite3
 import stat
 import subprocess
 import sys
@@ -1633,14 +1634,35 @@ def _query_local_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
     return {**result, "hits": [{**hit, "location_kind": "POINT"} for hit in result["hits"]]}
 
 
-def _json_safe_value(value: Any) -> Any:
+_PUBLIC_PATH_VALUE = re.compile(
+    r"(?i)(?:^|[\s=:])(?:file:)?/(?:[^/\s]+/)+[^/\s]*|"
+    r"\b[A-Za-z]:[\\/]|\\\\[^\\]+\\|"
+    r"(?:^|[\\/])\.\.(?:[\\/]|$)"
+)
+_PRIVATE_AUTH_VALUE = re.compile(
+    r"(?i)^\s*(?:bearer|basic)\s+\S+|"
+    r"\b(?:api[_ -]?key|access[_ -]?token|password|secret)\s*[:=]\s*\S+"
+)
+
+
+def _json_safe_value(value: Any, *, field_name: str | None = None) -> Any:
+    """Project nested evidence to JSON only when it is safe for public output."""
     if isinstance(value, Mapping):
-        return {str(key): _json_safe_value(item) for key, item in value.items()}
+        return {
+            str(key): _json_safe_value(item, field_name=str(key))
+            for key, item in value.items()
+        }
     if isinstance(value, (tuple, list)):
-        return [_json_safe_value(item) for item in value]
+        return [_json_safe_value(item, field_name=field_name) for item in value]
     if hasattr(value, "__dataclass_fields__"):
         from dataclasses import asdict
-        return _json_safe_value(asdict(value))
+        return _json_safe_value(asdict(value), field_name=field_name)
+    if type(value) is str and (
+        _PUBLIC_PATH_VALUE.search(value)
+        or (field_name in {"authorization_ref", "trusted_authorization_ref"}
+            and _PRIVATE_AUTH_VALUE.search(value))
+    ):
+        raise ValueError("VIDEO_QUERY_PUBLIC_RESPONSE_UNSAFE_IDENTIFIER")
     return value
 
 
@@ -1666,10 +1688,13 @@ def _query_video_product(args: Any, runtime: Any) -> Mapping[str, Any]:
     trust = AdmissionTrustExpectation(
         args.generation_id, args.revision_id, args.admission_receipt_sha256,
     )
-    result = rank_admitted_video_windows(
-        paths, args.generation_id, args.revision_id, trust, runtime, args.query,
-        top_k=args.top_k,
-    )
+    try:
+        result = rank_admitted_video_windows(
+            paths, args.generation_id, args.revision_id, trust, runtime, args.query,
+            top_k=args.top_k,
+        )
+    except sqlite3.DatabaseError as exc:
+        raise ValueError("VIDEO_QUERY_STORAGE_UNAVAILABLE") from exc
     return {
         "operation": "query-video",
         "status": "OK" if result.hits else "NO_MATCH",
