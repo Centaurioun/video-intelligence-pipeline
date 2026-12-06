@@ -433,6 +433,7 @@ class RealEG2Profile:
     prompt_name: str
     representation_kind: str
     document_prompt_name: str | None = None
+    artifact_inventory_sha256: str | None = None
     dimension: int = 768
     dtype: str = "<f4"
     normalization: str = "l2"
@@ -471,6 +472,12 @@ class RealEG2Profile:
             not isinstance(self.document_prompt_name, str) or not self.document_prompt_name.strip()
         ):
             raise LocalSemanticRuntimeError("REAL_EG2_PROFILE_INCOMPATIBLE")
+        if self.artifact_inventory_sha256 is not None and (
+            not isinstance(self.artifact_inventory_sha256, str)
+            or len(self.artifact_inventory_sha256) != 64
+            or any(ch not in "0123456789abcdef" for ch in self.artifact_inventory_sha256)
+        ):
+            raise LocalSemanticRuntimeError("REAL_EG2_PROFILE_INCOMPATIBLE")
         if type(self.dimension) is not int or self.dimension != 768:
             raise LocalSemanticRuntimeError("REAL_EG2_PROFILE_INCOMPATIBLE")
         if self.dtype != "<f4" or self.normalization != "l2":
@@ -503,6 +510,7 @@ class RealEG2Profile:
             "preprocessing_id": self.preprocessing_id,
             "prompt_name": self.prompt_name,
             "document_prompt_name": self.document_prompt_name,
+            "artifact_inventory_sha256": self.artifact_inventory_sha256,
             "representation_kind": self.representation_kind,
             "dimension": self.dimension,
             "dtype": self.dtype,
@@ -621,6 +629,7 @@ def _bind_controlled_real_eg2_runtime(
     text_encoder: EmbedTexts,
     video_encoder: EncodeVideoWindows,
     image_encoder: EmbedImages | None = None,
+    is_test_double: bool = False,
 ) -> CheckedRealEG2Runtime:
     """Internal trusted factory for the controlled local EG2 loader only."""
     validated = validate_p13_real_eg2_profile(profile)
@@ -629,8 +638,8 @@ def _bind_controlled_real_eg2_runtime(
         text_encoder=text_encoder,
         video_encoder=video_encoder,
         image_encoder=image_encoder,
-        is_test_double=False,
-        _qualification_authority_token=_REAL_EG2_LOADER_TOKEN,
+        is_test_double=bool(is_test_double),
+        _qualification_authority_token=None if is_test_double else _REAL_EG2_LOADER_TOKEN,
     )
 
 

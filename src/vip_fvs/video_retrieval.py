@@ -186,17 +186,20 @@ def rank_provisional_real_eg2_video_windows(
     query: str,
     *,
     top_k: int = 10,
+    query_vector: np.ndarray | None = None,
+    allow_test_double_for_model_free_harness: bool = False,
 ) -> VideoWindowSearchResult:
     """Isolated qualification-only retrieval over provisional REAL_EG2 snapshots."""
     from persistent_local_index.video_persistence import read_provisional_real_eg2_video_revision
-    from .local_semantic import is_controlled_real_runtime
+    from .local_semantic import CheckedRealEG2Runtime, is_controlled_real_runtime
 
     if type(query) is not str or not query.strip():
         raise ValueError("VIDEO_RETRIEVAL_QUERY_INVALID")
     if type(top_k) is not int or top_k <= 0:
         raise ValueError("VIDEO_RETRIEVAL_TOP_K_INVALID")
     if not is_controlled_real_runtime(runtime):
-        raise ValueError("VIDEO_RETRIEVAL_CONTROLLED_REAL_RUNTIME_REQUIRED")
+        if not allow_test_double_for_model_free_harness or type(runtime) is not CheckedRealEG2Runtime:
+            raise ValueError("VIDEO_RETRIEVAL_CONTROLLED_REAL_RUNTIME_REQUIRED")
     snapshot = read_provisional_real_eg2_video_revision(paths, expected_trust)
     profile = runtime.profile
     if (
@@ -207,7 +210,7 @@ def rank_provisional_real_eg2_video_windows(
         or snapshot.space.get("dimension") != profile.dimension
     ):
         raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
-    query_batch = runtime.embed_texts((query,))
+    query_batch = query_vector if query_vector is not None else runtime.embed_texts((query,))
     query_vec = query_batch[0].astype(np.float64, copy=False)
     scored: list[tuple[float, int, object]] = []
     for record, raw_vec in zip(snapshot.records, snapshot.vectors):

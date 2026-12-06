@@ -43,6 +43,8 @@ EG2_REQUIRED_ARTIFACTS: tuple[tuple[str, str | None], ...] = (
     ("tokenizer.json", None),
     ("tokenizer.model", None),
     ("tokenizer_config.json", None),
+    ("1_Pooling/config.json", None),
+    ("2_Normalize/config.json", None),
 )
 
 
@@ -106,12 +108,24 @@ def load_controlled_local_eg2_runtime(
     weights_sha256: str,
     processor_digest: str,
     processor_observations_out: list[dict[str, object]],
+    artifact_inventory_sha256: str | None = None,
+    _sentence_transformer_cls: object | None = None,
+    _torch_module: object | None = None,
+    _offline_override_for_test: bool = False,
 ) -> tuple[CheckedRealEG2Runtime, CheckedRealEG2Runtime]:
     """Load ONE physical SentenceTransformer on MPS (bf16) and bind POINT + VIDEO_WINDOW runtimes."""
-    if os.environ.get("HF_HUB_OFFLINE") != "1" or os.environ.get("TRANSFORMERS_OFFLINE") != "1":
+    if not _offline_override_for_test and (
+        os.environ.get("HF_HUB_OFFLINE") != "1" or os.environ.get("TRANSFORMERS_OFFLINE") != "1"
+    ):
         raise RuntimeError("EG2_OFFLINE_ENV_REQUIRED")
-    import torch
-    from sentence_transformers import SentenceTransformer
+    if _torch_module is None:
+        import torch
+    else:
+        torch = _torch_module
+    if _sentence_transformer_cls is None:
+        from sentence_transformers import SentenceTransformer
+    else:
+        SentenceTransformer = _sentence_transformer_cls
 
     if not torch.backends.mps.is_available():
         raise RuntimeError("EG2_MPS_UNAVAILABLE")
@@ -131,7 +145,13 @@ def load_controlled_local_eg2_runtime(
         return (f32 / norms).astype(np.float32)
 
     def embed_texts(queries: Sequence[str]) -> np.ndarray:
-        vecs = model.encode_query(list(queries), prompt_name="Retrieval-query", convert_to_numpy=True)
+        vecs = model.encode_query(
+            list(queries),
+            prompt_name="Retrieval-query",
+            convert_to_numpy=True,
+            normalize_embeddings=False,
+            show_progress_bar=False,
+        )
         return _l2_f32(vecs)
 
     def embed_images(images: Sequence[object]) -> np.ndarray:
@@ -145,14 +165,26 @@ def load_controlled_local_eg2_runtime(
                 "evidence_scope": "preflight",
             }
         )
-        vecs = model.encode(inputs, prompt_name=None, convert_to_numpy=True)
+        vecs = model.encode(
+            inputs,
+            prompt_name=None,
+            convert_to_numpy=True,
+            normalize_embeddings=False,
+            show_progress_bar=False,
+        )
         return _l2_f32(vecs)
 
     def encode_video_windows(windows: Sequence[OrderedVideoWindow]) -> VideoEmbeddingBatch:
-        inputs = [{"video": [f.payload for f in w.frames]} for w in windows]
+        vectors_out: list[np.ndarray] = []
         receipts: list[ProcessorReceipt] = []
         for w in windows:
             frames = [f.payload for f in w.frames]
+            options = {
+                "do_sample_frames": False,
+                "max_frames": len(frames),
+                "max_soft_tokens": 140,
+                "add_timestamps": False,
+            }
             proc_out = processor(
                 videos=[frames],
                 text=["<|video|>"],
@@ -160,11 +192,14 @@ def load_controlled_local_eg2_runtime(
                 add_timestamps=False,
                 return_tensors="pt",
             )
+            num_frames_seq = proc_out.get("num_frames_per_video") if isinstance(proc_out, dict) else None
+            measured_retained = int(num_frames_seq[0]) if num_frames_seq else len(frames)
             processor_observations_out.append(
                 {
                     "modality": "video",
                     "configured_soft_tokens": 140,
                     "input_frames": len(frames),
+                    "measured_num_frames_per_video": measured_retained,
                     "observed_input_tokens": int(proc_out["input_ids"].shape[1]),
                     "evidence_scope": "preflight",
                 }
@@ -174,15 +209,23 @@ def load_controlled_local_eg2_runtime(
                     window_fingerprint=ordered_video_window_fingerprint(w),
                     frame_ids=tuple(f.frame_id for f in w.frames),
                     decoded_input_sha256s=tuple(f.decoded_input_sha256 for f in w.frames),
-                    retained_frame_count=len(w.frames),
-                    output_frame_ids=tuple(f.frame_id for f in w.frames),
+                    retained_frame_count=measured_retained,
+                    output_frame_ids=None,
                     evidence_scope="preflight",
                     processor_tensor_sha256=None,
                     model_consumed_tensor_sha256=None,
                 )
             )
-        vecs = model.encode(inputs, prompt_name=None, convert_to_numpy=True)
-        return VideoEmbeddingBatch(vectors=_l2_f32(vecs), receipts=tuple(receipts))
+            raw_vec = model.encode(
+                [{"video": frames}],
+                processing_kwargs={"video": options},
+                prompt_name=None,
+                convert_to_numpy=True,
+                normalize_embeddings=False,
+                show_progress_bar=False,
+            )
+            vectors_out.append(_l2_f32(raw_vec)[0])
+        return VideoEmbeddingBatch(vectors=np.stack(vectors_out, axis=0), receipts=tuple(receipts))
 
     point_profile = RealEG2Profile(
         profile_id="vip07-real-eg2-point-v1",
@@ -194,6 +237,7 @@ def load_controlled_local_eg2_runtime(
         encoder_contract_id="vip07-real-eg2-point-contract-v1",
         preprocessing_id="vip07-real-eg2-image-224-v1",
         prompt_name="Retrieval-query",
+        artifact_inventory_sha256=artifact_inventory_sha256,
         representation_kind="POINT",
     )
     video_profile = RealEG2Profile(
@@ -206,18 +250,22 @@ def load_controlled_local_eg2_runtime(
         encoder_contract_id="vip07-real-eg2-video-contract-v1",
         preprocessing_id="vip07-real-eg2-video-140t-v1",
         prompt_name="Retrieval-query",
+        artifact_inventory_sha256=artifact_inventory_sha256,
         representation_kind="VIDEO_WINDOW",
     )
+    is_test = bool(_sentence_transformer_cls is not None or _torch_module is not None or _offline_override_for_test)
     point_rt = _bind_controlled_real_eg2_runtime(
         profile=point_profile,
         text_encoder=embed_texts,
         video_encoder=encode_video_windows,
         image_encoder=embed_images,
+        is_test_double=is_test,
     )
     video_rt = _bind_controlled_real_eg2_runtime(
         profile=video_profile,
         text_encoder=embed_texts,
         video_encoder=encode_video_windows,
         image_encoder=None,
+        is_test_double=is_test,
     )
     return point_rt, video_rt

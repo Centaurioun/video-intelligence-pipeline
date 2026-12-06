@@ -7,10 +7,13 @@ point and video persistence/retrieval, and incompatible-identity refusal.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
+import math
 from pathlib import Path
+import signal
+import threading
 import time
 
 import numpy as np
@@ -34,18 +37,20 @@ class EG2ArtifactInventoryItem:
 
 def _exercise_provisional_persistence_and_retrieval(
     *,
+    session: EG2QualificationSession,
     work_root: Path,
     point_runtime: object,
     video_runtime: object,
     windows: Sequence[OrderedVideoWindow],
+    image_bytes: bytes,
     image_vectors: np.ndarray,
-    video_vectors: np.ndarray,
+    video_batch: object,
     query: str,
+    allow_nonqualifying_test_double: bool,
 ) -> tuple[dict[str, object], dict[str, object]]:
     from persistent_local_index.model_space import SemanticSpace, build_generation_spec
     from persistent_local_index.storage import (
         PersistedSample,
-        _V2_WRITE_PERMIT,
         append_source_segment,
         connect_db,
         open_or_create_generation,
@@ -63,11 +68,12 @@ def _exercise_provisional_persistence_and_retrieval(
         temporal_binding_sha256,
         video_revision_paths,
     )
-    from .eg2_runtime import ProcessorReceipt, ordered_video_window_fingerprint
     from .semantic_index import PersistentLocalSemanticIndexEngine
     from .video_retrieval import rank_provisional_real_eg2_video_windows
 
-    # 1. Provisional POINT persistence + compatible retrieval
+    img_sha = hashlib.sha256(image_bytes).hexdigest()
+
+    # 1. Provisional POINT persistence + session-accounted retrieval
     pt_profile = point_runtime.profile
     pt_space = SemanticSpace(
         model_identity=pt_profile.model_identity,
@@ -86,12 +92,22 @@ def _exercise_provisional_persistence_and_retrieval(
     pt_conn = connect_db(pt_paths)
     try:
         frame_file = work_root / "f.png"
-        frame_file.write_bytes(b"synthetic")
+        frame_file.write_bytes(image_bytes)
         append_source_segment(
             pt_paths,
             pt_conn,
-            source_sha256="e" * 64,
-            source_metadata={"source_revision": None, "size_bytes": 1, "stream_index": 0, "codec": "synthetic", "width": 224, "height": 224, "timebase_num": 1, "timebase_den": 30, "duration_seconds": 1.0},
+            source_sha256=img_sha,
+            source_metadata={
+                "source_revision": None,
+                "size_bytes": len(image_bytes),
+                "stream_index": 0,
+                "codec": "synthetic",
+                "width": 224,
+                "height": 224,
+                "timebase_num": 1,
+                "timebase_den": 30,
+                "duration_seconds": 1.0,
+            },
             samples=[PersistedSample(10, 1, 30, 10 / 30, "00:00:00.333", frame_file)],
             normalized_vectors=image_vectors[:1],
             expected_dim=pt_profile.dimension,
@@ -100,18 +116,28 @@ def _exercise_provisional_persistence_and_retrieval(
         pt_conn.execute(
             "INSERT INTO source_locations (path,source_sha256,last_observed_size,last_observed_mtime_ns,last_observed_at) "
             "VALUES (?,?,?,?,?)",
-            (str(frame_file), "e" * 64, frame_file.stat().st_size, frame_file.stat().st_mtime_ns, "2026-12-06T00:00:00Z"),
+            (str(frame_file), img_sha, frame_file.stat().st_size, frame_file.stat().st_mtime_ns, "2026-12-06T00:00:00Z"),
         )
         pt_conn.commit()
     finally:
         pt_conn.close()
-    pt_engine = PersistentLocalSemanticIndexEngine()
-    pt_hits = pt_engine.query(pt_index_root, pt_spec, [query], point_runtime.embed_texts, top_k=1)
 
-    # 2. Provisional VIDEO_WINDOW persistence + retrieval + synthetic isolation refusal
+    def _accounted_point_embed(texts: Sequence[str]) -> np.ndarray:
+        vals = tuple(texts)
+        return session.execute_operation("text", len(vals), lambda: point_runtime.embed_texts(vals))
+
+    pt_engine = PersistentLocalSemanticIndexEngine()
+    pt_hits_map = pt_engine.query(pt_index_root, pt_spec, [query], _accounted_point_embed, top_k=1)
+    pt_candidates = pt_hits_map.get(query, ())
+    if not pt_candidates:
+        raise ValueError("REAL_EG2_POINT_RETRIEVAL_EMPTY")
+    if pt_candidates[0].source_sha256 != img_sha or not math.isfinite(pt_candidates[0].score):
+        raise ValueError("REAL_EG2_POINT_RETRIEVAL_IDENTITY_INVALID")
+
+    # 2. Provisional VIDEO_WINDOW persistence + session-accounted retrieval + specific refusals
     vid_profile = video_runtime.profile
     w0 = windows[0]
-    wf = ordered_video_window_fingerprint(w0)
+    wf = w0.frames and video_batch.receipts[0].window_fingerprint
     tb = temporal_binding_sha256(
         window_fingerprint=wf,
         occurrence_id="occ-p13",
@@ -152,23 +178,13 @@ def _exercise_provisional_persistence_and_retrieval(
     )
     vid_identity = build_video_identity(vid_spec)
     vid_paths = video_revision_paths(work_root / "video_index", vid_identity.video_generation_id, vid_identity.video_revision_id)
-    receipt_obj = ProcessorReceipt(
-        window_fingerprint=vid_spec.expected_coverage[0]["window_fingerprint"],
-        frame_ids=tuple(f.frame_id for f in w0.frames),
-        decoded_input_sha256s=tuple(f.decoded_input_sha256 for f in w0.frames),
-        retained_frame_count=len(w0.frames),
-        output_frame_ids=tuple(f.frame_id for f in w0.frames),
-        evidence_scope="preflight",
-        processor_tensor_sha256=None,
-        model_consumed_tensor_sha256=None,
-    )
     with open_video_revision(vid_paths, vid_identity, create=True) as store:
         append_video_window(
             store,
             w0,
-            receipt_obj,
+            video_batch.receipts[0],
             vid_spec.expected_coverage[0]["occurrence_bindings"],
-            video_vectors[0],
+            video_batch.vectors[0],
         )
         begin_video_finalization(store)
     seal = resume_video_finalization(vid_paths, vid_identity)
@@ -180,9 +196,23 @@ def _exercise_provisional_persistence_and_retrieval(
         provisional_qualification=True,
         expected_qualification_mode="REAL_EG2",
     )
+    vid_query_vec = session.execute_operation("text", 1, lambda: video_runtime.embed_texts([query]))
     vid_result = rank_provisional_real_eg2_video_windows(
-        vid_paths, vid_identity.video_generation_id, vid_identity.video_revision_id, prov_trust, video_runtime, query, top_k=1
+        vid_paths,
+        vid_identity.video_generation_id,
+        vid_identity.video_revision_id,
+        prov_trust,
+        video_runtime,
+        query,
+        top_k=1,
+        query_vector=vid_query_vec,
+        allow_test_double_for_model_free_harness=allow_nonqualifying_test_double,
     )
+    if not vid_result.hits:
+        raise ValueError("REAL_EG2_VIDEO_RETRIEVAL_EMPTY")
+    top_hit = vid_result.hits[0]
+    if top_hit.window_fingerprint != wf or not math.isfinite(top_hit.score):
+        raise ValueError("REAL_EG2_VIDEO_RETRIEVAL_IDENTITY_INVALID")
 
     synthetic_refused = False
     try:
@@ -190,20 +220,45 @@ def _exercise_provisional_persistence_and_retrieval(
             vid_paths,
             AdmissionTrustExpectation(vid_identity.video_generation_id, vid_identity.video_revision_id, prov_digest),
         )
-    except ValueError:
-        synthetic_refused = True
+    except ValueError as exc:
+        if "VIDEO_SEAL_RECEIPT_INVALID" in str(exc) or "VIDEO_PROVISIONAL_QUALIFICATION_NOT_ADMITTED" in str(exc):
+            synthetic_refused = True
+
+    profile_refused = False
+    try:
+        wrong_profile = replace(vid_profile, profile_id="wrong-profile-id")
+        wrong_rt = replace(video_runtime, profile=wrong_profile)
+        rank_provisional_real_eg2_video_windows(
+            vid_paths,
+            vid_identity.video_generation_id,
+            vid_identity.video_revision_id,
+            prov_trust,
+            wrong_rt,
+            query,
+            top_k=1,
+            query_vector=vid_query_vec,
+            allow_test_double_for_model_free_harness=allow_nonqualifying_test_double,
+        )
+    except ValueError as exc:
+        if "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE" in str(exc):
+            profile_refused = True
 
     persistence_ev = {
         "point_generation_id": pt_spec.generation_id,
+        "point_source_sha256": img_sha,
         "video_generation_id": vid_identity.video_generation_id,
         "video_revision_id": vid_identity.video_revision_id,
-        "video_seal_sha256": seal.get("sqlite_file_sha256"),
+        "video_sqlite_file_sha256": seal.get("sqlite_file_sha256"),
+        "video_seal_receipt_sha256": hashlib.sha256(vid_paths.seal_receipt.read_bytes()).hexdigest(),
         "provisional_receipt_sha256": prov_digest,
     }
     retrieval_ev = {
-        "point_hit_count": len(pt_hits),
+        "point_hit_count": len(pt_candidates),
+        "point_top_score": float(pt_candidates[0].score),
         "video_hit_count": len(vid_result.hits),
+        "video_top_score": float(top_hit.score),
         "incompatible_synthetic_read_refused": synthetic_refused,
+        "incompatible_profile_read_refused": profile_refused,
     }
     return persistence_ev, retrieval_ev
 
@@ -220,61 +275,101 @@ def run_bounded_eg2_qualification(
     processor_observer: Callable[[], Sequence[dict[str, object]]],
     resource_sampler: Callable[[], EG2ResourceSnapshot],
     limits: EG2ResourceLimits | None = None,
+    allow_nonqualifying_test_double: bool = False,
+    image_bytes: bytes | None = None,
 ) -> dict[str, object]:
     """Execute the complete bounded P1.3 qualification campaign."""
-    session = EG2QualificationSession(limits or EG2ResourceLimits(), campaign_id=campaign_id)
-    session.check_resources(resource_sampler())
-    artifact_inventory = list(artifact_verifier())
-    session.check_resources(resource_sampler())
-    point_runtime, video_runtime = session.execute_model_load(loader)
+    work_root = Path(work_root)
+    if work_root.exists() and any(work_root.iterdir()):
+        raise ValueError("EG2_WORK_ROOT_ALREADY_EXISTS")
+    work_root.mkdir(parents=True, exist_ok=True)
 
-    query_list = tuple(queries)
-    if not query_list or any(not isinstance(q, str) or not q.strip() for q in query_list):
-        session.record_pre_invoke_refusal("text", reason="EG2_QUERY_TEXT_INVALID")
-        raise ValueError("EG2_QUERY_TEXT_INVALID")
+    active_limits = limits or EG2ResourceLimits()
+    session = EG2QualificationSession(active_limits, campaign_id=campaign_id)
 
-    session.check_resources(resource_sampler())
-    session.execute_operation("text", len(query_list), lambda: point_runtime.embed_texts(query_list))
-    session.check_resources(resource_sampler())
+    old_handler = None
+    using_itimer = threading.current_thread() is threading.main_thread() and hasattr(signal, "setitimer")
+    if using_itimer:
+        def _timeout_handler(_signum, _frame):
+            raise TimeoutError("EG2_WALL_CLOCK_WATCHDOG_EXPIRED")
 
-    image_list = tuple(images)
-    image_vectors = session.execute_operation(
-        "image",
-        len(image_list),
-        lambda: point_runtime.embed_images(image_list),
-        evidence_scope="preflight",
-    )
-    session.check_resources(resource_sampler())
+        old_handler = signal.signal(signal.SIGALRM, _timeout_handler)
+        signal.setitimer(signal.ITIMER_REAL, float(active_limits.max_wall_clock_seconds))
 
-    window_list = tuple(windows)
-    video_batch = session.execute_operation(
-        "video",
-        len(window_list),
-        lambda: video_runtime.encode_video_windows(window_list),
-        retained_frame_count=sum(len(w.frames) for w in window_list),
-        evidence_scope="preflight",
-    )
-    session.check_resources(resource_sampler())
+    try:
+        session.check_resources(resource_sampler())
+        artifact_inventory = list(artifact_verifier())
+        session.check_resources(resource_sampler())
+        point_runtime, video_runtime = session.execute_model_load(loader)
 
-    persistence_ev, retrieval_ev = _exercise_provisional_persistence_and_retrieval(
-        work_root=work_root,
-        point_runtime=point_runtime,
-        video_runtime=video_runtime,
-        windows=window_list,
-        image_vectors=image_vectors,
-        video_vectors=video_batch.vectors,
-        query=query_list[0],
-    )
-    session.check_resources(resource_sampler())
+        query_list = tuple(queries)
+        if not query_list or any(not isinstance(q, str) or not q.strip() for q in query_list):
+            session.record_pre_invoke_refusal("text", reason="EG2_QUERY_TEXT_INVALID")
+            raise ValueError("EG2_QUERY_TEXT_INVALID")
 
-    return session.build_qualification_receipt(
-        runtime=point_runtime,
-        video_runtime=video_runtime,
-        artifact_inventory=artifact_inventory,
-        processor_observations=list(processor_observer()),
-        persistence_evidence=persistence_ev,
-        retrieval_evidence=retrieval_ev,
-    )
+        session.check_resources(resource_sampler())
+        session.execute_operation("text", len(query_list), lambda: point_runtime.embed_texts(query_list))
+        session.check_resources(resource_sampler())
+
+        image_list = tuple(images)
+        resolved_image_bytes = (
+            bytes(image_bytes)
+            if image_bytes is not None
+            else (bytes(image_list[0]) if isinstance(image_list[0], (bytes, bytearray)) else b"\x89PNG\r\n\x1a\n")
+        )
+        image_vectors = session.execute_operation(
+            "image",
+            len(image_list),
+            lambda: point_runtime.embed_images(image_list),
+            evidence_scope="preflight",
+        )
+        session.check_resources(resource_sampler())
+
+        window_list = tuple(windows)
+        video_batch = session.execute_operation(
+            "video",
+            len(window_list),
+            lambda: video_runtime.encode_video_windows(window_list),
+            retained_frame_count=sum(len(w.frames) for w in window_list),
+            evidence_scope="preflight",
+        )
+        session.check_resources(resource_sampler())
+
+        persistence_ev, retrieval_ev = _exercise_provisional_persistence_and_retrieval(
+            session=session,
+            work_root=work_root,
+            point_runtime=point_runtime,
+            video_runtime=video_runtime,
+            windows=window_list,
+            image_bytes=resolved_image_bytes,
+            image_vectors=image_vectors,
+            video_batch=video_batch,
+            query=query_list[0],
+            allow_nonqualifying_test_double=allow_nonqualifying_test_double,
+        )
+        session.check_resources(resource_sampler())
+
+        return session.build_qualification_receipt(
+            runtime=point_runtime,
+            video_runtime=video_runtime,
+            artifact_inventory=artifact_inventory,
+            processor_observations=list(processor_observer()),
+            persistence_evidence=persistence_ev,
+            retrieval_evidence=retrieval_ev,
+            allow_nonqualifying_test_double=allow_nonqualifying_test_double,
+        )
+    except Exception as exc:
+        failure_receipt = session.build_failure_receipt(error_message=str(exc) or type(exc).__name__)
+        (work_root / "eg2_failure_receipt.json").write_text(
+            json.dumps(failure_receipt, indent=2, sort_keys=True),
+            encoding="utf-8",
+        )
+        raise
+    finally:
+        if using_itimer:
+            signal.setitimer(signal.ITIMER_REAL, 0.0)
+            if old_handler is not None:
+                signal.signal(signal.SIGALRM, old_handler)
 
 
 def _main() -> int:
@@ -294,16 +389,23 @@ def _main() -> int:
     args = parser.parse_args()
 
     work_root = Path(args.work_root)
-    work_root.mkdir(parents=True, exist_ok=True)
     start_t = time.monotonic()
     processor_obs: list[dict[str, object]] = []
     img = Image.new("RGB", (224, 224), color=(128, 64, 32))
+    img_path = work_root / "fixture_input.png"
+    work_root.mkdir(parents=True, exist_ok=True)
+    img.save(img_path, format="PNG")
+    img_bytes = img_path.read_bytes()
+    img_sha = hashlib.sha256(img_bytes).hexdigest()
+    img_path.unlink()
+    work_root.rmdir()
+
     frames = tuple(
-        OrderedVideoFrame(f"f{i}", i * 1000, "a" * 64, Image.new("RGB", (224, 224), color=(i * 20, 40, 80)))
+        OrderedVideoFrame(f"f{i}", i * 1000, img_sha, Image.new("RGB", (224, 224), color=(i * 20, 40, 80)))
         for i in range(4)
     )
     window = OrderedVideoWindow(
-        source_sha256="b" * 64,
+        source_sha256=img_sha,
         stream_index=0,
         start_pts=0,
         end_pts_exclusive=4000,
@@ -314,19 +416,34 @@ def _main() -> int:
         sampling_policy_version=1,
         frames=frames,
     )
-    receipt = run_bounded_eg2_qualification(
-        campaign_id=args.campaign_id,
-        work_root=work_root,
-        artifact_verifier=lambda: verify_eg2_artifact_inventory(args.model_root),
-        loader=lambda: load_controlled_local_eg2_runtime(
+    inventory_box: list[dict[str, object]] = []
+
+    def _verify():
+        inv = verify_eg2_artifact_inventory(args.model_root)
+        inventory_box.extend(inv)
+        return inv
+
+    def _load():
+        inv_sha = hashlib.sha256(
+            json.dumps(inventory_box, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        return load_controlled_local_eg2_runtime(
             model_root=args.model_root,
             model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
             weights_sha256="197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79",
             processor_digest="168f6a08522f3ce5dea596d94d003af2fd691742d4f41fe1f9d8cce76bfbf69c",
             processor_observations_out=processor_obs,
-        ),
+            artifact_inventory_sha256=inv_sha,
+        )
+
+    receipt = run_bounded_eg2_qualification(
+        campaign_id=args.campaign_id,
+        work_root=work_root,
+        artifact_verifier=_verify,
+        loader=_load,
         queries=("arabesque", "pirouette"),
         images=(img,),
+        image_bytes=img_bytes,
         windows=(window,),
         processor_observer=lambda: processor_obs,
         resource_sampler=lambda: sample_local_mps_resources(start_t, work_root),

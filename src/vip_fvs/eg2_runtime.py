@@ -430,6 +430,38 @@ class EG2QualificationSession:
             self._trip_stop("EG2_TEMP_STORAGE_LIMIT_EXCEEDED")
             raise ValueError("EG2_TEMP_STORAGE_LIMIT_EXCEEDED")
 
+    def build_failure_receipt(self, *, error_message: str) -> dict[str, object]:
+        return {
+            "schema_id": "vip07.real-eg2-failure-receipt.v1",
+            "campaign_id": self.campaign_id,
+            "terminal_stopped": True,
+            "stop_reason": self.stop_reason or error_message,
+            "model_loads": self.model_loads,
+            "model_loaded": self.model_loaded,
+            "encoded_inputs": self.encoded_inputs,
+            "resource_snapshots": [
+                {
+                    "elapsed_seconds": snap.elapsed_seconds,
+                    "peak_rss_bytes": snap.peak_rss_bytes,
+                    "mps_allocated_bytes": snap.mps_allocated_bytes,
+                    "mps_driver_bytes": snap.mps_driver_bytes,
+                    "temp_bytes": snap.temp_bytes,
+                }
+                for snap in self.resource_snapshots
+            ],
+            "input_ledger": [
+                {
+                    "operation": entry.operation,
+                    "unit_count": entry.unit_count,
+                    "retained_frame_count": entry.retained_frame_count,
+                    "status": entry.status,
+                    "evidence_scope": entry.evidence_scope,
+                    "reason": entry.reason,
+                }
+                for entry in self.ledger
+            ],
+        }
+
     def build_qualification_receipt(
         self,
         *,
@@ -439,13 +471,16 @@ class EG2QualificationSession:
         processor_observations: Sequence[dict[str, object]],
         persistence_evidence: dict[str, object] | None = None,
         retrieval_evidence: dict[str, object] | None = None,
+        allow_nonqualifying_test_double: bool = False,
     ) -> dict[str, object]:
-        from .local_semantic import is_controlled_real_runtime
+        from .local_semantic import CheckedRealEG2Runtime, is_controlled_real_runtime
 
-        if not is_controlled_real_runtime(runtime):
-            raise ValueError("REAL_EG2_TEST_DOUBLE_CANNOT_QUALIFY")
-        if video_runtime is not None and not is_controlled_real_runtime(video_runtime):
-            raise ValueError("REAL_EG2_TEST_DOUBLE_CANNOT_QUALIFY")
+        controlled = is_controlled_real_runtime(runtime) and (
+            video_runtime is None or is_controlled_real_runtime(video_runtime)
+        )
+        if not controlled:
+            if not allow_nonqualifying_test_double or type(runtime) is not CheckedRealEG2Runtime:
+                raise ValueError("REAL_EG2_TEST_DOUBLE_CANNOT_QUALIFY")
         executed_ops = {entry.operation for entry in self.ledger if entry.status == "EXECUTED"}
         if (
             self.terminal_stopped
@@ -462,12 +497,14 @@ class EG2QualificationSession:
         ):
             raise ValueError("REAL_EG2_QUALIFICATION_INCOMPLETE")
         video_profile = video_runtime.profile if video_runtime is not None else runtime.profile
+        is_qualified = bool(controlled)
         return {
             "schema_id": "vip07.real-eg2-qualification-receipt.v1",
             "campaign_id": self.campaign_id,
+            "disposition": "QUALIFIED_REAL_EG2" if is_qualified else "MODEL_FREE_CAMPAIGN_VALIDATED",
             "qualification_mode": runtime.profile.qualification_mode,
-            "is_qualified_real_eg2": True,
-            "is_test_double": False,
+            "is_qualified_real_eg2": is_qualified,
+            "is_test_double": not is_qualified,
             "authority": {
                 "campaign_id": self.campaign_id,
                 "limits": {
@@ -478,6 +515,12 @@ class EG2QualificationSession:
                     "max_mps_driver_bytes": self.limits.max_mps_driver_bytes,
                     "max_temp_bytes": self.limits.max_temp_bytes,
                 },
+            },
+            "resource_enforcement": {
+                "wall_clock": "timer_watchdog_plus_monotonic_checks",
+                "mps_memory": "sampled_pre_post_operation_not_continuous_os_interrupt",
+                "rss_memory": "sampled_pre_post_operation",
+                "temp_storage": "measured_pre_post_operation",
             },
             "profile_id": runtime.profile.profile_id,
             "profile_fingerprint": runtime.profile.profile_fingerprint,
