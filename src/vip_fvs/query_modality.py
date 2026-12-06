@@ -49,14 +49,19 @@ class TerminologyResolution:
     status: TerminologyStatus
     catalog_version: str = "builtin-exploratory-v1"
     matches: tuple[object, ...] = ()
+    query_variants: tuple[str, ...] = ()
+    variant_provenance: tuple[tuple[str, str], ...] = ()
+    review_state: str = "PENDING_BALLET_SME_REVIEW"
 
 
 def normalize_lookup_text(text: str) -> str:
     """Normalize only for deterministic lookup; retain the original query."""
     if not isinstance(text, str):
         raise TypeError("query must be str")
-    decomposed = unicodedata.normalize("NFKD", text.casefold())
-    without_marks = "".join(char for char in decomposed if not unicodedata.combining(char))
+    nfc = unicodedata.normalize("NFC", text)
+    turkish_folded = nfc.replace("\u0130", "i").replace("\u0131", "i").casefold()
+    decomposed = unicodedata.normalize("NFD", turkish_folded)
+    without_marks = "".join(char for char in decomposed if unicodedata.category(char) != "Mn")
     return " ".join(without_marks.split())
 
 
@@ -97,7 +102,9 @@ def resolve_terminology(query: str) -> TerminologyResolution:
                   exact_surface == resolved.canonical_terms[0].casefold() and len(resolved.matches) == 1)
               else TerminologyStatus.ALIAS if resolved.canonical_terms else TerminologyStatus.UNKNOWN)
     return TerminologyResolution(query, key, resolved.canonical_terms, status,
-                                 resolved.catalog_version, resolved.matches)
+                                 resolved.catalog_version, resolved.matches,
+                                 resolved.query_variants, resolved.variant_provenance,
+                                 resolved.review_state)
 
 
 @dataclass(frozen=True)

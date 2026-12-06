@@ -1,92 +1,190 @@
-"""Deterministic rank-only fusion across same-scope dense and lexical POINT hits."""
+"""Validated rank fusion for same-scope, source-native POINT evidence."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 from typing import Sequence
 
-from .lexical_sidecar import LexicalHit, LexicalScope
+from .lexical_sidecar import (
+    LexicalHit, LexicalScope, LexicalSearchResult, PointIdentity, SidecarState,
+    stable_point_key,
+)
 
 RRF_K = 60
 
 
 class HybridUnavailable(RuntimeError):
-    """A hybrid contribution failed scope or identity validation."""
+    """A contribution cannot be authenticated against the active retrieval snapshot."""
+
+
+class HybridStatus(str, Enum):
+    DENSE_ONLY = "DENSE_ONLY"
+    SPARSE_ONLY = "SPARSE_ONLY"
+    HYBRID = "HYBRID"
+    NO_MATCH = "NO_MATCH"
 
 
 @dataclass(frozen=True)
 class DensePointHit:
-    point_key: str
+    identity: PointIdentity
     rank: int
     payload: object
-    generation_id: str
-    revision_id: str
-    representation: str
-    semantic_space_id: str
-    exact_term: bool = False
+    query: str
+    exact_term_matches: tuple[str, ...] = ()
+    exact_term_provenance: str | None = None
+
+    def __post_init__(self) -> None:
+        if (not isinstance(self.identity, PointIdentity) or type(self.rank) is not int
+                or self.rank < 1 or type(self.query) is not str or not self.query.strip()
+                or (self.exact_term_matches and not self.exact_term_provenance)):
+            raise ValueError("INVALID_DENSE_POINT_HIT")
+
+    @property
+    def point_key(self) -> str:
+        return stable_point_key(self.identity)
 
 
 @dataclass(frozen=True)
 class HybridCandidate:
-    point_key: str
+    identity: PointIdentity
     rank: int
     score: float
     channel_ranks: tuple[tuple[str, int], ...]
-    exact_term: bool
+    query_provenance: tuple[tuple[str, str], ...]
+    exact_term_matches: tuple[str, ...]
+    exact_term_provenance: str | None
     dense_payload: object | None
     lexical_hit: LexicalHit | None
-    source_identity: tuple[object, ...] | None
+
+    @property
+    def point_key(self) -> str:
+        return stable_point_key(self.identity)
+
+    @property
+    def source_identity(self) -> tuple[object, ...]:
+        return self.identity.source_identity
 
 
-def fuse_hybrid(dense_hits: Sequence[DensePointHit], lexical_hits: Sequence[LexicalHit], *,
-                expected_scope: LexicalScope, top_k: int = 100) -> tuple[HybridCandidate, ...]:
-    """Fuse ordinal ranks only. Scope disagreement aborts before any result escapes."""
+@dataclass(frozen=True)
+class HybridResult:
+    status: HybridStatus
+    candidates: tuple[HybridCandidate, ...]
+    lexical_state: SidecarState
+    scope: LexicalScope
+    metadata_snapshot_id: str
+
+
+def fuse_hybrid(dense_hits: Sequence[DensePointHit], lexical_result: LexicalSearchResult, *,
+                expected_scope: LexicalScope, expected_metadata_snapshot_id: str,
+                top_k: int = 100) -> HybridResult:
+    """Require a shared validated PointIdentity and current lexical snapshot.
+
+    Duplicate rows inside one channel retain the best valid rank, independent of
+    input ordering. RRF combines ranks only; embedding vectors are never averaged.
+    """
     if type(top_k) is not int or not 1 <= top_k <= 1000:
         raise ValueError("INVALID_HYBRID_TOP_K")
-    if isinstance(dense_hits, (str, bytes)) or isinstance(lexical_hits, (str, bytes)):
-        raise ValueError("INVALID_HYBRID_CANDIDATES")
-    buckets: dict[str, dict[str, object]] = {}
-    channel_seen: dict[str, set[str]] = {"DENSE": set(), "LEXICAL_FTS5": set()}
+    if isinstance(dense_hits, (str, bytes)) or not isinstance(dense_hits, Sequence):
+        raise ValueError("INVALID_DENSE_CANDIDATES")
+    if not isinstance(expected_scope, LexicalScope):
+        raise ValueError("EXPECTED_LEXICAL_SCOPE_REQUIRED")
+    if (not isinstance(expected_metadata_snapshot_id, str)
+            or len(expected_metadata_snapshot_id) != 64
+            or any(char not in "0123456789abcdef" for char in expected_metadata_snapshot_id)):
+        raise ValueError("INVALID_EXPECTED_METADATA_SNAPSHOT")
+    if not isinstance(lexical_result, LexicalSearchResult):
+        raise HybridUnavailable("VALIDATED_LEXICAL_SEARCH_RESULT_REQUIRED")
+    if (lexical_result.scope != expected_scope
+            or lexical_result.metadata_snapshot_id != expected_metadata_snapshot_id):
+        raise HybridUnavailable("HYBRID_LEXICAL_SCOPE_OR_SNAPSHOT_MISMATCH")
+    if lexical_result.state is SidecarState.UNAVAILABLE:
+        raise HybridUnavailable(lexical_result.error_code or "LEXICAL_SIDECAR_UNAVAILABLE")
 
-    def add(key: str, channel: str, rank: int, *, payload=None, lexical=None,
-            exact_term=False, source_identity=None):
-        if not isinstance(key, str) or not key or type(rank) is not int or rank < 1:
-            raise HybridUnavailable("INVALID_HYBRID_EVIDENCE_IDENTITY")
-        if key in channel_seen[channel]:
-            return
-        channel_seen[channel].add(key)
-        item = buckets.setdefault(key, {"score": 0.0, "ranks": [], "exact": False,
-                                         "dense": None, "lexical": None, "source": None})
-        item["score"] = float(item["score"]) + 1.0 / (RRF_K + rank)
-        item["ranks"].append((channel, rank))
-        item["exact"] = bool(item["exact"] or exact_term)
-        if payload is not None:
-            item["dense"] = payload
-        if lexical is not None:
-            item["lexical"] = lexical
-            item["source"] = source_identity
-            item["exact"] = bool(item["exact"] or lexical.exact_term)
+    # Each key maps to verified identity and per-channel best contributions.
+    grouped: dict[str, dict[str, object]] = {}
+
+    def group(identity: PointIdentity) -> dict[str, object]:
+        if identity.scope != expected_scope:
+            raise HybridUnavailable("HYBRID_SCOPE_MISMATCH")
+        key = stable_point_key(identity)
+        item = grouped.get(key)
+        if item is None:
+            item = {"identity": identity, "dense": None, "lexical": None,
+                    "exact": set(), "exact_provenance": set()}
+            grouped[key] = item
+        elif item["identity"] != identity:
+            raise HybridUnavailable("HYBRID_POINT_IDENTITY_COLLISION")
+        return item
 
     for hit in dense_hits:
         if not isinstance(hit, DensePointHit):
             raise HybridUnavailable("INVALID_DENSE_POINT_HIT")
-        observed = (hit.generation_id, hit.revision_id, hit.representation, hit.semantic_space_id)
-        expected = (expected_scope.generation_id, expected_scope.revision_id,
-                    expected_scope.representation, expected_scope.semantic_space_id)
-        if observed != expected or hit.representation != "POINT":
-            raise HybridUnavailable("HYBRID_SCOPE_MISMATCH")
-        add(hit.point_key, "DENSE", hit.rank, payload=hit.payload, exact_term=hit.exact_term)
+        item = group(hit.identity)
+        existing = item["dense"]
+        if existing is None or hit.rank < existing.rank:
+            item["dense"] = hit
+        item["exact"].update(hit.exact_term_matches)
+        if hit.exact_term_provenance:
+            item["exact_provenance"].add(hit.exact_term_provenance)
 
-    for hit in lexical_hits:
-        if not isinstance(hit, LexicalHit) or hit.source_revision_id != expected_scope.revision_id:
-            raise HybridUnavailable("HYBRID_SCOPE_MISMATCH")
-        add(hit.point_key, "LEXICAL_FTS5", hit.rank, lexical=hit,
-            source_identity=(hit.source_revision_id, hit.occurrence_id, hit.sample_pts,
-                            hit.timebase_num, hit.timebase_den, hit.selected_stream_index))
+    for hit in lexical_result.hits:
+        if (not isinstance(hit, LexicalHit) or hit.scope != expected_scope
+                or hit.metadata_snapshot_id != expected_metadata_snapshot_id
+                or hit.point_key != stable_point_key(hit.identity)):
+            raise HybridUnavailable("INVALID_OR_STALE_LEXICAL_HIT")
+        item = group(hit.identity)
+        existing = item["lexical"]
+        if existing is None or hit.rank < existing.rank:
+            item["lexical"] = hit
+        item["exact"].update(hit.exact_term_matches)
+        if hit.exact_term_provenance:
+            item["exact_provenance"].add(hit.exact_term_provenance)
 
-    ordered = sorted(buckets.items(), key=lambda item: (-float(item[1]["score"]), item[0]))[:top_k]
-    return tuple(HybridCandidate(key, index, float(item["score"]), tuple(item["ranks"]),
-                                 bool(item["exact"]), item["dense"], item["lexical"], item["source"])
-                 for index, (key, item) in enumerate(ordered, 1))
+    ordered_items = sorted(
+        grouped.items(),
+        key=lambda pair: (
+            -sum(1.0 / (RRF_K + contribution.rank)
+                 for contribution in (pair[1]["dense"], pair[1]["lexical"])
+                 if contribution is not None),
+            pair[0],
+        ),
+    )[:top_k]
+    candidates: list[HybridCandidate] = []
+    for rank, (_key, item) in enumerate(ordered_items, 1):
+        dense = item["dense"]
+        lexical = item["lexical"]
+        contributions = []
+        if dense is not None:
+            contributions.append(("DENSE", dense.rank))
+        if lexical is not None:
+            contributions.append(("LEXICAL_FTS5", lexical.rank))
+        queries = []
+        if dense is not None:
+            queries.append(("DENSE", dense.query))
+        if lexical is not None:
+            queries.append(("LEXICAL_FTS5", lexical.query))
+        provenance = tuple(sorted(item["exact_provenance"]))
+        candidates.append(HybridCandidate(
+            identity=item["identity"], rank=rank,
+            score=sum(1.0 / (RRF_K + channel_rank) for _, channel_rank in contributions),
+            channel_ranks=tuple(contributions), query_provenance=tuple(queries),
+            exact_term_matches=tuple(sorted(item["exact"])),
+            exact_term_provenance=provenance[0] if provenance else None,
+            dense_payload=dense.payload if dense is not None else None,
+            lexical_hit=lexical,
+        ))
+
+    if not candidates:
+        status = HybridStatus.NO_MATCH
+    elif dense_hits and lexical_result.state is SidecarState.AVAILABLE and lexical_result.hits:
+        status = HybridStatus.HYBRID
+    elif dense_hits:
+        status = HybridStatus.DENSE_ONLY
+    else:
+        status = HybridStatus.SPARSE_ONLY
+    return HybridResult(status, tuple(candidates), lexical_result.state,
+                        expected_scope, expected_metadata_snapshot_id)
 
 
-__all__ = ["DensePointHit", "HybridCandidate", "HybridUnavailable", "RRF_K", "fuse_hybrid"]
+__all__ = ["DensePointHit", "HybridCandidate", "HybridResult", "HybridStatus",
+           "HybridUnavailable", "RRF_K", "fuse_hybrid"]

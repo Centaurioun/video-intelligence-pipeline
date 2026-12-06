@@ -1,42 +1,124 @@
 import pytest
 
-from vip_fvs.hybrid_retrieval import DensePointHit, fuse_hybrid, HybridUnavailable
-from vip_fvs.lexical_sidecar import LexicalHit, LexicalScope
+from vip_fvs.hybrid_retrieval import (
+    DensePointHit, HybridStatus, HybridUnavailable, fuse_hybrid,
+)
+from vip_fvs.lexical_sidecar import (
+    LexicalScope, LexicalSearchResult, LexicalSidecar, LexicalSourceRecord,
+    PointIdentity, SidecarState, stable_point_key,
+)
+
+SNAPSHOT = "a" * 64
 
 
-def _scope():
-    return LexicalScope("g", "r", "POINT", "s")
+def _scope(generation="g", revision="r", space="s", runtime="rt"):
+    return LexicalScope(generation, revision, "POINT", space, runtime)
 
 
-def _dense(key, rank, scope=None):
-    value = scope or _scope()
-    return DensePointHit(key, rank, "dense-payload", value.generation_id,
-                         value.revision_id, value.representation,
-                         value.semantic_space_id, exact_term=(rank == 1))
+def _identity(scope=None, occurrence="occ-a", pts=10):
+    scope = scope or _scope()
+    return PointIdentity(scope.generation_id, scope.revision_id, scope.representation,
+                         scope.semantic_space_id, scope.runtime_identity, occurrence,
+                         pts, 1, 25, 0, "VERIFIED", "VERIFIED")
 
 
-def _lex(key, rank):
-    return LexicalHit(key, "r", "occ-" + key, rank * 10, 1, 90000, 0,
-                      "exact term", "fixture", "a" * 64, rank)
+def _dense(identity=None, rank=1, query="original"):
+    return DensePointHit(identity or _identity(), rank, "dense-payload", query)
 
 
-def test_rrf_uses_k60_deduplicates_within_channel_and_preserves_exact_term():
-    results = fuse_hybrid((_dense("a", 1), _dense("a", 2), _dense("b", 2)),
-                          (_lex("b", 1), _lex("a", 2)), expected_scope=_scope())
-    assert results[0].point_key == "a"
-    assert results[0].score == pytest.approx(1 / 61 + 1 / 62)
-    assert results[0].exact_term is True
-    assert results[0].channel_ranks == (("DENSE", 1), ("LEXICAL_FTS5", 2))
+def _lexical_result(tmp_path, scope=None, snapshot=SNAPSHOT, text="arabesque dancer"):
+    scope = scope or _scope()
+    identity = _identity(scope)
+    record = LexicalSourceRecord(stable_point_key(identity), identity, text,
+                                 "manifest", "b" * 64)
+    sidecar = LexicalSidecar(tmp_path / "lexical.sqlite3", scope, snapshot)
+    sidecar.rebuild((record,))
+    return sidecar.search("arabesque dancer", limit=5,
+                          exact_terms=("arabesque",),
+                          exact_term_provenance="catalog-v2")
 
 
-def test_fusion_rejects_cross_generation_or_space_and_never_averages_vectors():
+def test_rrf_k60_preserves_exact_match_channel_and_query_provenance(tmp_path):
+    scope = _scope()
+    lexical = _lexical_result(tmp_path, scope)
+    result = fuse_hybrid((_dense(_identity(scope), 1),), lexical,
+                         expected_scope=scope, expected_metadata_snapshot_id=SNAPSHOT)
+    candidate = result.candidates[0]
+    assert result.status is HybridStatus.HYBRID
+    assert candidate.score == pytest.approx(1 / 61 + 1 / 61)
+    assert candidate.exact_term_matches == ("arabesque",)
+    assert candidate.exact_term_provenance == "catalog-v2"
+    assert candidate.channel_ranks == (("DENSE", 1), ("LEXICAL_FTS5", 1))
+    assert candidate.query_provenance == (("DENSE", "original"), ("LEXICAL_FTS5", "arabesque dancer"))
+
+
+def test_cross_generation_space_and_runtime_lexical_scope_are_refused(tmp_path):
+    for foreign in (_scope(generation="g2"), _scope(space="s2"), _scope(runtime="rt2")):
+        lexical = _lexical_result(tmp_path / (foreign.generation_id + foreign.semantic_space_id + foreign.runtime_identity), foreign)
+        with pytest.raises(HybridUnavailable):
+            fuse_hybrid((), lexical, expected_scope=_scope(), expected_metadata_snapshot_id=SNAPSHOT)
+
+
+def test_dense_opaque_key_and_mismatched_point_identity_are_refused(tmp_path):
+    with pytest.raises((TypeError, ValueError)):
+        DensePointHit("opaque-session-ref", 1, "payload", "query")
+    scope = _scope()
+    foreign_identity = _identity(_scope(space="s2"))
     with pytest.raises(HybridUnavailable):
-        fuse_hybrid((_dense("a", 1, LexicalScope("other", "r", "POINT", "s")),),
-                    (), expected_scope=_scope())
+        fuse_hybrid((_dense(foreign_identity),),
+                    LexicalSearchResult(SidecarState.ABSENT, scope, SNAPSHOT, "q", ()),
+                    expected_scope=scope, expected_metadata_snapshot_id=SNAPSHOT)
 
 
-def test_absent_or_empty_lexical_channel_preserves_dense_only_ordering():
-    results = fuse_hybrid((_dense("b", 2), _dense("a", 1)), (), expected_scope=_scope())
-    assert tuple(item.point_key for item in results) == ("a", "b")
-    assert results[0].channel_ranks == (("DENSE", 1),)
-    assert results[0].score == pytest.approx(1 / 61)
+def test_retained_hit_after_metadata_update_and_deleted_snapshot_cannot_contribute(tmp_path):
+    scope = _scope()
+    stale = _lexical_result(tmp_path, scope, SNAPSHOT)
+    unavailable = LexicalSearchResult(SidecarState.UNAVAILABLE, scope, "c" * 64, "q", (), "SNAPSHOT_STALE")
+    with pytest.raises(HybridUnavailable):
+        fuse_hybrid((), stale, expected_scope=scope,
+                    expected_metadata_snapshot_id="c" * 64)
+    with pytest.raises(HybridUnavailable):
+        fuse_hybrid((), unavailable, expected_scope=scope,
+                    expected_metadata_snapshot_id="c" * 64)
+
+
+def test_dense_sparse_and_hybrid_states_are_distinct_and_deterministic(tmp_path):
+    scope = _scope()
+    absent = LexicalSearchResult(SidecarState.ABSENT, scope, SNAPSHOT, "q", ())
+    empty = LexicalSearchResult(SidecarState.EMPTY, scope, SNAPSHOT, "q", ())
+    dense = (_dense(_identity(scope), 2),)
+    assert fuse_hybrid(dense, absent, expected_scope=scope,
+                       expected_metadata_snapshot_id=SNAPSHOT).status is HybridStatus.DENSE_ONLY
+    assert fuse_hybrid(dense, empty, expected_scope=scope,
+                       expected_metadata_snapshot_id=SNAPSHOT).status is HybridStatus.DENSE_ONLY
+    lexical = _lexical_result(tmp_path, scope)
+    assert fuse_hybrid((), lexical, expected_scope=scope,
+                       expected_metadata_snapshot_id=SNAPSHOT).status is HybridStatus.SPARSE_ONLY
+    assert fuse_hybrid(dense, lexical, expected_scope=scope,
+                       expected_metadata_snapshot_id=SNAPSHOT).status is HybridStatus.HYBRID
+
+
+def test_duplicate_rank_handling_selects_best_valid_rank_independent_of_order(tmp_path):
+    identity = _identity()
+    empty = LexicalSearchResult(SidecarState.EMPTY, _scope(), SNAPSHOT, "q", ())
+    first = fuse_hybrid((_dense(identity, 5), _dense(identity, 1)), empty,
+                        expected_scope=_scope(), expected_metadata_snapshot_id=SNAPSHOT)
+    reverse = fuse_hybrid((_dense(identity, 1), _dense(identity, 5)), empty,
+                          expected_scope=_scope(), expected_metadata_snapshot_id=SNAPSHOT)
+    assert first.candidates == reverse.candidates
+    assert first.candidates[0].score == pytest.approx(1 / 61)
+
+
+def test_dense_and_sparse_same_key_must_have_identical_full_identity(tmp_path):
+    scope = _scope()
+    lexical = _lexical_result(tmp_path, scope)
+    foreign = _identity(scope, occurrence="occ-a", pts=11)
+    # Same arbitrary key is impossible through the typed constructor. A real
+    # disagreement in identity therefore yields distinct stable candidates.
+    dense = _dense(foreign)
+    result = fuse_hybrid((dense,), lexical, expected_scope=scope,
+                         expected_metadata_snapshot_id=SNAPSHOT)
+    assert len(result.candidates) == 2
+    assert {item.point_key for item in result.candidates} == {
+        stable_point_key(foreign), lexical.hits[0].point_key,
+    }

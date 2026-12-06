@@ -1,0 +1,713 @@
+{
+  "schema_version": 1,
+  "catalog_version": "ballet-ontology-v2-exploratory-1",
+  "expert_validation_status": "PENDING_BALLET_SME_REVIEW",
+  "source": {
+    "research_commit": "38fb035e7646756b7d41593994852bee3f7256e5",
+    "ontology_path": "docs/research/eg2-multimodal-research-2026-12-04/ballet_concept_ontology_v2.json",
+    "ontology_git_blob": "4de86c44ecb2ad1be0cbd38756a0d19977f208cc",
+    "ontology_sha256": "8c8ef4796c918eea415f1a67b50ca2c8283fd23c00648a933dbc0057b0e2348f",
+    "alias_baseline_path": "experiments/eg2_research/baselines.py",
+    "alias_baseline_git_blob": "086def0767d1113c210b917f3a1dde26f3613e48",
+    "alias_baseline_sha256": "d01bd7843f710c8358ce05ba5ab2efb4492397d7bc659c217d60a7ab7b4d1fd9"
+  },
+  "license_context": {
+    "getty_aat_ballet": {
+      "uri": "http://vocab.getty.edu/page/aat/300054145",
+      "label": "ballet (discipline)",
+      "license": "ODC-By 1.0"
+    },
+    "getty_aat_dance": {
+      "uri": "http://vocab.getty.edu/page/aat/300054144",
+      "label": "dance",
+      "license": "ODC-By 1.0"
+    },
+    "dance_ontology_owl": {
+      "doi": "10.5281/zenodo.14641847",
+      "license": "CC-BY-4.0",
+      "note": "Formal OWL ontology linking Labanotation-inspired movement structure and cultural dance metadata"
+    }
+  },
+  "concepts": [
+    {
+      "concept_id": "arabesque",
+      "canonical_fr": "arabesque",
+      "family": "static_pose",
+      "en_description": "ballet dancer standing on one supporting leg with working leg extended straight behind",
+      "aliases": [
+        "arabesque",
+        "arabesk"
+      ],
+      "tr_aliases": [
+        "arabesk"
+      ],
+      "ambiguous_aliases": [
+        "arabesk"
+      ],
+      "hard_negatives": [
+        "attitude_derriere",
+        "arabesk_music",
+        "mouvement_ambigu"
+      ],
+      "ambiguity_notes": "Turkish 'arabesk' collides strongly with Turkish popular 'arabesk music' (arabesk_music). Visual or textual disambiguation required; never equate 'arabesk' alone with ballet."
+    },
+    {
+      "concept_id": "attitude_derriere",
+      "canonical_fr": "attitude derrière",
+      "family": "static_pose",
+      "en_description": "ballet dancer standing on one leg with raised bent working leg behind",
+      "aliases": [
+        "attitude derrière",
+        "atitüd",
+        "atitud",
+        "attitude",
+        "attitude derriere"
+      ],
+      "tr_aliases": [
+        "atitüd",
+        "atitud"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "arabesque",
+        "mouvement_ambigu"
+      ],
+      "ambiguity_notes": "Turkish users frequently type 'atitud' without umlaut (atitüd -> atitud); handled via normalize_lookup_text."
+    },
+    {
+      "concept_id": "retire",
+      "canonical_fr": "retiré",
+      "family": "static_pose",
+      "en_description": "ballet dancer holding pointed working foot near the supporting knee",
+      "aliases": [
+        "retiré",
+        "retire"
+      ],
+      "tr_aliases": [
+        "retire"
+      ],
+      "ambiguous_aliases": [
+        "retire"
+      ],
+      "hard_negatives": [
+        "passe",
+        "plie"
+      ],
+      "ambiguity_notes": "Accentless 'retire' matches both French 'retiré' and English verb 'retire' in multilingual text; requires ballet domain context."
+    },
+    {
+      "concept_id": "plie",
+      "canonical_fr": "plié",
+      "family": "static_pose",
+      "en_description": "ballet dancer bending both knees with turned-out legs and grounded feet",
+      "aliases": [
+        "plié",
+        "pile",
+        "pliye",
+        "plie"
+      ],
+      "tr_aliases": [
+        "pile",
+        "pliye"
+      ],
+      "ambiguous_aliases": [
+        "pile"
+      ],
+      "hard_negatives": [
+        "retire",
+        "danse_non_ballet"
+      ],
+      "ambiguity_notes": "Turkish phonetic spelling 'pile' collides with common Turkish word 'pile' (pleat/battery context); 'pliye' also appears in Turkish dance writing."
+    },
+    {
+      "concept_id": "tendu",
+      "canonical_fr": "tendu",
+      "family": "static_pose",
+      "en_description": "ballet dancer extending working leg with pointed foot touching the floor",
+      "aliases": [
+        "tendu",
+        "tendo"
+      ],
+      "tr_aliases": [
+        "tendo"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "degage",
+        "plie"
+      ],
+      "ambiguity_notes": "Turkish phonetic misspelling 'tendo' is preserved in BALLET_ALIAS_TABLE."
+    },
+    {
+      "concept_id": "pointe_demi_pointe",
+      "canonical_fr": "pointe / demi-pointe",
+      "family": "static_pose",
+      "en_description": "ballet dancer supported on pointe or demi-pointe with vertical alignment",
+      "aliases": [
+        "pointe / demi-pointe",
+        "pointe",
+        "demi-pointe",
+        "demi pointe",
+        "puant",
+        "yarim puant",
+        "yarım puant"
+      ],
+      "tr_aliases": [
+        "puant",
+        "yarım puant",
+        "yarim puant"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "plie",
+        "releve"
+      ],
+      "ambiguity_notes": "Turkish borrows phonetic 'puant' (pointe) and 'yarım puant' (demi-pointe); ASCII 'yarim puant' must also be matched."
+    },
+    {
+      "concept_id": "studio_de_danse",
+      "canonical_fr": "studio de danse",
+      "family": "setting_garment",
+      "en_description": "bright or open dance rehearsal studio with a barre or mirrored wall",
+      "aliases": [
+        "studio de danse",
+        "bale stüdyosu",
+        "dans stüdyosu",
+        "prova salonu"
+      ],
+      "tr_aliases": [
+        "bale stüdyosu",
+        "dans stüdyosu",
+        "prova salonu"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "theatre",
+        "danse_non_ballet"
+      ],
+      "ambiguity_notes": "Distinguish 'bale stüdyosu' from stage/performance 'sahne'/'tiyatro'."
+    },
+    {
+      "concept_id": "theatre",
+      "canonical_fr": "théâtre",
+      "family": "setting_garment",
+      "en_description": "performance venue with audience-facing raised stage, theatrical lighting, or curtains",
+      "aliases": [
+        "théâtre",
+        "bale sahnesi",
+        "tiyatro sahnesi"
+      ],
+      "tr_aliases": [
+        "bale sahnesi",
+        "tiyatro sahnesi"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "studio_de_danse",
+        "arabesk_music"
+      ],
+      "ambiguity_notes": "Concert stages (e.g., arabesk_music) share theatrical lighting; record movement/ballet evidence separately."
+    },
+    {
+      "concept_id": "tutu",
+      "canonical_fr": "tutu",
+      "family": "setting_garment",
+      "en_description": "dancer wearing a structured visibly layered classical or romantic tutu skirt",
+      "aliases": [
+        "tutu",
+        "tütü",
+        "bale eteği"
+      ],
+      "tr_aliases": [
+        "tütü",
+        "bale eteği"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "danse_non_ballet",
+        "objet_non_identifie"
+      ],
+      "ambiguity_notes": "Turkish 'tütü' preserves diacritics; ASCII 'tutu' also used."
+    },
+    {
+      "concept_id": "barre_practice",
+      "canonical_fr": "exercice à la barre",
+      "family": "setting_garment",
+      "en_description": "ballet rehearsal studio setting with dancers positioned along a wooden barre",
+      "aliases": [
+        "exercice à la barre",
+        "bar çalışması",
+        "bar egzersizi"
+      ],
+      "tr_aliases": [
+        "bar çalışması",
+        "bar egzersizi"
+      ],
+      "ambiguous_aliases": [
+        "bar"
+      ],
+      "hard_negatives": [
+        "theatre",
+        "pirouette"
+      ],
+      "ambiguity_notes": "Turkish 'bar' can mean pub/barroom without 'çalışması'/'bale'; require dance context."
+    },
+    {
+      "concept_id": "danse_non_ballet",
+      "canonical_fr": "danse non-ballet",
+      "family": "non_ballet",
+      "en_description": "people performing a clearly non-ballet activity such as social dance, walking, or another sport",
+      "aliases": [
+        "danse non-ballet",
+        "bale dışı dans",
+        "diğer etkinlik"
+      ],
+      "tr_aliases": [
+        "bale dışı dans",
+        "diğer etkinlik"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "arabesque",
+        "plie"
+      ],
+      "ambiguity_notes": "None."
+    },
+    {
+      "concept_id": "aucun_indice_de_ballet",
+      "canonical_fr": "aucun indice de ballet",
+      "family": "non_ballet",
+      "en_description": "visible scene contains no identifiable ballet movement, costume, or studio/stage cue",
+      "aliases": [
+        "aucun indice de ballet",
+        "bale kanıtı yok"
+      ],
+      "tr_aliases": [
+        "bale kanıtı yok"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "danse_non_ballet",
+        "non_visible_inconnu"
+      ],
+      "ambiguity_notes": "Distinguish from 'non_visible_inconnu' (occluded/dark)."
+    },
+    {
+      "concept_id": "arabesk_music",
+      "canonical_fr": "musique arabesk",
+      "family": "non_ballet",
+      "en_description": "Turkish arabesk music concert stage performance without classical ballet choreography",
+      "aliases": [
+        "musique arabesk",
+        "arabesk müzik",
+        "arabesk konser"
+      ],
+      "tr_aliases": [
+        "arabesk müzik",
+        "arabesk konser"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "arabesque",
+        "theatre"
+      ],
+      "ambiguity_notes": "Directly targets the 'arabesk' (Turkish music genre) vs 'arabesque' (ballet pose) collision documented in 2026-12-01 spec §4 and baselines.py."
+    },
+    {
+      "concept_id": "non_visible_inconnu",
+      "canonical_fr": "non visible / inconnu",
+      "family": "unknown",
+      "en_description": "requested body part, action, garment, or setting cue is occluded, too small, or indeterminate",
+      "aliases": [
+        "non visible / inconnu",
+        "belirsiz",
+        "görünmüyor",
+        "belirsiz hareket"
+      ],
+      "tr_aliases": [
+        "belirsiz",
+        "görünmüyor",
+        "belirsiz hareket"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "aucun_indice_de_ballet"
+      ],
+      "ambiguity_notes": "Preserves epistemic abstention across languages."
+    },
+    {
+      "concept_id": "mouvement_ambigu",
+      "canonical_fr": "mouvement ambigu",
+      "family": "unknown",
+      "en_description": "movement or pose is visible but available evidence cannot separate competing ballet steps",
+      "aliases": [
+        "mouvement ambigu",
+        "belirsiz bale adımı",
+        "karışık hareket"
+      ],
+      "tr_aliases": [
+        "belirsiz bale adımı",
+        "karışık hareket"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "arabesque",
+        "attitude_derriere"
+      ],
+      "ambiguity_notes": "None."
+    },
+    {
+      "concept_id": "objet_non_identifie",
+      "canonical_fr": "objet non identifié",
+      "family": "object",
+      "en_description": "visible hand-held or stage object whose identity or ballet relevance is not established",
+      "aliases": [
+        "objet non identifié",
+        "tanımlanamayan nesne",
+        "sahne eşyası"
+      ],
+      "tr_aliases": [
+        "tanımlanamayan nesne",
+        "sahne eşyası"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "barre_practice",
+        "tutu"
+      ],
+      "ambiguity_notes": "None."
+    },
+    {
+      "concept_id": "passe",
+      "canonical_fr": "passé",
+      "family": "dynamic_motion",
+      "en_description": "ballet dancer passing working foot smoothly past the supporting knee in transition",
+      "aliases": [
+        "passé",
+        "passe",
+        "geçiş hareketi"
+      ],
+      "tr_aliases": [
+        "passe",
+        "geçiş hareketi"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "retire",
+        "developpe"
+      ],
+      "ambiguity_notes": "Turkish 'passe' / 'pasaj' may appear in non-ballet sports commentary."
+    },
+    {
+      "concept_id": "demi_plie",
+      "canonical_fr": "demi-plié",
+      "family": "dynamic_motion",
+      "en_description": "shallow turned-out knee bend and recovery with heels remaining grounded",
+      "aliases": [
+        "demi-plié",
+        "yarım pile",
+        "demi pile"
+      ],
+      "tr_aliases": [
+        "yarım pile",
+        "demi pile"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "grand_plie",
+        "plie"
+      ],
+      "ambiguity_notes": "Includes 'yarım pile' and 'demi pile'."
+    },
+    {
+      "concept_id": "grand_plie",
+      "canonical_fr": "grand plié",
+      "family": "dynamic_motion",
+      "en_description": "deep turned-out knee bend descending into a low position and rising smoothly",
+      "aliases": [
+        "grand plié",
+        "büyük pile",
+        "gran pile"
+      ],
+      "tr_aliases": [
+        "büyük pile",
+        "gran pile"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "demi_plie",
+        "plie"
+      ],
+      "ambiguity_notes": "Includes 'büyük pile' and phonetic 'gran pile'."
+    },
+    {
+      "concept_id": "degage",
+      "canonical_fr": "dégagé",
+      "family": "dynamic_motion",
+      "en_description": "ballet dancer brushing straight working leg outward so pointed foot briefly leaves the floor",
+      "aliases": [
+        "dégagé",
+        "degaje",
+        "degage"
+      ],
+      "tr_aliases": [
+        "degaje"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "tendu",
+        "grand_battement"
+      ],
+      "ambiguity_notes": "Accentless 'degaje' preserved in BALLET_ALIAS_TABLE."
+    },
+    {
+      "concept_id": "developpe",
+      "canonical_fr": "développé",
+      "family": "dynamic_motion",
+      "en_description": "ballet dancer unfolding working leg smoothly from knee level into full extension",
+      "aliases": [
+        "développé",
+        "develope",
+        "developpe"
+      ],
+      "tr_aliases": [
+        "develope",
+        "developpe"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "grand_battement",
+        "arabesque"
+      ],
+      "ambiguity_notes": "Phonetic 'develope' preserved in BALLET_ALIAS_TABLE."
+    },
+    {
+      "concept_id": "grand_battement",
+      "canonical_fr": "grand battement",
+      "family": "dynamic_motion",
+      "en_description": "dancer briskly swinging a straight working leg to high extension and lowering with control",
+      "aliases": [
+        "grand battement",
+        "gran batmon",
+        "yüksek bacak savuruşu"
+      ],
+      "tr_aliases": [
+        "gran batmon",
+        "yüksek bacak savuruşu"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "developpe",
+        "degage"
+      ],
+      "ambiguity_notes": "None."
+    },
+    {
+      "concept_id": "releve",
+      "canonical_fr": "relevé",
+      "family": "dynamic_motion",
+      "en_description": "ballet dancer rising vertically onto demi-pointe or pointe with vertical alignment",
+      "aliases": [
+        "relevé",
+        "röleve",
+        "roleve",
+        "releve"
+      ],
+      "tr_aliases": [
+        "röleve",
+        "roleve"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "pointe_demi_pointe",
+        "plie"
+      ],
+      "ambiguity_notes": "Turkish phonetic 'röleve' / ASCII 'roleve' preserved in BALLET_ALIAS_TABLE."
+    },
+    {
+      "concept_id": "pirouette",
+      "canonical_fr": "pirouette",
+      "family": "dynamic_motion",
+      "en_description": "ballet dancer spinning in a controlled full turn on one supporting leg",
+      "aliases": [
+        "pirouette",
+        "piruet",
+        "pirüet"
+      ],
+      "tr_aliases": [
+        "piruet",
+        "pirüet"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "chaines",
+        "retire"
+      ],
+      "ambiguity_notes": "Turkish phonetic 'piruet' / 'pirüet' preserved in BALLET_ALIAS_TABLE."
+    },
+    {
+      "concept_id": "chaines",
+      "canonical_fr": "chaînés",
+      "family": "dynamic_motion",
+      "en_description": "linked series of quick traveling turns stepping alternately as the dancer advances",
+      "aliases": [
+        "chaînés",
+        "şene",
+        "zincir dönüş"
+      ],
+      "tr_aliases": [
+        "şene",
+        "zincir dönüş"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "pirouette"
+      ],
+      "ambiguity_notes": "None."
+    },
+    {
+      "concept_id": "saute",
+      "canonical_fr": "sauté",
+      "family": "dynamic_motion",
+      "en_description": "ballet dancer jumping airborne from takeoff through midair apex and landing",
+      "aliases": [
+        "sauté",
+        "saute",
+        "sıçrama"
+      ],
+      "tr_aliases": [
+        "saute",
+        "sıçrama"
+      ],
+      "ambiguous_aliases": [
+        "saute"
+      ],
+      "hard_negatives": [
+        "pirouette",
+        "arabesque"
+      ],
+      "ambiguity_notes": "Accentless 'saute' collides with culinary French/English 'sauté' in non-dance corpora; require dancer/ballet context."
+    },
+    {
+      "concept_id": "grand_jete",
+      "canonical_fr": "grand jeté",
+      "family": "dynamic_motion",
+      "en_description": "large traveling leap from one foot to the other with both legs extended widely in midair",
+      "aliases": [
+        "grand jeté",
+        "gran jöte",
+        "büyük sıçrama"
+      ],
+      "tr_aliases": [
+        "gran jöte",
+        "büyük sıçrama"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "pas_de_chat",
+        "cabriole",
+        "saute"
+      ],
+      "ambiguity_notes": "None."
+    },
+    {
+      "concept_id": "assemble",
+      "canonical_fr": "assemblé",
+      "family": "dynamic_motion",
+      "en_description": "jump bringing both legs together in the air before landing with feet joined",
+      "aliases": [
+        "assemblé",
+        "asamble"
+      ],
+      "tr_aliases": [
+        "asamble"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "sissonne",
+        "saute"
+      ],
+      "ambiguity_notes": "None."
+    },
+    {
+      "concept_id": "pas_de_chat",
+      "canonical_fr": "pas de chat",
+      "family": "dynamic_motion",
+      "en_description": "traveling sideways jump in which legs lift sequentially one after the other",
+      "aliases": [
+        "pas de chat",
+        "pa dö şa",
+        "kedi adımı"
+      ],
+      "tr_aliases": [
+        "pa dö şa",
+        "kedi adımı"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "grand_jete",
+        "sissonne"
+      ],
+      "ambiguity_notes": "None."
+    },
+    {
+      "concept_id": "sissonne",
+      "canonical_fr": "sissonne",
+      "family": "dynamic_motion",
+      "en_description": "jump springing from both feet and landing on one foot with the other leg opened or raised",
+      "aliases": [
+        "sissonne",
+        "sison"
+      ],
+      "tr_aliases": [
+        "sison"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "assemble",
+        "pas_de_chat"
+      ],
+      "ambiguity_notes": "None."
+    },
+    {
+      "concept_id": "cabriole",
+      "canonical_fr": "cabriole",
+      "family": "dynamic_motion",
+      "en_description": "jump in which one extended leg strikes against the other in midair before landing",
+      "aliases": [
+        "cabriole",
+        "kabriyol"
+      ],
+      "tr_aliases": [
+        "kabriyol"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "grand_jete",
+        "saute"
+      ],
+      "ambiguity_notes": "None."
+    },
+    {
+      "concept_id": "port_de_bras",
+      "canonical_fr": "port de bras",
+      "family": "dynamic_motion",
+      "en_description": "coordinated carriage and movement of arms through sequential ballet arm positions",
+      "aliases": [
+        "port de bras",
+        "por dö bra",
+        "kol hareketi"
+      ],
+      "tr_aliases": [
+        "por dö bra",
+        "kol hareketi"
+      ],
+      "ambiguous_aliases": [],
+      "hard_negatives": [
+        "arabesque",
+        "mouvement_ambigu"
+      ],
+      "ambiguity_notes": "None."
+    }
+  ]
+}

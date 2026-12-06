@@ -168,3 +168,16 @@ def test_phrase_lookup_returns_versioned_alias_suggestion_without_rewriting_quer
     assert result.original_query == "dansçı plie yapıyor"
     assert result.canonical_terms == ("plié",)
     assert result.status is _query_modality_api().TerminologyStatus.ALIAS
+
+
+def test_legacy_develope_alias_and_turkish_dotted_dotless_i_are_preserved():
+    api = _query_modality_api()
+    assert api.resolve_terminology("develope").canonical_terms == ("développé",)
+    assert api.resolve_terminology("ATITUD").canonical_terms == ("attitude derrière",)
+
+
+def test_ambiguity_survives_when_arabesk_occurs_inside_descriptive_text():
+    api = _query_modality_api()
+    result = api.resolve_terminology("dancer near arabesk on stage")
+    assert result.status is api.TerminologyStatus.AMBIGUOUS
+    assert result.matches[0].ambiguous is True

@@ -15,7 +15,7 @@ from .discovery_service import (
     _resolve_candidate_reference,
     discover,
 )
-from .query_modality import TerminologyResolution, TerminologyStatus, resolve_terminology
+from .query_modality import TerminologyResolution, resolve_terminology
 
 
 MAX_FANOUT = 4
@@ -198,9 +198,10 @@ def discover_with_terminology(
 ) -> TerminologySearchResult:
     """Keep the original query and add only deterministic canonical aliases."""
     terminology = resolve_terminology(query)
-    queries = (query,)
-    if terminology.status is TerminologyStatus.ALIAS and terminology.canonical_terms:
-        queries += tuple(term for term in terminology.canonical_terms if term not in queries)
+    # The resolver returns the original query plus at most three suggestions.
+    # Retain the original first even if a future catalog producer overflows.
+    proposed = terminology.query_variants or (query,)
+    queries = tuple(dict.fromkeys((query, *proposed)))[:MAX_FANOUT]
     retrieval = discover_multi_query(
         queries, context=context, top_k=top_k, per_query_top_k=per_query_top_k,
         metadata_filter=metadata_filter,
