@@ -1,4 +1,4 @@
-"""NT5-P6-T3 retrieval metrics and paired evaluation (Ruling 078)."""
+"""NT5-P6-T3 retrieval metrics and paired evaluation (Ruling 078 + Ruling 079 closure)."""
 
 from __future__ import annotations
 
@@ -20,11 +20,18 @@ from vip_fvs.eval_contracts import (
     RelevanceLabel,
 )
 
-METRIC_INPUT_SCHEMA_VERSION = "vip.eval.metric_input.v1"
+METRIC_INPUT_SCHEMA_VERSION = "vip.eval.metric_input.v2"
+COMPARISON_SCOPE_SCHEMA_VERSION = "vip.eval.comparison_scope.v1"
+
+_ACTUAL_JUDGMENT_LABELS = frozenset(
+    {RelevanceLabel.STRICT, RelevanceLabel.BROAD_ONLY, RelevanceLabel.IRRELEVANT}
+)
 
 
 class RetrievalExecutionStatus(str, Enum):
     SUCCESS = "SUCCESS"
+    SUCCESS_EXHAUSTED = "SUCCESS_EXHAUSTED"
+    SUCCESS_TRUNCATED = "SUCCESS_TRUNCATED"
     FAILED = "FAILED"
     UNEXECUTED = "UNEXECUTED"
 
@@ -47,15 +54,42 @@ class MetricPolicy:
     policy_version: str
     k_values: tuple[int, ...] = (1, 5, 10)
     max_evaluated_depth: int = 10
+    rr_cutoff: int = 10
+    ndcg_cutoff: int = 10
     tie_breaking_policy: str = "upstream_score_desc_id_asc"
+    duplicate_credit_policy: str = "first_occurrence_only"
 
     def __post_init__(self) -> None:
         if type(self.policy_version) is not str or not self.policy_version.strip():
             raise ValueError("policy_version must be non-empty")
-        if type(self.k_values) is not tuple or not self.k_values or any(type(k) is not int or k <= 0 for k in self.k_values):
+        if (
+            type(self.k_values) is not tuple
+            or not self.k_values
+            or any(type(k) is not int or k <= 0 for k in self.k_values)
+        ):
             raise ValueError("k_values must be a non-empty tuple of positive ints")
         if type(self.max_evaluated_depth) is not int or self.max_evaluated_depth <= 0:
             raise ValueError("max_evaluated_depth must be a positive int")
+        if type(self.rr_cutoff) is not int or self.rr_cutoff <= 0:
+            raise ValueError("rr_cutoff must be a positive int")
+        if type(self.ndcg_cutoff) is not int or self.ndcg_cutoff <= 0:
+            raise ValueError("ndcg_cutoff must be a positive int")
+        if max(self.k_values) > self.max_evaluated_depth:
+            raise ValueError("max(k_values) cannot exceed max_evaluated_depth")
+
+    @property
+    def policy_digest(self) -> str:
+        return digest_json(
+            {
+                "policy_version": self.policy_version,
+                "k_values": list(self.k_values),
+                "max_evaluated_depth": self.max_evaluated_depth,
+                "rr_cutoff": self.rr_cutoff,
+                "ndcg_cutoff": self.ndcg_cutoff,
+                "tie_breaking_policy": self.tie_breaking_policy,
+                "duplicate_credit_policy": self.duplicate_credit_policy,
+            }
+        )
 
 
 @dataclass(frozen=True)
@@ -77,6 +111,23 @@ class RankedCandidate:
 
 
 @dataclass(frozen=True)
+class ComparisonScope:
+    """Immutable, versioned comparison-scope contract (F79-04)."""
+
+    evaluation_case_id: str
+    evaluation_domain: EvaluationDomain
+    track: JudgmentTrack
+    annotation_version: str
+    judgment_manifest_id: str
+    gallery_universe_digest: str
+    frozen_pool_digest: str
+    case_relevance_digest: str
+    policy_digest: str
+    partition_class: str = "PRIMARY"
+    schema_version: str = COMPARISON_SCOPE_SCHEMA_VERSION
+
+
+@dataclass(frozen=True)
 class QueryMetricInput:
     evaluation_case_id: str
     query_id: str
@@ -91,23 +142,55 @@ class QueryMetricInput:
     execution_status: RetrievalExecutionStatus
     declared_ranking_depth: int
     policy: MetricPolicy
+    partition_class: str = "PRIMARY"
     schema_version: str = METRIC_INPUT_SCHEMA_VERSION
 
     def __post_init__(self) -> None:
+        if self.evaluation_domain != EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION:
+            raise ValueError("QueryMetricInput requires EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION")
+        if not isinstance(self.track, JudgmentTrack):
+            raise TypeError("track must be JudgmentTrack")
+        if not isinstance(self.execution_status, RetrievalExecutionStatus):
+            raise TypeError("execution_status must be RetrievalExecutionStatus")
+        if type(self.gallery_universe) is not frozenset:
+            raise TypeError("gallery_universe must be frozenset")
+        if type(self.frozen_judgment_pool) is not frozenset:
+            raise TypeError("frozen_judgment_pool must be frozenset")
+        if type(self.judgments) is not tuple or type(self.submitted_ranking) is not tuple:
+            raise TypeError("judgments and submitted_ranking must be immutable tuples")
+        if type(self.declared_ranking_depth) is not int or self.declared_ranking_depth < 0:
+            raise ValueError("declared_ranking_depth must be a non-negative integer")
+        if not isinstance(self.policy, MetricPolicy):
+            raise TypeError("policy must be MetricPolicy")
         if not self.frozen_judgment_pool.issubset(self.gallery_universe):
             raise ValueError("frozen_judgment_pool must be a subset of gallery_universe")
+
         seen_mid: set[str] = set()
         for j in self.judgments:
-            if j.query_id != self.query_id or j.track != self.track or j.annotation_version != self.annotation_version:
+            if not isinstance(j, EvalJudgmentRecord):
+                raise TypeError("judgments must contain EvalJudgmentRecord")
+            if (
+                j.query_id != self.query_id
+                or j.track != self.track
+                or j.evaluation_domain != self.evaluation_domain
+                or j.annotation_version != self.annotation_version
+                or j.manifest_id != self.judgment_manifest_id
+            ):
                 raise ValueError("judgment record mismatch with QueryMetricInput")
+            if j.movement_instance_id not in self.frozen_judgment_pool:
+                raise ValueError(f"judgment {j.movement_instance_id} is outside frozen_judgment_pool")
             if j.movement_instance_id in seen_mid:
                 raise ValueError(f"duplicate judgment for {j.movement_instance_id}")
             seen_mid.add(j.movement_instance_id)
 
         expected_rank = 1
         for rc in self.submitted_ranking:
+            if not isinstance(rc, RankedCandidate):
+                raise TypeError("submitted_ranking must contain RankedCandidate")
             if rc.rank != expected_rank:
                 raise ValueError("submitted_ranking must have contiguous ranks starting at 1")
+            if rc.mapping_state == CandidateMappingState.MAPPED and rc.movement_instance_id not in self.gallery_universe:
+                raise ValueError(f"mapped candidate {rc.movement_instance_id} is outside gallery_universe")
             expected_rank += 1
 
     @property
@@ -129,9 +212,30 @@ class QueryMetricInput:
             ],
             "execution_status": self.execution_status.value,
             "declared_ranking_depth": self.declared_ranking_depth,
-            "policy_version": self.policy.policy_version,
+            "partition_class": self.partition_class,
+            "policy_digest": self.policy.policy_digest,
         }
         return digest_json(body)
+
+    @property
+    def comparison_scope(self) -> ComparisonScope:
+        return ComparisonScope(
+            evaluation_case_id=self.evaluation_case_id,
+            evaluation_domain=self.evaluation_domain,
+            track=self.track,
+            annotation_version=self.annotation_version,
+            judgment_manifest_id=self.judgment_manifest_id,
+            gallery_universe_digest=digest_json(sorted(self.gallery_universe)),
+            frozen_pool_digest=digest_json(sorted(self.frozen_judgment_pool)),
+            case_relevance_digest=digest_json(
+                [
+                    {"mid": j.movement_instance_id, "rel": j.relevance.value}
+                    for j in sorted(self.judgments, key=lambda x: x.movement_instance_id)
+                ]
+            ),
+            policy_digest=self.policy.policy_digest,
+            partition_class=self.partition_class,
+        )
 
 
 def verify_metric_input_commitment(validated_input: QueryMetricInput, *, expected_commitment: str) -> bool:
@@ -145,6 +249,7 @@ class QueryMetricsResult:
     evaluation_case_id: str
     query_id: str
     track: JudgmentTrack
+    comparison_scope: ComparisonScope
     execution_status: RetrievalExecutionStatus
     strict_population: QueryPopulationClass
     broad_population: QueryPopulationClass
@@ -162,6 +267,9 @@ class QueryMetricsResult:
     unknown_rank_coverage: float | None
     pool_judgment_coverage: float | None
     gallery_judgment_coverage: float | None
+    actually_judged_rank_count: int
+    explicit_unknown_rank_count: int
+    missing_judgment_rank_count: int
     duplicate_hit_count: int
     unmapped_rank_count: int
     ambiguous_rank_count: int
@@ -171,13 +279,33 @@ def _not_observed_map(k_values: tuple[int, ...]) -> Mapping[int, MetricValue]:
     return MappingProxyType({k: MetricValue(ObservationStatus.NOT_OBSERVED, None) for k in k_values})
 
 
-def compute_query_metrics(validated_input: QueryMetricInput, *, policy: MetricPolicy) -> QueryMetricsResult:
+def compute_query_metrics(
+    validated_input: QueryMetricInput,
+    *,
+    policy: MetricPolicy,
+    expected_input_commitment: str | None = None,
+) -> QueryMetricsResult:
     """Pure function computing UNKNOWN-preserving, duplicate-credit-once query metrics."""
-    judgments_by_mid = {j.movement_instance_id: j.relevance for j in validated_input.judgments}
-    strict_positives = {mid for mid, rel in judgments_by_mid.items() if rel == RelevanceLabel.STRICT}
-    broad_positives = {mid for mid, rel in judgments_by_mid.items() if rel in (RelevanceLabel.STRICT, RelevanceLabel.BROAD_ONLY)}
+    if not isinstance(validated_input, QueryMetricInput):
+        raise TypeError("validated_input must be QueryMetricInput")
+    if policy != validated_input.policy:
+        raise ValueError("calculation policy must match committed input policy")
+    if expected_input_commitment is not None and not verify_metric_input_commitment(
+        validated_input, expected_commitment=expected_input_commitment
+    ):
+        raise ValueError("metric input commitment mismatch")
 
-    gallery_complete = len(validated_input.gallery_universe) > 0 and validated_input.gallery_universe.issubset(judgments_by_mid.keys())
+    judgments_by_mid = {j.movement_instance_id: j.relevance for j in validated_input.judgments}
+    actually_judged_mids = {mid for mid, rel in judgments_by_mid.items() if rel in _ACTUAL_JUDGMENT_LABELS}
+    strict_positives = {mid for mid, rel in judgments_by_mid.items() if rel == RelevanceLabel.STRICT}
+    broad_positives = {
+        mid for mid, rel in judgments_by_mid.items() if rel in (RelevanceLabel.STRICT, RelevanceLabel.BROAD_ONLY)
+    }
+
+    # F79-01: Only STRICT/BROAD_ONLY/IRRELEVANT establish completed judgment
+    gallery_complete = len(validated_input.gallery_universe) > 0 and validated_input.gallery_universe.issubset(
+        actually_judged_mids
+    )
 
     def _pop(pos_set: set[str]) -> QueryPopulationClass:
         if len(pos_set) > 0:
@@ -189,13 +317,25 @@ def compute_query_metrics(validated_input: QueryMetricInput, *, policy: MetricPo
     strict_pop = _pop(strict_positives)
     broad_pop = _pop(broad_positives)
 
-    if validated_input.execution_status != RetrievalExecutionStatus.SUCCESS:
+    pool_cov = (
+        len(actually_judged_mids & validated_input.frozen_judgment_pool) / len(validated_input.frozen_judgment_pool)
+        if validated_input.frozen_judgment_pool
+        else None
+    )
+    gal_cov = (
+        len(actually_judged_mids & validated_input.gallery_universe) / len(validated_input.gallery_universe)
+        if validated_input.gallery_universe
+        else None
+    )
+
+    if validated_input.execution_status in (RetrievalExecutionStatus.FAILED, RetrievalExecutionStatus.UNEXECUTED):
         no_k = _not_observed_map(policy.k_values)
         no_v = MetricValue(ObservationStatus.NOT_OBSERVED, None)
         return QueryMetricsResult(
             evaluation_case_id=validated_input.evaluation_case_id,
             query_id=validated_input.query_id,
             track=validated_input.track,
+            comparison_scope=validated_input.comparison_scope,
             execution_status=validated_input.execution_status,
             strict_population=strict_pop,
             broad_population=broad_pop,
@@ -211,19 +351,23 @@ def compute_query_metrics(validated_input: QueryMetricInput, *, policy: MetricPo
             exhaustive_ndcg_at_10=no_v,
             retrieved_judgment_coverage=None,
             unknown_rank_coverage=None,
-            pool_judgment_coverage=len(judgments_by_mid.keys() & validated_input.frozen_judgment_pool) / len(validated_input.frozen_judgment_pool) if validated_input.frozen_judgment_pool else None,
-            gallery_judgment_coverage=len(judgments_by_mid.keys() & validated_input.gallery_universe) / len(validated_input.gallery_universe) if validated_input.gallery_universe else None,
+            pool_judgment_coverage=pool_cov,
+            gallery_judgment_coverage=gal_cov,
+            actually_judged_rank_count=0,
+            explicit_unknown_rank_count=0,
+            missing_judgment_rank_count=0,
             duplicate_hit_count=0,
             unmapped_rank_count=0,
             ambiguous_rank_count=0,
         )
 
-    # Track first-occurrence credit & diagnostics
     seen_mids: set[str] = set()
     dup_count = 0
     unmapped_count = 0
     ambiguous_count = 0
     judged_ranks = 0
+    explicit_unknown_ranks = 0
+    missing_judgment_ranks = 0
     credited_strict_ranks: list[int] = []
     credited_broad_ranks: list[int] = []
     dcg_10 = 0.0
@@ -237,28 +381,35 @@ def compute_query_metrics(validated_input: QueryMetricInput, *, policy: MetricPo
             continue
         mid = rc.movement_instance_id
         assert mid is not None
+        rel = judgments_by_mid.get(mid)
+        if rel in _ACTUAL_JUDGMENT_LABELS:
+            judged_ranks += 1
+        elif rel == RelevanceLabel.UNKNOWN:
+            explicit_unknown_ranks += 1
+        else:
+            missing_judgment_ranks += 1
+
         if mid in seen_mids:
             dup_count += 1
             continue
         seen_mids.add(mid)
-        rel = judgments_by_mid.get(mid, RelevanceLabel.UNKNOWN)
-        if rel != RelevanceLabel.UNKNOWN:
-            judged_ranks += 1
+
         if rel == RelevanceLabel.STRICT:
             credited_strict_ranks.append(rc.rank)
             credited_broad_ranks.append(rc.rank)
-            if rc.rank <= 10:
+            if rc.rank <= policy.ndcg_cutoff:
                 dcg_10 += 3.0 / math.log2(rc.rank + 1)
         elif rel == RelevanceLabel.BROAD_ONLY:
             credited_broad_ranks.append(rc.rank)
-            if rc.rank <= 10:
+            if rc.rank <= policy.ndcg_cutoff:
                 dcg_10 += 1.0 / math.log2(rc.rank + 1)
 
     n_ret = len(validated_input.submitted_ranking)
     ret_cov = judged_ranks / n_ret if n_ret > 0 else None
-    unk_cov = (1.0 - ret_cov) if ret_cov is not None else None
-    pool_cov = len(judgments_by_mid.keys() & validated_input.frozen_judgment_pool) / len(validated_input.frozen_judgment_pool) if validated_input.frozen_judgment_pool else None
-    gal_cov = len(judgments_by_mid.keys() & validated_input.gallery_universe) / len(validated_input.gallery_universe) if validated_input.gallery_universe else None
+    unk_cov = explicit_unknown_ranks / n_ret if n_ret > 0 else None
+
+    is_truncated = validated_input.execution_status == RetrievalExecutionStatus.SUCCESS_TRUNCATED
+    avail_depth = validated_input.declared_ranking_depth if is_truncated else policy.max_evaluated_depth
 
     s_p: dict[int, MetricValue] = {}
     b_p: dict[int, MetricValue] = {}
@@ -268,19 +419,41 @@ def compute_query_metrics(validated_input: QueryMetricInput, *, policy: MetricPo
     b_er: dict[int, MetricValue] = {}
 
     for k in policy.k_values:
+        if is_truncated and k > avail_depth:
+            no_v = MetricValue(ObservationStatus.NOT_OBSERVED, None)
+            s_p[k] = no_v
+            b_p[k] = no_v
+            s_pr[k] = no_v
+            b_pr[k] = no_v
+            s_er[k] = no_v
+            b_er[k] = no_v
+            continue
         s_hits = sum(1 for r in credited_strict_ranks if r <= k)
         b_hits = sum(1 for r in credited_broad_ranks if r <= k)
-        s_p[k] = MetricValue(ObservationStatus.OBSERVED, s_hits / k)
-        b_p[k] = MetricValue(ObservationStatus.OBSERVED, b_hits / k)
+        s_p[k] = MetricValue(ObservationStatus.OBSERVED, s_hits / k) if strict_positives else MetricValue(ObservationStatus.NOT_OBSERVED, None)
+        b_p[k] = MetricValue(ObservationStatus.OBSERVED, b_hits / k) if broad_positives else MetricValue(ObservationStatus.NOT_OBSERVED, None)
         s_pr[k] = MetricValue(ObservationStatus.OBSERVED, s_hits / len(strict_positives)) if strict_positives else MetricValue(ObservationStatus.NOT_OBSERVED, None)
         b_pr[k] = MetricValue(ObservationStatus.OBSERVED, b_hits / len(broad_positives)) if broad_positives else MetricValue(ObservationStatus.NOT_OBSERVED, None)
         s_er[k] = MetricValue(ObservationStatus.OBSERVED, s_hits / len(strict_positives)) if (gallery_complete and strict_positives) else MetricValue(ObservationStatus.NOT_OBSERVED, None)
         b_er[k] = MetricValue(ObservationStatus.OBSERVED, b_hits / len(broad_positives)) if (gallery_complete and broad_positives) else MetricValue(ObservationStatus.NOT_OBSERVED, None)
 
-    s_rr = MetricValue(ObservationStatus.OBSERVED, 1.0 / credited_strict_ranks[0]) if credited_strict_ranks else (MetricValue(ObservationStatus.OBSERVED, 0.0) if strict_positives else MetricValue(ObservationStatus.NOT_OBSERVED, None))
-    b_rr = MetricValue(ObservationStatus.OBSERVED, 1.0 / credited_broad_ranks[0]) if credited_broad_ranks else (MetricValue(ObservationStatus.OBSERVED, 0.0) if broad_positives else MetricValue(ObservationStatus.NOT_OBSERVED, None))
+    rr_s_hits = [r for r in credited_strict_ranks if r <= policy.rr_cutoff]
+    rr_b_hits = [r for r in credited_broad_ranks if r <= policy.rr_cutoff]
+    s_rr = (
+        MetricValue(ObservationStatus.OBSERVED, 1.0 / rr_s_hits[0])
+        if rr_s_hits
+        else (MetricValue(ObservationStatus.OBSERVED, 0.0) if strict_positives else MetricValue(ObservationStatus.NOT_OBSERVED, None))
+    )
+    b_rr = (
+        MetricValue(ObservationStatus.OBSERVED, 1.0 / rr_b_hits[0])
+        if rr_b_hits
+        else (MetricValue(ObservationStatus.OBSERVED, 0.0) if broad_positives else MetricValue(ObservationStatus.NOT_OBSERVED, None))
+    )
 
-    grades = sorted([2 if rel == RelevanceLabel.STRICT else 1 for rel in judgments_by_mid.values() if rel in (RelevanceLabel.STRICT, RelevanceLabel.BROAD_ONLY)], reverse=True)[:10]
+    grades = sorted(
+        [2 if rel == RelevanceLabel.STRICT else 1 for rel in judgments_by_mid.values() if rel in (RelevanceLabel.STRICT, RelevanceLabel.BROAD_ONLY)],
+        reverse=True,
+    )[: policy.ndcg_cutoff]
     idcg_10 = sum(((2 ** g) - 1) / math.log2(idx + 2) for idx, g in enumerate(grades))
     pooled_ndcg = MetricValue(ObservationStatus.OBSERVED, dcg_10 / idcg_10) if idcg_10 > 0 else MetricValue(ObservationStatus.NOT_OBSERVED, None)
     exh_ndcg = pooled_ndcg if gallery_complete else MetricValue(ObservationStatus.NOT_OBSERVED, None)
@@ -289,6 +462,7 @@ def compute_query_metrics(validated_input: QueryMetricInput, *, policy: MetricPo
         evaluation_case_id=validated_input.evaluation_case_id,
         query_id=validated_input.query_id,
         track=validated_input.track,
+        comparison_scope=validated_input.comparison_scope,
         execution_status=validated_input.execution_status,
         strict_population=strict_pop,
         broad_population=broad_pop,
@@ -306,6 +480,9 @@ def compute_query_metrics(validated_input: QueryMetricInput, *, policy: MetricPo
         unknown_rank_coverage=unk_cov,
         pool_judgment_coverage=pool_cov,
         gallery_judgment_coverage=gal_cov,
+        actually_judged_rank_count=judged_ranks,
+        explicit_unknown_rank_count=explicit_unknown_ranks,
+        missing_judgment_rank_count=missing_judgment_ranks,
         duplicate_hit_count=dup_count,
         unmapped_rank_count=unmapped_count,
         ambiguous_rank_count=ambiguous_count,
@@ -316,13 +493,39 @@ def compute_query_metrics(validated_input: QueryMetricInput, *, policy: MetricPo
 class AggregateMetricsReport:
     total_queries: int
     observed_strict_rr_count: int
+    observed_broad_rr_count: int
+    unobserved_strict_rr_count: int
+    strict_known_positive_count: int
+    strict_confirmed_no_positive_count: int
+    strict_insufficient_judgment_count: int
     strict_mrr: MetricValue
+    broad_mrr: MetricValue
 
 
 def aggregate_query_metrics(results: tuple[QueryMetricsResult, ...]) -> AggregateMetricsReport:
-    obs = [r.strict_rr.value for r in results if r.strict_rr.status == ObservationStatus.OBSERVED and r.strict_rr.value is not None]
-    mrr = MetricValue(ObservationStatus.OBSERVED, sum(obs) / len(obs)) if obs else MetricValue(ObservationStatus.NOT_OBSERVED, None)
-    return AggregateMetricsReport(total_queries=len(results), observed_strict_rr_count=len(obs), strict_mrr=mrr)
+    if results:
+        ref_scope = results[0].comparison_scope
+        for r in results[1:]:
+            if (
+                r.comparison_scope.track != ref_scope.track
+                or r.comparison_scope.policy_digest != ref_scope.policy_digest
+                or r.comparison_scope.partition_class != ref_scope.partition_class
+            ):
+                raise ValueError("cannot aggregate incompatible metric scopes")
+
+    s_obs = [r.strict_rr.value for r in results if r.strict_rr.status == ObservationStatus.OBSERVED and r.strict_rr.value is not None]
+    b_obs = [r.broad_rr.value for r in results if r.broad_rr.status == ObservationStatus.OBSERVED and r.broad_rr.value is not None]
+    return AggregateMetricsReport(
+        total_queries=len(results),
+        observed_strict_rr_count=len(s_obs),
+        observed_broad_rr_count=len(b_obs),
+        unobserved_strict_rr_count=len(results) - len(s_obs),
+        strict_known_positive_count=sum(1 for r in results if r.strict_population == QueryPopulationClass.KNOWN_POSITIVE),
+        strict_confirmed_no_positive_count=sum(1 for r in results if r.strict_population == QueryPopulationClass.CONFIRMED_NO_POSITIVE),
+        strict_insufficient_judgment_count=sum(1 for r in results if r.strict_population == QueryPopulationClass.INSUFFICIENT_JUDGMENT),
+        strict_mrr=MetricValue(ObservationStatus.OBSERVED, sum(s_obs) / len(s_obs)) if s_obs else MetricValue(ObservationStatus.NOT_OBSERVED, None),
+        broad_mrr=MetricValue(ObservationStatus.OBSERVED, sum(b_obs) / len(b_obs)) if b_obs else MetricValue(ObservationStatus.NOT_OBSERVED, None),
+    )
 
 
 @dataclass(frozen=True)
@@ -333,10 +536,22 @@ class PairedComparisonCase:
     arm_b: QueryMetricsResult
 
     def __post_init__(self) -> None:
-        if self.arm_a.evaluation_case_id != self.evaluation_case_id or self.arm_b.evaluation_case_id != self.evaluation_case_id:
+        sa = self.arm_a.comparison_scope
+        sb = self.arm_b.comparison_scope
+        if sa.evaluation_case_id != self.evaluation_case_id or sb.evaluation_case_id != self.evaluation_case_id:
             raise ValueError("paired arms must share evaluation_case_id")
-        if self.arm_a.track != self.arm_b.track:
+        if sa.evaluation_domain != sb.evaluation_domain:
+            raise ValueError("paired arms must share evaluation_domain")
+        if sa.track != sb.track:
             raise ValueError("paired arms must share JudgmentTrack")
+        if sa.gallery_universe_digest != sb.gallery_universe_digest:
+            raise ValueError("paired arms must share gallery_universe")
+        if sa.frozen_pool_digest != sb.frozen_pool_digest:
+            raise ValueError("paired arms must share frozen_judgment_pool")
+        if sa.case_relevance_digest != sb.case_relevance_digest:
+            raise ValueError("paired arms must share case relevance content")
+        if sa.policy_digest != sb.policy_digest:
+            raise ValueError("paired arms must share metric policy")
 
 
 @dataclass(frozen=True)
@@ -347,6 +562,12 @@ class PairedComparisonReport:
 
 
 def compute_paired_comparison(cases: tuple[PairedComparisonCase, ...]) -> PairedComparisonReport:
+    seen_cases: set[str] = set()
+    for c in cases:
+        if c.evaluation_case_id in seen_cases:
+            raise ValueError(f"duplicate evaluation_case_id in paired comparison: {c.evaluation_case_id}")
+        seen_cases.add(c.evaluation_case_id)
+
     deltas: list[float] = []
     excluded = 0
     for c in cases:
@@ -369,11 +590,23 @@ class BootstrapConfig:
     seed: int = 0
     confidence_level: float = 0.95
     min_independent_components: int = 4
+    estimand: str = "query_weighted_paired_mean_delta"
+
+    def __post_init__(self) -> None:
+        if type(self.num_resamples) is not int or self.num_resamples <= 0:
+            raise ValueError("num_resamples must be a positive int")
+        if type(self.seed) is not int:
+            raise TypeError("seed must be an int")
+        if type(self.confidence_level) not in (int, float) or not (0.0 < float(self.confidence_level) < 1.0):
+            raise ValueError("confidence_level must be in (0, 1)")
+        if type(self.min_independent_components) is not int or self.min_independent_components <= 0:
+            raise ValueError("min_independent_components must be a positive int")
 
 
 @dataclass(frozen=True)
 class BootstrapUncertaintyReport:
     independent_component_count: int
+    estimand: str
     ci_low: MetricValue
     ci_high: MetricValue
 
@@ -383,9 +616,13 @@ def bootstrap_paired_components(
     *,
     config: BootstrapConfig,
 ) -> BootstrapUncertaintyReport:
-    """Paired connected-component bootstrap (Ruling 078, T3-06)."""
+    """Paired connected-component bootstrap with query-weighted mean delta estimand (F79-05)."""
+    seen_cases: set[str] = set()
     by_comp: dict[str, list[float]] = defaultdict(list)
     for c in cases:
+        if c.evaluation_case_id in seen_cases:
+            raise ValueError(f"duplicate evaluation_case_id in bootstrap: {c.evaluation_case_id}")
+        seen_cases.add(c.evaluation_case_id)
         if (
             c.arm_a.strict_rr.status == ObservationStatus.OBSERVED
             and c.arm_b.strict_rr.status == ObservationStatus.OBSERVED
@@ -399,6 +636,7 @@ def bootstrap_paired_components(
     if n_comp < config.min_independent_components or n_comp == 0:
         return BootstrapUncertaintyReport(
             independent_component_count=n_comp,
+            estimand=config.estimand,
             ci_low=MetricValue(ObservationStatus.NOT_OBSERVED, None),
             ci_high=MetricValue(ObservationStatus.NOT_OBSERVED, None),
         )
@@ -415,6 +653,7 @@ def bootstrap_paired_components(
     hi_idx = min(len(means) - 1, int(math.ceil((1.0 - alpha) * len(means)) - 1))
     return BootstrapUncertaintyReport(
         independent_component_count=n_comp,
+        estimand=config.estimand,
         ci_low=MetricValue(ObservationStatus.OBSERVED, means[lo_idx]),
         ci_high=MetricValue(ObservationStatus.OBSERVED, means[hi_idx]),
     )

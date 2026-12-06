@@ -372,3 +372,166 @@ def test_verify_metric_input_commitment_recomputes_content() -> None:
     qi = _qinput("q1", (_rc(1, "M-01"),), (_j("q1", "M-01", RelevanceLabel.STRICT),), g, p)
     assert verify_metric_input_commitment(qi, expected_commitment=qi.input_commitment)
     assert not verify_metric_input_commitment(qi, expected_commitment="0" * 64)
+
+
+# --- Task 079 Behavior-Specific RED Reproduction Tests (F79-01..F79-06) ---
+
+
+def test_explicit_unknown_does_not_establish_complete_gallery() -> None:
+    gallery = frozenset({"M-01", "M-02"})
+    pool = frozenset({"M-01", "M-02"})
+    qi = _qinput(
+        "q1",
+        (_rc(1, "M-01"), _rc(2, "M-02")),
+        (_j("q1", "M-01", RelevanceLabel.STRICT), _j("q1", "M-02", RelevanceLabel.UNKNOWN)),
+        gallery,
+        pool,
+    )
+    res = compute_query_metrics(qi, policy=_policy())
+    assert res.strict_exhaustive_recall_at[10].status == ObservationStatus.NOT_OBSERVED
+
+
+def test_judgment_outside_frozen_pool_is_refused() -> None:
+    gallery = frozenset({"M-01", "M-02"})
+    pool = frozenset({"M-01"})
+    with pytest.raises(ValueError, match="frozen_judgment_pool"):
+        _qinput(
+            "q1",
+            (_rc(1, "M-01"),),
+            (_j("q1", "M-01", RelevanceLabel.STRICT), _j("q1", "M-02", RelevanceLabel.STRICT)),
+            gallery,
+            pool,
+        )
+
+
+def test_calculation_rejects_policy_mismatch() -> None:
+    gallery = frozenset({"M-01"})
+    pool = frozenset({"M-01"})
+    qi = _qinput("q1", (_rc(1, "M-01"),), (_j("q1", "M-01", RelevanceLabel.STRICT),), gallery, pool)
+    with pytest.raises(ValueError, match="policy"):
+        compute_query_metrics(qi, policy=_policy(k_values=(1, 3, 5)))
+
+
+def test_paired_comparison_refuses_different_gallery_universes() -> None:
+    g1 = frozenset({"M-01"})
+    g2 = frozenset({"M-01", "M-02"})
+    p1 = frozenset({"M-01"})
+    r1 = compute_query_metrics(
+        _qinput("qa", (_rc(1, "M-01"),), (_j("qa", "M-01", RelevanceLabel.STRICT),), g1, p1, case_id="c1"),
+        policy=_policy(),
+    )
+    r2 = compute_query_metrics(
+        _qinput("qb", (_rc(1, "M-01"),), (_j("qb", "M-01", RelevanceLabel.STRICT),), g2, p1, case_id="c1"),
+        policy=_policy(),
+    )
+    with pytest.raises(ValueError, match="gallery"):
+        PairedComparisonCase(evaluation_case_id="c1", component_id="comp-1", arm_a=r1, arm_b=r2)
+
+
+def test_metric_commitment_changes_on_policy_k_values_mutation() -> None:
+    g = frozenset({"M-01"})
+    p = frozenset({"M-01"})
+    qi1 = QueryMetricInput(
+        evaluation_case_id="c1",
+        query_id="q1",
+        track=JudgmentTrack.TRACK_E_EXPLORATORY,
+        evaluation_domain=EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
+        annotation_version="ann.v1",
+        judgment_manifest_id="man-1",
+        gallery_universe=g,
+        frozen_judgment_pool=p,
+        judgments=(_j("q1", "M-01", RelevanceLabel.STRICT),),
+        submitted_ranking=(_rc(1, "M-01"),),
+        execution_status=RetrievalExecutionStatus.SUCCESS,
+        declared_ranking_depth=10,
+        policy=_policy(k_values=(1, 5, 10)),
+    )
+    qi2 = QueryMetricInput(
+        evaluation_case_id="c1",
+        query_id="q1",
+        track=JudgmentTrack.TRACK_E_EXPLORATORY,
+        evaluation_domain=EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
+        annotation_version="ann.v1",
+        judgment_manifest_id="man-1",
+        gallery_universe=g,
+        frozen_judgment_pool=p,
+        judgments=(_j("q1", "M-01", RelevanceLabel.STRICT),),
+        submitted_ranking=(_rc(1, "M-01"),),
+        execution_status=RetrievalExecutionStatus.SUCCESS,
+        declared_ranking_depth=10,
+        policy=_policy(k_values=(1, 3, 10)),
+    )
+    assert qi1.input_commitment != qi2.input_commitment
+
+
+def test_metric_engine_refuses_real_evaluation_domain() -> None:
+    g = frozenset({"M-01"})
+    p = frozenset({"M-01"})
+    with pytest.raises(ValueError, match="SYNTHETIC_CONTRACT_VERIFICATION"):
+        QueryMetricInput(
+            evaluation_case_id="c1",
+            query_id="q1",
+            track=JudgmentTrack.TRACK_E_EXPLORATORY,
+            evaluation_domain=EvaluationDomain.REAL_EVALUATION_AUTHORIZED,
+            annotation_version="ann.v1",
+            judgment_manifest_id="man-1",
+            gallery_universe=g,
+            frozen_judgment_pool=p,
+            judgments=(),
+            submitted_ranking=(),
+            execution_status=RetrievalExecutionStatus.SUCCESS,
+            declared_ranking_depth=10,
+            policy=_policy(),
+        )
+
+
+def test_truncated_ranking_does_not_establish_unavailable_cutoff_metrics() -> None:
+    g = frozenset({"M-01"})
+    p = frozenset({"M-01"})
+    qi = _qinput(
+        "q1",
+        (_rc(1, "M-01"),),
+        (_j("q1", "M-01", RelevanceLabel.STRICT),),
+        g,
+        p,
+        status=RetrievalExecutionStatus.SUCCESS_TRUNCATED,
+        declared_depth=1,
+    )
+    res = compute_query_metrics(qi, policy=_policy())
+    assert res.strict_precision_at[1].value == pytest.approx(1.0)
+    assert res.strict_precision_at[5].status == ObservationStatus.NOT_OBSERVED
+    assert res.strict_precision_at[10].status == ObservationStatus.NOT_OBSERVED
+
+
+def test_metric_engine_refuses_stale_expected_commitment() -> None:
+    g = frozenset({"M-01"})
+    p = frozenset({"M-01"})
+    qi = _qinput("q1", (_rc(1, "M-01"),), (_j("q1", "M-01", RelevanceLabel.STRICT),), g, p)
+    with pytest.raises(ValueError, match="commitment"):
+        compute_query_metrics(qi, policy=_policy(), expected_input_commitment="0" * 64)
+
+
+def test_bootstrap_preserves_query_weighted_estimand_on_unequal_components() -> None:
+    # Component A: 3 paired deltas (+1 each); Component B: 1 paired delta (-1)
+    # Query-weighted observed mean = (1 + 1 + 1 - 1) / 4 = 0.5
+    g = frozenset({"M-01"})
+    p = frozenset({"M-01"})
+    cases = []
+    for i in range(3):
+        cid = f"case-a-{i}"
+        arm_a = compute_query_metrics(_qinput(f"qa-{i}", (_rc(1, "M-01"),), (_j(f"qa-{i}", "M-01", RelevanceLabel.STRICT),), g, p, case_id=cid), policy=_policy())
+        arm_b = compute_query_metrics(_qinput(f"qb-{i}", (), (_j(f"qb-{i}", "M-01", RelevanceLabel.STRICT),), g, p, case_id=cid), policy=_policy())
+        cases.append(PairedComparisonCase(evaluation_case_id=cid, component_id="comp-A", arm_a=arm_a, arm_b=arm_b))
+    arm_a_b = compute_query_metrics(_qinput("qa-b", (), (_j("qa-b", "M-01", RelevanceLabel.STRICT),), g, p, case_id="case-b-0"), policy=_policy())
+    arm_b_b = compute_query_metrics(_qinput("qb-b", (_rc(1, "M-01"),), (_j("qb-b", "M-01", RelevanceLabel.STRICT),), g, p, case_id="case-b-0"), policy=_policy())
+    cases.append(PairedComparisonCase(evaluation_case_id="case-b-0", component_id="comp-B", arm_a=arm_a_b, arm_b=arm_b_b))
+
+    paired = compute_paired_comparison(tuple(cases))
+    assert paired.mean_strict_rr_delta.value == pytest.approx(0.5)
+
+    boot = bootstrap_paired_components(
+        tuple(cases),
+        config=BootstrapConfig(num_resamples=200, seed=7, min_independent_components=2),
+    )
+    assert boot.ci_low.status == ObservationStatus.OBSERVED
+    assert boot.ci_low.value <= 0.5 <= boot.ci_high.value

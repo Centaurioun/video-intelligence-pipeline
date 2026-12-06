@@ -121,3 +121,14 @@ PYTHONPATH=src:experiments /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qua
 - **Production:** `src/vip_fvs/eval_metrics.py` (new; `eval_contracts.py` & `eval_partitions.py` read-only).
 - **Tests:** `tests/vip_fvs/unit/test_eval_metrics.py` (new).
 - **Interfaces:** `RetrievalExecutionStatus`, `QueryPopulationClass`, `MetricPolicy`, `RankedCandidate`, `QueryMetricInput`, `QueryMetricsResult`, `AggregateMetricsReport`, `PairedComparisonCase`, `PairedComparisonReport`, `BootstrapConfig`, `BootstrapUncertaintyReport`, `compute_query_metrics(validated_input: QueryMetricInput, *, policy: MetricPolicy) -> QueryMetricsResult`, `aggregate_query_metrics(...) -> AggregateMetricsReport`, `compute_paired_comparison(...) -> PairedComparisonReport`, `bootstrap_paired_components(...) -> BootstrapUncertaintyReport`, `verify_metric_input_commitment(validated_input: QueryMetricInput, *, expected_commitment: str) -> bool`.
+
+
+---
+
+## P6-T3 Metric Validity & Comparability Closure (Ruling 079, `F79-01..F79-06`)
+- **`F79-01` (Judgment completeness):** Only `STRICT`, `BROAD_ONLY`, `IRRELEVANT` count as actually judged; `UNKNOWN` never establishes exhaustive completeness or `CONFIRMED_NO_POSITIVE`.
+- **`F79-02` (Frozen judgment scope):** Every judgment must belong to `frozen_judgment_pool`; every mapped candidate must belong to `gallery_universe`.
+- **`F79-03` (Ranking depth & policy integrity):** `RetrievalExecutionStatus.SUCCESS_TRUNCATED` returns `NOT_OBSERVED` for cutoffs beyond `declared_ranking_depth`; `compute_query_metrics` enforces `policy == validated_input.policy`; `input_commitment` hashes all `MetricPolicy` fields.
+- **`F79-04` (Paired comparison compatibility):** `ComparisonScope` binds `evaluation_case_id`, `evaluation_domain`, `track`, `annotation_version`, `judgment_manifest_id`, `gallery_universe_digest`, `frozen_pool_digest`, `case_relevance_digest`, `policy_digest`.
+- **`F79-05` (Aggregate & bootstrap):** `AggregateMetricsReport` includes `broad_mrr`, population counts, and `unobserved_count`; `BootstrapConfig` validates all fields; unequal-component oracle (`+1,+1,+1` vs `-1`, query-weighted mean `0.5`).
+- **`F79-06` (Synthetic-only boundary):** Enforce `EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION` and optional/required `expected_input_commitment` verification at `compute_query_metrics`.

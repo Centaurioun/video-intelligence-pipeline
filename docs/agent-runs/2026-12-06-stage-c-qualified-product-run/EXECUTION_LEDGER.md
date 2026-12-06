@@ -66,3 +66,9 @@
   - `src/vip_fvs/eval_metrics.py`
   - `tests/vip_fvs/unit/test_eval_metrics.py` (`18 passed`; `176 passed in 0.14s` full compatibility regression)
   - `docs/agent-runs/2026-12-07-wp-nt5-p6-t3-retrieval-metrics/` (8 separate evidence files + 12-condition audit)
+
+
+## Decision 079 — `VIP07-WP-NT5-P6-T3-METRIC-VALIDITY-AND-COMPARABILITY-CLOSURE-079`
+- **Disposition of Task 078:** `TASK_078_SUBSTANTIALLY_ACCEPTED` (`P6-T3_BOUNDED_VALIDITY_CLOSURE_ONLY` activated).
+- **Closure:** `F79-01..F79-06` closed; 12/12 acceptance audit `NO`.
+- **Verification:** Behavior-specific RED `6 failed, 18 passed in 0.11s`; Focused GREEN `27 passed`; Full regression `185 passed in 0.14s`.

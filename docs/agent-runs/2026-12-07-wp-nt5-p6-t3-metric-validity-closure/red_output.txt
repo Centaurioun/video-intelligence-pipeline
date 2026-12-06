@@ -1,0 +1,153 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206
+plugins: anyio-4.16.0
+collecting ... collected 24 items
+
+tests/vip_fvs/unit/test_eval_metrics.py::test_unknown_before_relevant_hit_preserves_original_rank PASSED [  4%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_duplicate_movement_hits_receive_credit_once PASSED [  8%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_duplicate_hits_do_not_compress_later_ranks PASSED [ 12%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_unmapped_and_ambiguous_hits_remain_distinct_from_irrelevant PASSED [ 16%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_invalid_mapping_state_refuses_scoring PASSED [ 20%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_duplicate_or_noncontiguous_ranks_are_refused PASSED [ 25%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_metric_engine_does_not_rerank_submitted_candidates PASSED [ 29%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_combined_numerical_oracle_matches_independently_calculated_values PASSED [ 33%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_precision_uses_fixed_k_for_short_successful_ranking PASSED [ 37%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_exhaustive_recall_requires_full_gallery_judgments PASSED [ 41%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_successful_empty_retrieval_with_known_positives_scores_zero PASSED [ 45%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_failed_or_unexecuted_retrieval_is_not_observed[FAILED] PASSED [ 50%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_failed_or_unexecuted_retrieval_is_not_observed[UNEXECUTED] PASSED [ 54%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_zero_known_positives_does_not_imply_confirmed_no_positive PASSED [ 58%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_complete_gallery_can_establish_confirmed_no_positive PASSED [ 62%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_mrr_is_aggregate_of_eligible_query_reciprocal_ranks PASSED [ 66%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_paired_comparison_and_bootstrap_with_component_resampling PASSED [ 70%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_verify_metric_input_commitment_recomputes_content PASSED [ 75%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_explicit_unknown_does_not_establish_complete_gallery FAILED [ 79%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_judgment_outside_frozen_pool_is_refused FAILED [ 83%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_calculation_rejects_policy_mismatch FAILED [ 87%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_paired_comparison_refuses_different_gallery_universes FAILED [ 91%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_metric_commitment_changes_on_policy_k_values_mutation FAILED [ 95%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_metric_engine_refuses_real_evaluation_domain FAILED [100%]
+
+=================================== FAILURES ===================================
+__________ test_explicit_unknown_does_not_establish_complete_gallery ___________
+
+    def test_explicit_unknown_does_not_establish_complete_gallery() -> None:
+        gallery = frozenset({"M-01", "M-02"})
+        pool = frozenset({"M-01", "M-02"})
+        qi = _qinput(
+            "q1",
+            (_rc(1, "M-01"), _rc(2, "M-02")),
+            (_j("q1", "M-01", RelevanceLabel.STRICT), _j("q1", "M-02", RelevanceLabel.UNKNOWN)),
+            gallery,
+            pool,
+        )
+        res = compute_query_metrics(qi, policy=_policy())
+>       assert res.strict_exhaustive_recall_at[10].status == ObservationStatus.NOT_OBSERVED
+E       AssertionError: assert <ObservationS...D: 'OBSERVED'> == <ObservationS...NOT_OBSERVED'>
+E         
+E         - NOT_OBSERVED
+E         ? ----
+E         + OBSERVED
+
+tests/vip_fvs/unit/test_eval_metrics.py:391: AssertionError
+_________________ test_judgment_outside_frozen_pool_is_refused _________________
+
+    def test_judgment_outside_frozen_pool_is_refused() -> None:
+        gallery = frozenset({"M-01", "M-02"})
+        pool = frozenset({"M-01"})
+>       with pytest.raises(ValueError, match="frozen_judgment_pool"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/vip_fvs/unit/test_eval_metrics.py:397: Failed
+___________________ test_calculation_rejects_policy_mismatch ___________________
+
+    def test_calculation_rejects_policy_mismatch() -> None:
+        gallery = frozenset({"M-01"})
+        pool = frozenset({"M-01"})
+        qi = _qinput("q1", (_rc(1, "M-01"),), (_j("q1", "M-01", RelevanceLabel.STRICT),), gallery, pool)
+>       with pytest.raises(ValueError, match="policy"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/vip_fvs/unit/test_eval_metrics.py:411: Failed
+__________ test_paired_comparison_refuses_different_gallery_universes __________
+
+    def test_paired_comparison_refuses_different_gallery_universes() -> None:
+        g1 = frozenset({"M-01"})
+        g2 = frozenset({"M-01", "M-02"})
+        p1 = frozenset({"M-01"})
+        r1 = compute_query_metrics(
+            _qinput("qa", (_rc(1, "M-01"),), (_j("qa", "M-01", RelevanceLabel.STRICT),), g1, p1, case_id="c1"),
+            policy=_policy(),
+        )
+        r2 = compute_query_metrics(
+            _qinput("qb", (_rc(1, "M-01"),), (_j("qb", "M-01", RelevanceLabel.STRICT),), g2, p1, case_id="c1"),
+            policy=_policy(),
+        )
+>       with pytest.raises(ValueError, match="gallery"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/vip_fvs/unit/test_eval_metrics.py:427: Failed
+__________ test_metric_commitment_changes_on_policy_k_values_mutation __________
+
+    def test_metric_commitment_changes_on_policy_k_values_mutation() -> None:
+        g = frozenset({"M-01"})
+        p = frozenset({"M-01"})
+        qi1 = QueryMetricInput(
+            evaluation_case_id="c1",
+            query_id="q1",
+            track=JudgmentTrack.TRACK_E_EXPLORATORY,
+            evaluation_domain=EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
+            annotation_version="ann.v1",
+            judgment_manifest_id="man-1",
+            gallery_universe=g,
+            frozen_judgment_pool=p,
+            judgments=(_j("q1", "M-01", RelevanceLabel.STRICT),),
+            submitted_ranking=(_rc(1, "M-01"),),
+            execution_status=RetrievalExecutionStatus.SUCCESS,
+            declared_ranking_depth=10,
+            policy=_policy(k_values=(1, 5, 10)),
+        )
+        qi2 = QueryMetricInput(
+            evaluation_case_id="c1",
+            query_id="q1",
+            track=JudgmentTrack.TRACK_E_EXPLORATORY,
+            evaluation_domain=EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
+            annotation_version="ann.v1",
+            judgment_manifest_id="man-1",
+            gallery_universe=g,
+            frozen_judgment_pool=p,
+            judgments=(_j("q1", "M-01", RelevanceLabel.STRICT),),
+            submitted_ranking=(_rc(1, "M-01"),),
+            execution_status=RetrievalExecutionStatus.SUCCESS,
+            declared_ranking_depth=10,
+            policy=_policy(k_values=(1, 3, 10)),
+        )
+>       assert qi1.input_commitment != qi2.input_commitment
+E       AssertionError: assert 'd59fc4edf4c08a3438c4c3f95676433d2c1d64b5edabd5c930726bcf55464b5c' != 'd59fc4edf4c08a3438c4c3f95676433d2c1d64b5edabd5c930726bcf55464b5c'
+E        +  where 'd59fc4edf4c08a3438c4c3f95676433d2c1d64b5edabd5c930726bcf55464b5c' = QueryMetricInput(evaluation_case_id='c1', query_id='q1', track=<JudgmentTrack.TRACK_E_EXPLORATORY: 'TRACK_E_EXPLORATORY'>, evaluation_domain=<EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION: 'SYNTHETIC_CONTRACT_VERIFICATION'>, annotation_version='ann.v1', judgment_manifest_id='man-1', gallery_universe=frozenset({'M-01'}), frozen_judgment_pool=frozenset({'M-01'}), judgments=(EvalJudgmentRecord(query_id='q1', movement_instance_id='M-01', track=<JudgmentTrack.TRACK_E_EXPLORATORY: 'TRACK_E_EXPLORATORY'>, relevance=<RelevanceLabel.STRICT: 'STRICT'>, annotation_version='ann.v1', provenance_ref='synth', manifest_id='man-1', evaluation_domain=<EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION: 'SYNTHETIC_CONTRACT_VERIFICATION'>, schema_version='vip.eval.judgment_record.v1'),), submitted_ranking=(RankedCandidate(rank=1, movement_instance_id='M-01', mapping_state=<CandidateMappingState.MAPPED: 'MAPPED'>),), execution_status=<RetrievalExecutionStatus.SUCCESS: 'SUCCESS'>, declared_ranking_depth=10, policy=MetricPolicy(policy_version='metrics.v1', k_values=(1, 5, 10), max_evaluated_depth=10, tie_breaking_policy='upstream_score_desc_id_asc'), schema_version='vip.eval.metric_input.v1').input_commitment
+E        +  and   'd59fc4edf4c08a3438c4c3f95676433d2c1d64b5edabd5c930726bcf55464b5c' = QueryMetricInput(evaluation_case_id='c1', query_id='q1', track=<JudgmentTrack.TRACK_E_EXPLORATORY: 'TRACK_E_EXPLORATORY'>, evaluation_domain=<EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION: 'SYNTHETIC_CONTRACT_VERIFICATION'>, annotation_version='ann.v1', judgment_manifest_id='man-1', gallery_universe=frozenset({'M-01'}), frozen_judgment_pool=frozenset({'M-01'}), judgments=(EvalJudgmentRecord(query_id='q1', movement_instance_id='M-01', track=<JudgmentTrack.TRACK_E_EXPLORATORY: 'TRACK_E_EXPLORATORY'>, relevance=<RelevanceLabel.STRICT: 'STRICT'>, annotation_version='ann.v1', provenance_ref='synth', manifest_id='man-1', evaluation_domain=<EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION: 'SYNTHETIC_CONTRACT_VERIFICATION'>, schema_version='vip.eval.judgment_record.v1'),), submitted_ranking=(RankedCandidate(rank=1, movement_instance_id='M-01', mapping_state=<CandidateMappingState.MAPPED: 'MAPPED'>),), execution_status=<RetrievalExecutionStatus.SUCCESS: 'SUCCESS'>, declared_ranking_depth=10, policy=MetricPolicy(policy_version='metrics.v1', k_values=(1, 3, 10), max_evaluated_depth=10, tie_breaking_policy='upstream_score_desc_id_asc'), schema_version='vip.eval.metric_input.v1').input_commitment
+
+tests/vip_fvs/unit/test_eval_metrics.py:464: AssertionError
+______________ test_metric_engine_refuses_real_evaluation_domain _______________
+
+    def test_metric_engine_refuses_real_evaluation_domain() -> None:
+        g = frozenset({"M-01"})
+        p = frozenset({"M-01"})
+>       with pytest.raises(ValueError, match="SYNTHETIC_CONTRACT_VERIFICATION"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/vip_fvs/unit/test_eval_metrics.py:470: Failed
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/unit/test_eval_metrics.py::test_explicit_unknown_does_not_establish_complete_gallery
+FAILED tests/vip_fvs/unit/test_eval_metrics.py::test_judgment_outside_frozen_pool_is_refused
+FAILED tests/vip_fvs/unit/test_eval_metrics.py::test_calculation_rejects_policy_mismatch
+FAILED tests/vip_fvs/unit/test_eval_metrics.py::test_paired_comparison_refuses_different_gallery_universes
+FAILED tests/vip_fvs/unit/test_eval_metrics.py::test_metric_commitment_changes_on_policy_k_values_mutation
+FAILED tests/vip_fvs/unit/test_eval_metrics.py::test_metric_engine_refuses_real_evaluation_domain
+========================= 6 failed, 18 passed in 0.11s =========================

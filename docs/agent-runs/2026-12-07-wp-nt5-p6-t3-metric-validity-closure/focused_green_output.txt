@@ -1,0 +1,36 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206
+plugins: anyio-4.16.0
+collecting ... collected 27 items
+
+tests/vip_fvs/unit/test_eval_metrics.py::test_unknown_before_relevant_hit_preserves_original_rank PASSED [  3%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_duplicate_movement_hits_receive_credit_once PASSED [  7%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_duplicate_hits_do_not_compress_later_ranks PASSED [ 11%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_unmapped_and_ambiguous_hits_remain_distinct_from_irrelevant PASSED [ 14%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_invalid_mapping_state_refuses_scoring PASSED [ 18%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_duplicate_or_noncontiguous_ranks_are_refused PASSED [ 22%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_metric_engine_does_not_rerank_submitted_candidates PASSED [ 25%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_combined_numerical_oracle_matches_independently_calculated_values PASSED [ 29%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_precision_uses_fixed_k_for_short_successful_ranking PASSED [ 33%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_exhaustive_recall_requires_full_gallery_judgments PASSED [ 37%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_successful_empty_retrieval_with_known_positives_scores_zero PASSED [ 40%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_failed_or_unexecuted_retrieval_is_not_observed[FAILED] PASSED [ 44%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_failed_or_unexecuted_retrieval_is_not_observed[UNEXECUTED] PASSED [ 48%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_zero_known_positives_does_not_imply_confirmed_no_positive PASSED [ 51%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_complete_gallery_can_establish_confirmed_no_positive PASSED [ 55%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_mrr_is_aggregate_of_eligible_query_reciprocal_ranks PASSED [ 59%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_paired_comparison_and_bootstrap_with_component_resampling PASSED [ 62%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_verify_metric_input_commitment_recomputes_content PASSED [ 66%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_explicit_unknown_does_not_establish_complete_gallery PASSED [ 70%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_judgment_outside_frozen_pool_is_refused PASSED [ 74%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_calculation_rejects_policy_mismatch PASSED [ 77%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_paired_comparison_refuses_different_gallery_universes PASSED [ 81%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_metric_commitment_changes_on_policy_k_values_mutation PASSED [ 85%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_metric_engine_refuses_real_evaluation_domain PASSED [ 88%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_truncated_ranking_does_not_establish_unavailable_cutoff_metrics PASSED [ 92%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_metric_engine_refuses_stale_expected_commitment PASSED [ 96%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_bootstrap_preserves_query_weighted_estimand_on_unequal_components PASSED [100%]
+
+============================== 27 passed in 0.08s ==============================
