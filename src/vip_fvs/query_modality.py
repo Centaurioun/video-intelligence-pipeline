@@ -201,6 +201,31 @@ class QueryEnvelope:
     ) -> "QueryEnvelope":
         return cls(modality=modality, reference=reference)
 
+    @classmethod
+    def activate_reference(
+        cls,
+        modality: QueryModality,
+        reference: ReferenceQuery,
+        *,
+        gate: "ReferenceCapabilityGate",
+    ) -> "ActivatedReferenceQuery":
+        """Activate a reference query only through a server-owned capability gate (F69-01)."""
+        if not isinstance(gate, ReferenceCapabilityGate):
+            raise PermissionError("REFERENCE_CAPABILITY_NOT_AUTHORIZED")
+        if not isinstance(reference, ReferenceQuery):
+            raise ValueError("REFERENCE_QUERY_REQUIRED")
+        if modality is QueryModality.IMAGE_REFERENCE and not gate.allow_image_reference:
+            raise PermissionError("REFERENCE_CAPABILITY_NOT_AUTHORIZED")
+        if modality is QueryModality.VIDEO_REFERENCE and not gate.allow_video_reference:
+            raise PermissionError("REFERENCE_CAPABILITY_NOT_AUTHORIZED")
+        if modality not in (QueryModality.IMAGE_REFERENCE, QueryModality.VIDEO_REFERENCE):
+            raise ValueError("UNSUPPORTED_QUERY_MODALITY")
+        return ActivatedReferenceQuery(
+            modality=modality,
+            reference=reference,
+            runtime_identity=gate.runtime_identity,
+        )
+
     @property
     def executable(self) -> bool:
         return self.capability is CapabilityLevel.EXECUTABLE and self.availability is ModalityAvailability.AVAILABLE
@@ -287,3 +312,32 @@ __all__ = [
     "normalize_lookup_text",
     "resolve_terminology",
 ]
+
+
+@dataclass(frozen=True)
+class ReferenceCapabilityGate:
+    """Server-owned runtime capability gate for reference modalities (F69-01)."""
+
+    allow_image_reference: bool = False
+    allow_video_reference: bool = False
+    runtime_identity: str = ""
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.runtime_identity, str) or len(self.runtime_identity) != 64:
+            raise ValueError("REFERENCE_RUNTIME_IDENTITY_INVALID")
+
+
+@dataclass(frozen=True)
+class ActivatedReferenceQuery:
+    """Executable reference query produced only by ReferenceCapabilityGate (F69-01)."""
+
+    modality: QueryModality
+    reference: ReferenceQuery
+    runtime_identity: str
+    capability: CapabilityLevel = CapabilityLevel.EXECUTABLE
+    availability: ModalityAvailability = ModalityAvailability.AVAILABLE
+    coarse_interval_is_native_pts: bool = False
+
+    @property
+    def executable(self) -> bool:
+        return True

@@ -188,3 +188,52 @@ def test_ambiguity_survives_when_arabesk_occurs_inside_descriptive_text():
     result = api.resolve_terminology("dancer near arabesk on stage")
     assert result.status is api.TerminologyStatus.AMBIGUOUS
     assert result.matches[0].ambiguous is True
+
+
+def test_f69_01_text_remains_executable_and_declared_reference_remains_non_executable():
+    api = _query_modality_api()
+    text_env = api.QueryEnvelope.from_text("arabesque")
+    assert text_env.executable is True
+    assert text_env.capability is api.CapabilityLevel.EXECUTABLE
+
+    ref = api.ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1")
+    img_env = api.QueryEnvelope.from_reference(api.QueryModality.IMAGE_REFERENCE, ref)
+    assert img_env.executable is False
+    assert img_env.capability is api.CapabilityLevel.DECLARED
+    assert img_env.availability is api.ModalityAvailability.NOT_AVAILABLE
+
+    # Serialized executable capability injection is refused
+    forged = {
+        "modality": "IMAGE_REFERENCE",
+        "reference": {"reference_id": "ref-1", "provenance_ref": "prov-1", "source_revision_ref": "rev-1", "interval": None},
+        "capability": "EXECUTABLE",
+        "availability": "AVAILABLE",
+    }
+    with pytest.raises(ValueError, match="REFERENCE_MODALITY_NOT_EXECUTABLE"):
+        api.QueryEnvelope.from_dict(forged)
+
+
+def test_f69_01_explicit_capability_gate_activates_reference_without_forging_pts():
+    api = _query_modality_api()
+    interval = api.CoarseReferenceInterval(start_seconds=1.0, end_seconds=2.5, timebase="seconds")
+    ref = api.ReferenceQuery(
+        reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1", interval=interval
+    )
+    gate = api.ReferenceCapabilityGate(
+        allow_image_reference=True,
+        allow_video_reference=False,
+        runtime_identity="a" * 64,
+    )
+    activated = api.QueryEnvelope.activate_reference(
+        api.QueryModality.IMAGE_REFERENCE,
+        ref,
+        gate=gate,
+    )
+    assert activated.executable is True
+    assert activated.capability is api.CapabilityLevel.EXECUTABLE
+    assert activated.availability is api.ModalityAvailability.AVAILABLE
+    assert activated.coarse_interval_is_native_pts is False
+
+    # Disabled modality in gate is refused
+    with pytest.raises(PermissionError, match="REFERENCE_CAPABILITY_NOT_AUTHORIZED"):
+        api.QueryEnvelope.activate_reference(api.QueryModality.VIDEO_REFERENCE, ref, gate=gate)

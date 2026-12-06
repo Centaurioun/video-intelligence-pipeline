@@ -95,3 +95,33 @@
 
 **Rejected Alternatives**: (1) Building a new vector store or merging `dataset_workbench_research` wholesale; (2) Enabling cross-representation `Image->VIDEO_WINDOW` or `Video->POINT` by default; (3) Implementing interleaved multimodal prompts / MediaPipe reranking before pure dense baselines are measured.  
 **Reconsideration Triggers**: Escalate to bounded RRF (`Image+Text`), MediaPipe pose-geometry reranking (`O11`), or controlled fine-tuning (`O08`) **only** after `NT5-P7` diagnoses specific hard-negative failure modes on pure dense baselines.
+
+---
+
+## Binding Amendments Adopted Under Ruling 069 (`F69-01..F69-08`) & Executable `NT5-P1` Plan
+
+### Summary of `F69-01..F69-08`
+- **`F69-01` (Capability activation)**: Separate declared `ReferenceQuery`/`QueryEnvelope`, admitted reference media (`AdmittedReferenceImage` / `AdmittedReferenceVideoWindow`), and executable runtime capabilities (`ReferenceCapabilityGate`). Public deserialization (`QueryEnvelope.from_dict`) must refuse serialized `EXECUTABLE`/`AVAILABLE` capability injection.
+- **`F69-02` (Reference admission)**: Server-owned reference registration (`ServerReferenceRegistry` / `RegisteredReferenceEntry`) with trusted expected digests, regular-file no-follow reads (`read_regular_file_bounded_nofollow`), pre-decode compressed/pixel/decoded-memory/frame-count/duration/aggregate limits, single-frame non-animated PIL validation, and strict native-PTS `OrderedVideoFrame` + positive `RationalTimebase` + half-open interval + sampling-policy binding. Preserve W06 filesystem-containment limitation (no general race-safe containment claim).
+- **`F69-03` (Future `NT5-P2` POINT adapter)**: Pre-activation requirement — vector-query path must preserve canonical generation attestation, locking, active-row filtering, metadata snapshot verification, occurrence attribution, deterministic exact ranking, and singleton image encoding.
+- **`F69-04` (Future `NT5-P3` VIDEO_WINDOW adapter)**: Pre-activation requirement — shared admitted ranking path preserving ordinary-vs-provisional separation, runtime trust, profile identity, finite normalized vectors, deterministic tie-breaking, and processor receipt semantics.
+- **`F69-05` (Future `NT5-P4` provenance)**: Pre-activation requirement — include `visual_rag_evidence.py` and tests in path ownership; preserve `query_modality`, opaque `reference_id`, `query_media_sha256`, full candidate identity, `dense_score`, and `rrf_score=None`; no fabricated user text; stateless CLI abstains (`NOT_OBSERVED`).
+- **`F69-06` (Future `NT5-P6` metrics)**: Preserve original retrieval ranks on `UNKNOWN` judgments; predeclare strict/broad relevance, MRR, nDCG, pooled vs exhaustive denominators, judgment coverage, cutoff/tie policies, and group-aware paired uncertainty.
+- **`F69-07` (Future `NT5-P6` leakage/comparison)**: Selective reuse of `ddc591f7e2179c1b5b81607f2c4796833615b686` under `experiments/dataset_workbench/`; connected-component leakage protection + stream/timebase-bound common movement-instance unit.
+- **`F69-08` (Executable plan quality)**: Only `NT5-P1` is elaborated and activated now.
+
+### Executable `NT5-P1` Specification
+- **Authorized Production Paths**: `src/vip_fvs/query_modality.py`, `src/vip_fvs/reference_admission.py` (new).
+- **Read-Only Dependencies**: `src/vip_fvs/visual_rag_contracts.py` (`RationalTimebase`, `read_regular_file_bounded_nofollow`), `src/vip_fvs/eg2_runtime.py` (`OrderedVideoFrame`).
+- **Authorized Test Paths**: `tests/vip_fvs/unit/test_query_modality.py`, `tests/vip_fvs/unit/test_reference_admission.py` (new).
+- **Provisional Synthetic Engineering Limits (`ReferenceAdmissionLimits`)**:
+  - `max_image_compressed_bytes = 2 * 1024 * 1024` (2 MiB, provisional synthetic limit)
+  - `max_image_pixels = 4_194_304` (e.g. 2048x2048, provisional synthetic limit)
+  - `max_image_decoded_bytes = 16 * 1024 * 1024` (16 MiB RGB, provisional synthetic limit)
+  - `max_video_frames = 16` (provisional synthetic limit)
+  - `max_video_duration_seconds = 10.0` (provisional synthetic limit)
+  - `max_video_aggregate_compressed_bytes = 8 * 1024 * 1024` (8 MiB, provisional synthetic limit)
+  - `max_video_aggregate_decoded_bytes = 64 * 1024 * 1024` (64 MiB, provisional synthetic limit)
+- **Produced Contracts**:
+  - `ReferenceCapabilityGate`, `ActivatedReferenceQuery`, `QueryEnvelope.activate_reference(...)` in `query_modality.py`.
+  - `ReferenceAdmissionLimits`, `RegisteredReferenceEntry`, `ServerReferenceRegistry`, `AdmittedReferenceImage`, `AdmittedReferenceVideoWindow`, `admit_reference_image(...)`, `admit_reference_video_window(...)`, `project_public_reference_result(...)` (path-free public projection) in `reference_admission.py`.
