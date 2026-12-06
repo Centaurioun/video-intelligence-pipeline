@@ -197,10 +197,20 @@ def _make_canonical_persisted_fixture(tmp_path: Path):
     )
     pt_key = stable_point_key(pt_rec.to_point_identity(pt_scope))
 
-    # 3. Persist synthetic VIDEO_WINDOW generation
+    # 3. Persist synthetic VIDEO_WINDOW generation with consistent deterministic frame inventory (F65-03)
+    raw2 = _png_bytes((10, 10, 200), (16, 16))
+    sha2 = hashlib.sha256(raw2).hexdigest()
+    raw3 = _png_bytes((200, 200, 10), (16, 16))
+    sha3 = hashlib.sha256(raw3).hexdigest()
+    frame_inventory = (
+        (raw0, sha0),
+        (raw1, sha1),
+        (raw2, sha2),
+        (raw3, sha3),
+    )
     w_frames = tuple(
-        OrderedVideoFrame(f"f{i}", i * 1000, sha0, Image.new("RGB", (16, 16), (10, 10, 10)))
-        for i in range(4)
+        OrderedVideoFrame(f"f{i}", i * 1000, f_sha, Image.open(io.BytesIO(f_raw)).convert("RGB"))
+        for i, (f_raw, f_sha) in enumerate(frame_inventory)
     )
     win = OrderedVideoWindow(
         source_sha256=src_sha,
@@ -290,7 +300,7 @@ def _make_canonical_persisted_fixture(tmp_path: Path):
     proc_rec = ProcessorReceipt(
         window_fingerprint=wf,
         frame_ids=tuple(f"f{i}" for i in range(4)),
-        decoded_input_sha256s=(sha0, sha0, sha0, sha0),
+        decoded_input_sha256s=(sha0, sha1, sha2, sha3),
         retained_frame_count=4,
         output_frame_ids=tuple(f"f{i}" for i in range(4)),
         evidence_scope="preflight",
@@ -413,6 +423,7 @@ def _make_canonical_persisted_fixture(tmp_path: Path):
         video_admission_receipt_sha256=adm_sha,
         video_expected_mode="SYNTHETIC",
         trusted_coordinate_domain="SYNTHETIC_PTS",
+        point_runtime_identity=pt_scope.runtime_identity,
     )
     pt = PointCandidateIdentity(
         generation_id=pt_gen_spec.generation_id,

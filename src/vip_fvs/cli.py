@@ -2242,7 +2242,7 @@ def _handle_inspect_visual_evidence_command(args: Any) -> int:
             if ctx.budget is not None
             else VisualRagBudget.max_serialized_response_bytes
         )
-        if len(encoded) > max_resp:
+        if len(encoded) + 1 > max_resp:
             raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
         sys.stdout.write(encoded.decode("utf-8") + "\n")
         return 0

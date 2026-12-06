@@ -67,14 +67,20 @@ class BridgeServer:
         self._collections_path = str(Path(collections_path).resolve()) if collections_path is not None else None
         self._video_config = dict(video_config) if video_config is not None else None
         self._session_history: dict[str, dict[str, Any]] = {}
-        self._inspect_visual_evidence = (
-            build_visual_evidence_tool(
-                load_server_visual_rag_context(visual_rag_config),
+        if visual_rag_config is not None:
+            loaded_vis = load_server_visual_rag_context(visual_rag_config)
+            self._visual_rag_max_serialized_bytes = (
+                loaded_vis.budget.max_serialized_response_bytes
+                if loaded_vis.budget is not None
+                else 4 * 1024 * 1024
+            )
+            self._inspect_visual_evidence = build_visual_evidence_tool(
+                loaded_vis,
                 session_history=self._session_history,
             )
-            if visual_rag_config is not None
-            else None
-        )
+        else:
+            self._visual_rag_max_serialized_bytes = 4 * 1024 * 1024
+            self._inspect_visual_evidence = None
         self._process_identity = {
             "run_id": uuid4().hex,
             "config_fingerprint": _startup_config_fingerprint(
@@ -169,7 +175,7 @@ class BridgeServer:
         except Exception:
             response = self._error(request_id, "BRIDGE_INTERNAL_ERROR")
         max_out = (
-            4 * 1024 * 1024
+            self._visual_rag_max_serialized_bytes
             if isinstance(locals().get("request"), dict) and locals()["request"].get("operation") == "inspect_visual_evidence"
             else MAX_LINE_BYTES
         )
@@ -240,7 +246,15 @@ class BridgeServer:
                 per_query_top_k=per_query_top_k,
             )
             from .mcp_tools import _record_session_retrieval_hits
-            _record_session_retrieval_hits(self._session_history, query=arguments["query"], response=res)
+            pt_snap = getattr(self._context, "point_metadata_snapshot", None)
+            pt_scope = getattr(pt_snap, "scope", None)
+            _record_session_retrieval_hits(
+                self._session_history,
+                query=arguments["query"],
+                response=res,
+                point_generation_id=getattr(pt_scope, "generation_id", None),
+                point_semantic_space_id=getattr(pt_scope, "semantic_space_id", None),
+            )
             return res
         if operation == "search_video":
             if type(arguments.get("query")) is not str:
@@ -255,7 +269,15 @@ class BridgeServer:
                 top_k=top_k,
             )
             from .mcp_tools import _record_session_retrieval_hits
-            _record_session_retrieval_hits(self._session_history, query=arguments["query"], response=res)
+            pt_snap = getattr(self._context, "point_metadata_snapshot", None)
+            pt_scope = getattr(pt_snap, "scope", None)
+            _record_session_retrieval_hits(
+                self._session_history,
+                query=arguments["query"],
+                response=res,
+                point_generation_id=getattr(pt_scope, "generation_id", None),
+                point_semantic_space_id=getattr(pt_scope, "semantic_space_id", None),
+            )
             return res
         if operation == "inspect_visual_evidence":
             cands = arguments.get("candidates")
@@ -356,8 +378,8 @@ class BridgeServer:
                 BridgeServer._error(response.get("request_id"), "BRIDGE_INTERNAL_ERROR"),
                 separators=(",", ":"),
             ).encode("utf-8")
-        if len(encoded) > max_bytes:
-            err_code = "VISUAL_RAG_BUDGET_EXCEEDED" if max_bytes > MAX_LINE_BYTES else "BRIDGE_RESPONSE_TOO_LARGE"
+        if len(encoded) + 1 > max_bytes:
+            err_code = "VISUAL_RAG_BUDGET_EXCEEDED" if max_bytes != MAX_LINE_BYTES else "BRIDGE_RESPONSE_TOO_LARGE"
             encoded = json.dumps(
                 BridgeServer._error(response.get("request_id"), err_code),
                 separators=(",", ":"),

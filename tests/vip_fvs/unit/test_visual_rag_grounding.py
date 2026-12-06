@@ -404,3 +404,34 @@ def test_i64_03_restored_challenge_7_to_10_history_missing_binding_6frame_and_sy
             binding_manifest=loaded.binding_manifests,
             disclosure=loaded.disclosure,
         )
+
+
+def test_f65_04_missing_trusted_runtime_identity_refused_without_snapshot_fallback(tmp_path: Path) -> None:
+    """F65-04/R65-07: Refuse missing runtime_identity in config and TrustedIndexContext without falling back to snapshot."""
+    from dataclasses import replace
+    from vip_fvs.visual_rag_contracts import VisualEvidenceRequest
+    from vip_fvs.visual_rag_evidence import inspect_visual_evidence, load_server_visual_rag_context
+
+    fix = _make_canonical_persisted_fixture(tmp_path)
+    _frames_dir, _pt_bm, _vd_bm, index_ctx, pt_cand, _vd_cand, _disc, _raw0, _sha0, _raw1, _sha1 = fix
+    cfg_path = _write_server_config(tmp_path, fix)
+    loaded = load_server_visual_rag_context(cfg_path)
+
+    # 1. Config missing point_index.runtime_identity -> VISUAL_RAG_CONFIG_INVALID
+    raw_cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    del raw_cfg["point_index"]["runtime_identity"]
+    bad_cfg = tmp_path / "bad_runtime_cfg.json"
+    bad_cfg.write_text(json.dumps(raw_cfg), encoding="utf-8")
+    with pytest.raises(ValueError, match="VISUAL_RAG_CONFIG_INVALID"):
+        load_server_visual_rag_context(bad_cfg)
+
+    # 2. Direct TrustedIndexContext missing point_runtime_identity -> CANDIDATE_IDENTITY_UNVERIFIED
+    ctx_no_rt = replace(loaded.index_context, point_runtime_identity=None)
+    with pytest.raises(ValueError, match="CANDIDATE_IDENTITY_UNVERIFIED"):
+        inspect_visual_evidence(
+            VisualEvidenceRequest(candidates=(pt_cand,), include_images=False),
+            index_context=ctx_no_rt,
+            artifact_root=loaded.artifact_root,
+            binding_manifest=loaded.binding_manifests,
+            disclosure=loaded.disclosure,
+        )

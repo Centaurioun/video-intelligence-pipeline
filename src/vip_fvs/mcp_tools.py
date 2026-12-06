@@ -368,20 +368,71 @@ def _record_session_retrieval_hits(
     session_history: dict[str, dict[str, object]],
     *,
     query: str,
-    response: dict[str, object],
+    response: Mapping[str, object],
+    point_generation_id: str | None = None,
+    point_semantic_space_id: str | None = None,
 ) -> None:
-    if response.get("status") != "OK":
+    status = response.get("status")
+    if status in {"ERROR", "UNAVAILABLE", "NO_MATCH", "ABSTAIN"}:
         return
     for idx, cand in enumerate(response.get("candidates", ()), start=1):
         if not isinstance(cand, Mapping):
             continue
-        key = cand.get("point_key") or cand.get("window_fingerprint")
+        key = cand.get("point_key")
         if not isinstance(key, str) or not key:
             continue
-        rec = dict(cand)
-        rec.setdefault("original_query", query)
-        rec.setdefault("rank", idx)
-        session_history[key] = rec
+        tb_num = cand.get("timebase_num")
+        if tb_num is None:
+            tb_num = cand.get("source_timebase_num")
+        tb_den = cand.get("timebase_den")
+        if tb_den is None:
+            tb_den = cand.get("source_timebase_den")
+        rrf_score = cand.get("rrf_score")
+        if rrf_score is None:
+            rrf_score = cand.get("score")
+        session_history[key] = {
+            "generation_id": cand.get("generation_id") or point_generation_id,
+            "semantic_space_id": cand.get("semantic_space_id") or point_semantic_space_id,
+            "point_key": key,
+            "source_revision_id": cand.get("source_revision_id"),
+            "occurrence_id": cand.get("occurrence_id"),
+            "selected_stream_index": cand.get("selected_stream_index"),
+            "source_sample_pts": cand.get("source_sample_pts"),
+            "timebase_num": tb_num,
+            "timebase_den": tb_den,
+            "original_query": query,
+            "rank": cand.get("rank", idx),
+            "rrf_score": rrf_score,
+            "dense_score": cand.get("dense_score"),
+            "channel_ranks": cand.get("channel_ranks", ()),
+            "exact_term_matches": cand.get("exact_term_matches", ()),
+            "exact_term_provenance": cand.get("exact_term_provenance", ()),
+        }
+    for idx, hit in enumerate(response.get("hits", ()), start=1):
+        if not isinstance(hit, Mapping):
+            continue
+        key = hit.get("window_fingerprint")
+        if not isinstance(key, str) or not key:
+            continue
+        occ_bindings = hit.get("occurrence_bindings", ())
+        first_occ = occ_bindings[0] if isinstance(occ_bindings, (list, tuple)) and occ_bindings and isinstance(occ_bindings[0], Mapping) else {}
+        session_history[key] = {
+            "generation_id": hit.get("generation_id"),
+            "index_revision_id": hit.get("revision_id"),
+            "video_space_id": hit.get("video_space_id"),
+            "profile_fingerprint": hit.get("profile_fingerprint"),
+            "window_fingerprint": key,
+            "source_revision_id": hit.get("source_revision_id") or first_occ.get("source_revision_id"),
+            "occurrence_id": hit.get("occurrence_id") or first_occ.get("occurrence_id"),
+            "occurrence_bindings": occ_bindings,
+            "original_query": query,
+            "rank": hit.get("rank", idx),
+            "rrf_score": None,
+            "dense_score": hit.get("score"),
+            "channel_ranks": (("VIDEO_DENSE", hit.get("rank", idx)),),
+            "exact_term_matches": (),
+            "exact_term_provenance": (),
+        }
 
 
 __all__ = [
@@ -415,10 +466,21 @@ def build_product_handlers(
     hybrid_context = replace(context, runtime=hybrid_runtime) if hybrid_runtime is not None else context
     raw_hybrid = build_hybrid_point_search_tool(hybrid_context)
 
+    pt_snap = getattr(hybrid_context, "point_metadata_snapshot", None)
+    pt_scope = getattr(pt_snap, "scope", None)
+    pt_gen_id = getattr(pt_scope, "generation_id", None)
+    pt_space_id = getattr(pt_scope, "semantic_space_id", None)
+
     def search_hybrid_tracked(query: str, top_k: int = 10, per_query_top_k: int = 20) -> dict[str, object]:
         res = raw_hybrid(query=query, top_k=top_k, per_query_top_k=per_query_top_k)
         if session_history is not None:
-            _record_session_retrieval_hits(session_history, query=query, response=res)
+            _record_session_retrieval_hits(
+                session_history,
+                query=query,
+                response=res,
+                point_generation_id=pt_gen_id,
+                point_semantic_space_id=pt_space_id,
+            )
         return res
 
     handlers: dict[str, Callable[..., dict[str, object]]] = {

@@ -2,7 +2,7 @@
   "schema_id": "vip07.wp-nt3-transport-parity.v1",
   "max_serialized_response_bytes": 4194304,
   "cli_serialized_bytes": 5324,
-  "mcp_serialized_bytes": 4958,
+  "mcp_serialized_envelope_bytes": 5560,
   "bridge_serialized_bytes": 5385,
   "cli_item_count": 2,
   "mcp_item_count": 2,

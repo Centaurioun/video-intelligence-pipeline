@@ -65,8 +65,9 @@ def _resolve_authoritative_point(
     expected_runtime_identity = (
         index_context.point_runtime_identity
         or getattr(spec, "runtime_identity", None)
-        or snapshot.scope.runtime_identity
     )
+    if not expected_runtime_identity:
+        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
     expected_scope = LexicalScope(
         generation_id=spec.generation_id,
         revision_id=cand.source_revision_id,
@@ -277,14 +278,24 @@ def _retrieval_evidence_block(
                 and hist.get("timebase_den") == cand.timebase.den
             )
         else:
+            occ_match = (
+                hist.get("source_revision_id") == resolved.authoritative_source_revision_id
+                and hist.get("occurrence_id") == resolved.authoritative_occurrence_id
+            )
+            if not occ_match and isinstance(hist.get("occurrence_bindings"), (list, tuple)):
+                occ_match = any(
+                    isinstance(b, Mapping)
+                    and b.get("occurrence_id") == resolved.authoritative_occurrence_id
+                    and b.get("source_revision_id") == resolved.authoritative_source_revision_id
+                    for b in hist["occurrence_bindings"]
+                )
             matches_full = (
                 hist.get("generation_id") == cand.generation_id
                 and hist.get("index_revision_id") == cand.revision_id
                 and hist.get("video_space_id") == cand.video_space_id
                 and hist.get("profile_fingerprint") == cand.profile_fingerprint
                 and hist.get("window_fingerprint") == cand.window_fingerprint
-                and hist.get("source_revision_id") == resolved.authoritative_source_revision_id
-                and hist.get("occurrence_id") == resolved.authoritative_occurrence_id
+                and occ_match
             )
         if matches_full:
             return (
@@ -671,6 +682,8 @@ def load_server_visual_rag_context(
         pt_att_sha = pt_cfg.get("expected_attestation_sha256")
         pt_qual = pt_cfg.get("expected_synthetic_qualification")
         pt_runtime_id = pt_cfg.get("runtime_identity")
+        if not pt_runtime_id and not getattr(pt_spec, "runtime_identity", None):
+            raise ValueError("VISUAL_RAG_CONFIG_INVALID")
 
     vd_cfg = cfg.get("video_index")
     vd_index_root: Path | None = None

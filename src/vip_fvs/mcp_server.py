@@ -116,10 +116,8 @@ def _invoke_handler(handler: Any, arguments: dict[str, Any]) -> tuple[list[types
             content: list[types.TextContent | types.ImageContent] = [
                 types.TextContent(type="text", text=bundle_text)
             ]
-            total_bytes = len(bundle_text.encode("utf-8"))
             for img in payload["images"]:
                 data_b64 = str(img["data_base64"])
-                total_bytes += len(data_b64.encode("ascii"))
                 content.append(
                     types.ImageContent(
                         type="image",
@@ -127,7 +125,15 @@ def _invoke_handler(handler: Any, arguments: dict[str, Any]) -> tuple[list[types
                         mimeType=str(img["mime_type"]),
                     )
                 )
-            if total_bytes > 4 * 1024 * 1024:
+            envelope_bytes = len(
+                json.dumps(
+                    [item.model_dump(mode="json") for item in content],
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                ).encode("utf-8")
+            )
+            max_resp = int(payload["bundle"]["budget"]["max_serialized_response_bytes"])
+            if envelope_bytes > max_resp:
                 return _json_result(
                     {"status": "ERROR", "error_code": "VISUAL_RAG_BUDGET_EXCEEDED", "candidates": []},
                 ), True
