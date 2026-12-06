@@ -381,10 +381,68 @@ def test_executable_main_pathway_model_free_produces_nonqualifying_receipt(tmp_p
     monkeypatch.setattr(
         sys,
         "argv",
-        ["vip_fvs.eg2_qualification", "--model-root", str(tmp_path), "--work-root", str(work_root), "--campaign-id", "camp-cli"],
+        ["vip_fvs.eg2_qualification", "--supervised-child", "--model-root", str(tmp_path), "--work-root", str(work_root), "--campaign-id", "camp-cli"],
     )
     assert qual_mod._main() == 0
     cli_receipt = json.loads((work_root / "eg2_qualification_receipt.json").read_text(encoding="utf-8"))
     assert cli_receipt["disposition"] == "MODEL_FREE_CAMPAIGN_VALIDATED"
     assert cli_receipt["is_qualified_real_eg2"] is False
     assert cli_receipt["encoded_inputs"] == 6
+    # X-T06: resource snapshots include before/after retrieval checks (>= 10 snapshots)
+    assert len(cli_receipt["resource_snapshots"]) >= 10
+
+
+def test_retention_validation_accepts_torch_tensor_and_rejects_malformed_counts():
+    import torch
+    from vip_fvs.eg2_model_loader import _validate_retention_count
+
+    # X-T01: genuine CPU integer PyTorch tensor, numpy int array, and Python int list accepted
+    assert _validate_retention_count(torch.tensor([4], dtype=torch.int64), 4) == 4
+    assert _validate_retention_count(np.array([4], dtype=np.int64), 4) == 4
+    assert _validate_retention_count([4], 4) == 4
+
+    # X-T02 & X-T03: fractional, textual, boolean, wrong count, multiple counts, and None refused
+    for bad in (
+        None,
+        [4.9],
+        ["4"],
+        [True],
+        [3],
+        [4, 4],
+        np.array([4.5], dtype=np.float32),
+        torch.tensor([4.0], dtype=torch.float32),
+        torch.tensor([True], dtype=torch.bool),
+        torch.tensor([4, 4], dtype=torch.int64),
+    ):
+        with pytest.raises(ValueError, match="EG2_PROCESSOR_RETENTION_EVIDENCE_INVALID"):
+            _validate_retention_count(bad, 4)
+
+
+def test_main_uses_supervised_watchdog_and_retrieval_checks_resources(tmp_path, monkeypatch):
+    import vip_fvs.eg2_qualification as qual_mod
+
+    # X-T04: _main() without --supervised-child invokes run_with_process_watchdog
+    called = {}
+
+    def _fake_watchdog(cmd, *, timeout_seconds, work_root, campaign_id, env=None):
+        called["cmd"] = list(cmd)
+        called["timeout_seconds"] = timeout_seconds
+        called["work_root"] = work_root
+        called["campaign_id"] = campaign_id
+        class _Res:
+            returncode = 0
+            stdout = ""
+            stderr = ""
+        return _Res()
+
+    monkeypatch.setattr(qual_mod, "run_with_process_watchdog", _fake_watchdog)
+    work_root = tmp_path / "supervised_cli"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["vip_fvs.eg2_qualification", "--model-root", str(tmp_path), "--work-root", str(work_root), "--campaign-id", "camp-sup"],
+    )
+    assert qual_mod._main() == 0
+    assert "--supervised-child" in called["cmd"]
+    assert called["timeout_seconds"] == 60.0
+    assert called["campaign_id"] == "camp-sup"

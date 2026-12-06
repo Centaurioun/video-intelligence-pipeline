@@ -101,6 +101,44 @@ def sample_local_mps_resources(start_monotonic: float, temp_root: Path) -> EG2Re
     )
 
 
+def _validate_retention_count(num_frames_seq: object, expected_frames: int) -> int:
+    """Validate integer-typed processor retention count across torch/numpy/sequence outputs."""
+    from collections.abc import Sequence as Seq
+
+    if num_frames_seq is None or isinstance(num_frames_seq, (str, bytes, bool)):
+        raise ValueError("EG2_PROCESSOR_RETENTION_EVIDENCE_INVALID")
+    if isinstance(num_frames_seq, np.ndarray):
+        if (
+            num_frames_seq.ndim != 1
+            or num_frames_seq.shape != (1,)
+            or not np.issubdtype(num_frames_seq.dtype, np.integer)
+        ):
+            raise ValueError("EG2_PROCESSOR_RETENTION_EVIDENCE_INVALID")
+        val = int(num_frames_seq[0])
+    elif hasattr(num_frames_seq, "detach") and hasattr(num_frames_seq, "ndim") and hasattr(num_frames_seq, "dtype"):
+        if (
+            num_frames_seq.ndim != 1
+            or tuple(num_frames_seq.shape) != (1,)
+            or num_frames_seq.is_floating_point()
+            or num_frames_seq.is_complex()
+            or str(num_frames_seq.dtype) == "torch.bool"
+        ):
+            raise ValueError("EG2_PROCESSOR_RETENTION_EVIDENCE_INVALID")
+        val = int(num_frames_seq.reshape(-1)[0].item())
+    elif isinstance(num_frames_seq, Seq):
+        if len(num_frames_seq) != 1:
+            raise ValueError("EG2_PROCESSOR_RETENTION_EVIDENCE_INVALID")
+        elem = num_frames_seq[0]
+        if isinstance(elem, bool) or not isinstance(elem, (int, np.integer)):
+            raise ValueError("EG2_PROCESSOR_RETENTION_EVIDENCE_INVALID")
+        val = int(elem)
+    else:
+        raise ValueError("EG2_PROCESSOR_RETENTION_EVIDENCE_INVALID")
+    if val != expected_frames:
+        raise ValueError("EG2_PROCESSOR_RETENTION_EVIDENCE_INVALID")
+    return val
+
+
 def load_controlled_local_eg2_runtime(
     *,
     model_root: str | Path,
@@ -198,21 +236,10 @@ def load_controlled_local_eg2_runtime(
             )
             if not isinstance(proc_out, Mapping):
                 raise ValueError("EG2_PROCESSOR_RETENTION_EVIDENCE_INVALID")
-            num_frames_seq = proc_out.get("num_frames_per_video")
-            if (
-                num_frames_seq is None
-                or isinstance(num_frames_seq, (str, bytes))
-                or not isinstance(num_frames_seq, (Seq, np.ndarray))
-                or len(num_frames_seq) != 1
-                or isinstance(num_frames_seq[0], bool)
-            ):
-                raise ValueError("EG2_PROCESSOR_RETENTION_EVIDENCE_INVALID")
-            try:
-                measured_retained = int(num_frames_seq[0])
-            except (TypeError, ValueError) as exc:
-                raise ValueError("EG2_PROCESSOR_RETENTION_EVIDENCE_INVALID") from exc
-            if measured_retained != len(frames):
-                raise ValueError("EG2_PROCESSOR_RETENTION_EVIDENCE_INVALID")
+            measured_retained = _validate_retention_count(
+                proc_out.get("num_frames_per_video"),
+                len(frames),
+            )
             processor_observations_out.append(
                 {
                     "modality": "video",

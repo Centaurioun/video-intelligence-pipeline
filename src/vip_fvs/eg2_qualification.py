@@ -40,6 +40,7 @@ class EG2ArtifactInventoryItem:
 def _exercise_provisional_persistence_and_retrieval(
     *,
     session: EG2QualificationSession,
+    resource_sampler: Callable[[], EG2ResourceSnapshot],
     work_root: Path,
     point_runtime: object,
     video_runtime: object,
@@ -126,7 +127,10 @@ def _exercise_provisional_persistence_and_retrieval(
 
     def _accounted_point_embed(texts: Sequence[str]) -> np.ndarray:
         vals = tuple(texts)
-        return session.execute_operation("text", len(vals), lambda: point_runtime.embed_texts(vals))
+        session.check_resources(resource_sampler())
+        vecs = session.execute_operation("text", len(vals), lambda: point_runtime.embed_texts(vals))
+        session.check_resources(resource_sampler())
+        return vecs
 
     pt_engine = PersistentLocalSemanticIndexEngine()
     pt_hits_map = pt_engine.query(pt_index_root, pt_spec, [query], _accounted_point_embed, top_k=1)
@@ -198,7 +202,9 @@ def _exercise_provisional_persistence_and_retrieval(
         provisional_qualification=True,
         expected_qualification_mode="REAL_EG2",
     )
+    session.check_resources(resource_sampler())
     vid_query_vec = session.execute_operation("text", 1, lambda: video_runtime.embed_texts([query]))
+    session.check_resources(resource_sampler())
     vid_result = rank_provisional_real_eg2_video_windows(
         vid_paths,
         vid_identity.video_generation_id,
@@ -342,6 +348,7 @@ def run_bounded_eg2_qualification(
 
         persistence_ev, retrieval_ev = _exercise_provisional_persistence_and_retrieval(
             session=session,
+            resource_sampler=resource_sampler,
             work_root=work_root,
             point_runtime=point_runtime,
             video_runtime=video_runtime,
@@ -399,12 +406,8 @@ def run_with_process_watchdog(
     try:
         stdout, stderr = proc.communicate(timeout=float(timeout_seconds))
     except subprocess.TimeoutExpired as exc:
-        proc.terminate()
-        try:
-            proc.wait(timeout=2.0)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait(timeout=2.0)
+        proc.kill()
+        proc.wait()
         work_root.mkdir(parents=True, exist_ok=True)
         (work_root / "eg2_failure_receipt.json").write_text(
             json.dumps(
@@ -426,6 +429,7 @@ def run_with_process_watchdog(
 
 def _main() -> int:
     import argparse
+    import sys
     from PIL import Image
     from .eg2_model_loader import (
         load_controlled_local_eg2_runtime,
@@ -438,11 +442,40 @@ def _main() -> int:
     parser.add_argument("--model-root", required=True)
     parser.add_argument("--work-root", required=True)
     parser.add_argument("--campaign-id", default="vip07-p13-eg2-campaign-1")
+    parser.add_argument("--timeout-seconds", type=float, default=60.0)
+    parser.add_argument("--supervised-child", action="store_true")
     args = parser.parse_args()
 
     work_root = Path(args.work_root)
     if work_root.exists():
         raise ValueError("EG2_WORK_ROOT_ALREADY_EXISTS")
+
+    if not args.supervised_child:
+        cmd = [
+            sys.executable,
+            "-m",
+            "vip_fvs.eg2_qualification",
+            "--supervised-child",
+            "--model-root",
+            args.model_root,
+            "--work-root",
+            args.work_root,
+            "--campaign-id",
+            args.campaign_id,
+            "--timeout-seconds",
+            str(args.timeout_seconds),
+        ]
+        completed = run_with_process_watchdog(
+            cmd,
+            timeout_seconds=float(args.timeout_seconds),
+            work_root=work_root,
+            campaign_id=args.campaign_id,
+        )
+        if completed.stdout:
+            print(completed.stdout, end="")
+        if completed.stderr:
+            print(completed.stderr, end="", file=sys.stderr)
+        return int(completed.returncode)
 
     start_t = time.monotonic()
     processor_obs: list[dict[str, object]] = []
