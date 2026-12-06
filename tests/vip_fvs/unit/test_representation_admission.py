@@ -842,7 +842,11 @@ def test_real_eg2_representation_admission_rejects_test_doubles_and_admits_verif
     good = RealEG2RepresentationEvidence(
         profile=profile,
         expected_profile_fingerprint=profile.profile_fingerprint,
+        expected_campaign_id="camp-1",
+        expected_receipt_sha256="a" * 64,
         qualification_receipt={
+            "schema_id": "vip07.real-eg2-qualification-receipt.v1",
+            "campaign_id": "camp-1",
             "is_qualified_real_eg2": True,
             "is_test_double": False,
             "profile_fingerprint": profile.profile_fingerprint,
@@ -850,4 +854,5 @@ def test_real_eg2_representation_admission_rejects_test_doubles_and_admits_verif
         },
         is_test_double=False,
     )
-    assert decide_real_eg2_representation_admission(good).disposition == AdmissionDisposition.VERIFIED_REUSE
+    # P13-R02 & P13-R09: self-asserted minimal receipt with mismatched/unverified digest refuses!
+    assert decide_real_eg2_representation_admission(good).disposition != AdmissionDisposition.VERIFIED_REUSE

@@ -259,14 +259,19 @@ def test_eg2_qualification_session_enforces_budgets_and_rejects_test_doubles():
     session.record_model_load()
     with pytest.raises(ValueError, match="EG2_MODEL_LOAD_LIMIT_EXCEEDED"):
         session.record_model_load()
+    with pytest.raises(ValueError, match="EG2_CAMPAIGN_TERMINALLY_STOPPED"):
+        session.reserve_inputs("text", 1)
 
+    session = EG2QualificationSession(EG2ResourceLimits(max_encoded_inputs=4, max_model_loads=1))
+    session.record_model_load()
     session.reserve_inputs("text", 2)
     session.reserve_inputs("video", 1, retained_frame_count=16)
     with pytest.raises(ValueError, match="EG2_INPUT_BUDGET_EXCEEDED"):
         session.reserve_inputs("image", 2)
 
+    mps_session = EG2QualificationSession(EG2ResourceLimits(max_encoded_inputs=4, max_model_loads=1))
     with pytest.raises(ValueError, match="EG2_MPS_MEMORY_LIMIT_EXCEEDED"):
-        session.check_resources(
+        mps_session.check_resources(
             EG2ResourceSnapshot(
                 elapsed_seconds=5.0,
                 peak_rss_bytes=1024,
@@ -303,3 +308,35 @@ def test_eg2_qualification_session_enforces_budgets_and_rejects_test_doubles():
             artifact_inventory=[],
             processor_observations=[],
         )
+
+
+def test_eg2_qualification_session_terminal_stop_failed_attempt_and_resource_validation():
+    from vip_fvs.eg2_runtime import (
+        EG2QualificationSession,
+        EG2ResourceLimits,
+        EG2ResourceSnapshot,
+    )
+
+    # P13-R05 & P13-R06: failed attempt consumes attempted budget and permanently stops campaign
+    session = EG2QualificationSession(EG2ResourceLimits(max_encoded_inputs=4), campaign_id="camp-1")
+    session.record_model_load()
+    with pytest.raises(RuntimeError, match="boom"):
+        session.execute_operation("text", 2, lambda: (_ for _ in ()).throw(RuntimeError("boom")))
+    assert session.encoded_inputs == 2
+    assert session.terminal_stopped is True
+    with pytest.raises(ValueError, match="EG2_CAMPAIGN_TERMINALLY_STOPPED"):
+        session.reserve_inputs("text", 1)
+
+    # P13-R07: missing or non-finite MPS observations refuse
+    res_session = EG2QualificationSession(EG2ResourceLimits(), campaign_id="camp-2")
+    with pytest.raises(ValueError, match="EG2_RESOURCE_OBSERVATION_INVALID"):
+        res_session.check_resources(
+            EG2ResourceSnapshot(
+                elapsed_seconds=1.0,
+                peak_rss_bytes=1024,
+                mps_allocated_bytes=None,
+                mps_driver_bytes=None,
+                temp_bytes=1024,
+            )
+        )
+    assert res_session.terminal_stopped is True

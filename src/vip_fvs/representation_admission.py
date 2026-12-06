@@ -191,14 +191,16 @@ def decide_representation_admission(existing: RepresentationEvidence,
 class RealEG2RepresentationEvidence:
     profile: object
     expected_profile_fingerprint: str
-    qualification_receipt: dict[str, object] | None
+    expected_campaign_id: str = ""
+    expected_receipt_sha256: str = ""
+    qualification_receipt: dict[str, object] | None = None
     is_test_double: bool = False
 
 
 def decide_real_eg2_representation_admission(
     evidence: RealEG2RepresentationEvidence,
 ) -> AdmissionDecision:
-    """Fail-closed admission for REAL_EG2 representations; rejects test doubles."""
+    """Fail-closed admission for REAL_EG2 representations; requires trusted receipt digest."""
     from .local_semantic import RealEG2Profile
 
     if evidence.is_test_double:
@@ -214,9 +216,35 @@ def decide_real_eg2_representation_admission(
         return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "TEST_DOUBLE_CANNOT_QUALIFY")
     if receipt.get("is_qualified_real_eg2") is not True:
         return AdmissionDecision(AdmissionDisposition.INSUFFICIENT_EVIDENCE, "REAL_EG2_NOT_QUALIFIED")
-    if (receipt.get("qualification_mode") != "REAL_EG2"
-            or receipt.get("profile_fingerprint") != evidence.expected_profile_fingerprint):
+    if (
+        receipt.get("schema_id") != "vip07.real-eg2-qualification-receipt.v1"
+        or not isinstance(evidence.expected_campaign_id, str)
+        or not evidence.expected_campaign_id
+        or receipt.get("campaign_id") != evidence.expected_campaign_id
+        or receipt.get("qualification_mode") != "REAL_EG2"
+        or receipt.get("profile_fingerprint") != evidence.expected_profile_fingerprint
+        or receipt.get("model_loads") != 1
+        or type(receipt.get("encoded_inputs")) is not int
+        or receipt.get("encoded_inputs", 0) <= 0
+        or not receipt.get("artifact_inventory")
+        or not receipt.get("processor_observations")
+        or not receipt.get("resource_snapshots")
+        or not isinstance(receipt.get("input_ledger"), list)
+    ):
         return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "REAL_EG2_RECEIPT_MISMATCH")
+    executed_ops = {
+        entry.get("operation")
+        for entry in receipt["input_ledger"]
+        if isinstance(entry, dict) and entry.get("status") == "EXECUTED"
+    }
+    if not {"text", "video"}.issubset(executed_ops):
+        return AdmissionDecision(AdmissionDisposition.INSUFFICIENT_EVIDENCE, "REAL_EG2_EXECUTION_INCOMPLETE")
+    if (not isinstance(evidence.expected_receipt_sha256, str)
+            or len(evidence.expected_receipt_sha256) != 64):
+        return AdmissionDecision(AdmissionDisposition.INSUFFICIENT_EVIDENCE, "EXPECTED_RECEIPT_DIGEST_REQUIRED")
+    observed_digest = hashlib.sha256(canonical_json(receipt).encode("utf-8")).hexdigest()
+    if observed_digest != evidence.expected_receipt_sha256:
+        return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "REAL_EG2_RECEIPT_DIGEST_MISMATCH")
     return AdmissionDecision(
         AdmissionDisposition.VERIFIED_REUSE,
         "EXACT_REAL_EG2_QUALIFICATION_MATCH",

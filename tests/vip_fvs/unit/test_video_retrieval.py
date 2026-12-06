@@ -215,3 +215,82 @@ def test_empty_ranked_result_still_requires_compatible_profile(monkeypatch):
             Path("/synthetic/index"), snapshot.generation_id, snapshot.revision_id,
             object(), _runtime(_profile(model_identity="other-model")), "query",
         )
+
+
+def test_provisional_real_eg2_isolated_from_normal_synthetic_retrieval():
+    from persistent_local_index.video_persistence import AdmissionTrustExpectation, VideoBuildSpec, build_video_identity
+    from vip_fvs import video_retrieval
+    from vip_fvs.local_semantic import RealEG2Profile, resolve_real_eg2_runtime
+
+    # P13-R10 & P13-R11: provisional_qualification=True cannot enter normal admitted retrieval
+    trust = AdmissionTrustExpectation(
+        video_generation_id="a" * 64,
+        video_revision_id="11111111-1111-4111-8111-111111111111",
+        admission_receipt_sha256="b" * 64,
+        provisional_qualification=True,
+        expected_qualification_mode="REAL_EG2",
+    )
+    with pytest.raises(ValueError, match="VIDEO_PROVISIONAL_QUALIFICATION_NOT_ADMITTED"):
+        video_retrieval.rank_admitted_video_windows(
+            Path("/synthetic/index"), trust.video_generation_id, trust.video_revision_id,
+            trust, _runtime(_profile()), "query",
+        )
+
+    # P13-R12: real and synthetic VideoBuildSpec produce disjoint generation IDs
+    from persistent_local_index.video_persistence import temporal_binding_sha256
+
+    tb = temporal_binding_sha256(
+        window_fingerprint="f" * 64,
+        occurrence_id="occ-1",
+        source_revision_id="rev-1",
+        source_sha256="e" * 64,
+        authorization_ref="auth-1",
+        stream_index=0,
+        start_pts=0,
+        end_pts_exclusive=10,
+        timebase_num=1,
+        timebase_den=30,
+    )
+    syn_spec = VideoBuildSpec(
+        runtime_identity="rt-1",
+        space={"schema_id": "vip07.video-space.v1", "representation_kind": "VIDEO_WINDOW", "model_identity": "m", "processor_identity": "p", "encoder_contract_id": "c", "d01_fingerprint": "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176", "dimension": 768, "dtype": "<f4", "normalization_tolerance": 1e-6},
+        policy={"schema_id": "vip07.video-policy.v1", "window_construction_id": "w", "sampling_policy_id": "s", "sampling_policy_version": 1, "preprocessing_id": "pre", "stream_selection_policy_id": "str", "source_time_policy_id": "source-pts-v1"},
+        declared_inventory=[{"inventory_ordinal": 0, "occurrence_id": "occ-1", "source_revision_id": "rev-1", "source_sha256": "e" * 64, "authorization_ref": "auth-1"}],
+        expected_coverage=[{"expected_ordinal": 0, "window_fingerprint": "f" * 64, "source_sha256": "e" * 64, "stream_index": 0, "start_pts": 0, "end_pts_exclusive": 10, "timebase_num": 1, "timebase_den": 30, "construction_id": "w", "sampling_policy_id": "s", "sampling_policy_version": 1, "occurrence_bindings": [{"occurrence_id": "occ-1", "source_revision_id": "rev-1", "authorization_ref": "auth-1", "temporal_binding_sha256": tb}]}],
+        qualification_mode="SYNTHETIC",
+    )
+    real_spec = VideoBuildSpec(
+        runtime_identity=syn_spec.runtime_identity,
+        space=syn_spec.space,
+        policy=syn_spec.policy,
+        declared_inventory=syn_spec.declared_inventory,
+        expected_coverage=syn_spec.expected_coverage,
+        qualification_mode="REAL_EG2",
+    )
+    assert build_video_identity(syn_spec).video_generation_id != build_video_identity(real_spec).video_generation_id
+
+    # Real runtime cannot call normal synthetic retrieval
+    real_profile = RealEG2Profile(
+        profile_id="vip07-real-eg2-v1",
+        model_identity="google/embeddinggemma-2",
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256="1" * 64,
+        processor_digest="2" * 64,
+        processor_identity="EmbeddingGemma2Processor",
+        encoder_contract_id="vip07-real-eg2-contract-v1",
+        preprocessing_id="vip07-real-eg2-preproc-v1",
+        prompt_name="Retrieval-query",
+        representation_kind="VIDEO_WINDOW",
+    )
+    unit = np.zeros((1, 768), dtype=np.float32)
+    unit[0, 0] = 1.0
+    real_rt = resolve_real_eg2_runtime(
+        profile=real_profile,
+        text_encoder=lambda q: np.repeat(unit, len(q), axis=0),
+        video_encoder=lambda ws: None,
+    )
+    with pytest.raises(ValueError, match="VIDEO_RETRIEVAL_CHECKED_SYNTHETIC_RUNTIME_REQUIRED"):
+        video_retrieval.rank_admitted_video_windows(
+            Path("/synthetic/index"), "a" * 64, "11111111-1111-4111-8111-111111111111",
+            object(), real_rt, "query",
+        )

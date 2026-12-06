@@ -350,8 +350,8 @@ def _canonical_array(value: Sequence[Mapping[str, object]], fields: Sequence[str
 
 
 def _validated_inputs(spec: VideoBuildSpec) -> tuple[dict[str, object], dict[str, object], tuple[dict[str, object], ...], tuple[dict[str, object], ...]]:
-    if type(spec.qualification_mode) is not str or spec.qualification_mode != "SYNTHETIC":
-        raise ValueError("SYNTHETIC_MODE_REQUIRED")
+    if type(spec.qualification_mode) is not str or spec.qualification_mode not in {"SYNTHETIC", "REAL_EG2"}:
+        raise ValueError("QUALIFICATION_MODE_INVALID")
     if _require_i64(spec.video_storage_schema_version, "SCHEMA_VERSION", minimum=1) != 1:
         raise ValueError("VIDEO_SCHEMA_VERSION_UNSUPPORTED")
     if type(spec.runtime_identity) is not str or not spec.runtime_identity:
@@ -456,7 +456,7 @@ def build_video_identity(spec: VideoBuildSpec) -> VideoIdentity:
         "video_space_id": space_id,
         "video_policy_id": policy_id,
         "runtime_identity": spec.runtime_identity,
-        "qualification_mode": "SYNTHETIC",
+        "qualification_mode": spec.qualification_mode,
         "video_storage_schema_version": 1,
         "processor_receipt_schema_id": "vip07.video-processor-receipt.v1",
         "seal_receipt_schema_id": "vip07.video-seal-receipt.v1",
@@ -586,7 +586,7 @@ def _initialize_video_db(conn: sqlite3.Connection, identity: VideoIdentity, spec
         for statement in _SCHEMA_SQL:
             conn.execute(statement)
         conn.execute(
-            "INSERT INTO video_generation_state VALUES (1,?,?,?,?,?,?,?,?,?,?,?,'BUILDING',0,0,'SYNTHETIC')",
+            "INSERT INTO video_generation_state VALUES (1,?,?,?,?,?,?,?,?,?,?,?,'BUILDING',0,0,?)",
             (
                 identity.video_generation_id,
                 identity.video_revision_id,
@@ -599,6 +599,7 @@ def _initialize_video_db(conn: sqlite3.Connection, identity: VideoIdentity, spec
                 identity.space["dimension"],
                 identity.space["dtype"],
                 identity.space["normalization_tolerance"],
+                spec.qualification_mode,
             ),
         )
         for entry in spec.declared_inventory:
@@ -971,7 +972,7 @@ def _validate_committed_prefix(store: VideoStore, rows: int, committed_bytes: in
         identity.video_generation_id, identity.video_revision_id, identity.video_space_id, identity.video_policy_id,
         identity.space["d01_fingerprint"], identity.declared_inventory_sha256, identity.expected_coverage_sha256,
         identity.immutable_manifest_sha256, identity.space["dimension"], identity.space["dtype"],
-        identity.space["normalization_tolerance"], "SYNTHETIC",
+        identity.space["normalization_tolerance"], identity.generation["qualification_mode"],
     ):
         raise ValueError("VIDEO_COMMITTED_STATE_IDENTITY_INVALID")
     actual_inventory = tuple(tuple(row) for row in conn.execute("SELECT inventory_ordinal,occurrence_id,source_revision_id,source_sha256,authorization_ref FROM video_source_inventory ORDER BY inventory_ordinal"))
@@ -1232,7 +1233,8 @@ def _validate_seal_payload(paths: VideoRevisionPaths, identity: VideoIdentity,
     if set(seal) != seal_fields:
         raise ValueError("VIDEO_SEAL_RECEIPT_FIELDS_INVALID")
     if (type(seal.get("schema_id")) is not str or seal["schema_id"] != "vip07.video-seal-receipt.v1"
-            or type(seal.get("qualification_mode")) is not str or seal["qualification_mode"] != "SYNTHETIC"
+            or type(seal.get("qualification_mode")) is not str
+            or seal["qualification_mode"] != identity.generation["qualification_mode"]
             or type(seal.get("coverage_state")) is not str or seal["coverage_state"] != "COMPLETE"):
         raise ValueError("VIDEO_SEAL_RECEIPT_INVALID")
     fixed = {
@@ -1367,7 +1369,7 @@ def resume_video_finalization(paths: VideoRevisionPaths, identity: VideoIdentity
             "committed_window_count": rows,
             "committed_vector_bytes": committed_bytes,
             "coverage_state": "COMPLETE",
-            "qualification_mode": "SYNTHETIC",
+            "qualification_mode": identity.generation["qualification_mode"],
         }
         payload = canonical_json_bytes(receipt)
         _validate_seal_payload(paths, identity, receipt, require_receipt_file=False)
@@ -1381,6 +1383,8 @@ class AdmissionTrustExpectation:
     video_generation_id: str
     video_revision_id: str
     admission_receipt_sha256: str
+    provisional_qualification: bool = False
+    expected_qualification_mode: str = "SYNTHETIC"
 
 
 @dataclass(frozen=True)
@@ -1567,7 +1571,7 @@ def _verify_admitted_video_revision_snapshot(
         "logical_records_sha256", "coverage_state", "decision", "trusted_authorization_ref",
     }:
         raise ValueError("VIDEO_ADMISSION_RECORD_FIELDS_INVALID")
-    if seal.get("schema_id") != "vip07.video-seal-receipt.v1" or seal.get("qualification_mode") != "SYNTHETIC":
+    if seal.get("schema_id") != "vip07.video-seal-receipt.v1" or seal.get("qualification_mode") not in {"SYNTHETIC", "REAL_EG2"}:
         raise ValueError("VIDEO_SEAL_RECEIPT_INVALID")
     if admission.get("schema_id") != "vip07.video-admission-receipt.v1" or admission.get("decision") != "ADMITTED" or admission.get("coverage_state") != "COMPLETE" or not admission.get("trusted_authorization_ref"):
         raise ValueError("VIDEO_ADMISSION_RECEIPT_INVALID")
@@ -1610,7 +1614,7 @@ def _verify_admitted_video_revision_snapshot(
         "immutable_manifest_sha256": identity.immutable_manifest_sha256,
         "vector_dimension": identity.space["dimension"], "vector_dtype": identity.space["dtype"],
         "normalization_tolerance": identity.space["normalization_tolerance"],
-        "coverage_state": "COMPLETE", "qualification_mode": "SYNTHETIC",
+        "coverage_state": "COMPLETE", "qualification_mode": identity.generation["qualification_mode"],
     }
     if any(seal.get(key) != value or type(seal.get(key)) is not type(value) for key, value in expected_seal_fields.items()):
         raise ValueError("VIDEO_SEAL_IDENTITY_INVALID")
@@ -1635,7 +1639,7 @@ def _verify_admitted_video_revision_snapshot(
         state = db.execute("SELECT * FROM video_generation_state WHERE singleton=1").fetchone()
         rows, committed_vector_bytes = _video_committed_counts(db)
         _require_video_geometry(rows, committed_vector_bytes, seal["vector_dimension"] * 4)
-        if state["qualification_mode"] != "SYNTHETIC" or rows != seal["committed_window_count"] or committed_vector_bytes != seal["committed_vector_bytes"]:
+        if state["qualification_mode"] != identity.generation["qualification_mode"] or rows != seal["committed_window_count"] or committed_vector_bytes != seal["committed_vector_bytes"]:
             raise ValueError("VIDEO_SEALED_STATE_MISMATCH")
         store = VideoStore(paths, identity, db, object())
         _validate_complete_revision(
@@ -1801,6 +1805,11 @@ def read_admitted_video_revision(
 ) -> AdmittedVideoRevisionSnapshot:
     """Read a bounded immutable snapshot from exactly the authenticated sealed payloads."""
     from persistent_local_index.storage import WriterLock
+
+    if getattr(expected_trust, "provisional_qualification", False):
+        raise ValueError("VIDEO_PROVISIONAL_QUALIFICATION_NOT_ADMITTED")
+    if getattr(expected_trust, "expected_qualification_mode", "SYNTHETIC") != "SYNTHETIC":
+        raise ValueError("VIDEO_SYNTHETIC_ADMISSION_MODE_REQUIRED")
 
     with WriterLock.existing_shared(paths.lock):
         payloads, signatures, database_fd = _capture_admitted_video_payloads(paths)

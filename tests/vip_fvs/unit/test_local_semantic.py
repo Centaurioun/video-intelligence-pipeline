@@ -277,3 +277,32 @@ def test_real_eg2_runtime_rejects_synthetic_interchange_and_invalid_outputs():
     )
     with pytest.raises(LocalSemanticRuntimeError, match="REAL_EG2_QUERY_EMBEDDINGS_INVALID"):
         bad_rt.embed_texts(["arabesque"])
+
+    # P13-R01: resolve_real_eg2_runtime can never produce a controlled actual runtime
+    from vip_fvs.local_semantic import is_controlled_real_runtime, validate_p13_real_eg2_profile
+    untrusted_rt = resolve_real_eg2_runtime(
+        profile=real_profile, text_encoder=text_enc, video_encoder=video_enc
+    )
+    assert untrusted_rt.is_test_double is True
+    assert is_controlled_real_runtime(untrusted_rt) is False
+
+    # P13-R08: unapproved token budget or prompt refuses under P1.3 policy validator
+    validate_p13_real_eg2_profile(real_profile)
+    with pytest.raises(LocalSemanticRuntimeError, match="REAL_EG2_P13_POLICY_INCOMPATIBLE"):
+        validate_p13_real_eg2_profile(alt_profile)
+
+    bad_tokens = RealEG2Profile(
+        profile_id="vip07-real-eg2-v1",
+        model_identity="google/embeddinggemma-2",
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256="1" * 64,
+        processor_digest="2" * 64,
+        processor_identity="EmbeddingGemma2Processor",
+        encoder_contract_id="vip07-real-eg2-contract-v1",
+        preprocessing_id="vip07-real-eg2-preproc-v1",
+        prompt_name="Retrieval-query",
+        representation_kind="VIDEO_WINDOW",
+        video_soft_tokens=280,
+    )
+    with pytest.raises(LocalSemanticRuntimeError, match="REAL_EG2_P13_POLICY_INCOMPATIBLE"):
+        validate_p13_real_eg2_profile(bad_tokens)

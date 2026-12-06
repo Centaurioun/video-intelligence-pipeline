@@ -243,19 +243,40 @@ class EG2ResourceSnapshot:
 
 
 class EG2QualificationSession:
-    """Bounded P1.3 qualification ledger and resource-limit controller."""
+    """Bounded P1.3 qualification ledger and terminal-stop resource controller."""
 
-    def __init__(self, limits: EG2ResourceLimits | None = None) -> None:
+    def __init__(
+        self,
+        limits: EG2ResourceLimits | None = None,
+        *,
+        campaign_id: str = "vip07-p13-eg2-campaign",
+    ) -> None:
+        if not isinstance(campaign_id, str) or not campaign_id.strip():
+            raise ValueError("EG2_CAMPAIGN_ID_REQUIRED")
         self.limits = limits or EG2ResourceLimits()
+        self.campaign_id = campaign_id
         self.model_loads = 0
         self.encoded_inputs = 0
         self.ledger: list[EG2InputLedgerEntry] = []
         self.resource_snapshots: list[EG2ResourceSnapshot] = []
         self.budget_violated = False
+        self.terminal_stopped = False
+        self.stop_reason: str | None = None
+
+    def _ensure_active(self) -> None:
+        if self.terminal_stopped:
+            raise ValueError("EG2_CAMPAIGN_TERMINALLY_STOPPED")
+
+    def _trip_stop(self, reason: str) -> None:
+        self.budget_violated = True
+        self.terminal_stopped = True
+        if self.stop_reason is None:
+            self.stop_reason = reason
 
     def record_model_load(self) -> None:
+        self._ensure_active()
         if self.model_loads + 1 > self.limits.max_model_loads:
-            self.budget_violated = True
+            self._trip_stop("EG2_MODEL_LOAD_LIMIT_EXCEEDED")
             raise ValueError("EG2_MODEL_LOAD_LIMIT_EXCEEDED")
         self.model_loads += 1
 
@@ -267,10 +288,11 @@ class EG2QualificationSession:
         retained_frame_count: int | None = None,
         evidence_scope: Literal["preflight", "forward_bound"] | None = None,
     ) -> None:
+        self._ensure_active()
         if type(unit_count) is not int or unit_count <= 0:
             raise ValueError("EG2_INPUT_COUNT_INVALID")
         if self.encoded_inputs + unit_count > self.limits.max_encoded_inputs:
-            self.budget_violated = True
+            self._trip_stop("EG2_INPUT_BUDGET_EXCEEDED")
             self.ledger.append(
                 EG2InputLedgerEntry(
                     operation=operation,
@@ -293,6 +315,59 @@ class EG2QualificationSession:
             )
         )
 
+    def execute_operation(
+        self,
+        operation: Literal["text", "image", "video"],
+        unit_count: int,
+        fn: Callable[[], object],
+        *,
+        retained_frame_count: int | None = None,
+        evidence_scope: Literal["preflight", "forward_bound"] | None = None,
+    ) -> object:
+        """Reserve budget before invocation; failed attempts consume budget and stop campaign."""
+        self._ensure_active()
+        if type(unit_count) is not int or unit_count <= 0:
+            raise ValueError("EG2_INPUT_COUNT_INVALID")
+        if self.encoded_inputs + unit_count > self.limits.max_encoded_inputs:
+            self._trip_stop("EG2_INPUT_BUDGET_EXCEEDED")
+            self.ledger.append(
+                EG2InputLedgerEntry(
+                    operation=operation,
+                    unit_count=unit_count,
+                    retained_frame_count=retained_frame_count,
+                    status="STOPPED_BUDGET",
+                    evidence_scope=evidence_scope,
+                    reason="EG2_INPUT_BUDGET_EXCEEDED",
+                )
+            )
+            raise ValueError("EG2_INPUT_BUDGET_EXCEEDED")
+        self.encoded_inputs += unit_count
+        try:
+            result = fn()
+        except Exception as exc:
+            self._trip_stop(f"EG2_OPERATION_FAILED:{type(exc).__name__}")
+            self.ledger.append(
+                EG2InputLedgerEntry(
+                    operation=operation,
+                    unit_count=unit_count,
+                    retained_frame_count=retained_frame_count,
+                    status="FAILED",
+                    evidence_scope=evidence_scope,
+                    reason=str(exc) or type(exc).__name__,
+                )
+            )
+            raise
+        self.ledger.append(
+            EG2InputLedgerEntry(
+                operation=operation,
+                unit_count=unit_count,
+                retained_frame_count=retained_frame_count,
+                status="EXECUTED",
+                evidence_scope=evidence_scope,
+            )
+        )
+        return result
+
     def record_pre_invoke_refusal(
         self,
         operation: Literal["text", "image", "video"],
@@ -311,21 +386,36 @@ class EG2QualificationSession:
         )
 
     def check_resources(self, snapshot: EG2ResourceSnapshot) -> None:
+        self._ensure_active()
+        if (
+            not isinstance(snapshot, EG2ResourceSnapshot)
+            or isinstance(snapshot.elapsed_seconds, bool)
+            or not isinstance(snapshot.elapsed_seconds, (int, float))
+            or not math.isfinite(float(snapshot.elapsed_seconds))
+            or float(snapshot.elapsed_seconds) < 0.0
+            or type(snapshot.peak_rss_bytes) is not int
+            or snapshot.peak_rss_bytes < 0
+            or type(snapshot.mps_allocated_bytes) is not int
+            or snapshot.mps_allocated_bytes < 0
+            or type(snapshot.mps_driver_bytes) is not int
+            or snapshot.mps_driver_bytes < 0
+            or type(snapshot.temp_bytes) is not int
+            or snapshot.temp_bytes < 0
+        ):
+            self._trip_stop("EG2_RESOURCE_OBSERVATION_INVALID")
+            raise ValueError("EG2_RESOURCE_OBSERVATION_INVALID")
         self.resource_snapshots.append(snapshot)
         if snapshot.elapsed_seconds > self.limits.max_wall_clock_seconds:
-            self.budget_violated = True
+            self._trip_stop("EG2_WALL_CLOCK_LIMIT_EXCEEDED")
             raise ValueError("EG2_WALL_CLOCK_LIMIT_EXCEEDED")
         if snapshot.peak_rss_bytes > self.limits.max_rss_bytes:
-            self.budget_violated = True
+            self._trip_stop("EG2_RSS_MEMORY_LIMIT_EXCEEDED")
             raise ValueError("EG2_RSS_MEMORY_LIMIT_EXCEEDED")
-        if (
-            snapshot.mps_driver_bytes is not None
-            and snapshot.mps_driver_bytes > self.limits.max_mps_driver_bytes
-        ):
-            self.budget_violated = True
+        if snapshot.mps_driver_bytes > self.limits.max_mps_driver_bytes:
+            self._trip_stop("EG2_MPS_MEMORY_LIMIT_EXCEEDED")
             raise ValueError("EG2_MPS_MEMORY_LIMIT_EXCEEDED")
         if snapshot.temp_bytes > self.limits.max_temp_bytes:
-            self.budget_violated = True
+            self._trip_stop("EG2_TEMP_STORAGE_LIMIT_EXCEEDED")
             raise ValueError("EG2_TEMP_STORAGE_LIMIT_EXCEEDED")
 
     def build_qualification_receipt(
@@ -335,14 +425,25 @@ class EG2QualificationSession:
         artifact_inventory: Sequence[dict[str, object]],
         processor_observations: Sequence[dict[str, object]],
     ) -> dict[str, object]:
-        from .local_semantic import CheckedRealEG2Runtime
+        from .local_semantic import is_controlled_real_runtime
 
-        if type(runtime) is not CheckedRealEG2Runtime or runtime.is_test_double:
+        if not is_controlled_real_runtime(runtime):
             raise ValueError("REAL_EG2_TEST_DOUBLE_CANNOT_QUALIFY")
-        if self.budget_violated or self.encoded_inputs <= 0:
+        executed_ops = {entry.operation for entry in self.ledger if entry.status == "EXECUTED"}
+        if (
+            self.terminal_stopped
+            or self.budget_violated
+            or self.model_loads != 1
+            or self.encoded_inputs <= 0
+            or not {"text", "video"}.issubset(executed_ops)
+            or not artifact_inventory
+            or not processor_observations
+            or not self.resource_snapshots
+        ):
             raise ValueError("REAL_EG2_QUALIFICATION_INCOMPLETE")
         return {
             "schema_id": "vip07.real-eg2-qualification-receipt.v1",
+            "campaign_id": self.campaign_id,
             "qualification_mode": runtime.profile.qualification_mode,
             "is_qualified_real_eg2": True,
             "is_test_double": False,
@@ -352,6 +453,16 @@ class EG2QualificationSession:
             "encoded_inputs": self.encoded_inputs,
             "artifact_inventory": list(artifact_inventory),
             "processor_observations": list(processor_observations),
+            "resource_snapshots": [
+                {
+                    "elapsed_seconds": snap.elapsed_seconds,
+                    "peak_rss_bytes": snap.peak_rss_bytes,
+                    "mps_allocated_bytes": snap.mps_allocated_bytes,
+                    "mps_driver_bytes": snap.mps_driver_bytes,
+                    "temp_bytes": snap.temp_bytes,
+                }
+                for snap in self.resource_snapshots
+            ],
             "input_ledger": [
                 {
                     "operation": entry.operation,

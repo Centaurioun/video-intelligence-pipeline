@@ -13,7 +13,7 @@ never substitutes the fake runtime or a remote/provider fallback.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import json
 import math
@@ -415,6 +415,9 @@ class LocalSemanticRuntimeAdapter:
         )
 
 
+_REAL_EG2_LOADER_TOKEN = object()
+
+
 @dataclass(frozen=True)
 class RealEG2Profile:
     """Explicit, fail-closed identity for real local EmbeddingGemma 2 qualification."""
@@ -429,6 +432,7 @@ class RealEG2Profile:
     preprocessing_id: str
     prompt_name: str
     representation_kind: str
+    document_prompt_name: str | None = None
     dimension: int = 768
     dtype: str = "<f4"
     normalization: str = "l2"
@@ -463,6 +467,10 @@ class RealEG2Profile:
                 raise LocalSemanticRuntimeError("REAL_EG2_PROFILE_INCOMPATIBLE")
         if self.representation_kind not in {"POINT", "VIDEO_WINDOW"}:
             raise LocalSemanticRuntimeError("REAL_EG2_PROFILE_INCOMPATIBLE")
+        if self.document_prompt_name is not None and (
+            not isinstance(self.document_prompt_name, str) or not self.document_prompt_name.strip()
+        ):
+            raise LocalSemanticRuntimeError("REAL_EG2_PROFILE_INCOMPATIBLE")
         if type(self.dimension) is not int or self.dimension != 768:
             raise LocalSemanticRuntimeError("REAL_EG2_PROFILE_INCOMPATIBLE")
         if self.dtype != "<f4" or self.normalization != "l2":
@@ -494,6 +502,7 @@ class RealEG2Profile:
             "encoder_contract_id": self.encoder_contract_id,
             "preprocessing_id": self.preprocessing_id,
             "prompt_name": self.prompt_name,
+            "document_prompt_name": self.document_prompt_name,
             "representation_kind": self.representation_kind,
             "dimension": self.dimension,
             "dtype": self.dtype,
@@ -516,6 +525,29 @@ class RealEG2Profile:
         return hashlib.sha256(encoded.encode("ascii")).hexdigest()
 
 
+def validate_p13_real_eg2_profile(profile: object) -> RealEG2Profile:
+    """Enforce the initial bounded P1.3 qualification policy on RealEG2Profile."""
+    if type(profile) is not RealEG2Profile:
+        raise LocalSemanticRuntimeError("REAL_EG2_P13_POLICY_INCOMPATIBLE")
+    if (
+        profile.device_policy != "LOCAL_MPS"
+        or profile.weight_dtype != "bfloat16"
+        or profile.dimension != 768
+        or profile.dtype != "<f4"
+        or profile.normalization != "l2"
+        or float(profile.normalization_tolerance) != 1e-6
+        or profile.prompt_name != "Retrieval-query"
+        or profile.document_prompt_name is not None
+        or profile.video_soft_tokens != 140
+        or profile.do_sample_frames is not False
+        or profile.add_timestamps is not False
+        or profile.representation_kind not in {"POINT", "VIDEO_WINDOW"}
+        or profile.qualification_mode != "REAL_EG2"
+    ):
+        raise LocalSemanticRuntimeError("REAL_EG2_P13_POLICY_INCOMPATIBLE")
+    return profile
+
+
 @dataclass(frozen=True)
 class CheckedRealEG2Runtime:
     """Checked real local EG2 runtime; never interchangeable with CheckedSyntheticEG2Runtime."""
@@ -524,7 +556,8 @@ class CheckedRealEG2Runtime:
     text_encoder: EmbedTexts
     video_encoder: EncodeVideoWindows
     image_encoder: EmbedImages | None = None
-    is_test_double: bool = False
+    is_test_double: bool = True
+    _qualification_authority_token: object | None = field(default=None, repr=False, compare=False)
 
     def embed_texts(self, queries: Sequence[str]) -> np.ndarray:
         values = tuple(queries)
@@ -535,6 +568,8 @@ class CheckedRealEG2Runtime:
         return vectors
 
     def embed_images(self, image_inputs: Sequence[object]) -> np.ndarray:
+        if self.profile.representation_kind != "POINT":
+            raise LocalSemanticRuntimeError("REAL_EG2_REPRESENTATION_MISMATCH")
         if self.image_encoder is None:
             raise LocalSemanticRuntimeError("REAL_EG2_IMAGE_ENCODER_REQUIRED")
         values = tuple(image_inputs)
@@ -545,6 +580,8 @@ class CheckedRealEG2Runtime:
         return vectors
 
     def encode_video_windows(self, windows: Sequence[OrderedVideoWindow]) -> ProfiledVideoEmbeddingBatch:
+        if self.profile.representation_kind != "VIDEO_WINDOW":
+            raise LocalSemanticRuntimeError("REAL_EG2_REPRESENTATION_MISMATCH")
         submitted = tuple(windows)
         if any(
             not isinstance(window, OrderedVideoWindow)
@@ -569,6 +606,34 @@ class CheckedRealEG2Runtime:
         )
 
 
+def is_controlled_real_runtime(runtime: object) -> bool:
+    """True only when runtime was constructed by the controlled real-EG2 loader."""
+    return (
+        type(runtime) is CheckedRealEG2Runtime
+        and runtime.is_test_double is False
+        and runtime._qualification_authority_token is _REAL_EG2_LOADER_TOKEN
+    )
+
+
+def _bind_controlled_real_eg2_runtime(
+    *,
+    profile: RealEG2Profile,
+    text_encoder: EmbedTexts,
+    video_encoder: EncodeVideoWindows,
+    image_encoder: EmbedImages | None = None,
+) -> CheckedRealEG2Runtime:
+    """Internal trusted factory for the controlled local EG2 loader only."""
+    validated = validate_p13_real_eg2_profile(profile)
+    return CheckedRealEG2Runtime(
+        profile=validated,
+        text_encoder=text_encoder,
+        video_encoder=video_encoder,
+        image_encoder=image_encoder,
+        is_test_double=False,
+        _qualification_authority_token=_REAL_EG2_LOADER_TOKEN,
+    )
+
+
 def _validate_real_eg2_vectors(vectors: object, rows: int, profile: RealEG2Profile, code: str) -> None:
     if (not isinstance(vectors, np.ndarray)
             or vectors.ndim != 2
@@ -587,9 +652,9 @@ def resolve_real_eg2_runtime(
     text_encoder: EmbedTexts | None,
     video_encoder: EncodeVideoWindows | None,
     image_encoder: EmbedImages | None = None,
-    is_test_double: bool = False,
+    is_test_double: bool = True,
 ) -> CheckedRealEG2Runtime:
-    """Bind real EG2 encoders strictly to RealEG2Profile; never fall back to synthetic."""
+    """Bind injected callables as an explicit non-qualifying test-double runtime."""
     if type(profile) is not RealEG2Profile:
         raise LocalSemanticRuntimeError("REAL_EG2_PROFILE_REQUIRED")
     if not callable(text_encoder):
@@ -600,12 +665,14 @@ def resolve_real_eg2_runtime(
         raise LocalSemanticRuntimeError("REAL_EG2_IMAGE_ENCODER_INVALID")
     if text_encoder is video_encoder:
         raise LocalSemanticRuntimeError("REAL_EG2_ENCODER_ROUTES_MUST_BE_DISTINCT")
+    _ = is_test_double  # Injected callers are always non-qualifying test doubles.
     return CheckedRealEG2Runtime(
         profile=profile,
         text_encoder=text_encoder,
         video_encoder=video_encoder,
         image_encoder=image_encoder,
-        is_test_double=bool(is_test_double),
+        is_test_double=True,
+        _qualification_authority_token=None,
     )
 
 

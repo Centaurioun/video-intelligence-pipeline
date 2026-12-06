@@ -98,6 +98,10 @@ def rank_admitted_video_windows(
         raise ValueError("VIDEO_RETRIEVAL_TOP_K_INVALID")
     if type(runtime) is not CheckedSyntheticEG2Runtime:
         raise ValueError("VIDEO_RETRIEVAL_CHECKED_SYNTHETIC_RUNTIME_REQUIRED")
+    if getattr(expected_trust, "provisional_qualification", False):
+        raise ValueError("VIDEO_PROVISIONAL_QUALIFICATION_NOT_ADMITTED")
+    if getattr(expected_trust, "expected_qualification_mode", "SYNTHETIC") != "SYNTHETIC":
+        raise ValueError("VIDEO_SYNTHETIC_ADMISSION_MODE_REQUIRED")
     if (type(generation_id) is not str or type(revision_id) is not str
             or not generation_id or not revision_id):
         raise ValueError("VIDEO_RETRIEVAL_REVISION_IDENTITY_INVALID")
