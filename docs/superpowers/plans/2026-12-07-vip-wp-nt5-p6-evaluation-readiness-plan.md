@@ -81,3 +81,16 @@
   - Any attempt to import `experiments/dataset_workbench/` directly into `src/vip_fvs/` without adapter isolation $\rightarrow$ **STOP**.
   - Any attempt to load real archive media, model weights, or promote Track E AI-assisted judgments as Track C human gold $\rightarrow$ **STOP**.
   - Any modification to `NT5-P1` (`src/vip_fvs/query_modality.py`, `src/vip_fvs/reference_admission.py`) during P6 $\rightarrow$ **STOP**.
+
+
+---
+
+## Authoritative Path Correction (Ruling 075, `F75-04`)
+All P6 unit-test commands use the `tests/vip_fvs/unit/` convention:
+```bash
+PYTHONPATH=src:experiments /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python -m pytest \
+  tests/vip_fvs/unit/test_eval_contracts.py \
+  tests/vip_fvs/unit/test_eval_partitions.py \
+  tests/vip_fvs/unit/test_eval_metrics.py \
+  tests/vip_fvs/unit/test_eval_runner.py -v
+```

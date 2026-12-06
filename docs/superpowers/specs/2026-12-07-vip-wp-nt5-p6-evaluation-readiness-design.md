@@ -166,3 +166,36 @@ The authoritative meanings of `F73-01..F73-03` from Ruling 073 are:
 - **`F73-01`:** Admission authenticity and consumption integration.
 - **`F73-02`:** Canonical runtime identity reconciliation.
 - **`F73-03`:** Missing execution evidence for 42 required runtime tests.
+
+
+---
+
+## 9. Ruling 075 Binding Reconciliation (`F75-04`)
+
+### 9.1 Future T2 Partition & Leakage Conditions (Binding)
+- Connected components must include all lineage axes: `source_id`, `source_revision_id`, `occurrence_id`, `event_id`, `session_id`, `performer_group_id`, `group_id`, `derived_from_asset_id`, `dup_cluster_id`, and `exact_dup_sha256`.
+- Ineligible intermediate nodes (`eval_eligible=False`) must remain in the lineage graph so transitive bridges are never broken.
+- Unresolved required grouping identities (`group_id=None`, `performer_group_id=None`, `session_id=None`, or `event_id=None`) quarantine assets from `Primary group-disjoint` into `UNKNOWN_GROUP`.
+- Explicit challenge exceptions (`Performer-confound`, `Background-confound`, `Temporal`, `Duplicate sanity check`) never enter primary generalization metrics.
+- `Background-confound` requires verified background/setting labels; `session_id` or `group_id` alone is insufficient.
+- Near-duplicate threshold policy is versioned and diagnostic, not ground truth.
+
+### 9.2 Future T3 Metric & Uncertainty Conditions (Binding)
+- Preserve original submitted ranks; award positive credit to each `MovementInstanceUnit` only at its **first** eligible retrieved rank (subsequent duplicates receive `0` credit without compressing ranks).
+- Separate `Pooled Recall` (over frozen pooled judgments) from `Exhaustive Recall` (eligible only when complete gallery universe and complete judgments are established).
+- Label `Pooled nDCG` explicitly; never present it as exhaustive nDCG or a conservative bound.
+- Distinguish `RR` (per-query) from `MRR` (aggregate over declared eligible query population); separate `known-positive`, `confirmed-no-positive`, and `insufficient-judgment` populations; separate successful empty retrieval from failed/unexecuted retrieval; use fixed `K` denominator for `P@K`; freeze tie-breaking, cutoff, deduplication, and undefined-case policies.
+- Resample paired connected components for uncertainty analysis; report `insufficient independent groups` rather than manufacturing CIs.
+
+**Additional T3 Toy Examples:**
+1. *Duplicate credit:* $R_q = [m_1(\text{STRICT}), m_1(\text{STRICT}), m_2(\text{STRICT})]$ -> credit at ranks `1` and `3` only (`P@3 = 2/3`).
+2. *Leading `UNKNOWN`:* $R_q = [u_1(\text{UNKNOWN}), m_1(\text{STRICT})]$ -> `RR = 1/2 = 0.5` (rank `1` not compressed).
+3. *Incomplete gallery:* `10/10` top-10 judged (`top-10 coverage = 1.0`), `10/1000` gallery judged -> `ExhaustiveRecall = NOT_OBSERVED`, `PooledRecall` reported.
+4. *Empty retrieval:* `R_q = []` with `status=SUCCESS` -> `P@5 = 0.0` (if `known_positives > 0`); `status=FAILED` -> `NOT_OBSERVED`.
+5. *Zero known positives:* `|Rel_pooled| = 0` -> `PooledRecall = NOT_OBSERVED`, `MRR = NOT_OBSERVED`.
+
+### 9.3 Original Ruling 073 Deferred P1 Alternatives (Restored)
+1. Single server-owned preparation-to-consumption operation.
+2. Typed immutable admission receipt consumed through a validated runtime boundary.
+3. Combined startup-bound reference service composing existing contracts.
+*(No P1 architecture is selected or implemented in Task 075.)*

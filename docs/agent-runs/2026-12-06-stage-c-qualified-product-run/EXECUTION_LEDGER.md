@@ -38,3 +38,9 @@
   - `src/vip_fvs/eval_contracts.py`
   - `tests/vip_fvs/unit/test_eval_contracts.py` (`20 passed in 0.06s`; `71 passed in 0.14s` compatibility regression)
   - `docs/agent-runs/2026-12-07-wp-nt5-p6-t1-evaluation-contracts/REVIEW_RECORD.md`
+
+
+## Decision 075 — `VIP07-WP-NT5-P6-T1-CONTRACT-INTEGRITY-CLOSURE-075`
+- **Disposition of Task 074:** `TASK_074_SUBSTANTIALLY_ACCEPTED` (`P6-T1_BOUNDED_CONTRACT_CLOSURE_ONLY` activated; `NT5-P1` held unmodified).
+- **Closure:** `F75-01` (fail-closed human-gold), `F75-02` (`MovementAnnotationManifest` + commitment verification), `F75-03` (`EvalAssetRecord`/`EvalJudgmentRecord`/`MetricValue` strict invariants), `F75-04` (governing-doc reconciliation).
+- **Verification:** Behavior-specific RED `4 failed, 20 passed`; Focused GREEN `44 passed in 0.08s`; Compatibility regression `95 passed in 0.12s`.

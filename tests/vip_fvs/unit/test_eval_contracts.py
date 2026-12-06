@@ -1,4 +1,4 @@
-"""Unit tests for NT5-P6-T1 canonical evaluation contracts (Ruling 074)."""
+"""Unit tests for NT5-P6-T1 canonical evaluation contracts (Ruling 074 + Ruling 075)."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from vip_fvs.eval_contracts import (
     JudgmentTrack,
     MappingOutcome,
     MetricValue,
+    MovementAnnotationManifest,
     MovementInstanceUnit,
     ObservationStatus,
     RelevanceLabel,
@@ -130,6 +131,23 @@ def _make_binding(
     )
 
 
+def _make_manifest(
+    units: tuple[MovementInstanceUnit, ...],
+    *,
+    bindings: tuple[VerifiedSourceOccurrenceBinding, ...] | None = None,
+    iou: Fraction = Fraction(1, 2),
+    coordinate_domain: str = "SYNTHETIC_PTS",
+    version: str = "ann.v1",
+) -> MovementAnnotationManifest:
+    return MovementAnnotationManifest(
+        annotation_manifest_version=version,
+        coordinate_domain=coordinate_domain,
+        frozen_iou_threshold=iou,
+        movement_units=units,
+        source_bindings=bindings if bindings is not None else (_make_binding(),),
+    )
+
+
 def test_movement_instance_identity_is_representation_independent() -> None:
     u1 = _make_unit(annotation_manifest_version="ann.v1", annotation_manifest_digest=_SHA_B)
     u2 = _make_unit(annotation_manifest_version="ann.v2", annotation_manifest_digest=_SHA_C)
@@ -155,99 +173,90 @@ def test_movement_instance_rejects_invalid_native_pts() -> None:
 
 def test_point_mapping_uses_native_pts_without_fabricated_duration() -> None:
     unit = _make_unit(start_pts=100, end_pts_exclusive=200)
+    m = _make_manifest((unit,))
     pt = _make_point(source_sample_pts=150)
-    res = map_candidate_to_movement_instances(
-        pt,
-        (unit,),
-        binding=_make_binding(),
-        frozen_iou_threshold=Fraction(1, 2),
-    )
+    res = map_candidate_to_movement_instances(pt, m, expected_manifest_digest=m.manifest_digest)
     assert res.outcome == MappingOutcome.UNIQUE_MAPPED
     assert res.matched_instance_ids == (unit.movement_instance_id,)
 
 
 def test_point_mapping_respects_half_open_boundaries() -> None:
     unit = _make_unit(start_pts=100, end_pts_exclusive=200)
-    pt_start = _make_point(source_sample_pts=100)
-    pt_end = _make_point(source_sample_pts=200)
+    m = _make_manifest((unit,))
     res_start = map_candidate_to_movement_instances(
-        pt_start, (unit,), binding=_make_binding(), frozen_iou_threshold=Fraction(1, 2)
+        _make_point(source_sample_pts=100), m, expected_manifest_digest=m.manifest_digest
     )
     res_end = map_candidate_to_movement_instances(
-        pt_end, (unit,), binding=_make_binding(), frozen_iou_threshold=Fraction(1, 2)
+        _make_point(source_sample_pts=200), m, expected_manifest_digest=m.manifest_digest
     )
     assert res_start.outcome == MappingOutcome.UNIQUE_MAPPED
     assert res_end.outcome == MappingOutcome.UNMAPPED
 
 
 def test_video_mapping_uses_exact_rational_overlap() -> None:
-    # Unit: [3, 6) seconds in 1/30 -> [90, 180)
     unit = _make_unit(start_pts=90, end_pts_exclusive=180, timebase=RationalTimebase(1, 30))
-    # Video: [4, 7) seconds in 1/60 -> [240, 420); intersection [4,6)=2s, union [3,7)=4s -> IoU = 1/2
+    m_pass = _make_manifest((unit,), iou=Fraction(1, 2))
+    m_fail = _make_manifest((unit,), iou=Fraction(51, 100))
     vid = _make_video(start_pts=240, end_pts_exclusive=420, timebase=RationalTimebase(1, 60))
-    res_pass = map_candidate_to_movement_instances(
-        vid, (unit,), binding=_make_binding(), frozen_iou_threshold=Fraction(1, 2)
+    assert (
+        map_candidate_to_movement_instances(
+            vid, m_pass, expected_manifest_digest=m_pass.manifest_digest
+        ).outcome
+        == MappingOutcome.UNIQUE_MAPPED
     )
-    res_fail = map_candidate_to_movement_instances(
-        vid, (unit,), binding=_make_binding(), frozen_iou_threshold=Fraction(51, 100)
+    assert (
+        map_candidate_to_movement_instances(
+            vid, m_fail, expected_manifest_digest=m_fail.manifest_digest
+        ).outcome
+        == MappingOutcome.UNMAPPED
     )
-    assert res_pass.outcome == MappingOutcome.UNIQUE_MAPPED
-    assert res_fail.outcome == MappingOutcome.UNMAPPED
 
 
 def test_candidate_mapping_rejects_source_revision_mismatch() -> None:
     unit = _make_unit(source_revision_id="rev-001")
+    m = _make_manifest((unit,))
     pt = _make_point(source_revision_id="rev-002")
-    res = map_candidate_to_movement_instances(
-        pt, (unit,), binding=_make_binding(source_revision_id="rev-002"), frozen_iou_threshold=Fraction(1, 2)
-    )
-    assert res.outcome == MappingOutcome.UNMAPPED
+    res = map_candidate_to_movement_instances(pt, m, expected_manifest_digest=m.manifest_digest)
+    assert res.outcome == MappingOutcome.INVALID_OR_INCOMPATIBLE
 
 
 def test_candidate_mapping_rejects_occurrence_stream_or_domain_mismatch() -> None:
     unit = _make_unit(occurrence_id="occ-001", stream_index=0, coordinate_domain="SYNTHETIC_PTS")
-    pt_occ = _make_point(occurrence_id="occ-002")
-    pt_stream = _make_point(stream_index=1)
-    pt_dom = _make_point(coordinate_domain="SOURCE_PTS")
+    m = _make_manifest((unit,))
     assert (
         map_candidate_to_movement_instances(
-            pt_occ, (unit,), binding=_make_binding(occurrence_id="occ-002"), frozen_iou_threshold=Fraction(1, 2)
+            _make_point(occurrence_id="occ-002"), m, expected_manifest_digest=m.manifest_digest
+        ).outcome
+        == MappingOutcome.INVALID_OR_INCOMPATIBLE
+    )
+    assert (
+        map_candidate_to_movement_instances(
+            _make_point(stream_index=1), m, expected_manifest_digest=m.manifest_digest
         ).outcome
         == MappingOutcome.UNMAPPED
     )
     assert (
         map_candidate_to_movement_instances(
-            pt_stream, (unit,), binding=_make_binding(), frozen_iou_threshold=Fraction(1, 2)
+            _make_point(coordinate_domain="SOURCE_PTS"), m, expected_manifest_digest=m.manifest_digest
         ).outcome
-        == MappingOutcome.UNMAPPED
-    )
-    assert (
-        map_candidate_to_movement_instances(
-            pt_dom, (unit,), binding=_make_binding(), frozen_iou_threshold=Fraction(1, 2)
-        ).outcome
-        == MappingOutcome.UNMAPPED
+        == MappingOutcome.INVALID_OR_INCOMPATIBLE
     )
 
 
 def test_video_index_revision_is_not_source_revision_identity() -> None:
     unit = _make_unit(source_revision_id="rev-001")
+    m = _make_manifest((unit,), bindings=(_make_binding(source_revision_id="rev-other"),))
     vid = _make_video(revision_id=_UUID_1)
-    # Binding carries different source_revision_id than unit -> must not match even if UUID matches nothing
-    res = map_candidate_to_movement_instances(
-        vid,
-        (unit,),
-        binding=_make_binding(source_revision_id="rev-other"),
-        frozen_iou_threshold=Fraction(1, 2),
-    )
+    res = map_candidate_to_movement_instances(vid, m, expected_manifest_digest=m.manifest_digest)
     assert res.outcome == MappingOutcome.UNMAPPED
 
 
 def test_candidate_mapping_preserves_ambiguity() -> None:
     u1 = _make_unit(start_pts=100, end_pts_exclusive=200)
     u2 = _make_unit(start_pts=120, end_pts_exclusive=220)
-    pt = _make_point(source_sample_pts=150)
+    m = _make_manifest((u1, u2))
     res = map_candidate_to_movement_instances(
-        pt, (u1, u2), binding=_make_binding(), frozen_iou_threshold=Fraction(1, 2)
+        _make_point(source_sample_pts=150), m, expected_manifest_digest=m.manifest_digest
     )
     assert res.outcome == MappingOutcome.AMBIGUOUS
     assert set(res.matched_instance_ids) == {u1.movement_instance_id, u2.movement_instance_id}
@@ -255,9 +264,9 @@ def test_candidate_mapping_preserves_ambiguity() -> None:
 
 def test_candidate_mapping_preserves_unmapped_state() -> None:
     unit = _make_unit(start_pts=100, end_pts_exclusive=200)
-    pt = _make_point(source_sample_pts=50)
+    m = _make_manifest((unit,))
     res = map_candidate_to_movement_instances(
-        pt, (unit,), binding=_make_binding(), frozen_iou_threshold=Fraction(1, 2)
+        _make_point(source_sample_pts=50), m, expected_manifest_digest=m.manifest_digest
     )
     assert res.outcome == MappingOutcome.UNMAPPED
     assert res.matched_instance_ids == ()
@@ -377,3 +386,297 @@ def test_judgment_manifest_identity_binds_query_instance_and_track() -> None:
     assert rec.movement_instance_id == "mov_1234"
     assert rec.track == JudgmentTrack.TRACK_E_EXPLORATORY
     assert rec.manifest_id == "manifest-1"
+
+
+# --- Ruling 075 Acceptance Tests (F75-01, F75-02, F75-03) ---
+
+
+def test_declared_real_track_c_does_not_establish_human_gold() -> None:
+    rec = EvalJudgmentRecord(
+        query_id="q-1",
+        movement_instance_id="mov_1234",
+        track=JudgmentTrack.TRACK_C_HUMAN_GOLD,
+        relevance=RelevanceLabel.STRICT,
+        annotation_version="ann.v1",
+        provenance_ref="caller-declared",
+        manifest_id="manifest-1",
+        evaluation_domain=EvaluationDomain.REAL_EVALUATION_AUTHORIZED,
+    )
+    assert rec.establishes_real_human_gold() is False
+
+
+def test_synthetic_track_c_remains_unqualified() -> None:
+    rec = EvalJudgmentRecord(
+        query_id="q-1",
+        movement_instance_id="mov_1234",
+        track=JudgmentTrack.TRACK_C_HUMAN_GOLD,
+        relevance=RelevanceLabel.STRICT,
+        annotation_version="ann.v1",
+        provenance_ref="synth-fixture",
+        manifest_id="manifest-1",
+        evaluation_domain=EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
+    )
+    assert rec.establishes_real_human_gold() is False
+
+
+def test_track_e_cannot_establish_human_gold() -> None:
+    rec = EvalJudgmentRecord(
+        query_id="q-1",
+        movement_instance_id="mov_1234",
+        track=JudgmentTrack.TRACK_E_EXPLORATORY,
+        relevance=RelevanceLabel.STRICT,
+        annotation_version="ann.v1",
+        provenance_ref="panel",
+        manifest_id="manifest-1",
+        evaluation_domain=EvaluationDomain.REAL_EVALUATION_AUTHORIZED,
+    )
+    assert rec.establishes_real_human_gold() is False
+
+
+def test_judgment_track_and_domain_require_valid_enum_types() -> None:
+    with pytest.raises(TypeError):
+        EvalJudgmentRecord(
+            query_id="q-1",
+            movement_instance_id="mov_1234",
+            track="TRACK_C_HUMAN_GOLD",  # type: ignore[arg-type]
+            relevance=RelevanceLabel.STRICT,
+            annotation_version="ann.v1",
+            provenance_ref="panel",
+            manifest_id="manifest-1",
+            evaluation_domain=EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
+        )
+    with pytest.raises(TypeError):
+        EvalJudgmentRecord(
+            query_id="q-1",
+            movement_instance_id="mov_1234",
+            track=JudgmentTrack.TRACK_E_EXPLORATORY,
+            relevance=RelevanceLabel.STRICT,
+            annotation_version="ann.v1",
+            provenance_ref="panel",
+            manifest_id="manifest-1",
+            evaluation_domain="SYNTHETIC_CONTRACT_VERIFICATION",  # type: ignore[arg-type]
+        )
+
+
+def test_mapping_requires_verified_manifest_commitment() -> None:
+    unit = _make_unit()
+    m = _make_manifest((unit,))
+    res = map_candidate_to_movement_instances(
+        _make_point(source_sample_pts=150), m, expected_manifest_digest=_SHA_D
+    )
+    assert res.outcome == MappingOutcome.INVALID_OR_INCOMPATIBLE
+
+
+def test_mapping_rejects_changed_manifest_with_stale_commitment() -> None:
+    u1 = _make_unit(start_pts=100, end_pts_exclusive=200)
+    u2 = _make_unit(start_pts=100, end_pts_exclusive=210)
+    m1 = _make_manifest((u1,))
+    m2 = _make_manifest((u2,))
+    res = map_candidate_to_movement_instances(
+        _make_point(source_sample_pts=150), m2, expected_manifest_digest=m1.manifest_digest
+    )
+    assert res.outcome == MappingOutcome.INVALID_OR_INCOMPATIBLE
+
+
+def test_mapping_rejects_mixed_annotation_manifest_versions() -> None:
+    u1 = _make_unit(start_pts=100, end_pts_exclusive=200, annotation_manifest_version="ann.v1")
+    u2 = _make_unit(start_pts=200, end_pts_exclusive=300, annotation_manifest_version="ann.v2")
+    with pytest.raises(ValueError):
+        _make_manifest((u1, u2), version="ann.v1")
+
+
+def test_mapping_rejects_duplicate_movement_instance_ids() -> None:
+    u1 = _make_unit(start_pts=100, end_pts_exclusive=200)
+    u2 = _make_unit(start_pts=100, end_pts_exclusive=200)
+    with pytest.raises(ValueError):
+        _make_manifest((u1, u2))
+
+
+def test_mapping_rejects_unbound_source_occurrence_identity() -> None:
+    unit = _make_unit()
+    m = _make_manifest((unit,), bindings=(_make_binding(occurrence_id="occ-other"),))
+    res = map_candidate_to_movement_instances(
+        _make_point(occurrence_id="occ-001"), m, expected_manifest_digest=m.manifest_digest
+    )
+    assert res.outcome == MappingOutcome.INVALID_OR_INCOMPATIBLE
+
+
+def test_mapping_rejects_unestablished_coordinate_origin() -> None:
+    unit = _make_unit(coordinate_domain="SYNTHETIC_PTS")
+    m = _make_manifest((unit,), coordinate_domain="SYNTHETIC_PTS")
+    res = map_candidate_to_movement_instances(
+        _make_point(coordinate_domain="SOURCE_PTS"), m, expected_manifest_digest=m.manifest_digest
+    )
+    assert res.outcome == MappingOutcome.INVALID_OR_INCOMPATIBLE
+
+
+def test_ambiguous_mapping_order_is_deterministic() -> None:
+    u1 = _make_unit(start_pts=100, end_pts_exclusive=200)
+    u2 = _make_unit(start_pts=120, end_pts_exclusive=220)
+    m_a = _make_manifest((u1, u2))
+    m_b = _make_manifest((u2, u1))
+    res_a = map_candidate_to_movement_instances(
+        _make_point(source_sample_pts=150), m_a, expected_manifest_digest=m_a.manifest_digest
+    )
+    res_b = map_candidate_to_movement_instances(
+        _make_point(source_sample_pts=150), m_b, expected_manifest_digest=m_b.manifest_digest
+    )
+    assert res_a.outcome == MappingOutcome.AMBIGUOUS
+    assert res_a.matched_instance_ids == res_b.matched_instance_ids
+    assert res_a.matched_instance_ids == tuple(sorted(res_a.matched_instance_ids))
+
+
+def test_verified_point_and_video_map_to_same_movement_instance() -> None:
+    unit = _make_unit(start_pts=90, end_pts_exclusive=180, timebase=RationalTimebase(1, 30))
+    m = _make_manifest((unit,), iou=Fraction(1, 2))
+    pt = _make_point(source_sample_pts=120, timebase=RationalTimebase(1, 30))
+    vid = _make_video(start_pts=180, end_pts_exclusive=360, timebase=RationalTimebase(1, 60))
+    res_pt = map_candidate_to_movement_instances(pt, m, expected_manifest_digest=m.manifest_digest)
+    res_vid = map_candidate_to_movement_instances(vid, m, expected_manifest_digest=m.manifest_digest)
+    assert res_pt.outcome == MappingOutcome.UNIQUE_MAPPED
+    assert res_vid.outcome == MappingOutcome.UNIQUE_MAPPED
+    assert res_pt.matched_instance_ids == res_vid.matched_instance_ids == (unit.movement_instance_id,)
+
+
+@pytest.mark.parametrize("bad_id", ["", "   ", None, 123])
+def test_eval_asset_rejects_invalid_required_identity(bad_id: object) -> None:
+    with pytest.raises((TypeError, ValueError)):
+        EvalAssetRecord(
+            asset_id=bad_id,  # type: ignore[arg-type]
+            source_id="src-1",
+            source_revision_id="rev-1",
+            occurrence_id=None,
+            event_id=None,
+            session_id=None,
+            performer_group_id=None,
+            group_id=None,
+            derived_from_asset_id=None,
+            dup_cluster_id=None,
+            exact_dup_sha256=_SHA_A,
+        )
+
+
+def test_eval_asset_rejects_invalid_digest() -> None:
+    with pytest.raises(ValueError):
+        EvalAssetRecord(
+            asset_id="asset-1",
+            source_id="src-1",
+            source_revision_id="rev-1",
+            occurrence_id=None,
+            event_id=None,
+            session_id=None,
+            performer_group_id=None,
+            group_id=None,
+            derived_from_asset_id=None,
+            dup_cluster_id=None,
+            exact_dup_sha256="not-a-sha256",
+        )
+
+
+def test_eval_asset_rejects_mutable_or_invalid_lineage_fields() -> None:
+    with pytest.raises((TypeError, ValueError)):
+        EvalAssetRecord(
+            asset_id="asset-1",
+            source_id="src-1",
+            source_revision_id="rev-1",
+            occurrence_id=None,
+            event_id=None,
+            session_id=["bad-list"],  # type: ignore[arg-type]
+            performer_group_id=None,
+            group_id=None,
+            derived_from_asset_id=None,
+            dup_cluster_id=None,
+            exact_dup_sha256=_SHA_A,
+        )
+
+
+def test_eval_asset_preserves_explicit_unknown_lineage() -> None:
+    asset = EvalAssetRecord(
+        asset_id="asset-1",
+        source_id="src-1",
+        source_revision_id="rev-1",
+        occurrence_id=None,
+        event_id=None,
+        session_id=None,
+        performer_group_id=None,
+        group_id=None,
+        derived_from_asset_id=None,
+        dup_cluster_id=None,
+        exact_dup_sha256=_SHA_A,
+    )
+    assert asset.occurrence_id is None
+    assert asset.event_id is None
+    assert asset.session_id is None
+    assert asset.group_id is None
+
+
+def test_eval_judgment_rejects_invalid_fields() -> None:
+    with pytest.raises(ValueError):
+        EvalJudgmentRecord(
+            query_id="",
+            movement_instance_id="mov_1234",
+            track=JudgmentTrack.TRACK_E_EXPLORATORY,
+            relevance=RelevanceLabel.STRICT,
+            annotation_version="ann.v1",
+            provenance_ref="panel",
+            manifest_id="manifest-1",
+            evaluation_domain=EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
+        )
+
+
+def test_judgment_identity_changes_with_bound_fields() -> None:
+    base = EvalJudgmentRecord(
+        query_id="q-1",
+        movement_instance_id="mov_1234",
+        track=JudgmentTrack.TRACK_E_EXPLORATORY,
+        relevance=RelevanceLabel.STRICT,
+        annotation_version="ann.v1",
+        provenance_ref="panel",
+        manifest_id="manifest-1",
+        evaluation_domain=EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
+    )
+    diff_q = EvalJudgmentRecord(
+        query_id="q-2",
+        movement_instance_id="mov_1234",
+        track=JudgmentTrack.TRACK_E_EXPLORATORY,
+        relevance=RelevanceLabel.STRICT,
+        annotation_version="ann.v1",
+        provenance_ref="panel",
+        manifest_id="manifest-1",
+        evaluation_domain=EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
+    )
+    diff_rel = EvalJudgmentRecord(
+        query_id="q-1",
+        movement_instance_id="mov_1234",
+        track=JudgmentTrack.TRACK_E_EXPLORATORY,
+        relevance=RelevanceLabel.BROAD_ONLY,
+        annotation_version="ann.v1",
+        provenance_ref="panel",
+        manifest_id="manifest-1",
+        evaluation_domain=EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
+    )
+    assert base.judgment_digest != diff_q.judgment_digest
+    assert base.judgment_digest != diff_rel.judgment_digest
+
+
+def test_metric_not_observed_rejects_numeric_value() -> None:
+    with pytest.raises(ValueError):
+        MetricValue(status=ObservationStatus.NOT_OBSERVED, value=0.95)
+
+
+def test_metric_observed_requires_finite_numeric_value() -> None:
+    with pytest.raises((TypeError, ValueError)):
+        MetricValue(status=ObservationStatus.OBSERVED, value=None)
+    with pytest.raises((TypeError, ValueError)):
+        MetricValue(status=ObservationStatus.OBSERVED, value=True)  # type: ignore[arg-type]
+    with pytest.raises((TypeError, ValueError)):
+        MetricValue(status=ObservationStatus.OBSERVED, value=float("nan"))
+    with pytest.raises((TypeError, ValueError)):
+        MetricValue(status=ObservationStatus.OBSERVED, value=float("inf"))
+
+
+def test_metric_value_supports_finite_signed_deltas() -> None:
+    neg = MetricValue(status=ObservationStatus.OBSERVED, value=-0.25)
+    pos = MetricValue(status=ObservationStatus.OBSERVED, value=0.5)
+    assert neg.value == -0.25
+    assert pos.value == 0.5
