@@ -1663,3 +1663,66 @@ def test_stage_c_image_processor_contract_singleton_054(tmp_path, monkeypatch):
         {"operation": "image", "unit_count": 1},
     ]
     assert Path(ev["point_index_root"]).is_dir()
+
+
+def test_stage_c_symlinked_parent_canonicalization_057(tmp_path, monkeypatch):
+    from vip_fvs.stage_c_harness import run_stage_c_campaign
+
+    model_root, receipt_path, receipt_sha = _make_receipt_and_model(tmp_path, monkeypatch)
+    text_log = tmp_path / "ops_057.log"
+    runner = _write_test_double_runner(tmp_path, text_log)
+
+    real_parent = tmp_path / "real_parent"
+    real_parent.mkdir()
+    alias_parent = tmp_path / "alias_parent"
+    alias_parent.symlink_to(real_parent)
+
+    # R57-01 / R57-04: Full 5-stage campaign through a symlinked parent directory
+    aliased_work_root = alias_parent / "campaign_run"
+    receipt = run_stage_c_campaign(
+        model_root=model_root,
+        receipt_path=receipt_path,
+        expected_receipt_sha256=receipt_sha,
+        work_root=aliased_work_root,
+        _subprocess_runner_script=runner,
+    )
+    assert receipt["disposition"] == "STAGE_C_TEST_DOUBLE_VERIFIED"
+    assert receipt["is_qualified_stage_c"] is False
+    assert receipt["model_loads"] == 5
+    assert receipt["encoded_image_inputs"] == 2
+    assert receipt["encoded_video_inputs"] == 2
+    assert receipt["parity"]["hybrid_parity"] is True
+    assert receipt["parity"]["video_parity"] is True
+    assert (real_parent / "campaign_run" / "derived" / "sidecar.sqlite3").is_file()
+
+    # R57-05: Existing directory and leaf symlink are both refused
+    with pytest.raises(ValueError, match="STAGE_C_WORK_ROOT_ALREADY_EXISTS"):
+        run_stage_c_campaign(
+            model_root=model_root,
+            receipt_path=receipt_path,
+            expected_receipt_sha256=receipt_sha,
+            work_root=aliased_work_root,
+            _subprocess_runner_script=runner,
+        )
+
+    leaf_symlink = tmp_path / "leaf_symlink"
+    leaf_symlink.symlink_to(real_parent / "campaign_run")
+    with pytest.raises(ValueError, match="STAGE_C_WORK_ROOT_ALREADY_EXISTS"):
+        run_stage_c_campaign(
+            model_root=model_root,
+            receipt_path=receipt_path,
+            expected_receipt_sha256=receipt_sha,
+            work_root=leaf_symlink,
+            _subprocess_runner_script=runner,
+        )
+
+    dangling_leaf_symlink = tmp_path / "dangling_leaf_symlink"
+    dangling_leaf_symlink.symlink_to(tmp_path / "nonexistent_target")
+    with pytest.raises(ValueError, match="STAGE_C_WORK_ROOT_ALREADY_EXISTS"):
+        run_stage_c_campaign(
+            model_root=model_root,
+            receipt_path=receipt_path,
+            expected_receipt_sha256=receipt_sha,
+            work_root=dangling_leaf_symlink,
+            _subprocess_runner_script=runner,
+        )

@@ -469,8 +469,14 @@ def _run_fixture_prep_child(
         save_multi_source_manifest,
     )
 
-    work_root = Path(work_root)
-    work_root.mkdir(parents=True, exist_ok=True)
+    raw_root = Path(work_root)
+    if raw_root.is_symlink():
+        raise ValueError(f"STAGE_C_WORK_ROOT_SYMLINK_REFUSED:{raw_root}")
+    raw_root.parent.mkdir(parents=True, exist_ok=True)
+    work_root = raw_root.parent.resolve(strict=True) / raw_root.name
+    if work_root.is_symlink():
+        raise ValueError(f"STAGE_C_WORK_ROOT_SYMLINK_REFUSED:{work_root}")
+    work_root.mkdir(parents=False, exist_ok=True)
     bundle = load_real_eg2_session_bundle(
         model_root=model_root,
         receipt_path=receipt_path,
@@ -883,10 +889,14 @@ def run_stage_c_campaign(
     from mcp.client.stdio import StdioServerParameters, stdio_client
     from .eg2_qualification import run_with_process_watchdog
 
-    work_root = Path(work_root)
-    if work_root.exists():
+    raw_root = Path(work_root)
+    if raw_root.is_symlink() or raw_root.exists():
+        raise ValueError(f"STAGE_C_WORK_ROOT_ALREADY_EXISTS:{raw_root}")
+    canonical_parent = raw_root.parent.resolve(strict=True)
+    work_root = canonical_parent / raw_root.name
+    if work_root.is_symlink() or work_root.exists():
         raise ValueError(f"STAGE_C_WORK_ROOT_ALREADY_EXISTS:{work_root}")
-    work_root.mkdir(parents=True, exist_ok=False)
+    work_root.mkdir(parents=False, exist_ok=False)
 
     ledger = StageCLedger(budget=budget or StageCCampaignBudget())
     repo_root = Path(__file__).resolve().parents[2]

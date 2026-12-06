@@ -1,0 +1,146 @@
+{
+  "actual_operations": {
+    "image_inputs": 2,
+    "model_loads": 1,
+    "text_inputs": 0,
+    "video_inputs": 2
+  },
+  "completed_stages": [],
+  "failed_child_telemetry": {
+    "image_inputs": 2,
+    "is_test_double": false,
+    "model_loads": 1,
+    "operations": [
+      {
+        "operation": "pre_load",
+        "unit_count": 1
+      },
+      {
+        "operation": "post_load",
+        "unit_count": 0
+      },
+      {
+        "operation": "pre_image",
+        "unit_count": 1
+      },
+      {
+        "operation": "image",
+        "unit_count": 1
+      },
+      {
+        "operation": "pre_image",
+        "unit_count": 1
+      },
+      {
+        "operation": "image",
+        "unit_count": 1
+      },
+      {
+        "operation": "pre_video",
+        "unit_count": 1
+      },
+      {
+        "operation": "video",
+        "unit_count": 1
+      },
+      {
+        "operation": "pre_video",
+        "unit_count": 1
+      },
+      {
+        "operation": "video",
+        "unit_count": 1
+      }
+    ],
+    "peak_mps_driver_bytes": 2685681664,
+    "peak_rss_bytes": 1356103680,
+    "resource_snapshots": [
+      {
+        "elapsed_seconds": 0.009355040965601802,
+        "mps_allocated_bytes": 0,
+        "mps_driver_bytes": 458752,
+        "peak_rss_bytes": 227246080,
+        "temp_bytes": 0
+      },
+      {
+        "elapsed_seconds": 2.665716707939282,
+        "mps_allocated_bytes": 1494520320,
+        "mps_driver_bytes": 1543979008,
+        "peak_rss_bytes": 1356103680,
+        "temp_bytes": 436
+      },
+      {
+        "elapsed_seconds": 2.672742582974024,
+        "mps_allocated_bytes": 1494520320,
+        "mps_driver_bytes": 1543979008,
+        "peak_rss_bytes": 1356103680,
+        "temp_bytes": 1996
+      },
+      {
+        "elapsed_seconds": 3.2068553749704733,
+        "mps_allocated_bytes": 1494520320,
+        "mps_driver_bytes": 2665267200,
+        "peak_rss_bytes": 1356103680,
+        "temp_bytes": 2198
+      },
+      {
+        "elapsed_seconds": 3.2071096659637988,
+        "mps_allocated_bytes": 1494520320,
+        "mps_driver_bytes": 2665267200,
+        "peak_rss_bytes": 1356103680,
+        "temp_bytes": 2397
+      },
+      {
+        "elapsed_seconds": 3.356796665932052,
+        "mps_allocated_bytes": 1494520320,
+        "mps_driver_bytes": 2665250816,
+        "peak_rss_bytes": 1356103680,
+        "temp_bytes": 2600
+      },
+      {
+        "elapsed_seconds": 3.358423540950753,
+        "mps_allocated_bytes": 1494520320,
+        "mps_driver_bytes": 2665250816,
+        "peak_rss_bytes": 1356103680,
+        "temp_bytes": 3617
+      },
+      {
+        "elapsed_seconds": 3.6340689579956234,
+        "mps_allocated_bytes": 1494520320,
+        "mps_driver_bytes": 2685681664,
+        "peak_rss_bytes": 1356103680,
+        "temp_bytes": 3819
+      },
+      {
+        "elapsed_seconds": 3.6344155829865485,
+        "mps_allocated_bytes": 1494520320,
+        "mps_driver_bytes": 2685681664,
+        "peak_rss_bytes": 1356103680,
+        "temp_bytes": 4018
+      },
+      {
+        "elapsed_seconds": 3.898066124995239,
+        "mps_allocated_bytes": 1494520320,
+        "mps_driver_bytes": 2685681664,
+        "peak_rss_bytes": 1356103680,
+        "temp_bytes": 4221
+      }
+    ],
+    "stop_reason": null,
+    "terminal_stopped": false,
+    "text_inputs": 0,
+    "video_inputs": 2
+  },
+  "failed_stage": "fixture_prep",
+  "reserved_operations": {
+    "image_inputs": 2,
+    "model_loads": 1,
+    "step_ledger": [],
+    "text_inputs": 0,
+    "video_inputs": 2
+  },
+  "resource_snapshots": [],
+  "schema_id": "vip07.stage-c-failure-receipt.v1",
+  "stop_reason": "STAGE_C_FIXTURE_PREP_FAILED:1:W1206 22:41:25.067000 98157 torch/distributed/elastic/multiprocessing/redirects.py:35] NOTE: Redirects are currently not supported in MacOs.\n\nLoading weights:   0%|          | 0/1376 [00:00<?, ?it/s]\nLoading weights: 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 1376/1376 [00:00<00:00, 25141.08it/s]\nTraceback (most recent call last):\n  File \"/Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206/src/vip_fvs/lexical_sidecar.py\", line 232, in __init__\n    unresolved_parts = unresolved.relative_to(self.storage_root).parts\n                       ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^\n  File \"/opt/homebrew/Cellar/python@3.14/3.14.9/Frameworks/Python.framework/Versions/3.14/lib/python3.14/pathlib/__init__.py\", line 490, in relative_to\n    raise ValueError(f\"{str(self)!r} is not in the subpath of {str(other)!r}\")\nValueError: '/tmp/vip07_stage_c_qual_run_02/derived/sidecar.sqlite3' is not in the subpath of '/private/tmp/vip07_stage_c_qual_run_02/derived'\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"/Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206/src/vip_fvs/stage_c_harness.py\", line 1453, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"/Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206/src/vip_fvs/stage_c_harness.py\", line 1431, in main\n    ev = _run_fixture_prep_child(\n        model_root=Path(args.model_root),\n    ...<2 lines>...\n        work_root=Path(args.work_root),\n    )\n  File \"/Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206/src/vip_fvs/stage_c_harness.py\", line 677, in _run_fixture_prep_child\n    materialize_point_lexical_sidecar(\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        sidecar_ctx,\n        ^^^^^^^^^^^^\n    ...<3 lines>...\n        storage_root=derived_root,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206/src/vip_fvs/point_metadata_snapshot.py\", line 470, in materialize_point_lexical_sidecar\n    sidecar = LexicalSidecar(\n        sidecar_path,\n    ...<2 lines>...\n        storage_root=storage_root,\n    )\n  File \"/Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206/src/vip_fvs/lexical_sidecar.py\", line 234, in __init__\n    raise ValueError(\"LEXICAL_PATH_OUTSIDE_STORAGE_ROOT\") from exc\nValueError: LEXICAL_PATH_OUTSIDE_STORAGE_ROOT\n",
+  "terminal_stopped": true
+}
