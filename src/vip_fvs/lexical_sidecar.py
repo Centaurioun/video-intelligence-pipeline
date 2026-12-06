@@ -413,7 +413,8 @@ class LexicalSidecar:
     def search(self, query: str, *, limit: int,
                exact_terms: Sequence[str] = (),
                exact_term_provenance: str | None = None,
-               expected_metadata_snapshot_id: str | None = None) -> LexicalSearchResult:
+               expected_metadata_snapshot_id: str | None = None,
+               expected_records: Iterable[LexicalSourceRecord] | None = None) -> LexicalSearchResult:
         snapshot = expected_metadata_snapshot_id or self.metadata_snapshot_id
         if type(limit) is not int or not 1 <= limit <= 1000:
             raise ValueError("INVALID_LEXICAL_LIMIT")
@@ -426,6 +427,11 @@ class LexicalSidecar:
         if not _valid_digest(snapshot):
             return LexicalSearchResult(SidecarState.UNAVAILABLE, self.scope, str(snapshot),
                                        query, (), "INVALID_METADATA_SNAPSHOT_ID")
+        expected_tuple = (
+            tuple(sorted(expected_records, key=lambda item: item.point_key))
+            if expected_records is not None
+            else None
+        )
         if not self.path.exists():
             return LexicalSearchResult(SidecarState.ABSENT, self.scope, snapshot, query, ())
         try:
@@ -441,6 +447,10 @@ class LexicalSidecar:
                 records = self._rows_to_records(rows)
                 if metadata.payload_digest != self._payload_digest(self.scope, snapshot, records):
                     raise SidecarUnavailable("LEXICAL_PAYLOAD_DIGEST_MISMATCH")
+                if expected_tuple is not None:
+                    actual_tuple = tuple(sorted(records, key=lambda item: item.point_key))
+                    if actual_tuple != expected_tuple:
+                        raise SidecarUnavailable("LEXICAL_PAYLOAD_EQUIVALENCE_MISMATCH")
                 found = db.execute(
                     "SELECT point_key,source_revision_id,occurrence_id,sample_pts,timebase_num,"
                     "timebase_den,selected_stream_index,occurrence_identity_state,"

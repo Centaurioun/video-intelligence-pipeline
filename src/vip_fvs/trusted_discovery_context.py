@@ -89,6 +89,7 @@ def build_trusted_discovery_context(
             expected_attestation_sha256=snap_data.get("expected_attestation_sha256"),
             records=records,
             snapshot_digest=snap_data["snapshot_digest"],
+            synthetic_qualification=snap_data.get("synthetic_qualification", "SYNTHETIC_QUALIFIED_V1"),
         )
         expected_point_snapshot_sha256 = raw_cfg["expected_snapshot_sha256"]
         derived_storage_root = raw_cfg.get("derived_storage_root")
@@ -111,3 +112,42 @@ def build_trusted_discovery_context(
         derived_storage_root=Path(derived_storage_root) if derived_storage_root is not None else None,
         point_sidecar_path=Path(point_sidecar_path) if point_sidecar_path is not None else None,
     )
+
+
+def load_trusted_video_config(path: str | Path) -> dict[str, object]:
+    """Load startup-bound synthetic video serving config using no-follow checks."""
+    import json
+    import stat
+    from types import SimpleNamespace
+    from .cli import _product_runtime
+
+    cfg_file = Path(path)
+    info = cfg_file.lstat()
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("VIDEO_CONFIG_LINK_OR_TYPE_REFUSED")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(cfg_file, flags)
+    with os.fdopen(fd, "r", encoding="utf-8") as handle:
+        raw = json.load(handle)
+    runtime, _ = _product_runtime(
+        SimpleNamespace(
+            command="query-video",
+            runtime_profile=str(raw["profile_id"]),
+            fake_embedder=False,
+            model_profile_json=None,
+            model_root=None,
+            model_identity=None,
+            model_revision=None,
+            weights_sha256=None,
+            pilot_authorization=None,
+            output_root=None,
+        ),
+        index_operation=False,
+    )
+    return {
+        "index_root": Path(raw["index_root"]),
+        "generation_id": str(raw["generation_id"]),
+        "revision_id": str(raw["revision_id"]),
+        "admission_receipt_sha256": str(raw["admission_receipt_sha256"]),
+        "runtime": runtime,
+    }

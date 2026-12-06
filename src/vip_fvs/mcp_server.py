@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -56,7 +57,7 @@ _TOOLS = (
 def _valid_arguments(name: str, args: object) -> bool:
     if type(args) is not dict:
         return False
-    schemas = {tool.name: tool.input_schema for tool in _TOOLS}
+    schemas = {tool.name: tool.inputSchema for tool in _TOOLS}
     schema = schemas.get(name)
     if schema is None or set(args) - set(schema["properties"]):
         return False
@@ -83,61 +84,82 @@ def _valid_arguments(name: str, args: object) -> bool:
     return True
 
 
-def _json_result(value: object, *, is_error: bool = False) -> types.CallToolResult:
-    return types.CallToolResult(
-        content=[types.TextContent(text=json.dumps(value, ensure_ascii=False, separators=(",", ":")))],
-        isError=is_error,
-    )
+def _json_result(value: object, *, is_error: bool = False) -> list[types.TextContent]:
+    return [types.TextContent(type="text", text=json.dumps(value, ensure_ascii=False, separators=(",", ":")))]
 
 
-def _invoke_handler(handler: Any, arguments: dict[str, Any]) -> types.CallToolResult:
+def _invoke_handler(handler: Any, arguments: dict[str, Any]) -> tuple[list[types.TextContent], bool]:
     try:
-        return _json_result(handler(**arguments))
+        payload = handler(**arguments)
+        is_err = isinstance(payload, dict) and payload.get("status") == "ERROR"
+        return _json_result(payload), is_err
     except Exception:
         return _json_result(
             {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "candidates": []},
-            is_error=True,
-        )
+        ), True
 
 
 def _build_server(args: argparse.Namespace) -> Server:
     from .cli import _product_runtime, _validate_cli_dir_nofollow, _validate_cli_input_file_nofollow
     from .semantic_index import PersistentLocalSemanticIndexEngine
     from .source_adapter import load_multi_source_manifest
+    from .trusted_discovery_context import load_trusted_video_config
 
     manifest_path = Path(args.manifest)
     index_root = Path(args.index_root)
     profile_path = Path(args.model_profile_json) if args.model_profile_json else None
+    source_manifests = tuple(Path(p) for p in (getattr(args, "source_manifest_json", ()) or ()))
     _validate_cli_input_file_nofollow(manifest_path, "MANIFEST")
     _validate_cli_dir_nofollow(index_root, "INDEX_ROOT")
     if profile_path is not None:
         _validate_cli_input_file_nofollow(profile_path, "MODEL_PROFILE")
+    for sm_path in source_manifests:
+        _validate_cli_input_file_nofollow(sm_path, "SOURCE_MANIFEST")
+
+    video_cfg_path = getattr(args, "video_config_json", None) or os.environ.get("VIP_FVS_VIDEO_CONFIG")
+    video_config = load_trusted_video_config(video_cfg_path) if video_cfg_path else None
+
     runtime, _ = _product_runtime(argparse.Namespace(
         fake_embedder=True, model_profile_json=profile_path, model_root=None,
         model_identity=None, model_revision=None, weights_sha256=None,
         pilot_authorization=None, output_root=None,
     ), index_operation=False)
     handlers = build_product_handlers(
-        index_root=index_root, manifest=load_multi_source_manifest(manifest_path),
-        runtime=runtime, semantic_space=runtime.semantic_space,
+        video_config=video_config,
+        index_root=index_root,
+        manifest=load_multi_source_manifest(manifest_path),
+        runtime=runtime,
+        semantic_space=runtime.semantic_space,
         engine=PersistentLocalSemanticIndexEngine(),
+        expected_attestation_sha256=getattr(args, "expected_attestation_sha256", None),
+        allow_verified_multi_occurrence_attribution=bool(
+            getattr(args, "attribute_verified_occurrences", False)
+        ),
+        source_manifest_paths=source_manifests,
     )
+    enabled_tools = [tool for tool in _TOOLS if tool.name in handlers]
     discovery_lock = asyncio.Lock()
+    server = Server("vip-fvs", version="1")
 
-    async def list_tools(_context: Any, _params: Any) -> types.ListToolsResult:
-        return types.ListToolsResult(tools=list(_TOOLS))
+    @server.list_tools()
+    async def list_tools() -> list[types.Tool]:
+        return list(enabled_tools)
 
-    async def call_tool(_context: Any, params: types.CallToolRequestParams) -> types.CallToolResult:
-        name = params.name
-        arguments = params.arguments if params.arguments is not None else {}
+    @server.call_tool()
+    async def call_tool(name: str, arguments: dict[str, Any] | None) -> list[types.TextContent]:
+        args_dict = arguments if arguments is not None else {}
         if name not in handlers:
-            return _json_result({"error_code": "MCP_TOOL_UNKNOWN"}, is_error=True)
-        if not _valid_arguments(name, arguments):
-            return _json_result({"error_code": "MCP_ARGUMENTS_INVALID"}, is_error=True)
+            raise ValueError("MCP_TOOL_UNKNOWN")
+        if not _valid_arguments(name, args_dict):
+            raise ValueError("MCP_ARGUMENTS_INVALID")
         async with discovery_lock:
-            return _invoke_handler(handlers[name], arguments)
+            content, is_err = _invoke_handler(handlers[name], args_dict)
+            if is_err:
+                err_code = json.loads(content[0].text).get("error_code", "DISCOVERY_FAILED")
+                raise ValueError(err_code)
+            return content
 
-    return Server("vip-fvs", version="1", on_list_tools=list_tools, on_call_tool=call_tool)
+    return server
 
 
 async def _serve(server: Server) -> None:
@@ -153,6 +175,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="require deterministic synthetic runtime; models are never loaded")
     parser.add_argument("--model-profile-json",
                         help="trusted local synthetic profile used to bind the index")
+    parser.add_argument("--source-manifest-json", action="append", default=[])
+    parser.add_argument("--attribute-verified-occurrences", action="store_true", default=False)
+    parser.add_argument("--expected-attestation-sha256", default=None)
+    parser.add_argument("--video-config-json", default=None)
     args = parser.parse_args(argv)
     try:
         asyncio.run(_serve(_build_server(args)))

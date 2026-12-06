@@ -19,6 +19,7 @@ from .lexical_sidecar import (
 
 POINT_METADATA_SNAPSHOT_SCHEMA = "vip07.point-metadata-snapshot.v1"
 POINT_METADATA_SNAPSHOT_DIGEST_DOMAIN = b"VIP07:POINT-METADATA-SNAPSHOT:v1\x00"
+SYNTHETIC_QUALIFICATION_V1 = "SYNTHETIC_QUALIFIED_V1"
 _VALID_LIFECYCLES = frozenset({"ACTIVE", "INACTIVE", "DELETED", "STALE"})
 
 
@@ -169,6 +170,7 @@ def compute_point_metadata_snapshot_digest(
     *,
     manifest_digest: str,
     expected_attestation_sha256: str | None = None,
+    synthetic_qualification: str = SYNTHETIC_QUALIFICATION_V1,
     schema_id: str = POINT_METADATA_SNAPSHOT_SCHEMA,
 ) -> str:
     """Compute the deterministic content-bound snapshot digest."""
@@ -176,6 +178,8 @@ def compute_point_metadata_snapshot_digest(
         raise TypeError("LEXICAL_SCOPE_REQUIRED")
     if schema_id != POINT_METADATA_SNAPSHOT_SCHEMA:
         raise ValueError("POINT_METADATA_SNAPSHOT_SCHEMA_UNSUPPORTED")
+    if synthetic_qualification != SYNTHETIC_QUALIFICATION_V1:
+        raise ValueError("POINT_METADATA_SNAPSHOT_QUALIFICATION_UNSUPPORTED")
     if not _valid_sha256(manifest_digest):
         raise ValueError("INVALID_MANIFEST_DIGEST")
     if expected_attestation_sha256 is not None and not _valid_sha256(expected_attestation_sha256):
@@ -183,6 +187,7 @@ def compute_point_metadata_snapshot_digest(
     ordered = sorted(records, key=_record_sort_key)
     payload = {
         "schema_id": schema_id,
+        "synthetic_qualification": synthetic_qualification,
         "manifest_digest": manifest_digest,
         "expected_attestation_sha256": expected_attestation_sha256,
         "scope": {
@@ -210,10 +215,13 @@ class PointMetadataSnapshot:
     expected_attestation_sha256: str | None
     records: tuple[PointMetadataSnapshotRecord, ...]
     snapshot_digest: str
+    synthetic_qualification: str = SYNTHETIC_QUALIFICATION_V1
 
     def __post_init__(self) -> None:
         if self.schema_id != POINT_METADATA_SNAPSHOT_SCHEMA:
             raise ValueError("POINT_METADATA_SNAPSHOT_SCHEMA_UNSUPPORTED")
+        if self.synthetic_qualification != SYNTHETIC_QUALIFICATION_V1:
+            raise ValueError("POINT_METADATA_SNAPSHOT_QUALIFICATION_UNSUPPORTED")
         if not isinstance(self.scope, LexicalScope):
             raise TypeError("LEXICAL_SCOPE_REQUIRED")
         if not _valid_sha256(self.manifest_digest):
@@ -232,6 +240,7 @@ class PointMetadataSnapshot:
             self.records,
             manifest_digest=self.manifest_digest,
             expected_attestation_sha256=self.expected_attestation_sha256,
+            synthetic_qualification=self.synthetic_qualification,
             schema_id=self.schema_id,
         )
         if self.snapshot_digest != expected:
@@ -244,6 +253,7 @@ def build_point_metadata_snapshot(
     *,
     manifest_digest: str,
     expected_attestation_sha256: str | None = None,
+    synthetic_qualification: str = SYNTHETIC_QUALIFICATION_V1,
 ) -> PointMetadataSnapshot:
     """Build a canonical, content-bound point metadata snapshot."""
     if not isinstance(scope, LexicalScope):
@@ -258,6 +268,7 @@ def build_point_metadata_snapshot(
         items,
         manifest_digest=manifest_digest,
         expected_attestation_sha256=expected_attestation_sha256,
+        synthetic_qualification=synthetic_qualification,
     )
     return PointMetadataSnapshot(
         schema_id=POINT_METADATA_SNAPSHOT_SCHEMA,
@@ -266,6 +277,7 @@ def build_point_metadata_snapshot(
         expected_attestation_sha256=expected_attestation_sha256,
         records=items,
         snapshot_digest=digest,
+        synthetic_qualification=synthetic_qualification,
     )
 
 
@@ -276,6 +288,7 @@ def verify_point_metadata_snapshot(
     expected_scope: LexicalScope,
     expected_manifest_digest: str,
     expected_attestation_sha256: str | None = None,
+    expected_synthetic_qualification: str = SYNTHETIC_QUALIFICATION_V1,
 ) -> PointMetadataSnapshot:
     """Fail closed unless snapshot schema, scope, manifest, attestation, and digest match."""
     if not isinstance(snapshot, PointMetadataSnapshot):
@@ -288,6 +301,8 @@ def verify_point_metadata_snapshot(
         raise ValueError("INVALID_MANIFEST_DIGEST")
     if snapshot.schema_id != POINT_METADATA_SNAPSHOT_SCHEMA:
         raise ValueError("POINT_METADATA_SNAPSHOT_SCHEMA_UNSUPPORTED")
+    if snapshot.synthetic_qualification != expected_synthetic_qualification:
+        raise ValueError("POINT_METADATA_SNAPSHOT_QUALIFICATION_UNSUPPORTED")
     if snapshot.scope != expected_scope:
         raise ValueError("POINT_METADATA_SNAPSHOT_SCOPE_MISMATCH")
     if snapshot.manifest_digest != expected_manifest_digest:
@@ -299,6 +314,7 @@ def verify_point_metadata_snapshot(
         snapshot.records,
         manifest_digest=snapshot.manifest_digest,
         expected_attestation_sha256=snapshot.expected_attestation_sha256,
+        synthetic_qualification=snapshot.synthetic_qualification,
         schema_id=snapshot.schema_id,
     )
     if computed != snapshot.snapshot_digest or computed != expected_snapshot_sha256:

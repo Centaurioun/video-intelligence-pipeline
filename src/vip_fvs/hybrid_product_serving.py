@@ -21,10 +21,11 @@ from .lexical_sidecar import (
     LexicalSidecar,
     PointIdentity,
     SidecarState,
-    SidecarUnavailable,
 )
+from .local_semantic import CheckedLocalSemanticRuntime, CheckedSyntheticEG2Runtime
 from .multi_query import discover_with_terminology
 from .point_metadata_snapshot import (
+    SYNTHETIC_QUALIFICATION_V1,
     PointMetadataSnapshot,
     _runtime_identity,
     validate_derived_storage_separation,
@@ -34,6 +35,13 @@ from .point_metadata_snapshot import (
 from .video_serving import _validate_index_root
 
 _SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
+_SAFE_PUBLIC_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
+
+
+def _validate_public_token(value: str) -> str:
+    if type(value) is not str or _SAFE_PUBLIC_TOKEN.fullmatch(value) is None:
+        raise ValueError("HYBRID_PUBLIC_RESPONSE_UNSAFE_IDENTIFIER")
+    return value
 
 
 def search_admitted_points_hybrid(
@@ -59,6 +67,12 @@ def search_admitted_points_hybrid(
         raise TypeError("DISCOVERY_CONTEXT_REQUIRED")
     if metadata_filter is not None:
         raise ValueError("HYBRID_METADATA_FILTER_UNSUPPORTED")
+    if context.activation_catalog is not None or context.activation_slot_id is not None:
+        raise HybridUnavailable("HYBRID_DYNAMIC_ACTIVATION_CATALOG_UNSUPPORTED")
+    if not isinstance(context.runtime, (CheckedLocalSemanticRuntime, CheckedSyntheticEG2Runtime)):
+        raise ValueError("HYBRID_CHECKED_RUNTIME_REQUIRED")
+    if getattr(context.runtime, "semantic_space", None) != context.semantic_space:
+        raise ValueError("HYBRID_RUNTIME_SEMANTIC_SPACE_MISMATCH")
     _validate_index_root(Path(context.index_root))
 
     trusted_snapshot = snapshot if snapshot is not None else getattr(context, "point_metadata_snapshot", None)
@@ -103,7 +117,11 @@ def search_admitted_points_hybrid(
         expected_scope=expected_scope,
         expected_manifest_digest=context.manifest.manifest_digest,
         expected_attestation_sha256=getattr(context, "expected_attestation_sha256", None),
+        expected_synthetic_qualification=SYNTHETIC_QUALIFICATION_V1,
     )
+    for rec in verified_snapshot.records:
+        _validate_public_token(rec.source_revision_id)
+        _validate_public_token(rec.occurrence_id)
 
     term_result = discover_with_terminology(
         query,
@@ -179,6 +197,13 @@ def search_admitted_points_hybrid(
         )
         dense_hits.append(hit)
 
+    exact_terms: tuple[str, ...] = ()
+    exact_term_provenance: str | None = None
+    term_status = term_result.terminology.status.value
+    if term_status in {"CANONICAL", "ALIAS"} and term_result.terminology.canonical_terms:
+        exact_terms = tuple(term_result.terminology.canonical_terms[:4])
+        exact_term_provenance = f"terminology:{term_status}:{term_result.terminology.lookup_key}"
+
     if effective_sidecar is None or not Path(effective_sidecar).exists():
         lexical_result = LexicalSearchResult(
             SidecarState.ABSENT,
@@ -198,17 +223,13 @@ def search_admitted_points_hybrid(
             record.to_lexical_source_record(expected_scope)
             for record in verified_snapshot.records
         ]
-        try:
-            sidecar.verify_matches_records(
-                trusted_lexical_records,
-                expected_metadata_snapshot_id=trusted_digest,
-            )
-        except SidecarUnavailable as exc:
-            raise HybridUnavailable(str(exc)) from exc
         lexical_result = sidecar.search(
             term_result.original_query,
             limit=per_query_top_k,
+            exact_terms=exact_terms,
+            exact_term_provenance=exact_term_provenance,
             expected_metadata_snapshot_id=trusted_digest,
+            expected_records=trusted_lexical_records,
         )
         if lexical_result.state is SidecarState.UNAVAILABLE:
             raise HybridUnavailable(lexical_result.error_code or "LEXICAL_SIDECAR_UNAVAILABLE")
@@ -277,8 +298,8 @@ def _serialize_candidate(cand: HybridCandidate) -> dict[str, Any]:
         "dense_score": dense_payload.get("dense_score") if dense_payload is not None else None,
         "exact_term_matches": list(cand.exact_term_matches),
         "exact_term_provenance": [[term, prov] for term, prov in cand.exact_term_provenance],
-        "source_revision_id": cand.identity.source_revision_id,
-        "occurrence_id": cand.identity.occurrence_id,
+        "source_revision_id": _validate_public_token(cand.identity.source_revision_id),
+        "occurrence_id": _validate_public_token(cand.identity.occurrence_id),
         "source_sample_pts": cand.identity.source_sample_pts,
         "source_timebase_num": cand.identity.source_timebase_num,
         "source_timebase_den": cand.identity.source_timebase_den,

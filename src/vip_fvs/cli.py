@@ -1739,12 +1739,13 @@ def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
                 return {"operation": "query-point-hybrid", "status": "ERROR",
                         "error_code": "TEXT_QUERY_REQUIRED", "candidates": []}
             from .hybrid_product_serving import search_admitted_points_hybrid
+            has_filter = any(value is not None for value in vars(active_filter).values())
             return search_admitted_points_hybrid(
                 query=envelope.text,
                 context=context,
                 top_k=args.top_k,
                 per_query_top_k=args.per_query_top_k,
-                metadata_filter=active_filter if any(vars(active_filter).values()) else None,
+                metadata_filter=active_filter if has_filter else None,
             )
         if getattr(args, "expand_terminology", False):
             if envelope.text is None:
