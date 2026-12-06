@@ -21,6 +21,7 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
+import threading
 import time
 from typing import Any, Mapping
 
@@ -1130,8 +1131,9 @@ def run_stage_c_campaign(
     t3 = time.monotonic()
     mcp_pid: int | None = None
     mcp_terminated: bool | None = None
+    mcp_deadline_killed = False
 
-    def _ensure_mcp_terminated() -> tuple[int | None, bool | None]:
+    def _ensure_mcp_terminated(*, immediate_kill: bool = False) -> tuple[int | None, bool | None]:
         nonlocal mcp_pid, mcp_terminated
         if not mcp_pid_path.is_file():
             return mcp_pid, mcp_terminated
@@ -1139,16 +1141,17 @@ def run_stage_c_campaign(
             mcp_pid = int(mcp_pid_path.read_text(encoding="utf-8").strip())
         except Exception:
             return mcp_pid, mcp_terminated
-        deadline = time.monotonic() + 0.5
-        while time.monotonic() < deadline:
-            try:
-                os.kill(mcp_pid, 0)
-            except ProcessLookupError:
-                mcp_terminated = True
-                return mcp_pid, mcp_terminated
-            except PermissionError:
-                break
-            time.sleep(0.02)
+        if not immediate_kill:
+            deadline = time.monotonic() + 0.5
+            while time.monotonic() < deadline:
+                try:
+                    os.kill(mcp_pid, 0)
+                except ProcessLookupError:
+                    mcp_terminated = True
+                    return mcp_pid, mcp_terminated
+                except PermissionError:
+                    break
+                time.sleep(0.02)
         try:
             os.kill(mcp_pid, signal.SIGKILL)
         except ProcessLookupError:
@@ -1165,6 +1168,11 @@ def run_stage_c_campaign(
             time.sleep(0.02)
         mcp_terminated = False
         return mcp_pid, mcp_terminated
+
+    def _watchdog_kill_mcp() -> None:
+        nonlocal mcp_deadline_killed
+        mcp_deadline_killed = True
+        _ensure_mcp_terminated(immediate_kill=True)
 
     try:
         def _extract_mcp_payload(res: Any, op_name: str) -> dict[str, object]:
@@ -1218,20 +1226,36 @@ def run_stage_c_campaign(
                     v_payload = _extract_mcp_payload(v_res, "video")
                     return h_payload, v_payload
 
+        mcp_timer = threading.Timer(float(mcp_timeout), _watchdog_kill_mcp)
+        mcp_timer.daemon = True
+        mcp_timer.start()
         try:
             mcp_hybrid, mcp_video = asyncio.run(asyncio.wait_for(_run_mcp(), timeout=mcp_timeout))
         except TimeoutError as exc:
-            _ensure_mcp_terminated()
+            _ensure_mcp_terminated(immediate_kill=True)
             raise TimeoutError("STAGE_C_MCP_WATCHDOG_TIMEOUT") from exc
         except BaseExceptionGroup as eg:
-            _ensure_mcp_terminated()
+            _ensure_mcp_terminated(immediate_kill=True)
+            if mcp_deadline_killed:
+                raise TimeoutError("STAGE_C_MCP_WATCHDOG_TIMEOUT") from eg
             cur: BaseException = eg
             while isinstance(cur, BaseExceptionGroup) and cur.exceptions:
                 cur = cur.exceptions[0]
             if isinstance(cur, TimeoutError):
                 raise TimeoutError("STAGE_C_MCP_WATCHDOG_TIMEOUT") from cur
             raise cur from eg
-        _ensure_mcp_terminated()
+        except Exception as exc:
+            if mcp_deadline_killed:
+                _ensure_mcp_terminated(immediate_kill=True)
+                raise TimeoutError("STAGE_C_MCP_WATCHDOG_TIMEOUT") from exc
+            raise
+        finally:
+            mcp_timer.cancel()
+        pid_val, term_val = _ensure_mcp_terminated()
+        if pid_val is None or term_val is not True:
+            raise RuntimeError(
+                f"STAGE_C_MCP_TERMINATION_UNCONFIRMED:pid={pid_val}:terminated={term_val}"
+            )
         elapsed_mcp = max(time.monotonic() - t3, 1e-6)
         tel_mcp, snap_mcp = _read_child_telemetry(t_mcp_tel, work_root)
         any_test_double = any_test_double or bool(tel_mcp.get("is_test_double"))
@@ -1262,13 +1286,7 @@ def run_stage_c_campaign(
     t4 = time.monotonic()
     try:
         collections_db = point_index_root / "collections.sqlite3"
-        bridge_req = "\n".join(
-            [
-                json.dumps({"protocol_version": 1, "request_id": "r1", "operation": "search_hybrid", "arguments": {"query": query, "top_k": 5}}),
-                json.dumps({"protocol_version": 1, "request_id": "r2", "operation": "search_video", "arguments": {"query": query, "top_k": 5}}),
-            ]
-        ) + "\n"
-        bridge_proc = subprocess.run(
+        bridge_proc = subprocess.Popen(
             _cmd(
                 "bridge",
                 [
@@ -1286,22 +1304,73 @@ def run_stage_c_campaign(
             ),
             cwd=repo_root,
             env=_base_env(t_bridge_tel, max_txt=rem_txt_5),
-            input=bridge_req,
-            capture_output=True,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
-            timeout=bridge_timeout,
-            check=False,
         )
-        if bridge_proc.returncode != 0:
-            raise RuntimeError(f"STAGE_C_BRIDGE_FAILED:{bridge_proc.returncode}:{bridge_proc.stderr}")
-        bridge_lines = [json.loads(line) for line in bridge_proc.stdout.strip().splitlines()]
-        if len(bridge_lines) < 2:
-            raise RuntimeError("STAGE_C_BRIDGE_INCOMPLETE_RESPONSE")
-        for line in bridge_lines:
-            if not line.get("ok", True) or "error" in line or "result" not in line:
-                raise RuntimeError(f"STAGE_C_BRIDGE_ERROR_RESPONSE:{line.get('error')}")
-        bridge_hybrid = bridge_lines[0]["result"]
-        bridge_video = bridge_lines[1]["result"]
+        bridge_timed_out = False
+
+        def _kill_bridge() -> None:
+            nonlocal bridge_timed_out
+            bridge_timed_out = True
+            try:
+                bridge_proc.kill()
+            except Exception:
+                pass
+
+        bridge_timer = threading.Timer(float(bridge_timeout), _kill_bridge)
+        bridge_timer.daemon = True
+        bridge_timer.start()
+        try:
+            assert bridge_proc.stdin is not None and bridge_proc.stdout is not None and bridge_proc.stderr is not None
+            r1 = json.dumps({"protocol_version": 1, "request_id": "r1", "operation": "search_hybrid", "arguments": {"query": query, "top_k": 5}})
+            bridge_proc.stdin.write(r1 + "\n")
+            bridge_proc.stdin.flush()
+            line1 = bridge_proc.stdout.readline()
+            if bridge_timed_out:
+                raise TimeoutError("STAGE_C_BRIDGE_WATCHDOG_TIMEOUT")
+            if not line1.strip():
+                bridge_proc.stdin.close()
+                rc = bridge_proc.wait()
+                err_txt = bridge_proc.stderr.read()
+                raise RuntimeError(f"STAGE_C_BRIDGE_FAILED:{rc}:{err_txt}")
+            h_doc = json.loads(line1)
+            if not h_doc.get("ok", True) or "error" in h_doc or "result" not in h_doc:
+                raise RuntimeError(f"STAGE_C_BRIDGE_HYBRID_ERROR:{h_doc.get('error')}")
+            bridge_hybrid = h_doc["result"]
+
+            r2 = json.dumps({"protocol_version": 1, "request_id": "r2", "operation": "search_video", "arguments": {"query": query, "top_k": 5}})
+            bridge_proc.stdin.write(r2 + "\n")
+            bridge_proc.stdin.flush()
+            bridge_proc.stdin.close()
+            line2 = bridge_proc.stdout.readline()
+            if bridge_timed_out:
+                raise TimeoutError("STAGE_C_BRIDGE_WATCHDOG_TIMEOUT")
+            if not line2.strip():
+                rc = bridge_proc.wait()
+                err_txt = bridge_proc.stderr.read()
+                raise RuntimeError(f"STAGE_C_BRIDGE_FAILED:{rc}:{err_txt}")
+            v_doc = json.loads(line2)
+            if not v_doc.get("ok", True) or "error" in v_doc or "result" not in v_doc:
+                raise RuntimeError(f"STAGE_C_BRIDGE_VIDEO_ERROR:{v_doc.get('error')}")
+            bridge_video = v_doc["result"]
+
+            rc = bridge_proc.wait()
+            err_txt = bridge_proc.stderr.read()
+            if bridge_timed_out:
+                raise TimeoutError("STAGE_C_BRIDGE_WATCHDOG_TIMEOUT")
+            if rc != 0:
+                raise RuntimeError(f"STAGE_C_BRIDGE_FAILED:{rc}:{err_txt}")
+        except Exception:
+            try:
+                bridge_proc.kill()
+                bridge_proc.wait()
+            except Exception:
+                pass
+            raise
+        finally:
+            bridge_timer.cancel()
         elapsed_bridge = max(time.monotonic() - t4, 1e-6)
         tel_bridge, snap_bridge = _read_child_telemetry(t_bridge_tel, work_root)
         any_test_double = any_test_double or bool(tel_bridge.get("is_test_double"))

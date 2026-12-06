@@ -1233,6 +1233,7 @@ def test_stage_c_parity_rrf_score_mismatch_and_lexical_only_dense_none():
 
 def test_stage_c_execution_boundaries_f09_to_f11_050(tmp_path, monkeypatch):
     import os
+    import time
     from vip_fvs.stage_c_harness import (
         StageCCampaignBudget,
         _read_child_telemetry,
@@ -1388,22 +1389,35 @@ if mode == "mcp":
         raise SystemExit(0)
 if behavior == "parity_mismatch" and mode == "bridge":
     import subprocess
-    res = subprocess.run(
+    proc = subprocess.Popen(
         [sys.executable, {str(base_runner)!r}, *sys.argv[1:]],
-        stdin=sys.stdin,
-        capture_output=True,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         text=True,
-        check=False,
     )
-    if res.returncode != 0:
-        sys.stderr.write(res.stderr)
-        raise SystemExit(res.returncode)
-    lines = [json.loads(l) for l in res.stdout.strip().splitlines()]
-    lines[0]["result"]["candidates"][0]["score"] = 0.999999
-    for l in lines:
-        sys.stdout.write(json.dumps(l) + "\\n")
-    sys.stdout.flush()
-    raise SystemExit(0)
+    assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
+    idx_line = 0
+    while True:
+        raw_req = sys.stdin.readline()
+        if not raw_req:
+            break
+        proc.stdin.write(raw_req)
+        proc.stdin.flush()
+        raw_resp = proc.stdout.readline()
+        if not raw_resp:
+            break
+        doc = json.loads(raw_resp)
+        if idx_line == 0:
+            doc["result"]["candidates"][0]["score"] = 0.999999
+        idx_line += 1
+        sys.stdout.write(json.dumps(doc) + "\\n")
+        sys.stdout.flush()
+    proc.stdin.close()
+    rc = proc.wait()
+    if rc != 0:
+        sys.stderr.write(proc.stderr.read())
+    raise SystemExit(rc)
 import runpy
 sys.argv = [{str(base_runner)!r}, *sys.argv[1:]]
 runpy.run_path({str(base_runner)!r}, run_name="__main__")
@@ -1428,8 +1442,9 @@ runpy.run_path({str(base_runner)!r}, run_name="__main__")
     assert hfail_rec["terminal_stopped"] is True
     assert hfail_rec["completed_stages"] == ["fixture_prep", "cli_point_hybrid", "cli_video"]
 
-    # F11a: Stalled MCP server is terminated within deadline
+    # F11a: Stalled MCP server is terminated within deadline (independently of async cleanup)
     work_stall = tmp_path / "work_mcp_stall"
+    t_stall_0 = time.monotonic()
     with pytest.raises(TimeoutError, match="STAGE_C_MCP_WATCHDOG_TIMEOUT"):
         run_stage_c_campaign(
             model_root=model_root,
@@ -1439,6 +1454,8 @@ runpy.run_path({str(base_runner)!r}, run_name="__main__")
             budget=StageCCampaignBudget(per_process_deadline_seconds=0.6),
             _subprocess_runner_script=_write_mode_runner("stall", "mcp_stall"),
         )
+    stall_elapsed = time.monotonic() - t_stall_0
+    assert stall_elapsed < 1.5
     stall_rec = json.loads((work_stall / "stage_c_failure_receipt.json").read_text(encoding="utf-8"))
     assert stall_rec["failed_stage"] == "mcp_both"
     assert stall_rec["terminal_stopped"] is True
@@ -1468,3 +1485,81 @@ runpy.run_path({str(base_runner)!r}, run_name="__main__")
         "bridge_both",
     ]
     assert "STAGE_C_HYBRID_RRF_SCORE_MISMATCH" in parity_rec["stop_reason"]
+
+
+def test_stage_c_final_supervision_guard_051(tmp_path, monkeypatch):
+    from vip_fvs.stage_c_harness import run_stage_c_campaign
+
+    model_root, receipt_path, receipt_sha = _make_receipt_and_model(tmp_path, monkeypatch)
+    text_log = tmp_path / "ops_051.log"
+    base_runner = _write_test_double_runner(tmp_path, text_log)
+
+    # 1. Refuse to launch bridge if MCP process termination is unconfirmed (e.g. pidfile removed)
+    unconfirmed_runner = tmp_path / "runner_unconfirmed_mcp.py"
+    unconfirmed_runner.write_text(
+        f"""import os, runpy, sys
+from pathlib import Path
+if sys.argv[1] == "mcp":
+    # Remove pidfile before exiting so supervisor cannot confirm MCP termination
+    for p in Path({str(tmp_path / "work_unconfirmed")!r}).glob("mcp_server.pid"):
+        p.unlink(missing_ok=True)
+sys.argv = [{str(base_runner)!r}, *sys.argv[1:]]
+runpy.run_path({str(base_runner)!r}, run_name="__main__")
+""",
+        encoding="utf-8",
+    )
+    work_unc = tmp_path / "work_unconfirmed"
+    with pytest.raises(RuntimeError, match="STAGE_C_MCP_TERMINATION_UNCONFIRMED"):
+        run_stage_c_campaign(
+            model_root=model_root,
+            receipt_path=receipt_path,
+            expected_receipt_sha256=receipt_sha,
+            work_root=work_unc,
+            _subprocess_runner_script=unconfirmed_runner,
+        )
+    assert not (work_unc / "telemetry_bridge.json").exists()
+    unc_rec = json.loads((work_unc / "stage_c_failure_receipt.json").read_text(encoding="utf-8"))
+    assert unc_rec["failed_stage"] == "mcp_both"
+    assert unc_rec["terminal_stopped"] is True
+
+    # 2. Validate bridge hybrid response before sending video request
+    bridge_calls_file = tmp_path / "bridge_calls.txt"
+    bridge_fail_runner = tmp_path / "runner_bridge_hfail.py"
+    bridge_fail_runner.write_text(
+        f"""import json, os, runpy, sys
+from pathlib import Path
+if sys.argv[1] == "bridge":
+    tel_path = Path(os.environ["VIP_FVS_STAGE_C_TELEMETRY_OUT"])
+    tel_path.write_text(json.dumps({{
+        "is_test_double": True, "model_loads": 1, "image_inputs": 0, "video_inputs": 0, "text_inputs": 0,
+        "peak_rss_bytes": 1024, "peak_mps_driver_bytes": 0,
+        "resource_snapshots": [{{"elapsed_seconds": 0.01, "peak_rss_bytes": 1024}}],
+        "operations": [{{"operation": "pre_load", "unit_count": 1}}],
+        "terminal_stopped": False, "stop_reason": None,
+    }}))
+    calls_path = Path({str(bridge_calls_file)!r})
+    for raw in sys.stdin:
+        req = json.loads(raw)
+        with calls_path.open("a", encoding="utf-8") as fh:
+            fh.write(str(req.get("operation")) + "\\n")
+        sys.stdout.write(json.dumps({{"protocol_version": 1, "request_id": req.get("request_id"), "ok": False, "error": "BRIDGE_HYBRID_BOOM"}}) + "\\n")
+        sys.stdout.flush()
+    raise SystemExit(0)
+sys.argv = [{str(base_runner)!r}, *sys.argv[1:]]
+runpy.run_path({str(base_runner)!r}, run_name="__main__")
+""",
+        encoding="utf-8",
+    )
+    work_bhfail = tmp_path / "work_bridge_hfail"
+    with pytest.raises(RuntimeError, match="STAGE_C_BRIDGE_HYBRID_ERROR:BRIDGE_HYBRID_BOOM"):
+        run_stage_c_campaign(
+            model_root=model_root,
+            receipt_path=receipt_path,
+            expected_receipt_sha256=receipt_sha,
+            work_root=work_bhfail,
+            _subprocess_runner_script=bridge_fail_runner,
+        )
+    assert bridge_calls_file.read_text(encoding="utf-8").strip().splitlines() == ["search_hybrid"]
+    bhfail_rec = json.loads((work_bhfail / "stage_c_failure_receipt.json").read_text(encoding="utf-8"))
+    assert bhfail_rec["failed_stage"] == "bridge_both"
+    assert bhfail_rec["terminal_stopped"] is True
