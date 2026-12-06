@@ -18,7 +18,6 @@ class QueryTerminologyTests(unittest.TestCase):
     def test_curated_turkish_and_unaccented_variants_resolve_without_rewriting_query(self):
         aliases = {
             "atitüd": "attitude",
-            "pile": "plié",
             "pliye": "plié",
             "plie": "plié",
             "tendo": "tendu",
@@ -34,10 +33,24 @@ class QueryTerminologyTests(unittest.TestCase):
                 self.assertEqual(result.original_query, query)
                 self.assertEqual(result.status, api.TerminologyStatus.ALIAS)
 
+    def test_pile_retains_ambiguous_plie_suggestion_without_expansion(self):
+        result = api.resolve_terminology("pile")
+        self.assertEqual(result.original_query, "pile")
+        self.assertEqual(result.status, api.TerminologyStatus.AMBIGUOUS)
+        self.assertEqual(result.canonical_terms, ("plié",))
+        self.assertTrue(result.matches[0].ambiguous)
+        self.assertEqual(result.query_variants, ("pile",))
+        self.assertEqual(result.variant_provenance, (("pile", "original"),))
+
     def test_ambiguous_arabesk_is_flagged_and_original_query_is_retained(self):
         result = api.resolve_terminology("  arabesk müzik  ")
         self.assertEqual(result.original_query, "  arabesk müzik  ")
-        self.assertEqual(result.status, api.TerminologyStatus.UNKNOWN)
+        self.assertEqual(result.status, api.TerminologyStatus.ALIAS)
+        self.assertEqual(result.canonical_terms, ("musique arabesk",))
+        self.assertEqual(tuple(match.concept_id for match in result.matches), ("arabesk_music",))
+        self.assertFalse(result.matches[0].ambiguous)
+        self.assertNotIn("arabesque", result.canonical_terms)
+        self.assertTrue(all("arabesque" not in variant for variant in result.query_variants))
         ambiguous = api.resolve_terminology("arabesk")
         self.assertEqual(ambiguous.status, api.TerminologyStatus.AMBIGUOUS)
         self.assertEqual(ambiguous.canonical_terms, ("arabesque",))
