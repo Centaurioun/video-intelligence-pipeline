@@ -177,11 +177,25 @@ def test_c61_t04_t06_t08_t09_manifest_disclosure_and_budgets(tmp_path):
             mpath, allowed_root=tmp_path, expected_manifest_sha256=expected_sha
         )
 
-    # C61-T06: Default-deny disclosure & caller cannot elevate
+    # C61-T06: Default-deny disclosure & caller cannot elevate; bound to trusted synthetic scope
     assert ServerDisclosureContext(DisclosureScope.METADATA_ONLY).allows_image_bytes is False
     assert ServerDisclosureContext(DisclosureScope.PROTECTED_ARCHIVE).allows_image_bytes is False
     assert ServerDisclosureContext(DisclosureScope.EXTERNAL_CLOUD_AI).allows_image_bytes is False
-    assert ServerDisclosureContext(DisclosureScope.SYNTHETIC_LOCAL_TEST_CLIENT, authorized_synthetic_only=True).allows_image_bytes is True
+    scoped_disc = ServerDisclosureContext(
+        DisclosureScope.SYNTHETIC_LOCAL_TEST_CLIENT,
+        authorized_synthetic_only=True,
+        authorized_generation_ids=frozenset({"a" * 64}),
+        authorized_artifact_root=tmp_path,
+    )
+    assert scoped_disc.allows_image_bytes is True
+
+    # F62-05: Hard budget ceilings cannot be configured upwards
+    with pytest.raises(ValueError, match="VISUAL_RAG_BUDGET_EXCEEDED"):
+        VisualRagBudget(max_candidates=100)
+    with pytest.raises(ValueError, match="VISUAL_RAG_BUDGET_EXCEEDED"):
+        VisualRagBudget(max_frames_per_candidate=100)
+    with pytest.raises(ValueError, match="VISUAL_RAG_BUDGET_EXCEEDED"):
+        VisualRagBudget(max_total_raw_bytes=100 * 1024 * 1024)
 
     # C61-T08 & C61-T09: 6-frame composite refused & base64/raw budgets deterministic
     budget = VisualRagBudget()
@@ -193,3 +207,13 @@ def test_c61_t04_t06_t08_t09_manifest_disclosure_and_budgets(tmp_path):
     acc2 = BudgetAccountant(VisualRagBudget(max_total_raw_bytes=100, max_total_base64_bytes=120))
     with pytest.raises(ValueError, match="VISUAL_RAG_BUDGET_EXCEEDED"):
         acc2.reserve_artifact_bytes(96)  # b64 = 128 > 120
+
+    # F62-04: Intermediate directory symlink inside allowed_root must be refused
+    from vip_fvs.visual_rag_contracts import read_regular_file_bounded_nofollow
+    real_sub = tmp_path / "real_sub"
+    real_sub.mkdir()
+    (real_sub / "img.png").write_bytes(b"png")
+    alias_sub = tmp_path / "alias_sub"
+    alias_sub.symlink_to(real_sub)
+    with pytest.raises(ValueError, match="VISUAL_EVIDENCE_SYMLINK_REFUSED"):
+        read_regular_file_bounded_nofollow(alias_sub / "img.png", allowed_root=tmp_path, max_bytes=1024)

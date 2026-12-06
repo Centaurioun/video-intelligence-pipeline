@@ -3,17 +3,24 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import hashlib
+import io
 import json
 from pathlib import Path
+import sqlite3
 from typing import Any
+
+from PIL import Image
 
 from .preview_catalog import preview_configuration
 from .visual_rag_contracts import (
     BudgetAccountant,
+    DisclosureScope,
     NativePtsFrameBinding,
     NativePtsFrameBindingManifest,
     PointCandidateIdentity,
+    ResolvedCandidate,
     ServerDisclosureContext,
+    TrustedIndexContext,
     VideoWindowCandidateIdentity,
     VisualEvidenceRequest,
     VisualRagBudget,
@@ -23,86 +30,260 @@ from .visual_rag_contracts import (
 )
 
 
+def _resolve_authoritative_point(
+    cand: PointCandidateIdentity,
+    index_context: TrustedIndexContext,
+) -> ResolvedCandidate:
+    if (
+        index_context.point_index_root is None
+        or index_context.point_generation_id != cand.generation_id
+        or index_context.point_semantic_space_id != cand.semantic_space_id
+        or index_context.point_metadata_records is None
+    ):
+        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+
+    rec = index_context.point_metadata_records.get(cand.point_key)
+    if rec is None:
+        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+    if (
+        rec.source_revision_id != cand.source_revision_id
+        or rec.occurrence_id != cand.occurrence_id
+        or rec.source_digest != cand.source_sha256
+        or rec.selected_stream_index != cand.selected_stream_index
+        or rec.source_sample_pts != cand.source_sample_pts
+        or rec.source_timebase_num != cand.timebase.num
+        or rec.source_timebase_den != cand.timebase.den
+    ):
+        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+
+    from persistent_local_index.storage import generation_paths
+
+    db_path = generation_paths(Path(index_context.point_index_root) / "generations" / cand.generation_id).database
+    if not db_path.is_file():
+        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        gen_row = conn.execute(
+            "SELECT generation_id, space_id FROM generation_state WHERE singleton = 1"
+        ).fetchone()
+        if gen_row is None or gen_row[0] != cand.generation_id or gen_row[1] != cand.semantic_space_id:
+            raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+        sample_row = conn.execute(
+            """
+            SELECT 1 FROM samples
+            WHERE source_sha256 = ? AND stream_index = ? AND pts = ?
+              AND timebase_num = ? AND timebase_den = ? AND active = 1
+            LIMIT 1
+            """,
+            (
+                cand.source_sha256,
+                cand.selected_stream_index,
+                cand.source_sample_pts,
+                cand.timebase.num,
+                cand.timebase.den,
+            ),
+        ).fetchone()
+        if sample_row is None:
+            raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+    finally:
+        conn.close()
+
+    return ResolvedCandidate(
+        identity=cand,
+        authoritative_source_revision_id=rec.source_revision_id,
+        authoritative_occurrence_id=rec.occurrence_id,
+    )
+
+
+def _resolve_authoritative_video_window(
+    cand: VideoWindowCandidateIdentity,
+    index_context: TrustedIndexContext,
+) -> ResolvedCandidate:
+    from persistent_local_index.video_persistence import (
+        AdmissionTrustExpectation,
+        read_admitted_video_revision,
+        video_revision_paths,
+    )
+
+    if (
+        index_context.video_index_root is None
+        or index_context.video_generation_id != cand.generation_id
+        or index_context.video_revision_id != cand.revision_id
+        or not index_context.video_admission_receipt_sha256
+    ):
+        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+
+    paths = video_revision_paths(Path(index_context.video_index_root), cand.generation_id, cand.revision_id)
+    trust = AdmissionTrustExpectation(
+        cand.generation_id,
+        cand.revision_id,
+        index_context.video_admission_receipt_sha256,
+        expected_qualification_mode=index_context.video_expected_mode,
+    )
+    snapshot = read_admitted_video_revision(paths, trust)
+    if snapshot.generation_id != cand.generation_id or snapshot.revision_id != cand.revision_id:
+        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+    if snapshot.video_space_id != cand.video_space_id:
+        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+
+    matched_win = None
+    for w in snapshot.records:
+        if w.metadata.get("window_fingerprint") == cand.window_fingerprint:
+            matched_win = w
+            break
+    if matched_win is None:
+        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+    meta = matched_win.metadata
+    if (
+        meta.get("source_sha256") != cand.source_sha256
+        or meta.get("stream_index") != cand.selected_stream_index
+        or meta.get("start_pts") != cand.start_pts
+        or meta.get("end_pts_exclusive") != cand.end_pts_exclusive
+        or meta.get("timebase_num") != cand.timebase.num
+        or meta.get("timebase_den") != cand.timebase.den
+    ):
+        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+
+    auth_source_rev: str | None = None
+    for occ in matched_win.occurrence_bindings:
+        if occ.occurrence_id == cand.occurrence_id:
+            auth_source_rev = str(occ.source_revision_id or "")
+            break
+    if not auth_source_rev:
+        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+
+    return ResolvedCandidate(
+        identity=cand,
+        authoritative_source_revision_id=auth_source_rev,
+        authoritative_occurrence_id=cand.occurrence_id,
+    )
+
+
+def _resolve_candidate(
+    cand: PointCandidateIdentity | VideoWindowCandidateIdentity,
+    index_context: TrustedIndexContext,
+) -> ResolvedCandidate:
+    if isinstance(cand, PointCandidateIdentity):
+        return _resolve_authoritative_point(cand, index_context)
+    if isinstance(cand, VideoWindowCandidateIdentity):
+        return _resolve_authoritative_video_window(cand, index_context)
+    raise TypeError("CANDIDATE_IDENTITY_UNVERIFIED")
+
+
 def _select_matching_bindings(
-    candidate: PointCandidateIdentity | VideoWindowCandidateIdentity,
+    resolved: ResolvedCandidate,
     manifest: NativePtsFrameBindingManifest | None,
 ) -> list[NativePtsFrameBinding]:
     if manifest is None:
         return []
+    if manifest.generation_id != resolved.identity.generation_id:
+        return []
     matched: list[NativePtsFrameBinding] = []
     for binding in manifest.bindings:
         try:
-            verify_temporal_attribution(candidate, binding)
+            verify_temporal_attribution(
+                resolved.identity,
+                binding,
+                expected_source_revision_id=resolved.authoritative_source_revision_id,
+            )
         except ValueError:
             continue
         matched.append(binding)
     return matched
 
 
+def _verify_image_bytes(raw_bytes: bytes, *, expected_mime: str, expected_width: int, expected_height: int) -> None:
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as img_v:
+            img_v.verify()
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            actual_mime = Image.MIME.get(img.format or "")
+            actual_w, actual_h = img.size
+    except Exception as exc:
+        raise ValueError("VISUAL_EVIDENCE_IMAGE_MISMATCH") from exc
+    if actual_mime != expected_mime or actual_w != expected_width or actual_h != expected_height:
+        raise ValueError("VISUAL_EVIDENCE_IMAGE_MISMATCH")
+
+
 def _retrieval_evidence_block(
-    candidate: PointCandidateIdentity | VideoWindowCandidateIdentity,
+    resolved: ResolvedCandidate,
     session_history: Mapping[str, Mapping[str, Any]] | None,
-) -> dict[str, Any]:
-    """Build retrieval provenance from trusted session history only (C61-03)."""
-    key = candidate.point_key if isinstance(candidate, PointCandidateIdentity) else candidate.window_fingerprint
+) -> tuple[dict[str, Any], bool]:
+    """Build retrieval provenance strictly from trusted session history matching full identity (C61-03, R62-04)."""
+    cand = resolved.identity
+    key = cand.point_key if isinstance(cand, PointCandidateIdentity) else cand.window_fingerprint
     hist = session_history.get(key) if session_history is not None else None
-    if hist is not None:
-        return {
-            "evidence_class": "MATCHED",
-            "retrieval_history_status": "AVAILABLE",
-            "original_query": hist.get("original_query"),
-            "rank": hist.get("rank"),
-            "rrf_score": hist.get("rrf_score"),
-            "dense_score": hist.get("dense_score"),
-            "channel_ranks": hist.get("channel_ranks", ()),
-            "exact_term_matches": hist.get("exact_term_matches", ()),
-            "exact_term_provenance": hist.get("exact_term_provenance", ()),
+    if (
+        hist is not None
+        and hist.get("generation_id") == cand.generation_id
+        and hist.get("source_revision_id") == resolved.authoritative_source_revision_id
+        and hist.get("occurrence_id") == resolved.authoritative_occurrence_id
+    ):
+        return (
+            {
+                "evidence_class": "MATCHED",
+                "retrieval_history_status": "AVAILABLE",
+                "original_query": hist.get("original_query"),
+                "rank": hist.get("rank"),
+                "rrf_score": hist.get("rrf_score"),
+                "dense_score": hist.get("dense_score"),
+                "channel_ranks": hist.get("channel_ranks", ()),
+                "exact_term_matches": hist.get("exact_term_matches", ()),
+                "exact_term_provenance": hist.get("exact_term_provenance", ()),
+                "binding_eligible": False,
+            },
+            True,
+        )
+    return (
+        {
+            "evidence_class": None,
+            "retrieval_history_status": "NOT_OBSERVED",
+            "original_query": None,
+            "rank": None,
+            "rrf_score": None,
+            "dense_score": None,
+            "channel_ranks": (),
+            "exact_term_matches": (),
+            "exact_term_provenance": (),
             "binding_eligible": False,
-        }
-    return {
-        "evidence_class": "MATCHED",
-        "retrieval_history_status": "NOT_OBSERVED",
-        "original_query": None,
-        "rank": None,
-        "rrf_score": None,
-        "dense_score": None,
-        "channel_ranks": (),
-        "exact_term_matches": (),
-        "exact_term_provenance": (),
-        "binding_eligible": False,
-    }
+        },
+        False,
+    )
 
 
-def _source_attribution_block(
-    candidate: PointCandidateIdentity | VideoWindowCandidateIdentity,
-) -> dict[str, Any]:
-    if isinstance(candidate, PointCandidateIdentity):
+def _source_attribution_block(resolved: ResolvedCandidate) -> dict[str, Any]:
+    cand = resolved.identity
+    if isinstance(cand, PointCandidateIdentity):
         return {
-            "source_revision_id": candidate.source_revision_id,
-            "source_sha256": candidate.source_sha256,
-            "occurrence_id": candidate.occurrence_id,
-            "selected_stream_index": candidate.selected_stream_index,
-            "coordinate_domain": candidate.coordinate_domain,
-            "sample_pts": candidate.source_sample_pts,
-            "timebase_num": candidate.timebase.num,
-            "timebase_den": candidate.timebase.den,
+            "generation_id": cand.generation_id,
+            "source_revision_id": resolved.authoritative_source_revision_id,
+            "source_sha256": cand.source_sha256,
+            "occurrence_id": resolved.authoritative_occurrence_id,
+            "selected_stream_index": cand.selected_stream_index,
+            "coordinate_domain": cand.coordinate_domain,
+            "sample_pts": cand.source_sample_pts,
+            "timebase_num": cand.timebase.num,
+            "timebase_den": cand.timebase.den,
         }
     return {
-        "source_revision_id": candidate.revision_id,
-        "source_sha256": candidate.source_sha256,
-        "occurrence_id": candidate.occurrence_id,
-        "selected_stream_index": candidate.selected_stream_index,
-        "coordinate_domain": candidate.coordinate_domain,
-        "start_pts": candidate.start_pts,
-        "end_pts_exclusive": candidate.end_pts_exclusive,
-        "timebase_num": candidate.timebase.num,
-        "timebase_den": candidate.timebase.den,
+        "generation_id": cand.generation_id,
+        "index_revision_id": cand.revision_id,
+        "source_revision_id": resolved.authoritative_source_revision_id,
+        "source_sha256": cand.source_sha256,
+        "occurrence_id": resolved.authoritative_occurrence_id,
+        "selected_stream_index": cand.selected_stream_index,
+        "coordinate_domain": cand.coordinate_domain,
+        "start_pts": cand.start_pts,
+        "end_pts_exclusive": cand.end_pts_exclusive,
+        "timebase_num": cand.timebase.num,
+        "timebase_den": cand.timebase.den,
     }
 
 
 def inspect_visual_evidence(
     request: VisualEvidenceRequest,
     *,
+    index_context: TrustedIndexContext,
     artifact_root: Path | None,
     binding_manifest: NativePtsFrameBindingManifest | None,
     disclosure: ServerDisclosureContext,
@@ -110,7 +291,7 @@ def inspect_visual_evidence(
     session_retrieval_history: Mapping[str, Mapping[str, Any]] | None = None,
     budget: VisualRagBudget | None = None,
 ) -> tuple[dict[str, Any], tuple[bytes, ...]]:
-    """Resolve bounded, disclosure-gated visual evidence for verified candidates (NT3-P2)."""
+    """Resolve authoritatively verified, disclosure-gated visual evidence (NT3-P2)."""
     disclosure.require_metadata_allowed()
 
     active_budget = budget or VisualRagBudget()
@@ -118,17 +299,29 @@ def inspect_visual_evidence(
     accountant.reserve_candidates(len(request.candidates))
 
     if request.request_source_context_preview is not None:
-        # C61-05: 6-tile CONTACT_SHEET / FILMSTRIP is refused under the 4-frame ceiling
         cfg = preview_configuration(request.request_source_context_preview, 0)  # type: ignore[arg-type]
         accountant.reserve_frames(candidate_frames=int(cfg["sample_count"]))
+
+    # F62-01 / R62-02: Authoritatively verify all candidates BEFORE touching any artifact.
+    resolved_candidates = [_resolve_candidate(c, index_context) for c in request.candidates]
+
+    # F62-03 / R62-05: Enforce synthetic disclosure binding before reading bytes.
+    if disclosure.scope == DisclosureScope.SYNTHETIC_LOCAL_TEST_CLIENT:
+        for resolved in resolved_candidates:
+            disclosure.require_synthetic_image_disclosure(
+                generation_id=resolved.identity.generation_id,
+                coordinate_domain=resolved.identity.coordinate_domain,
+                artifact_root=artifact_root,
+            )
 
     items: list[dict[str, Any]] = []
     image_bytes_out: list[bytes] = []
 
-    for cand in request.candidates:
+    for resolved in resolved_candidates:
+        cand = resolved.identity
         cand_id = cand.point_key if isinstance(cand, PointCandidateIdentity) else cand.window_fingerprint
         cand_type = "POINT" if isinstance(cand, PointCandidateIdentity) else "VIDEO_WINDOW"
-        matched_bindings = _select_matching_bindings(cand, binding_manifest)
+        matched_bindings = _select_matching_bindings(resolved, binding_manifest)
 
         visual_artifacts: list[dict[str, Any]] = []
         abstention_reasons: list[str] = []
@@ -183,10 +376,19 @@ def inspect_visual_evidence(
                     allowed_root=Path(artifact_root),
                     max_bytes=remaining_raw,
                 )
+                accountant.check_pre_read_bytes(measured_size)
                 actual_sha = hashlib.sha256(raw_bytes).hexdigest()
                 if actual_sha != binding.artifact_sha256:
                     raise ValueError("VISUAL_EVIDENCE_DIGEST_MISMATCH")
+                _verify_image_bytes(
+                    raw_bytes,
+                    expected_mime=binding.mime_type,
+                    expected_width=binding.width,
+                    expected_height=binding.height,
+                )
                 accountant.reserve_artifact_bytes(measured_size)
+                accountant.verified_frames += 1
+                accountant.delivered_frames += 1
                 img_idx = len(image_bytes_out)
                 image_bytes_out.append(raw_bytes)
                 visual_artifacts.append(
@@ -211,15 +413,21 @@ def inspect_visual_evidence(
                     }
                 )
 
+        retrieval_ev, can_claim_match = _retrieval_evidence_block(resolved, session_retrieval_history)
         items.append(
             {
                 "candidate_id": cand_id,
                 "candidate_type": cand_type,
-                "source_attribution": _source_attribution_block(cand),
-                "retrieval_evidence": _retrieval_evidence_block(cand, session_retrieval_history),
+                "candidate_existence": {
+                    "evidence_class": "MEASURED",
+                    "index_admitted": True,
+                    "generation_id": cand.generation_id,
+                },
+                "source_attribution": _source_attribution_block(resolved),
+                "retrieval_evidence": retrieval_ev,
                 "visual_artifacts": visual_artifacts,
                 "grounding_constraints": {
-                    "can_claim_retrieval_match": True,
+                    "can_claim_retrieval_match": can_claim_match,
                     "can_claim_visual_content_without_inspection": False,
                     "can_claim_interval_continuity": False,
                     "can_claim_audio_event": False,
@@ -231,7 +439,7 @@ def inspect_visual_evidence(
             }
         )
 
-    metadata_payload = {
+    metadata_payload: dict[str, Any] = {
         "schema_id": "vip07.visual-rag-evidence-bundle.v1",
         "status": "OK",
         "budget": {
@@ -243,18 +451,24 @@ def inspect_visual_evidence(
             "max_metadata_bytes": active_budget.max_metadata_bytes,
             "max_serialized_response_bytes": active_budget.max_serialized_response_bytes,
             "observed_candidates": accountant.observed_candidates,
-            "observed_frames": accountant.observed_frames,
+            "declared_frames": accountant.declared_frames,
+            "verified_frames": accountant.verified_frames,
+            "delivered_frames": accountant.delivered_frames,
             "observed_raw_bytes": accountant.observed_raw_bytes,
             "observed_base64_bytes": accountant.observed_base64_bytes,
             "observed_metadata_bytes": 0,
         },
         "items": items,
     }
+    # Converge observed_metadata_bytes to exact serialized byte length (F62-05)
+    for _ in range(3):
+        meta_len = len(json.dumps(metadata_payload, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+        if metadata_payload["budget"]["observed_metadata_bytes"] == meta_len:
+            break
+        metadata_payload["budget"]["observed_metadata_bytes"] = meta_len
     meta_len = len(json.dumps(metadata_payload, sort_keys=True, separators=(",", ":")).encode("utf-8"))
     if meta_len > active_budget.max_metadata_bytes:
         raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
-    metadata_payload["budget"]["observed_metadata_bytes"] = meta_len
-    total_serialized = meta_len + accountant.observed_base64_bytes
-    if total_serialized > active_budget.max_serialized_response_bytes:
+    if meta_len + accountant.observed_base64_bytes > active_budget.max_serialized_response_bytes:
         raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
     return metadata_payload, tuple(image_bytes_out)

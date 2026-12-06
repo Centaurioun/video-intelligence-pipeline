@@ -15,6 +15,7 @@ from typing import Any
 _SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
 _UUID4_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\Z")
 _ALLOWED_COORDINATE_DOMAINS = frozenset({"SOURCE_PTS", "SYNTHETIC_PTS", "synthetic-pts-v1"})
+_SYNTHETIC_COORDINATE_DOMAINS = frozenset({"SYNTHETIC_PTS", "synthetic-pts-v1"})
 
 
 def _require_sha256(value: object, code: str) -> str:
@@ -202,19 +203,25 @@ def read_regular_file_bounded_nofollow(
     allowed_root: Path,
     max_bytes: int,
 ) -> tuple[bytes, int]:
-    """Open path under allowed_root with O_NOFOLLOW, stat size, and read bounded bytes."""
+    """Open path under allowed_root with O_NOFOLLOW on every segment (F62-04)."""
     if "\x00" in str(path) or "\x00" in str(allowed_root):
         raise ValueError("VISUAL_EVIDENCE_PATH_INVALID")
     if Path(allowed_root).is_symlink():
         raise ValueError("VISUAL_EVIDENCE_SYMLINK_REFUSED")
     root_resolved = Path(allowed_root).resolve(strict=True)
-    if path.is_symlink():
+
+    # Compute relative path lexically without resolving intermediate symlinks under allowed_root.
+    raw_path = Path(path)
+    if raw_path.is_symlink():
         raise ValueError("VISUAL_EVIDENCE_SYMLINK_REFUSED")
     try:
-        rel = path.resolve(strict=False).relative_to(root_resolved)
-    except ValueError as exc:
-        raise ValueError("VISUAL_EVIDENCE_PATH_OUTSIDE_ROOT") from exc
-    if not rel.parts:
+        rel = raw_path.relative_to(Path(allowed_root))
+    except ValueError:
+        try:
+            rel = raw_path.relative_to(root_resolved)
+        except ValueError as exc:
+            raise ValueError("VISUAL_EVIDENCE_PATH_OUTSIDE_ROOT") from exc
+    if not rel.parts or any(part in ("", ".", "..") for part in rel.parts):
         raise ValueError("VISUAL_EVIDENCE_PATH_INVALID")
 
     flags_dir = os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
@@ -222,13 +229,18 @@ def read_regular_file_bounded_nofollow(
     dir_fd = os.open(root_resolved, flags_dir)
     try:
         for segment in rel.parts[:-1]:
-            next_fd = os.open(segment, flags_dir, dir_fd=dir_fd)
+            try:
+                next_fd = os.open(segment, flags_dir, dir_fd=dir_fd)
+            except OSError as exc:
+                if getattr(exc, "errno", None) in (62, 40, 20) or "symbolic links" in str(exc):
+                    raise ValueError("VISUAL_EVIDENCE_SYMLINK_REFUSED") from exc
+                raise
             os.close(dir_fd)
             dir_fd = next_fd
         try:
             file_fd = os.open(rel.parts[-1], flags_file, dir_fd=dir_fd)
         except OSError as exc:
-            if getattr(exc, "errno", None) == 62 or "Too many levels of symbolic links" in str(exc) or exc.errno == 40:
+            if getattr(exc, "errno", None) in (62, 40) or "symbolic links" in str(exc):
                 raise ValueError("VISUAL_EVIDENCE_SYMLINK_REFUSED") from exc
             raise
     finally:
@@ -313,10 +325,16 @@ def load_trusted_native_frame_binding_manifest(
 def verify_temporal_attribution(
     candidate: PointCandidateIdentity | VideoWindowCandidateIdentity,
     binding: NativePtsFrameBinding,
+    *,
+    expected_source_revision_id: str | None = None,
 ) -> None:
-    """Verify source, stream, coordinate domain, rational timebase, and PTS/window containment (C61-01)."""
+    """Verify source, revision, stream, coordinate domain, rational timebase, and PTS/window containment (C61-01, F62-02)."""
     if binding.source_sha256 != candidate.source_sha256:
         raise ValueError("VISUAL_EVIDENCE_DIGEST_MISMATCH")
+    if expected_source_revision_id is not None and binding.source_revision_id != expected_source_revision_id:
+        raise ValueError("VISUAL_EVIDENCE_SOURCE_REVISION_MISMATCH")
+    if isinstance(candidate, PointCandidateIdentity) and binding.source_revision_id != candidate.source_revision_id:
+        raise ValueError("VISUAL_EVIDENCE_SOURCE_REVISION_MISMATCH")
     if binding.stream_index != candidate.selected_stream_index:
         raise ValueError("VISUAL_EVIDENCE_STREAM_MISMATCH")
     if binding.coordinate_domain != candidate.coordinate_domain:
@@ -334,7 +352,7 @@ def verify_temporal_attribution(
 
 
 class DisclosureScope(str, Enum):
-    """Server-side disclosure authorization scopes (A60-04, C61-04)."""
+    """Server-side disclosure authorization scopes (A60-04, C61-04, F62-03)."""
 
     METADATA_ONLY = "METADATA_ONLY"
     SYNTHETIC_LOCAL_TEST_CLIENT = "SYNTHETIC_LOCAL_TEST_CLIENT"
@@ -344,20 +362,42 @@ class DisclosureScope(str, Enum):
 
 @dataclass(frozen=True)
 class ServerDisclosureContext:
-    """Trusted server-side disclosure context; cannot be elevated by caller requests (C61-04)."""
+    """Trusted server-side disclosure context bound to authorized synthetic fixture scope (F62-03)."""
 
     scope: DisclosureScope = DisclosureScope.METADATA_ONLY
     authorized_synthetic_only: bool = False
+    authorized_generation_ids: frozenset[str] = field(default_factory=frozenset)
+    authorized_artifact_root: Path | None = None
 
     @property
     def allows_image_bytes(self) -> bool:
         return (
             self.scope == DisclosureScope.SYNTHETIC_LOCAL_TEST_CLIENT
             and self.authorized_synthetic_only is True
+            and bool(self.authorized_generation_ids)
+            and self.authorized_artifact_root is not None
         )
 
     def require_metadata_allowed(self) -> None:
         if self.scope in (DisclosureScope.PROTECTED_ARCHIVE, DisclosureScope.EXTERNAL_CLOUD_AI):
+            raise PermissionError("DISCLOSURE_NOT_AUTHORIZED")
+
+    def require_synthetic_image_disclosure(
+        self,
+        *,
+        generation_id: str,
+        coordinate_domain: str,
+        artifact_root: Path | None,
+    ) -> None:
+        if not self.allows_image_bytes:
+            raise PermissionError("DISCLOSURE_NOT_AUTHORIZED")
+        if coordinate_domain not in _SYNTHETIC_COORDINATE_DOMAINS:
+            raise PermissionError("DISCLOSURE_NOT_AUTHORIZED")
+        if generation_id not in self.authorized_generation_ids:
+            raise PermissionError("DISCLOSURE_NOT_AUTHORIZED")
+        if artifact_root is None or self.authorized_artifact_root is None:
+            raise PermissionError("DISCLOSURE_NOT_AUTHORIZED")
+        if Path(artifact_root).resolve(strict=False) != Path(self.authorized_artifact_root).resolve(strict=False):
             raise PermissionError("DISCLOSURE_NOT_AUTHORIZED")
 
 
@@ -368,26 +408,51 @@ def base64_encoded_size(raw_bytes: int) -> int:
     return ((raw_bytes + 2) // 3) * 4
 
 
+_HARD_MAX_CANDIDATES = 4
+_HARD_MAX_FRAMES_PER_CANDIDATE = 4
+_HARD_MAX_TOTAL_FRAMES = 16
+_HARD_MAX_TOTAL_RAW_BYTES = 2 * 1024 * 1024
+_HARD_MAX_TOTAL_BASE64_BYTES = 3 * 1024 * 1024
+_HARD_MAX_METADATA_BYTES = 128 * 1024
+_HARD_MAX_SERIALIZED_RESPONSE_BYTES = 4 * 1024 * 1024
+
+
 @dataclass(frozen=True)
 class VisualRagBudget:
-    """Deterministic transport and frame ceilings (C61-05)."""
+    """Deterministic transport and frame ceilings enforced as hard upper bounds (F62-05)."""
 
-    max_candidates: int = 4
-    max_frames_per_candidate: int = 4
-    max_total_frames: int = 16
-    max_total_raw_bytes: int = 2 * 1024 * 1024
-    max_total_base64_bytes: int = 3 * 1024 * 1024
-    max_metadata_bytes: int = 128 * 1024
-    max_serialized_response_bytes: int = 4 * 1024 * 1024
+    max_candidates: int = _HARD_MAX_CANDIDATES
+    max_frames_per_candidate: int = _HARD_MAX_FRAMES_PER_CANDIDATE
+    max_total_frames: int = _HARD_MAX_TOTAL_FRAMES
+    max_total_raw_bytes: int = _HARD_MAX_TOTAL_RAW_BYTES
+    max_total_base64_bytes: int = _HARD_MAX_TOTAL_BASE64_BYTES
+    max_metadata_bytes: int = _HARD_MAX_METADATA_BYTES
+    max_serialized_response_bytes: int = _HARD_MAX_SERIALIZED_RESPONSE_BYTES
+
+    def __post_init__(self) -> None:
+        checks = (
+            (self.max_candidates, _HARD_MAX_CANDIDATES),
+            (self.max_frames_per_candidate, _HARD_MAX_FRAMES_PER_CANDIDATE),
+            (self.max_total_frames, _HARD_MAX_TOTAL_FRAMES),
+            (self.max_total_raw_bytes, _HARD_MAX_TOTAL_RAW_BYTES),
+            (self.max_total_base64_bytes, _HARD_MAX_TOTAL_BASE64_BYTES),
+            (self.max_metadata_bytes, _HARD_MAX_METADATA_BYTES),
+            (self.max_serialized_response_bytes, _HARD_MAX_SERIALIZED_RESPONSE_BYTES),
+        )
+        for val, limit in checks:
+            if type(val) is not int or val <= 0 or val > limit:
+                raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
 
 
 @dataclass
 class BudgetAccountant:
-    """Fail-closed per-request budget tracker (C61-05)."""
+    """Fail-closed per-request budget tracker distinguishing declared/verified/delivered frames (F62-05)."""
 
     budget: VisualRagBudget = field(default_factory=VisualRagBudget)
     observed_candidates: int = 0
-    observed_frames: int = 0
+    declared_frames: int = 0
+    verified_frames: int = 0
+    delivered_frames: int = 0
     observed_raw_bytes: int = 0
     observed_base64_bytes: int = 0
 
@@ -399,19 +464,48 @@ class BudgetAccountant:
     def reserve_frames(self, *, candidate_frames: int) -> None:
         if candidate_frames < 0 or candidate_frames > self.budget.max_frames_per_candidate:
             raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
-        if self.observed_frames + candidate_frames > self.budget.max_total_frames:
+        if self.declared_frames + candidate_frames > self.budget.max_total_frames:
             raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
-        self.observed_frames += candidate_frames
+        self.declared_frames += candidate_frames
 
-    def reserve_artifact_bytes(self, raw_bytes: int) -> int:
+    def check_pre_read_bytes(self, raw_bytes: int) -> int:
         b64 = base64_encoded_size(raw_bytes)
         if self.observed_raw_bytes + raw_bytes > self.budget.max_total_raw_bytes:
             raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
         if self.observed_base64_bytes + b64 > self.budget.max_total_base64_bytes:
             raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
+        return b64
+
+    def reserve_artifact_bytes(self, raw_bytes: int) -> int:
+        b64 = self.check_pre_read_bytes(raw_bytes)
         self.observed_raw_bytes += raw_bytes
         self.observed_base64_bytes += b64
         return b64
+
+
+@dataclass(frozen=True)
+class TrustedIndexContext:
+    """Authoritative persisted synthetic index context for candidate verification (F62-01, F62-02)."""
+
+    point_index_root: Path | None = None
+    point_generation_id: str | None = None
+    point_semantic_space_id: str | None = None
+    point_metadata_records: Mapping[str, Any] | None = None
+    video_index_root: Path | None = None
+    video_generation_id: str | None = None
+    video_revision_id: str | None = None
+    video_admission_receipt_sha256: str | None = None
+    video_expected_mode: str = "SYNTHETIC"
+
+
+@dataclass(frozen=True)
+class ResolvedCandidate:
+    """Authoritatively verified candidate returned only by TrustedIndexContext lookup (F62-01, F62-02)."""
+
+    identity: PointCandidateIdentity | VideoWindowCandidateIdentity
+    authoritative_source_revision_id: str
+    authoritative_occurrence_id: str
+    index_admitted: bool = True
 
 
 @dataclass(frozen=True)
