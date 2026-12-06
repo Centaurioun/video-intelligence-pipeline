@@ -23,6 +23,7 @@ def build_trusted_discovery_context(
     expected_point_snapshot_sha256: str | None = None,
     derived_storage_root: Path | None = None,
     point_sidecar_path: Path | None = None,
+    hybrid_config_path: str | Path | None = None,
 ) -> DiscoveryExecutionContext:
     """Bind a catalog only from startup-local trust settings, never request data."""
     trust_path = os.environ.get("VIP_FVS_TRUST_CONFIG")
@@ -49,7 +50,7 @@ def build_trusted_discovery_context(
     elif slot_id:
         raise ValueError("TRUST_CONFIG_REQUIRED_FOR_CATALOG")
 
-    hybrid_cfg_path = os.environ.get("VIP_FVS_HYBRID_CONFIG")
+    hybrid_cfg_path = hybrid_config_path or os.environ.get("VIP_FVS_HYBRID_CONFIG")
     if hybrid_cfg_path and point_metadata_snapshot is None:
         import json
         import stat

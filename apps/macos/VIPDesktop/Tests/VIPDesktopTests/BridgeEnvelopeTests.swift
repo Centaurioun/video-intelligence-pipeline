@@ -66,4 +66,51 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(selection.timebase_num, 1001)
     }
 
+    func testLaunchConfigurationBindsHybridAndVideoConfigsWithoutAmbientForwarding() {
+        let parent = [
+            "PATH": "/usr/bin",
+            "VIP_FVS_HYBRID_CONFIG": "/ambient/hybrid.json",
+            "VIP_FVS_VIDEO_CONFIG": "/ambient/video.json",
+        ]
+        let cfg = makeBridgeLaunchConfiguration(
+            python: "/usr/bin/python3",
+            projectRoot: "/tmp/project",
+            manifest: "/tmp/manifest.json",
+            indexRoot: "/tmp/index",
+            modelProfile: "",
+            hybridConfigPath: "/trusted/hybrid.json",
+            videoConfigPath: "/trusted/video.json",
+            parentEnvironment: parent
+        )
+        XCTAssertTrue(cfg.arguments.contains("--hybrid-config-json"))
+        XCTAssertTrue(cfg.arguments.contains("/trusted/hybrid.json"))
+        XCTAssertTrue(cfg.arguments.contains("--video-config-json"))
+        XCTAssertTrue(cfg.arguments.contains("/trusted/video.json"))
+        XCTAssertFalse(cfg.environment.keys.contains("VIP_FVS_HYBRID_CONFIG"))
+        XCTAssertFalse(cfg.environment.keys.contains("VIP_FVS_VIDEO_CONFIG"))
+    }
+
+    func testHybridPointAndOrderedVideoResponsesDecodeAsDistinctRepresentations() throws {
+        let hybridJSON = #"{"protocol_version":1,"request_id":"vip-h1","status":"OK","result":{"status":"HYBRID","lexical_state":"AVAILABLE","representation_kind":"POINT","terminology":{"lookup_key":"arabesque","canonical_terms":["arabesque"],"status":"CANONICAL"},"candidates":[{"rank":1,"score":0.032,"point_key":"pk-1","has_dense_evidence":false,"has_lexical_evidence":true,"dense_score":null,"exact_term_matches":["arabesque"],"source_revision_id":"rev-1","occurrence_id":"occ-1","source_sample_pts":2000,"source_timebase_num":1,"source_timebase_den":1000,"selected_stream_index":0,"occurrence_identity_state":"VERIFIED","stream_attribution_state":"VERIFIED","evidence_class":"MATCHED","binding_eligible":false,"location_kind":"POINT"}]}}"#.data(using: .utf8)!
+        let hybridEnv = try JSONDecoder().decode(BridgeEnvelope.self, from: hybridJSON)
+        XCTAssertEqual(hybridEnv.result?.representation_kind, "POINT")
+        XCTAssertEqual(hybridEnv.result?.lexical_state, "AVAILABLE")
+        XCTAssertEqual(hybridEnv.result?.terminology?.status, "CANONICAL")
+        let cand = try XCTUnwrap(hybridEnv.result?.candidates?.first)
+        XCTAssertNil(cand.candidate_ref)
+        XCTAssertEqual(cand.channelSummary, "Lexical only (FTS5)")
+        XCTAssertEqual(cand.exact_term_matches, ["arabesque"])
+        XCTAssertEqual(cand.binding_eligible, false)
+
+        let videoJSON = #"{"protocol_version":1,"request_id":"vip-v1","status":"OK","result":{"status":"OK","representation_kind":"VIDEO_WINDOW","generation_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","revision_id":"11111111-1111-4111-8111-111111111111","hits":[{"rank":1,"score":0.95,"representation_kind":"VIDEO_WINDOW","generation_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","revision_id":"11111111-1111-4111-8111-111111111111","video_space_id":"vs-1","vector_row_id":0,"expected_ordinal":0,"window_fingerprint":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","source_sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","stream_index":0,"start_pts":0,"end_pts_exclusive":3000,"timebase_num":1,"timebase_den":1000,"evidence_class":"MATCHED","binding_eligible":false}]}}"#.data(using: .utf8)!
+        let videoEnv = try JSONDecoder().decode(BridgeEnvelope.self, from: videoJSON)
+        XCTAssertEqual(videoEnv.result?.representation_kind, "VIDEO_WINDOW")
+        let hit = try XCTUnwrap(videoEnv.result?.hits?.first)
+        XCTAssertEqual(hit.start_pts, 0)
+        XCTAssertEqual(hit.end_pts_exclusive, 3000)
+        XCTAssertEqual(hit.timebase_num, 1)
+        XCTAssertEqual(hit.timebase_den, 1000)
+        XCTAssertFalse(hit.binding_eligible)
+    }
+
 }

@@ -174,6 +174,20 @@ def test_n_t04_n_t05_exact_term_provenance_controlled_and_not_mislabeled(tmp_pat
         top_k=5,
         per_query_top_k=2,
     )
+    res_ord = search_admitted_points_hybrid(
+        query="finale",
+        context=context,
+        sidecar_path=sidecar_path,
+        sidecar_storage_root=sidecar_dir,
+        expected_snapshot_sha256=snapshot.snapshot_digest,
+        snapshot=snapshot,
+        top_k=5,
+        per_query_top_k=2,
+    )
+    by_pts_ord = {c["source_sample_pts"]: c for c in res_ord["candidates"]}
+    assert by_pts_ord[2000]["exact_term_matches"] == []
+    assert by_pts_ord[2000]["exact_term_provenance"] == []
+
     # Ambiguous terminology query "pile" must NOT claim exact_term_matches
     ambig_records = [
         records[0],

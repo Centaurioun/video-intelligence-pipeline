@@ -13,6 +13,8 @@ struct BridgeLaunchConfiguration: Equatable {
 
 func makeBridgeLaunchConfiguration(python: String, projectRoot: String, manifest: String,
                                    indexRoot: String, modelProfile: String,
+                                   hybridConfigPath: String = "",
+                                   videoConfigPath: String = "",
                                    parentEnvironment: [String: String]) -> BridgeLaunchConfiguration {
     let collections = URL(fileURLWithPath: indexRoot).appendingPathComponent("collections.sqlite3").path
     let previewCache = URL(fileURLWithPath: indexRoot).appendingPathComponent("preview-cache").path
@@ -23,6 +25,8 @@ func makeBridgeLaunchConfiguration(python: String, projectRoot: String, manifest
                      "--source-playback-policy", playbackPolicy,
                      "--preview-cache-root", previewCache]
     if !modelProfile.isEmpty { arguments += ["--model-profile-json", modelProfile] }
+    if !hybridConfigPath.isEmpty { arguments += ["--hybrid-config-json", hybridConfigPath] }
+    if !videoConfigPath.isEmpty { arguments += ["--video-config-json", videoConfigPath] }
     var environment = [
         "PYTHONPATH": ["\(projectRoot)/src", "\(projectRoot)/experiments"].joined(separator: ":"),
         "PYTHONNOUSERSITE": "1",
@@ -70,6 +74,13 @@ struct BridgeResult: Decodable {
     let activation_state: String?
     let frame_count: Int?
     let layout: String?
+    let representation_kind: String?
+    let lexical_state: String?
+    let metadata_snapshot_id: String?
+    let original_query: String?
+    let terminology: BridgeTerminology?
+    let queries: [String]?
+    let hits: [BridgeVideoHit]?
 }
 
 enum WorkspaceSection: String, CaseIterable, Identifiable {
@@ -151,8 +162,27 @@ struct BridgeCandidate: Decodable, Identifiable {
     let interval_timebase_num: Int?
     let interval_timebase_den: Int?
     let interval_provenance: String?
+    let point_key: String?
+    let has_dense_evidence: Bool?
+    let has_lexical_evidence: Bool?
+    let dense_score: Double?
+    let exact_term_matches: [String]?
+    let source_revision_id: String?
+    let occurrence_id: String?
+    let binding_eligible: Bool?
+    let location_kind: String?
 
-    var id: String { candidate_ref ?? "candidate-\(rank ?? 0)" }
+    var id: String { candidate_ref ?? point_key ?? "candidate-\(rank ?? 0)" }
+
+    var channelSummary: String? {
+        guard let dense = has_dense_evidence, let lexical = has_lexical_evidence else { return nil }
+        switch (dense, lexical) {
+        case (true, true): return "Dense + Lexical (FTS5)"
+        case (true, false): return "Dense only"
+        case (false, true): return "Lexical only (FTS5)"
+        case (false, false): return "No channel evidence"
+        }
+    }
 }
 
 /// Serializes all IO so a live reference context cannot be used concurrently or out of order.
@@ -167,11 +197,14 @@ final class PythonBridge: @unchecked Sendable {
     private var requestCounter: UInt64 = 0
 
     func start(python: String, projectRoot: String, manifest: String, indexRoot: String,
-               modelProfile: String = "") throws {
+               modelProfile: String = "", hybridConfigPath: String = "",
+               videoConfigPath: String = "") throws {
         try queue.sync {
             let configuration = makeBridgeLaunchConfiguration(
                 python: python, projectRoot: projectRoot, manifest: manifest,
                 indexRoot: indexRoot, modelProfile: modelProfile,
+                hybridConfigPath: hybridConfigPath,
+                videoConfigPath: videoConfigPath,
                 parentEnvironment: ProcessInfo.processInfo.environment
             )
             if process?.isRunning == true, launchConfiguration == configuration { return }
@@ -205,6 +238,16 @@ final class PythonBridge: @unchecked Sendable {
 
     func search(query: String, topK: Int) throws -> Data {
         try exchange(operation: "search", arguments: ["query": query, "top_k": topK])
+    }
+
+    func searchHybrid(query: String, topK: Int = 10, perQueryTopK: Int = 10) throws -> Data {
+        try exchange(operation: "search_hybrid", arguments: [
+            "query": query, "top_k": topK, "per_query_top_k": perQueryTopK,
+        ])
+    }
+
+    func searchVideo(query: String, topK: Int = 10) throws -> Data {
+        try exchange(operation: "search_video", arguments: ["query": query, "top_k": topK])
     }
 
     func detail(candidateRef: String) throws -> Data {
@@ -381,6 +424,14 @@ final class DiscoveryModel: ObservableObject {
     @Published var indexMutationCapability = "UNAVAILABLE_WITHOUT_TRUSTED_SYNTHETIC_AUTHORIZATION"
     @Published var libraryOffset = 0
     @Published var libraryTotal = 0
+    @Published var retrievalMode: RetrievalMode = .dense
+    @Published var hybridConfigPath = ""
+    @Published var videoConfigPath = ""
+    @Published var videoHits: [BridgeVideoHit] = []
+    @Published var selectedVideoHit: BridgeVideoHit?
+    @Published var hybridTerminology: BridgeTerminology?
+    @Published var hybridLexicalState: String?
+    @Published var activeRepresentationKind = "POINT"
     private let bridge = PythonBridge()
 
     func search() {
@@ -394,28 +445,55 @@ final class DiscoveryModel: ObservableObject {
         isWorking = true
         status = "Searching the local index…"
         let python = pythonPath, project = projectRoot, manifest = manifestPath, index = indexRoot
-        let profile = modelProfilePath
+        let profile = modelProfilePath, hybridCfg = hybridConfigPath, videoCfg = videoConfigPath
+        let mode = retrievalMode
         let text = query
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                    try bridge.start(python: python, projectRoot: project, manifest: manifest, indexRoot: index, modelProfile: profile)
-                    return try bridge.search(query: text, topK: 20)
+                    try bridge.start(
+                        python: python, projectRoot: project, manifest: manifest,
+                        indexRoot: index, modelProfile: profile,
+                        hybridConfigPath: hybridCfg, videoConfigPath: videoCfg
+                    )
+                    switch mode {
+                    case .dense:
+                        return try bridge.search(query: text, topK: 20)
+                    case .hybrid:
+                        return try bridge.searchHybrid(query: text, topK: 20, perQueryTopK: 10)
+                    case .video:
+                        return try bridge.searchVideo(query: text, topK: 20)
+                    }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
-                candidates = response.result?.candidates ?? []
                 selectedCandidate = nil
+                selectedVideoHit = nil
                 player?.pause()
                 player = nil
                 previewStatus = "Preview not requested."
                 cachedPreviewImage = nil
                 cachedPreviewStatus = "Cached contact sheet not requested."
-                status = response.status == "OK"
-                    ? "\(candidates.count) results · local synthetic runtime"
-                    : response.result?.error_code ?? response.error_code ?? response.status
+                hybridTerminology = response.result?.terminology
+                hybridLexicalState = response.result?.lexical_state
+                activeRepresentationKind = response.result?.representation_kind ?? (mode == .video ? "VIDEO_WINDOW" : "POINT")
+                if mode == .video {
+                    candidates = []
+                    videoHits = response.result?.hits ?? []
+                    status = response.status == "OK"
+                        ? "\(videoHits.count) VIDEO_WINDOW hits · local synthetic runtime"
+                        : response.result?.error_code ?? response.error_code ?? response.status
+                } else {
+                    videoHits = []
+                    candidates = response.result?.candidates ?? []
+                    status = response.status == "OK"
+                        ? "\(candidates.count) results · \(mode.rawValue.lowercased()) · local synthetic runtime"
+                        : response.result?.error_code ?? response.error_code ?? response.status
+                }
             } catch {
                 candidates = []
+                videoHits = []
                 selectedCandidate = nil
+                selectedVideoHit = nil
                 status = error.localizedDescription
             }
             isWorking = false
@@ -423,7 +501,16 @@ final class DiscoveryModel: ObservableObject {
     }
 
     func select(_ candidate: BridgeCandidate) {
-        guard let ref = candidate.candidate_ref, !isWorking,
+        guard let ref = candidate.candidate_ref else {
+            player?.pause()
+            player = nil
+            previewStatus = "Unavailable without session candidate reference."
+            cachedPreviewImage = nil
+            cachedPreviewStatus = "Cached contact sheet unavailable for hybrid point results."
+            selectedCandidate = candidate
+            return
+        }
+        guard !isWorking,
               !pythonPath.isEmpty, !projectRoot.isEmpty,
               !manifestPath.isEmpty, !indexRoot.isEmpty else { return }
         isWorking = true
@@ -862,6 +949,8 @@ struct DiscoveryView: View {
             TextField("Manifest path", text: $model.manifestPath).textFieldStyle(.roundedBorder)
             TextField("Index root", text: $model.indexRoot).textFieldStyle(.roundedBorder)
             TextField("Synthetic profile (optional)", text: $model.modelProfilePath).textFieldStyle(.roundedBorder)
+            TextField("Hybrid trust config (optional)", text: $model.hybridConfigPath).textFieldStyle(.roundedBorder)
+            TextField("Video config (optional)", text: $model.videoConfigPath).textFieldStyle(.roundedBorder)
             Text("Requests cannot replace these startup paths.")
                 .font(.caption2).foregroundStyle(.secondary)
         }
@@ -869,26 +958,57 @@ struct DiscoveryView: View {
 
     private var searchWorkspace: some View {
         VStack(spacing: 0) {
-            HStack {
+            HStack(spacing: 12) {
+                Picker("Mode", selection: $model.retrievalMode) {
+                    ForEach(RetrievalMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 240)
                 TextField("Search synthetic archive", text: $model.query)
                     .textFieldStyle(.roundedBorder).onSubmit(model.search)
                 Button("Search", systemImage: "magnifyingglass", action: model.search)
                     .disabled(model.isWorking || model.query.isEmpty)
             }
             .padding(18)
+            HybridMetadataBanner(
+                representationKind: model.activeRepresentationKind,
+                lexicalState: model.retrievalMode == .hybrid ? model.hybridLexicalState : nil,
+                terminology: model.retrievalMode == .hybrid ? model.hybridTerminology : nil
+            )
             Divider()
             HStack(spacing: 0) {
-                List(selection: Binding(
-                    get: { model.selectedCandidate?.id },
-                    set: { id in if let item = model.candidates.first(where: { $0.id == id }) { model.select(item) } }
-                )) {
-                    ForEach(model.candidates) { item in
-                        CandidateRow(candidate: item).tag(item.id)
+                if model.retrievalMode == .video {
+                    List(selection: Binding(
+                        get: { model.selectedVideoHit?.id },
+                        set: { id in model.selectedVideoHit = model.videoHits.first(where: { $0.id == id }) }
+                    )) {
+                        ForEach(model.videoHits) { hit in
+                            VideoHitRow(hit: hit).tag(hit.id)
+                        }
                     }
+                    .listStyle(.plain).frame(minWidth: 380)
+                    Divider()
+                    if let hit = model.selectedVideoHit {
+                        VideoHitDetailPanel(hit: hit).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        ContentUnavailableView("Select a VIDEO_WINDOW hit", systemImage: "film", description: Text("Ordered-video hits are matched candidate windows."))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                } else {
+                    List(selection: Binding(
+                        get: { model.selectedCandidate?.id },
+                        set: { id in if let item = model.candidates.first(where: { $0.id == id }) { model.select(item) } }
+                    )) {
+                        ForEach(model.candidates) { item in
+                            CandidateRow(candidate: item).tag(item.id)
+                        }
+                    }
+                    .listStyle(.plain).frame(minWidth: 380)
+                    Divider()
+                    detailPanel.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .listStyle(.plain).frame(minWidth: 380)
-                Divider()
-                detailPanel.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
     }
@@ -907,6 +1027,12 @@ struct DiscoveryView: View {
                         .accessibilityLabel("Cached visual preview; requested visual offsets are not native media timing")
                 }
                     LabeledContent("Match score", value: item.score.map { String(format: "%.3f", $0) } ?? "Not observed")
+                    if let channel = item.channelSummary {
+                        LabeledContent("Channel evidence", value: channel)
+                    }
+                    if let exact = item.exact_term_matches, !exact.isEmpty {
+                        LabeledContent("Exact terms", value: exact.joined(separator: ", "))
+                    }
                     LabeledContent("Source timing", value: timing(item))
                     LabeledContent("Stream", value: item.selected_stream_index.map(String.init) ?? "Unverified")
                     LabeledContent("Occurrence", value: item.occurrence_identity_state ?? "Not observed")

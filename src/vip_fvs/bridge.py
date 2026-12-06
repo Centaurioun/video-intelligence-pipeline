@@ -15,21 +15,26 @@ from uuid import uuid4
 
 from .mcp_tools import (
     build_candidate_detail_tool,
+    build_hybrid_point_search_tool,
     build_search_tool,
     build_similarity_tool,
+    build_video_search_tool,
 )
 
 PROTOCOL_VERSION = 1
 MAX_LINE_BYTES = 65_536
 _REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{1,64}\Z", re.ASCII)
 _OPERATIONS = {
-    "search", "candidate_detail", "source_playback", "cached_preview", "similarity",
+    "search", "search_hybrid", "search_video",
+    "candidate_detail", "source_playback", "cached_preview", "similarity",
     "library", "source_identity_playback", "cached_preview_identity", "collection_list", "collection_detail",
     "collection_create", "collection_rename", "collection_add_candidate",
     "collection_remove_selection", "index_manager",
     "index_manager_reconcile",
 }
 _SEARCH_FIELDS = {"query", "top_k", "metadata_filter"}
+_HYBRID_SEARCH_FIELDS = {"query", "top_k", "per_query_top_k"}
+_VIDEO_SEARCH_FIELDS = {"query", "top_k"}
 _DETAIL_FIELDS = {"candidate_ref"}
 _CACHED_PREVIEW_FIELDS = {"candidate_ref", "preview_kind"}
 _SIMILARITY_FIELDS = {"candidate_ref", "mode", "top_k"}
@@ -49,16 +54,35 @@ class BridgeServer:
     """Serialize allowlisted operations through one live discovery context."""
 
     def __init__(self, context: object, collections_path: str | Path | None = None,
-                 recovery_startup: dict[str, Any] | None = None) -> None:
+                 recovery_startup: dict[str, Any] | None = None,
+                 video_config: dict[str, Any] | None = None) -> None:
         self._context = context
         self._collections_path = str(Path(collections_path).resolve()) if collections_path is not None else None
+        self._video_config = dict(video_config) if video_config is not None else None
         self._process_identity = {
             "run_id": uuid4().hex,
             "config_fingerprint": _startup_config_fingerprint(
-                context, self._collections_path, recovery_startup
+                context, self._collections_path, recovery_startup, self._video_config
             ),
         }
         self._search = build_search_tool(context)
+        self._search_hybrid = (
+            build_hybrid_point_search_tool(context)
+            if (getattr(context, "point_metadata_snapshot", None) is not None
+                and getattr(context, "expected_point_snapshot_sha256", None) is not None)
+            else None
+        )
+        self._search_video = (
+            build_video_search_tool(
+                index_root=self._video_config["index_root"],
+                generation_id=str(self._video_config["generation_id"]),
+                revision_id=str(self._video_config["revision_id"]),
+                admission_receipt_sha256=str(self._video_config["admission_receipt_sha256"]),
+                runtime=self._video_config["runtime"],
+            )
+            if self._video_config is not None
+            else None
+        )
         self._detail = build_candidate_detail_tool(context)
         self._similarity = build_similarity_tool(context)
         from .discovery_service import resolve_candidate_source_playback
@@ -99,12 +123,19 @@ class BridgeServer:
                 raise ValueError("BRIDGE_OPERATION_UNSUPPORTED")
             result = self._dispatch(operation, arguments)
             status = result.get("status")
-            if status not in {"OK", "NO_MATCH", "ERROR", "UNAVAILABLE"}:
+            if status not in {"OK", "NO_MATCH", "HYBRID", "DENSE_ONLY", "SPARSE_ONLY", "ABSTAIN", "ERROR", "UNAVAILABLE"}:
                 raise ValueError("BRIDGE_HANDLER_RESPONSE_INVALID")
+            response_status = (
+                "OK"
+                if status in {"HYBRID", "DENSE_ONLY", "SPARSE_ONLY"}
+                else "NO_MATCH"
+                if status == "ABSTAIN"
+                else status
+            )
             response = {
                 "protocol_version": PROTOCOL_VERSION,
                 "request_id": request_id,
-                "status": status,
+                "status": response_status,
                 "result": result,
             }
         except (UnicodeDecodeError, json.JSONDecodeError):
@@ -125,6 +156,8 @@ class BridgeServer:
     def _dispatch(self, operation: str, arguments: dict[str, Any]) -> dict[str, Any]:
         fields = {
             "search": _SEARCH_FIELDS,
+            "search_hybrid": _HYBRID_SEARCH_FIELDS,
+            "search_video": _VIDEO_SEARCH_FIELDS,
             "candidate_detail": _DETAIL_FIELDS,
             "source_playback": _DETAIL_FIELDS,
             "cached_preview": _CACHED_PREVIEW_FIELDS,
@@ -144,7 +177,10 @@ class BridgeServer:
         if set(arguments) - fields:
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
         required_fields = {
-            "search": {"query"}, "candidate_detail": _DETAIL_FIELDS,
+            "search": {"query"},
+            "search_hybrid": {"query"},
+            "search_video": {"query"},
+            "candidate_detail": _DETAIL_FIELDS,
             "source_playback": _DETAIL_FIELDS, "cached_preview": _CACHED_PREVIEW_FIELDS,
             "similarity": {"candidate_ref", "mode"},
             "source_identity_playback": {"occurrence_id"},
@@ -164,6 +200,32 @@ class BridgeServer:
             return self._search(
                 arguments["query"], arguments.get("top_k", 5),
                 arguments.get("metadata_filter"),
+            )
+        if operation == "search_hybrid":
+            if type(arguments.get("query")) is not str:
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            top_k = arguments.get("top_k", 10)
+            per_query_top_k = arguments.get("per_query_top_k", 10)
+            if type(top_k) is not int or type(per_query_top_k) is not int:
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            if self._search_hybrid is None:
+                return {"status": "UNAVAILABLE", "error_code": "HYBRID_SEARCH_UNCONFIGURED", "candidates": []}
+            return self._search_hybrid(
+                query=arguments["query"],
+                top_k=top_k,
+                per_query_top_k=per_query_top_k,
+            )
+        if operation == "search_video":
+            if type(arguments.get("query")) is not str:
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            top_k = arguments.get("top_k", 10)
+            if type(top_k) is not int:
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            if self._search_video is None:
+                return {"status": "UNAVAILABLE", "error_code": "VIDEO_SEARCH_UNCONFIGURED", "hits": []}
+            return self._search_video(
+                query=arguments["query"],
+                top_k=top_k,
             )
         if operation == "candidate_detail":
             if set(arguments) != _DETAIL_FIELDS:
@@ -201,6 +263,11 @@ class BridgeServer:
             result = self._desktop(lambda ws: ws.index_manager())
             if result.get("status") == "OK":
                 result["process_identity"] = dict(self._process_identity)
+                result["capabilities"] = {
+                    "dense": True,
+                    "hybrid": self._search_hybrid is not None,
+                    "video": self._search_video is not None,
+                }
             return result
         if operation == "index_manager_reconcile":
             return self._desktop(lambda ws: ws.reconcile_index())
@@ -249,7 +316,8 @@ class BridgeServer:
 
 
 def _startup_config_fingerprint(context: object, collections_path: str | None,
-                                recovery_startup: dict[str, Any] | None) -> str:
+                                recovery_startup: dict[str, Any] | None,
+                                video_config: dict[str, Any] | None = None) -> str:
     """Fingerprint effective startup bindings without including ephemeral run identity."""
     semantic_space = getattr(context, "semantic_space", None)
     if is_dataclass(semantic_space):
@@ -289,6 +357,27 @@ def _startup_config_fingerprint(context: object, collections_path: str | None,
         "runtime_identity": getattr(runtime, "runtime_identity", None),
         "runtime_fake": getattr(runtime, "fake", None),
         "engine_type": f"{type(getattr(context, 'engine', None)).__module__}.{type(getattr(context, 'engine', None)).__qualname__}",
+        "expected_point_snapshot_sha256": getattr(context, "expected_point_snapshot_sha256", None),
+        "derived_storage_root": (
+            str(Path(getattr(context, "derived_storage_root")).resolve())
+            if getattr(context, "derived_storage_root", None) is not None
+            else None
+        ),
+        "point_sidecar_path": (
+            str(Path(getattr(context, "point_sidecar_path")).resolve())
+            if getattr(context, "point_sidecar_path", None) is not None
+            else None
+        ),
+        "video_config": (
+            {
+                "index_root": str(Path(video_config["index_root"]).resolve()),
+                "generation_id": video_config.get("generation_id"),
+                "revision_id": video_config.get("revision_id"),
+                "admission_receipt_sha256": video_config.get("admission_receipt_sha256"),
+            }
+            if video_config is not None
+            else None
+        ),
     }
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"),
                          ensure_ascii=False, allow_nan=False, default=str).encode("utf-8")
@@ -415,7 +504,7 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
         _validate_cli_dir_nofollow,
         _validate_cli_input_file_nofollow,
     )
-    from .trusted_discovery_context import build_trusted_discovery_context
+    from .trusted_discovery_context import build_trusted_discovery_context, load_trusted_video_config
     from .semantic_index import PersistentLocalSemanticIndexEngine
     from .source_adapter import _read_regular_file_bytes, load_multi_source_manifest
 
@@ -487,6 +576,14 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
         ),
         index_operation=False,
     )
+    hybrid_cfg_path = getattr(args, "hybrid_config_json", None)
+    if hybrid_cfg_path:
+        _validate_cli_input_file_nofollow(Path(hybrid_cfg_path), "HYBRID_CONFIG")
+    video_cfg_path = getattr(args, "video_config_json", None)
+    video_config = None
+    if video_cfg_path:
+        _validate_cli_input_file_nofollow(Path(video_cfg_path), "VIDEO_CONFIG")
+        video_config = load_trusted_video_config(video_cfg_path)
     context = build_trusted_discovery_context(
         index_root=index_root,
         manifest=load_multi_source_manifest(manifest_path),
@@ -501,6 +598,7 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
         source_playback_policy_resolver=policy_resolver,
         source_playback_egress_manifest_digest=policy_egress_digest,
         preview_cache_root=(Path(args.preview_cache_root) if args.preview_cache_root else None),
+        hybrid_config_path=hybrid_cfg_path,
     )
     from .desktop_workspace import load_synthetic_recovery_startup
     recovery_startup = load_synthetic_recovery_startup(
@@ -508,7 +606,7 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
     )
     if args.synthetic_recovery_config is not None and recovery_startup is None:
         raise ValueError("SYNTHETIC_RECOVERY_CONFIG_REJECTED")
-    return BridgeServer(context, collection_path, recovery_startup)
+    return BridgeServer(context, collection_path, recovery_startup, video_config=video_config)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -529,6 +627,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--synthetic-recovery-config",
                         help="explicit synthetic-only startup recovery configuration")
     parser.add_argument("--model-profile-json", help="trusted local synthetic profile used to bind the index")
+    parser.add_argument("--hybrid-config-json", help="explicit trusted hybrid point metadata snapshot config")
+    parser.add_argument("--video-config-json", help="explicit trusted synthetic ordered-video config")
     args = parser.parse_args(argv)
     server = None
     try:
