@@ -830,3 +830,10 @@ Repository evidence wins over chat memory and uploaded project copies. Fresh age
 - **Stage C Qualified Product**: `414fe3db41833912e6d9d7b19a5737486b8417e3` (`QUALIFIED_STAGE_C_PRODUCT`, archived in `docs/agent-runs/2026-12-06-stage-c-qualified-product-run/`).
 - **WP-NT-3 Core (`NT3-P1` & `NT3-P2`)**: Admitted at `635220458b78f4fef42adb56c25ca91bfa18f9b8` (`TASK_063_ACCEPTED_WITH_INTEGRATION_CONDITIONS`).
 - **WP-NT-3 Final End-to-End Certification (`Q66-01..Q66-08`, Ruling 066)**: Certified with zero production-source changes on top of `e7312eda`: real persisted synthetic `search_hybrid` (`POINT`) and `search_video` (`VIDEO_WINDOW`) -> same-session `inspect_visual_evidence` via native MCP (`5,692` envelope bytes) and live Bridge (`5,497` bytes) preserving `MATCHED` provenance (`rrf_score` vs `dense_score`), stateless CLI abstention (`NOT_OBSERVED`), MCP/Bridge metadata-only 0-byte checks, and transport-specific envelope overflow rejection (`47 passed in 8.66s`). Retained E2E traces in `docs/agent-runs/2026-12-06-wp-nt3-final-certification/`.
+
+---
+
+## 11. WP-NT-3 Closure & WP-NT-5 Preparation (2026-12-06, Ruling 067)
+
+- **WP-NT-3 (`CLOSED_ACCEPTED` within `QUALIFIED_SYNTHETIC_SCOPE`)**: Admitted at `eef5edefa4891629210fef239496e6426c3ddc26` (`TASK_066_CLOSED_ACCEPTED`, `47/47` tests passed, zero production changes after `e7312eda`).
+- **WP-NT-5 Preparation (`VIP07-WP-NT5-REAL-REFERENCE-RETRIEVAL-PREPARATION-067`)**: Read-only preparation & design package published at `docs/superpowers/specs/2026-12-06-vip-wp-nt5-real-reference-retrieval-design.md` (`NT5-D01..NT5-D10`). No production implementation, model execution, internet dataset collection, or protected-archive access performed.
