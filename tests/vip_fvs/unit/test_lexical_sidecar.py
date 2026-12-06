@@ -91,6 +91,35 @@ def test_dangling_symlink_is_refused_before_sidecar_creation(tmp_path):
     assert not target.exists()
 
 
+def test_ancestor_symlink_is_refused_before_sidecar_creation(tmp_path):
+    root = tmp_path / "storage"
+    (root / "real").mkdir(parents=True)
+    (root / "alias").symlink_to(root / "real", target_is_directory=True)
+    path = root / "alias" / "sidecar.sqlite3"
+    with pytest.raises(ValueError):
+        LexicalSidecar(path, _scope(), SNAPSHOT_A, storage_root=root)
+    assert not (root / "real" / "sidecar.sqlite3").exists()
+
+
+def test_changed_payload_cannot_reuse_snapshot_identity_and_identical_rebuild_is_safe(tmp_path):
+    path = tmp_path / "lexical.sqlite3"
+    sidecar = _sidecar(path)
+    original = _record("occ-a", "Arabesque dancer")
+    sidecar.rebuild((original,))
+    retained = sidecar.search("arabesque", limit=5)
+    before = path.read_bytes()
+
+    with pytest.raises(SidecarUnavailable):
+        sidecar.rebuild((), metadata_snapshot_id=SNAPSHOT_A)
+    assert path.read_bytes() == before
+    current = _sidecar(path, snapshot=SNAPSHOT_A).search("arabesque", limit=5)
+    assert current.state is SidecarState.AVAILABLE
+    assert current.hits == retained.hits
+
+    sidecar.rebuild((original,), metadata_snapshot_id=SNAPSHOT_A)
+    assert _sidecar(path, snapshot=SNAPSHOT_A).search("arabesque", limit=5).hits == retained.hits
+
+
 def test_schema_version_and_snapshot_change_fail_closed(tmp_path):
     path = tmp_path / "owned.sqlite3"
     _sidecar(path).rebuild((_record(),))

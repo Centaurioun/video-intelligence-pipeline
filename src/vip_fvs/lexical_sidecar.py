@@ -227,15 +227,19 @@ class LexicalSidecar:
         root = Path(storage_root) if storage_root is not None else raw.parent
         root = root if root.is_absolute() else Path.cwd() / root
         self.storage_root = root.resolve(strict=False)
-        self.path = raw.resolve(strict=False)
-        if (self.path == self.storage_root or not self.path.is_relative_to(self.storage_root)
-                or raw.is_symlink()):
-            raise ValueError("LEXICAL_PATH_OUTSIDE_STORAGE_ROOT")
-        for parent in self.path.parents:
-            if parent == self.storage_root:
-                break
-            if parent.is_symlink():
+        unresolved = Path(os.path.abspath(raw))
+        try:
+            unresolved_parts = unresolved.relative_to(self.storage_root).parts
+        except ValueError as exc:
+            raise ValueError("LEXICAL_PATH_OUTSIDE_STORAGE_ROOT") from exc
+        current = self.storage_root
+        for component in unresolved_parts:
+            current = current / component
+            if current.is_symlink():
                 raise ValueError("LEXICAL_PATH_ALIAS_REFUSED")
+        self.path = raw.resolve(strict=False)
+        if self.path == self.storage_root or not self.path.is_relative_to(self.storage_root):
+            raise ValueError("LEXICAL_PATH_OUTSIDE_STORAGE_ROOT")
 
     def _readonly_uri(self) -> str:
         return self.path.as_uri() + "?mode=ro"
@@ -299,7 +303,7 @@ class LexicalSidecar:
                              separators=(",", ":")).encode("utf-8")
         return hashlib.sha256(encoded).hexdigest()
 
-    def _validate_existing_for_rebuild(self) -> None:
+    def _validate_existing_for_rebuild(self) -> _SidecarMetadata:
         self._check_file_aliases()
         try:
             with sqlite3.connect(self._readonly_uri(), uri=True) as db:
@@ -312,6 +316,7 @@ class LexicalSidecar:
                                                                     records):
                     raise SidecarUnavailable("LEXICAL_PAYLOAD_DIGEST_MISMATCH")
                 db.rollback()
+                return metadata
         except SidecarUnavailable:
             raise
         except (sqlite3.Error, OSError, ValueError, TypeError) as exc:
@@ -365,7 +370,7 @@ class LexicalSidecar:
     def rebuild(self, records: Iterable[LexicalSourceRecord], *,
                 metadata_snapshot_id: str | None = None) -> None:
         values = tuple(records)
-        snapshot = metadata_snapshot_id or self.metadata_snapshot_id
+        snapshot = self.metadata_snapshot_id if metadata_snapshot_id is None else metadata_snapshot_id
         if not _valid_digest(snapshot):
             raise ValueError("INVALID_METADATA_SNAPSHOT_ID")
         if any(not isinstance(row, LexicalSourceRecord) for row in values):
@@ -377,7 +382,11 @@ class LexicalSidecar:
         self.storage_root.mkdir(parents=True, exist_ok=True)
         existed = self.path.exists()
         if existed:
-            self._validate_existing_for_rebuild()
+            previous = self._validate_existing_for_rebuild()
+            proposed_digest = self._payload_digest(self.scope, snapshot, values)
+            if (previous.metadata_snapshot_id == snapshot
+                    and previous.payload_digest != proposed_digest):
+                raise SidecarUnavailable("LEXICAL_SNAPSHOT_ID_REUSED_FOR_CHANGED_PAYLOAD")
             target = self.path
         else:
             fd, temp_name = tempfile.mkstemp(prefix=f".{self.path.name}.", suffix=".tmp",

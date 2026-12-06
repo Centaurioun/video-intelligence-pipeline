@@ -52,7 +52,7 @@ class HybridCandidate:
     channel_ranks: tuple[tuple[str, int], ...]
     query_provenance: tuple[tuple[str, str], ...]
     exact_term_matches: tuple[str, ...]
-    exact_term_provenance: str | None
+    exact_term_provenance: tuple[tuple[str, str], ...]
     dense_payload: object | None
     lexical_hit: LexicalHit | None
 
@@ -103,14 +103,29 @@ def fuse_hybrid(dense_hits: Sequence[DensePointHit], lexical_result: LexicalSear
     # Each key maps to verified identity and per-channel best contributions.
     grouped: dict[str, dict[str, object]] = {}
 
+    def payloads_equal(left: object, right: object) -> bool:
+        if left is right:
+            return True
+        try:
+            equal = left == right
+        except Exception:
+            return False
+        return type(equal) is bool and equal
+
+    def same_dense(left: DensePointHit, right: DensePointHit) -> bool:
+        return (left.identity == right.identity and left.rank == right.rank
+                and left.query == right.query
+                and left.exact_term_matches == right.exact_term_matches
+                and left.exact_term_provenance == right.exact_term_provenance
+                and payloads_equal(left.payload, right.payload))
+
     def group(identity: PointIdentity) -> dict[str, object]:
         if identity.scope != expected_scope:
             raise HybridUnavailable("HYBRID_SCOPE_MISMATCH")
         key = stable_point_key(identity)
         item = grouped.get(key)
         if item is None:
-            item = {"identity": identity, "dense": None, "lexical": None,
-                    "exact": set(), "exact_provenance": set()}
+            item = {"identity": identity, "dense": None, "lexical": None}
             grouped[key] = item
         elif item["identity"] != identity:
             raise HybridUnavailable("HYBRID_POINT_IDENTITY_COLLISION")
@@ -123,9 +138,8 @@ def fuse_hybrid(dense_hits: Sequence[DensePointHit], lexical_result: LexicalSear
         existing = item["dense"]
         if existing is None or hit.rank < existing.rank:
             item["dense"] = hit
-        item["exact"].update(hit.exact_term_matches)
-        if hit.exact_term_provenance:
-            item["exact_provenance"].add(hit.exact_term_provenance)
+        elif hit.rank == existing.rank and not same_dense(existing, hit):
+            raise HybridUnavailable("HYBRID_CONFLICTING_EQUAL_RANK_DENSE_DUPLICATE")
 
     for hit in lexical_result.hits:
         if (not isinstance(hit, LexicalHit) or hit.scope != expected_scope
@@ -136,9 +150,8 @@ def fuse_hybrid(dense_hits: Sequence[DensePointHit], lexical_result: LexicalSear
         existing = item["lexical"]
         if existing is None or hit.rank < existing.rank:
             item["lexical"] = hit
-        item["exact"].update(hit.exact_term_matches)
-        if hit.exact_term_provenance:
-            item["exact_provenance"].add(hit.exact_term_provenance)
+        elif hit.rank == existing.rank and hit != existing:
+            raise HybridUnavailable("HYBRID_CONFLICTING_EQUAL_RANK_LEXICAL_DUPLICATE")
 
     ordered_items = sorted(
         grouped.items(),
@@ -163,13 +176,20 @@ def fuse_hybrid(dense_hits: Sequence[DensePointHit], lexical_result: LexicalSear
             queries.append(("DENSE", dense.query))
         if lexical is not None:
             queries.append(("LEXICAL_FTS5", lexical.query))
-        provenance = tuple(sorted(item["exact_provenance"]))
+        exact_evidence = set()
+        for contribution in (dense, lexical):
+            if contribution is not None and contribution.exact_term_provenance:
+                exact_evidence.update(
+                    (term, contribution.exact_term_provenance)
+                    for term in contribution.exact_term_matches
+                )
+        exact_evidence = tuple(sorted(exact_evidence))
         candidates.append(HybridCandidate(
             identity=item["identity"], rank=rank,
             score=sum(1.0 / (RRF_K + channel_rank) for _, channel_rank in contributions),
             channel_ranks=tuple(contributions), query_provenance=tuple(queries),
-            exact_term_matches=tuple(sorted(item["exact"])),
-            exact_term_provenance=provenance[0] if provenance else None,
+            exact_term_matches=tuple(sorted({term for term, _ in exact_evidence})),
+            exact_term_provenance=exact_evidence,
             dense_payload=dense.payload if dense is not None else None,
             lexical_hit=lexical,
         ))

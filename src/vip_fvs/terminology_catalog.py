@@ -46,15 +46,35 @@ class TerminologyCatalogResult:
 
 
 _CONCEPTS = tuple(_DATA["concepts"])
-_BY_ID = MappingProxyType({item["concept_id"]: item for item in _CONCEPTS})
+_LEGACY_ATTITUDE = {
+    "concept_id": "legacy_attitude",
+    "canonical_fr": "attitude",
+    "en_description": "",
+    "tr_aliases": [],
+    "aliases": ["attitude", "atitüd", "atitud"],
+    "ambiguous_aliases": [],
+    "ambiguity_notes": None,
+    "hard_negatives": [],
+}
+_LEGACY_ATTITUDE_ALIASES = {
+    normalize_lookup_text(alias) for alias in _LEGACY_ATTITUDE["aliases"]
+}
+_BY_ID = MappingProxyType({item["concept_id"]: item for item in (*_CONCEPTS, _LEGACY_ATTITUDE)})
 _ALIAS_INDEX_MUTABLE: dict[str, list[dict[str, object]]] = {}
 for _concept in _CONCEPTS:
     for _alias in dict.fromkeys([_concept["canonical_fr"], *_concept.get("aliases", [])]):
-        _ALIAS_INDEX_MUTABLE.setdefault(normalize_lookup_text(_alias), []).append(_concept)
+        _normalized_alias = normalize_lookup_text(_alias)
+        if (_concept["concept_id"] == "attitude_derriere"
+                and _normalized_alias in _LEGACY_ATTITUDE_ALIASES):
+            continue
+        _ALIAS_INDEX_MUTABLE.setdefault(_normalized_alias, []).append(_concept)
+for _alias in _LEGACY_ATTITUDE_ALIASES:
+    _ALIAS_INDEX_MUTABLE.setdefault(_alias, []).append(_LEGACY_ATTITUDE)
 _ALIAS_INDEX = MappingProxyType({key: tuple(value) for key, value in _ALIAS_INDEX_MUTABLE.items()})
+_MAX_ALIAS_TOKENS = max(len(alias.split()) for alias in _ALIAS_INDEX)
 
 
-def _tokens_and_grams(query: str) -> tuple[list[str], list[tuple[str, str]]]:
+def _tokens(query: str) -> tuple[list[str], list[str]]:
     raw_tokens = query.split()
     normalized_tokens: list[str] = []
     surface_tokens: list[str] = []
@@ -64,64 +84,71 @@ def _tokens_and_grams(query: str) -> tuple[list[str], list[tuple[str, str]]]:
         if surface and key:
             surface_tokens.append(surface)
             normalized_tokens.append(key)
-    grams: list[tuple[str, str]] = []
-    # Two-token terms are checked before unigrams so a named concept is not
-    # reduced to a less-specific token match.
-    for index in range(len(normalized_tokens) - 1):
-        grams.append((f"{normalized_tokens[index]} {normalized_tokens[index + 1]}",
-                      f"{surface_tokens[index]} {surface_tokens[index + 1]}"))
-    for key, surface in zip(normalized_tokens, surface_tokens):
-        grams.append((key, surface))
+    return normalized_tokens, surface_tokens
+
+
+def _match_at(normalized_tokens: list[str], surface_tokens: list[str], start: int
+              ) -> tuple[int, str, str, tuple[dict[str, object], ...]] | None:
+    for size in range(min(_MAX_ALIAS_TOKENS, len(normalized_tokens) - start), 0, -1):
+        phrase_tokens = normalized_tokens[start:start + size]
+        surface = " ".join(surface_tokens[start:start + size])
+        options = [" ".join(phrase_tokens)]
+        last = phrase_tokens[-1]
         for suffix in _TURKISH_SUFFIXES:
-            if len(key) > len(suffix) + 3 and key.endswith(suffix):
-                grams.append((key[:-len(suffix)], surface))
-        if "'" in key or "’" in key:
-            grams.append((key.split("'")[0].split("’")[0], surface))
-    return normalized_tokens, grams
-
-
-def _variant(value: str, role: str) -> tuple[str, str]:
-    return " ".join(value.split()), role
+            if len(last) > len(suffix) + 3 and last.endswith(suffix):
+                options.append(" ".join((*phrase_tokens[:-1], last[:-len(suffix)])))
+        unique_options = dict.fromkeys(options)
+        for alias in unique_options:
+            concepts = _ALIAS_INDEX.get(alias, ())
+            if concepts:
+                return size, alias, surface, concepts
+    return None
 
 
 def resolve_terms(query: str) -> TerminologyCatalogResult:
     if type(query) is not str:
         raise TypeError("query must be str")
     cleaned = " ".join(query.split())
-    normalized_query = normalize_lookup_text(cleaned)
-    normalized_tokens, grams = _tokens_and_grams(cleaned)
-    whole_aliases = _ALIAS_INDEX.get(normalized_query, ())
+    normalized_tokens, surface_tokens = _tokens(cleaned)
     found: dict[str, TermMatch] = {}
-    matched_aliases: dict[str, str] = {}
-
-    for alias, surface in grams:
-        for concept in _ALIAS_INDEX.get(alias, ()):
+    position = 0
+    while position < len(normalized_tokens):
+        match = _match_at(normalized_tokens, surface_tokens, position)
+        if match is None:
+            position += 1
+            continue
+        consumed, alias, surface, concepts = match
+        for concept in concepts:
             concept_id = concept["concept_id"]
-            if concept_id in found:
-                continue
             ambiguous_aliases = {normalize_lookup_text(item)
                                  for item in concept.get("ambiguous_aliases", [])}
             is_ambiguous = alias in ambiguous_aliases
+            prior = found.get(concept_id)
+            if prior is not None:
+                if is_ambiguous and not prior.ambiguous:
+                    found[concept_id] = TermMatch(
+                        concept_id=prior.concept_id,
+                        canonical_term=prior.canonical_term,
+                        matched_surface=surface,
+                        provenance=prior.provenance,
+                        ambiguous=True,
+                        ambiguity_notes=concept.get("ambiguity_notes"),
+                        hard_negatives=prior.hard_negatives,
+                    )
+                continue
+            if len(found) >= _MAX_CONCEPTS:
+                continue
             found[concept_id] = TermMatch(
                 concept_id=concept_id,
                 canonical_term=concept["canonical_fr"],
                 matched_surface=surface,
-                provenance=f"pinned-ontology:{_SOURCE_COMMIT}",
+                provenance=("legacy-product-contract:VIP07-P0" if concept_id == "legacy_attitude"
+                            else f"pinned-ontology:{_SOURCE_COMMIT}"),
                 ambiguous=is_ambiguous,
                 ambiguity_notes=concept.get("ambiguity_notes") if is_ambiguous else None,
                 hard_negatives=tuple(concept.get("hard_negatives", ())),
             )
-            matched_aliases[concept_id] = alias
-            if len(found) >= _MAX_CONCEPTS:
-                break
-        if len(found) >= _MAX_CONCEPTS:
-            break
-
-    # A phrase explicitly naming the Turkish music control disambiguates the
-    # otherwise ambiguous bare word "arabesk" away from the ballet pose.
-    if "arabesk_music" in found and "arabesque" in found:
-        found.pop("arabesque", None)
-        matched_aliases.pop("arabesque", None)
+        position += consumed
 
     matches = tuple(found.values())
     is_ambiguous = any(item.ambiguous for item in matches)

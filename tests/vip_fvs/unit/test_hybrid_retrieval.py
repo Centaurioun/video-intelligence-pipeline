@@ -4,7 +4,7 @@ from vip_fvs.hybrid_retrieval import (
     DensePointHit, HybridStatus, HybridUnavailable, fuse_hybrid,
 )
 from vip_fvs.lexical_sidecar import (
-    LexicalScope, LexicalSearchResult, LexicalSidecar, LexicalSourceRecord,
+    LexicalHit, LexicalScope, LexicalSearchResult, LexicalSidecar, LexicalSourceRecord,
     PointIdentity, SidecarState, stable_point_key,
 )
 
@@ -47,7 +47,7 @@ def test_rrf_k60_preserves_exact_match_channel_and_query_provenance(tmp_path):
     assert result.status is HybridStatus.HYBRID
     assert candidate.score == pytest.approx(1 / 61 + 1 / 61)
     assert candidate.exact_term_matches == ("arabesque",)
-    assert candidate.exact_term_provenance == "catalog-v2"
+    assert candidate.exact_term_provenance == (("arabesque", "catalog-v2"),)
     assert candidate.channel_ranks == (("DENSE", 1), ("LEXICAL_FTS5", 1))
     assert candidate.query_provenance == (("DENSE", "original"), ("LEXICAL_FTS5", "arabesque dancer"))
 
@@ -107,6 +107,69 @@ def test_duplicate_rank_handling_selects_best_valid_rank_independent_of_order(tm
                           expected_scope=_scope(), expected_metadata_snapshot_id=SNAPSHOT)
     assert first.candidates == reverse.candidates
     assert first.candidates[0].score == pytest.approx(1 / 61)
+
+
+def test_equal_rank_conflicting_duplicates_are_refused_in_both_orders():
+    identity = _identity()
+    first = DensePointHit(identity, 1, "payload-a", "query-a", ("arabesque",), "catalog-a")
+    second = DensePointHit(identity, 1, "payload-b", "query-b", ("tendu",), "catalog-b")
+    empty = LexicalSearchResult(SidecarState.EMPTY, _scope(), SNAPSHOT, "q", ())
+    for contributions in ((first, second), (second, first)):
+        with pytest.raises(HybridUnavailable):
+            fuse_hybrid(contributions, empty, expected_scope=_scope(),
+                        expected_metadata_snapshot_id=SNAPSHOT)
+
+    lexical_first = LexicalHit(stable_point_key(identity), identity, SNAPSHOT,
+                               "Arabesque", "manifest", "b" * 64, 1,
+                               "query-a", ("arabesque",), "catalog-a")
+    lexical_second = LexicalHit(stable_point_key(identity), identity, SNAPSHOT,
+                                "Arabesque", "manifest", "b" * 64, 1,
+                                "query-b", ("tendu",), "catalog-b")
+    for hits in ((lexical_first, lexical_second), (lexical_second, lexical_first)):
+        result = LexicalSearchResult(SidecarState.AVAILABLE, _scope(), SNAPSHOT,
+                                     "q", hits)
+        with pytest.raises(HybridUnavailable):
+            fuse_hybrid((), result, expected_scope=_scope(),
+                        expected_metadata_snapshot_id=SNAPSHOT)
+
+
+def test_equivalent_equal_rank_duplicates_are_idempotent():
+    identity = _identity()
+    hit = DensePointHit(identity, 1, "same-payload", "same-query")
+    empty = LexicalSearchResult(SidecarState.EMPTY, _scope(), SNAPSHOT, "q", ())
+    single = fuse_hybrid((hit,), empty, expected_scope=_scope(),
+                         expected_metadata_snapshot_id=SNAPSHOT)
+    duplicate = fuse_hybrid((hit, hit), empty, expected_scope=_scope(),
+                            expected_metadata_snapshot_id=SNAPSHOT)
+    assert duplicate == single
+
+
+def test_exact_evidence_from_discarded_rank_is_not_reported():
+    identity = _identity()
+    preferred = DensePointHit(identity, 1, "payload", "query-a")
+    discarded = DensePointHit(identity, 2, "payload", "query-b", ("tendu",), "source-B")
+    empty = LexicalSearchResult(SidecarState.EMPTY, _scope(), SNAPSHOT, "q", ())
+    result = fuse_hybrid((preferred, discarded), empty, expected_scope=_scope(),
+                         expected_metadata_snapshot_id=SNAPSHOT)
+    assert result.candidates[0].exact_term_matches == ()
+    assert result.candidates[0].exact_term_provenance == ()
+
+
+def test_exact_term_assertions_retain_their_individual_provenance(tmp_path):
+    scope = _scope()
+    identity = _identity(scope)
+    dense = DensePointHit(identity, 1, "dense", "dense query", ("tendu",), "source-A")
+    record = LexicalSourceRecord(stable_point_key(identity), identity, "Arabesque",
+                                 "manifest", "b" * 64)
+    sidecar = LexicalSidecar(tmp_path / "lexical.sqlite3", scope, SNAPSHOT)
+    sidecar.rebuild((record,))
+    lexical = sidecar.search("arabesque", limit=5, exact_terms=("arabesque",),
+                             exact_term_provenance="source-B")
+    result = fuse_hybrid((dense,), lexical, expected_scope=scope,
+                         expected_metadata_snapshot_id=SNAPSHOT)
+    assert result.candidates[0].exact_term_provenance == (
+        ("arabesque", "source-B"), ("tendu", "source-A")
+    )
 
 
 def test_dense_and_sparse_same_key_must_have_identical_full_identity(tmp_path):

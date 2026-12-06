@@ -222,3 +222,22 @@ def test_total_fanout_includes_original_and_never_exceeds_four():
         result = discover_with_terminology(query, context=context)
     assert len(calls) <= 4
     assert result.retrieval.status == "NO_MATCH"
+
+
+def test_whitespace_equivalent_catalog_variant_does_not_consume_fanout_slot():
+    context = _context()
+    calls = []
+
+    def search(request, *, context):
+        calls.append(request.query)
+        return SimpleNamespace(status="NO_MATCH", candidates=(),
+                               metadata_filter_state="NOT_APPLICABLE", metadata_unknown_rows=0)
+
+    original = "  plie  "
+    with patch("vip_fvs.multi_query.discover", side_effect=search):
+        result = discover_with_terminology(original, context=context)
+
+    assert result.original_query == original
+    assert result.retrieval.queries[0] == original
+    assert sum(query.strip() == "plie" for query in calls) == 1
+    assert len(calls) <= 4

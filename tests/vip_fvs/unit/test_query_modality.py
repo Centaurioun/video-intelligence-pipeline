@@ -173,7 +173,14 @@ def test_phrase_lookup_returns_versioned_alias_suggestion_without_rewriting_quer
 def test_legacy_develope_alias_and_turkish_dotted_dotless_i_are_preserved():
     api = _query_modality_api()
     assert api.resolve_terminology("develope").canonical_terms == ("développé",)
-    assert api.resolve_terminology("ATITUD").canonical_terms == ("attitude derrière",)
+    assert api.resolve_terminology("ATITUD").canonical_terms == ("attitude",)
+
+
+def test_broad_legacy_attitude_semantics_remain_distinct_from_specific_pose():
+    api = _query_modality_api()
+    assert api.resolve_terminology("attitude").canonical_terms == ("attitude",)
+    assert api.resolve_terminology("atitüd").canonical_terms == ("attitude",)
+    assert api.resolve_terminology("attitude derrière").canonical_terms == ("attitude derrière",)
 
 
 def test_ambiguity_survives_when_arabesk_occurs_inside_descriptive_text():

@@ -196,14 +196,22 @@ def discover_with_terminology(
     top_k: int = 5, per_query_top_k: int = 5,
     metadata_filter: MetadataFilter | None = None,
 ) -> TerminologySearchResult:
-    """Keep the original query and add only deterministic canonical aliases."""
+    """Keep the exact original query and add bounded catalog variants."""
     terminology = resolve_terminology(query)
-    # The resolver returns the original query plus at most three suggestions.
-    # Retain the original first even if a future catalog producer overflows.
+    # Whitespace normalization is only a comparison key here. The exact
+    # original string remains the first search variant and in the result.
     proposed = terminology.query_variants or (query,)
-    queries = tuple(dict.fromkeys((query, *proposed)))[:MAX_FANOUT]
+    queries = [query]
+    seen = {" ".join(query.split())}
+    for variant in proposed:
+        key = " ".join(variant.split())
+        if key and key not in seen:
+            seen.add(key)
+            queries.append(variant)
+        if len(queries) == MAX_FANOUT:
+            break
     retrieval = discover_multi_query(
-        queries, context=context, top_k=top_k, per_query_top_k=per_query_top_k,
+        tuple(queries), context=context, top_k=top_k, per_query_top_k=per_query_top_k,
         metadata_filter=metadata_filter,
     )
     return TerminologySearchResult(query, terminology, retrieval)
