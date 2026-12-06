@@ -153,3 +153,10 @@
 
 - **NT5-P1 Status (`d8b0d238e23332f2c5526270bab858dc168d9c94`):** `TASK_072_SUBSTANTIALLY_ACCEPTED` and **held**; automatic P1 remediation is stopped. Deferred P1 architectural findings `F73-01..F73-03` are recorded in `docs/superpowers/specs/2026-12-07-vip-wp-nt5-p6-evaluation-readiness-design.md` (Section 8).
 - **NT5-P6 Status:** `NT5-P6_DESIGN_AND_IMPLEMENTATION_PLANNING_ONLY` activated under Task 073. See `docs/superpowers/specs/2026-12-07-vip-wp-nt5-p6-evaluation-readiness-design.md` and `docs/superpowers/plans/2026-12-07-vip-wp-nt5-p6-evaluation-readiness-plan.md`.
+
+
+---
+
+## Ruling 081 Reconciliation — `NT5-P1` Architectural Review Activated
+- **Task:** `VIP07-WP-NT5-P1-COHERENT-CONSUMPTION-ARCHITECTURE-REVIEW-081` (`NT5-P1_ARCHITECTURAL_REVIEW_ONLY`, documentation-only).
+- **Review Document:** `docs/superpowers/specs/2026-12-07-vip-wp-nt5-p1-coherent-consumption-architecture-review.md`.

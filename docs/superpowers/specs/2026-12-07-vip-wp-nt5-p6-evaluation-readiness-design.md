@@ -212,3 +212,15 @@ The authoritative meanings of `F73-01..F73-03` from Ruling 073 are:
 - **`F78-02` (Challenge isolation & evidence projection):** Primary role construction does not explicitly reconcile challenge-only assignments, and `PartitionManifest` does not project direct relation type, diagnostic distance, setting provenance, or exception reasons. Must be closed before T4.
 - **`F78-03` (Fingerprint syntax):** `int(fp, 16)` is not a strict hexadecimal-character validator; must reject signs, separators, and prefixes before T4.
 - **`F78-04` (Evidence completeness):** Task 077's 158 published passing results are retained as Controller evidence, with missing Six-Cycle record and line-level references documented as evidence limitations.
+
+
+---
+
+## P6 Integration Hold & Remaining Findings (Ruling 081, `F81-01..F81-06`)
+- **Status:** P6-T1/T2/T3 core implementations preserved; P6 final integration qualification **HELD**; P6-T4 **NOT ACTIVATED**.
+- **`F81-01`:** Coordinate-origin fields are defaulted and not committed in `MovementAnnotationManifest.manifest_digest`; `F76-02` remains `OPEN`.
+- **`F81-02`:** Positive integration test uses self-derived expected commitments rather than independent fixture authority.
+- **`F81-03`:** Integration test constructs metric gallery manually rather than deriving/reconciling against admitted partition membership.
+- **`F81-04`:** Returned rank count is not reconciled with `declared_ranking_depth` and `SUCCESS_EXHAUSTED` vs `SUCCESS`.
+- **`F81-05`:** `PartitionManifest` does not project direct duplicate relation type, distance, threshold, setting provenance, or exception reasons.
+- **`F81-06`:** `AggregateMetricsReport` and paired uncertainty contracts remain incomplete.

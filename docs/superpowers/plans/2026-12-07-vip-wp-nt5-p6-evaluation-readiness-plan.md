@@ -151,3 +151,9 @@ PYTHONPATH=src:experiments /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qua
   - `F80-04`: Restrict `BootstrapConfig.estimand` to `"query_weighted_paired_mean_delta"`.
   - `F80-05`: Enforce `rr_cutoff <= max_evaluated_depth`, `ndcg_cutoff <= max_evaluated_depth`, and `duplicate_credit_policy == "first_occurrence_only"`.
 - **Integration (`tests/vip_fvs/integration/test_eval_p6_contract_integration.py`):** End-to-end T1 -> T2 -> T3 synthetic qualification.
+
+
+---
+
+## P6 Integration Hold (Ruling 081)
+P6 final integration qualification is **HELD** (`F81-01..F81-06` retained) and P6-T4 remains **NOT ACTIVATED** while `NT5-P1_ARCHITECTURAL_REVIEW_ONLY` (Task 081) executes.

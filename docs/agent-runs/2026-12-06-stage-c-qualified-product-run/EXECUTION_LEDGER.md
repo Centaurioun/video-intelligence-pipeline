@@ -78,3 +78,9 @@
 - **Disposition of Task 079:** `TASK_079_ACCEPTED_WITH_SCOPED_RESERVATIONS` (`P6_PRE_T4_INTEGRATION_QUALIFICATION_ONLY` activated).
 - **Closure:** `F76-01`, `F76-02`, `F78-01..F78-03`, `F80-01..F80-05` closed; `test_eval_p6_contract_integration.py` added.
 - **Verification:** `194 passed in 0.15s` (unit + integration + Gate 0 regression).
+
+
+## Decision 081 — `VIP07-WP-NT5-P1-COHERENT-CONSUMPTION-ARCHITECTURE-REVIEW-081`
+- **Disposition of Task 080:** `TASK_080_SUBSTANTIALLY_ACCEPTED_NOT_FULLY_QUALIFIED` (P6 integration qualification **HELD**, `F81-01..F81-06` frozen, P6-T4 not activated).
+- **Activated Scope:** `NT5-P1_ARCHITECTURAL_REVIEW_ONLY` (documentation-only; `0` production/test source changes).
+- **Recommendation:** Alternative A (single server-owned preparation-to-consumption operation) in `docs/superpowers/specs/2026-12-07-vip-wp-nt5-p1-coherent-consumption-architecture-review.md`.
