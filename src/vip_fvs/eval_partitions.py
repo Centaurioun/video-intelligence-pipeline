@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass
 from enum import Enum
+import math
+import re
 from types import MappingProxyType
 from typing import Mapping
 
@@ -13,7 +15,8 @@ from gate0.split import relation_components
 from vip_fvs.eval_contracts import EvalAssetRecord, EvalRightsRecord
 
 PARTITION_INVENTORY_SCHEMA_VERSION = "vip.eval.partition_inventory.v1"
-PARTITION_MANIFEST_SCHEMA_VERSION = "vip.eval.partition_manifest.v2"
+PARTITION_MANIFEST_SCHEMA_VERSION = "vip.eval.partition_manifest.v3"
+_ASCII_HEX_RE = re.compile(r"^[0-9a-fA-F]+$")
 
 
 class EvalPartitionName(str, Enum):
@@ -37,24 +40,24 @@ class QuarantineReason(str, Enum):
 
 
 def hamming_distance_hex(hex_a: str, hex_b: str) -> int:
-    """Pure-function Hamming distance between two equal-length hex digests (adapted from dataset_workbench.dedup)."""
-    if type(hex_a) is not str or type(hex_b) is not str or len(hex_a) != len(hex_b) or not hex_a:
-        raise ValueError("hex_a and hex_b must be non-empty equal-length hex strings")
-    try:
-        return (int(hex_a, 16) ^ int(hex_b, 16)).bit_count()
-    except ValueError as exc:
-        raise ValueError("hex_a and hex_b must be valid hexadecimal strings") from exc
+    """Pure-function Hamming distance between two equal-length ASCII hex digests."""
+    if (
+        type(hex_a) is not str
+        or type(hex_b) is not str
+        or len(hex_a) != len(hex_b)
+        or not hex_a
+        or not _ASCII_HEX_RE.fullmatch(hex_a)
+        or not _ASCII_HEX_RE.fullmatch(hex_b)
+    ):
+        raise ValueError("hex_a and hex_b must be non-empty equal-length ASCII hexadecimal strings")
+    return (int(hex_a, 16) ^ int(hex_b, 16)).bit_count()
 
 
 def _validate_hex_fingerprint(fp: str, *, bit_length: int | None = None) -> None:
-    if type(fp) is not str or not fp.strip() or fp != fp.strip():
-        raise ValueError("fingerprint_hex must be a non-empty trimmed hex string")
+    if type(fp) is not str or not _ASCII_HEX_RE.fullmatch(fp):
+        raise ValueError("fingerprint_hex must be a non-empty ASCII hexadecimal string")
     if bit_length is not None and len(fp) != bit_length // 4:
         raise ValueError(f"fingerprint_hex length must be {bit_length // 4} for {bit_length}-bit hash")
-    try:
-        int(fp, 16)
-    except ValueError as exc:
-        raise ValueError("fingerprint_hex must be valid hexadecimal") from exc
 
 
 @dataclass(frozen=True)
@@ -218,6 +221,10 @@ class PartitionInventory:
                 raise TypeError("challenges must contain ChallengeDefinition")
             if ch.query_id not in seen_assets or ch.gallery_id not in seen_assets:
                 raise ValueError("challenge participant not in validated asset inventory")
+            if self.role_assignments.get(ch.query_id, AssetRole.EXCLUDED) != AssetRole.EXCLUDED:
+                raise ValueError(f"challenge-only participant {ch.query_id} cannot hold primary role")
+            if self.role_assignments.get(ch.gallery_id, AssetRole.EXCLUDED) != AssetRole.EXCLUDED:
+                raise ValueError(f"challenge-only participant {ch.gallery_id} cannot hold primary role")
             key = (ch.partition, ch.query_id, ch.gallery_id)
             if key in seen_challenges:
                 raise ValueError(f"duplicate challenge declaration: {key}")
@@ -311,18 +318,35 @@ class PartitionManifest:
     manifest_digest: str
 
 
+def _compute_partition_manifest_digest(manifest: PartitionManifest) -> str:
+    body = {
+        "schema_version": manifest.schema_version,
+        "input_commitment": manifest.input_commitment,
+        "components": {k: list(v) for k, v in sorted(manifest.components.items())},
+        "asset_to_component": dict(sorted(manifest.asset_to_component.items())),
+        "primary_query_ids": list(manifest.primary_query_ids),
+        "primary_gallery_ids": list(manifest.primary_gallery_ids),
+        "quarantine_reasons": {k: v.value for k, v in sorted(manifest.quarantine_reasons.items())},
+        "challenges": {k.value: [list(p) for p in v] for k, v in sorted(manifest.challenge_pairs.items(), key=lambda x: x[0].value)},
+        "unavailable_challenges": {k.value: [list(p) for p in v] for k, v in sorted(manifest.unavailable_challenges.items(), key=lambda x: x[0].value)},
+    }
+    return digest_json(body)
+
+
 def verify_partition_manifest_commitment(
     manifest: PartitionManifest,
     *,
     expected_input_commitment: str,
     expected_manifest_digest: str,
 ) -> bool:
-    """Verify independently supplied expected input and result commitments (F77-02)."""
+    """Recompute actual manifest content digest and compare against independently supplied commitments (F78-01)."""
     if not isinstance(manifest, PartitionManifest):
         return False
+    recomputed = _compute_partition_manifest_digest(manifest)
     return (
         manifest.input_commitment == expected_input_commitment
         and manifest.manifest_digest == expected_manifest_digest
+        and recomputed == expected_manifest_digest
     )
 
 

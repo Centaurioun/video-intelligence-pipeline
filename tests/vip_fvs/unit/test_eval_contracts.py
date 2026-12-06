@@ -680,3 +680,14 @@ def test_metric_value_supports_finite_signed_deltas() -> None:
     pos = MetricValue(status=ObservationStatus.OBSERVED, value=0.5)
     assert neg.value == -0.25
     assert pos.value == 0.5
+
+
+# --- Task 080 T1 RED Reproduction (F76-01) ---
+
+
+def test_mutating_annotation_provenance_changes_manifest_commitment() -> None:
+    u1 = _make_unit(annotation_manifest_digest=_SHA_B)
+    u2 = _make_unit(annotation_manifest_digest=_SHA_C)
+    m1 = _make_manifest((u1,))
+    m2 = _make_manifest((u2,))
+    assert m1.manifest_digest != m2.manifest_digest

@@ -76,6 +76,12 @@ class MetricPolicy:
             raise ValueError("ndcg_cutoff must be a positive int")
         if max(self.k_values) > self.max_evaluated_depth:
             raise ValueError("max(k_values) cannot exceed max_evaluated_depth")
+        if self.rr_cutoff > self.max_evaluated_depth:
+            raise ValueError("rr_cutoff cannot exceed max_evaluated_depth")
+        if self.ndcg_cutoff > self.max_evaluated_depth:
+            raise ValueError("ndcg_cutoff cannot exceed max_evaluated_depth")
+        if self.duplicate_credit_policy != "first_occurrence_only":
+            raise ValueError("unsupported duplicate_credit_policy")
 
     @property
     def policy_digest(self) -> str:
@@ -283,14 +289,14 @@ def compute_query_metrics(
     validated_input: QueryMetricInput,
     *,
     policy: MetricPolicy,
-    expected_input_commitment: str | None = None,
+    expected_input_commitment: str,
 ) -> QueryMetricsResult:
     """Pure function computing UNKNOWN-preserving, duplicate-credit-once query metrics."""
     if not isinstance(validated_input, QueryMetricInput):
         raise TypeError("validated_input must be QueryMetricInput")
     if policy != validated_input.policy:
         raise ValueError("calculation policy must match committed input policy")
-    if expected_input_commitment is not None and not verify_metric_input_commitment(
+    if type(expected_input_commitment) is not str or not verify_metric_input_commitment(
         validated_input, expected_commitment=expected_input_commitment
     ):
         raise ValueError("metric input commitment mismatch")
@@ -439,24 +445,32 @@ def compute_query_metrics(
 
     rr_s_hits = [r for r in credited_strict_ranks if r <= policy.rr_cutoff]
     rr_b_hits = [r for r in credited_broad_ranks if r <= policy.rr_cutoff]
-    s_rr = (
-        MetricValue(ObservationStatus.OBSERVED, 1.0 / rr_s_hits[0])
-        if rr_s_hits
-        else (MetricValue(ObservationStatus.OBSERVED, 0.0) if strict_positives else MetricValue(ObservationStatus.NOT_OBSERVED, None))
-    )
-    b_rr = (
-        MetricValue(ObservationStatus.OBSERVED, 1.0 / rr_b_hits[0])
-        if rr_b_hits
-        else (MetricValue(ObservationStatus.OBSERVED, 0.0) if broad_positives else MetricValue(ObservationStatus.NOT_OBSERVED, None))
-    )
+    if is_truncated and avail_depth < policy.rr_cutoff:
+        s_rr = MetricValue(ObservationStatus.NOT_OBSERVED, None)
+        b_rr = MetricValue(ObservationStatus.NOT_OBSERVED, None)
+    else:
+        s_rr = (
+            MetricValue(ObservationStatus.OBSERVED, 1.0 / rr_s_hits[0])
+            if rr_s_hits
+            else (MetricValue(ObservationStatus.OBSERVED, 0.0) if strict_positives else MetricValue(ObservationStatus.NOT_OBSERVED, None))
+        )
+        b_rr = (
+            MetricValue(ObservationStatus.OBSERVED, 1.0 / rr_b_hits[0])
+            if rr_b_hits
+            else (MetricValue(ObservationStatus.OBSERVED, 0.0) if broad_positives else MetricValue(ObservationStatus.NOT_OBSERVED, None))
+        )
 
     grades = sorted(
         [2 if rel == RelevanceLabel.STRICT else 1 for rel in judgments_by_mid.values() if rel in (RelevanceLabel.STRICT, RelevanceLabel.BROAD_ONLY)],
         reverse=True,
     )[: policy.ndcg_cutoff]
     idcg_10 = sum(((2 ** g) - 1) / math.log2(idx + 2) for idx, g in enumerate(grades))
-    pooled_ndcg = MetricValue(ObservationStatus.OBSERVED, dcg_10 / idcg_10) if idcg_10 > 0 else MetricValue(ObservationStatus.NOT_OBSERVED, None)
-    exh_ndcg = pooled_ndcg if gallery_complete else MetricValue(ObservationStatus.NOT_OBSERVED, None)
+    if is_truncated and avail_depth < policy.ndcg_cutoff:
+        pooled_ndcg = MetricValue(ObservationStatus.NOT_OBSERVED, None)
+        exh_ndcg = MetricValue(ObservationStatus.NOT_OBSERVED, None)
+    else:
+        pooled_ndcg = MetricValue(ObservationStatus.OBSERVED, dcg_10 / idcg_10) if idcg_10 > 0 else MetricValue(ObservationStatus.NOT_OBSERVED, None)
+        exh_ndcg = pooled_ndcg if gallery_complete else MetricValue(ObservationStatus.NOT_OBSERVED, None)
 
     return QueryMetricsResult(
         evaluation_case_id=validated_input.evaluation_case_id,
@@ -552,6 +566,12 @@ class PairedComparisonCase:
             raise ValueError("paired arms must share case relevance content")
         if sa.policy_digest != sb.policy_digest:
             raise ValueError("paired arms must share metric policy")
+        if sa.annotation_version != sb.annotation_version:
+            raise ValueError("paired arms must share annotation_version")
+        if sa.judgment_manifest_id != sb.judgment_manifest_id:
+            raise ValueError("paired arms must share judgment_manifest_id")
+        if sa.partition_class != sb.partition_class:
+            raise ValueError("paired arms must share partition_class")
 
 
 @dataclass(frozen=True)
@@ -601,6 +621,8 @@ class BootstrapConfig:
             raise ValueError("confidence_level must be in (0, 1)")
         if type(self.min_independent_components) is not int or self.min_independent_components <= 0:
             raise ValueError("min_independent_components must be a positive int")
+        if self.estimand != "query_weighted_paired_mean_delta":
+            raise ValueError("unsupported bootstrap estimand")
 
 
 @dataclass(frozen=True)

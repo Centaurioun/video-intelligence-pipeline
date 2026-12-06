@@ -1,0 +1,134 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206
+plugins: anyio-4.16.0
+collecting ... collected 67 items
+
+tests/vip_fvs/unit/test_eval_partitions.py::test_partition_inventory_rejects_duplicate_asset_ids PASSED [  1%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_partition_inventory_rejects_conflicting_rights_records PASSED [  2%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_missing_rights_never_grants_eval_eligibility PASSED [  4%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_training_eligibility_does_not_grant_partition_admission PASSED [  5%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_unknown_lineage_is_not_treated_as_verified_absence PASSED [  7%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_leakage_detected_on_each_identity_axis[axis_kwargs0] PASSED [  8%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_leakage_detected_on_each_identity_axis[axis_kwargs1] PASSED [ 10%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_leakage_detected_on_each_identity_axis[axis_kwargs2] PASSED [ 11%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_leakage_detected_on_each_identity_axis[axis_kwargs3] PASSED [ 13%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_leakage_detected_on_each_identity_axis[axis_kwargs4] PASSED [ 14%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_leakage_detected_on_each_identity_axis[axis_kwargs5] PASSED [ 16%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_leakage_detected_on_each_identity_axis[axis_kwargs6] PASSED [ 17%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_leakage_detected_on_each_identity_axis[axis_kwargs7] PASSED [ 19%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_leakage_detected_on_each_identity_axis[axis_kwargs8] PASSED [ 20%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_transitive_leakage_across_ineligible_intermediate_node PASSED [ 22%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_derivative_parent_child_relation_preserved PASSED [ 23%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_shared_derivative_parent_connects_siblings PASSED [ 25%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_unresolved_derivative_lineage_fails_closed PASSED [ 26%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_duplicate_clusters_connect_related_assets PASSED [ 28%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_identity_namespaces_do_not_collide PASSED [ 29%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_component_ids_are_deterministic_under_input_reordering PASSED [ 31%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_partition_has_no_component_overlap PASSED [ 32%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_partition_refuses_explicit_leaking_role_assignment PASSED [ 34%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_quarantines_missing_required_group_identity[occurrence_id] PASSED [ 35%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_quarantines_missing_required_group_identity[event_id] PASSED [ 37%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_quarantines_missing_required_group_identity[session_id] PASSED [ 38%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_quarantines_missing_required_group_identity[performer_group_id] PASSED [ 40%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_quarantines_missing_required_group_identity[group_id] PASSED [ 41%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_quarantines_unresolved_lineage PASSED [ 43%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_excludes_rights_ineligible_assets PASSED [ 44%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_primary_empty_population_is_reported_without_relaxing_policy PASSED [ 46%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_quarantine_preserves_stable_reason_codes PASSED [ 47%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_performer_challenge_requires_explicit_performer_relation PASSED [ 49%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_background_challenge_requires_verified_setting_identity PASSED [ 50%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_session_identity_alone_does_not_establish_background PASSED [ 52%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_temporal_challenge_requires_explicit_temporal_relation PASSED [ 53%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_duplicate_challenge_preserves_duplicate_provenance PASSED [ 55%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_challenge_membership_does_not_generate_relevance_labels PASSED [ 56%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_challenge_only_pairs_cannot_enter_primary_metrics PASSED [ 58%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_near_duplicate_policy_rejects_incompatible_fingerprints PASSED [ 59%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_near_duplicate_policy_validates_threshold_bounds PASSED [ 61%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_near_duplicate_threshold_boundary_is_deterministic PASSED [ 62%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_near_duplicate_relation_is_diagnostic_not_semantic_gold PASSED [ 64%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_partition_manifest_is_immutable PASSED [ 65%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_partition_manifest_digest_is_order_independent PASSED [ 67%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_partition_manifest_digest_binds_rights_and_lineage PASSED [ 68%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_partition_manifest_digest_binds_challenge_exceptions PASSED [ 70%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_partition_manifest_digest_binds_role_assignment PASSED [ 71%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_partition_manifest_changes_when_duplicate_policy_changes PASSED [ 73%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_challenge_rejects_missing_query_rights PASSED [ 74%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_challenge_rejects_missing_gallery_rights PASSED [ 76%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_challenge_rejects_ineligible_participants[bad_rights0] PASSED [ 77%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_challenge_rejects_ineligible_participants[bad_rights1] PASSED [ 79%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_challenge_rejects_ineligible_participants[bad_rights2] PASSED [ 80%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_partition_commitment_changes_on_source_revision_mutation PASSED [ 82%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_partition_commitment_binds_exception_reason_without_pair_change PASSED [ 83%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_partition_manifest_rejects_stale_expected_commitment PASSED [ 85%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_unresolved_lineage_propagates_to_affected_component PASSED [ 86%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_shared_missing_parent_relationship_is_preserved PASSED [ 88%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_same_source_alone_does_not_establish_temporal_challenge PASSED [ 89%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_challenge_refuses_self_pair_and_duplicate_definition PASSED [ 91%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_inventory_refuses_duplicate_supplemental_records PASSED [ 92%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_single_malformed_fingerprint_is_refused_before_comparison PASSED [ 94%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_modified_partition_manifest_with_stale_digest_is_refused FAILED [ 95%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_strict_hex_fingerprint_rejects_signs_prefixes_and_underscores[+000000000000000] FAILED [ 97%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_strict_hex_fingerprint_rejects_signs_prefixes_and_underscores[0x00000000000000] FAILED [ 98%]
+tests/vip_fvs/unit/test_eval_partitions.py::test_strict_hex_fingerprint_rejects_signs_prefixes_and_underscores[0000_0000_0000_0000] FAILED [100%]
+
+=================================== FAILURES ===================================
+________ test_modified_partition_manifest_with_stale_digest_is_refused _________
+
+    def test_modified_partition_manifest_with_stale_digest_is_refused() -> None:
+        from dataclasses import replace
+    
+        a1 = _asset("a1", exact_sha=_SHA_1)
+        m = build_eval_partitions(
+            PartitionInventory((a1,), (_rights("a1"),), {"a1": AssetRole.QUERY}, (_supp("a1"),), _default_policy())
+        )
+        tampered = replace(m, primary_query_ids=())
+>       assert not verify_partition_manifest_commitment(
+            tampered, expected_input_commitment=m.input_commitment, expected_manifest_digest=m.manifest_digest
+        )
+E       AssertionError: assert not True
+E        +  where True = verify_partition_manifest_commitment(PartitionManifest(schema_version='vip.eval.partition_manifest.v2', input_commitment='4076a0ba32515e22159e7bc632e5fae0d0b6dd5ed356511585275cdf9c2ae195', components=mappingproxy({'comp_c91973940ebe012427de43caa9900c44': ('a1',)}), asset_to_component=mappingproxy({'a1': 'comp_c91973940ebe012427de43caa9900c44'}), primary_query_ids=(), primary_gallery_ids=(), quarantine_reasons=mappingproxy({}), challenge_pairs=mappingproxy({}), unavailable_challenges=mappingproxy({}), manifest_digest='34249039a9f97667a198c307f2cc46d03ab33889e27efa43edac24df121b7bd8'), expected_input_commitment='4076a0ba32515e22159e7bc632e5fae0d0b6dd5ed356511585275cdf9c2ae195', expected_manifest_digest='34249039a9f97667a198c307f2cc46d03ab33889e27efa43edac24df121b7bd8')
+E        +    where '4076a0ba32515e22159e7bc632e5fae0d0b6dd5ed356511585275cdf9c2ae195' = PartitionManifest(schema_version='vip.eval.partition_manifest.v2', input_commitment='4076a0ba32515e22159e7bc632e5fae0d0b6dd5ed356511585275cdf9c2ae195', components=mappingproxy({'comp_c91973940ebe012427de43caa9900c44': ('a1',)}), asset_to_component=mappingproxy({'a1': 'comp_c91973940ebe012427de43caa9900c44'}), primary_query_ids=('a1',), primary_gallery_ids=(), quarantine_reasons=mappingproxy({}), challenge_pairs=mappingproxy({}), unavailable_challenges=mappingproxy({}), manifest_digest='34249039a9f97667a198c307f2cc46d03ab33889e27efa43edac24df121b7bd8').input_commitment
+E        +    and   '34249039a9f97667a198c307f2cc46d03ab33889e27efa43edac24df121b7bd8' = PartitionManifest(schema_version='vip.eval.partition_manifest.v2', input_commitment='4076a0ba32515e22159e7bc632e5fae0d0b6dd5ed356511585275cdf9c2ae195', components=mappingproxy({'comp_c91973940ebe012427de43caa9900c44': ('a1',)}), asset_to_component=mappingproxy({'a1': 'comp_c91973940ebe012427de43caa9900c44'}), primary_query_ids=('a1',), primary_gallery_ids=(), quarantine_reasons=mappingproxy({}), challenge_pairs=mappingproxy({}), unavailable_challenges=mappingproxy({}), manifest_digest='34249039a9f97667a198c307f2cc46d03ab33889e27efa43edac24df121b7bd8').manifest_digest
+
+tests/vip_fvs/unit/test_eval_partitions.py:1013: AssertionError
+_ test_strict_hex_fingerprint_rejects_signs_prefixes_and_underscores[+000000000000000] _
+
+bad_fp = '+000000000000000'
+
+    @pytest.mark.parametrize("bad_fp", ["+0" + "0" * 14, "0x" + "0" * 14, "0000_0000_0000_0000"])
+    def test_strict_hex_fingerprint_rejects_signs_prefixes_and_underscores(bad_fp: str) -> None:
+>       with pytest.raises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/vip_fvs/unit/test_eval_partitions.py:1020: Failed
+_ test_strict_hex_fingerprint_rejects_signs_prefixes_and_underscores[0x00000000000000] _
+
+bad_fp = '0x00000000000000'
+
+    @pytest.mark.parametrize("bad_fp", ["+0" + "0" * 14, "0x" + "0" * 14, "0000_0000_0000_0000"])
+    def test_strict_hex_fingerprint_rejects_signs_prefixes_and_underscores(bad_fp: str) -> None:
+>       with pytest.raises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/vip_fvs/unit/test_eval_partitions.py:1020: Failed
+_ test_strict_hex_fingerprint_rejects_signs_prefixes_and_underscores[0000_0000_0000_0000] _
+
+bad_fp = '0000_0000_0000_0000'
+
+    @pytest.mark.parametrize("bad_fp", ["+0" + "0" * 14, "0x" + "0" * 14, "0000_0000_0000_0000"])
+    def test_strict_hex_fingerprint_rejects_signs_prefixes_and_underscores(bad_fp: str) -> None:
+>       with pytest.raises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/vip_fvs/unit/test_eval_partitions.py:1020: Failed
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/unit/test_eval_partitions.py::test_modified_partition_manifest_with_stale_digest_is_refused
+FAILED tests/vip_fvs/unit/test_eval_partitions.py::test_strict_hex_fingerprint_rejects_signs_prefixes_and_underscores[+000000000000000]
+FAILED tests/vip_fvs/unit/test_eval_partitions.py::test_strict_hex_fingerprint_rejects_signs_prefixes_and_underscores[0x00000000000000]
+FAILED tests/vip_fvs/unit/test_eval_partitions.py::test_strict_hex_fingerprint_rejects_signs_prefixes_and_underscores[0000_0000_0000_0000]
+========================= 4 failed, 63 passed in 0.11s =========================

@@ -1,0 +1,76 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206
+plugins: anyio-4.16.0
+collecting ... collected 29 items
+
+tests/vip_fvs/unit/test_eval_metrics.py::test_unknown_before_relevant_hit_preserves_original_rank PASSED [  3%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_duplicate_movement_hits_receive_credit_once PASSED [  6%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_duplicate_hits_do_not_compress_later_ranks PASSED [ 10%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_unmapped_and_ambiguous_hits_remain_distinct_from_irrelevant PASSED [ 13%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_invalid_mapping_state_refuses_scoring PASSED [ 17%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_duplicate_or_noncontiguous_ranks_are_refused PASSED [ 20%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_metric_engine_does_not_rerank_submitted_candidates PASSED [ 24%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_combined_numerical_oracle_matches_independently_calculated_values PASSED [ 27%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_precision_uses_fixed_k_for_short_successful_ranking PASSED [ 31%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_exhaustive_recall_requires_full_gallery_judgments PASSED [ 34%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_successful_empty_retrieval_with_known_positives_scores_zero PASSED [ 37%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_failed_or_unexecuted_retrieval_is_not_observed[FAILED] PASSED [ 41%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_failed_or_unexecuted_retrieval_is_not_observed[UNEXECUTED] PASSED [ 44%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_zero_known_positives_does_not_imply_confirmed_no_positive PASSED [ 48%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_complete_gallery_can_establish_confirmed_no_positive PASSED [ 51%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_mrr_is_aggregate_of_eligible_query_reciprocal_ranks PASSED [ 55%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_paired_comparison_and_bootstrap_with_component_resampling PASSED [ 58%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_verify_metric_input_commitment_recomputes_content PASSED [ 62%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_explicit_unknown_does_not_establish_complete_gallery PASSED [ 65%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_judgment_outside_frozen_pool_is_refused PASSED [ 68%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_calculation_rejects_policy_mismatch PASSED [ 72%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_paired_comparison_refuses_different_gallery_universes PASSED [ 75%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_metric_commitment_changes_on_policy_k_values_mutation PASSED [ 79%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_metric_engine_refuses_real_evaluation_domain PASSED [ 82%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_truncated_ranking_does_not_establish_unavailable_cutoff_metrics PASSED [ 86%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_metric_engine_refuses_stale_expected_commitment PASSED [ 89%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_bootstrap_preserves_query_weighted_estimand_on_unequal_components PASSED [ 93%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_scoring_requires_mandatory_expected_commitment FAILED [ 96%]
+tests/vip_fvs/unit/test_eval_metrics.py::test_truncated_one_rank_negative_returns_not_observed_for_rr_and_ndcg FAILED [100%]
+
+=================================== FAILURES ===================================
+_____________ test_scoring_requires_mandatory_expected_commitment ______________
+
+    def test_scoring_requires_mandatory_expected_commitment() -> None:
+        g = frozenset({"M-01"})
+        p = frozenset({"M-01"})
+        qi = _qinput("q1", (_rc(1, "M-01"),), (_j("q1", "M-01", RelevanceLabel.STRICT),), g, p)
+>       with pytest.raises(TypeError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE TypeError
+
+tests/vip_fvs/unit/test_eval_metrics.py:547: Failed
+____ test_truncated_one_rank_negative_returns_not_observed_for_rr_and_ndcg _____
+
+    def test_truncated_one_rank_negative_returns_not_observed_for_rr_and_ndcg() -> None:
+        g = frozenset({"M-01", "M-02"})
+        p = frozenset({"M-01", "M-02"})
+        qi = _qinput(
+            "q1",
+            (_rc(1, "M-01"),),
+            (_j("q1", "M-01", RelevanceLabel.IRRELEVANT), _j("q1", "M-02", RelevanceLabel.STRICT)),
+            g,
+            p,
+            status=RetrievalExecutionStatus.SUCCESS_TRUNCATED,
+            declared_depth=1,
+        )
+        res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
+>       assert res.strict_rr.status == ObservationStatus.NOT_OBSERVED
+E       AssertionError: assert <ObservationS...D: 'OBSERVED'> == <ObservationS...NOT_OBSERVED'>
+E         
+E         - NOT_OBSERVED
+E         ? ----
+E         + OBSERVED
+
+tests/vip_fvs/unit/test_eval_metrics.py:564: AssertionError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/unit/test_eval_metrics.py::test_scoring_requires_mandatory_expected_commitment
+FAILED tests/vip_fvs/unit/test_eval_metrics.py::test_truncated_one_rank_negative_returns_not_observed_for_rr_and_ndcg
+========================= 2 failed, 27 passed in 0.10s =========================

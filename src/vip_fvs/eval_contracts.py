@@ -16,7 +16,7 @@ from vip_fvs.visual_rag_contracts import (
 )
 
 MOVEMENT_INSTANCE_IDENTITY_SCHEMA_VERSION = "vip.eval.movement_instance.v1"
-MOVEMENT_ANNOTATION_MANIFEST_SCHEMA_VERSION = "vip.eval.movement_annotation_manifest.v1"
+MOVEMENT_ANNOTATION_MANIFEST_SCHEMA_VERSION = "vip.eval.movement_annotation_manifest.v2"
 JUDGMENT_RECORD_SCHEMA_VERSION = "vip.eval.judgment_record.v1"
 
 
@@ -67,6 +67,7 @@ class MovementInstanceUnit:
     coordinate_domain: str
     annotation_manifest_version: str
     annotation_manifest_digest: str
+    coordinate_origin: str = "SYNTHETIC_ORIGIN_0"
     identity_schema_version: str = MOVEMENT_INSTANCE_IDENTITY_SCHEMA_VERSION
 
     def __post_init__(self) -> None:
@@ -82,6 +83,7 @@ class MovementInstanceUnit:
         if end <= start:
             raise ValueError("end_pts_exclusive must be strictly greater than start_pts")
         _require_nonempty_str(self.coordinate_domain, "coordinate_domain")
+        _require_nonempty_str(self.coordinate_origin, "coordinate_origin")
         _require_nonempty_str(self.annotation_manifest_version, "annotation_manifest_version")
         _require_sha256_hex(self.annotation_manifest_digest, "annotation_manifest_digest")
         _require_nonempty_str(self.identity_schema_version, "identity_schema_version")
@@ -119,12 +121,14 @@ class VerifiedSourceOccurrenceBinding:
     source_sha256: str
     source_revision_id: str
     occurrence_id: str
+    coordinate_origin: str = "SYNTHETIC_ORIGIN_0"
 
     def __post_init__(self) -> None:
         _require_nonempty_str(self.source_id, "source_id")
         _require_sha256_hex(self.source_sha256, "source_sha256")
         _require_nonempty_str(self.source_revision_id, "source_revision_id")
         _require_nonempty_str(self.occurrence_id, "occurrence_id")
+        _require_nonempty_str(self.coordinate_origin, "coordinate_origin")
 
 
 @dataclass(frozen=True)
@@ -197,7 +201,13 @@ class MovementAnnotationManifest:
                 }
                 for b in sorted(self.source_bindings, key=lambda x: (x.source_sha256, x.occurrence_id))
             ],
-            "movement_instance_ids": [u.movement_instance_id for u in self.movement_units],
+            "movement_units": [
+                {
+                    "movement_instance_id": u.movement_instance_id,
+                    "annotation_manifest_digest": u.annotation_manifest_digest,
+                }
+                for u in self.movement_units
+            ],
         }
         return digest_json(body)
 
@@ -257,6 +267,7 @@ def map_candidate_to_movement_instances(
                     and u.occurrence_id == binding.occurrence_id
                     and u.stream_index == candidate.selected_stream_index
                     and u.coordinate_domain == candidate.coordinate_domain
+                    and u.coordinate_origin == binding.coordinate_origin
                     and u.start_seconds() <= sample_sec < u.end_seconds()
                 )
             )
@@ -273,6 +284,7 @@ def map_candidate_to_movement_instances(
                 and u.occurrence_id == binding.occurrence_id
                 and u.stream_index == candidate.selected_stream_index
                 and u.coordinate_domain == candidate.coordinate_domain
+                and u.coordinate_origin == binding.coordinate_origin
             ):
                 continue
             u_start = u.start_seconds()

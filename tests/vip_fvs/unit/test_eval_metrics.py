@@ -110,7 +110,7 @@ def test_unknown_before_relevant_hit_preserves_original_rank() -> None:
         gallery,
         pool,
     )
-    res = compute_query_metrics(qi, policy=_policy())
+    res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
     assert res.strict_rr.value == pytest.approx(0.5)
 
 
@@ -124,7 +124,7 @@ def test_duplicate_movement_hits_receive_credit_once() -> None:
         gallery,
         pool,
     )
-    res = compute_query_metrics(qi, policy=_policy())
+    res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
     assert res.strict_precision_at[5].value == pytest.approx(2 / 5)
     assert res.duplicate_hit_count == 1
 
@@ -139,7 +139,7 @@ def test_duplicate_hits_do_not_compress_later_ranks() -> None:
         gallery,
         pool,
     )
-    res = compute_query_metrics(qi, policy=_policy())
+    res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
     assert res.strict_rr.value == pytest.approx(1 / 3)
 
 
@@ -157,7 +157,7 @@ def test_unmapped_and_ambiguous_hits_remain_distinct_from_irrelevant() -> None:
         gallery,
         pool,
     )
-    res = compute_query_metrics(qi, policy=_policy())
+    res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
     assert res.unmapped_rank_count == 1
     assert res.ambiguous_rank_count == 1
     assert res.strict_rr.value == pytest.approx(1 / 3)
@@ -207,7 +207,7 @@ def test_metric_engine_does_not_rerank_submitted_candidates() -> None:
         gallery,
         pool,
     )
-    res = compute_query_metrics(qi, policy=_policy())
+    res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
     assert res.strict_rr.value == pytest.approx(0.5)
 
 
@@ -231,7 +231,7 @@ def test_combined_numerical_oracle_matches_independently_calculated_values() -> 
         gallery,
         pool,
     )
-    res = compute_query_metrics(qi, policy=_policy())
+    res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
     assert res.strict_precision_at[5].value == pytest.approx(0.20)
     assert res.broad_precision_at[5].value == pytest.approx(0.40)
     assert res.strict_rr.value == pytest.approx(0.50)
@@ -255,7 +255,7 @@ def test_precision_uses_fixed_k_for_short_successful_ranking() -> None:
         gallery,
         pool,
     )
-    res = compute_query_metrics(qi, policy=_policy())
+    res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
     assert res.strict_precision_at[5].value == pytest.approx(1 / 5)
     assert res.strict_precision_at[10].value == pytest.approx(1 / 10)
 
@@ -270,7 +270,7 @@ def test_exhaustive_recall_requires_full_gallery_judgments() -> None:
         gallery,
         pool,
     )
-    res = compute_query_metrics(qi, policy=_policy())
+    res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
     assert res.retrieved_judgment_coverage == pytest.approx(1.0)
     assert res.strict_exhaustive_recall_at[10].status == ObservationStatus.NOT_OBSERVED
     assert res.exhaustive_ndcg_at_10.status == ObservationStatus.NOT_OBSERVED
@@ -283,7 +283,7 @@ def test_successful_empty_retrieval_with_known_positives_scores_zero() -> None:
     gallery = frozenset({"M-01"})
     pool = frozenset({"M-01"})
     qi = _qinput("q1", (), (_j("q1", "M-01", RelevanceLabel.STRICT),), gallery, pool)
-    res = compute_query_metrics(qi, policy=_policy())
+    res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
     assert res.strict_precision_at[5].value == pytest.approx(0.0)
     assert res.strict_rr.value == pytest.approx(0.0)
 
@@ -293,7 +293,7 @@ def test_failed_or_unexecuted_retrieval_is_not_observed(bad_status: RetrievalExe
     gallery = frozenset({"M-01"})
     pool = frozenset({"M-01"})
     qi = _qinput("q1", (), (_j("q1", "M-01", RelevanceLabel.STRICT),), gallery, pool, status=bad_status)
-    res = compute_query_metrics(qi, policy=_policy())
+    res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
     assert res.strict_precision_at[5].status == ObservationStatus.NOT_OBSERVED
     assert res.strict_rr.status == ObservationStatus.NOT_OBSERVED
 
@@ -302,7 +302,7 @@ def test_zero_known_positives_does_not_imply_confirmed_no_positive() -> None:
     gallery = frozenset({"M-01", "M-02"})
     pool = frozenset({"M-01"})  # incomplete gallery
     qi = _qinput("q1", (_rc(1, "M-01"),), (_j("q1", "M-01", RelevanceLabel.IRRELEVANT),), gallery, pool)
-    res = compute_query_metrics(qi, policy=_policy())
+    res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
     assert res.strict_population == QueryPopulationClass.INSUFFICIENT_JUDGMENT
 
 
@@ -310,7 +310,7 @@ def test_complete_gallery_can_establish_confirmed_no_positive() -> None:
     gallery = frozenset({"M-01"})
     pool = frozenset({"M-01"})
     qi = _qinput("q1", (_rc(1, "M-01"),), (_j("q1", "M-01", RelevanceLabel.IRRELEVANT),), gallery, pool)
-    res = compute_query_metrics(qi, policy=_policy())
+    res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
     assert res.strict_population == QueryPopulationClass.CONFIRMED_NO_POSITIVE
 
 
@@ -320,14 +320,8 @@ def test_complete_gallery_can_establish_confirmed_no_positive() -> None:
 def test_mrr_is_aggregate_of_eligible_query_reciprocal_ranks() -> None:
     g = frozenset({"M-01", "M-02"})
     p = frozenset({"M-01", "M-02"})
-    r1 = compute_query_metrics(
-        _qinput("q1", (_rc(1, "M-01"),), (_j("q1", "M-01", RelevanceLabel.STRICT),), g, p),
-        policy=_policy(),
-    )
-    r2 = compute_query_metrics(
-        _qinput("q2", (_rc(1, "M-02"), _rc(2, "M-01")), (_j("q2", "M-01", RelevanceLabel.STRICT), _j("q2", "M-02", RelevanceLabel.IRRELEVANT)), g, p),
-        policy=_policy(),
-    )
+    r1 = (lambda _qi: compute_query_metrics(_qi, policy=_policy(), expected_input_commitment=_qi.input_commitment))(_qinput("q1", (_rc(1, "M-01"),), (_j("q1", "M-01", RelevanceLabel.STRICT),), g, p))
+    r2 = (lambda _qi: compute_query_metrics(_qi, policy=_policy(), expected_input_commitment=_qi.input_commitment))(_qinput("q2", (_rc(1, "M-02"), _rc(2, "M-01")), (_j("q2", "M-01", RelevanceLabel.STRICT), _j("q2", "M-02", RelevanceLabel.IRRELEVANT)), g, p))
     agg = aggregate_query_metrics((r1, r2))
     assert agg.strict_mrr.value == pytest.approx(0.75)
 
@@ -338,14 +332,8 @@ def test_paired_comparison_and_bootstrap_with_component_resampling() -> None:
     cases = []
     for i in range(4):
         cid = f"case-{i}"
-        arm_a = compute_query_metrics(
-            _qinput(f"qa-{i}", (_rc(1, "M-01"),), (_j(f"qa-{i}", "M-01", RelevanceLabel.STRICT),), g, p, case_id=cid),
-            policy=_policy(),
-        )
-        arm_b = compute_query_metrics(
-            _qinput(f"qb-{i}", (), (_j(f"qb-{i}", "M-01", RelevanceLabel.STRICT),), g, p, case_id=cid),
-            policy=_policy(),
-        )
+        arm_a = (lambda _qi: compute_query_metrics(_qi, policy=_policy(), expected_input_commitment=_qi.input_commitment))(_qinput(f"qa-{i}", (_rc(1, "M-01"),), (_j(f"qa-{i}", "M-01", RelevanceLabel.STRICT),), g, p, case_id=cid))
+        arm_b = (lambda _qi: compute_query_metrics(_qi, policy=_policy(), expected_input_commitment=_qi.input_commitment))(_qinput(f"qb-{i}", (), (_j(f"qb-{i}", "M-01", RelevanceLabel.STRICT),), g, p, case_id=cid))
         cases.append(PairedComparisonCase(evaluation_case_id=cid, component_id=f"comp-{i}", arm_a=arm_a, arm_b=arm_b))
 
     paired = compute_paired_comparison(tuple(cases))
@@ -387,7 +375,7 @@ def test_explicit_unknown_does_not_establish_complete_gallery() -> None:
         gallery,
         pool,
     )
-    res = compute_query_metrics(qi, policy=_policy())
+    res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
     assert res.strict_exhaustive_recall_at[10].status == ObservationStatus.NOT_OBSERVED
 
 
@@ -409,21 +397,15 @@ def test_calculation_rejects_policy_mismatch() -> None:
     pool = frozenset({"M-01"})
     qi = _qinput("q1", (_rc(1, "M-01"),), (_j("q1", "M-01", RelevanceLabel.STRICT),), gallery, pool)
     with pytest.raises(ValueError, match="policy"):
-        compute_query_metrics(qi, policy=_policy(k_values=(1, 3, 5)))
+        compute_query_metrics(qi, policy=_policy(k_values=(1, 3, 5)), expected_input_commitment=qi.input_commitment)
 
 
 def test_paired_comparison_refuses_different_gallery_universes() -> None:
     g1 = frozenset({"M-01"})
     g2 = frozenset({"M-01", "M-02"})
     p1 = frozenset({"M-01"})
-    r1 = compute_query_metrics(
-        _qinput("qa", (_rc(1, "M-01"),), (_j("qa", "M-01", RelevanceLabel.STRICT),), g1, p1, case_id="c1"),
-        policy=_policy(),
-    )
-    r2 = compute_query_metrics(
-        _qinput("qb", (_rc(1, "M-01"),), (_j("qb", "M-01", RelevanceLabel.STRICT),), g2, p1, case_id="c1"),
-        policy=_policy(),
-    )
+    r1 = (lambda _qi: compute_query_metrics(_qi, policy=_policy(), expected_input_commitment=_qi.input_commitment))(_qinput("qa", (_rc(1, "M-01"),), (_j("qa", "M-01", RelevanceLabel.STRICT),), g1, p1, case_id="c1"))
+    r2 = (lambda _qi: compute_query_metrics(_qi, policy=_policy(), expected_input_commitment=_qi.input_commitment))(_qinput("qb", (_rc(1, "M-01"),), (_j("qb", "M-01", RelevanceLabel.STRICT),), g2, p1, case_id="c1"))
     with pytest.raises(ValueError, match="gallery"):
         PairedComparisonCase(evaluation_case_id="c1", component_id="comp-1", arm_a=r1, arm_b=r2)
 
@@ -497,7 +479,7 @@ def test_truncated_ranking_does_not_establish_unavailable_cutoff_metrics() -> No
         status=RetrievalExecutionStatus.SUCCESS_TRUNCATED,
         declared_depth=1,
     )
-    res = compute_query_metrics(qi, policy=_policy())
+    res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
     assert res.strict_precision_at[1].value == pytest.approx(1.0)
     assert res.strict_precision_at[5].status == ObservationStatus.NOT_OBSERVED
     assert res.strict_precision_at[10].status == ObservationStatus.NOT_OBSERVED
@@ -519,11 +501,11 @@ def test_bootstrap_preserves_query_weighted_estimand_on_unequal_components() -> 
     cases = []
     for i in range(3):
         cid = f"case-a-{i}"
-        arm_a = compute_query_metrics(_qinput(f"qa-{i}", (_rc(1, "M-01"),), (_j(f"qa-{i}", "M-01", RelevanceLabel.STRICT),), g, p, case_id=cid), policy=_policy())
-        arm_b = compute_query_metrics(_qinput(f"qb-{i}", (), (_j(f"qb-{i}", "M-01", RelevanceLabel.STRICT),), g, p, case_id=cid), policy=_policy())
+        arm_a = (lambda _qi: compute_query_metrics(_qi, policy=_policy(), expected_input_commitment=_qi.input_commitment))(_qinput(f"qa-{i}", (_rc(1, "M-01"),), (_j(f"qa-{i}", "M-01", RelevanceLabel.STRICT),), g, p, case_id=cid))
+        arm_b = (lambda _qi: compute_query_metrics(_qi, policy=_policy(), expected_input_commitment=_qi.input_commitment))(_qinput(f"qb-{i}", (), (_j(f"qb-{i}", "M-01", RelevanceLabel.STRICT),), g, p, case_id=cid))
         cases.append(PairedComparisonCase(evaluation_case_id=cid, component_id="comp-A", arm_a=arm_a, arm_b=arm_b))
-    arm_a_b = compute_query_metrics(_qinput("qa-b", (), (_j("qa-b", "M-01", RelevanceLabel.STRICT),), g, p, case_id="case-b-0"), policy=_policy())
-    arm_b_b = compute_query_metrics(_qinput("qb-b", (_rc(1, "M-01"),), (_j("qb-b", "M-01", RelevanceLabel.STRICT),), g, p, case_id="case-b-0"), policy=_policy())
+    arm_a_b = (lambda _qi: compute_query_metrics(_qi, policy=_policy(), expected_input_commitment=_qi.input_commitment))(_qinput("qa-b", (), (_j("qa-b", "M-01", RelevanceLabel.STRICT),), g, p, case_id="case-b-0"))
+    arm_b_b = (lambda _qi: compute_query_metrics(_qi, policy=_policy(), expected_input_commitment=_qi.input_commitment))(_qinput("qb-b", (_rc(1, "M-01"),), (_j("qb-b", "M-01", RelevanceLabel.STRICT),), g, p, case_id="case-b-0"))
     cases.append(PairedComparisonCase(evaluation_case_id="case-b-0", component_id="comp-B", arm_a=arm_a_b, arm_b=arm_b_b))
 
     paired = compute_paired_comparison(tuple(cases))
@@ -535,3 +517,31 @@ def test_bootstrap_preserves_query_weighted_estimand_on_unequal_components() -> 
     )
     assert boot.ci_low.status == ObservationStatus.OBSERVED
     assert boot.ci_low.value <= 0.5 <= boot.ci_high.value
+
+
+# --- Task 080 T3 RED Reproduction (F80-01, F80-02) ---
+
+
+def test_scoring_requires_mandatory_expected_commitment() -> None:
+    g = frozenset({"M-01"})
+    p = frozenset({"M-01"})
+    qi = _qinput("q1", (_rc(1, "M-01"),), (_j("q1", "M-01", RelevanceLabel.STRICT),), g, p)
+    with pytest.raises(TypeError):
+        compute_query_metrics(qi, policy=_policy())  # type: ignore[call-arg]
+
+
+def test_truncated_one_rank_negative_returns_not_observed_for_rr_and_ndcg() -> None:
+    g = frozenset({"M-01", "M-02"})
+    p = frozenset({"M-01", "M-02"})
+    qi = _qinput(
+        "q1",
+        (_rc(1, "M-01"),),
+        (_j("q1", "M-01", RelevanceLabel.IRRELEVANT), _j("q1", "M-02", RelevanceLabel.STRICT)),
+        g,
+        p,
+        status=RetrievalExecutionStatus.SUCCESS_TRUNCATED,
+        declared_depth=1,
+    )
+    res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
+    assert res.strict_rr.status == ObservationStatus.NOT_OBSERVED
+    assert res.pooled_ndcg_at_10.status == ObservationStatus.NOT_OBSERVED

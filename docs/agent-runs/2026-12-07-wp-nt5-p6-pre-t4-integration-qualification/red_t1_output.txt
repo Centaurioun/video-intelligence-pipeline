@@ -1,0 +1,70 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206
+plugins: anyio-4.16.0
+collecting ... collected 45 items
+
+tests/vip_fvs/unit/test_eval_contracts.py::test_movement_instance_identity_is_representation_independent PASSED [  2%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_movement_instance_identity_is_deterministic_and_versioned PASSED [  4%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_movement_instance_rejects_invalid_native_pts PASSED [  6%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_point_mapping_uses_native_pts_without_fabricated_duration PASSED [  8%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_point_mapping_respects_half_open_boundaries PASSED [ 11%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_video_mapping_uses_exact_rational_overlap PASSED [ 13%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_candidate_mapping_rejects_source_revision_mismatch PASSED [ 15%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_candidate_mapping_rejects_occurrence_stream_or_domain_mismatch PASSED [ 17%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_video_index_revision_is_not_source_revision_identity PASSED [ 20%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_candidate_mapping_preserves_ambiguity PASSED [ 22%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_candidate_mapping_preserves_unmapped_state PASSED [ 24%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_eval_asset_identity_is_immutable PASSED [ 26%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_eval_rights_rejects_non_boolean_authorization_flags PASSED [ 28%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_training_eligibility_does_not_imply_eval_eligibility PASSED [ 31%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_unknown_lineage_identity_is_not_fabricated PASSED [ 33%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_unknown_relevance_is_not_irrelevant PASSED [ 35%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_not_observed_is_not_a_relevance_label PASSED [ 37%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_track_e_and_track_c_judgments_remain_separate PASSED [ 40%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_synthetic_track_c_does_not_establish_real_human_gold PASSED [ 42%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_judgment_manifest_identity_binds_query_instance_and_track PASSED [ 44%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_declared_real_track_c_does_not_establish_human_gold PASSED [ 46%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_synthetic_track_c_remains_unqualified PASSED [ 48%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_track_e_cannot_establish_human_gold PASSED [ 51%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_judgment_track_and_domain_require_valid_enum_types PASSED [ 53%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_mapping_requires_verified_manifest_commitment PASSED [ 55%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_mapping_rejects_changed_manifest_with_stale_commitment PASSED [ 57%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_mapping_rejects_mixed_annotation_manifest_versions PASSED [ 60%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_mapping_rejects_duplicate_movement_instance_ids PASSED [ 62%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_mapping_rejects_unbound_source_occurrence_identity PASSED [ 64%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_mapping_rejects_unestablished_coordinate_origin PASSED [ 66%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_ambiguous_mapping_order_is_deterministic PASSED [ 68%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_verified_point_and_video_map_to_same_movement_instance PASSED [ 71%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_eval_asset_rejects_invalid_required_identity[] PASSED [ 73%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_eval_asset_rejects_invalid_required_identity[   ] PASSED [ 75%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_eval_asset_rejects_invalid_required_identity[None] PASSED [ 77%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_eval_asset_rejects_invalid_required_identity[123] PASSED [ 80%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_eval_asset_rejects_invalid_digest PASSED [ 82%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_eval_asset_rejects_mutable_or_invalid_lineage_fields PASSED [ 84%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_eval_asset_preserves_explicit_unknown_lineage PASSED [ 86%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_eval_judgment_rejects_invalid_fields PASSED [ 88%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_judgment_identity_changes_with_bound_fields PASSED [ 91%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_metric_not_observed_rejects_numeric_value PASSED [ 93%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_metric_observed_requires_finite_numeric_value PASSED [ 95%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_metric_value_supports_finite_signed_deltas PASSED [ 97%]
+tests/vip_fvs/unit/test_eval_contracts.py::test_mutating_annotation_provenance_changes_manifest_commitment FAILED [100%]
+
+=================================== FAILURES ===================================
+_______ test_mutating_annotation_provenance_changes_manifest_commitment ________
+
+    def test_mutating_annotation_provenance_changes_manifest_commitment() -> None:
+        u1 = _make_unit(annotation_manifest_digest=_SHA_B)
+        u2 = _make_unit(annotation_manifest_digest=_SHA_C)
+        m1 = _make_manifest((u1,))
+        m2 = _make_manifest((u2,))
+>       assert m1.manifest_digest != m2.manifest_digest
+E       AssertionError: assert '2ddfa0381a04b0b794d64d0f56d82a16e50141251f21677a570d52fead615ed8' != '2ddfa0381a04b0b794d64d0f56d82a16e50141251f21677a570d52fead615ed8'
+E        +  where '2ddfa0381a04b0b794d64d0f56d82a16e50141251f21677a570d52fead615ed8' = MovementAnnotationManifest(annotation_manifest_version='ann.v1', coordinate_domain='SYNTHETIC_PTS', frozen_iou_threshold=Fraction(1, 2), movement_units=(MovementInstanceUnit(source_id='src-001', source_sha256='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', source_revision_id='rev-001', occurrence_id='occ-001', stream_index=0, timebase=RationalTimebase(num=1, den=30), start_pts=100, end_pts_exclusive=200, coordinate_domain='SYNTHETIC_PTS', annotation_manifest_version='ann.v1', annotation_manifest_digest='bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', identity_schema_version='vip.eval.movement_instance.v1'),), source_bindings=(VerifiedSourceOccurrenceBinding(source_id='src-001', source_sha256='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', source_revision_id='rev-001', occurrence_id='occ-001'),), schema_version='vip.eval.movement_annotation_manifest.v1').manifest_digest
+E        +  and   '2ddfa0381a04b0b794d64d0f56d82a16e50141251f21677a570d52fead615ed8' = MovementAnnotationManifest(annotation_manifest_version='ann.v1', coordinate_domain='SYNTHETIC_PTS', frozen_iou_threshold=Fraction(1, 2), movement_units=(MovementInstanceUnit(source_id='src-001', source_sha256='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', source_revision_id='rev-001', occurrence_id='occ-001', stream_index=0, timebase=RationalTimebase(num=1, den=30), start_pts=100, end_pts_exclusive=200, coordinate_domain='SYNTHETIC_PTS', annotation_manifest_version='ann.v1', annotation_manifest_digest='cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', identity_schema_version='vip.eval.movement_instance.v1'),), source_bindings=(VerifiedSourceOccurrenceBinding(source_id='src-001', source_sha256='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', source_revision_id='rev-001', occurrence_id='occ-001'),), schema_version='vip.eval.movement_annotation_manifest.v1').manifest_digest
+
+tests/vip_fvs/unit/test_eval_contracts.py:693: AssertionError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/unit/test_eval_contracts.py::test_mutating_annotation_provenance_changes_manifest_commitment
+========================= 1 failed, 44 passed in 0.09s =========================

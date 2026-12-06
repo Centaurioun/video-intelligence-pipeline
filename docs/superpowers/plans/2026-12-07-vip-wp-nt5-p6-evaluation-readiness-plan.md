@@ -132,3 +132,22 @@ PYTHONPATH=src:experiments /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qua
 - **`F79-04` (Paired comparison compatibility):** `ComparisonScope` binds `evaluation_case_id`, `evaluation_domain`, `track`, `annotation_version`, `judgment_manifest_id`, `gallery_universe_digest`, `frozen_pool_digest`, `case_relevance_digest`, `policy_digest`.
 - **`F79-05` (Aggregate & bootstrap):** `AggregateMetricsReport` includes `broad_mrr`, population counts, and `unobserved_count`; `BootstrapConfig` validates all fields; unequal-component oracle (`+1,+1,+1` vs `-1`, query-weighted mean `0.5`).
 - **`F79-06` (Synthetic-only boundary):** Enforce `EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION` and optional/required `expected_input_commitment` verification at `compute_query_metrics`.
+
+
+---
+
+## Consolidated Pre-T4 Integration Qualification (Ruling 080)
+- **T1 (`src/vip_fvs/eval_contracts.py`):**
+  - `F76-01`: Include each unit's `annotation_manifest_digest` in `MovementAnnotationManifest.manifest_digest` (`vip.eval.movement_annotation_manifest.v2`).
+  - `F76-02`: Add `coordinate_origin: str` to `VerifiedSourceOccurrenceBinding` and `MovementInstanceUnit` (default `"SYNTHETIC_ORIGIN_0"`), and require matching `coordinate_origin` before cross-timebase comparison.
+- **T2 (`src/vip_fvs/eval_partitions.py`):**
+  - `F78-01`: `verify_partition_manifest_commitment()` recomputes the canonical result digest from actual `PartitionManifest` fields (`vip.eval.partition_manifest.v3`) rather than trusting stored `manifest.manifest_digest`.
+  - `F78-02`: Refuse `PartitionInventory` where a challenge-only participant also holds `QUERY` or `GALLERY` primary role; project `ChallengeEvidenceRecord` in `PartitionManifest`.
+  - `F78-03`: Strict ASCII hexadecimal-character check (`^[0-9a-fA-F]+$`) in `_validate_hex_fingerprint()` and `hamming_distance_hex()`.
+- **T3 (`src/vip_fvs/eval_metrics.py`):**
+  - `F80-01`: Make `expected_input_commitment: str` mandatory (no `None` default) in `compute_query_metrics()`.
+  - `F80-02`: Enforce `SUCCESS_TRUNCATED` availability on `strict_rr`, `broad_rr`, `pooled_ndcg_at_10`, and `exhaustive_ndcg_at_10` (`NOT_OBSERVED` when `declared_ranking_depth < rr_cutoff` or `ndcg_cutoff`).
+  - `F80-03`: Enforce `annotation_version`, `judgment_manifest_id`, and `partition_class` in `PairedComparisonCase`.
+  - `F80-04`: Restrict `BootstrapConfig.estimand` to `"query_weighted_paired_mean_delta"`.
+  - `F80-05`: Enforce `rr_cutoff <= max_evaluated_depth`, `ndcg_cutoff <= max_evaluated_depth`, and `duplicate_credit_policy == "first_occurrence_only"`.
+- **Integration (`tests/vip_fvs/integration/test_eval_p6_contract_integration.py`):** End-to-end T1 -> T2 -> T3 synthetic qualification.

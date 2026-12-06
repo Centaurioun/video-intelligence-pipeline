@@ -1,0 +1,11 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206
+plugins: anyio-4.16.0
+collecting ... collected 2 items
+
+tests/vip_fvs/integration/test_eval_p6_contract_integration.py::test_end_to_end_t1_t2_t3_synthetic_integration PASSED [ 50%]
+tests/vip_fvs/integration/test_eval_p6_contract_integration.py::test_integration_negative_guards PASSED [100%]
+
+============================== 2 passed in 0.06s ===============================

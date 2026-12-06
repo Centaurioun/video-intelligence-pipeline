@@ -997,3 +997,25 @@ def test_inventory_refuses_duplicate_supplemental_records() -> None:
 def test_single_malformed_fingerprint_is_refused_before_comparison() -> None:
     with pytest.raises(ValueError, match="hexadecimal"):
         _supp("a1", phash="zzzz" * 4)
+
+
+# --- Task 080 T2 RED Reproduction (F78-01, F78-03) ---
+
+
+def test_modified_partition_manifest_with_stale_digest_is_refused() -> None:
+    from dataclasses import replace
+
+    a1 = _asset("a1", exact_sha=_SHA_1)
+    m = build_eval_partitions(
+        PartitionInventory((a1,), (_rights("a1"),), {"a1": AssetRole.QUERY}, (_supp("a1"),), _default_policy())
+    )
+    tampered = replace(m, primary_query_ids=())
+    assert not verify_partition_manifest_commitment(
+        tampered, expected_input_commitment=m.input_commitment, expected_manifest_digest=m.manifest_digest
+    )
+
+
+@pytest.mark.parametrize("bad_fp", ["+0" + "0" * 14, "0x" + "0" * 14, "0000_0000_0000_0000"])
+def test_strict_hex_fingerprint_rejects_signs_prefixes_and_underscores(bad_fp: str) -> None:
+    with pytest.raises(ValueError):
+        _supp("a1", phash=bad_fp)

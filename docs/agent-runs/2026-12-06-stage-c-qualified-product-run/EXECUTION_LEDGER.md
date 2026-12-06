@@ -72,3 +72,9 @@
 - **Disposition of Task 078:** `TASK_078_SUBSTANTIALLY_ACCEPTED` (`P6-T3_BOUNDED_VALIDITY_CLOSURE_ONLY` activated).
 - **Closure:** `F79-01..F79-06` closed; 12/12 acceptance audit `NO`.
 - **Verification:** Behavior-specific RED `6 failed, 18 passed in 0.11s`; Focused GREEN `27 passed`; Full regression `185 passed in 0.14s`.
+
+
+## Decision 080 — `VIP07-WP-NT5-P6-CONSOLIDATED-PRE-T4-INTEGRATION-QUALIFICATION-080`
+- **Disposition of Task 079:** `TASK_079_ACCEPTED_WITH_SCOPED_RESERVATIONS` (`P6_PRE_T4_INTEGRATION_QUALIFICATION_ONLY` activated).
+- **Closure:** `F76-01`, `F76-02`, `F78-01..F78-03`, `F80-01..F80-05` closed; `test_eval_p6_contract_integration.py` added.
+- **Verification:** `194 passed in 0.15s` (unit + integration + Gate 0 regression).
