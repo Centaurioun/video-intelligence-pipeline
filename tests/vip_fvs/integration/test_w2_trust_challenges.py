@@ -217,6 +217,7 @@ def _setup_fixture(tmp_path: Path, *, schema_version: int = 2, attest: bool = Tr
         semantic_space=space,
         text_embedder=lambda texts: np.array([[1.0, 0.0] for _ in texts], dtype=np.float32),
         image_embedder=lambda images: np.array([[1.0, 0.0] for _ in images], dtype=np.float32),
+        fake=True,
         runtime_identity="runtime-synthetic-w2",
     )
     class _SchemaAwareEngine(PersistentLocalSemanticIndexEngine):

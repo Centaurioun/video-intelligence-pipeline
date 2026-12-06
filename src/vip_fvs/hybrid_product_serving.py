@@ -71,6 +71,8 @@ def search_admitted_points_hybrid(
         raise HybridUnavailable("HYBRID_DYNAMIC_ACTIVATION_CATALOG_UNSUPPORTED")
     if not isinstance(context.runtime, (CheckedLocalSemanticRuntime, CheckedSyntheticEG2Runtime)):
         raise ValueError("HYBRID_CHECKED_RUNTIME_REQUIRED")
+    if isinstance(context.runtime, CheckedLocalSemanticRuntime) and not context.runtime.fake:
+        raise ValueError("HYBRID_SYNTHETIC_RUNTIME_REQUIRED")
     if getattr(context.runtime, "semantic_space", None) != context.semantic_space:
         raise ValueError("HYBRID_RUNTIME_SEMANTIC_SPACE_MISMATCH")
     _validate_index_root(Path(context.index_root))

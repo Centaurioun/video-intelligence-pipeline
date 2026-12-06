@@ -174,9 +174,91 @@ def test_n_t04_n_t05_exact_term_provenance_controlled_and_not_mislabeled(tmp_pat
         top_k=5,
         per_query_top_k=2,
     )
-    by_pts_ord = {c["source_sample_pts"]: c for c in res_ord["candidates"]}
-    assert by_pts_ord[2000]["exact_term_matches"] == []
-    assert by_pts_ord[2000]["exact_term_provenance"] == []
+    # Ambiguous terminology query "pile" must NOT claim exact_term_matches
+    ambig_records = [
+        records[0],
+        records[1],
+        replace(records[2], text="dancer performs a pile step"),
+    ]
+    ambig_snap = build_point_metadata_snapshot(
+        scope, ambig_records, manifest_digest=m_dig, expected_attestation_sha256=att,
+    )
+    ambig_sidecar_dir = tmp_path / "ambig_sidecars"
+    ambig_sidecar_path = ambig_sidecar_dir / "points.fts5.sqlite"
+    materialize_point_lexical_sidecar(
+        context,
+        ambig_snap,
+        expected_snapshot_sha256=ambig_snap.snapshot_digest,
+        sidecar_path=ambig_sidecar_path,
+        storage_root=ambig_sidecar_dir,
+    )
+    res_ambig = search_admitted_points_hybrid(
+        query="pile",
+        context=context,
+        sidecar_path=ambig_sidecar_path,
+        sidecar_storage_root=ambig_sidecar_dir,
+        expected_snapshot_sha256=ambig_snap.snapshot_digest,
+        snapshot=ambig_snap,
+        top_k=5,
+        per_query_top_k=2,
+    )
+    assert res_ambig["terminology"]["status"] == "AMBIGUOUS"
+    by_pts_ambig = {c["source_sample_pts"]: c for c in res_ambig["candidates"]}
+    assert by_pts_ambig[2000]["exact_term_matches"] == []
+    assert by_pts_ambig[2000]["exact_term_provenance"] == []
+
+
+def test_w4_r01_r02_checked_non_synthetic_point_runtime_refused_before_embedding(tmp_path):
+    import numpy as np
+    from vip_fvs.local_semantic import checked_runtime
+
+    context, scope, records, _paths, m_dig, att = _setup_fixture(tmp_path)
+    snapshot = build_point_metadata_snapshot(
+        scope, records, manifest_digest=m_dig, expected_attestation_sha256=att,
+    )
+    embed_calls = []
+    non_synthetic_rt = checked_runtime(
+        semantic_space=context.semantic_space,
+        text_embedder=lambda texts: (
+            embed_calls.append(tuple(texts))
+            or (_ for _ in ()).throw(AssertionError("embedding must not run"))
+        ),
+        image_embedder=lambda images: np.array([[1.0, 0.0] for _ in images], dtype=np.float32),
+        fake=False,
+        runtime_identity=scope.runtime_identity,
+    )
+    non_synth_ctx = replace(context, runtime=non_synthetic_rt)
+    with pytest.raises(ValueError, match="HYBRID_SYNTHETIC_RUNTIME_REQUIRED"):
+        search_admitted_points_hybrid(
+            query="arabesque",
+            context=non_synth_ctx,
+            sidecar_path=None,
+            sidecar_storage_root=None,
+            expected_snapshot_sha256=snapshot.snapshot_digest,
+            snapshot=snapshot,
+        )
+    assert embed_calls == []
+
+    # W4-R02: Checked synthetic runtime (fake=True) remains supported
+    synth_rt = checked_runtime(
+        semantic_space=context.semantic_space,
+        text_embedder=context.runtime.text_embedder,
+        image_embedder=context.runtime.image_embedder,
+        fake=True,
+        runtime_identity=context.runtime.runtime_identity,
+    )
+    synth_ctx = replace(context, runtime=synth_rt)
+    res = search_admitted_points_hybrid(
+        query="arabesque",
+        context=synth_ctx,
+        sidecar_path=None,
+        sidecar_storage_root=None,
+        expected_snapshot_sha256=snapshot.snapshot_digest,
+        snapshot=snapshot,
+        top_k=5,
+        per_query_top_k=2,
+    )
+    assert res["status"] == "DENSE_ONLY"
 
 
 def test_n_t06_incompatible_runtime_refused_before_retrieval(tmp_path):
@@ -432,5 +514,102 @@ def test_n_t08_to_n_t13_native_mcp_stdio_startup_and_parity(tmp_path):
                 # N-T13: Request-controlled trust overrides refused
                 override_res = await session.call_tool("search_hybrid", {"query": "arabesque", "expected_snapshot_sha256": "f" * 64})
                 assert override_res.isError
+
+                # W4-R03: Native CLI/MCP hybrid point parity
+                cli_proc_pt = subprocess.run(
+                    [
+                        sys.executable,
+                        "-m",
+                        "vip_fvs.cli",
+                        "query-multi",
+                        "--manifest", str(manifest_path),
+                        "--source-manifest-json", str(source_manifest_path),
+                        "--attribute-verified-occurrences",
+                        "--index-root", str(index_root),
+                        "--fake-embedder",
+                        "--query", "arabesque",
+                        "--top-k", "5",
+                        "--per-query-top-k", "2",
+                        "--hybrid",
+                    ],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                cli_pt = json.loads(cli_proc_pt.stdout)
+                assert hybrid_data["status"] == cli_pt["status"] == "HYBRID"
+                assert hybrid_data["representation_kind"] == cli_pt["representation_kind"] == "POINT"
+                assert hybrid_data["metadata_snapshot_id"] == cli_pt["metadata_snapshot_id"]
+                assert len(hybrid_data["candidates"]) == len(cli_pt["candidates"]) == 3
+                for m_c, c_c in zip(hybrid_data["candidates"], cli_pt["candidates"]):
+                    assert m_c["source_revision_id"] == c_c["source_revision_id"]
+                    assert m_c["occurrence_id"] == c_c["occurrence_id"]
+                    assert m_c["source_sample_pts"] == c_c["source_sample_pts"]
+                    assert m_c["source_timebase_num"] == c_c["source_timebase_num"]
+                    assert m_c["source_timebase_den"] == c_c["source_timebase_den"]
+                    assert m_c["selected_stream_index"] == c_c["selected_stream_index"]
+                    assert m_c["channel_ranks"] == c_c["channel_ranks"]
+                    assert abs(m_c["score"] - c_c["score"]) < 1e-9
+                    assert m_c["evidence_class"] == c_c["evidence_class"] == "MATCHED"
+                    assert m_c["binding_eligible"] is c_c["binding_eligible"] is False
+
+                # W4-R04: Native CLI/MCP ordered-video parity
+                cli_proc_vid = subprocess.run(
+                    [
+                        sys.executable,
+                        "-m",
+                        "vip_fvs.cli",
+                        "query-video",
+                        "--query", "a dancer turns",
+                        "--index-root", str(video_root),
+                        "--generation-id", identity.video_generation_id,
+                        "--revision-id", identity.video_revision_id,
+                        "--admission-receipt-sha256", trust.admission_receipt_sha256,
+                        "--runtime-profile", profile.profile_id,
+                    ],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                cli_vid = json.loads(cli_proc_vid.stdout)
+                assert video_data["status"] == cli_vid["status"] == "OK"
+                assert video_data["representation_kind"] == cli_vid["representation_kind"] == "VIDEO_WINDOW"
+                assert video_data["generation_id"] == cli_vid["generation_id"]
+                assert video_data["revision_id"] == cli_vid["revision_id"]
+                assert len(video_data["hits"]) == len(cli_vid["hits"])
+                for m_h, c_h in zip(video_data["hits"], cli_vid["hits"]):
+                    assert m_h["source_sha256"] == c_h["source_sha256"]
+                    assert m_h["stream_index"] == c_h["stream_index"]
+                    assert m_h["start_pts"] == c_h["start_pts"]
+                    assert m_h["end_pts_exclusive"] == c_h["end_pts_exclusive"]
+                    assert m_h["timebase_num"] == c_h["timebase_num"]
+                    assert m_h["timebase_den"] == c_h["timebase_den"]
+                    assert m_h["window_fingerprint"] == c_h["window_fingerprint"]
+                    assert abs(m_h["score"] - c_h["score"]) < 1e-9
+                    assert m_h["evidence_class"] == c_h["evidence_class"] == "MATCHED"
+                    assert m_h["binding_eligible"] is c_h["binding_eligible"] is False
+
+        # W4-R06: Disabled MCP tools are not advertised
+        env_no_video = dict(env)
+        env_no_video.pop("VIP_FVS_VIDEO_CONFIG", None)
+        params_no_video = StdioServerParameters(
+            command=sys.executable,
+            args=[
+                "-m",
+                "vip_fvs.mcp_server",
+                "--manifest", str(manifest_path),
+                "--index-root", str(index_root),
+                "--fake-embedder",
+            ],
+            env=env_no_video,
+        )
+        async with stdio_client(params_no_video) as (r2, w2):
+            async with ClientSession(r2, w2) as sess2:
+                await sess2.initialize()
+                tools_no_vid = {t.name for t in (await sess2.list_tools()).tools}
+                assert "search_video" not in tools_no_vid
+                assert {"search", "search_intelligence", "similarity", "candidate_detail", "search_hybrid"} <= tools_no_vid
 
     anyio.run(_run_stdio)
