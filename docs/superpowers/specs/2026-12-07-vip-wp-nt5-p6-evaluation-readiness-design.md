@@ -205,3 +205,10 @@ The authoritative meanings of `F73-01..F73-03` from Ruling 073 are:
 - **`F76-01` (Annotation provenance commitment):** `MovementAnnotationManifest.manifest_digest` does not currently commit each unit's `annotation_manifest_digest`. Before T4 mapping integration, define the provenance relationship between annotation payload digest and enclosing manifest commitment without circular hashing.
 - **`F76-02` (Coordinate origin compatibility):** `VerifiedSourceOccurrenceBinding` does not yet establish common coordinate origin for cross-timebase comparison within the same `coordinate_domain`. Closed before T4 mapping integration.
 *(Both findings are independent of P6-T2 partition & leakage governance.)*
+
+
+### 9.5 Deferred T2 Integration Reservations (Ruling 078)
+- **`F78-01` (Manifest consumer verification):** `verify_partition_manifest_commitment()` currently compares stored digest fields rather than recomputing the digest of actual manifest content. Must be closed before T4.
+- **`F78-02` (Challenge isolation & evidence projection):** Primary role construction does not explicitly reconcile challenge-only assignments, and `PartitionManifest` does not project direct relation type, diagnostic distance, setting provenance, or exception reasons. Must be closed before T4.
+- **`F78-03` (Fingerprint syntax):** `int(fp, 16)` is not a strict hexadecimal-character validator; must reject signs, separators, and prefixes before T4.
+- **`F78-04` (Evidence completeness):** Task 077's 158 published passing results are retained as Controller evidence, with missing Six-Cycle record and line-level references documented as evidence limitations.

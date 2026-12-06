@@ -58,3 +58,11 @@
 - **Disposition of Task 076:** `TASK_076_SUBSTANTIALLY_ACCEPTED` (`P6-T2_BOUNDED_GOVERNANCE_CLOSURE_ONLY` activated).
 - **Closure:** `F77-01..F77-05` closed; 10/10 acceptance audit `NO`; `TEMPORAL` challenge recorded in `unavailable_challenges` pending deferred `F76-01`/`F76-02`.
 - **Verification:** Behavior-specific RED `5 failed, 49 passed in 0.13s`; Focused GREEN `63 passed`; Full regression `158 passed in 0.14s`.
+
+
+## Decision 078 — `VIP07-WP-NT5-P6-T3-RETRIEVAL-METRICS-AND-PAIRED-EVALUATION-078`
+- **Disposition of Task 077:** `TASK_077_ACCEPTED_WITH_SCOPED_RESERVATIONS` (`P6-T3_ONLY` activated; `F78-01..F78-04` deferred to pre-T4).
+- **Deliverables:**
+  - `src/vip_fvs/eval_metrics.py`
+  - `tests/vip_fvs/unit/test_eval_metrics.py` (`18 passed`; `176 passed in 0.14s` full compatibility regression)
+  - `docs/agent-runs/2026-12-07-wp-nt5-p6-t3-retrieval-metrics/` (8 separate evidence files + 12-condition audit)

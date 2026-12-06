@@ -1,0 +1,11 @@
+# Task 078 Source-to-Test Acceptance Matrix
+
+| Requirement | Status | Source (`src/vip_fvs/eval_metrics.py`) | Tests (`tests/vip_fvs/unit/test_eval_metrics.py`) |
+| :--- | :--- | :--- | :--- |
+| `T3-01` Frozen metric input boundary | `IMPLEMENTED_AND_VERIFIED` | `QueryMetricInput` (L74–120), `verify_metric_input_commitment` (L123–126) | `test_verify_metric_input_commitment_recomputes_content` |
+| `T3-02` Original rank preservation & duplicate credit | `IMPLEMENTED_AND_VERIFIED` | `RankedCandidate` (L58–70), `compute_query_metrics` (L205–231) | `test_unknown_before_relevant_hit_preserves_original_rank`, `test_duplicate_movement_hits_receive_credit_once`, `test_duplicate_hits_do_not_compress_later_ranks`, `test_unmapped_and_ambiguous_hits_remain_distinct_from_irrelevant`, `test_invalid_mapping_state_refuses_scoring`, `test_duplicate_or_noncontiguous_ranks_are_refused`, `test_metric_engine_does_not_rerank_submitted_candidates` |
+| `T3-03` Query-level retrieval metrics | `IMPLEMENTED_AND_VERIFIED` | `compute_query_metrics` (L161–284) | `test_combined_numerical_oracle_matches_independently_calculated_values`, `test_precision_uses_fixed_k_for_short_successful_ranking`, `test_exhaustive_recall_requires_full_gallery_judgments` |
+| `T3-04` Execution state, populations & coverage | `IMPLEMENTED_AND_VERIFIED` | `RetrievalExecutionStatus` (L21–24), `QueryPopulationClass` (L35–38), `compute_query_metrics` (L166–203) | `test_successful_empty_retrieval_with_known_positives_scores_zero`, `test_failed_or_unexecuted_retrieval_is_not_observed`, `test_zero_known_positives_does_not_imply_confirmed_no_positive`, `test_complete_gallery_can_establish_confirmed_no_positive` |
+| `T3-05` Aggregate & paired comparison | `IMPLEMENTED_AND_VERIFIED` | `aggregate_query_metrics` (L294–297), `compute_paired_comparison` (L319–332) | `test_mrr_is_aggregate_of_eligible_query_reciprocal_ranks`, `test_paired_comparison_and_bootstrap_with_component_resampling` |
+| `T3-06` Group-aware uncertainty | `IMPLEMENTED_AND_VERIFIED` | `bootstrap_paired_components` (L349–380) | `test_paired_comparison_and_bootstrap_with_component_resampling` |
+| `T3-07` Independent numerical oracle | `IMPLEMENTED_AND_VERIFIED` | `compute_query_metrics` | `test_combined_numerical_oracle_matches_independently_calculated_values` |

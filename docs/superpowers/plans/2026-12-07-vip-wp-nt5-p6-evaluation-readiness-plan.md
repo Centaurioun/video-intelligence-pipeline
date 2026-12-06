@@ -113,3 +113,11 @@ PYTHONPATH=src:experiments /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qua
 - **`F77-03` (Unresolved lineage propagation):** Shared missing `derived_from_asset_id`s are grouped in `relation_components` and `UNRESOLVED_LINEAGE` propagates to affected components; contradictory absence flags are refused.
 - **`F77-04` (Challenge definition integrity):** Reject self-pairs, duplicates, unknown participants, and invalid enums; `TEMPORAL` without qualified temporal metadata is recorded as `unavailable_challenges`; `DUPLICATE_SANITY_CHECK` requires direct duplicate relation.
 - **`F77-05` (Strict inventory & fingerprint validation):** Reject duplicate supplemental records, orphan rights/supplemental records, unknown/invalid roles, and single malformed fingerprints.
+
+
+---
+
+## P6-T3 Binding Interfaces & Metric Policies (Ruling 078)
+- **Production:** `src/vip_fvs/eval_metrics.py` (new; `eval_contracts.py` & `eval_partitions.py` read-only).
+- **Tests:** `tests/vip_fvs/unit/test_eval_metrics.py` (new).
+- **Interfaces:** `RetrievalExecutionStatus`, `QueryPopulationClass`, `MetricPolicy`, `RankedCandidate`, `QueryMetricInput`, `QueryMetricsResult`, `AggregateMetricsReport`, `PairedComparisonCase`, `PairedComparisonReport`, `BootstrapConfig`, `BootstrapUncertaintyReport`, `compute_query_metrics(validated_input: QueryMetricInput, *, policy: MetricPolicy) -> QueryMetricsResult`, `aggregate_query_metrics(...) -> AggregateMetricsReport`, `compute_paired_comparison(...) -> PairedComparisonReport`, `bootstrap_paired_components(...) -> BootstrapUncertaintyReport`, `verify_metric_input_commitment(validated_input: QueryMetricInput, *, expected_commitment: str) -> bool`.
