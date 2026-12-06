@@ -161,3 +161,10 @@ def test_coarse_reference_interval_is_nonbinding_provenance_not_measured_source_
         api.CoarseReferenceInterval(-0.1, 1.0)
     with pytest.raises((TypeError, ValueError)):
         api.CoarseReferenceInterval(2.0, 2.0)
+
+
+def test_phrase_lookup_returns_versioned_alias_suggestion_without_rewriting_query():
+    result = _query_modality_api().resolve_terminology("dansçı plie yapıyor")
+    assert result.original_query == "dansçı plie yapıyor"
+    assert result.canonical_terms == ("plié",)
+    assert result.status is _query_modality_api().TerminologyStatus.ALIAS

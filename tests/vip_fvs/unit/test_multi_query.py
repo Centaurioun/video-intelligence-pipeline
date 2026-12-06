@@ -172,3 +172,20 @@ def test_compound_unknown_query_is_searched_verbatim():
 
     assert calls == ["plie bras"]
     assert result.retrieval.queries == ("plie bras",)
+
+
+def test_controlled_turkish_phrase_fans_out_once_and_keeps_original_query():
+    context = _context()
+    calls = []
+
+    def search(request, *, context):
+        calls.append(request.query)
+        return SimpleNamespace(status="NO_MATCH", candidates=(),
+                               metadata_filter_state="NOT_APPLICABLE", metadata_unknown_rows=0)
+
+    with patch("vip_fvs.multi_query.discover", side_effect=search):
+        result = discover_with_terminology("dansçı plie yapıyor", context=context)
+    assert calls == ["dansçı plie yapıyor", "plié"]
+    assert result.original_query == "dansçı plie yapıyor"
+    assert result.terminology.catalog_version
+    assert result.terminology.matches[0].provenance == "BUILTIN_EXPLORATORY"

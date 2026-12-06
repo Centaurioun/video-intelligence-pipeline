@@ -47,6 +47,8 @@ class TerminologyResolution:
     lookup_key: str
     canonical_terms: tuple[str, ...]
     status: TerminologyStatus
+    catalog_version: str = "builtin-exploratory-v1"
+    matches: tuple[object, ...] = ()
 
 
 def normalize_lookup_text(text: str) -> str:
@@ -84,18 +86,18 @@ _ALIASES_BY_LOOKUP = {
 
 
 def resolve_terminology(query: str) -> TerminologyResolution:
-    """Resolve an exact whole-query term; unknown language stays searchable."""
+    """Resolve bounded catalog suggestions; the submitted query stays searchable."""
+    from .terminology_catalog import resolve_terms
+
+    resolved = resolve_terms(query)
     key = normalize_lookup_text(query)
-    surface = unicodedata.normalize("NFC", " ".join(query.split())).casefold()
-    if key == "arabesk":
-        terms, status = ("arabesque",), TerminologyStatus.AMBIGUOUS
-    elif key in _CANONICAL_BY_LOOKUP and surface == _CANONICAL_BY_LOOKUP[key].casefold():
-        terms, status = (_CANONICAL_BY_LOOKUP[key],), TerminologyStatus.CANONICAL
-    elif key in _ALIASES_BY_LOOKUP:
-        terms, status = (_ALIASES_BY_LOOKUP[key],), TerminologyStatus.ALIAS
-    else:
-        terms, status = (), TerminologyStatus.UNKNOWN
-    return TerminologyResolution(query, key, terms, status)
+    exact_surface = unicodedata.normalize("NFC", " ".join(query.split())).casefold()
+    status = (TerminologyStatus.AMBIGUOUS if resolved.ambiguous else
+              TerminologyStatus.CANONICAL if (resolved.canonical_terms and
+                  exact_surface == resolved.canonical_terms[0].casefold() and len(resolved.matches) == 1)
+              else TerminologyStatus.ALIAS if resolved.canonical_terms else TerminologyStatus.UNKNOWN)
+    return TerminologyResolution(query, key, resolved.canonical_terms, status,
+                                 resolved.catalog_version, resolved.matches)
 
 
 @dataclass(frozen=True)
