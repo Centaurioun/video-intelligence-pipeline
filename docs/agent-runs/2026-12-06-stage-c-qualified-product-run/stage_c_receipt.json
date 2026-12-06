@@ -1,0 +1,298 @@
+{
+  "disposition": "QUALIFIED_STAGE_C_PRODUCT",
+  "encoded_image_inputs": 2,
+  "encoded_text_inputs": 12,
+  "encoded_video_inputs": 2,
+  "execution_topology": "sequential",
+  "fixture_evidence": {
+    "hybrid_cfg_path": "/private/tmp/vip07_stage_c_qual_run_03/hybrid_cfg.json",
+    "manifest_path": "/private/tmp/vip07_stage_c_qual_run_03/manifest.json",
+    "point_generation_id": "b0c4df3b98916a3d920681590753570c71caceae50de23827fddac25e1c88a7f",
+    "point_index_root": "/private/tmp/vip07_stage_c_qual_run_03/point_index",
+    "point_snapshot_sha256": "5a531be7ee1db96dcb8a7a15eae77a28b13179f2b14a0b3e52b32ef69233fe09",
+    "source_manifest_path": "/private/tmp/vip07_stage_c_qual_run_03/source_manifest.json",
+    "synthetic_source_sha256": "67919e9a2623113eb4ceb5a26d024d251472e0d9503e3e70695a1bfefbbadb47",
+    "video_admission_receipt_sha256": "ccc7a78e054deef8f42c8dc1d1023855c8c4337b2c3ef065bb3a9900686ee656",
+    "video_cfg_path": "/private/tmp/vip07_stage_c_qual_run_03/video_cfg.json",
+    "video_generation_id": "17eae0dfa56bb7a9467297aad567dda1ca2197d7690631e82a5fdcfbe9201fc7",
+    "video_index_root": "/private/tmp/vip07_stage_c_qual_run_03/video_index",
+    "video_revision_id": "873e931b-9d6a-4d64-9631-2f839aee81e2"
+  },
+  "is_qualified_stage_c": true,
+  "is_test_double": false,
+  "model_loads": 5,
+  "parity": {
+    "hybrid_candidate_count": 2,
+    "hybrid_parity": true,
+    "video_hit_count": 2,
+    "video_parity": true
+  },
+  "resource_snapshots": [
+    {
+      "elapsed_seconds": 5.175192042021081,
+      "mps_allocated_bytes": 1494520320,
+      "mps_driver_bytes": 2685681664,
+      "peak_rss_bytes": 1351794688,
+      "step_id": "fixture_prep",
+      "temp_bytes": 227909
+    },
+    {
+      "elapsed_seconds": 4.27953591698315,
+      "mps_allocated_bytes": 1494520320,
+      "mps_driver_bytes": 1546403840,
+      "peak_rss_bytes": 1355759616,
+      "step_id": "cli_point_hybrid",
+      "temp_bytes": 229764
+    },
+    {
+      "elapsed_seconds": 4.260084333945997,
+      "mps_allocated_bytes": 1494520320,
+      "mps_driver_bytes": 1546371072,
+      "peak_rss_bytes": 1355874304,
+      "step_id": "cli_video",
+      "temp_bytes": 230817
+    },
+    {
+      "elapsed_seconds": 4.661445208010264,
+      "mps_allocated_bytes": 1494520320,
+      "mps_driver_bytes": 1546403840,
+      "peak_rss_bytes": 1378549760,
+      "step_id": "mcp_both",
+      "temp_bytes": 233084
+    },
+    {
+      "elapsed_seconds": 4.350081083015539,
+      "mps_allocated_bytes": 1494520320,
+      "mps_driver_bytes": 1546403840,
+      "peak_rss_bytes": 1355104256,
+      "step_id": "bridge_both",
+      "temp_bytes": 259920
+    }
+  ],
+  "schema_id": "vip07.stage-c-product-verification-receipt.v1",
+  "step_ledger": [
+    {
+      "actual_image_inputs": 2,
+      "actual_model_loads": 1,
+      "actual_text_inputs": 0,
+      "actual_video_inputs": 2,
+      "elapsed_seconds": 5.175192042021081,
+      "interface": "fixture_prep",
+      "operations": [
+        {
+          "operation": "pre_load",
+          "unit_count": 1
+        },
+        {
+          "operation": "post_load",
+          "unit_count": 0
+        },
+        {
+          "operation": "pre_image",
+          "unit_count": 1
+        },
+        {
+          "operation": "image",
+          "unit_count": 1
+        },
+        {
+          "operation": "pre_image",
+          "unit_count": 1
+        },
+        {
+          "operation": "image",
+          "unit_count": 1
+        },
+        {
+          "operation": "pre_video",
+          "unit_count": 1
+        },
+        {
+          "operation": "video",
+          "unit_count": 1
+        },
+        {
+          "operation": "pre_video",
+          "unit_count": 1
+        },
+        {
+          "operation": "video",
+          "unit_count": 1
+        }
+      ],
+      "step_id": "fixture_prep"
+    },
+    {
+      "actual_image_inputs": 0,
+      "actual_model_loads": 1,
+      "actual_text_inputs": 3,
+      "actual_video_inputs": 0,
+      "elapsed_seconds": 4.27953591698315,
+      "interface": "cli",
+      "operations": [
+        {
+          "operation": "pre_load",
+          "unit_count": 1
+        },
+        {
+          "operation": "post_load",
+          "unit_count": 0
+        },
+        {
+          "operation": "pre_text",
+          "unit_count": 1
+        },
+        {
+          "operation": "text",
+          "unit_count": 1
+        },
+        {
+          "operation": "pre_text",
+          "unit_count": 1
+        },
+        {
+          "operation": "text",
+          "unit_count": 1
+        },
+        {
+          "operation": "pre_text",
+          "unit_count": 1
+        },
+        {
+          "operation": "text",
+          "unit_count": 1
+        }
+      ],
+      "step_id": "cli_point_hybrid"
+    },
+    {
+      "actual_image_inputs": 0,
+      "actual_model_loads": 1,
+      "actual_text_inputs": 1,
+      "actual_video_inputs": 0,
+      "elapsed_seconds": 4.260084333945997,
+      "interface": "cli",
+      "operations": [
+        {
+          "operation": "pre_load",
+          "unit_count": 1
+        },
+        {
+          "operation": "post_load",
+          "unit_count": 0
+        },
+        {
+          "operation": "pre_text",
+          "unit_count": 1
+        },
+        {
+          "operation": "text",
+          "unit_count": 1
+        }
+      ],
+      "step_id": "cli_video"
+    },
+    {
+      "actual_image_inputs": 0,
+      "actual_model_loads": 1,
+      "actual_text_inputs": 4,
+      "actual_video_inputs": 0,
+      "elapsed_seconds": 4.661445208010264,
+      "interface": "mcp",
+      "operations": [
+        {
+          "operation": "pre_load",
+          "unit_count": 1
+        },
+        {
+          "operation": "post_load",
+          "unit_count": 0
+        },
+        {
+          "operation": "pre_text",
+          "unit_count": 1
+        },
+        {
+          "operation": "text",
+          "unit_count": 1
+        },
+        {
+          "operation": "pre_text",
+          "unit_count": 1
+        },
+        {
+          "operation": "text",
+          "unit_count": 1
+        },
+        {
+          "operation": "pre_text",
+          "unit_count": 1
+        },
+        {
+          "operation": "text",
+          "unit_count": 1
+        },
+        {
+          "operation": "pre_text",
+          "unit_count": 1
+        },
+        {
+          "operation": "text",
+          "unit_count": 1
+        }
+      ],
+      "step_id": "mcp_both"
+    },
+    {
+      "actual_image_inputs": 0,
+      "actual_model_loads": 1,
+      "actual_text_inputs": 4,
+      "actual_video_inputs": 0,
+      "elapsed_seconds": 4.350081083015539,
+      "interface": "bridge",
+      "operations": [
+        {
+          "operation": "pre_load",
+          "unit_count": 1
+        },
+        {
+          "operation": "post_load",
+          "unit_count": 0
+        },
+        {
+          "operation": "pre_text",
+          "unit_count": 1
+        },
+        {
+          "operation": "text",
+          "unit_count": 1
+        },
+        {
+          "operation": "pre_text",
+          "unit_count": 1
+        },
+        {
+          "operation": "text",
+          "unit_count": 1
+        },
+        {
+          "operation": "pre_text",
+          "unit_count": 1
+        },
+        {
+          "operation": "text",
+          "unit_count": 1
+        },
+        {
+          "operation": "pre_text",
+          "unit_count": 1
+        },
+        {
+          "operation": "text",
+          "unit_count": 1
+        }
+      ],
+      "step_id": "bridge_both"
+    }
+  ]
+}

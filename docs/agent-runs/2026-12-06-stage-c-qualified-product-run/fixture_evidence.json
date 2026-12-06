@@ -1,0 +1,14 @@
+{
+  "hybrid_cfg_path": "/private/tmp/vip07_stage_c_qual_run_03/hybrid_cfg.json",
+  "manifest_path": "/private/tmp/vip07_stage_c_qual_run_03/manifest.json",
+  "point_generation_id": "b0c4df3b98916a3d920681590753570c71caceae50de23827fddac25e1c88a7f",
+  "point_index_root": "/private/tmp/vip07_stage_c_qual_run_03/point_index",
+  "point_snapshot_sha256": "5a531be7ee1db96dcb8a7a15eae77a28b13179f2b14a0b3e52b32ef69233fe09",
+  "source_manifest_path": "/private/tmp/vip07_stage_c_qual_run_03/source_manifest.json",
+  "synthetic_source_sha256": "67919e9a2623113eb4ceb5a26d024d251472e0d9503e3e70695a1bfefbbadb47",
+  "video_admission_receipt_sha256": "ccc7a78e054deef8f42c8dc1d1023855c8c4337b2c3ef065bb3a9900686ee656",
+  "video_cfg_path": "/private/tmp/vip07_stage_c_qual_run_03/video_cfg.json",
+  "video_generation_id": "17eae0dfa56bb7a9467297aad567dda1ca2197d7690631e82a5fdcfbe9201fc7",
+  "video_index_root": "/private/tmp/vip07_stage_c_qual_run_03/video_index",
+  "video_revision_id": "873e931b-9d6a-4d64-9631-2f839aee81e2"
+}
