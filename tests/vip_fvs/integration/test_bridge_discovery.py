@@ -33,7 +33,7 @@ def _start_bridge(root: Path, manifest_path: Path, index_root: Path,
     return subprocess.Popen(
         [sys.executable, "-m", "vip_fvs.bridge", "--manifest", str(manifest_path),
          "--index-root", str(index_root), "--fake-embedder",
-         "--collections-db", str(index_root.parent / "collections.sqlite3"),
+         "--collections-db", str(index_root / "collections.sqlite3"),
          *( ["--source-playback-policy", str(playback_policy_path)] if playback_policy_path else [] ),
          *( ["--preview-cache-root", str(preview_cache_root)] if preview_cache_root else [] )],
         cwd=root, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -118,6 +118,10 @@ def test_persistent_process_uses_shared_discovery_and_invalidates_refs_on_restar
     )
     assert filmstrip_rendered["preview_kind"] == "FILMSTRIP"
     process = _start_bridge(root, manifest_path, index_root, policy_path, preview_cache_root)
+    initial_identity = _send(process, {
+        "protocol_version": 1, "request_id": "identity-1", "operation": "index_manager",
+        "arguments": {},
+    })["result"]["process_identity"]
     library = _send(process, {
         "protocol_version": 1, "request_id": "library-1", "operation": "library",
         "arguments": {"limit": 10},
@@ -224,6 +228,12 @@ def test_persistent_process_uses_shared_discovery_and_invalidates_refs_on_restar
     assert process.stderr.read() == b""
 
     restarted = _start_bridge(root, manifest_path, index_root, policy_path, preview_cache_root)
+    restarted_identity = _send(restarted, {
+        "protocol_version": 1, "request_id": "identity-2", "operation": "index_manager",
+        "arguments": {},
+    })["result"]["process_identity"]
+    assert restarted_identity["run_id"] != initial_identity["run_id"]
+    assert restarted_identity["config_fingerprint"] == initial_identity["config_fingerprint"]
     stale = _send(restarted, {
         "protocol_version": 1, "request_id": "stale-1", "operation": "candidate_detail",
         "arguments": {"candidate_ref": candidate["candidate_ref"]},
@@ -237,5 +247,10 @@ def test_persistent_process_uses_shared_discovery_and_invalidates_refs_on_restar
     assert stale_preview["result"]["status"] == "ERROR"
     assert stale_preview["result"]["error_code"] == "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED"
     assert stale_preview["result"]["source_locator"] is None
+    durable_collection = _send(restarted, {
+        "protocol_version": 1, "request_id": "collection-after-restart",
+        "operation": "collection_detail", "arguments": {"collection_id": collection_id},
+    })
+    assert durable_collection["result"]["collection"]["title"] == "Synthetic review"
     restarted.stdin.close()
     assert restarted.wait(timeout=20) == 0

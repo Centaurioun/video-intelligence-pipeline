@@ -5,6 +5,34 @@ import Foundation
 
 private let maximumBridgeLineBytes = 65_536
 
+struct BridgeLaunchConfiguration: Equatable {
+    let executable: String
+    let arguments: [String]
+    let environment: [String: String]
+}
+
+func makeBridgeLaunchConfiguration(python: String, projectRoot: String, manifest: String,
+                                   indexRoot: String, modelProfile: String,
+                                   parentEnvironment: [String: String]) -> BridgeLaunchConfiguration {
+    let collections = URL(fileURLWithPath: indexRoot).appendingPathComponent("collections.sqlite3").path
+    let previewCache = URL(fileURLWithPath: indexRoot).appendingPathComponent("preview-cache").path
+    let playbackPolicy = URL(fileURLWithPath: indexRoot).appendingPathComponent("source-playback-policy.json").path
+    var arguments = ["-m", "vip_fvs.bridge", "--manifest", manifest,
+                     "--index-root", indexRoot, "--fake-embedder",
+                     "--attribute-verified-occurrences", "--collections-db", collections,
+                     "--source-playback-policy", playbackPolicy,
+                     "--preview-cache-root", previewCache]
+    if !modelProfile.isEmpty { arguments += ["--model-profile-json", modelProfile] }
+    var environment = [
+        "PYTHONPATH": ["\(projectRoot)/src", "\(projectRoot)/experiments"].joined(separator: ":"),
+        "PYTHONNOUSERSITE": "1",
+    ]
+    for key in ["PATH", "TMPDIR", "LANG", "LC_ALL"] {
+        if let value = parentEnvironment[key] { environment[key] = value }
+    }
+    return BridgeLaunchConfiguration(executable: python, arguments: arguments, environment: environment)
+}
+
 struct BridgeEnvelope: Decodable {
     let protocol_version: Int
     let request_id: String?
@@ -134,14 +162,18 @@ final class PythonBridge: @unchecked Sendable {
     private var input: FileHandle?
     private var output: FileHandle?
     private var stderrPipe: Pipe?
-    private var launchConfiguration: [String]?
+    private var launchConfiguration: BridgeLaunchConfiguration?
     private var responseBuffer = Data()
     private var requestCounter: UInt64 = 0
 
     func start(python: String, projectRoot: String, manifest: String, indexRoot: String,
                modelProfile: String = "") throws {
         try queue.sync {
-            let configuration = [python, projectRoot, manifest, indexRoot, modelProfile]
+            let configuration = makeBridgeLaunchConfiguration(
+                python: python, projectRoot: projectRoot, manifest: manifest,
+                indexRoot: indexRoot, modelProfile: modelProfile,
+                parentEnvironment: ProcessInfo.processInfo.environment
+            )
             if process?.isRunning == true, launchConfiguration == configuration { return }
             if process?.isRunning == true { process?.terminate(); process?.waitUntilExit() }
             try? input?.close()
@@ -149,17 +181,8 @@ final class PythonBridge: @unchecked Sendable {
             try? stderrPipe?.fileHandleForReading.close()
             let child = Process()
             child.executableURL = URL(fileURLWithPath: python)
-            var arguments = ["-m", "vip_fvs.bridge", "--manifest", manifest,
-                             "--index-root", indexRoot, "--fake-embedder",
-                             "--attribute-verified-occurrences",
-                             "--source-playback-policy", "\(indexRoot)/source-playback-policy.json",
-                             "--preview-cache-root", "\(indexRoot)/preview-cache"]
-            if !modelProfile.isEmpty { arguments += ["--model-profile-json", modelProfile] }
-            child.arguments = arguments
-            var environment = ProcessInfo.processInfo.environment
-            environment["PYTHONPATH"] = ["\(projectRoot)/src", "\(projectRoot)/experiments"]
-                .joined(separator: ":")
-            child.environment = environment
+            child.arguments = configuration.arguments
+            child.environment = configuration.environment
             let stdin = Pipe()
             let stdout = Pipe()
             let stderr = Pipe()

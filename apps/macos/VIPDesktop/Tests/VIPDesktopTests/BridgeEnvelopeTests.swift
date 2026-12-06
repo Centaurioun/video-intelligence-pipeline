@@ -2,6 +2,32 @@ import XCTest
 @testable import VIPDesktop
 
 final class BridgeEnvelopeTests: XCTestCase {
+    func testLaunchConfigurationBindsStoreRecoveryAndExcludesAmbientAuthority() {
+        let parent = [
+            "PATH": "/usr/bin", "TMPDIR": "/tmp", "HOME": "/private/home",
+            "VIP_FVS_TRUST_CONFIG": "/private/trust.json",
+            "VIP_FVS_ACTIVATION_SLOT": "archive",
+            "VIP_FVS_SYNTHETIC_RECOVERY_CONFIG": "/tmp/recovery.json",
+        ]
+        let first = makeBridgeLaunchConfiguration(
+            python: "/usr/bin/python3", projectRoot: "/tmp/project", manifest: "/tmp/manifest.json",
+            indexRoot: "/tmp/index", modelProfile: "", parentEnvironment: parent
+        )
+        let changedStoreRoot = makeBridgeLaunchConfiguration(
+            python: "/usr/bin/python3", projectRoot: "/tmp/project", manifest: "/tmp/manifest.json",
+            indexRoot: "/tmp/other-index", modelProfile: "", parentEnvironment: parent
+        )
+
+        XCTAssertTrue(first.arguments.contains("/tmp/index/collections.sqlite3"))
+        XCTAssertFalse(first.arguments.contains("--synthetic-recovery-config"))
+        XCTAssertFalse(first.arguments.contains("/tmp/recovery.json"))
+        XCTAssertFalse(first.environment.keys.contains("HOME"))
+        XCTAssertFalse(first.environment.keys.contains("VIP_FVS_TRUST_CONFIG"))
+        XCTAssertFalse(first.environment.keys.contains("VIP_FVS_ACTIVATION_SLOT"))
+        XCTAssertFalse(first.environment.keys.contains("VIP_FVS_SYNTHETIC_RECOVERY_CONFIG"))
+        XCTAssertNotEqual(first, changedStoreRoot)
+    }
+
     func testSearchResponseDecodesPathFreeCandidateAndNativeTiming() throws {
         let data = #"{"protocol_version":1,"request_id":"vip-1","status":"OK","result":{"status":"OK","index_availability":"AVAILABLE","candidates":[{"candidate_ref":"opaque-ref","source_revision_ref":"opaque-revision","source_occurrence_ref":null,"query":"plié","rank":1,"score":0.8,"candidate_type":"POINT","evidence_class":"MATCHED","source_sample_pts":9001,"source_timebase_num":1001,"source_timebase_den":30000,"selected_stream_index":0,"stream_attribution_state":"VERIFIED","occurrence_identity_state":"VERIFIED","source_availability":"AVAILABLE","preview_availability":"NOT_OBSERVED","interval_availability":"UNAVAILABLE","interval_start_pts":null,"interval_end_pts_exclusive":null,"interval_timebase_num":null,"interval_timebase_den":null,"interval_provenance":null}]}}"#.data(using: .utf8)!
         let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
