@@ -224,10 +224,13 @@ def decide_real_eg2_representation_admission(
         or receipt.get("qualification_mode") != "REAL_EG2"
         or receipt.get("profile_fingerprint") != evidence.expected_profile_fingerprint
         or receipt.get("model_loads") != 1
+        or receipt.get("model_loaded") is not True
         or type(receipt.get("encoded_inputs")) is not int
         or receipt.get("encoded_inputs", 0) <= 0
         or not receipt.get("artifact_inventory")
         or not receipt.get("processor_observations")
+        or not receipt.get("persistence_evidence")
+        or not receipt.get("retrieval_evidence")
         or not receipt.get("resource_snapshots")
         or not isinstance(receipt.get("input_ledger"), list)
     ):
@@ -237,7 +240,7 @@ def decide_real_eg2_representation_admission(
         for entry in receipt["input_ledger"]
         if isinstance(entry, dict) and entry.get("status") == "EXECUTED"
     }
-    if not {"text", "video"}.issubset(executed_ops):
+    if not {"text", "image", "video"}.issubset(executed_ops):
         return AdmissionDecision(AdmissionDisposition.INSUFFICIENT_EVIDENCE, "REAL_EG2_EXECUTION_INCOMPLETE")
     if (not isinstance(evidence.expected_receipt_sha256, str)
             or len(evidence.expected_receipt_sha256) != 64):

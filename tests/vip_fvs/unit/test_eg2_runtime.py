@@ -340,3 +340,20 @@ def test_eg2_qualification_session_terminal_stop_failed_attempt_and_resource_val
             )
         )
     assert res_session.terminal_stopped is True
+
+
+def test_reservation_is_not_execution_and_failed_load_cannot_qualify():
+    from vip_fvs.eg2_runtime import EG2QualificationSession, EG2ResourceLimits
+
+    # Q-R01: reserve_inputs records RESERVED, never EXECUTED
+    session = EG2QualificationSession(EG2ResourceLimits(), campaign_id="camp-res")
+    session.reserve_inputs("text", 1)
+    assert [e.status for e in session.ledger] == ["RESERVED"]
+
+    # Q-R02: failed model load prevents qualification and stops session
+    load_session = EG2QualificationSession(EG2ResourceLimits(), campaign_id="camp-load")
+    with pytest.raises(RuntimeError, match="load_failed"):
+        load_session.execute_model_load(lambda: (_ for _ in ()).throw(RuntimeError("load_failed")))
+    assert load_session.model_loads == 1
+    assert load_session.model_loaded is False
+    assert load_session.terminal_stopped is True

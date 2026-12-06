@@ -175,3 +175,74 @@ def rank_admitted_video_windows(
         profile_fingerprint=runtime.profile.profile_fingerprint,
         hits=tuple(hits),
     )
+
+
+def rank_provisional_real_eg2_video_windows(
+    paths: VideoRevisionPaths,
+    generation_id: str,
+    revision_id: str,
+    expected_trust: AdmissionTrustExpectation,
+    runtime: object,
+    query: str,
+    *,
+    top_k: int = 10,
+) -> VideoWindowSearchResult:
+    """Isolated qualification-only retrieval over provisional REAL_EG2 snapshots."""
+    from persistent_local_index.video_persistence import read_provisional_real_eg2_video_revision
+    from .local_semantic import is_controlled_real_runtime
+
+    if type(query) is not str or not query.strip():
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_INVALID")
+    if type(top_k) is not int or top_k <= 0:
+        raise ValueError("VIDEO_RETRIEVAL_TOP_K_INVALID")
+    if not is_controlled_real_runtime(runtime):
+        raise ValueError("VIDEO_RETRIEVAL_CONTROLLED_REAL_RUNTIME_REQUIRED")
+    snapshot = read_provisional_real_eg2_video_revision(paths, expected_trust)
+    profile = runtime.profile
+    if (
+        snapshot.generation_id != generation_id
+        or snapshot.revision_id != revision_id
+        or snapshot.runtime_identity != profile.profile_fingerprint
+        or snapshot.space.get("model_identity") != profile.model_identity
+        or snapshot.space.get("dimension") != profile.dimension
+    ):
+        raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
+    query_batch = runtime.embed_texts((query,))
+    query_vec = query_batch[0].astype(np.float64, copy=False)
+    scored: list[tuple[float, int, object]] = []
+    for record, raw_vec in zip(snapshot.records, snapshot.vectors):
+        vec = np.frombuffer(raw_vec, dtype="<f4").astype(np.float64, copy=False)
+        scored.append((float(np.dot(query_vec, vec)), record.expected_ordinal, record))
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    hits = tuple(
+        VideoWindowSearchHit(
+            rank=rank,
+            score=score,
+            generation_id=snapshot.generation_id,
+            revision_id=snapshot.revision_id,
+            video_space_id=snapshot.video_space_id,
+            profile_fingerprint=profile.profile_fingerprint,
+            vector_row_id=record.vector_row_id,
+            expected_ordinal=record.expected_ordinal,
+            window_fingerprint=str(record.metadata["window_fingerprint"]),
+            source_sha256=str(record.metadata["source_sha256"]),
+            stream_index=int(record.metadata["stream_index"]),
+            start_pts=int(record.metadata["start_pts"]),
+            end_pts_exclusive=int(record.metadata["end_pts_exclusive"]),
+            timebase_num=int(record.metadata["timebase_num"]),
+            timebase_den=int(record.metadata["timebase_den"]),
+            occurrence_bindings=record.occurrence_bindings,
+            frames=(),
+            policy=snapshot.policy,
+            processor_receipt=record.processor_receipt,
+        )
+        for rank, (score, _, record) in enumerate(scored[:top_k], start=1)
+    )
+    return VideoWindowSearchResult(
+        query=query,
+        generation_id=snapshot.generation_id,
+        revision_id=snapshot.revision_id,
+        video_space_id=snapshot.video_space_id,
+        profile_fingerprint=profile.profile_fingerprint,
+        hits=hits,
+    )

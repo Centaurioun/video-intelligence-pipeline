@@ -1,0 +1,223 @@
+"""Controlled offline local EmbeddingGemma 2 loader for Stage B qualification.
+
+Never imported or invoked for weight loading during Stage A preparation.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import resource
+from pathlib import Path
+from typing import Sequence
+
+import numpy as np
+
+from .eg2_runtime import (
+    EG2ResourceSnapshot,
+    OrderedVideoWindow,
+    ProcessorReceipt,
+    VideoEmbeddingBatch,
+    ordered_video_window_fingerprint,
+)
+from .local_semantic import (
+    CheckedRealEG2Runtime,
+    RealEG2Profile,
+    _bind_controlled_real_eg2_runtime,
+)
+
+
+EG2_REQUIRED_ARTIFACTS: tuple[tuple[str, str | None], ...] = (
+    ("config.json", None),
+    ("config_sentence_transformers.json", None),
+    (
+        "model.safetensors",
+        "197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79",
+    ),
+    ("modules.json", None),
+    ("preprocessor_config.json", None),
+    (
+        "processor_config.json",
+        "168f6a08522f3ce5dea596d94d003af2fd691742d4f41fe1f9d8cce76bfbf69c",
+    ),
+    ("sentence_bert_config.json", None),
+    ("tokenizer.json", None),
+    ("tokenizer.model", None),
+    ("tokenizer_config.json", None),
+)
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as handle:
+        while chunk := handle.read(1024 * 1024):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def verify_eg2_artifact_inventory(model_root: str | Path) -> list[dict[str, object]]:
+    """Read-only SHA-256 inventory over all explicitly enumerated EG2 local artifacts."""
+    root = Path(model_root)
+    if not root.is_dir():
+        raise FileNotFoundError(f"EG2_MODEL_ROOT_NOT_FOUND:{root}")
+    inventory: list[dict[str, object]] = []
+    for rel_path, expected_sha in EG2_REQUIRED_ARTIFACTS:
+        target = root / rel_path
+        if not target.is_file():
+            raise FileNotFoundError(f"EG2_ARTIFACT_MISSING:{rel_path}")
+        observed_sha = _sha256_file(target)
+        matched = expected_sha is not None and observed_sha == expected_sha
+        if expected_sha is not None and not matched:
+            raise ValueError(f"EG2_ARTIFACT_DIGEST_MISMATCH:{rel_path}")
+        inventory.append(
+            {
+                "path": rel_path,
+                "expected_sha256": expected_sha,
+                "observed_sha256": observed_sha,
+                "matched_prior_commitment": matched,
+                "upstream_authenticity_established": False,
+            }
+        )
+    return inventory
+
+
+def sample_local_mps_resources(start_monotonic: float, temp_root: Path) -> EG2ResourceSnapshot:
+    """Sample process RSS (bytes), MPS allocated/driver bytes, and temp disk bytes."""
+    import time
+    import torch
+
+    ru = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    peak_rss_bytes = int(ru) if os.uname().sysname == "Darwin" else int(ru) * 1024
+    mps_alloc = int(torch.mps.current_allocated_memory()) if torch.backends.mps.is_available() else None
+    mps_driver = int(torch.mps.driver_allocated_memory()) if torch.backends.mps.is_available() else None
+    temp_bytes = sum(p.stat().st_size for p in temp_root.rglob("*") if p.is_file()) if temp_root.exists() else 0
+    return EG2ResourceSnapshot(
+        elapsed_seconds=max(0.0, float(time.monotonic() - start_monotonic)),
+        peak_rss_bytes=peak_rss_bytes,
+        mps_allocated_bytes=mps_alloc,
+        mps_driver_bytes=mps_driver,
+        temp_bytes=int(temp_bytes),
+    )
+
+
+def load_controlled_local_eg2_runtime(
+    *,
+    model_root: str | Path,
+    model_revision: str,
+    weights_sha256: str,
+    processor_digest: str,
+    processor_observations_out: list[dict[str, object]],
+) -> tuple[CheckedRealEG2Runtime, CheckedRealEG2Runtime]:
+    """Load ONE physical SentenceTransformer on MPS (bf16) and bind POINT + VIDEO_WINDOW runtimes."""
+    if os.environ.get("HF_HUB_OFFLINE") != "1" or os.environ.get("TRANSFORMERS_OFFLINE") != "1":
+        raise RuntimeError("EG2_OFFLINE_ENV_REQUIRED")
+    import torch
+    from sentence_transformers import SentenceTransformer
+
+    if not torch.backends.mps.is_available():
+        raise RuntimeError("EG2_MPS_UNAVAILABLE")
+
+    model = SentenceTransformer(
+        str(Path(model_root)),
+        device="mps",
+        local_files_only=True,
+        model_kwargs={"torch_dtype": torch.bfloat16},
+    )
+    processor = model[0].processor
+
+    def _l2_f32(arr: np.ndarray) -> np.ndarray:
+        f32 = np.asarray(arr, dtype=np.float32)
+        norms = np.linalg.norm(f32.astype(np.float64), axis=1, keepdims=True)
+        norms = np.where(norms == 0.0, 1.0, norms)
+        return (f32 / norms).astype(np.float32)
+
+    def embed_texts(queries: Sequence[str]) -> np.ndarray:
+        vecs = model.encode_query(list(queries), prompt_name="Retrieval-query", convert_to_numpy=True)
+        return _l2_f32(vecs)
+
+    def embed_images(images: Sequence[object]) -> np.ndarray:
+        inputs = [{"image": img} for img in images]
+        proc_out = processor(images=list(images), text=["<|image|>"] * len(images), return_tensors="pt")
+        processor_observations_out.append(
+            {
+                "modality": "image",
+                "configured_max_soft_tokens": 280,
+                "observed_input_tokens": int(proc_out["input_ids"].shape[1]),
+                "evidence_scope": "preflight",
+            }
+        )
+        vecs = model.encode(inputs, prompt_name=None, convert_to_numpy=True)
+        return _l2_f32(vecs)
+
+    def encode_video_windows(windows: Sequence[OrderedVideoWindow]) -> VideoEmbeddingBatch:
+        inputs = [{"video": [f.payload for f in w.frames]} for w in windows]
+        receipts: list[ProcessorReceipt] = []
+        for w in windows:
+            frames = [f.payload for f in w.frames]
+            proc_out = processor(
+                videos=[frames],
+                text=["<|video|>"],
+                do_sample_frames=False,
+                add_timestamps=False,
+                return_tensors="pt",
+            )
+            processor_observations_out.append(
+                {
+                    "modality": "video",
+                    "configured_soft_tokens": 140,
+                    "input_frames": len(frames),
+                    "observed_input_tokens": int(proc_out["input_ids"].shape[1]),
+                    "evidence_scope": "preflight",
+                }
+            )
+            receipts.append(
+                ProcessorReceipt(
+                    window_fingerprint=ordered_video_window_fingerprint(w),
+                    frame_ids=tuple(f.frame_id for f in w.frames),
+                    decoded_input_sha256s=tuple(f.decoded_input_sha256 for f in w.frames),
+                    retained_frame_count=len(w.frames),
+                    output_frame_ids=tuple(f.frame_id for f in w.frames),
+                    evidence_scope="preflight",
+                    processor_tensor_sha256=None,
+                    model_consumed_tensor_sha256=None,
+                )
+            )
+        vecs = model.encode(inputs, prompt_name=None, convert_to_numpy=True)
+        return VideoEmbeddingBatch(vectors=_l2_f32(vecs), receipts=tuple(receipts))
+
+    point_profile = RealEG2Profile(
+        profile_id="vip07-real-eg2-point-v1",
+        model_identity="google/embeddinggemma-2",
+        model_revision=model_revision,
+        weights_sha256=weights_sha256,
+        processor_digest=processor_digest,
+        processor_identity="EmbeddingGemma2Processor",
+        encoder_contract_id="vip07-real-eg2-point-contract-v1",
+        preprocessing_id="vip07-real-eg2-image-224-v1",
+        prompt_name="Retrieval-query",
+        representation_kind="POINT",
+    )
+    video_profile = RealEG2Profile(
+        profile_id="vip07-real-eg2-video-v1",
+        model_identity="google/embeddinggemma-2",
+        model_revision=model_revision,
+        weights_sha256=weights_sha256,
+        processor_digest=processor_digest,
+        processor_identity="EmbeddingGemma2Processor",
+        encoder_contract_id="vip07-real-eg2-video-contract-v1",
+        preprocessing_id="vip07-real-eg2-video-140t-v1",
+        prompt_name="Retrieval-query",
+        representation_kind="VIDEO_WINDOW",
+    )
+    point_rt = _bind_controlled_real_eg2_runtime(
+        profile=point_profile,
+        text_encoder=embed_texts,
+        video_encoder=encode_video_windows,
+        image_encoder=embed_images,
+    )
+    video_rt = _bind_controlled_real_eg2_runtime(
+        profile=video_profile,
+        text_encoder=embed_texts,
+        video_encoder=encode_video_windows,
+        image_encoder=None,
+    )
+    return point_rt, video_rt

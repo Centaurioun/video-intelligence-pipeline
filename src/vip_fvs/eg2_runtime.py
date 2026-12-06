@@ -228,7 +228,7 @@ class EG2InputLedgerEntry:
     operation: Literal["text", "image", "video"]
     unit_count: int
     retained_frame_count: int | None
-    status: Literal["EXECUTED", "REFUSED_PRE_INVOKE", "FAILED", "STOPPED_BUDGET"]
+    status: Literal["RESERVED", "EXECUTED", "REFUSED_PRE_INVOKE", "FAILED", "STOPPED_BUDGET"]
     evidence_scope: Literal["preflight", "forward_bound"] | None = None
     reason: str | None = None
 
@@ -256,6 +256,7 @@ class EG2QualificationSession:
         self.limits = limits or EG2ResourceLimits()
         self.campaign_id = campaign_id
         self.model_loads = 0
+        self.model_loaded = False
         self.encoded_inputs = 0
         self.ledger: list[EG2InputLedgerEntry] = []
         self.resource_snapshots: list[EG2ResourceSnapshot] = []
@@ -279,6 +280,17 @@ class EG2QualificationSession:
             self._trip_stop("EG2_MODEL_LOAD_LIMIT_EXCEEDED")
             raise ValueError("EG2_MODEL_LOAD_LIMIT_EXCEEDED")
         self.model_loads += 1
+
+    def execute_model_load(self, loader_fn: Callable[[], object]) -> object:
+        """Count model load before invocation; mark model_loaded only on success."""
+        self.record_model_load()
+        try:
+            result = loader_fn()
+        except Exception as exc:
+            self._trip_stop(f"EG2_MODEL_LOAD_FAILED:{type(exc).__name__}")
+            raise
+        self.model_loaded = True
+        return result
 
     def reserve_inputs(
         self,
@@ -310,7 +322,7 @@ class EG2QualificationSession:
                 operation=operation,
                 unit_count=unit_count,
                 retained_frame_count=retained_frame_count,
-                status="EXECUTED",
+                status="RESERVED",
                 evidence_scope=evidence_scope,
             )
         )
@@ -422,37 +434,64 @@ class EG2QualificationSession:
         self,
         *,
         runtime: object,
+        video_runtime: object | None = None,
         artifact_inventory: Sequence[dict[str, object]],
         processor_observations: Sequence[dict[str, object]],
+        persistence_evidence: dict[str, object] | None = None,
+        retrieval_evidence: dict[str, object] | None = None,
     ) -> dict[str, object]:
         from .local_semantic import is_controlled_real_runtime
 
         if not is_controlled_real_runtime(runtime):
             raise ValueError("REAL_EG2_TEST_DOUBLE_CANNOT_QUALIFY")
+        if video_runtime is not None and not is_controlled_real_runtime(video_runtime):
+            raise ValueError("REAL_EG2_TEST_DOUBLE_CANNOT_QUALIFY")
         executed_ops = {entry.operation for entry in self.ledger if entry.status == "EXECUTED"}
         if (
             self.terminal_stopped
             or self.budget_violated
+            or not self.model_loaded
             or self.model_loads != 1
             or self.encoded_inputs <= 0
-            or not {"text", "video"}.issubset(executed_ops)
+            or not {"text", "image", "video"}.issubset(executed_ops)
             or not artifact_inventory
             or not processor_observations
             or not self.resource_snapshots
+            or not persistence_evidence
+            or not retrieval_evidence
         ):
             raise ValueError("REAL_EG2_QUALIFICATION_INCOMPLETE")
+        video_profile = video_runtime.profile if video_runtime is not None else runtime.profile
         return {
             "schema_id": "vip07.real-eg2-qualification-receipt.v1",
             "campaign_id": self.campaign_id,
             "qualification_mode": runtime.profile.qualification_mode,
             "is_qualified_real_eg2": True,
             "is_test_double": False,
+            "authority": {
+                "campaign_id": self.campaign_id,
+                "limits": {
+                    "max_encoded_inputs": self.limits.max_encoded_inputs,
+                    "max_model_loads": self.limits.max_model_loads,
+                    "max_wall_clock_seconds": self.limits.max_wall_clock_seconds,
+                    "max_rss_bytes": self.limits.max_rss_bytes,
+                    "max_mps_driver_bytes": self.limits.max_mps_driver_bytes,
+                    "max_temp_bytes": self.limits.max_temp_bytes,
+                },
+            },
             "profile_id": runtime.profile.profile_id,
             "profile_fingerprint": runtime.profile.profile_fingerprint,
+            "profiles": {
+                "point_profile_fingerprint": runtime.profile.profile_fingerprint,
+                "video_profile_fingerprint": video_profile.profile_fingerprint,
+            },
             "model_loads": self.model_loads,
+            "model_loaded": self.model_loaded,
             "encoded_inputs": self.encoded_inputs,
             "artifact_inventory": list(artifact_inventory),
             "processor_observations": list(processor_observations),
+            "persistence_evidence": dict(persistence_evidence),
+            "retrieval_evidence": dict(retrieval_evidence),
             "resource_snapshots": [
                 {
                     "elapsed_seconds": snap.elapsed_seconds,

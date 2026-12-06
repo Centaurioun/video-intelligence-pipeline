@@ -294,3 +294,103 @@ def test_provisional_real_eg2_isolated_from_normal_synthetic_retrieval():
             Path("/synthetic/index"), "a" * 64, "11111111-1111-4111-8111-111111111111",
             object(), real_rt, "query",
         )
+
+
+def test_default_synthetic_reader_refuses_persisted_real_eg2_and_ordinary_admission_refuses(tmp_path):
+    from persistent_local_index.video_persistence import (
+        AdmissionDecision,
+        AdmissionTrustExpectation,
+        VideoBuildSpec,
+        append_video_window,
+        begin_video_finalization,
+        build_video_identity,
+        open_video_revision,
+        publish_video_admission,
+        read_admitted_video_revision,
+        record_provisional_real_eg2_qualification,
+        resume_video_finalization,
+        temporal_binding_sha256,
+        video_revision_paths,
+    )
+    from vip_fvs.eg2_runtime import (
+        OrderedVideoFrame,
+        OrderedVideoWindow,
+        ProcessorReceipt,
+        ordered_video_window_fingerprint,
+    )
+
+    window = OrderedVideoWindow(
+        source_sha256="e" * 64,
+        stream_index=0,
+        start_pts=0,
+        end_pts_exclusive=10,
+        timebase_num=1,
+        timebase_den=30,
+        construction_id="w",
+        sampling_policy_id="s",
+        sampling_policy_version=1,
+        frames=(OrderedVideoFrame("f0", 1, "a" * 64, None),),
+    )
+    wf = ordered_video_window_fingerprint(window)
+    tb = temporal_binding_sha256(
+        window_fingerprint=wf,
+        occurrence_id="occ-1",
+        source_revision_id="rev-1",
+        source_sha256="e" * 64,
+        authorization_ref="auth-1",
+        stream_index=0,
+        start_pts=0,
+        end_pts_exclusive=10,
+        timebase_num=1,
+        timebase_den=30,
+    )
+    real_spec = VideoBuildSpec(
+        runtime_identity="rt-real",
+        space={"schema_id": "vip07.video-space.v1", "representation_kind": "VIDEO_WINDOW", "model_identity": "m", "processor_identity": "p", "encoder_contract_id": "c", "d01_fingerprint": "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176", "dimension": 768, "dtype": "<f4", "normalization_tolerance": 1e-6},
+        policy={"schema_id": "vip07.video-policy.v1", "window_construction_id": "w", "sampling_policy_id": "s", "sampling_policy_version": 1, "preprocessing_id": "pre", "stream_selection_policy_id": "str", "source_time_policy_id": "source-pts-v1"},
+        declared_inventory=[{"inventory_ordinal": 0, "occurrence_id": "occ-1", "source_revision_id": "rev-1", "source_sha256": "e" * 64, "authorization_ref": "auth-1"}],
+        expected_coverage=[{"expected_ordinal": 0, "window_fingerprint": wf, "source_sha256": "e" * 64, "stream_index": 0, "start_pts": 0, "end_pts_exclusive": 10, "timebase_num": 1, "timebase_den": 30, "construction_id": "w", "sampling_policy_id": "s", "sampling_policy_version": 1, "occurrence_bindings": [{"occurrence_id": "occ-1", "source_revision_id": "rev-1", "authorization_ref": "auth-1", "temporal_binding_sha256": tb}]}],
+        qualification_mode="REAL_EG2",
+    )
+    identity = build_video_identity(real_spec)
+    paths = video_revision_paths(tmp_path / "vid", identity.video_generation_id, identity.video_revision_id)
+    vec = np.zeros((1, 768), dtype=np.float32)
+    vec[0, 0] = 1.0
+    receipt_obj = ProcessorReceipt(
+        window_fingerprint=wf,
+        frame_ids=("f0",),
+        decoded_input_sha256s=("a" * 64,),
+        retained_frame_count=1,
+        output_frame_ids=("f0",),
+        evidence_scope="preflight",
+        processor_tensor_sha256=None,
+        model_consumed_tensor_sha256=None,
+    )
+    with open_video_revision(paths, identity, create=True) as store:
+        append_video_window(
+            store,
+            window,
+            receipt_obj,
+            real_spec.expected_coverage[0]["occurrence_bindings"],
+            vec[0],
+        )
+        begin_video_finalization(store)
+    seal = resume_video_finalization(paths, identity)
+
+    # Q-R08: ordinary admission writer refuses REAL_EG2 seal
+    with pytest.raises(ValueError, match="VIDEO_REAL_MODE_CANNOT_RECEIVE_ORDINARY_ADMISSION"):
+        publish_video_admission(
+            paths,
+            seal,
+            AdmissionDecision(decision="ADMITTED", trusted_authorization_ref="auth"),
+            AdmissionTrustExpectation(identity.video_generation_id, identity.video_revision_id, "0" * 64),
+        )
+
+    # Provisional qualification receipt succeeds, but default synthetic reader refuses it (Q-R07)
+    prov_receipt, prov_digest = record_provisional_real_eg2_qualification(paths, seal, trusted_authorization_ref="p13-qual")
+    assert prov_receipt["decision"] == "PROVISIONAL_QUALIFICATION"
+    with pytest.raises(ValueError):
+        read_admitted_video_revision(
+            paths,
+            AdmissionTrustExpectation(identity.video_generation_id, identity.video_revision_id, prov_digest),
+        )
