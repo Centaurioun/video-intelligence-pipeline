@@ -1705,71 +1705,19 @@ def _json_safe_value(value: Any, *, field_name: str | None = None) -> Any:
 
 
 def _query_video_product(args: Any, runtime: Any) -> Mapping[str, Any]:
-    from persistent_local_index.video_persistence import (
-        AdmissionTrustExpectation,
-        video_revision_paths,
-    )
-    from .local_semantic import CheckedSyntheticEG2Runtime
-    from .video_retrieval import rank_admitted_video_windows
-
-    if type(runtime) is not CheckedSyntheticEG2Runtime:
-        raise ValueError("VIDEO_QUERY_CHECKED_SYNTHETIC_RUNTIME_REQUIRED")
-    if (type(args.generation_id) is not str or not re.fullmatch(r"[0-9a-f]{64}", args.generation_id)
-            or type(args.revision_id) is not str
-            or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", args.revision_id)
-            or type(args.admission_receipt_sha256) is not str
-            or not re.fullmatch(r"[0-9a-f]{64}", args.admission_receipt_sha256)):
-        raise ValueError("VIDEO_QUERY_ADMISSION_IDENTITY_INVALID")
     index_root = Path(args.index_root)
     _validate_cli_dir_nofollow(index_root, "INDEX_ROOT")
-    paths = video_revision_paths(index_root, args.generation_id, args.revision_id)
-    trust = AdmissionTrustExpectation(
-        args.generation_id, args.revision_id, args.admission_receipt_sha256,
+    from .video_serving import search_admitted_video
+
+    return search_admitted_video(
+        index_root=index_root,
+        generation_id=args.generation_id,
+        revision_id=args.revision_id,
+        admission_receipt_sha256=args.admission_receipt_sha256,
+        runtime=runtime,
+        query=args.query,
+        top_k=args.top_k,
     )
-    try:
-        result = rank_admitted_video_windows(
-            paths, args.generation_id, args.revision_id, trust, runtime, args.query,
-            top_k=args.top_k,
-        )
-    except sqlite3.DatabaseError as exc:
-        raise ValueError("VIDEO_QUERY_STORAGE_UNAVAILABLE") from exc
-    return {
-        "operation": "query-video",
-        "status": "OK" if result.hits else "NO_MATCH",
-        "query": result.query,
-        "generation_id": result.generation_id,
-        "revision_id": result.revision_id,
-        "representation_kind": "VIDEO_WINDOW",
-        "video_space_id": result.video_space_id,
-        "profile_fingerprint": result.profile_fingerprint,
-        "hits": [
-            {
-                "rank": hit.rank,
-                "score": hit.score,
-                "representation_kind": "VIDEO_WINDOW",
-                "generation_id": hit.generation_id,
-                "revision_id": hit.revision_id,
-                "video_space_id": hit.video_space_id,
-                "profile_fingerprint": hit.profile_fingerprint,
-                "vector_row_id": hit.vector_row_id,
-                "expected_ordinal": hit.expected_ordinal,
-                "window_fingerprint": hit.window_fingerprint,
-                "source_sha256": hit.source_sha256,
-                "stream_index": hit.stream_index,
-                "start_pts": hit.start_pts,
-                "end_pts_exclusive": hit.end_pts_exclusive,
-                "timebase_num": hit.timebase_num,
-                "timebase_den": hit.timebase_den,
-                "occurrence_bindings": _json_safe_value(hit.occurrence_bindings),
-                "frames": _json_safe_value(hit.frames),
-                "policy": _json_safe_value(hit.policy),
-                "processor_receipt": _json_safe_value(hit.processor_receipt),
-                "evidence_class": hit.evidence_class,
-                "binding_eligible": hit.binding_eligible,
-            }
-            for hit in result.hits
-        ],
-    }
 
 
 def _validate_cli_input_file_nofollow(path: Path, code: str) -> None:

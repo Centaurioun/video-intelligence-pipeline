@@ -52,6 +52,26 @@ def test_video_query_cli_dispatches_checked_profile_to_admitted_ranker(monkeypat
     assert str(tmp_path) not in json.dumps(output)
 
 
+def test_video_query_cli_uses_shared_video_serving_boundary(monkeypatch, capsys, tmp_path):
+    import vip_fvs.cli as cli
+    import vip_fvs.video_serving as video_serving
+
+    calls = []
+    result = {"operation": "query-video", "status": "OK", "hits": [],
+              "generation_id": "a" * 64, "revision_id": str(uuid.UUID(
+                  "11111111-1111-4111-8111-111111111111")),
+              "video_space_id": "video-space", "profile_fingerprint": "c" * 64}
+    monkeypatch.setattr(video_serving, "search_admitted_video",
+                        lambda **kwargs: (calls.append(kwargs) or result))
+
+    assert cli.main(_args(tmp_path)) == 0
+    output = json.loads(capsys.readouterr().out)
+    assert len(calls) == 1
+    assert calls[0]["query"] == "a dancer turns"
+    assert calls[0]["top_k"] == 10
+    assert output["generation_id"] == "a" * 64
+
+
 def test_video_query_cli_refuses_empty_explicit_real_model_input_before_ranking(
     monkeypatch, capsys, tmp_path,
 ):
