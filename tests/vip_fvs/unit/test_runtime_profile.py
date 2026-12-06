@@ -149,6 +149,36 @@ def test_query_and_video_outputs_fail_closed_on_wrong_shape_dtype_or_receipt_ord
         runtime.encode_video_windows((_window(),))
 
 
+@pytest.mark.parametrize(
+    "dtype",
+    (np.float16, np.float64, np.dtype(">f4")),
+    ids=("float16", "float64", "big-endian-float32"),
+)
+def test_profiled_video_output_rejects_dtype_that_disagrees_with_profile(dtype):
+    def video_encoder(windows):
+        vectors = np.tile(np.asarray([[0.0, 1.0, 0.0]], dtype=dtype), (len(windows), 1))
+        receipts = tuple(ProcessorReceipt(
+            ordered_video_window_fingerprint(window),
+            tuple(frame.frame_id for frame in window.frames),
+            tuple(frame.decoded_input_sha256 for frame in window.frames),
+            len(window.frames),
+            tuple(frame.frame_id for frame in window.frames),
+            "preflight", None, None,
+        ) for window in windows)
+        return VideoEmbeddingBatch(vectors, receipts)
+
+    runtime = _resolve(
+        profile=_profile(),
+        text_encoder=lambda values: np.tile(
+            np.asarray([[1.0, 0.0, 0.0]], dtype=np.float32), (len(values), 1)
+        ),
+        video_encoder=video_encoder,
+    )
+
+    with pytest.raises(ValueError, match="EG2_VIDEO_EMBEDDINGS_INVALID"):
+        runtime.encode_video_windows((_window(),))
+
+
 def test_binding_profile_produces_distinct_complete_persistence_generation():
     from persistent_local_index.video_persistence import (
         VideoBuildSpec, build_video_identity,

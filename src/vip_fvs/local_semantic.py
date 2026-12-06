@@ -150,6 +150,9 @@ class CheckedSyntheticEG2Runtime:
             submitted, self.video_encoder, expected_dimension=self.profile.dimension,
             normalization_tolerance=self.profile.normalization_tolerance,
         )
+        _validate_profile_vectors(
+            checked.vectors, len(submitted), self.profile, "EG2_VIDEO_EMBEDDINGS_INVALID"
+        )
         return ProfiledVideoEmbeddingBatch(
             self.profile.profile_id, self.profile.profile_fingerprint,
             checked.vectors, checked.receipts,
