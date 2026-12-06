@@ -576,6 +576,7 @@ def _parser() -> argparse.ArgumentParser:
     _add_query_local_subparser(subparsers)
     _add_query_multi_subparser(subparsers)
     _add_query_video_subparser(subparsers)
+    _add_inspect_visual_evidence_subparser(subparsers)
     _add_prepare_real_subparser(subparsers)
     _add_resume_real_subparser(subparsers)
     _add_preview_real_subparser(subparsers)
@@ -750,6 +751,19 @@ def _add_query_video_subparser(subparsers: argparse._SubParsersAction[argparse.A
     query_video.add_argument("--real-eg2-model-root", default=None)
     query_video.add_argument("--real-eg2-receipt-json", default=None)
     query_video.add_argument("--expected-real-eg2-receipt-sha256", default=None)
+
+
+def _add_inspect_visual_evidence_subparser(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    inspect_vis = subparsers.add_parser(
+        "inspect-visual-evidence",
+        help="inspect bounded candidate-bound native-PTS visual evidence",
+    )
+    inspect_vis.add_argument("--visual-rag-config-json", required=True)
+    inspect_vis.add_argument("--candidates-json", required=True)
+    inspect_vis.add_argument("--include-images", action="store_true", default=False)
+    inspect_vis.add_argument("--request-source-context-preview", default=None)
 
 
 def _add_prepare_real_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -2170,12 +2184,94 @@ def _handle_source_select_command(args: Any) -> int:
     return 0
 
 
+def _handle_inspect_visual_evidence_command(args: Any) -> int:
+    import base64
+    import hashlib
+    from .visual_rag_contracts import VisualEvidenceRequest, VisualRagBudget, read_regular_file_bounded_nofollow
+    from .visual_rag_evidence import (
+        inspect_visual_evidence,
+        load_server_visual_rag_context,
+        parse_candidate_lookup_requests,
+    )
+
+    try:
+        ctx = load_server_visual_rag_context(args.visual_rag_config_json)
+        cands_path = Path(args.candidates_json)
+        raw_cands, _ = read_regular_file_bounded_nofollow(
+            cands_path,
+            allowed_root=cands_path.parent,
+            max_bytes=128 * 1024,
+        )
+        cands = parse_candidate_lookup_requests(json.loads(raw_cands.decode("utf-8")))
+        bundle, image_bytes = inspect_visual_evidence(
+            VisualEvidenceRequest(
+                candidates=cands,
+                include_images=bool(args.include_images),
+                request_source_context_preview=args.request_source_context_preview,
+            ),
+            index_context=ctx.index_context,
+            artifact_root=ctx.artifact_root,
+            binding_manifest=ctx.binding_manifests,
+            disclosure=ctx.disclosure,
+            budget=ctx.budget,
+        )
+        images_out: list[dict[str, Any]] = []
+        img_meta_by_ref: dict[str, dict[str, Any]] = {}
+        for item in bundle.get("items", ()):
+            for art in item.get("visual_artifacts", ()):
+                ref = art.get("image_ref")
+                if isinstance(ref, str):
+                    img_meta_by_ref[ref] = art
+        for idx, raw in enumerate(image_bytes):
+            ref = f"image_content[{idx}]"
+            art_meta = img_meta_by_ref.get(ref, {})
+            images_out.append(
+                {
+                    "image_ref": ref,
+                    "artifact_sha256": art_meta.get("artifact_sha256") or hashlib.sha256(raw).hexdigest(),
+                    "mime_type": art_meta.get("mime_type", "image/png"),
+                    "data_base64": base64.b64encode(raw).decode("ascii"),
+                }
+            )
+        payload = dict(bundle)
+        payload["command"] = args.command
+        payload["images"] = images_out
+        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        max_resp = (
+            ctx.budget.max_serialized_response_bytes
+            if ctx.budget is not None
+            else VisualRagBudget.max_serialized_response_bytes
+        )
+        if len(encoded) > max_resp:
+            raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
+        sys.stdout.write(encoded.decode("utf-8") + "\n")
+        return 0
+    except (OSError, PermissionError, TypeError, ValueError, RuntimeError) as exc:
+        msg = str(exc).partition(":")[0]
+        safe_code = msg if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", msg) else "VISUAL_EVIDENCE_FAILED"
+        print(
+            json.dumps(
+                {
+                    "command": args.command,
+                    "status": "ERROR",
+                    "error_code": safe_code,
+                    "error_type": type(exc).__name__,
+                },
+                sort_keys=True,
+                separators=(",", ":"),
+            )
+        )
+        return 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse ``argv``, dispatch one command, and emit its JSON summary."""
 
     args = _parser().parse_args(argv)
     if args.command == "source-select":
         return _handle_source_select_command(args)
+    if args.command == "inspect-visual-evidence":
+        return _handle_inspect_visual_evidence_command(args)
     try:
         synthetic_preflight, admission_bindings = _load_cli_synthetic_preflight(args)
         if args.command in {"analyze-local", "prepare-real", "resume-real", "preview-real", "preview-fixture"}:

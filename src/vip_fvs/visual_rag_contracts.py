@@ -510,6 +510,7 @@ class TrustedIndexContext:
     video_admission_receipt_sha256: str | None = None
     video_expected_mode: str = "SYNTHETIC"
     trusted_coordinate_domain: str = "SYNTHETIC_PTS"
+    point_runtime_identity: str | None = None
 
 
 @dataclass(frozen=True)
@@ -521,6 +522,18 @@ class ResolvedCandidate:
     authoritative_occurrence_id: str
     trusted_coordinate_domain: str
     index_admitted: bool = True
+    authoritative_runtime_identity: str | None = None
+
+
+@dataclass(frozen=True)
+class LoadedServerVisualRagContext:
+    """Server-owned visual RAG trust context loaded strictly from startup config (I64-01)."""
+
+    index_context: TrustedIndexContext
+    disclosure: ServerDisclosureContext
+    artifact_root: Path | None
+    binding_manifests: tuple[NativePtsFrameBindingManifest, ...]
+    budget: VisualRagBudget | None = None
 
 
 @dataclass(frozen=True)

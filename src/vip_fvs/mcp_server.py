@@ -51,6 +51,16 @@ _TOOLS = (
     types.Tool(name="search_video", description="Search admitted ordered-video windows.", inputSchema={
         "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
         "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="inspect_visual_evidence", description="Inspect bounded candidate-bound native-PTS visual evidence.", inputSchema={
+        "type": "object",
+        "properties": {
+            "candidates": {"type": "array", "items": {"type": "object"}, "minItems": 1, "maxItems": 4},
+            "include_images": {"type": "boolean"},
+            "request_source_context_preview": {"type": "string"},
+        },
+        "required": ["candidates"],
+        "additionalProperties": False,
+    }, annotations=_READ_ONLY),
 )
 
 
@@ -79,6 +89,15 @@ def _valid_arguments(name: str, args: object) -> bool:
         elif key == "mode":
             if type(value) is not str or value not in {"MOMENT", "VIDEO"}:
                 return False
+        elif key == "candidates":
+            if type(value) is not list or not (1 <= len(value) <= 4) or any(type(item) is not dict for item in value):
+                return False
+        elif key == "include_images":
+            if type(value) is not bool:
+                return False
+        elif key == "request_source_context_preview":
+            if value is not None and type(value) is not str:
+                return False
         elif type(value) is not str:
             return False
     return True
@@ -88,10 +107,31 @@ def _json_result(value: object, *, is_error: bool = False) -> list[types.TextCon
     return [types.TextContent(type="text", text=json.dumps(value, ensure_ascii=False, separators=(",", ":")))]
 
 
-def _invoke_handler(handler: Any, arguments: dict[str, Any]) -> tuple[list[types.TextContent], bool]:
+def _invoke_handler(handler: Any, arguments: dict[str, Any]) -> tuple[list[types.TextContent | types.ImageContent], bool]:
     try:
         payload = handler(**arguments)
         is_err = isinstance(payload, dict) and payload.get("status") == "ERROR"
+        if not is_err and isinstance(payload, dict) and "bundle" in payload and "images" in payload:
+            bundle_text = json.dumps(payload["bundle"], ensure_ascii=False, separators=(",", ":"))
+            content: list[types.TextContent | types.ImageContent] = [
+                types.TextContent(type="text", text=bundle_text)
+            ]
+            total_bytes = len(bundle_text.encode("utf-8"))
+            for img in payload["images"]:
+                data_b64 = str(img["data_base64"])
+                total_bytes += len(data_b64.encode("ascii"))
+                content.append(
+                    types.ImageContent(
+                        type="image",
+                        data=data_b64,
+                        mimeType=str(img["mime_type"]),
+                    )
+                )
+            if total_bytes > 4 * 1024 * 1024:
+                return _json_result(
+                    {"status": "ERROR", "error_code": "VISUAL_RAG_BUDGET_EXCEEDED", "candidates": []},
+                ), True
+            return content, False
         return _json_result(payload), is_err
     except Exception:
         return _json_result(
@@ -168,6 +208,8 @@ def _build_server(args: argparse.Namespace) -> Server:
         ),
         source_manifest_paths=source_manifests,
         hybrid_config_path=getattr(args, "hybrid_config_json", None),
+        visual_rag_config=getattr(args, "visual_rag_config_json", None),
+        session_history={},
     )
     enabled_tools = [tool for tool in _TOOLS if tool.name in handlers]
     discovery_lock = asyncio.Lock()
@@ -215,6 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--expected-attestation-sha256", default=None)
     parser.add_argument("--hybrid-config-json", default=None)
     parser.add_argument("--video-config-json", default=None)
+    parser.add_argument("--visual-rag-config-json", default=None)
     args = parser.parse_args(argv)
     try:
         asyncio.run(_serve(_build_server(args)))

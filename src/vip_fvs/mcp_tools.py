@@ -45,6 +45,20 @@ _SAFE_HANDLER_ERROR_CODES = _SAFE_ERROR_CODES | frozenset({
     "INDEX_ROOT_UNREADABLE",
     "INDEX_ROOT_SYMLINK_REFUSED",
     "INDEX_ROOT_NOT_DIRECTORY",
+    "VISUAL_RAG_BUDGET_EXCEEDED",
+    "DISCLOSURE_NOT_AUTHORIZED",
+    "CANDIDATE_IDENTITY_UNVERIFIED",
+    "VISUAL_EVIDENCE_OUT_OF_WINDOW",
+    "VISUAL_EVIDENCE_STREAM_MISMATCH",
+    "VISUAL_EVIDENCE_DIGEST_MISMATCH",
+    "VISUAL_EVIDENCE_COORDINATE_DOMAIN_MISMATCH",
+    "VISUAL_EVIDENCE_TIMEBASE_MISMATCH",
+    "VISUAL_EVIDENCE_POINT_PTS_MISMATCH",
+    "VISUAL_EVIDENCE_IMAGE_MISMATCH",
+    "VISUAL_EVIDENCE_MULTIFRAME_REFUSED",
+    "VISUAL_EVIDENCE_SYMLINK_REFUSED",
+    "POINT_METADATA_SNAPSHOT_DIGEST_MISMATCH",
+    "CACHED_PREVIEW_UNAVAILABLE",
 })
 
 
@@ -277,6 +291,99 @@ def build_video_search_tool(
     return search_video
 
 
+def build_visual_evidence_tool(
+    loaded_context: object,
+    *,
+    session_history: dict[str, dict[str, object]] | None = None,
+) -> Callable[..., dict[str, object]]:
+    """Expose bounded candidate-bound native-PTS visual evidence inspection."""
+    import base64
+    import hashlib
+    import json
+    from .visual_rag_contracts import LoadedServerVisualRagContext, VisualEvidenceRequest, VisualRagBudget
+    from .visual_rag_evidence import inspect_visual_evidence, parse_candidate_lookup_requests
+
+    if not isinstance(loaded_context, LoadedServerVisualRagContext):
+        raise TypeError("LOADED_VISUAL_RAG_CONTEXT_REQUIRED")
+
+    def inspect_visual_evidence_tool(
+        candidates: list[dict[str, object]] | tuple[dict[str, object], ...],
+        include_images: bool = False,
+        request_source_context_preview: str | None = None,
+    ) -> dict[str, object]:
+        try:
+            parsed = parse_candidate_lookup_requests(candidates)
+            bundle, image_bytes = inspect_visual_evidence(
+                VisualEvidenceRequest(
+                    candidates=parsed,
+                    include_images=bool(include_images),
+                    request_source_context_preview=request_source_context_preview,
+                ),
+                index_context=loaded_context.index_context,
+                artifact_root=loaded_context.artifact_root,
+                binding_manifest=loaded_context.binding_manifests,
+                disclosure=loaded_context.disclosure,
+                budget=loaded_context.budget,
+                session_retrieval_history=session_history,
+            )
+            images_out: list[dict[str, object]] = []
+            img_meta_by_ref: dict[str, dict[str, object]] = {}
+            for item in bundle.get("items", ()):
+                for art in item.get("visual_artifacts", ()):
+                    ref = art.get("image_ref")
+                    if isinstance(ref, str):
+                        img_meta_by_ref[ref] = art
+            for idx, raw in enumerate(image_bytes):
+                ref = f"image_content[{idx}]"
+                art_meta = img_meta_by_ref.get(ref, {})
+                images_out.append(
+                    {
+                        "image_ref": ref,
+                        "artifact_sha256": art_meta.get("artifact_sha256") or hashlib.sha256(raw).hexdigest(),
+                        "mime_type": art_meta.get("mime_type", "image/png"),
+                        "data_base64": base64.b64encode(raw).decode("ascii"),
+                    }
+                )
+            max_resp = (
+                loaded_context.budget.max_serialized_response_bytes
+                if loaded_context.budget is not None
+                else VisualRagBudget.max_serialized_response_bytes
+            )
+            meta_bytes = len(json.dumps(bundle, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+            b64_bytes = sum(len(str(img["data_base64"]).encode("ascii")) for img in images_out)
+            if meta_bytes + b64_bytes > max_resp:
+                raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
+            return {
+                "status": "OK",
+                "bundle": bundle,
+                "images": images_out,
+            }
+        except Exception as exc:
+            return _error_response(exc)
+
+    return inspect_visual_evidence_tool
+
+
+def _record_session_retrieval_hits(
+    session_history: dict[str, dict[str, object]],
+    *,
+    query: str,
+    response: dict[str, object],
+) -> None:
+    if response.get("status") != "OK":
+        return
+    for idx, cand in enumerate(response.get("candidates", ()), start=1):
+        if not isinstance(cand, Mapping):
+            continue
+        key = cand.get("point_key") or cand.get("window_fingerprint")
+        if not isinstance(key, str) or not key:
+            continue
+        rec = dict(cand)
+        rec.setdefault("original_query", query)
+        rec.setdefault("rank", idx)
+        session_history[key] = rec
+
+
 __all__ = [
     "build_search_tool",
     "build_candidate_detail_tool",
@@ -284,6 +391,7 @@ __all__ = [
     "build_search_intelligence_tool",
     "build_hybrid_point_search_tool",
     "build_video_search_tool",
+    "build_visual_evidence_tool",
     "build_product_handlers",
 ]
 
@@ -292,28 +400,60 @@ def build_product_handlers(
     *,
     video_config: Mapping[str, object] | None = None,
     hybrid_runtime: object | None = None,
+    visual_rag_config: object | None = None,
+    session_history: dict[str, dict[str, object]] | None = None,
     **context_options: object,
 ) -> dict[str, Callable[..., dict[str, object]]]:
     """Construct the existing read-only handlers from trusted process startup."""
     from dataclasses import replace
+    from pathlib import Path
     from .trusted_discovery_context import build_trusted_discovery_context
+    from .visual_rag_contracts import LoadedServerVisualRagContext
+    from .visual_rag_evidence import load_server_visual_rag_context
 
     context = build_trusted_discovery_context(**context_options)
     hybrid_context = replace(context, runtime=hybrid_runtime) if hybrid_runtime is not None else context
+    raw_hybrid = build_hybrid_point_search_tool(hybrid_context)
+
+    def search_hybrid_tracked(query: str, top_k: int = 10, per_query_top_k: int = 20) -> dict[str, object]:
+        res = raw_hybrid(query=query, top_k=top_k, per_query_top_k=per_query_top_k)
+        if session_history is not None:
+            _record_session_retrieval_hits(session_history, query=query, response=res)
+        return res
+
     handlers: dict[str, Callable[..., dict[str, object]]] = {
         "search": build_search_tool(context),
         "candidate_detail": build_candidate_detail_tool(context),
         "similarity": build_similarity_tool(context),
         "search_intelligence": build_search_intelligence_tool(context),
-        "search_hybrid": build_hybrid_point_search_tool(hybrid_context),
+        "search_hybrid": search_hybrid_tracked if session_history is not None else raw_hybrid,
     }
     if video_config is not None:
-        handlers["search_video"] = build_video_search_tool(
+        raw_video = build_video_search_tool(
             index_root=video_config["index_root"],
             generation_id=str(video_config["generation_id"]),
             revision_id=str(video_config["revision_id"]),
             admission_receipt_sha256=str(video_config["admission_receipt_sha256"]),
             runtime=video_config["runtime"],
+        )
+
+        def search_video_tracked(query: str, top_k: int = 10) -> dict[str, object]:
+            res = raw_video(query=query, top_k=top_k)
+            if session_history is not None:
+                _record_session_retrieval_hits(session_history, query=query, response=res)
+            return res
+
+        handlers["search_video"] = search_video_tracked if session_history is not None else raw_video
+
+    if visual_rag_config is not None:
+        loaded_vis = (
+            visual_rag_config
+            if isinstance(visual_rag_config, LoadedServerVisualRagContext)
+            else load_server_visual_rag_context(Path(str(visual_rag_config)))
+        )
+        handlers["inspect_visual_evidence"] = build_visual_evidence_tool(
+            loaded_vis,
+            session_history=session_history,
         )
     return handlers
 

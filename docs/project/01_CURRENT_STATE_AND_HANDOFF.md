@@ -822,3 +822,11 @@ records was produced earlier under a separate, separately authorized epoch.
 ## 9. Fresh-Session Rule
 
 Repository evidence wins over chat memory and uploaded project copies. Fresh agents must read canonical project authority, the DeepSeek executor amendment/profile/policy, and their exact Gate-local `COORDINATOR_STATE.md`, then re-verify mutable SHAs before acting. The refs in §4 are a dated reconciliation snapshot; re-fetch before treating any of them as current.
+
+---
+
+## 10. WP-NT-3 Grounded Visual RAG Update (2026-12-06, Ruling 064)
+
+- **Stage C Qualified Product**: `414fe3db41833912e6d9d7b19a5737486b8417e3` (`QUALIFIED_STAGE_C_PRODUCT`, archived in `docs/agent-runs/2026-12-06-stage-c-qualified-product-run/`).
+- **WP-NT-3 Core (`NT3-P1` & `NT3-P2`)**: Admitted at `635220458b78f4fef42adb56c25ca91bfa18f9b8` (`TASK_063_ACCEPTED_WITH_INTEGRATION_CONDITIONS`).
+- **WP-NT-3 Interfaces & Integrated Qualification (`NT3-P3..P5`)**: Implemented CLI `inspect-visual-evidence`, native MCP `inspect_visual_evidence` (`TextContent` + `ImageContent`), Bridge JSONL `inspect_visual_evidence`, server-only `load_server_visual_rag_context`, self-sufficient `source_attribution` + `binding_manifest_sha256`, and all 10 restored regression challenges (`41 passed in 6.56s`, model-free). Retained transport parity evidence (`cli_response.json`, `mcp_response.json`, `bridge_response.jsonl`, `parity_report.json`) in `docs/agent-runs/2026-12-06-wp-nt3-integrated-qualification/`.

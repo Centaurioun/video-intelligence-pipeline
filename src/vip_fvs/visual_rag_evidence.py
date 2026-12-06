@@ -14,15 +14,18 @@ from .preview_catalog import preview_configuration
 from .visual_rag_contracts import (
     BudgetAccountant,
     DisclosureScope,
+    LoadedServerVisualRagContext,
     NativePtsFrameBinding,
     NativePtsFrameBindingManifest,
     PointCandidateIdentity,
+    RationalTimebase,
     ResolvedCandidate,
     ServerDisclosureContext,
     TrustedIndexContext,
     VideoWindowCandidateIdentity,
     VisualEvidenceRequest,
     VisualRagBudget,
+    load_trusted_native_frame_binding_manifest,
     read_regular_file_bounded_nofollow,
     verify_temporal_attribution,
 )
@@ -32,6 +35,7 @@ def _resolve_authoritative_point(
     cand: PointCandidateIdentity,
     index_context: TrustedIndexContext,
 ) -> ResolvedCandidate:
+    from .lexical_sidecar import LexicalScope
     from .point_metadata_snapshot import (
         SYNTHETIC_QUALIFICATION_V1,
         stable_point_key,
@@ -55,10 +59,26 @@ def _resolve_authoritative_point(
     if cand.coordinate_domain != index_context.trusted_coordinate_domain:
         raise ValueError("VISUAL_EVIDENCE_COORDINATE_DOMAIN_MISMATCH")
 
+    manifest_revs = {e.revision_id for e in manifest.entries}
+    if not manifest_revs or cand.source_revision_id not in manifest_revs:
+        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+    expected_runtime_identity = (
+        index_context.point_runtime_identity
+        or getattr(spec, "runtime_identity", None)
+        or snapshot.scope.runtime_identity
+    )
+    expected_scope = LexicalScope(
+        generation_id=spec.generation_id,
+        revision_id=cand.source_revision_id,
+        representation="POINT",
+        semantic_space_id=spec.space_id,
+        runtime_identity=expected_runtime_identity,
+    )
+
     verified_snap = verify_point_metadata_snapshot(
         snapshot,
         expected_snapshot_sha256=index_context.expected_point_snapshot_sha256,
-        expected_scope=snapshot.scope,
+        expected_scope=expected_scope,
         expected_manifest_digest=manifest.manifest_digest,
         expected_attestation_sha256=index_context.expected_attestation_sha256,
         expected_synthetic_qualification=(
@@ -105,6 +125,7 @@ def _resolve_authoritative_point(
         authoritative_source_revision_id=matched_rec.source_revision_id,
         authoritative_occurrence_id=matched_rec.occurrence_id,
         trusted_coordinate_domain=index_context.trusted_coordinate_domain,
+        authoritative_runtime_identity=verified_snap.scope.runtime_identity,
     )
 
 
@@ -175,6 +196,7 @@ def _resolve_authoritative_video_window(
         authoritative_source_revision_id=auth_source_rev,
         authoritative_occurrence_id=cand.occurrence_id,
         trusted_coordinate_domain=index_context.trusted_coordinate_domain,
+        authoritative_runtime_identity=snapshot.runtime_identity,
     )
 
 
@@ -192,8 +214,8 @@ def _resolve_candidate(
 def _select_matching_bindings(
     resolved: ResolvedCandidate,
     manifests: Sequence[NativePtsFrameBindingManifest],
-) -> list[NativePtsFrameBinding]:
-    matched: list[NativePtsFrameBinding] = []
+) -> list[tuple[NativePtsFrameBinding, str]]:
+    matched: list[tuple[NativePtsFrameBinding, str]] = []
     for manifest in manifests:
         if manifest.generation_id != resolved.identity.generation_id:
             continue
@@ -206,7 +228,7 @@ def _select_matching_bindings(
                 )
             except ValueError:
                 continue
-            matched.append(binding)
+            matched.append((binding, manifest.manifest_sha256))
     return matched
 
 
@@ -302,7 +324,10 @@ def _source_attribution_block(resolved: ResolvedCandidate) -> dict[str, Any]:
     if isinstance(cand, PointCandidateIdentity):
         return {
             "generation_id": cand.generation_id,
+            "semantic_space_id": cand.semantic_space_id,
+            "point_key": cand.point_key,
             "source_revision_id": resolved.authoritative_source_revision_id,
+            "runtime_identity": resolved.authoritative_runtime_identity,
             "source_sha256": cand.source_sha256,
             "occurrence_id": resolved.authoritative_occurrence_id,
             "selected_stream_index": cand.selected_stream_index,
@@ -314,7 +339,10 @@ def _source_attribution_block(resolved: ResolvedCandidate) -> dict[str, Any]:
     return {
         "generation_id": cand.generation_id,
         "index_revision_id": cand.revision_id,
+        "video_space_id": cand.video_space_id,
+        "window_fingerprint": cand.window_fingerprint,
         "source_revision_id": resolved.authoritative_source_revision_id,
+        "profile_fingerprint": resolved.authoritative_runtime_identity,
         "source_sha256": cand.source_sha256,
         "occurrence_id": resolved.authoritative_occurrence_id,
         "selected_stream_index": cand.selected_stream_index,
@@ -393,13 +421,14 @@ def inspect_visual_evidence(
             )
         else:
             accountant.reserve_frames(candidate_frames=len(matched_bindings))
-            for binding in matched_bindings:
+            for binding, manifest_sha in matched_bindings:
                 if not disclosure.allows_image_bytes or not request.include_images:
                     if not disclosure.allows_image_bytes:
                         abstention_reasons.append("DISCLOSURE_NOT_AUTHORIZED")
                     visual_artifacts.append(
                         {
                             "artifact_id": binding.binding_id,
+                            "binding_manifest_sha256": manifest_sha,
                             "evidence_scope": "CANDIDATE_BOUND_NATIVE_PTS",
                             "availability": "REDACTED" if not disclosure.allows_image_bytes else "METADATA_ONLY",
                             "evidence_class": None,
@@ -444,6 +473,7 @@ def inspect_visual_evidence(
                 visual_artifacts.append(
                     {
                         "artifact_id": binding.binding_id,
+                        "binding_manifest_sha256": manifest_sha,
                         "evidence_scope": "CANDIDATE_BOUND_NATIVE_PTS",
                         "availability": "AVAILABLE",
                         "evidence_class": "MEASURED",
@@ -521,3 +551,227 @@ def inspect_visual_evidence(
     if meta_len + accountant.observed_base64_bytes > active_budget.max_serialized_response_bytes:
         raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
     return metadata_payload, tuple(image_bytes_out)
+
+
+def load_server_visual_rag_context(
+    config_path: str | Path,
+    *,
+    allowed_root: str | Path | None = None,
+) -> LoadedServerVisualRagContext:
+    """Load TrustedIndexContext, ServerDisclosureContext, and binding manifests from server config only (I64-01)."""
+    cfg_path = Path(config_path)
+    raw_bytes, _ = read_regular_file_bounded_nofollow(
+        cfg_path,
+        allowed_root=Path(allowed_root) if allowed_root is not None else cfg_path.parent,
+        max_bytes=1024 * 1024,
+    )
+    try:
+        cfg = json.loads(raw_bytes.decode("utf-8"))
+    except Exception as exc:
+        raise ValueError("VISUAL_RAG_CONFIG_INVALID") from exc
+    if not isinstance(cfg, dict):
+        raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+
+    disc_raw = cfg.get("disclosure")
+    if not isinstance(disc_raw, dict):
+        raise ValueError("DISCLOSURE_NOT_AUTHORIZED")
+    scope_str = str(disc_raw.get("scope", "METADATA_ONLY"))
+    scope_map = {s.value: s for s in DisclosureScope}
+    if scope_str not in scope_map:
+        raise ValueError("DISCLOSURE_NOT_AUTHORIZED")
+    disclosure = ServerDisclosureContext(
+        scope=scope_map[scope_str],
+        authorized_synthetic_only=bool(disc_raw.get("authorized_synthetic_only", False)),
+        authorized_generation_ids=frozenset(str(x) for x in disc_raw.get("authorized_generation_ids", ())),
+        authorized_artifact_root=(
+            Path(disc_raw["authorized_artifact_root"])
+            if disc_raw.get("authorized_artifact_root") is not None
+            else None
+        ),
+    )
+
+    artifact_root_raw = cfg.get("artifact_root")
+    artifact_root = Path(artifact_root_raw) if artifact_root_raw is not None else None
+
+    manifests_list = []
+    for entry in cfg.get("binding_manifests", ()):
+        if not isinstance(entry, dict) or not entry.get("path") or not entry.get("expected_sha256"):
+            raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+        m_path = Path(entry["path"])
+        manifests_list.append(
+            load_trusted_native_frame_binding_manifest(
+                m_path,
+                expected_manifest_sha256=str(entry["expected_sha256"]),
+                allowed_root=Path(entry["allowed_root"]) if entry.get("allowed_root") else m_path.parent,
+            )
+        )
+
+    pt_cfg = cfg.get("point_index")
+    pt_index_root: Path | None = None
+    pt_spec = None
+    pt_manifest = None
+    pt_snap = None
+    pt_snap_sha: str | None = None
+    pt_src_manifests: tuple[Path, ...] = ()
+    pt_allowed_inv_root: Path | None = None
+    pt_att_sha: str | None = None
+    pt_qual: str | None = None
+    pt_runtime_id: str | None = None
+
+    if isinstance(pt_cfg, dict):
+        from .lexical_sidecar import LexicalScope
+        from .point_metadata_snapshot import (
+            POINT_METADATA_SNAPSHOT_SCHEMA,
+            PointMetadataSnapshot,
+            PointMetadataSnapshotRecord,
+        )
+        from .semantic_index import PersistentLocalSemanticIndexEngine, SemanticSpace
+        from .source_adapter import load_multi_source_manifest
+
+        pt_index_root = Path(pt_cfg["index_root"])
+        space_raw = dict(pt_cfg["semantic_space"])
+        space_raw["embedding_dim"] = int(space_raw["embedding_dim"])
+        pt_space = SemanticSpace(**space_raw)
+        pt_spec = PersistentLocalSemanticIndexEngine().build_generation_spec(pt_space)
+        pt_manifest = load_multi_source_manifest(
+            Path(pt_cfg["manifest_path"]),
+            allowed_root=Path(pt_cfg.get("manifest_allowed_root", Path(pt_cfg["manifest_path"]).parent)),
+        )
+        snap_path = Path(pt_cfg["snapshot_path"])
+        snap_bytes, _ = read_regular_file_bounded_nofollow(
+            snap_path,
+            allowed_root=Path(pt_cfg.get("snapshot_allowed_root", snap_path.parent)),
+            max_bytes=2 * 1024 * 1024,
+        )
+        snap_data = json.loads(snap_bytes.decode("utf-8"))
+        if snap_data.get("schema_id") != POINT_METADATA_SNAPSHOT_SCHEMA:
+            raise ValueError("POINT_METADATA_SNAPSHOT_SCHEMA_UNSUPPORTED")
+        sc_data = snap_data["scope"]
+        snap_scope = LexicalScope(
+            generation_id=sc_data["generation_id"],
+            revision_id=sc_data["revision_id"],
+            representation=sc_data["representation"],
+            semantic_space_id=sc_data["semantic_space_id"],
+            runtime_identity=sc_data["runtime_identity"],
+        )
+        records = tuple(PointMetadataSnapshotRecord(**rec) for rec in snap_data["records"])
+        pt_snap = PointMetadataSnapshot(
+            schema_id=snap_data["schema_id"],
+            scope=snap_scope,
+            manifest_digest=snap_data["manifest_digest"],
+            expected_attestation_sha256=snap_data.get("expected_attestation_sha256"),
+            records=records,
+            snapshot_digest=snap_data["snapshot_digest"],
+            synthetic_qualification=snap_data.get("synthetic_qualification", "SYNTHETIC_QUALIFIED_V1"),
+        )
+        pt_snap_sha = str(pt_cfg["expected_snapshot_sha256"])
+        pt_src_manifests = tuple(Path(p) for p in pt_cfg.get("source_manifest_paths", ()))
+        if pt_cfg.get("allowed_inventory_root") is not None:
+            pt_allowed_inv_root = Path(pt_cfg["allowed_inventory_root"])
+        pt_att_sha = pt_cfg.get("expected_attestation_sha256")
+        pt_qual = pt_cfg.get("expected_synthetic_qualification")
+        pt_runtime_id = pt_cfg.get("runtime_identity")
+
+    vd_cfg = cfg.get("video_index")
+    vd_index_root: Path | None = None
+    vd_gen_id: str | None = None
+    vd_rev_id: str | None = None
+    vd_receipt_sha: str | None = None
+    vd_expected_mode = "SYNTHETIC"
+    if isinstance(vd_cfg, dict):
+        vd_index_root = Path(vd_cfg["index_root"])
+        vd_gen_id = str(vd_cfg["generation_id"])
+        vd_rev_id = str(vd_cfg["revision_id"])
+        vd_receipt_sha = str(vd_cfg["admission_receipt_sha256"])
+        vd_expected_mode = str(vd_cfg.get("expected_mode", "SYNTHETIC"))
+
+    index_context = TrustedIndexContext(
+        point_index_root=pt_index_root,
+        point_generation_spec=pt_spec,
+        point_manifest=pt_manifest,
+        point_metadata_snapshot=pt_snap,
+        expected_point_snapshot_sha256=pt_snap_sha,
+        point_source_manifest_paths=pt_src_manifests,
+        allowed_inventory_root=pt_allowed_inv_root,
+        expected_attestation_sha256=pt_att_sha,
+        expected_synthetic_qualification=pt_qual,
+        video_index_root=vd_index_root,
+        video_generation_id=vd_gen_id,
+        video_revision_id=vd_rev_id,
+        video_admission_receipt_sha256=vd_receipt_sha,
+        video_expected_mode=vd_expected_mode,
+        trusted_coordinate_domain=str(cfg.get("trusted_coordinate_domain", "SYNTHETIC_PTS")),
+        point_runtime_identity=pt_runtime_id,
+    )
+
+    budget: VisualRagBudget | None = None
+    if isinstance(cfg.get("budget"), dict):
+        b = cfg["budget"]
+        budget = VisualRagBudget(
+            max_candidates=int(b.get("max_candidates", VisualRagBudget.max_candidates)),
+            max_frames_per_candidate=int(b.get("max_frames_per_candidate", VisualRagBudget.max_frames_per_candidate)),
+            max_total_frames=int(b.get("max_total_frames", VisualRagBudget.max_total_frames)),
+            max_total_raw_bytes=int(b.get("max_total_raw_bytes", VisualRagBudget.max_total_raw_bytes)),
+            max_total_base64_bytes=int(b.get("max_total_base64_bytes", VisualRagBudget.max_total_base64_bytes)),
+            max_metadata_bytes=int(b.get("max_metadata_bytes", VisualRagBudget.max_metadata_bytes)),
+            max_serialized_response_bytes=int(
+                b.get("max_serialized_response_bytes", VisualRagBudget.max_serialized_response_bytes)
+            ),
+        )
+
+    return LoadedServerVisualRagContext(
+        index_context=index_context,
+        disclosure=disclosure,
+        artifact_root=artifact_root,
+        binding_manifests=tuple(manifests_list),
+        budget=budget,
+    )
+
+
+def parse_candidate_lookup_requests(
+    raw_candidates: Sequence[Mapping[str, Any]],
+) -> tuple[PointCandidateIdentity | VideoWindowCandidateIdentity, ...]:
+    """Parse caller-supplied candidate lookup identities, ignoring any untrusted rank/score/config fields."""
+    if not isinstance(raw_candidates, (list, tuple)) or not raw_candidates:
+        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+    parsed: list[PointCandidateIdentity | VideoWindowCandidateIdentity] = []
+    for item in raw_candidates:
+        if not isinstance(item, Mapping):
+            raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+        kind = str(item.get("candidate_type", "")).strip()
+        tb = RationalTimebase(num=int(item["timebase_num"]), den=int(item["timebase_den"]))
+        if kind == "POINT":
+            parsed.append(
+                PointCandidateIdentity(
+                    generation_id=str(item["generation_id"]),
+                    semantic_space_id=str(item["semantic_space_id"]),
+                    point_key=str(item["point_key"]),
+                    source_revision_id=str(item["source_revision_id"]),
+                    source_sha256=str(item["source_sha256"]),
+                    occurrence_id=str(item["occurrence_id"]),
+                    selected_stream_index=int(item["selected_stream_index"]),
+                    coordinate_domain=str(item["coordinate_domain"]),
+                    source_sample_pts=int(item["source_sample_pts"]),
+                    timebase=tb,
+                )
+            )
+        elif kind == "VIDEO_WINDOW":
+            parsed.append(
+                VideoWindowCandidateIdentity(
+                    generation_id=str(item["generation_id"]),
+                    revision_id=str(item["revision_id"]),
+                    video_space_id=str(item["video_space_id"]),
+                    profile_fingerprint=str(item["profile_fingerprint"]),
+                    window_fingerprint=str(item["window_fingerprint"]),
+                    source_sha256=str(item["source_sha256"]),
+                    occurrence_id=str(item["occurrence_id"]),
+                    selected_stream_index=int(item["selected_stream_index"]),
+                    coordinate_domain=str(item["coordinate_domain"]),
+                    start_pts=int(item["start_pts"]),
+                    end_pts_exclusive=int(item["end_pts_exclusive"]),
+                    timebase=tb,
+                )
+            )
+        else:
+            raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+    return tuple(parsed)

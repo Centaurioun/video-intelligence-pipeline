@@ -25,7 +25,7 @@ PROTOCOL_VERSION = 1
 MAX_LINE_BYTES = 65_536
 _REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{1,64}\Z", re.ASCII)
 _OPERATIONS = {
-    "search", "search_hybrid", "search_video",
+    "search", "search_hybrid", "search_video", "inspect_visual_evidence",
     "candidate_detail", "source_playback", "cached_preview", "similarity",
     "library", "source_identity_playback", "cached_preview_identity", "collection_list", "collection_detail",
     "collection_create", "collection_rename", "collection_add_candidate",
@@ -35,6 +35,7 @@ _OPERATIONS = {
 _SEARCH_FIELDS = {"query", "top_k", "metadata_filter"}
 _HYBRID_SEARCH_FIELDS = {"query", "top_k", "per_query_top_k"}
 _VIDEO_SEARCH_FIELDS = {"query", "top_k"}
+_VISUAL_EVIDENCE_FIELDS = {"candidates", "include_images", "request_source_context_preview"}
 _DETAIL_FIELDS = {"candidate_ref"}
 _CACHED_PREVIEW_FIELDS = {"candidate_ref", "preview_kind"}
 _SIMILARITY_FIELDS = {"candidate_ref", "mode", "top_k"}
@@ -56,12 +57,24 @@ class BridgeServer:
     def __init__(self, context: object, collections_path: str | Path | None = None,
                  recovery_startup: dict[str, Any] | None = None,
                  video_config: dict[str, Any] | None = None,
-                 hybrid_runtime: object | None = None) -> None:
+                 hybrid_runtime: object | None = None,
+                 visual_rag_config: str | Path | None = None) -> None:
         from dataclasses import replace
+        from .mcp_tools import build_visual_evidence_tool
+        from .visual_rag_evidence import load_server_visual_rag_context
 
         self._context = context
         self._collections_path = str(Path(collections_path).resolve()) if collections_path is not None else None
         self._video_config = dict(video_config) if video_config is not None else None
+        self._session_history: dict[str, dict[str, Any]] = {}
+        self._inspect_visual_evidence = (
+            build_visual_evidence_tool(
+                load_server_visual_rag_context(visual_rag_config),
+                session_history=self._session_history,
+            )
+            if visual_rag_config is not None
+            else None
+        )
         self._process_identity = {
             "run_id": uuid4().hex,
             "config_fingerprint": _startup_config_fingerprint(
@@ -155,13 +168,19 @@ class BridgeServer:
             response = self._error(request_id, code)
         except Exception:
             response = self._error(request_id, "BRIDGE_INTERNAL_ERROR")
-        return self._encode(response)
+        max_out = (
+            4 * 1024 * 1024
+            if isinstance(locals().get("request"), dict) and locals()["request"].get("operation") == "inspect_visual_evidence"
+            else MAX_LINE_BYTES
+        )
+        return self._encode(response, max_bytes=max_out)
 
     def _dispatch(self, operation: str, arguments: dict[str, Any]) -> dict[str, Any]:
         fields = {
             "search": _SEARCH_FIELDS,
             "search_hybrid": _HYBRID_SEARCH_FIELDS,
             "search_video": _VIDEO_SEARCH_FIELDS,
+            "inspect_visual_evidence": _VISUAL_EVIDENCE_FIELDS,
             "candidate_detail": _DETAIL_FIELDS,
             "source_playback": _DETAIL_FIELDS,
             "cached_preview": _CACHED_PREVIEW_FIELDS,
@@ -184,6 +203,7 @@ class BridgeServer:
             "search": {"query"},
             "search_hybrid": {"query"},
             "search_video": {"query"},
+            "inspect_visual_evidence": {"candidates"},
             "candidate_detail": _DETAIL_FIELDS,
             "source_playback": _DETAIL_FIELDS, "cached_preview": _CACHED_PREVIEW_FIELDS,
             "similarity": {"candidate_ref", "mode"},
@@ -214,11 +234,14 @@ class BridgeServer:
                 raise ValueError("BRIDGE_ARGUMENTS_INVALID")
             if self._search_hybrid is None:
                 return {"status": "UNAVAILABLE", "error_code": "HYBRID_SEARCH_UNCONFIGURED", "candidates": []}
-            return self._search_hybrid(
+            res = self._search_hybrid(
                 query=arguments["query"],
                 top_k=top_k,
                 per_query_top_k=per_query_top_k,
             )
+            from .mcp_tools import _record_session_retrieval_hits
+            _record_session_retrieval_hits(self._session_history, query=arguments["query"], response=res)
+            return res
         if operation == "search_video":
             if type(arguments.get("query")) is not str:
                 raise ValueError("BRIDGE_ARGUMENTS_INVALID")
@@ -227,9 +250,31 @@ class BridgeServer:
                 raise ValueError("BRIDGE_ARGUMENTS_INVALID")
             if self._search_video is None:
                 return {"status": "UNAVAILABLE", "error_code": "VIDEO_SEARCH_UNCONFIGURED", "hits": []}
-            return self._search_video(
+            res = self._search_video(
                 query=arguments["query"],
                 top_k=top_k,
+            )
+            from .mcp_tools import _record_session_retrieval_hits
+            _record_session_retrieval_hits(self._session_history, query=arguments["query"], response=res)
+            return res
+        if operation == "inspect_visual_evidence":
+            cands = arguments.get("candidates")
+            include_images = arguments.get("include_images", False)
+            preview = arguments.get("request_source_context_preview")
+            if (
+                type(cands) is not list
+                or not (1 <= len(cands) <= 4)
+                or any(type(item) is not dict for item in cands)
+                or type(include_images) is not bool
+                or (preview is not None and type(preview) is not str)
+            ):
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            if self._inspect_visual_evidence is None:
+                return {"status": "UNAVAILABLE", "error_code": "VISUAL_RAG_UNCONFIGURED"}
+            return self._inspect_visual_evidence(
+                candidates=cands,
+                include_images=include_images,
+                request_source_context_preview=preview,
             )
         if operation == "candidate_detail":
             if set(arguments) != _DETAIL_FIELDS:
@@ -302,7 +347,7 @@ class BridgeServer:
         }
 
     @staticmethod
-    def _encode(response: dict[str, Any]) -> bytes:
+    def _encode(response: dict[str, Any], *, max_bytes: int = MAX_LINE_BYTES) -> bytes:
         try:
             encoded = json.dumps(response, ensure_ascii=False, allow_nan=False,
                                  separators=(",", ":")).encode("utf-8")
@@ -311,9 +356,10 @@ class BridgeServer:
                 BridgeServer._error(response.get("request_id"), "BRIDGE_INTERNAL_ERROR"),
                 separators=(",", ":"),
             ).encode("utf-8")
-        if len(encoded) > MAX_LINE_BYTES:
+        if len(encoded) > max_bytes:
+            err_code = "VISUAL_RAG_BUDGET_EXCEEDED" if max_bytes > MAX_LINE_BYTES else "BRIDGE_RESPONSE_TOO_LARGE"
             encoded = json.dumps(
-                BridgeServer._error(response.get("request_id"), "BRIDGE_RESPONSE_TOO_LARGE"),
+                BridgeServer._error(response.get("request_id"), err_code),
                 separators=(",", ":"),
             ).encode("utf-8")
         return encoded + b"\n"
@@ -664,6 +710,7 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
         recovery_startup,
         video_config=video_config,
         hybrid_runtime=hybrid_runtime,
+        visual_rag_config=getattr(args, "visual_rag_config_json", None),
     )
 
 
@@ -690,6 +737,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model-profile-json", help="trusted local synthetic profile used to bind the index")
     parser.add_argument("--hybrid-config-json", help="explicit trusted hybrid point metadata snapshot config")
     parser.add_argument("--video-config-json", help="explicit trusted synthetic ordered-video config")
+    parser.add_argument("--visual-rag-config-json", help="explicit trusted visual RAG evidence config")
     args = parser.parse_args(argv)
     server = None
     try:
