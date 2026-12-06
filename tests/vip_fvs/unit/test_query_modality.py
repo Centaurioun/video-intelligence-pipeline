@@ -237,3 +237,20 @@ def test_f69_01_explicit_capability_gate_activates_reference_without_forging_pts
     # Disabled modality in gate is refused
     with pytest.raises(PermissionError, match="REFERENCE_CAPABILITY_NOT_AUTHORIZED"):
         api.QueryEnvelope.activate_reference(api.QueryModality.VIDEO_REFERENCE, ref, gate=gate)
+
+
+def test_f70_01_string_modality_bypass_and_gate_validation_refused():
+    api = _query_modality_api()
+    ref = api.ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1")
+    gate = api.ReferenceCapabilityGate(
+        allow_image_reference=False,
+        allow_video_reference=False,
+        runtime_identity="a" * 64,
+    )
+    # Plain string modality must be rejected before authorization
+    with pytest.raises(ValueError, match="UNSUPPORTED_QUERY_MODALITY"):
+        api.QueryEnvelope.activate_reference("IMAGE_REFERENCE", ref, gate=gate)
+
+    # Non-bool gate flags refused
+    with pytest.raises(ValueError, match="REFERENCE_CAPABILITY_GATE_INVALID"):
+        api.ReferenceCapabilityGate(allow_image_reference=1, allow_video_reference=False, runtime_identity="a" * 64)

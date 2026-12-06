@@ -125,3 +125,14 @@
 - **Produced Contracts**:
   - `ReferenceCapabilityGate`, `ActivatedReferenceQuery`, `QueryEnvelope.activate_reference(...)` in `query_modality.py`.
   - `ReferenceAdmissionLimits`, `RegisteredReferenceEntry`, `ServerReferenceRegistry`, `AdmittedReferenceImage`, `AdmittedReferenceVideoWindow`, `admit_reference_image(...)`, `admit_reference_video_window(...)`, `project_public_reference_result(...)` (path-free public projection) in `reference_admission.py`.
+
+---
+
+## Binding Remediation Amendments Adopted Under Ruling 070 (`F70-01..F70-06`)
+
+- **`F70-01` (Capability integrity)**: Reject non-Enum `str` modality in `QueryEnvelope.activate_reference`; validate `bool` permission fields and 64-hex `runtime_identity` in `ReferenceCapabilityGate`; validate `ActivatedReferenceQuery` invariants in `__post_init__`.
+- **`F70-02` (Enforced registration authorization)**: Enforce `synthetic_only is True`, `authorization_scope == "SYNTHETIC_LOCAL_TEST_CLIENT"`, registry key/entry ID equality, and immutable `MappingProxyType` registry before any file I/O.
+- **`F70-03` (Immutable admitted content)**: Replace mutable `PIL.Image.Image` in `AdmittedReferenceImage` and `AdmittedReferenceVideoWindow` with immutable `verified_image_bytes: bytes` and frozen `AdmittedReferenceFrame` records.
+- **`F70-04` (Complete video identity)**: Bind `source_sha256`, `occurrence_id`, `stream_index >= 0`, `sampling_policy_version > 0`, unique non-empty `frame_id`s, `construction_id`, and canonical `manifest_sha256` against `entry.expected_sha256`; separate `compressed_sha256` from `decoded_input_sha256` (`rgb.tobytes()`).
+- **`F70-05` (Resource budgets)**: Validate `ReferenceAdmissionLimits` types/positivity/finiteness in `__post_init__`; enforce remaining aggregate decoded budget **before** `img.convert("RGB")` pixel materialization.
+- **`F70-06` (Public projection & evidence)**: Validate projected public identifiers against safe token regex (no `/`, `\`, `..`) and retain exact collected node IDs and RED/GREEN outputs in `docs/agent-runs/2026-12-07-wp-nt5-p1-trust-boundary-closure/`.

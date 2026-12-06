@@ -209,7 +209,12 @@ class QueryEnvelope:
         *,
         gate: "ReferenceCapabilityGate",
     ) -> "ActivatedReferenceQuery":
-        """Activate a reference query only through a server-owned capability gate (F69-01)."""
+        """Activate a reference query only through a server-owned capability gate (F69-01, F70-01)."""
+        if type(modality) is not QueryModality or modality not in (
+            QueryModality.IMAGE_REFERENCE,
+            QueryModality.VIDEO_REFERENCE,
+        ):
+            raise ValueError("UNSUPPORTED_QUERY_MODALITY")
         if not isinstance(gate, ReferenceCapabilityGate):
             raise PermissionError("REFERENCE_CAPABILITY_NOT_AUTHORIZED")
         if not isinstance(reference, ReferenceQuery):
@@ -218,8 +223,6 @@ class QueryEnvelope:
             raise PermissionError("REFERENCE_CAPABILITY_NOT_AUTHORIZED")
         if modality is QueryModality.VIDEO_REFERENCE and not gate.allow_video_reference:
             raise PermissionError("REFERENCE_CAPABILITY_NOT_AUTHORIZED")
-        if modality not in (QueryModality.IMAGE_REFERENCE, QueryModality.VIDEO_REFERENCE):
-            raise ValueError("UNSUPPORTED_QUERY_MODALITY")
         return ActivatedReferenceQuery(
             modality=modality,
             reference=reference,
@@ -314,22 +317,27 @@ __all__ = [
 ]
 
 
+_SHA256_RE = re.compile(r"[0-9a-f]{64}\Z", re.ASCII)
+
+
 @dataclass(frozen=True)
 class ReferenceCapabilityGate:
-    """Server-owned runtime capability gate for reference modalities (F69-01)."""
+    """Server-owned runtime capability gate for reference modalities (F69-01, F70-01)."""
 
     allow_image_reference: bool = False
     allow_video_reference: bool = False
     runtime_identity: str = ""
 
     def __post_init__(self) -> None:
-        if not isinstance(self.runtime_identity, str) or len(self.runtime_identity) != 64:
+        if type(self.allow_image_reference) is not bool or type(self.allow_video_reference) is not bool:
+            raise ValueError("REFERENCE_CAPABILITY_GATE_INVALID")
+        if not isinstance(self.runtime_identity, str) or _SHA256_RE.fullmatch(self.runtime_identity) is None:
             raise ValueError("REFERENCE_RUNTIME_IDENTITY_INVALID")
 
 
 @dataclass(frozen=True)
 class ActivatedReferenceQuery:
-    """Executable reference query produced only by ReferenceCapabilityGate (F69-01)."""
+    """Executable reference query produced only by ReferenceCapabilityGate (F69-01, F70-01)."""
 
     modality: QueryModality
     reference: ReferenceQuery
@@ -337,6 +345,21 @@ class ActivatedReferenceQuery:
     capability: CapabilityLevel = CapabilityLevel.EXECUTABLE
     availability: ModalityAvailability = ModalityAvailability.AVAILABLE
     coarse_interval_is_native_pts: bool = False
+
+    def __post_init__(self) -> None:
+        if type(self.modality) is not QueryModality or self.modality not in (
+            QueryModality.IMAGE_REFERENCE,
+            QueryModality.VIDEO_REFERENCE,
+        ):
+            raise ValueError("UNSUPPORTED_QUERY_MODALITY")
+        if not isinstance(self.reference, ReferenceQuery):
+            raise ValueError("REFERENCE_QUERY_REQUIRED")
+        if not isinstance(self.runtime_identity, str) or _SHA256_RE.fullmatch(self.runtime_identity) is None:
+            raise ValueError("REFERENCE_RUNTIME_IDENTITY_INVALID")
+        if self.capability is not CapabilityLevel.EXECUTABLE or self.availability is not ModalityAvailability.AVAILABLE:
+            raise ValueError("REFERENCE_MODALITY_NOT_EXECUTABLE")
+        if self.coarse_interval_is_native_pts is not False:
+            raise ValueError("COARSE_INTERVAL_NOT_NATIVE_PTS")
 
     @property
     def executable(self) -> bool:
