@@ -1,4 +1,4 @@
-"""NT5-P6-T2 partition and leakage governance (Ruling 076)."""
+"""NT5-P6-T2 partition and leakage governance (Ruling 076 + Ruling 077 closure)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,8 @@ from gate0.identity import digest_json, opaque_id, validate_digest
 from gate0.split import relation_components
 from vip_fvs.eval_contracts import EvalAssetRecord, EvalRightsRecord
 
-PARTITION_MANIFEST_SCHEMA_VERSION = "vip.eval.partition_manifest.v1"
+PARTITION_INVENTORY_SCHEMA_VERSION = "vip.eval.partition_inventory.v1"
+PARTITION_MANIFEST_SCHEMA_VERSION = "vip.eval.partition_manifest.v2"
 
 
 class EvalPartitionName(str, Enum):
@@ -39,7 +40,21 @@ def hamming_distance_hex(hex_a: str, hex_b: str) -> int:
     """Pure-function Hamming distance between two equal-length hex digests (adapted from dataset_workbench.dedup)."""
     if type(hex_a) is not str or type(hex_b) is not str or len(hex_a) != len(hex_b) or not hex_a:
         raise ValueError("hex_a and hex_b must be non-empty equal-length hex strings")
-    return (int(hex_a, 16) ^ int(hex_b, 16)).bit_count()
+    try:
+        return (int(hex_a, 16) ^ int(hex_b, 16)).bit_count()
+    except ValueError as exc:
+        raise ValueError("hex_a and hex_b must be valid hexadecimal strings") from exc
+
+
+def _validate_hex_fingerprint(fp: str, *, bit_length: int | None = None) -> None:
+    if type(fp) is not str or not fp.strip() or fp != fp.strip():
+        raise ValueError("fingerprint_hex must be a non-empty trimmed hex string")
+    if bit_length is not None and len(fp) != bit_length // 4:
+        raise ValueError(f"fingerprint_hex length must be {bit_length // 4} for {bit_length}-bit hash")
+    try:
+        int(fp, 16)
+    except ValueError as exc:
+        raise ValueError("fingerprint_hex must be valid hexadecimal") from exc
 
 
 @dataclass(frozen=True)
@@ -62,6 +77,15 @@ class SupplementalLineageRecord:
             raise ValueError("source_content_sha256 must be a valid sha256 digest")
         if type(self.derivative_absence_verified) is not bool or type(self.duplicate_absence_verified) is not bool:
             raise TypeError("absence_verified flags must be strict bool")
+        if self.verified_setting_id is not None:
+            if type(self.verified_setting_id) is not str or not self.verified_setting_id.strip():
+                raise ValueError("verified_setting_id must be None or a non-empty string")
+        if self.fingerprint_hex is not None:
+            _validate_hex_fingerprint(self.fingerprint_hex)
+        if type(self.fingerprint_algorithm) is not str or not self.fingerprint_algorithm.strip():
+            raise ValueError("fingerprint_algorithm must be a non-empty string")
+        if type(self.fingerprint_version) is not str or not self.fingerprint_version.strip():
+            raise ValueError("fingerprint_version must be a non-empty string")
 
 
 @dataclass(frozen=True)
@@ -79,8 +103,15 @@ class NearDuplicatePolicy:
             raise ValueError("bit_length must be a positive multiple of 4")
         if type(self.hamming_threshold) is not int or self.hamming_threshold < 0 or self.hamming_threshold > self.bit_length:
             raise ValueError("hamming_threshold must be in [0, bit_length]")
-        if not self.algorithm or not self.fingerprint_version or not self.policy_version:
-            raise ValueError("algorithm, fingerprint_version, and policy_version must be non-empty")
+        if (
+            type(self.algorithm) is not str
+            or not self.algorithm.strip()
+            or type(self.fingerprint_version) is not str
+            or not self.fingerprint_version.strip()
+            or type(self.policy_version) is not str
+            or not self.policy_version.strip()
+        ):
+            raise ValueError("algorithm, fingerprint_version, and policy_version must be non-empty strings")
 
 
 @dataclass(frozen=True)
@@ -93,15 +124,23 @@ class ChallengeDefinition:
     exception_reason: str
 
     def __post_init__(self) -> None:
+        if not isinstance(self.partition, EvalPartitionName):
+            raise TypeError("partition must be EvalPartitionName")
         if self.partition == EvalPartitionName.PRIMARY_GROUP_DISJOINT:
             raise ValueError("ChallengeDefinition cannot target PRIMARY_GROUP_DISJOINT")
-        if not self.query_id or not self.gallery_id or not self.exception_reason:
-            raise ValueError("query_id, gallery_id, and exception_reason must be non-empty")
+        if type(self.query_id) is not str or not self.query_id.strip():
+            raise ValueError("query_id must be a non-empty string")
+        if type(self.gallery_id) is not str or not self.gallery_id.strip():
+            raise ValueError("gallery_id must be a non-empty string")
+        if self.query_id == self.gallery_id:
+            raise ValueError("challenge self-pair is not allowed")
+        if type(self.exception_reason) is not str or not self.exception_reason.strip():
+            raise ValueError("exception_reason must be a non-empty string")
 
 
 @dataclass(frozen=True)
 class PartitionInventory:
-    """Validated model-free input inventory for T2 partition construction."""
+    """Validated model-free input inventory for T2 partition construction (F77-05)."""
 
     assets: tuple[EvalAssetRecord, ...]
     rights: tuple[EvalRightsRecord, ...]
@@ -111,33 +150,180 @@ class PartitionInventory:
     challenges: tuple[ChallengeDefinition, ...] = ()
 
     def __post_init__(self) -> None:
+        if type(self.assets) is not tuple:
+            raise TypeError("assets must be an immutable tuple")
+        if type(self.rights) is not tuple:
+            raise TypeError("rights must be an immutable tuple")
+        if type(self.supplemental) is not tuple:
+            raise TypeError("supplemental must be an immutable tuple")
+        if type(self.challenges) is not tuple:
+            raise TypeError("challenges must be an immutable tuple")
+        if not isinstance(self.near_dup_policy, NearDuplicatePolicy):
+            raise TypeError("near_dup_policy must be NearDuplicatePolicy")
+
         seen_assets: set[str] = set()
         for a in self.assets:
+            if not isinstance(a, EvalAssetRecord):
+                raise TypeError("assets must contain EvalAssetRecord")
             if a.asset_id in seen_assets:
                 raise ValueError(f"duplicate asset_id: {a.asset_id}")
             seen_assets.add(a.asset_id)
 
         seen_rights: set[str] = set()
         for r in self.rights:
+            if not isinstance(r, EvalRightsRecord):
+                raise TypeError("rights must contain EvalRightsRecord")
+            if r.asset_id not in seen_assets:
+                raise ValueError(f"orphan rights record for unknown asset: {r.asset_id}")
             if r.asset_id in seen_rights:
                 raise ValueError(f"conflicting/duplicate rights record for {r.asset_id}")
             seen_rights.add(r.asset_id)
 
+        seen_supp: set[str] = set()
+        for s in self.supplemental:
+            if not isinstance(s, SupplementalLineageRecord):
+                raise TypeError("supplemental must contain SupplementalLineageRecord")
+            if s.asset_id not in seen_assets:
+                raise ValueError(f"orphan supplemental record for unknown asset: {s.asset_id}")
+            if s.asset_id in seen_supp:
+                raise ValueError(f"duplicate supplemental record for {s.asset_id}")
+            seen_supp.add(s.asset_id)
+
+        assets_by_id = {a.asset_id: a for a in self.assets}
+        for s in self.supplemental:
+            a = assets_by_id[s.asset_id]
+            if a.derived_from_asset_id is not None and s.derivative_absence_verified:
+                raise ValueError(f"contradictory derivative_absence_verified for {s.asset_id}")
+            if a.dup_cluster_id is not None and s.duplicate_absence_verified:
+                raise ValueError(f"contradictory duplicate_absence_verified for {s.asset_id}")
+            if s.fingerprint_hex is not None:
+                if (
+                    s.fingerprint_algorithm != self.near_dup_policy.algorithm
+                    or s.fingerprint_version != self.near_dup_policy.fingerprint_version
+                ):
+                    raise ValueError("incompatible fingerprint algorithm/version")
+                _validate_hex_fingerprint(s.fingerprint_hex, bit_length=self.near_dup_policy.bit_length)
+
+        if not isinstance(self.role_assignments, Mapping):
+            raise TypeError("role_assignments must be a Mapping")
+        for aid, role in self.role_assignments.items():
+            if aid not in seen_assets:
+                raise ValueError(f"unknown asset in role_assignments: {aid}")
+            if not isinstance(role, AssetRole):
+                raise TypeError(f"invalid role value for {aid}")
+
+        seen_challenges: set[tuple[EvalPartitionName, str, str]] = set()
+        for ch in self.challenges:
+            if not isinstance(ch, ChallengeDefinition):
+                raise TypeError("challenges must contain ChallengeDefinition")
+            if ch.query_id not in seen_assets or ch.gallery_id not in seen_assets:
+                raise ValueError("challenge participant not in validated asset inventory")
+            key = (ch.partition, ch.query_id, ch.gallery_id)
+            if key in seen_challenges:
+                raise ValueError(f"duplicate challenge declaration: {key}")
+            seen_challenges.add(key)
+
         object.__setattr__(self, "role_assignments", MappingProxyType(dict(self.role_assignments)))
+
+    @property
+    def input_commitment(self) -> str:
+        """Canonical complete input-inventory commitment (F77-02)."""
+        body = {
+            "schema_version": PARTITION_INVENTORY_SCHEMA_VERSION,
+            "assets": [
+                {
+                    "asset_id": a.asset_id,
+                    "source_id": a.source_id,
+                    "source_revision_id": a.source_revision_id,
+                    "occurrence_id": a.occurrence_id,
+                    "event_id": a.event_id,
+                    "session_id": a.session_id,
+                    "performer_group_id": a.performer_group_id,
+                    "group_id": a.group_id,
+                    "derived_from_asset_id": a.derived_from_asset_id,
+                    "dup_cluster_id": a.dup_cluster_id,
+                    "exact_dup_sha256": a.exact_dup_sha256,
+                }
+                for a in sorted(self.assets, key=lambda x: x.asset_id)
+            ],
+            "rights": [
+                {
+                    "asset_id": r.asset_id,
+                    "eval_eligible": r.eval_eligible,
+                    "catalogue_eligible": r.catalogue_eligible,
+                    "training_eligible": r.training_eligible,
+                    "third_party_processing_eligible": r.third_party_processing_eligible,
+                    "minors_excluded": r.minors_excluded,
+                    "license_or_grant_ref": r.license_or_grant_ref,
+                    "derived_artifact_cleared": r.derived_artifact_cleared,
+                    "pii_redacted": r.pii_redacted,
+                    "retention_policy_ref": r.retention_policy_ref,
+                }
+                for r in sorted(self.rights, key=lambda x: x.asset_id)
+            ],
+            "supplemental": [
+                {
+                    "asset_id": s.asset_id,
+                    "source_content_sha256": s.source_content_sha256,
+                    "derivative_absence_verified": s.derivative_absence_verified,
+                    "duplicate_absence_verified": s.duplicate_absence_verified,
+                    "verified_setting_id": s.verified_setting_id,
+                    "fingerprint_hex": s.fingerprint_hex,
+                    "fingerprint_algorithm": s.fingerprint_algorithm,
+                    "fingerprint_version": s.fingerprint_version,
+                }
+                for s in sorted(self.supplemental, key=lambda x: x.asset_id)
+            ],
+            "near_dup_policy": {
+                "algorithm": self.near_dup_policy.algorithm,
+                "fingerprint_version": self.near_dup_policy.fingerprint_version,
+                "bit_length": self.near_dup_policy.bit_length,
+                "hamming_threshold": self.near_dup_policy.hamming_threshold,
+                "policy_version": self.near_dup_policy.policy_version,
+            },
+            "role_assignments": {k: v.value for k, v in sorted(self.role_assignments.items())},
+            "challenges": [
+                {
+                    "partition": ch.partition.value,
+                    "query_id": ch.query_id,
+                    "gallery_id": ch.gallery_id,
+                    "exception_reason": ch.exception_reason,
+                }
+                for ch in sorted(self.challenges, key=lambda x: (x.partition.value, x.query_id, x.gallery_id))
+            ],
+        }
+        return digest_json(body)
 
 
 @dataclass(frozen=True)
 class PartitionManifest:
-    """Immutable, canonically digested T2 partition manifest."""
+    """Immutable, canonically digested T2 partition manifest (F77-02)."""
 
     schema_version: str
+    input_commitment: str
     components: Mapping[str, tuple[str, ...]]
     asset_to_component: Mapping[str, str]
     primary_query_ids: tuple[str, ...]
     primary_gallery_ids: tuple[str, ...]
     quarantine_reasons: Mapping[str, QuarantineReason]
     challenge_pairs: Mapping[EvalPartitionName, tuple[tuple[str, str], ...]]
+    unavailable_challenges: Mapping[EvalPartitionName, tuple[tuple[str, str, str], ...]]
     manifest_digest: str
+
+
+def verify_partition_manifest_commitment(
+    manifest: PartitionManifest,
+    *,
+    expected_input_commitment: str,
+    expected_manifest_digest: str,
+) -> bool:
+    """Verify independently supplied expected input and result commitments (F77-02)."""
+    if not isinstance(manifest, PartitionManifest):
+        return False
+    return (
+        manifest.input_commitment == expected_input_commitment
+        and manifest.manifest_digest == expected_manifest_digest
+    )
 
 
 def build_eval_partitions(inventory: PartitionInventory) -> PartitionManifest:
@@ -171,8 +357,12 @@ def build_eval_partitions(inventory: PartitionInventory) -> PartitionManifest:
             buckets[("group_id", a.group_id)].append(aid)
         if a.dup_cluster_id is not None:
             buckets[("dup_cluster_id", a.dup_cluster_id)].append(aid)
-        if a.derived_from_asset_id is not None and a.derived_from_asset_id in assets_by_id:
-            edges.append((aid, a.derived_from_asset_id))
+        if a.derived_from_asset_id is not None:
+            if a.derived_from_asset_id in assets_by_id:
+                edges.append((aid, a.derived_from_asset_id))
+            else:
+                # F77-03: group assets sharing the same missing derivative parent
+                buckets[("missing_parent", a.derived_from_asset_id)].append(aid)
 
     for members in buckets.values():
         if len(members) > 1:
@@ -182,15 +372,11 @@ def build_eval_partitions(inventory: PartitionInventory) -> PartitionManifest:
 
     # Versioned near-duplicate edges
     policy = inventory.near_dup_policy
-    expected_hex_len = policy.bit_length // 4
     fp_items: list[tuple[str, str]] = []
+    direct_near_dup_pairs: set[tuple[str, str]] = set()
     for aid in all_ids:
         s = supp_by_id.get(aid)
         if s is not None and s.fingerprint_hex is not None:
-            if s.fingerprint_algorithm != policy.algorithm or s.fingerprint_version != policy.fingerprint_version:
-                raise ValueError("incompatible fingerprint algorithm/version")
-            if len(s.fingerprint_hex) != expected_hex_len:
-                raise ValueError("incompatible fingerprint bit length")
             fp_items.append((aid, s.fingerprint_hex))
 
     for i in range(len(fp_items)):
@@ -199,6 +385,7 @@ def build_eval_partitions(inventory: PartitionInventory) -> PartitionManifest:
             id_j, hex_j = fp_items[j]
             if hamming_distance_hex(hex_i, hex_j) <= policy.hamming_threshold:
                 edges.append((id_i, id_j))
+                direct_near_dup_pairs.add((min(id_i, id_j), max(id_i, id_j)))
 
     raw_components = relation_components(all_ids, edges)
     components: dict[str, tuple[str, ...]] = {}
@@ -209,6 +396,18 @@ def build_eval_partitions(inventory: PartitionInventory) -> PartitionManifest:
         for aid in comp:
             asset_to_component[aid] = cid
 
+    # Identify components with any unresolved lineage (F77-03)
+    unresolved_components: set[str] = set()
+    for aid in all_ids:
+        a = assets_by_id[aid]
+        s = supp_by_id.get(aid)
+        if a.derived_from_asset_id is not None and a.derived_from_asset_id not in assets_by_id:
+            unresolved_components.add(asset_to_component[aid])
+        elif a.derived_from_asset_id is None and (s is None or not s.derivative_absence_verified):
+            unresolved_components.add(asset_to_component[aid])
+        elif a.dup_cluster_id is None and (s is None or not s.duplicate_absence_verified):
+            unresolved_components.add(asset_to_component[aid])
+
     # 2. Apply rights & quarantine AFTER graph construction.
     quarantine_reasons: dict[str, QuarantineReason] = {}
     primary_queries: list[str] = []
@@ -217,7 +416,6 @@ def build_eval_partitions(inventory: PartitionInventory) -> PartitionManifest:
     for aid in all_ids:
         a = assets_by_id[aid]
         r = rights_by_id.get(aid)
-        s = supp_by_id.get(aid)
         role = inventory.role_assignments.get(aid, AssetRole.EXCLUDED)
 
         if r is None or not r.is_eval_admissible():
@@ -232,13 +430,7 @@ def build_eval_partitions(inventory: PartitionInventory) -> PartitionManifest:
         ):
             quarantine_reasons[aid] = QuarantineReason.UNKNOWN_GROUP
             continue
-        if a.derived_from_asset_id is not None and a.derived_from_asset_id not in assets_by_id:
-            quarantine_reasons[aid] = QuarantineReason.UNRESOLVED_LINEAGE
-            continue
-        if a.derived_from_asset_id is None and (s is None or not s.derivative_absence_verified):
-            quarantine_reasons[aid] = QuarantineReason.UNRESOLVED_LINEAGE
-            continue
-        if a.dup_cluster_id is None and (s is None or not s.duplicate_absence_verified):
+        if asset_to_component[aid] in unresolved_components:
             quarantine_reasons[aid] = QuarantineReason.UNRESOLVED_LINEAGE
             continue
 
@@ -253,60 +445,74 @@ def build_eval_partitions(inventory: PartitionInventory) -> PartitionManifest:
     if q_comps & g_comps:
         raise ValueError("primary partition leakage detected across connected components")
 
-    # 4. Validate explicit challenge definitions.
+    # 4. Validate explicit challenge definitions with universal rights (F77-01, F77-04).
     challenge_map: dict[EvalPartitionName, list[tuple[str, str]]] = defaultdict(list)
+    unavailable_map: dict[EvalPartitionName, list[tuple[str, str, str]]] = defaultdict(list)
+
     for ch in inventory.challenges:
+        qr = rights_by_id.get(ch.query_id)
+        gr = rights_by_id.get(ch.gallery_id)
+        if qr is None or not qr.is_eval_admissible():
+            raise ValueError(f"challenge query {ch.query_id} lacks evaluation rights")
+        if gr is None or not gr.is_eval_admissible():
+            raise ValueError(f"challenge gallery {ch.gallery_id} lacks evaluation rights")
+
         qa = assets_by_id[ch.query_id]
         ga = assets_by_id[ch.gallery_id]
         qs = supp_by_id.get(ch.query_id)
         gs = supp_by_id.get(ch.gallery_id)
+
         if ch.partition == EvalPartitionName.PERFORMER_CONFOUND:
             if qa.performer_group_id is None or qa.performer_group_id != ga.performer_group_id:
                 raise ValueError("performer-confound requires matching performer_group_id")
+            challenge_map[ch.partition].append((ch.query_id, ch.gallery_id))
         elif ch.partition == EvalPartitionName.BACKGROUND_CONFOUND:
             if qs is None or gs is None or qs.verified_setting_id is None or qs.verified_setting_id != gs.verified_setting_id:
                 raise ValueError("background-confound requires matching verified_setting_id")
+            challenge_map[ch.partition].append((ch.query_id, ch.gallery_id))
         elif ch.partition == EvalPartitionName.TEMPORAL:
-            if qa.source_id != ga.source_id:
-                raise ValueError("temporal challenge requires matching source_id")
+            # F77-04: same source_id alone is insufficient; temporal mapping qualification deferred (F76-01/F76-02)
+            unavailable_map[ch.partition].append(
+                (ch.query_id, ch.gallery_id, "TEMPORAL_CHALLENGE_UNAVAILABLE_DEFERRED_F76_01_F76_02")
+            )
         elif ch.partition == EvalPartitionName.DUPLICATE_SANITY_CHECK:
-            if qa.dup_cluster_id is None or qa.dup_cluster_id != ga.dup_cluster_id:
-                if qa.exact_dup_sha256 != ga.exact_dup_sha256:
-                    raise ValueError("duplicate challenge requires duplicate provenance")
-        challenge_map[ch.partition].append((ch.query_id, ch.gallery_id))
+            pair_key = (min(ch.query_id, ch.gallery_id), max(ch.query_id, ch.gallery_id))
+            has_exact = qa.exact_dup_sha256 == ga.exact_dup_sha256
+            has_cluster = qa.dup_cluster_id is not None and qa.dup_cluster_id == ga.dup_cluster_id
+            has_near_dup = pair_key in direct_near_dup_pairs
+            if not (has_exact or has_cluster or has_near_dup):
+                raise ValueError("duplicate challenge requires direct exact, cluster, or near-duplicate relation")
+            challenge_map[ch.partition].append((ch.query_id, ch.gallery_id))
 
     frozen_challenges = MappingProxyType(
         {k: tuple(sorted(v)) for k, v in sorted(challenge_map.items(), key=lambda x: x[0].value)}
     )
+    frozen_unavailable = MappingProxyType(
+        {k: tuple(sorted(v)) for k, v in sorted(unavailable_map.items(), key=lambda x: x[0].value)}
+    )
 
-    digest_body = {
+    input_comm = inventory.input_commitment
+    result_digest_body = {
         "schema_version": PARTITION_MANIFEST_SCHEMA_VERSION,
+        "input_commitment": input_comm,
         "components": {k: list(v) for k, v in sorted(components.items())},
+        "asset_to_component": dict(sorted(asset_to_component.items())),
         "primary_query_ids": sorted(primary_queries),
         "primary_gallery_ids": sorted(primary_galleries),
         "quarantine_reasons": {k: v.value for k, v in sorted(quarantine_reasons.items())},
         "challenges": {k.value: [list(p) for p in v] for k, v in frozen_challenges.items()},
-        "near_dup_policy": {
-            "algorithm": policy.algorithm,
-            "fingerprint_version": policy.fingerprint_version,
-            "bit_length": policy.bit_length,
-            "hamming_threshold": policy.hamming_threshold,
-            "policy_version": policy.policy_version,
-        },
-        "rights": [
-            {"asset_id": r.asset_id, "eval_eligible": r.eval_eligible}
-            for r in sorted(inventory.rights, key=lambda x: x.asset_id)
-        ],
-        "roles": {k: v.value for k, v in sorted(inventory.role_assignments.items())},
+        "unavailable_challenges": {k.value: [list(p) for p in v] for k, v in frozen_unavailable.items()},
     }
 
     return PartitionManifest(
         schema_version=PARTITION_MANIFEST_SCHEMA_VERSION,
+        input_commitment=input_comm,
         components=MappingProxyType(components),
         asset_to_component=MappingProxyType(asset_to_component),
         primary_query_ids=tuple(sorted(primary_queries)),
         primary_gallery_ids=tuple(sorted(primary_galleries)),
         quarantine_reasons=MappingProxyType(quarantine_reasons),
         challenge_pairs=frozen_challenges,
-        manifest_digest=digest_json(digest_body),
+        unavailable_challenges=frozen_unavailable,
+        manifest_digest=digest_json(result_digest_body),
     )

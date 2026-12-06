@@ -8,6 +8,7 @@ import pytest
 
 from vip_fvs.eval_contracts import EvalAssetRecord, EvalRightsRecord
 from vip_fvs.eval_partitions import (
+    verify_partition_manifest_commitment,
     AssetRole,
     ChallengeDefinition,
     EvalPartitionName,
@@ -203,7 +204,7 @@ def test_primary_leakage_detected_on_each_identity_axis(axis_kwargs: dict[str, s
         assets=(a1, a2),
         rights=(_rights("a1"), _rights("a2")),
         role_assignments={"a1": AssetRole.QUERY, "a2": AssetRole.GALLERY},
-        supplemental=(_supp("a1", content_sha=_SHA_2), _supp("a2", content_sha=_SHA_3)),
+        supplemental=(_supp("a1", content_sha=_SHA_2, dup_absence_verified="dup_cluster" not in axis_kwargs), _supp("a2", content_sha=_SHA_3, dup_absence_verified="dup_cluster" not in axis_kwargs)),
         near_dup_policy=_default_policy(),
     )
     with pytest.raises(ValueError, match="leakage"):
@@ -237,7 +238,7 @@ def test_derivative_parent_child_relation_preserved() -> None:
         assets=(parent, child),
         rights=(_rights("p1"), _rights("c1")),
         role_assignments={"p1": AssetRole.QUERY, "c1": AssetRole.GALLERY},
-        supplemental=(_supp("p1", content_sha=_SHA_1), _supp("c1", content_sha=_SHA_2)),
+        supplemental=(_supp("p1", content_sha=_SHA_1), _supp("c1", content_sha=_SHA_2, derivative_absence_verified=False)),
         near_dup_policy=_default_policy(),
     )
     with pytest.raises(ValueError, match="leakage"):
@@ -254,8 +255,8 @@ def test_shared_derivative_parent_connects_siblings() -> None:
         role_assignments={"p1": AssetRole.EXCLUDED, "c1": AssetRole.QUERY, "c2": AssetRole.GALLERY},
         supplemental=(
             _supp("p1", content_sha=_SHA_1),
-            _supp("c1", content_sha=_SHA_2),
-            _supp("c2", content_sha=_SHA_3),
+            _supp("c1", content_sha=_SHA_2, derivative_absence_verified=False),
+            _supp("c2", content_sha=_SHA_3, derivative_absence_verified=False),
         ),
         near_dup_policy=_default_policy(),
     )
@@ -269,7 +270,7 @@ def test_unresolved_derivative_lineage_fails_closed() -> None:
         assets=(c1,),
         rights=(_rights("c1"),),
         role_assignments={"c1": AssetRole.QUERY},
-        supplemental=(_supp("c1"),),
+        supplemental=(_supp("c1", derivative_absence_verified=False),),
         near_dup_policy=_default_policy(),
     )
     manifest = build_eval_partitions(inv)
@@ -284,7 +285,7 @@ def test_duplicate_clusters_connect_related_assets() -> None:
         assets=(a1, a2),
         rights=(_rights("a1"), _rights("a2")),
         role_assignments={"a1": AssetRole.QUERY, "a2": AssetRole.GALLERY},
-        supplemental=(_supp("a1", content_sha=_SHA_1), _supp("a2", content_sha=_SHA_2)),
+        supplemental=(_supp("a1", content_sha=_SHA_1, dup_absence_verified=False), _supp("a2", content_sha=_SHA_2, dup_absence_verified=False)),
         near_dup_policy=_default_policy(),
     )
     with pytest.raises(ValueError, match="leakage"):
@@ -400,7 +401,7 @@ def test_primary_quarantines_unresolved_lineage() -> None:
         assets=(a1,),
         rights=(_rights("a1"),),
         role_assignments={"a1": AssetRole.QUERY},
-        supplemental=(_supp("a1"),),
+        supplemental=(_supp("a1", derivative_absence_verified=False),),
         near_dup_policy=_default_policy(),
     )
     manifest = build_eval_partitions(inv)
@@ -532,8 +533,8 @@ def test_temporal_challenge_requires_explicit_temporal_relation() -> None:
         near_dup_policy=_default_policy(),
         challenges=(ch,),
     )
-    with pytest.raises(ValueError, match="temporal"):
-        build_eval_partitions(inv)
+    manifest = build_eval_partitions(inv)
+    assert EvalPartitionName.TEMPORAL in manifest.unavailable_challenges
 
 
 def test_duplicate_challenge_preserves_duplicate_provenance() -> None:
@@ -549,7 +550,7 @@ def test_duplicate_challenge_preserves_duplicate_provenance() -> None:
         assets=(a1, a2),
         rights=(_rights("a1"), _rights("a2")),
         role_assignments={"a1": AssetRole.EXCLUDED, "a2": AssetRole.EXCLUDED},
-        supplemental=(_supp("a1", content_sha=_SHA_1), _supp("a2", content_sha=_SHA_2)),
+        supplemental=(_supp("a1", content_sha=_SHA_1, dup_absence_verified=False), _supp("a2", content_sha=_SHA_2, dup_absence_verified=False)),
         near_dup_policy=_default_policy(),
         challenges=(ch,),
     )
@@ -606,18 +607,17 @@ def test_challenge_only_pairs_cannot_enter_primary_metrics() -> None:
 def test_near_duplicate_policy_rejects_incompatible_fingerprints() -> None:
     a1 = _asset("a1", exact_sha=_SHA_1)
     a2 = _asset("a2", exact_sha=_SHA_2)
-    inv = PartitionInventory(
-        assets=(a1, a2),
-        rights=(_rights("a1"), _rights("a2")),
-        role_assignments={"a1": AssetRole.QUERY, "a2": AssetRole.GALLERY},
-        supplemental=(
-            _supp("a1", content_sha=_SHA_1, phash="0" * 16, fp_algo="dhash"),
-            _supp("a2", content_sha=_SHA_2, phash="0" * 16, fp_algo="phash"),
-        ),
-        near_dup_policy=_default_policy(),
-    )
     with pytest.raises(ValueError, match="fingerprint"):
-        build_eval_partitions(inv)
+        PartitionInventory(
+            assets=(a1, a2),
+            rights=(_rights("a1"), _rights("a2")),
+            role_assignments={"a1": AssetRole.QUERY, "a2": AssetRole.GALLERY},
+            supplemental=(
+                _supp("a1", content_sha=_SHA_1, phash="0" * 16, fp_algo="dhash"),
+                _supp("a2", content_sha=_SHA_2, phash="0" * 16, fp_algo="phash"),
+            ),
+            near_dup_policy=_default_policy(),
+        )
 
 
 def test_near_duplicate_policy_validates_threshold_bounds() -> None:
@@ -802,3 +802,198 @@ def test_partition_manifest_changes_when_duplicate_policy_changes() -> None:
         )
     )
     assert m1.manifest_digest != m2.manifest_digest
+
+
+# --- Task 077 Acceptance Tests (F77-01..F77-05) ---
+
+
+def test_challenge_rejects_missing_query_rights() -> None:
+    a1 = _asset("a1", perf="p-1", exact_sha=_SHA_1)
+    a2 = _asset("a2", perf="p-1", exact_sha=_SHA_2)
+    ch = ChallengeDefinition(EvalPartitionName.PERFORMER_CONFOUND, "a1", "a2", "performer")
+    inv = PartitionInventory(
+        assets=(a1, a2),
+        rights=(_rights("a2"),),
+        role_assignments={"a1": AssetRole.EXCLUDED, "a2": AssetRole.EXCLUDED},
+        supplemental=(_supp("a1", content_sha=_SHA_1), _supp("a2", content_sha=_SHA_2)),
+        near_dup_policy=_default_policy(),
+        challenges=(ch,),
+    )
+    with pytest.raises(ValueError, match="rights"):
+        build_eval_partitions(inv)
+
+
+def test_challenge_rejects_missing_gallery_rights() -> None:
+    a1 = _asset("a1", perf="p-1", exact_sha=_SHA_1)
+    a2 = _asset("a2", perf="p-1", exact_sha=_SHA_2)
+    ch = ChallengeDefinition(EvalPartitionName.PERFORMER_CONFOUND, "a1", "a2", "performer")
+    inv = PartitionInventory(
+        assets=(a1, a2),
+        rights=(_rights("a1"),),
+        role_assignments={"a1": AssetRole.EXCLUDED, "a2": AssetRole.EXCLUDED},
+        supplemental=(_supp("a1", content_sha=_SHA_1), _supp("a2", content_sha=_SHA_2)),
+        near_dup_policy=_default_policy(),
+        challenges=(ch,),
+    )
+    with pytest.raises(ValueError, match="rights"):
+        build_eval_partitions(inv)
+
+
+@pytest.mark.parametrize(
+    "bad_rights",
+    [
+        {"eval_ok": False},
+        {"minors_ok": False},
+        {"derived_ok": False},
+    ],
+)
+def test_challenge_rejects_ineligible_participants(bad_rights: dict[str, bool]) -> None:
+    a1 = _asset("a1", perf="p-1", exact_sha=_SHA_1)
+    a2 = _asset("a2", perf="p-1", exact_sha=_SHA_2)
+    ch = ChallengeDefinition(EvalPartitionName.PERFORMER_CONFOUND, "a1", "a2", "performer")
+    inv = PartitionInventory(
+        assets=(a1, a2),
+        rights=(_rights("a1", **bad_rights), _rights("a2")),
+        role_assignments={"a1": AssetRole.EXCLUDED, "a2": AssetRole.EXCLUDED},
+        supplemental=(_supp("a1", content_sha=_SHA_1), _supp("a2", content_sha=_SHA_2)),
+        near_dup_policy=_default_policy(),
+        challenges=(ch,),
+    )
+    with pytest.raises(ValueError, match="rights"):
+        build_eval_partitions(inv)
+
+
+def test_partition_commitment_changes_on_source_revision_mutation() -> None:
+    a1 = _asset("a1", rev="rev-1", exact_sha=_SHA_1)
+    a1_mut = _asset("a1", rev="rev-2", exact_sha=_SHA_1)
+    m1 = build_eval_partitions(
+        PartitionInventory((a1,), (_rights("a1"),), {"a1": AssetRole.QUERY}, (_supp("a1"),), _default_policy())
+    )
+    m2 = build_eval_partitions(
+        PartitionInventory((a1_mut,), (_rights("a1"),), {"a1": AssetRole.QUERY}, (_supp("a1"),), _default_policy())
+    )
+    assert m1.input_commitment != m2.input_commitment
+    assert m1.manifest_digest != m2.manifest_digest
+
+
+def test_partition_commitment_binds_exception_reason_without_pair_change() -> None:
+    a1 = _asset("a1", perf="p-1", exact_sha=_SHA_1)
+    a2 = _asset("a2", perf="p-1", exact_sha=_SHA_2)
+    m1 = build_eval_partitions(
+        PartitionInventory(
+            (a1, a2),
+            (_rights("a1"), _rights("a2")),
+            {"a1": AssetRole.EXCLUDED, "a2": AssetRole.EXCLUDED},
+            (_supp("a1", content_sha=_SHA_1), _supp("a2", content_sha=_SHA_2)),
+            _default_policy(),
+            challenges=(ChallengeDefinition(EvalPartitionName.PERFORMER_CONFOUND, "a1", "a2", "reason-A"),),
+        )
+    )
+    m2 = build_eval_partitions(
+        PartitionInventory(
+            (a1, a2),
+            (_rights("a1"), _rights("a2")),
+            {"a1": AssetRole.EXCLUDED, "a2": AssetRole.EXCLUDED},
+            (_supp("a1", content_sha=_SHA_1), _supp("a2", content_sha=_SHA_2)),
+            _default_policy(),
+            challenges=(ChallengeDefinition(EvalPartitionName.PERFORMER_CONFOUND, "a1", "a2", "reason-B"),),
+        )
+    )
+    assert m1.input_commitment != m2.input_commitment
+    assert m1.manifest_digest != m2.manifest_digest
+
+
+def test_partition_manifest_rejects_stale_expected_commitment() -> None:
+    a1 = _asset("a1", exact_sha=_SHA_1)
+    m = build_eval_partitions(
+        PartitionInventory((a1,), (_rights("a1"),), {"a1": AssetRole.QUERY}, (_supp("a1"),), _default_policy())
+    )
+    assert verify_partition_manifest_commitment(
+        m, expected_input_commitment=m.input_commitment, expected_manifest_digest=m.manifest_digest
+    )
+    assert not verify_partition_manifest_commitment(
+        m, expected_input_commitment=_SHA_4, expected_manifest_digest=m.manifest_digest
+    )
+
+
+def test_unresolved_lineage_propagates_to_affected_component() -> None:
+    a1 = _asset("a1", sess="shared-s", parent="missing-p", exact_sha=_SHA_1)
+    a2 = _asset("a2", sess="shared-s", exact_sha=_SHA_2)
+    inv = PartitionInventory(
+        assets=(a1, a2),
+        rights=(_rights("a1"), _rights("a2")),
+        role_assignments={"a1": AssetRole.EXCLUDED, "a2": AssetRole.QUERY},
+        supplemental=(_supp("a1", content_sha=_SHA_1, derivative_absence_verified=False), _supp("a2", content_sha=_SHA_2)),
+        near_dup_policy=_default_policy(),
+    )
+    manifest = build_eval_partitions(inv)
+    assert "a2" not in manifest.primary_query_ids
+    assert manifest.quarantine_reasons["a2"] == QuarantineReason.UNRESOLVED_LINEAGE
+
+
+def test_shared_missing_parent_relationship_is_preserved() -> None:
+    a1 = _asset("a1", parent="missing-p", exact_sha=_SHA_1)
+    a2 = _asset("a2", parent="missing-p", exact_sha=_SHA_2)
+    inv = PartitionInventory(
+        assets=(a1, a2),
+        rights=(_rights("a1"), _rights("a2")),
+        role_assignments={"a1": AssetRole.EXCLUDED, "a2": AssetRole.EXCLUDED},
+        supplemental=(
+            _supp("a1", content_sha=_SHA_1, derivative_absence_verified=False),
+            _supp("a2", content_sha=_SHA_2, derivative_absence_verified=False),
+        ),
+        near_dup_policy=_default_policy(),
+    )
+    manifest = build_eval_partitions(inv)
+    assert manifest.asset_to_component["a1"] == manifest.asset_to_component["a2"]
+
+
+def test_same_source_alone_does_not_establish_temporal_challenge() -> None:
+    a1 = _asset("a1", source_id="src-1", exact_sha=_SHA_1)
+    a2 = _asset("a2", source_id="src-1", exact_sha=_SHA_2)
+    ch = ChallengeDefinition(EvalPartitionName.TEMPORAL, "a1", "a2", "same source only")
+    inv = PartitionInventory(
+        assets=(a1, a2),
+        rights=(_rights("a1"), _rights("a2")),
+        role_assignments={"a1": AssetRole.EXCLUDED, "a2": AssetRole.EXCLUDED},
+        supplemental=(_supp("a1", content_sha=_SHA_1), _supp("a2", content_sha=_SHA_2)),
+        near_dup_policy=_default_policy(),
+        challenges=(ch,),
+    )
+    manifest = build_eval_partitions(inv)
+    assert EvalPartitionName.TEMPORAL not in manifest.challenge_pairs
+    assert EvalPartitionName.TEMPORAL in manifest.unavailable_challenges
+
+
+def test_challenge_refuses_self_pair_and_duplicate_definition() -> None:
+    with pytest.raises(ValueError, match="self-pair"):
+        ChallengeDefinition(EvalPartitionName.PERFORMER_CONFOUND, "a1", "a1", "self")
+    a1 = _asset("a1", perf="p-1", exact_sha=_SHA_1)
+    a2 = _asset("a2", perf="p-1", exact_sha=_SHA_2)
+    ch = ChallengeDefinition(EvalPartitionName.PERFORMER_CONFOUND, "a1", "a2", "dup")
+    with pytest.raises(ValueError, match="duplicate challenge"):
+        PartitionInventory(
+            (a1, a2),
+            (_rights("a1"), _rights("a2")),
+            {"a1": AssetRole.EXCLUDED, "a2": AssetRole.EXCLUDED},
+            (_supp("a1", content_sha=_SHA_1), _supp("a2", content_sha=_SHA_2)),
+            _default_policy(),
+            challenges=(ch, ch),
+        )
+
+
+def test_inventory_refuses_duplicate_supplemental_records() -> None:
+    a1 = _asset("a1", exact_sha=_SHA_1)
+    with pytest.raises(ValueError, match="supplemental"):
+        PartitionInventory(
+            assets=(a1,),
+            rights=(_rights("a1"),),
+            role_assignments={"a1": AssetRole.QUERY},
+            supplemental=(_supp("a1"), _supp("a1")),
+            near_dup_policy=_default_policy(),
+        )
+
+
+def test_single_malformed_fingerprint_is_refused_before_comparison() -> None:
+    with pytest.raises(ValueError, match="hexadecimal"):
+        _supp("a1", phash="zzzz" * 4)

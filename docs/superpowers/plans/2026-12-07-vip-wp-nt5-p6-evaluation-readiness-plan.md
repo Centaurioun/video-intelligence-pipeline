@@ -103,3 +103,13 @@ PYTHONPATH=src:experiments /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qua
 - **Tests:** `tests/vip_fvs/unit/test_eval_partitions.py` (new).
 - **Interfaces:** `EvalPartitionName`, `AssetRole`, `QuarantineReason`, `SupplementalLineageRecord`, `NearDuplicatePolicy`, `ChallengeDefinition`, `PartitionInventory`, `PartitionManifest`, `hamming_distance_hex`, `build_eval_partitions(inventory: PartitionInventory) -> PartitionManifest`.
 - **Graph & Partition Policy:** Construct connected components via `gate0.split.relation_components` over the **complete** inventory (including ineligible/quarantined nodes) across all namespaced lineage axes (`source_id`, `source_revision_id`, `source_content_sha256`, `occurrence_id`, `event_id`, `session_id`, `performer_group_id`, `group_id`, `derived_from_asset_id`, `exact_dup_sha256`, `dup_cluster_id`, and versioned near-duplicate edges) **before** applying `EvalRightsRecord.is_eval_admissible()` and missing-group quarantine.
+
+
+---
+
+## P6-T2 Governance & Commitment Closure (Ruling 077, `F77-01..F77-05`)
+- **`F77-01` (Universal evaluation authorization):** Every challenge participant (query & gallery) must pass `EvalRightsRecord.is_eval_admissible()`.
+- **`F77-02` (Two-stage commitment):** `input_commitment` (`vip.eval.partition_inventory.v1`) binds all authoritative input fields; `manifest_digest` (`vip.eval.partition_manifest.v2`) binds `input_commitment` + all derived outputs + challenge exception reasons; `verify_partition_manifest_commitment()` verifies expected commitments.
+- **`F77-03` (Unresolved lineage propagation):** Shared missing `derived_from_asset_id`s are grouped in `relation_components` and `UNRESOLVED_LINEAGE` propagates to affected components; contradictory absence flags are refused.
+- **`F77-04` (Challenge definition integrity):** Reject self-pairs, duplicates, unknown participants, and invalid enums; `TEMPORAL` without qualified temporal metadata is recorded as `unavailable_challenges`; `DUPLICATE_SANITY_CHECK` requires direct duplicate relation.
+- **`F77-05` (Strict inventory & fingerprint validation):** Reject duplicate supplemental records, orphan rights/supplemental records, unknown/invalid roles, and single malformed fingerprints.

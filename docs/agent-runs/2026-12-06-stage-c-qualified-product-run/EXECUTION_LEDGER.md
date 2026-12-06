@@ -52,3 +52,9 @@
   - `src/vip_fvs/eval_partitions.py`
   - `tests/vip_fvs/unit/test_eval_partitions.py` (`49 passed`; `144 passed in 0.13s` full compatibility regression)
   - `docs/agent-runs/2026-12-07-wp-nt5-p6-t2-partition-leakage/` (separate raw evidence files + 8-condition audit)
+
+
+## Decision 077 — `VIP07-WP-NT5-P6-T2-GOVERNANCE-AND-COMMITMENT-CLOSURE-077`
+- **Disposition of Task 076:** `TASK_076_SUBSTANTIALLY_ACCEPTED` (`P6-T2_BOUNDED_GOVERNANCE_CLOSURE_ONLY` activated).
+- **Closure:** `F77-01..F77-05` closed; 10/10 acceptance audit `NO`; `TEMPORAL` challenge recorded in `unavailable_challenges` pending deferred `F76-01`/`F76-02`.
+- **Verification:** Behavior-specific RED `5 failed, 49 passed in 0.13s`; Focused GREEN `63 passed`; Full regression `158 passed in 0.14s`.
