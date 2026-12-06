@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "generation_id": "b0c4df3b98916a3d920681590753570c71caceae50de23827fddac25e1c88a7f",
+  "space_id": "8d385272d2d536ebf4413c8f9a5521c0665ea783972f4b3bb95cfdeebe929817",
+  "space": {
+    "model_identity": "google/embeddinggemma-2",
+    "frozen_revision": "f9972ac22e696a105c482202646979e33e4b5a1e",
+    "weights_sha256": "197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79",
+    "processor_digest": "168f6a08522f3ce5dea596d94d003af2fd691742d4f41fe1f9d8cce76bfbf69c",
+    "image_preprocessing_digest": "0d218da9d6400b603a12cf21a054a1524a45a2654dc63752e9fd66d368b4115d",
+    "text_preprocessing_contract": "vip07-real-eg2-point-contract-v1:Retrieval-query:0d218da9d6400b60",
+    "embedding_dim": 768,
+    "dtype": "float32",
+    "normalization": "l2"
+  },
+  "sampling_policy_id": "coarse-pts-4.5s",
+  "sampling_policy_version": 1,
+  "sampling_interval_seconds": 4.5,
+  "selected_stream_policy": "first-video-stream",
+  "embedding_dim": 768,
+  "dtype": "float32",
+  "normalization": "l2",
+  "created_at": "2026-12-06T19:46:44.958644+00:00",
+  "committed_rows": 2
+}
