@@ -1634,74 +1634,7 @@ def _query_local_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
     return {**result, "hits": [{**hit, "location_kind": "POINT"} for hit in result["hits"]]}
 
 
-_PUBLIC_VIDEO_IDENTIFIER_FIELDS = frozenset({
-    "occurrence_id", "source_revision_id", "frame_id", "frame_ids",
-    "output_frame_ids", "window_construction_id", "construction_id",
-    "sampling_policy_id", "preprocessing_id", "stream_selection_policy_id",
-    "source_time_policy_id",
-})
-_PUBLIC_VIDEO_DIGEST_FIELDS = frozenset({
-    "source_sha256", "temporal_binding_sha256", "decoded_input_sha256",
-    "decoded_input_sha256s", "window_fingerprint", "processor_tensor_sha256",
-    "model_consumed_tensor_sha256",
-})
-_PUBLIC_VIDEO_NUMERIC_FIELDS = frozenset({
-    "ordinal", "pts", "sampling_policy_version", "retained_frame_count",
-})
-_PUBLIC_VIDEO_ALLOWED_FIELDS = (
-    _PUBLIC_VIDEO_IDENTIFIER_FIELDS | _PUBLIC_VIDEO_DIGEST_FIELDS
-    | _PUBLIC_VIDEO_NUMERIC_FIELDS
-    | {"authorization_ref", "schema_id", "evidence_scope"}
-)
-_PUBLIC_VIDEO_SCHEMAS = frozenset({
-    "vip07.video-policy.v1", "vip07.video-processor-receipt.v1",
-})
-_PUBLIC_VIDEO_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
-_PUBLIC_SYNTHETIC_AUTH_REF = re.compile(
-    r"synthetic-authorization-[A-Za-z0-9][A-Za-z0-9._-]{0,100}\Z"
-)
-_PUBLIC_SHA256 = re.compile(r"[0-9a-f]{64}\Z")
-
-
-def _json_safe_value(value: Any, *, field_name: str | None = None) -> Any:
-    """Validate and project the explicitly synthetic video's public evidence fields."""
-    if isinstance(value, Mapping):
-        if any(type(key) is not str or key not in _PUBLIC_VIDEO_ALLOWED_FIELDS for key in value):
-            raise ValueError("VIDEO_QUERY_PUBLIC_RESPONSE_UNSAFE_IDENTIFIER")
-        return {
-            key: _json_safe_value(item, field_name=key)
-            for key, item in value.items()
-        }
-    if isinstance(value, (tuple, list)):
-        return [_json_safe_value(item, field_name=field_name) for item in value]
-    if hasattr(value, "__dataclass_fields__"):
-        from dataclasses import asdict
-        return _json_safe_value(asdict(value), field_name=field_name)
-    if type(value) is str:
-        valid = (
-            field_name in _PUBLIC_VIDEO_IDENTIFIER_FIELDS
-            and _PUBLIC_VIDEO_TOKEN.fullmatch(value) is not None
-        ) or (
-            field_name == "authorization_ref"
-            and _PUBLIC_SYNTHETIC_AUTH_REF.fullmatch(value) is not None
-        ) or (
-            field_name in _PUBLIC_VIDEO_DIGEST_FIELDS
-            and _PUBLIC_SHA256.fullmatch(value) is not None
-        ) or (
-            field_name == "schema_id" and value in _PUBLIC_VIDEO_SCHEMAS
-        ) or (
-            field_name == "evidence_scope" and value in {"preflight", "forward_bound"}
-        )
-        if not valid:
-            raise ValueError("VIDEO_QUERY_PUBLIC_RESPONSE_UNSAFE_IDENTIFIER")
-        return value
-    if value is None:
-        if field_name in _PUBLIC_VIDEO_DIGEST_FIELDS or field_name == "output_frame_ids":
-            return None
-        raise ValueError("VIDEO_QUERY_PUBLIC_RESPONSE_UNSAFE_IDENTIFIER")
-    if type(value) is int and field_name in _PUBLIC_VIDEO_NUMERIC_FIELDS:
-        return value
-    raise ValueError("VIDEO_QUERY_PUBLIC_RESPONSE_UNSAFE_IDENTIFIER")
+from .public_projection import json_safe_value as _json_safe_value
 
 
 def _query_video_product(args: Any, runtime: Any) -> Mapping[str, Any]:
