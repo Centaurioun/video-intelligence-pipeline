@@ -382,8 +382,14 @@ def _startup_config_fingerprint(context: object, collections_path: str | None,
                 "runtime_identity": getattr(video_config.get("runtime"), "runtime_identity", None),
                 "runtime_fake": getattr(video_config.get("runtime"), "fake", None),
                 "profile_id": (
-                    getattr(video_config.get("runtime"), "profile_id", None)
+                    getattr(getattr(video_config.get("runtime"), "profile", None), "profile_id", None)
+                    or getattr(video_config.get("runtime"), "profile_id", None)
                     or getattr(getattr(video_config.get("runtime"), "video_space", None), "profile_id", None)
+                ),
+                "profile_fingerprint": getattr(
+                    getattr(video_config.get("runtime"), "profile", None),
+                    "profile_fingerprint",
+                    None,
                 ),
                 "video_space_id": getattr(
                     getattr(video_config.get("runtime"), "video_space", None),

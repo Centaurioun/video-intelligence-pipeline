@@ -484,12 +484,30 @@ def test_desktop_bridge_capability_inventory_and_video_runtime_fingerprint(tmp_p
     }
 
     fp_a = _startup_config_fingerprint(configured_ctx, str(fixtures["collections_db"]), None, video_config=video_cfg)
+    from vip_fvs.local_semantic import CheckedSyntheticEG2Runtime, SyntheticEG2Profile
+
+    base_profile = video_cfg["runtime"].profile
+    alt_profile = SyntheticEG2Profile(
+        profile_id=base_profile.profile_id,
+        model_identity=base_profile.model_identity,
+        processor_identity=base_profile.processor_identity,
+        encoder_contract_id=base_profile.encoder_contract_id,
+        preprocessing_id=base_profile.preprocessing_id,
+        dimension=base_profile.dimension,
+        normalization_tolerance=base_profile.normalization_tolerance,
+        sampling_policy_id=base_profile.sampling_policy_id,
+        sampling_policy_version=base_profile.sampling_policy_version + 1,
+        window_construction_id=base_profile.window_construction_id,
+        stream_selection_policy_id=base_profile.stream_selection_policy_id,
+        source_time_policy_id=base_profile.source_time_policy_id,
+        runtime_identity=base_profile.runtime_identity,
+        d01_fingerprint=base_profile.d01_fingerprint,
+    )
     alt_video_cfg = dict(video_cfg)
-    alt_video_cfg["runtime"] = SimpleNamespace(
-        runtime_identity="alt-video-runtime",
-        fake=True,
-        profile_id="alt-video-profile",
-        video_space=SimpleNamespace(video_space_id="alt-space"),
+    alt_video_cfg["runtime"] = CheckedSyntheticEG2Runtime(
+        profile=alt_profile,
+        text_encoder=video_cfg["runtime"].text_encoder,
+        video_encoder=video_cfg["runtime"].video_encoder,
     )
     fp_b = _startup_config_fingerprint(configured_ctx, str(fixtures["collections_db"]), None, video_config=alt_video_cfg)
     assert fp_a != fp_b
