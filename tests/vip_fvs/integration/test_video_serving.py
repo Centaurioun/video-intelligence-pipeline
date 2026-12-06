@@ -99,15 +99,21 @@ def test_video_query_cli_requires_explicit_profile_before_effect(monkeypatch, ca
 
 
 @pytest.mark.parametrize(
-    "field",
-    ("occurrence_id", "source_revision_id", "authorization_ref", "frame_id"),
+    ("field", "unsafe_value"),
+    (
+        ("occurrence_id", "/private"),
+        ("source_revision_id", "relative/private.txt"),
+        ("frame_id", "~/private.txt"),
+        ("frame_id", r"relative\private.txt"),
+        ("frame_id", "./private.txt"),
+        ("source_revision_id", "file:///private"),
+    ),
 )
 def test_video_query_cli_refuses_path_like_authenticated_identifiers(
-    field, capsys, tmp_path,
+    field, unsafe_value, capsys, tmp_path,
 ):
     import vip_fvs.cli as cli
 
-    unsafe_value = str(tmp_path / "private" / field)
     profile, identity, trust = _persist_admitted_synthetic_revision(
         tmp_path / "index", **{field: unsafe_value},
     )
@@ -124,10 +130,10 @@ def test_video_query_cli_refuses_path_like_authenticated_identifiers(
     assert unsafe_value not in json.dumps(output)
 
 
-def test_video_query_cli_refuses_private_authorization_material(capsys, tmp_path):
+def test_video_query_cli_refuses_non_synthetic_authorization_reference(capsys, tmp_path):
     import vip_fvs.cli as cli
 
-    private_value = "Bearer confidential-token-value"
+    private_value = "opaque-private-token"
     profile, identity, trust = _persist_admitted_synthetic_revision(
         tmp_path / "index", authorization_ref=private_value,
     )
@@ -142,6 +148,14 @@ def test_video_query_cli_refuses_private_authorization_material(capsys, tmp_path
     output = json.loads(capsys.readouterr().out)
     assert output["error"] == "VIDEO_QUERY_PUBLIC_RESPONSE_UNSAFE_IDENTIFIER"
     assert private_value not in json.dumps(output)
+
+
+def test_video_query_public_projection_refuses_unsafe_policy_identifier():
+    import vip_fvs.cli as cli
+
+    unsafe_value = "relative\\private-policy.txt"
+    with pytest.raises(ValueError, match="VIDEO_QUERY_PUBLIC_RESPONSE_UNSAFE_IDENTIFIER"):
+        cli._json_safe_value({"source_time_policy_id": unsafe_value})
 
 
 def test_video_query_cli_refuses_corrupt_sqlite_as_structured_error_without_embedding(
