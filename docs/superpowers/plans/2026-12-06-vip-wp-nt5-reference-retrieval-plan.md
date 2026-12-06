@@ -145,3 +145,11 @@
 - **`F72-02` (Runtime & admitted-reference consumption binding)**: `TrustedReferenceConsumptionContext` enforces `bool` flags and 64-hex profile/runtime commitments; `validate_reference_consumption` requires `admitted_reference` and `actual_runtime_identity` / `actual_profile_fingerprint` matching `local_semantic.py` semantics (`POINT` -> `runtime_identity`, `VIDEO_WINDOW` -> `profile_fingerprint`).
 - **`F72-03` (Canonical ordered-video compatibility)**: `construction_id`, `sampling_policy_id`, and `frame_id` reject whitespace-only strings matching `eg2_runtime._validate_window()`.
 - **`F72-04` (Safe projection & evidence)**: `project_public_reference_error` uses a closed `_ALLOWED_PUBLIC_ERROR_CODES` allowlist; `project_public_reference_result` validates `media_sha256` and `manifest_sha256` before return.
+
+
+---
+
+## Ruling 073 Reconciliation — `NT5-P1` Hold & `NT5-P6` Planning Activation
+
+- **NT5-P1 Status (`d8b0d238e23332f2c5526270bab858dc168d9c94`):** `TASK_072_SUBSTANTIALLY_ACCEPTED` and **held**; automatic P1 remediation is stopped. Deferred P1 architectural findings `F73-01..F73-03` are recorded in `docs/superpowers/specs/2026-12-07-vip-wp-nt5-p6-evaluation-readiness-design.md` (Section 8).
+- **NT5-P6 Status:** `NT5-P6_DESIGN_AND_IMPLEMENTATION_PLANNING_ONLY` activated under Task 073. See `docs/superpowers/specs/2026-12-07-vip-wp-nt5-p6-evaluation-readiness-design.md` and `docs/superpowers/plans/2026-12-07-vip-wp-nt5-p6-evaluation-readiness-plan.md`.

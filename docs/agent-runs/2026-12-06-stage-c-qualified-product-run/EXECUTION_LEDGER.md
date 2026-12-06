@@ -21,3 +21,12 @@
 | `070` / `VIP07-WP-NT5-P1-REFERENCE-TRUST-BOUNDARY-CLOSURE-070` | `29333f8889877ceed071a3f0031e824200b8d513` | `TASK_070_SUBSTANTIALLY_ACCEPTED` | `F71-01..F71-05` final contract closure activated. |
 | `071` / `VIP07-WP-NT5-P1-FINAL-CONTRACT-CLOSURE-071` | `8fd25ea9d3b8abf1d2a8171d9761b863f1f2599d` | `TASK_071_SUBSTANTIALLY_ACCEPTED` | `F72-01..F72-04` mandatory trust integration activated. |
 | `072` / `VIP07-WP-NT5-P1-MANDATORY-TRUST-INTEGRATION-072` | Active | `READY_FOR_ADJUDICATION` | Closed `F72-01..F72-04`: mandatory `expected_registry_snapshot_sha256` pre-I/O on both admission entry points, `validate_reference_consumption` bound to `admitted_reference` + actual `runtime_identity`/`profile_fingerprint`, whitespace-only refusal aligned with `OrderedVideoWindow`, closed `_ALLOWED_PUBLIC_ERROR_CODES` allowlist + digest validation in `project_public_reference_result`; `60 passed in 0.24s`, manifests & outputs in `docs/agent-runs/2026-12-07-wp-nt5-p1-mandatory-trust-integration/`. |
+
+
+## Decision 073 — `VIP07-WP-NT5-P6-EVALUATION-ARCHITECTURE-AND-EXECUTABLE-PLAN-073`
+- **Disposition of Task 072:** `TASK_072_SUBSTANTIALLY_ACCEPTED` (`NT5-P1` held at `d8b0d238e23332f2c5526270bab858dc168d9c94`).
+- **Activated Scope:** `NT5-P6_DESIGN_AND_IMPLEMENTATION_PLANNING_ONLY` (documentation only; `0` production/test source changes, `0` model loads, `0` real media access).
+- **Deliverables:**
+  - `docs/superpowers/specs/2026-12-07-vip-wp-nt5-p6-evaluation-readiness-design.md`
+  - `docs/superpowers/plans/2026-12-07-vip-wp-nt5-p6-evaluation-readiness-plan.md`
+  - `docs/agent-runs/2026-12-07-wp-nt5-p6-evaluation-planning/REVIEW_RECORD.md`

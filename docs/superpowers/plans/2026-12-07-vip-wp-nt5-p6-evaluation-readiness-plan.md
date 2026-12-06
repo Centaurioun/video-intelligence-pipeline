@@ -1,0 +1,83 @@
+# VIP-07 WP-NT5-P6 — Executable Implementation Plan
+
+**Task:** `VIP07-WP-NT5-P6-EVALUATION-ARCHITECTURE-AND-EXECUTABLE-PLAN-073`  
+**Design Spec:** `docs/superpowers/specs/2026-12-07-vip-wp-nt5-p6-evaluation-readiness-design.md`  
+**Governing Ruling:** Principal Architect Ruling 073 (`NT5-P6_DESIGN_AND_IMPLEMENTATION_PLANNING_ONLY`)  
+**Base Commit:** `d8b0d238e23332f2c5526270bab858dc168d9c94`
+
+---
+
+## 1. Proposed File Inventory & Package Dependencies
+
+> **Note:** No files below are created during Task 073. They define the exact executable target for future P6 implementation once authorized.
+
+### 1.1 Production Modules (`src/vip_fvs/`)
+1. `src/vip_fvs/eval_contracts.py`
+   - **Consumes:** `fractions.Fraction`, `dataclasses`, `typing.Literal`
+   - **Produces:** `EvalAssetRecord`, `EvalRightsRecord`, `MovementInstanceUnit`, `RelevanceLabel` (`STRICT`, `BROAD_ONLY`, `IRRELEVANT`, `UNKNOWN`), `JudgmentTrack` (`TRACK_E_EXPLORATORY`, `TRACK_C_HUMAN_GOLD`), `ObservationStatus` (`OBSERVED`, `NOT_OBSERVED`), `EvalPartitionName`, `MetricValue`.
+2. `src/vip_fvs/eval_partitions.py`
+   - **Consumes:** `eval_contracts.py`, `gate0.split.relation_components` (or ported pure-function equivalent), `hamming_distance_hex`
+   - **Produces:** `build_eval_partitions(assets, rights, *, dup_hamming_threshold: int = 8) -> PartitionedEvalDataset` (builds `Primary group-disjoint`, `Performer-confound`, `Background-confound`, `Temporal`, `Duplicate sanity check`, and quarantines missing-group assets into `UNKNOWN_GROUP`).
+3. `src/vip_fvs/eval_metrics.py`
+   - **Consumes:** `eval_contracts.py`, `math`
+   - **Produces:** `compute_query_metrics(ranked_ids, judgments, *, k_values=(1, 5, 10)) -> QueryMetricsResult`, `aggregate_eval_metrics(query_results, *, group_map, bootstrap_samples=1000, seed=0) -> AggregateMetricsReport`.
+4. `src/vip_fvs/eval_runner.py`
+   - **Consumes:** `eval_contracts.py`, `eval_partitions.py`, `eval_metrics.py`
+   - **Produces:** `run_pure_dense_baseline_suite(retriever, dataset, judgments, *, track) -> BaselineSuiteReport` executing in fixed order: `Text->POINT`, `Text->VIDEO_WINDOW`, `Image->POINT`, `Video->VIDEO_WINDOW`.
+
+### 1.2 Test Modules (`tests/`)
+1. `tests/test_eval_contracts.py` — unit tests for `MovementInstanceUnit` rational timebase, half-open PTS intervals, and `NOT_OBSERVED` vs `IRRELEVANT` separation.
+2. `tests/test_eval_partitions.py` — unit tests for all 5 partitions, connected-component leakage prevention, and `UNKNOWN_GROUP` fail-closed quarantine.
+3. `tests/test_eval_metrics.py` — unit tests for `P@k`, `PooledRecall@k`, `ExhaustiveRecall` (`NOT_OBSERVED` when `judgment_coverage < 1.0`), `MRR`, `nDCG@10`, original-rank preservation with `UNKNOWN`, and toy-example numerical assertions.
+4. `tests/test_eval_runner.py` — model-free synthetic end-to-end test verifying fixed baseline order (`Text->POINT`, `Text->VIDEO_WINDOW`, `Image->POINT`, `Video->VIDEO_WINDOW`) and diagnostic failure interpretation.
+
+---
+
+## 2. TDD Execution Tasks
+
+### Task P6-T1: Retrieval Evaluation Contracts (`src/vip_fvs/eval_contracts.py`)
+1. **RED:** Write `tests/test_eval_contracts.py` asserting:
+   - `MovementInstanceUnit` rejects `end_pts <= start_pts`, `timebase_den <= 0`, and non-integer PTS.
+   - `POINT` and `VIDEO_WINDOW` share deterministic `movement_instance_id` derivation.
+   - `RelevanceLabel` and `ObservationStatus.NOT_OBSERVED` cannot be coerced to `IRRELEVANT`.
+2. **GREEN:** Implement `src/vip_fvs/eval_contracts.py`.
+3. **VERIFY:** `pytest -q tests/test_eval_contracts.py`.
+
+### Task P6-T2: Five-Partition Builder & Leakage Guard (`src/vip_fvs/eval_partitions.py`)
+1. **RED:** Write `tests/test_eval_partitions.py` asserting:
+   - `eval_eligible=False` or `minors_excluded=False` assets are rejected at admission.
+   - Missing `group_id` or `performer_group_id` routes to `UNKNOWN_GROUP` (never `Primary group-disjoint`).
+   - `Primary group-disjoint` has zero connected-component overlap across `group_id`, `performer_group_id`, `session_id`, `derived_from_asset_id`, `dup_cluster_id`.
+   - `Performer-confound`, `Background-confound`, `Temporal`, and `Duplicate sanity check` partitions are populated deterministically.
+2. **GREEN:** Implement `src/vip_fvs/eval_partitions.py`.
+3. **VERIFY:** `pytest -q tests/test_eval_partitions.py`.
+
+### Task P6-T3: Retrieval Metrics & Toy-Example Verification (`src/vip_fvs/eval_metrics.py`)
+1. **RED:** Write `tests/test_eval_metrics.py` asserting:
+   - Exact numerical match against the Section 5.2 toy example (`P@5` strict `0.40` / broad `0.60`, `PooledRecall@5` strict `2/3` / broad `0.75`, `MRR` `1.0`, `judgment_coverage@5` `0.80`, `DCG@5` `4.6606...`).
+   - `UNKNOWN` items preserve their retrieved rank (no rank-compression).
+   - Zero-denominator cases return `ObservationStatus.NOT_OBSERVED` (never `0.0`).
+   - `ExhaustiveRecall` returns `NOT_OBSERVED` whenever `judgment_coverage < 1.0`.
+   - Group-aware bootstrap CI resamples by connected component.
+2. **GREEN:** Implement `src/vip_fvs/eval_metrics.py`.
+3. **VERIFY:** `pytest -q tests/test_eval_metrics.py`.
+
+### Task P6-T4: Pure-Dense Baseline Runner (`src/vip_fvs/eval_runner.py`)
+1. **RED:** Write `tests/test_eval_runner.py` with a deterministic synthetic retriever asserting:
+   - Execution order is strictly `Text->POINT`, `Text->VIDEO_WINDOW`, `Image->POINT`, `Video->VIDEO_WINDOW`.
+   - Track E vs Track C separation is preserved in the output report.
+2. **GREEN:** Implement `src/vip_fvs/eval_runner.py`.
+3. **VERIFY:** `pytest -q tests/test_eval_runner.py`.
+
+---
+
+## 3. Verification Commands & Stop Criteria
+
+- **Full P6 Model-Free Verification Command:**
+  ```bash
+  pytest -q tests/test_eval_contracts.py tests/test_eval_partitions.py tests/test_eval_metrics.py tests/test_eval_runner.py
+  ```
+- **Stop Criteria:**
+  - Any attempt to import `experiments/dataset_workbench/` directly into `src/vip_fvs/` without adapter isolation $\rightarrow$ **STOP**.
+  - Any attempt to load real archive media, model weights, or promote Track E AI-assisted judgments as Track C human gold $\rightarrow$ **STOP**.
+  - Any modification to `NT5-P1` (`src/vip_fvs/query_modality.py`, `src/vip_fvs/reference_admission.py`) during P6 $\rightarrow$ **STOP**.
