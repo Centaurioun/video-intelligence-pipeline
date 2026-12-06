@@ -268,8 +268,9 @@ def decide_real_eg2_representation_admission(
         canonical_json(artifact_inventory).encode("utf-8")
     ).hexdigest()
     if (
-        evidence.profile.artifact_inventory_sha256 is not None
-        and observed_inventory_sha256 != evidence.profile.artifact_inventory_sha256
+        not isinstance(evidence.profile.artifact_inventory_sha256, str)
+        or len(evidence.profile.artifact_inventory_sha256) != 64
+        or observed_inventory_sha256 != evidence.profile.artifact_inventory_sha256
     ):
         return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "REAL_EG2_ARTIFACT_INVENTORY_MISMATCH")
     by_path = {entry.get("path"): entry for entry in artifact_inventory}

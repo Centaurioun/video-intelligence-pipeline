@@ -287,6 +287,41 @@ def load_controlled_local_eg2_runtime(
             vectors_out.append(_l2_f32(raw_vec)[0])
         return VideoEmbeddingBatch(vectors=np.stack(vectors_out, axis=0), receipts=tuple(receipts))
 
+    point_profile, video_profile = _build_real_eg2_profiles(
+        model_revision=model_revision,
+        weights_sha256=weights_sha256,
+        processor_digest=processor_digest,
+        artifact_inventory_sha256=artifact_inventory_sha256,
+    )
+    is_test = bool(_sentence_transformer_cls is not None or _torch_module is not None or _offline_override_for_test)
+    point_rt = _bind_controlled_real_eg2_runtime(
+        profile=point_profile,
+        text_encoder=embed_texts,
+        video_encoder=encode_video_windows,
+        image_encoder=embed_images,
+        is_test_double=is_test,
+    )
+    video_rt = _bind_controlled_real_eg2_runtime(
+        profile=video_profile,
+        text_encoder=embed_texts,
+        video_encoder=encode_video_windows,
+        image_encoder=None,
+        is_test_double=is_test,
+    )
+    return point_rt, video_rt
+
+
+PINNED_EG2_MODEL_REVISION = "f9972ac22e696a105c482202646979e33e4b5a1e"
+
+
+def _build_real_eg2_profiles(
+    *,
+    model_revision: str,
+    weights_sha256: str,
+    processor_digest: str,
+    artifact_inventory_sha256: str | None,
+) -> tuple[RealEG2Profile, RealEG2Profile]:
+    """Construct the canonical POINT and VIDEO_WINDOW RealEG2Profile pair."""
     point_profile = RealEG2Profile(
         profile_id="vip07-real-eg2-point-v1",
         model_identity="google/embeddinggemma-2",
@@ -313,25 +348,7 @@ def load_controlled_local_eg2_runtime(
         artifact_inventory_sha256=artifact_inventory_sha256,
         representation_kind="VIDEO_WINDOW",
     )
-    is_test = bool(_sentence_transformer_cls is not None or _torch_module is not None or _offline_override_for_test)
-    point_rt = _bind_controlled_real_eg2_runtime(
-        profile=point_profile,
-        text_encoder=embed_texts,
-        video_encoder=encode_video_windows,
-        image_encoder=embed_images,
-        is_test_double=is_test,
-    )
-    video_rt = _bind_controlled_real_eg2_runtime(
-        profile=video_profile,
-        text_encoder=embed_texts,
-        video_encoder=encode_video_windows,
-        image_encoder=None,
-        is_test_double=is_test,
-    )
-    return point_rt, video_rt
-
-
-PINNED_EG2_MODEL_REVISION = "f9972ac22e696a105c482202646979e33e4b5a1e"
+    return point_profile, video_profile
 
 
 @dataclass(frozen=True)
@@ -405,6 +422,41 @@ def load_real_eg2_session_bundle(
     if len(weights_sha256) != 64 or len(processor_digest) != 64:
         raise ValueError("REAL_EG2_ARTIFACT_INVENTORY_INVALID")
 
+    # PA-F03: Reconstruct expected profiles and verify both commitments BEFORE loading weights.
+    expected_point_profile, expected_video_profile = _build_real_eg2_profiles(
+        model_revision=model_revision,
+        weights_sha256=weights_sha256,
+        processor_digest=processor_digest,
+        artifact_inventory_sha256=inventory_sha256,
+    )
+    point_admission = decide_real_eg2_representation_admission(
+        RealEG2RepresentationEvidence(
+            profile=expected_point_profile,
+            expected_profile_fingerprint=expected_point_profile.profile_fingerprint,
+            expected_campaign_id=campaign_id,
+            expected_receipt_sha256=expected_receipt_sha256,
+            qualification_receipt=receipt,
+            is_test_double=False,
+        )
+    )
+    video_admission = decide_real_eg2_representation_admission(
+        RealEG2RepresentationEvidence(
+            profile=expected_video_profile,
+            expected_profile_fingerprint=expected_video_profile.profile_fingerprint,
+            expected_campaign_id=campaign_id,
+            expected_receipt_sha256=expected_receipt_sha256,
+            qualification_receipt=receipt,
+            is_test_double=False,
+        )
+    )
+    if (
+        point_admission.disposition != AdmissionDisposition.VERIFIED_REUSE
+        or video_admission.disposition != AdmissionDisposition.VERIFIED_REUSE
+    ):
+        raise RuntimeError(
+            f"REAL_EG2_PRELOAD_ADMISSION_REFUSED:{point_admission.reason}:{video_admission.reason}"
+        )
+
     observations: list[dict[str, object]] = []
     point_rt, video_rt = load_controlled_local_eg2_runtime(
         model_root=resolved_root,
@@ -417,33 +469,27 @@ def load_real_eg2_session_bundle(
         _torch_module=_torch_module,
         _offline_override_for_test=_offline_override_for_test,
     )
-    point_admission = decide_real_eg2_representation_admission(
-        RealEG2RepresentationEvidence(
-            profile=point_rt.profile,
-            expected_profile_fingerprint=point_rt.profile.profile_fingerprint,
-            expected_campaign_id=campaign_id,
-            expected_receipt_sha256=expected_receipt_sha256,
-            qualification_receipt=receipt,
-            is_test_double=point_rt.is_test_double,
-        )
-    )
-    video_admission = decide_real_eg2_representation_admission(
-        RealEG2RepresentationEvidence(
-            profile=video_rt.profile,
-            expected_profile_fingerprint=video_rt.profile.profile_fingerprint,
-            expected_campaign_id=campaign_id,
-            expected_receipt_sha256=expected_receipt_sha256,
-            qualification_receipt=receipt,
-            is_test_double=video_rt.is_test_double,
-        )
-    )
     is_double = bool(point_rt.is_test_double or video_rt.is_test_double)
-    if not is_double and (
-        point_admission.disposition != AdmissionDisposition.VERIFIED_REUSE
-        or video_admission.disposition != AdmissionDisposition.VERIFIED_REUSE
-    ):
-        raise RuntimeError(
-            f"REAL_EG2_ADMISSION_REFUSED:{point_admission.reason}:{video_admission.reason}"
+    if is_double:
+        point_admission = decide_real_eg2_representation_admission(
+            RealEG2RepresentationEvidence(
+                profile=point_rt.profile,
+                expected_profile_fingerprint=point_rt.profile.profile_fingerprint,
+                expected_campaign_id=campaign_id,
+                expected_receipt_sha256=expected_receipt_sha256,
+                qualification_receipt=receipt,
+                is_test_double=True,
+            )
+        )
+        video_admission = decide_real_eg2_representation_admission(
+            RealEG2RepresentationEvidence(
+                profile=video_rt.profile,
+                expected_profile_fingerprint=video_rt.profile.profile_fingerprint,
+                expected_campaign_id=campaign_id,
+                expected_receipt_sha256=expected_receipt_sha256,
+                qualification_receipt=receipt,
+                is_test_double=True,
+            )
         )
     return RealEG2SessionBundle(
         model_root=resolved_root,

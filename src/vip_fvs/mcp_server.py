@@ -167,6 +167,7 @@ def _build_server(args: argparse.Namespace) -> Server:
             getattr(args, "attribute_verified_occurrences", False)
         ),
         source_manifest_paths=source_manifests,
+        hybrid_config_path=getattr(args, "hybrid_config_json", None),
     )
     enabled_tools = [tool for tool in _TOOLS if tool.name in handlers]
     discovery_lock = asyncio.Lock()
@@ -212,6 +213,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--source-manifest-json", action="append", default=[])
     parser.add_argument("--attribute-verified-occurrences", action="store_true", default=False)
     parser.add_argument("--expected-attestation-sha256", default=None)
+    parser.add_argument("--hybrid-config-json", default=None)
     parser.add_argument("--video-config-json", default=None)
     args = parser.parse_args(argv)
     try:

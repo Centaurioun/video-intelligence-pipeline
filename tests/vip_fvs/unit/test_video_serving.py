@@ -233,6 +233,9 @@ def test_real_eg2_video_admission_and_serving_separates_qualification_and_provis
     )
 
     def _build_sealed_real_video(subdir: str):
+        return _build_sealed_real_video_for_profile(subdir, video_profile)
+
+    def _build_sealed_real_video_for_profile(subdir: str, target_profile):
         window = OrderedVideoWindow(
             source_sha256="e" * 64,
             stream_index=0,
@@ -240,9 +243,9 @@ def test_real_eg2_video_admission_and_serving_separates_qualification_and_provis
             end_pts_exclusive=10,
             timebase_num=1,
             timebase_den=30,
-            construction_id=video_profile.window_construction_id,
-            sampling_policy_id=video_profile.sampling_policy_id,
-            sampling_policy_version=video_profile.sampling_policy_version,
+            construction_id=target_profile.window_construction_id,
+            sampling_policy_id=target_profile.sampling_policy_id,
+            sampling_policy_version=target_profile.sampling_policy_version,
             frames=(OrderedVideoFrame("f0", 1, "a" * 64, None),),
         )
         wf = ordered_video_window_fingerprint(window)
@@ -259,13 +262,13 @@ def test_real_eg2_video_admission_and_serving_separates_qualification_and_provis
             timebase_den=30,
         )
         spec = VideoBuildSpec(
-            runtime_identity=video_profile.profile_fingerprint,
+            runtime_identity=target_profile.profile_fingerprint,
             space={
                 "schema_id": "vip07.video-space.v1",
                 "representation_kind": "VIDEO_WINDOW",
-                "model_identity": video_profile.model_identity,
-                "processor_identity": video_profile.processor_identity,
-                "encoder_contract_id": video_profile.encoder_contract_id,
+                "model_identity": target_profile.model_identity,
+                "processor_identity": target_profile.processor_identity,
+                "encoder_contract_id": target_profile.encoder_contract_id,
                 "d01_fingerprint": "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176",
                 "dimension": 768,
                 "dtype": "<f4",
@@ -273,12 +276,12 @@ def test_real_eg2_video_admission_and_serving_separates_qualification_and_provis
             },
             policy={
                 "schema_id": "vip07.video-policy.v1",
-                "window_construction_id": video_profile.window_construction_id,
-                "sampling_policy_id": video_profile.sampling_policy_id,
-                "sampling_policy_version": video_profile.sampling_policy_version,
-                "preprocessing_id": video_profile.preprocessing_id,
-                "stream_selection_policy_id": video_profile.stream_selection_policy_id,
-                "source_time_policy_id": video_profile.source_time_policy_id,
+                "window_construction_id": target_profile.window_construction_id,
+                "sampling_policy_id": target_profile.sampling_policy_id,
+                "sampling_policy_version": target_profile.sampling_policy_version,
+                "preprocessing_id": target_profile.preprocessing_id,
+                "stream_selection_policy_id": target_profile.stream_selection_policy_id,
+                "source_time_policy_id": target_profile.source_time_policy_id,
             },
             declared_inventory=[
                 {
@@ -353,9 +356,88 @@ def test_real_eg2_video_admission_and_serving_separates_qualification_and_provis
             ),
         )
 
-    # 2. Explicit real-EG2 generation admission requires VERIFIED_REUSE representation decision
+    # 2. Explicit real-EG2 generation admission requires representation-bound RealEG2RepresentationEvidence (IC-01, IC-02)
+    import hashlib
+    import json
+    from persistent_local_index.model_space import canonical_json
+    from vip_fvs.representation_admission import RealEG2RepresentationEvidence
+
     real_root, real_paths, real_id, real_seal = _build_sealed_real_video("real_vid")
-    rep_bad = RepAdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "TEST_DOUBLE_CANNOT_QUALIFY")
+    point_profile = RealEG2Profile(
+        profile_id="vip07-real-eg2-point-v1",
+        model_identity="google/embeddinggemma-2",
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256="1" * 64,
+        processor_digest="2" * 64,
+        processor_identity="EmbeddingGemma2Processor",
+        encoder_contract_id="vip07-real-eg2-point-contract-v1",
+        preprocessing_id="vip07-real-eg2-image-224-v1",
+        prompt_name="Retrieval-query",
+        artifact_inventory_sha256="3" * 64,
+        representation_kind="POINT",
+    )
+    inv_list = [
+        {"path": "model.safetensors", "observed_sha256": "1" * 64},
+        {"path": "processor_config.json", "observed_sha256": "2" * 64},
+    ]
+    inv_sha = hashlib.sha256(canonical_json(inv_list).encode("utf-8")).hexdigest()
+    bound_video_profile = RealEG2Profile(
+        profile_id="vip07-real-eg2-video-v1",
+        model_identity="google/embeddinggemma-2",
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256="1" * 64,
+        processor_digest="2" * 64,
+        processor_identity="EmbeddingGemma2Processor",
+        encoder_contract_id="vip07-real-eg2-video-contract-v1",
+        preprocessing_id="vip07-real-eg2-video-140t-v1",
+        prompt_name="Retrieval-query",
+        artifact_inventory_sha256=inv_sha,
+        representation_kind="VIDEO_WINDOW",
+    )
+    # Rebuild generation bound to bound_video_profile.profile_fingerprint
+    real_root, real_paths, real_id, real_seal = _build_sealed_real_video_for_profile("real_vid_bound", bound_video_profile)
+    qual_receipt = {
+        "schema_id": "vip07.real-eg2-qualification-receipt.v1",
+        "campaign_id": "camp-vid-adm-1",
+        "disposition": "QUALIFIED_REAL_EG2",
+        "qualification_mode": "REAL_EG2",
+        "is_qualified_real_eg2": True,
+        "is_test_double": False,
+        "profile_fingerprint": point_profile.profile_fingerprint,
+        "profiles": {
+            "point_profile_fingerprint": point_profile.profile_fingerprint,
+            "video_profile_fingerprint": bound_video_profile.profile_fingerprint,
+        },
+        "model_loads": 1,
+        "model_loaded": True,
+        "encoded_inputs": 6,
+        "artifact_inventory": inv_list,
+        "processor_observations": [{"modality": "video", "evidence_scope": "preflight"}],
+        "persistence_evidence": {"point_generation_id": "g1", "video_generation_id": "g2"},
+        "retrieval_evidence": {
+            "point_hit_count": 1,
+            "video_hit_count": 1,
+            "incompatible_synthetic_read_refused": True,
+            "incompatible_profile_read_refused": True,
+        },
+        "resource_snapshots": [{"elapsed_seconds": 1.0, "peak_rss_bytes": 100, "mps_allocated_bytes": 100, "mps_driver_bytes": 100, "temp_bytes": 100}],
+        "input_ledger": [
+            {"operation": "text", "status": "EXECUTED"},
+            {"operation": "image", "status": "EXECUTED"},
+            {"operation": "video", "status": "EXECUTED"},
+        ],
+    }
+    qual_receipt_sha = hashlib.sha256(canonical_json(qual_receipt).encode("utf-8")).hexdigest()
+
+    # Generic unbound enum decision or test-double evidence must refuse (IC-01)
+    bad_ev = RealEG2RepresentationEvidence(
+        profile=bound_video_profile,
+        expected_profile_fingerprint=bound_video_profile.profile_fingerprint,
+        expected_campaign_id="camp-vid-adm-1",
+        expected_receipt_sha256=qual_receipt_sha,
+        qualification_receipt=qual_receipt,
+        is_test_double=True,
+    )
     with pytest.raises(ValueError, match="REAL_EG2_REPRESENTATION_NOT_VERIFIED"):
         publish_real_eg2_video_admission(
             real_paths,
@@ -367,11 +449,42 @@ def test_real_eg2_video_admission_and_serving_separates_qualification_and_provis
                 "0" * 64,
                 expected_qualification_mode="REAL_EG2",
             ),
-            representation_decision=rep_bad,
-            expected_profile_fingerprint=video_profile.profile_fingerprint,
+            representation_evidence=bad_ev,
+            expected_profile_fingerprint=bound_video_profile.profile_fingerprint,
         )
 
-    rep_ok = RepAdmissionDecision(AdmissionDisposition.VERIFIED_REUSE, "EXACT_REAL_EG2_QUALIFICATION_MATCH")
+    # Wrong representation (POINT evidence for VIDEO_WINDOW generation) must refuse (IC-02)
+    wrong_rep_ev = RealEG2RepresentationEvidence(
+        profile=point_profile,
+        expected_profile_fingerprint=point_profile.profile_fingerprint,
+        expected_campaign_id="camp-vid-adm-1",
+        expected_receipt_sha256=qual_receipt_sha,
+        qualification_receipt=qual_receipt,
+        is_test_double=False,
+    )
+    with pytest.raises(ValueError, match="REAL_EG2_VIDEO_WINDOW_PROFILE_REQUIRED"):
+        publish_real_eg2_video_admission(
+            real_paths,
+            real_seal,
+            VideoAdmissionDecision(decision="ADMITTED", trusted_authorization_ref="auth-real-1"),
+            AdmissionTrustExpectation(
+                real_id.video_generation_id,
+                real_id.video_revision_id,
+                None,
+                expected_qualification_mode="REAL_EG2",
+            ),
+            representation_evidence=wrong_rep_ev,
+            expected_profile_fingerprint=bound_video_profile.profile_fingerprint,
+        )
+
+    good_ev = RealEG2RepresentationEvidence(
+        profile=bound_video_profile,
+        expected_profile_fingerprint=bound_video_profile.profile_fingerprint,
+        expected_campaign_id="camp-vid-adm-1",
+        expected_receipt_sha256=qual_receipt_sha,
+        qualification_receipt=qual_receipt,
+        is_test_double=False,
+    )
     receipt, digest = publish_real_eg2_video_admission(
         real_paths,
         real_seal,
@@ -382,11 +495,44 @@ def test_real_eg2_video_admission_and_serving_separates_qualification_and_provis
             None,
             expected_qualification_mode="REAL_EG2",
         ),
-        representation_decision=rep_ok,
-        expected_profile_fingerprint=video_profile.profile_fingerprint,
+        representation_evidence=good_ev,
+        expected_profile_fingerprint=bound_video_profile.profile_fingerprint,
     )
     assert receipt["decision"] == "ADMITTED"
     assert receipt["qualification_mode"] == "REAL_EG2"
+    assert receipt["qualification_receipt_sha256"] == qual_receipt_sha
+
+    # PA-F02 / IC-03: admission receipt with mismatched valid 64-hex profile_fingerprint must refuse
+    from persistent_local_index.video_persistence import _admission_receipt_sha256
+    mismatch_root, mismatch_paths, mismatch_id, mismatch_seal = _build_sealed_real_video_for_profile("mismatch_vid", bound_video_profile)
+    _, mismatch_digest = publish_real_eg2_video_admission(
+        mismatch_paths,
+        mismatch_seal,
+        VideoAdmissionDecision(decision="ADMITTED", trusted_authorization_ref="auth-real-1"),
+        AdmissionTrustExpectation(
+            mismatch_id.video_generation_id,
+            mismatch_id.video_revision_id,
+            None,
+            expected_qualification_mode="REAL_EG2",
+        ),
+        representation_evidence=good_ev,
+        expected_profile_fingerprint=bound_video_profile.profile_fingerprint,
+    )
+    tampered_adm = json.loads(mismatch_paths.admission_receipt.read_text(encoding="utf-8"))
+    tampered_adm["profile_fingerprint"] = "f" * 64
+    mismatch_paths.admission_receipt.write_text(json.dumps(tampered_adm, sort_keys=True, separators=(",", ":")), encoding="utf-8")
+    tampered_digest = _admission_receipt_sha256(tampered_adm)
+    with pytest.raises(ValueError, match="VIDEO_REAL_EG2_PROFILE_FINGERPRINT_MISMATCH"):
+        read_admitted_video_revision(
+            mismatch_paths,
+            AdmissionTrustExpectation(
+                mismatch_id.video_generation_id,
+                mismatch_id.video_revision_id,
+                tampered_digest,
+                expected_qualification_mode="REAL_EG2",
+            ),
+        )
+    video_profile = bound_video_profile
 
     # 3. Test-double CheckedRealEG2Runtime is refused by default normal serving (PA-15)
     def _q_vec(texts):

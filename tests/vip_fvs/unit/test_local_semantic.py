@@ -482,3 +482,17 @@ def test_real_eg2_point_semantic_space_and_session_bundle_model_free(tmp_path, m
     assert bundle.point_runtime.profile.representation_kind == "POINT"
     assert bundle.video_runtime.profile.representation_kind == "VIDEO_WINDOW"
     assert bundle.point_local_runtime().fake is True
+
+    # PA-F03 / IC-05: changing an unpinned artifact (tokenizer_config.json) refuses BEFORE model load
+    load_calls["count"] = 0
+    (model_root / "tokenizer_config.json").write_bytes(b"tampered-tokenizer-config")
+    with pytest.raises(RuntimeError, match="REAL_EG2_PRELOAD_ADMISSION_REFUSED"):
+        load_real_eg2_session_bundle(
+            model_root=model_root,
+            receipt_path=receipt_path,
+            expected_receipt_sha256=receipt_sha,
+            _sentence_transformer_cls=_FakeModel,
+            _torch_module=fake_torch,
+            _offline_override_for_test=True,
+        )
+    assert load_calls["count"] == 0

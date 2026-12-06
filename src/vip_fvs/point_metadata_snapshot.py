@@ -434,12 +434,18 @@ def materialize_point_lexical_sidecar(
         semantic_space_id=spec.space_id,
         runtime_identity=_runtime_identity(context.runtime),
     )
+    expected_qual = (
+        REAL_EG2_QUALIFICATION_V1
+        if getattr(getattr(context.runtime, "profile", None), "qualification_mode", None) == "REAL_EG2"
+        else SYNTHETIC_QUALIFICATION_V1
+    )
     verified = verify_point_metadata_snapshot(
         snapshot,
         expected_snapshot_sha256=expected_snapshot_sha256,
         expected_scope=expected_scope,
         expected_manifest_digest=context.manifest.manifest_digest,
         expected_attestation_sha256=getattr(context, "expected_attestation_sha256", None),
+        expected_synthetic_qualification=expected_qual,
     )
     active_records = [record for record in verified.records if record.lifecycle == "ACTIVE"]
     if active_records:

@@ -691,6 +691,8 @@ def _add_query_multi_subparser(subparsers: argparse._SubParsersAction[argparse.A
                              help="add deterministic canonical aliases and fuse the exact query results")
     query_multi.add_argument("--hybrid", action="store_true",
                              help="run trusted hybrid dense + FTS5 lexical retrieval (requires startup-bound metadata snapshot)")
+    query_multi.add_argument("--hybrid-config-json", default=None,
+                             help="explicit trusted hybrid point metadata snapshot config")
     query_multi.add_argument("--per-query-top-k", type=_positive_int, default=5,
                              help="candidate bound for each terminology query")
     query_multi.add_argument(
@@ -1770,6 +1772,7 @@ def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
                 getattr(args, "attribute_verified_occurrences", False)
             ),
             source_manifest_paths=source_manifests,
+            hybrid_config_path=getattr(args, "hybrid_config_json", None),
         )
         active_filter = MetadataFilter(
             codec=args.codec, min_width=args.min_width, max_width=args.max_width,

@@ -245,3 +245,638 @@ def test_cli_mcp_and_bridge_refuse_ambiguous_or_incomplete_real_eg2_flags(tmp_pa
         )
         == 2
     )
+
+
+def _write_test_double_runner(tmp_path: Path, text_log_path: Path) -> Path:
+    """Create a test-only subprocess wrapper that injects nonqualifying EG2 test doubles."""
+    runner = tmp_path / "run_with_eg2_double.py"
+    runner.write_text(
+        f"""import json, sys, types
+from pathlib import Path
+import numpy as np
+import vip_fvs.eg2_model_loader as loader
+import vip_fvs.video_serving as video_serving
+import vip_fvs.hybrid_product_serving as hybrid_serving
+
+_orig_load = loader.load_real_eg2_session_bundle
+_orig_video = video_serving.search_admitted_video
+_orig_hybrid = hybrid_serving.search_admitted_points_hybrid
+
+class _FakeModel:
+    def __init__(self, *_a, **_kw):
+        with open({str(text_log_path)!r}, "a", encoding="utf-8") as f:
+            f.write("LOAD\\n")
+    def __getitem__(self, _idx):
+        return types.SimpleNamespace(processor=lambda **_kw: {{"input_ids": np.zeros((1, 4)), "num_frames": [4]}})
+    def encode_query(self, items, **_kw):
+        items = list(items)
+        with open({str(text_log_path)!r}, "a", encoding="utf-8") as f:
+            f.write(f"TEXT:{{len(items)}}\\n")
+        arr = np.zeros((len(items), 768), dtype=np.float32)
+        arr[:, 0] = 1.0
+        return arr
+    def encode(self, items, **_kw):
+        items = list(items)
+        arr = np.zeros((len(items), 768), dtype=np.float32)
+        arr[:, 0] = 1.0
+        return arr
+
+_fake_torch = types.SimpleNamespace(
+    bfloat16="bf16",
+    backends=types.SimpleNamespace(mps=types.SimpleNamespace(is_available=lambda: True)),
+)
+
+loader.EG2_REQUIRED_ARTIFACTS = tuple((rel, None) for rel, _ in loader.EG2_REQUIRED_ARTIFACTS)
+loader.load_real_eg2_session_bundle = lambda **kw: _orig_load(
+    **kw, _sentence_transformer_cls=_FakeModel, _torch_module=_fake_torch, _offline_override_for_test=True
+)
+video_serving.search_admitted_video = lambda **kw: _orig_video(**kw, _allow_test_double_control_flow=True)
+hybrid_serving.search_admitted_points_hybrid = lambda **kw: _orig_hybrid(**kw, _allow_test_double_control_flow=True)
+
+mod_name = sys.argv[1]
+sys.argv = [mod_name, *sys.argv[2:]]
+if mod_name == "cli":
+    from vip_fvs.cli import main
+elif mod_name == "mcp":
+    from vip_fvs.mcp_server import main
+elif mod_name == "bridge":
+    from vip_fvs.bridge import main
+else:
+    raise SystemExit(2)
+raise SystemExit(main())
+""",
+        encoding="utf-8",
+    )
+    return runner
+
+
+def test_native_three_interface_real_mode_parity_and_stage_c_accounting(tmp_path, monkeypatch):
+    import asyncio
+    import os
+    import subprocess
+    import sys
+    from dataclasses import asdict
+    from mcp.client.session import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
+    from gate0.inventory import ProbeEvidence, SourceOccurrence, build_inventory, opaque_id
+    from gate0.policy import PolicyDecision
+    from persistent_local_index.model_space import canonical_json
+    from persistent_local_index.storage import (
+        PersistedSample,
+        append_source_segment,
+        connect_db,
+        open_or_create_generation,
+    )
+    from persistent_local_index.video_persistence import (
+        AdmissionDecision as VideoAdmissionDecision,
+        AdmissionTrustExpectation,
+        VideoBuildSpec,
+        append_video_window,
+        begin_video_finalization,
+        build_video_identity,
+        open_video_revision,
+        publish_real_eg2_video_admission,
+        resume_video_finalization,
+        temporal_binding_sha256,
+        video_revision_paths,
+    )
+    from vip_fvs.eg2_runtime import (
+        OrderedVideoFrame,
+        OrderedVideoWindow,
+        ProcessorReceipt,
+        ordered_video_window_fingerprint,
+    )
+    from vip_fvs.lexical_sidecar import LexicalScope
+    from vip_fvs.local_semantic import RealEG2Profile, resolve_real_eg2_runtime, semantic_space_for_real_eg2_profile
+    from vip_fvs.multi_source_index import _manifest_binding, _persist_manifest_binding
+    from vip_fvs.point_metadata_snapshot import (
+        REAL_EG2_QUALIFICATION_V1,
+        PointMetadataSnapshotRecord,
+        build_point_metadata_snapshot,
+        materialize_point_lexical_sidecar,
+    )
+    from vip_fvs.representation_admission import RealEG2RepresentationEvidence
+    from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+    from vip_fvs.source_adapter import (
+        MultiSourceManifest,
+        SourceManifestEntry,
+        _canonical_manifest_bytes,
+        _manifest_body,
+        save_multi_source_manifest,
+    )
+    from vip_fvs.stage_c_harness import (
+        StageCBudgetExceeded,
+        StageCCampaignBudget,
+        StageCLedger,
+        build_stage_c_receipt,
+        verify_cross_interface_parity,
+    )
+
+    model_root, receipt_path, receipt_sha = _make_receipt_and_model(tmp_path, monkeypatch)
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    inv = receipt["artifact_inventory"]
+    inv_sha = hashlib.sha256(canonical_json(inv).encode("utf-8")).hexdigest()
+    by_path = {e["path"]: e["observed_sha256"] for e in inv}
+
+    point_profile = RealEG2Profile(
+        profile_id="vip07-real-eg2-point-v1",
+        model_identity="google/embeddinggemma-2",
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256=str(by_path["model.safetensors"]),
+        processor_digest=str(by_path["processor_config.json"]),
+        processor_identity="EmbeddingGemma2Processor",
+        encoder_contract_id="vip07-real-eg2-point-contract-v1",
+        preprocessing_id="vip07-real-eg2-image-224-v1",
+        prompt_name="Retrieval-query",
+        artifact_inventory_sha256=inv_sha,
+        representation_kind="POINT",
+    )
+    video_profile = RealEG2Profile(
+        profile_id="vip07-real-eg2-video-v1",
+        model_identity="google/embeddinggemma-2",
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256=str(by_path["model.safetensors"]),
+        processor_digest=str(by_path["processor_config.json"]),
+        processor_identity="EmbeddingGemma2Processor",
+        encoder_contract_id="vip07-real-eg2-video-contract-v1",
+        preprocessing_id="vip07-real-eg2-video-140t-v1",
+        prompt_name="Retrieval-query",
+        artifact_inventory_sha256=inv_sha,
+        representation_kind="VIDEO_WINDOW",
+    )
+
+    # 1. Build fresh POINT generation + REAL_EG2_QUALIFIED_V1 snapshot + LexicalSidecar
+    source_path = tmp_path / "ballet.mp4"
+    source_path.write_bytes(b"synthetic-mp4-payload")
+    src_sha = hashlib.sha256(b"synthetic-mp4-payload").hexdigest()
+    auth = PolicyDecision(
+        "policy-ballet", ("rev-ballet-1",), "DISCOVER", "SYNTHETIC",
+        ("source_manifest", "discovery_authorization"), "LOCAL_ONLY", "LOCAL",
+        "2030-01-01T00:00:00Z", None, "e" * 64, "ALLOW", True,
+    )
+    inventory = build_inventory(
+        (SourceOccurrence("occ-ballet-1", "rev-ballet-1", "content-ballet-1", source_path),),
+        {"rev-ballet-1": ProbeEvidence({"streams": [{"index": 0, "codec_type": "video"}]}, (1, 1000))},
+        auth,
+        now="2026-12-01T00:00:00Z",
+    )
+    sm_doc = {"records": list(inventory.source_records), "revision_ids": ["rev-ballet-1"]}
+    sm_bytes = _canonical_manifest_bytes(sm_doc)
+    sm_digest = hashlib.sha256(sm_bytes).hexdigest()
+    source_manifest_path = tmp_path / "source_manifest.json"
+    source_manifest_path.write_bytes(sm_bytes)
+    sm_artifact_id = opaque_id("artifact", {"type": "source_manifest.json", "digest": sm_digest})
+
+    entry = SourceManifestEntry(
+        "rev-ballet-1", "content-ballet-1", source_path, src_sha, 0, "unique_probe",
+        inventory.inventory_digest, auth.policy_decision_id, "PRESERVED", sm_artifact_id, sm_digest,
+        "occ-ballet-1", "VERIFIED",
+    )
+    manifest_digest = hashlib.sha256(_canonical_manifest_bytes(_manifest_body((entry,)))).hexdigest()
+    manifest = MultiSourceManifest((entry,), manifest_digest)
+    manifest_path = tmp_path / "manifest.json"
+    save_multi_source_manifest(manifest, manifest_path)
+
+    point_index_root = tmp_path / "point_index"
+    space = semantic_space_for_real_eg2_profile(point_profile)
+    engine = PersistentLocalSemanticIndexEngine()
+    pt_spec = engine.build_generation_spec(space)
+    pt_paths = open_or_create_generation(point_index_root, pt_spec)
+    thumb = tmp_path / "thumb_0.png"
+    thumb.write_bytes(b"png")
+    vec = np.zeros((1, 768), dtype=np.float32)
+    vec[0, 0] = 1.0
+    conn = connect_db(pt_paths)
+    try:
+        append_source_segment(
+            pt_paths,
+            conn,
+            source_sha256=src_sha,
+            source_metadata={
+                "source_revision": "rev-ballet-1",
+                "size_bytes": source_path.stat().st_size,
+                "codec": "synthetic",
+                "width": 16,
+                "height": 16,
+                "stream_index": 0,
+                "timebase_num": 1,
+                "timebase_den": 1000,
+                "duration_seconds": 1.0,
+            },
+            samples=[PersistedSample(0, 1, 1000, 0.0, "00:00:00.000", thumb)],
+            normalized_vectors=vec,
+            expected_dim=768,
+            stream_index=0,
+        )
+        with conn:
+            conn.execute(
+                "INSERT INTO source_locations (path, source_sha256, last_observed_size, last_observed_mtime_ns, last_observed_at) VALUES (?, ?, ?, ?, ?)",
+                (str(source_path), src_sha, source_path.stat().st_size, source_path.stat().st_mtime_ns, "2026-12-01T00:00:00Z"),
+            )
+    finally:
+        conn.close()
+    _persist_manifest_binding(point_index_root, _manifest_binding(manifest, pt_spec.generation_id, pt_spec.space_id))
+
+    pt_scope = LexicalScope(
+        generation_id=pt_spec.generation_id,
+        revision_id="rev-ballet-1",
+        representation="POINT",
+        semantic_space_id=pt_spec.space_id,
+        runtime_identity=f"{point_profile.runtime_identity}:{point_profile.profile_fingerprint}",
+    )
+    pt_rec = PointMetadataSnapshotRecord(
+        source_revision_id="rev-ballet-1",
+        occurrence_id="occ-ballet-1",
+        source_sample_pts=0,
+        source_timebase_num=1,
+        source_timebase_den=1000,
+        selected_stream_index=0,
+        occurrence_identity_state="VERIFIED",
+        stream_attribution_state="VERIFIED",
+        text="arabesque ballet movement",
+        provenance_ref="transcript:0000",
+        source_digest=src_sha,
+        lifecycle="ACTIVE",
+    )
+    pt_snap = build_point_metadata_snapshot(
+        pt_scope,
+        [pt_rec],
+        manifest_digest=manifest_digest,
+        expected_attestation_sha256=None,
+        synthetic_qualification=REAL_EG2_QUALIFICATION_V1,
+    )
+    derived_root = tmp_path / "derived"
+    derived_root.mkdir()
+    sidecar_path = derived_root / "sidecar.sqlite3"
+    from vip_fvs.discovery_service import DiscoveryExecutionContext
+    sidecar_rt = resolve_real_eg2_runtime(
+        profile=point_profile,
+        text_encoder=lambda items: np.repeat(vec, len(list(items)), axis=0),
+        video_encoder=lambda _w: None,
+        image_encoder=lambda items: np.repeat(vec, len(list(items)), axis=0),
+        is_test_double=True,
+    )
+    sidecar_ctx = DiscoveryExecutionContext(
+        index_root=point_index_root,
+        manifest=manifest,
+        runtime=sidecar_rt,
+        semantic_space=space,
+        engine=engine,
+        inventory_payloads=(inventory,),
+        active_generation_spec=pt_spec,
+    )
+    materialize_point_lexical_sidecar(
+        sidecar_ctx,
+        pt_snap,
+        expected_snapshot_sha256=pt_snap.snapshot_digest,
+        sidecar_path=sidecar_path,
+        storage_root=derived_root,
+    )
+    hybrid_cfg_path = tmp_path / "hybrid_cfg.json"
+    hybrid_cfg_path.write_text(
+        json.dumps(
+            {
+                "expected_snapshot_sha256": pt_snap.snapshot_digest,
+                "derived_storage_root": str(derived_root),
+                "sidecar_path": str(sidecar_path),
+                "snapshot": {
+                    "schema_id": pt_snap.schema_id,
+                    "synthetic_qualification": pt_snap.synthetic_qualification,
+                    "manifest_digest": pt_snap.manifest_digest,
+                    "expected_attestation_sha256": None,
+                    "snapshot_digest": pt_snap.snapshot_digest,
+                    "scope": asdict(pt_scope),
+                    "records": [asdict(pt_rec)],
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    # 2. Build fresh VIDEO_WINDOW generation + explicit admission
+    window = OrderedVideoWindow(
+        source_sha256=src_sha,
+        stream_index=0,
+        start_pts=0,
+        end_pts_exclusive=10,
+        timebase_num=1,
+        timebase_den=30,
+        construction_id=video_profile.window_construction_id,
+        sampling_policy_id=video_profile.sampling_policy_id,
+        sampling_policy_version=video_profile.sampling_policy_version,
+        frames=(OrderedVideoFrame("f0", 1, "a" * 64, None),),
+    )
+    wf = ordered_video_window_fingerprint(window)
+    tb = temporal_binding_sha256(
+        window_fingerprint=wf,
+        occurrence_id="occ-ballet-1",
+        source_revision_id="rev-ballet-1",
+        source_sha256=src_sha,
+        authorization_ref="synthetic-authorization-001",
+        stream_index=0,
+        start_pts=0,
+        end_pts_exclusive=10,
+        timebase_num=1,
+        timebase_den=30,
+    )
+    vd_spec = VideoBuildSpec(
+        runtime_identity=video_profile.profile_fingerprint,
+        space={
+            "schema_id": "vip07.video-space.v1",
+            "representation_kind": "VIDEO_WINDOW",
+            "model_identity": video_profile.model_identity,
+            "processor_identity": video_profile.processor_identity,
+            "encoder_contract_id": video_profile.encoder_contract_id,
+            "d01_fingerprint": "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176",
+            "dimension": 768,
+            "dtype": "<f4",
+            "normalization_tolerance": 1e-6,
+        },
+        policy={
+            "schema_id": "vip07.video-policy.v1",
+            "window_construction_id": video_profile.window_construction_id,
+            "sampling_policy_id": video_profile.sampling_policy_id,
+            "sampling_policy_version": video_profile.sampling_policy_version,
+            "preprocessing_id": video_profile.preprocessing_id,
+            "stream_selection_policy_id": video_profile.stream_selection_policy_id,
+            "source_time_policy_id": video_profile.source_time_policy_id,
+        },
+        declared_inventory=[
+            {
+                "inventory_ordinal": 0,
+                "occurrence_id": "occ-ballet-1",
+                "source_revision_id": "rev-ballet-1",
+                "source_sha256": src_sha,
+                "authorization_ref": "synthetic-authorization-001",
+            }
+        ],
+        expected_coverage=[
+            {
+                "expected_ordinal": 0,
+                "window_fingerprint": wf,
+                "source_sha256": src_sha,
+                "stream_index": 0,
+                "start_pts": 0,
+                "end_pts_exclusive": 10,
+                "timebase_num": 1,
+                "timebase_den": 30,
+                "construction_id": video_profile.window_construction_id,
+                "sampling_policy_id": video_profile.sampling_policy_id,
+                "sampling_policy_version": video_profile.sampling_policy_version,
+                "occurrence_bindings": [
+                    {
+                        "occurrence_id": "occ-ballet-1",
+                        "source_revision_id": "rev-ballet-1",
+                        "authorization_ref": "synthetic-authorization-001",
+                        "temporal_binding_sha256": tb,
+                    }
+                ],
+            }
+        ],
+        qualification_mode="REAL_EG2",
+    )
+    vd_id = build_video_identity(vd_spec)
+    video_index_root = tmp_path / "video_index"
+    vd_paths = video_revision_paths(video_index_root, vd_id.video_generation_id, vd_id.video_revision_id)
+    vd_receipt_obj = ProcessorReceipt(
+        window_fingerprint=wf,
+        frame_ids=("f0",),
+        decoded_input_sha256s=("a" * 64,),
+        retained_frame_count=1,
+        output_frame_ids=("f0",),
+        evidence_scope="preflight",
+        processor_tensor_sha256=None,
+        model_consumed_tensor_sha256=None,
+    )
+    with open_video_revision(vd_paths, vd_id, create=True) as store:
+        append_video_window(
+            store, window, vd_receipt_obj, vd_spec.expected_coverage[0]["occurrence_bindings"], vec[0]
+        )
+        begin_video_finalization(store)
+    vd_seal = resume_video_finalization(vd_paths, vd_id)
+    _, vd_adm_digest = publish_real_eg2_video_admission(
+        vd_paths,
+        vd_seal,
+        VideoAdmissionDecision(decision="ADMITTED", trusted_authorization_ref="auth-stage-c"),
+        AdmissionTrustExpectation(
+            vd_id.video_generation_id,
+            vd_id.video_revision_id,
+            None,
+            expected_qualification_mode="REAL_EG2",
+        ),
+        representation_evidence=RealEG2RepresentationEvidence(
+            profile=video_profile,
+            expected_profile_fingerprint=video_profile.profile_fingerprint,
+            expected_campaign_id=str(receipt["campaign_id"]),
+            expected_receipt_sha256=receipt_sha,
+            qualification_receipt=receipt,
+            is_test_double=False,
+        ),
+        expected_profile_fingerprint=video_profile.profile_fingerprint,
+    )
+    video_cfg_path = tmp_path / "video_cfg.json"
+    video_cfg_path.write_text(
+        json.dumps(
+            {
+                "profile_id": "vip07-real-eg2-video-v1",
+                "index_root": str(video_index_root),
+                "generation_id": vd_id.video_generation_id,
+                "revision_id": vd_id.video_revision_id,
+                "admission_receipt_sha256": vd_adm_digest,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    # 3. Execute all 3 native interfaces sequentially via subprocesses with test-double wrapper
+    repo = Path(__file__).resolve().parents[3]
+    text_log = tmp_path / "eg2_ops.log"
+    runner = _write_test_double_runner(tmp_path, text_log)
+    env = {
+        "PATH": os.environ.get("PATH", ""),
+        "PYTHONPATH": f"{repo / 'src'}:{repo / 'experiments'}",
+        "PYTHONNOUSERSITE": "1",
+    }
+    ledger = StageCLedger(budget=StageCCampaignBudget(max_model_loads=4, max_text_inputs=20))
+
+    # 3a. CLI POINT hybrid
+    cli_pt = subprocess.run(
+        [
+            sys.executable,
+            str(runner),
+            "cli",
+            "query-multi",
+            "--manifest",
+            str(manifest_path),
+            "--index-root",
+            str(point_index_root),
+            "--query",
+            "arabesque",
+            "--hybrid",
+            "--source-manifest-json",
+            str(source_manifest_path),
+            "--attribute-verified-occurrences",
+            "--hybrid-config-json",
+            str(hybrid_cfg_path),
+            "--real-eg2-model-root",
+            str(model_root),
+            "--real-eg2-receipt-json",
+            str(receipt_path),
+            "--expected-real-eg2-receipt-sha256",
+            receipt_sha,
+        ],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert cli_pt.returncode == 0, (cli_pt.stdout, cli_pt.stderr)
+    cli_hybrid = json.loads(cli_pt.stdout.strip().splitlines()[-1])
+    ledger.record_step(step_id="cli_point_hybrid", interface="cli", model_loads=1, text_inputs=1, elapsed_seconds=1.0)
+
+    # 3b. CLI VIDEO_WINDOW
+    cli_vd = subprocess.run(
+        [
+            sys.executable,
+            str(runner),
+            "cli",
+            "query-video",
+            "--query",
+            "arabesque",
+            "--index-root",
+            str(video_index_root),
+            "--generation-id",
+            vd_id.video_generation_id,
+            "--revision-id",
+            vd_id.video_revision_id,
+            "--admission-receipt-sha256",
+            vd_adm_digest,
+            "--runtime-profile",
+            "vip07-real-eg2-video-v1",
+            "--real-eg2-model-root",
+            str(model_root),
+            "--real-eg2-receipt-json",
+            str(receipt_path),
+            "--expected-real-eg2-receipt-sha256",
+            receipt_sha,
+        ],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert cli_vd.returncode == 0, (cli_vd.stdout, cli_vd.stderr)
+    cli_video = json.loads(cli_vd.stdout.strip().splitlines()[-1])
+    ledger.record_step(step_id="cli_video", interface="cli", model_loads=1, text_inputs=1, elapsed_seconds=1.0)
+
+    # 3c. Native MCP stdio (1 server lifecycle -> both representations)
+    async def _run_mcp():
+        params = StdioServerParameters(
+            command=sys.executable,
+            args=[
+                str(runner),
+                "mcp",
+                "--manifest",
+                str(manifest_path),
+                "--index-root",
+                str(point_index_root),
+                "--source-manifest-json",
+                str(source_manifest_path),
+                "--attribute-verified-occurrences",
+                "--hybrid-config-json",
+                str(hybrid_cfg_path),
+                "--video-config-json",
+                str(video_cfg_path),
+                "--real-eg2-model-root",
+                str(model_root),
+                "--real-eg2-receipt-json",
+                str(receipt_path),
+                "--expected-real-eg2-receipt-sha256",
+                receipt_sha,
+            ],
+            cwd=repo,
+            env=env,
+        )
+        async with stdio_client(params) as (r_s, w_s):
+            async with ClientSession(r_s, w_s) as client:
+                await client.initialize()
+                h_res = await client.call_tool("search_hybrid", {"query": "arabesque", "top_k": 5})
+                v_res = await client.call_tool("search_video", {"query": "arabesque", "top_k": 5})
+                return json.loads(h_res.content[0].text), json.loads(v_res.content[0].text)
+
+    mcp_hybrid, mcp_video = asyncio.run(_run_mcp())
+    ledger.record_step(step_id="mcp_both", interface="mcp", model_loads=1, text_inputs=2, elapsed_seconds=1.0)
+
+    # 3d. Native Desktop Bridge stdio (1 bridge lifecycle -> both representations)
+    collections_db = point_index_root / "collections.sqlite3"
+    bridge_req = "\n".join(
+        [
+            json.dumps({"protocol_version": 1, "request_id": "r1", "operation": "search_hybrid", "arguments": {"query": "arabesque", "top_k": 5}}),
+            json.dumps({"protocol_version": 1, "request_id": "r2", "operation": "search_video", "arguments": {"query": "arabesque", "top_k": 5}}),
+        ]
+    ) + "\n"
+    bridge_proc = subprocess.run(
+        [
+            sys.executable,
+            str(runner),
+            "bridge",
+            "--manifest",
+            str(manifest_path),
+            "--index-root",
+            str(point_index_root),
+            "--collections-db",
+            str(collections_db),
+            "--source-manifest-json",
+            str(source_manifest_path),
+            "--attribute-verified-occurrences",
+            "--hybrid-config-json",
+            str(hybrid_cfg_path),
+            "--video-config-json",
+            str(video_cfg_path),
+            "--real-eg2-model-root",
+            str(model_root),
+            "--real-eg2-receipt-json",
+            str(receipt_path),
+            "--expected-real-eg2-receipt-sha256",
+            receipt_sha,
+        ],
+        cwd=repo,
+        env=env,
+        input=bridge_req,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert bridge_proc.returncode == 0, (bridge_proc.stdout, bridge_proc.stderr)
+    bridge_lines = [json.loads(line) for line in bridge_proc.stdout.strip().splitlines()]
+    bridge_hybrid = bridge_lines[0]["result"]
+    bridge_video = bridge_lines[1]["result"]
+    ledger.record_step(step_id="bridge_both", interface="bridge", model_loads=1, text_inputs=2, elapsed_seconds=1.0)
+
+    # 4. Cross-interface parity & Stage C accounting checks (IC-07..IC-14)
+    parity = verify_cross_interface_parity(
+        cli_hybrid=cli_hybrid,
+        mcp_hybrid=mcp_hybrid,
+        bridge_hybrid=bridge_hybrid,
+        cli_video=cli_video,
+        mcp_video=mcp_video,
+        bridge_video=bridge_video,
+    )
+    assert parity["hybrid_parity"] is True
+    assert parity["video_parity"] is True
+
+    ops = text_log.read_text(encoding="utf-8").splitlines()
+    assert ops.count("LOAD") == 4
+    stage_c_receipt = build_stage_c_receipt(ledger=ledger, parity=parity, is_test_double=True)
+    assert stage_c_receipt["is_test_double"] is True
+    assert stage_c_receipt["is_qualified_stage_c"] is False
+    assert stage_c_receipt["disposition"] == "STAGE_C_TEST_DOUBLE_VERIFIED"
+
+    # Terminal stop on budget breach (IC-14)
+    with pytest.raises(StageCBudgetExceeded, match="STAGE_C_MODEL_LOAD_LIMIT_EXCEEDED"):
+        ledger.record_step(step_id="extra", interface="cli", model_loads=1, elapsed_seconds=1.0)

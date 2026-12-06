@@ -1569,12 +1569,17 @@ def publish_real_eg2_video_admission(
     decision: AdmissionDecision,
     expected_trust: AdmissionTrustExpectation,
     *,
-    representation_decision: object,
+    representation_evidence: object,
     expected_profile_fingerprint: str,
 ) -> tuple[dict[str, object], str]:
     """Explicit generation-level admission for REAL_EG2 video revisions; never promotes provisional."""
     from persistent_local_index.storage import WriterLock
-    from vip_fvs.representation_admission import AdmissionDisposition
+    from vip_fvs.local_semantic import RealEG2Profile
+    from vip_fvs.representation_admission import (
+        AdmissionDisposition,
+        RealEG2RepresentationEvidence,
+        decide_real_eg2_representation_admission,
+    )
 
     if (type(decision) is not AdmissionDecision or type(decision.decision) is not str or decision.decision != "ADMITTED"
             or type(decision.trusted_authorization_ref) is not str or not decision.trusted_authorization_ref):
@@ -1587,9 +1592,18 @@ def publish_real_eg2_video_admission(
         raise ValueError("VIDEO_REAL_EG2_ADMISSION_MODE_REQUIRED")
     if seal.get("qualification_mode") != "REAL_EG2":
         raise ValueError("VIDEO_REAL_EG2_MODE_REQUIRED")
-    if getattr(representation_decision, "disposition", None) != AdmissionDisposition.VERIFIED_REUSE:
-        raise ValueError("REAL_EG2_REPRESENTATION_NOT_VERIFIED")
+    if type(representation_evidence) is not RealEG2RepresentationEvidence:
+        raise ValueError("REAL_EG2_REPRESENTATION_EVIDENCE_REQUIRED")
+    if type(representation_evidence.profile) is not RealEG2Profile or representation_evidence.profile.representation_kind != "VIDEO_WINDOW":
+        raise ValueError("REAL_EG2_VIDEO_WINDOW_PROFILE_REQUIRED")
     _require_digest(expected_profile_fingerprint, "REAL_EG2_PROFILE_FINGERPRINT")
+    if (representation_evidence.expected_profile_fingerprint != expected_profile_fingerprint
+            or representation_evidence.profile.profile_fingerprint != expected_profile_fingerprint):
+        raise ValueError("VIDEO_REAL_EG2_PROFILE_FINGERPRINT_MISMATCH")
+    rep_decision = decide_real_eg2_representation_admission(representation_evidence)
+    if rep_decision.disposition != AdmissionDisposition.VERIFIED_REUSE:
+        raise ValueError(f"REAL_EG2_REPRESENTATION_NOT_VERIFIED:{rep_decision.reason}")
+    _require_digest(representation_evidence.expected_receipt_sha256, "REAL_EG2_QUALIFICATION_RECEIPT_SHA256")
     if (expected_trust.video_generation_id, expected_trust.video_revision_id) != (
         seal.get("generation_id"), seal.get("revision_id")
     ):
@@ -1604,6 +1618,14 @@ def publish_real_eg2_video_admission(
             paths, expected_trust.video_generation_id, expected_trust.video_revision_id
         )
         _validate_seal_payload(paths, identity, stored_seal)
+        profile = representation_evidence.profile
+        if (identity.generation.get("runtime_identity") != expected_profile_fingerprint
+                or identity.space.get("model_identity") != profile.model_identity
+                or identity.space.get("processor_identity") != profile.processor_identity
+                or identity.space.get("encoder_contract_id") != profile.encoder_contract_id
+                or identity.space.get("dimension") != profile.dimension
+                or identity.space.get("normalization_tolerance") != profile.normalization_tolerance):
+            raise ValueError("VIDEO_REAL_EG2_GENERATION_PROFILE_MISMATCH")
         receipt = {
             "schema_id": "vip07.video-admission-receipt.v1",
             "generation_id": seal["generation_id"],
@@ -1616,6 +1638,7 @@ def publish_real_eg2_video_admission(
             "trusted_authorization_ref": decision.trusted_authorization_ref,
             "qualification_mode": "REAL_EG2",
             "profile_fingerprint": expected_profile_fingerprint,
+            "qualification_receipt_sha256": representation_evidence.expected_receipt_sha256,
         }
         digest = _admission_receipt_sha256(receipt)
         if (expected_trust.admission_receipt_sha256 is not None
@@ -1678,7 +1701,9 @@ def _verify_admitted_video_revision_snapshot(
         "logical_records_sha256", "coverage_state", "decision", "trusted_authorization_ref",
     }
     if not allow_provisional and expected_mode == "REAL_EG2":
-        expected_admission_keys = expected_admission_keys | {"qualification_mode", "profile_fingerprint"}
+        expected_admission_keys = expected_admission_keys | {
+            "qualification_mode", "profile_fingerprint", "qualification_receipt_sha256",
+        }
     if set(seal) != {
         "schema_id", "generation_id", "revision_id", "space_id", "policy_id", "d01_fingerprint",
         "declared_inventory_sha256", "expected_coverage_sha256", "immutable_manifest_sha256",
@@ -1723,6 +1748,9 @@ def _verify_admitted_video_revision_snapshot(
         raise ValueError("VIDEO_GENERATION_MODE_MISMATCH")
     if not allow_provisional and expected_mode == "REAL_EG2":
         _require_digest(admission.get("profile_fingerprint"), "REAL_EG2_PROFILE_FINGERPRINT")
+        _require_digest(admission.get("qualification_receipt_sha256"), "REAL_EG2_QUALIFICATION_RECEIPT_SHA256")
+        if identity.generation.get("runtime_identity") != admission.get("profile_fingerprint"):
+            raise ValueError("VIDEO_REAL_EG2_PROFILE_FINGERPRINT_MISMATCH")
     if _domain_sha(b"VIP07:VIDEO-MANIFEST:v1\x00", canonical_json_bytes(manifest)) != seal.get("immutable_manifest_sha256"):
         raise ValueError("VIDEO_MANIFEST_DIGEST_MISMATCH")
     _validate_seal_payload(

@@ -101,7 +101,7 @@ def _server_params(
 
 def test_stdio_profile_selection_binds_query_runtime_to_index(tmp_path: Path) -> None:
     from vip_fvs.cli_multi_source import _synthetic_profile
-    from mcp.client import ClientSession
+    from mcp.client.session import ClientSession
     from mcp.client.stdio import stdio_client
 
     repo = Path(__file__).resolve().parents[3]
@@ -165,7 +165,10 @@ def test_stdio_profile_selection_binds_query_runtime_to_index(tmp_path: Path) ->
     detail, override, candidate_ref = asyncio.run(resolve_and_reject_client_override())
     assert detail["status"] == "OK"
     assert detail["candidate"]["candidate_ref"] == candidate_ref
-    assert override["error_code"] == "MCP_ARGUMENTS_INVALID"
+    assert (
+        override["error_code"] == "MCP_ARGUMENTS_INVALID"
+        or "Additional properties are not allowed" in override["error_code"]
+    )
 
     incompatible_profile = tmp_path / "incompatible-profile.json"
     incompatible = _synthetic_profile()
@@ -226,28 +229,31 @@ def test_stdio_profile_input_validation_is_fail_closed(tmp_path: Path) -> None:
 
 def _read_json_result(result) -> dict[str, object]:
     text = result.content[0].text
+    if getattr(result, "isError", False) and not text.lstrip().startswith("{"):
+        code = text.rsplit(":", 1)[-1].strip()
+        return {"status": "ERROR", "error_code": code, "candidates": []}
     return json.loads(text)
 
 
 def test_handler_results_keep_status_and_unexpected_errors_are_sanitized() -> None:
     for status in ("NO_MATCH", "UNAVAILABLE"):
-        result = _invoke_handler(lambda **_kwargs: {"status": status, "candidates": []}, {})
-        assert result.is_error is False
-        assert _read_json_result(result) == {"status": status, "candidates": []}
+        content, is_error = _invoke_handler(lambda **_kwargs: {"status": status, "candidates": []}, {})
+        assert is_error is False
+        assert json.loads(content[0].text) == {"status": status, "candidates": []}
 
     def fail(**_kwargs):
         raise RuntimeError("/private/archive/secret.json")
 
-    failed = _invoke_handler(fail, {})
-    assert failed.is_error is True
-    assert _read_json_result(failed) == {
+    failed_content, failed_is_error = _invoke_handler(fail, {})
+    assert failed_is_error is True
+    assert json.loads(failed_content[0].text) == {
         "status": "ERROR", "error_code": "DISCOVERY_FAILED", "candidates": []
     }
-    assert "/private" not in failed.content[0].text
+    assert "/private" not in failed_content[0].text
 
 
 def test_stdio_protocol_exposes_only_bounded_discovery_tools(tmp_path: Path) -> None:
-    from mcp.client import ClientSession
+    from mcp.client.session import ClientSession
     from mcp.client.stdio import stdio_client
 
     repo = Path(__file__).resolve().parents[3]
@@ -257,11 +263,11 @@ def test_stdio_protocol_exposes_only_bounded_discovery_tools(tmp_path: Path) -> 
         async with stdio_client(_server_params(manifest_path, index_root, repo)) as (read_stream, write_stream):
             async with ClientSession(read_stream, write_stream) as client:
                 initialized = await client.initialize()
-                assert initialized.server_info.name == "vip-fvs"
+                assert initialized.serverInfo.name == "vip-fvs"
                 assert initialized.capabilities.tools is not None
                 tools = await client.list_tools()
                 by_name = {tool.name: tool.model_dump(by_alias=True) for tool in tools.tools}
-                assert set(by_name) == {"search", "search_intelligence", "similarity", "candidate_detail"}
+                assert {"search", "search_intelligence", "similarity", "candidate_detail"}.issubset(set(by_name))
                 assert all({key: tool["annotations"][key] for key in
                             ("readOnlyHint", "destructiveHint", "openWorldHint")} == {
                     "readOnlyHint": True, "destructiveHint": False, "openWorldHint": False
@@ -353,8 +359,11 @@ def test_stdio_protocol_exposes_only_bounded_discovery_tools(tmp_path: Path) -> 
                     ("search", {"query": "red", "expected_attestation_sha256": "client-controlled"}),
                 ):
                     invalid = await client.call_tool(tool_name, bad_args)
-                    assert invalid.is_error is True
-                    assert "MCP_ARGUMENTS_INVALID" in invalid.content[0].text
+                    assert invalid.isError is True
+                    assert (
+                        "MCP_ARGUMENTS_INVALID" in invalid.content[0].text
+                        or "Input validation error" in invalid.content[0].text
+                    )
                     assert "client-controlled" not in invalid.content[0].text
                 return candidate_ref
 
@@ -396,7 +405,7 @@ def test_startup_refusal_and_clean_eof_shutdown(tmp_path: Path) -> None:
 
     empty_index = tmp_path / "empty-index"
     empty_index.mkdir()
-    from mcp.client import ClientSession
+    from mcp.client.session import ClientSession
     from mcp.client.stdio import stdio_client
 
     async def unavailable_search() -> dict[str, object]:

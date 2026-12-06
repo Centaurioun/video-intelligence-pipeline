@@ -994,3 +994,17 @@ def test_real_eg2_representation_admission_admits_both_point_and_video_from_trus
         )
     )
     assert tampered_decision.disposition == AdmissionDisposition.INCOMPATIBLE
+
+    # IC-06: missing artifact_inventory_sha256=None cannot bypass inventory binding
+    missing_inv_profile = replace(video_profile, artifact_inventory_sha256=None)
+    missing_inv_decision = decide_real_eg2_representation_admission(
+        RealEG2RepresentationEvidence(
+            profile=missing_inv_profile,
+            expected_profile_fingerprint=missing_inv_profile.profile_fingerprint,
+            expected_campaign_id=campaign_id,
+            expected_receipt_sha256=expected_receipt_sha256,
+            qualification_receipt=receipt,
+            is_test_double=False,
+        )
+    )
+    assert missing_inv_decision.disposition == AdmissionDisposition.INCOMPATIBLE
