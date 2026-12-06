@@ -251,6 +251,7 @@ def build_candidate_space_binding(
     profile: EG2InferenceProfile,
     *,
     arm_id: str | None = None,
+    embedding_dim: int = 768,
 ) -> SpaceBinding:
     """Build an isolated ``SpaceBinding`` for the given ``EG2InferenceProfile``."""
     if not isinstance(profile, EG2InferenceProfile):
@@ -268,7 +269,7 @@ def build_candidate_space_binding(
         dtype=profile.dtype,
         vision_tokens_per_frame=profile.vision_tokens_per_frame,
         add_timestamps=False,
-        embedding_dim=768,
+        embedding_dim=embedding_dim,
     )
 
 
@@ -1679,13 +1680,18 @@ class CandidateRetrievalAdapter:
             )
             for fh in fused_hits
         )
+        _, lexical_fallback_mode = self._search_lexical(
+            expansion.variants if expansion is not None else (),
+            list(by_id.keys()),
+            top_k=top_k,
+        )
         return CandidateRetrievalResult(
             query_modality=CandidateQueryModality.COMPOUND_TEXT_IMAGE.value,
             arm_id="O09_calibrated_late_fusion",
             space_id=self.space_binding.space_id,
             hits=hits,
             experimental_candidate=True,
-            lexical_fallback_mode="dense_only_no_lexical_metadata",
+            lexical_fallback_mode=lexical_fallback_mode,
             expansion=expansion,
             ambiguity_warnings=expansion.ambiguity_warnings,
             warnings=cand_query.metadata_warnings,

@@ -26,6 +26,7 @@ import numpy as np
 from gate0.labels import CANONICAL_TIME_DOMAINS
 from gate1.canonical_json import canonical_bytes, sha256_digest
 from gate1.contracts.types import EVIDENCE_CLASSES
+from gate3.rational import TimeBase
 from persistent_local_index.model_space import (
     SemanticSpace,
     assert_same_space,
@@ -591,9 +592,175 @@ def factorial_cells(
     return cells
 
 
+AUDIO_STREAM_STATUSES = frozenset(
+    {"AUDIO_PRESENT", "AUDIO_SILENT", "NO_AUDIO_STREAM", "AUDIO_NOT_PRESENT"}
+)
+
+
+@dataclass(frozen=True)
+class AudioStreamCoordinate:
+    """Source-native integer PTS interval for an audio stream (`a:0`)."""
+
+    stream_selector: str
+    stream_index: int
+    timebase_num: int
+    timebase_den: int
+    start_pts: int
+    end_pts_exclusive: int
+    sample_rate_hz: int
+    channel_count: int
+    sample_count: int
+    audio_status: str = "AUDIO_PRESENT"
+    time_domain: str = "SOURCE_PTS"
+
+    def __post_init__(self) -> None:
+        if self.stream_selector != "a:0":
+            raise ValueError(f"INVALID_AUDIO_STREAM_SELECTOR:{self.stream_selector!r}")
+        if not _is_exact_int(self.stream_index) or self.stream_index < 0:
+            raise ValueError("stream_index must be a non-negative integer")
+        if not _is_exact_int(self.timebase_num) or self.timebase_num <= 0:
+            raise ValueError("timebase_num must be a positive integer")
+        if not _is_exact_int(self.timebase_den) or self.timebase_den <= 0:
+            raise ValueError("timebase_den must be a positive integer")
+        if not _is_exact_int(self.start_pts):
+            raise ValueError("start_pts must be an exact integer")
+        if not _is_exact_int(self.end_pts_exclusive):
+            raise ValueError("end_pts_exclusive must be an exact integer")
+        if self.end_pts_exclusive <= self.start_pts:
+            raise ValueError("end_pts_exclusive must be strictly greater than start_pts")
+        if not _is_exact_int(self.sample_rate_hz) or self.sample_rate_hz <= 0:
+            raise ValueError("sample_rate_hz must be a positive integer")
+        if not _is_exact_int(self.channel_count) or self.channel_count <= 0:
+            raise ValueError("channel_count must be a positive integer")
+        if not _is_exact_int(self.sample_count) or self.sample_count < 0:
+            raise ValueError("sample_count must be a non-negative integer")
+        if self.audio_status not in AUDIO_STREAM_STATUSES:
+            raise ValueError(f"INVALID_AUDIO_STATUS:{self.audio_status!r}")
+        if not isinstance(self.time_domain, str) or self.time_domain not in CANONICAL_TIME_DOMAINS:
+            raise ValueError(f"INVALID_TIME_DOMAIN:{self.time_domain!r}")
+
+    def pts_rational_start(self) -> Fraction:
+        tb = TimeBase(self.timebase_num, self.timebase_den)
+        r = tb.ticks_to_seconds(self.start_pts)
+        assert pts_instant(self.start_pts, self.timebase_num, self.timebase_den) == Fraction(
+            r.numerator, r.denominator
+        )
+        return Fraction(r.numerator, r.denominator)
+
+    def pts_rational_end(self) -> Fraction:
+        tb = TimeBase(self.timebase_num, self.timebase_den)
+        r = tb.ticks_to_seconds(self.end_pts_exclusive)
+        return Fraction(r.numerator, r.denominator)
+
+
+def validate_audio_pts_manifest(
+    manifest: Mapping[str, Any],
+    *,
+    video_manifest: Mapping[str, Any] | None = None,
+    max_alignment_drift_seconds: Fraction = Fraction(0),
+) -> dict[str, Any]:
+    """Fail-closed pure-Python validator for audio (`a:0`) PTS manifest payloads.
+
+    Uses `TimeBase` and `pts_instant` for exact rational `Fraction` alignment
+    between `a:0` and `v:0` without lossy float conversion.
+    """
+    if not isinstance(manifest, Mapping):
+        raise ValueError("manifest must be a mapping")
+    schema_version = manifest.get("schema_version")
+    if not _is_exact_int(schema_version) or schema_version != 1:
+        raise ValueError("INVALID_MANIFEST_SCHEMA_VERSION")
+    source_sha256 = manifest.get("source_sha256")
+    if not isinstance(source_sha256, str) or not source_sha256:
+        raise ValueError("INVALID_MANIFEST_SOURCE_SHA256")
+    if manifest.get("audio_stream_selector") != "a:0":
+        raise ValueError("INVALID_AUDIO_STREAM_SELECTOR")
+
+    audio_status = manifest.get("audio_status", "AUDIO_PRESENT")
+    if audio_status not in AUDIO_STREAM_STATUSES:
+        raise ValueError(f"INVALID_AUDIO_STATUS:{audio_status!r}")
+
+    if audio_status in {"NO_AUDIO_STREAM", "AUDIO_NOT_PRESENT"}:
+        return {
+            "audio_stream_selector": "a:0",
+            "audio_status": audio_status,
+            "evidence_status": "NOT_OBSERVED",
+        }
+
+    stream_index = manifest.get("stream_index")
+    if not _is_exact_int(stream_index) or stream_index < 0:
+        raise ValueError("INVALID_STREAM_INDEX")
+    first_pts = manifest.get("first_pts")
+    if not _is_exact_int(first_pts):
+        raise ValueError("INVALID_FIRST_PTS")
+    sample_rate_hz = manifest.get("sample_rate_hz")
+    if not _is_exact_int(sample_rate_hz) or sample_rate_hz <= 0:
+        raise ValueError("INVALID_SAMPLE_RATE_HZ")
+    channel_count = manifest.get("channel_count")
+    if not _is_exact_int(channel_count) or channel_count <= 0:
+        raise ValueError("INVALID_CHANNEL_COUNT")
+
+    time_base = _parse_rational(manifest.get("time_base"), "time_base")
+    if time_base <= 0:
+        raise ValueError("time_base must be positive")
+    tb = TimeBase(time_base.numerator, time_base.denominator)
+
+    duration = _parse_rational(manifest.get("duration"), "duration")
+    if duration <= 0:
+        raise ValueError("duration must be positive")
+    coverage = _parse_rational(manifest.get("coverage_seconds"), "coverage_seconds")
+    if coverage <= 0 or coverage > duration:
+        raise ValueError("coverage_seconds must satisfy 0 < coverage_seconds <= duration")
+
+    coverage_end_pts = manifest.get("coverage_end_pts")
+    if not _is_exact_int(coverage_end_pts):
+        raise ValueError("coverage_end_pts must be an exact integer")
+    expected_end_pts = first_pts + round(coverage / time_base)
+    if coverage_end_pts != expected_end_pts:
+        raise ValueError(
+            f"COVERAGE_END_PTS_MISMATCH:{coverage_end_pts}!={expected_end_pts}"
+        )
+
+    a_start_r = tb.ticks_to_seconds(first_pts)
+    a_end_r = tb.ticks_to_seconds(coverage_end_pts)
+    a_start = Fraction(a_start_r.numerator, a_start_r.denominator)
+    a_end = Fraction(a_end_r.numerator, a_end_r.denominator)
+    # Cross-check with pts_instant
+    if a_start != pts_instant(first_pts, tb.num, tb.den):
+        raise ValueError("AUDIO_PTS_INSTANT_MISMATCH")
+
+    alignment: dict[str, Any] = {
+        "audio_stream_selector": "a:0",
+        "audio_status": audio_status,
+        "audio_start_seconds": a_start,
+        "audio_end_seconds": a_end,
+    }
+
+    if video_manifest is not None:
+        validate_pts_manifest(video_manifest)
+        v_tb_frac = _parse_rational(video_manifest.get("time_base"), "video.time_base")
+        v_first_pts = video_manifest["first_pts"]
+        v_end_pts = video_manifest["coverage_end_pts"]
+        v_start = pts_instant(v_first_pts, v_tb_frac.numerator, v_tb_frac.denominator)
+        v_end = pts_instant(v_end_pts, v_tb_frac.numerator, v_tb_frac.denominator)
+        start_drift = abs(a_start - v_start)
+        end_drift = abs(a_end - v_end)
+        if start_drift > max_alignment_drift_seconds or end_drift > max_alignment_drift_seconds:
+            raise ValueError(
+                f"AUDIO_VIDEO_ALIGNMENT_DRIFT:start={start_drift},end={end_drift}"
+            )
+        alignment["video_start_seconds"] = v_start
+        alignment["video_end_seconds"] = v_end
+        alignment["start_drift_seconds"] = start_drift
+        alignment["end_drift_seconds"] = end_drift
+
+    return alignment
+
+
 __all__ = [
     "SpaceIsolationError",
     "TemporalCoordinate",
+    "AudioStreamCoordinate",
+    "AUDIO_STREAM_STATUSES",
     "EG2Profile",
     "DEFAULT_EG2_PROFILES",
     "SpaceBinding",
@@ -602,6 +769,7 @@ __all__ = [
     "assert_query_candidate_compatible",
     "ExperimentManifest",
     "validate_pts_manifest",
+    "validate_audio_pts_manifest",
     "hash_ordered_frames",
     "repeatability_summary",
     "select_pts_grid",

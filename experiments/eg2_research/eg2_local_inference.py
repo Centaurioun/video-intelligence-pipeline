@@ -998,6 +998,7 @@ class EG2LocalInferenceClient:
         prompt_name: str | None = "Retrieval-query",
         capture_processor_receipt: bool = False,
         phase_id: str | None = None,
+        truncate_dim: int | None = None,
     ) -> list[InferenceResult]:
         if len(texts) != len(asset_ids):
             raise ValueError("texts and asset_ids must have equal length")
@@ -1033,14 +1034,25 @@ class EG2LocalInferenceClient:
                     )[0]
                     vec, pre_norm = spike_mod.normalize_embedding(raw)
                 else:
-                    raw = model.encode_query(
-                        text,
-                        prompt_name=prompt_name,
-                        convert_to_numpy=True,
-                        normalize_embeddings=False,
-                        show_progress_bar=False,
-                    )
-                    vec, pre_norm = spike_mod.normalize_embedding(raw)
+                    prev_trunc = getattr(model, "truncate_dim", None)
+                    if truncate_dim is not None:
+                        model.truncate_dim = truncate_dim
+                    try:
+                        raw = model.encode_query(
+                            text,
+                            prompt_name=prompt_name,
+                            convert_to_numpy=True,
+                            normalize_embeddings=False,
+                            show_progress_bar=False,
+                        )
+                    finally:
+                        if truncate_dim is not None:
+                            model.truncate_dim = prev_trunc
+                    arr = np.asarray(raw, dtype=np.float64)
+                    pre_norm = float(np.linalg.norm(arr))
+                    if not np.isfinite(arr).all() or pre_norm <= 1e-12:
+                        raise ValueError("VECTOR_NON_FINITE_OR_ZERO_NORM")
+                    vec = np.asarray(arr / pre_norm, dtype=np.float32)
                 dt = time.monotonic() - t0
                 mps_alloc, mps_drv = _mps_memory_stats()
                 results.append(
@@ -1278,6 +1290,79 @@ class EG2LocalInferenceClient:
             text_token_count=receipt_info.get("text_token_count"),
             non_special_text_token_count=receipt_info.get("non_special_text_token_count"),
             resolved_prompt_text=receipt_info.get("resolved_prompt_text"),
+        )
+        self._append_receipts([res])
+        return res
+
+    def encode_audio(
+        self,
+        audio_input: np.ndarray | str | Path,
+        *,
+        asset_id: str,
+        experiment_id: str,
+        space_id: str,
+        sample_rate_hz: int = 16000,
+        prompt_name: str | None = None,
+        truncate_dim: int | None = None,
+        phase_id: str | None = None,
+    ) -> InferenceResult:
+        """Encode 16 kHz mono float32 audio (ndarray or WAV via soundfile) offline."""
+        if sample_rate_hz != 16000:
+            raise ValueError(f"Expected 16000 Hz audio, got {sample_rate_hz}")
+        if isinstance(audio_input, (str, Path)):
+            import soundfile as sf
+
+            data, sr = sf.read(str(audio_input), dtype="float32", always_2d=False)
+            if sr != 16000:
+                raise ValueError(f"Expected 16000 Hz WAV, got {sr}")
+            arr = np.asarray(data, dtype=np.float32)
+        else:
+            arr = np.asarray(audio_input, dtype=np.float32)
+        if arr.ndim != 1:
+            raise ValueError(f"Expected 1-D mono audio array, got shape {arr.shape}")
+        if not np.isfinite(arr).all():
+            raise ValueError("Audio array contains non-finite values")
+
+        effective_phase = phase_id if phase_id is not None else self.active_phase_id
+        model, _spike_mod = self._ensure_loaded(phase_id=effective_phase)
+        self.guard.reserve_inputs(1, experiment_id=experiment_id, phase_id=effective_phase)
+        t_start = time.monotonic()
+        with _quiet_st_encode():
+            raw = model.encode(
+                [{"audio": {"array": arr, "sampling_rate": 16000}}],
+                prompt_name=prompt_name,
+                normalize_embeddings=False,
+                show_progress_bar=False,
+                **({"truncate_dim": truncate_dim} if truncate_dim is not None else {}),
+            )[0]
+        dt = time.monotonic() - t_start
+        vec64 = np.asarray(raw, dtype=np.float64)
+        pre_norm = float(np.linalg.norm(vec64))
+        if not np.isfinite(vec64).all() or pre_norm <= 1e-12:
+            raise ValueError("VECTOR_NON_FINITE_OR_ZERO_NORM")
+        vec = np.asarray(vec64 / pre_norm, dtype=np.float32)
+        mps_alloc, mps_drv = _mps_memory_stats()
+        self.guard.record_mps_elapsed(dt, experiment_id=experiment_id, phase_id=effective_phase)
+        res = InferenceResult(
+            experiment_id=experiment_id,
+            asset_id=asset_id,
+            modality="audio",
+            source_revision_sha256=hashlib.sha256(arr.tobytes()).hexdigest(),
+            temporal_coordinate=None,
+            frame_order_mode=None,
+            ordered_frames_sha256=None,
+            processor_options={"prompt_name": prompt_name, "dtype": self.dtype, "sample_rate_hz": 16000},
+            processor_retained_frame_count=None,
+            actual_input_token_count=None,
+            input_tensor_shapes={"audio_samples": [int(arr.shape[0])]},
+            embedding_dim=int(vec.shape[0]),
+            pre_norm_l2=float(pre_norm),
+            space_id=space_id,
+            wall_clock_seconds=round(dt, 6),
+            process_rss_bytes=_process_rss_bytes(),
+            mps_allocated_bytes=mps_alloc,
+            mps_driver_bytes=mps_drv,
+            vector=vec,
         )
         self._append_receipts([res])
         return res
