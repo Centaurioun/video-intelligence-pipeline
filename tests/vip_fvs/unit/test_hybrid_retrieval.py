@@ -1,3 +1,5 @@
+from itertools import permutations
+
 import pytest
 
 from vip_fvs.hybrid_retrieval import (
@@ -131,6 +133,39 @@ def test_equal_rank_conflicting_duplicates_are_refused_in_both_orders():
         with pytest.raises(HybridUnavailable):
             fuse_hybrid((), result, expected_scope=_scope(),
                         expected_metadata_snapshot_id=SNAPSHOT)
+
+
+@pytest.mark.parametrize("order", tuple(permutations((0, 1, 2))))
+def test_nonwinning_equal_rank_dense_conflicts_are_refused_in_every_order(order):
+    identity = _identity()
+    contributions = (
+        DensePointHit(identity, 2, "payload-a", "query-a", ("arabesque",), "catalog-a"),
+        DensePointHit(identity, 2, "payload-b", "query-b", ("tendu",), "catalog-b"),
+        DensePointHit(identity, 1, "best-payload", "best-query"),
+    )
+    empty = LexicalSearchResult(SidecarState.EMPTY, _scope(), SNAPSHOT, "q", ())
+    with pytest.raises(HybridUnavailable, match="^HYBRID_CONFLICTING_EQUAL_RANK_DENSE_DUPLICATE$"):
+        fuse_hybrid(tuple(contributions[index] for index in order), empty,
+                    expected_scope=_scope(), expected_metadata_snapshot_id=SNAPSHOT)
+
+
+@pytest.mark.parametrize("order", tuple(permutations((0, 1, 2))))
+def test_nonwinning_equal_rank_lexical_conflicts_are_refused_in_every_order(order):
+    identity = _identity()
+    point_key = stable_point_key(identity)
+    contributions = (
+        LexicalHit(point_key, identity, SNAPSHOT, "Arabesque", "manifest", "b" * 64,
+                   2, "query-a", ("arabesque",), "catalog-a"),
+        LexicalHit(point_key, identity, SNAPSHOT, "Arabesque", "manifest", "b" * 64,
+                   2, "query-b", ("tendu",), "catalog-b"),
+        LexicalHit(point_key, identity, SNAPSHOT, "Arabesque", "manifest", "b" * 64,
+                   1, "best-query"),
+    )
+    result = LexicalSearchResult(SidecarState.AVAILABLE, _scope(), SNAPSHOT, "q",
+                                 tuple(contributions[index] for index in order))
+    with pytest.raises(HybridUnavailable, match="^HYBRID_CONFLICTING_EQUAL_RANK_LEXICAL_DUPLICATE$"):
+        fuse_hybrid((), result, expected_scope=_scope(),
+                    expected_metadata_snapshot_id=SNAPSHOT)
 
 
 def test_equivalent_equal_rank_duplicates_are_idempotent():

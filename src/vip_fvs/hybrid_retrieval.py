@@ -125,7 +125,8 @@ def fuse_hybrid(dense_hits: Sequence[DensePointHit], lexical_result: LexicalSear
         key = stable_point_key(identity)
         item = grouped.get(key)
         if item is None:
-            item = {"identity": identity, "dense": None, "lexical": None}
+            item = {"identity": identity, "dense": None, "lexical": None,
+                    "dense_by_rank": {}, "lexical_by_rank": {}}
             grouped[key] = item
         elif item["identity"] != identity:
             raise HybridUnavailable("HYBRID_POINT_IDENTITY_COLLISION")
@@ -136,10 +137,14 @@ def fuse_hybrid(dense_hits: Sequence[DensePointHit], lexical_result: LexicalSear
             raise HybridUnavailable("INVALID_DENSE_POINT_HIT")
         item = group(hit.identity)
         existing = item["dense"]
+        ranked = item["dense_by_rank"]
+        same_rank = ranked.get(hit.rank)
+        if same_rank is not None and not same_dense(same_rank, hit):
+            raise HybridUnavailable("HYBRID_CONFLICTING_EQUAL_RANK_DENSE_DUPLICATE")
+        if same_rank is None:
+            ranked[hit.rank] = hit
         if existing is None or hit.rank < existing.rank:
             item["dense"] = hit
-        elif hit.rank == existing.rank and not same_dense(existing, hit):
-            raise HybridUnavailable("HYBRID_CONFLICTING_EQUAL_RANK_DENSE_DUPLICATE")
 
     for hit in lexical_result.hits:
         if (not isinstance(hit, LexicalHit) or hit.scope != expected_scope
@@ -148,10 +153,14 @@ def fuse_hybrid(dense_hits: Sequence[DensePointHit], lexical_result: LexicalSear
             raise HybridUnavailable("INVALID_OR_STALE_LEXICAL_HIT")
         item = group(hit.identity)
         existing = item["lexical"]
+        ranked = item["lexical_by_rank"]
+        same_rank = ranked.get(hit.rank)
+        if same_rank is not None and same_rank != hit:
+            raise HybridUnavailable("HYBRID_CONFLICTING_EQUAL_RANK_LEXICAL_DUPLICATE")
+        if same_rank is None:
+            ranked[hit.rank] = hit
         if existing is None or hit.rank < existing.rank:
             item["lexical"] = hit
-        elif hit.rank == existing.rank and hit != existing:
-            raise HybridUnavailable("HYBRID_CONFLICTING_EQUAL_RANK_LEXICAL_DUPLICATE")
 
     ordered_items = sorted(
         grouped.items(),
