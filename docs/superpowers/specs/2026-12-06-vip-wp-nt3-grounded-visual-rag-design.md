@@ -3,7 +3,7 @@
 - **Task**: `VIP07-WP-NT3-GROUNDED-VISUAL-RAG-DESIGN-059`
 - **Date**: `2026-12-06`
 - **Base Checkpoint**: `414fe3db41833912e6d9d7b19a5737486b8417e3` (Stage C `QUALIFIED_STAGE_C_PRODUCT`)
-- **Status**: `PROPOSED_FOR_ARCHITECT_APPROVAL` (Design only — no code/execution authority conveyed)
+- **Status**: `APPROVED_WITH_AMENDMENTS_060` (Architecture B approved under `VIP07-PRODUCT-FRONTIER-20261206-060`; amended for `A60-01..A60-05`)
 - **Authoritative References**:
   - [AI-first MCP retrieval design](2026-12-01-vip-ai-first-mcp-retrieval-design.md)
   - [EG2 Cookbook — Integration Opportunities](../../research/embeddinggemma2-cookbook-2026-12-01/INTEGRATION_OPPORTUNITIES.md)
@@ -117,42 +117,47 @@ Schema ID: `vip07.visual-rag-evidence-bundle.v1`
         "exact_term_provenance": [["arabesque", "transcript:0000"]],
         "binding_eligible": false
       },
-      "visual_artifacts": [
-        {
-          "artifact_id": "vis-001",
-          "preview_kind": "point_frame",
-          "availability": "AVAILABLE",
-          "evidence_class": "MEASURED",
-          "configuration_digest": "<64-hex>",
-          "artifact_sha256": "<64-hex>",
-          "mime_type": "image/png",
-          "width": 224,
-          "height": 224,
-          "byte_size": 18432,
-          "sample_pts": 0,
-          "timebase_num": 1,
-          "timebase_den": 1000,
-          "image_ref": "image_content[0]"
-        }
-      ],
-      "grounding_constraints": {
-        "can_claim_retrieval_match": true,
-        "can_claim_visual_content_without_inspection": false,
-        "can_claim_interval_continuity": false,
-        "can_claim_audio_event": false,
-        "can_claim_exact_edit_boundary": false,
-        "audio_evidence_status": "NOT_OBSERVED",
-        "visual_inspection_status": "PENDING_CLIENT_OBSERVATION",
-        "abstention_reasons": []
-      }
+  "visual_artifacts": [
+    {
+      "artifact_id": "vis-001",
+      "evidence_scope": "CANDIDATE_BOUND_NATIVE_PTS",
+      "preview_kind": "NATIVE_FRAME_PNG",
+      "availability": "AVAILABLE",
+      "evidence_class": "MEASURED",
+      "configuration_digest": "<64-hex>",
+      "artifact_sha256": "<64-hex>",
+      "mime_type": "image/png",
+      "width": 224,
+      "height": 224,
+      "byte_size": 18432,
+      "timing_basis": "SOURCE_NATIVE_PTS",
+      "frame_count": 1,
+      "sample_pts": 0,
+      "timebase_num": 1,
+      "timebase_den": 1000,
+      "image_ref": "image_content[0]"
+    }
+  ],
+  "grounding_constraints": {
+    "can_claim_retrieval_match": true,
+    "can_claim_visual_content_without_inspection": false,
+    "can_claim_interval_continuity": false,
+    "can_claim_audio_event": false,
+    "can_claim_exact_edit_boundary": false,
+    "audio_evidence_status": "NOT_OBSERVED",
+    "visual_inspection_status": "NOT_OBSERVED",
+    "abstention_reasons": []
+  }
     }
   ]
 }
 ```
 
 **Invariants**:
-- If `preview_cache_root` is unconfigured or the revision-bound artifact is missing, `visual_artifacts` has `availability: "UNAVAILABLE"`, `evidence_class: "NOT_OBSERVED"`, and `abstention_reasons` includes `"PREVIEW_ARTIFACT_UNAVAILABLE"`.
-- For `VIDEO_WINDOW` candidates, `visual_artifacts` explicitly lists `sampled_frame_pts` for each retained frame (`<= max_frames_per_candidate`) and sets `can_claim_interval_continuity: false` (an inspected frame never proves continuous movement across `[start_pts, end_pts_exclusive)`).
+- If `preview_cache_root` is unconfigured or the revision-bound artifact is missing, `visual_artifacts` has `"availability": "UNAVAILABLE"`, `"evidence_class": null`, `"observation_status": "NOT_OBSERVED"`, and `abstention_reasons` includes `"PREVIEW_ARTIFACT_UNAVAILABLE"`. (`NOT_OBSERVED` is an availability/observation marker, never a sixth canonical evidence class — `A60-03`.)
+- Source-context previews (`preview_catalog.py`: `CONTACT_SHEET` / `FILMSTRIP`, 6 requested-offset JPEG tiles, `MAX_CACHED_PREVIEW_BYTES = 40 KiB`, `timing_basis: "REQUESTED_OFFSETS_NOT_NATIVE_PTS"`) MUST carry `evidence_scope: "SOURCE_CONTEXT_ONLY"` and `frame_count: 6`, distinct from `evidence_scope: "CANDIDATE_BOUND_NATIVE_PTS"` (`A60-01`).
+- Disclosure of artifact bytes requires an explicit `DisclosureAuthorization` (`A60-04`, default-deny for protected archive previews and external cloud AI).
+- See [WP-NT-3 Implementation Plan](../plans/2026-12-06-vip-wp-nt3-grounded-visual-rag-implementation-plan.md) for the binding `A60-01..A60-05` contracts and `NT3-P1..NT3-P5` execution steps.
 
 ---
 
