@@ -7,6 +7,26 @@ Yerel öncelikli, **API anahtarsız** ve harici paket kurulumu gerektirmeyen ço
 
 ---
 
+## 0. Hızlı Başlangıç (Tek Komut)
+
+Depo kök dizininden doğrudan aşağıdaki tek komutu çalıştırarak çalışma tezgahını başlatabilirsiniz (mevcut çalışma alanını sıfırlamaz, yalnızca `127.0.0.1` loopback üzerinde çalışır ve tarayıcıyı açar):
+
+```bash
+./experiments/dataset_workbench/launch_workbench.sh
+```
+
+- **Sentetik Demo Çalışma Alanı (gerçek veri alanından ayrı):**
+  ```bash
+  ./experiments/dataset_workbench/launch_workbench.sh --demo
+  ```
+- **Özel Çalışma Alanı / Port:**
+  ```bash
+  ./experiments/dataset_workbench/launch_workbench.sh --workspace ~/vip_workbench/ballet_silver_01 --port 8765
+  ```
+- **Yerel Tarayıcı Adresi:** `http://127.0.0.1:8765/`
+
+---
+
 ## 1. Kesin macOS Başlatma Komutları
 
 Aşağıdaki komutları depo kök dizininde (`/Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/dataset_workbench_research` veya kendi çalışma ağacınız) çalıştırın. Tüm çalışma alanları (`--workspace`) Git dışındaki bir klasörde tutulmalıdır (ör. `~/vip_workbench/ballet_silver_01`).
