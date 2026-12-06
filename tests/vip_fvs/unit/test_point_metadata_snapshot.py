@@ -107,3 +107,34 @@ def test_snapshot_rejects_multi_revision_or_invalid_lifecycle():
 
     with pytest.raises(ValueError, match="INVALID_POINT_METADATA_RECORD"):
         _record(lifecycle="UNKNOWN")
+
+
+def test_real_eg2_snapshot_qualification_is_distinct_from_synthetic():
+    from vip_fvs.point_metadata_snapshot import REAL_EG2_QUALIFICATION_V1, SYNTHETIC_QUALIFICATION_V1
+
+    scope = _scope("rev-1")
+    rec = _record()
+    syn_snap = build_point_metadata_snapshot(
+        scope, [rec], manifest_digest="c" * 64, synthetic_qualification=SYNTHETIC_QUALIFICATION_V1
+    )
+    real_snap = build_point_metadata_snapshot(
+        scope, [rec], manifest_digest="c" * 64, synthetic_qualification=REAL_EG2_QUALIFICATION_V1
+    )
+    assert syn_snap.snapshot_digest != real_snap.snapshot_digest
+
+    with pytest.raises(ValueError, match="POINT_METADATA_SNAPSHOT_QUALIFICATION_UNSUPPORTED"):
+        verify_point_metadata_snapshot(
+            syn_snap,
+            expected_snapshot_sha256=syn_snap.snapshot_digest,
+            expected_scope=scope,
+            expected_manifest_digest="c" * 64,
+            expected_synthetic_qualification=REAL_EG2_QUALIFICATION_V1,
+        )
+    with pytest.raises(ValueError, match="POINT_METADATA_SNAPSHOT_QUALIFICATION_UNSUPPORTED"):
+        verify_point_metadata_snapshot(
+            real_snap,
+            expected_snapshot_sha256=real_snap.snapshot_digest,
+            expected_scope=scope,
+            expected_manifest_digest="c" * 64,
+            expected_synthetic_qualification=SYNTHETIC_QUALIFICATION_V1,
+        )

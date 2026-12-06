@@ -685,6 +685,40 @@ def resolve_real_eg2_runtime(
     )
 
 
+def semantic_space_for_real_eg2_profile(profile: RealEG2Profile) -> SemanticSpace:
+    """Build a fail-closed SemanticSpace bound to the full qualified REAL_EG2 POINT profile."""
+    if type(profile) is not RealEG2Profile or profile.representation_kind != "POINT":
+        raise LocalSemanticRuntimeError("REAL_EG2_POINT_PROFILE_REQUIRED")
+    return SemanticSpace(
+        model_identity=profile.model_identity,
+        frozen_revision=profile.model_revision,
+        weights_sha256=profile.weights_sha256,
+        processor_digest=profile.processor_digest,
+        image_preprocessing_digest=profile.profile_fingerprint,
+        text_preprocessing_contract=(
+            f"{profile.encoder_contract_id}:{profile.prompt_name}:{profile.profile_fingerprint[:16]}"
+        ),
+        embedding_dim=profile.dimension,
+        dtype="float32",
+        normalization=profile.normalization,
+    )
+
+
+def real_eg2_point_local_runtime(runtime: CheckedRealEG2Runtime) -> CheckedLocalSemanticRuntime:
+    """Adapt a CheckedRealEG2Runtime(POINT) to CheckedLocalSemanticRuntime without hiding test-double state."""
+    if type(runtime) is not CheckedRealEG2Runtime or runtime.profile.representation_kind != "POINT":
+        raise LocalSemanticRuntimeError("REAL_EG2_POINT_RUNTIME_REQUIRED")
+    if runtime.image_encoder is None:
+        raise LocalSemanticRuntimeError("REAL_EG2_IMAGE_ENCODER_REQUIRED")
+    return CheckedLocalSemanticRuntime(
+        image_embedder=runtime.embed_images,
+        text_embedder=runtime.embed_texts,
+        semantic_space=semantic_space_for_real_eg2_profile(runtime.profile),
+        fake=bool(runtime.is_test_double),
+        runtime_identity=f"{runtime.profile.runtime_identity}:{runtime.profile.profile_fingerprint}",
+    )
+
+
 # Coordinator-friendly short names.  These aliases do not create another
 # implementation or another model-loading path.
 LocalSemanticRuntime = CheckedLocalSemanticRuntime
@@ -699,6 +733,8 @@ __all__ = [
     "CheckedRealEG2Runtime",
     "resolve_synthetic_eg2_runtime",
     "resolve_real_eg2_runtime",
+    "semantic_space_for_real_eg2_profile",
+    "real_eg2_point_local_runtime",
     "CheckedLocalSemanticRuntime",
     "LocalSemanticResult",
     "LocalSemanticRuntime",

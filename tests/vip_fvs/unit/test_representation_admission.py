@@ -896,3 +896,101 @@ def test_real_eg2_representation_admission_rejects_test_doubles_and_admits_verif
         is_test_double=False,
     )
     assert decide_real_eg2_representation_admission(bad_ev).disposition == AdmissionDisposition.INCOMPATIBLE
+
+
+def test_real_eg2_representation_admission_admits_both_point_and_video_from_trusted_receipt():
+    from vip_fvs.local_semantic import RealEG2Profile
+    from vip_fvs.representation_admission import (
+        AdmissionDisposition,
+        RealEG2RepresentationEvidence,
+        decide_real_eg2_representation_admission,
+    )
+
+    receipt_path = (
+        Path(__file__).resolve().parents[3]
+        / "docs/agent-runs/2026-12-06-p13-real-eg2-qualification/eg2_qualification_receipt.json"
+    )
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    expected_receipt_sha256 = "bac1bfbbe40fe9706d4db079414d1e5773fa2155a6ac08e94e0302d4df199d7b"
+    expected_inventory_sha256 = "2769fd6bf11808a068d036c5acc51a7a245a6dd6e77d00d7a0037960cc1f3e50"
+    weights_sha256 = "197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79"
+    processor_digest = "168f6a08522f3ce5dea596d94d003af2fd691742d4f41fe1f9d8cce76bfbf69c"
+    campaign_id = str(receipt["campaign_id"])
+
+    point_profile = RealEG2Profile(
+        profile_id="vip07-real-eg2-point-v1",
+        model_identity="google/embeddinggemma-2",
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256=weights_sha256,
+        processor_digest=processor_digest,
+        processor_identity="EmbeddingGemma2Processor",
+        encoder_contract_id="vip07-real-eg2-point-contract-v1",
+        preprocessing_id="vip07-real-eg2-image-224-v1",
+        prompt_name="Retrieval-query",
+        artifact_inventory_sha256=expected_inventory_sha256,
+        representation_kind="POINT",
+    )
+    video_profile = RealEG2Profile(
+        profile_id="vip07-real-eg2-video-v1",
+        model_identity="google/embeddinggemma-2",
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256=weights_sha256,
+        processor_digest=processor_digest,
+        processor_identity="EmbeddingGemma2Processor",
+        encoder_contract_id="vip07-real-eg2-video-contract-v1",
+        preprocessing_id="vip07-real-eg2-video-140t-v1",
+        prompt_name="Retrieval-query",
+        artifact_inventory_sha256=expected_inventory_sha256,
+        representation_kind="VIDEO_WINDOW",
+    )
+
+    point_decision = decide_real_eg2_representation_admission(
+        RealEG2RepresentationEvidence(
+            profile=point_profile,
+            expected_profile_fingerprint=point_profile.profile_fingerprint,
+            expected_campaign_id=campaign_id,
+            expected_receipt_sha256=expected_receipt_sha256,
+            qualification_receipt=receipt,
+            is_test_double=False,
+        )
+    )
+    assert point_decision.disposition == AdmissionDisposition.VERIFIED_REUSE
+
+    video_decision = decide_real_eg2_representation_admission(
+        RealEG2RepresentationEvidence(
+            profile=video_profile,
+            expected_profile_fingerprint=video_profile.profile_fingerprint,
+            expected_campaign_id=campaign_id,
+            expected_receipt_sha256=expected_receipt_sha256,
+            qualification_receipt=receipt,
+            is_test_double=False,
+        )
+    )
+    assert video_decision.disposition == AdmissionDisposition.VERIFIED_REUSE
+
+    # Wrong representation: supplying POINT fingerprint for VIDEO_WINDOW profile must refuse.
+    wrong_rep = decide_real_eg2_representation_admission(
+        RealEG2RepresentationEvidence(
+            profile=video_profile,
+            expected_profile_fingerprint=point_profile.profile_fingerprint,
+            expected_campaign_id=campaign_id,
+            expected_receipt_sha256=expected_receipt_sha256,
+            qualification_receipt=receipt,
+            is_test_double=False,
+        )
+    )
+    assert wrong_rep.disposition == AdmissionDisposition.INCOMPATIBLE
+
+    # Tampered artifact inventory digest in profile must refuse even with valid receipt.
+    tampered_inventory_profile = replace(video_profile, artifact_inventory_sha256="f" * 64)
+    tampered_decision = decide_real_eg2_representation_admission(
+        RealEG2RepresentationEvidence(
+            profile=tampered_inventory_profile,
+            expected_profile_fingerprint=tampered_inventory_profile.profile_fingerprint,
+            expected_campaign_id=campaign_id,
+            expected_receipt_sha256=expected_receipt_sha256,
+            qualification_receipt=receipt,
+            is_test_double=False,
+        )
+    )
+    assert tampered_decision.disposition == AdmissionDisposition.INCOMPATIBLE

@@ -16,7 +16,11 @@ from persistent_local_index.video_persistence import (
     VideoWindowOccurrence,
     read_admitted_video_revision,
 )
-from .local_semantic import CheckedSyntheticEG2Runtime
+from .local_semantic import (
+    CheckedRealEG2Runtime,
+    CheckedSyntheticEG2Runtime,
+    is_controlled_real_runtime,
+)
 
 
 @dataclass(frozen=True)
@@ -58,16 +62,21 @@ def _require_compatible_snapshot(
     snapshot: AdmittedVideoRevisionSnapshot,
     generation_id: str,
     revision_id: str,
-    runtime: CheckedSyntheticEG2Runtime,
+    runtime: CheckedSyntheticEG2Runtime | CheckedRealEG2Runtime,
 ) -> None:
     profile = runtime.profile
+    expected_d01 = getattr(
+        profile,
+        "d01_fingerprint",
+        "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176",
+    )
     if (snapshot.generation_id != generation_id or snapshot.revision_id != revision_id
             or snapshot.runtime_identity != profile.profile_fingerprint
             or snapshot.space.get("representation_kind") != "VIDEO_WINDOW"
             or snapshot.space.get("model_identity") != profile.model_identity
             or snapshot.space.get("processor_identity") != profile.processor_identity
             or snapshot.space.get("encoder_contract_id") != profile.encoder_contract_id
-            or snapshot.space.get("d01_fingerprint") != profile.d01_fingerprint
+            or snapshot.space.get("d01_fingerprint") != expected_d01
             or snapshot.space.get("dimension") != profile.dimension
             or snapshot.space.get("dtype") != "<f4"
             or type(snapshot.space.get("normalization_tolerance")) not in (int, float)
@@ -86,22 +95,33 @@ def rank_admitted_video_windows(
     generation_id: str,
     revision_id: str,
     expected_trust: AdmissionTrustExpectation,
-    runtime: CheckedSyntheticEG2Runtime,
+    runtime: CheckedSyntheticEG2Runtime | CheckedRealEG2Runtime,
     query: str,
     *,
     top_k: int = 10,
+    _allow_test_double_control_flow: bool = False,
 ) -> VideoWindowSearchResult:
     """Rank every admitted window using exact float64-accumulated inner product."""
     if type(query) is not str or not query.strip():
         raise ValueError("VIDEO_RETRIEVAL_QUERY_INVALID")
     if type(top_k) is not int or top_k <= 0:
         raise ValueError("VIDEO_RETRIEVAL_TOP_K_INVALID")
-    if type(runtime) is not CheckedSyntheticEG2Runtime:
-        raise ValueError("VIDEO_RETRIEVAL_CHECKED_SYNTHETIC_RUNTIME_REQUIRED")
     if getattr(expected_trust, "provisional_qualification", False):
         raise ValueError("VIDEO_PROVISIONAL_QUALIFICATION_NOT_ADMITTED")
-    if getattr(expected_trust, "expected_qualification_mode", "SYNTHETIC") != "SYNTHETIC":
-        raise ValueError("VIDEO_SYNTHETIC_ADMISSION_MODE_REQUIRED")
+    if type(runtime) is CheckedSyntheticEG2Runtime:
+        if getattr(expected_trust, "expected_qualification_mode", "SYNTHETIC") != "SYNTHETIC":
+            raise ValueError("VIDEO_SYNTHETIC_ADMISSION_MODE_REQUIRED")
+    elif type(runtime) is CheckedRealEG2Runtime:
+        if getattr(expected_trust, "expected_qualification_mode", "SYNTHETIC") == "SYNTHETIC":
+            raise ValueError("VIDEO_RETRIEVAL_CHECKED_SYNTHETIC_RUNTIME_REQUIRED")
+        if getattr(expected_trust, "expected_qualification_mode", None) != "REAL_EG2":
+            raise ValueError("VIDEO_REAL_EG2_ADMISSION_MODE_REQUIRED")
+        if not _allow_test_double_control_flow and not is_controlled_real_runtime(runtime):
+            raise ValueError("REAL_EG2_CONTROLLED_RUNTIME_REQUIRED")
+        if runtime.profile.representation_kind != "VIDEO_WINDOW":
+            raise ValueError("REAL_EG2_VIDEO_WINDOW_PROFILE_REQUIRED")
+    else:
+        raise ValueError("VIDEO_RETRIEVAL_CHECKED_RUNTIME_REQUIRED")
     if (type(generation_id) is not str or type(revision_id) is not str
             or not generation_id or not revision_id):
         raise ValueError("VIDEO_RETRIEVAL_REVISION_IDENTITY_INVALID")

@@ -187,3 +187,250 @@ def test_w1_r05_shared_public_projection_preserves_refusal_behavior():
         "schema_id": "vip07.video-policy.v1",
         "evidence_scope": "forward_bound",
     }
+
+
+def test_real_eg2_video_admission_and_serving_separates_qualification_and_provisional(tmp_path):
+    import numpy as np
+    from persistent_local_index.video_persistence import (
+        AdmissionDecision as VideoAdmissionDecision,
+        AdmissionTrustExpectation,
+        VideoBuildSpec,
+        append_video_window,
+        begin_video_finalization,
+        build_video_identity,
+        open_video_revision,
+        publish_real_eg2_video_admission,
+        read_admitted_video_revision,
+        record_provisional_real_eg2_qualification,
+        resume_video_finalization,
+        temporal_binding_sha256,
+        video_revision_paths,
+    )
+    from vip_fvs.eg2_runtime import (
+        OrderedVideoFrame,
+        OrderedVideoWindow,
+        ProcessorReceipt,
+        ordered_video_window_fingerprint,
+    )
+    from vip_fvs.local_semantic import RealEG2Profile, resolve_real_eg2_runtime
+    from vip_fvs.representation_admission import (
+        AdmissionDecision as RepAdmissionDecision,
+        AdmissionDisposition,
+    )
+
+    video_profile = RealEG2Profile(
+        profile_id="vip07-real-eg2-video-v1",
+        model_identity="google/embeddinggemma-2",
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256="1" * 64,
+        processor_digest="2" * 64,
+        processor_identity="EmbeddingGemma2Processor",
+        encoder_contract_id="vip07-real-eg2-video-contract-v1",
+        preprocessing_id="vip07-real-eg2-video-140t-v1",
+        prompt_name="Retrieval-query",
+        artifact_inventory_sha256="3" * 64,
+        representation_kind="VIDEO_WINDOW",
+    )
+
+    def _build_sealed_real_video(subdir: str):
+        window = OrderedVideoWindow(
+            source_sha256="e" * 64,
+            stream_index=0,
+            start_pts=0,
+            end_pts_exclusive=10,
+            timebase_num=1,
+            timebase_den=30,
+            construction_id=video_profile.window_construction_id,
+            sampling_policy_id=video_profile.sampling_policy_id,
+            sampling_policy_version=video_profile.sampling_policy_version,
+            frames=(OrderedVideoFrame("f0", 1, "a" * 64, None),),
+        )
+        wf = ordered_video_window_fingerprint(window)
+        tb = temporal_binding_sha256(
+            window_fingerprint=wf,
+            occurrence_id="occ-1",
+            source_revision_id="rev-1",
+            source_sha256="e" * 64,
+            authorization_ref="synthetic-authorization-001",
+            stream_index=0,
+            start_pts=0,
+            end_pts_exclusive=10,
+            timebase_num=1,
+            timebase_den=30,
+        )
+        spec = VideoBuildSpec(
+            runtime_identity=video_profile.profile_fingerprint,
+            space={
+                "schema_id": "vip07.video-space.v1",
+                "representation_kind": "VIDEO_WINDOW",
+                "model_identity": video_profile.model_identity,
+                "processor_identity": video_profile.processor_identity,
+                "encoder_contract_id": video_profile.encoder_contract_id,
+                "d01_fingerprint": "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176",
+                "dimension": 768,
+                "dtype": "<f4",
+                "normalization_tolerance": 1e-6,
+            },
+            policy={
+                "schema_id": "vip07.video-policy.v1",
+                "window_construction_id": video_profile.window_construction_id,
+                "sampling_policy_id": video_profile.sampling_policy_id,
+                "sampling_policy_version": video_profile.sampling_policy_version,
+                "preprocessing_id": video_profile.preprocessing_id,
+                "stream_selection_policy_id": video_profile.stream_selection_policy_id,
+                "source_time_policy_id": video_profile.source_time_policy_id,
+            },
+            declared_inventory=[
+                {
+                    "inventory_ordinal": 0,
+                    "occurrence_id": "occ-1",
+                    "source_revision_id": "rev-1",
+                    "source_sha256": "e" * 64,
+                    "authorization_ref": "synthetic-authorization-001",
+                }
+            ],
+            expected_coverage=[
+                {
+                    "expected_ordinal": 0,
+                    "window_fingerprint": wf,
+                    "source_sha256": "e" * 64,
+                    "stream_index": 0,
+                    "start_pts": 0,
+                    "end_pts_exclusive": 10,
+                    "timebase_num": 1,
+                    "timebase_den": 30,
+                    "construction_id": video_profile.window_construction_id,
+                    "sampling_policy_id": video_profile.sampling_policy_id,
+                    "sampling_policy_version": video_profile.sampling_policy_version,
+                    "occurrence_bindings": [
+                        {
+                            "occurrence_id": "occ-1",
+                            "source_revision_id": "rev-1",
+                            "authorization_ref": "synthetic-authorization-001",
+                            "temporal_binding_sha256": tb,
+                        }
+                    ],
+                }
+            ],
+            qualification_mode="REAL_EG2",
+        )
+        identity = build_video_identity(spec)
+        root = tmp_path / subdir
+        paths = video_revision_paths(root, identity.video_generation_id, identity.video_revision_id)
+        vec = np.zeros((1, 768), dtype=np.float32)
+        vec[0, 0] = 1.0
+        receipt_obj = ProcessorReceipt(
+            window_fingerprint=wf,
+            frame_ids=("f0",),
+            decoded_input_sha256s=("a" * 64,),
+            retained_frame_count=1,
+            output_frame_ids=("f0",),
+            evidence_scope="preflight",
+            processor_tensor_sha256=None,
+            model_consumed_tensor_sha256=None,
+        )
+        with open_video_revision(paths, identity, create=True) as store:
+            append_video_window(
+                store, window, receipt_obj, spec.expected_coverage[0]["occurrence_bindings"], vec[0]
+            )
+            begin_video_finalization(store)
+        seal = resume_video_finalization(paths, identity)
+        return root, paths, identity, seal
+
+    # 1. Provisional qualification generation cannot enter ordinary serving
+    prov_root, prov_paths, prov_id, prov_seal = _build_sealed_real_video("prov_vid")
+    _, prov_digest = record_provisional_real_eg2_qualification(
+        prov_paths, prov_seal, trusted_authorization_ref="p13-qual"
+    )
+    with pytest.raises(ValueError):
+        read_admitted_video_revision(
+            prov_paths,
+            AdmissionTrustExpectation(
+                prov_id.video_generation_id,
+                prov_id.video_revision_id,
+                prov_digest,
+                expected_qualification_mode="REAL_EG2",
+            ),
+        )
+
+    # 2. Explicit real-EG2 generation admission requires VERIFIED_REUSE representation decision
+    real_root, real_paths, real_id, real_seal = _build_sealed_real_video("real_vid")
+    rep_bad = RepAdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "TEST_DOUBLE_CANNOT_QUALIFY")
+    with pytest.raises(ValueError, match="REAL_EG2_REPRESENTATION_NOT_VERIFIED"):
+        publish_real_eg2_video_admission(
+            real_paths,
+            real_seal,
+            VideoAdmissionDecision(decision="ADMITTED", trusted_authorization_ref="auth-real-1"),
+            AdmissionTrustExpectation(
+                real_id.video_generation_id,
+                real_id.video_revision_id,
+                "0" * 64,
+                expected_qualification_mode="REAL_EG2",
+            ),
+            representation_decision=rep_bad,
+            expected_profile_fingerprint=video_profile.profile_fingerprint,
+        )
+
+    rep_ok = RepAdmissionDecision(AdmissionDisposition.VERIFIED_REUSE, "EXACT_REAL_EG2_QUALIFICATION_MATCH")
+    receipt, digest = publish_real_eg2_video_admission(
+        real_paths,
+        real_seal,
+        VideoAdmissionDecision(decision="ADMITTED", trusted_authorization_ref="auth-real-1"),
+        AdmissionTrustExpectation(
+            real_id.video_generation_id,
+            real_id.video_revision_id,
+            None,
+            expected_qualification_mode="REAL_EG2",
+        ),
+        representation_decision=rep_ok,
+        expected_profile_fingerprint=video_profile.profile_fingerprint,
+    )
+    assert receipt["decision"] == "ADMITTED"
+    assert receipt["qualification_mode"] == "REAL_EG2"
+
+    # 3. Test-double CheckedRealEG2Runtime is refused by default normal serving (PA-15)
+    def _q_vec(texts):
+        arr = np.zeros((len(list(texts)), 768), dtype=np.float32)
+        arr[:, 0] = 1.0
+        return arr
+
+    rt_double = resolve_real_eg2_runtime(
+        profile=video_profile,
+        text_encoder=_q_vec,
+        video_encoder=lambda w: (_ for _ in ()).throw(AssertionError("unexpected")),
+        is_test_double=True,
+    )
+    with pytest.raises(ValueError, match="REAL_EG2_CONTROLLED_RUNTIME_REQUIRED"):
+        search_admitted_video(
+            index_root=real_root,
+            generation_id=real_id.video_generation_id,
+            revision_id=real_id.video_revision_id,
+            admission_receipt_sha256=digest,
+            runtime=rt_double,
+            query="a dancer turns",
+        )
+
+    # 4. Explicit model-free control-flow check exercises REAL_EG2 retrieval mechanics
+    res = search_admitted_video(
+        index_root=real_root,
+        generation_id=real_id.video_generation_id,
+        revision_id=real_id.video_revision_id,
+        admission_receipt_sha256=digest,
+        runtime=rt_double,
+        query="a dancer turns",
+        _allow_test_double_control_flow=True,
+    )
+    assert res["status"] == "OK"
+    assert len(res["hits"]) == 1
+    assert res["hits"][0]["profile_fingerprint"] == video_profile.profile_fingerprint
+
+    # 5. Synthetic runtime cannot read REAL_EG2 generation
+    with pytest.raises(ValueError):
+        search_admitted_video(
+            index_root=real_root,
+            generation_id=real_id.video_generation_id,
+            revision_id=real_id.video_revision_id,
+            admission_receipt_sha256=digest,
+            runtime=_make_runtime(),
+            query="a dancer turns",
+        )

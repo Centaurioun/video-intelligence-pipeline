@@ -4,13 +4,17 @@ Never imported or invoked for weight loading during Stage A preparation.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 import hashlib
+import json
 import os
 import resource
 from pathlib import Path
 from typing import Sequence
 
 import numpy as np
+
+from persistent_local_index.model_space import SemanticSpace, canonical_json
 
 from .eg2_runtime import (
     EG2ResourceSnapshot,
@@ -20,9 +24,18 @@ from .eg2_runtime import (
     ordered_video_window_fingerprint,
 )
 from .local_semantic import (
+    CheckedLocalSemanticRuntime,
     CheckedRealEG2Runtime,
     RealEG2Profile,
     _bind_controlled_real_eg2_runtime,
+    real_eg2_point_local_runtime,
+    semantic_space_for_real_eg2_profile,
+)
+from .representation_admission import (
+    AdmissionDecision,
+    AdmissionDisposition,
+    RealEG2RepresentationEvidence,
+    decide_real_eg2_representation_admission,
 )
 
 
@@ -316,3 +329,133 @@ def load_controlled_local_eg2_runtime(
         is_test_double=is_test,
     )
     return point_rt, video_rt
+
+
+PINNED_EG2_MODEL_REVISION = "f9972ac22e696a105c482202646979e33e4b5a1e"
+
+
+@dataclass(frozen=True)
+class RealEG2SessionBundle:
+    """Process-local EG2 runtime bundle binding ONE model load to POINT + VIDEO_WINDOW."""
+
+    model_root: Path
+    receipt_path: Path
+    expected_receipt_sha256: str
+    campaign_id: str
+    artifact_inventory_sha256: str
+    point_runtime: CheckedRealEG2Runtime
+    video_runtime: CheckedRealEG2Runtime
+    point_admission: AdmissionDecision
+    video_admission: AdmissionDecision
+    processor_observations: tuple[dict[str, object], ...]
+    model_load_count: int = 1
+    is_test_double: bool = True
+
+    @property
+    def point_semantic_space(self) -> SemanticSpace:
+        return semantic_space_for_real_eg2_profile(self.point_runtime.profile)
+
+    def point_local_runtime(self) -> CheckedLocalSemanticRuntime:
+        return real_eg2_point_local_runtime(self.point_runtime)
+
+
+def load_real_eg2_session_bundle(
+    *,
+    model_root: str | Path,
+    receipt_path: str | Path,
+    expected_receipt_sha256: str,
+    model_revision: str = PINNED_EG2_MODEL_REVISION,
+    _sentence_transformer_cls: object | None = None,
+    _torch_module: object | None = None,
+    _offline_override_for_test: bool = False,
+) -> RealEG2SessionBundle:
+    """Validate receipt & artifact inventory, load ONE EG2 model, and bind both representations."""
+    if (
+        not isinstance(expected_receipt_sha256, str)
+        or len(expected_receipt_sha256) != 64
+        or any(ch not in "0123456789abcdef" for ch in expected_receipt_sha256)
+    ):
+        raise ValueError("REAL_EG2_EXPECTED_RECEIPT_SHA256_INVALID")
+
+    root = Path(model_root)
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError("REAL_EG2_MODEL_ROOT_INVALID")
+    resolved_root = root.resolve()
+
+    rpath = Path(receipt_path)
+    if rpath.is_symlink() or not rpath.is_file():
+        raise ValueError("REAL_EG2_RECEIPT_PATH_INVALID")
+    resolved_receipt = rpath.resolve()
+    receipt = json.loads(resolved_receipt.read_text(encoding="utf-8"))
+    if not isinstance(receipt, dict):
+        raise ValueError("REAL_EG2_RECEIPT_INVALID")
+    observed_receipt_sha256 = hashlib.sha256(canonical_json(receipt).encode("utf-8")).hexdigest()
+    if observed_receipt_sha256 != expected_receipt_sha256:
+        raise ValueError("REAL_EG2_RECEIPT_DIGEST_MISMATCH")
+
+    campaign_id = receipt.get("campaign_id")
+    if not isinstance(campaign_id, str) or not campaign_id.strip():
+        raise ValueError("REAL_EG2_RECEIPT_CAMPAIGN_ID_INVALID")
+
+    inventory = verify_eg2_artifact_inventory(resolved_root)
+    inventory_sha256 = hashlib.sha256(canonical_json(inventory).encode("utf-8")).hexdigest()
+    by_path = {entry.get("path"): entry for entry in inventory if isinstance(entry, dict)}
+    weights_sha256 = str((by_path.get("model.safetensors") or {}).get("observed_sha256") or "")
+    processor_digest = str((by_path.get("processor_config.json") or {}).get("observed_sha256") or "")
+    if len(weights_sha256) != 64 or len(processor_digest) != 64:
+        raise ValueError("REAL_EG2_ARTIFACT_INVENTORY_INVALID")
+
+    observations: list[dict[str, object]] = []
+    point_rt, video_rt = load_controlled_local_eg2_runtime(
+        model_root=resolved_root,
+        model_revision=model_revision,
+        weights_sha256=weights_sha256,
+        processor_digest=processor_digest,
+        processor_observations_out=observations,
+        artifact_inventory_sha256=inventory_sha256,
+        _sentence_transformer_cls=_sentence_transformer_cls,
+        _torch_module=_torch_module,
+        _offline_override_for_test=_offline_override_for_test,
+    )
+    point_admission = decide_real_eg2_representation_admission(
+        RealEG2RepresentationEvidence(
+            profile=point_rt.profile,
+            expected_profile_fingerprint=point_rt.profile.profile_fingerprint,
+            expected_campaign_id=campaign_id,
+            expected_receipt_sha256=expected_receipt_sha256,
+            qualification_receipt=receipt,
+            is_test_double=point_rt.is_test_double,
+        )
+    )
+    video_admission = decide_real_eg2_representation_admission(
+        RealEG2RepresentationEvidence(
+            profile=video_rt.profile,
+            expected_profile_fingerprint=video_rt.profile.profile_fingerprint,
+            expected_campaign_id=campaign_id,
+            expected_receipt_sha256=expected_receipt_sha256,
+            qualification_receipt=receipt,
+            is_test_double=video_rt.is_test_double,
+        )
+    )
+    is_double = bool(point_rt.is_test_double or video_rt.is_test_double)
+    if not is_double and (
+        point_admission.disposition != AdmissionDisposition.VERIFIED_REUSE
+        or video_admission.disposition != AdmissionDisposition.VERIFIED_REUSE
+    ):
+        raise RuntimeError(
+            f"REAL_EG2_ADMISSION_REFUSED:{point_admission.reason}:{video_admission.reason}"
+        )
+    return RealEG2SessionBundle(
+        model_root=resolved_root,
+        receipt_path=resolved_receipt,
+        expected_receipt_sha256=expected_receipt_sha256,
+        campaign_id=campaign_id,
+        artifact_inventory_sha256=inventory_sha256,
+        point_runtime=point_rt,
+        video_runtime=video_rt,
+        point_admission=point_admission,
+        video_admission=video_admission,
+        processor_observations=tuple(observations),
+        model_load_count=1,
+        is_test_double=is_double,
+    )

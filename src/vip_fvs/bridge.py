@@ -55,7 +55,10 @@ class BridgeServer:
 
     def __init__(self, context: object, collections_path: str | Path | None = None,
                  recovery_startup: dict[str, Any] | None = None,
-                 video_config: dict[str, Any] | None = None) -> None:
+                 video_config: dict[str, Any] | None = None,
+                 hybrid_runtime: object | None = None) -> None:
+        from dataclasses import replace
+
         self._context = context
         self._collections_path = str(Path(collections_path).resolve()) if collections_path is not None else None
         self._video_config = dict(video_config) if video_config is not None else None
@@ -66,8 +69,9 @@ class BridgeServer:
             ),
         }
         self._search = build_search_tool(context)
+        hybrid_context = replace(context, runtime=hybrid_runtime) if hybrid_runtime is not None else context
         self._search_hybrid = (
-            build_hybrid_point_search_tool(context)
+            build_hybrid_point_search_tool(hybrid_context)
             if (getattr(context, "point_metadata_snapshot", None) is not None
                 and getattr(context, "expected_point_snapshot_sha256", None) is not None)
             else None
@@ -526,7 +530,12 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
         _validate_cli_dir_nofollow,
         _validate_cli_input_file_nofollow,
     )
-    from .trusted_discovery_context import build_trusted_discovery_context, load_trusted_video_config
+    from .trusted_discovery_context import (
+        build_trusted_discovery_context,
+        load_trusted_video_config,
+        resolve_process_local_real_eg2_bundle,
+        validate_real_eg2_startup_flags,
+    )
     from .semantic_index import PersistentLocalSemanticIndexEngine
     from .source_adapter import _read_regular_file_bytes, load_multi_source_manifest
 
@@ -585,19 +594,40 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
                     return None
 
             policy_resolver = resolve_playback_policy
-    runtime, _ = _product_runtime(
-        argparse.Namespace(
-            fake_embedder=True,
-            model_profile_json=profile_path,
-            model_root=None,
-            model_identity=None,
-            model_revision=None,
-            weights_sha256=None,
-            pilot_authorization=None,
-            output_root=None,
-        ),
-        index_operation=False,
+    real_eg2_cfg = validate_real_eg2_startup_flags(
+        model_root=getattr(args, "real_eg2_model_root", None),
+        receipt_path=getattr(args, "real_eg2_receipt_json", None),
+        expected_receipt_sha256=getattr(args, "expected_real_eg2_receipt_sha256", None),
     )
+    fake_embedder = bool(args.fake_embedder) if hasattr(args, "fake_embedder") else (real_eg2_cfg is None)
+    if fake_embedder and real_eg2_cfg is not None:
+        raise ValueError("FAKE_AND_REAL_EG2_MODE_AMBIGUOUS")
+    if not fake_embedder and real_eg2_cfg is None:
+        raise ValueError("RUNTIME_MODE_REQUIRED")
+    if real_eg2_cfg is not None and profile_path is not None:
+        raise ValueError("FAKE_AND_REAL_EG2_MODE_AMBIGUOUS")
+
+    hybrid_runtime = None
+    real_video_runtime = None
+    if real_eg2_cfg is not None:
+        bundle = resolve_process_local_real_eg2_bundle(real_eg2_cfg)
+        runtime = bundle.point_local_runtime()
+        hybrid_runtime = bundle.point_runtime
+        real_video_runtime = bundle.video_runtime
+    else:
+        runtime, _ = _product_runtime(
+            argparse.Namespace(
+                fake_embedder=True,
+                model_profile_json=profile_path,
+                model_root=None,
+                model_identity=None,
+                model_revision=None,
+                weights_sha256=None,
+                pilot_authorization=None,
+                output_root=None,
+            ),
+            index_operation=False,
+        )
     hybrid_cfg_path = getattr(args, "hybrid_config_json", None)
     if hybrid_cfg_path:
         _validate_cli_input_file_nofollow(Path(hybrid_cfg_path), "HYBRID_CONFIG")
@@ -605,7 +635,7 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
     video_config = None
     if video_cfg_path:
         _validate_cli_input_file_nofollow(Path(video_cfg_path), "VIDEO_CONFIG")
-        video_config = load_trusted_video_config(video_cfg_path)
+        video_config = load_trusted_video_config(video_cfg_path, real_eg2_runtime=real_video_runtime)
     context = build_trusted_discovery_context(
         index_root=index_root,
         manifest=load_multi_source_manifest(manifest_path),
@@ -628,15 +658,24 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
     )
     if args.synthetic_recovery_config is not None and recovery_startup is None:
         raise ValueError("SYNTHETIC_RECOVERY_CONFIG_REJECTED")
-    return BridgeServer(context, collection_path, recovery_startup, video_config=video_config)
+    return BridgeServer(
+        context,
+        collection_path,
+        recovery_startup,
+        video_config=video_config,
+        hybrid_runtime=hybrid_runtime,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", required=True)
     parser.add_argument("--index-root", required=True)
-    parser.add_argument("--fake-embedder", action="store_true", required=True,
+    parser.add_argument("--fake-embedder", action="store_true", default=False,
                         help="require the deterministic synthetic runtime; models are never loaded")
+    parser.add_argument("--real-eg2-model-root", default=None)
+    parser.add_argument("--real-eg2-receipt-json", default=None)
+    parser.add_argument("--expected-real-eg2-receipt-sha256", default=None)
     parser.add_argument("--source-manifest-json", action="append", default=[])
     parser.add_argument("--source-playback-policy",
                         help="current local source-use decision artifact; re-read for each playback request")

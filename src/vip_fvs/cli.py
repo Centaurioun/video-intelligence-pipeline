@@ -704,6 +704,9 @@ def _add_query_multi_subparser(subparsers: argparse._SubParsersAction[argparse.A
     query_multi.add_argument("--model-identity", default=None)
     query_multi.add_argument("--model-revision", default=None)
     query_multi.add_argument("--weights-sha256", default=None)
+    query_multi.add_argument("--real-eg2-model-root", default=None)
+    query_multi.add_argument("--real-eg2-receipt-json", default=None)
+    query_multi.add_argument("--expected-real-eg2-receipt-sha256", default=None)
     query_multi.add_argument("--device", default="cpu", choices=["cpu", "mps"])
     query_multi.add_argument(
         "--attribute-verified-occurrences",
@@ -729,8 +732,9 @@ def _add_query_video_subparser(subparsers: argparse._SubParsersAction[argparse.A
     query_video.add_argument("--revision-id", required=True)
     query_video.add_argument("--admission-receipt-sha256", required=True)
     query_video.add_argument(
-        "--runtime-profile", required=True, choices=("vip07-query-video-synthetic-v1",),
-        help="select the explicit model-free synthetic EG2 query profile",
+        "--runtime-profile", required=True,
+        choices=("vip07-query-video-synthetic-v1", "vip07-real-eg2-video-v1"),
+        help="select the explicit ordered-video query profile",
     )
     query_video.add_argument("--top-k", type=_positive_int, default=10)
     # Accepted only so an explicitly empty real-model configuration cannot be
@@ -741,6 +745,9 @@ def _add_query_video_subparser(subparsers: argparse._SubParsersAction[argparse.A
     query_video.add_argument("--weights-sha256", default=None)
     query_video.add_argument("--pilot-authorization", default=None)
     query_video.add_argument("--output-root", default=None)
+    query_video.add_argument("--real-eg2-model-root", default=None)
+    query_video.add_argument("--real-eg2-receipt-json", default=None)
+    query_video.add_argument("--expected-real-eg2-receipt-sha256", default=None)
 
 
 def _add_prepare_real_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -1061,13 +1068,29 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
             resolve_synthetic_eg2_runtime,
         )
         from .retrieval_adapter import fake_text_embedder
+        from .trusted_discovery_context import (
+            resolve_process_local_real_eg2_bundle,
+            validate_real_eg2_startup_flags,
+        )
 
+        real_eg2_cfg = validate_real_eg2_startup_flags(
+            model_root=getattr(args, "real_eg2_model_root", None),
+            receipt_path=getattr(args, "real_eg2_receipt_json", None),
+            expected_receipt_sha256=getattr(args, "expected_real_eg2_receipt_sha256", None),
+        )
         real_inputs = (
             getattr(args, "model_root", None), getattr(args, "model_identity", None),
             getattr(args, "model_revision", None), getattr(args, "weights_sha256", None),
             getattr(args, "pilot_authorization", None), getattr(args, "output_root", None),
         )
-        if any(value is not None for value in real_inputs):
+        if getattr(args, "runtime_profile", None) == "vip07-real-eg2-video-v1":
+            if any(value is not None for value in real_inputs):
+                raise ValueError("VIDEO_QUERY_SYNTHETIC_REAL_INPUTS_AMBIGUOUS")
+            if real_eg2_cfg is None:
+                raise ValueError("REAL_EG2_STARTUP_FLAGS_INCOMPLETE")
+            bundle = resolve_process_local_real_eg2_bundle(real_eg2_cfg)
+            return bundle.video_runtime, None
+        if any(value is not None for value in real_inputs) or real_eg2_cfg is not None:
             raise ValueError("VIDEO_QUERY_SYNTHETIC_REAL_INPUTS_AMBIGUOUS")
         if getattr(args, "runtime_profile", None) != "vip07-query-video-synthetic-v1":
             raise ValueError("VIDEO_QUERY_SYNTHETIC_PROFILE_REQUIRED")
@@ -1093,6 +1116,24 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     authorization_path = getattr(args, "pilot_authorization", None)
     output_root = getattr(args, "output_root", None)
     profile_path = getattr(args, "model_profile_json", None)
+    from .trusted_discovery_context import (
+        resolve_process_local_real_eg2_bundle,
+        validate_real_eg2_startup_flags,
+    )
+    real_eg2_cfg = validate_real_eg2_startup_flags(
+        model_root=getattr(args, "real_eg2_model_root", None),
+        receipt_path=getattr(args, "real_eg2_receipt_json", None),
+        expected_receipt_sha256=getattr(args, "expected_real_eg2_receipt_sha256", None),
+    )
+    if real_eg2_cfg is not None:
+        if args.fake_embedder or profile_path or any((
+            getattr(args, "model_root", None), getattr(args, "model_identity", None),
+            getattr(args, "model_revision", None), getattr(args, "weights_sha256", None),
+            authorization_path, output_root,
+        )):
+            raise ValueError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
+        bundle = resolve_process_local_real_eg2_bundle(real_eg2_cfg)
+        return (bundle.point_runtime if getattr(args, "hybrid", False) else bundle.point_local_runtime()), None
     if profile_path and not args.fake_embedder:
         raise ValueError("MODEL_PROFILE_JSON_REQUIRES_EXPLICIT_FAKE_MODE")
     if args.fake_embedder:
@@ -1713,11 +1754,17 @@ def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
         from .trusted_discovery_context import build_trusted_discovery_context
         from persistent_local_index.search import MetadataFilter
 
+        from .local_semantic import CheckedRealEG2Runtime, semantic_space_for_real_eg2_profile
+        runtime_space = (
+            semantic_space_for_real_eg2_profile(runtime.profile)
+            if type(runtime) is CheckedRealEG2Runtime
+            else runtime.semantic_space
+        )
         context = build_trusted_discovery_context(
             index_root=index_root,
             manifest=manifest,
             runtime=runtime,
-            semantic_space=runtime.semantic_space,
+            semantic_space=runtime_space,
             engine=engine,
             allow_verified_multi_occurrence_attribution=bool(
                 getattr(args, "attribute_verified_occurrences", False)
@@ -1940,9 +1987,10 @@ def _emit_product_result(result: Any, runtime: Any, *, is_index: bool) -> int:
     if not isinstance(result, Mapping):
         raise ValueError("INDEX_LOCAL_INVALID_SUMMARY_SHAPE")
     summary = dict(result)
-    from .local_semantic import CheckedSyntheticEG2Runtime
+    from .local_semantic import CheckedRealEG2Runtime, CheckedSyntheticEG2Runtime
     summary["runtime_mode"] = (
-        "synthetic-eg2" if type(runtime) is CheckedSyntheticEG2Runtime
+        "real-eg2" if type(runtime) is CheckedRealEG2Runtime
+        else "synthetic-eg2" if type(runtime) is CheckedSyntheticEG2Runtime
         else "fake" if runtime.fake else "real"
     )
     print(json.dumps(summary, sort_keys=True, separators=(",", ":")))

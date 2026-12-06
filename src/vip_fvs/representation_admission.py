@@ -223,11 +223,11 @@ def decide_real_eg2_representation_admission(
         or not evidence.expected_campaign_id
         or receipt.get("campaign_id") != evidence.expected_campaign_id
         or receipt.get("qualification_mode") != "REAL_EG2"
-        or receipt.get("profile_fingerprint") != evidence.expected_profile_fingerprint
         or receipt.get("model_loads") != 1
         or receipt.get("model_loaded") is not True
         or type(receipt.get("encoded_inputs")) is not int
         or receipt.get("encoded_inputs", 0) <= 0
+        or not isinstance(receipt.get("artifact_inventory"), list)
         or not receipt.get("artifact_inventory")
         or not receipt.get("processor_observations")
         or not isinstance(receipt.get("persistence_evidence"), dict)
@@ -239,6 +239,11 @@ def decide_real_eg2_representation_admission(
         return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "REAL_EG2_RECEIPT_MISMATCH")
     retrieval_ev = receipt["retrieval_evidence"]
     profiles = receipt["profiles"]
+    expected_profile_key = (
+        "point_profile_fingerprint"
+        if evidence.profile.representation_kind == "POINT"
+        else "video_profile_fingerprint"
+    )
     if (
         type(retrieval_ev.get("point_hit_count")) is not int
         or retrieval_ev.get("point_hit_count", 0) <= 0
@@ -251,6 +256,32 @@ def decide_real_eg2_representation_admission(
         or profiles.get("point_profile_fingerprint") == profiles.get("video_profile_fingerprint")
     ):
         return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "REAL_EG2_ACCEPTANCE_PREDICATES_FAILED")
+    if (
+        profiles.get(expected_profile_key) != evidence.expected_profile_fingerprint
+        or receipt.get("profile_fingerprint") != profiles.get("point_profile_fingerprint")
+    ):
+        return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "REAL_EG2_PROFILE_RECEIPT_MISMATCH")
+    artifact_inventory = receipt["artifact_inventory"]
+    if not all(isinstance(entry, dict) for entry in artifact_inventory):
+        return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "REAL_EG2_ARTIFACT_INVENTORY_MISMATCH")
+    observed_inventory_sha256 = hashlib.sha256(
+        canonical_json(artifact_inventory).encode("utf-8")
+    ).hexdigest()
+    if (
+        evidence.profile.artifact_inventory_sha256 is not None
+        and observed_inventory_sha256 != evidence.profile.artifact_inventory_sha256
+    ):
+        return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "REAL_EG2_ARTIFACT_INVENTORY_MISMATCH")
+    by_path = {entry.get("path"): entry for entry in artifact_inventory}
+    weights_entry = by_path.get("model.safetensors")
+    proc_entry = by_path.get("processor_config.json")
+    if (
+        not isinstance(weights_entry, dict)
+        or weights_entry.get("observed_sha256") != evidence.profile.weights_sha256
+        or not isinstance(proc_entry, dict)
+        or proc_entry.get("observed_sha256") != evidence.profile.processor_digest
+    ):
+        return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "REAL_EG2_ARTIFACT_COMMITMENT_MISMATCH")
     executed_ops = {
         entry.get("operation")
         for entry in receipt["input_ledger"]

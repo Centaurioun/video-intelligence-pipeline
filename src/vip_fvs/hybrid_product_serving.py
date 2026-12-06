@@ -1,6 +1,7 @@
 """Shared read-only product service for genuine hybrid POINT retrieval."""
 from __future__ import annotations
 
+from dataclasses import replace
 import re
 from pathlib import Path
 from typing import Any, Mapping
@@ -22,9 +23,17 @@ from .lexical_sidecar import (
     PointIdentity,
     SidecarState,
 )
-from .local_semantic import CheckedLocalSemanticRuntime, CheckedSyntheticEG2Runtime
+from .local_semantic import (
+    CheckedLocalSemanticRuntime,
+    CheckedRealEG2Runtime,
+    CheckedSyntheticEG2Runtime,
+    is_controlled_real_runtime,
+    real_eg2_point_local_runtime,
+    semantic_space_for_real_eg2_profile,
+)
 from .multi_query import discover_with_terminology
 from .point_metadata_snapshot import (
+    REAL_EG2_QUALIFICATION_V1,
     SYNTHETIC_QUALIFICATION_V1,
     PointMetadataSnapshot,
     _runtime_identity,
@@ -55,6 +64,7 @@ def search_admitted_points_hybrid(
     top_k: int = 10,
     per_query_top_k: int = 10,
     metadata_filter: Any = None,
+    _allow_test_double_control_flow: bool = False,
 ) -> Mapping[str, Any]:
     """Run dense terminology-expanded retrieval + FTS5 lexical sidecar + RRF K=60."""
     if type(query) is not str or not query.strip():
@@ -69,12 +79,24 @@ def search_admitted_points_hybrid(
         raise ValueError("HYBRID_METADATA_FILTER_UNSUPPORTED")
     if context.activation_catalog is not None or context.activation_slot_id is not None:
         raise HybridUnavailable("HYBRID_DYNAMIC_ACTIVATION_CATALOG_UNSUPPORTED")
-    if not isinstance(context.runtime, (CheckedLocalSemanticRuntime, CheckedSyntheticEG2Runtime)):
+    effective_context = context
+    expected_qualification = SYNTHETIC_QUALIFICATION_V1
+    if isinstance(context.runtime, CheckedRealEG2Runtime):
+        if not _allow_test_double_control_flow and not is_controlled_real_runtime(context.runtime):
+            raise ValueError("REAL_EG2_CONTROLLED_RUNTIME_REQUIRED")
+        if context.runtime.profile.representation_kind != "POINT":
+            raise ValueError("REAL_EG2_POINT_PROFILE_REQUIRED")
+        if context.semantic_space != semantic_space_for_real_eg2_profile(context.runtime.profile):
+            raise ValueError("HYBRID_RUNTIME_SEMANTIC_SPACE_MISMATCH")
+        expected_qualification = REAL_EG2_QUALIFICATION_V1
+        effective_context = replace(context, runtime=real_eg2_point_local_runtime(context.runtime))
+    elif isinstance(context.runtime, (CheckedLocalSemanticRuntime, CheckedSyntheticEG2Runtime)):
+        if isinstance(context.runtime, CheckedLocalSemanticRuntime) and not context.runtime.fake:
+            raise ValueError("HYBRID_SYNTHETIC_RUNTIME_REQUIRED")
+        if getattr(context.runtime, "semantic_space", None) != context.semantic_space:
+            raise ValueError("HYBRID_RUNTIME_SEMANTIC_SPACE_MISMATCH")
+    else:
         raise ValueError("HYBRID_CHECKED_RUNTIME_REQUIRED")
-    if isinstance(context.runtime, CheckedLocalSemanticRuntime) and not context.runtime.fake:
-        raise ValueError("HYBRID_SYNTHETIC_RUNTIME_REQUIRED")
-    if getattr(context.runtime, "semantic_space", None) != context.semantic_space:
-        raise ValueError("HYBRID_RUNTIME_SEMANTIC_SPACE_MISMATCH")
     _validate_index_root(Path(context.index_root))
 
     trusted_snapshot = snapshot if snapshot is not None else getattr(context, "point_metadata_snapshot", None)
@@ -119,7 +141,7 @@ def search_admitted_points_hybrid(
         expected_scope=expected_scope,
         expected_manifest_digest=context.manifest.manifest_digest,
         expected_attestation_sha256=getattr(context, "expected_attestation_sha256", None),
-        expected_synthetic_qualification=SYNTHETIC_QUALIFICATION_V1,
+        expected_synthetic_qualification=expected_qualification,
     )
     for rec in verified_snapshot.records:
         _validate_public_token(rec.source_revision_id)
@@ -127,7 +149,7 @@ def search_admitted_points_hybrid(
 
     term_result = discover_with_terminology(
         query,
-        context=context,
+        context=effective_context,
         top_k=per_query_top_k,
         per_query_top_k=per_query_top_k,
         metadata_filter=None,

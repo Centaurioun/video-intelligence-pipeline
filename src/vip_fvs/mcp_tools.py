@@ -291,18 +291,21 @@ __all__ = [
 def build_product_handlers(
     *,
     video_config: Mapping[str, object] | None = None,
+    hybrid_runtime: object | None = None,
     **context_options: object,
 ) -> dict[str, Callable[..., dict[str, object]]]:
     """Construct the existing read-only handlers from trusted process startup."""
+    from dataclasses import replace
     from .trusted_discovery_context import build_trusted_discovery_context
 
     context = build_trusted_discovery_context(**context_options)
+    hybrid_context = replace(context, runtime=hybrid_runtime) if hybrid_runtime is not None else context
     handlers: dict[str, Callable[..., dict[str, object]]] = {
         "search": build_search_tool(context),
         "candidate_detail": build_candidate_detail_tool(context),
         "similarity": build_similarity_tool(context),
         "search_intelligence": build_search_intelligence_tool(context),
-        "search_hybrid": build_hybrid_point_search_tool(context),
+        "search_hybrid": build_hybrid_point_search_tool(hybrid_context),
     }
     if video_config is not None:
         handlers["search_video"] = build_video_search_tool(

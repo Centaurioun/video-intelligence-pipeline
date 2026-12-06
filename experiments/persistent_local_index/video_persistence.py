@@ -1563,6 +1563,73 @@ def record_provisional_real_eg2_qualification(
         return receipt, digest
 
 
+def publish_real_eg2_video_admission(
+    paths: VideoRevisionPaths,
+    seal: Mapping[str, object],
+    decision: AdmissionDecision,
+    expected_trust: AdmissionTrustExpectation,
+    *,
+    representation_decision: object,
+    expected_profile_fingerprint: str,
+) -> tuple[dict[str, object], str]:
+    """Explicit generation-level admission for REAL_EG2 video revisions; never promotes provisional."""
+    from persistent_local_index.storage import WriterLock
+    from vip_fvs.representation_admission import AdmissionDisposition
+
+    if (type(decision) is not AdmissionDecision or type(decision.decision) is not str or decision.decision != "ADMITTED"
+            or type(decision.trusted_authorization_ref) is not str or not decision.trusted_authorization_ref):
+        raise ValueError("VIDEO_ADMISSION_DECISION_INVALID")
+    if type(expected_trust) is not AdmissionTrustExpectation:
+        raise ValueError("VIDEO_ADMISSION_TRUST_EXPECTATION_REQUIRED")
+    if getattr(expected_trust, "provisional_qualification", False):
+        raise ValueError("VIDEO_PROVISIONAL_QUALIFICATION_NOT_ADMITTED")
+    if getattr(expected_trust, "expected_qualification_mode", None) != "REAL_EG2":
+        raise ValueError("VIDEO_REAL_EG2_ADMISSION_MODE_REQUIRED")
+    if seal.get("qualification_mode") != "REAL_EG2":
+        raise ValueError("VIDEO_REAL_EG2_MODE_REQUIRED")
+    if getattr(representation_decision, "disposition", None) != AdmissionDisposition.VERIFIED_REUSE:
+        raise ValueError("REAL_EG2_REPRESENTATION_NOT_VERIFIED")
+    _require_digest(expected_profile_fingerprint, "REAL_EG2_PROFILE_FINGERPRINT")
+    if (expected_trust.video_generation_id, expected_trust.video_revision_id) != (
+        seal.get("generation_id"), seal.get("revision_id")
+    ):
+        raise ValueError("VIDEO_ADMISSION_TRUST_IDENTITY_MISMATCH")
+    if expected_trust.admission_receipt_sha256 is not None:
+        _require_digest(expected_trust.admission_receipt_sha256, "ADMISSION_RECEIPT_SHA256")
+    with WriterLock(paths.lock):
+        stored_seal = parse_canonical_json(paths.seal_receipt.read_bytes())
+        if canonical_json_bytes(dict(seal)) != paths.seal_receipt.read_bytes():
+            raise ValueError("VIDEO_SEAL_RECEIPT_MISMATCH")
+        identity = _identity_from_persisted(
+            paths, expected_trust.video_generation_id, expected_trust.video_revision_id
+        )
+        _validate_seal_payload(paths, identity, stored_seal)
+        receipt = {
+            "schema_id": "vip07.video-admission-receipt.v1",
+            "generation_id": seal["generation_id"],
+            "revision_id": seal["revision_id"],
+            "seal_receipt_sha256": _domain_sha(b"VIP07:VIDEO-SEAL-RECEIPT:v1\x00", canonical_json_bytes(dict(seal))),
+            "immutable_manifest_sha256": seal["immutable_manifest_sha256"],
+            "logical_records_sha256": seal["logical_records_sha256"],
+            "coverage_state": seal["coverage_state"],
+            "decision": decision.decision,
+            "trusted_authorization_ref": decision.trusted_authorization_ref,
+            "qualification_mode": "REAL_EG2",
+            "profile_fingerprint": expected_profile_fingerprint,
+        }
+        digest = _admission_receipt_sha256(receipt)
+        if (expected_trust.admission_receipt_sha256 is not None
+                and digest != expected_trust.admission_receipt_sha256):
+            raise ValueError("VIDEO_ADMISSION_TRUST_DIGEST_MISMATCH")
+        payload = canonical_json_bytes(receipt)
+        if paths.admission_receipt.exists():
+            if paths.admission_receipt.read_bytes() != payload:
+                raise ValueError("VIDEO_ADMISSION_RECEIPT_CONFLICT")
+        else:
+            _write_new_file(paths.admission_receipt, payload)
+        return receipt, digest
+
+
 def _verify_admitted_video_revision_snapshot(
     paths: VideoRevisionPaths,
     expected_trust: AdmissionTrustExpectation,
@@ -1601,23 +1668,25 @@ def _verify_admitted_video_revision_snapshot(
         raise ValueError("VIDEO_ADMISSION_RECORD_INVALID") from exc
     if _admission_receipt_sha256(admission) != expected_trust.admission_receipt_sha256:
         raise ValueError("VIDEO_ADMISSION_TRUST_DIGEST_MISMATCH")
+    expected_mode = "REAL_EG2" if allow_provisional else getattr(expected_trust, "expected_qualification_mode", "SYNTHETIC")
+    if expected_mode not in {"SYNTHETIC", "REAL_EG2"}:
+        raise ValueError("VIDEO_ADMISSION_MODE_INVALID")
+    if not allow_provisional and getattr(expected_trust, "provisional_qualification", False):
+        raise ValueError("VIDEO_PROVISIONAL_QUALIFICATION_NOT_ADMITTED")
+    expected_admission_keys = {
+        "schema_id", "generation_id", "revision_id", "seal_receipt_sha256", "immutable_manifest_sha256",
+        "logical_records_sha256", "coverage_state", "decision", "trusted_authorization_ref",
+    }
+    if not allow_provisional and expected_mode == "REAL_EG2":
+        expected_admission_keys = expected_admission_keys | {"qualification_mode", "profile_fingerprint"}
     if set(seal) != {
         "schema_id", "generation_id", "revision_id", "space_id", "policy_id", "d01_fingerprint",
         "declared_inventory_sha256", "expected_coverage_sha256", "immutable_manifest_sha256",
         "logical_records_sha256", "sqlite_file_sha256", "vector_file_sha256", "vector_dimension",
         "vector_dtype", "normalization_tolerance", "committed_window_count", "committed_vector_bytes",
         "coverage_state", "qualification_mode",
-    } or set(admission) != {
-        "schema_id", "generation_id", "revision_id", "seal_receipt_sha256", "immutable_manifest_sha256",
-        "logical_records_sha256", "coverage_state", "decision", "trusted_authorization_ref",
-    }:
+    } or set(admission) != expected_admission_keys:
         raise ValueError("VIDEO_ADMISSION_RECORD_FIELDS_INVALID")
-    expected_mode = "REAL_EG2" if allow_provisional else "SYNTHETIC"
-    if not allow_provisional and (
-        getattr(expected_trust, "provisional_qualification", False)
-        or getattr(expected_trust, "expected_qualification_mode", "SYNTHETIC") != "SYNTHETIC"
-    ):
-        raise ValueError("VIDEO_PROVISIONAL_QUALIFICATION_NOT_ADMITTED")
     if seal.get("schema_id") != "vip07.video-seal-receipt.v1" or seal.get("qualification_mode") != expected_mode:
         raise ValueError("VIDEO_SEAL_RECEIPT_INVALID")
     if allow_provisional:
@@ -1630,6 +1699,8 @@ def _verify_admitted_video_revision_snapshot(
           or admission.get("decision") != "ADMITTED"
           or admission.get("coverage_state") != "COMPLETE"
           or not admission.get("trusted_authorization_ref")):
+        raise ValueError("VIDEO_ADMISSION_RECEIPT_INVALID")
+    elif expected_mode == "REAL_EG2" and admission.get("qualification_mode") != "REAL_EG2":
         raise ValueError("VIDEO_ADMISSION_RECEIPT_INVALID")
     if type(admission.get("trusted_authorization_ref")) is not str or type(admission.get("decision")) is not str or type(admission.get("coverage_state")) is not str:
         raise ValueError("VIDEO_ADMISSION_RECEIPT_FIELDS_INVALID")
@@ -1650,6 +1721,8 @@ def _verify_admitted_video_revision_snapshot(
     )
     if identity.generation.get("qualification_mode") != expected_mode:
         raise ValueError("VIDEO_GENERATION_MODE_MISMATCH")
+    if not allow_provisional and expected_mode == "REAL_EG2":
+        _require_digest(admission.get("profile_fingerprint"), "REAL_EG2_PROFILE_FINGERPRINT")
     if _domain_sha(b"VIP07:VIDEO-MANIFEST:v1\x00", canonical_json_bytes(manifest)) != seal.get("immutable_manifest_sha256"):
         raise ValueError("VIDEO_MANIFEST_DIGEST_MISMATCH")
     _validate_seal_payload(
@@ -1874,8 +1947,8 @@ def read_admitted_video_revision(
     """Read a bounded immutable snapshot from exactly the authenticated sealed payloads."""
     if getattr(expected_trust, "provisional_qualification", False):
         raise ValueError("VIDEO_PROVISIONAL_QUALIFICATION_NOT_ADMITTED")
-    if getattr(expected_trust, "expected_qualification_mode", "SYNTHETIC") != "SYNTHETIC":
-        raise ValueError("VIDEO_SYNTHETIC_ADMISSION_MODE_REQUIRED")
+    if getattr(expected_trust, "expected_qualification_mode", "SYNTHETIC") not in {"SYNTHETIC", "REAL_EG2"}:
+        raise ValueError("VIDEO_ADMISSION_MODE_INVALID")
     return _read_verified_video_revision_snapshot(paths, expected_trust, allow_provisional=False)
 
 

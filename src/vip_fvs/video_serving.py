@@ -11,7 +11,11 @@ from persistent_local_index.video_persistence import (
     AdmissionTrustExpectation,
     video_revision_paths,
 )
-from .local_semantic import CheckedSyntheticEG2Runtime
+from .local_semantic import (
+    CheckedRealEG2Runtime,
+    CheckedSyntheticEG2Runtime,
+    is_controlled_real_runtime,
+)
 
 
 def search_admitted_video(
@@ -20,13 +24,22 @@ def search_admitted_video(
     generation_id: str,
     revision_id: str,
     admission_receipt_sha256: str,
-    runtime: CheckedSyntheticEG2Runtime,
+    runtime: CheckedSyntheticEG2Runtime | CheckedRealEG2Runtime,
     query: str,
     top_k: int = 10,
+    _allow_test_double_control_flow: bool = False,
 ) -> Mapping[str, object]:
     """Validate trust inputs and return the path-free admitted-window contract."""
-    if type(runtime) is not CheckedSyntheticEG2Runtime:
-        raise ValueError("VIDEO_QUERY_CHECKED_SYNTHETIC_RUNTIME_REQUIRED")
+    if type(runtime) is CheckedSyntheticEG2Runtime:
+        expected_mode = "SYNTHETIC"
+    elif type(runtime) is CheckedRealEG2Runtime:
+        if not _allow_test_double_control_flow and not is_controlled_real_runtime(runtime):
+            raise ValueError("REAL_EG2_CONTROLLED_RUNTIME_REQUIRED")
+        if runtime.profile.representation_kind != "VIDEO_WINDOW":
+            raise ValueError("REAL_EG2_VIDEO_WINDOW_PROFILE_REQUIRED")
+        expected_mode = "REAL_EG2"
+    else:
+        raise ValueError("VIDEO_QUERY_CHECKED_RUNTIME_REQUIRED")
     if (type(generation_id) is not str or not re.fullmatch(r"[0-9a-f]{64}", generation_id)
             or type(revision_id) is not str
             or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", revision_id)
@@ -35,12 +48,24 @@ def search_admitted_video(
         raise ValueError("VIDEO_QUERY_ADMISSION_IDENTITY_INVALID")
     _validate_index_root(Path(index_root))
     paths = video_revision_paths(Path(index_root), generation_id, revision_id)
-    trust = AdmissionTrustExpectation(generation_id, revision_id, admission_receipt_sha256)
+    trust = AdmissionTrustExpectation(
+        generation_id,
+        revision_id,
+        admission_receipt_sha256,
+        expected_qualification_mode=expected_mode,
+    )
     from .video_retrieval import rank_admitted_video_windows
 
     try:
         result = rank_admitted_video_windows(
-            paths, generation_id, revision_id, trust, runtime, query, top_k=top_k,
+            paths,
+            generation_id,
+            revision_id,
+            trust,
+            runtime,
+            query,
+            top_k=top_k,
+            _allow_test_double_control_flow=_allow_test_double_control_flow,
         )
     except sqlite3.DatabaseError as exc:
         raise ValueError("VIDEO_QUERY_STORAGE_UNAVAILABLE") from exc

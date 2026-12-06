@@ -17,6 +17,9 @@ struct BridgeStartupSettings: Equatable {
     var attributeVerifiedOccurrences: Bool = true
     var hybridConfigPath: String = ""
     var videoConfigPath: String = ""
+    var realEG2ModelRoot: String = ""
+    var realEG2ReceiptPath: String = ""
+    var expectedRealEG2ReceiptSHA256: String = ""
 }
 
 struct BridgeLaunchConfiguration: Equatable {
@@ -31,10 +34,26 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
     let previewCache = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("preview-cache").path
     let playbackPolicy = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("source-playback-policy.json").path
     var arguments = ["-m", "vip_fvs.bridge", "--manifest", settings.manifestPath,
-                     "--index-root", settings.indexRoot, "--fake-embedder",
-                     "--collections-db", collections,
-                     "--source-playback-policy", playbackPolicy,
-                     "--preview-cache-root", previewCache]
+                     "--index-root", settings.indexRoot]
+    let usesRealEG2 = !settings.realEG2ModelRoot.isEmpty
+        || !settings.realEG2ReceiptPath.isEmpty
+        || !settings.expectedRealEG2ReceiptSHA256.isEmpty
+    if usesRealEG2 {
+        if !settings.realEG2ModelRoot.isEmpty {
+            arguments += ["--real-eg2-model-root", settings.realEG2ModelRoot]
+        }
+        if !settings.realEG2ReceiptPath.isEmpty {
+            arguments += ["--real-eg2-receipt-json", settings.realEG2ReceiptPath]
+        }
+        if !settings.expectedRealEG2ReceiptSHA256.isEmpty {
+            arguments += ["--expected-real-eg2-receipt-sha256", settings.expectedRealEG2ReceiptSHA256]
+        }
+    } else {
+        arguments += ["--fake-embedder"]
+    }
+    arguments += ["--collections-db", collections,
+                  "--source-playback-policy", playbackPolicy,
+                  "--preview-cache-root", previewCache]
     if settings.attributeVerifiedOccurrences {
         arguments += ["--attribute-verified-occurrences"]
     }

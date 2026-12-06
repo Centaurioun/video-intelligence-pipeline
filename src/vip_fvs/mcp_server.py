@@ -116,16 +116,47 @@ def _build_server(args: argparse.Namespace) -> Server:
     for sm_path in source_manifests:
         _validate_cli_input_file_nofollow(sm_path, "SOURCE_MANIFEST")
 
-    video_cfg_path = getattr(args, "video_config_json", None) or os.environ.get("VIP_FVS_VIDEO_CONFIG")
-    video_config = load_trusted_video_config(video_cfg_path) if video_cfg_path else None
+    from .trusted_discovery_context import (
+        load_trusted_video_config,
+        resolve_process_local_real_eg2_bundle,
+        validate_real_eg2_startup_flags,
+    )
 
-    runtime, _ = _product_runtime(argparse.Namespace(
-        fake_embedder=True, model_profile_json=profile_path, model_root=None,
-        model_identity=None, model_revision=None, weights_sha256=None,
-        pilot_authorization=None, output_root=None,
-    ), index_operation=False)
+    real_eg2_cfg = validate_real_eg2_startup_flags(
+        model_root=getattr(args, "real_eg2_model_root", None),
+        receipt_path=getattr(args, "real_eg2_receipt_json", None),
+        expected_receipt_sha256=getattr(args, "expected_real_eg2_receipt_sha256", None),
+    )
+    fake_embedder = bool(args.fake_embedder) if hasattr(args, "fake_embedder") else (real_eg2_cfg is None)
+    if fake_embedder and real_eg2_cfg is not None:
+        raise ValueError("FAKE_AND_REAL_EG2_MODE_AMBIGUOUS")
+    if not fake_embedder and real_eg2_cfg is None:
+        raise ValueError("RUNTIME_MODE_REQUIRED")
+    if real_eg2_cfg is not None and profile_path is not None:
+        raise ValueError("FAKE_AND_REAL_EG2_MODE_AMBIGUOUS")
+
+    video_cfg_path = getattr(args, "video_config_json", None) or os.environ.get("VIP_FVS_VIDEO_CONFIG")
+    hybrid_runtime = None
+    real_video_runtime = None
+    if real_eg2_cfg is not None:
+        bundle = resolve_process_local_real_eg2_bundle(real_eg2_cfg)
+        runtime = bundle.point_local_runtime()
+        hybrid_runtime = bundle.point_runtime
+        real_video_runtime = bundle.video_runtime
+    else:
+        runtime, _ = _product_runtime(argparse.Namespace(
+            fake_embedder=True, model_profile_json=profile_path, model_root=None,
+            model_identity=None, model_revision=None, weights_sha256=None,
+            pilot_authorization=None, output_root=None,
+        ), index_operation=False)
+    video_config = (
+        load_trusted_video_config(video_cfg_path, real_eg2_runtime=real_video_runtime)
+        if video_cfg_path
+        else None
+    )
     handlers = build_product_handlers(
         video_config=video_config,
+        hybrid_runtime=hybrid_runtime,
         index_root=index_root,
         manifest=load_multi_source_manifest(manifest_path),
         runtime=runtime,
@@ -171,8 +202,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", required=True)
     parser.add_argument("--index-root", required=True)
-    parser.add_argument("--fake-embedder", action="store_true", required=True,
+    parser.add_argument("--fake-embedder", action="store_true", default=False,
                         help="require deterministic synthetic runtime; models are never loaded")
+    parser.add_argument("--real-eg2-model-root", default=None)
+    parser.add_argument("--real-eg2-receipt-json", default=None)
+    parser.add_argument("--expected-real-eg2-receipt-sha256", default=None)
     parser.add_argument("--model-profile-json",
                         help="trusted local synthetic profile used to bind the index")
     parser.add_argument("--source-manifest-json", action="append", default=[])

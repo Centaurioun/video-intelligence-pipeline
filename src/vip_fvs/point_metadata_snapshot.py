@@ -20,6 +20,11 @@ from .lexical_sidecar import (
 POINT_METADATA_SNAPSHOT_SCHEMA = "vip07.point-metadata-snapshot.v1"
 POINT_METADATA_SNAPSHOT_DIGEST_DOMAIN = b"VIP07:POINT-METADATA-SNAPSHOT:v1\x00"
 SYNTHETIC_QUALIFICATION_V1 = "SYNTHETIC_QUALIFIED_V1"
+REAL_EG2_QUALIFICATION_V1 = "REAL_EG2_QUALIFIED_V1"
+ALLOWED_SNAPSHOT_QUALIFICATIONS = frozenset({
+    SYNTHETIC_QUALIFICATION_V1,
+    REAL_EG2_QUALIFICATION_V1,
+})
 _VALID_LIFECYCLES = frozenset({"ACTIVE", "INACTIVE", "DELETED", "STALE"})
 
 
@@ -30,6 +35,8 @@ def _valid_sha256(value: object) -> bool:
 def _runtime_identity(runtime: object) -> str:
     profile = getattr(runtime, "profile", None)
     if profile is not None and isinstance(getattr(profile, "runtime_identity", None), str):
+        if getattr(profile, "qualification_mode", None) == "REAL_EG2":
+            return f"{profile.runtime_identity}:{profile.profile_fingerprint}"
         return profile.runtime_identity
     identity = getattr(runtime, "runtime_identity", None)
     if isinstance(identity, str) and identity:
@@ -178,7 +185,7 @@ def compute_point_metadata_snapshot_digest(
         raise TypeError("LEXICAL_SCOPE_REQUIRED")
     if schema_id != POINT_METADATA_SNAPSHOT_SCHEMA:
         raise ValueError("POINT_METADATA_SNAPSHOT_SCHEMA_UNSUPPORTED")
-    if synthetic_qualification != SYNTHETIC_QUALIFICATION_V1:
+    if synthetic_qualification not in ALLOWED_SNAPSHOT_QUALIFICATIONS:
         raise ValueError("POINT_METADATA_SNAPSHOT_QUALIFICATION_UNSUPPORTED")
     if not _valid_sha256(manifest_digest):
         raise ValueError("INVALID_MANIFEST_DIGEST")
@@ -220,7 +227,7 @@ class PointMetadataSnapshot:
     def __post_init__(self) -> None:
         if self.schema_id != POINT_METADATA_SNAPSHOT_SCHEMA:
             raise ValueError("POINT_METADATA_SNAPSHOT_SCHEMA_UNSUPPORTED")
-        if self.synthetic_qualification != SYNTHETIC_QUALIFICATION_V1:
+        if self.synthetic_qualification not in ALLOWED_SNAPSHOT_QUALIFICATIONS:
             raise ValueError("POINT_METADATA_SNAPSHOT_QUALIFICATION_UNSUPPORTED")
         if not isinstance(self.scope, LexicalScope):
             raise TypeError("LEXICAL_SCOPE_REQUIRED")
