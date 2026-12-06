@@ -245,3 +245,61 @@ def test_only_injected_synthetic_encoder_is_invoked():
 
     _encode((window,), synthetic_encoder)
     assert calls == [(window,)]
+
+
+def test_eg2_qualification_session_enforces_budgets_and_rejects_test_doubles():
+    from vip_fvs.eg2_runtime import (
+        EG2QualificationSession,
+        EG2ResourceLimits,
+        EG2ResourceSnapshot,
+    )
+    from vip_fvs.local_semantic import RealEG2Profile, resolve_real_eg2_runtime
+
+    session = EG2QualificationSession(EG2ResourceLimits(max_encoded_inputs=4, max_model_loads=1))
+    session.record_model_load()
+    with pytest.raises(ValueError, match="EG2_MODEL_LOAD_LIMIT_EXCEEDED"):
+        session.record_model_load()
+
+    session.reserve_inputs("text", 2)
+    session.reserve_inputs("video", 1, retained_frame_count=16)
+    with pytest.raises(ValueError, match="EG2_INPUT_BUDGET_EXCEEDED"):
+        session.reserve_inputs("image", 2)
+
+    with pytest.raises(ValueError, match="EG2_MPS_MEMORY_LIMIT_EXCEEDED"):
+        session.check_resources(
+            EG2ResourceSnapshot(
+                elapsed_seconds=5.0,
+                peak_rss_bytes=1024,
+                mps_allocated_bytes=1024,
+                mps_driver_bytes=9 * 1024**3,
+                temp_bytes=1024,
+            )
+        )
+
+    profile = RealEG2Profile(
+        profile_id="vip07-real-eg2-v1",
+        model_identity="google/embeddinggemma-2",
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256="1" * 64,
+        processor_digest="2" * 64,
+        processor_identity="EmbeddingGemma2Processor",
+        encoder_contract_id="vip07-real-eg2-contract-v1",
+        preprocessing_id="vip07-real-eg2-preproc-v1",
+        prompt_name="Retrieval-query",
+        representation_kind="VIDEO_WINDOW",
+        dimension=768,
+    )
+    unit_vec = np.zeros((1, 768), dtype=np.float32)
+    unit_vec[0, 0] = 1.0
+    double_rt = resolve_real_eg2_runtime(
+        profile=profile,
+        text_encoder=lambda q: np.repeat(unit_vec, len(q), axis=0),
+        video_encoder=lambda w: _batch(w, np.repeat(unit_vec, len(w), axis=0)),
+        is_test_double=True,
+    )
+    with pytest.raises(ValueError, match="REAL_EG2_TEST_DOUBLE_CANNOT_QUALIFY"):
+        session.build_qualification_receipt(
+            runtime=double_rt,
+            artifact_inventory=[],
+            processor_observations=[],
+        )

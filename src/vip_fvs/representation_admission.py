@@ -185,3 +185,39 @@ def decide_representation_admission(existing: RepresentationEvidence,
                                  "SOURCE_CONTENT_IDENTITY_DIFFERS")
     return AdmissionDecision(AdmissionDisposition.INSUFFICIENT_EVIDENCE,
                              "SOURCE_REVISION_OCCURRENCE_OR_TIMING_DIFFERS")
+
+
+@dataclass(frozen=True)
+class RealEG2RepresentationEvidence:
+    profile: object
+    expected_profile_fingerprint: str
+    qualification_receipt: dict[str, object] | None
+    is_test_double: bool = False
+
+
+def decide_real_eg2_representation_admission(
+    evidence: RealEG2RepresentationEvidence,
+) -> AdmissionDecision:
+    """Fail-closed admission for REAL_EG2 representations; rejects test doubles."""
+    from .local_semantic import RealEG2Profile
+
+    if evidence.is_test_double:
+        return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "TEST_DOUBLE_CANNOT_QUALIFY")
+    if type(evidence.profile) is not RealEG2Profile:
+        return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "REAL_EG2_PROFILE_REQUIRED")
+    if evidence.profile.profile_fingerprint != evidence.expected_profile_fingerprint:
+        return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "REAL_EG2_PROFILE_FINGERPRINT_MISMATCH")
+    receipt = evidence.qualification_receipt
+    if not isinstance(receipt, dict):
+        return AdmissionDecision(AdmissionDisposition.INSUFFICIENT_EVIDENCE, "QUALIFICATION_RECEIPT_MISSING")
+    if receipt.get("is_test_double") is True:
+        return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "TEST_DOUBLE_CANNOT_QUALIFY")
+    if receipt.get("is_qualified_real_eg2") is not True:
+        return AdmissionDecision(AdmissionDisposition.INSUFFICIENT_EVIDENCE, "REAL_EG2_NOT_QUALIFIED")
+    if (receipt.get("qualification_mode") != "REAL_EG2"
+            or receipt.get("profile_fingerprint") != evidence.expected_profile_fingerprint):
+        return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "REAL_EG2_RECEIPT_MISMATCH")
+    return AdmissionDecision(
+        AdmissionDisposition.VERIFIED_REUSE,
+        "EXACT_REAL_EG2_QUALIFICATION_MATCH",
+    )

@@ -161,3 +161,119 @@ def test_real_mode_propagates_semantic_space_and_invocation_ref(monkeypatch, tmp
     assert result.space_id == expected.space_id
     assert result.invocation_ref == "run-42/attempt-7"
     assert result.fake_embedder_used is False
+
+
+def test_real_eg2_runtime_rejects_synthetic_interchange_and_invalid_outputs():
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt, VideoEmbeddingBatch
+    from vip_fvs.local_semantic import (
+        CheckedRealEG2Runtime,
+        CheckedSyntheticEG2Runtime,
+        LocalSemanticRuntimeError,
+        RealEG2Profile,
+        SyntheticEG2Profile,
+        resolve_real_eg2_runtime,
+    )
+
+    real_profile = RealEG2Profile(
+        profile_id="vip07-real-eg2-v1",
+        model_identity="google/embeddinggemma-2",
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256="1" * 64,
+        processor_digest="2" * 64,
+        processor_identity="EmbeddingGemma2Processor",
+        encoder_contract_id="vip07-real-eg2-contract-v1",
+        preprocessing_id="vip07-real-eg2-preproc-v1",
+        prompt_name="Retrieval-query",
+        representation_kind="VIDEO_WINDOW",
+        dimension=768,
+    )
+    alt_profile = RealEG2Profile(
+        profile_id="vip07-real-eg2-v1",
+        model_identity="google/embeddinggemma-2",
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256="1" * 64,
+        processor_digest="2" * 64,
+        processor_identity="EmbeddingGemma2Processor",
+        encoder_contract_id="vip07-real-eg2-contract-v1",
+        preprocessing_id="vip07-real-eg2-preproc-v1",
+        prompt_name="Document",
+        representation_kind="VIDEO_WINDOW",
+        dimension=768,
+    )
+    assert real_profile.profile_fingerprint != alt_profile.profile_fingerprint
+
+    synthetic_profile = SyntheticEG2Profile(
+        profile_id="syn-1",
+        model_identity="syn-m",
+        processor_identity="syn-p",
+        encoder_contract_id="syn-c",
+        preprocessing_id="syn-pre",
+        dimension=768,
+        normalization_tolerance=1e-6,
+    )
+    with pytest.raises(LocalSemanticRuntimeError, match="REAL_EG2_PROFILE_REQUIRED"):
+        resolve_real_eg2_runtime(
+            profile=synthetic_profile,
+            text_encoder=lambda q: np.zeros((len(q), 768), dtype=np.float32),
+            video_encoder=lambda w: None,
+        )
+
+    with pytest.raises(LocalSemanticRuntimeError, match="REAL_EG2_PROFILE_INCOMPATIBLE"):
+        RealEG2Profile(
+            profile_id="bad-dim",
+            model_identity="google/embeddinggemma-2",
+            model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+            weights_sha256="1" * 64,
+            processor_digest="2" * 64,
+            processor_identity="EmbeddingGemma2Processor",
+            encoder_contract_id="vip07-real-eg2-contract-v1",
+            preprocessing_id="vip07-real-eg2-preproc-v1",
+            prompt_name="Retrieval-query",
+            representation_kind="VIDEO_WINDOW",
+            dimension=256,
+        )
+
+    invoked = {"text": 0}
+    unit_vec = np.zeros((1, 768), dtype=np.float32)
+    unit_vec[0, 0] = 1.0
+
+    def text_enc(queries):
+        invoked["text"] += 1
+        return np.repeat(unit_vec, len(queries), axis=0)
+
+    def video_enc(windows):
+        receipts = tuple(
+            ProcessorReceipt(
+                window_fingerprint="a" * 64,
+                frame_ids=tuple(f.frame_id for f in w.frames),
+                decoded_input_sha256s=tuple(f.decoded_input_sha256 for f in w.frames),
+                retained_frame_count=len(w.frames),
+                output_frame_ids=tuple(f.frame_id for f in w.frames),
+                evidence_scope="preflight",
+                processor_tensor_sha256=None,
+                model_consumed_tensor_sha256=None,
+            )
+            for w in windows
+        )
+        return VideoEmbeddingBatch(vectors=np.repeat(unit_vec, len(windows), axis=0), receipts=receipts)
+
+    rt = resolve_real_eg2_runtime(
+        profile=real_profile, text_encoder=text_enc, video_encoder=video_enc, is_test_double=True
+    )
+    assert isinstance(rt, CheckedRealEG2Runtime)
+    assert not isinstance(rt, CheckedSyntheticEG2Runtime)
+
+    # Invalid queries refuse before encoder invocation
+    with pytest.raises(LocalSemanticRuntimeError, match="EG2_QUERY_TEXT_INVALID"):
+        rt.embed_texts(["   "])
+    assert invoked["text"] == 0
+
+    # Non-finite / wrong-dtype / unnormalized vectors refuse
+    bad_rt = resolve_real_eg2_runtime(
+        profile=real_profile,
+        text_encoder=lambda q: np.full((len(q), 768), np.nan, dtype=np.float32),
+        video_encoder=video_enc,
+        is_test_double=True,
+    )
+    with pytest.raises(LocalSemanticRuntimeError, match="REAL_EG2_QUERY_EMBEDDINGS_INVALID"):
+        bad_rt.embed_texts(["arabesque"])

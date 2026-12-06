@@ -799,3 +799,55 @@ def test_trusted_catalog_searches_persistent_generation_and_resolves_candidate(t
     restarted_detail = build_candidate_detail_tool(restarted)(bridge_ref)
     assert restarted_detail["status"] == "ERROR"
     assert restarted_detail["error_code"] == "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED"
+
+
+def test_real_eg2_representation_admission_rejects_test_doubles_and_admits_verified_receipt():
+    from vip_fvs.local_semantic import RealEG2Profile
+    from vip_fvs.representation_admission import (
+        AdmissionDisposition,
+        RealEG2RepresentationEvidence,
+        decide_real_eg2_representation_admission,
+    )
+
+    profile = RealEG2Profile(
+        profile_id="vip07-real-eg2-v1",
+        model_identity="google/embeddinggemma-2",
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256="1" * 64,
+        processor_digest="2" * 64,
+        processor_identity="EmbeddingGemma2Processor",
+        encoder_contract_id="vip07-real-eg2-contract-v1",
+        preprocessing_id="vip07-real-eg2-preproc-v1",
+        prompt_name="Retrieval-query",
+        representation_kind="VIDEO_WINDOW",
+        dimension=768,
+    )
+
+    bad_double = RealEG2RepresentationEvidence(
+        profile=profile,
+        expected_profile_fingerprint=profile.profile_fingerprint,
+        qualification_receipt={"is_qualified_real_eg2": True, "is_test_double": True},
+        is_test_double=True,
+    )
+    assert decide_real_eg2_representation_admission(bad_double).disposition == AdmissionDisposition.INCOMPATIBLE
+
+    unqualified = RealEG2RepresentationEvidence(
+        profile=profile,
+        expected_profile_fingerprint=profile.profile_fingerprint,
+        qualification_receipt={"is_qualified_real_eg2": False, "is_test_double": False},
+        is_test_double=False,
+    )
+    assert decide_real_eg2_representation_admission(unqualified).disposition == AdmissionDisposition.INSUFFICIENT_EVIDENCE
+
+    good = RealEG2RepresentationEvidence(
+        profile=profile,
+        expected_profile_fingerprint=profile.profile_fingerprint,
+        qualification_receipt={
+            "is_qualified_real_eg2": True,
+            "is_test_double": False,
+            "profile_fingerprint": profile.profile_fingerprint,
+            "qualification_mode": "REAL_EG2",
+        },
+        is_test_double=False,
+    )
+    assert decide_real_eg2_representation_admission(good).disposition == AdmissionDisposition.VERIFIED_REUSE
