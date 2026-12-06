@@ -962,6 +962,121 @@ def test_stage_c_actual_stalled_child_watchdog_c48_05(tmp_path):
         ledger.reserve_step(step_id="cli_video", model_loads=1)
 
 
+def test_stage_c_child_resource_stop_prevents_second_child_c49_01_to_c49_07(tmp_path, monkeypatch):
+    from vip_fvs.eg2_model_loader import load_real_eg2_session_bundle
+    from vip_fvs.stage_c_harness import StageCCampaignBudget, run_stage_c_campaign
+
+    model_root, receipt_path, receipt_sha = _make_receipt_and_model(tmp_path, monkeypatch)
+    text_log = tmp_path / "ops_stop.log"
+    runner = _write_test_double_runner(tmp_path, text_log)
+
+    # C49-01, C49-02, C49-06, C49-07: RSS limit=1 stops Child 1 before constructor; Child 2 never launches
+    work_rss = tmp_path / "work_rss_stop"
+    with pytest.raises(RuntimeError, match="STAGE_C_FIXTURE_PREP_FAILED"):
+        run_stage_c_campaign(
+            model_root=model_root,
+            receipt_path=receipt_path,
+            expected_receipt_sha256=receipt_sha,
+            work_root=work_rss,
+            budget=StageCCampaignBudget(max_rss_bytes=1),
+            _subprocess_runner_script=runner,
+        )
+    failure_receipt = json.loads((work_rss / "stage_c_failure_receipt.json").read_text(encoding="utf-8"))
+    assert failure_receipt["terminal_stopped"] is True
+    assert failure_receipt["failed_stage"] == "fixture_prep"
+    assert failure_receipt["completed_stages"] == []
+    assert failure_receipt["attempted_operations"]["model_loads"] == 1
+    assert failure_receipt["failed_child_telemetry"]["model_loads"] == 1
+    assert failure_receipt["failed_child_telemetry"]["terminal_stopped"] is True
+    assert "STAGE_C_RSS_LIMIT_EXCEEDED" in failure_receipt["failed_child_telemetry"]["stop_reason"]
+    assert not (work_rss / "telemetry_cli_pt.json").exists()
+    assert not (work_rss / "wd_cli_pt").exists()
+    assert not text_log.exists()
+
+    # C49-03, C49-04, C49-05: Direct child tracker enforcement for MPS, disk, and failed encoder attempt
+    tel_mps = tmp_path / "tel_mps.json"
+    monkeypatch.setenv("VIP_FVS_STAGE_C_TELEMETRY_OUT", str(tel_mps))
+    monkeypatch.setenv(
+        "VIP_FVS_STAGE_C_LIMITS_JSON",
+        json.dumps({"max_mps_driver_bytes": 100, "max_rss_bytes": 10 * 1024**3, "max_temp_disk_bytes": 64 * 1024**2}),
+    )
+    fake_torch_mps = SimpleNamespace(
+        bfloat16="bf16",
+        backends=SimpleNamespace(mps=SimpleNamespace(is_available=lambda: True)),
+        mps=SimpleNamespace(current_allocated_memory=lambda: 512, driver_allocated_memory=lambda: 2048),
+    )
+
+    class _DummyModel:
+        def __init__(self, *_a, **_kw):
+            pass
+
+        def __getitem__(self, _i):
+            return SimpleNamespace(processor=lambda **_kw: {"input_ids": np.zeros((1, 4)), "num_frames_per_video": [4]})
+
+        def encode_query(self, *_a, **_kw):
+            raise RuntimeError("ENCODER_BOOM")
+
+    with pytest.raises(RuntimeError, match="STAGE_C_MPS_DRIVER_LIMIT_EXCEEDED"):
+        load_real_eg2_session_bundle(
+            model_root=model_root,
+            receipt_path=receipt_path,
+            expected_receipt_sha256=receipt_sha,
+            _sentence_transformer_cls=_DummyModel,
+            _torch_module=fake_torch_mps,
+            _offline_override_for_test=True,
+        )
+    mps_data = json.loads(tel_mps.read_text(encoding="utf-8"))
+    assert mps_data["model_loads"] == 1
+    assert mps_data["terminal_stopped"] is True
+    assert "STAGE_C_MPS_DRIVER_LIMIT_EXCEEDED" in mps_data["stop_reason"]
+
+    # C49-04: disk threshold stop
+    disk_dir = tmp_path / "disk_temp"
+    disk_dir.mkdir()
+    (disk_dir / "blob.bin").write_bytes(b"0" * 100)
+    tel_disk = tmp_path / "tel_disk.json"
+    monkeypatch.setenv("VIP_FVS_STAGE_C_TELEMETRY_OUT", str(tel_disk))
+    monkeypatch.setenv(
+        "VIP_FVS_STAGE_C_LIMITS_JSON",
+        json.dumps({"max_temp_disk_bytes": 10, "temp_root": str(disk_dir), "max_rss_bytes": 10 * 1024**3, "max_mps_driver_bytes": 10 * 1024**3}),
+    )
+    with pytest.raises(RuntimeError, match="STAGE_C_TEMP_DISK_LIMIT_EXCEEDED"):
+        load_real_eg2_session_bundle(
+            model_root=model_root,
+            receipt_path=receipt_path,
+            expected_receipt_sha256=receipt_sha,
+            _sentence_transformer_cls=_DummyModel,
+            _torch_module=SimpleNamespace(bfloat16="bf16", backends=SimpleNamespace(mps=SimpleNamespace(is_available=lambda: True))),
+            _offline_override_for_test=True,
+        )
+    disk_data = json.loads(tel_disk.read_text(encoding="utf-8"))
+    assert disk_data["terminal_stopped"] is True
+    assert "STAGE_C_TEMP_DISK_LIMIT_EXCEEDED" in disk_data["stop_reason"]
+
+    # C49-05: failed encoder attempt remains recorded
+    tel_enc = tmp_path / "tel_enc.json"
+    monkeypatch.setenv("VIP_FVS_STAGE_C_TELEMETRY_OUT", str(tel_enc))
+    monkeypatch.setenv(
+        "VIP_FVS_STAGE_C_LIMITS_JSON",
+        json.dumps({"max_text_inputs": 5, "max_rss_bytes": 10 * 1024**3, "max_mps_driver_bytes": 10 * 1024**3, "max_temp_disk_bytes": 64 * 1024**2}),
+    )
+    bundle = load_real_eg2_session_bundle(
+        model_root=model_root,
+        receipt_path=receipt_path,
+        expected_receipt_sha256=receipt_sha,
+        _sentence_transformer_cls=_DummyModel,
+        _torch_module=SimpleNamespace(bfloat16="bf16", backends=SimpleNamespace(mps=SimpleNamespace(is_available=lambda: True))),
+        _offline_override_for_test=True,
+    )
+    with pytest.raises(RuntimeError, match="ENCODER_BOOM"):
+        bundle.point_runtime.embed_texts(["arabesque"])
+    enc_data = json.loads(tel_enc.read_text(encoding="utf-8"))
+    assert enc_data["text_inputs"] == 1
+    assert enc_data["terminal_stopped"] is True
+    assert enc_data["stop_reason"] == "ENCODER_BOOM"
+    assert any(op["operation"] == "pre_text" and op["unit_count"] == 1 for op in enc_data["operations"])
+
+
 def test_stage_c_preventive_budget_resource_watchdog_and_empty_receipt_refusals(tmp_path):
     from vip_fvs.eg2_runtime import EG2ResourceSnapshot
     from vip_fvs.stage_c_harness import (

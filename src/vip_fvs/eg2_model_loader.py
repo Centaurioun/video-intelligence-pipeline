@@ -459,18 +459,30 @@ def load_real_eg2_session_bundle(
             f"REAL_EG2_PRELOAD_ADMISSION_REFUSED:{point_admission.reason}:{video_admission.reason}"
         )
 
-    observations: list[dict[str, object]] = []
-    point_rt, video_rt = load_controlled_local_eg2_runtime(
-        model_root=resolved_root,
-        model_revision=model_revision,
-        weights_sha256=weights_sha256,
-        processor_digest=processor_digest,
-        processor_observations_out=observations,
-        artifact_inventory_sha256=inventory_sha256,
-        _sentence_transformer_cls=_sentence_transformer_cls,
-        _torch_module=_torch_module,
-        _offline_override_for_test=_offline_override_for_test,
+    is_double_hint = bool(
+        _sentence_transformer_cls is not None or _torch_module is not None or _offline_override_for_test
     )
+    tracker = _create_stage_c_child_tracker(is_double=is_double_hint, torch_module=_torch_module)
+    if tracker is not None:
+        tracker.record_and_enforce("pre_load", 1, set_model_load=True)
+
+    observations: list[dict[str, object]] = []
+    try:
+        point_rt, video_rt = load_controlled_local_eg2_runtime(
+            model_root=resolved_root,
+            model_revision=model_revision,
+            weights_sha256=weights_sha256,
+            processor_digest=processor_digest,
+            processor_observations_out=observations,
+            artifact_inventory_sha256=inventory_sha256,
+            _sentence_transformer_cls=_sentence_transformer_cls,
+            _torch_module=_torch_module,
+            _offline_override_for_test=_offline_override_for_test,
+        )
+    except Exception as exc:
+        if tracker is not None:
+            tracker.latch_failure(str(exc))
+        raise
     is_double = bool(point_rt.is_test_double or video_rt.is_test_double)
     if is_double:
         point_admission = decide_real_eg2_representation_admission(
@@ -493,9 +505,11 @@ def load_real_eg2_session_bundle(
                 is_test_double=True,
             )
         )
-    wrapped_point_rt, wrapped_video_rt = _maybe_wrap_stage_c_child_telemetry(
-        point_rt, video_rt, is_double=is_double, torch_module=_torch_module
-    )
+    if tracker is not None:
+        tracker.record_and_enforce("post_load", 0)
+        wrapped_point_rt, wrapped_video_rt = tracker.wrap_runtimes(point_rt, video_rt)
+    else:
+        wrapped_point_rt, wrapped_video_rt = point_rt, video_rt
     return RealEG2SessionBundle(
         model_root=resolved_root,
         receipt_path=resolved_receipt,
@@ -536,55 +550,66 @@ def _sample_child_resource_snapshot(
     )
 
 
-def _maybe_wrap_stage_c_child_telemetry(
-    point_rt: CheckedRealEG2Runtime,
-    video_rt: CheckedRealEG2Runtime,
-    *,
-    is_double: bool,
-    torch_module: object | None,
-) -> tuple[CheckedRealEG2Runtime, CheckedRealEG2Runtime]:
-    telemetry_out = os.environ.get("VIP_FVS_STAGE_C_TELEMETRY_OUT")
-    if not telemetry_out:
-        return point_rt, video_rt
+class _StageCChildTracker:
+    """Preventive child-process resource & operation tracker with immediate threshold stop."""
 
-    limits_raw = os.environ.get("VIP_FVS_STAGE_C_LIMITS_JSON")
-    limits = json.loads(limits_raw) if limits_raw else {}
-    max_text = int(limits.get("max_text_inputs", 16))
-    max_image = int(limits.get("max_image_inputs", 2))
-    max_video = int(limits.get("max_video_inputs", 2))
-    temp_root_env = limits.get("temp_root")
-    temp_root = Path(temp_root_env) if temp_root_env else None
-    t0 = time.monotonic()
+    def __init__(self, *, telemetry_out: Path, limits: dict[str, object], is_double: bool, torch_module: object | None) -> None:
+        self.telemetry_out = telemetry_out
+        self.is_double = is_double
+        if torch_module is None and not is_double:
+            import torch as torch_module
+        self.torch_module = torch_module
+        self.max_text = int(limits.get("max_text_inputs", 16))
+        self.max_image = int(limits.get("max_image_inputs", 2))
+        self.max_video = int(limits.get("max_video_inputs", 2))
+        self.max_rss = int(limits.get("max_rss_bytes", 6 * 1024**3))
+        self.max_mps = int(limits.get("max_mps_driver_bytes", 8 * 1024**3))
+        self.max_disk = int(limits.get("max_temp_disk_bytes", 64 * 1024**2))
+        temp_root_env = limits.get("temp_root")
+        self.temp_root = Path(str(temp_root_env)) if temp_root_env else None
+        self.t0 = time.monotonic()
+        self.state: dict[str, object] = {
+            "model_loads": 0,
+            "image_inputs": 0,
+            "video_inputs": 0,
+            "text_inputs": 0,
+            "is_test_double": bool(is_double),
+            "terminal_stopped": False,
+            "stop_reason": None,
+            "operations": [],
+            "resource_snapshots": [],
+            "peak_rss_bytes": 0,
+            "peak_mps_driver_bytes": None if not is_double else 0,
+        }
 
-    if torch_module is None and not is_double:
-        import torch as torch_module
+    def _flush(self) -> None:
+        self.telemetry_out.parent.mkdir(parents=True, exist_ok=True)
+        self.telemetry_out.write_text(json.dumps(self.state, sort_keys=True), encoding="utf-8")
 
-    state: dict[str, object] = {
-        "model_loads": 1,
-        "image_inputs": 0,
-        "video_inputs": 0,
-        "text_inputs": 0,
-        "is_test_double": bool(is_double),
-        "operations": [],
-        "resource_snapshots": [],
-        "peak_rss_bytes": 0,
-        "peak_mps_driver_bytes": None if not is_double else 0,
-    }
+    def latch_failure(self, reason: str) -> None:
+        self.state["terminal_stopped"] = True
+        self.state["stop_reason"] = reason
+        self._flush()
 
-    def _record_snap(op: str, count: int) -> None:
+    def record_and_enforce(self, op: str, count: int, *, set_model_load: bool = False) -> None:
+        if self.state["terminal_stopped"]:
+            raise RuntimeError(f"STAGE_C_CHILD_TERMINATED:{self.state['stop_reason']}")
+        if set_model_load:
+            self.state["model_loads"] = 1
         snap = _sample_child_resource_snapshot(
-            started_monotonic=t0, torch_module=torch_module, temp_root=temp_root
+            started_monotonic=self.t0, torch_module=self.torch_module, temp_root=self.temp_root
         )
-        if not is_double and (snap.mps_driver_bytes is None or snap.mps_driver_bytes < 0):
+        if not self.is_double and (snap.mps_driver_bytes is None or snap.mps_driver_bytes < 0):
+            self.latch_failure("STAGE_C_MPS_OBSERVATION_MISSING")
             raise RuntimeError("STAGE_C_MPS_OBSERVATION_MISSING")
-        state["peak_rss_bytes"] = max(int(state["peak_rss_bytes"]), snap.peak_rss_bytes)
+        self.state["peak_rss_bytes"] = max(int(self.state["peak_rss_bytes"]), snap.peak_rss_bytes)
         if snap.mps_driver_bytes is not None:
-            prev = state["peak_mps_driver_bytes"]
-            state["peak_mps_driver_bytes"] = (
+            prev = self.state["peak_mps_driver_bytes"]
+            self.state["peak_mps_driver_bytes"] = (
                 snap.mps_driver_bytes if prev is None else max(int(prev), snap.mps_driver_bytes)
             )
-        state["operations"].append({"operation": op, "unit_count": count})
-        state["resource_snapshots"].append(
+        self.state["operations"].append({"operation": op, "unit_count": count})
+        self.state["resource_snapshots"].append(
             {
                 "elapsed_seconds": snap.elapsed_seconds,
                 "peak_rss_bytes": snap.peak_rss_bytes,
@@ -593,47 +618,85 @@ def _maybe_wrap_stage_c_child_telemetry(
                 "temp_bytes": snap.temp_bytes,
             }
         )
-        out_path = Path(telemetry_out)
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(json.dumps(state, sort_keys=True), encoding="utf-8")
+        if snap.peak_rss_bytes > self.max_rss:
+            self.latch_failure(f"STAGE_C_RSS_LIMIT_EXCEEDED:{snap.peak_rss_bytes}")
+            raise RuntimeError(str(self.state["stop_reason"]))
+        if snap.mps_driver_bytes is not None and snap.mps_driver_bytes > self.max_mps:
+            self.latch_failure(f"STAGE_C_MPS_DRIVER_LIMIT_EXCEEDED:{snap.mps_driver_bytes}")
+            raise RuntimeError(str(self.state["stop_reason"]))
+        if snap.temp_bytes > self.max_disk:
+            self.latch_failure(f"STAGE_C_TEMP_DISK_LIMIT_EXCEEDED:{snap.temp_bytes}")
+            raise RuntimeError(str(self.state["stop_reason"]))
+        self._flush()
 
-    _record_snap("load", 1)
-    orig_text = point_rt.text_encoder
-    orig_image = point_rt.image_encoder
-    orig_video = video_rt.video_encoder
+    def wrap_runtimes(
+        self, point_rt: CheckedRealEG2Runtime, video_rt: CheckedRealEG2Runtime
+    ) -> tuple[CheckedRealEG2Runtime, CheckedRealEG2Runtime]:
+        orig_text = point_rt.text_encoder
+        orig_image = point_rt.image_encoder
+        orig_video = video_rt.video_encoder
 
-    def _tracked_text(queries: Sequence[str]) -> np.ndarray:
-        items = list(queries)
-        _record_snap("pre_text", 0)
-        if int(state["text_inputs"]) + len(items) > max_text:
-            raise RuntimeError("STAGE_C_CHILD_TEXT_ALLOWANCE_EXCEEDED")
-        state["text_inputs"] = int(state["text_inputs"]) + len(items)
-        out = orig_text(items)
-        _record_snap("text", len(items))
-        return out
+        def _tracked_text(queries: Sequence[str]) -> np.ndarray:
+            items = list(queries)
+            if int(self.state["text_inputs"]) + len(items) > self.max_text:
+                self.latch_failure("STAGE_C_CHILD_TEXT_ALLOWANCE_EXCEEDED")
+                raise RuntimeError("STAGE_C_CHILD_TEXT_ALLOWANCE_EXCEEDED")
+            self.state["text_inputs"] = int(self.state["text_inputs"]) + len(items)
+            self.record_and_enforce("pre_text", len(items))
+            try:
+                out = orig_text(items)
+            except Exception as exc:
+                self.latch_failure(str(exc))
+                raise
+            self.record_and_enforce("text", len(items))
+            return out
 
-    def _tracked_image(images: Sequence[object]) -> np.ndarray:
-        items = list(images)
-        _record_snap("pre_image", 0)
-        if int(state["image_inputs"]) + len(items) > max_image:
-            raise RuntimeError("STAGE_C_CHILD_IMAGE_ALLOWANCE_EXCEEDED")
-        state["image_inputs"] = int(state["image_inputs"]) + len(items)
-        assert orig_image is not None
-        out = orig_image(items)
-        _record_snap("image", len(items))
-        return out
+        def _tracked_image(images: Sequence[object]) -> np.ndarray:
+            items = list(images)
+            if int(self.state["image_inputs"]) + len(items) > self.max_image:
+                self.latch_failure("STAGE_C_CHILD_IMAGE_ALLOWANCE_EXCEEDED")
+                raise RuntimeError("STAGE_C_CHILD_IMAGE_ALLOWANCE_EXCEEDED")
+            self.state["image_inputs"] = int(self.state["image_inputs"]) + len(items)
+            self.record_and_enforce("pre_image", len(items))
+            assert orig_image is not None
+            try:
+                out = orig_image(items)
+            except Exception as exc:
+                self.latch_failure(str(exc))
+                raise
+            self.record_and_enforce("image", len(items))
+            return out
 
-    def _tracked_video(windows: Sequence[OrderedVideoWindow]) -> VideoEmbeddingBatch:
-        items = list(windows)
-        _record_snap("pre_video", 0)
-        if int(state["video_inputs"]) + len(items) > max_video:
-            raise RuntimeError("STAGE_C_CHILD_VIDEO_ALLOWANCE_EXCEEDED")
-        state["video_inputs"] = int(state["video_inputs"]) + len(items)
-        out = orig_video(items)
-        _record_snap("video", len(items))
-        return out
+        def _tracked_video(windows: Sequence[OrderedVideoWindow]) -> VideoEmbeddingBatch:
+            items = list(windows)
+            if int(self.state["video_inputs"]) + len(items) > self.max_video:
+                self.latch_failure("STAGE_C_CHILD_VIDEO_ALLOWANCE_EXCEEDED")
+                raise RuntimeError("STAGE_C_CHILD_VIDEO_ALLOWANCE_EXCEEDED")
+            self.state["video_inputs"] = int(self.state["video_inputs"]) + len(items)
+            self.record_and_enforce("pre_video", len(items))
+            try:
+                out = orig_video(items)
+            except Exception as exc:
+                self.latch_failure(str(exc))
+                raise
+            self.record_and_enforce("video", len(items))
+            return out
 
-    return (
-        replace(point_rt, text_encoder=_tracked_text, image_encoder=_tracked_image, video_encoder=_tracked_video),
-        replace(video_rt, text_encoder=_tracked_text, video_encoder=_tracked_video),
+        return (
+            replace(point_rt, text_encoder=_tracked_text, image_encoder=_tracked_image, video_encoder=_tracked_video),
+            replace(video_rt, text_encoder=_tracked_text, video_encoder=_tracked_video),
+        )
+
+
+def _create_stage_c_child_tracker(*, is_double: bool, torch_module: object | None) -> _StageCChildTracker | None:
+    telemetry_out = os.environ.get("VIP_FVS_STAGE_C_TELEMETRY_OUT")
+    if not telemetry_out:
+        return None
+    limits_raw = os.environ.get("VIP_FVS_STAGE_C_LIMITS_JSON")
+    limits = json.loads(limits_raw) if limits_raw else {}
+    return _StageCChildTracker(
+        telemetry_out=Path(telemetry_out),
+        limits=limits,
+        is_double=is_double,
+        torch_module=torch_module,
     )

@@ -893,6 +893,9 @@ def run_stage_c_campaign(
                     "max_image_inputs": max_img,
                     "max_video_inputs": max_vid,
                     "max_text_inputs": max_txt,
+                    "max_rss_bytes": ledger.budget.max_rss_bytes,
+                    "max_mps_driver_bytes": ledger.budget.max_mps_driver_bytes,
+                    "max_temp_disk_bytes": ledger.budget.max_temp_disk_bytes,
                     "temp_root": str(work_root),
                 }
             ),
@@ -910,6 +913,34 @@ def run_stage_c_campaign(
         return [child_py, "-m", mod_map[mode], *extra]
 
     any_test_double = bool(_subprocess_runner_script is not None)
+
+    def _record_failure(failed_stage: str, exc: Exception, telemetry_path: Path | None) -> None:
+        ledger._latch_stop(str(exc))
+        partial = None
+        if telemetry_path is not None and telemetry_path.is_file():
+            try:
+                partial = json.loads(telemetry_path.read_text(encoding="utf-8"))
+            except Exception:
+                partial = None
+        failure_doc = {
+            "schema_id": "vip07.stage-c-failure-receipt.v1",
+            "terminal_stopped": True,
+            "failed_stage": failed_stage,
+            "stop_reason": str(exc),
+            "completed_stages": [str(s.get("step_id")) for s in ledger.step_ledger],
+            "attempted_operations": {
+                "model_loads": ledger.model_loads,
+                "image_inputs": ledger.encoded_image_inputs,
+                "video_inputs": ledger.encoded_video_inputs,
+                "text_inputs": ledger.encoded_text_inputs,
+                "step_ledger": list(ledger.step_ledger),
+            },
+            "resource_snapshots": list(ledger.resource_snapshots),
+            "failed_child_telemetry": partial,
+        }
+        (work_root / "stage_c_failure_receipt.json").write_text(
+            json.dumps(failure_doc, indent=2, sort_keys=True), encoding="utf-8"
+        )
 
     # --- Load 1: Supervised fixture_prep child ---
     t_prep_tel = work_root / "telemetry_fixture_prep.json"
@@ -950,7 +981,7 @@ def run_stage_c_campaign(
         )
         fixture_evidence = json.loads((work_root / "fixture_evidence.json").read_text(encoding="utf-8"))
     except Exception as exc:
-        ledger._latch_stop(str(exc))
+        _record_failure("fixture_prep", exc, t_prep_tel)
         raise
 
     manifest_path = Path(fixture_evidence["manifest_path"])
@@ -1008,7 +1039,7 @@ def run_stage_c_campaign(
             child_operations=list(tel_cli_pt.get("operations") or ()),
         )
     except Exception as exc:
-        ledger._latch_stop(str(exc))
+        _record_failure("cli_point_hybrid", exc, t_cli_pt_tel)
         raise
 
     # --- Load 3: Supervised CLI VIDEO_WINDOW ---
@@ -1055,7 +1086,7 @@ def run_stage_c_campaign(
             child_operations=list(tel_cli_vd.get("operations") or ()),
         )
     except Exception as exc:
-        ledger._latch_stop(str(exc))
+        _record_failure("cli_video", exc, t_cli_vd_tel)
         raise
 
     # --- Load 4: Supervised Native MCP stdio (both representations in 1 server lifecycle) ---
@@ -1107,7 +1138,7 @@ def run_stage_c_campaign(
             child_operations=list(tel_mcp.get("operations") or ()),
         )
     except Exception as exc:
-        ledger._latch_stop(str(exc))
+        _record_failure("mcp_both", exc, t_mcp_tel)
         raise
 
     # --- Load 5: Supervised Native Desktop Bridge stdio (both representations in 1 bridge lifecycle) ---
@@ -1166,7 +1197,7 @@ def run_stage_c_campaign(
             child_operations=list(tel_bridge.get("operations") or ()),
         )
     except Exception as exc:
-        ledger._latch_stop(str(exc))
+        _record_failure("bridge_both", exc, t_bridge_tel)
         raise
 
     parity = verify_cross_interface_parity(
