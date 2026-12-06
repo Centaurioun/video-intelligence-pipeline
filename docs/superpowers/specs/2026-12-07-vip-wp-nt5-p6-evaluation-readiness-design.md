@@ -199,3 +199,9 @@ The authoritative meanings of `F73-01..F73-03` from Ruling 073 are:
 2. Typed immutable admission receipt consumed through a validated runtime boundary.
 3. Combined startup-bound reference service composing existing contracts.
 *(No P1 architecture is selected or implemented in Task 075.)*
+
+
+### 9.4 Deferred T1 Mapping Integration Findings (Ruling 076)
+- **`F76-01` (Annotation provenance commitment):** `MovementAnnotationManifest.manifest_digest` does not currently commit each unit's `annotation_manifest_digest`. Before T4 mapping integration, define the provenance relationship between annotation payload digest and enclosing manifest commitment without circular hashing.
+- **`F76-02` (Coordinate origin compatibility):** `VerifiedSourceOccurrenceBinding` does not yet establish common coordinate origin for cross-timebase comparison within the same `coordinate_domain`. Closed before T4 mapping integration.
+*(Both findings are independent of P6-T2 partition & leakage governance.)*

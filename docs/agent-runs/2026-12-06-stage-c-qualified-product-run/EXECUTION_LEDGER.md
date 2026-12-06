@@ -44,3 +44,11 @@
 - **Disposition of Task 074:** `TASK_074_SUBSTANTIALLY_ACCEPTED` (`P6-T1_BOUNDED_CONTRACT_CLOSURE_ONLY` activated; `NT5-P1` held unmodified).
 - **Closure:** `F75-01` (fail-closed human-gold), `F75-02` (`MovementAnnotationManifest` + commitment verification), `F75-03` (`EvalAssetRecord`/`EvalJudgmentRecord`/`MetricValue` strict invariants), `F75-04` (governing-doc reconciliation).
 - **Verification:** Behavior-specific RED `4 failed, 20 passed`; Focused GREEN `44 passed in 0.08s`; Compatibility regression `95 passed in 0.12s`.
+
+
+## Decision 076 — `VIP07-WP-NT5-P6-T2-PARTITION-AND-LEAKAGE-GOVERNANCE-076`
+- **Disposition of Task 075:** `TASK_075_ACCEPTED_WITH_SCOPED_RESERVATIONS` (`P6-T2_ONLY` activated; `F76-01`, `F76-02` deferred to T4; `NT5-P1` held unmodified).
+- **Deliverables:**
+  - `src/vip_fvs/eval_partitions.py`
+  - `tests/vip_fvs/unit/test_eval_partitions.py` (`49 passed`; `144 passed in 0.13s` full compatibility regression)
+  - `docs/agent-runs/2026-12-07-wp-nt5-p6-t2-partition-leakage/` (separate raw evidence files + 8-condition audit)

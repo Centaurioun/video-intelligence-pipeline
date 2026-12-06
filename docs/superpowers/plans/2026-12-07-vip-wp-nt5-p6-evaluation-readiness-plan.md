@@ -94,3 +94,12 @@ PYTHONPATH=src:experiments /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qua
   tests/vip_fvs/unit/test_eval_metrics.py \
   tests/vip_fvs/unit/test_eval_runner.py -v
 ```
+
+
+---
+
+## P6-T2 Binding Interfaces & Acceptance Criteria (Ruling 076)
+- **Production:** `src/vip_fvs/eval_partitions.py` (new; `eval_contracts.py` read-only).
+- **Tests:** `tests/vip_fvs/unit/test_eval_partitions.py` (new).
+- **Interfaces:** `EvalPartitionName`, `AssetRole`, `QuarantineReason`, `SupplementalLineageRecord`, `NearDuplicatePolicy`, `ChallengeDefinition`, `PartitionInventory`, `PartitionManifest`, `hamming_distance_hex`, `build_eval_partitions(inventory: PartitionInventory) -> PartitionManifest`.
+- **Graph & Partition Policy:** Construct connected components via `gate0.split.relation_components` over the **complete** inventory (including ineligible/quarantined nodes) across all namespaced lineage axes (`source_id`, `source_revision_id`, `source_content_sha256`, `occurrence_id`, `event_id`, `session_id`, `performer_group_id`, `group_id`, `derived_from_asset_id`, `exact_dup_sha256`, `dup_cluster_id`, and versioned near-duplicate edges) **before** applying `EvalRightsRecord.is_eval_admissible()` and missing-group quarantine.
