@@ -30,3 +30,11 @@
   - `docs/superpowers/specs/2026-12-07-vip-wp-nt5-p6-evaluation-readiness-design.md`
   - `docs/superpowers/plans/2026-12-07-vip-wp-nt5-p6-evaluation-readiness-plan.md`
   - `docs/agent-runs/2026-12-07-wp-nt5-p6-evaluation-planning/REVIEW_RECORD.md`
+
+
+## Decision 074 — `VIP07-WP-NT5-P6-T1-CANONICAL-EVALUATION-CONTRACTS-074`
+- **Disposition of Task 073:** `TASK_073_ACCEPTED_WITH_BINDING_AMENDMENTS` (`P6-T1_ONLY` activated; `NT5-P1` held unmodified).
+- **Deliverables:**
+  - `src/vip_fvs/eval_contracts.py`
+  - `tests/vip_fvs/unit/test_eval_contracts.py` (`20 passed in 0.06s`; `71 passed in 0.14s` compatibility regression)
+  - `docs/agent-runs/2026-12-07-wp-nt5-p6-t1-evaluation-contracts/REVIEW_RECORD.md`

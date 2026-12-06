@@ -35,24 +35,28 @@ The pinned `dataset_workbench_research` package (`experiments/dataset_workbench/
 | `curation.py` | `CuratedTripletPlan`, `generate_mnrl_candidates` | **Not reused** (MNRL fine-tuning triplet packing; out of scope for retrieval evaluation). |
 | `export_eg2.py` | `ExportPreview`, `export_silver_bundle` | **Not reused** (fine-tuning bundle exporter; retrieval eval defines its own manifest schema). |
 
+### 1.4 Canonical Source Crosswalk (`9302ba0048d630370e1ceaf6b6865c4e76375205`)
+| Canonical Source | Key Symbols | P6 Reuse / Adaptation Decision |
+| :--- | :--- | :--- |
+| `src/vip_fvs/visual_rag_contracts.py` | `RationalTimebase`, `PointCandidateIdentity`, `VideoWindowCandidateIdentity` | **Direct reuse** in `eval_contracts.py`; no competing temporal/candidate identity types. |
+| `src/gate0/identity.py` | `opaque_id`, `digest_json`, `validate_digest`, `validate_opaque_id` | **Direct reuse** for deterministic `movement_instance_id` and manifest digest generation. |
+| `src/gate0/canonical_json.py` | `canonical_bytes`, `canonical_text` | **Direct reuse** for versioned canonical identity serialization. |
+| `src/gate0/split.py` | `relation_components` | **Preserve for P6-T2** connected-component leakage graph; do not reimplement union-find. |
+| `src/gate0/evaluation.py` & `src/gate1/evaluation.py` | Judgment provenance & temporal evaluation conventions | **Reference conventions**; P6-T3 implements `UNKNOWN`-preserving retrieval metrics. |
+| `experiments/retrieval_quality/metrics.py` | `evaluate()` | **Not directly interchangeable**: requires all ranked candidates to be judged; P6-T3 preserves `UNKNOWN` ranks. |
+
 ---
 
-## 2. P6-D02 — Common Movement-Instance Evaluation Unit
+## 2. P6-D02 — Representation-Independent Movement-Instance Unit & Candidate Mapping (Amended per F74-01)
 
-Both `POINT` (single-frame/image) and `VIDEO_WINDOW` (temporal interval) gallery/query items are normalized to a single `MovementInstanceUnit` contract:
-- `movement_instance_id`: deterministic opaque ID derived from `(source_id, source_revision_sha256, stream_index, timebase_num, timebase_den, start_pts, end_pts, occurrence_index)`.
-- `unit_kind`: `Literal["POINT", "VIDEO_WINDOW"]`.
-- `source_id`: canonical source media identifier.
-- `source_revision_sha256`: immutable source revision digest.
-- `occurrence_index`: integer disambiguating repeated occurrences within the same source/interval.
-- `stream_index`: integer media stream index (`>= 0`).
-- `timebase_num`, `timebase_den`: positive integers representing rational timebase (`Fraction(timebase_num, timebase_den)`).
-- `start_pts`, `end_pts`: integer native-PTS bounds forming a **half-open interval** `[start_pts, end_pts)`. For `POINT`, `end_pts == start_pts + 1` (single frame/sample quantum) or `end_pts > start_pts` for `VIDEO_WINDOW`.
-- `annotation_manifest_version`: string version of the annotation/judgment manifest.
-
-**Deterministic Matching Rules:**
-1. Exact match: `query_target_id == gallery_unit.movement_instance_id` (when evaluating exact instance identity).
-2. Interval overlap match (for `VIDEO_WINDOW` / `POINT` cross-unit evaluation): same `(source_id, source_revision_sha256, stream_index)` with temporal IoU `>= threshold` (computed in exact rational `Fraction` seconds, never floating-point wall-clock guesses).
+`MovementInstanceUnit` is an **immutable, representation-independent** annotated movement interval. It is **not** a `POINT` or `VIDEO_WINDOW` retrieval candidate, and `POINT` candidates **never** fabricate `end_pts = start_pts + 1`.
+- `movement_instance_id`: deterministic `opaque_id("mov", ...)` derived from versioned canonical JSON (`identity_schema_version = "vip.eval.movement_instance.v1"`) over `(source_id, source_sha256, source_revision_id, occurrence_id, selected_stream_index, timebase.num, timebase.den, start_pts, end_pts_exclusive, coordinate_domain)`.
+- `annotation_manifest_version` & `annotation_manifest_digest`: provenance of the annotation manifest, kept distinct from the stable `movement_instance_id`.
+- **Deterministic Mapping Boundary (`map_candidate_to_movement_instances`):**
+  - Requires explicit `VerifiedSourceOccurrenceBinding(source_id, source_sha256, source_revision_id, occurrence_id)` (never inferred from `VideoWindowCandidateIdentity.revision_id` or `generation_id`).
+  - `POINT` (`PointCandidateIdentity`): `start_pts <= source_sample_pts < end_pts_exclusive` (half-open, no fabricated duration).
+  - `VIDEO_WINDOW` (`VideoWindowCandidateIdentity`): exact `Fraction` overlap and IoU `>= frozen_iou_threshold`.
+  - Outcomes: `UNIQUE_MAPPED`, `UNMAPPED`, `AMBIGUOUS`, `INVALID_OR_INCOMPATIBLE` (never silently picks among multiple overlapping instances; never coerces `UNMAPPED`/`AMBIGUOUS` to `IRRELEVANT`).
 
 ---
 
@@ -155,3 +159,10 @@ Per Ruling 073, `NT5-P1` is **held** at `d8b0d238e23332f2c5526270bab858dc168d9c9
 1. *Approach 1 — Capability-Token Injection:* Issue signed/opaque runtime capability tokens from the index/runtime layer; `ReferenceCapabilityGate` verifies token + envelope.
 2. *Approach 2 — Two-Phase Admission Pipeline:* Split `query_modality.py` (pure syntactic envelope) from `reference_admission.py` (runtime capability + rights + digest verification) with no shared mutable state.
 3. *Approach 3 — Unified Policy-Decision Envelope:* Route all query modalities through a single `PolicyDecision` gate returning `ADMITTED` / `DENIED` / `DEGRADED`.
+
+### Historical Ruling Reconciliation (F74-06)
+*Appended per Ruling 074 without altering the historical text above:*
+The authoritative meanings of `F73-01..F73-03` from Ruling 073 are:
+- **`F73-01`:** Admission authenticity and consumption integration.
+- **`F73-02`:** Canonical runtime identity reconciliation.
+- **`F73-03`:** Missing execution evidence for 42 required runtime tests.

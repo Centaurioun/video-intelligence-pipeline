@@ -25,11 +25,11 @@
    - **Consumes:** `eval_contracts.py`, `eval_partitions.py`, `eval_metrics.py`
    - **Produces:** `run_pure_dense_baseline_suite(retriever, dataset, judgments, *, track) -> BaselineSuiteReport` executing in fixed order: `Text->POINT`, `Text->VIDEO_WINDOW`, `Image->POINT`, `Video->VIDEO_WINDOW`.
 
-### 1.2 Test Modules (`tests/`)
-1. `tests/test_eval_contracts.py` — unit tests for `MovementInstanceUnit` rational timebase, half-open PTS intervals, and `NOT_OBSERVED` vs `IRRELEVANT` separation.
-2. `tests/test_eval_partitions.py` — unit tests for all 5 partitions, connected-component leakage prevention, and `UNKNOWN_GROUP` fail-closed quarantine.
-3. `tests/test_eval_metrics.py` — unit tests for `P@k`, `PooledRecall@k`, `ExhaustiveRecall` (`NOT_OBSERVED` when `judgment_coverage < 1.0`), `MRR`, `nDCG@10`, original-rank preservation with `UNKNOWN`, and toy-example numerical assertions.
-4. `tests/test_eval_runner.py` — model-free synthetic end-to-end test verifying fixed baseline order (`Text->POINT`, `Text->VIDEO_WINDOW`, `Image->POINT`, `Video->VIDEO_WINDOW`) and diagnostic failure interpretation.
+### 1.2 Test Modules (`tests/vip_fvs/unit/`)
+1. `tests/vip_fvs/unit/test_eval_contracts.py` — unit tests for `MovementInstanceUnit`, `map_candidate_to_movement_instances`, `EvalAssetRecord`, `EvalRightsRecord`, `EvalJudgmentRecord`, `RelevanceLabel`, `JudgmentTrack`, `ObservationStatus`, and `MetricValue`.
+2. `tests/vip_fvs/unit/test_eval_partitions.py` — unit tests for all 5 partitions, connected-component leakage prevention, and `UNKNOWN_GROUP` fail-closed quarantine (P6-T2, pending).
+3. `tests/vip_fvs/unit/test_eval_metrics.py` — unit tests for `P@k`, `PooledRecall@k`, `ExhaustiveRecall` (`NOT_OBSERVED` when `judgment_coverage < 1.0`), `MRR`, `nDCG@10`, original-rank preservation with `UNKNOWN`, and toy-example numerical assertions (P6-T3, pending).
+4. `tests/vip_fvs/unit/test_eval_runner.py` — model-free synthetic end-to-end test verifying fixed baseline order (`Text->POINT`, `Text->VIDEO_WINDOW`, `Image->POINT`, `Video->VIDEO_WINDOW`) and diagnostic failure interpretation (P6-T4, pending).
 
 ---
 
