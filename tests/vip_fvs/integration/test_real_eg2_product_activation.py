@@ -267,7 +267,7 @@ class _FakeModel:
         with open({str(text_log_path)!r}, "a", encoding="utf-8") as f:
             f.write("LOAD\\n")
     def __getitem__(self, _idx):
-        return types.SimpleNamespace(processor=lambda **_kw: {{"input_ids": np.zeros((1, 4)), "num_frames": [4]}})
+        return types.SimpleNamespace(processor=lambda **_kw: {{"input_ids": np.zeros((1, 4)), "num_frames_per_video": [4]}})
     def encode_query(self, items, **_kw):
         items = list(items)
         with open({str(text_log_path)!r}, "a", encoding="utf-8") as f:
@@ -277,6 +277,9 @@ class _FakeModel:
         return arr
     def encode(self, items, **_kw):
         items = list(items)
+        op = "VIDEO" if (items and isinstance(items[0], dict) and "video" in items[0]) else "IMAGE"
+        with open({str(text_log_path)!r}, "a", encoding="utf-8") as f:
+            f.write(f"{{op}}:{{len(items)}}\\n")
         arr = np.zeros((len(items), 768), dtype=np.float32)
         arr[:, 0] = 1.0
         return arr
@@ -295,7 +298,9 @@ hybrid_serving.search_admitted_points_hybrid = lambda **kw: _orig_hybrid(**kw, _
 
 mod_name = sys.argv[1]
 sys.argv = [mod_name, *sys.argv[2:]]
-if mod_name == "cli":
+if mod_name == "fixture_prep":
+    from vip_fvs.stage_c_harness import main
+elif mod_name == "cli":
     from vip_fvs.cli import main
 elif mod_name == "mcp":
     from vip_fvs.mcp_server import main
@@ -888,35 +893,6 @@ def test_stage_c_executable_campaign_model_free_sc_t01_to_sc_t12(tmp_path, monke
     text_log = tmp_path / "stage_c_ops.log"
     runner = _write_test_double_runner(tmp_path, text_log)
 
-    def _unit(items):
-        items = list(items)
-        arr = np.zeros((len(items), 768), dtype=np.float32)
-        arr[:, 0] = 1.0
-        return arr
-
-    class _FakeModel:
-        def __init__(self, *_a, **_kw):
-            with open(text_log, "a", encoding="utf-8") as f:
-                f.write("LOAD\n")
-
-        def __getitem__(self, _idx):
-            return SimpleNamespace(
-                processor=lambda **_kw: {"input_ids": np.zeros((1, 4)), "num_frames_per_video": [4]}
-            )
-
-        def encode_query(self, items, **_kw):
-            items = list(items)
-            with open(text_log, "a", encoding="utf-8") as f:
-                f.write(f"TEXT:{len(items)}\n")
-            return _unit(items)
-
-        def encode(self, items, **_kw):
-            return _unit(items)
-
-    fake_torch = SimpleNamespace(
-        bfloat16="bf16",
-        backends=SimpleNamespace(mps=SimpleNamespace(is_available=lambda: True)),
-    )
     work_root = tmp_path / "stage_c_work"
     receipt = run_stage_c_campaign(
         model_root=model_root,
@@ -925,16 +901,12 @@ def test_stage_c_executable_campaign_model_free_sc_t01_to_sc_t12(tmp_path, monke
         work_root=work_root,
         query="arabesque",
         budget=StageCCampaignBudget(max_model_loads=5, max_image_inputs=2, max_video_inputs=2, max_text_inputs=16),
-        _sentence_transformer_cls=_FakeModel,
-        _torch_module=fake_torch,
         _subprocess_runner_script=runner,
-        _offline_override_for_test=True,
     )
-    # SC-T01, SC-T07, SC-T11, SC-T12
+    # C48-01..C48-04, C48-07, C48-09, C48-12
     assert receipt["model_loads"] == 5
     assert receipt["encoded_image_inputs"] == 2
     assert receipt["encoded_video_inputs"] == 2
-    assert receipt["encoded_text_inputs"] >= 6
     assert receipt["is_test_double"] is True
     assert receipt["is_qualified_stage_c"] is False
     assert receipt["disposition"] == "STAGE_C_TEST_DOUBLE_VERIFIED"
@@ -942,8 +914,52 @@ def test_stage_c_executable_campaign_model_free_sc_t01_to_sc_t12(tmp_path, monke
     assert all(snap["peak_rss_bytes"] > 0 for snap in receipt["resource_snapshots"])
     assert receipt["parity"]["hybrid_parity"] is True
     assert receipt["parity"]["video_parity"] is True
+
+    # Exact reconciliation between recorded encoder operation events and final receipt (C48-04)
     ops = text_log.read_text(encoding="utf-8").splitlines()
-    assert ops.count("LOAD") == 5
+    assert ops.count("LOAD") == receipt["model_loads"] == 5
+    logged_images = sum(int(line.split(":")[1]) for line in ops if line.startswith("IMAGE:"))
+    logged_videos = sum(int(line.split(":")[1]) for line in ops if line.startswith("VIDEO:"))
+    logged_texts = sum(int(line.split(":")[1]) for line in ops if line.startswith("TEXT:"))
+    assert logged_images == receipt["encoded_image_inputs"] == 2
+    assert logged_videos == receipt["encoded_video_inputs"] == 2
+    assert logged_texts == receipt["encoded_text_inputs"]
+    assert logged_texts >= 6
+
+    # C48-08: existing work root refuses without modification
+    with pytest.raises(ValueError, match="STAGE_C_WORK_ROOT_ALREADY_EXISTS"):
+        run_stage_c_campaign(
+            model_root=model_root,
+            receipt_path=receipt_path,
+            expected_receipt_sha256=receipt_sha,
+            work_root=work_root,
+            _subprocess_runner_script=runner,
+        )
+
+
+def test_stage_c_actual_stalled_child_watchdog_c48_05(tmp_path):
+    import sys
+    from vip_fvs.eg2_qualification import run_with_process_watchdog
+    from vip_fvs.stage_c_harness import StageCLedger, StageCTerminalStop
+
+    ledger = StageCLedger()
+    ledger.reserve_step(step_id="cli_point_hybrid", model_loads=1, text_inputs=1)
+    wd_dir = tmp_path / "stalled_wd"
+    with pytest.raises(TimeoutError, match="EG2_WATCHDOG_PROCESS_TIMEOUT"):
+        try:
+            run_with_process_watchdog(
+                [sys.executable, "-c", "import time; time.sleep(5.0)"],
+                timeout_seconds=0.3,
+                work_root=wd_dir,
+                campaign_id="stage-c-stall-test",
+            )
+        except Exception as exc:
+            ledger._latch_stop(str(exc))
+            raise
+    assert (wd_dir / "eg2_failure_receipt.json").is_file()
+    assert ledger.terminated is True
+    with pytest.raises(StageCTerminalStop, match="STAGE_C_CAMPAIGN_TERMINATED"):
+        ledger.reserve_step(step_id="cli_video", model_loads=1)
 
 
 def test_stage_c_preventive_budget_resource_watchdog_and_empty_receipt_refusals(tmp_path):

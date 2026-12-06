@@ -4,11 +4,13 @@ Never imported or invoked for weight loading during Stage A preparation.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
 import os
 import resource
+import sys
+import time
 from pathlib import Path
 from typing import Sequence
 
@@ -491,17 +493,147 @@ def load_real_eg2_session_bundle(
                 is_test_double=True,
             )
         )
+    wrapped_point_rt, wrapped_video_rt = _maybe_wrap_stage_c_child_telemetry(
+        point_rt, video_rt, is_double=is_double, torch_module=_torch_module
+    )
     return RealEG2SessionBundle(
         model_root=resolved_root,
         receipt_path=resolved_receipt,
         expected_receipt_sha256=expected_receipt_sha256,
         campaign_id=campaign_id,
         artifact_inventory_sha256=inventory_sha256,
-        point_runtime=point_rt,
-        video_runtime=video_rt,
+        point_runtime=wrapped_point_rt,
+        video_runtime=wrapped_video_rt,
         point_admission=point_admission,
         video_admission=video_admission,
         processor_observations=tuple(observations),
         model_load_count=1,
         is_test_double=is_double,
+    )
+
+
+def _sample_child_resource_snapshot(
+    *, started_monotonic: float, torch_module: object | None, temp_root: Path | None
+) -> EG2ResourceSnapshot:
+    usage = resource.getrusage(resource.RUSAGE_SELF)
+    rss_bytes = int(usage.ru_maxrss if sys.platform == "darwin" else usage.ru_maxrss * 1024)
+    mps_alloc = None
+    mps_driver = None
+    if torch_module is not None and hasattr(torch_module, "mps"):
+        if hasattr(torch_module.mps, "current_allocated_memory"):
+            mps_alloc = int(torch_module.mps.current_allocated_memory())
+        if hasattr(torch_module.mps, "driver_allocated_memory"):
+            mps_driver = int(torch_module.mps.driver_allocated_memory())
+    temp_bytes = 0
+    if temp_root is not None and temp_root.exists():
+        temp_bytes = sum(p.stat().st_size for p in temp_root.rglob("*") if p.is_file())
+    return EG2ResourceSnapshot(
+        elapsed_seconds=max(time.monotonic() - started_monotonic, 1e-6),
+        peak_rss_bytes=rss_bytes,
+        mps_allocated_bytes=mps_alloc,
+        mps_driver_bytes=mps_driver,
+        temp_bytes=temp_bytes,
+    )
+
+
+def _maybe_wrap_stage_c_child_telemetry(
+    point_rt: CheckedRealEG2Runtime,
+    video_rt: CheckedRealEG2Runtime,
+    *,
+    is_double: bool,
+    torch_module: object | None,
+) -> tuple[CheckedRealEG2Runtime, CheckedRealEG2Runtime]:
+    telemetry_out = os.environ.get("VIP_FVS_STAGE_C_TELEMETRY_OUT")
+    if not telemetry_out:
+        return point_rt, video_rt
+
+    limits_raw = os.environ.get("VIP_FVS_STAGE_C_LIMITS_JSON")
+    limits = json.loads(limits_raw) if limits_raw else {}
+    max_text = int(limits.get("max_text_inputs", 16))
+    max_image = int(limits.get("max_image_inputs", 2))
+    max_video = int(limits.get("max_video_inputs", 2))
+    temp_root_env = limits.get("temp_root")
+    temp_root = Path(temp_root_env) if temp_root_env else None
+    t0 = time.monotonic()
+
+    if torch_module is None and not is_double:
+        import torch as torch_module
+
+    state: dict[str, object] = {
+        "model_loads": 1,
+        "image_inputs": 0,
+        "video_inputs": 0,
+        "text_inputs": 0,
+        "is_test_double": bool(is_double),
+        "operations": [],
+        "resource_snapshots": [],
+        "peak_rss_bytes": 0,
+        "peak_mps_driver_bytes": None if not is_double else 0,
+    }
+
+    def _record_snap(op: str, count: int) -> None:
+        snap = _sample_child_resource_snapshot(
+            started_monotonic=t0, torch_module=torch_module, temp_root=temp_root
+        )
+        if not is_double and (snap.mps_driver_bytes is None or snap.mps_driver_bytes < 0):
+            raise RuntimeError("STAGE_C_MPS_OBSERVATION_MISSING")
+        state["peak_rss_bytes"] = max(int(state["peak_rss_bytes"]), snap.peak_rss_bytes)
+        if snap.mps_driver_bytes is not None:
+            prev = state["peak_mps_driver_bytes"]
+            state["peak_mps_driver_bytes"] = (
+                snap.mps_driver_bytes if prev is None else max(int(prev), snap.mps_driver_bytes)
+            )
+        state["operations"].append({"operation": op, "unit_count": count})
+        state["resource_snapshots"].append(
+            {
+                "elapsed_seconds": snap.elapsed_seconds,
+                "peak_rss_bytes": snap.peak_rss_bytes,
+                "mps_allocated_bytes": snap.mps_allocated_bytes,
+                "mps_driver_bytes": snap.mps_driver_bytes if snap.mps_driver_bytes is not None else 0,
+                "temp_bytes": snap.temp_bytes,
+            }
+        )
+        out_path = Path(telemetry_out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(state, sort_keys=True), encoding="utf-8")
+
+    _record_snap("load", 1)
+    orig_text = point_rt.text_encoder
+    orig_image = point_rt.image_encoder
+    orig_video = video_rt.video_encoder
+
+    def _tracked_text(queries: Sequence[str]) -> np.ndarray:
+        items = list(queries)
+        _record_snap("pre_text", 0)
+        if int(state["text_inputs"]) + len(items) > max_text:
+            raise RuntimeError("STAGE_C_CHILD_TEXT_ALLOWANCE_EXCEEDED")
+        state["text_inputs"] = int(state["text_inputs"]) + len(items)
+        out = orig_text(items)
+        _record_snap("text", len(items))
+        return out
+
+    def _tracked_image(images: Sequence[object]) -> np.ndarray:
+        items = list(images)
+        _record_snap("pre_image", 0)
+        if int(state["image_inputs"]) + len(items) > max_image:
+            raise RuntimeError("STAGE_C_CHILD_IMAGE_ALLOWANCE_EXCEEDED")
+        state["image_inputs"] = int(state["image_inputs"]) + len(items)
+        assert orig_image is not None
+        out = orig_image(items)
+        _record_snap("image", len(items))
+        return out
+
+    def _tracked_video(windows: Sequence[OrderedVideoWindow]) -> VideoEmbeddingBatch:
+        items = list(windows)
+        _record_snap("pre_video", 0)
+        if int(state["video_inputs"]) + len(items) > max_video:
+            raise RuntimeError("STAGE_C_CHILD_VIDEO_ALLOWANCE_EXCEEDED")
+        state["video_inputs"] = int(state["video_inputs"]) + len(items)
+        out = orig_video(items)
+        _record_snap("video", len(items))
+        return out
+
+    return (
+        replace(point_rt, text_encoder=_tracked_text, image_encoder=_tracked_image, video_encoder=_tracked_video),
+        replace(video_rt, text_encoder=_tracked_text, video_encoder=_tracked_video),
     )
