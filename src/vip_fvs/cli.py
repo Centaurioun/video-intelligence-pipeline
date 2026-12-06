@@ -574,6 +574,7 @@ def _parser() -> argparse.ArgumentParser:
     _add_source_select_subparser(subparsers)
     _add_query_local_subparser(subparsers)
     _add_query_multi_subparser(subparsers)
+    _add_query_video_subparser(subparsers)
     _add_prepare_real_subparser(subparsers)
     _add_resume_real_subparser(subparsers)
     _add_preview_real_subparser(subparsers)
@@ -713,6 +714,30 @@ def _add_query_multi_subparser(subparsers: argparse._SubParsersAction[argparse.A
         default=[],
         help="optional Gate-0 source_manifest.json path for verified v1 occurrence_id recovery",
     )
+
+
+def _add_query_video_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    query_video = subparsers.add_parser(
+        "query-video", help="query an admitted ordered-video generation (explicit synthetic profile only)"
+    )
+    query_video.add_argument("--query", required=True, help="natural-language text query")
+    query_video.add_argument("--index-root", required=True, help="local admitted video index root")
+    query_video.add_argument("--generation-id", required=True)
+    query_video.add_argument("--revision-id", required=True)
+    query_video.add_argument("--admission-receipt-sha256", required=True)
+    query_video.add_argument(
+        "--runtime-profile", required=True, choices=("vip07-query-video-synthetic-v1",),
+        help="select the explicit model-free synthetic EG2 query profile",
+    )
+    query_video.add_argument("--top-k", type=_positive_int, default=10)
+    # Accepted only so an explicitly empty real-model configuration cannot be
+    # silently ignored when the synthetic profile is selected.
+    query_video.add_argument("--model-root", default=None)
+    query_video.add_argument("--model-identity", default=None)
+    query_video.add_argument("--model-revision", default=None)
+    query_video.add_argument("--weights-sha256", default=None)
+    query_video.add_argument("--pilot-authorization", default=None)
+    query_video.add_argument("--output-root", default=None)
 
 
 def _add_prepare_real_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -1027,6 +1052,41 @@ def _validate_product_runtime_identity(args: Any, runtime: Any) -> None:
 
 def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     """Resolve an explicit fake runtime or a fully specified local one."""
+    if getattr(args, "command", None) == "query-video":
+        from .local_semantic import (
+            SyntheticEG2Profile,
+            resolve_synthetic_eg2_runtime,
+        )
+        from .retrieval_adapter import fake_text_embedder
+
+        real_inputs = (
+            getattr(args, "model_root", None), getattr(args, "model_identity", None),
+            getattr(args, "model_revision", None), getattr(args, "weights_sha256", None),
+            getattr(args, "pilot_authorization", None), getattr(args, "output_root", None),
+        )
+        if any(value is not None for value in real_inputs):
+            raise ValueError("VIDEO_QUERY_SYNTHETIC_REAL_INPUTS_AMBIGUOUS")
+        if getattr(args, "runtime_profile", None) != "vip07-query-video-synthetic-v1":
+            raise ValueError("VIDEO_QUERY_SYNTHETIC_PROFILE_REQUIRED")
+
+        def query_only_video_encoder(_windows):
+            raise ValueError("VIDEO_QUERY_PROFILE_IS_READ_ONLY")
+
+        profile = SyntheticEG2Profile(
+            profile_id="vip07-query-video-synthetic-v1",
+            model_identity="vip07-query-video-model-synthetic-v1",
+            processor_identity="vip07-query-video-processor-synthetic-v1",
+            encoder_contract_id="vip07-query-video-encoder-contract-v1",
+            preprocessing_id="vip07-query-video-preprocessing-v1",
+            dimension=768,
+            normalization_tolerance=1e-6,
+            runtime_identity="vip07-query-video-runtime-v1",
+        )
+        return resolve_synthetic_eg2_runtime(
+            profile=profile, text_encoder=fake_text_embedder,
+            video_encoder=query_only_video_encoder,
+        ), None
+
     authorization_path = getattr(args, "pilot_authorization", None)
     output_root = getattr(args, "output_root", None)
     profile_path = getattr(args, "model_profile_json", None)
@@ -1573,6 +1633,82 @@ def _query_local_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
     return {**result, "hits": [{**hit, "location_kind": "POINT"} for hit in result["hits"]]}
 
 
+def _json_safe_value(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {str(key): _json_safe_value(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_json_safe_value(item) for item in value]
+    if hasattr(value, "__dataclass_fields__"):
+        from dataclasses import asdict
+        return _json_safe_value(asdict(value))
+    return value
+
+
+def _query_video_product(args: Any, runtime: Any) -> Mapping[str, Any]:
+    from persistent_local_index.video_persistence import (
+        AdmissionTrustExpectation,
+        video_revision_paths,
+    )
+    from .local_semantic import CheckedSyntheticEG2Runtime
+    from .video_retrieval import rank_admitted_video_windows
+
+    if type(runtime) is not CheckedSyntheticEG2Runtime:
+        raise ValueError("VIDEO_QUERY_CHECKED_SYNTHETIC_RUNTIME_REQUIRED")
+    if (type(args.generation_id) is not str or not re.fullmatch(r"[0-9a-f]{64}", args.generation_id)
+            or type(args.revision_id) is not str
+            or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", args.revision_id)
+            or type(args.admission_receipt_sha256) is not str
+            or not re.fullmatch(r"[0-9a-f]{64}", args.admission_receipt_sha256)):
+        raise ValueError("VIDEO_QUERY_ADMISSION_IDENTITY_INVALID")
+    index_root = Path(args.index_root)
+    _validate_cli_dir_nofollow(index_root, "INDEX_ROOT")
+    paths = video_revision_paths(index_root, args.generation_id, args.revision_id)
+    trust = AdmissionTrustExpectation(
+        args.generation_id, args.revision_id, args.admission_receipt_sha256,
+    )
+    result = rank_admitted_video_windows(
+        paths, args.generation_id, args.revision_id, trust, runtime, args.query,
+        top_k=args.top_k,
+    )
+    return {
+        "operation": "query-video",
+        "status": "OK" if result.hits else "NO_MATCH",
+        "query": result.query,
+        "generation_id": result.generation_id,
+        "revision_id": result.revision_id,
+        "representation_kind": "VIDEO_WINDOW",
+        "video_space_id": result.video_space_id,
+        "profile_fingerprint": result.profile_fingerprint,
+        "hits": [
+            {
+                "rank": hit.rank,
+                "score": hit.score,
+                "representation_kind": "VIDEO_WINDOW",
+                "generation_id": hit.generation_id,
+                "revision_id": hit.revision_id,
+                "video_space_id": hit.video_space_id,
+                "profile_fingerprint": hit.profile_fingerprint,
+                "vector_row_id": hit.vector_row_id,
+                "expected_ordinal": hit.expected_ordinal,
+                "window_fingerprint": hit.window_fingerprint,
+                "source_sha256": hit.source_sha256,
+                "stream_index": hit.stream_index,
+                "start_pts": hit.start_pts,
+                "end_pts_exclusive": hit.end_pts_exclusive,
+                "timebase_num": hit.timebase_num,
+                "timebase_den": hit.timebase_den,
+                "occurrence_bindings": _json_safe_value(hit.occurrence_bindings),
+                "frames": _json_safe_value(hit.frames),
+                "policy": _json_safe_value(hit.policy),
+                "processor_receipt": _json_safe_value(hit.processor_receipt),
+                "evidence_class": hit.evidence_class,
+                "binding_eligible": hit.binding_eligible,
+            }
+            for hit in result.hits
+        ],
+    }
+
+
 def _validate_cli_input_file_nofollow(path: Path, code: str) -> None:
     text = os.fspath(path)
     if "\x00" in text:
@@ -1826,7 +1962,11 @@ def _index_command_succeeded(summary: Mapping[str, Any]) -> bool:
 def _prepare_product_command(
     args: Any, synthetic_preflight: Any, admission_bindings: Any,
 ) -> tuple[Any, bool]:
-    envelope = _query_envelope(args) if args.command not in {"index-local", "index-multi"} else None
+    if args.command == "query-video":
+        from .query_modality import QueryEnvelope
+        envelope = QueryEnvelope.from_text(args.query)
+    else:
+        envelope = _query_envelope(args) if args.command not in {"index-local", "index-multi"} else None
     is_index = args.command in {"index-local", "index-multi"}
     if is_index:
         if args.command == "index-local":
@@ -1840,7 +1980,11 @@ def _emit_product_result(result: Any, runtime: Any, *, is_index: bool) -> int:
     if not isinstance(result, Mapping):
         raise ValueError("INDEX_LOCAL_INVALID_SUMMARY_SHAPE")
     summary = dict(result)
-    summary["runtime_mode"] = "fake" if runtime.fake else "real"
+    from .local_semantic import CheckedSyntheticEG2Runtime
+    summary["runtime_mode"] = (
+        "synthetic-eg2" if type(runtime) is CheckedSyntheticEG2Runtime
+        else "fake" if runtime.fake else "real"
+    )
     print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
     return 0 if not is_index or _index_command_succeeded(summary) else 1
 
@@ -1857,6 +2001,7 @@ def _handle_product_command(args: Any, synthetic_preflight: Any, admission_bindi
         ),
         "index-multi": lambda: _index_multi_product(args, runtime, engine),
         "query-local": lambda: _query_local_product(args, runtime, envelope, engine),
+        "query-video": lambda: _query_video_product(args, runtime),
         "query-multi": lambda: _query_multi_product(args, runtime, envelope, engine),
         "similar-multi": lambda: _query_multi_product(args, runtime, envelope, engine),
     }
@@ -2024,16 +2169,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         synthetic_preflight, admission_bindings = _load_cli_synthetic_preflight(args)
         if args.command in {"analyze-local", "prepare-real", "resume-real", "preview-real", "preview-fixture"}:
             return _handle_preparation_command(args, synthetic_preflight, admission_bindings)
-        if args.command in {"index-local", "index-multi", "query-local", "query-multi", "similar-multi"}:
+        if args.command in {"index-local", "index-multi", "query-local", "query-multi", "similar-multi", "query-video"}:
             return _handle_product_command(args, synthetic_preflight, admission_bindings)
         if args.command != "run":  # pragma: no cover - argparse enforces this
             return 2
         result = _run_vertical_slice_command(args, synthetic_preflight, admission_bindings)
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
-        if args.command in {"analyze-local", "index-local", "index-multi", "query-local", "query-multi", "similar-multi"}:
+        if args.command in {"analyze-local", "index-local", "index-multi", "query-local", "query-multi", "similar-multi", "query-video"}:
             message = str(exc)
             safe_code = message if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", message) else "PRODUCT_COMMAND_FAILED"
-            error_code = safe_code if args.command == "analyze-local" else "PRODUCT_COMMAND_FAILED"
+            error_code = safe_code if args.command in {"analyze-local", "query-video"} else "PRODUCT_COMMAND_FAILED"
             print(json.dumps({"command": args.command, "error_code": error_code,
                               "error_type": type(exc).__name__, "error": safe_code}, sort_keys=True))
         else:
