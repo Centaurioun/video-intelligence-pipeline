@@ -368,12 +368,19 @@ class ActivatedReferenceQuery:
 
 @dataclass(frozen=True)
 class TrustedReferenceConsumptionContext:
-    """Server-owned runtime consumption context required before any encoder invocation (F71-04)."""
+    """Server-owned runtime consumption context required before any encoder invocation (F71-04, F72-02)."""
 
     allow_image_reference: bool = False
     allow_video_reference: bool = False
     expected_point_runtime_identity: str | None = None
     expected_video_profile_fingerprint: str | None = None
+
+    def __post_init__(self) -> None:
+        if type(self.allow_image_reference) is not bool or type(self.allow_video_reference) is not bool:
+            raise ValueError("REFERENCE_TRUSTED_CONTEXT_INVALID")
+        for val in (self.expected_point_runtime_identity, self.expected_video_profile_fingerprint):
+            if val is not None and (type(val) is not str or _SHA256_RE.fullmatch(val) is None):
+                raise ValueError("REFERENCE_TRUSTED_CONTEXT_INVALID")
 
 
 def validate_reference_consumption(
@@ -381,12 +388,22 @@ def validate_reference_consumption(
     *,
     target_representation: str,
     trusted_context: TrustedReferenceConsumptionContext | None,
+    actual_runtime_identity: str | None = None,
+    actual_profile_fingerprint: str | None = None,
+    admitted_reference: object | None = None,
 ) -> None:
-    """Validate an activated reference descriptor against server-owned runtime trust (F71-04)."""
+    """Validate an activated reference descriptor against server-owned runtime trust and admitted media (F71-04, F72-02)."""
     if not isinstance(trusted_context, TrustedReferenceConsumptionContext):
         raise PermissionError("REFERENCE_TRUSTED_CONTEXT_REQUIRED")
     if not isinstance(descriptor, ActivatedReferenceQuery):
         raise ValueError("REFERENCE_DESCRIPTOR_REQUIRED")
+    if admitted_reference is None:
+        raise ValueError("REFERENCE_ADMISSION_REQUIRED")
+    if (
+        getattr(admitted_reference, "reference_id", None) != descriptor.reference.reference_id
+        or getattr(admitted_reference, "source_revision_id", None) != descriptor.reference.source_revision_ref
+    ):
+        raise ValueError("REFERENCE_ADMISSION_MISMATCH")
     if descriptor.modality is QueryModality.IMAGE_REFERENCE:
         if not trusted_context.allow_image_reference:
             raise PermissionError("REFERENCE_CAPABILITY_NOT_AUTHORIZED")
@@ -395,6 +412,7 @@ def validate_reference_consumption(
         if (
             not trusted_context.expected_point_runtime_identity
             or descriptor.runtime_identity != trusted_context.expected_point_runtime_identity
+            or actual_runtime_identity != trusted_context.expected_point_runtime_identity
         ):
             raise ValueError("REFERENCE_RUNTIME_IDENTITY_MISMATCH")
     elif descriptor.modality is QueryModality.VIDEO_REFERENCE:
@@ -405,6 +423,7 @@ def validate_reference_consumption(
         if (
             not trusted_context.expected_video_profile_fingerprint
             or descriptor.runtime_identity != trusted_context.expected_video_profile_fingerprint
+            or actual_profile_fingerprint != trusted_context.expected_video_profile_fingerprint
         ):
             raise ValueError("REFERENCE_RUNTIME_IDENTITY_MISMATCH")
     else:

@@ -269,6 +269,7 @@ def test_activated_descriptor_without_trusted_context_refused():
 
 
 def test_reference_runtime_profile_mismatch_refused():
+    from types import SimpleNamespace
     api = _query_modality_api()
     ref = api.ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1")
     gate = api.ReferenceCapabilityGate(allow_image_reference=True, allow_video_reference=True, runtime_identity="a" * 64)
@@ -279,11 +280,13 @@ def test_reference_runtime_profile_mismatch_refused():
         expected_point_runtime_identity="b" * 64,
         expected_video_profile_fingerprint="c" * 64,
     )
+    admitted = SimpleNamespace(reference_id="ref-1", source_revision_id="rev-1", media_sha256="f" * 64)
     with pytest.raises(ValueError, match="REFERENCE_RUNTIME_IDENTITY_MISMATCH"):
-        api.validate_reference_consumption(desc, target_representation="POINT", trusted_context=ctx)
+        api.validate_reference_consumption(desc, target_representation="POINT", trusted_context=ctx, actual_runtime_identity="b" * 64, admitted_reference=admitted)
 
 
 def test_reference_representation_mismatch_refused():
+    from types import SimpleNamespace
     api = _query_modality_api()
     ref = api.ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1")
     gate = api.ReferenceCapabilityGate(allow_image_reference=True, allow_video_reference=True, runtime_identity="a" * 64)
@@ -294,11 +297,13 @@ def test_reference_representation_mismatch_refused():
         expected_point_runtime_identity="a" * 64,
         expected_video_profile_fingerprint="a" * 64,
     )
+    admitted = SimpleNamespace(reference_id="ref-1", source_revision_id="rev-1", media_sha256="f" * 64)
     with pytest.raises(ValueError, match="REFERENCE_REPRESENTATION_MISMATCH"):
-        api.validate_reference_consumption(desc, target_representation="VIDEO_WINDOW", trusted_context=ctx)
+        api.validate_reference_consumption(desc, target_representation="VIDEO_WINDOW", trusted_context=ctx, actual_runtime_identity="a" * 64, admitted_reference=admitted)
 
 
 def test_reference_consumption_valid_trusted_context():
+    from types import SimpleNamespace
     api = _query_modality_api()
     ref = api.ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1")
     gate = api.ReferenceCapabilityGate(allow_image_reference=True, allow_video_reference=False, runtime_identity="a" * 64)
@@ -309,4 +314,126 @@ def test_reference_consumption_valid_trusted_context():
         expected_point_runtime_identity="a" * 64,
         expected_video_profile_fingerprint=None,
     )
-    api.validate_reference_consumption(desc, target_representation="POINT", trusted_context=ctx)
+    admitted = SimpleNamespace(reference_id="ref-1", source_revision_id="rev-1", media_sha256="f" * 64)
+    api.validate_reference_consumption(desc, target_representation="POINT", trusted_context=ctx, actual_runtime_identity="a" * 64, admitted_reference=admitted)
+
+
+def test_reference_consumption_rejects_unadmitted_reference():
+    api = _query_modality_api()
+    ref = api.ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1")
+    gate = api.ReferenceCapabilityGate(allow_image_reference=True, allow_video_reference=False, runtime_identity="a" * 64)
+    desc = api.QueryEnvelope.activate_reference(api.QueryModality.IMAGE_REFERENCE, ref, gate=gate)
+    ctx = api.TrustedReferenceConsumptionContext(
+        allow_image_reference=True,
+        allow_video_reference=False,
+        expected_point_runtime_identity="a" * 64,
+        expected_video_profile_fingerprint=None,
+    )
+    with pytest.raises(ValueError, match="REFERENCE_ADMISSION_REQUIRED"):
+        api.validate_reference_consumption(
+            desc,
+            target_representation="POINT",
+            trusted_context=ctx,
+            actual_runtime_identity="a" * 64,
+            admitted_reference=None,
+        )
+
+
+def test_reference_consumption_rejects_different_admitted_reference():
+    from types import SimpleNamespace
+    api = _query_modality_api()
+    ref = api.ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1")
+    gate = api.ReferenceCapabilityGate(allow_image_reference=True, allow_video_reference=False, runtime_identity="a" * 64)
+    desc = api.QueryEnvelope.activate_reference(api.QueryModality.IMAGE_REFERENCE, ref, gate=gate)
+    ctx = api.TrustedReferenceConsumptionContext(
+        allow_image_reference=True,
+        allow_video_reference=False,
+        expected_point_runtime_identity="a" * 64,
+        expected_video_profile_fingerprint=None,
+    )
+    other_admitted = SimpleNamespace(reference_id="ref-OTHER", source_revision_id="rev-1", media_sha256="f" * 64)
+    with pytest.raises(ValueError, match="REFERENCE_ADMISSION_MISMATCH"):
+        api.validate_reference_consumption(
+            desc,
+            target_representation="POINT",
+            trusted_context=ctx,
+            actual_runtime_identity="a" * 64,
+            admitted_reference=other_admitted,
+        )
+
+
+def test_reference_consumption_rejects_actual_runtime_profile_mismatch():
+    from types import SimpleNamespace
+    api = _query_modality_api()
+    ref = api.ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1")
+    gate = api.ReferenceCapabilityGate(allow_image_reference=True, allow_video_reference=False, runtime_identity="a" * 64)
+    desc = api.QueryEnvelope.activate_reference(api.QueryModality.IMAGE_REFERENCE, ref, gate=gate)
+    ctx = api.TrustedReferenceConsumptionContext(
+        allow_image_reference=True,
+        allow_video_reference=False,
+        expected_point_runtime_identity="a" * 64,
+        expected_video_profile_fingerprint=None,
+    )
+    admitted = SimpleNamespace(reference_id="ref-1", source_revision_id="rev-1", media_sha256="f" * 64)
+    with pytest.raises(ValueError, match="REFERENCE_RUNTIME_IDENTITY_MISMATCH"):
+        api.validate_reference_consumption(
+            desc,
+            target_representation="POINT",
+            trusted_context=ctx,
+            actual_runtime_identity="b" * 64,
+            admitted_reference=admitted,
+        )
+
+
+def test_reference_consumption_rejects_invalid_context_flags():
+    api = _query_modality_api()
+    with pytest.raises(ValueError, match="REFERENCE_TRUSTED_CONTEXT_INVALID"):
+        api.TrustedReferenceConsumptionContext(
+            allow_image_reference=1,
+            allow_video_reference=False,
+            expected_point_runtime_identity="a" * 64,
+        )
+
+
+def test_reference_consumption_accepts_bound_synthetic_point_context():
+    from types import SimpleNamespace
+    api = _query_modality_api()
+    ref = api.ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1")
+    gate = api.ReferenceCapabilityGate(allow_image_reference=True, allow_video_reference=False, runtime_identity="a" * 64)
+    desc = api.QueryEnvelope.activate_reference(api.QueryModality.IMAGE_REFERENCE, ref, gate=gate)
+    ctx = api.TrustedReferenceConsumptionContext(
+        allow_image_reference=True,
+        allow_video_reference=False,
+        expected_point_runtime_identity="a" * 64,
+        expected_video_profile_fingerprint=None,
+    )
+    admitted = SimpleNamespace(reference_id="ref-1", source_revision_id="rev-1", media_sha256="f" * 64)
+    api.validate_reference_consumption(
+        desc,
+        target_representation="POINT",
+        trusted_context=ctx,
+        actual_runtime_identity="a" * 64,
+        admitted_reference=admitted,
+    )
+
+
+def test_reference_consumption_accepts_bound_synthetic_video_context():
+    from types import SimpleNamespace
+    api = _query_modality_api()
+    ref = api.ReferenceQuery(reference_id="ref-v1", provenance_ref="prov-1", source_revision_ref="rev-1")
+    gate = api.ReferenceCapabilityGate(allow_image_reference=False, allow_video_reference=True, runtime_identity="c" * 64)
+    desc = api.QueryEnvelope.activate_reference(api.QueryModality.VIDEO_REFERENCE, ref, gate=gate)
+    ctx = api.TrustedReferenceConsumptionContext(
+        allow_image_reference=False,
+        allow_video_reference=True,
+        expected_point_runtime_identity=None,
+        expected_video_profile_fingerprint="c" * 64,
+    )
+    admitted = SimpleNamespace(reference_id="ref-v1", source_revision_id="rev-1", media_sha256="e" * 64)
+    api.validate_reference_consumption(
+        desc,
+        target_representation="VIDEO_WINDOW",
+        trusted_context=ctx,
+        actual_profile_fingerprint="c" * 64,
+        admitted_reference=admitted,
+    )

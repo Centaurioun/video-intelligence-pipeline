@@ -136,3 +136,12 @@
 - **`F70-04` (Complete video identity)**: Bind `source_sha256`, `occurrence_id`, `stream_index >= 0`, `sampling_policy_version > 0`, unique non-empty `frame_id`s, `construction_id`, and canonical `manifest_sha256` against `entry.expected_sha256`; separate `compressed_sha256` from `decoded_input_sha256` (`rgb.tobytes()`).
 - **`F70-05` (Resource budgets)**: Validate `ReferenceAdmissionLimits` types/positivity/finiteness in `__post_init__`; enforce remaining aggregate decoded budget **before** `img.convert("RGB")` pixel materialization.
 - **`F70-06` (Public projection & evidence)**: Validate projected public identifiers against safe token regex (no `/`, `\`, `..`) and retain exact collected node IDs and RED/GREEN outputs in `docs/agent-runs/2026-12-07-wp-nt5-p1-trust-boundary-closure/`.
+
+---
+
+## Binding Integration Amendments Adopted Under Ruling 072 (`F72-01..F72-04`)
+
+- **`F72-01` (Mandatory registry verification)**: `admit_reference_image` and `admit_reference_video_window` require `expected_registry_snapshot_sha256` (no permissive default) and call `verify_registry_snapshot` before any path resolution, file I/O, or decoding.
+- **`F72-02` (Runtime & admitted-reference consumption binding)**: `TrustedReferenceConsumptionContext` enforces `bool` flags and 64-hex profile/runtime commitments; `validate_reference_consumption` requires `admitted_reference` and `actual_runtime_identity` / `actual_profile_fingerprint` matching `local_semantic.py` semantics (`POINT` -> `runtime_identity`, `VIDEO_WINDOW` -> `profile_fingerprint`).
+- **`F72-03` (Canonical ordered-video compatibility)**: `construction_id`, `sampling_policy_id`, and `frame_id` reject whitespace-only strings matching `eg2_runtime._validate_window()`.
+- **`F72-04` (Safe projection & evidence)**: `project_public_reference_error` uses a closed `_ALLOWED_PUBLIC_ERROR_CODES` allowlist; `project_public_reference_result` validates `media_sha256` and `manifest_sha256` before return.

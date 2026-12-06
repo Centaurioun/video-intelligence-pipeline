@@ -346,9 +346,11 @@ def admit_reference_image(
     req: ReferenceQuery,
     *,
     registry: ServerReferenceRegistry,
+    expected_registry_snapshot_sha256: str,
     limits: ReferenceAdmissionLimits | None = None,
 ) -> AdmittedReferenceImage:
-    """Admit a single-frame reference image from its single bound root (F69-02, F70-02..F70-05, F71-03)."""
+    """Admit a single-frame reference image after mandatory registry commitment verification (F72-01)."""
+    verify_registry_snapshot(registry, expected_snapshot_sha256=expected_registry_snapshot_sha256)
     active_limits = limits or ReferenceAdmissionLimits()
     entry, bound_root = _resolve_registered_entry(req, registry, QueryModality.IMAGE_REFERENCE)
     raw_bytes, _ = _read_from_bound_root(
@@ -380,9 +382,11 @@ def admit_reference_video_window(
     req: ReferenceQuery,
     *,
     registry: ServerReferenceRegistry,
+    expected_registry_snapshot_sha256: str,
     limits: ReferenceAdmissionLimits | None = None,
 ) -> AdmittedReferenceVideoWindow:
-    """Admit an ordered-frame reference video window with pre-I/O manifest commitment verification (F71-01, F71-02)."""
+    """Admit an ordered-frame reference video window after mandatory registry & manifest verification (F72-01, F72-03)."""
+    verify_registry_snapshot(registry, expected_snapshot_sha256=expected_registry_snapshot_sha256)
     active_limits = limits or ReferenceAdmissionLimits()
     entry, bound_root = _resolve_registered_entry(req, registry, QueryModality.VIDEO_REFERENCE)
     if (
@@ -396,10 +400,12 @@ def admit_reference_video_window(
         or type(entry.end_pts_exclusive) is not int
         or entry.start_pts < 0
         or entry.end_pts_exclusive <= entry.start_pts
-        or not entry.sampling_policy_id
+        or type(entry.sampling_policy_id) is not str
+        or not entry.sampling_policy_id.strip()
         or type(entry.sampling_policy_version) is not int
         or entry.sampling_policy_version <= 0
-        or not entry.construction_id
+        or type(entry.construction_id) is not str
+        or not entry.construction_id.strip()
         or not entry.frames
         or type(entry.source_sha256) is not str
         or _SHA256_RE.fullmatch(entry.source_sha256) is None
@@ -420,7 +426,7 @@ def admit_reference_video_window(
     seen_frame_ids: set[str] = set()
     prev_pts: int | None = None
     for fspec in entry.frames:
-        if type(fspec.frame_id) is not str or not fspec.frame_id or fspec.frame_id in seen_frame_ids:
+        if type(fspec.frame_id) is not str or not fspec.frame_id.strip() or fspec.frame_id in seen_frame_ids:
             raise ValueError("REFERENCE_VIDEO_METADATA_INVALID")
         seen_frame_ids.add(fspec.frame_id)
         if type(fspec.pts) is not int or fspec.pts < entry.start_pts or fspec.pts >= entry.end_pts_exclusive:
@@ -498,28 +504,54 @@ def admit_reference_video_window(
     )
 
 
+_ALLOWED_PUBLIC_ERROR_CODES = frozenset({
+    "REFERENCE_NOT_REGISTERED",
+    "REFERENCE_MODALITY_MISMATCH",
+    "REFERENCE_NOT_ACTIVE",
+    "REFERENCE_SCOPE_NOT_AUTHORIZED",
+    "REFERENCE_IDENTITY_INVALID",
+    "REFERENCE_PROVENANCE_MISMATCH",
+    "REFERENCE_ALLOWED_ROOT_REQUIRED",
+    "REFERENCE_PATH_ESCAPE_REFUSED",
+    "REFERENCE_UNREADABLE",
+    "REFERENCE_LIMIT_EXCEEDED",
+    "REFERENCE_DIGEST_MISMATCH",
+    "REFERENCE_IMAGE_MULTIFRAME_REFUSED",
+    "REFERENCE_IMAGE_MALFORMED",
+    "REFERENCE_VIDEO_METADATA_INVALID",
+    "REFERENCE_VIDEO_PTS_INVALID",
+    "REFERENCE_MANIFEST_COMMITMENT_REQUIRED",
+    "REFERENCE_MANIFEST_DIGEST_MISMATCH",
+    "REFERENCE_REGISTRY_DIGEST_MISMATCH",
+    "REFERENCE_REGISTRY_INVALID",
+    "VISUAL_EVIDENCE_SYMLINK_REFUSED",
+})
+
+
 def project_public_reference_result(
     admitted: AdmittedReferenceImage | AdmittedReferenceVideoWindow,
 ) -> dict[str, Any]:
-    """Return a path-free public projection of an admitted reference (F70-06, F71-05)."""
+    """Return a path-free public projection of an admitted reference (F70-06, F71-05, F72-04)."""
     ref_id = _require_safe_token(admitted.reference_id, "REFERENCE_IDENTITY_INVALID")
     src_rev = _require_safe_token(admitted.source_revision_id, "REFERENCE_IDENTITY_INVALID")
+    media_sha = _require_sha256(admitted.media_sha256, "REFERENCE_DIGEST_MISMATCH")
     if isinstance(admitted, AdmittedReferenceImage):
         return {
             "reference_id": ref_id,
             "modality": QueryModality.IMAGE_REFERENCE.value,
-            "media_sha256": admitted.media_sha256,
+            "media_sha256": media_sha,
             "source_revision_id": src_rev,
             "width": admitted.width,
             "height": admitted.height,
             "evidence_classification": admitted.evidence_classification,
             "coarse_interval_is_native_pts": admitted.coarse_interval_is_native_pts,
         }
+    manifest_sha = _require_sha256(admitted.manifest_sha256, "REFERENCE_DIGEST_MISMATCH")
     return {
         "reference_id": ref_id,
         "modality": QueryModality.VIDEO_REFERENCE.value,
-        "media_sha256": admitted.media_sha256,
-        "manifest_sha256": admitted.manifest_sha256,
+        "media_sha256": media_sha,
+        "manifest_sha256": manifest_sha,
         "source_revision_id": src_rev,
         "frame_count": len(admitted.ordered_frames),
         "stream_index": admitted.stream_index,
@@ -534,7 +566,7 @@ def project_public_reference_result(
 
 
 def project_public_reference_error(exc: Exception) -> dict[str, str]:
-    """Return a path-free public error projection using stable error codes (F71-05)."""
+    """Return a path-free public error projection using a closed allowlist (F71-05, F72-04)."""
     msg = str(exc).partition(":")[0].strip()
-    code = msg if _SAFE_ERROR_CODE_RE.fullmatch(msg) else "REFERENCE_ADMISSION_FAILED"
+    code = msg if msg in _ALLOWED_PUBLIC_ERROR_CODES else "REFERENCE_ADMISSION_FAILED"
     return {"status": "ERROR", "error_code": code}

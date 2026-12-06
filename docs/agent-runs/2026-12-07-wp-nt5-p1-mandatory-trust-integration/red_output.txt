@@ -1,0 +1,576 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206
+plugins: anyio-4.16.0
+collecting ... collected 52 items
+
+tests/vip_fvs/unit/test_query_modality.py::test_text_envelope_normalizes_round_trips_and_legacy_text_retrieval_remains_compatible PASSED [  1%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_envelopes_require_opaque_identity_and_provenance_and_round_trip[IMAGE_REFERENCE] PASSED [  3%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_envelopes_require_opaque_identity_and_provenance_and_round_trip[VIDEO_REFERENCE] PASSED [  5%]
+tests/vip_fvs/unit/test_query_modality.py::test_unsupported_reference_execution_fails_before_embed_query_or_index_mutation[IMAGE_REFERENCE] PASSED [  7%]
+tests/vip_fvs/unit/test_query_modality.py::test_unsupported_reference_execution_fails_before_embed_query_or_index_mutation[VIDEO_REFERENCE] PASSED [  9%]
+tests/vip_fvs/unit/test_query_modality.py::test_declared_capability_is_not_executable_even_with_matching_vector_dimensions PASSED [ 11%]
+tests/vip_fvs/unit/test_query_modality.py::test_coarse_reference_interval_is_nonbinding_provenance_not_measured_source_pts_authority PASSED [ 13%]
+tests/vip_fvs/unit/test_query_modality.py::test_phrase_lookup_returns_versioned_alias_suggestion_without_rewriting_query PASSED [ 15%]
+tests/vip_fvs/unit/test_query_modality.py::test_legacy_develope_alias_and_turkish_dotted_dotless_i_are_preserved PASSED [ 17%]
+tests/vip_fvs/unit/test_query_modality.py::test_broad_legacy_attitude_semantics_remain_distinct_from_specific_pose PASSED [ 19%]
+tests/vip_fvs/unit/test_query_modality.py::test_ambiguity_survives_when_arabesk_occurs_inside_descriptive_text PASSED [ 21%]
+tests/vip_fvs/unit/test_query_modality.py::test_f69_01_text_remains_executable_and_declared_reference_remains_non_executable PASSED [ 23%]
+tests/vip_fvs/unit/test_query_modality.py::test_f69_01_explicit_capability_gate_activates_reference_without_forging_pts PASSED [ 25%]
+tests/vip_fvs/unit/test_query_modality.py::test_f70_01_string_modality_bypass_and_gate_validation_refused PASSED [ 26%]
+tests/vip_fvs/unit/test_query_modality.py::test_activated_descriptor_without_trusted_context_refused PASSED [ 28%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_runtime_profile_mismatch_refused PASSED [ 30%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_representation_mismatch_refused PASSED [ 32%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_valid_trusted_context PASSED [ 34%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_rejects_unadmitted_reference FAILED [ 36%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_rejects_different_admitted_reference FAILED [ 38%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_rejects_actual_runtime_profile_mismatch FAILED [ 40%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_rejects_invalid_context_flags FAILED [ 42%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_accepts_bound_synthetic_point_context FAILED [ 44%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_accepts_bound_synthetic_video_context FAILED [ 46%]
+tests/vip_fvs/unit/test_reference_admission.py::test_f69_02_image_admission_success_and_path_free_public_projection PASSED [ 48%]
+tests/vip_fvs/unit/test_reference_admission.py::test_f69_02_registry_lifecycle_traversal_symlinks_and_digest_refusals PASSED [ 50%]
+tests/vip_fvs/unit/test_reference_admission.py::test_f69_02_video_ordered_frame_admission_and_native_pts_validation PASSED [ 51%]
+tests/vip_fvs/unit/test_reference_admission.py::test_f70_02_03_05_06_scope_immutability_predecode_budget_and_safe_projection PASSED [ 53%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_manifest_expected_commitment_required PASSED [ 55%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_manifest_valid_commitment_admitted PASSED [ 57%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_manifest_stale_commitment_rejects_metadata_tampering[source_sha256] PASSED [ 59%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_manifest_stale_commitment_rejects_metadata_tampering[stream_index] PASSED [ 61%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_manifest_stale_commitment_rejects_metadata_tampering[pts1] PASSED [ 63%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_manifest_stale_commitment_rejects_metadata_tampering[sampling_policy_version] PASSED [ 65%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_missing_source_identity_refused PASSED [ 67%]
+tests/vip_fvs/unit/test_reference_admission.py::test_registered_root_does_not_fallback PASSED [ 69%]
+tests/vip_fvs/unit/test_reference_admission.py::test_registry_snapshot_commitment_mismatch_refused PASSED [ 71%]
+tests/vip_fvs/unit/test_reference_admission.py::test_public_error_projection_does_not_leak_paths PASSED [ 73%]
+tests/vip_fvs/unit/test_reference_admission.py::test_image_admission_requires_trusted_registry_commitment FAILED [ 75%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_admission_requires_trusted_registry_commitment FAILED [ 76%]
+tests/vip_fvs/unit/test_reference_admission.py::test_image_admission_rejects_wrong_registry_commitment_before_io FAILED [ 78%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_admission_rejects_wrong_registry_commitment_before_io FAILED [ 80%]
+tests/vip_fvs/unit/test_reference_admission.py::test_image_admission_accepts_valid_trusted_registry_commitment FAILED [ 82%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_admission_accepts_valid_trusted_registry_commitment FAILED [ 84%]
+tests/vip_fvs/unit/test_reference_admission.py::test_admitted_video_satisfies_existing_ordered_window_contract FAILED [ 86%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_admission_rejects_whitespace_only_policy_or_frame_id FAILED [ 88%]
+tests/vip_fvs/unit/test_reference_admission.py::test_registry_frame_declarations_are_immutable PASSED [ 90%]
+tests/vip_fvs/unit/test_reference_admission.py::test_aggregate_decoded_budget_refused_before_conversion FAILED [ 92%]
+tests/vip_fvs/unit/test_reference_admission.py::test_admitted_content_independent_of_later_file_mutation FAILED [ 94%]
+tests/vip_fvs/unit/test_reference_admission.py::test_public_error_projection_rejects_unknown_error_tokens FAILED [ 96%]
+tests/vip_fvs/unit/test_reference_admission.py::test_public_reference_projection_rejects_malformed_digest FAILED [ 98%]
+tests/vip_fvs/unit/test_reference_admission.py::test_nonregular_reference_media_refused FAILED [100%]
+
+=================================== FAILURES ===================================
+___________ test_reference_consumption_rejects_unadmitted_reference ____________
+
+    def test_reference_consumption_rejects_unadmitted_reference():
+        api = _query_modality_api()
+        ref = api.ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1")
+        gate = api.ReferenceCapabilityGate(allow_image_reference=True, allow_video_reference=False, runtime_identity="a" * 64)
+        desc = api.QueryEnvelope.activate_reference(api.QueryModality.IMAGE_REFERENCE, ref, gate=gate)
+        ctx = api.TrustedReferenceConsumptionContext(
+            allow_image_reference=True,
+            allow_video_reference=False,
+            expected_point_runtime_identity="a" * 64,
+            expected_video_profile_fingerprint=None,
+        )
+        with pytest.raises(ValueError, match="REFERENCE_ADMISSION_REQUIRED"):
+>           api.validate_reference_consumption(
+                desc,
+                target_representation="POINT",
+                trusted_context=ctx,
+                actual_runtime_identity="a" * 64,
+                admitted_reference=None,
+            )
+E           TypeError: validate_reference_consumption() got an unexpected keyword argument 'actual_runtime_identity'
+
+tests/vip_fvs/unit/test_query_modality.py:327: TypeError
+_______ test_reference_consumption_rejects_different_admitted_reference ________
+
+    def test_reference_consumption_rejects_different_admitted_reference():
+        from types import SimpleNamespace
+        api = _query_modality_api()
+        ref = api.ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1")
+        gate = api.ReferenceCapabilityGate(allow_image_reference=True, allow_video_reference=False, runtime_identity="a" * 64)
+        desc = api.QueryEnvelope.activate_reference(api.QueryModality.IMAGE_REFERENCE, ref, gate=gate)
+        ctx = api.TrustedReferenceConsumptionContext(
+            allow_image_reference=True,
+            allow_video_reference=False,
+            expected_point_runtime_identity="a" * 64,
+            expected_video_profile_fingerprint=None,
+        )
+        other_admitted = SimpleNamespace(reference_id="ref-OTHER", source_revision_id="rev-1", media_sha256="f" * 64)
+        with pytest.raises(ValueError, match="REFERENCE_ADMISSION_MISMATCH"):
+>           api.validate_reference_consumption(
+                desc,
+                target_representation="POINT",
+                trusted_context=ctx,
+                actual_runtime_identity="a" * 64,
+                admitted_reference=other_admitted,
+            )
+E           TypeError: validate_reference_consumption() got an unexpected keyword argument 'actual_runtime_identity'
+
+tests/vip_fvs/unit/test_query_modality.py:350: TypeError
+______ test_reference_consumption_rejects_actual_runtime_profile_mismatch ______
+
+    def test_reference_consumption_rejects_actual_runtime_profile_mismatch():
+        from types import SimpleNamespace
+        api = _query_modality_api()
+        ref = api.ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1")
+        gate = api.ReferenceCapabilityGate(allow_image_reference=True, allow_video_reference=False, runtime_identity="a" * 64)
+        desc = api.QueryEnvelope.activate_reference(api.QueryModality.IMAGE_REFERENCE, ref, gate=gate)
+        ctx = api.TrustedReferenceConsumptionContext(
+            allow_image_reference=True,
+            allow_video_reference=False,
+            expected_point_runtime_identity="a" * 64,
+            expected_video_profile_fingerprint=None,
+        )
+        admitted = SimpleNamespace(reference_id="ref-1", source_revision_id="rev-1", media_sha256="f" * 64)
+        with pytest.raises(ValueError, match="REFERENCE_RUNTIME_IDENTITY_MISMATCH"):
+>           api.validate_reference_consumption(
+                desc,
+                target_representation="POINT",
+                trusted_context=ctx,
+                actual_runtime_identity="b" * 64,
+                admitted_reference=admitted,
+            )
+E           TypeError: validate_reference_consumption() got an unexpected keyword argument 'actual_runtime_identity'
+
+tests/vip_fvs/unit/test_query_modality.py:373: TypeError
+___________ test_reference_consumption_rejects_invalid_context_flags ___________
+
+    def test_reference_consumption_rejects_invalid_context_flags():
+        api = _query_modality_api()
+>       with pytest.raises(ValueError, match="REFERENCE_TRUSTED_CONTEXT_INVALID"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/vip_fvs/unit/test_query_modality.py:384: Failed
+_______ test_reference_consumption_accepts_bound_synthetic_point_context _______
+
+    def test_reference_consumption_accepts_bound_synthetic_point_context():
+        from types import SimpleNamespace
+        api = _query_modality_api()
+        ref = api.ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1")
+        gate = api.ReferenceCapabilityGate(allow_image_reference=True, allow_video_reference=False, runtime_identity="a" * 64)
+        desc = api.QueryEnvelope.activate_reference(api.QueryModality.IMAGE_REFERENCE, ref, gate=gate)
+        ctx = api.TrustedReferenceConsumptionContext(
+            allow_image_reference=True,
+            allow_video_reference=False,
+            expected_point_runtime_identity="a" * 64,
+            expected_video_profile_fingerprint=None,
+        )
+        admitted = SimpleNamespace(reference_id="ref-1", source_revision_id="rev-1", media_sha256="f" * 64)
+>       api.validate_reference_consumption(
+            desc,
+            target_representation="POINT",
+            trusted_context=ctx,
+            actual_runtime_identity="a" * 64,
+            admitted_reference=admitted,
+        )
+E       TypeError: validate_reference_consumption() got an unexpected keyword argument 'actual_runtime_identity'
+
+tests/vip_fvs/unit/test_query_modality.py:405: TypeError
+_______ test_reference_consumption_accepts_bound_synthetic_video_context _______
+
+    def test_reference_consumption_accepts_bound_synthetic_video_context():
+        from types import SimpleNamespace
+        api = _query_modality_api()
+        ref = api.ReferenceQuery(reference_id="ref-v1", provenance_ref="prov-1", source_revision_ref="rev-1")
+        gate = api.ReferenceCapabilityGate(allow_image_reference=False, allow_video_reference=True, runtime_identity="c" * 64)
+        desc = api.QueryEnvelope.activate_reference(api.QueryModality.VIDEO_REFERENCE, ref, gate=gate)
+        ctx = api.TrustedReferenceConsumptionContext(
+            allow_image_reference=False,
+            allow_video_reference=True,
+            expected_point_runtime_identity=None,
+            expected_video_profile_fingerprint="c" * 64,
+        )
+        admitted = SimpleNamespace(reference_id="ref-v1", source_revision_id="rev-1", media_sha256="e" * 64)
+>       api.validate_reference_consumption(
+            desc,
+            target_representation="VIDEO_WINDOW",
+            trusted_context=ctx,
+            actual_profile_fingerprint="c" * 64,
+            admitted_reference=admitted,
+        )
+E       TypeError: validate_reference_consumption() got an unexpected keyword argument 'actual_profile_fingerprint'
+
+tests/vip_fvs/unit/test_query_modality.py:427: TypeError
+__________ test_image_admission_requires_trusted_registry_commitment ___________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-952/test_image_admission_requires_0')
+
+    def test_image_admission_requires_trusted_registry_commitment(tmp_path: Path) -> None:
+        from vip_fvs.query_modality import QueryModality, ReferenceQuery
+        from vip_fvs.reference_admission import RegisteredReferenceEntry, ServerReferenceRegistry, admit_reference_image
+    
+        ref_root = tmp_path / "refs"
+        ref_root.mkdir()
+        raw = _png_bytes((10, 20, 30), (16, 16))
+        sha = hashlib.sha256(raw).hexdigest()
+        (ref_root / "img.png").write_bytes(raw)
+        reg = ServerReferenceRegistry(
+            allowed_roots={"root_0": ref_root},
+            entries={
+                "ref-1": RegisteredReferenceEntry(
+                    reference_id="ref-1", modality=QueryModality.IMAGE_REFERENCE, relative_path="img.png",
+                    expected_sha256=sha, source_revision_id="src-rev-1", provenance_ref="prov-1",
+                    authorization_scope="SYNTHETIC_LOCAL_TEST_CLIENT", synthetic_only=True,
+                )
+            },
+        )
+        req = ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="src-rev-1")
+>       with pytest.raises(TypeError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE TypeError
+
+tests/vip_fvs/unit/test_reference_admission.py:540: Failed
+__________ test_video_admission_requires_trusted_registry_commitment ___________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-952/test_video_admission_requires_0')
+
+    def test_video_admission_requires_trusted_registry_commitment(tmp_path: Path) -> None:
+        from vip_fvs.query_modality import ReferenceQuery
+        from vip_fvs.reference_admission import ServerReferenceRegistry, admit_reference_video_window
+    
+        ref_root = tmp_path / "vrefs"
+        ref_root.mkdir()
+        r0 = _png_bytes((10, 20, 30), (16, 16))
+        s0 = hashlib.sha256(r0).hexdigest()
+        (ref_root / "f0.png").write_bytes(r0)
+        (ref_root / "f1.png").write_bytes(r0)
+        entry, _ = _make_video_entry_and_manifest(ref_root, s0=s0, s1=s0)
+        reg = ServerReferenceRegistry(allowed_roots={"root_0": ref_root}, entries={"ref-vid-1": entry})
+        req = ReferenceQuery(reference_id="ref-vid-1", provenance_ref="prov-1", source_revision_ref="src-rev-1")
+>       with pytest.raises(TypeError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE TypeError
+
+tests/vip_fvs/unit/test_reference_admission.py:557: Failed
+_______ test_image_admission_rejects_wrong_registry_commitment_before_io _______
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-952/test_image_admission_rejects_w0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10a983490>
+
+    def test_image_admission_rejects_wrong_registry_commitment_before_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        import vip_fvs.reference_admission as ra
+        from vip_fvs.query_modality import QueryModality, ReferenceQuery
+    
+        ref_root = tmp_path / "refs"
+        ref_root.mkdir()
+        raw = _png_bytes((10, 20, 30), (16, 16))
+        sha = hashlib.sha256(raw).hexdigest()
+        (ref_root / "img.png").write_bytes(raw)
+        reg = ra.ServerReferenceRegistry(
+            allowed_roots={"root_0": ref_root},
+            entries={
+                "ref-1": ra.RegisteredReferenceEntry(
+                    reference_id="ref-1", modality=QueryModality.IMAGE_REFERENCE, relative_path="img.png",
+                    expected_sha256=sha, source_revision_id="src-rev-1", provenance_ref="prov-1",
+                    authorization_scope="SYNTHETIC_LOCAL_TEST_CLIENT", synthetic_only=True,
+                )
+            },
+        )
+        calls = 0
+        orig = ra._read_from_bound_root
+        def _spy(*a, **kw):
+            nonlocal calls
+            calls += 1
+            return orig(*a, **kw)
+        monkeypatch.setattr(ra, "_read_from_bound_root", _spy)
+        req = ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="src-rev-1")
+        with pytest.raises(ValueError, match="REFERENCE_REGISTRY_DIGEST_MISMATCH"):
+>           ra.admit_reference_image(req, registry=reg, expected_registry_snapshot_sha256="0" * 64)
+E           TypeError: admit_reference_image() got an unexpected keyword argument 'expected_registry_snapshot_sha256'
+
+tests/vip_fvs/unit/test_reference_admission.py:589: TypeError
+_______ test_video_admission_rejects_wrong_registry_commitment_before_io _______
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-952/test_video_admission_rejects_w0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10aa56e70>
+
+    def test_video_admission_rejects_wrong_registry_commitment_before_io(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        import vip_fvs.reference_admission as ra
+        from vip_fvs.query_modality import ReferenceQuery
+    
+        ref_root = tmp_path / "vrefs"
+        ref_root.mkdir()
+        r0 = _png_bytes((10, 20, 30), (16, 16))
+        s0 = hashlib.sha256(r0).hexdigest()
+        (ref_root / "f0.png").write_bytes(r0)
+        (ref_root / "f1.png").write_bytes(r0)
+        entry, _ = _make_video_entry_and_manifest(ref_root, s0=s0, s1=s0)
+        reg = ra.ServerReferenceRegistry(allowed_roots={"root_0": ref_root}, entries={"ref-vid-1": entry})
+        calls = 0
+        orig = ra._read_from_bound_root
+        def _spy(*a, **kw):
+            nonlocal calls
+            calls += 1
+            return orig(*a, **kw)
+        monkeypatch.setattr(ra, "_read_from_bound_root", _spy)
+        req = ReferenceQuery(reference_id="ref-vid-1", provenance_ref="prov-1", source_revision_ref="src-rev-1")
+        with pytest.raises(ValueError, match="REFERENCE_REGISTRY_DIGEST_MISMATCH"):
+>           ra.admit_reference_video_window(req, registry=reg, expected_registry_snapshot_sha256="0" * 64)
+E           TypeError: admit_reference_video_window() got an unexpected keyword argument 'expected_registry_snapshot_sha256'
+
+tests/vip_fvs/unit/test_reference_admission.py:614: TypeError
+________ test_image_admission_accepts_valid_trusted_registry_commitment ________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-952/test_image_admission_accepts_v0')
+
+    def test_image_admission_accepts_valid_trusted_registry_commitment(tmp_path: Path) -> None:
+        from vip_fvs.query_modality import QueryModality, ReferenceQuery
+        from vip_fvs.reference_admission import (
+            RegisteredReferenceEntry, ServerReferenceRegistry, admit_reference_image, compute_registry_snapshot_sha256
+        )
+    
+        ref_root = tmp_path / "refs"
+        ref_root.mkdir()
+        raw = _png_bytes((10, 20, 30), (16, 16))
+        sha = hashlib.sha256(raw).hexdigest()
+        (ref_root / "img.png").write_bytes(raw)
+        reg = ServerReferenceRegistry(
+            allowed_roots={"root_0": ref_root},
+            entries={
+                "ref-1": RegisteredReferenceEntry(
+                    reference_id="ref-1", modality=QueryModality.IMAGE_REFERENCE, relative_path="img.png",
+                    expected_sha256=sha, source_revision_id="src-rev-1", provenance_ref="prov-1",
+                    authorization_scope="SYNTHETIC_LOCAL_TEST_CLIENT", synthetic_only=True,
+                )
+            },
+        )
+        snap_sha = compute_registry_snapshot_sha256(reg)
+        req = ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="src-rev-1")
+>       admitted = admit_reference_image(req, registry=reg, expected_registry_snapshot_sha256=snap_sha)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: admit_reference_image() got an unexpected keyword argument 'expected_registry_snapshot_sha256'
+
+tests/vip_fvs/unit/test_reference_admission.py:641: TypeError
+________ test_video_admission_accepts_valid_trusted_registry_commitment ________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-952/test_video_admission_accepts_v0')
+
+    def test_video_admission_accepts_valid_trusted_registry_commitment(tmp_path: Path) -> None:
+        from vip_fvs.query_modality import ReferenceQuery
+        from vip_fvs.reference_admission import (
+            ServerReferenceRegistry, admit_reference_video_window, compute_registry_snapshot_sha256
+        )
+    
+        ref_root = tmp_path / "vrefs"
+        ref_root.mkdir()
+        r0 = _png_bytes((10, 20, 30), (16, 16))
+        s0 = hashlib.sha256(r0).hexdigest()
+        (ref_root / "f0.png").write_bytes(r0)
+        (ref_root / "f1.png").write_bytes(r0)
+        entry, _ = _make_video_entry_and_manifest(ref_root, s0=s0, s1=s0)
+        reg = ServerReferenceRegistry(allowed_roots={"root_0": ref_root}, entries={"ref-vid-1": entry})
+        snap_sha = compute_registry_snapshot_sha256(reg)
+        req = ReferenceQuery(reference_id="ref-vid-1", provenance_ref="prov-1", source_revision_ref="src-rev-1")
+>       admitted = admit_reference_video_window(req, registry=reg, expected_registry_snapshot_sha256=snap_sha)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: admit_reference_video_window() got an unexpected keyword argument 'expected_registry_snapshot_sha256'
+
+tests/vip_fvs/unit/test_reference_admission.py:661: TypeError
+________ test_admitted_video_satisfies_existing_ordered_window_contract ________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-952/test_admitted_video_satisfies_0')
+
+    def test_admitted_video_satisfies_existing_ordered_window_contract(tmp_path: Path) -> None:
+        from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, _validate_window
+        from vip_fvs.query_modality import ReferenceQuery
+        from vip_fvs.reference_admission import (
+            ServerReferenceRegistry, admit_reference_video_window, compute_registry_snapshot_sha256
+        )
+    
+        ref_root = tmp_path / "vrefs"
+        ref_root.mkdir()
+        r0 = _png_bytes((10, 20, 30), (16, 16))
+        s0 = hashlib.sha256(r0).hexdigest()
+        (ref_root / "f0.png").write_bytes(r0)
+        (ref_root / "f1.png").write_bytes(r0)
+        entry, _ = _make_video_entry_and_manifest(ref_root, s0=s0, s1=s0)
+        reg = ServerReferenceRegistry(allowed_roots={"root_0": ref_root}, entries={"ref-vid-1": entry})
+        snap_sha = compute_registry_snapshot_sha256(reg)
+        req = ReferenceQuery(reference_id="ref-vid-1", provenance_ref="prov-1", source_revision_ref="src-rev-1")
+>       admitted = admit_reference_video_window(req, registry=reg, expected_registry_snapshot_sha256=snap_sha)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: admit_reference_video_window() got an unexpected keyword argument 'expected_registry_snapshot_sha256'
+
+tests/vip_fvs/unit/test_reference_admission.py:682: TypeError
+_______ test_video_admission_rejects_whitespace_only_policy_or_frame_id ________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-952/test_video_admission_rejects_w1')
+
+    def test_video_admission_rejects_whitespace_only_policy_or_frame_id(tmp_path: Path) -> None:
+        from vip_fvs.query_modality import ReferenceQuery
+        from vip_fvs.reference_admission import (
+            ServerReferenceRegistry, admit_reference_video_window, compute_registry_snapshot_sha256
+        )
+    
+        ref_root = tmp_path / "vrefs"
+        ref_root.mkdir()
+        r0 = _png_bytes((10, 20, 30), (16, 16))
+        s0 = hashlib.sha256(r0).hexdigest()
+        (ref_root / "f0.png").write_bytes(r0)
+        (ref_root / "f1.png").write_bytes(r0)
+        entry, _ = _make_video_entry_and_manifest(ref_root, s0=s0, s1=s0, frame_ids=("   ", "f1"))
+        reg = ServerReferenceRegistry(allowed_roots={"root_0": ref_root}, entries={"ref-vid-1": entry})
+        snap_sha = compute_registry_snapshot_sha256(reg)
+        req = ReferenceQuery(reference_id="ref-vid-1", provenance_ref="prov-1", source_revision_ref="src-rev-1")
+        with pytest.raises(ValueError, match="REFERENCE_VIDEO_METADATA_INVALID"):
+>           admit_reference_video_window(req, registry=reg, expected_registry_snapshot_sha256=snap_sha)
+E           TypeError: admit_reference_video_window() got an unexpected keyword argument 'expected_registry_snapshot_sha256'
+
+tests/vip_fvs/unit/test_reference_admission.py:718: TypeError
+___________ test_aggregate_decoded_budget_refused_before_conversion ____________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-952/test_aggregate_decoded_budget_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10aa1a470>
+
+    def test_aggregate_decoded_budget_refused_before_conversion(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        from vip_fvs.query_modality import ReferenceQuery
+        from vip_fvs.reference_admission import (
+            ReferenceAdmissionLimits, ServerReferenceRegistry, admit_reference_video_window, compute_registry_snapshot_sha256
+        )
+    
+        ref_root = tmp_path / "vrefs"
+        ref_root.mkdir()
+        r0 = _png_bytes((10, 20, 30), (16, 16))  # 16*16*3 = 768 decoded bytes each
+        s0 = hashlib.sha256(r0).hexdigest()
+        (ref_root / "f0.png").write_bytes(r0)
+        (ref_root / "f1.png").write_bytes(r0)
+        entry, _ = _make_video_entry_and_manifest(ref_root, s0=s0, s1=s0)
+        reg = ServerReferenceRegistry(allowed_roots={"root_0": ref_root}, entries={"ref-vid-1": entry})
+        snap_sha = compute_registry_snapshot_sha256(reg)
+        limits = ReferenceAdmissionLimits(max_image_decoded_bytes=800, max_video_aggregate_decoded_bytes=1000)
+    
+        convert_calls = 0
+        orig_convert = Image.Image.convert
+        def _spy_convert(self, mode=None, *a, **kw):
+            nonlocal convert_calls
+            convert_calls += 1
+            return orig_convert(self, mode, *a, **kw)
+        monkeypatch.setattr(Image.Image, "convert", _spy_convert)
+    
+        req = ReferenceQuery(reference_id="ref-vid-1", provenance_ref="prov-1", source_revision_ref="src-rev-1")
+        with pytest.raises(ValueError, match="REFERENCE_LIMIT_EXCEEDED"):
+>           admit_reference_video_window(req, registry=reg, expected_registry_snapshot_sha256=snap_sha, limits=limits)
+E           TypeError: admit_reference_video_window() got an unexpected keyword argument 'expected_registry_snapshot_sha256'
+
+tests/vip_fvs/unit/test_reference_admission.py:760: TypeError
+___________ test_admitted_content_independent_of_later_file_mutation ___________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-952/test_admitted_content_independ0')
+
+    def test_admitted_content_independent_of_later_file_mutation(tmp_path: Path) -> None:
+        from vip_fvs.query_modality import QueryModality, ReferenceQuery
+        from vip_fvs.reference_admission import (
+            RegisteredReferenceEntry, ServerReferenceRegistry, admit_reference_image, compute_registry_snapshot_sha256
+        )
+    
+        ref_root = tmp_path / "refs"
+        ref_root.mkdir()
+        raw = _png_bytes((10, 20, 30), (16, 16))
+        sha = hashlib.sha256(raw).hexdigest()
+        p = ref_root / "img.png"
+        p.write_bytes(raw)
+        reg = ServerReferenceRegistry(
+            allowed_roots={"root_0": ref_root},
+            entries={
+                "ref-1": RegisteredReferenceEntry(
+                    reference_id="ref-1", modality=QueryModality.IMAGE_REFERENCE, relative_path="img.png",
+                    expected_sha256=sha, source_revision_id="src-rev-1", provenance_ref="prov-1",
+                    authorization_scope="SYNTHETIC_LOCAL_TEST_CLIENT", synthetic_only=True,
+                )
+            },
+        )
+        snap_sha = compute_registry_snapshot_sha256(reg)
+        req = ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="src-rev-1")
+>       admitted = admit_reference_image(req, registry=reg, expected_registry_snapshot_sha256=snap_sha)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: admit_reference_image() got an unexpected keyword argument 'expected_registry_snapshot_sha256'
+
+tests/vip_fvs/unit/test_reference_admission.py:789: TypeError
+__________ test_public_error_projection_rejects_unknown_error_tokens ___________
+
+    def test_public_error_projection_rejects_unknown_error_tokens() -> None:
+        from vip_fvs.reference_admission import project_public_reference_error
+    
+        err = project_public_reference_error(ValueError("ARBITRARY_INTERNAL_SECRET_TOKEN"))
+>       assert err == {"status": "ERROR", "error_code": "REFERENCE_ADMISSION_FAILED"}
+E       AssertionError: assert {'status': 'E...SECRET_TOKEN'} == {'status': 'E...SSION_FAILED'}
+E         
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'error_code': 'ARBITRARY_INTERNAL_SECRET_TOKEN'} != {'error_code': 'REFERENCE_ADMISSION_FAILED'}
+E         
+E         Full diff: (-: missing in left side, +: extra in left side)
+E           {...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/vip_fvs/unit/test_reference_admission.py:798: AssertionError
+__________ test_public_reference_projection_rejects_malformed_digest ___________
+
+    def test_public_reference_projection_rejects_malformed_digest() -> None:
+        from vip_fvs.reference_admission import AdmittedReferenceImage, project_public_reference_result
+    
+        bad = AdmittedReferenceImage(
+            reference_id="ref-1", media_sha256="not-a-sha256", decoded_input_sha256="a" * 64,
+            source_revision_id="src-rev-1", width=16, height=16, verified_image_bytes=b"x",
+            evidence_classification="SYNTHETIC_FIXTURE",
+        )
+>       with pytest.raises(ValueError, match="REFERENCE_DIGEST_MISMATCH"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/vip_fvs/unit/test_reference_admission.py:809: Failed
+___________________ test_nonregular_reference_media_refused ____________________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-952/test_nonregular_reference_medi0')
+
+    def test_nonregular_reference_media_refused(tmp_path: Path) -> None:
+        from vip_fvs.query_modality import QueryModality, ReferenceQuery
+        from vip_fvs.reference_admission import (
+            RegisteredReferenceEntry, ServerReferenceRegistry, admit_reference_image, compute_registry_snapshot_sha256
+        )
+    
+        ref_root = tmp_path / "refs"
+        ref_root.mkdir()
+        (ref_root / "subdir").mkdir()
+        reg = ServerReferenceRegistry(
+            allowed_roots={"root_0": ref_root},
+            entries={
+                "ref-1": RegisteredReferenceEntry(
+                    reference_id="ref-1", modality=QueryModality.IMAGE_REFERENCE, relative_path="subdir",
+                    expected_sha256="a" * 64, source_revision_id="src-rev-1", provenance_ref="prov-1",
+                    authorization_scope="SYNTHETIC_LOCAL_TEST_CLIENT", synthetic_only=True,
+                )
+            },
+        )
+        snap_sha = compute_registry_snapshot_sha256(reg)
+        req = ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="src-rev-1")
+        with pytest.raises(ValueError, match="REFERENCE_UNREADABLE|VISUAL_EVIDENCE"):
+>           admit_reference_image(req, registry=reg, expected_registry_snapshot_sha256=snap_sha)
+E           TypeError: admit_reference_image() got an unexpected keyword argument 'expected_registry_snapshot_sha256'
+
+tests/vip_fvs/unit/test_reference_admission.py:835: TypeError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_rejects_unadmitted_reference
+FAILED tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_rejects_different_admitted_reference
+FAILED tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_rejects_actual_runtime_profile_mismatch
+FAILED tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_rejects_invalid_context_flags
+FAILED tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_accepts_bound_synthetic_point_context
+FAILED tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_accepts_bound_synthetic_video_context
+FAILED tests/vip_fvs/unit/test_reference_admission.py::test_image_admission_requires_trusted_registry_commitment
+FAILED tests/vip_fvs/unit/test_reference_admission.py::test_video_admission_requires_trusted_registry_commitment
+FAILED tests/vip_fvs/unit/test_reference_admission.py::test_image_admission_rejects_wrong_registry_commitment_before_io
+FAILED tests/vip_fvs/unit/test_reference_admission.py::test_video_admission_rejects_wrong_registry_commitment_before_io
+FAILED tests/vip_fvs/unit/test_reference_admission.py::test_image_admission_accepts_valid_trusted_registry_commitment
+FAILED tests/vip_fvs/unit/test_reference_admission.py::test_video_admission_accepts_valid_trusted_registry_commitment
+FAILED tests/vip_fvs/unit/test_reference_admission.py::test_admitted_video_satisfies_existing_ordered_window_contract
+FAILED tests/vip_fvs/unit/test_reference_admission.py::test_video_admission_rejects_whitespace_only_policy_or_frame_id
+FAILED tests/vip_fvs/unit/test_reference_admission.py::test_aggregate_decoded_budget_refused_before_conversion
+FAILED tests/vip_fvs/unit/test_reference_admission.py::test_admitted_content_independent_of_later_file_mutation
+FAILED tests/vip_fvs/unit/test_reference_admission.py::test_public_error_projection_rejects_unknown_error_tokens
+FAILED tests/vip_fvs/unit/test_reference_admission.py::test_public_reference_projection_rejects_malformed_digest
+FAILED tests/vip_fvs/unit/test_reference_admission.py::test_nonregular_reference_media_refused
+======================== 19 failed, 33 passed in 0.24s =========================
