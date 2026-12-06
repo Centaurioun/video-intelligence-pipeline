@@ -459,6 +459,7 @@ def _run_fixture_prep_child(
         materialize_point_lexical_sidecar,
     )
     from .representation_admission import RealEG2RepresentationEvidence
+    import numpy as np
     from .semantic_index import PersistentLocalSemanticIndexEngine
     from .source_adapter import (
         MultiSourceManifest,
@@ -491,7 +492,10 @@ def _run_fixture_prep_child(
         pil_images.append(img)
         img_paths.append(p)
         img_digests.append(hashlib.sha256(raw_png).hexdigest())
-    point_vecs = bundle.point_runtime.embed_images(pil_images)
+    point_vecs = np.concatenate(
+        [bundle.point_runtime.embed_images((img,)) for img in pil_images],
+        axis=0,
+    )
 
     # 2. Generate genuine PIL RGB ordered frames for VIDEO_WINDOW
     window_frames: list[tuple[OrderedVideoFrame, ...]] = []

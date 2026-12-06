@@ -1563,3 +1563,103 @@ runpy.run_path({str(base_runner)!r}, run_name="__main__")
     bhfail_rec = json.loads((work_bhfail / "stage_c_failure_receipt.json").read_text(encoding="utf-8"))
     assert bhfail_rec["failed_stage"] == "bridge_both"
     assert bhfail_rec["terminal_stopped"] is True
+
+
+def test_stage_c_image_processor_contract_singleton_054(tmp_path, monkeypatch):
+    from vip_fvs.stage_c_harness import _run_fixture_prep_child
+    import vip_fvs.eg2_model_loader as loader
+
+    model_root, receipt_path, receipt_sha = _make_receipt_and_model(tmp_path, monkeypatch)
+    tel_054 = tmp_path / "tel_054.json"
+    monkeypatch.setenv("VIP_FVS_STAGE_C_TELEMETRY_OUT", str(tel_054))
+    monkeypatch.setenv(
+        "VIP_FVS_STAGE_C_LIMITS_JSON",
+        json.dumps(
+            {
+                "max_image_inputs": 2,
+                "max_video_inputs": 2,
+                "max_rss_bytes": 10 * 1024**3,
+                "max_mps_driver_bytes": 10 * 1024**3,
+                "max_temp_disk_bytes": 64 * 1024**2,
+            }
+        ),
+    )
+
+    image_call_sizes: list[int] = []
+
+    def _strict_eg2_processor(*, images=None, text=None, videos=None, **_kw):
+        if images is not None and text is not None:
+            n_images_in_text = [sample.count("<|image|>") for sample in text]
+            # Flat list of PIL images is treated as 1 sample with len(images) images,
+            # matching transformers EmbeddingGemma2Processor.validate_inputs.
+            nested = images if (images and isinstance(images[0], list)) else [images]
+            n_images_in_images = [len(sub) for sub in nested]
+            if n_images_in_text != n_images_in_images:
+                raise ValueError(
+                    "The number of <|image|> tokens in each prompt should be the same as the number of images passed."
+                    f" Found {n_images_in_text} <|image|> tokens and {n_images_in_images} images per sample."
+                )
+            image_call_sizes.append(len(images))
+            return {"input_ids": np.zeros((len(text), 4))}
+        if videos is not None:
+            return {"input_ids": np.zeros((1, 4)), "num_frames_per_video": [len(videos[0])]}
+        return {"input_ids": np.zeros((1, 4))}
+
+    class _Strict054Model:
+        def __init__(self, *_a, **_kw):
+            pass
+
+        def __getitem__(self, _i):
+            return SimpleNamespace(processor=_strict_eg2_processor)
+
+        def encode(self, inputs, **_kw):
+            out = []
+            for idx, item in enumerate(inputs):
+                v = np.zeros((768,), dtype=np.float32)
+                if isinstance(item, dict) and "image" in item:
+                    # Distinct deterministic direction per pixel color to verify ordering
+                    px = item["image"].getpixel((0, 0))
+                    v[0] = float(px[0])
+                    v[2] = float(px[2])
+                else:
+                    v[0] = 1.0 + idx
+                v /= np.linalg.norm(v)
+                out.append(v)
+            return np.stack(out, axis=0)
+
+    orig_load = loader.load_real_eg2_session_bundle
+
+    def _strict_load(**kw):
+        return orig_load(
+            **kw,
+            _sentence_transformer_cls=_Strict054Model,
+            _torch_module=SimpleNamespace(
+                bfloat16="bf16",
+                backends=SimpleNamespace(mps=SimpleNamespace(is_available=lambda: True)),
+                mps=SimpleNamespace(
+                    current_allocated_memory=lambda: 100,
+                    driver_allocated_memory=lambda: 200,
+                ),
+            ),
+            _offline_override_for_test=True,
+        )
+
+    monkeypatch.setattr("vip_fvs.eg2_model_loader.load_real_eg2_session_bundle", _strict_load)
+    ev = _run_fixture_prep_child(
+        model_root=model_root,
+        receipt_path=receipt_path,
+        expected_receipt_sha256=receipt_sha,
+        work_root=tmp_path / "work_054",
+    )
+    assert image_call_sizes == [1, 1]
+    tel_data = json.loads(tel_054.read_text(encoding="utf-8"))
+    assert tel_data["model_loads"] == 1
+    assert tel_data["image_inputs"] == 2
+    assert tel_data["video_inputs"] == 2
+    assert [op for op in tel_data["operations"] if op["operation"] in {"pre_image", "image"}] == [
+        {"operation": "pre_image", "unit_count": 1},
+        {"operation": "image", "unit_count": 1},
+        {"operation": "pre_image", "unit_count": 1},
+        {"operation": "image", "unit_count": 1},
+    ]
+    assert Path(ev["point_index_root"]).is_dir()
