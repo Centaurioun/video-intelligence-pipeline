@@ -368,7 +368,6 @@ def test_native_three_interface_real_mode_parity_and_stage_c_accounting(tmp_path
         StageCBudgetExceeded,
         StageCCampaignBudget,
         StageCLedger,
-        build_stage_c_receipt,
         verify_cross_interface_parity,
     )
 
@@ -734,7 +733,7 @@ def test_native_three_interface_real_mode_parity_and_stage_c_accounting(tmp_path
     )
     assert cli_pt.returncode == 0, (cli_pt.stdout, cli_pt.stderr)
     cli_hybrid = json.loads(cli_pt.stdout.strip().splitlines()[-1])
-    ledger.record_step(step_id="cli_point_hybrid", interface="cli", model_loads=1, text_inputs=1, elapsed_seconds=1.0)
+    ledger.reserve_step(step_id="cli_point_hybrid", model_loads=1, text_inputs=1)
 
     # 3b. CLI VIDEO_WINDOW
     cli_vd = subprocess.run(
@@ -771,7 +770,7 @@ def test_native_three_interface_real_mode_parity_and_stage_c_accounting(tmp_path
     )
     assert cli_vd.returncode == 0, (cli_vd.stdout, cli_vd.stderr)
     cli_video = json.loads(cli_vd.stdout.strip().splitlines()[-1])
-    ledger.record_step(step_id="cli_video", interface="cli", model_loads=1, text_inputs=1, elapsed_seconds=1.0)
+    ledger.reserve_step(step_id="cli_video", model_loads=1, text_inputs=1)
 
     # 3c. Native MCP stdio (1 server lifecycle -> both representations)
     async def _run_mcp():
@@ -809,7 +808,7 @@ def test_native_three_interface_real_mode_parity_and_stage_c_accounting(tmp_path
                 return json.loads(h_res.content[0].text), json.loads(v_res.content[0].text)
 
     mcp_hybrid, mcp_video = asyncio.run(_run_mcp())
-    ledger.record_step(step_id="mcp_both", interface="mcp", model_loads=1, text_inputs=2, elapsed_seconds=1.0)
+    ledger.reserve_step(step_id="mcp_both", model_loads=1, text_inputs=2)
 
     # 3d. Native Desktop Bridge stdio (1 bridge lifecycle -> both representations)
     collections_db = point_index_root / "collections.sqlite3"
@@ -856,7 +855,7 @@ def test_native_three_interface_real_mode_parity_and_stage_c_accounting(tmp_path
     bridge_lines = [json.loads(line) for line in bridge_proc.stdout.strip().splitlines()]
     bridge_hybrid = bridge_lines[0]["result"]
     bridge_video = bridge_lines[1]["result"]
-    ledger.record_step(step_id="bridge_both", interface="bridge", model_loads=1, text_inputs=2, elapsed_seconds=1.0)
+    ledger.reserve_step(step_id="bridge_both", model_loads=1, text_inputs=2)
 
     # 4. Cross-interface parity & Stage C accounting checks (IC-07..IC-14)
     parity = verify_cross_interface_parity(
@@ -872,11 +871,225 @@ def test_native_three_interface_real_mode_parity_and_stage_c_accounting(tmp_path
 
     ops = text_log.read_text(encoding="utf-8").splitlines()
     assert ops.count("LOAD") == 4
-    stage_c_receipt = build_stage_c_receipt(ledger=ledger, parity=parity, is_test_double=True)
-    assert stage_c_receipt["is_test_double"] is True
-    assert stage_c_receipt["is_qualified_stage_c"] is False
-    assert stage_c_receipt["disposition"] == "STAGE_C_TEST_DOUBLE_VERIFIED"
 
     # Terminal stop on budget breach (IC-14)
     with pytest.raises(StageCBudgetExceeded, match="STAGE_C_MODEL_LOAD_LIMIT_EXCEEDED"):
-        ledger.record_step(step_id="extra", interface="cli", model_loads=1, elapsed_seconds=1.0)
+        ledger.reserve_step(step_id="extra", model_loads=1)
+
+
+def test_stage_c_executable_campaign_model_free_sc_t01_to_sc_t12(tmp_path, monkeypatch):
+    from vip_fvs.stage_c_harness import (
+        REQUIRED_STAGE_C_STEPS,
+        StageCCampaignBudget,
+        run_stage_c_campaign,
+    )
+
+    model_root, receipt_path, receipt_sha = _make_receipt_and_model(tmp_path, monkeypatch)
+    text_log = tmp_path / "stage_c_ops.log"
+    runner = _write_test_double_runner(tmp_path, text_log)
+
+    def _unit(items):
+        items = list(items)
+        arr = np.zeros((len(items), 768), dtype=np.float32)
+        arr[:, 0] = 1.0
+        return arr
+
+    class _FakeModel:
+        def __init__(self, *_a, **_kw):
+            with open(text_log, "a", encoding="utf-8") as f:
+                f.write("LOAD\n")
+
+        def __getitem__(self, _idx):
+            return SimpleNamespace(
+                processor=lambda **_kw: {"input_ids": np.zeros((1, 4)), "num_frames_per_video": [4]}
+            )
+
+        def encode_query(self, items, **_kw):
+            items = list(items)
+            with open(text_log, "a", encoding="utf-8") as f:
+                f.write(f"TEXT:{len(items)}\n")
+            return _unit(items)
+
+        def encode(self, items, **_kw):
+            return _unit(items)
+
+    fake_torch = SimpleNamespace(
+        bfloat16="bf16",
+        backends=SimpleNamespace(mps=SimpleNamespace(is_available=lambda: True)),
+    )
+    work_root = tmp_path / "stage_c_work"
+    receipt = run_stage_c_campaign(
+        model_root=model_root,
+        receipt_path=receipt_path,
+        expected_receipt_sha256=receipt_sha,
+        work_root=work_root,
+        query="arabesque",
+        budget=StageCCampaignBudget(max_model_loads=5, max_image_inputs=2, max_video_inputs=2, max_text_inputs=16),
+        _sentence_transformer_cls=_FakeModel,
+        _torch_module=fake_torch,
+        _subprocess_runner_script=runner,
+        _offline_override_for_test=True,
+    )
+    # SC-T01, SC-T07, SC-T11, SC-T12
+    assert receipt["model_loads"] == 5
+    assert receipt["encoded_image_inputs"] == 2
+    assert receipt["encoded_video_inputs"] == 2
+    assert receipt["encoded_text_inputs"] >= 6
+    assert receipt["is_test_double"] is True
+    assert receipt["is_qualified_stage_c"] is False
+    assert receipt["disposition"] == "STAGE_C_TEST_DOUBLE_VERIFIED"
+    assert tuple(s["step_id"] for s in receipt["step_ledger"]) == REQUIRED_STAGE_C_STEPS
+    assert all(snap["peak_rss_bytes"] > 0 for snap in receipt["resource_snapshots"])
+    assert receipt["parity"]["hybrid_parity"] is True
+    assert receipt["parity"]["video_parity"] is True
+    ops = text_log.read_text(encoding="utf-8").splitlines()
+    assert ops.count("LOAD") == 5
+
+
+def test_stage_c_preventive_budget_resource_watchdog_and_empty_receipt_refusals(tmp_path):
+    from vip_fvs.eg2_runtime import EG2ResourceSnapshot
+    from vip_fvs.stage_c_harness import (
+        StageCBudgetExceeded,
+        StageCCampaignBudget,
+        StageCEvidenceError,
+        StageCLedger,
+        StageCTerminalStop,
+        build_stage_c_receipt,
+    )
+
+    # SC-T06: empty or incomplete campaign cannot qualify
+    with pytest.raises(StageCEvidenceError, match="STAGE_C_INCOMPLETE_STEPS"):
+        build_stage_c_receipt(
+            ledger=StageCLedger(),
+            fixture_evidence={},
+            parity={},
+            is_test_double=False,
+        )
+
+    # SC-T02, SC-T05: preventive reservation & permanent terminal stop
+    ledger = StageCLedger(budget=StageCCampaignBudget(max_model_loads=1))
+    ledger.reserve_step(step_id="fixture_prep", model_loads=1)
+    with pytest.raises(StageCBudgetExceeded, match="STAGE_C_MODEL_LOAD_LIMIT_EXCEEDED"):
+        ledger.reserve_step(step_id="cli_point_hybrid", model_loads=1)
+    assert ledger.terminated is True
+    with pytest.raises(StageCTerminalStop, match="STAGE_C_CAMPAIGN_TERMINATED"):
+        ledger.reserve_step(step_id="after_stop", model_loads=0)
+
+    # SC-T03: missing/invalid/negative resource observations refuse
+    bad_ledger = StageCLedger()
+    bad_ledger.reserve_step(step_id="fixture_prep", model_loads=1)
+    with pytest.raises(StageCBudgetExceeded, match="STAGE_C_INVALID_RESOURCE_OBSERVATION"):
+        bad_ledger.complete_step(
+            step_id="fixture_prep",
+            interface="fixture_prep",
+            elapsed_seconds=0.0,
+            resource_snapshot=EG2ResourceSnapshot(0.0, 0, 0, 0, 0),
+            actual_model_loads=1,
+        )
+
+    # SC-T04: per-process deadline breach terminates campaign
+    wd_ledger = StageCLedger(budget=StageCCampaignBudget(per_process_deadline_seconds=1.0))
+    wd_ledger.reserve_step(step_id="cli_point_hybrid", model_loads=1)
+    with pytest.raises(StageCBudgetExceeded, match="STAGE_C_PROCESS_DEADLINE_EXCEEDED"):
+        wd_ledger.complete_step(
+            step_id="cli_point_hybrid",
+            interface="cli",
+            elapsed_seconds=2.5,
+            resource_snapshot=EG2ResourceSnapshot(2.5, 1024, 0, 0, 0),
+            actual_model_loads=1,
+        )
+    assert wd_ledger.terminated is True
+
+
+def test_stage_c_parity_rrf_score_mismatch_and_lexical_only_dense_none():
+    from vip_fvs.stage_c_harness import StageCParityError, verify_cross_interface_parity
+
+    def _hybrid_payload(score: float, *, dense_score: float | None = None, pts: int = 0):
+        return {
+            "status": "OK",
+            "metadata_snapshot_id": "a" * 64,
+            "original_query": "arabesque",
+            "terminology": {"lookup_key": "arabesque", "canonical_terms": ["arabesque"], "status": "MATCHED"},
+            "queries": ["arabesque"],
+            "representation_kind": "POINT",
+            "candidates": [
+                {
+                    "point_key": "pk-1",
+                    "rank": 1,
+                    "score": score,
+                    "dense_score": dense_score,
+                    "channel_ranks": [["LEXICAL_FTS5", 1]],
+                    "query_provenance": [["LEXICAL_FTS5", "arabesque"]],
+                    "exact_term_matches": ["arabesque"],
+                    "exact_term_provenance": [["arabesque", "transcript:0000"]],
+                    "source_revision_id": "rev-1",
+                    "occurrence_id": "occ-1",
+                    "source_sample_pts": pts,
+                    "source_timebase_num": 1,
+                    "source_timebase_den": 1000,
+                    "selected_stream_index": 0,
+                    "evidence_class": "MATCHED",
+                    "binding_eligible": False,
+                }
+            ],
+        }
+
+    def _video_payload(score: float = 0.8, *, end_pts: int = 400):
+        return {
+            "status": "OK",
+            "generation_id": "b" * 64,
+            "revision_id": "12345678-1234-4123-8123-123456789abc",
+            "video_space_id": "c" * 64,
+            "profile_fingerprint": "d" * 64,
+            "query": "arabesque",
+            "representation_kind": "VIDEO_WINDOW",
+            "hits": [
+                {
+                    "window_fingerprint": "e" * 64,
+                    "rank": 1,
+                    "score": score,
+                    "start_pts": 0,
+                    "end_pts_exclusive": end_pts,
+                    "timebase_num": 1,
+                    "timebase_den": 1000,
+                    "stream_index": 0,
+                    "source_sha256": "f" * 64,
+                    "occurrence_bindings": [{"occurrence_id": "occ-1"}],
+                    "evidence_class": "MATCHED",
+                    "binding_eligible": False,
+                }
+            ],
+        }
+
+    # SC-T09: lexical-only candidate with dense_score=None succeeds
+    res = verify_cross_interface_parity(
+        cli_hybrid=_hybrid_payload(0.016393, dense_score=None),
+        mcp_hybrid=_hybrid_payload(0.016393, dense_score=None),
+        bridge_hybrid=_hybrid_payload(0.016393, dense_score=None),
+        cli_video=_video_payload(),
+        mcp_video=_video_payload(),
+        bridge_video=_video_payload(),
+    )
+    assert res["hybrid_parity"] is True
+
+    # SC-T08: different RRF score fails parity
+    with pytest.raises(StageCParityError, match="STAGE_C_HYBRID_RRF_SCORE_MISMATCH"):
+        verify_cross_interface_parity(
+            cli_hybrid=_hybrid_payload(0.016393, dense_score=None),
+            mcp_hybrid=_hybrid_payload(0.032000, dense_score=None),
+            bridge_hybrid=_hybrid_payload(0.016393, dense_score=None),
+            cli_video=_video_payload(),
+            mcp_video=_video_payload(),
+            bridge_video=_video_payload(),
+        )
+
+    # SC-T10: native temporal identity mismatch fails parity
+    with pytest.raises(StageCParityError, match="STAGE_C_VIDEO_HIT_MISMATCH:end_pts_exclusive"):
+        verify_cross_interface_parity(
+            cli_hybrid=_hybrid_payload(0.016393, dense_score=None),
+            mcp_hybrid=_hybrid_payload(0.016393, dense_score=None),
+            bridge_hybrid=_hybrid_payload(0.016393, dense_score=None),
+            cli_video=_video_payload(end_pts=400),
+            mcp_video=_video_payload(end_pts=800),
+            bridge_video=_video_payload(end_pts=400),
+        )
