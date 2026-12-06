@@ -5,7 +5,14 @@
 - **Parent Checkpoint**: `793dc31b82d6f485f159027eefbc5105ee96a5df`
 - **Governing Design**: [WP-NT-3 Grounded Visual RAG Design](../specs/2026-12-06-vip-wp-nt3-grounded-visual-rag-design.md) (Architecture B + Amendments `A60-01..A60-05`)
 - **Execution Mode**: Single Antigravity agent, single model; strict TDD (`RED -> GREEN -> REFACTOR`); model-free synthetic verification only (0 new model loads, 0 raw media decoding, 0 external provider calls).
-- **Status**: `PROPOSED_FOR_ARCHITECT_ADMISSION` (Do NOT edit `src/` until admitted by Architect ruling)
+- **Status**: `ADMITTED_WITH_C61_CLARIFICATIONS` (`NT3-P1` & `NT3-P2` implemented under `VIP07-WP-NT3-GROUNDED-VISUAL-RAG-CORE-061`; `NT3-P3..NT3-P5` pending core acceptance)
+
+## 0. Binding Execution Clarifications (`C61-01` through `C61-05`)
+- **`C61-01`**: `PointCandidateIdentity` and `VideoWindowCandidateIdentity` require explicit `RationalTimebase(num, den)` and `coordinate_domain`; `verify_temporal_attribution` forbids cross-timebase bare integer comparison and `+1` POINT interval manufacturing.
+- **`C61-02`**: `NativePtsFrameBindingManifest` requires an independently supplied `expected_manifest_sha256` commitment and `O_NOFOLLOW` verification; `binding_eligible` remains `False`.
+- **`C61-03`**: Trusted session retrieval history (`AVAILABLE`) vs stateless candidate lookup (`retrieval_history_status="NOT_OBSERVED"`, `rank=None`, `rrf_score=None`); client-supplied ranks/scores are ignored.
+- **`C61-04`**: `ServerDisclosureContext` is server-side only; `METADATA_ONLY` / `PROTECTED_ARCHIVE` / `EXTERNAL_CLOUD_AI` deny image byte reads before `fstat`/read.
+- **`C61-05`**: Hard ceilings `4` candidates, `4` frames/candidate (6-tile `CONTACT_SHEET`/`FILMSTRIP` refused), `16` total frames, `2 MiB` raw, `3 MiB` base64 (per-artifact sum), `128 KiB` metadata, `4 MiB` serialized response; bounded `os.read(fd, max_bytes + 1)` after `fstat`.
 
 ---
 
