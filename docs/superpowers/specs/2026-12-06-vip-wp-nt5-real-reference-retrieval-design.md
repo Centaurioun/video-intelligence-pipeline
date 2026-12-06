@@ -161,3 +161,19 @@ Reuses the **WP-NT-1 Dataset Workbench** governance model (`source_manifest.json
    - Implement `embed_reference_image` / `embed_reference_video` query adapters and `search_by_reference` across shared core, CLI, MCP, and Bridge, reusing WP-NT-3 `inspect_visual_evidence` for returned candidates.
 3. **Step 3 (Bounded Confirmatory Evaluation)**:
    - Under explicit campaign grant, run the 6-arm benchmark (`Text/Image/Video` x `POINT/VIDEO_WINDOW`) with human-confirmed labels and 9 hard-negative diagnostics, producing an independent usefulness report before any fine-tuning (`O08`) or pose-ROI (`O11`) escalation.
+
+---
+
+## Binding Amendments Adopted Under Ruling 068 (`A68-01..A68-08`)
+
+- **`A68-01` (Reuse `query_modality.py`)**: Extend `ReferenceQuery` / `QueryEnvelope` / `QueryModality` / `CoarseReferenceInterval` / `CapabilityLevel` / `ModalityAvailability` through an explicit capability-activation boundary. `CoarseReferenceInterval` remains candidate guidance only, never native PTS.
+- **`A68-02` (Reuse `dataset_workbench_research` @ `ddc591f7e2179c1b5b81607f2c4796833615b686`)**: Selectively adapt `schema.py`, `splitting.py`, `dedup.py`, `consensus.py`, `curation.py`, `review_ingest.py`, and `export_eg2.py` rather than building new schemas or merging the research branch wholesale.
+- **`A68-03` (Frozen Activation Order)**: (1) `Image -> POINT` pure dense; (2) `Video -> VIDEO_WINDOW` pure dense. Cross-representation (`Image -> VIDEO_WINDOW`, `Video -> POINT`) remains experimental and disabled by default. Optional RRF text fusion only after independent pure-dense arm evaluation and only over compatible candidate identities.
+- **`A68-04` (Two-Track Evaluation & Label Reality)**:
+  - **Track E (Exploratory, active initial track)**: AI-assisted exploratory annotation, uncertainty tracking, hard-negative diagnostics, targeted human review.
+  - **Track C (Confirmatory, pending human-gold resources)**: Frozen evaluation partition, qualified human labels, adjudication.
+  - Preserve existing labels `STRICT`, `BROAD_ONLY`, `IRRELEVANT`, `UNKNOWN` (with numeric grades `2, 1, 0` projected only from judged non-`UNKNOWN` labels; `NOT_OBSERVED` remains an observation-state marker).
+- **`A68-05` (Partition Separation)**: Separate `Primary group-disjoint evaluation`, `Performer-confound challenge`, `Background-confound challenge`, `Temporal challenge`, and `Duplicate sanity check` so diagnostic hard negatives are preserved without inflating cross-source generalization.
+- **`A68-06` (Metric Denominators & Common Evaluation Unit)**: Distinguish pooled vs. exhaustive Recall@K, report `STRICT` vs `BROAD_ONLY` Precision@K, define MRR first-relevant policy, report `UNKNOWN`-label coverage separately, and evaluate `POINT` vs `VIDEO_WINDOW` over a common source-native movement instance unit.
+- **`A68-07` (Diagnostic Failure Interpretation)**: Treat weak metrics as diagnostic signals requiring root-cause analysis (sampling density, window length, preprocessing, viewpoint, annotation ambiguity, token budget) — never auto-trigger fine-tuning or MediaPipe reranking from one metric.
+- **`A68-08` (Two-Environment Separation)**: `vip07-mcp-qual-py314` handles MCP/supervision/model-free qualification; the existing EG2 spike `.venv` handles actual EG2 inference (`~2.50 GiB` MPS driver / `~1.3 GiB` RSS are Stage C synthetic observations, not archive-scale guarantees).

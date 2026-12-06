@@ -1,0 +1,97 @@
+# VIP-07 WP-NT-5 — Reference Retrieval Implementation Plan (Task 068)
+
+**Date:** 2026-12-06  
+**Task:** `VIP07-WP-NT5-REFERENCE-RETRIEVAL-IMPLEMENTATION-PLAN-068`  
+**Starting Parent:** `8f4bb86d5f3a0893efd8b5fb6603a49ce01b196b`  
+**Selected Architecture:** Alternative B (Representation-Matched Pure Dense Reference Retrieval + Optional Post-Baseline RRF + WP-NT-3 Visual Evidence Inspection)  
+**Scope:** Planning & contract reconciliation only (`0` production code or model execution in Task 068).
+
+---
+
+## R68-01 — Existing Modality Contract Crosswalk (`src/vip_fvs/query_modality.py`)
+
+| Existing Symbol (`query_modality.py`) | Current State | Planned Extension (`NT5-P1`) |
+|---|---|---|
+| `QueryModality` | `TEXT`, `IMAGE_REFERENCE`, `VIDEO_REFERENCE` | Unchanged; reused directly. |
+| `CapabilityLevel` | `DECLARED`, `EXECUTABLE` | Unchanged; `IMAGE_REFERENCE` / `VIDEO_REFERENCE` remain `DECLARED` unless activated by verified startup runtime capability. |
+| `ModalityAvailability` | `AVAILABLE`, `NOT_AVAILABLE`, `NOT_OBSERVED` | Unchanged; fail closed to `NOT_AVAILABLE` when reference runtime/disclosure is unconfigured. |
+| `CoarseReferenceInterval` | `start_seconds`, `end_seconds`, `timebase` | Kept strictly as candidate guidance (`NOT` native PTS); paired with `NativePtsFrameBinding` / `OrderedVideoFrame` when refined. |
+| `ReferenceQuery` | `reference_id`, `provenance_ref`, `source_revision_ref`, `interval` | Unchanged opaque reference identity; paired with `ResolvedReferenceMedia` (SHA-256, regular-file no-follow root check, disclosure scope, decoded PIL/ordered frames). |
+| `QueryEnvelope` | Rejects `EXECUTABLE` for `IMAGE_REFERENCE`/`VIDEO_REFERENCE` | Add explicit `from_activated_reference(...)` / capability-gate flag checked only against server startup trust, preserving `from_reference(...)` as `DECLARED`/`NOT_AVAILABLE`. |
+
+---
+
+## R68-02 — Existing Dataset Workbench Reuse & Integration Crosswalk (`dataset_workbench_research` @ `ddc591f7e2179c1b5b81607f2c4796833615b686`)
+
+| Workbench Component | Verified Role on `dataset_workbench_research` | Reuse & Integration Plan (`NT5-P6`) |
+|---|---|---|
+| `schema.py` | SQLite `assets` (`original_sha256`, `source_id`, `group_id`, `performer_group_id`, `session_id`, `derived_from_asset_id`, `dup_cluster_id`, perceptual hashes) + `asset_rights` | Reuse `assets` & `asset_rights` schema for candidate eligibility, provenance, and rights enforcement. |
+| `splitting.py` | 7-axis connected-component `SplitAssignment` + `gold_exclusion_bundle` + `validate_group_disjoint_splits` | Reuse for `Primary group-disjoint evaluation`; add explicit partition filter exceptions ONLY for diagnostic challenge sets (`A68-05`). |
+| `dedup.py` | Perceptual hashing (`dhash_hex`, `phash_hex`, `ahash_hex`) & `hamming_distance_hex` | Reuse for `Duplicate sanity check` and near-duplicate exclusion from cross-source positive credit. |
+| `consensus.py` & `review_ingest.py` | Annotation agreement & review ingestion | Reuse for Track E AI-assisted triage vs Track C human-adjudicated labels (`STRICT`, `BROAD_ONLY`, `IRRELEVANT`, `UNKNOWN`). |
+| `curation.py`, `vault.py`, `export_eg2.py` | Asset curation, local vault preservation, EG2 export | Reuse `curation.py` eligibility checks; do **not** merge `dataset_workbench_research` wholesale. |
+
+---
+
+## R68-03 / R68-06 — Reference-Input Authorization, Identity, & Native PTS Validation (`NT5-P1`)
+
+- **Boundary**: Regular-file no-follow reads (`read_regular_file_bounded_nofollow` in `src/vip_fvs/visual_rag_contracts.py`) under server-configured `allowed_reference_roots` (never caller-supplied arbitrary paths).
+- **Image Reference (`IMAGE_REFERENCE`)**: Bounded file size, PIL verify + single-frame enforcement (`n_frames == 1`, `not is_animated`), RGB conversion, SHA-256 digest (`query_media_sha256`).
+- **Video Reference (`VIDEO_REFERENCE`)**: Explicit ordered frame manifest (`OrderedVideoFrame` sequence + `RationalTimebase` + strictly increasing native `pts` inside `[start_pts, end_pts_exclusive)`), zero `fps * seconds` resampling, `ProcessorReceipt` frame-retention validation (`do_sample_frames=False`, `max_soft_tokens=140`).
+
+---
+
+## R68-04 — Exact-Search Vector-Query Pathways (`NT5-P2`, `NT5-P3`)
+
+- **Inspection finding**: Neither `PersistentLocalSemanticIndexEngine.query_multi_locations` (`src/vip_fvs/semantic_index.py:77`) nor `rank_admitted_video_windows` (`src/vip_fvs/video_retrieval.py:57`) currently accepts a precomputed `np.ndarray` query vector directly (both accept `texts`/`query: str`).
+- **Planned clean extension (preserving all existing text-search contracts)**:
+  1. **POINT (`NT5-P2`)**: Add `query_by_vector(index_root, spec, query_vector: np.ndarray, *, top_k, expected_attestation_sha256=None, metadata_filter=None)` on `PersistentLocalSemanticIndexEngine` delegating to `persistent_local_index/search.py` using a single-vector L2-normalized float32 pass.
+  2. **VIDEO_WINDOW (`NT5-P3`)**: Add `rank_admitted_video_windows_by_vector(paths, generation_id, revision_id, trust, query_vector: np.ndarray, *, expected_profile_fingerprint, expected_video_space_id, top_k=10)` in `src/vip_fvs/video_retrieval.py` sharing the exact `vectors.f32` + SQLite metadata ranking core.
+
+---
+
+## R68-05 — Reference-Query Session Provenance (`NT5-P4`)
+
+- Extend `_record_session_retrieval_hits()` (`src/vip_fvs/mcp_tools.py`) and `_retrieval_evidence_block()` (`src/vip_fvs/visual_rag_evidence.py`) to record:
+  - `query_modality`: `"IMAGE_REFERENCE"` or `"VIDEO_REFERENCE"`
+  - `query_reference_id` and `query_media_sha256`
+  - `original_query`: opaque reference summary (e.g. `f"image:{reference_id}"` or `f"video:{reference_id}"`)
+  - `rank`, `dense_score`, `rrf_score=None` (for pure dense reference arms)
+- Returned candidates from `search_by_image` (`POINT`) and `search_by_video` (`VIDEO_WINDOW`) feed directly into WP-NT-3 `inspect_visual_evidence` with `evidence_class="MATCHED"` and `can_claim_retrieval_match=True`.
+
+---
+
+## R68-07 / R68-08 / R68-09 — Two-Track Evaluation, Partitions, & Metrics (`NT5-P6`)
+
+1. **Two-Track Evaluation**:
+   - **Track E (Exploratory, active)**: AI-assisted exploratory annotations (`EXPLORATORY_AI_TRIAGE`), uncertainty tracking, hard-negative diagnostics. Does not claim human-gold accuracy.
+   - **Track C (Confirmatory, pending human-gold labels)**: Frozen evaluation partition, qualified human labels, adjudication.
+   - **Labels**: `STRICT` (`2`), `BROAD_ONLY` (`1`), `IRRELEVANT` (`0`), `UNKNOWN` (excluded from numeric grade projection; reported separately via `unknown_label_coverage`). `NOT_OBSERVED` remains an observation state.
+2. **Five Distinct Evaluation Partitions** (preventing leakage vs diagnostic conflict):
+   - `Primary group-disjoint evaluation`: Disjoint `source_id`, `performer_group_id`, `session_id`, `group_id`, `dup_cluster_id`.
+   - `Performer-confound challenge`: Same `performer_group_id`, different movement label.
+   - `Background-confound challenge`: Same `session_id`/`group_id`, different movement label.
+   - `Temporal challenge`: Similar static pose, different movement sequence.
+   - `Duplicate sanity check`: Same-source / derivative / `dup_cluster_id` pairs (memorization check only; excluded from cross-source credit).
+3. **Metric Denominators & Fair Comparison Unit**:
+   - **Recall@K**: Explicitly distinguish `pooled_recall@K` (denominator = known judged positives in pool) from `exhaustive_recall@K` (requires full-corpus judgment).
+   - **Precision@K**: Report `strict_precision@K` (`STRICT` only) and `broad_precision@K` (`STRICT | BROAD_ONLY`) separately.
+   - **MRR** & **nDCG@10**: Computed over non-`UNKNOWN` judged items; `UNKNOWN` rate reported alongside.
+   - **Common Evaluation Unit (`POINT` vs `VIDEO_WINDOW`)**: Source-native movement instance `(source_revision_id, occurrence_id, movement_start_pts, movement_end_pts_exclusive)` so index granularity differences do not masquerade as model quality.
+
+---
+
+## R68-10 — Package Dependency Graph, Paths, Verification & Acceptance Criteria
+
+| Package | Dependencies | Target Files | Verification Command (`vip07-mcp-qual-py314`) | Acceptance Criteria |
+|---|---|---|---|---|
+| **NT5-P1** (Ref Identity & Admission) | None | `src/vip_fvs/query_modality.py`, `src/vip_fvs/reference_admission.py` (new) | `pytest tests/vip_fvs/unit/test_reference_admission.py -v` | `QueryEnvelope` extension, no-follow bounded reads, PIL single-frame & ordered-frame native-PTS validation, `CoarseReferenceInterval` non-PTS guard. |
+| **NT5-P2** (Image -> POINT) | `NT5-P1` | `src/vip_fvs/semantic_index.py`, `src/vip_fvs/reference_retrieval.py` (new) | `pytest tests/vip_fvs/unit/test_image_reference_retrieval.py -v` | Pure dense `embed_images` -> `query_by_vector` on `POINT` with deterministic runtime; zero change to text search. |
+| **NT5-P3** (Video -> VIDEO_WINDOW) | `NT5-P1` | `src/vip_fvs/video_retrieval.py`, `src/vip_fvs/video_serving.py` | `pytest tests/vip_fvs/unit/test_video_reference_retrieval.py -v` | Pure dense `encode_video_windows` -> `rank_admitted_video_windows_by_vector` with `ProcessorReceipt` & profile match. |
+| **NT5-P4** (CLI, MCP, Bridge) | `NT5-P2`, `NT5-P3` | `src/vip_fvs/cli.py`, `src/vip_fvs/mcp_tools.py`, `src/vip_fvs/mcp_server.py`, `src/vip_fvs/bridge.py` | `pytest tests/vip_fvs/integration/test_reference_interfaces.py -v` | `search-by-image` / `search-by-video` across CLI/MCP/Bridge + session provenance -> WP-NT-3 `inspect_visual_evidence`. |
+| **NT5-P5** (Model-Free Qualification) | `NT5-P4` | `tests/vip_fvs/integration/test_reference_e2e_qualification.py` | `pytest tests/vip_fvs/integration/test_reference_e2e_qualification.py -v` | Persisted-index E2E, disclosure/symlink refusal, provenance reconciliation, retained traces. |
+| **NT5-P6** (Workbench & Eval Readiness) | None (parallel w/ `P1..P3`) | `src/vip_fvs/reference_eval.py` (new), selective Workbench adapter | `pytest tests/vip_fvs/unit/test_reference_eval.py -v` | 5-partition split enforcement, `STRICT`/`BROAD_ONLY`/`IRRELEVANT`/`UNKNOWN` metrics, common movement-instance unit. |
+| **NT5-P7** (Bounded Real-Ref Eval) | `NT5-P5`, `NT5-P6`, Owner data/exec grant | Separate EG2 spike `.venv` campaign | Pending explicit authorization | Track E diagnostic report + cost telemetry (`0` unauthorized archive/internet access). |
+
+**Rejected Alternatives**: (1) Building a new vector store or merging `dataset_workbench_research` wholesale; (2) Enabling cross-representation `Image->VIDEO_WINDOW` or `Video->POINT` by default; (3) Implementing interleaved multimodal prompts / MediaPipe reranking before pure dense baselines are measured.  
+**Reconsideration Triggers**: Escalate to bounded RRF (`Image+Text`), MediaPipe pose-geometry reranking (`O11`), or controlled fine-tuning (`O08`) **only** after `NT5-P7` diagnoses specific hard-negative failure modes on pure dense baselines.
