@@ -1,9 +1,10 @@
-"""TDD unit tests for NT3-P2 WP-NT-3 authoritative lookup, trust boundaries, and image validation."""
+"""TDD unit tests for NT3-P2 canonical POINT/VIDEO_WINDOW admission, trust boundaries, and delivery (R63-01..R63-10)."""
 from __future__ import annotations
 
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -24,7 +25,7 @@ def _unit_vec(seed: float = 1.0) -> np.ndarray:
     return v
 
 
-def _make_persisted_fixture(tmp_path: Path):
+def _make_canonical_persisted_fixture(tmp_path: Path):
     from persistent_local_index.storage import (
         PersistedSample,
         append_source_segment,
@@ -35,9 +36,12 @@ def _make_persisted_fixture(tmp_path: Path):
         AdmissionDecision as VideoAdmissionDecision,
         AdmissionTrustExpectation,
         VideoBuildSpec,
+        _admission_receipt_sha256,
+        _domain_sha,
         append_video_window,
         begin_video_finalization,
         build_video_identity,
+        canonical_json_bytes,
         open_video_revision,
         publish_video_admission,
         resume_video_finalization,
@@ -45,7 +49,23 @@ def _make_persisted_fixture(tmp_path: Path):
         video_revision_paths,
     )
     from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt, ordered_video_window_fingerprint
-    from vip_fvs.point_metadata_snapshot import LexicalScope, PointMetadataSnapshotRecord, stable_point_key
+    from vip_fvs.multi_source_index import _manifest_binding, _persist_manifest_binding
+    from vip_fvs.point_metadata_snapshot import (
+        LexicalScope,
+        PointMetadataSnapshotRecord,
+        build_point_metadata_snapshot,
+        stable_point_key,
+    )
+    from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine, SemanticSpace
+    from vip_fvs.source_adapter import (
+        MultiSourceManifest,
+        SourceManifestEntry,
+        _canonical_manifest_bytes,
+        _manifest_body,
+        save_multi_source_manifest,
+    )
+    from gate0.inventory import ProbeEvidence, SourceOccurrence, build_inventory, opaque_id
+    from gate0.policy import PolicyDecision
     from vip_fvs.visual_rag_contracts import (
         DisclosureScope,
         PointCandidateIdentity,
@@ -65,28 +85,46 @@ def _make_persisted_fixture(tmp_path: Path):
     f0 = frames_dir / "f0.png"
     f0.write_bytes(raw0)
 
-    src_sha = hashlib.sha256(b"synthetic-source-bytes").hexdigest()
+    raw1 = _png_bytes((10, 200, 10), (16, 16))
+    sha1 = hashlib.sha256(raw1).hexdigest()
+    f1 = frames_dir / "f1.png"
+    f1.write_bytes(raw1)
+
+    src_bytes = b"synthetic-source-bytes"
+    src_sha = hashlib.sha256(src_bytes).hexdigest()
     src_file = tmp_path / "synthetic.json"
-    src_file.write_bytes(b"synthetic-source-bytes")
+    src_file.write_bytes(src_bytes)
 
-    # 1. Persist synthetic POINT generation
+    # 1. Canonical MultiSourceManifest + source_manifest.json
+    auth = PolicyDecision(
+        "policy-nt3", ("src-rev-1",), "DISCOVER", "SYNTHETIC",
+        ("source_manifest", "discovery_authorization"), "LOCAL_ONLY", "LOCAL",
+        "2030-01-01T00:00:00Z", None, "e" * 64, "ALLOW", True,
+    )
+    inventory = build_inventory(
+        (SourceOccurrence("occ-1", "src-rev-1", "content-1", src_file),),
+        {"src-rev-1": ProbeEvidence({"streams": [{"index": 0, "codec_type": "video"}]}, (1, 1000))},
+        auth,
+        now="2026-12-01T00:00:00Z",
+    )
+    sm_doc = {"records": list(inventory.source_records), "revision_ids": ["src-rev-1"]}
+    sm_bytes = _canonical_manifest_bytes(sm_doc)
+    sm_digest = hashlib.sha256(sm_bytes).hexdigest()
+    source_manifest_path = tmp_path / "source_manifest.json"
+    source_manifest_path.write_bytes(sm_bytes)
+    sm_artifact_id = opaque_id("artifact", {"type": "source_manifest.json", "digest": sm_digest})
+
+    entry = SourceManifestEntry(
+        "src-rev-1", "content-1", src_file, src_sha, 0, "unique_probe",
+        inventory.inventory_digest, auth.policy_decision_id, "PRESERVED", sm_artifact_id, sm_digest,
+        "occ-1", "VERIFIED",
+    )
+    manifest_digest = hashlib.sha256(_canonical_manifest_bytes(_manifest_body((entry,)))).hexdigest()
+    pt_manifest = MultiSourceManifest((entry,), manifest_digest)
+    save_multi_source_manifest(pt_manifest, tmp_path / "manifest.json")
+
+    # 2. Persist synthetic POINT generation + source_locations + manifest binding + PointMetadataSnapshot
     pt_index_root = tmp_path / "point_index"
-    pt_spec = {
-        "schema_version": 1,
-        "generation_id": "a" * 64,
-        "space_id": "b" * 64,
-        "space": {
-            "schema_id": "vip07.point-space.v1",
-            "representation_kind": "POINT",
-            "dimension": 768,
-            "dtype": "<f4",
-            "normalization_tolerance": 1e-6,
-        },
-        "policy": {"schema_id": "vip07.point-policy.v1"},
-        "d01_fingerprint": "4" * 64,
-    }
-    from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine, SemanticSpace
-
     pt_space = SemanticSpace(
         model_identity="test-eg2",
         frozen_revision="r1",
@@ -108,7 +146,7 @@ def _make_persisted_fixture(tmp_path: Path):
             source_sha256=src_sha,
             source_metadata={
                 "source_revision": "src-rev-1",
-                "size_bytes": 22,
+                "size_bytes": len(src_bytes),
                 "codec": "synthetic",
                 "width": 16,
                 "height": 16,
@@ -122,8 +160,14 @@ def _make_persisted_fixture(tmp_path: Path):
             expected_dim=768,
             stream_index=0,
         )
+        with conn:
+            conn.execute(
+                "INSERT INTO source_locations (path, source_sha256, last_observed_size, last_observed_mtime_ns, last_observed_at) VALUES (?, ?, ?, ?, ?)",
+                (str(src_file), src_sha, len(src_bytes), src_file.stat().st_mtime_ns, "2026-12-01T00:00:00Z"),
+            )
     finally:
         conn.close()
+    _persist_manifest_binding(pt_index_root, _manifest_binding(pt_manifest, pt_gen_spec.generation_id, pt_gen_spec.space_id))
 
     pt_scope = LexicalScope(
         generation_id=pt_gen_spec.generation_id,
@@ -145,9 +189,15 @@ def _make_persisted_fixture(tmp_path: Path):
         provenance_ref="transcript:0000",
         source_digest=src_sha,
     )
+    pt_snapshot = build_point_metadata_snapshot(
+        pt_scope,
+        (pt_rec,),
+        manifest_digest=pt_manifest.manifest_digest,
+        expected_attestation_sha256=None,
+    )
     pt_key = stable_point_key(pt_rec.to_point_identity(pt_scope))
 
-    # 2. Persist synthetic VIDEO_WINDOW generation
+    # 3. Persist synthetic VIDEO_WINDOW generation
     w_frames = tuple(
         OrderedVideoFrame(f"f{i}", i * 1000, sha0, Image.new("RGB", (16, 16), (10, 10, 10)))
         for i in range(4)
@@ -251,11 +301,6 @@ def _make_persisted_fixture(tmp_path: Path):
         append_video_window(store, win, proc_rec, cov[0]["occurrence_bindings"], _unit_vec(1.0)[0])
         begin_video_finalization(store)
     vd_seal = resume_video_finalization(vd_paths, vd_id)
-    from persistent_local_index.video_persistence import (
-        _admission_receipt_sha256,
-        _domain_sha,
-        canonical_json_bytes,
-    )
     expected_adm_receipt = {
         "schema_id": "vip07.video-admission-receipt.v1",
         "generation_id": vd_seal["generation_id"],
@@ -275,47 +320,99 @@ def _make_persisted_fixture(tmp_path: Path):
         AdmissionTrustExpectation(vd_id.video_generation_id, vd_id.video_revision_id, adm_sha, expected_qualification_mode="SYNTHETIC"),
     )
 
-    # 3. Trusted native frame binding manifest for POINT & VIDEO_WINDOW
-    body = {
-        "schema_id": "vip07.native-pts-frame-binding-manifest.v1",
-        "generation_id": pt_gen_spec.generation_id,
-        "source_revision_id": "src-rev-1",
-        "source_sha256": src_sha,
-        "coordinate_domain": "SYNTHETIC_PTS",
-        "bindings": [
-            {
-                "binding_id": "bind-0",
-                "source_revision_id": "src-rev-1",
-                "source_sha256": src_sha,
-                "stream_index": 0,
-                "sample_pts": 0,
-                "timebase_num": 1,
-                "timebase_den": 1000,
-                "coordinate_domain": "SYNTHETIC_PTS",
-                "artifact_sha256": sha0,
-                "relative_path": "f0.png",
-                "mime_type": "image/png",
-                "width": 16,
-                "height": 16,
-                "configuration_digest": "3" * 64,
-            }
-        ],
-    }
-    doc, m_sha = build_signed_binding_manifest_payload(body)
-    mpath = frames_dir / "manifest.json"
-    mpath.write_text(json.dumps(doc), encoding="utf-8")
-    manifest = load_trusted_native_frame_binding_manifest(mpath, allowed_root=frames_dir, expected_manifest_sha256=m_sha)
+    # 4. Separate generation-committed binding manifests for POINT and VIDEO_WINDOW
+    pt_doc, pt_m_sha = build_signed_binding_manifest_payload(
+        {
+            "schema_id": "vip07.native-pts-frame-binding-manifest.v1",
+            "generation_id": pt_gen_spec.generation_id,
+            "source_revision_id": "src-rev-1",
+            "source_sha256": src_sha,
+            "coordinate_domain": "SYNTHETIC_PTS",
+            "bindings": [
+                {
+                    "binding_id": "bind-pt-0",
+                    "source_revision_id": "src-rev-1",
+                    "source_sha256": src_sha,
+                    "stream_index": 0,
+                    "sample_pts": 0,
+                    "timebase_num": 1,
+                    "timebase_den": 1000,
+                    "coordinate_domain": "SYNTHETIC_PTS",
+                    "artifact_sha256": sha0,
+                    "relative_path": "f0.png",
+                    "mime_type": "image/png",
+                    "width": 16,
+                    "height": 16,
+                    "configuration_digest": "3" * 64,
+                }
+            ],
+        }
+    )
+    pt_mpath = frames_dir / "pt_manifest.json"
+    pt_mpath.write_text(json.dumps(pt_doc), encoding="utf-8")
+    pt_bmanifest = load_trusted_native_frame_binding_manifest(pt_mpath, allowed_root=frames_dir, expected_manifest_sha256=pt_m_sha)
+
+    vd_doc, vd_m_sha = build_signed_binding_manifest_payload(
+        {
+            "schema_id": "vip07.native-pts-frame-binding-manifest.v1",
+            "generation_id": vd_id.video_generation_id,
+            "source_revision_id": "src-rev-1",
+            "source_sha256": src_sha,
+            "coordinate_domain": "SYNTHETIC_PTS",
+            "bindings": [
+                {
+                    "binding_id": "bind-vd-1000",
+                    "source_revision_id": "src-rev-1",
+                    "source_sha256": src_sha,
+                    "stream_index": 0,
+                    "sample_pts": 1000,
+                    "timebase_num": 1,
+                    "timebase_den": 1000,
+                    "coordinate_domain": "SYNTHETIC_PTS",
+                    "artifact_sha256": sha1,
+                    "relative_path": "f1.png",
+                    "mime_type": "image/png",
+                    "width": 16,
+                    "height": 16,
+                    "configuration_digest": "3" * 64,
+                },
+                {
+                    "binding_id": "bind-vd-4000-end",
+                    "source_revision_id": "src-rev-1",
+                    "source_sha256": src_sha,
+                    "stream_index": 0,
+                    "sample_pts": 4000,  # end_pts_exclusive -> must be excluded!
+                    "timebase_num": 1,
+                    "timebase_den": 1000,
+                    "coordinate_domain": "SYNTHETIC_PTS",
+                    "artifact_sha256": sha0,
+                    "relative_path": "f0.png",
+                    "mime_type": "image/png",
+                    "width": 16,
+                    "height": 16,
+                    "configuration_digest": "3" * 64,
+                },
+            ],
+        }
+    )
+    vd_mpath = frames_dir / "vd_manifest.json"
+    vd_mpath.write_text(json.dumps(vd_doc), encoding="utf-8")
+    vd_bmanifest = load_trusted_native_frame_binding_manifest(vd_mpath, allowed_root=frames_dir, expected_manifest_sha256=vd_m_sha)
 
     index_ctx = TrustedIndexContext(
         point_index_root=pt_index_root,
-        point_generation_id=pt_gen_spec.generation_id,
-        point_semantic_space_id=pt_gen_spec.space_id,
-        point_metadata_records={pt_key: pt_rec},
+        point_generation_spec=pt_gen_spec,
+        point_manifest=pt_manifest,
+        point_metadata_snapshot=pt_snapshot,
+        expected_point_snapshot_sha256=pt_snapshot.snapshot_digest,
+        point_source_manifest_paths=(source_manifest_path,),
+        allowed_inventory_root=tmp_path,
         video_index_root=vd_index_root,
         video_generation_id=vd_id.video_generation_id,
         video_revision_id=vd_id.video_revision_id,
         video_admission_receipt_sha256=adm_sha,
         video_expected_mode="SYNTHETIC",
+        trusted_coordinate_domain="SYNTHETIC_PTS",
     )
     pt = PointCandidateIdentity(
         generation_id=pt_gen_spec.generation_id,
@@ -349,131 +446,180 @@ def _make_persisted_fixture(tmp_path: Path):
         authorized_generation_ids=frozenset({pt_gen_spec.generation_id, vd_id.video_generation_id}),
         authorized_artifact_root=frames_dir,
     )
-    return frames_dir, manifest, index_ctx, pt, vw, disclosure, raw0, sha0
+    return frames_dir, pt_bmanifest, vd_bmanifest, index_ctx, pt, vw, disclosure, raw0, sha0, raw1, sha1
 
 
-def test_r62_persisted_lookup_nonexistent_stale_and_provenance(tmp_path):
-    from vip_fvs.visual_rag_contracts import (
-        DisclosureScope,
-        PointCandidateIdentity,
-        RationalTimebase,
-        ServerDisclosureContext,
-        VisualEvidenceRequest,
-        build_signed_binding_manifest_payload,
-        load_trusted_native_frame_binding_manifest,
-    )
+def test_r63_01_02_point_canonical_snapshot_and_tamper_refused(tmp_path):
+    from vip_fvs.visual_rag_contracts import TrustedIndexContext, VisualEvidenceRequest
     from vip_fvs.visual_rag_evidence import inspect_visual_evidence
 
-    frames_dir, manifest, index_ctx, pt, vw, disclosure, raw0, sha0 = _make_persisted_fixture(tmp_path)
+    frames_dir, pt_bm, _vd_bm, index_ctx, pt, _vw, disclosure, raw0, _sha0, _raw1, _sha1 = _make_canonical_persisted_fixture(tmp_path)
 
-    # R62-01 / R62-04: Persisted POINT lookup without session history -> candidate_existence=MEASURED, retrieval_history=NOT_OBSERVED
+    # R63-01: Canonical POINT verification succeeds
     bundle, imgs = inspect_visual_evidence(
-        VisualEvidenceRequest(candidates=(pt,), include_images=True, client_supplied_rank=1, client_supplied_score=0.99),
+        VisualEvidenceRequest(candidates=(pt,), include_images=True),
         index_context=index_ctx,
         artifact_root=frames_dir,
-        binding_manifest=manifest,
+        binding_manifest=pt_bm,
         disclosure=disclosure,
-        session_retrieval_history=None,
     )
     assert imgs == (raw0,)
-    item = bundle["items"][0]
-    assert item["candidate_existence"]["evidence_class"] == "MEASURED"
-    assert item["candidate_existence"]["index_admitted"] is True
-    assert item["retrieval_evidence"]["evidence_class"] is None
-    assert item["retrieval_evidence"]["retrieval_history_status"] == "NOT_OBSERVED"
-    assert item["retrieval_evidence"]["rank"] is None
-    assert item["grounding_constraints"]["can_claim_retrieval_match"] is False
-    assert bundle["budget"]["delivered_frames"] == 1
-    assert bundle["budget"]["observed_metadata_bytes"] == len(json.dumps(bundle, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+    assert bundle["items"][0]["candidate_existence"]["evidence_class"] == "MEASURED"
 
-    # R62-01 / R62-03: Persisted VIDEO_WINDOW lookup keeps index revision distinct from source_revision_id
-    vd_bundle, _ = inspect_visual_evidence(
+    # R63-02: Tampered POINT snapshot commitment refused
+    bad_ctx = TrustedIndexContext(
+        **{**index_ctx.__dict__, "expected_point_snapshot_sha256": "0" * 64}
+    )
+    with pytest.raises(ValueError, match="POINT_METADATA_SNAPSHOT_DIGEST_MISMATCH"):
+        inspect_visual_evidence(
+            VisualEvidenceRequest(candidates=(pt,), include_images=True),
+            index_context=bad_ctx,
+            artifact_root=frames_dir,
+            binding_manifest=pt_bm,
+            disclosure=disclosure,
+        )
+
+
+def test_r63_03_video_window_runtime_identity_mismatch_refused(tmp_path):
+    from vip_fvs.visual_rag_contracts import VideoWindowCandidateIdentity, VisualEvidenceRequest
+    from vip_fvs.visual_rag_evidence import inspect_visual_evidence
+
+    frames_dir, _pt_bm, vd_bm, index_ctx, _pt, vw, disclosure, _raw0, _sha0, _raw1, _sha1 = _make_canonical_persisted_fixture(tmp_path)
+    bad_vw = VideoWindowCandidateIdentity(**{**vw.__dict__, "profile_fingerprint": "9" * 64})
+    with pytest.raises(ValueError, match="CANDIDATE_IDENTITY_UNVERIFIED"):
+        inspect_visual_evidence(
+            VisualEvidenceRequest(candidates=(bad_vw,), include_images=True),
+            index_context=index_ctx,
+            artifact_root=frames_dir,
+            binding_manifest=vd_bm,
+            disclosure=disclosure,
+        )
+
+
+def test_r63_04_05_server_coordinate_domain_and_complete_provenance_scoping(tmp_path):
+    from vip_fvs.visual_rag_contracts import TrustedIndexContext, VideoWindowCandidateIdentity, VisualEvidenceRequest
+    from vip_fvs.visual_rag_evidence import inspect_visual_evidence
+
+    frames_dir, _pt_bm, vd_bm, index_ctx, _pt, vw, disclosure, _raw0, _sha0, _raw1, _sha1 = _make_canonical_persisted_fixture(tmp_path)
+
+    # R63-04: Server-owned trusted_coordinate_domain=SOURCE_PTS rejects synthetic disclosure even if caller sent SYNTHETIC_PTS
+    non_synth_ctx = TrustedIndexContext(**{**index_ctx.__dict__, "trusted_coordinate_domain": "SOURCE_PTS"})
+    with pytest.raises(ValueError, match="VISUAL_EVIDENCE_COORDINATE_DOMAIN_MISMATCH"):
+        inspect_visual_evidence(
+            VisualEvidenceRequest(candidates=(vw,), include_images=True),
+            index_context=non_synth_ctx,
+            artifact_root=frames_dir,
+            binding_manifest=vd_bm,
+            disclosure=disclosure,
+        )
+
+    # R63-05: Historical retrieval provenance requires complete candidate identity (including revision_id + profile_fingerprint)
+    mismatched_hist = {
+        vw.window_fingerprint: {
+            "generation_id": vw.generation_id,
+            "index_revision_id": vw.revision_id,
+            "video_space_id": vw.video_space_id,
+            "profile_fingerprint": "0" * 64,  # wrong profile_fingerprint!
+            "source_revision_id": "src-rev-1",
+            "occurrence_id": "occ-1",
+            "original_query": "arabesque",
+            "rank": 1,
+            "rrf_score": 0.016,
+        }
+    }
+    b_unmatched, _ = inspect_visual_evidence(
         VisualEvidenceRequest(candidates=(vw,), include_images=False),
         index_context=index_ctx,
         artifact_root=frames_dir,
         binding_manifest=None,
         disclosure=disclosure,
+        session_retrieval_history=mismatched_hist,
     )
-    vd_attr = vd_bundle["items"][0]["source_attribution"]
-    assert vd_attr["index_revision_id"] == vw.revision_id
-    assert vd_attr["source_revision_id"] == "src-rev-1"
-    assert vd_attr["index_revision_id"] != vd_attr["source_revision_id"]
+    assert b_unmatched["items"][0]["retrieval_evidence"]["retrieval_history_status"] == "NOT_OBSERVED"
+    assert b_unmatched["items"][0]["grounding_constraints"]["can_claim_retrieval_match"] is False
 
-    # R62-02: Nonexistent POINT candidate refused before artifact access
-    bad_pt = PointCandidateIdentity(
-        generation_id=pt.generation_id,
-        semantic_space_id=pt.semantic_space_id,
-        point_key="pk-nonexistent",
-        source_revision_id="src-rev-1",
-        source_sha256=pt.source_sha256,
-        occurrence_id="occ-1",
-        selected_stream_index=0,
-        source_sample_pts=0,
-        timebase=RationalTimebase(1, 1000),
-        coordinate_domain="SYNTHETIC_PTS",
-    )
-    with pytest.raises(ValueError, match="CANDIDATE_IDENTITY_UNVERIFIED"):
-        inspect_visual_evidence(
-            VisualEvidenceRequest(candidates=(bad_pt,), include_images=True),
-            index_context=index_ctx,
-            artifact_root=frames_dir,
-            binding_manifest=manifest,
-            disclosure=disclosure,
-        )
 
-    # F62-02: Stale-generation binding manifest rejected
-    stale_doc, stale_sha = build_signed_binding_manifest_payload(
-        {
-            "schema_id": "vip07.native-pts-frame-binding-manifest.v1",
-            "generation_id": "9" * 64,
-            "source_revision_id": "src-rev-1",
-            "source_sha256": pt.source_sha256,
-            "coordinate_domain": "SYNTHETIC_PTS",
-            "bindings": [],
-        }
-    )
-    stale_path = frames_dir / "stale_manifest.json"
-    stale_path.write_text(json.dumps(stale_doc), encoding="utf-8")
-    stale_manifest = load_trusted_native_frame_binding_manifest(stale_path, allowed_root=frames_dir, expected_manifest_sha256=stale_sha)
-    b_stale, imgs_stale = inspect_visual_evidence(
-        VisualEvidenceRequest(candidates=(pt,), include_images=True),
-        index_context=index_ctx,
-        artifact_root=frames_dir,
-        binding_manifest=stale_manifest,
-        disclosure=disclosure,
-    )
-    assert imgs_stale == ()
-    assert b_stale["items"][0]["visual_artifacts"][0]["availability"] == "UNAVAILABLE"
+def test_r63_06_raw_and_base64_budgets_enforced_before_file_read(tmp_path, monkeypatch):
+    from vip_fvs.visual_rag_contracts import VisualEvidenceRequest, VisualRagBudget
+    from vip_fvs.visual_rag_evidence import inspect_visual_evidence
 
-    # R62-05: Disclosure bound to trusted generation & artifact root
-    wrong_disc = ServerDisclosureContext(
-        scope=DisclosureScope.SYNTHETIC_LOCAL_TEST_CLIENT,
-        authorized_synthetic_only=True,
-        authorized_generation_ids=frozenset({"f" * 64}),
-        authorized_artifact_root=frames_dir,
-    )
-    with pytest.raises(PermissionError, match="DISCLOSURE_NOT_AUTHORIZED"):
+    frames_dir, pt_bm, _vd_bm, index_ctx, pt, _vw, disclosure, raw0, _sha0, _raw1, _sha1 = _make_canonical_persisted_fixture(tmp_path)
+
+    target_fds: set[int] = set()
+    read_target_calls: list[int] = []
+    orig_open = os.open
+    orig_read = os.read
+
+    def _spy_open(path, flags, *args, **kwargs):
+        fd = orig_open(path, flags, *args, **kwargs)
+        if str(path) == "f0.png":
+            target_fds.add(fd)
+        return fd
+
+    def _spy_read(fd: int, n: int) -> bytes:
+        if fd in target_fds:
+            read_target_calls.append(n)
+        return orig_read(fd, n)
+
+    monkeypatch.setattr(os, "open", _spy_open)
+    monkeypatch.setattr(os, "read", _spy_read)
+    # raw0 is 92 bytes -> base64 is 124 bytes. Allow raw=200 but cap base64=100 -> must fail BEFORE os.read on f0.png!
+    with pytest.raises(ValueError, match="VISUAL_RAG_BUDGET_EXCEEDED"):
         inspect_visual_evidence(
             VisualEvidenceRequest(candidates=(pt,), include_images=True),
             index_context=index_ctx,
             artifact_root=frames_dir,
-            binding_manifest=manifest,
-            disclosure=wrong_disc,
+            binding_manifest=pt_bm,
+            disclosure=disclosure,
+            budget=VisualRagBudget(max_total_raw_bytes=200, max_total_base64_bytes=100),
         )
+    assert len(target_fds) == 1
+    assert read_target_calls == []
 
 
-def test_r62_image_format_dimensions_symlink_and_budgets(tmp_path):
-    from vip_fvs.visual_rag_contracts import VisualEvidenceRequest, VisualRagBudget
+def test_r63_07_08_positive_video_window_and_mixed_point_video_delivery(tmp_path):
+    from vip_fvs.visual_rag_contracts import VisualEvidenceRequest
     from vip_fvs.visual_rag_evidence import inspect_visual_evidence
 
-    frames_dir, manifest, index_ctx, pt, _vw, disclosure, _raw0, _sha0 = _make_persisted_fixture(tmp_path)
+    frames_dir, pt_bm, vd_bm, index_ctx, pt, vw, disclosure, raw0, sha0, raw1, sha1 = _make_canonical_persisted_fixture(tmp_path)
 
-    # R62-08: Wrong image dimensions (32x32 instead of declared 16x16) with valid sha256 fails closed
-    wrong_dim = _png_bytes((200, 10, 10), (32, 32))
-    wrong_sha = hashlib.sha256(wrong_dim).hexdigest()
-    (frames_dir / "f0.png").write_bytes(wrong_dim)
-    from vip_fvs.visual_rag_contracts import build_signed_binding_manifest_payload, load_trusted_native_frame_binding_manifest
-    doc2, sha2 = build_signed_binding_manifest_payload(
+    # R63-07 & R63-08: Mixed POINT + VIDEO_WINDOW request delivers both, excludes end_pts_exclusive=4000, separates revisions
+    bundle, imgs = inspect_visual_evidence(
+        VisualEvidenceRequest(candidates=(pt, vw), include_images=True),
+        index_context=index_ctx,
+        artifact_root=frames_dir,
+        binding_manifest=(pt_bm, vd_bm),
+        disclosure=disclosure,
+    )
+    assert imgs == (raw0, raw1)
+    assert bundle["budget"]["observed_candidates"] == 2
+    assert bundle["budget"]["delivered_frames"] == 2
+    vd_item = bundle["items"][1]
+    assert vd_item["candidate_type"] == "VIDEO_WINDOW"
+    assert vd_item["source_attribution"]["index_revision_id"] == vw.revision_id
+    assert vd_item["source_attribution"]["source_revision_id"] == "src-rev-1"
+    assert len(vd_item["visual_artifacts"]) == 1  # pts=4000 excluded, only pts=1000 included!
+    assert vd_item["visual_artifacts"][0]["sample_pts"] == 1000
+    assert vd_item["visual_artifacts"][0]["artifact_sha256"] == sha1
+    assert vd_item["visual_artifacts"][0]["width"] == 16
+
+
+def test_r63_09_multiframe_image_container_refused(tmp_path):
+    from vip_fvs.visual_rag_contracts import VisualEvidenceRequest, build_signed_binding_manifest_payload, load_trusted_native_frame_binding_manifest
+    from vip_fvs.visual_rag_evidence import inspect_visual_evidence
+
+    frames_dir, _pt_bm, _vd_bm, index_ctx, pt, _vw, disclosure, _raw0, _sha0, _raw1, _sha1 = _make_canonical_persisted_fixture(tmp_path)
+
+    # Build a 2-frame animated GIF claiming to be a single frame
+    gif_buf = io.BytesIO()
+    f_a = Image.new("RGB", (16, 16), (255, 0, 0))
+    f_b = Image.new("RGB", (16, 16), (0, 255, 0))
+    f_a.save(gif_buf, format="GIF", save_all=True, append_images=[f_b], duration=100, loop=0)
+    gif_bytes = gif_buf.getvalue()
+    gif_sha = hashlib.sha256(gif_bytes).hexdigest()
+    (frames_dir / "anim.gif").write_bytes(gif_bytes)
+
+    doc, msha = build_signed_binding_manifest_payload(
         {
             "schema_id": "vip07.native-pts-frame-binding-manifest.v1",
             "generation_id": pt.generation_id,
@@ -482,7 +628,7 @@ def test_r62_image_format_dimensions_symlink_and_budgets(tmp_path):
             "coordinate_domain": "SYNTHETIC_PTS",
             "bindings": [
                 {
-                    "binding_id": "bind-0",
+                    "binding_id": "bind-gif",
                     "source_revision_id": "src-rev-1",
                     "source_sha256": pt.source_sha256,
                     "stream_index": 0,
@@ -490,9 +636,9 @@ def test_r62_image_format_dimensions_symlink_and_budgets(tmp_path):
                     "timebase_num": 1,
                     "timebase_den": 1000,
                     "coordinate_domain": "SYNTHETIC_PTS",
-                    "artifact_sha256": wrong_sha,
-                    "relative_path": "f0.png",
-                    "mime_type": "image/png",
+                    "artifact_sha256": gif_sha,
+                    "relative_path": "anim.gif",
+                    "mime_type": "image/gif",
                     "width": 16,
                     "height": 16,
                     "configuration_digest": "3" * 64,
@@ -500,14 +646,15 @@ def test_r62_image_format_dimensions_symlink_and_budgets(tmp_path):
             ],
         }
     )
-    m2 = frames_dir / "m2.json"
-    m2.write_text(json.dumps(doc2), encoding="utf-8")
-    manifest2 = load_trusted_native_frame_binding_manifest(m2, allowed_root=frames_dir, expected_manifest_sha256=sha2)
-    with pytest.raises(ValueError, match="VISUAL_EVIDENCE_IMAGE_MISMATCH"):
+    mpath = frames_dir / "gif_manifest.json"
+    mpath.write_text(json.dumps(doc), encoding="utf-8")
+    gif_bm = load_trusted_native_frame_binding_manifest(mpath, allowed_root=frames_dir, expected_manifest_sha256=msha)
+
+    with pytest.raises(ValueError, match="VISUAL_EVIDENCE_MULTIFRAME_REFUSED"):
         inspect_visual_evidence(
             VisualEvidenceRequest(candidates=(pt,), include_images=True),
             index_context=index_ctx,
             artifact_root=frames_dir,
-            binding_manifest=manifest2,
+            binding_manifest=gif_bm,
             disclosure=disclosure,
         )

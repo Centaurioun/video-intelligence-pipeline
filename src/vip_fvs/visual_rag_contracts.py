@@ -10,7 +10,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
-from typing import Any
+from typing import Any, Callable
 
 _SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
 _UUID4_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\Z")
@@ -202,6 +202,7 @@ def read_regular_file_bounded_nofollow(
     *,
     allowed_root: Path,
     max_bytes: int,
+    pre_read_validator: Callable[[int], Any] | None = None,
 ) -> tuple[bytes, int]:
     """Open path under allowed_root with O_NOFOLLOW on every segment (F62-04)."""
     if "\x00" in str(path) or "\x00" in str(allowed_root):
@@ -252,6 +253,8 @@ def read_regular_file_bounded_nofollow(
             raise ValueError("VISUAL_EVIDENCE_PATH_INVALID")
         if st.st_size > max_bytes:
             raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
+        if pre_read_validator is not None:
+            pre_read_validator(int(st.st_size))
         data = os.read(file_fd, max_bytes + 1)
         if len(data) > max_bytes or len(data) != st.st_size:
             raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
@@ -476,6 +479,11 @@ class BudgetAccountant:
             raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
         return b64
 
+    def remaining_raw_allowance(self) -> int:
+        rem_raw = self.budget.max_total_raw_bytes - self.observed_raw_bytes
+        rem_b64 = self.budget.max_total_base64_bytes - self.observed_base64_bytes
+        return max(0, min(rem_raw, (rem_b64 // 4) * 3))
+
     def reserve_artifact_bytes(self, raw_bytes: int) -> int:
         b64 = self.check_pre_read_bytes(raw_bytes)
         self.observed_raw_bytes += raw_bytes
@@ -485,26 +493,33 @@ class BudgetAccountant:
 
 @dataclass(frozen=True)
 class TrustedIndexContext:
-    """Authoritative persisted synthetic index context for candidate verification (F62-01, F62-02)."""
+    """Authoritative persisted synthetic index context for canonical verification (F63-01..F63-03)."""
 
     point_index_root: Path | None = None
-    point_generation_id: str | None = None
-    point_semantic_space_id: str | None = None
-    point_metadata_records: Mapping[str, Any] | None = None
+    point_generation_spec: Any | None = None
+    point_manifest: Any | None = None
+    point_metadata_snapshot: Any | None = None
+    expected_point_snapshot_sha256: str | None = None
+    point_source_manifest_paths: tuple[Path, ...] = ()
+    allowed_inventory_root: Path | None = None
+    expected_attestation_sha256: str | None = None
+    expected_synthetic_qualification: str | None = None
     video_index_root: Path | None = None
     video_generation_id: str | None = None
     video_revision_id: str | None = None
     video_admission_receipt_sha256: str | None = None
     video_expected_mode: str = "SYNTHETIC"
+    trusted_coordinate_domain: str = "SYNTHETIC_PTS"
 
 
 @dataclass(frozen=True)
 class ResolvedCandidate:
-    """Authoritatively verified candidate returned only by TrustedIndexContext lookup (F62-01, F62-02)."""
+    """Authoritatively verified candidate returned only by TrustedIndexContext lookup (F62-01..F63-03)."""
 
     identity: PointCandidateIdentity | VideoWindowCandidateIdentity
     authoritative_source_revision_id: str
     authoritative_occurrence_id: str
+    trusted_coordinate_domain: str
     index_admitted: bool = True
 
 
