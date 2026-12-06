@@ -178,33 +178,10 @@ def test_f69_02_video_ordered_frame_admission_and_native_pts_validation(tmp_path
     (ref_root / "f0.png").write_bytes(r0)
     (ref_root / "f1.png").write_bytes(r1)
 
-    tb = RationalTimebase(1, 1000)
-    frames = (
-        ReferenceFrameSpec(frame_id="f0", relative_path="f0.png", expected_sha256=s0, pts=0),
-        ReferenceFrameSpec(frame_id="f1", relative_path="f1.png", expected_sha256=s1, pts=1000),
-    )
+    entry, _ = _make_video_entry_and_manifest(ref_root, s0=s0, s1=s1)
     registry = ServerReferenceRegistry(
-        allowed_roots=(ref_root,),
-        entries={
-            "ref-vid-1": RegisteredReferenceEntry(
-                reference_id="ref-vid-1",
-                modality=QueryModality.VIDEO_REFERENCE,
-                relative_path="f0.png",
-                expected_sha256=s0,
-                source_revision_id="src-rev-1",
-                provenance_ref="prov-1",
-                authorization_scope="SYNTHETIC_LOCAL_TEST_CLIENT",
-                lifecycle_state="ACTIVE",
-                synthetic_only=True,
-                stream_index=0,
-                timebase=tb,
-                start_pts=0,
-                end_pts_exclusive=2000,
-                sampling_policy_id="ordered-2frame-v1",
-                sampling_policy_version=1,
-                frames=frames,
-            )
-        },
+        allowed_roots={"root_0": ref_root},
+        entries={"ref-vid-1": entry},
     )
     req = ReferenceQuery(
         reference_id="ref-vid-1",
@@ -315,3 +292,226 @@ def test_f70_02_03_05_06_scope_immutability_predecode_budget_and_safe_projection
     bad_req = ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="/etc/passwd")
     with pytest.raises(ValueError, match="REFERENCE_IDENTITY_INVALID"):
         admit_reference_image(bad_req, registry=bad_rev_reg)
+
+
+def _make_video_entry_and_manifest(
+    ref_root: Path,
+    *,
+    s0: str,
+    s1: str,
+    source_sha256: str = "d" * 64,
+    occurrence_id: str = "occ-1",
+    source_revision_id: str = "src-rev-1",
+    stream_index: int = 0,
+    pts0: int = 0,
+    pts1: int = 1000,
+    tb_num: int = 1,
+    tb_den: int = 1000,
+    start_pts: int = 0,
+    end_pts_exclusive: int = 2000,
+    construction_id: str = "ordered-window-v1",
+    sampling_policy_id: str = "ordered-2frame-v1",
+    sampling_policy_version: int = 1,
+    frame_ids: tuple[str, str] = ("f0", "f1"),
+    root_id: str = "root_0",
+):
+    from vip_fvs.query_modality import QueryModality
+    from vip_fvs.reference_admission import (
+        ReferenceFrameSpec,
+        RegisteredReferenceEntry,
+        compute_video_reference_manifest_sha256,
+    )
+    from vip_fvs.visual_rag_contracts import RationalTimebase
+
+    tb = RationalTimebase(tb_num, tb_den)
+    frames = (
+        ReferenceFrameSpec(frame_id=frame_ids[0], relative_path="f0.png", expected_sha256=s0, pts=pts0),
+        ReferenceFrameSpec(frame_id=frame_ids[1], relative_path="f1.png", expected_sha256=s1, pts=pts1),
+    )
+    manifest_sha = compute_video_reference_manifest_sha256(
+        source_sha256=source_sha256,
+        source_revision_id=source_revision_id,
+        occurrence_id=occurrence_id,
+        stream_index=stream_index,
+        timebase=tb,
+        start_pts=start_pts,
+        end_pts_exclusive=end_pts_exclusive,
+        construction_id=construction_id,
+        sampling_policy_id=sampling_policy_id,
+        sampling_policy_version=sampling_policy_version,
+        frames=frames,
+    )
+    entry = RegisteredReferenceEntry(
+        reference_id="ref-vid-1",
+        modality=QueryModality.VIDEO_REFERENCE,
+        relative_path="f0.png",
+        expected_sha256=s0,
+        expected_manifest_sha256=manifest_sha,
+        source_revision_id=source_revision_id,
+        source_sha256=source_sha256,
+        occurrence_id=occurrence_id,
+        provenance_ref="prov-1",
+        authorization_scope="SYNTHETIC_LOCAL_TEST_CLIENT",
+        lifecycle_state="ACTIVE",
+        synthetic_only=True,
+        root_id=root_id,
+        stream_index=stream_index,
+        timebase=tb,
+        start_pts=start_pts,
+        end_pts_exclusive=end_pts_exclusive,
+        construction_id=construction_id,
+        sampling_policy_id=sampling_policy_id,
+        sampling_policy_version=sampling_policy_version,
+        frames=frames,
+    )
+    return entry, manifest_sha
+
+
+def test_video_manifest_expected_commitment_required(tmp_path: Path) -> None:
+    from vip_fvs.query_modality import QueryModality, ReferenceQuery
+    from vip_fvs.reference_admission import ServerReferenceRegistry, admit_reference_video_window
+
+    ref_root = tmp_path / "vrefs"
+    ref_root.mkdir()
+    r0 = _png_bytes((200, 10, 10), (16, 16))
+    s0 = hashlib.sha256(r0).hexdigest()
+    (ref_root / "f0.png").write_bytes(r0)
+    (ref_root / "f1.png").write_bytes(r0)
+    entry, _ = _make_video_entry_and_manifest(ref_root, s0=s0, s1=s0)
+    no_commit = type(entry)(**{**entry.__dict__, "expected_manifest_sha256": None})
+    reg = ServerReferenceRegistry(allowed_roots={"root_0": ref_root}, entries={"ref-vid-1": no_commit})
+    req = ReferenceQuery(reference_id="ref-vid-1", provenance_ref="prov-1", source_revision_ref="src-rev-1")
+    with pytest.raises(ValueError, match="REFERENCE_MANIFEST_COMMITMENT_REQUIRED"):
+        admit_reference_video_window(req, registry=reg)
+
+
+def test_video_manifest_valid_commitment_admitted(tmp_path: Path) -> None:
+    from vip_fvs.query_modality import ReferenceQuery
+    from vip_fvs.reference_admission import ServerReferenceRegistry, admit_reference_video_window
+
+    ref_root = tmp_path / "vrefs"
+    ref_root.mkdir()
+    r0 = _png_bytes((200, 10, 10), (16, 16))
+    s0 = hashlib.sha256(r0).hexdigest()
+    (ref_root / "f0.png").write_bytes(r0)
+    (ref_root / "f1.png").write_bytes(r0)
+    entry, manifest_sha = _make_video_entry_and_manifest(ref_root, s0=s0, s1=s0)
+    reg = ServerReferenceRegistry(allowed_roots={"root_0": ref_root}, entries={"ref-vid-1": entry})
+    req = ReferenceQuery(reference_id="ref-vid-1", provenance_ref="prov-1", source_revision_ref="src-rev-1")
+    admitted = admit_reference_video_window(req, registry=reg)
+    assert admitted.manifest_sha256 == manifest_sha
+
+
+@pytest.mark.parametrize("tamper_field", ["source_sha256", "stream_index", "pts1", "sampling_policy_version"])
+def test_video_manifest_stale_commitment_rejects_metadata_tampering(tmp_path: Path, tamper_field: str) -> None:
+    from vip_fvs.query_modality import ReferenceQuery
+    from vip_fvs.reference_admission import ServerReferenceRegistry, admit_reference_video_window
+
+    ref_root = tmp_path / "vrefs"
+    ref_root.mkdir()
+    r0 = _png_bytes((200, 10, 10), (16, 16))
+    s0 = hashlib.sha256(r0).hexdigest()
+    (ref_root / "f0.png").write_bytes(r0)
+    (ref_root / "f1.png").write_bytes(r0)
+    entry, orig_sha = _make_video_entry_and_manifest(ref_root, s0=s0, s1=s0)
+    kwargs = {**entry.__dict__}
+    if tamper_field == "source_sha256":
+        kwargs["source_sha256"] = "e" * 64
+    elif tamper_field == "stream_index":
+        kwargs["stream_index"] = 1
+    elif tamper_field == "pts1":
+        kwargs["frames"] = (entry.frames[0], type(entry.frames[1])(**{**entry.frames[1].__dict__, "pts": 1500}))
+    elif tamper_field == "sampling_policy_version":
+        kwargs["sampling_policy_version"] = 2
+    kwargs["expected_manifest_sha256"] = orig_sha
+    tampered = type(entry)(**kwargs)
+    reg = ServerReferenceRegistry(allowed_roots={"root_0": ref_root}, entries={"ref-vid-1": tampered})
+    req = ReferenceQuery(reference_id="ref-vid-1", provenance_ref="prov-1", source_revision_ref="src-rev-1")
+    with pytest.raises(ValueError, match="REFERENCE_MANIFEST_DIGEST_MISMATCH"):
+        admit_reference_video_window(req, registry=reg)
+
+
+def test_video_missing_source_identity_refused(tmp_path: Path) -> None:
+    from vip_fvs.query_modality import ReferenceQuery
+    from vip_fvs.reference_admission import ServerReferenceRegistry, admit_reference_video_window
+
+    ref_root = tmp_path / "vrefs"
+    ref_root.mkdir()
+    r0 = _png_bytes((200, 10, 10), (16, 16))
+    s0 = hashlib.sha256(r0).hexdigest()
+    (ref_root / "f0.png").write_bytes(r0)
+    (ref_root / "f1.png").write_bytes(r0)
+    entry, _ = _make_video_entry_and_manifest(ref_root, s0=s0, s1=s0)
+    bad = type(entry)(**{**entry.__dict__, "source_sha256": None})
+    reg = ServerReferenceRegistry(allowed_roots={"root_0": ref_root}, entries={"ref-vid-1": bad})
+    req = ReferenceQuery(reference_id="ref-vid-1", provenance_ref="prov-1", source_revision_ref="src-rev-1")
+    with pytest.raises(ValueError, match="REFERENCE_VIDEO_METADATA_INVALID"):
+        admit_reference_video_window(req, registry=reg)
+
+
+def test_registered_root_does_not_fallback(tmp_path: Path) -> None:
+    from vip_fvs.query_modality import QueryModality, ReferenceQuery
+    from vip_fvs.reference_admission import RegisteredReferenceEntry, ServerReferenceRegistry, admit_reference_image
+
+    root_a = tmp_path / "root_a"
+    root_b = tmp_path / "root_b"
+    root_a.mkdir()
+    root_b.mkdir()
+    raw = _png_bytes((10, 10, 200), (16, 16))
+    sha = hashlib.sha256(raw).hexdigest()
+    # Place file ONLY in root_b while entry is bound to root_a
+    (root_b / "img.png").write_bytes(raw)
+    reg = ServerReferenceRegistry(
+        allowed_roots={"root_a": root_a, "root_b": root_b},
+        entries={
+            "ref-1": RegisteredReferenceEntry(
+                reference_id="ref-1",
+                modality=QueryModality.IMAGE_REFERENCE,
+                relative_path="img.png",
+                expected_sha256=sha,
+                source_revision_id="src-rev-1",
+                provenance_ref="prov-1",
+                authorization_scope="SYNTHETIC_LOCAL_TEST_CLIENT",
+                synthetic_only=True,
+                root_id="root_a",
+            )
+        },
+    )
+    req = ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="src-rev-1")
+    with pytest.raises(ValueError, match="REFERENCE_UNREADABLE"):
+        admit_reference_image(req, registry=reg)
+
+
+def test_registry_snapshot_commitment_mismatch_refused(tmp_path: Path) -> None:
+    from vip_fvs.query_modality import QueryModality
+    from vip_fvs.reference_admission import RegisteredReferenceEntry, ServerReferenceRegistry, verify_registry_snapshot
+
+    root_a = tmp_path / "root_a"
+    root_a.mkdir()
+    reg = ServerReferenceRegistry(
+        allowed_roots={"root_a": root_a},
+        entries={
+            "ref-1": RegisteredReferenceEntry(
+                reference_id="ref-1",
+                modality=QueryModality.IMAGE_REFERENCE,
+                relative_path="img.png",
+                expected_sha256="a" * 64,
+                source_revision_id="src-rev-1",
+                provenance_ref="prov-1",
+                authorization_scope="SYNTHETIC_LOCAL_TEST_CLIENT",
+                synthetic_only=True,
+                root_id="root_a",
+            )
+        },
+    )
+    with pytest.raises(ValueError, match="REFERENCE_REGISTRY_DIGEST_MISMATCH"):
+        verify_registry_snapshot(reg, expected_snapshot_sha256="0" * 64)
+
+
+def test_public_error_projection_does_not_leak_paths(tmp_path: Path) -> None:
+    from vip_fvs.reference_admission import project_public_reference_error
+
+    err = project_public_reference_error(ValueError(f"failed at {tmp_path}/secret.png"))
+    assert err["status"] == "ERROR"
+    assert str(tmp_path) not in err["error_code"]
+    assert err["error_code"] == "REFERENCE_ADMISSION_FAILED"

@@ -1,4 +1,4 @@
-"""Server-owned reference media admission and bounded validation (NT5-P1, F69-02, F70-02..F70-06)."""
+"""Server-owned reference media admission and bounded validation (NT5-P1, F69-02, F70-02..F70-06, F71-01..F71-05)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -18,6 +18,7 @@ from .query_modality import QueryModality, ReferenceQuery
 from .visual_rag_contracts import RationalTimebase, read_regular_file_bounded_nofollow
 
 _SAFE_TOKEN_RE = re.compile(r"[A-Za-z0-9._:-]{1,128}\Z", re.ASCII)
+_SAFE_ERROR_CODE_RE = re.compile(r"[A-Z][A-Z0-9_]{1,63}\Z", re.ASCII)
 _SHA256_RE = re.compile(r"[0-9a-f]{64}\Z", re.ASCII)
 
 
@@ -82,7 +83,7 @@ class ReferenceFrameSpec:
 
 @dataclass(frozen=True)
 class RegisteredReferenceEntry:
-    """Server-registered reference media entry with expected digests and scope."""
+    """Server-registered reference media entry with expected digests and bound root (F71-01..F71-03)."""
 
     reference_id: str
     modality: QueryModality
@@ -93,6 +94,8 @@ class RegisteredReferenceEntry:
     authorization_scope: str
     lifecycle_state: str = "ACTIVE"
     synthetic_only: bool = True
+    root_id: str = "root_0"
+    expected_manifest_sha256: str | None = None
     stream_index: int = 0
     timebase: RationalTimebase | None = None
     start_pts: int | None = None
@@ -104,21 +107,61 @@ class RegisteredReferenceEntry:
     occurrence_id: str | None = None
     construction_id: str = "ordered-window-v1"
 
+    def __post_init__(self) -> None:
+        if type(self.frames) is not tuple:
+            raise ValueError("REFERENCE_FRAMES_MUST_BE_TUPLE")
+
 
 @dataclass(frozen=True)
 class ServerReferenceRegistry:
-    """Server-owned immutable registry of authorized reference media (F70-02, F70-03)."""
+    """Server-owned immutable registry of authorized reference media (F70-02, F70-03, F71-03)."""
 
-    allowed_roots: tuple[Path, ...]
+    allowed_roots: Mapping[str, Path] | tuple[Path, ...]
     entries: Mapping[str, RegisteredReferenceEntry]
 
     def __post_init__(self) -> None:
+        if isinstance(self.allowed_roots, Mapping):
+            roots_map = {str(k): Path(v) for k, v in self.allowed_roots.items()}
+        else:
+            roots_map = {f"root_{i}": Path(p) for i, p in enumerate(self.allowed_roots)}
         frozen_entries = dict(self.entries)
         for key, entry in frozen_entries.items():
             if not isinstance(entry, RegisteredReferenceEntry) or key != entry.reference_id:
                 raise ValueError("REFERENCE_REGISTRY_INVALID")
-        object.__setattr__(self, "allowed_roots", tuple(self.allowed_roots))
+        object.__setattr__(self, "allowed_roots", MappingProxyType(roots_map))
         object.__setattr__(self, "entries", MappingProxyType(frozen_entries))
+
+
+def compute_registry_snapshot_sha256(registry: ServerReferenceRegistry) -> str:
+    """Compute canonical SHA-256 commitment over a ServerReferenceRegistry snapshot (F71-03)."""
+    payload = {
+        "schema_id": "vip07.reference-registry-snapshot.v1",
+        "allowed_roots": {k: str(v) for k, v in sorted(registry.allowed_roots.items())},
+        "entries": {
+            k: {
+                "reference_id": e.reference_id,
+                "modality": e.modality.value,
+                "relative_path": e.relative_path,
+                "expected_sha256": e.expected_sha256,
+                "expected_manifest_sha256": e.expected_manifest_sha256,
+                "source_revision_id": e.source_revision_id,
+                "provenance_ref": e.provenance_ref,
+                "authorization_scope": e.authorization_scope,
+                "lifecycle_state": e.lifecycle_state,
+                "synthetic_only": e.synthetic_only,
+                "root_id": e.root_id,
+            }
+            for k, e in sorted(registry.entries.items())
+        },
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def verify_registry_snapshot(registry: ServerReferenceRegistry, *, expected_snapshot_sha256: str) -> None:
+    """Verify ServerReferenceRegistry against an independently trusted expected commitment (F71-03)."""
+    expected = _require_sha256(expected_snapshot_sha256, "REFERENCE_REGISTRY_DIGEST_MISMATCH")
+    if compute_registry_snapshot_sha256(registry) != expected:
+        raise ValueError("REFERENCE_REGISTRY_DIGEST_MISMATCH")
 
 
 @dataclass(frozen=True)
@@ -149,7 +192,7 @@ class AdmittedReferenceFrame:
 
 @dataclass(frozen=True)
 class AdmittedReferenceVideoWindow:
-    """Verified, immutable ordered-frame reference video window (F70-03, F70-04)."""
+    """Verified, immutable ordered-frame reference video window (F70-03, F70-04, F71-01, F71-02)."""
 
     reference_id: str
     media_sha256: str
@@ -170,11 +213,50 @@ class AdmittedReferenceVideoWindow:
     coarse_interval_is_native_pts: bool = False
 
 
+def compute_video_reference_manifest_sha256(
+    *,
+    source_sha256: str,
+    source_revision_id: str,
+    occurrence_id: str,
+    stream_index: int,
+    timebase: RationalTimebase,
+    start_pts: int,
+    end_pts_exclusive: int,
+    construction_id: str,
+    sampling_policy_id: str,
+    sampling_policy_version: int,
+    frames: Sequence[ReferenceFrameSpec],
+) -> str:
+    """Compute canonical versioned manifest commitment for a VIDEO_REFERENCE window (F71-01)."""
+    manifest_body = {
+        "schema_id": "vip07.reference-video-manifest.v1",
+        "coordinate_domain": "SYNTHETIC_PTS",
+        "source_sha256": source_sha256,
+        "source_revision_id": source_revision_id,
+        "occurrence_id": occurrence_id,
+        "stream_index": stream_index,
+        "timebase_num": timebase.num,
+        "timebase_den": timebase.den,
+        "start_pts": start_pts,
+        "end_pts_exclusive": end_pts_exclusive,
+        "construction_id": construction_id,
+        "sampling_policy_id": sampling_policy_id,
+        "sampling_policy_version": sampling_policy_version,
+        "frames": [
+            {"frame_id": f.frame_id, "pts": f.pts, "expected_sha256": f.expected_sha256}
+            for f in frames
+        ],
+    }
+    return hashlib.sha256(
+        json.dumps(manifest_body, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
+
 def _resolve_registered_entry(
     req: ReferenceQuery,
     registry: ServerReferenceRegistry,
     expected_modality: QueryModality,
-) -> RegisteredReferenceEntry:
+) -> tuple[RegisteredReferenceEntry, Path]:
     _require_safe_token(req.reference_id, "REFERENCE_IDENTITY_INVALID")
     _require_safe_token(req.source_revision_ref, "REFERENCE_IDENTITY_INVALID")
     _require_safe_token(req.provenance_ref, "REFERENCE_IDENTITY_INVALID")
@@ -187,48 +269,43 @@ def _resolve_registered_entry(
         raise ValueError("REFERENCE_MODALITY_MISMATCH")
     if entry.lifecycle_state != "ACTIVE":
         raise ValueError("REFERENCE_NOT_ACTIVE")
-    # F70-02: Enforce authorized synthetic scope BEFORE any file I/O
     if entry.synthetic_only is not True or entry.authorization_scope != "SYNTHETIC_LOCAL_TEST_CLIENT":
         raise PermissionError("REFERENCE_SCOPE_NOT_AUTHORIZED")
     _require_safe_token(entry.source_revision_id, "REFERENCE_IDENTITY_INVALID")
     _require_safe_token(entry.provenance_ref, "REFERENCE_IDENTITY_INVALID")
     if entry.source_revision_id != req.source_revision_ref or entry.provenance_ref != req.provenance_ref:
         raise ValueError("REFERENCE_PROVENANCE_MISMATCH")
-    if not registry.allowed_roots:
+    bound_root = registry.allowed_roots.get(entry.root_id)
+    if bound_root is None:
         raise ValueError("REFERENCE_ALLOWED_ROOT_REQUIRED")
-    return entry
+    return entry, bound_root
 
 
-def _read_under_allowed_roots(
+def _read_from_bound_root(
     rel_path: str,
-    allowed_roots: Sequence[Path],
+    bound_root: Path,
     *,
     max_bytes: int,
 ) -> tuple[bytes, int]:
     if Path(rel_path).is_absolute() or ".." in Path(rel_path).parts:
         raise ValueError("REFERENCE_PATH_ESCAPE_REFUSED")
-    last_exc: Exception | None = None
-    for root in allowed_roots:
-        try:
-            return read_regular_file_bounded_nofollow(
-                Path(root) / rel_path,
-                allowed_root=Path(root),
-                max_bytes=max_bytes,
-            )
-        except ValueError as exc:
-            msg = str(exc)
-            if "SYMLINK" in msg or "ESCAPE" in msg:
-                raise
-            last_exc = exc
-        except OSError as exc:
-            last_exc = exc
-    if last_exc is not None:
+    try:
+        return read_regular_file_bounded_nofollow(
+            Path(bound_root) / rel_path,
+            allowed_root=Path(bound_root),
+            max_bytes=max_bytes,
+        )
+    except ValueError as exc:
+        msg = str(exc)
+        if "SYMLINK" in msg or "ESCAPE" in msg:
+            raise
         raise ValueError(
             "REFERENCE_LIMIT_EXCEEDED"
-            if any(tok in str(last_exc) for tok in ("SIZE", "LIMIT", "BUDGET"))
+            if any(tok in msg for tok in ("SIZE", "LIMIT", "BUDGET"))
             else "REFERENCE_UNREADABLE"
-        ) from last_exc
-    raise ValueError("REFERENCE_UNREADABLE")
+        ) from exc
+    except OSError as exc:
+        raise ValueError("REFERENCE_UNREADABLE") from exc
 
 
 def _decode_and_verify_single_image(
@@ -271,12 +348,12 @@ def admit_reference_image(
     registry: ServerReferenceRegistry,
     limits: ReferenceAdmissionLimits | None = None,
 ) -> AdmittedReferenceImage:
-    """Admit a single-frame reference image from server-owned registration (F69-02, F70-02..F70-05)."""
+    """Admit a single-frame reference image from its single bound root (F69-02, F70-02..F70-05, F71-03)."""
     active_limits = limits or ReferenceAdmissionLimits()
-    entry = _resolve_registered_entry(req, registry, QueryModality.IMAGE_REFERENCE)
-    raw_bytes, _ = _read_under_allowed_roots(
+    entry, bound_root = _resolve_registered_entry(req, registry, QueryModality.IMAGE_REFERENCE)
+    raw_bytes, _ = _read_from_bound_root(
         entry.relative_path,
-        registry.allowed_roots,
+        bound_root,
         max_bytes=active_limits.max_image_compressed_bytes,
     )
     if len(raw_bytes) > active_limits.max_image_compressed_bytes:
@@ -305,9 +382,9 @@ def admit_reference_video_window(
     registry: ServerReferenceRegistry,
     limits: ReferenceAdmissionLimits | None = None,
 ) -> AdmittedReferenceVideoWindow:
-    """Admit an ordered-frame reference video window with strict native-PTS & manifest validation (F70-04)."""
+    """Admit an ordered-frame reference video window with pre-I/O manifest commitment verification (F71-01, F71-02)."""
     active_limits = limits or ReferenceAdmissionLimits()
-    entry = _resolve_registered_entry(req, registry, QueryModality.VIDEO_REFERENCE)
+    entry, bound_root = _resolve_registered_entry(req, registry, QueryModality.VIDEO_REFERENCE)
     if (
         entry.timebase is None
         or not isinstance(entry.timebase, RationalTimebase)
@@ -324,8 +401,16 @@ def admit_reference_video_window(
         or entry.sampling_policy_version <= 0
         or not entry.construction_id
         or not entry.frames
+        or type(entry.source_sha256) is not str
+        or _SHA256_RE.fullmatch(entry.source_sha256) is None
+        or type(entry.occurrence_id) is not str
+        or _SAFE_TOKEN_RE.fullmatch(entry.occurrence_id) is None
     ):
         raise ValueError("REFERENCE_VIDEO_METADATA_INVALID")
+    if not entry.expected_manifest_sha256:
+        raise ValueError("REFERENCE_MANIFEST_COMMITMENT_REQUIRED")
+    expected_manifest = _require_sha256(entry.expected_manifest_sha256, "REFERENCE_MANIFEST_DIGEST_MISMATCH")
+
     if len(entry.frames) > active_limits.max_video_frames:
         raise ValueError("REFERENCE_LIMIT_EXCEEDED")
     duration_frac = Fraction((entry.end_pts_exclusive - entry.start_pts) * entry.timebase.num, entry.timebase.den)
@@ -333,12 +418,7 @@ def admit_reference_video_window(
         raise ValueError("REFERENCE_LIMIT_EXCEEDED")
 
     seen_frame_ids: set[str] = set()
-    ordered: list[AdmittedReferenceFrame] = []
     prev_pts: int | None = None
-    agg_compressed = 0
-    agg_decoded = 0
-    hasher = hashlib.sha256()
-
     for fspec in entry.frames:
         if type(fspec.frame_id) is not str or not fspec.frame_id or fspec.frame_id in seen_frame_ids:
             raise ValueError("REFERENCE_VIDEO_METADATA_INVALID")
@@ -349,10 +429,32 @@ def admit_reference_video_window(
             raise ValueError("REFERENCE_VIDEO_PTS_INVALID")
         prev_pts = fspec.pts
 
+    # F71-01: Verify canonical manifest commitment BEFORE any frame file I/O or decoding
+    computed_manifest_sha = compute_video_reference_manifest_sha256(
+        source_sha256=entry.source_sha256,
+        source_revision_id=entry.source_revision_id,
+        occurrence_id=entry.occurrence_id,
+        stream_index=entry.stream_index,
+        timebase=entry.timebase,
+        start_pts=entry.start_pts,
+        end_pts_exclusive=entry.end_pts_exclusive,
+        construction_id=entry.construction_id,
+        sampling_policy_id=entry.sampling_policy_id,
+        sampling_policy_version=entry.sampling_policy_version,
+        frames=entry.frames,
+    )
+    if computed_manifest_sha != expected_manifest:
+        raise ValueError("REFERENCE_MANIFEST_DIGEST_MISMATCH")
+
+    ordered: list[AdmittedReferenceFrame] = []
+    agg_compressed = 0
+    agg_decoded = 0
+    hasher = hashlib.sha256()
+    for fspec in entry.frames:
         remaining_comp = active_limits.max_video_aggregate_compressed_bytes - agg_compressed
-        raw_bytes, size = _read_under_allowed_roots(
+        raw_bytes, size = _read_from_bound_root(
             fspec.relative_path,
-            registry.allowed_roots,
+            bound_root,
             max_bytes=min(active_limits.max_image_compressed_bytes, remaining_comp),
         )
         agg_compressed += size
@@ -375,34 +477,13 @@ def admit_reference_video_window(
             )
         )
 
-    manifest_body = {
-        "source_sha256": entry.source_sha256 or "",
-        "source_revision_id": entry.source_revision_id,
-        "occurrence_id": entry.occurrence_id or "",
-        "stream_index": entry.stream_index,
-        "timebase_num": entry.timebase.num,
-        "timebase_den": entry.timebase.den,
-        "start_pts": entry.start_pts,
-        "end_pts_exclusive": entry.end_pts_exclusive,
-        "construction_id": entry.construction_id,
-        "sampling_policy_id": entry.sampling_policy_id,
-        "sampling_policy_version": entry.sampling_policy_version,
-        "frames": [
-            {"frame_id": f.frame_id, "pts": f.pts, "compressed_sha256": f.compressed_sha256}
-            for f in ordered
-        ],
-    }
-    manifest_sha = hashlib.sha256(
-        json.dumps(manifest_body, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()
-
     return AdmittedReferenceVideoWindow(
         reference_id=entry.reference_id,
         media_sha256=hasher.hexdigest(),
-        manifest_sha256=manifest_sha,
+        manifest_sha256=computed_manifest_sha,
         source_revision_id=entry.source_revision_id,
-        source_sha256=entry.source_sha256 or "",
-        occurrence_id=entry.occurrence_id or "",
+        source_sha256=entry.source_sha256,
+        occurrence_id=entry.occurrence_id,
         stream_index=entry.stream_index,
         timebase=entry.timebase,
         start_pts=entry.start_pts,
@@ -420,7 +501,7 @@ def admit_reference_video_window(
 def project_public_reference_result(
     admitted: AdmittedReferenceImage | AdmittedReferenceVideoWindow,
 ) -> dict[str, Any]:
-    """Return a path-free public projection of an admitted reference (F70-06)."""
+    """Return a path-free public projection of an admitted reference (F70-06, F71-05)."""
     ref_id = _require_safe_token(admitted.reference_id, "REFERENCE_IDENTITY_INVALID")
     src_rev = _require_safe_token(admitted.source_revision_id, "REFERENCE_IDENTITY_INVALID")
     if isinstance(admitted, AdmittedReferenceImage):
@@ -450,3 +531,10 @@ def project_public_reference_result(
         "evidence_classification": admitted.evidence_classification,
         "coarse_interval_is_native_pts": admitted.coarse_interval_is_native_pts,
     }
+
+
+def project_public_reference_error(exc: Exception) -> dict[str, str]:
+    """Return a path-free public error projection using stable error codes (F71-05)."""
+    msg = str(exc).partition(":")[0].strip()
+    code = msg if _SAFE_ERROR_CODE_RE.fullmatch(msg) else "REFERENCE_ADMISSION_FAILED"
+    return {"status": "ERROR", "error_code": code}

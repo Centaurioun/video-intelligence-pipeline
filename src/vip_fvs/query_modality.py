@@ -364,3 +364,48 @@ class ActivatedReferenceQuery:
     @property
     def executable(self) -> bool:
         return True
+
+
+@dataclass(frozen=True)
+class TrustedReferenceConsumptionContext:
+    """Server-owned runtime consumption context required before any encoder invocation (F71-04)."""
+
+    allow_image_reference: bool = False
+    allow_video_reference: bool = False
+    expected_point_runtime_identity: str | None = None
+    expected_video_profile_fingerprint: str | None = None
+
+
+def validate_reference_consumption(
+    descriptor: ActivatedReferenceQuery,
+    *,
+    target_representation: str,
+    trusted_context: TrustedReferenceConsumptionContext | None,
+) -> None:
+    """Validate an activated reference descriptor against server-owned runtime trust (F71-04)."""
+    if not isinstance(trusted_context, TrustedReferenceConsumptionContext):
+        raise PermissionError("REFERENCE_TRUSTED_CONTEXT_REQUIRED")
+    if not isinstance(descriptor, ActivatedReferenceQuery):
+        raise ValueError("REFERENCE_DESCRIPTOR_REQUIRED")
+    if descriptor.modality is QueryModality.IMAGE_REFERENCE:
+        if not trusted_context.allow_image_reference:
+            raise PermissionError("REFERENCE_CAPABILITY_NOT_AUTHORIZED")
+        if target_representation != "POINT":
+            raise ValueError("REFERENCE_REPRESENTATION_MISMATCH")
+        if (
+            not trusted_context.expected_point_runtime_identity
+            or descriptor.runtime_identity != trusted_context.expected_point_runtime_identity
+        ):
+            raise ValueError("REFERENCE_RUNTIME_IDENTITY_MISMATCH")
+    elif descriptor.modality is QueryModality.VIDEO_REFERENCE:
+        if not trusted_context.allow_video_reference:
+            raise PermissionError("REFERENCE_CAPABILITY_NOT_AUTHORIZED")
+        if target_representation != "VIDEO_WINDOW":
+            raise ValueError("REFERENCE_REPRESENTATION_MISMATCH")
+        if (
+            not trusted_context.expected_video_profile_fingerprint
+            or descriptor.runtime_identity != trusted_context.expected_video_profile_fingerprint
+        ):
+            raise ValueError("REFERENCE_RUNTIME_IDENTITY_MISMATCH")
+    else:
+        raise ValueError("UNSUPPORTED_QUERY_MODALITY")

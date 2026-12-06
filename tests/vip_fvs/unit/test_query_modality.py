@@ -254,3 +254,59 @@ def test_f70_01_string_modality_bypass_and_gate_validation_refused():
     # Non-bool gate flags refused
     with pytest.raises(ValueError, match="REFERENCE_CAPABILITY_GATE_INVALID"):
         api.ReferenceCapabilityGate(allow_image_reference=1, allow_video_reference=False, runtime_identity="a" * 64)
+
+
+def test_activated_descriptor_without_trusted_context_refused():
+    api = _query_modality_api()
+    ref = api.ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1")
+    desc = api.ActivatedReferenceQuery(
+        modality=api.QueryModality.IMAGE_REFERENCE,
+        reference=ref,
+        runtime_identity="a" * 64,
+    )
+    with pytest.raises(PermissionError, match="REFERENCE_TRUSTED_CONTEXT_REQUIRED"):
+        api.validate_reference_consumption(desc, target_representation="POINT", trusted_context=None)
+
+
+def test_reference_runtime_profile_mismatch_refused():
+    api = _query_modality_api()
+    ref = api.ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1")
+    gate = api.ReferenceCapabilityGate(allow_image_reference=True, allow_video_reference=True, runtime_identity="a" * 64)
+    desc = api.QueryEnvelope.activate_reference(api.QueryModality.IMAGE_REFERENCE, ref, gate=gate)
+    ctx = api.TrustedReferenceConsumptionContext(
+        allow_image_reference=True,
+        allow_video_reference=True,
+        expected_point_runtime_identity="b" * 64,
+        expected_video_profile_fingerprint="c" * 64,
+    )
+    with pytest.raises(ValueError, match="REFERENCE_RUNTIME_IDENTITY_MISMATCH"):
+        api.validate_reference_consumption(desc, target_representation="POINT", trusted_context=ctx)
+
+
+def test_reference_representation_mismatch_refused():
+    api = _query_modality_api()
+    ref = api.ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1")
+    gate = api.ReferenceCapabilityGate(allow_image_reference=True, allow_video_reference=True, runtime_identity="a" * 64)
+    desc = api.QueryEnvelope.activate_reference(api.QueryModality.IMAGE_REFERENCE, ref, gate=gate)
+    ctx = api.TrustedReferenceConsumptionContext(
+        allow_image_reference=True,
+        allow_video_reference=True,
+        expected_point_runtime_identity="a" * 64,
+        expected_video_profile_fingerprint="a" * 64,
+    )
+    with pytest.raises(ValueError, match="REFERENCE_REPRESENTATION_MISMATCH"):
+        api.validate_reference_consumption(desc, target_representation="VIDEO_WINDOW", trusted_context=ctx)
+
+
+def test_reference_consumption_valid_trusted_context():
+    api = _query_modality_api()
+    ref = api.ReferenceQuery(reference_id="ref-1", provenance_ref="prov-1", source_revision_ref="rev-1")
+    gate = api.ReferenceCapabilityGate(allow_image_reference=True, allow_video_reference=False, runtime_identity="a" * 64)
+    desc = api.QueryEnvelope.activate_reference(api.QueryModality.IMAGE_REFERENCE, ref, gate=gate)
+    ctx = api.TrustedReferenceConsumptionContext(
+        allow_image_reference=True,
+        allow_video_reference=False,
+        expected_point_runtime_identity="a" * 64,
+        expected_video_profile_fingerprint=None,
+    )
+    api.validate_reference_consumption(desc, target_representation="POINT", trusted_context=ctx)
