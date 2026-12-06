@@ -985,7 +985,12 @@ def test_stage_c_child_resource_stop_prevents_second_child_c49_01_to_c49_07(tmp_
     assert failure_receipt["terminal_stopped"] is True
     assert failure_receipt["failed_stage"] == "fixture_prep"
     assert failure_receipt["completed_stages"] == []
-    assert failure_receipt["attempted_operations"]["model_loads"] == 1
+    assert failure_receipt["reserved_operations"]["model_loads"] == 1
+    assert failure_receipt["reserved_operations"]["image_inputs"] == 2
+    assert failure_receipt["reserved_operations"]["video_inputs"] == 2
+    assert failure_receipt["actual_operations"]["model_loads"] == 1
+    assert failure_receipt["actual_operations"]["image_inputs"] == 0
+    assert failure_receipt["actual_operations"]["video_inputs"] == 0
     assert failure_receipt["failed_child_telemetry"]["model_loads"] == 1
     assert failure_receipt["failed_child_telemetry"]["terminal_stopped"] is True
     assert "STAGE_C_RSS_LIMIT_EXCEEDED" in failure_receipt["failed_child_telemetry"]["stop_reason"]
@@ -1224,3 +1229,242 @@ def test_stage_c_parity_rrf_score_mismatch_and_lexical_only_dense_none():
             mcp_video=_video_payload(end_pts=800),
             bridge_video=_video_payload(end_pts=400),
         )
+
+
+def test_stage_c_execution_boundaries_f09_to_f11_050(tmp_path, monkeypatch):
+    import os
+    from vip_fvs.stage_c_harness import (
+        StageCCampaignBudget,
+        _read_child_telemetry,
+        _run_fixture_prep_child,
+        run_stage_c_campaign,
+    )
+
+    model_root, receipt_path, receipt_sha = _make_receipt_and_model(tmp_path, monkeypatch)
+
+    # 1. F09: Excessive resource observation after first video window encoding prevents second
+    tel_f09 = tmp_path / "tel_f09.json"
+    monkeypatch.setenv("VIP_FVS_STAGE_C_TELEMETRY_OUT", str(tel_f09))
+    monkeypatch.setenv(
+        "VIP_FVS_STAGE_C_LIMITS_JSON",
+        json.dumps(
+            {
+                "max_image_inputs": 2,
+                "max_video_inputs": 2,
+                "max_rss_bytes": 10 * 1024**3,
+                "max_mps_driver_bytes": 1000,
+                "max_temp_disk_bytes": 64 * 1024**2,
+            }
+        ),
+    )
+
+    video_calls: list[int] = []
+    mps_state = {"driver": 200}
+
+    class _F09DummyModel:
+        def __init__(self, *_a, **_kw):
+            pass
+
+        def __getitem__(self, _i):
+            return SimpleNamespace(processor=lambda **_kw: {"input_ids": np.zeros((1, 4)), "num_frames_per_video": [4]})
+
+        def encode(self, inputs, **_kw):
+            arr = np.ones((len(inputs), 768), dtype=np.float32)
+            arr /= np.linalg.norm(arr, axis=1, keepdims=True)
+            if isinstance(inputs[0], dict) and "video" in inputs[0]:
+                video_calls.append(len(inputs))
+                mps_state["driver"] = 5000
+            return arr
+
+    import vip_fvs.eg2_model_loader as loader
+    orig_load = loader.load_real_eg2_session_bundle
+
+    def _f09_load(**kw):
+        return orig_load(
+            **kw,
+            _sentence_transformer_cls=_F09DummyModel,
+            _torch_module=SimpleNamespace(
+                bfloat16="bf16",
+                backends=SimpleNamespace(mps=SimpleNamespace(is_available=lambda: True)),
+                mps=SimpleNamespace(
+                    current_allocated_memory=lambda: 100,
+                    driver_allocated_memory=lambda: mps_state["driver"],
+                ),
+            ),
+            _offline_override_for_test=True,
+        )
+
+    monkeypatch.setattr("vip_fvs.eg2_model_loader.load_real_eg2_session_bundle", _f09_load)
+    with pytest.raises(RuntimeError, match="STAGE_C_MPS_DRIVER_LIMIT_EXCEEDED:5000"):
+        _run_fixture_prep_child(
+            model_root=model_root,
+            receipt_path=receipt_path,
+            expected_receipt_sha256=receipt_sha,
+            work_root=tmp_path / "f09_work",
+        )
+    assert len(video_calls) == 1
+    tel_f09_data = json.loads(tel_f09.read_text(encoding="utf-8"))
+    assert tel_f09_data["terminal_stopped"] is True
+    assert tel_f09_data["video_inputs"] == 1
+    assert "STAGE_C_MPS_DRIVER_LIMIT_EXCEEDED:5000" in str(tel_f09_data["stop_reason"])
+    monkeypatch.undo()
+
+    # 2. F10a: Terminal child telemetry refuses and prevents subsequent stages
+    bad_tel = tmp_path / "bad_tel.json"
+    bad_tel.write_text(
+        json.dumps(
+            {
+                "terminal_stopped": True,
+                "stop_reason": "STAGE_C_MPS_DRIVER_LIMIT_EXCEEDED:999",
+                "resource_snapshots": [{"elapsed_seconds": 0.1, "peak_rss_bytes": 1024}],
+                "peak_rss_bytes": 1024,
+                "is_test_double": True,
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(RuntimeError, match="STAGE_C_CHILD_TERMINAL_STOPPED"):
+        _read_child_telemetry(bad_tel, tmp_path)
+
+    # 3. F10b: Failed MCP hybrid retrieval prevents the video request
+    # 4. F11a: Stalled MCP server is terminated within the authorized deadline
+    # 5. F11b: Final parity failure produces an attributable failure receipt
+    text_log = tmp_path / "ops_050.log"
+    base_runner = _write_test_double_runner(tmp_path, text_log)
+
+    def _write_mode_runner(name: str, behavior: str) -> Path:
+        p = tmp_path / f"runner_{name}.py"
+        p.write_text(
+            f"""import json, os, sys, time
+from pathlib import Path
+mode = sys.argv[1]
+behavior = {behavior!r}
+if mode == "mcp":
+    tel_path = Path(os.environ["VIP_FVS_STAGE_C_TELEMETRY_OUT"])
+    tel_path.write_text(json.dumps({{
+        "is_test_double": True, "model_loads": 1, "image_inputs": 0, "video_inputs": 0, "text_inputs": 0,
+        "peak_rss_bytes": 1024, "peak_mps_driver_bytes": 0,
+        "resource_snapshots": [{{"elapsed_seconds": 0.01, "peak_rss_bytes": 1024}}],
+        "operations": [{{"operation": "pre_load", "unit_count": 1}}],
+        "terminal_stopped": False, "stop_reason": None,
+    }}))
+    if behavior == "mcp_stall":
+        while True:
+            raw = sys.stdin.readline()
+            if not raw:
+                break
+            req = json.loads(raw)
+            if req.get("method") == "initialize":
+                sys.stdout.write(json.dumps({{"jsonrpc": "2.0", "id": req["id"], "result": {{
+                    "protocolVersion": "2024-11-05", "capabilities": {{}},
+                    "serverInfo": {{"name": "stall", "version": "0.1"}}
+                }}}}) + "\\n")
+                sys.stdout.flush()
+            elif req.get("method") == "tools/call":
+                time.sleep(5.0)
+        raise SystemExit(0)
+    if behavior == "mcp_hybrid_fail":
+        calls_file = Path({str(tmp_path / "mcp_calls.txt")!r})
+        while True:
+            raw = sys.stdin.readline()
+            if not raw:
+                break
+            req = json.loads(raw)
+            if req.get("method") == "initialize":
+                sys.stdout.write(json.dumps({{"jsonrpc": "2.0", "id": req["id"], "result": {{
+                    "protocolVersion": "2024-11-05", "capabilities": {{}},
+                    "serverInfo": {{"name": "fail", "version": "0.1"}}
+                }}}}) + "\\n")
+                sys.stdout.flush()
+            elif req.get("method") == "tools/call":
+                tname = req["params"]["name"]
+                with calls_file.open("a", encoding="utf-8") as fh:
+                    fh.write(tname + "\\n")
+                sys.stdout.write(json.dumps({{"jsonrpc": "2.0", "id": req["id"], "result": {{
+                    "content": [{{"type": "text", "text": json.dumps({{"ok": False, "error": "HYBRID_FAIL"}})}}],
+                    "isError": True
+                }}}}) + "\\n")
+                sys.stdout.flush()
+        raise SystemExit(0)
+if behavior == "parity_mismatch" and mode == "bridge":
+    import subprocess
+    res = subprocess.run(
+        [sys.executable, {str(base_runner)!r}, *sys.argv[1:]],
+        stdin=sys.stdin,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0:
+        sys.stderr.write(res.stderr)
+        raise SystemExit(res.returncode)
+    lines = [json.loads(l) for l in res.stdout.strip().splitlines()]
+    lines[0]["result"]["candidates"][0]["score"] = 0.999999
+    for l in lines:
+        sys.stdout.write(json.dumps(l) + "\\n")
+    sys.stdout.flush()
+    raise SystemExit(0)
+import runpy
+sys.argv = [{str(base_runner)!r}, *sys.argv[1:]]
+runpy.run_path({str(base_runner)!r}, run_name="__main__")
+""",
+            encoding="utf-8",
+        )
+        return p
+
+    # F10b: MCP hybrid failure prevents search_video call
+    work_hfail = tmp_path / "work_mcp_hfail"
+    with pytest.raises(RuntimeError, match="STAGE_C_MCP_HYBRID"):
+        run_stage_c_campaign(
+            model_root=model_root,
+            receipt_path=receipt_path,
+            expected_receipt_sha256=receipt_sha,
+            work_root=work_hfail,
+            _subprocess_runner_script=_write_mode_runner("hfail", "mcp_hybrid_fail"),
+        )
+    assert (tmp_path / "mcp_calls.txt").read_text(encoding="utf-8").strip().splitlines() == ["search_hybrid"]
+    hfail_rec = json.loads((work_hfail / "stage_c_failure_receipt.json").read_text(encoding="utf-8"))
+    assert hfail_rec["failed_stage"] == "mcp_both"
+    assert hfail_rec["terminal_stopped"] is True
+    assert hfail_rec["completed_stages"] == ["fixture_prep", "cli_point_hybrid", "cli_video"]
+
+    # F11a: Stalled MCP server is terminated within deadline
+    work_stall = tmp_path / "work_mcp_stall"
+    with pytest.raises(TimeoutError, match="STAGE_C_MCP_WATCHDOG_TIMEOUT"):
+        run_stage_c_campaign(
+            model_root=model_root,
+            receipt_path=receipt_path,
+            expected_receipt_sha256=receipt_sha,
+            work_root=work_stall,
+            budget=StageCCampaignBudget(per_process_deadline_seconds=0.6),
+            _subprocess_runner_script=_write_mode_runner("stall", "mcp_stall"),
+        )
+    stall_rec = json.loads((work_stall / "stage_c_failure_receipt.json").read_text(encoding="utf-8"))
+    assert stall_rec["failed_stage"] == "mcp_both"
+    assert stall_rec["terminal_stopped"] is True
+    assert isinstance(stall_rec.get("mcp_server_pid"), int)
+    assert stall_rec.get("mcp_server_terminated") is True
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(stall_rec["mcp_server_pid"]), 0)
+
+    # F11b: Final parity failure produces an attributable failure receipt
+    work_parity = tmp_path / "work_parity_fail"
+    with pytest.raises(Exception, match="STAGE_C_HYBRID_RRF_SCORE_MISMATCH"):
+        run_stage_c_campaign(
+            model_root=model_root,
+            receipt_path=receipt_path,
+            expected_receipt_sha256=receipt_sha,
+            work_root=work_parity,
+            _subprocess_runner_script=_write_mode_runner("parity", "parity_mismatch"),
+        )
+    parity_rec = json.loads((work_parity / "stage_c_failure_receipt.json").read_text(encoding="utf-8"))
+    assert parity_rec["failed_stage"] == "final_verification"
+    assert parity_rec["terminal_stopped"] is True
+    assert parity_rec["completed_stages"] == [
+        "fixture_prep",
+        "cli_point_hybrid",
+        "cli_video",
+        "mcp_both",
+        "bridge_both",
+    ]
+    assert "STAGE_C_HYBRID_RRF_SCORE_MISMATCH" in parity_rec["stop_reason"]

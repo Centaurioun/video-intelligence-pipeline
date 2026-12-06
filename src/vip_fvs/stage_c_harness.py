@@ -18,6 +18,7 @@ import json
 import math
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import time
@@ -543,7 +544,7 @@ def _run_fixture_prep_child(
             frames=window_frames[1],
         ),
     )
-    video_batch = bundle.video_runtime.encode_video_windows(windows)
+    video_batches = [bundle.video_runtime.encode_video_windows((w,)) for w in windows]
 
     auth = PolicyDecision(
         "policy-stage-c", ("rev-stagec-1",), "DISCOVER", "SYNTHETIC",
@@ -772,7 +773,14 @@ def _run_fixture_prep_child(
     video_index_root = work_root / "video_index"
     vd_paths = video_revision_paths(video_index_root, vd_id.video_generation_id, vd_id.video_revision_id)
     with open_video_revision(vd_paths, vd_id, create=True) as store:
-        for idx, (w, r, vec) in enumerate(zip(windows, video_batch.receipts, video_batch.vectors, strict=True)):
+        for idx, (w, r, vec) in enumerate(
+            zip(
+                windows,
+                [b.receipts[0] for b in video_batches],
+                [b.vectors[0] for b in video_batches],
+                strict=True,
+            )
+        ):
             append_video_window(store, w, r, cov[idx]["occurrence_bindings"], vec)
         begin_video_finalization(store)
     vd_seal = resume_video_finalization(vd_paths, vd_id)
@@ -833,6 +841,8 @@ def _read_child_telemetry(path: Path, work_root: Path) -> tuple[dict[str, object
     if not path.is_file():
         raise RuntimeError(f"STAGE_C_CHILD_TELEMETRY_MISSING:{path}")
     data = json.loads(path.read_text(encoding="utf-8"))
+    if bool(data.get("terminal_stopped")):
+        raise RuntimeError(f"STAGE_C_CHILD_TERMINAL_STOPPED:{data.get('stop_reason') or 'UNKNOWN'}")
     snaps = data.get("resource_snapshots") or []
     if not snaps:
         raise RuntimeError("STAGE_C_CHILD_RESOURCE_SNAPSHOTS_MISSING")
@@ -914,7 +924,13 @@ def run_stage_c_campaign(
 
     any_test_double = bool(_subprocess_runner_script is not None)
 
-    def _record_failure(failed_stage: str, exc: Exception, telemetry_path: Path | None) -> None:
+    def _record_failure(
+        failed_stage: str,
+        exc: Exception,
+        telemetry_path: Path | None,
+        *,
+        extra: dict[str, object] | None = None,
+    ) -> None:
         ledger._latch_stop(str(exc))
         partial = None
         if telemetry_path is not None and telemetry_path.is_file():
@@ -922,22 +938,39 @@ def run_stage_c_campaign(
                 partial = json.loads(telemetry_path.read_text(encoding="utf-8"))
             except Exception:
                 partial = None
-        failure_doc = {
+        actual_loads = sum(int(s.get("actual_model_loads", 0)) for s in ledger.step_ledger)
+        actual_images = sum(int(s.get("actual_image_inputs", 0)) for s in ledger.step_ledger)
+        actual_videos = sum(int(s.get("actual_video_inputs", 0)) for s in ledger.step_ledger)
+        actual_texts = sum(int(s.get("actual_text_inputs", 0)) for s in ledger.step_ledger)
+        if isinstance(partial, dict) and failed_stage not in {str(s.get("step_id")) for s in ledger.step_ledger}:
+            actual_loads += int(partial.get("model_loads", 0))
+            actual_images += int(partial.get("image_inputs", 0))
+            actual_videos += int(partial.get("video_inputs", 0))
+            actual_texts += int(partial.get("text_inputs", 0))
+        failure_doc: dict[str, object] = {
             "schema_id": "vip07.stage-c-failure-receipt.v1",
             "terminal_stopped": True,
             "failed_stage": failed_stage,
             "stop_reason": str(exc),
             "completed_stages": [str(s.get("step_id")) for s in ledger.step_ledger],
-            "attempted_operations": {
+            "reserved_operations": {
                 "model_loads": ledger.model_loads,
                 "image_inputs": ledger.encoded_image_inputs,
                 "video_inputs": ledger.encoded_video_inputs,
                 "text_inputs": ledger.encoded_text_inputs,
                 "step_ledger": list(ledger.step_ledger),
             },
+            "actual_operations": {
+                "model_loads": actual_loads,
+                "image_inputs": actual_images,
+                "video_inputs": actual_videos,
+                "text_inputs": actual_texts,
+            },
             "resource_snapshots": list(ledger.resource_snapshots),
             "failed_child_telemetry": partial,
         }
+        if extra:
+            failure_doc.update(extra)
         (work_root / "stage_c_failure_receipt.json").write_text(
             json.dumps(failure_doc, indent=2, sort_keys=True), encoding="utf-8"
         )
@@ -1091,10 +1124,61 @@ def run_stage_c_campaign(
 
     # --- Load 4: Supervised Native MCP stdio (both representations in 1 server lifecycle) ---
     t_mcp_tel = work_root / "telemetry_mcp.json"
+    mcp_pid_path = work_root / "mcp_server.pid"
     rem_txt_4 = ledger.budget.max_text_inputs - ledger.encoded_text_inputs
     mcp_timeout = ledger.reserve_step(step_id="mcp_both", model_loads=1, text_inputs=3)
     t3 = time.monotonic()
+    mcp_pid: int | None = None
+    mcp_terminated: bool | None = None
+
+    def _ensure_mcp_terminated() -> tuple[int | None, bool | None]:
+        nonlocal mcp_pid, mcp_terminated
+        if not mcp_pid_path.is_file():
+            return mcp_pid, mcp_terminated
+        try:
+            mcp_pid = int(mcp_pid_path.read_text(encoding="utf-8").strip())
+        except Exception:
+            return mcp_pid, mcp_terminated
+        deadline = time.monotonic() + 0.5
+        while time.monotonic() < deadline:
+            try:
+                os.kill(mcp_pid, 0)
+            except ProcessLookupError:
+                mcp_terminated = True
+                return mcp_pid, mcp_terminated
+            except PermissionError:
+                break
+            time.sleep(0.02)
+        try:
+            os.kill(mcp_pid, signal.SIGKILL)
+        except ProcessLookupError:
+            mcp_terminated = True
+            return mcp_pid, mcp_terminated
+        except Exception:
+            pass
+        for _ in range(25):
+            try:
+                os.kill(mcp_pid, 0)
+            except ProcessLookupError:
+                mcp_terminated = True
+                return mcp_pid, mcp_terminated
+            time.sleep(0.02)
+        mcp_terminated = False
+        return mcp_pid, mcp_terminated
+
     try:
+        def _extract_mcp_payload(res: Any, op_name: str) -> dict[str, object]:
+            if getattr(res, "isError", False) or not getattr(res, "content", None):
+                raise RuntimeError(f"STAGE_C_MCP_{op_name.upper()}_CALL_ERROR")
+            payload = json.loads(res.content[0].text)
+            if isinstance(payload, dict) and (
+                payload.get("error") or payload.get("isError") or payload.get("ok") is False
+            ):
+                raise RuntimeError(
+                    f"STAGE_C_MCP_{op_name.upper()}_FAILED:{payload.get('error') or 'ERROR'}"
+                )
+            return payload
+
         async def _run_mcp():
             mcp_cmd = _cmd(
                 "mcp",
@@ -1111,8 +1195,17 @@ def run_stage_c_campaign(
                 ],
             )
             params = StdioServerParameters(
-                command=mcp_cmd[0],
-                args=mcp_cmd[1:],
+                command=child_py,
+                args=[
+                    "-c",
+                    (
+                        "import os, pathlib, sys; "
+                        "pathlib.Path(sys.argv[1]).write_text(str(os.getpid()), encoding='utf-8'); "
+                        "os.execv(sys.argv[2], sys.argv[2:])"
+                    ),
+                    str(mcp_pid_path),
+                    *mcp_cmd,
+                ],
                 cwd=repo_root,
                 env=_base_env(t_mcp_tel, max_txt=rem_txt_4, extra_pp=mcp_site_packages),
             )
@@ -1120,10 +1213,25 @@ def run_stage_c_campaign(
                 async with ClientSession(r_s, w_s) as client:
                     await client.initialize()
                     h_res = await client.call_tool("search_hybrid", {"query": query, "top_k": 5})
+                    h_payload = _extract_mcp_payload(h_res, "hybrid")
                     v_res = await client.call_tool("search_video", {"query": query, "top_k": 5})
-                    return json.loads(h_res.content[0].text), json.loads(v_res.content[0].text)
+                    v_payload = _extract_mcp_payload(v_res, "video")
+                    return h_payload, v_payload
 
-        mcp_hybrid, mcp_video = asyncio.run(asyncio.wait_for(_run_mcp(), timeout=mcp_timeout))
+        try:
+            mcp_hybrid, mcp_video = asyncio.run(asyncio.wait_for(_run_mcp(), timeout=mcp_timeout))
+        except TimeoutError as exc:
+            _ensure_mcp_terminated()
+            raise TimeoutError("STAGE_C_MCP_WATCHDOG_TIMEOUT") from exc
+        except BaseExceptionGroup as eg:
+            _ensure_mcp_terminated()
+            cur: BaseException = eg
+            while isinstance(cur, BaseExceptionGroup) and cur.exceptions:
+                cur = cur.exceptions[0]
+            if isinstance(cur, TimeoutError):
+                raise TimeoutError("STAGE_C_MCP_WATCHDOG_TIMEOUT") from cur
+            raise cur from eg
+        _ensure_mcp_terminated()
         elapsed_mcp = max(time.monotonic() - t3, 1e-6)
         tel_mcp, snap_mcp = _read_child_telemetry(t_mcp_tel, work_root)
         any_test_double = any_test_double or bool(tel_mcp.get("is_test_double"))
@@ -1138,7 +1246,13 @@ def run_stage_c_campaign(
             child_operations=list(tel_mcp.get("operations") or ()),
         )
     except Exception as exc:
-        _record_failure("mcp_both", exc, t_mcp_tel)
+        pid_val, term_val = _ensure_mcp_terminated()
+        extra_mcp: dict[str, object] = {}
+        if pid_val is not None:
+            extra_mcp["mcp_server_pid"] = pid_val
+        if term_val is not None:
+            extra_mcp["mcp_server_terminated"] = term_val
+        _record_failure("mcp_both", exc, t_mcp_tel, extra=extra_mcp or None)
         raise
 
     # --- Load 5: Supervised Native Desktop Bridge stdio (both representations in 1 bridge lifecycle) ---
@@ -1181,6 +1295,11 @@ def run_stage_c_campaign(
         if bridge_proc.returncode != 0:
             raise RuntimeError(f"STAGE_C_BRIDGE_FAILED:{bridge_proc.returncode}:{bridge_proc.stderr}")
         bridge_lines = [json.loads(line) for line in bridge_proc.stdout.strip().splitlines()]
+        if len(bridge_lines) < 2:
+            raise RuntimeError("STAGE_C_BRIDGE_INCOMPLETE_RESPONSE")
+        for line in bridge_lines:
+            if not line.get("ok", True) or "error" in line or "result" not in line:
+                raise RuntimeError(f"STAGE_C_BRIDGE_ERROR_RESPONSE:{line.get('error')}")
         bridge_hybrid = bridge_lines[0]["result"]
         bridge_video = bridge_lines[1]["result"]
         elapsed_bridge = max(time.monotonic() - t4, 1e-6)
@@ -1200,20 +1319,24 @@ def run_stage_c_campaign(
         _record_failure("bridge_both", exc, t_bridge_tel)
         raise
 
-    parity = verify_cross_interface_parity(
-        cli_hybrid=cli_hybrid,
-        mcp_hybrid=mcp_hybrid,
-        bridge_hybrid=bridge_hybrid,
-        cli_video=cli_video,
-        mcp_video=mcp_video,
-        bridge_video=bridge_video,
-    )
-    receipt = build_stage_c_receipt(
-        ledger=ledger,
-        fixture_evidence=fixture_evidence,
-        parity=parity,
-        is_test_double=any_test_double,
-    )
+    try:
+        parity = verify_cross_interface_parity(
+            cli_hybrid=cli_hybrid,
+            mcp_hybrid=mcp_hybrid,
+            bridge_hybrid=bridge_hybrid,
+            cli_video=cli_video,
+            mcp_video=mcp_video,
+            bridge_video=bridge_video,
+        )
+        receipt = build_stage_c_receipt(
+            ledger=ledger,
+            fixture_evidence=fixture_evidence,
+            parity=parity,
+            is_test_double=any_test_double,
+        )
+    except Exception as exc:
+        _record_failure("final_verification", exc, None)
+        raise
     (work_root / "stage_c_receipt.json").write_text(
         json.dumps(receipt, indent=2, sort_keys=True), encoding="utf-8"
     )
