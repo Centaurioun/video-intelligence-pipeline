@@ -113,4 +113,82 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertFalse(hit.binding_eligible)
     }
 
+    func testStartupSettingsCarryFullQualifiedTrustContextWithoutAmbientOverride() {
+        let parent = [
+            "PATH": "/usr/bin",
+            "TMPDIR": "/tmp",
+            "VIP_FVS_HYBRID_CONFIG": "/ambient/hybrid.json",
+            "VIP_FVS_VIDEO_CONFIG": "/ambient/video.json",
+            "VIP_FVS_SOURCE_MANIFEST": "/ambient/source.json",
+            "VIP_FVS_EXPECTED_ATTESTATION_SHA256": "ambient-sha",
+            "VIP_FVS_ALLOWED_INVENTORY_ROOT": "/ambient/inventory",
+        ]
+        let settings = BridgeStartupSettings(
+            pythonPath: "/usr/bin/python3",
+            projectRoot: "/tmp/project",
+            manifestPath: "/tmp/manifest.json",
+            indexRoot: "/tmp/index",
+            modelProfilePath: "/tmp/profile.json",
+            sourceManifestPaths: ["/trusted/src1.json", "/trusted/src2.json"],
+            expectedAttestationSHA256: "deadbeef1234",
+            allowedInventoryRoot: "/trusted/inventory",
+            attributeVerifiedOccurrences: true,
+            hybridConfigPath: "/trusted/hybrid.json",
+            videoConfigPath: "/trusted/video.json"
+        )
+        let cfg = makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: parent)
+        XCTAssertTrue(cfg.arguments.contains("--source-manifest-json"))
+        XCTAssertTrue(cfg.arguments.contains("/trusted/src1.json"))
+        XCTAssertTrue(cfg.arguments.contains("/trusted/src2.json"))
+        XCTAssertTrue(cfg.arguments.contains("--expected-attestation-sha256"))
+        XCTAssertTrue(cfg.arguments.contains("deadbeef1234"))
+        XCTAssertTrue(cfg.arguments.contains("--allowed-inventory-root"))
+        XCTAssertTrue(cfg.arguments.contains("/trusted/inventory"))
+        XCTAssertTrue(cfg.arguments.contains("--attribute-verified-occurrences"))
+        XCTAssertTrue(cfg.arguments.contains("--hybrid-config-json"))
+        XCTAssertTrue(cfg.arguments.contains("/trusted/hybrid.json"))
+        XCTAssertTrue(cfg.arguments.contains("--video-config-json"))
+        XCTAssertTrue(cfg.arguments.contains("/trusted/video.json"))
+        XCTAssertFalse(cfg.arguments.contains("/ambient/source.json"))
+        XCTAssertFalse(cfg.arguments.contains("ambient-sha"))
+        XCTAssertFalse(cfg.arguments.contains("/ambient/inventory"))
+        XCTAssertFalse(cfg.environment.keys.contains("VIP_FVS_SOURCE_MANIFEST"))
+        XCTAssertFalse(cfg.environment.keys.contains("VIP_FVS_EXPECTED_ATTESTATION_SHA256"))
+        XCTAssertFalse(cfg.environment.keys.contains("VIP_FVS_ALLOWED_INVENTORY_ROOT"))
+    }
+
+    func testPythonBridgeRetainsProcessOnUnchangedSettingsAndRestartsOnChange() throws {
+        let script = """
+        import json, os, sys
+        for line in sys.stdin:
+            req = json.loads(line)
+            sys.stdout.write(json.dumps({"protocol_version": 1, "request_id": req.get("request_id"), "status": "OK", "result": {"status": "OK", "pid": os.getpid()}}) + "\\n")
+            sys.stdout.flush()
+        """
+        let bridge = PythonBridge()
+        let base = BridgeStartupSettings(
+            pythonPath: "/usr/bin/python3",
+            projectRoot: "/tmp/project",
+            manifestPath: "/tmp/manifest.json",
+            indexRoot: "/tmp/index",
+            hybridConfigPath: "/trusted/hybrid.json"
+        )
+        let cfg1 = BridgeLaunchConfiguration(executable: "/usr/bin/python3", arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin"])
+        let cfg2 = BridgeLaunchConfiguration(executable: "/usr/bin/python3", arguments: ["-u", "-c", script, "--flag"], environment: ["PATH": "/usr/bin"])
+        try bridge.start(configuration: cfg1)
+        let firstData = try bridge.search(query: "q1", topK: 1)
+        try bridge.start(configuration: cfg1)
+        let secondData = try bridge.search(query: "q2", topK: 1)
+        try bridge.start(configuration: cfg2)
+        let thirdData = try bridge.search(query: "q3", topK: 1)
+
+        struct PidPayload: Decodable { struct R: Decodable { let pid: Int }; let result: R }
+        let pid1 = try JSONDecoder().decode(PidPayload.self, from: firstData).result.pid
+        let pid2 = try JSONDecoder().decode(PidPayload.self, from: secondData).result.pid
+        let pid3 = try JSONDecoder().decode(PidPayload.self, from: thirdData).result.pid
+        XCTAssertEqual(pid1, pid2, "Unchanged configuration must retain running bridge process")
+        XCTAssertNotEqual(pid1, pid3, "Changed configuration must restart bridge process")
+        XCTAssertEqual(base.hybridConfigPath, "/trusted/hybrid.json")
+    }
+
 }

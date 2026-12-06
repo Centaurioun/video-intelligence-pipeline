@@ -5,10 +5,65 @@ import Foundation
 
 private let maximumBridgeLineBytes = 65_536
 
+struct BridgeStartupSettings: Equatable {
+    var pythonPath: String = ""
+    var projectRoot: String = ""
+    var manifestPath: String = ""
+    var indexRoot: String = ""
+    var modelProfilePath: String = ""
+    var sourceManifestPaths: [String] = []
+    var expectedAttestationSHA256: String = ""
+    var allowedInventoryRoot: String = ""
+    var attributeVerifiedOccurrences: Bool = true
+    var hybridConfigPath: String = ""
+    var videoConfigPath: String = ""
+}
+
 struct BridgeLaunchConfiguration: Equatable {
     let executable: String
     let arguments: [String]
     let environment: [String: String]
+}
+
+func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
+                                   parentEnvironment: [String: String]) -> BridgeLaunchConfiguration {
+    let collections = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("collections.sqlite3").path
+    let previewCache = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("preview-cache").path
+    let playbackPolicy = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("source-playback-policy.json").path
+    var arguments = ["-m", "vip_fvs.bridge", "--manifest", settings.manifestPath,
+                     "--index-root", settings.indexRoot, "--fake-embedder",
+                     "--collections-db", collections,
+                     "--source-playback-policy", playbackPolicy,
+                     "--preview-cache-root", previewCache]
+    if settings.attributeVerifiedOccurrences {
+        arguments += ["--attribute-verified-occurrences"]
+    }
+    if !settings.modelProfilePath.isEmpty {
+        arguments += ["--model-profile-json", settings.modelProfilePath]
+    }
+    for sourceManifestPath in settings.sourceManifestPaths where !sourceManifestPath.isEmpty {
+        arguments += ["--source-manifest-json", sourceManifestPath]
+    }
+    if !settings.expectedAttestationSHA256.isEmpty {
+        arguments += ["--expected-attestation-sha256", settings.expectedAttestationSHA256]
+    }
+    if !settings.allowedInventoryRoot.isEmpty {
+        arguments += ["--allowed-inventory-root", settings.allowedInventoryRoot]
+    }
+    if !settings.hybridConfigPath.isEmpty {
+        arguments += ["--hybrid-config-json", settings.hybridConfigPath]
+    }
+    if !settings.videoConfigPath.isEmpty {
+        arguments += ["--video-config-json", settings.videoConfigPath]
+    }
+    var environment = [
+        "PYTHONPATH": ["\(settings.projectRoot)/src", "\(settings.projectRoot)/experiments"].joined(separator: ":"),
+        "PYTHONNOUSERSITE": "1",
+    ]
+    for key in ["PATH", "TMPDIR", "LANG", "LC_ALL"] {
+        if let value = parentEnvironment[key] { environment[key] = value }
+    }
+    return BridgeLaunchConfiguration(executable: settings.pythonPath, arguments: arguments, environment: environment)
 }
 
 func makeBridgeLaunchConfiguration(python: String, projectRoot: String, manifest: String,
@@ -16,25 +71,18 @@ func makeBridgeLaunchConfiguration(python: String, projectRoot: String, manifest
                                    hybridConfigPath: String = "",
                                    videoConfigPath: String = "",
                                    parentEnvironment: [String: String]) -> BridgeLaunchConfiguration {
-    let collections = URL(fileURLWithPath: indexRoot).appendingPathComponent("collections.sqlite3").path
-    let previewCache = URL(fileURLWithPath: indexRoot).appendingPathComponent("preview-cache").path
-    let playbackPolicy = URL(fileURLWithPath: indexRoot).appendingPathComponent("source-playback-policy.json").path
-    var arguments = ["-m", "vip_fvs.bridge", "--manifest", manifest,
-                     "--index-root", indexRoot, "--fake-embedder",
-                     "--attribute-verified-occurrences", "--collections-db", collections,
-                     "--source-playback-policy", playbackPolicy,
-                     "--preview-cache-root", previewCache]
-    if !modelProfile.isEmpty { arguments += ["--model-profile-json", modelProfile] }
-    if !hybridConfigPath.isEmpty { arguments += ["--hybrid-config-json", hybridConfigPath] }
-    if !videoConfigPath.isEmpty { arguments += ["--video-config-json", videoConfigPath] }
-    var environment = [
-        "PYTHONPATH": ["\(projectRoot)/src", "\(projectRoot)/experiments"].joined(separator: ":"),
-        "PYTHONNOUSERSITE": "1",
-    ]
-    for key in ["PATH", "TMPDIR", "LANG", "LC_ALL"] {
-        if let value = parentEnvironment[key] { environment[key] = value }
-    }
-    return BridgeLaunchConfiguration(executable: python, arguments: arguments, environment: environment)
+    makeBridgeLaunchConfiguration(
+        settings: BridgeStartupSettings(
+            pythonPath: python,
+            projectRoot: projectRoot,
+            manifestPath: manifest,
+            indexRoot: indexRoot,
+            modelProfilePath: modelProfile,
+            hybridConfigPath: hybridConfigPath,
+            videoConfigPath: videoConfigPath
+        ),
+        parentEnvironment: parentEnvironment
+    )
 }
 
 struct BridgeEnvelope: Decodable {
@@ -196,24 +244,23 @@ final class PythonBridge: @unchecked Sendable {
     private var responseBuffer = Data()
     private var requestCounter: UInt64 = 0
 
-    func start(python: String, projectRoot: String, manifest: String, indexRoot: String,
-               modelProfile: String = "", hybridConfigPath: String = "",
-               videoConfigPath: String = "") throws {
+    func start(settings: BridgeStartupSettings) throws {
+        let configuration = makeBridgeLaunchConfiguration(
+            settings: settings,
+            parentEnvironment: ProcessInfo.processInfo.environment
+        )
+        try start(configuration: configuration)
+    }
+
+    func start(configuration: BridgeLaunchConfiguration) throws {
         try queue.sync {
-            let configuration = makeBridgeLaunchConfiguration(
-                python: python, projectRoot: projectRoot, manifest: manifest,
-                indexRoot: indexRoot, modelProfile: modelProfile,
-                hybridConfigPath: hybridConfigPath,
-                videoConfigPath: videoConfigPath,
-                parentEnvironment: ProcessInfo.processInfo.environment
-            )
             if process?.isRunning == true, launchConfiguration == configuration { return }
             if process?.isRunning == true { process?.terminate(); process?.waitUntilExit() }
             try? input?.close()
             try? output?.close()
             try? stderrPipe?.fileHandleForReading.close()
             let child = Process()
-            child.executableURL = URL(fileURLWithPath: python)
+            child.executableURL = URL(fileURLWithPath: configuration.executable)
             child.arguments = configuration.arguments
             child.environment = configuration.environment
             let stdin = Pipe()
@@ -398,11 +445,15 @@ enum BridgeError: LocalizedError {
 @MainActor
 final class DiscoveryModel: ObservableObject {
     @Published var section: WorkspaceSection = .search
-    @Published var projectRoot = ""
-    @Published var pythonPath = ""
-    @Published var manifestPath = ""
-    @Published var indexRoot = ""
-    @Published var modelProfilePath = ""
+    @Published var projectRoot = "" { didSet { if oldValue != projectRoot { handleStartupSettingsChange() } } }
+    @Published var pythonPath = "" { didSet { if oldValue != pythonPath { handleStartupSettingsChange() } } }
+    @Published var manifestPath = "" { didSet { if oldValue != manifestPath { handleStartupSettingsChange() } } }
+    @Published var indexRoot = "" { didSet { if oldValue != indexRoot { handleStartupSettingsChange() } } }
+    @Published var modelProfilePath = "" { didSet { if oldValue != modelProfilePath { handleStartupSettingsChange() } } }
+    @Published var sourceManifestPaths: [String] = [] { didSet { if oldValue != sourceManifestPaths { handleStartupSettingsChange() } } }
+    @Published var expectedAttestationSHA256 = "" { didSet { if oldValue != expectedAttestationSHA256 { handleStartupSettingsChange() } } }
+    @Published var allowedInventoryRoot = "" { didSet { if oldValue != allowedInventoryRoot { handleStartupSettingsChange() } } }
+    @Published var attributeVerifiedOccurrences = true { didSet { if oldValue != attributeVerifiedOccurrences { handleStartupSettingsChange() } } }
     @Published var query = ""
     @Published var candidates: [BridgeCandidate] = []
     @Published var selectedCandidate: BridgeCandidate?
@@ -424,15 +475,91 @@ final class DiscoveryModel: ObservableObject {
     @Published var indexMutationCapability = "UNAVAILABLE_WITHOUT_TRUSTED_SYNTHETIC_AUTHORIZATION"
     @Published var libraryOffset = 0
     @Published var libraryTotal = 0
-    @Published var retrievalMode: RetrievalMode = .dense
-    @Published var hybridConfigPath = ""
-    @Published var videoConfigPath = ""
+    @Published var retrievalMode: RetrievalMode = .dense { didSet { if oldValue != retrievalMode { handleRetrievalModeChange() } } }
+    @Published var hybridConfigPath = "" { didSet { if oldValue != hybridConfigPath { handleStartupSettingsChange() } } }
+    @Published var videoConfigPath = "" { didSet { if oldValue != videoConfigPath { handleStartupSettingsChange() } } }
     @Published var videoHits: [BridgeVideoHit] = []
     @Published var selectedVideoHit: BridgeVideoHit?
     @Published var hybridTerminology: BridgeTerminology?
     @Published var hybridLexicalState: String?
     @Published var activeRepresentationKind = "POINT"
     private let bridge = PythonBridge()
+
+    var startupSettings: BridgeStartupSettings {
+        BridgeStartupSettings(
+            pythonPath: pythonPath,
+            projectRoot: projectRoot,
+            manifestPath: manifestPath,
+            indexRoot: indexRoot,
+            modelProfilePath: modelProfilePath,
+            sourceManifestPaths: sourceManifestPaths,
+            expectedAttestationSHA256: expectedAttestationSHA256,
+            allowedInventoryRoot: allowedInventoryRoot,
+            attributeVerifiedOccurrences: attributeVerifiedOccurrences,
+            hybridConfigPath: hybridConfigPath,
+            videoConfigPath: videoConfigPath
+        )
+    }
+
+    private func clearPresentationAndSelection() {
+        candidates = []
+        videoHits = []
+        selectedCandidate = nil
+        selectedVideoHit = nil
+        hybridTerminology = nil
+        hybridLexicalState = nil
+        activeRepresentationKind = retrievalMode == .video ? "VIDEO_WINDOW" : "POINT"
+        player?.pause()
+        player = nil
+        previewStatus = "Preview not requested."
+        cachedPreviewImage = nil
+        cachedPreviewStatus = "Cached contact sheet not requested."
+    }
+
+    func handleRetrievalModeChange() {
+        clearPresentationAndSelection()
+        status = "Mode changed to \(retrievalMode.rawValue). Run search to query."
+    }
+
+    func handleStartupSettingsChange() {
+        clearPresentationAndSelection()
+    }
+
+    func applySearchResponse(_ response: BridgeEnvelope, forMode mode: RetrievalMode, settings: BridgeStartupSettings) {
+        guard retrievalMode == mode, startupSettings == settings else { return }
+        if response.status != "OK" {
+            applySearchFailure(
+                message: response.result?.error_code ?? response.error_code ?? response.status,
+                forMode: mode
+            )
+            return
+        }
+        selectedCandidate = nil
+        selectedVideoHit = nil
+        player?.pause()
+        player = nil
+        previewStatus = "Preview not requested."
+        cachedPreviewImage = nil
+        cachedPreviewStatus = "Cached contact sheet not requested."
+        hybridTerminology = mode == .hybrid ? response.result?.terminology : nil
+        hybridLexicalState = mode == .hybrid ? response.result?.lexical_state : nil
+        activeRepresentationKind = response.result?.representation_kind ?? (mode == .video ? "VIDEO_WINDOW" : "POINT")
+        if mode == .video {
+            candidates = []
+            videoHits = response.result?.hits ?? []
+            status = "\(videoHits.count) VIDEO_WINDOW hits · local synthetic runtime"
+        } else {
+            videoHits = []
+            candidates = response.result?.candidates ?? []
+            status = "\(candidates.count) results · \(mode.rawValue.lowercased()) · local synthetic runtime"
+        }
+    }
+
+    func applySearchFailure(message: String, forMode mode: RetrievalMode) {
+        guard retrievalMode == mode else { return }
+        clearPresentationAndSelection()
+        status = message
+    }
 
     func search() {
         guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -442,20 +569,17 @@ final class DiscoveryModel: ObservableObject {
         previewStatus = "Preview not requested."
         cachedPreviewImage = nil
         cachedPreviewStatus = "Cached contact sheet not requested."
+        selectedCandidate = nil
+        selectedVideoHit = nil
         isWorking = true
         status = "Searching the local index…"
-        let python = pythonPath, project = projectRoot, manifest = manifestPath, index = indexRoot
-        let profile = modelProfilePath, hybridCfg = hybridConfigPath, videoCfg = videoConfigPath
+        let settings = startupSettings
         let mode = retrievalMode
         let text = query
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                    try bridge.start(
-                        python: python, projectRoot: project, manifest: manifest,
-                        indexRoot: index, modelProfile: profile,
-                        hybridConfigPath: hybridCfg, videoConfigPath: videoCfg
-                    )
+                    try bridge.start(settings: settings)
                     switch mode {
                     case .dense:
                         return try bridge.search(query: text, topK: 20)
@@ -466,35 +590,9 @@ final class DiscoveryModel: ObservableObject {
                     }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
-                selectedCandidate = nil
-                selectedVideoHit = nil
-                player?.pause()
-                player = nil
-                previewStatus = "Preview not requested."
-                cachedPreviewImage = nil
-                cachedPreviewStatus = "Cached contact sheet not requested."
-                hybridTerminology = response.result?.terminology
-                hybridLexicalState = response.result?.lexical_state
-                activeRepresentationKind = response.result?.representation_kind ?? (mode == .video ? "VIDEO_WINDOW" : "POINT")
-                if mode == .video {
-                    candidates = []
-                    videoHits = response.result?.hits ?? []
-                    status = response.status == "OK"
-                        ? "\(videoHits.count) VIDEO_WINDOW hits · local synthetic runtime"
-                        : response.result?.error_code ?? response.error_code ?? response.status
-                } else {
-                    videoHits = []
-                    candidates = response.result?.candidates ?? []
-                    status = response.status == "OK"
-                        ? "\(candidates.count) results · \(mode.rawValue.lowercased()) · local synthetic runtime"
-                        : response.result?.error_code ?? response.error_code ?? response.status
-                }
+                applySearchResponse(response, forMode: mode, settings: settings)
             } catch {
-                candidates = []
-                videoHits = []
-                selectedCandidate = nil
-                selectedVideoHit = nil
-                status = error.localizedDescription
+                applySearchFailure(message: error.localizedDescription, forMode: mode)
             }
             isWorking = false
         }
@@ -516,12 +614,11 @@ final class DiscoveryModel: ObservableObject {
         isWorking = true
         cachedPreviewImage = nil
         cachedPreviewStatus = "Cached contact sheet not requested."
-        let python = pythonPath, project = projectRoot, manifest = manifestPath, index = indexRoot
-        let profile = modelProfilePath
+        let settings = startupSettings
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                    try bridge.start(python: python, projectRoot: project, manifest: manifest, indexRoot: index, modelProfile: profile)
+                    try bridge.start(settings: settings)
                     return try bridge.detail(candidateRef: ref)
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
@@ -540,12 +637,11 @@ final class DiscoveryModel: ObservableObject {
         isWorking = true
         cachedPreviewImage = nil
         previewStatus = "Checking the local source…"
-        let python = pythonPath, project = projectRoot, manifest = manifestPath, index = indexRoot
-        let profile = modelProfilePath
+        let settings = startupSettings
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                    try bridge.start(python: python, projectRoot: project, manifest: manifest, indexRoot: index, modelProfile: profile)
+                    try bridge.start(settings: settings)
                     return try bridge.sourcePlayback(candidateRef: ref)
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
@@ -583,12 +679,11 @@ final class DiscoveryModel: ObservableObject {
         guard let ref = selectedCandidate?.candidate_ref, !isWorking else { return }
         isWorking = true
         cachedPreviewStatus = "Loading the cached \(kind.lowercased().replacingOccurrences(of: "_", with: " "))…"
-        let python = pythonPath, project = projectRoot, manifest = manifestPath, index = indexRoot
-        let profile = modelProfilePath
+        let settings = startupSettings
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                    try bridge.start(python: python, projectRoot: project, manifest: manifest, indexRoot: index, modelProfile: profile)
+                    try bridge.start(settings: settings)
                     return try bridge.cachedPreview(candidateRef: ref, kind: kind)
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
@@ -620,12 +715,11 @@ final class DiscoveryModel: ObservableObject {
         isWorking = true
         cachedPreviewImage = nil
         cachedPreviewStatus = "Cached contact sheet not requested."
-        let python = pythonPath, project = projectRoot, manifest = manifestPath, index = indexRoot
-        let profile = modelProfilePath
+        let settings = startupSettings
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                    try bridge.start(python: python, projectRoot: project, manifest: manifest, indexRoot: index, modelProfile: profile)
+                    try bridge.start(settings: settings)
                     return try bridge.similarity(candidateRef: ref, mode: mode, topK: 20)
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
@@ -652,10 +746,11 @@ final class DiscoveryModel: ObservableObject {
         else { libraryOffset = 0 }
         let offset = libraryOffset
         isWorking = true
+        let settings = startupSettings
         Task {
             do {
-                let data = try await Task.detached { [bridge, pythonPath, projectRoot, manifestPath, indexRoot, profile = modelProfilePath] in
-                    try bridge.start(python: pythonPath, projectRoot: projectRoot, manifest: manifestPath, indexRoot: indexRoot, modelProfile: profile)
+                let data = try await Task.detached { [bridge] in
+                    try bridge.start(settings: settings)
                     return try bridge.library(offset: offset)
                 }.value
                 let result = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result
@@ -670,10 +765,11 @@ final class DiscoveryModel: ObservableObject {
     func loadCollections() {
         guard !isWorking else { return }
         isWorking = true
+        let settings = startupSettings
         Task {
             do {
-                let data = try await Task.detached { [bridge, pythonPath, projectRoot, manifestPath, indexRoot, profile = modelProfilePath] in
-                    try bridge.start(python: pythonPath, projectRoot: projectRoot, manifest: manifestPath, indexRoot: indexRoot, modelProfile: profile)
+                let data = try await Task.detached { [bridge] in
+                    try bridge.start(settings: settings)
                     return try bridge.collectionList()
                 }.value
                 collections = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result?.collections ?? []
@@ -688,10 +784,11 @@ final class DiscoveryModel: ObservableObject {
         selectedCollection = collection
         collectionTitle = collection.title
         isWorking = true
+        let settings = startupSettings
         Task {
             do {
-                let data = try await Task.detached { [bridge, pythonPath, projectRoot, manifestPath, indexRoot, profile = modelProfilePath] in
-                    try bridge.start(python: pythonPath, projectRoot: projectRoot, manifest: manifestPath, indexRoot: indexRoot, modelProfile: profile)
+                let data = try await Task.detached { [bridge] in
+                    try bridge.start(settings: settings)
                     return try bridge.collectionDetail(id: collection.collection_id)
                 }.value
                 savedSelections = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result?.selections ?? []
@@ -705,10 +802,11 @@ final class DiscoveryModel: ObservableObject {
         guard !isWorking else { return }
         let title = collectionTitle
         isWorking = true
+        let settings = startupSettings
         Task {
             do {
-                let data = try await Task.detached { [bridge, pythonPath, projectRoot, manifestPath, indexRoot, profile = modelProfilePath] in
-                    try bridge.start(python: pythonPath, projectRoot: projectRoot, manifest: manifestPath, indexRoot: indexRoot, modelProfile: profile)
+                let data = try await Task.detached { [bridge] in
+                    try bridge.start(settings: settings)
                     return try bridge.collectionCreate(title: title)
                 }.value
                 let item = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result?.collection
@@ -724,10 +822,11 @@ final class DiscoveryModel: ObservableObject {
         guard let selectedCollection, !isWorking else { return }
         let title = collectionTitle
         isWorking = true
+        let settings = startupSettings
         Task {
             do {
-                let data = try await Task.detached { [bridge, pythonPath, projectRoot, manifestPath, indexRoot, profile = modelProfilePath] in
-                    try bridge.start(python: pythonPath, projectRoot: projectRoot, manifest: manifestPath, indexRoot: indexRoot, modelProfile: profile)
+                let data = try await Task.detached { [bridge] in
+                    try bridge.start(settings: settings)
                     return try bridge.collectionRename(id: selectedCollection.collection_id, title: title)
                 }.value
                 self.selectedCollection = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result?.collection
@@ -741,10 +840,11 @@ final class DiscoveryModel: ObservableObject {
     func saveCurrentCandidate() {
         guard let collection = selectedCollection, let ref = selectedCandidate?.candidate_ref, !isWorking else { return }
         isWorking = true
+        let settings = startupSettings
         Task {
             do {
-                let data = try await Task.detached { [bridge, pythonPath, projectRoot, manifestPath, indexRoot, profile = modelProfilePath] in
-                    try bridge.start(python: pythonPath, projectRoot: projectRoot, manifest: manifestPath, indexRoot: indexRoot, modelProfile: profile)
+                let data = try await Task.detached { [bridge] in
+                    try bridge.start(settings: settings)
                     return try bridge.collectionAddCandidate(collectionID: collection.collection_id, candidateRef: ref)
                 }.value
                 status = try JSONDecoder().decode(BridgeEnvelope.self, from: data).status == "OK" ? "Native source timing saved to collection." : "Selection could not be saved."
@@ -757,10 +857,11 @@ final class DiscoveryModel: ObservableObject {
     func removeSelection(_ selection: BridgeSavedSelection) {
         guard let collection = selectedCollection, !isWorking else { return }
         isWorking = true
+        let settings = startupSettings
         Task {
             do {
-                let _ = try await Task.detached { [bridge, pythonPath, projectRoot, manifestPath, indexRoot, profile = modelProfilePath] in
-                    try bridge.start(python: pythonPath, projectRoot: projectRoot, manifest: manifestPath, indexRoot: indexRoot, modelProfile: profile)
+                let _ = try await Task.detached { [bridge] in
+                    try bridge.start(settings: settings)
                     return try bridge.collectionRemoveSelection(collectionID: collection.collection_id, selectionID: selection.selection_id)
                 }.value
             } catch { status = error.localizedDescription }
@@ -772,10 +873,11 @@ final class DiscoveryModel: ObservableObject {
     func loadIndexManager() {
         guard !isWorking else { return }
         isWorking = true
+        let settings = startupSettings
         Task {
             do {
-                let data = try await Task.detached { [bridge, pythonPath, projectRoot, manifestPath, indexRoot, profile = modelProfilePath] in
-                    try bridge.start(python: pythonPath, projectRoot: projectRoot, manifest: manifestPath, indexRoot: indexRoot, modelProfile: profile)
+                let data = try await Task.detached { [bridge] in
+                    try bridge.start(settings: settings)
                     return try bridge.indexManager()
                 }.value
                 let result = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result
@@ -790,11 +892,12 @@ final class DiscoveryModel: ObservableObject {
     func reconcileIndex() {
         guard !isWorking else { return }
         isWorking = true
+        let settings = startupSettings
         Task {
             var shouldRefresh = false
             do {
-                let data = try await Task.detached { [bridge, pythonPath, projectRoot, manifestPath, indexRoot, profile = modelProfilePath] in
-                    try bridge.start(python: pythonPath, projectRoot: projectRoot, manifest: manifestPath, indexRoot: indexRoot, modelProfile: profile)
+                let data = try await Task.detached { [bridge] in
+                    try bridge.start(settings: settings)
                     return try bridge.indexManagerReconcile()
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
@@ -812,10 +915,11 @@ final class DiscoveryModel: ObservableObject {
             return
         }
         isWorking = true
+        let settings = startupSettings
         Task {
             do {
-                let data = try await Task.detached { [bridge, pythonPath, projectRoot, manifestPath, indexRoot, profile = modelProfilePath] in
-                    try bridge.start(python: pythonPath, projectRoot: projectRoot, manifest: manifestPath, indexRoot: indexRoot, modelProfile: profile)
+                let data = try await Task.detached { [bridge] in
+                    try bridge.start(settings: settings)
                     return try bridge.sourceIdentityPlayback(occurrenceID: occurrenceID)
                 }.value
                 let result = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result
@@ -840,10 +944,11 @@ final class DiscoveryModel: ObservableObject {
         }
         selectedSource = source
         isWorking = true
+        let settings = startupSettings
         Task {
             do {
-                let data = try await Task.detached { [bridge, pythonPath, projectRoot, manifestPath, indexRoot, profile = modelProfilePath] in
-                    try bridge.start(python: pythonPath, projectRoot: projectRoot, manifest: manifestPath, indexRoot: indexRoot, modelProfile: profile)
+                let data = try await Task.detached { [bridge] in
+                    try bridge.start(settings: settings)
                     return try bridge.cachedPreviewIdentity(occurrenceID: occurrenceID, kind: kind)
                 }.value
                 let result = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result
@@ -949,11 +1054,28 @@ struct DiscoveryView: View {
             TextField("Manifest path", text: $model.manifestPath).textFieldStyle(.roundedBorder)
             TextField("Index root", text: $model.indexRoot).textFieldStyle(.roundedBorder)
             TextField("Synthetic profile (optional)", text: $model.modelProfilePath).textFieldStyle(.roundedBorder)
+            TextField(
+                "Source manifests (comma-separated, optional)",
+                text: Binding(
+                    get: { model.sourceManifestPaths.joined(separator: ", ") },
+                    set: { raw in
+                        model.sourceManifestPaths = raw
+                            .split(separator: ",")
+                            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                            .filter { !$0.isEmpty }
+                    }
+                )
+            ).textFieldStyle(.roundedBorder)
+            TextField("Expected attestation SHA-256 (optional)", text: $model.expectedAttestationSHA256).textFieldStyle(.roundedBorder)
+            TextField("Allowed inventory root (optional)", text: $model.allowedInventoryRoot).textFieldStyle(.roundedBorder)
+            Toggle("Attribute verified occurrences", isOn: $model.attributeVerifiedOccurrences)
+                .font(.caption)
             TextField("Hybrid trust config (optional)", text: $model.hybridConfigPath).textFieldStyle(.roundedBorder)
             TextField("Video config (optional)", text: $model.videoConfigPath).textFieldStyle(.roundedBorder)
             Text("Requests cannot replace these startup paths.")
                 .font(.caption2).foregroundStyle(.secondary)
         }
+        .disabled(model.isWorking)
     }
 
     private var searchWorkspace: some View {
@@ -966,6 +1088,7 @@ struct DiscoveryView: View {
                 }
                 .pickerStyle(.segmented)
                 .frame(maxWidth: 240)
+                .disabled(model.isWorking)
                 TextField("Search synthetic archive", text: $model.query)
                     .textFieldStyle(.roundedBorder).onSubmit(model.search)
                 Button("Search", systemImage: "magnifyingglass", action: model.search)

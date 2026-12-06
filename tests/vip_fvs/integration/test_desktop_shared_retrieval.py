@@ -372,9 +372,15 @@ def test_d_t05_t06_three_interface_parity_desktop_cli_mcp(tmp_path):
     anyio.run(_run_mcp)
     m_pt, m_vid = mcp_results["pt"], mcp_results["vid"]
 
-    # Point parity across Bridge, CLI, MCP
+    # Point parity across Bridge, CLI, MCP (D-R08: cardinality, ordering, lexical-only retention)
     assert b_pt["status"] == cli_pt["status"] == m_pt["status"] == "HYBRID"
     assert b_pt["representation_kind"] == cli_pt["representation_kind"] == m_pt["representation_kind"] == "POINT"
+    assert len(b_pt["candidates"]) == len(cli_pt["candidates"]) == len(m_pt["candidates"]) > 0
+    expected_pt_ranks = list(range(1, len(b_pt["candidates"]) + 1))
+    assert [c["rank"] for c in b_pt["candidates"]] == expected_pt_ranks
+    assert [c["rank"] for c in cli_pt["candidates"]] == expected_pt_ranks
+    assert [c["rank"] for c in m_pt["candidates"]] == expected_pt_ranks
+    assert any(not c["has_dense_evidence"] and c["has_lexical_evidence"] for c in b_pt["candidates"])
     for b_c, c_c, m_c in zip(b_pt["candidates"], cli_pt["candidates"], m_pt["candidates"]):
         assert b_c["source_revision_id"] == c_c["source_revision_id"] == m_c["source_revision_id"]
         assert b_c["occurrence_id"] == c_c["occurrence_id"] == m_c["occurrence_id"]
@@ -387,9 +393,14 @@ def test_d_t05_t06_three_interface_parity_desktop_cli_mcp(tmp_path):
         assert b_c["evidence_class"] == c_c["evidence_class"] == m_c["evidence_class"] == "MATCHED"
         assert b_c["binding_eligible"] is c_c["binding_eligible"] is m_c["binding_eligible"] is False
 
-    # Video parity across Bridge, CLI, MCP
+    # Video parity across Bridge, CLI, MCP (D-R08: cardinality, ordering)
     assert b_vid["status"] == cli_vid["status"] == m_vid["status"] == "OK"
     assert b_vid["representation_kind"] == cli_vid["representation_kind"] == m_vid["representation_kind"] == "VIDEO_WINDOW"
+    assert len(b_vid["hits"]) == len(cli_vid["hits"]) == len(m_vid["hits"]) > 0
+    expected_vid_ranks = list(range(1, len(b_vid["hits"]) + 1))
+    assert [h["rank"] for h in b_vid["hits"]] == expected_vid_ranks
+    assert [h["rank"] for h in cli_vid["hits"]] == expected_vid_ranks
+    assert [h["rank"] for h in m_vid["hits"]] == expected_vid_ranks
     for b_h, c_h, m_h in zip(b_vid["hits"], cli_vid["hits"], m_vid["hits"]):
         assert b_h["source_sha256"] == c_h["source_sha256"] == m_h["source_sha256"]
         assert b_h["stream_index"] == c_h["stream_index"] == m_h["stream_index"]
@@ -401,3 +412,84 @@ def test_d_t05_t06_three_interface_parity_desktop_cli_mcp(tmp_path):
         assert abs(b_h["score"] - c_h["score"]) < 1e-9 and abs(c_h["score"] - m_h["score"]) < 1e-9
         assert b_h["evidence_class"] == c_h["evidence_class"] == m_h["evidence_class"] == "MATCHED"
         assert b_h["binding_eligible"] is c_h["binding_eligible"] is m_h["binding_eligible"] is False
+
+
+def test_desktop_bridge_capability_inventory_and_video_runtime_fingerprint(tmp_path: Path):
+    import argparse
+    from types import SimpleNamespace
+    from vip_fvs.bridge import _startup_config_fingerprint
+    from vip_fvs.cli import _product_runtime
+    from vip_fvs.source_adapter import load_multi_source_manifest
+    from vip_fvs.trusted_discovery_context import build_trusted_discovery_context, load_trusted_video_config
+
+    fixtures = _build_desktop_fixtures(tmp_path)
+    manifest = load_multi_source_manifest(fixtures["manifest_path"])
+    runtime, _ = _product_runtime(
+        argparse.Namespace(
+            fake_embedder=True,
+            model_profile_json=None,
+            model_root=None,
+            model_identity=None,
+            model_revision=None,
+            weights_sha256=None,
+            pilot_authorization=None,
+            output_root=None,
+        ),
+        index_operation=False,
+    )
+    unconfigured_ctx = build_trusted_discovery_context(
+        index_root=fixtures["index_root"],
+        manifest=manifest,
+        runtime=runtime,
+        semantic_space=runtime.semantic_space,
+        engine=PersistentLocalSemanticIndexEngine(),
+        source_manifest_paths=(fixtures["source_manifest_path"],),
+        allow_verified_multi_occurrence_attribution=True,
+    )
+    unconfigured_server = BridgeServer(unconfigured_ctx, fixtures["collections_db"], video_config=None)
+    unconfigured_inv = json.loads(
+        unconfigured_server.handle_line(
+            json.dumps({"protocol_version": 1, "request_id": "inv-0", "operation": "index_manager", "arguments": {}}).encode("utf-8")
+        )
+    )
+    assert unconfigured_inv["status"] == "OK"
+    assert unconfigured_inv["result"]["capabilities"] == {
+        "dense": True,
+        "hybrid": False,
+        "video": False,
+    }
+
+    configured_ctx = build_trusted_discovery_context(
+        index_root=fixtures["index_root"],
+        manifest=manifest,
+        runtime=runtime,
+        semantic_space=runtime.semantic_space,
+        engine=PersistentLocalSemanticIndexEngine(),
+        source_manifest_paths=(fixtures["source_manifest_path"],),
+        allow_verified_multi_occurrence_attribution=True,
+        hybrid_config_path=fixtures["hybrid_cfg_path"],
+    )
+    video_cfg = load_trusted_video_config(fixtures["video_cfg_path"])
+    configured_server = BridgeServer(configured_ctx, fixtures["collections_db"], video_config=video_cfg)
+    configured_inv = json.loads(
+        configured_server.handle_line(
+            json.dumps({"protocol_version": 1, "request_id": "inv-1", "operation": "index_manager", "arguments": {}}).encode("utf-8")
+        )
+    )
+    assert configured_inv["status"] == "OK"
+    assert configured_inv["result"]["capabilities"] == {
+        "dense": True,
+        "hybrid": True,
+        "video": True,
+    }
+
+    fp_a = _startup_config_fingerprint(configured_ctx, str(fixtures["collections_db"]), None, video_config=video_cfg)
+    alt_video_cfg = dict(video_cfg)
+    alt_video_cfg["runtime"] = SimpleNamespace(
+        runtime_identity="alt-video-runtime",
+        fake=True,
+        profile_id="alt-video-profile",
+        video_space=SimpleNamespace(video_space_id="alt-space"),
+    )
+    fp_b = _startup_config_fingerprint(configured_ctx, str(fixtures["collections_db"]), None, video_config=alt_video_cfg)
+    assert fp_a != fp_b

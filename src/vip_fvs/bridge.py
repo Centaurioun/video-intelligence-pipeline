@@ -374,6 +374,22 @@ def _startup_config_fingerprint(context: object, collections_path: str | None,
                 "generation_id": video_config.get("generation_id"),
                 "revision_id": video_config.get("revision_id"),
                 "admission_receipt_sha256": video_config.get("admission_receipt_sha256"),
+                "runtime_type": (
+                    f"{type(video_config.get('runtime')).__module__}.{type(video_config.get('runtime')).__qualname__}"
+                    if video_config.get("runtime") is not None
+                    else None
+                ),
+                "runtime_identity": getattr(video_config.get("runtime"), "runtime_identity", None),
+                "runtime_fake": getattr(video_config.get("runtime"), "fake", None),
+                "profile_id": (
+                    getattr(video_config.get("runtime"), "profile_id", None)
+                    or getattr(getattr(video_config.get("runtime"), "video_space", None), "profile_id", None)
+                ),
+                "video_space_id": getattr(
+                    getattr(video_config.get("runtime"), "video_space", None),
+                    "video_space_id",
+                    None,
+                ),
             }
             if video_config is not None
             else None
