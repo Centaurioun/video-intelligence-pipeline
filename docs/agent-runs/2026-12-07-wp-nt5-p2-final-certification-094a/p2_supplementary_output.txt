@@ -1,0 +1,11 @@
+COMMAND: /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python docs/agent-runs/2026-12-07-wp-nt5-p2-final-certification-094a/p2_supplementary_refusal_harness.py
+EXIT_STATUS: 0
+
+PASS video_reference_modality: refused before media read and encoder; reads=0 encoder_calls=0
+PASS wrong_generation_commitment: refused before media read and encoder; reads=0 encoder_calls=0
+PASS wrong_space_commitment: refused before media read and encoder; reads=0 encoder_calls=0
+PASS wrong_runtime_commitment: refused before media read and encoder; reads=0 encoder_calls=0
+PASS wrong_snapshot_commitment: refused before media read and encoder; reads=0 encoder_calls=0
+PASS wrong_manifest_commitment: refused before media read and encoder; reads=0 encoder_calls=0
+PASS wrong_registry_commitment: refused before media read and encoder; reads=0 encoder_calls=0
+7 passed; all cases refused before media read and encoding
