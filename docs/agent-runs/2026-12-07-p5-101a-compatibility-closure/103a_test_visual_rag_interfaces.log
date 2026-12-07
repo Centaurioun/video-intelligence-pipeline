@@ -1,0 +1,77 @@
+FFFFF                                                                    [100%]
+=================================== FAILURES ===================================
+_______ test_i64_02_cli_inspect_visual_evidence_roundtrip_and_4mib_limit _______
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1242/test_i64_02_cli_inspect_visual0')
+
+    def test_i64_02_cli_inspect_visual_evidence_roundtrip_and_4mib_limit(tmp_path: Path) -> None:
+        """P3B/P5: CLI inspect-visual-evidence returns verified bundle + base64 images and enforces 4 MiB limit."""
+>       fix = _make_canonical_persisted_fixture(tmp_path)
+
+tests/vip_fvs/integration/test_visual_rag_interfaces.py:101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1242/test_i64_02_cli_inspect_visual0')
+
+    def _make_canonical_persisted_fixture(tmp_path: Path):
+>       from persistent_local_index.storage import (
+            PersistedSample,
+            append_source_segment,
+            connect_db,
+            open_or_create_generation,
+        )
+E       ModuleNotFoundError: No module named 'persistent_local_index'
+
+tests/vip_fvs/unit/test_visual_rag_evidence.py:29: ModuleNotFoundError
+________ test_p3c_mcp_stdio_inspect_visual_evidence_and_session_history ________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1242/test_p3c_mcp_stdio_inspect_vis0')
+
+    def test_p3c_mcp_stdio_inspect_visual_evidence_and_session_history(tmp_path: Path) -> None:
+        """P3C/P5: Real MCP stdio_client delivers TextContent + ImageContent and records session history."""
+        from mcp.client.session import ClientSession
+        from mcp.client.stdio import StdioServerParameters, stdio_client
+>       from vip_fvs.cli_multi_source import _synthetic_profile
+E       ModuleNotFoundError: No module named 'vip_fvs'
+
+tests/vip_fvs/integration/test_visual_rag_interfaces.py:145: ModuleNotFoundError
+_____ test_p3d_bridge_jsonl_inspect_visual_evidence_and_metadata_redaction _____
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1242/test_p3d_bridge_jsonl_inspect_0')
+
+    def test_p3d_bridge_jsonl_inspect_visual_evidence_and_metadata_redaction(tmp_path: Path) -> None:
+        """P3D/P5: Bridge JSONL inspect_visual_evidence returns verified bundle + images and respects server redaction."""
+>       from vip_fvs.cli_multi_source import _synthetic_profile
+E       ModuleNotFoundError: No module named 'vip_fvs'
+
+tests/vip_fvs/integration/test_visual_rag_interfaces.py:205: ModuleNotFoundError
+______ test_r65_01_02_03_search_to_inspection_point_and_video_provenance _______
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1242/test_r65_01_02_03_search_to_in0')
+
+    def test_r65_01_02_03_search_to_inspection_point_and_video_provenance(tmp_path: Path) -> None:
+        """F65-01/R65-01..R65-03: Actual POINT and VIDEO_WINDOW search -> inspection preserves normalized provenance."""
+        from types import SimpleNamespace
+>       from vip_fvs.bridge import BridgeServer
+E       ModuleNotFoundError: No module named 'vip_fvs'
+
+tests/vip_fvs/integration/test_visual_rag_interfaces.py:261: ModuleNotFoundError
+___ test_r65_04_08_transport_negative_metadata_redaction_and_budget_overflow ___
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1242/test_r65_04_08_transport_negat0')
+
+    def test_r65_04_08_transport_negative_metadata_redaction_and_budget_overflow(tmp_path: Path) -> None:
+        """F65-02/F65-05/R65-04/R65-08: Default metadata-only, disclosure redaction/escalation, and budget overflow across CLI, MCP, Bridge."""
+        from mcp.client.session import ClientSession
+        from mcp.client.stdio import StdioServerParameters, stdio_client
+>       from vip_fvs.cli_multi_source import _synthetic_profile
+E       ModuleNotFoundError: No module named 'vip_fvs'
+
+tests/vip_fvs/integration/test_visual_rag_interfaces.py:416: ModuleNotFoundError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/integration/test_visual_rag_interfaces.py::test_i64_02_cli_inspect_visual_evidence_roundtrip_and_4mib_limit
+FAILED tests/vip_fvs/integration/test_visual_rag_interfaces.py::test_p3c_mcp_stdio_inspect_visual_evidence_and_session_history
+FAILED tests/vip_fvs/integration/test_visual_rag_interfaces.py::test_p3d_bridge_jsonl_inspect_visual_evidence_and_metadata_redaction
+FAILED tests/vip_fvs/integration/test_visual_rag_interfaces.py::test_r65_01_02_03_search_to_inspection_point_and_video_provenance
+FAILED tests/vip_fvs/integration/test_visual_rag_interfaces.py::test_r65_04_08_transport_negative_metadata_redaction_and_budget_overflow
+5 failed in 0.32s

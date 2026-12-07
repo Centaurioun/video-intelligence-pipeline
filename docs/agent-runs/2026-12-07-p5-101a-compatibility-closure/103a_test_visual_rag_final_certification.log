@@ -1,0 +1,17 @@
+
+==================================== ERRORS ====================================
+_ ERROR collecting tests/vip_fvs/integration/test_visual_rag_final_certification.py _
+ImportError while importing test module '/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/tests/vip_fvs/integration/test_visual_rag_final_certification.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+tests/vip_fvs/integration/test_visual_rag_final_certification.py:18: in <module>
+    from tests.vip_fvs.integration.test_desktop_shared_retrieval import _build_desktop_fixtures
+tests/vip_fvs/integration/test_desktop_shared_retrieval.py:15: in <module>
+    from gate0.identity import opaque_id
+E   ModuleNotFoundError: No module named 'gate0'
+=========================== short test summary info ============================
+ERROR tests/vip_fvs/integration/test_visual_rag_final_certification.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.12s
