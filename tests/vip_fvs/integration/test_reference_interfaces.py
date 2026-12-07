@@ -256,4 +256,3 @@ def test_ac94_04_cli_mcp_bridge_serialize_the_same_shared_retrieval(tmp_path, ca
     cli_result = json.loads(capsys.readouterr().out)
     cli_result.pop("runtime_mode")
     assert cli_result == mcp_result == bridge_result == expected
-
