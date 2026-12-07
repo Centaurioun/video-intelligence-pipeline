@@ -1,0 +1,9 @@
+This is a retained transcription of the initial scratch archive verification failure.
+
+Command attempted: `git archive fa8eb3dcbf14f9107fd603d3be541a4bd1410803 | tar -x -C /tmp/vip094a-p6-compat-194; git -C /tmp/vip094a-p6-compat-194 rev-parse --show-toplevel; git -C /tmp/vip094a-p6-compat-194 rev-parse HEAD`
+Exit status: 128
+Output:
+fatal: not a git repository (or any of the parent directories): .git
+fatal: not a git repository (or any of the parent directories): .git
+
+`git archive` exports source files without `.git`. The accepted SHA and tree had already been independently confirmed in the owning checkout before export. Collection and tests were then run from the exported files and passed; see the identity, command, manifest, and output records in this directory.

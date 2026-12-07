@@ -1,0 +1,10 @@
+candidate_commit=fa8eb3dcbf14f9107fd603d3be541a4bd1410803
+candidate_tree=6f3565b2c2f328b420faa09cb79714e1dbc7fe44
+review_thread=01a250ed-fbb4-7812-b618-8239ffcfe608
+host=local
+review_worktree=/Users/yusuf/.codex/worktrees/1dd5/video-intelligence-pipeline
+review_branch=codex/vip07-093c-trust-review-20261207
+review_head=395b795462649033731f7939b2505f514748bd92
+review_tree=642e4c45f207d78e154146b4cec7ac1c213fb0e3
+qualification_python=Python 3.14.9 at /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python
+export_root=/tmp/vip094a-p6-compat-194

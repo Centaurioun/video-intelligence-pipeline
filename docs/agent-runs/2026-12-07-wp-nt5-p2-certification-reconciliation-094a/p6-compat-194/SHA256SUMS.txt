@@ -1,0 +1,9 @@
+f4893de90fcfe9f01e3c36a449f171b0f75f503404396d797d563e779d3abfd4  docs/agent-runs/2026-12-07-wp-nt5-p2-certification-reconciliation-094a/p6-compat-194/identity.txt
+4758b1f5d0c646e949d54e0aed9ae878580d29187d2118c6947fd274e715e8a9  docs/agent-runs/2026-12-07-wp-nt5-p2-certification-reconciliation-094a/p6-compat-194/commands.txt
+5e5750d469f06159f084cd2473f97f9daf01541dc83fa50d82b43ec368f519bc  docs/agent-runs/2026-12-07-wp-nt5-p2-certification-reconciliation-094a/p6-compat-194/node_manifest.txt
+b1ac6dde7b3c8d0aa411c79bf2af6eabb2fbe49f9b5f49225737653deeb4cc90  docs/agent-runs/2026-12-07-wp-nt5-p2-certification-reconciliation-094a/p6-compat-194/per_file_counts.txt
+c9230a12c7a654c6eac2193be18506bb618f6eb5d41240e2ee3ab146d16bc2c3  docs/agent-runs/2026-12-07-wp-nt5-p2-certification-reconciliation-094a/p6-compat-194/collect_output.txt
+b5471e6cd007737124439ee68376fb385ac9c48e458c5231e7d265d0e8b80930  docs/agent-runs/2026-12-07-wp-nt5-p2-certification-reconciliation-094a/p6-compat-194/full_pytest_output.txt
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  docs/agent-runs/2026-12-07-wp-nt5-p2-certification-reconciliation-094a/p6-compat-194/pytest_exit_code.txt
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  docs/agent-runs/2026-12-07-wp-nt5-p2-certification-reconciliation-094a/p6-compat-194/collection_exit_code.txt
+61afb7b73ad0ee97a621e63a7e66ca552a1a35d32264ce890d3310f13a1edee4  docs/agent-runs/2026-12-07-wp-nt5-p2-certification-reconciliation-094a/p6-compat-194/initial_failed_attempt.txt

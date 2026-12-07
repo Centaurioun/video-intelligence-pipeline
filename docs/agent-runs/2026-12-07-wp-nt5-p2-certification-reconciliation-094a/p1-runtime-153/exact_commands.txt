@@ -1,0 +1,11 @@
+Working directory: /tmp/vip094a-p1-runtime-153/candidate
+Environment: PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments
+Python: /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python (Python 3.14.9)
+
+Collection:
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python -m pytest --collect-only -q -p no:cacheprovider $(cat /tmp/vip094a-p1-runtime-153/paths.txt)
+
+Execution:
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python -m pytest -q -p no:cacheprovider --basetemp=/tmp/vip094a-p1-runtime-153/basetemp $(cat /tmp/vip094a-p1-runtime-153/paths.txt)
+
+The exact ordered list of 12 paths is retained in paths.txt. Candidate SHA/tree are retained in identity.txt.

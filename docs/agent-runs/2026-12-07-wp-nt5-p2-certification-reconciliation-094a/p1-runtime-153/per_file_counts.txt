@@ -1,0 +1,13 @@
+  1 tests/vip_fvs/integration/test_eg2_runtime_persistence.py
+  2 tests/vip_fvs/integration/test_local_semantic_synthetic.py
+ 28 tests/vip_fvs/integration/test_reference_consumption_integration.py
+  1 tests/vip_fvs/integration/test_video_retrieval_persistence.py
+ 42 tests/vip_fvs/unit/test_eg2_runtime.py
+  7 tests/vip_fvs/unit/test_local_semantic.py
+ 15 tests/vip_fvs/unit/test_query_modality.py
+ 28 tests/vip_fvs/unit/test_reference_admission.py
+  4 tests/vip_fvs/unit/test_semantic_index.py
+ 17 tests/vip_fvs/unit/test_video_retrieval.py
+  2 tests/vip_fvs/unit/test_visual_rag_contracts.py
+  6 tests/vip_fvs/unit/test_visual_rag_evidence.py
+TOTAL 153
