@@ -185,7 +185,7 @@ def test_p3c_mcp_stdio_inspect_visual_evidence_and_session_history(tmp_path: Pat
                         "include_images": True,
                     },
                 )
-                assert not res.isError
+                assert not res.is_error
                 assert res.content[0].type == "text"
                 bundle = json.loads(res.content[0].text)
                 assert bundle["status"] == "OK"
@@ -194,7 +194,7 @@ def test_p3c_mcp_stdio_inspect_visual_evidence_and_session_history(tmp_path: Pat
                 img_contents = [c for c in res.content[1:] if c.type == "image"]
                 assert len(img_contents) == 2
                 for img in img_contents:
-                    assert img.mimeType == "image/png"
+                    assert img.mime_type == "image/png"
                     assert len(base64.b64decode(img.data)) > 0
 
     asyncio.run(_run())
@@ -493,5 +493,5 @@ def test_r65_04_08_transport_negative_metadata_redaction_and_budget_overflow(tmp
                 await session.initialize()
                 return await session.call_tool("inspect_visual_evidence", {"candidates": cands_list, "include_images": True})
     mcp_ov = asyncio.run(_run_mcp_ov())
-    assert mcp_ov.isError
+    assert mcp_ov.is_error
     assert "VISUAL_RAG_BUDGET_EXCEEDED" in mcp_ov.content[0].text
