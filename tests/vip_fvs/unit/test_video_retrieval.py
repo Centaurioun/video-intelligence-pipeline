@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
 
 import numpy as np
@@ -98,6 +98,53 @@ def _runtime(profile, *, query=(1.0, 0.0), calls=None):
         text_encoder=encode,
         video_encoder=lambda _windows: None,
     )
+
+
+def test_private_video_window_scorer_uses_exact_score_and_stable_ties():
+    from vip_fvs.video_retrieval import _score_video_window_snapshot
+
+    profile = _profile()
+    snapshot = _snapshot(profile)
+
+    hits = _score_video_window_snapshot(
+        snapshot, np.asarray([1.0, 0.0], dtype=np.float32), profile, 10
+    )
+
+    assert isinstance(hits, tuple)
+    assert [(hit.expected_ordinal, hit.vector_row_id) for hit in hits] == [
+        (1, 1), (1, 2), (3, 0),
+    ]
+    assert [hit.rank for hit in hits] == [1, 2, 3]
+    assert [hit.score for hit in hits] == [1.0, 1.0, 1.0]
+    assert all(hit.generation_id == snapshot.generation_id for hit in hits)
+    assert all(hit.revision_id == snapshot.revision_id for hit in hits)
+    assert all(hit.video_space_id == snapshot.video_space_id for hit in hits)
+
+
+@pytest.mark.parametrize("query_vector", [
+    np.asarray([1.0], dtype=np.float32),
+    np.asarray([1.0, 0.0], dtype=np.float64),
+    np.asarray([np.nan, 0.0], dtype=np.float32),
+    np.asarray([0.0, 0.0], dtype=np.float32),
+    np.asarray([0.8, 0.0], dtype=np.float32),
+])
+def test_private_video_window_scorer_rejects_invalid_vectors(query_vector):
+    from vip_fvs.video_retrieval import _score_video_window_snapshot
+
+    profile = _profile()
+    snapshot = _snapshot(profile)
+    with pytest.raises(ValueError):
+        _score_video_window_snapshot(snapshot, query_vector, profile, 10)
+
+    invalid_snapshot = replace(
+        snapshot,
+        vectors=(np.asarray([2.0, 0.0], dtype="<f4").tobytes(),
+                 *snapshot.vectors[1:]),
+    )
+    with pytest.raises(ValueError, match="VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID"):
+        _score_video_window_snapshot(
+            invalid_snapshot, np.asarray([1.0, 0.0], dtype=np.float32), profile, 10
+        )
 
 
 def test_video_retrieval_module_exposes_backend_boundary():

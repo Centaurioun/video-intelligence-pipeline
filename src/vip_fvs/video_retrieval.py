@@ -19,6 +19,8 @@ from persistent_local_index.video_persistence import (
 from .local_semantic import (
     CheckedRealEG2Runtime,
     CheckedSyntheticEG2Runtime,
+    RealEG2Profile,
+    SyntheticEG2Profile,
     is_controlled_real_runtime,
 )
 
@@ -90,6 +92,77 @@ def _require_compatible_snapshot(
         raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
 
 
+def _score_video_window_snapshot(
+    snapshot: AdmittedVideoRevisionSnapshot,
+    query_vector: np.ndarray,
+    profile: SyntheticEG2Profile | RealEG2Profile,
+    top_k: int,
+) -> tuple[VideoWindowSearchHit, ...]:
+    """Score one already-authenticated snapshot without reopening persistence."""
+    if not isinstance(profile, (SyntheticEG2Profile, RealEG2Profile)):
+        raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
+    if type(top_k) is not int or top_k <= 0:
+        raise ValueError("VIDEO_RETRIEVAL_TOP_K_INVALID")
+    dimension = profile.dimension
+    if (not isinstance(query_vector, np.ndarray)
+            or query_vector.shape != (dimension,)
+            or query_vector.dtype != np.dtype("float32")
+            or not np.isfinite(query_vector).all()):
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    query_norm = float(np.linalg.norm(query_vector.astype(np.float64, copy=False)))
+    if (not math.isfinite(query_norm) or query_norm == 0.0
+            or abs(query_norm - 1.0) > profile.normalization_tolerance):
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    if len(snapshot.records) != len(snapshot.vectors):
+        raise ValueError("VIDEO_RETRIEVAL_SNAPSHOT_ROW_COUNT_INVALID")
+
+    query64 = query_vector.astype(np.float64, copy=False)
+    scored: list[tuple[float, int, int, object]] = []
+    for record, vector_bytes in zip(snapshot.records, snapshot.vectors, strict=True):
+        vector = np.frombuffer(vector_bytes, dtype="<f4")
+        if vector.shape != (dimension,) or not np.isfinite(vector).all():
+            raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+        vector64 = vector.astype(np.float64, copy=False)
+        vector_norm = float(np.linalg.norm(vector64))
+        if (not math.isfinite(vector_norm) or vector_norm == 0.0
+                or abs(vector_norm - 1.0) > profile.normalization_tolerance):
+            raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+        score = float(np.sum(query64 * vector64, dtype=np.float64))
+        if not math.isfinite(score):
+            raise ValueError("VIDEO_RETRIEVAL_SCORE_NONFINITE")
+        scored.append((score, record.expected_ordinal, record.vector_row_id, record))
+    scored.sort(key=lambda item: (-item[0], item[1], item[2]))
+
+    hits: list[VideoWindowSearchHit] = []
+    for rank, (score, _, _, record) in enumerate(scored[:top_k], start=1):
+        metadata = record.metadata
+        frames = tuple(
+            MappingProxyType(dict(frame)) for frame in metadata["frames"]
+        )
+        hits.append(VideoWindowSearchHit(
+            rank=rank,
+            score=score,
+            generation_id=snapshot.generation_id,
+            revision_id=snapshot.revision_id,
+            video_space_id=snapshot.video_space_id,
+            profile_fingerprint=profile.profile_fingerprint,
+            vector_row_id=record.vector_row_id,
+            expected_ordinal=record.expected_ordinal,
+            window_fingerprint=metadata["window_fingerprint"],
+            source_sha256=metadata["source_sha256"],
+            stream_index=metadata["stream_index"],
+            start_pts=metadata["start_pts"],
+            end_pts_exclusive=metadata["end_pts_exclusive"],
+            timebase_num=metadata["timebase_num"],
+            timebase_den=metadata["timebase_den"],
+            occurrence_bindings=record.occurrence_bindings,
+            frames=frames,
+            policy=snapshot.policy,
+            processor_receipt=record.processor_receipt,
+        ))
+    return tuple(hits)
+
+
 def rank_admitted_video_windows(
     paths: VideoRevisionPaths,
     generation_id: str,
@@ -136,64 +209,14 @@ def rank_admitted_video_windows(
             or query_batch.dtype != np.dtype("float32")
             or not np.isfinite(query_batch).all()):
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
-    query_norm = float(np.linalg.norm(query_batch[0].astype(np.float64, copy=False)))
-    if (not math.isfinite(query_norm) or query_norm == 0.0
-            or abs(query_norm - 1.0) > runtime.profile.normalization_tolerance):
-        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
-    query64 = query_batch[0].astype(np.float64, copy=False)
-
-    if len(snapshot.records) != len(snapshot.vectors):
-        raise ValueError("VIDEO_RETRIEVAL_SNAPSHOT_ROW_COUNT_INVALID")
-    scored: list[tuple[float, int, int, object]] = []
-    for record, vector_bytes in zip(snapshot.records, snapshot.vectors, strict=True):
-        vector = np.frombuffer(vector_bytes, dtype="<f4")
-        if vector.shape != (dimension,) or not np.isfinite(vector).all():
-            raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
-        vector64 = vector.astype(np.float64, copy=False)
-        vector_norm = float(np.linalg.norm(vector64))
-        if (not math.isfinite(vector_norm) or vector_norm == 0.0
-                or abs(vector_norm - 1.0) > runtime.profile.normalization_tolerance):
-            raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
-        score = float(np.sum(query64 * vector64, dtype=np.float64))
-        if not math.isfinite(score):
-            raise ValueError("VIDEO_RETRIEVAL_SCORE_NONFINITE")
-        scored.append((score, record.expected_ordinal, record.vector_row_id, record))
-    scored.sort(key=lambda item: (-item[0], item[1], item[2]))
-
-    hits: list[VideoWindowSearchHit] = []
-    for rank, (score, _, _, record) in enumerate(scored[:top_k], start=1):
-        metadata = record.metadata
-        frames = tuple(
-            MappingProxyType(dict(frame)) for frame in metadata["frames"]
-        )
-        hits.append(VideoWindowSearchHit(
-            rank=rank,
-            score=score,
-            generation_id=snapshot.generation_id,
-            revision_id=snapshot.revision_id,
-            video_space_id=snapshot.video_space_id,
-            profile_fingerprint=runtime.profile.profile_fingerprint,
-            vector_row_id=record.vector_row_id,
-            expected_ordinal=record.expected_ordinal,
-            window_fingerprint=metadata["window_fingerprint"],
-            source_sha256=metadata["source_sha256"],
-            stream_index=metadata["stream_index"],
-            start_pts=metadata["start_pts"],
-            end_pts_exclusive=metadata["end_pts_exclusive"],
-            timebase_num=metadata["timebase_num"],
-            timebase_den=metadata["timebase_den"],
-            occurrence_bindings=record.occurrence_bindings,
-            frames=frames,
-            policy=snapshot.policy,
-            processor_receipt=record.processor_receipt,
-        ))
+    hits = _score_video_window_snapshot(snapshot, query_batch[0], runtime.profile, top_k)
     return VideoWindowSearchResult(
         query=query,
         generation_id=snapshot.generation_id,
         revision_id=snapshot.revision_id,
         video_space_id=snapshot.video_space_id,
         profile_fingerprint=runtime.profile.profile_fingerprint,
-        hits=tuple(hits),
+        hits=hits,
     )
 
 
