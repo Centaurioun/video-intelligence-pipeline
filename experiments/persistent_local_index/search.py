@@ -146,7 +146,7 @@ class LocatedSampleMeta:
 
 @dataclass(frozen=True)
 class LocatedSearchHit:
-    query: str
+    query: str | None
     rank: int
     score: float
     row_id: int
@@ -1459,7 +1459,7 @@ def _query_generation_with_locations_locked(
     metadata_filter: MetadataFilter | None = None,
     coverage_out: list[MetadataFilterCoverage] | None = None,
     direct_query_vectors: np.ndarray | None = None,
-) -> dict[str, tuple[LocatedSearchHit, ...]]:
+) -> dict[str | None, tuple[LocatedSearchHit, ...]]:
     if type(top_k) is not int or top_k < 1:
         raise ValueError(f"INVALID_TOP_K:{top_k}")
     queries = [str(text) for text in texts]
@@ -1469,7 +1469,7 @@ def _query_generation_with_locations_locked(
         query_matrix = np.asarray(direct_query_vectors)
         if query_matrix.dtype != np.float32 or query_matrix.shape != (1, live_spec.space.embedding_dim):
             raise ValueError("DIRECT_QUERY_VECTOR_INVALID")
-        query_labels = (None,)
+        query_labels: tuple[str | None, ...] = (None,)
     else:
         if not queries:
             raise ValueError("NO_QUERIES")
@@ -1544,7 +1544,7 @@ def _query_generation_with_locations_locked(
                 fetched.update(missing)
             return {row_id: metadata[row_id] for row_id in row_ids if row_id in metadata}
 
-        results: dict[str, tuple[LocatedSearchHit, ...]] = {}
+        results: dict[str | None, tuple[LocatedSearchHit, ...]] = {}
         for index, query_text in enumerate(query_labels):
             hits = _exact_top_k_located_indexed(
                 matrix,
