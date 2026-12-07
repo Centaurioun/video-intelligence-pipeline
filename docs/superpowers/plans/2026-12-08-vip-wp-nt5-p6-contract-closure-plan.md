@@ -106,7 +106,8 @@ The concrete next schema versions must be new identifiers (annotation manifest v
 - [ ] Add `test_declared_depth_does_not_establish_cutoff_support` asserting cutoff K is unavailable when depth merely declares K but evidence neither supplies K ranks nor proves an exhausted shorter eligible universe.
 - [ ] Add `test_supported_prefix_accepts_complete_k_prefix_or_proven_short_exhaustion`; assert rank positions remain contiguous and mapping/duplicate/unknown state never compresses them.
 - [ ] Add `test_status_enum_alone_does_not_prove_exhaustion` and `test_emitted_candidate_count_is_distinct_from_unique_movement_count`; bind receipt to eligible-universe digest and route search outcome.
-- [ ] Run `pytest -q tests/vip_fvs/unit/test_eval_metrics.py -k 'declared_depth_does_not_establish_cutoff_support or supported_prefix_accepts_complete_k_prefix_or_proven_short_exhaustion or status_enum_alone_does_not_prove_exhaustion or emitted_candidate_count_is_distinct_from_unique_movement_count'`; expect failure before code changes.
+- [ ] Add parameterized `test_result_status_cutoff_acceptance_matrix` in `tests/vip_fvs/unit/test_eval_metrics.py` with cases: (a) synthetic-domain `SUCCESS` empty result and known positive denominator retains the frozen observed-zero behavior only when the empty result itself is observed; (b) route-domain empty `SUCCESS` without support evidence is `NOT_OBSERVED`; (c) `SUCCESS` with a complete non-empty K-rank prefix supports cutoff K without claiming universe exhaustion; (d) `SUCCESS_EXHAUSTED` with verified full eligible-universe receipt and fewer than K ranks supports the short prefix/exhausted remainder while keeping emitted count distinct from declared depth and universe size; (e) `SUCCESS_EXHAUSTED` without a verified universe receipt is rejected or unavailable; (f) `SUCCESS_TRUNCATED` supports cutoffs at or below its evidenced prefix and returns `NOT_OBSERVED` above it, including an empty truncated prefix. Assert rank positions are never compressed.
+- [ ] Run `pytest -q tests/vip_fvs/unit/test_eval_metrics.py -k 'declared_depth_does_not_establish_cutoff_support or supported_prefix_accepts_complete_k_prefix_or_proven_short_exhaustion or status_enum_alone_does_not_prove_exhaustion or emitted_candidate_count_is_distinct_from_unique_movement_count or result_status_cutoff_acceptance_matrix'`; expect failure before code changes.
 - [ ] Add a versioned `RankPrefixSupport`/completion receipt contract with `emitted_rank_count`, `requested_search_depth`, `declared_ranking_depth`, supported cutoff, eligible-universe digest, and typed completion/truncation/exhaustion evidence. Validate only relationships defined by this result contract; do not equate emitted count, declared depth, or requested depth by assumption.
 - [ ] Preserve existing synthetic `SUCCESS` empty-list behavior only when explicitly observed and denominator-supported. `SUCCESS_EXHAUSTED` requires verified exhaustion evidence; `SUCCESS_TRUNCATED` beyond its proven prefix yields per-cutoff `NOT_OBSERVED`.
 - [ ] Run `pytest -q tests/vip_fvs/unit/test_eval_metrics.py`; expected PASS with original-rank and legacy-policy regressions.
@@ -143,7 +144,7 @@ The concrete next schema versions must be new identifiers (annotation manifest v
 
 - [ ] Replace self-derived expected manifest/inventory digests and hand-built gallery in the positive integration case with literal/frozen values in an independent fixture authority.
 - [ ] Add positive `test_end_to_end_t1_t2_t3_uses_independent_authorities_and_partition_universe` that validates annotation origin, inventory/partition commitments, partition-derived universe, preserved rank support, judgments, metrics, aggregate and paired output commitments.
-- [ ] Add negative `test_end_to_end_rejects_authority_substitution_membership_tamper_and_unsupported_prefix` covering altered expectations, partition membership mutation and unsupported cutoff; assert no metric/aggregate success emitted.
+- [ ] Add negative `test_end_to_end_rejects_authority_substitution_partition_or_judgment_membership_tamper_and_unsupported_prefix` covering altered expected commitments, partition membership mutation, post-commit judgment content/membership mutation, and unsupported cutoff; assert validation refuses before any metric or aggregate success is emitted. Keep the independently frozen judgment-manifest expectation outside the mutated judgment object.
 - [ ] Run `pytest -q tests/vip_fvs/integration/test_eval_p6_contract_integration.py`; expected PASS, all fixtures synthetic and model-free.
 
 ### Task 8: Contract suite, scope audit, and stop disposition
@@ -163,9 +164,9 @@ The concrete next schema versions must be new identifiers (annotation manifest v
 | F81-01 / F76-02: explicit committed coordinate origin and identity boundary | 1 | Origin authority, digest mutation, identity no-alias, legacy-default refusal tests |
 | F81-02: independent expected commitments | 2, 7 | Literal fixture expectations, substitution/tamper rejection |
 | F81-03: partition-derived query/gallery | 3, 7 | Derived universe membership/component equality; manual gallery rejection |
-| F81-04: count/depth/status/exhaustion reconciliation | 4, 7 | Prefix support, count distinctness, status-only exhaustion rejection |
+| F81-04: count/depth/status/exhaustion reconciliation | 4, 7 | Named status/cutoff matrix for empty, complete-prefix, exhausted-short, and truncated-beyond-prefix cases; emitted count, declared depth and universe exhaustion remain separate |
 | F81-05 / F78-02: direct challenge evidence and isolation | 3 | Full committed projection, direct/transitive separation, no primary or judgment leakage |
-| F81-06: aggregate/paired denominators and uncertainty | 5, 6 | Population counts, committed report, paired scopes, component bootstrap and typed unavailable interval |
+| F81-06: aggregate/paired denominators and uncertainty | 5, 6, 7 | Population counts, committed report, paired scopes, component bootstrap, typed unavailable interval, and judgment membership tamper refusal before metric/aggregate success |
 | F107-01: cutoff-prefix support | 4 | Supported complete K prefix or evidenced short exhaustion only |
 | F107-02: origin authority | 1 | Full identity-bound independent origin authority; defaults/domain equality rejected |
 | F107-03: paired uncertainty authority | 6 | Authority-bound estimand, population/components/policy/config and missingness |
@@ -198,4 +199,4 @@ Route-dependent qualification is a separate future work item and is not executab
 
 ---
 
-**Plan status:** Proposed executable plan, pending separate independent review. This document does not authorize implementation. Preserve `P6` final qualification **HELD** and `P6-T4` **NOT ACTIVATED**.
+**Plan status:** Intermediate mapping checkpoint, **NOT READY for final review or implementation** pending exact `F111-01/02/03` wording and reconciliation. This document does not authorize implementation. Preserve `P6` final qualification **HELD** and `P6-T4` **NOT ACTIVATED**.
