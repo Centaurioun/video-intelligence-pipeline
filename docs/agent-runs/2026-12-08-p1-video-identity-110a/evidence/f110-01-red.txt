@@ -1,0 +1,516 @@
+FFF.                                                                     [100%]
+=================================== FAILURES ===================================
+_____________ test_f110_01_a_valid_video_build_spec_consumes_once ______________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1261/test_f110_01_a_valid_video_bui0')
+
+    def test_f110_01_a_valid_video_build_spec_consumes_once(tmp_path: Path) -> None:
+        fixture = _make_reference_fixture(tmp_path)
+
+>       result = prepare_and_consume_reference_query(
+            _request(),
+            registry=fixture["registry"],
+            startup_context=fixture["startup_context"],
+            runtime=fixture["runtime"],
+        )
+
+tests/vip_fvs/integration/test_p1_video_build_identity_110a.py:30:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+request = ActivatedReferenceQuery(modality=<QueryModality.VIDEO_REFERENCE: 'VIDEO_REFERENCE'>, reference=ReferenceQuery(referenc...UTABLE: 'EXECUTABLE'>, availability=<ModalityAvailability.AVAILABLE: 'AVAILABLE'>, coarse_interval_is_native_pts=False)
+
+    def prepare_and_consume_reference_query(
+        request: object,
+        *,
+        registry: ServerReferenceRegistry,
+        startup_context: TrustedServerStartupContext,
+        runtime: object,
+    ) -> PreparedReferenceEmbeddingResult:
+        """Single server-owned preparation-to-consumption operation (Alternative A, Ruling 083)."""
+        import hashlib
+        import math
+        from io import BytesIO
+        from PIL import Image
+        from persistent_local_index.model_space import (
+            SAMPLING_POLICY_ID,
+            SAMPLING_POLICY_VERSION,
+            SELECTED_STREAM_POLICY,
+            GenerationSpec,
+            generation_id_for,
+            semantic_space_id,
+        )
+        from persistent_local_index.video_persistence import build_video_identity
+        from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
+        from vip_fvs.local_semantic import (
+            CheckedRealEG2Runtime,
+            CheckedSyntheticEG2Runtime,
+            is_controlled_real_runtime,
+            semantic_space_for_real_eg2_profile,
+        )
+        from vip_fvs.query_modality import ActivatedReferenceQuery, QueryModality
+
+        if not isinstance(request, ActivatedReferenceQuery):
+            raise ValueError("REFERENCE_DESCRIPTOR_REQUIRED")
+        if not isinstance(startup_context, TrustedServerStartupContext):
+            raise PermissionError("REFERENCE_TRUSTED_CONTEXT_REQUIRED")
+        if not isinstance(registry, ServerReferenceRegistry):
+            raise ValueError("REFERENCE_REGISTRY_REQUIRED")
+
+        if request.modality == QueryModality.IMAGE_REFERENCE:
+            if not startup_context.allow_image_reference:
+                raise PermissionError("IMAGE_REFERENCE_DISABLED")
+            if not isinstance(runtime, CheckedRealEG2Runtime):
+                raise TypeError("POINT_REQUIRES_CHECKED_REAL_EG2_RUNTIME")
+            if is_controlled_real_runtime(runtime) or runtime.is_test_double is not True:
+                raise PermissionError("CONTROLLED_REAL_RUNTIME_UNAUTHORIZED_IN_P1")
+            if runtime.image_encoder is None or not callable(runtime.image_encoder):
+                raise ValueError("POINT_IMAGE_ENCODER_NOT_CALLABLE")
+            if runtime.profile.runtime_identity != startup_context.expected_runtime_implementation_id:
+                raise ValueError("REFERENCE_RUNTIME_IDENTITY_MISMATCH")
+            if runtime.profile.profile_fingerprint != startup_context.expected_profile_fingerprint:
+                raise ValueError("REFERENCE_PROFILE_FINGERPRINT_MISMATCH")
+            derived_space = semantic_space_id(semantic_space_for_real_eg2_profile(runtime.profile))
+            if derived_space != startup_context.expected_space_id:
+                raise ValueError("REFERENCE_SPACE_ID_MISMATCH")
+            gs = startup_context.generation_spec
+            if not isinstance(gs, GenerationSpec):
+                raise ValueError("POINT_GENERATION_SPEC_REQUIRED")
+            if gs.sampling_policy_id != SAMPLING_POLICY_ID:
+                raise ValueError("UNSUPPORTED_SAMPLING_POLICY_ID")
+            if gs.sampling_policy_version != SAMPLING_POLICY_VERSION:
+                raise ValueError("UNSUPPORTED_SAMPLING_POLICY_VERSION")
+            if gs.selected_stream_policy != SELECTED_STREAM_POLICY:
+                raise ValueError("UNSUPPORTED_SELECTED_STREAM_POLICY")
+            if not math.isfinite(gs.sampling_interval_seconds) or gs.sampling_interval_seconds <= 0:
+                raise ValueError("INVALID_SAMPLING_INTERVAL")
+            if gs.schema_version not in (1, 2):
+                raise ValueError("UNSUPPORTED_SCHEMA_VERSION")
+            if gs.schema_version == 1 and gs.provenance_contract_version is not None:
+                raise ValueError("PROVENANCE_VERSION_REQUIRES_SCHEMA_V2")
+            if gs.schema_version == 2 and gs.provenance_contract_version != 1:
+                raise ValueError("SCHEMA_V2_REQUIRES_PROVENANCE_CONTRACT_V1")
+            if semantic_space_id(gs.space) != derived_space or gs.space_id != derived_space:
+                raise ValueError("REFERENCE_GENERATION_SPACE_MISMATCH")
+            computed_generation_id = generation_id_for(
+                space_id=derived_space,
+                schema_version=gs.schema_version,
+                sampling_policy_id=gs.sampling_policy_id,
+                sampling_policy_version=gs.sampling_policy_version,
+                sampling_interval_seconds=gs.sampling_interval_seconds,
+                selected_stream_policy=gs.selected_stream_policy,
+                provenance_contract_version=gs.provenance_contract_version,
+            )
+            if computed_generation_id != gs.generation_id or computed_generation_id != startup_context.expected_generation_id:
+                raise ValueError("REFERENCE_GENERATION_ID_MISMATCH")
+
+            admitted = admit_reference_image(
+                request.reference,
+                registry=registry,
+                expected_registry_snapshot_sha256=startup_context.expected_registry_snapshot_sha256,
+            )
+            with Image.open(BytesIO(admitted.verified_image_bytes)) as img:
+                rgb = img.convert("RGB")
+                decoded_sha = hashlib.sha256(rgb.tobytes()).hexdigest()
+                if decoded_sha != admitted.decoded_input_sha256:
+                    raise ValueError("REFERENCE_DECODED_DIGEST_MISMATCH")
+                batch = runtime.embed_images([rgb])
+
+            vec = _validate_singleton_embedding(batch, expected_dim=runtime.profile.dimension)
+            return PreparedReferenceEmbeddingResult(
+                reference_id=admitted.reference_id,
+                modality=QueryModality.IMAGE_REFERENCE.value,
+                target_representation="POINT",
+                expected_registry_snapshot_sha256=startup_context.expected_registry_snapshot_sha256,
+                reference_media_sha256=admitted.media_sha256,
+                source_revision_id=admitted.source_revision_id,
+                decoded_content_sha256=decoded_sha,
+                ordered_frame_digests=(),
+                ordered_frame_pts=(),
+                source_sha256=None,
+                runtime_implementation_id=runtime.profile.runtime_identity,
+                profile_fingerprint=runtime.profile.profile_fingerprint,
+                space_id=derived_space,
+                generation_id=startup_context.expected_generation_id,
+                video_revision_id=None,
+                video_manifest_sha256=None,
+                embedding=vec,
+                embedding_dim=len(vec),
+                processor_receipt=None,
+                is_synthetic_double=True,
+            )
+
+        if request.modality == QueryModality.VIDEO_REFERENCE:
+            if not startup_context.allow_video_reference:
+                raise PermissionError("VIDEO_REFERENCE_DISABLED")
+            if not isinstance(runtime, CheckedSyntheticEG2Runtime):
+                raise TypeError("VIDEO_WINDOW_REQUIRES_CHECKED_SYNTHETIC_EG2_RUNTIME")
+            if runtime.profile.profile_id != startup_context.expected_runtime_implementation_id:
+                raise ValueError("REFERENCE_RUNTIME_IDENTITY_MISMATCH")
+            if runtime.profile.profile_fingerprint != startup_context.expected_profile_fingerprint:
+                raise ValueError("REFERENCE_PROFILE_FINGERPRINT_MISMATCH")
+            if startup_context.expected_video_revision_id is None:
+                raise ValueError("REFERENCE_VIDEO_REVISION_REQUIRED")
+            if startup_context.video_build_spec is not None:
+                bound_spec = runtime.bind_video_build_spec(startup_context.video_build_spec)
+                vid_id = build_video_identity(bound_spec)
+                if vid_id.video_space_id != startup_context.expected_space_id:
+                    raise ValueError("REFERENCE_VIDEO_SPACE_MISMATCH")
+>               if vid_id.generation_id != startup_context.expected_generation_id:
+E               AttributeError: 'VideoIdentity' object has no attribute 'generation_id'. Did you mean: 'generation'?
+
+src/vip_fvs/reference_admission.py:790: AttributeError
+_ test_f110_01_bcd_identity_mismatches_refuse_before_encoding[wrong-generation] _
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1261/test_f110_01_bcd_identity_mism0')
+identity_field = 'expected_generation_id'
+wrong_value = 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'
+expected_error = 'REFERENCE_VIDEO_GENERATION_MISMATCH'
+
+    @pytest.mark.parametrize(
+        ("identity_field", "wrong_value", "expected_error"),
+        [
+            ("expected_generation_id", "f" * 64, "REFERENCE_VIDEO_GENERATION_MISMATCH"),
+            ("expected_video_revision_id", "wrong-video-revision", "REFERENCE_VIDEO_REVISION_MISMATCH"),
+            ("expected_space_id", "0" * 64, "REFERENCE_VIDEO_SPACE_MISMATCH"),
+        ],
+        ids=("wrong-generation", "wrong-revision", "wrong-space"),
+    )
+    def test_f110_01_bcd_identity_mismatches_refuse_before_encoding(
+        tmp_path: Path, identity_field: str, wrong_value: str, expected_error: str
+    ) -> None:
+        fixture = _make_reference_fixture(tmp_path)
+        startup_context = replace(fixture["startup_context"], **{identity_field: wrong_value})
+
+        with pytest.raises(ValueError, match=expected_error):
+>           prepare_and_consume_reference_query(
+                _request(),
+                registry=fixture["registry"],
+                startup_context=startup_context,
+                runtime=fixture["runtime"],
+            )
+
+tests/vip_fvs/integration/test_p1_video_build_identity_110a.py:60:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+request = ActivatedReferenceQuery(modality=<QueryModality.VIDEO_REFERENCE: 'VIDEO_REFERENCE'>, reference=ReferenceQuery(referenc...UTABLE: 'EXECUTABLE'>, availability=<ModalityAvailability.AVAILABLE: 'AVAILABLE'>, coarse_interval_is_native_pts=False)
+
+    def prepare_and_consume_reference_query(
+        request: object,
+        *,
+        registry: ServerReferenceRegistry,
+        startup_context: TrustedServerStartupContext,
+        runtime: object,
+    ) -> PreparedReferenceEmbeddingResult:
+        """Single server-owned preparation-to-consumption operation (Alternative A, Ruling 083)."""
+        import hashlib
+        import math
+        from io import BytesIO
+        from PIL import Image
+        from persistent_local_index.model_space import (
+            SAMPLING_POLICY_ID,
+            SAMPLING_POLICY_VERSION,
+            SELECTED_STREAM_POLICY,
+            GenerationSpec,
+            generation_id_for,
+            semantic_space_id,
+        )
+        from persistent_local_index.video_persistence import build_video_identity
+        from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
+        from vip_fvs.local_semantic import (
+            CheckedRealEG2Runtime,
+            CheckedSyntheticEG2Runtime,
+            is_controlled_real_runtime,
+            semantic_space_for_real_eg2_profile,
+        )
+        from vip_fvs.query_modality import ActivatedReferenceQuery, QueryModality
+
+        if not isinstance(request, ActivatedReferenceQuery):
+            raise ValueError("REFERENCE_DESCRIPTOR_REQUIRED")
+        if not isinstance(startup_context, TrustedServerStartupContext):
+            raise PermissionError("REFERENCE_TRUSTED_CONTEXT_REQUIRED")
+        if not isinstance(registry, ServerReferenceRegistry):
+            raise ValueError("REFERENCE_REGISTRY_REQUIRED")
+
+        if request.modality == QueryModality.IMAGE_REFERENCE:
+            if not startup_context.allow_image_reference:
+                raise PermissionError("IMAGE_REFERENCE_DISABLED")
+            if not isinstance(runtime, CheckedRealEG2Runtime):
+                raise TypeError("POINT_REQUIRES_CHECKED_REAL_EG2_RUNTIME")
+            if is_controlled_real_runtime(runtime) or runtime.is_test_double is not True:
+                raise PermissionError("CONTROLLED_REAL_RUNTIME_UNAUTHORIZED_IN_P1")
+            if runtime.image_encoder is None or not callable(runtime.image_encoder):
+                raise ValueError("POINT_IMAGE_ENCODER_NOT_CALLABLE")
+            if runtime.profile.runtime_identity != startup_context.expected_runtime_implementation_id:
+                raise ValueError("REFERENCE_RUNTIME_IDENTITY_MISMATCH")
+            if runtime.profile.profile_fingerprint != startup_context.expected_profile_fingerprint:
+                raise ValueError("REFERENCE_PROFILE_FINGERPRINT_MISMATCH")
+            derived_space = semantic_space_id(semantic_space_for_real_eg2_profile(runtime.profile))
+            if derived_space != startup_context.expected_space_id:
+                raise ValueError("REFERENCE_SPACE_ID_MISMATCH")
+            gs = startup_context.generation_spec
+            if not isinstance(gs, GenerationSpec):
+                raise ValueError("POINT_GENERATION_SPEC_REQUIRED")
+            if gs.sampling_policy_id != SAMPLING_POLICY_ID:
+                raise ValueError("UNSUPPORTED_SAMPLING_POLICY_ID")
+            if gs.sampling_policy_version != SAMPLING_POLICY_VERSION:
+                raise ValueError("UNSUPPORTED_SAMPLING_POLICY_VERSION")
+            if gs.selected_stream_policy != SELECTED_STREAM_POLICY:
+                raise ValueError("UNSUPPORTED_SELECTED_STREAM_POLICY")
+            if not math.isfinite(gs.sampling_interval_seconds) or gs.sampling_interval_seconds <= 0:
+                raise ValueError("INVALID_SAMPLING_INTERVAL")
+            if gs.schema_version not in (1, 2):
+                raise ValueError("UNSUPPORTED_SCHEMA_VERSION")
+            if gs.schema_version == 1 and gs.provenance_contract_version is not None:
+                raise ValueError("PROVENANCE_VERSION_REQUIRES_SCHEMA_V2")
+            if gs.schema_version == 2 and gs.provenance_contract_version != 1:
+                raise ValueError("SCHEMA_V2_REQUIRES_PROVENANCE_CONTRACT_V1")
+            if semantic_space_id(gs.space) != derived_space or gs.space_id != derived_space:
+                raise ValueError("REFERENCE_GENERATION_SPACE_MISMATCH")
+            computed_generation_id = generation_id_for(
+                space_id=derived_space,
+                schema_version=gs.schema_version,
+                sampling_policy_id=gs.sampling_policy_id,
+                sampling_policy_version=gs.sampling_policy_version,
+                sampling_interval_seconds=gs.sampling_interval_seconds,
+                selected_stream_policy=gs.selected_stream_policy,
+                provenance_contract_version=gs.provenance_contract_version,
+            )
+            if computed_generation_id != gs.generation_id or computed_generation_id != startup_context.expected_generation_id:
+                raise ValueError("REFERENCE_GENERATION_ID_MISMATCH")
+
+            admitted = admit_reference_image(
+                request.reference,
+                registry=registry,
+                expected_registry_snapshot_sha256=startup_context.expected_registry_snapshot_sha256,
+            )
+            with Image.open(BytesIO(admitted.verified_image_bytes)) as img:
+                rgb = img.convert("RGB")
+                decoded_sha = hashlib.sha256(rgb.tobytes()).hexdigest()
+                if decoded_sha != admitted.decoded_input_sha256:
+                    raise ValueError("REFERENCE_DECODED_DIGEST_MISMATCH")
+                batch = runtime.embed_images([rgb])
+
+            vec = _validate_singleton_embedding(batch, expected_dim=runtime.profile.dimension)
+            return PreparedReferenceEmbeddingResult(
+                reference_id=admitted.reference_id,
+                modality=QueryModality.IMAGE_REFERENCE.value,
+                target_representation="POINT",
+                expected_registry_snapshot_sha256=startup_context.expected_registry_snapshot_sha256,
+                reference_media_sha256=admitted.media_sha256,
+                source_revision_id=admitted.source_revision_id,
+                decoded_content_sha256=decoded_sha,
+                ordered_frame_digests=(),
+                ordered_frame_pts=(),
+                source_sha256=None,
+                runtime_implementation_id=runtime.profile.runtime_identity,
+                profile_fingerprint=runtime.profile.profile_fingerprint,
+                space_id=derived_space,
+                generation_id=startup_context.expected_generation_id,
+                video_revision_id=None,
+                video_manifest_sha256=None,
+                embedding=vec,
+                embedding_dim=len(vec),
+                processor_receipt=None,
+                is_synthetic_double=True,
+            )
+
+        if request.modality == QueryModality.VIDEO_REFERENCE:
+            if not startup_context.allow_video_reference:
+                raise PermissionError("VIDEO_REFERENCE_DISABLED")
+            if not isinstance(runtime, CheckedSyntheticEG2Runtime):
+                raise TypeError("VIDEO_WINDOW_REQUIRES_CHECKED_SYNTHETIC_EG2_RUNTIME")
+            if runtime.profile.profile_id != startup_context.expected_runtime_implementation_id:
+                raise ValueError("REFERENCE_RUNTIME_IDENTITY_MISMATCH")
+            if runtime.profile.profile_fingerprint != startup_context.expected_profile_fingerprint:
+                raise ValueError("REFERENCE_PROFILE_FINGERPRINT_MISMATCH")
+            if startup_context.expected_video_revision_id is None:
+                raise ValueError("REFERENCE_VIDEO_REVISION_REQUIRED")
+            if startup_context.video_build_spec is not None:
+                bound_spec = runtime.bind_video_build_spec(startup_context.video_build_spec)
+                vid_id = build_video_identity(bound_spec)
+                if vid_id.video_space_id != startup_context.expected_space_id:
+                    raise ValueError("REFERENCE_VIDEO_SPACE_MISMATCH")
+>               if vid_id.generation_id != startup_context.expected_generation_id:
+E               AttributeError: 'VideoIdentity' object has no attribute 'generation_id'. Did you mean: 'generation'?
+
+src/vip_fvs/reference_admission.py:790: AttributeError
+_ test_f110_01_bcd_identity_mismatches_refuse_before_encoding[wrong-revision] __
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1261/test_f110_01_bcd_identity_mism1')
+identity_field = 'expected_video_revision_id'
+wrong_value = 'wrong-video-revision'
+expected_error = 'REFERENCE_VIDEO_REVISION_MISMATCH'
+
+    @pytest.mark.parametrize(
+        ("identity_field", "wrong_value", "expected_error"),
+        [
+            ("expected_generation_id", "f" * 64, "REFERENCE_VIDEO_GENERATION_MISMATCH"),
+            ("expected_video_revision_id", "wrong-video-revision", "REFERENCE_VIDEO_REVISION_MISMATCH"),
+            ("expected_space_id", "0" * 64, "REFERENCE_VIDEO_SPACE_MISMATCH"),
+        ],
+        ids=("wrong-generation", "wrong-revision", "wrong-space"),
+    )
+    def test_f110_01_bcd_identity_mismatches_refuse_before_encoding(
+        tmp_path: Path, identity_field: str, wrong_value: str, expected_error: str
+    ) -> None:
+        fixture = _make_reference_fixture(tmp_path)
+        startup_context = replace(fixture["startup_context"], **{identity_field: wrong_value})
+
+        with pytest.raises(ValueError, match=expected_error):
+>           prepare_and_consume_reference_query(
+                _request(),
+                registry=fixture["registry"],
+                startup_context=startup_context,
+                runtime=fixture["runtime"],
+            )
+
+tests/vip_fvs/integration/test_p1_video_build_identity_110a.py:60:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+request = ActivatedReferenceQuery(modality=<QueryModality.VIDEO_REFERENCE: 'VIDEO_REFERENCE'>, reference=ReferenceQuery(referenc...UTABLE: 'EXECUTABLE'>, availability=<ModalityAvailability.AVAILABLE: 'AVAILABLE'>, coarse_interval_is_native_pts=False)
+
+    def prepare_and_consume_reference_query(
+        request: object,
+        *,
+        registry: ServerReferenceRegistry,
+        startup_context: TrustedServerStartupContext,
+        runtime: object,
+    ) -> PreparedReferenceEmbeddingResult:
+        """Single server-owned preparation-to-consumption operation (Alternative A, Ruling 083)."""
+        import hashlib
+        import math
+        from io import BytesIO
+        from PIL import Image
+        from persistent_local_index.model_space import (
+            SAMPLING_POLICY_ID,
+            SAMPLING_POLICY_VERSION,
+            SELECTED_STREAM_POLICY,
+            GenerationSpec,
+            generation_id_for,
+            semantic_space_id,
+        )
+        from persistent_local_index.video_persistence import build_video_identity
+        from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
+        from vip_fvs.local_semantic import (
+            CheckedRealEG2Runtime,
+            CheckedSyntheticEG2Runtime,
+            is_controlled_real_runtime,
+            semantic_space_for_real_eg2_profile,
+        )
+        from vip_fvs.query_modality import ActivatedReferenceQuery, QueryModality
+
+        if not isinstance(request, ActivatedReferenceQuery):
+            raise ValueError("REFERENCE_DESCRIPTOR_REQUIRED")
+        if not isinstance(startup_context, TrustedServerStartupContext):
+            raise PermissionError("REFERENCE_TRUSTED_CONTEXT_REQUIRED")
+        if not isinstance(registry, ServerReferenceRegistry):
+            raise ValueError("REFERENCE_REGISTRY_REQUIRED")
+
+        if request.modality == QueryModality.IMAGE_REFERENCE:
+            if not startup_context.allow_image_reference:
+                raise PermissionError("IMAGE_REFERENCE_DISABLED")
+            if not isinstance(runtime, CheckedRealEG2Runtime):
+                raise TypeError("POINT_REQUIRES_CHECKED_REAL_EG2_RUNTIME")
+            if is_controlled_real_runtime(runtime) or runtime.is_test_double is not True:
+                raise PermissionError("CONTROLLED_REAL_RUNTIME_UNAUTHORIZED_IN_P1")
+            if runtime.image_encoder is None or not callable(runtime.image_encoder):
+                raise ValueError("POINT_IMAGE_ENCODER_NOT_CALLABLE")
+            if runtime.profile.runtime_identity != startup_context.expected_runtime_implementation_id:
+                raise ValueError("REFERENCE_RUNTIME_IDENTITY_MISMATCH")
+            if runtime.profile.profile_fingerprint != startup_context.expected_profile_fingerprint:
+                raise ValueError("REFERENCE_PROFILE_FINGERPRINT_MISMATCH")
+            derived_space = semantic_space_id(semantic_space_for_real_eg2_profile(runtime.profile))
+            if derived_space != startup_context.expected_space_id:
+                raise ValueError("REFERENCE_SPACE_ID_MISMATCH")
+            gs = startup_context.generation_spec
+            if not isinstance(gs, GenerationSpec):
+                raise ValueError("POINT_GENERATION_SPEC_REQUIRED")
+            if gs.sampling_policy_id != SAMPLING_POLICY_ID:
+                raise ValueError("UNSUPPORTED_SAMPLING_POLICY_ID")
+            if gs.sampling_policy_version != SAMPLING_POLICY_VERSION:
+                raise ValueError("UNSUPPORTED_SAMPLING_POLICY_VERSION")
+            if gs.selected_stream_policy != SELECTED_STREAM_POLICY:
+                raise ValueError("UNSUPPORTED_SELECTED_STREAM_POLICY")
+            if not math.isfinite(gs.sampling_interval_seconds) or gs.sampling_interval_seconds <= 0:
+                raise ValueError("INVALID_SAMPLING_INTERVAL")
+            if gs.schema_version not in (1, 2):
+                raise ValueError("UNSUPPORTED_SCHEMA_VERSION")
+            if gs.schema_version == 1 and gs.provenance_contract_version is not None:
+                raise ValueError("PROVENANCE_VERSION_REQUIRES_SCHEMA_V2")
+            if gs.schema_version == 2 and gs.provenance_contract_version != 1:
+                raise ValueError("SCHEMA_V2_REQUIRES_PROVENANCE_CONTRACT_V1")
+            if semantic_space_id(gs.space) != derived_space or gs.space_id != derived_space:
+                raise ValueError("REFERENCE_GENERATION_SPACE_MISMATCH")
+            computed_generation_id = generation_id_for(
+                space_id=derived_space,
+                schema_version=gs.schema_version,
+                sampling_policy_id=gs.sampling_policy_id,
+                sampling_policy_version=gs.sampling_policy_version,
+                sampling_interval_seconds=gs.sampling_interval_seconds,
+                selected_stream_policy=gs.selected_stream_policy,
+                provenance_contract_version=gs.provenance_contract_version,
+            )
+            if computed_generation_id != gs.generation_id or computed_generation_id != startup_context.expected_generation_id:
+                raise ValueError("REFERENCE_GENERATION_ID_MISMATCH")
+
+            admitted = admit_reference_image(
+                request.reference,
+                registry=registry,
+                expected_registry_snapshot_sha256=startup_context.expected_registry_snapshot_sha256,
+            )
+            with Image.open(BytesIO(admitted.verified_image_bytes)) as img:
+                rgb = img.convert("RGB")
+                decoded_sha = hashlib.sha256(rgb.tobytes()).hexdigest()
+                if decoded_sha != admitted.decoded_input_sha256:
+                    raise ValueError("REFERENCE_DECODED_DIGEST_MISMATCH")
+                batch = runtime.embed_images([rgb])
+
+            vec = _validate_singleton_embedding(batch, expected_dim=runtime.profile.dimension)
+            return PreparedReferenceEmbeddingResult(
+                reference_id=admitted.reference_id,
+                modality=QueryModality.IMAGE_REFERENCE.value,
+                target_representation="POINT",
+                expected_registry_snapshot_sha256=startup_context.expected_registry_snapshot_sha256,
+                reference_media_sha256=admitted.media_sha256,
+                source_revision_id=admitted.source_revision_id,
+                decoded_content_sha256=decoded_sha,
+                ordered_frame_digests=(),
+                ordered_frame_pts=(),
+                source_sha256=None,
+                runtime_implementation_id=runtime.profile.runtime_identity,
+                profile_fingerprint=runtime.profile.profile_fingerprint,
+                space_id=derived_space,
+                generation_id=startup_context.expected_generation_id,
+                video_revision_id=None,
+                video_manifest_sha256=None,
+                embedding=vec,
+                embedding_dim=len(vec),
+                processor_receipt=None,
+                is_synthetic_double=True,
+            )
+
+        if request.modality == QueryModality.VIDEO_REFERENCE:
+            if not startup_context.allow_video_reference:
+                raise PermissionError("VIDEO_REFERENCE_DISABLED")
+            if not isinstance(runtime, CheckedSyntheticEG2Runtime):
+                raise TypeError("VIDEO_WINDOW_REQUIRES_CHECKED_SYNTHETIC_EG2_RUNTIME")
+            if runtime.profile.profile_id != startup_context.expected_runtime_implementation_id:
+                raise ValueError("REFERENCE_RUNTIME_IDENTITY_MISMATCH")
+            if runtime.profile.profile_fingerprint != startup_context.expected_profile_fingerprint:
+                raise ValueError("REFERENCE_PROFILE_FINGERPRINT_MISMATCH")
+            if startup_context.expected_video_revision_id is None:
+                raise ValueError("REFERENCE_VIDEO_REVISION_REQUIRED")
+            if startup_context.video_build_spec is not None:
+                bound_spec = runtime.bind_video_build_spec(startup_context.video_build_spec)
+                vid_id = build_video_identity(bound_spec)
+                if vid_id.video_space_id != startup_context.expected_space_id:
+                    raise ValueError("REFERENCE_VIDEO_SPACE_MISMATCH")
+>               if vid_id.generation_id != startup_context.expected_generation_id:
+E               AttributeError: 'VideoIdentity' object has no attribute 'generation_id'. Did you mean: 'generation'?
+
+src/vip_fvs/reference_admission.py:790: AttributeError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/integration/test_p1_video_build_identity_110a.py::test_f110_01_a_valid_video_build_spec_consumes_once
+FAILED tests/vip_fvs/integration/test_p1_video_build_identity_110a.py::test_f110_01_bcd_identity_mismatches_refuse_before_encoding[wrong-generation]
+FAILED tests/vip_fvs/integration/test_p1_video_build_identity_110a.py::test_f110_01_bcd_identity_mismatches_refuse_before_encoding[wrong-revision]
+3 failed, 1 passed in 0.17s

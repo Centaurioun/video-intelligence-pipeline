@@ -787,9 +787,9 @@ def prepare_and_consume_reference_query(
             vid_id = build_video_identity(bound_spec)
             if vid_id.video_space_id != startup_context.expected_space_id:
                 raise ValueError("REFERENCE_VIDEO_SPACE_MISMATCH")
-            if vid_id.generation_id != startup_context.expected_generation_id:
+            if vid_id.video_generation_id != startup_context.expected_generation_id:
                 raise ValueError("REFERENCE_VIDEO_GENERATION_MISMATCH")
-            if vid_id.revision_id != startup_context.expected_video_revision_id:
+            if vid_id.video_revision_id != startup_context.expected_video_revision_id:
                 raise ValueError("REFERENCE_VIDEO_REVISION_MISMATCH")
 
         admitted_vid = admit_reference_video_window(
