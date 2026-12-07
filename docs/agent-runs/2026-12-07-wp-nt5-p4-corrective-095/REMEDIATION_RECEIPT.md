@@ -35,6 +35,13 @@ Each current file hash equals its base `1e3251c9df2c853657380827e8e81a58836d80e3
 
 These are byte-for-byte unchanged. No frozen P1/P2/P4 acceptance file was edited.
 
-## Publication state
+## Publication and independent verification
 
-This receipt documents the local corrective candidate only. Signed commit, workspace verifier, secret scan, and fast-forward-safe publication evidence will be appended after preflight and push. P4 reac acceptance remains subject to independent Architect review; the engineering branch is not canonical main.
+- Signed implementation candidate: `873583da7d258572f84d9f94014096124e3a3417` (`Fix P4 image-to-POINT startup and provenance regressions`). `git verify-commit HEAD` succeeded.
+- Pre-commit staged-index workspace verifier passed; high-confidence staged-file secret scan reported no matches. The only skip was external reference source/map integrity unavailable in this isolated worktree. `DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER` was reported as specified.
+- Before publication, fresh fetch showed the engineering branch at parent `1e3251c9df2c853657380827e8e81a58836d80e3` and canonical `origin/main` unchanged at `92788977033515770c58444592dbcc65fde31ae6`. Parent was an ancestor of the candidate.
+- Normal push succeeded: `1e3251c9..873583da HEAD -> codex/vip07-p4-point-094`.
+- `git ls-remote` independently observed hosted engineering branch `873583da7d258572f84d9f94014096124e3a3417` and hosted `main` `92788977033515770c58444592dbcc65fde31ae6`. Explicit fetch updated the tracking ref; local `HEAD` and `origin/codex/vip07-p4-point-094` now both equal the candidate SHA.
+- Post-push `scripts/verify-workspace.sh --require-pushed --feature-worktree --expected-head 873583da7d258572f84d9f94014096124e3a3417` passed with one check skipped / NOT_OBSERVED for unavailable external source/map integrity; secret scan found no tracked-file matches.
+
+P4 reacceptance remains subject to independent Architect review. The published candidate is on the existing engineering branch; canonical main was not modified.
