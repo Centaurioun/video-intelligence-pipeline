@@ -1,8 +1,11 @@
-"""P2 image-to-POINT acceptance contract (Rulings 091A and 092A).
+"""P2 image-to-POINT acceptance contract (Rulings 091A, 092A, and 093A).
 
 The persisted fixture is real SQLite/vector storage with a verifiable synthetic
 schema-v2 generation attestation. P2 production interfaces are intentionally
 absent at this checkpoint; their absence is INTERFACE_RED, not behavior RED.
+PARTIAL metadata coverage is tested at the legacy compatibility boundary because
+canonical source-object integrity makes that state unreachable in an attested
+schema-v2 generation.
 """
 
 from __future__ import annotations
@@ -105,7 +108,7 @@ def _runtime(*, encoder_shape: tuple[int, int] = (1, _DIM), encoder_dtype=np.flo
 
 def _persisted_fixture(tmp_path: Path, *, encoder_shape=(1, _DIM), encoder_dtype=np.float32,
                        encoder_values=_QUERY_VALUES, empty=False, active_rows=(0, 1, 2),
-                       unknown_metadata=False, attribution="complete"):
+                       attribution="complete"):
     tmp_path.mkdir(parents=True, exist_ok=True)
     probe = {"encoder_calls": 0, "assert_locks": None}
     runtime, encoder_calls = _runtime(
@@ -164,14 +167,6 @@ def _persisted_fixture(tmp_path: Path, *, encoder_shape=(1, _DIM), encoder_dtype
             if inactive:
                 conn.executemany("UPDATE samples SET active=0 WHERE row_id=?", ((row_id,) for row_id in inactive))
         conn.commit()
-        if unknown_metadata and not empty:
-            # A persisted active sample without its metadata row is explicitly
-            # unknown to metadata filtering; record this state before attestation.
-            conn.execute("PRAGMA foreign_keys=OFF")
-            conn.execute("DELETE FROM source_locations WHERE source_sha256=?", (candidate_sha,))
-            conn.execute("DELETE FROM source_objects WHERE source_sha256=?", (candidate_sha,))
-            conn.commit()
-            conn.execute("PRAGMA foreign_keys=ON")
     finally:
         conn.close()
 
@@ -455,12 +450,11 @@ def test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed(tmp_path, comm
     assert fx["encoder_calls"] == []
 
 
-@pytest.mark.parametrize("scope_field", ["generation_id", "representation", "semantic_space_id", "runtime_identity"])
+@pytest.mark.parametrize("scope_field", ["generation_id", "semantic_space_id", "runtime_identity"])
 def test_ac91_03_self_consistent_snapshot_for_incompatible_target_scope_is_refused(tmp_path, scope_field):
     fx = _persisted_fixture(tmp_path)
     incompatible_values = {
         "generation_id": "0" * 64,
-        "representation": "VIDEO_WINDOW",
         "semantic_space_id": "0" * 64,
         "runtime_identity": "different-runtime",
     }
@@ -478,6 +472,17 @@ def test_ac91_03_self_consistent_snapshot_for_incompatible_target_scope_is_refus
             expected_metadata_scope=incompatible_scope,
         )
     assert fx["encoder_calls"] == []
+
+
+def test_ac91_03_lexical_scope_rejects_video_window_as_baseline_protection():
+    with pytest.raises(ValueError, match="INVALID_LEXICAL_SCOPE"):
+        LexicalScope(
+            generation_id="g" * 64,
+            revision_id="candidate-revision-1",
+            representation="VIDEO_WINDOW",
+            semantic_space_id="s" * 64,
+            runtime_identity="r" * 64,
+        )
 
 
 def test_ac91_04_shared_locks_cover_consumption_ranking_and_exception_release(tmp_path, monkeypatch):
@@ -549,14 +554,14 @@ def _instrument_transaction_boundaries(fx, monkeypatch, *, fail_after_ranking=Fa
         assert_locks("P1 media read")
         return original_read(*args, **kwargs)
     monkeypatch.setattr(reference_admission, "_read_from_bound_root", read_reference)
-    original_rank = search._query_generation_with_locations_locked
+    original_rank = search._exact_top_k_located_indexed
     def rank(*args, **kwargs):
         assert_locks("exact ranking")
         result = original_rank(*args, **kwargs)
         if fail_after_ranking:
             raise RuntimeError("INJECTED_RANKING_FAILURE")
         return result
-    monkeypatch.setattr(search, "_query_generation_with_locations_locked", rank)
+    monkeypatch.setattr(search, "_exact_top_k_located_indexed", rank)
     original_candidate = getattr(semantic_index, "ImagePointCandidate", None)
     if original_candidate is not None:
         def candidate(*args, **kwargs):
@@ -665,13 +670,47 @@ def test_ac91_zero_eligible_rows_returns_empty_with_complete_filter_coverage(tmp
     assert result.metadata_filter_coverage.unknown_rows == 0
 
 
-def test_ac91_06_unknown_filtered_metadata_reports_partial_coverage(tmp_path):
+def test_ac91_06_unknown_filtered_metadata_reports_partial_coverage_at_compatibility_boundary(
+    tmp_path, monkeypatch,
+):
     from persistent_local_index.search import MetadataFilter
-    fx = _persisted_fixture(tmp_path, unknown_metadata=True)
-    result = _p2_query(fx, metadata_filter=MetadataFilter(codec="synthetic"))
-    assert result.metadata_filter_coverage.state == "PARTIAL"
-    assert result.metadata_filter_coverage.unknown_rows == 3
-    assert result.candidates == ()
+    from persistent_local_index import search
+
+    class Rows:
+        def fetchall(self):
+            return [
+                {"row_id": 0, "codec": "synthetic", "width": 16, "height": 16,
+                 "stream_index": 2, "object_active": 1, "object_state": "COMPLETE"},
+                {"row_id": 1, "codec": None, "width": None, "height": None,
+                 "stream_index": None, "object_active": None, "object_state": None},
+            ]
+
+    class Connection:
+        def execute(self, *_args):
+            return Rows()
+        def close(self):
+            pass
+
+    monkeypatch.setattr(search, "_connect_db_ro_guarded", lambda *_args, **_kwargs: Connection())
+    active = np.asarray([True, True], dtype=bool)
+    mask, coverage = search._metadata_filter_mask(
+        object(), 2, active, MetadataFilter(codec="synthetic"), immutable=True,
+    )
+    assert mask.tolist() == [True, False]
+    assert coverage.state == "PARTIAL"
+    assert coverage.evaluated_rows == 1
+    assert coverage.unknown_rows == 1
+    fx = _persisted_fixture(tmp_path)
+    conn = connect_db(fx["paths"], _v2_write_permit=_V2_WRITE_PERMIT)
+    try:
+        conn.execute("PRAGMA foreign_keys=OFF")
+        conn.execute("DELETE FROM source_locations WHERE source_sha256=?", (fx["candidate_sha"],))
+        conn.execute("DELETE FROM source_objects WHERE source_sha256=?", (fx["candidate_sha"],))
+        conn.commit()
+    finally:
+        conn.close()
+    with pytest.raises(ValueError, match="PROVENANCE_ARTIFACT_DIGEST_MISMATCH"):
+        verify_generation_attestation(fx["paths"], fx["attestation_sha"])
 
 
 def test_ac91_schema_v1_never_uses_an_unattested_image_query_fallback(tmp_path):

@@ -1,0 +1,1152 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/yusuf/.codex/worktrees/bc92/video-intelligence-pipeline
+plugins: anyio-4.16.0
+collecting ... collected 30 items
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_01_attested_image_reference_returns_exact_dense_point_hits FAILED [  3%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_02_attestation_refusal_precedes_reference_media_read_and_encoding[missing] FAILED [  6%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_02_attestation_refusal_precedes_reference_media_read_and_encoding[unknown-zero] FAILED [ 10%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_02_attestation_refusal_precedes_reference_media_read_and_encoding[unknown-f] FAILED [ 13%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_02_existing_attestation_rejects_stale_persisted_artifact_before_reference_read FAILED [ 16%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[generation] FAILED [ 20%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[space] FAILED [ 23%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[runtime] FAILED [ 26%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[snapshot] FAILED [ 30%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[manifest] FAILED [ 33%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[registry] FAILED [ 36%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_self_consistent_snapshot_for_incompatible_target_scope_is_refused[generation_id] FAILED [ 40%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_self_consistent_snapshot_for_incompatible_target_scope_is_refused[semantic_space_id] FAILED [ 43%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_self_consistent_snapshot_for_incompatible_target_scope_is_refused[runtime_identity] FAILED [ 46%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_lexical_scope_rejects_video_window_as_baseline_protection PASSED [ 50%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_04_shared_locks_cover_consumption_ranking_and_exception_release FAILED [ 53%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_05_exact_ties_inactive_rows_filters_and_positive_top_k FAILED [ 56%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_07_ambiguous_snapshot_attribution_is_not_verified FAILED [ 60%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_07_ineligible_snapshot_attribution_preserves_persisted_row_evidence[missing] FAILED [ 63%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_07_ineligible_snapshot_attribution_preserves_persisted_row_evidence[inactive] FAILED [ 66%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_09_invalid_encoder_result_cannot_return_hits[encoder_shape0-float32-encoder_values0] FAILED [ 70%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_09_invalid_encoder_result_cannot_return_hits[encoder_shape1-float32-encoder_values1] FAILED [ 73%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_09_invalid_encoder_result_cannot_return_hits[encoder_shape2-float64-encoder_values2] FAILED [ 76%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_09_invalid_encoder_result_cannot_return_hits[encoder_shape3-float32-encoder_values3] FAILED [ 80%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_09_invalid_encoder_result_cannot_return_hits[encoder_shape4-float32-encoder_values4] FAILED [ 83%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_10_existing_text_and_similarity_interfaces_remain_compatible PASSED [ 86%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_valid_empty_generation_returns_no_candidates FAILED [ 90%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_zero_eligible_rows_returns_empty_with_complete_filter_coverage FAILED [ 93%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_06_unknown_filtered_metadata_reports_partial_coverage_at_compatibility_boundary PASSED [ 96%]
+tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_schema_v1_never_uses_an_unattested_image_query_fallback FAILED [100%]
+
+=================================== FAILURES ===================================
+_____ test_ac91_01_attested_image_reference_returns_exact_dense_point_hits _____
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_01_attested_image_re0')
+
+    def test_ac91_01_attested_image_reference_returns_exact_dense_point_hits(tmp_path):
+        fx = _persisted_fixture(tmp_path)
+        from persistent_local_index.search import MetadataFilter
+
+>       result = _p2_query(fx, metadata_filter=MetadataFilter(stream_index=2))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:339:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10aaa9dd0>, image_encoder=<function _runtime.<locals>.encode at 0x10aaa9bc0>, is_test_double=True), ...}
+overrides = {'metadata_filter': MetadataFilter(codec=None, min_width=None, max_width=None, min_height=None, max_height=None, stream_index=2)}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+_ test_ac91_02_attestation_refusal_precedes_reference_media_read_and_encoding[missing] _
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_02_attestation_refus0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10aa7a650>
+attestation = None
+
+    @pytest.mark.parametrize("attestation", [None, "0" * 64, "f" * 64], ids=["missing", "unknown-zero", "unknown-f"])
+    def test_ac91_02_attestation_refusal_precedes_reference_media_read_and_encoding(tmp_path, monkeypatch, attestation):
+        fx = _persisted_fixture(tmp_path)
+        from vip_fvs import reference_admission
+
+        reads = []
+        original_read = reference_admission._read_from_bound_root
+
+        def count_read(*args, **kwargs):
+            reads.append(args[0] if args else kwargs.get("path"))
+            return original_read(*args, **kwargs)
+
+        monkeypatch.setattr(reference_admission, "_read_from_bound_root", count_read)
+        with pytest.raises((ValueError, PermissionError), match="ATTESTATION|COMMITMENT|REQUIRED|INVALID"):
+>           _p2_query(fx, expected_attestation_sha256=attestation)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:387:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ab49220>, image_encoder=<function _runtime.<locals>.encode at 0x10aaa9f30>, is_test_double=True), ...}
+overrides = {'expected_attestation_sha256': None}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+_ test_ac91_02_attestation_refusal_precedes_reference_media_read_and_encoding[unknown-zero] _
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_02_attestation_refus1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10aa7a520>
+attestation = '0000000000000000000000000000000000000000000000000000000000000000'
+
+    @pytest.mark.parametrize("attestation", [None, "0" * 64, "f" * 64], ids=["missing", "unknown-zero", "unknown-f"])
+    def test_ac91_02_attestation_refusal_precedes_reference_media_read_and_encoding(tmp_path, monkeypatch, attestation):
+        fx = _persisted_fixture(tmp_path)
+        from vip_fvs import reference_admission
+
+        reads = []
+        original_read = reference_admission._read_from_bound_root
+
+        def count_read(*args, **kwargs):
+            reads.append(args[0] if args else kwargs.get("path"))
+            return original_read(*args, **kwargs)
+
+        monkeypatch.setattr(reference_admission, "_read_from_bound_root", count_read)
+        with pytest.raises((ValueError, PermissionError), match="ATTESTATION|COMMITMENT|REQUIRED|INVALID"):
+>           _p2_query(fx, expected_attestation_sha256=attestation)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:387:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ab49b10>, image_encoder=<function _runtime.<locals>.encode at 0x10ab49a60>, is_test_double=True), ...}
+overrides = {'expected_attestation_sha256': '0000000000000000000000000000000000000000000000000000000000000000'}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+_ test_ac91_02_attestation_refusal_precedes_reference_media_read_and_encoding[unknown-f] _
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_02_attestation_refus2')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10aa3b890>
+attestation = 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'
+
+    @pytest.mark.parametrize("attestation", [None, "0" * 64, "f" * 64], ids=["missing", "unknown-zero", "unknown-f"])
+    def test_ac91_02_attestation_refusal_precedes_reference_media_read_and_encoding(tmp_path, monkeypatch, attestation):
+        fx = _persisted_fixture(tmp_path)
+        from vip_fvs import reference_admission
+
+        reads = []
+        original_read = reference_admission._read_from_bound_root
+
+        def count_read(*args, **kwargs):
+            reads.append(args[0] if args else kwargs.get("path"))
+            return original_read(*args, **kwargs)
+
+        monkeypatch.setattr(reference_admission, "_read_from_bound_root", count_read)
+        with pytest.raises((ValueError, PermissionError), match="ATTESTATION|COMMITMENT|REQUIRED|INVALID"):
+>           _p2_query(fx, expected_attestation_sha256=attestation)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:387:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ab4a2a0>, image_encoder=<function _runtime.<locals>.encode at 0x10ab48eb0>, is_test_double=True), ...}
+overrides = {'expected_attestation_sha256': 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+_ test_ac91_02_existing_attestation_rejects_stale_persisted_artifact_before_reference_read _
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_02_existing_attestat0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10ab15e10>
+
+    def test_ac91_02_existing_attestation_rejects_stale_persisted_artifact_before_reference_read(tmp_path, monkeypatch):
+        fx = _persisted_fixture(tmp_path)
+        from vip_fvs import reference_admission
+
+        reads = []
+        original_read = reference_admission._read_from_bound_root
+        def count_read(*args, **kwargs):
+            reads.append(args[0] if args else kwargs.get("path"))
+            return original_read(*args, **kwargs)
+        monkeypatch.setattr(reference_admission, "_read_from_bound_root", count_read)
+        with fx["paths"].vectors.open("r+b") as stream:
+            first = stream.read(1)
+            stream.seek(0)
+            stream.write(bytes([first[0] ^ 1]))
+        with pytest.raises(ValueError, match="PROVENANCE_ARTIFACT_DIGEST_MISMATCH"):
+            verify_generation_attestation(fx["paths"], fx["attestation_sha"])
+        with pytest.raises(ValueError, match="PROVENANCE_ARTIFACT_DIGEST_MISMATCH"):
+>           _p2_query(fx, expected_attestation_sha256=fx["attestation_sha"])
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:410:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ab4aae0>, image_encoder=<function _runtime.<locals>.encode at 0x10ab4ab90>, is_test_double=True), ...}
+overrides = {'expected_attestation_sha256': 'fed256c40a65fab3978eb4bcb0c75c89eefe90946bc08ca55ad240bb09c32065'}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+__ test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[generation] ___
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_03_wrong_target_or_s0')
+commitment = 'generation'
+
+    @pytest.mark.parametrize("commitment", ["generation", "space", "runtime", "snapshot", "manifest", "registry"])
+    def test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed(tmp_path, commitment):
+        fx = _persisted_fixture(tmp_path)
+        overrides = {
+            "generation": {"spec": object()},
+            "space": {"expected_metadata_scope": LexicalScope(
+                generation_id=fx["spec"].generation_id, revision_id="candidate-revision-1",
+                representation="POINT", semantic_space_id="0" * 64,
+                runtime_identity=fx["runtime"].profile.runtime_identity,
+            )},
+            "runtime": {"startup_context": TrustedServerStartupContext(
+                operational_domain="SYNTHETIC_ONLY",
+                expected_registry_snapshot_sha256=compute_registry_snapshot_sha256(fx["registry"]),
+                expected_runtime_implementation_id="other-synthetic-runtime",
+                expected_profile_fingerprint=fx["runtime"].profile.profile_fingerprint,
+                expected_space_id=fx["spec"].space_id,
+                expected_generation_id=fx["spec"].generation_id,
+                allow_image_reference=True,
+                generation_spec=fx["spec"],
+            )},
+            "snapshot": {"expected_metadata_snapshot_sha256": "0" * 64},
+            "manifest": {"expected_manifest_digest": "f" * 64},
+            "registry": {"startup_context": TrustedServerStartupContext(
+                operational_domain="SYNTHETIC_ONLY",
+                expected_registry_snapshot_sha256="0" * 64,
+                expected_runtime_implementation_id=fx["runtime"].profile.runtime_identity,
+                expected_profile_fingerprint=fx["runtime"].profile.profile_fingerprint,
+                expected_space_id=fx["spec"].space_id,
+                expected_generation_id=fx["spec"].generation_id,
+                allow_image_reference=True,
+                generation_spec=fx["spec"],
+            )},
+        }
+        with pytest.raises((ValueError, TypeError, PermissionError)):
+>           _p2_query(fx, **overrides[commitment])
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:449:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ab4b740>, image_encoder=<function _runtime.<locals>.encode at 0x10ab49bc0>, is_test_double=True), ...}
+overrides = {'spec': <object object at 0x109dc8b30>}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+_____ test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[space] _____
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_03_wrong_target_or_s1')
+commitment = 'space'
+
+    @pytest.mark.parametrize("commitment", ["generation", "space", "runtime", "snapshot", "manifest", "registry"])
+    def test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed(tmp_path, commitment):
+        fx = _persisted_fixture(tmp_path)
+        overrides = {
+            "generation": {"spec": object()},
+            "space": {"expected_metadata_scope": LexicalScope(
+                generation_id=fx["spec"].generation_id, revision_id="candidate-revision-1",
+                representation="POINT", semantic_space_id="0" * 64,
+                runtime_identity=fx["runtime"].profile.runtime_identity,
+            )},
+            "runtime": {"startup_context": TrustedServerStartupContext(
+                operational_domain="SYNTHETIC_ONLY",
+                expected_registry_snapshot_sha256=compute_registry_snapshot_sha256(fx["registry"]),
+                expected_runtime_implementation_id="other-synthetic-runtime",
+                expected_profile_fingerprint=fx["runtime"].profile.profile_fingerprint,
+                expected_space_id=fx["spec"].space_id,
+                expected_generation_id=fx["spec"].generation_id,
+                allow_image_reference=True,
+                generation_spec=fx["spec"],
+            )},
+            "snapshot": {"expected_metadata_snapshot_sha256": "0" * 64},
+            "manifest": {"expected_manifest_digest": "f" * 64},
+            "registry": {"startup_context": TrustedServerStartupContext(
+                operational_domain="SYNTHETIC_ONLY",
+                expected_registry_snapshot_sha256="0" * 64,
+                expected_runtime_implementation_id=fx["runtime"].profile.runtime_identity,
+                expected_profile_fingerprint=fx["runtime"].profile.profile_fingerprint,
+                expected_space_id=fx["spec"].space_id,
+                expected_generation_id=fx["spec"].generation_id,
+                allow_image_reference=True,
+                generation_spec=fx["spec"],
+            )},
+        }
+        with pytest.raises((ValueError, TypeError, PermissionError)):
+>           _p2_query(fx, **overrides[commitment])
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:449:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ad200f0>, image_encoder=<function _runtime.<locals>.encode at 0x10ab4b3d0>, is_test_double=True), ...}
+overrides = {'expected_metadata_scope': LexicalScope(generation_id='0f7b8ae4b45a8e2878ab5f481b9a99c6f7dc569cf62ca309ba537ce7db1e88...e_id='0000000000000000000000000000000000000000000000000000000000000000', runtime_identity='vip07-real-eg2-runtime-v1')}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+____ test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[runtime] ____
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_03_wrong_target_or_s2')
+commitment = 'runtime'
+
+    @pytest.mark.parametrize("commitment", ["generation", "space", "runtime", "snapshot", "manifest", "registry"])
+    def test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed(tmp_path, commitment):
+        fx = _persisted_fixture(tmp_path)
+        overrides = {
+            "generation": {"spec": object()},
+            "space": {"expected_metadata_scope": LexicalScope(
+                generation_id=fx["spec"].generation_id, revision_id="candidate-revision-1",
+                representation="POINT", semantic_space_id="0" * 64,
+                runtime_identity=fx["runtime"].profile.runtime_identity,
+            )},
+            "runtime": {"startup_context": TrustedServerStartupContext(
+                operational_domain="SYNTHETIC_ONLY",
+                expected_registry_snapshot_sha256=compute_registry_snapshot_sha256(fx["registry"]),
+                expected_runtime_implementation_id="other-synthetic-runtime",
+                expected_profile_fingerprint=fx["runtime"].profile.profile_fingerprint,
+                expected_space_id=fx["spec"].space_id,
+                expected_generation_id=fx["spec"].generation_id,
+                allow_image_reference=True,
+                generation_spec=fx["spec"],
+            )},
+            "snapshot": {"expected_metadata_snapshot_sha256": "0" * 64},
+            "manifest": {"expected_manifest_digest": "f" * 64},
+            "registry": {"startup_context": TrustedServerStartupContext(
+                operational_domain="SYNTHETIC_ONLY",
+                expected_registry_snapshot_sha256="0" * 64,
+                expected_runtime_implementation_id=fx["runtime"].profile.runtime_identity,
+                expected_profile_fingerprint=fx["runtime"].profile.profile_fingerprint,
+                expected_space_id=fx["spec"].space_id,
+                expected_generation_id=fx["spec"].generation_id,
+                allow_image_reference=True,
+                generation_spec=fx["spec"],
+            )},
+        }
+        with pytest.raises((ValueError, TypeError, PermissionError)):
+>           _p2_query(fx, **overrides[commitment])
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:449:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ad20a90>, image_encoder=<function _runtime.<locals>.encode at 0x10ad20880>, is_test_double=True), ...}
+overrides = {'startup_context': TrustedServerStartupContext(operational_domain='SYNTHETIC_ONLY', expected_registry_snapshot_sha256...erval_seconds=4.5, selected_stream_policy='first-video-stream', provenance_contract_version=1), video_build_spec=None)}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+___ test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[snapshot] ____
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_03_wrong_target_or_s3')
+commitment = 'snapshot'
+
+    @pytest.mark.parametrize("commitment", ["generation", "space", "runtime", "snapshot", "manifest", "registry"])
+    def test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed(tmp_path, commitment):
+        fx = _persisted_fixture(tmp_path)
+        overrides = {
+            "generation": {"spec": object()},
+            "space": {"expected_metadata_scope": LexicalScope(
+                generation_id=fx["spec"].generation_id, revision_id="candidate-revision-1",
+                representation="POINT", semantic_space_id="0" * 64,
+                runtime_identity=fx["runtime"].profile.runtime_identity,
+            )},
+            "runtime": {"startup_context": TrustedServerStartupContext(
+                operational_domain="SYNTHETIC_ONLY",
+                expected_registry_snapshot_sha256=compute_registry_snapshot_sha256(fx["registry"]),
+                expected_runtime_implementation_id="other-synthetic-runtime",
+                expected_profile_fingerprint=fx["runtime"].profile.profile_fingerprint,
+                expected_space_id=fx["spec"].space_id,
+                expected_generation_id=fx["spec"].generation_id,
+                allow_image_reference=True,
+                generation_spec=fx["spec"],
+            )},
+            "snapshot": {"expected_metadata_snapshot_sha256": "0" * 64},
+            "manifest": {"expected_manifest_digest": "f" * 64},
+            "registry": {"startup_context": TrustedServerStartupContext(
+                operational_domain="SYNTHETIC_ONLY",
+                expected_registry_snapshot_sha256="0" * 64,
+                expected_runtime_implementation_id=fx["runtime"].profile.runtime_identity,
+                expected_profile_fingerprint=fx["runtime"].profile.profile_fingerprint,
+                expected_space_id=fx["spec"].space_id,
+                expected_generation_id=fx["spec"].generation_id,
+                allow_image_reference=True,
+                generation_spec=fx["spec"],
+            )},
+        }
+        with pytest.raises((ValueError, TypeError, PermissionError)):
+>           _p2_query(fx, **overrides[commitment])
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:449:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ad21640>, image_encoder=<function _runtime.<locals>.encode at 0x10ad201a0>, is_test_double=True), ...}
+overrides = {'expected_metadata_snapshot_sha256': '0000000000000000000000000000000000000000000000000000000000000000'}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+___ test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[manifest] ____
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_03_wrong_target_or_s4')
+commitment = 'manifest'
+
+    @pytest.mark.parametrize("commitment", ["generation", "space", "runtime", "snapshot", "manifest", "registry"])
+    def test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed(tmp_path, commitment):
+        fx = _persisted_fixture(tmp_path)
+        overrides = {
+            "generation": {"spec": object()},
+            "space": {"expected_metadata_scope": LexicalScope(
+                generation_id=fx["spec"].generation_id, revision_id="candidate-revision-1",
+                representation="POINT", semantic_space_id="0" * 64,
+                runtime_identity=fx["runtime"].profile.runtime_identity,
+            )},
+            "runtime": {"startup_context": TrustedServerStartupContext(
+                operational_domain="SYNTHETIC_ONLY",
+                expected_registry_snapshot_sha256=compute_registry_snapshot_sha256(fx["registry"]),
+                expected_runtime_implementation_id="other-synthetic-runtime",
+                expected_profile_fingerprint=fx["runtime"].profile.profile_fingerprint,
+                expected_space_id=fx["spec"].space_id,
+                expected_generation_id=fx["spec"].generation_id,
+                allow_image_reference=True,
+                generation_spec=fx["spec"],
+            )},
+            "snapshot": {"expected_metadata_snapshot_sha256": "0" * 64},
+            "manifest": {"expected_manifest_digest": "f" * 64},
+            "registry": {"startup_context": TrustedServerStartupContext(
+                operational_domain="SYNTHETIC_ONLY",
+                expected_registry_snapshot_sha256="0" * 64,
+                expected_runtime_implementation_id=fx["runtime"].profile.runtime_identity,
+                expected_profile_fingerprint=fx["runtime"].profile.profile_fingerprint,
+                expected_space_id=fx["spec"].space_id,
+                expected_generation_id=fx["spec"].generation_id,
+                allow_image_reference=True,
+                generation_spec=fx["spec"],
+            )},
+        }
+        with pytest.raises((ValueError, TypeError, PermissionError)):
+>           _p2_query(fx, **overrides[commitment])
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:449:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ad22350>, image_encoder=<function _runtime.<locals>.encode at 0x10ad21850>, is_test_double=True), ...}
+overrides = {'expected_manifest_digest': 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+___ test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[registry] ____
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_03_wrong_target_or_s5')
+commitment = 'registry'
+
+    @pytest.mark.parametrize("commitment", ["generation", "space", "runtime", "snapshot", "manifest", "registry"])
+    def test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed(tmp_path, commitment):
+        fx = _persisted_fixture(tmp_path)
+        overrides = {
+            "generation": {"spec": object()},
+            "space": {"expected_metadata_scope": LexicalScope(
+                generation_id=fx["spec"].generation_id, revision_id="candidate-revision-1",
+                representation="POINT", semantic_space_id="0" * 64,
+                runtime_identity=fx["runtime"].profile.runtime_identity,
+            )},
+            "runtime": {"startup_context": TrustedServerStartupContext(
+                operational_domain="SYNTHETIC_ONLY",
+                expected_registry_snapshot_sha256=compute_registry_snapshot_sha256(fx["registry"]),
+                expected_runtime_implementation_id="other-synthetic-runtime",
+                expected_profile_fingerprint=fx["runtime"].profile.profile_fingerprint,
+                expected_space_id=fx["spec"].space_id,
+                expected_generation_id=fx["spec"].generation_id,
+                allow_image_reference=True,
+                generation_spec=fx["spec"],
+            )},
+            "snapshot": {"expected_metadata_snapshot_sha256": "0" * 64},
+            "manifest": {"expected_manifest_digest": "f" * 64},
+            "registry": {"startup_context": TrustedServerStartupContext(
+                operational_domain="SYNTHETIC_ONLY",
+                expected_registry_snapshot_sha256="0" * 64,
+                expected_runtime_implementation_id=fx["runtime"].profile.runtime_identity,
+                expected_profile_fingerprint=fx["runtime"].profile.profile_fingerprint,
+                expected_space_id=fx["spec"].space_id,
+                expected_generation_id=fx["spec"].generation_id,
+                allow_image_reference=True,
+                generation_spec=fx["spec"],
+            )},
+        }
+        with pytest.raises((ValueError, TypeError, PermissionError)):
+>           _p2_query(fx, **overrides[commitment])
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:449:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ad231c0>, image_encoder=<function _runtime.<locals>.encode at 0x10ad22560>, is_test_double=True), ...}
+overrides = {'startup_context': TrustedServerStartupContext(operational_domain='SYNTHETIC_ONLY', expected_registry_snapshot_sha256...erval_seconds=4.5, selected_stream_policy='first-video-stream', provenance_contract_version=1), video_build_spec=None)}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+_ test_ac91_03_self_consistent_snapshot_for_incompatible_target_scope_is_refused[generation_id] _
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_03_self_consistent_s0')
+scope_field = 'generation_id'
+
+    @pytest.mark.parametrize("scope_field", ["generation_id", "semantic_space_id", "runtime_identity"])
+    def test_ac91_03_self_consistent_snapshot_for_incompatible_target_scope_is_refused(tmp_path, scope_field):
+        fx = _persisted_fixture(tmp_path)
+        incompatible_values = {
+            "generation_id": "0" * 64,
+            "semantic_space_id": "0" * 64,
+            "runtime_identity": "different-runtime",
+        }
+        incompatible_scope = LexicalScope(**{
+            **asdict(fx["scope"]), scope_field: incompatible_values[scope_field],
+        })
+        incompatible_snapshot = build_point_metadata_snapshot(
+            incompatible_scope, fx["snapshot"].records,
+            manifest_digest=fx["manifest_sha"], expected_attestation_sha256=fx["attestation_sha"],
+        )
+        with pytest.raises((ValueError, TypeError), match="SCOPE|GENERATION|SNAPSHOT|COMMITMENT"):
+>           _p2_query(
+                fx, metadata_snapshot=incompatible_snapshot,
+                expected_metadata_snapshot_sha256=incompatible_snapshot.snapshot_digest,
+                expected_metadata_scope=incompatible_scope,
+            )
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:469:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ab4bc10>, image_encoder=<function _runtime.<locals>.encode at 0x10ab4b530>, is_test_double=True), ...}
+overrides = {'metadata_snapshot': PointMetadataSnapshot(schema_id='vip07.point-metadata-snapshot.v1', scope=LexicalScope(generatio...43757', runtime_identity='vip07-real-eg2-runtime-v1:180484053d195f396dfe2b3d71828586d99727c2b3188a6163bff0478d5c2066')}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+_ test_ac91_03_self_consistent_snapshot_for_incompatible_target_scope_is_refused[semantic_space_id] _
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_03_self_consistent_s1')
+scope_field = 'semantic_space_id'
+
+    @pytest.mark.parametrize("scope_field", ["generation_id", "semantic_space_id", "runtime_identity"])
+    def test_ac91_03_self_consistent_snapshot_for_incompatible_target_scope_is_refused(tmp_path, scope_field):
+        fx = _persisted_fixture(tmp_path)
+        incompatible_values = {
+            "generation_id": "0" * 64,
+            "semantic_space_id": "0" * 64,
+            "runtime_identity": "different-runtime",
+        }
+        incompatible_scope = LexicalScope(**{
+            **asdict(fx["scope"]), scope_field: incompatible_values[scope_field],
+        })
+        incompatible_snapshot = build_point_metadata_snapshot(
+            incompatible_scope, fx["snapshot"].records,
+            manifest_digest=fx["manifest_sha"], expected_attestation_sha256=fx["attestation_sha"],
+        )
+        with pytest.raises((ValueError, TypeError), match="SCOPE|GENERATION|SNAPSHOT|COMMITMENT"):
+>           _p2_query(
+                fx, metadata_snapshot=incompatible_snapshot,
+                expected_metadata_snapshot_sha256=incompatible_snapshot.snapshot_digest,
+                expected_metadata_scope=incompatible_scope,
+            )
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:469:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ab4b060>, image_encoder=<function _runtime.<locals>.encode at 0x10ab4a400>, is_test_double=True), ...}
+overrides = {'metadata_snapshot': PointMetadataSnapshot(schema_id='vip07.point-metadata-snapshot.v1', scope=LexicalScope(generatio...00000', runtime_identity='vip07-real-eg2-runtime-v1:180484053d195f396dfe2b3d71828586d99727c2b3188a6163bff0478d5c2066')}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+_ test_ac91_03_self_consistent_snapshot_for_incompatible_target_scope_is_refused[runtime_identity] _
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_03_self_consistent_s2')
+scope_field = 'runtime_identity'
+
+    @pytest.mark.parametrize("scope_field", ["generation_id", "semantic_space_id", "runtime_identity"])
+    def test_ac91_03_self_consistent_snapshot_for_incompatible_target_scope_is_refused(tmp_path, scope_field):
+        fx = _persisted_fixture(tmp_path)
+        incompatible_values = {
+            "generation_id": "0" * 64,
+            "semantic_space_id": "0" * 64,
+            "runtime_identity": "different-runtime",
+        }
+        incompatible_scope = LexicalScope(**{
+            **asdict(fx["scope"]), scope_field: incompatible_values[scope_field],
+        })
+        incompatible_snapshot = build_point_metadata_snapshot(
+            incompatible_scope, fx["snapshot"].records,
+            manifest_digest=fx["manifest_sha"], expected_attestation_sha256=fx["attestation_sha"],
+        )
+        with pytest.raises((ValueError, TypeError), match="SCOPE|GENERATION|SNAPSHOT|COMMITMENT"):
+>           _p2_query(
+                fx, metadata_snapshot=incompatible_snapshot,
+                expected_metadata_snapshot_sha256=incompatible_snapshot.snapshot_digest,
+                expected_metadata_scope=incompatible_scope,
+            )
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:469:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ab492d0>, image_encoder=<function _runtime.<locals>.encode at 0x10ab49c70>, is_test_double=True), ...}
+overrides = {'metadata_snapshot': PointMetadataSnapshot(schema_id='vip07.point-metadata-snapshot.v1', scope=LexicalScope(generatio...tic_space_id='f47f522748db638ad747970cbefed2f25d227f4d5b9b19f0d4f102cd07e43757', runtime_identity='different-runtime')}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+__ test_ac91_04_shared_locks_cover_consumption_ranking_and_exception_release ___
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_04_shared_locks_cove0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10ab178a0>
+
+    def test_ac91_04_shared_locks_cover_consumption_ranking_and_exception_release(tmp_path, monkeypatch):
+        fx = _persisted_fixture(tmp_path)
+        with monkeypatch.context() as patch:
+            _instrument_transaction_boundaries(fx, patch)
+>           _p2_query(fx)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:492:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ad214e0>, image_encoder=<function _runtime.<locals>.encode at 0x10ad233d0>, is_test_double=True), ...}
+overrides = {}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+_______ test_ac91_05_exact_ties_inactive_rows_filters_and_positive_top_k _______
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_05_exact_ties_inacti0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10ab04150>
+
+    def test_ac91_05_exact_ties_inactive_rows_filters_and_positive_top_k(tmp_path, monkeypatch):
+        fx = _persisted_fixture(tmp_path)
+>       tied = _p2_query(fx, top_k=2)
+               ^^^^^^^^^^^^^^^^^^^^^^
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:576:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ad219b0>, image_encoder=<function _runtime.<locals>.encode at 0x10ad23b60>, is_test_double=True), ...}
+overrides = {'top_k': 2}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+_________ test_ac91_07_ambiguous_snapshot_attribution_is_not_verified __________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_07_ambiguous_snapsho0')
+
+    def test_ac91_07_ambiguous_snapshot_attribution_is_not_verified(tmp_path):
+        fx = _persisted_fixture(tmp_path, attribution="conflicting")
+>       result = _p2_query(fx)
+                 ^^^^^^^^^^^^^
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:593:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ad210c0>, image_encoder=<function _runtime.<locals>.encode at 0x10ad20f60>, is_test_double=True), ...}
+overrides = {}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+_ test_ac91_07_ineligible_snapshot_attribution_preserves_persisted_row_evidence[missing] _
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_07_ineligible_snapsh0')
+attribution = 'missing'
+
+    @pytest.mark.parametrize("attribution", ["missing", "inactive"])
+    def test_ac91_07_ineligible_snapshot_attribution_preserves_persisted_row_evidence(tmp_path, attribution):
+        fx = _persisted_fixture(tmp_path, attribution=attribution)
+>       result = _p2_query(fx)
+                 ^^^^^^^^^^^^^
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:607:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ab7c040>, image_encoder=<function _runtime.<locals>.encode at 0x10ad22fb0>, is_test_double=True), ...}
+overrides = {}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+_ test_ac91_07_ineligible_snapshot_attribution_preserves_persisted_row_evidence[inactive] _
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_07_ineligible_snapsh1')
+attribution = 'inactive'
+
+    @pytest.mark.parametrize("attribution", ["missing", "inactive"])
+    def test_ac91_07_ineligible_snapshot_attribution_preserves_persisted_row_evidence(tmp_path, attribution):
+        fx = _persisted_fixture(tmp_path, attribution=attribution)
+>       result = _p2_query(fx)
+                 ^^^^^^^^^^^^^
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:607:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ab7d0c0>, image_encoder=<function _runtime.<locals>.encode at 0x10ab7d2d0>, is_test_double=True), ...}
+overrides = {}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+_ test_ac91_09_invalid_encoder_result_cannot_return_hits[encoder_shape0-float32-encoder_values0] _
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_09_invalid_encoder_r0')
+encoder_shape = (2, 768), encoder_dtype = <class 'numpy.float32'>
+encoder_values = (1.0, 0.0, 0.0, 0.0, 0.0, 0.0, ...)
+
+    @pytest.mark.parametrize("encoder_shape,encoder_dtype,encoder_values", [
+        ((2, _DIM), np.float32, _QUERY_VALUES),
+        ((1, 3), np.float32, (1, 0, 0)),
+        ((1, _DIM), np.float64, _QUERY_VALUES),
+        ((1, _DIM), np.float32, (float("nan"),) + (0.0,) * (_DIM - 1)),
+        ((1, _DIM), np.float32, (2.0,) + (0.0,) * (_DIM - 1)),
+    ])
+    def test_ac91_09_invalid_encoder_result_cannot_return_hits(
+        tmp_path, encoder_shape, encoder_dtype, encoder_values,
+    ):
+        fx = _persisted_fixture(
+            tmp_path, encoder_shape=encoder_shape, encoder_dtype=encoder_dtype,
+            encoder_values=encoder_values,
+        )
+        with pytest.raises((ValueError, TypeError)):
+>           _p2_query(fx)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:634:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ab7e1f0>, image_encoder=<function _runtime.<locals>.encode at 0x10ab7e4b0>, is_test_double=True), ...}
+overrides = {}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+_ test_ac91_09_invalid_encoder_result_cannot_return_hits[encoder_shape1-float32-encoder_values1] _
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_09_invalid_encoder_r1')
+encoder_shape = (1, 3), encoder_dtype = <class 'numpy.float32'>
+encoder_values = (1, 0, 0)
+
+    @pytest.mark.parametrize("encoder_shape,encoder_dtype,encoder_values", [
+        ((2, _DIM), np.float32, _QUERY_VALUES),
+        ((1, 3), np.float32, (1, 0, 0)),
+        ((1, _DIM), np.float64, _QUERY_VALUES),
+        ((1, _DIM), np.float32, (float("nan"),) + (0.0,) * (_DIM - 1)),
+        ((1, _DIM), np.float32, (2.0,) + (0.0,) * (_DIM - 1)),
+    ])
+    def test_ac91_09_invalid_encoder_result_cannot_return_hits(
+        tmp_path, encoder_shape, encoder_dtype, encoder_values,
+    ):
+        fx = _persisted_fixture(
+            tmp_path, encoder_shape=encoder_shape, encoder_dtype=encoder_dtype,
+            encoder_values=encoder_values,
+        )
+        with pytest.raises((ValueError, TypeError)):
+>           _p2_query(fx)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:634:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ab7df30>, image_encoder=<function _runtime.<locals>.encode at 0x10ab7efb0>, is_test_double=True), ...}
+overrides = {}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+_ test_ac91_09_invalid_encoder_result_cannot_return_hits[encoder_shape2-float64-encoder_values2] _
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_09_invalid_encoder_r2')
+encoder_shape = (1, 768), encoder_dtype = <class 'numpy.float64'>
+encoder_values = (1.0, 0.0, 0.0, 0.0, 0.0, 0.0, ...)
+
+    @pytest.mark.parametrize("encoder_shape,encoder_dtype,encoder_values", [
+        ((2, _DIM), np.float32, _QUERY_VALUES),
+        ((1, 3), np.float32, (1, 0, 0)),
+        ((1, _DIM), np.float64, _QUERY_VALUES),
+        ((1, _DIM), np.float32, (float("nan"),) + (0.0,) * (_DIM - 1)),
+        ((1, _DIM), np.float32, (2.0,) + (0.0,) * (_DIM - 1)),
+    ])
+    def test_ac91_09_invalid_encoder_result_cannot_return_hits(
+        tmp_path, encoder_shape, encoder_dtype, encoder_values,
+    ):
+        fx = _persisted_fixture(
+            tmp_path, encoder_shape=encoder_shape, encoder_dtype=encoder_dtype,
+            encoder_values=encoder_values,
+        )
+        with pytest.raises((ValueError, TypeError)):
+>           _p2_query(fx)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:634:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ab7ecf0>, image_encoder=<function _runtime.<locals>.encode at 0x10ab7fab0>, is_test_double=True), ...}
+overrides = {}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+_ test_ac91_09_invalid_encoder_result_cannot_return_hits[encoder_shape3-float32-encoder_values3] _
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_09_invalid_encoder_r3')
+encoder_shape = (1, 768), encoder_dtype = <class 'numpy.float32'>
+encoder_values = (nan, 0.0, 0.0, 0.0, 0.0, 0.0, ...)
+
+    @pytest.mark.parametrize("encoder_shape,encoder_dtype,encoder_values", [
+        ((2, _DIM), np.float32, _QUERY_VALUES),
+        ((1, 3), np.float32, (1, 0, 0)),
+        ((1, _DIM), np.float64, _QUERY_VALUES),
+        ((1, _DIM), np.float32, (float("nan"),) + (0.0,) * (_DIM - 1)),
+        ((1, _DIM), np.float32, (2.0,) + (0.0,) * (_DIM - 1)),
+    ])
+    def test_ac91_09_invalid_encoder_result_cannot_return_hits(
+        tmp_path, encoder_shape, encoder_dtype, encoder_values,
+    ):
+        fx = _persisted_fixture(
+            tmp_path, encoder_shape=encoder_shape, encoder_dtype=encoder_dtype,
+            encoder_values=encoder_values,
+        )
+        with pytest.raises((ValueError, TypeError)):
+>           _p2_query(fx)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:634:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ac0c300>, image_encoder=<function _runtime.<locals>.encode at 0x10ab7f950>, is_test_double=True), ...}
+overrides = {}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+_ test_ac91_09_invalid_encoder_result_cannot_return_hits[encoder_shape4-float32-encoder_values4] _
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_09_invalid_encoder_r4')
+encoder_shape = (1, 768), encoder_dtype = <class 'numpy.float32'>
+encoder_values = (2.0, 0.0, 0.0, 0.0, 0.0, 0.0, ...)
+
+    @pytest.mark.parametrize("encoder_shape,encoder_dtype,encoder_values", [
+        ((2, _DIM), np.float32, _QUERY_VALUES),
+        ((1, 3), np.float32, (1, 0, 0)),
+        ((1, _DIM), np.float64, _QUERY_VALUES),
+        ((1, _DIM), np.float32, (float("nan"),) + (0.0,) * (_DIM - 1)),
+        ((1, _DIM), np.float32, (2.0,) + (0.0,) * (_DIM - 1)),
+    ])
+    def test_ac91_09_invalid_encoder_result_cannot_return_hits(
+        tmp_path, encoder_shape, encoder_dtype, encoder_values,
+    ):
+        fx = _persisted_fixture(
+            tmp_path, encoder_shape=encoder_shape, encoder_dtype=encoder_dtype,
+            encoder_values=encoder_values,
+        )
+        with pytest.raises((ValueError, TypeError)):
+>           _p2_query(fx)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:634:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ab7f1c0>, image_encoder=<function _runtime.<locals>.encode at 0x10ab7f3d0>, is_test_double=True), ...}
+overrides = {}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+____________ test_ac91_valid_empty_generation_returns_no_candidates ____________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_valid_empty_generati0')
+
+    def test_ac91_valid_empty_generation_returns_no_candidates(tmp_path):
+        fx = _persisted_fixture(tmp_path, empty=True)
+>       result = _p2_query(fx)
+                 ^^^^^^^^^^^^^
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:658:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ab7cf60>, image_encoder=<function _runtime.<locals>.encode at 0x10ab7d6f0>, is_test_double=True), ...}
+overrides = {}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+___ test_ac91_zero_eligible_rows_returns_empty_with_complete_filter_coverage ___
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_zero_eligible_rows_r0')
+
+    def test_ac91_zero_eligible_rows_returns_empty_with_complete_filter_coverage(tmp_path):
+        from persistent_local_index.search import MetadataFilter
+
+        fx = _persisted_fixture(tmp_path)
+>       result = _p2_query(fx, metadata_filter=MetadataFilter(stream_index=99))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:666:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ac326c0>, image_encoder=<function _runtime.<locals>.encode at 0x10ac32610>, is_test_double=True), ...}
+overrides = {'metadata_filter': MetadataFilter(codec=None, min_width=None, max_width=None, min_height=None, max_height=None, stream_index=99)}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+______ test_ac91_schema_v1_never_uses_an_unattested_image_query_fallback _______
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac91_schema_v1_never_uses0')
+
+    def test_ac91_schema_v1_never_uses_an_unattested_image_query_fallback(tmp_path):
+        fx = _persisted_fixture(tmp_path)
+        schema_v1 = build_generation_spec(semantic_space_for_real_eg2_profile(fx["runtime"].profile), schema_version=1)
+        with pytest.raises((ValueError, TypeError, PermissionError)):
+>           _p2_query(fx, spec=schema_v1)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:720:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+fx = {'index_root': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1067/test_ac....<lambda> at 0x10ac33b60>, image_encoder=<function _runtime.<locals>.encode at 0x10ac33950>, is_test_double=True), ...}
+overrides = {'spec': GenerationSpec(schema_version=1, generation_id='08312646f7fafc85d0d4330ac61aeac085bec3a41e8c89845cd0da7ab25bd...rsion=1, sampling_interval_seconds=4.5, selected_stream_policy='first-video-stream', provenance_contract_version=None)}
+
+    def _p2_query(fx, **overrides):
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+        engine = PersistentLocalSemanticIndexEngine()
+        operation = getattr(engine, "query_image_reference", None)
+>       assert callable(operation), "INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented"
+E       AssertionError: INTERFACE_RED: PersistentLocalSemanticIndexEngine.query_image_reference is not implemented
+E       assert False
+E        +  where False = callable(None)
+
+tests/vip_fvs/unit/test_image_reference_retrieval.py:316: AssertionError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_01_attested_image_reference_returns_exact_dense_point_hits
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_02_attestation_refusal_precedes_reference_media_read_and_encoding[missing]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_02_attestation_refusal_precedes_reference_media_read_and_encoding[unknown-zero]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_02_attestation_refusal_precedes_reference_media_read_and_encoding[unknown-f]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_02_existing_attestation_rejects_stale_persisted_artifact_before_reference_read
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[generation]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[space]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[runtime]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[snapshot]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[manifest]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_wrong_target_or_snapshot_commitment_fails_closed[registry]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_self_consistent_snapshot_for_incompatible_target_scope_is_refused[generation_id]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_self_consistent_snapshot_for_incompatible_target_scope_is_refused[semantic_space_id]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_03_self_consistent_snapshot_for_incompatible_target_scope_is_refused[runtime_identity]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_04_shared_locks_cover_consumption_ranking_and_exception_release
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_05_exact_ties_inactive_rows_filters_and_positive_top_k
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_07_ambiguous_snapshot_attribution_is_not_verified
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_07_ineligible_snapshot_attribution_preserves_persisted_row_evidence[missing]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_07_ineligible_snapshot_attribution_preserves_persisted_row_evidence[inactive]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_09_invalid_encoder_result_cannot_return_hits[encoder_shape0-float32-encoder_values0]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_09_invalid_encoder_result_cannot_return_hits[encoder_shape1-float32-encoder_values1]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_09_invalid_encoder_result_cannot_return_hits[encoder_shape2-float64-encoder_values2]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_09_invalid_encoder_result_cannot_return_hits[encoder_shape3-float32-encoder_values3]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_09_invalid_encoder_result_cannot_return_hits[encoder_shape4-float32-encoder_values4]
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_valid_empty_generation_returns_no_candidates
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_zero_eligible_rows_returns_empty_with_complete_filter_coverage
+FAILED tests/vip_fvs/unit/test_image_reference_retrieval.py::test_ac91_schema_v1_never_uses_an_unattested_image_query_fallback
+========================= 27 failed, 3 passed in 0.41s =========================

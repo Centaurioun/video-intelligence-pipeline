@@ -168,3 +168,14 @@ Additional node `test_ac91_valid_empty_generation_returns_no_candidates` covers 
 4. **Acceptance repair:** test nodes now assert exact float32 scores and tie-at-top-K order, active-row exclusion, complete/partial filter coverage, reference/candidate identity separation, native PTS/timebase/stream, no fabricated text or fusion scores, and actual encoder invocation. Lock instrumentation wraps real locks, verifier/ranker, P1 read and candidate construction without replacing them.
 5. **Adversarial review:** normal completion, invalid encoder output, post-rank failure, missing/unknown/stale attestation, mismatched and internally consistent incompatible scope, missing/inactive/conflicting attribution, valid empty versus corrupt generation, and unknown metadata are distinguished.
 6. **Scope/evidence reconciliation:** Ruling 092A permits one bounded test-only successor plus plan/ledger/evidence changes. Production source remains unchanged; the original 091A signed checkpoint is preserved. No other package, P1 remediation, archive, model/provider or main integration is included.
+
+## Ruling 093A — Acceptance Amendment
+
+Ruling 093A authorizes the following test and plan corrections on the scoped test-only lane:
+
+1. `LexicalScope` rejects `VIDEO_WINDOW` during construction. Preserve this as a baseline scope-protection test; use constructible mismatched generation, semantic-space and runtime scopes for P2 target-scope rejection.
+2. A PARTIAL metadata-coverage row has no canonical `source_objects` parent and cannot coexist with an attested schema-v2 generation under the required foreign-key/source-object integrity. Exercise the existing lower-level `_metadata_filter_mask` compatibility contract with one known and one unknown synthetic row. Separately mutate a fully attested fixture by removing its canonical source object, then require the existing attestation verifier to reject the corrupted database before any P2 result is possible. Do not create a supposedly valid attested fixture with missing source objects.
+3. For AC91-04 instrumentation, wrap the shared `_exact_top_k_located_indexed` ranking primitive. Do not instrument `_query_generation_with_locations_locked`, which is the text-only orchestration path. Preserve assertions for actual shared locks through verification, P1 media read/encoding, ranking and attribution, and reverse-order release on success and errors.
+4. Before these amendments are rerun, preserve the prior classification as **27 INTERFACE_RED, 2 PREREQUISITE_RED, 1 BASELINE_GREEN (30 total)**. On an amended run, report the observed outcomes and classifications from that run separately; absence of the P2 operation remains INTERFACE_RED.
+
+Production source remains outside this correction. Ruling 093A limits changes to this plan, `tests/vip_fvs/unit/test_image_reference_retrieval.py`, and compact evidence in `docs/agent-runs/2026-12-07-wp-nt5-p2-acceptance-amendment-093a/`.
