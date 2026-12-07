@@ -182,9 +182,6 @@ def _build_server(args: argparse.Namespace) -> Server:
         receipt_path=getattr(args, "real_eg2_receipt_json", None),
         expected_receipt_sha256=getattr(args, "expected_real_eg2_receipt_sha256", None),
     )
-    image_reference_mode = bool(getattr(args, "image_reference_config_json", None))
-    if image_reference_mode and (real_eg2_cfg is not None or profile_path is not None):
-        raise ValueError("IMAGE_REFERENCE_SYNTHETIC_STARTUP_INPUTS_AMBIGUOUS")
     fake_embedder = bool(args.fake_embedder) if hasattr(args, "fake_embedder") else (real_eg2_cfg is None)
     if fake_embedder and real_eg2_cfg is not None:
         raise ValueError("FAKE_AND_REAL_EG2_MODE_AMBIGUOUS")
@@ -206,18 +203,10 @@ def _build_server(args: argparse.Namespace) -> Server:
             fake_embedder=True, model_profile_json=profile_path, model_root=None,
             model_identity=None, model_revision=None, weights_sha256=None,
             pilot_authorization=None, output_root=None,
-            image_reference_mode=image_reference_mode,
+            image_reference_mode=False,
         ), index_operation=False)
     active_generation_spec = None
-    if image_reference_mode:
-        from .trusted_discovery_context import (
-            synthetic_image_reference_generation_spec,
-            synthetic_image_reference_semantic_space,
-        )
-        active_generation_spec = synthetic_image_reference_generation_spec(runtime)
-        semantic_space = synthetic_image_reference_semantic_space(runtime)
-    else:
-        semantic_space = runtime.semantic_space
+    semantic_space = runtime.semantic_space
     video_config = (
         load_trusted_video_config(video_cfg_path, real_eg2_runtime=real_video_runtime)
         if video_cfg_path

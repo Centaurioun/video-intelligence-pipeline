@@ -223,6 +223,7 @@ def load_image_reference_serving_context(
     import hashlib
     import json
     import os
+    import re
     import stat
     from types import SimpleNamespace
 
@@ -252,13 +253,24 @@ def load_image_reference_serving_context(
         config = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("IMAGE_REFERENCE_CONFIG_INVALID") from exc
-    if type(config) is not dict or set(config) != {
+    base_config_fields = {
         "schema_id", "enabled", "operational_domain", "expected_registry_snapshot_sha256",
         "allowed_roots", "entries",
-    }:
+    }
+    if type(config) is not dict or set(config) not in (
+        base_config_fields, base_config_fields | {"serving_context"},
+    ):
         raise ValueError("IMAGE_REFERENCE_CONFIG_SHAPE_INVALID")
-    if config["schema_id"] != "vip07.image-reference-serving-config.v1":
+    config_version = config["schema_id"]
+    if config_version not in (
+        "vip07.image-reference-serving-config.v1",
+        "vip07.image-reference-serving-config.v2",
+    ):
         raise ValueError("IMAGE_REFERENCE_CONFIG_SCHEMA_UNSUPPORTED")
+    has_serving_context = "serving_context" in config
+    if ((config_version == "vip07.image-reference-serving-config.v1" and has_serving_context)
+            or (config_version == "vip07.image-reference-serving-config.v2" and not has_serving_context)):
+        raise ValueError("IMAGE_REFERENCE_CONFIG_SHAPE_INVALID")
     if type(config["enabled"]) is not bool:
         raise ValueError("IMAGE_REFERENCE_CONFIG_ENABLED_INVALID")
     if not config["enabled"]:
@@ -315,27 +327,85 @@ def load_image_reference_serving_context(
             or compute_registry_snapshot_sha256(registry) != expected_registry_sha256):
         raise ValueError("REFERENCE_REGISTRY_DIGEST_MISMATCH")
 
-    snapshot = discovery_context.point_metadata_snapshot
-    expected_snapshot_sha256 = discovery_context.expected_point_snapshot_sha256
-    expected_attestation_sha256 = discovery_context.expected_attestation_sha256
+    serving_context = discovery_context
+    if has_serving_context:
+        from .cli import _validate_cli_dir_nofollow, _validate_cli_input_file_nofollow
+        from .semantic_index import PersistentLocalSemanticIndexEngine
+        from .source_adapter import load_multi_source_manifest
+
+        binding = config["serving_context"]
+        binding_fields = {
+            "manifest_path", "index_root", "hybrid_config_path", "expected_attestation_sha256",
+        }
+        if (type(binding) is not dict or set(binding) != binding_fields
+                or any(type(binding.get(key)) is not str or not binding[key]
+                       for key in ("manifest_path", "index_root", "hybrid_config_path"))
+                or type(binding.get("expected_attestation_sha256")) is not str
+                or re.fullmatch(r"[0-9a-f]{64}", binding["expected_attestation_sha256"]) is None):
+            raise ValueError("IMAGE_REFERENCE_SERVING_CONTEXT_INVALID")
+        manifest_path = Path(binding["manifest_path"])
+        image_index_root = Path(binding["index_root"])
+        metadata_config_path = Path(binding["hybrid_config_path"])
+        _validate_cli_input_file_nofollow(manifest_path, "IMAGE_REFERENCE_MANIFEST")
+        _validate_cli_dir_nofollow(image_index_root, "IMAGE_REFERENCE_INDEX_ROOT")
+        _validate_cli_input_file_nofollow(metadata_config_path, "IMAGE_REFERENCE_METADATA_CONFIG")
+        image_runtime = resolve_synthetic_image_reference_runtime()
+        image_spec = synthetic_image_reference_generation_spec(image_runtime)
+        image_space = synthetic_image_reference_semantic_space(image_runtime)
+        serving_context = build_trusted_discovery_context(
+            index_root=image_index_root,
+            manifest=load_multi_source_manifest(manifest_path),
+            runtime=image_runtime,
+            semantic_space=image_space,
+            engine=PersistentLocalSemanticIndexEngine(),
+            expected_attestation_sha256=binding["expected_attestation_sha256"],
+            hybrid_config_path=metadata_config_path,
+            active_generation_spec=image_spec,
+        )
+    else:
+        from dataclasses import is_dataclass, replace
+
+        image_runtime = resolve_synthetic_image_reference_runtime()
+        image_spec = synthetic_image_reference_generation_spec(image_runtime)
+        image_space = synthetic_image_reference_semantic_space(image_runtime)
+        if is_dataclass(discovery_context):
+            serving_context = replace(
+                discovery_context,
+                runtime=image_runtime,
+                semantic_space=image_space,
+                active_generation_spec=image_spec,
+            )
+        else:
+            serving_context = SimpleNamespace(
+                **{
+                    **vars(discovery_context),
+                    "runtime": image_runtime,
+                    "semantic_space": image_space,
+                    "active_generation_spec": image_spec,
+                },
+            )
+
+    snapshot = serving_context.point_metadata_snapshot
+    expected_snapshot_sha256 = serving_context.expected_point_snapshot_sha256
+    expected_attestation_sha256 = serving_context.expected_attestation_sha256
     if (snapshot is None or type(expected_snapshot_sha256) is not str
             or type(expected_attestation_sha256) is not str or not expected_attestation_sha256):
         raise ValueError("IMAGE_REFERENCE_TRUSTED_POINT_CONTEXT_REQUIRED")
-    spec = (discovery_context.active_generation_spec
-            or discovery_context.engine.build_generation_spec(discovery_context.semantic_space))
-    runtime = discovery_context.runtime
+    spec = (serving_context.active_generation_spec
+            or serving_context.engine.build_generation_spec(serving_context.semantic_space))
+    runtime = serving_context.runtime
     profile = getattr(runtime, "profile", None)
     runtime_identity = getattr(profile, "runtime_identity", None)
     profile_fingerprint = getattr(profile, "profile_fingerprint", None)
     if type(runtime_identity) is not str or type(profile_fingerprint) is not str:
         raise ValueError("IMAGE_REFERENCE_SYNTHETIC_RUNTIME_REQUIRED")
-    manifest = discovery_context.manifest
+    manifest = serving_context.manifest
     manifest_digest = getattr(manifest, "manifest_digest", None)
     manifest_entries = getattr(manifest, "entries", ())
     trusted_revisions = {
         getattr(entry, "revision_id", None) for entry in manifest_entries
     }
-    expected_revision = getattr(discovery_context, "expected_point_revision_id", None)
+    expected_revision = getattr(serving_context, "expected_point_revision_id", None)
     if expected_revision is None and len(trusted_revisions) == 1:
         expected_revision = next(iter(trusted_revisions))
     if (type(manifest_digest) is not str or len(manifest_digest) != 64
@@ -364,12 +434,12 @@ def load_image_reference_serving_context(
     return SimpleNamespace(
         enabled=True,
         operational_domain="SYNTHETIC_ONLY",
-        index_root=discovery_context.index_root,
+        index_root=serving_context.index_root,
         generation_spec=spec,
         registry=registry,
         startup_context=startup_context,
         runtime=runtime,
-        engine=discovery_context.engine,
+        engine=serving_context.engine,
         expected_attestation_sha256=expected_attestation_sha256,
         metadata_snapshot=snapshot,
         expected_metadata_snapshot_sha256=expected_snapshot_sha256,
