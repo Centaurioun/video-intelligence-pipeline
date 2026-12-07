@@ -38,6 +38,92 @@ def _make_runtime(*, text_encoder=None):
     )
 
 
+def _video_reference_context(*, enabled: bool = True):
+    from pathlib import Path
+
+    from vip_fvs.query_modality import QueryModality
+    from vip_fvs.reference_admission import (
+        ServerReferenceRegistry,
+        TrustedServerStartupContext,
+    )
+    from vip_fvs.video_serving import VideoReferenceServingContext
+
+    runtime = _make_runtime()
+    spec = None
+    startup = TrustedServerStartupContext(
+        operational_domain="SYNTHETIC_ONLY",
+        expected_registry_snapshot_sha256=_VALID_SHA256,
+        expected_runtime_implementation_id=_PROFILE.profile_id,
+        expected_profile_fingerprint=_PROFILE.profile_fingerprint,
+        expected_space_id=_VALID_SHA256,
+        expected_generation_id=_VALID_SHA256,
+        expected_video_revision_id=_VALID_UUID4,
+        allow_video_reference=enabled,
+        video_build_spec=spec,
+    )
+    registry = ServerReferenceRegistry(allowed_roots={}, entries={})
+    return VideoReferenceServingContext(
+        registry=registry,
+        runtime=runtime,
+        startup_context=startup,
+        video_build_spec=spec,
+        index_root=Path("/tmp/vip-video-reference-test-index"),
+        expected_admission_receipt_sha256=_VALID_SHA256,
+    )
+
+
+@pytest.mark.parametrize("top_k", [True, False, 0, 101, 1.5, "10"])
+def test_video_reference_rejects_invalid_top_k_before_any_io(top_k):
+    from vip_fvs.video_serving import search_by_video_reference
+
+    context = _video_reference_context()
+    with pytest.raises(ValueError, match="INVALID_TOP_K"):
+        search_by_video_reference(context, "registered-video-reference", top_k=top_k)
+
+
+def test_video_reference_refuses_disabled_modality_before_lookup_or_encoder():
+    from vip_fvs.video_serving import search_by_video_reference
+
+    context = _video_reference_context(enabled=False)
+    with pytest.raises(ValueError, match="VIDEO_REFERENCE_DISABLED"):
+        search_by_video_reference(context, "registered-video-reference")
+
+
+def test_video_reference_refuses_unknown_reference_before_media_work():
+    from vip_fvs.video_serving import search_by_video_reference
+
+    context = _video_reference_context()
+    with pytest.raises(ValueError, match="REFERENCE_NOT_REGISTERED"):
+        search_by_video_reference(context, "unknown-video-reference")
+
+
+def test_video_reference_public_projection_hides_trust_commitments(tmp_path):
+    import importlib.util
+
+    from vip_fvs.video_serving import search_by_video_reference
+
+    repo_root = Path(__file__).resolve().parents[3]
+    integration_path = repo_root / "tests/vip_fvs/integration/test_video_reference_retrieval.py"
+    spec = importlib.util.spec_from_file_location("p3_reference_projection_fixture", integration_path)
+    fixture_module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(fixture_module)
+
+    fixture = fixture_module._make_reference_fixture(tmp_path)
+    result = search_by_video_reference(
+        fixture_module._make_service_context(fixture), "p3-video-reference-9", top_k=10
+    )
+
+    rendered = repr(result)
+    assert fixture["registry_commitment"] not in rendered
+    assert fixture["admission_digest"] not in rendered
+    assert str(tmp_path) not in rendered
+    assert result["query_media_sha256"] == fixture["registry"].entries[
+        "p3-video-reference-9"
+    ].expected_sha256
+    assert result["query_provenance"]["processor_receipt"]["evidence_scope"] == "preflight"
+
+
 def test_w1_r01_shared_serving_imports_independently_of_cli():
     repo_root = Path(__file__).resolve().parents[3]
     env = dict(os.environ, PYTHONPATH=f"{repo_root / 'src'}:{repo_root / 'experiments'}:{repo_root / 'scripts'}")
