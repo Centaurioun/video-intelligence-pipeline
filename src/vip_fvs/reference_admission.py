@@ -662,7 +662,7 @@ def prepare_and_consume_reference_query(
     import hashlib
     from io import BytesIO
     from PIL import Image
-    from persistent_local_index.model_space import generation_id_for, semantic_space_id
+    from persistent_local_index.model_space import GenerationSpec, generation_id_for, semantic_space_id
     from persistent_local_index.video_persistence import build_video_identity
     from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
     from vip_fvs.local_semantic import (
@@ -689,19 +689,29 @@ def prepare_and_consume_reference_query(
             raise PermissionError("CONTROLLED_REAL_RUNTIME_UNAUTHORIZED_IN_P1")
         if runtime.image_encoder is None:
             raise ValueError("POINT_IMAGE_ENCODER_MISSING")
-        if runtime.profile.profile_id != startup_context.expected_runtime_implementation_id:
+        if runtime.profile.runtime_identity != startup_context.expected_runtime_implementation_id:
             raise ValueError("REFERENCE_RUNTIME_IDENTITY_MISMATCH")
         if runtime.profile.profile_fingerprint != startup_context.expected_profile_fingerprint:
             raise ValueError("REFERENCE_PROFILE_FINGERPRINT_MISMATCH")
         derived_space = semantic_space_id(semantic_space_for_real_eg2_profile(runtime.profile))
         if derived_space != startup_context.expected_space_id:
             raise ValueError("REFERENCE_SPACE_ID_MISMATCH")
-        if startup_context.generation_spec is not None:
-            gs = startup_context.generation_spec
-            if semantic_space_id(gs.space) != derived_space:
-                raise ValueError("REFERENCE_GENERATION_SPACE_MISMATCH")
-            if generation_id_for(space_id=derived_space, schema_version=gs.schema_version, sampling=gs.sampling) != startup_context.expected_generation_id:
-                raise ValueError("REFERENCE_GENERATION_ID_MISMATCH")
+        gs = startup_context.generation_spec
+        if not isinstance(gs, GenerationSpec):
+            raise ValueError("POINT_GENERATION_SPEC_REQUIRED")
+        if semantic_space_id(gs.space) != derived_space or gs.space_id != derived_space:
+            raise ValueError("REFERENCE_GENERATION_SPACE_MISMATCH")
+        computed_generation_id = generation_id_for(
+            space_id=derived_space,
+            schema_version=gs.schema_version,
+            sampling_policy_id=gs.sampling_policy_id,
+            sampling_policy_version=gs.sampling_policy_version,
+            sampling_interval_seconds=gs.sampling_interval_seconds,
+            selected_stream_policy=gs.selected_stream_policy,
+            provenance_contract_version=gs.provenance_contract_version,
+        )
+        if computed_generation_id != gs.generation_id or computed_generation_id != startup_context.expected_generation_id:
+            raise ValueError("REFERENCE_GENERATION_ID_MISMATCH")
 
         admitted = admit_reference_image(
             request.reference,
@@ -727,7 +737,7 @@ def prepare_and_consume_reference_query(
             ordered_frame_digests=(),
             ordered_frame_pts=(),
             source_sha256=None,
-            runtime_implementation_id=runtime.profile.profile_id,
+            runtime_implementation_id=runtime.profile.runtime_identity,
             profile_fingerprint=runtime.profile.profile_fingerprint,
             space_id=derived_space,
             generation_id=startup_context.expected_generation_id,
@@ -810,7 +820,7 @@ def prepare_and_consume_reference_query(
             ordered_frame_digests=tuple(f.decoded_input_sha256 for f in ordered_frames),
             ordered_frame_pts=tuple(f.pts for f in ordered_frames),
             source_sha256=admitted_vid.source_sha256,
-            runtime_implementation_id=runtime.profile.profile_id,
+            runtime_implementation_id=runtime.profile.runtime_identity,
             profile_fingerprint=runtime.profile.profile_fingerprint,
             space_id=startup_context.expected_space_id,
             generation_id=startup_context.expected_generation_id,

@@ -101,3 +101,9 @@
 - **Disposition of Task 083:** `TASK_083_SUBSTANTIALLY_ACCEPTED` (`NT5-P1_TARGETED_CANONICAL_CONTRACT_CORRECTION_ONLY` activated).
 - **Closure:** `F84-01..F84-06` closed; `is_controlled_real_runtime` + `is_test_double is True`, `GenerationSpec`/`VideoBuildSpec` compatibility, decoded RGB video frame payloads, `admitted_vid.media_sha256` provenance, and `preflight`-only receipt enforcement.
 - **Verification:** `2 failed, 5 passed` (RED); `43 passed` (unit); `7 passed` (integration); `132 passed in 0.32s` (P1/runtime); `194 passed in 0.15s` (P6 compat).
+
+
+## Decision 085 — `VIP07-WP-NT5-P1-POINT-CONSUMPTION-QUALIFICATION-085`
+- **Disposition of Task 084:** `TASK_084_SUBSTANTIALLY_ACCEPTED` (`NT5-P1_POINT_ONLY_QUALIFICATION` activated; `VIDEO_WINDOW` held unmodified).
+- **Closure:** POINT route uses `runtime.profile.runtime_identity` and mandatory `GenerationSpec` + `generation_id_for(...)`.
+- **Verification:** `4 failed, 7 passed` (TEST-FIRST RED); `43 passed` (unit); `11 passed in 0.10s` (integration); `136 passed in 0.34s` (P1/runtime); `194 passed in 0.15s` (P6 compat).

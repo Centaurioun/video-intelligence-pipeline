@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 import pytest
 
-from persistent_local_index.model_space import semantic_space_id
+from persistent_local_index.model_space import build_generation_spec, semantic_space_id
 from vip_fvs import reference_admission as ra
 from vip_fvs.eg2_runtime import ProcessorReceipt
 from vip_fvs.local_semantic import (
@@ -149,16 +149,19 @@ def test_image_reference_reaches_point_encoder_once(tmp_path: Path) -> None:
     reg = ServerReferenceRegistry(allowed_roots={"root_0": tmp_path}, entries={"ref-img-1": _img_entry(content_sha)})
     snap_sha = compute_registry_snapshot_sha256(reg)
     rt, calls = _make_point_runtime()
-    space_id = semantic_space_id(semantic_space_for_real_eg2_profile(rt.profile))
+    space = semantic_space_for_real_eg2_profile(rt.profile)
+    space_id = semantic_space_id(space)
+    gs = build_generation_spec(space=space)
     ctx = TrustedServerStartupContext(
         operational_domain="SYNTHETIC_ONLY",
         expected_registry_snapshot_sha256=snap_sha,
-        expected_runtime_implementation_id=rt.profile.profile_id,
+        expected_runtime_implementation_id=rt.profile.runtime_identity,
         expected_profile_fingerprint=rt.profile.profile_fingerprint,
         expected_space_id=space_id,
-        expected_generation_id="1" * 64,
+        expected_generation_id=gs.generation_id,
         allow_image_reference=True,
         allow_video_reference=False,
+        generation_spec=gs,
     )
     req = _req(QueryModality.IMAGE_REFERENCE, "ref-img-1", "vip07-runtime-v1")
     res = prepare_and_consume_reference_query(req, registry=reg, startup_context=ctx, runtime=rt)
@@ -235,14 +238,14 @@ def test_wrong_registry_commitment_and_disabled_modality_refused_zero_calls(tmp_
     space_id = semantic_space_id(semantic_space_for_real_eg2_profile(rt.profile))
     req = _req(QueryModality.IMAGE_REFERENCE, "ref-img-1", "vip07-runtime-v1")
     ctx_bad_snap = TrustedServerStartupContext(
-        "SYNTHETIC_ONLY", "0" * 64, rt.profile.profile_id, rt.profile.profile_fingerprint, space_id, "1" * 64, allow_image_reference=True
+        "SYNTHETIC_ONLY", "0" * 64, rt.profile.runtime_identity, rt.profile.profile_fingerprint, space_id, build_generation_spec(space=semantic_space_for_real_eg2_profile(rt.profile)).generation_id, allow_image_reference=True, generation_spec=build_generation_spec(space=semantic_space_for_real_eg2_profile(rt.profile))
     )
     with pytest.raises(ValueError):
         prepare_and_consume_reference_query(req, registry=reg, startup_context=ctx_bad_snap, runtime=rt)
     assert calls == []
 
     ctx_disabled = TrustedServerStartupContext(
-        "SYNTHETIC_ONLY", compute_registry_snapshot_sha256(reg), rt.profile.profile_id, rt.profile.profile_fingerprint, space_id, "1" * 64, allow_image_reference=False
+        "SYNTHETIC_ONLY", compute_registry_snapshot_sha256(reg), rt.profile.runtime_identity, rt.profile.profile_fingerprint, space_id, build_generation_spec(space=semantic_space_for_real_eg2_profile(rt.profile)).generation_id, allow_image_reference=False, generation_spec=build_generation_spec(space=semantic_space_for_real_eg2_profile(rt.profile))
     )
     with pytest.raises(PermissionError, match="IMAGE_REFERENCE_DISABLED"):
         prepare_and_consume_reference_query(req, registry=reg, startup_context=ctx_disabled, runtime=rt)
@@ -258,7 +261,7 @@ def test_file_mutated_before_and_after_admission(tmp_path: Path, monkeypatch: py
     rt, calls = _make_point_runtime()
     space_id = semantic_space_id(semantic_space_for_real_eg2_profile(rt.profile))
     ctx = TrustedServerStartupContext(
-        "SYNTHETIC_ONLY", snap_sha, rt.profile.profile_id, rt.profile.profile_fingerprint, space_id, "1" * 64, allow_image_reference=True
+        "SYNTHETIC_ONLY", snap_sha, rt.profile.runtime_identity, rt.profile.profile_fingerprint, space_id, build_generation_spec(space=semantic_space_for_real_eg2_profile(rt.profile)).generation_id, allow_image_reference=True, generation_spec=build_generation_spec(space=semantic_space_for_real_eg2_profile(rt.profile))
     )
     req = _req(QueryModality.IMAGE_REFERENCE, "ref-img-1", "vip07-runtime-v1")
 
@@ -287,7 +290,7 @@ def test_malformed_encoder_output_rejected(tmp_path: Path) -> None:
     rt, calls = _make_point_runtime(bad_output=True)
     space_id = semantic_space_id(semantic_space_for_real_eg2_profile(rt.profile))
     ctx = TrustedServerStartupContext(
-        "SYNTHETIC_ONLY", compute_registry_snapshot_sha256(reg), rt.profile.profile_id, rt.profile.profile_fingerprint, space_id, "1" * 64, allow_image_reference=True
+        "SYNTHETIC_ONLY", compute_registry_snapshot_sha256(reg), rt.profile.runtime_identity, rt.profile.profile_fingerprint, space_id, build_generation_spec(space=semantic_space_for_real_eg2_profile(rt.profile)).generation_id, allow_image_reference=True, generation_spec=build_generation_spec(space=semantic_space_for_real_eg2_profile(rt.profile))
     )
     req = _req(QueryModality.IMAGE_REFERENCE, "ref-img-1", "vip07-runtime-v1")
     with pytest.raises(ValueError, match="REAL_EG2_IMAGE_EMBEDDINGS_INVALID|REFERENCE_EMBEDDING_NONFINITE"):
@@ -308,7 +311,7 @@ def test_point_refuses_non_test_double_runtime_before_io(tmp_path: Path) -> None
     rt_non_double = replace(rt, is_test_double=False)
     space_id = semantic_space_id(semantic_space_for_real_eg2_profile(rt.profile))
     ctx = TrustedServerStartupContext(
-        "SYNTHETIC_ONLY", compute_registry_snapshot_sha256(reg), rt.profile.profile_id, rt.profile.profile_fingerprint, space_id, "1" * 64, allow_image_reference=True
+        "SYNTHETIC_ONLY", compute_registry_snapshot_sha256(reg), rt.profile.runtime_identity, rt.profile.profile_fingerprint, space_id, build_generation_spec(space=semantic_space_for_real_eg2_profile(rt.profile)).generation_id, allow_image_reference=True, generation_spec=build_generation_spec(space=semantic_space_for_real_eg2_profile(rt.profile))
     )
     req = _req(QueryModality.IMAGE_REFERENCE, "ref-img-1", "vip07-runtime-v1")
     with pytest.raises(PermissionError, match="CONTROLLED_REAL_RUNTIME_UNAUTHORIZED_IN_P1"):
@@ -360,3 +363,107 @@ def test_video_reference_media_identity_is_not_source_identity(tmp_path: Path) -
     req = _req(QueryModality.VIDEO_REFERENCE, "ref-vid-1", "vip07-runtime-v1")
     res = prepare_and_consume_reference_query(req, registry=reg, startup_context=ctx, runtime=rt)
     assert res.reference_media_sha256 != "2" * 64
+
+
+# --- Task 085 Mandatory TEST-FIRST RED Tests (POINT-only) ---
+
+
+def test_point_requires_canonical_generation_spec(tmp_path: Path) -> None:
+    raw, content_sha, _ = _make_png_bytes()
+    (tmp_path / "ref.png").write_bytes(raw)
+    reg = ServerReferenceRegistry(allowed_roots={"root_0": tmp_path}, entries={"ref-img-1": _img_entry(content_sha)})
+    rt, calls = _make_point_runtime()
+    space_id = semantic_space_id(semantic_space_for_real_eg2_profile(rt.profile))
+    ctx = TrustedServerStartupContext(
+        "SYNTHETIC_ONLY",
+        compute_registry_snapshot_sha256(reg),
+        rt.profile.runtime_identity,
+        rt.profile.profile_fingerprint,
+        space_id,
+        "1" * 64,
+        allow_image_reference=True,
+        generation_spec=None,
+    )
+    req = _req(QueryModality.IMAGE_REFERENCE, "ref-img-1", "vip07-runtime-v1")
+    with pytest.raises(ValueError, match="GENERATION_SPEC"):
+        prepare_and_consume_reference_query(req, registry=reg, startup_context=ctx, runtime=rt)
+    assert calls == []
+
+
+def test_point_accepts_canonical_runtime_implementation_identity(tmp_path: Path) -> None:
+    from persistent_local_index.model_space import build_generation_spec
+
+    raw, content_sha, _ = _make_png_bytes()
+    (tmp_path / "ref.png").write_bytes(raw)
+    reg = ServerReferenceRegistry(allowed_roots={"root_0": tmp_path}, entries={"ref-img-1": _img_entry(content_sha)})
+    rt, calls = _make_point_runtime()
+    space = semantic_space_for_real_eg2_profile(rt.profile)
+    space_id = semantic_space_id(space)
+    gs = build_generation_spec(space=space)
+    ctx = TrustedServerStartupContext(
+        "SYNTHETIC_ONLY",
+        compute_registry_snapshot_sha256(reg),
+        rt.profile.runtime_identity,
+        rt.profile.profile_fingerprint,
+        space_id,
+        gs.generation_id,
+        allow_image_reference=True,
+        generation_spec=gs,
+    )
+    req = _req(QueryModality.IMAGE_REFERENCE, "ref-img-1", "vip07-runtime-v1")
+    res = prepare_and_consume_reference_query(req, registry=reg, startup_context=ctx, runtime=rt)
+    assert res.runtime_implementation_id == rt.profile.runtime_identity
+    assert calls == [1]
+
+
+def test_point_accepts_actual_canonical_generation_spec(tmp_path: Path) -> None:
+    from persistent_local_index.model_space import build_generation_spec
+
+    raw, content_sha, decoded_sha = _make_png_bytes()
+    (tmp_path / "ref.png").write_bytes(raw)
+    reg = ServerReferenceRegistry(allowed_roots={"root_0": tmp_path}, entries={"ref-img-1": _img_entry(content_sha)})
+    rt, calls = _make_point_runtime()
+    space = semantic_space_for_real_eg2_profile(rt.profile)
+    space_id = semantic_space_id(space)
+    gs = build_generation_spec(space=space)
+    ctx = TrustedServerStartupContext(
+        "SYNTHETIC_ONLY",
+        compute_registry_snapshot_sha256(reg),
+        rt.profile.runtime_identity,
+        rt.profile.profile_fingerprint,
+        space_id,
+        gs.generation_id,
+        allow_image_reference=True,
+        generation_spec=gs,
+    )
+    req = _req(QueryModality.IMAGE_REFERENCE, "ref-img-1", "vip07-runtime-v1")
+    res = prepare_and_consume_reference_query(req, registry=reg, startup_context=ctx, runtime=rt)
+    assert res.generation_id == gs.generation_id
+    assert res.decoded_content_sha256 == decoded_sha
+    assert calls == [1]
+
+
+def test_point_rejects_wrong_generation_before_io(tmp_path: Path) -> None:
+    from persistent_local_index.model_space import build_generation_spec
+
+    raw, content_sha, _ = _make_png_bytes()
+    (tmp_path / "ref.png").write_bytes(raw)
+    reg = ServerReferenceRegistry(allowed_roots={"root_0": tmp_path}, entries={"ref-img-1": _img_entry(content_sha)})
+    rt, calls = _make_point_runtime()
+    space = semantic_space_for_real_eg2_profile(rt.profile)
+    space_id = semantic_space_id(space)
+    gs = build_generation_spec(space=space)
+    ctx = TrustedServerStartupContext(
+        "SYNTHETIC_ONLY",
+        compute_registry_snapshot_sha256(reg),
+        rt.profile.runtime_identity,
+        rt.profile.profile_fingerprint,
+        space_id,
+        "f" * 64,
+        allow_image_reference=True,
+        generation_spec=gs,
+    )
+    req = _req(QueryModality.IMAGE_REFERENCE, "ref-img-1", "vip07-runtime-v1")
+    with pytest.raises(ValueError, match="REFERENCE_GENERATION_ID_MISMATCH"):
+        prepare_and_consume_reference_query(req, registry=reg, startup_context=ctx, runtime=rt)
+    assert calls == []

@@ -1,0 +1,244 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206
+plugins: anyio-4.16.0
+collecting ... collected 11 items
+
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_image_reference_reaches_point_encoder_once PASSED [  9%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_video_reference_reaches_video_encoder_once PASSED [ 18%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_wrong_registry_commitment_and_disabled_modality_refused_zero_calls PASSED [ 27%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_file_mutated_before_and_after_admission PASSED [ 36%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_malformed_encoder_output_rejected PASSED [ 45%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_point_refuses_non_test_double_runtime_before_io PASSED [ 54%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_video_reference_media_identity_is_not_source_identity PASSED [ 63%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_point_requires_canonical_generation_spec FAILED [ 72%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_point_accepts_canonical_runtime_implementation_identity FAILED [ 81%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_point_accepts_actual_canonical_generation_spec FAILED [ 90%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_point_rejects_wrong_generation_before_io FAILED [100%]
+
+=================================== FAILURES ===================================
+________________ test_point_requires_canonical_generation_spec _________________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1036/test_point_requires_canonical_0')
+
+    def test_point_requires_canonical_generation_spec(tmp_path: Path) -> None:
+        raw, content_sha, _ = _make_png_bytes()
+        (tmp_path / "ref.png").write_bytes(raw)
+        reg = ServerReferenceRegistry(allowed_roots={"root_0": tmp_path}, entries={"ref-img-1": _img_entry(content_sha)})
+        rt, calls = _make_point_runtime()
+        space_id = semantic_space_id(semantic_space_for_real_eg2_profile(rt.profile))
+        ctx = TrustedServerStartupContext(
+            "SYNTHETIC_ONLY",
+            compute_registry_snapshot_sha256(reg),
+            rt.profile.runtime_identity,
+            rt.profile.profile_fingerprint,
+            space_id,
+            "1" * 64,
+            allow_image_reference=True,
+            generation_spec=None,
+        )
+        req = _req(QueryModality.IMAGE_REFERENCE, "ref-img-1", "vip07-runtime-v1")
+>       with pytest.raises(ValueError, match="GENERATION_SPEC"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'GENERATION_SPEC'
+E         Actual message: 'REFERENCE_RUNTIME_IDENTITY_MISMATCH'
+
+tests/vip_fvs/integration/test_reference_consumption_integration.py:385: AssertionError
+_________ test_point_accepts_canonical_runtime_implementation_identity _________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1036/test_point_accepts_canonical_r0')
+
+    def test_point_accepts_canonical_runtime_implementation_identity(tmp_path: Path) -> None:
+        from persistent_local_index.model_space import build_generation_spec
+    
+        raw, content_sha, _ = _make_png_bytes()
+        (tmp_path / "ref.png").write_bytes(raw)
+        reg = ServerReferenceRegistry(allowed_roots={"root_0": tmp_path}, entries={"ref-img-1": _img_entry(content_sha)})
+        rt, calls = _make_point_runtime()
+        space = semantic_space_for_real_eg2_profile(rt.profile)
+        space_id = semantic_space_id(space)
+        gs = build_generation_spec(space=space)
+        ctx = TrustedServerStartupContext(
+            "SYNTHETIC_ONLY",
+            compute_registry_snapshot_sha256(reg),
+            rt.profile.runtime_identity,
+            rt.profile.profile_fingerprint,
+            space_id,
+            gs.generation_id,
+            allow_image_reference=True,
+            generation_spec=gs,
+        )
+        req = _req(QueryModality.IMAGE_REFERENCE, "ref-img-1", "vip07-runtime-v1")
+>       res = prepare_and_consume_reference_query(req, registry=reg, startup_context=ctx, runtime=rt)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/vip_fvs/integration/test_reference_consumption_integration.py:411: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+request = ActivatedReferenceQuery(modality=<QueryModality.IMAGE_REFERENCE: 'IMAGE_REFERENCE'>, reference=ReferenceQuery(referenc...UTABLE: 'EXECUTABLE'>, availability=<ModalityAvailability.AVAILABLE: 'AVAILABLE'>, coarse_interval_is_native_pts=False)
+registry = ServerReferenceRegistry(allowed_roots=mappingproxy({'root_0': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_n...ampling_policy_version=None, frames=(), source_sha256=None, occurrence_id=None, construction_id='ordered-window-v1')}))
+startup_context = TrustedServerStartupContext(operational_domain='SYNTHETIC_ONLY', expected_registry_snapshot_sha256='77364e6e84fc7a6242...val_seconds=4.5, selected_stream_policy='first-video-stream', provenance_contract_version=None), video_build_spec=None)
+runtime = CheckedRealEG2Runtime(profile=RealEG2Profile(profile_id='vip07-real-eg2-v1', model_identity='google/embeddinggemma-2',... 0x10a4f00f0>, image_encoder=<function _make_point_runtime.<locals>._embed_images at 0x10a48bed0>, is_test_double=True)
+
+    def prepare_and_consume_reference_query(
+        request: object,
+        *,
+        registry: ServerReferenceRegistry,
+        startup_context: TrustedServerStartupContext,
+        runtime: object,
+    ) -> PreparedReferenceEmbeddingResult:
+        """Single server-owned preparation-to-consumption operation (Alternative A, Ruling 083)."""
+        import hashlib
+        from io import BytesIO
+        from PIL import Image
+        from persistent_local_index.model_space import generation_id_for, semantic_space_id
+        from persistent_local_index.video_persistence import build_video_identity
+        from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
+        from vip_fvs.local_semantic import (
+            CheckedRealEG2Runtime,
+            CheckedSyntheticEG2Runtime,
+            is_controlled_real_runtime,
+            semantic_space_for_real_eg2_profile,
+        )
+        from vip_fvs.query_modality import ActivatedReferenceQuery, QueryModality
+    
+        if not isinstance(request, ActivatedReferenceQuery):
+            raise ValueError("REFERENCE_DESCRIPTOR_REQUIRED")
+        if not isinstance(startup_context, TrustedServerStartupContext):
+            raise PermissionError("REFERENCE_TRUSTED_CONTEXT_REQUIRED")
+        if not isinstance(registry, ServerReferenceRegistry):
+            raise ValueError("REFERENCE_REGISTRY_REQUIRED")
+    
+        if request.modality == QueryModality.IMAGE_REFERENCE:
+            if not startup_context.allow_image_reference:
+                raise PermissionError("IMAGE_REFERENCE_DISABLED")
+            if not isinstance(runtime, CheckedRealEG2Runtime):
+                raise TypeError("POINT_REQUIRES_CHECKED_REAL_EG2_RUNTIME")
+            if is_controlled_real_runtime(runtime) or runtime.is_test_double is not True:
+                raise PermissionError("CONTROLLED_REAL_RUNTIME_UNAUTHORIZED_IN_P1")
+            if runtime.image_encoder is None:
+                raise ValueError("POINT_IMAGE_ENCODER_MISSING")
+            if runtime.profile.profile_id != startup_context.expected_runtime_implementation_id:
+>               raise ValueError("REFERENCE_RUNTIME_IDENTITY_MISMATCH")
+E               ValueError: REFERENCE_RUNTIME_IDENTITY_MISMATCH
+
+src/vip_fvs/reference_admission.py:693: ValueError
+_____________ test_point_accepts_actual_canonical_generation_spec ______________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1036/test_point_accepts_actual_cano0')
+
+    def test_point_accepts_actual_canonical_generation_spec(tmp_path: Path) -> None:
+        from persistent_local_index.model_space import build_generation_spec
+    
+        raw, content_sha, decoded_sha = _make_png_bytes()
+        (tmp_path / "ref.png").write_bytes(raw)
+        reg = ServerReferenceRegistry(allowed_roots={"root_0": tmp_path}, entries={"ref-img-1": _img_entry(content_sha)})
+        rt, calls = _make_point_runtime()
+        space = semantic_space_for_real_eg2_profile(rt.profile)
+        space_id = semantic_space_id(space)
+        gs = build_generation_spec(space=space)
+        ctx = TrustedServerStartupContext(
+            "SYNTHETIC_ONLY",
+            compute_registry_snapshot_sha256(reg),
+            rt.profile.runtime_identity,
+            rt.profile.profile_fingerprint,
+            space_id,
+            gs.generation_id,
+            allow_image_reference=True,
+            generation_spec=gs,
+        )
+        req = _req(QueryModality.IMAGE_REFERENCE, "ref-img-1", "vip07-runtime-v1")
+>       res = prepare_and_consume_reference_query(req, registry=reg, startup_context=ctx, runtime=rt)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/vip_fvs/integration/test_reference_consumption_integration.py:437: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+request = ActivatedReferenceQuery(modality=<QueryModality.IMAGE_REFERENCE: 'IMAGE_REFERENCE'>, reference=ReferenceQuery(referenc...UTABLE: 'EXECUTABLE'>, availability=<ModalityAvailability.AVAILABLE: 'AVAILABLE'>, coarse_interval_is_native_pts=False)
+registry = ServerReferenceRegistry(allowed_roots=mappingproxy({'root_0': PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_n...ampling_policy_version=None, frames=(), source_sha256=None, occurrence_id=None, construction_id='ordered-window-v1')}))
+startup_context = TrustedServerStartupContext(operational_domain='SYNTHETIC_ONLY', expected_registry_snapshot_sha256='81ae845b4daead2f5b...val_seconds=4.5, selected_stream_policy='first-video-stream', provenance_contract_version=None), video_build_spec=None)
+runtime = CheckedRealEG2Runtime(profile=RealEG2Profile(profile_id='vip07-real-eg2-v1', model_identity='google/embeddinggemma-2',... 0x10a4f0250>, image_encoder=<function _make_point_runtime.<locals>._embed_images at 0x10a4f0040>, is_test_double=True)
+
+    def prepare_and_consume_reference_query(
+        request: object,
+        *,
+        registry: ServerReferenceRegistry,
+        startup_context: TrustedServerStartupContext,
+        runtime: object,
+    ) -> PreparedReferenceEmbeddingResult:
+        """Single server-owned preparation-to-consumption operation (Alternative A, Ruling 083)."""
+        import hashlib
+        from io import BytesIO
+        from PIL import Image
+        from persistent_local_index.model_space import generation_id_for, semantic_space_id
+        from persistent_local_index.video_persistence import build_video_identity
+        from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
+        from vip_fvs.local_semantic import (
+            CheckedRealEG2Runtime,
+            CheckedSyntheticEG2Runtime,
+            is_controlled_real_runtime,
+            semantic_space_for_real_eg2_profile,
+        )
+        from vip_fvs.query_modality import ActivatedReferenceQuery, QueryModality
+    
+        if not isinstance(request, ActivatedReferenceQuery):
+            raise ValueError("REFERENCE_DESCRIPTOR_REQUIRED")
+        if not isinstance(startup_context, TrustedServerStartupContext):
+            raise PermissionError("REFERENCE_TRUSTED_CONTEXT_REQUIRED")
+        if not isinstance(registry, ServerReferenceRegistry):
+            raise ValueError("REFERENCE_REGISTRY_REQUIRED")
+    
+        if request.modality == QueryModality.IMAGE_REFERENCE:
+            if not startup_context.allow_image_reference:
+                raise PermissionError("IMAGE_REFERENCE_DISABLED")
+            if not isinstance(runtime, CheckedRealEG2Runtime):
+                raise TypeError("POINT_REQUIRES_CHECKED_REAL_EG2_RUNTIME")
+            if is_controlled_real_runtime(runtime) or runtime.is_test_double is not True:
+                raise PermissionError("CONTROLLED_REAL_RUNTIME_UNAUTHORIZED_IN_P1")
+            if runtime.image_encoder is None:
+                raise ValueError("POINT_IMAGE_ENCODER_MISSING")
+            if runtime.profile.profile_id != startup_context.expected_runtime_implementation_id:
+>               raise ValueError("REFERENCE_RUNTIME_IDENTITY_MISMATCH")
+E               ValueError: REFERENCE_RUNTIME_IDENTITY_MISMATCH
+
+src/vip_fvs/reference_admission.py:693: ValueError
+________________ test_point_rejects_wrong_generation_before_io _________________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1036/test_point_rejects_wrong_gener0')
+
+    def test_point_rejects_wrong_generation_before_io(tmp_path: Path) -> None:
+        from persistent_local_index.model_space import build_generation_spec
+    
+        raw, content_sha, _ = _make_png_bytes()
+        (tmp_path / "ref.png").write_bytes(raw)
+        reg = ServerReferenceRegistry(allowed_roots={"root_0": tmp_path}, entries={"ref-img-1": _img_entry(content_sha)})
+        rt, calls = _make_point_runtime()
+        space = semantic_space_for_real_eg2_profile(rt.profile)
+        space_id = semantic_space_id(space)
+        gs = build_generation_spec(space=space)
+        ctx = TrustedServerStartupContext(
+            "SYNTHETIC_ONLY",
+            compute_registry_snapshot_sha256(reg),
+            rt.profile.runtime_identity,
+            rt.profile.profile_fingerprint,
+            space_id,
+            "f" * 64,
+            allow_image_reference=True,
+            generation_spec=gs,
+        )
+        req = _req(QueryModality.IMAGE_REFERENCE, "ref-img-1", "vip07-runtime-v1")
+>       with pytest.raises(ValueError, match="REFERENCE_GENERATION_ID_MISMATCH"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'REFERENCE_GENERATION_ID_MISMATCH'
+E         Actual message: 'REFERENCE_RUNTIME_IDENTITY_MISMATCH'
+
+tests/vip_fvs/integration/test_reference_consumption_integration.py:464: AssertionError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/integration/test_reference_consumption_integration.py::test_point_requires_canonical_generation_spec
+FAILED tests/vip_fvs/integration/test_reference_consumption_integration.py::test_point_accepts_canonical_runtime_implementation_identity
+FAILED tests/vip_fvs/integration/test_reference_consumption_integration.py::test_point_accepts_actual_canonical_generation_spec
+FAILED tests/vip_fvs/integration/test_reference_consumption_integration.py::test_point_rejects_wrong_generation_before_io
+========================= 4 failed, 7 passed in 0.12s ==========================
