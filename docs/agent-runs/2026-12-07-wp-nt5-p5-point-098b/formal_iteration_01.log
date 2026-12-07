@@ -1,0 +1,145 @@
+.....F..F......                                                          [100%]
+=================================== FAILURES ===================================
+_ test_ac98_04_candidate_bound_visual_inspection_matches_reference_provenance __
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1197/test_ac98_04_candidate_bound_v0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x109e4a520>
+
+    def test_ac98_04_candidate_bound_visual_inspection_matches_reference_provenance(
+        tmp_path, monkeypatch,
+    ):
+        from vip_fvs import visual_rag_evidence
+        from vip_fvs.mcp_tools import build_search_by_image_tool, build_visual_evidence_tool
+        from vip_fvs.visual_rag_contracts import LoadedServerVisualRagContext, ResolvedCandidate
+
+        fx = _persisted_fixture(tmp_path)
+        context = _serving_context(fx)
+        context.session_history = {}
+        result = build_search_by_image_tool(context)(reference_id="reference-image-1", top_k=1)
+        identity_json = result["hits"][0]["candidate_identity"]
+        history = context.session_history[identity_json["point_key"]]
+        observed = {}
+
+        def inspect(request, **kwargs):
+            observed["candidate"] = request.candidates[0]
+            observed["history"] = kwargs["session_retrieval_history"]
+            return ({"status": "OK", "items": [], "budget": {"max_serialized_response_bytes": 10000}}, [])
+
+        monkeypatch.setattr(visual_rag_evidence, "inspect_visual_evidence", inspect)
+        tool = build_visual_evidence_tool(
+            LoadedServerVisualRagContext(None, None, None, ()),
+            session_history=context.session_history,
+        )
+        visual_result = tool(candidates=[identity_json])
+        assert visual_result["status"] == "OK"
+        candidate = observed["candidate"]
+        assert candidate.point_key == identity_json["point_key"]
+        assert observed["history"][candidate.point_key] == history
+        resolved = ResolvedCandidate(
+            identity=candidate,
+            authoritative_source_revision_id=candidate.source_revision_id,
+            authoritative_occurrence_id=candidate.occurrence_id,
+            trusted_coordinate_domain=candidate.coordinate_domain,
+        )
+        evidence, matched = visual_rag_evidence._retrieval_evidence_block(
+            resolved, context.session_history,
+        )
+        assert matched is True
+        assert evidence["evidence_class"] == "MATCHED"
+        assert evidence["query_modality"] == "IMAGE_REFERENCE"
+        assert evidence["reference_id"] == "reference-image-1"
+        assert evidence["query_media_sha256"] == fx["image_sha"]
+        assert evidence["rrf_score"] is None
+        assert evidence["original_query"] is None
+>       assert all(hit["source_revision_id"] == "candidate-revision-1" for hit in hits)
+E       NameError: name 'hits' is not defined
+
+tests/vip_fvs/integration/test_reference_e2e_qualification.py:131: NameError
+_________ test_ac98_06_metadata_only_scope_is_denied_before_media_read _________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1197/test_ac98_06_metadata_only_sco0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x109e49cd0>
+
+    def test_ac98_06_metadata_only_scope_is_denied_before_media_read(tmp_path, monkeypatch):
+        fx = _persisted_fixture(tmp_path)
+        from vip_fvs.reference_admission import (
+            ServerReferenceRegistry, compute_registry_snapshot_sha256,
+        )
+        from vip_fvs import reference_admission
+
+        entry = fx["registry"].entries["reference-image-1"]
+        metadata_only = replace(entry, authorization_scope="METADATA_ONLY")
+        registry = ServerReferenceRegistry(
+            allowed_roots=fx["registry"].allowed_roots,
+            entries={entry.reference_id: metadata_only},
+        )
+        context = _serving_context(fx)
+        context.registry = registry
+        context.startup_context = replace(
+            context.startup_context,
+            expected_registry_snapshot_sha256=compute_registry_snapshot_sha256(registry),
+        )
+        reads = []
+        monkeypatch.setattr(reference_admission, "_read_from_bound_root", lambda *a, **kw: reads.append(a))
+        with pytest.raises(PermissionError, match="REFERENCE_SCOPE_NOT_AUTHORIZED"):
+>           _handler(fx, context=context)(reference_id=entry.reference_id, top_k=1)
+
+tests/vip_fvs/integration/test_reference_e2e_qualification.py:198:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+reference_id = 'reference-image-1', top_k = 1
+
+    def search_by_image(reference_id: str, top_k: int = 10) -> dict[str, object]:
+        if type(reference_id) is not str or not reference_id:
+            raise ValueError("REFERENCE_IDENTITY_INVALID")
+        if type(top_k) is not int or not 1 <= top_k <= 100:
+            raise ValueError("INVALID_TOP_K")
+        if getattr(context, "enabled", False) is not True:
+            raise PermissionError("IMAGE_REFERENCE_DISABLED")
+
+        registry = getattr(context, "registry", None)
+        startup = getattr(context, "startup_context", None)
+        entry = getattr(registry, "entries", {}).get(reference_id)
+        if entry is None:
+            raise PermissionError("REFERENCE_UNKNOWN_OR_EXPIRED")
+        if entry.modality is not QueryModality.IMAGE_REFERENCE:
+            raise PermissionError("REFERENCE_MODALITY_MISMATCH")
+
+        gate = ReferenceCapabilityGate(
+            allow_image_reference=bool(getattr(startup, "allow_image_reference", False)),
+            allow_video_reference=False,
+            runtime_identity=getattr(startup, "expected_profile_fingerprint", ""),
+        )
+        reference = ReferenceQuery(
+            reference_id=entry.reference_id,
+            provenance_ref=entry.provenance_ref,
+            source_revision_ref=entry.source_revision_id,
+        )
+        request = QueryEnvelope.activate_reference(
+            QueryModality.IMAGE_REFERENCE, reference, gate=gate,
+        )
+        try:
+            result = context.engine.query_image_reference(
+                context.index_root,
+                context.generation_spec,
+                request,
+                registry=registry,
+                startup_context=startup,
+                runtime=context.runtime,
+                expected_attestation_sha256=context.expected_attestation_sha256,
+                metadata_snapshot=context.metadata_snapshot,
+                expected_metadata_snapshot_sha256=context.expected_metadata_snapshot_sha256,
+                expected_metadata_scope=context.expected_metadata_scope,
+                expected_manifest_digest=context.expected_manifest_digest,
+                top_k=top_k,
+            )
+        except Exception as exc:
+            public = project_public_reference_error(exc)
+>           raise ValueError(public["error_code"]) from None
+E           ValueError: REFERENCE_SCOPE_NOT_AUTHORIZED
+
+src/vip_fvs/mcp_tools.py:326: ValueError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/integration/test_reference_e2e_qualification.py::test_ac98_04_candidate_bound_visual_inspection_matches_reference_provenance
+FAILED tests/vip_fvs/integration/test_reference_e2e_qualification.py::test_ac98_06_metadata_only_scope_is_denied_before_media_read
+2 failed, 13 passed in 0.51s

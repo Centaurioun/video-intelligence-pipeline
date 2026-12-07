@@ -1,0 +1,60 @@
+.....F.........                                                          [100%]
+=================================== FAILURES ===================================
+_ test_ac98_04_candidate_bound_visual_inspection_matches_reference_provenance __
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1198/test_ac98_04_candidate_bound_v0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x109c16780>
+
+    def test_ac98_04_candidate_bound_visual_inspection_matches_reference_provenance(
+        tmp_path, monkeypatch,
+    ):
+        from vip_fvs import visual_rag_evidence
+        from vip_fvs.mcp_tools import build_search_by_image_tool, build_visual_evidence_tool
+        from vip_fvs.visual_rag_contracts import LoadedServerVisualRagContext, ResolvedCandidate
+
+        fx = _persisted_fixture(tmp_path)
+        context = _serving_context(fx)
+        context.session_history = {}
+        result = build_search_by_image_tool(context)(reference_id="reference-image-1", top_k=1)
+        identity_json = result["hits"][0]["candidate_identity"]
+        history = context.session_history[identity_json["point_key"]]
+        observed = {}
+
+        def inspect(request, **kwargs):
+            observed["candidate"] = request.candidates[0]
+            observed["history"] = kwargs["session_retrieval_history"]
+            return ({"status": "OK", "items": [], "budget": {"max_serialized_response_bytes": 10000}}, [])
+
+        monkeypatch.setattr(visual_rag_evidence, "inspect_visual_evidence", inspect)
+        tool = build_visual_evidence_tool(
+            LoadedServerVisualRagContext(None, None, None, ()),
+            session_history=context.session_history,
+        )
+        visual_result = tool(candidates=[identity_json])
+        assert visual_result["status"] == "OK"
+        candidate = observed["candidate"]
+        assert candidate.point_key == identity_json["point_key"]
+        assert observed["history"][candidate.point_key] == history
+        resolved = ResolvedCandidate(
+            identity=candidate,
+            authoritative_source_revision_id=candidate.source_revision_id,
+            authoritative_occurrence_id=candidate.occurrence_id,
+            trusted_coordinate_domain=candidate.coordinate_domain,
+        )
+        evidence, matched = visual_rag_evidence._retrieval_evidence_block(
+            resolved, context.session_history,
+        )
+        assert matched is True
+        assert evidence["evidence_class"] == "MATCHED"
+        assert evidence["query_modality"] == "IMAGE_REFERENCE"
+        assert evidence["reference_id"] == "reference-image-1"
+        assert evidence["query_media_sha256"] == fx["image_sha"]
+        assert evidence["rrf_score"] is None
+        assert evidence["original_query"] is None
+>       assert all(hit["stream_index"] == 2 for hit in hits)
+E       NameError: name 'hits' is not defined
+
+tests/vip_fvs/integration/test_reference_e2e_qualification.py:135: NameError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/integration/test_reference_e2e_qualification.py::test_ac98_04_candidate_bound_visual_inspection_matches_reference_provenance
+1 failed, 14 passed in 0.52s
