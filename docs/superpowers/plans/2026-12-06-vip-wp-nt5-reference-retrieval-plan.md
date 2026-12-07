@@ -160,3 +160,9 @@
 ## Ruling 081 Reconciliation — `NT5-P1` Architectural Review Activated
 - **Task:** `VIP07-WP-NT5-P1-COHERENT-CONSUMPTION-ARCHITECTURE-REVIEW-081` (`NT5-P1_ARCHITECTURAL_REVIEW_ONLY`, documentation-only).
 - **Review Document:** `docs/superpowers/specs/2026-12-07-vip-wp-nt5-p1-coherent-consumption-architecture-review.md`.
+
+
+---
+
+## Ruling 082 Reconciliation — `NT5-P1` Executable Plan
+- **Plan Document:** `docs/superpowers/plans/2026-12-07-vip-wp-nt5-p1-coherent-consumption-implementation-plan.md` (`NT5-P1_EXECUTABLE_IMPLEMENTATION_PLANNING_ONLY`).

@@ -84,3 +84,8 @@
 - **Disposition of Task 080:** `TASK_080_SUBSTANTIALLY_ACCEPTED_NOT_FULLY_QUALIFIED` (P6 integration qualification **HELD**, `F81-01..F81-06` frozen, P6-T4 not activated).
 - **Activated Scope:** `NT5-P1_ARCHITECTURAL_REVIEW_ONLY` (documentation-only; `0` production/test source changes).
 - **Recommendation:** Alternative A (single server-owned preparation-to-consumption operation) in `docs/superpowers/specs/2026-12-07-vip-wp-nt5-p1-coherent-consumption-architecture-review.md`.
+
+
+## Decision 082 — `VIP07-WP-NT5-P1-COHERENT-CONSUMPTION-EXECUTABLE-PLAN-082`
+- **Disposition of Task 081:** `TASK_081_ACCEPTED_WITH_BINDING_ARCHITECTURE_AMENDMENTS` (`NT5-P1_EXECUTABLE_IMPLEMENTATION_PLANNING_ONLY`, documentation-only).
+- **Deliverable:** `docs/superpowers/plans/2026-12-07-vip-wp-nt5-p1-coherent-consumption-implementation-plan.md` + `A82-01..A82-05` + `AC-A..AC-F`.

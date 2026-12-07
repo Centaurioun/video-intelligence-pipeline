@@ -93,3 +93,13 @@ Adopt a **single server-owned preparation-to-consumption operation** (`prepare_a
 - **C4 (Interface Design):** Specified server-owned `prepare_and_consume_reference_query` with strict modality, runtime, profile, and space binding.
 - **C5 (Adversarial Review):** Verified no `SimpleNamespace`, `ActivatedReferenceQuery.executable`, or self-declared digest can reach the encoder.
 - **C6 (Model-Free Qualification):** Defined 10-condition model-free acceptance matrix with encoder call-count instrumentation.
+
+
+---
+
+## Binding Ruling 082 Amendments (`A82-01..A82-05`)
+- **`A82-01`:** Composed server-owned operation with representation-specific internal routes (`POINT` vs `VIDEO_WINDOW`).
+- **`A82-02`:** Reconcile `runtime_implementation_id` (`"vip07-real-eg2-runtime-v1"`), `profile_fingerprint`, `semantic_space_id`, `video_space_id`, `generation_id`, `revision_id`, and `registry_snapshot_sha256` without SHA-256 coercion.
+- **`A82-03`:** Exact admitted-content consumption (immutable bytes -> bounded decoded input; `OrderedVideoFrame`/`OrderedVideoWindow`/`ProcessorReceipt`; no reopening original path).
+- **`A82-04`:** P1 prepares identity-compatible embeddings only; P2/P3 index attestation and ranking remain inactive.
+- **`A82-05`:** Narrow/deprecate detached `validate_reference_consumption` so it cannot authorize consumption.
