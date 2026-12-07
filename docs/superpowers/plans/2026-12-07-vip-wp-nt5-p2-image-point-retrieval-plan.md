@@ -179,3 +179,14 @@ Ruling 093A authorizes the following test and plan corrections on the scoped tes
 4. Before these amendments are rerun, preserve the prior classification as **27 INTERFACE_RED, 2 PREREQUISITE_RED, 1 BASELINE_GREEN (30 total)**. On an amended run, report the observed outcomes and classifications from that run separately; absence of the P2 operation remains INTERFACE_RED.
 
 Production source remains outside this correction. Ruling 093A limits changes to this plan, `tests/vip_fvs/unit/test_image_reference_retrieval.py`, and compact evidence in `docs/agent-runs/2026-12-07-wp-nt5-p2-acceptance-amendment-093a/`.
+
+## Ruling 094A — Durable Regression Evidence Reconciliation
+
+Principal Architect Ruling 094 accepted P2 at `fa8eb3dcbf14f9107fd603d3be541a4bd1410803` / tree `6f3565b2c2f328b420faa09cb79714e1dbc7fe44` as **QUALIFIED — SYNTHETIC / MODEL-FREE SCOPE** and activated P4-POINT. Rulings 094.1 and 094.2 required completion of the missing original regression inventories and correction of the evidence publication destination. This addendum records that event without modifying the historical 093A or initial 094A receipts.
+
+- The P1/runtime 12-module inventory was freshly collected and executed against the exact accepted P2 candidate: **153 nodes, 153 passed, exit 0**.
+- The P6 compatibility 8-module inventory was freshly collected and executed against the same candidate: **194 nodes, 194 passed, exit 0**.
+- Complete commands, exact node manifests, per-file counts, outputs, exit records, candidate identity, environment, checksums and initial failed-attempt disclosures are preserved in [`2026-12-07-wp-nt5-p2-certification-reconciliation-094a`](../../agent-runs/2026-12-07-wp-nt5-p2-certification-reconciliation-094a/README.md), with the append-only [execution ledger](../../agent-runs/2026-12-07-wp-nt5-p2-certification-reconciliation-094a/execution_ledger.md).
+- These newly reproduced 153/194 results remain distinct from the prior 159-node durable subset and the original full 464 executions, which remain Controller-reported because their original complete output was not retained. P2 acceptance is not reopened.
+- The initial 094A successor was published to a sibling engineering branch. The established recovery engineering branch was subsequently advanced by an ordinary fast-forward to `87e9d1df757d5fdbaa680968157812759e650c5d`; the sibling branch is preserved at the same commit. Ruling 094.2 independently verified both refs. Canonical `main` remains `92788977033515770c58444592dbcc65fde31ae6`.
+- No P2 production, frozen acceptance test, or historical ledger was changed by this evidence reconciliation. No Gate, model/provider, archive or real-media operation was performed.

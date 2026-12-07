@@ -1,0 +1,9 @@
+Environment for both commands: PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments; Python /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python; cache disabled.
+
+Collection:
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python -m pytest -p no:cacheprovider --basetemp=/tmp/vip094a-p6-compat-194/basetemp-collect --collect-only -q tests/gate0/unit/test_canonical_json.py tests/gate0/unit/test_identity.py tests/gate0/unit/test_split_labels.py tests/vip_fvs/integration/test_eval_p6_contract_integration.py tests/vip_fvs/unit/test_eval_contracts.py tests/vip_fvs/unit/test_eval_metrics.py tests/vip_fvs/unit/test_eval_partitions.py tests/vip_fvs/unit/test_visual_rag_contracts.py
+
+Execution:
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python -m pytest -p no:cacheprovider --basetemp=/tmp/vip094a-p6-compat-194/basetemp-run -q tests/gate0/unit/test_canonical_json.py tests/gate0/unit/test_identity.py tests/gate0/unit/test_split_labels.py tests/vip_fvs/integration/test_eval_p6_contract_integration.py tests/vip_fvs/unit/test_eval_contracts.py tests/vip_fvs/unit/test_eval_metrics.py tests/vip_fvs/unit/test_eval_partitions.py tests/vip_fvs/unit/test_visual_rag_contracts.py
+
+The exact ordered file inventory is also in `per_file_counts.txt`; the complete node IDs and collected output are in `node_manifest.txt` and `collect_output.txt`.

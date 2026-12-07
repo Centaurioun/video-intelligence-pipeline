@@ -1,0 +1,7 @@
+This is a retained transcription of the first scratch command failure, prior to collection.
+
+Command: pytest --collect-only -q -p no:cacheprovider -c pytest.ini <the 12 paths in paths.txt>
+Exit status: 4
+Output: ERROR: Config file '/private/tmp/vip094a-p1-runtime-153/candidate/pytest.ini' not found. Check your '-c' or '--config-file' option.
+
+The exported candidate contained no pytest configuration file. The command was corrected by removing `-c pytest.ini`; the final 153-node collection and run are recorded in `collection_output.txt` and `pytest_output.txt`.
