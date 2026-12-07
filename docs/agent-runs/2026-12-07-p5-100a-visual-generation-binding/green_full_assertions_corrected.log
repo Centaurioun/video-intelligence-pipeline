@@ -1,0 +1,68 @@
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+____ test_100a_ordinary_mcp_image_candidate_is_inspectable_in_same_session _____
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1219/test_100a_ordinary_mcp_image_c0')
+
+    def test_100a_ordinary_mcp_image_candidate_is_inspectable_in_same_session(tmp_path: Path):
+        from vip_fvs.mcp_server import _build_server
+    
+        fx, manifest, hybrid, image_config, _snapshot = _prepare_normal_startup_files(tmp_path)
+        snapshot = _upgrade_fixture_manifest(fx, manifest, hybrid)
+        visual_config = _visual_config(tmp_path, fx, manifest, snapshot)
+        server = _build_server(_args(
+            fx, manifest, hybrid, image_config, visual_config,
+            collections=tmp_path / "mcp-collections.sqlite3",
+        ))
+        call_tool = server._request_handlers["tools/call"].handler
+        search = asyncio.run(call_tool(None, mcp_types.CallToolRequestParams(
+            name="search_by_image", arguments={"reference_id": "reference-image-1", "top_k": 1},
+        )))
+        assert not search.is_error
+        result = json.loads(search.content[0].text)
+        candidate = result["hits"][0]["candidate_identity"]
+        inspect = asyncio.run(call_tool(None, mcp_types.CallToolRequestParams(
+            name="inspect_visual_evidence", arguments={"candidates": [candidate], "include_images": True},
+        )))
+        observed = json.loads(inspect.content[0].text)
+        assert observed["status"] == "OK", observed
+>       _assert_search_and_inspection(result, observed, fx, snapshot, tmp_path)
+
+tests/vip_fvs/integration/test_p5_visual_generation_binding_100a.py:199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+search_result = {'hits': [{'candidate_identity': {'candidate_type': 'POINT', 'coordinate_domain': 'SYNTHETIC_PTS', 'generation_id': '0...: 'fixture:reference-image-1', 'reference_id': 'reference-image-1', 'source_revision_id': 'reference-revision-1'}, ...}
+inspected = {'budget': {'declared_frames': 1, 'delivered_frames': 1, 'max_candidates': 4, 'max_frames_per_candidate': 4, ...}, 'it...can_claim_exact_edit_boundary': False, ...}, ...}], 'schema_id': 'vip07.visual-rag-evidence-bundle.v1', 'status': 'OK'}
+fx = {'attestation_sha': '8a78d332fba70b62259be11d46b4c03ba6998ca86e06cae93a0826c68418e9ca', 'candidate_path': PosixPath('/...e827a9aea6d25d0e2eae495dc4d20', 'decoded_sha': '8c6ee9d913a73e10b2e4952b28b9cfd7806071031711db4ac7bef7a02bdf4dcf', ...}
+snapshot = PointMetadataSnapshot(schema_id='vip07.point-metadata-snapshot.v1', scope=LexicalScope(generation_id='0f7b8ae4b45a8e28...t='3c31b4f72b1f4cfdd6706f9fa1ca904716baa4d0e8e5d4ad5e6441ac917385bc', synthetic_qualification='SYNTHETIC_QUALIFIED_V1')
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1219/test_100a_ordinary_mcp_image_c0')
+
+    def _assert_search_and_inspection(search_result: dict, inspected: dict, fx, snapshot, tmp_path: Path):
+        import hashlib
+        from tests.vip_fvs.unit.test_visual_rag_evidence import _png_bytes
+    
+        assert search_result["query_modality"] == "IMAGE_REFERENCE"
+        assert search_result["reference"]["media_sha256"] == fx["image_sha"]
+        hit = search_result["hits"][0]
+        identity = hit["candidate_identity"]
+        assert hit["dense_score"] == 1.0
+        assert identity["source_sample_pts"] == snapshot.records[0].source_sample_pts
+        assert identity["timebase_num"] == snapshot.records[0].source_timebase_num
+        assert identity["timebase_den"] == snapshot.records[0].source_timebase_den
+        assert identity["coordinate_domain"] == "SYNTHETIC_PTS"
+        assert "query_text" not in search_result and "query_text" not in identity
+        bundle = inspected.get("bundle", inspected)
+        item = bundle["items"][0]
+        assert item["retrieval_evidence"]["query_modality"] == "IMAGE_REFERENCE"
+        assert item["retrieval_evidence"]["rrf_score"] is None
+        assert item["retrieval_evidence"]["dense_score"] == 1.0
+        assert item["retrieval_evidence"]["original_query"] is None
+>       assert inspected["images"][0]["artifact_sha256"] == hashlib.sha256(
+            _png_bytes((35, 120, 210), (16, 16)),
+        ).hexdigest()
+E       KeyError: 'images'
+
+tests/vip_fvs/integration/test_p5_visual_generation_binding_100a.py:155: KeyError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/integration/test_p5_visual_generation_binding_100a.py::test_100a_ordinary_mcp_image_candidate_is_inspectable_in_same_session
+1 failed, 1 passed in 0.29s

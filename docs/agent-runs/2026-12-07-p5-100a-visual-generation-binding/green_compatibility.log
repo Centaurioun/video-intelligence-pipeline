@@ -1,0 +1,150 @@
+..F..                                                                    [100%]
+=================================== FAILURES ===================================
+_____________ test_100a_visual_startup_preserves_schema_v1_default _____________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1221/test_100a_visual_startup_prese0')
+
+    def test_100a_visual_startup_preserves_schema_v1_default(tmp_path: Path):
+        from vip_fvs.visual_rag_evidence import load_server_visual_rag_context
+        from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+    
+        fx, manifest, hybrid, _image_config, _snapshot = _prepare_normal_startup_files(tmp_path)
+        legacy = tmp_path / "legacy-visual-config.json"
+        legacy.write_text(json.dumps({
+            "disclosure": {"scope": "METADATA_ONLY"},
+            "point_index": {
+                "index_root": str(fx["index_root"]), "manifest_path": str(manifest),
+                "snapshot_path": str(hybrid),
+                "expected_snapshot_sha256": fx["snapshot_sha"],
+                "semantic_space": asdict(fx["spec"].space),
+                "runtime_identity": fx["scope"].runtime_identity,
+            },
+        }), encoding="utf-8")
+>       loaded = load_server_visual_rag_context(legacy)
+
+tests/vip_fvs/integration/test_p5_visual_generation_binding_100a.py:249: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+config_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1221/test_100a_visual_startup_prese0/legacy-visual-config.json')
+
+    def load_server_visual_rag_context(
+        config_path: str | Path,
+        *,
+        allowed_root: str | Path | None = None,
+    ) -> LoadedServerVisualRagContext:
+        """Load TrustedIndexContext, ServerDisclosureContext, and binding manifests from server config only (I64-01)."""
+        cfg_path = Path(config_path)
+        raw_bytes, _ = read_regular_file_bounded_nofollow(
+            cfg_path,
+            allowed_root=Path(allowed_root) if allowed_root is not None else cfg_path.parent,
+            max_bytes=1024 * 1024,
+        )
+        try:
+            cfg = json.loads(raw_bytes.decode("utf-8"))
+        except Exception as exc:
+            raise ValueError("VISUAL_RAG_CONFIG_INVALID") from exc
+        if not isinstance(cfg, dict):
+            raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+    
+        disc_raw = cfg.get("disclosure")
+        if not isinstance(disc_raw, dict):
+            raise ValueError("DISCLOSURE_NOT_AUTHORIZED")
+        scope_str = str(disc_raw.get("scope", "METADATA_ONLY"))
+        scope_map = {s.value: s for s in DisclosureScope}
+        if scope_str not in scope_map:
+            raise ValueError("DISCLOSURE_NOT_AUTHORIZED")
+        disclosure = ServerDisclosureContext(
+            scope=scope_map[scope_str],
+            authorized_synthetic_only=bool(disc_raw.get("authorized_synthetic_only", False)),
+            authorized_generation_ids=frozenset(str(x) for x in disc_raw.get("authorized_generation_ids", ())),
+            authorized_artifact_root=(
+                Path(disc_raw["authorized_artifact_root"])
+                if disc_raw.get("authorized_artifact_root") is not None
+                else None
+            ),
+        )
+    
+        artifact_root_raw = cfg.get("artifact_root")
+        artifact_root = Path(artifact_root_raw) if artifact_root_raw is not None else None
+    
+        manifests_list = []
+        for entry in cfg.get("binding_manifests", ()):
+            if not isinstance(entry, dict) or not entry.get("path") or not entry.get("expected_sha256"):
+                raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+            m_path = Path(entry["path"])
+            manifests_list.append(
+                load_trusted_native_frame_binding_manifest(
+                    m_path,
+                    expected_manifest_sha256=str(entry["expected_sha256"]),
+                    allowed_root=Path(entry["allowed_root"]) if entry.get("allowed_root") else m_path.parent,
+                )
+            )
+    
+        pt_cfg = cfg.get("point_index")
+        pt_index_root: Path | None = None
+        pt_spec = None
+        pt_manifest = None
+        pt_snap = None
+        pt_snap_sha: str | None = None
+        pt_src_manifests: tuple[Path, ...] = ()
+        pt_allowed_inv_root: Path | None = None
+        pt_att_sha: str | None = None
+        pt_qual: str | None = None
+        pt_runtime_id: str | None = None
+    
+        if isinstance(pt_cfg, dict):
+            from .lexical_sidecar import LexicalScope
+            from .point_metadata_snapshot import (
+                POINT_METADATA_SNAPSHOT_SCHEMA,
+                PointMetadataSnapshot,
+                PointMetadataSnapshotRecord,
+            )
+            from .semantic_index import PersistentLocalSemanticIndexEngine, SemanticSpace
+            from persistent_local_index.model_space import build_generation_spec
+            from .source_adapter import load_multi_source_manifest
+    
+            pt_index_root = Path(pt_cfg["index_root"])
+            space_raw = dict(pt_cfg["semantic_space"])
+            space_raw["embedding_dim"] = int(space_raw["embedding_dim"])
+            pt_space = SemanticSpace(**space_raw)
+            schema_version = pt_cfg.get("generation_schema_version", 1)
+            provenance_version = pt_cfg.get("provenance_contract_version")
+            if type(schema_version) is not int or schema_version not in (1, 2):
+                raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+            if schema_version == 2:
+                if type(provenance_version) is not int or provenance_version != 1:
+                    raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+                if type(pt_cfg.get("expected_generation_id")) is not str:
+                    raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+            elif provenance_version is not None:
+                raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+            try:
+                pt_spec = build_generation_spec(
+                    pt_space,
+                    schema_version=schema_version,
+                    provenance_contract_version=provenance_version,
+                )
+            except (TypeError, ValueError) as exc:
+                raise ValueError("VISUAL_RAG_CONFIG_INVALID") from exc
+            expected_generation_id = pt_cfg.get("expected_generation_id")
+            if expected_generation_id is not None and expected_generation_id != pt_spec.generation_id:
+                raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+            pt_manifest = load_multi_source_manifest(
+                Path(pt_cfg["manifest_path"]),
+                allowed_root=Path(pt_cfg.get("manifest_allowed_root", Path(pt_cfg["manifest_path"]).parent)),
+            )
+            snap_path = Path(pt_cfg["snapshot_path"])
+            snap_bytes, _ = read_regular_file_bounded_nofollow(
+                snap_path,
+                allowed_root=Path(pt_cfg.get("snapshot_allowed_root", snap_path.parent)),
+                max_bytes=2 * 1024 * 1024,
+            )
+            snap_data = json.loads(snap_bytes.decode("utf-8"))
+            if snap_data.get("schema_id") != POINT_METADATA_SNAPSHOT_SCHEMA:
+>               raise ValueError("POINT_METADATA_SNAPSHOT_SCHEMA_UNSUPPORTED")
+E               ValueError: POINT_METADATA_SNAPSHOT_SCHEMA_UNSUPPORTED
+
+src/vip_fvs/visual_rag_evidence.py:706: ValueError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/integration/test_p5_visual_generation_binding_100a.py::test_100a_visual_startup_preserves_schema_v1_default
+1 failed, 4 passed in 0.47s

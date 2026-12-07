@@ -1,0 +1,70 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+____ test_100a_ordinary_mcp_image_candidate_is_inspectable_in_same_session _____
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1213/test_100a_ordinary_mcp_image_c0')
+
+    def test_100a_ordinary_mcp_image_candidate_is_inspectable_in_same_session(tmp_path: Path):
+        from vip_fvs.mcp_server import _build_server
+    
+        fx, manifest, hybrid, image_config, snapshot = _prepare_normal_startup_files(tmp_path)
+        visual_config = _visual_config(tmp_path, fx, manifest, snapshot)
+        server = _build_server(_args(
+            fx, manifest, hybrid, image_config, visual_config,
+            collections=tmp_path / "mcp-collections.sqlite3",
+        ))
+        call_tool = server._request_handlers["tools/call"].handler
+        search = asyncio.run(call_tool(None, mcp_types.CallToolRequestParams(
+            name="search_by_image", arguments={"reference_id": "reference-image-1", "top_k": 1},
+        )))
+        assert not search.is_error
+        result = json.loads(search.content[0].text)
+        candidate = result["hits"][0]["candidate_identity"]
+        inspect = asyncio.run(call_tool(None, mcp_types.CallToolRequestParams(
+            name="inspect_visual_evidence", arguments={"candidates": [candidate]},
+        )))
+        observed = json.loads(inspect.content[0].text)
+>       assert observed["status"] == "OK", observed
+E       AssertionError: {'candidates': [], 'error_code': 'DISCOVERY_FAILED', 'index_availability': 'NOT_OBSERVED', 'status': 'ERROR'}
+E       assert 'ERROR' == 'OK'
+E         
+E         - OK
+E         + ERROR
+
+tests/vip_fvs/integration/test_p5_visual_generation_binding_100a.py:76: AssertionError
+___ test_100a_ordinary_bridge_image_candidate_is_inspectable_in_same_session ___
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1213/test_100a_ordinary_bridge_imag0')
+
+    def test_100a_ordinary_bridge_image_candidate_is_inspectable_in_same_session(tmp_path: Path):
+        from vip_fvs.bridge import _build_server
+    
+        fx, manifest, hybrid, image_config, snapshot = _prepare_normal_startup_files(tmp_path)
+        visual_config = _visual_config(tmp_path, fx, manifest, snapshot)
+        collections = fx["index_root"] / "bridge-collections.sqlite3"
+        collections.touch()
+        server = _build_server(_args(
+            fx, manifest, hybrid, image_config, visual_config, collections=collections,
+        ))
+        try:
+            search = json.loads(server.handle_line(json.dumps({
+                "protocol_version": 1, "request_id": "100a-search", "operation": "search_by_image",
+                "arguments": {"reference_id": "reference-image-1", "top_k": 1},
+            }).encode()))["result"]
+            candidate = search["hits"][0]["candidate_identity"]
+            inspected = json.loads(server.handle_line(json.dumps({
+                "protocol_version": 1, "request_id": "100a-inspect", "operation": "inspect_visual_evidence",
+                "arguments": {"candidates": [candidate]},
+            }).encode()))["result"]
+>           assert inspected["status"] == "OK", inspected
+E           AssertionError: {'candidates': [], 'error_code': 'DISCOVERY_FAILED', 'index_availability': 'NOT_OBSERVED', 'status': 'ERROR'}
+E           assert 'ERROR' == 'OK'
+E             
+E             - OK
+E             + ERROR
+
+tests/vip_fvs/integration/test_p5_visual_generation_binding_100a.py:99: AssertionError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/integration/test_p5_visual_generation_binding_100a.py::test_100a_ordinary_mcp_image_candidate_is_inspectable_in_same_session
+FAILED tests/vip_fvs/integration/test_p5_visual_generation_binding_100a.py::test_100a_ordinary_bridge_image_candidate_is_inspectable_in_same_session
+2 failed in 0.28s

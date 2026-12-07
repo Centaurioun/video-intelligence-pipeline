@@ -1,0 +1,102 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+____ test_100a_ordinary_mcp_image_candidate_is_inspectable_in_same_session _____
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1215/test_100a_ordinary_mcp_image_c0')
+
+    def test_100a_ordinary_mcp_image_candidate_is_inspectable_in_same_session(tmp_path: Path):
+        from vip_fvs.mcp_server import _build_server
+    
+        fx, manifest, hybrid, image_config, snapshot = _prepare_normal_startup_files(tmp_path)
+>       visual_config = _visual_config(tmp_path, fx, manifest, snapshot)
+
+tests/vip_fvs/integration/test_p5_visual_generation_binding_100a.py:71: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1215/test_100a_ordinary_mcp_image_c0')
+fx = {'attestation_sha': 'b84034cc084c30c2e9e9c500aeffa4f3f3a83773c667a4439e731f966295eebb', 'candidate_path': PosixPath('/...e827a9aea6d25d0e2eae495dc4d20', 'decoded_sha': '8c6ee9d913a73e10b2e4952b28b9cfd7806071031711db4ac7bef7a02bdf4dcf', ...}
+manifest_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1215/test_100a_ordinary_mcp_image_c0/manifest.json')
+snapshot = PointMetadataSnapshot(schema_id='vip07.point-metadata-snapshot.v1', scope=LexicalScope(generation_id='0f7b8ae4b45a8e28...t='6824375a214a1aefef3f4862313b3c57262537bc094e12d5e43dd0f158c43cbd', synthetic_qualification='SYNTHETIC_QUALIFIED_V1')
+
+    def _visual_config(tmp_path: Path, fx, manifest_path: Path, snapshot) -> Path:
+        from vip_fvs.multi_source_index import _manifest_binding, _persist_manifest_binding
+        from vip_fvs.source_adapter import load_multi_source_manifest
+    
+        manifest = load_multi_source_manifest(manifest_path)
+        _persist_manifest_binding(
+            fx["index_root"],
+            _manifest_binding(manifest, fx["spec"].generation_id, fx["spec"].space_id),
+        )
+        cfg = {
+            "disclosure": {"scope": "METADATA_ONLY"},
+            "point_index": {
+                "index_root": str(fx["index_root"]),
+                "manifest_path": str(manifest_path),
+                "snapshot_path": str(tmp_path / "snapshot.json"),
+                "expected_snapshot_sha256": snapshot.snapshot_digest,
+                "semantic_space": asdict(fx["spec"].space),
+                "generation_schema_version": 2,
+                "provenance_contract_version": 1,
+                "expected_generation_id": fx["spec"].generation_id,
+                "expected_attestation_sha256": fx["attestation_sha"],
+                "runtime_identity": snapshot.scope.runtime_identity,
+>               "source_manifest_paths": [str(fx["source_manifest_path"])],
+                "allowed_inventory_root": str(tmp_path),
+            },
+            "trusted_coordinate_domain": "SYNTHETIC_PTS",
+        }
+E       KeyError: 'source_manifest_path'
+
+tests/vip_fvs/integration/test_p5_visual_generation_binding_100a.py:39: KeyError
+___ test_100a_ordinary_bridge_image_candidate_is_inspectable_in_same_session ___
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1215/test_100a_ordinary_bridge_imag0')
+
+    def test_100a_ordinary_bridge_image_candidate_is_inspectable_in_same_session(tmp_path: Path):
+        from vip_fvs.bridge import _build_server
+    
+        fx, manifest, hybrid, image_config, snapshot = _prepare_normal_startup_files(tmp_path)
+>       visual_config = _visual_config(tmp_path, fx, manifest, snapshot)
+
+tests/vip_fvs/integration/test_p5_visual_generation_binding_100a.py:94: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1215/test_100a_ordinary_bridge_imag0')
+fx = {'attestation_sha': '4d6851a624e739ed37c29acced20f0e360fb649f3461b2aec98ef633f6a21ab4', 'candidate_path': PosixPath('/...e827a9aea6d25d0e2eae495dc4d20', 'decoded_sha': '8c6ee9d913a73e10b2e4952b28b9cfd7806071031711db4ac7bef7a02bdf4dcf', ...}
+manifest_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1215/test_100a_ordinary_bridge_imag0/manifest.json')
+snapshot = PointMetadataSnapshot(schema_id='vip07.point-metadata-snapshot.v1', scope=LexicalScope(generation_id='0f7b8ae4b45a8e28...t='611b77b63141fe03fcdaa1bdd6cb0a25df9823d6bdae5b53bba13fa7d8e222b8', synthetic_qualification='SYNTHETIC_QUALIFIED_V1')
+
+    def _visual_config(tmp_path: Path, fx, manifest_path: Path, snapshot) -> Path:
+        from vip_fvs.multi_source_index import _manifest_binding, _persist_manifest_binding
+        from vip_fvs.source_adapter import load_multi_source_manifest
+    
+        manifest = load_multi_source_manifest(manifest_path)
+        _persist_manifest_binding(
+            fx["index_root"],
+            _manifest_binding(manifest, fx["spec"].generation_id, fx["spec"].space_id),
+        )
+        cfg = {
+            "disclosure": {"scope": "METADATA_ONLY"},
+            "point_index": {
+                "index_root": str(fx["index_root"]),
+                "manifest_path": str(manifest_path),
+                "snapshot_path": str(tmp_path / "snapshot.json"),
+                "expected_snapshot_sha256": snapshot.snapshot_digest,
+                "semantic_space": asdict(fx["spec"].space),
+                "generation_schema_version": 2,
+                "provenance_contract_version": 1,
+                "expected_generation_id": fx["spec"].generation_id,
+                "expected_attestation_sha256": fx["attestation_sha"],
+                "runtime_identity": snapshot.scope.runtime_identity,
+>               "source_manifest_paths": [str(fx["source_manifest_path"])],
+                "allowed_inventory_root": str(tmp_path),
+            },
+            "trusted_coordinate_domain": "SYNTHETIC_PTS",
+        }
+E       KeyError: 'source_manifest_path'
+
+tests/vip_fvs/integration/test_p5_visual_generation_binding_100a.py:39: KeyError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/integration/test_p5_visual_generation_binding_100a.py::test_100a_ordinary_mcp_image_candidate_is_inspectable_in_same_session
+FAILED tests/vip_fvs/integration/test_p5_visual_generation_binding_100a.py::test_100a_ordinary_bridge_image_candidate_is_inspectable_in_same_session
+2 failed in 0.26s

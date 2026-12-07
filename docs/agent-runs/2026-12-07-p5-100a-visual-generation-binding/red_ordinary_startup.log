@@ -1,0 +1,43 @@
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+___ test_100a_ordinary_bridge_image_candidate_is_rejected_by_visual_startup ____
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1210/test_100a_ordinary_bridge_imag0')
+
+    def test_100a_ordinary_bridge_image_candidate_is_rejected_by_visual_startup(tmp_path: Path):
+        from vip_fvs.bridge import _build_server
+    
+        fx, manifest, hybrid, image_config, snapshot = _prepare_normal_startup_files(tmp_path)
+        visual_config = _visual_config(tmp_path, fx, manifest, snapshot)
+        collections = tmp_path / "bridge-collections.sqlite3"
+        collections.touch()
+>       server = _build_server(_args(
+            fx, manifest, hybrid, image_config, visual_config, collections=collections,
+        ))
+
+tests/vip_fvs/integration/test_p5_visual_generation_binding_100a.py:84: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/vip_fvs/bridge.py:637: in _build_server
+    collection_path = _validate_product_collection_store(args.collections_db, index_root)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+path = '/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1210/test_100a_ordinary_bridge_imag0/bridge-collections.sqlite3'
+index_root = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1210/test_100a_ordinary_bridge_imag0/p2-index/index')
+
+    def _validate_product_collection_store(path: str | Path, index_root: Path) -> Path:
+        from .cli import _validate_cli_input_file_nofollow
+    
+        value = os.fspath(path)
+        store = Path(value)
+        if not store.is_absolute() or ".." in store.parts or "\x00" in value:
+            raise ValueError("COLLECTION_STORE_PATH_INVALID")
+        root = index_root.resolve(strict=True)
+        parent = store.parent.resolve(strict=True)
+        if parent != root and root not in parent.parents:
+>           raise ValueError("COLLECTION_STORE_OUTSIDE_INDEX_ROOT")
+E           ValueError: COLLECTION_STORE_OUTSIDE_INDEX_ROOT
+
+src/vip_fvs/bridge.py:612: ValueError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/integration/test_p5_visual_generation_binding_100a.py::test_100a_ordinary_bridge_image_candidate_is_rejected_by_visual_startup
+1 failed, 1 passed in 0.49s

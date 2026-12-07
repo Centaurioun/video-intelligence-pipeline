@@ -661,14 +661,36 @@ def load_server_visual_rag_context(
             PointMetadataSnapshot,
             PointMetadataSnapshotRecord,
         )
-        from .semantic_index import PersistentLocalSemanticIndexEngine, SemanticSpace
+        from .semantic_index import SemanticSpace
+        from persistent_local_index.model_space import build_generation_spec
         from .source_adapter import load_multi_source_manifest
 
         pt_index_root = Path(pt_cfg["index_root"])
         space_raw = dict(pt_cfg["semantic_space"])
         space_raw["embedding_dim"] = int(space_raw["embedding_dim"])
         pt_space = SemanticSpace(**space_raw)
-        pt_spec = PersistentLocalSemanticIndexEngine().build_generation_spec(pt_space)
+        schema_version = pt_cfg.get("generation_schema_version", 1)
+        provenance_version = pt_cfg.get("provenance_contract_version")
+        if type(schema_version) is not int or schema_version not in (1, 2):
+            raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+        if schema_version == 2:
+            if type(provenance_version) is not int or provenance_version != 1:
+                raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+            if type(pt_cfg.get("expected_generation_id")) is not str:
+                raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+        elif provenance_version is not None:
+            raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+        try:
+            pt_spec = build_generation_spec(
+                pt_space,
+                schema_version=schema_version,
+                provenance_contract_version=provenance_version,
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError("VISUAL_RAG_CONFIG_INVALID") from exc
+        expected_generation_id = pt_cfg.get("expected_generation_id")
+        if expected_generation_id is not None and expected_generation_id != pt_spec.generation_id:
+            raise ValueError("VISUAL_RAG_CONFIG_INVALID")
         pt_manifest = load_multi_source_manifest(
             Path(pt_cfg["manifest_path"]),
             allowed_root=Path(pt_cfg.get("manifest_allowed_root", Path(pt_cfg["manifest_path"]).parent)),
