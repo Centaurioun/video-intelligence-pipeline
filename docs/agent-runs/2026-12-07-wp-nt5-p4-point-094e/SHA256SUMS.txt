@@ -1,0 +1,16 @@
+1f0cd8d14e2083699717654dedaad700de1157f76aa3fc53b8b5f331b21405f8  docs/agent-runs/2026-12-07-wp-nt5-p4-point-094e/ac94_f94_py313_mcp23.log
+fedceb118a93f8e9bed4f5b262246c28f6bfdace0d13713f5045fa2fb6554486  docs/agent-runs/2026-12-07-wp-nt5-p4-point-094e/bridge_py314.log
+a17e330c9244b059e6c8a09af594bce8823d73763d5bbb22551804a6f019d319  docs/agent-runs/2026-12-07-wp-nt5-p4-point-094e/compat_py313_mcp23.log
+da856ceefe081147953917fc829dda673e1ae96d9ebed464169d5e6aca9250cb  docs/agent-runs/2026-12-07-wp-nt5-p4-point-094e/p1_p2_py314.log
+ae821972015a452eeda620df82d0fd77930ee2b28f69f8ef43d134113cd1c98a  docs/agent-runs/2026-12-07-wp-nt5-p4-point-094e/ac94_f94_py314_incompatible.log.gz
+e2ea7368f6ccf0c015456d7b3542d943e014c47c004a70d7093e9e858828364f  docs/agent-runs/2026-12-07-wp-nt5-p4-point-094e/bridge_py313_missing_numpy.log.gz
+5957ec5645a3cd0e7e454a07fe27cef57e58d293433fdb64e0bc1229291ef842  docs/agent-runs/2026-12-07-wp-nt5-p4-point-094e/compat_py314_incompatible.log.gz
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  docs/agent-runs/2026-12-07-wp-nt5-p4-point-094e/ac94_f94_py313_mcp23.exit
+4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865  docs/agent-runs/2026-12-07-wp-nt5-p4-point-094e/ac94_f94_py314_incompatible.exit
+4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865  docs/agent-runs/2026-12-07-wp-nt5-p4-point-094e/bridge_py313_missing_numpy.exit
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  docs/agent-runs/2026-12-07-wp-nt5-p4-point-094e/bridge_py314.exit
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  docs/agent-runs/2026-12-07-wp-nt5-p4-point-094e/compat_py313_mcp23.exit
+4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865  docs/agent-runs/2026-12-07-wp-nt5-p4-point-094e/compat_py314_incompatible.exit
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  docs/agent-runs/2026-12-07-wp-nt5-p4-point-094e/p1_p2_py314.exit
+4c4723deb39e92bf24135cdc231252bdaf5500988de49fde38fbef709132300b  docs/agent-runs/2026-12-07-wp-nt5-p4-point-094e/README.md
+3fba1303c7136488d7988b60421e374f7bf1896285fcbd73e586d0f027c23e0f  docs/agent-runs/2026-12-07-wp-nt5-p4-point-094e/execution_ledger.md
