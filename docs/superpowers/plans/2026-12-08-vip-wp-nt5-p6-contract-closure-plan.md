@@ -169,6 +169,9 @@ The concrete next schema versions must be new identifiers (annotation manifest v
 | F107-01: cutoff-prefix support | 4 | Supported complete K prefix or evidenced short exhaustion only |
 | F107-02: origin authority | 1 | Full identity-bound independent origin authority; defaults/domain equality rejected |
 | F107-03: paired uncertainty authority | 6 | Authority-bound estimand, population/components/policy/config and missingness |
+| Ruling 111/112 scope clarifications supplied with this lane | All; scope gates in Global Constraints and Task 8 | Plan-only artifact, no implementation/test execution or T4/data/model/provider/archive work, and separate non-simulated route qualification |
+
+**F111 traceability limitation:** No individually numbered `F111-*` clarifications or separate Ruling 111/112 artifact were present in the assigned design commit or the repository paths inspected for this plan. The trace row above captures only the concrete execution-scope clarifications included in this lane's task packet. Any additional F111 contract clarification must be reconciled into this plan by the independent reviewer before implementation is separately authorized; this plan does not claim to have inferred missing F111 content.
 
 ## Model-Free Closure vs. Route-Dependent Qualification
 
