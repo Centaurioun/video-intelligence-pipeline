@@ -173,3 +173,11 @@ PYTHONPATH=src:experiments /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qua
 - **Added:** 17 acceptance test nodes (`AC87-01`–`AC87-04`) in `tests/vip_fvs/integration/test_reference_consumption_integration.py`.
 - **Result:** 26 `BASELINE_GREEN` (11 existing + 15 new), 2 `BEHAVIOR_RED` (`test_ac87_01_unsupported_self_consistent_generation_policy_refused_before_io`, `test_ac87_02_independent_runtime_and_target_refusals[non_callable_image_encoder-...]`).
 - **Evidence:** `docs/agent-runs/2026-12-07-wp-nt5-p1-point-acceptance-checkpoint/ACCEPTANCE_CHECKPOINT_REPORT.md`.
+
+
+## Task 087B — POINT Minimal Implementation (Ruling 088)
+
+- **Status:** `READY_FOR_POINT_QUALIFICATION_ADJUDICATION`
+- **Test-Only Checkpoint:** `ee5b9470e567b26b53d060522651c514a02d4b20` (separated `admission_calls` and `media_read_attempts`).
+- **Production Fixes (`src/vip_fvs/reference_admission.py`, POINT route only):** `F88-01` (supported generation-policy validation) and `F88-02` (`callable(runtime.image_encoder)` check).
+- **Verification:** 28/28 composed integration, 153/153 P1/runtime regression, 194/194 P6 compatibility regression.

@@ -1,0 +1,53 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206
+plugins: anyio-4.16.0
+collecting ... collected 28 items
+
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_image_reference_reaches_point_encoder_once PASSED [  3%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_video_reference_reaches_video_encoder_once PASSED [  7%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_wrong_registry_commitment_and_disabled_modality_refused_zero_calls PASSED [ 10%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_file_mutated_before_and_after_admission PASSED [ 14%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_malformed_encoder_output_rejected PASSED [ 17%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_point_refuses_non_test_double_runtime_before_io PASSED [ 21%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_video_reference_media_identity_is_not_source_identity PASSED [ 25%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_point_requires_canonical_generation_spec PASSED [ 28%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_point_accepts_canonical_runtime_implementation_identity PASSED [ 32%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_point_accepts_actual_canonical_generation_spec PASSED [ 35%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_point_rejects_wrong_generation_before_io PASSED [ 39%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_01_unsupported_self_consistent_generation_policy_refused_before_io FAILED [ 42%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_01_valid_schema_v2_non_default_sampling_accepted PASSED [ 46%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_02_independent_runtime_and_target_refusals[non_callable_image_encoder-expected_exc0-IMAGE_ENCODER|CALLABLE-0] FAILED [ 50%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_02_independent_runtime_and_target_refusals[wrong_runtime_implementation_id-ValueError-REFERENCE_RUNTIME_IDENTITY_MISMATCH-0] PASSED [ 53%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_02_independent_runtime_and_target_refusals[wrong_profile_fingerprint-ValueError-REFERENCE_PROFILE_FINGERPRINT_MISMATCH-0] PASSED [ 57%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_02_independent_runtime_and_target_refusals[invalid_generation_spec_type-ValueError-POINT_GENERATION_SPEC_REQUIRED-0] PASSED [ 60%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_02_independent_runtime_and_target_refusals[mutated_stored_space_id-ValueError-REFERENCE_GENERATION_SPACE_MISMATCH-0] PASSED [ 64%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_02_independent_runtime_and_target_refusals[mutated_stored_generation_id-ValueError-REFERENCE_GENERATION_ID_MISMATCH-0] PASSED [ 67%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_02_independent_runtime_and_target_refusals[wrong_expected_generation-ValueError-REFERENCE_GENERATION_ID_MISMATCH-0] PASSED [ 71%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_02_independent_runtime_and_target_refusals[stale_registry_commitment_after_mutation-ValueError-REFERENCE_REGISTRY_DIGEST_MISMATCH-1] PASSED [ 75%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_03_encoder_receives_exact_rgb_fixture_pixels PASSED [ 78%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_03_post_admission_file_mutation_preserves_admitted_rgb_pixels PASSED [ 82%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_04_malformed_encoder_output_rejected[wrong_row_count-bad_output0] PASSED [ 85%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_04_malformed_encoder_output_rejected[wrong_dim-bad_output1] PASSED [ 89%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_04_malformed_encoder_output_rejected[wrong_dtype-bad_output2] PASSED [ 92%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_04_malformed_encoder_output_rejected[nonfinite-bad_output3] PASSED [ 96%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_04_malformed_encoder_output_rejected[unnormalized-bad_output4] PASSED [100%]
+
+=================================== FAILURES ===================================
+_ test_ac87_01_unsupported_self_consistent_generation_policy_refused_before_io _
+tests/vip_fvs/integration/test_reference_consumption_integration.py:620: in test_ac87_01_unsupported_self_consistent_generation_policy_refused_before_io
+    with pytest.raises(ValueError, match="SAMPLING_POLICY|UNSUPPORTED"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE ValueError
+_ test_ac87_02_independent_runtime_and_target_refusals[non_callable_image_encoder-expected_exc0-IMAGE_ENCODER|CALLABLE-0] _
+tests/vip_fvs/integration/test_reference_consumption_integration.py:698: in test_ac87_02_independent_runtime_and_target_refusals
+    with pytest.raises(expected_exc, match=expected_pattern):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Regex pattern did not match.
+E     Expected regex: 'IMAGE_ENCODER|CALLABLE'
+E     Actual message: "'str' object is not callable"
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_01_unsupported_self_consistent_generation_policy_refused_before_io
+FAILED tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_02_independent_runtime_and_target_refusals[non_callable_image_encoder-expected_exc0-IMAGE_ENCODER|CALLABLE-0]
+========================= 2 failed, 26 passed in 0.18s =========================

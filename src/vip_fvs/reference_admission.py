@@ -660,9 +660,17 @@ def prepare_and_consume_reference_query(
 ) -> PreparedReferenceEmbeddingResult:
     """Single server-owned preparation-to-consumption operation (Alternative A, Ruling 083)."""
     import hashlib
+    import math
     from io import BytesIO
     from PIL import Image
-    from persistent_local_index.model_space import GenerationSpec, generation_id_for, semantic_space_id
+    from persistent_local_index.model_space import (
+        SAMPLING_POLICY_ID,
+        SAMPLING_POLICY_VERSION,
+        SELECTED_STREAM_POLICY,
+        GenerationSpec,
+        generation_id_for,
+        semantic_space_id,
+    )
     from persistent_local_index.video_persistence import build_video_identity
     from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
     from vip_fvs.local_semantic import (
@@ -687,8 +695,8 @@ def prepare_and_consume_reference_query(
             raise TypeError("POINT_REQUIRES_CHECKED_REAL_EG2_RUNTIME")
         if is_controlled_real_runtime(runtime) or runtime.is_test_double is not True:
             raise PermissionError("CONTROLLED_REAL_RUNTIME_UNAUTHORIZED_IN_P1")
-        if runtime.image_encoder is None:
-            raise ValueError("POINT_IMAGE_ENCODER_MISSING")
+        if runtime.image_encoder is None or not callable(runtime.image_encoder):
+            raise ValueError("POINT_IMAGE_ENCODER_NOT_CALLABLE")
         if runtime.profile.runtime_identity != startup_context.expected_runtime_implementation_id:
             raise ValueError("REFERENCE_RUNTIME_IDENTITY_MISMATCH")
         if runtime.profile.profile_fingerprint != startup_context.expected_profile_fingerprint:
@@ -699,6 +707,20 @@ def prepare_and_consume_reference_query(
         gs = startup_context.generation_spec
         if not isinstance(gs, GenerationSpec):
             raise ValueError("POINT_GENERATION_SPEC_REQUIRED")
+        if gs.sampling_policy_id != SAMPLING_POLICY_ID:
+            raise ValueError("UNSUPPORTED_SAMPLING_POLICY_ID")
+        if gs.sampling_policy_version != SAMPLING_POLICY_VERSION:
+            raise ValueError("UNSUPPORTED_SAMPLING_POLICY_VERSION")
+        if gs.selected_stream_policy != SELECTED_STREAM_POLICY:
+            raise ValueError("UNSUPPORTED_SELECTED_STREAM_POLICY")
+        if not math.isfinite(gs.sampling_interval_seconds) or gs.sampling_interval_seconds <= 0:
+            raise ValueError("INVALID_SAMPLING_INTERVAL")
+        if gs.schema_version not in (1, 2):
+            raise ValueError("UNSUPPORTED_SCHEMA_VERSION")
+        if gs.schema_version == 1 and gs.provenance_contract_version is not None:
+            raise ValueError("PROVENANCE_VERSION_REQUIRES_SCHEMA_V2")
+        if gs.schema_version == 2 and gs.provenance_contract_version != 1:
+            raise ValueError("SCHEMA_V2_REQUIRES_PROVENANCE_CONTRACT_V1")
         if semantic_space_id(gs.space) != derived_space or gs.space_id != derived_space:
             raise ValueError("REFERENCE_GENERATION_SPACE_MISMATCH")
         computed_generation_id = generation_id_for(

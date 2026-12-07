@@ -114,3 +114,10 @@
 - **Ruling 086:** `TASK_085_ACCEPTED_WITH_SCOPED_RESERVATIONS`; `F86-01`–`F86-05` retained.
 - **Ruling 087:** Switched to vertical product slices and two-stage checkpoint methodology (`Checkpoint A` test-only -> Architect review -> `Checkpoint B` minimal production fix).
 - **Task 087A (`READY_FOR_ACCEPTANCE_TEST_REVIEW`):** Added 17 POINT acceptance nodes (`AC87-01`–`AC87-04`) with 0 production changes. 26 `BASELINE_GREEN`, 2 `BEHAVIOR_RED` (`AC87-01` unsupported policy, `AC87-02` non-callable `image_encoder`). Evidence in `docs/agent-runs/2026-12-07-wp-nt5-p1-point-acceptance-checkpoint/`.
+
+
+## Ruling 088 / Task 087B — POINT Minimal Implementation
+
+- **Test-Only Checkpoint:** `ee5b9470e567b26b53d060522651c514a02d4b20` (`admission_calls` vs `media_read_attempts`).
+- **Production Fixes (`F88-01`, `F88-02`):** Bounded to `src/vip_fvs/reference_admission.py` POINT route.
+- **Verification:** 28/28 integration, 153/153 P1/runtime, 194/194 P6 compatibility. Evidence in `docs/agent-runs/2026-12-07-wp-nt5-p1-point-minimal-implementation/`.

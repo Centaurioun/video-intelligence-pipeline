@@ -1,0 +1,11 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206
+plugins: anyio-4.16.0
+collecting ... collected 28 items / 26 deselected / 2 selected
+
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_01_unsupported_self_consistent_generation_policy_refused_before_io PASSED [ 50%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_ac87_02_independent_runtime_and_target_refusals[non_callable_image_encoder-expected_exc0-IMAGE_ENCODER|CALLABLE-0] PASSED [100%]
+
+======================= 2 passed, 26 deselected in 0.08s =======================
