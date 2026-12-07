@@ -46,3 +46,46 @@ These are bounded planning/test-traceability changes; no architecture replacemen
 ## Review limits
 
 This was a documentation review of the exact assigned plan blob and accepted design commit. It did not run tests, inspect implementation behavior, execute a route, evaluate retrieval quality, or establish production readiness. Rulings 111–114 were not present as individually inspectable repository artifacts in the reviewed scope; the lane packet was used only for the explicit assigned scope it states.
+
+## Follow-up review: amended plan candidate `af183bb5`
+
+This follow-up preserves the initial `NOT READY` disposition above for the prior candidate `424a6de42ab837811a612802ddf29c28c3b06913`. The planner then supplied the Task 4 matrix amendment. Independent follow-up review of the exact revised candidate resulted in **READY_FOR_P6_IMPLEMENTATION_PLAN_ADJUDICATION**.
+
+### Exact binding and plan-only delta
+
+- Candidate commit: `af183bb5f9bde03a5c09452488fd36bb90a602af`.
+- Candidate tree: `fb5b9bbedd149c5f9ff985781adb30bdb39fd09b`.
+- Candidate plan blob: `d314634159c1b974b2eae5446c9361c394659708`.
+- Candidate parent: `424a6de42ab837811a612802ddf29c28c3b06913`.
+- Accepted design/base: `0dc6dcc65b0581f9409dc9c981f1066584b0bdf7`; candidate ancestry to this base was verified.
+- The amendment diff from its parent changes only `docs/superpowers/plans/2026-12-08-vip-wp-nt5-p6-contract-closure-plan.md` (14 insertions, 1 deletion). The signed candidate commit verified successfully.
+
+### Closure of previously identified gaps
+
+Task 4 lines 119–131 now explicitly specifies parameterized `test_result_status_cutoff_acceptance_matrix` with expected outcomes for:
+
+1. Legacy synthetic empty `SUCCESS` with known positive denominator: preserve compatibility behavior.
+2. Evidence-qualified empty `SUCCESS` without independent prefix/exhaustion evidence: affected cutoff metrics are `NOT_OBSERVED`.
+3. Non-empty `SUCCESS` with K contiguous ranks and independently verified prefix through K: cutoff K is supported, without asserting universe exhaustion.
+4. Short `SUCCESS_EXHAUSTED` with valid independently bound complete-universe exhaustion evidence: accept the short result, preserving separate counts/depth/universe facts.
+5. `SUCCESS_EXHAUSTED` without valid bound evidence: reject the assertion or leave affected metrics `NOT_OBSERVED`.
+6. `SUCCESS_TRUNCATED` with proven prefix P ≥ K: cutoff K is supported subject to metric denominators.
+7. `SUCCESS_TRUNCATED` with P < K, including P = 0: return per-cutoff `NOT_OBSERVED`; do not zero-fill or infer completion.
+
+The matrix also keeps emitted rank count, declared depth, requested cutoff, and universe exhaustion distinct. It adds the Exhaustive Recall@K requirement for complete eligible-gallery relevance judgments and a known positive denominator, without requiring full-search exhaustion when the prefix and denominator are independently established. F81-04 traceability is updated at plan line 197.
+
+The other prior gap remains closed: Task 7 names `test_end_to_end_rejects_post_commit_judgment_content_or_membership_tamper_before_metrics` (line 162), with an independently frozen expected judgment commitment and failure before per-query metrics or aggregate output. F81-06 traceability records this at line 199.
+
+### Ruling 115 clause mapping
+
+The revised plan includes the three complete quoted F111 clauses under the respective task headings and maps them to executable acceptance cases:
+
+- F111-01, evidence-qualified ranking and metric availability: Task 4 lines 112–131; matrix, prefix/exhaustion, `NOT_OBSERVED`, and exhaustive Recall@K denominator cases; traceability line 203.
+- F111-02, coordinate-origin authority: Task 1 lines 64–69; independent authority on both coordinate systems and rejection of rational convertibility without origin compatibility; traceability line 204.
+- F111-03, paired evaluation/component bootstrap: Task 6 lines 157–165; precommitted population/policy, per-metric component threshold, multiplicity/query weighting, explicit missingness, and no nominal-population substitution; traceability line 205.
+
+The exact clauses appear as quotation blocks labeled “Ruling 111, authoritatively restated by Ruling 115.” No separate Ruling 115 source artifact was available in the reviewed repository state for an independent byte-for-byte comparison; the review checked the full quoted clause text and its mappings as present in the supplied candidate and against the assigned Ruling 115 scope.
+
+### Limits and final disposition
+
+This was a documentation and implementation-plan review only. No tests or implementation were run, no route outcomes or retrieval-quality claims were established, and no T4 activation or production/archive/model/provider activity was authorized. P3-dependent qualification remains blocked on its stated accepted result/provenance and route-outcome prerequisites; overall P6 qualification remains **HELD**, and T4 remains **NOT ACTIVATED**. The revised plan is ready for **adjudication**, not implementation authorization.
