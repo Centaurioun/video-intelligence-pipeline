@@ -107,3 +107,10 @@
 - **Disposition of Task 084:** `TASK_084_SUBSTANTIALLY_ACCEPTED` (`NT5-P1_POINT_ONLY_QUALIFICATION` activated; `VIDEO_WINDOW` held unmodified).
 - **Closure:** POINT route uses `runtime.profile.runtime_identity` and mandatory `GenerationSpec` + `generation_id_for(...)`.
 - **Verification:** `4 failed, 7 passed` (TEST-FIRST RED); `43 passed` (unit); `11 passed in 0.10s` (integration); `136 passed in 0.34s` (P1/runtime); `194 passed in 0.15s` (P6 compat).
+
+
+## Ruling 086 / Ruling 087 / Task 087A — POINT Acceptance Checkpoint
+
+- **Ruling 086:** `TASK_085_ACCEPTED_WITH_SCOPED_RESERVATIONS`; `F86-01`–`F86-05` retained.
+- **Ruling 087:** Switched to vertical product slices and two-stage checkpoint methodology (`Checkpoint A` test-only -> Architect review -> `Checkpoint B` minimal production fix).
+- **Task 087A (`READY_FOR_ACCEPTANCE_TEST_REVIEW`):** Added 17 POINT acceptance nodes (`AC87-01`–`AC87-04`) with 0 production changes. 26 `BASELINE_GREEN`, 2 `BEHAVIOR_RED` (`AC87-01` unsupported policy, `AC87-02` non-callable `image_encoder`). Evidence in `docs/agent-runs/2026-12-07-wp-nt5-p1-point-acceptance-checkpoint/`.

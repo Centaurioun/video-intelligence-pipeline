@@ -467,3 +467,279 @@ def test_point_rejects_wrong_generation_before_io(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="REFERENCE_GENERATION_ID_MISMATCH"):
         prepare_and_consume_reference_query(req, registry=reg, startup_context=ctx, runtime=rt)
     assert calls == []
+
+
+# --- Task 087A POINT Acceptance Checkpoint (AC87-01 .. AC87-04) ---
+
+
+def _make_point_acceptance_fixture(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    encoder_output_override=None,
+    mutate_file_after_admission: bool = False,
+):
+    from persistent_local_index.model_space import build_generation_spec
+    from vip_fvs.local_semantic import RealEG2Profile, resolve_real_eg2_runtime
+
+    img = Image.new("RGB", (8, 8))
+    for y in range(8):
+        for x in range(8):
+            img.putpixel((x, y), ((x * 31) % 256, (y * 29) % 256, ((x + y) * 17) % 256))
+    expected_rgb_bytes = img.tobytes()
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+    raw = buf.getvalue()
+    content_sha = hashlib.sha256(raw).hexdigest()
+
+    img_path = tmp_path / "ref.png"
+    img_path.write_bytes(raw)
+    reg = ServerReferenceRegistry(
+        allowed_roots={"root_0": tmp_path},
+        entries={"ref-img-1": _img_entry(content_sha)},
+    )
+    expected_snapshot_sha256 = compute_registry_snapshot_sha256(reg)
+
+    counters = {"media_reads": 0, "encoder_invocations": 0}
+    captured_batches: list[list[dict[str, object]]] = []
+
+    orig_admit = ra.admit_reference_image
+
+    def _instrumented_admit(*args, **kwargs):
+        counters["media_reads"] += 1
+        admitted = orig_admit(*args, **kwargs)
+        if mutate_file_after_admission:
+            img_path.write_bytes(b"corrupted-post-admission")
+        return admitted
+
+    monkeypatch.setattr(ra, "admit_reference_image", _instrumented_admit)
+
+    def _instrumented_embed_images(images: list[object]) -> np.ndarray:
+        counters["encoder_invocations"] += 1
+        batch_info: list[dict[str, object]] = []
+        for im in images:
+            batch_info.append(
+                {
+                    "mode": getattr(im, "mode", None),
+                    "width": getattr(im, "width", None),
+                    "height": getattr(im, "height", None),
+                    "rgb_bytes": im.tobytes() if hasattr(im, "tobytes") else None,
+                }
+            )
+        captured_batches.append(batch_info)
+        if encoder_output_override is not None:
+            return encoder_output_override
+        vec = np.ones((1, 768), dtype=np.float32)
+        vec /= np.linalg.norm(vec)
+        return vec
+
+    profile = RealEG2Profile(
+        profile_id="vip07-real-eg2-v1",
+        model_identity="google/embeddinggemma-2",
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256="1" * 64,
+        processor_digest="2" * 64,
+        processor_identity="EmbeddingGemma2Processor",
+        encoder_contract_id="vip07-real-eg2-contract-v1",
+        preprocessing_id="vip07-real-eg2-preproc-v1",
+        prompt_name="Retrieval-query",
+        representation_kind="POINT",
+        dimension=768,
+    )
+    rt = resolve_real_eg2_runtime(
+        profile=profile,
+        text_encoder=lambda texts: np.ones((len(texts), 768), dtype=np.float32),
+        video_encoder=lambda wins: (np.ones((len(wins), 768), dtype=np.float32), []),
+        image_encoder=_instrumented_embed_images,
+        is_test_double=True,
+    )
+    space = semantic_space_for_real_eg2_profile(rt.profile)
+    space_id = semantic_space_id(space)
+    gs = build_generation_spec(space=space)
+    ctx = TrustedServerStartupContext(
+        "SYNTHETIC_ONLY",
+        expected_snapshot_sha256,
+        rt.profile.runtime_identity,
+        rt.profile.profile_fingerprint,
+        space_id,
+        gs.generation_id,
+        allow_image_reference=True,
+        generation_spec=gs,
+    )
+    req = _req(QueryModality.IMAGE_REFERENCE, "ref-img-1", "vip07-runtime-v1")
+    return {
+        "reg": reg,
+        "ctx": ctx,
+        "rt": rt,
+        "req": req,
+        "space": space,
+        "gs": gs,
+        "counters": counters,
+        "captured_batches": captured_batches,
+        "expected_rgb_bytes": expected_rgb_bytes,
+    }
+
+
+def test_ac87_01_unsupported_self_consistent_generation_policy_refused_before_io(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dataclasses import replace
+    from persistent_local_index.model_space import GenerationSpec, SELECTED_STREAM_POLICY, generation_id_for
+
+    fx = _make_point_acceptance_fixture(tmp_path, monkeypatch)
+    space = fx["space"]
+    space_id = semantic_space_id(space)
+    unsupported_policy_id = "unsupported-policy-v99"
+    recomputed_gen_id = generation_id_for(
+        space_id=space_id,
+        schema_version=1,
+        sampling_policy_id=unsupported_policy_id,
+        sampling_policy_version=1,
+        sampling_interval_seconds=4.5,
+        selected_stream_policy=SELECTED_STREAM_POLICY,
+        provenance_contract_version=None,
+    )
+    bad_gs = GenerationSpec(
+        schema_version=1,
+        generation_id=recomputed_gen_id,
+        space=space,
+        space_id=space_id,
+        sampling_policy_id=unsupported_policy_id,
+        sampling_policy_version=1,
+        sampling_interval_seconds=4.5,
+        selected_stream_policy=SELECTED_STREAM_POLICY,
+        provenance_contract_version=None,
+    )
+    ctx = replace(fx["ctx"], expected_generation_id=recomputed_gen_id, generation_spec=bad_gs)
+    with pytest.raises(ValueError, match="SAMPLING_POLICY|UNSUPPORTED"):
+        prepare_and_consume_reference_query(fx["req"], registry=fx["reg"], startup_context=ctx, runtime=fx["rt"])
+    assert fx["counters"]["media_reads"] == 0
+    assert fx["counters"]["encoder_invocations"] == 0
+
+
+def test_ac87_01_valid_schema_v2_non_default_sampling_accepted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dataclasses import replace
+    from persistent_local_index.model_space import build_generation_spec
+
+    fx = _make_point_acceptance_fixture(tmp_path, monkeypatch)
+    gs_v2 = build_generation_spec(
+        space=fx["space"],
+        sampling_interval_seconds=2.0,
+        schema_version=2,
+        provenance_contract_version=1,
+    )
+    ctx = replace(fx["ctx"], expected_generation_id=gs_v2.generation_id, generation_spec=gs_v2)
+    res = prepare_and_consume_reference_query(fx["req"], registry=fx["reg"], startup_context=ctx, runtime=fx["rt"])
+    assert res.generation_id == gs_v2.generation_id
+    assert fx["counters"]["media_reads"] == 1
+    assert fx["counters"]["encoder_invocations"] == 1
+
+
+@pytest.mark.parametrize(
+    ("case_id", "expected_exc", "expected_pattern", "expected_reads"),
+    [
+        ("non_callable_image_encoder", (ValueError, TypeError), "IMAGE_ENCODER|CALLABLE", 0),
+        ("wrong_runtime_implementation_id", ValueError, "REFERENCE_RUNTIME_IDENTITY_MISMATCH", 0),
+        ("wrong_profile_fingerprint", ValueError, "REFERENCE_PROFILE_FINGERPRINT_MISMATCH", 0),
+        ("invalid_generation_spec_type", ValueError, "POINT_GENERATION_SPEC_REQUIRED", 0),
+        ("mutated_stored_space_id", ValueError, "REFERENCE_GENERATION_SPACE_MISMATCH", 0),
+        ("mutated_stored_generation_id", ValueError, "REFERENCE_GENERATION_ID_MISMATCH", 0),
+        ("wrong_expected_generation", ValueError, "REFERENCE_GENERATION_ID_MISMATCH", 0),
+        ("stale_registry_commitment_after_mutation", ValueError, "REFERENCE_REGISTRY_DIGEST_MISMATCH", 1),
+    ],
+)
+def test_ac87_02_independent_runtime_and_target_refusals(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    case_id: str,
+    expected_exc: type[Exception] | tuple[type[Exception], ...],
+    expected_pattern: str,
+    expected_reads: int,
+) -> None:
+    from dataclasses import replace
+
+    fx = _make_point_acceptance_fixture(tmp_path, monkeypatch)
+    rt = fx["rt"]
+    ctx = fx["ctx"]
+    reg = fx["reg"]
+    gs = fx["gs"]
+
+    if case_id == "non_callable_image_encoder":
+        rt = replace(rt, image_encoder="not-callable")
+    elif case_id == "wrong_runtime_implementation_id":
+        ctx = replace(ctx, expected_runtime_implementation_id="wrong-runtime-id")
+    elif case_id == "wrong_profile_fingerprint":
+        ctx = replace(ctx, expected_profile_fingerprint="0" * 64)
+    elif case_id == "invalid_generation_spec_type":
+        ctx = replace(ctx, generation_spec="not-a-generation-spec")
+    elif case_id == "mutated_stored_space_id":
+        ctx = replace(ctx, generation_spec=replace(gs, space_id="0" * 64))
+    elif case_id == "mutated_stored_generation_id":
+        ctx = replace(ctx, generation_spec=replace(gs, generation_id="0" * 64))
+    elif case_id == "wrong_expected_generation":
+        ctx = replace(ctx, expected_generation_id="0" * 64)
+    elif case_id == "stale_registry_commitment_after_mutation":
+        extra_entry = replace(reg.entries["ref-img-1"], reference_id="ref-img-2", source_revision_id="rev-ac87-2")
+        reg = ServerReferenceRegistry(
+            allowed_roots=reg.allowed_roots,
+            entries={**reg.entries, "ref-img-2": extra_entry},
+        )
+
+    with pytest.raises(expected_exc, match=expected_pattern):
+        prepare_and_consume_reference_query(fx["req"], registry=reg, startup_context=ctx, runtime=rt)
+    assert fx["counters"]["media_reads"] == expected_reads
+    assert fx["counters"]["encoder_invocations"] == 0
+
+
+def test_ac87_03_encoder_receives_exact_rgb_fixture_pixels(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fx = _make_point_acceptance_fixture(tmp_path, monkeypatch)
+    prepare_and_consume_reference_query(fx["req"], registry=fx["reg"], startup_context=fx["ctx"], runtime=fx["rt"])
+    assert fx["counters"]["media_reads"] == 1
+    assert fx["counters"]["encoder_invocations"] == 1
+    assert len(fx["captured_batches"]) == 1
+    batch = fx["captured_batches"][0]
+    assert len(batch) == 1
+    assert batch[0]["mode"] == "RGB"
+    assert batch[0]["width"] == 8
+    assert batch[0]["height"] == 8
+    assert batch[0]["rgb_bytes"] == fx["expected_rgb_bytes"]
+
+
+def test_ac87_03_post_admission_file_mutation_preserves_admitted_rgb_pixels(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fx = _make_point_acceptance_fixture(tmp_path, monkeypatch, mutate_file_after_admission=True)
+    prepare_and_consume_reference_query(fx["req"], registry=fx["reg"], startup_context=fx["ctx"], runtime=fx["rt"])
+    assert fx["counters"]["media_reads"] == 1
+    assert fx["counters"]["encoder_invocations"] == 1
+    assert len(fx["captured_batches"]) == 1
+    batch = fx["captured_batches"][0]
+    assert len(batch) == 1
+    assert batch[0]["mode"] == "RGB"
+    assert batch[0]["rgb_bytes"] == fx["expected_rgb_bytes"]
+
+
+@pytest.mark.parametrize(
+    ("case_id", "bad_output"),
+    [
+        ("wrong_row_count", np.ones((2, 768), dtype=np.float32)),
+        ("wrong_dim", np.ones((1, 512), dtype=np.float32)),
+        ("wrong_dtype", np.ones((1, 768), dtype=np.float64)),
+        ("nonfinite", np.full((1, 768), np.nan, dtype=np.float32)),
+        ("unnormalized", np.ones((1, 768), dtype=np.float32)),
+    ],
+)
+def test_ac87_04_malformed_encoder_output_rejected(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    case_id: str,
+    bad_output: np.ndarray,
+) -> None:
+    fx = _make_point_acceptance_fixture(tmp_path, monkeypatch, encoder_output_override=bad_output)
+    with pytest.raises(ValueError):
+        prepare_and_consume_reference_query(fx["req"], registry=fx["reg"], startup_context=fx["ctx"], runtime=fx["rt"])
+    assert fx["counters"]["encoder_invocations"] == 1

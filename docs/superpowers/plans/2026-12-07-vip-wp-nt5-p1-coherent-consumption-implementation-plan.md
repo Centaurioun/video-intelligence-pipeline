@@ -165,3 +165,11 @@ PYTHONPATH=src:experiments /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qua
 - **`F84-04`:** Decode video `f.verified_image_bytes` to RGB pixels for `OrderedVideoFrame.payload`, set `reference_media_sha256 = admitted_vid.media_sha256`, and retain full video provenance.
 - **`F84-05`:** Enforce `receipt.evidence_scope == "preflight"` (refuse `"forward_bound"`) and unit normalization.
 - **`F84-06`:** Reproduce behavioral RED on unchanged Task 083 source, then verify full `130`-node P1/runtime + `194`-node P6 compatibility regressions.
+
+
+## Task 087A — POINT Acceptance Checkpoint (Ruling 087)
+
+- **Status:** `READY_FOR_ACCEPTANCE_TEST_REVIEW` (`TEST_ONLY_ACCEPTANCE_CHECKPOINT`, 0 production changes).
+- **Added:** 17 acceptance test nodes (`AC87-01`–`AC87-04`) in `tests/vip_fvs/integration/test_reference_consumption_integration.py`.
+- **Result:** 26 `BASELINE_GREEN` (11 existing + 15 new), 2 `BEHAVIOR_RED` (`test_ac87_01_unsupported_self_consistent_generation_policy_refused_before_io`, `test_ac87_02_independent_runtime_and_target_refusals[non_callable_image_encoder-...]`).
+- **Evidence:** `docs/agent-runs/2026-12-07-wp-nt5-p1-point-acceptance-checkpoint/ACCEPTANCE_CHECKPOINT_REPORT.md`.
