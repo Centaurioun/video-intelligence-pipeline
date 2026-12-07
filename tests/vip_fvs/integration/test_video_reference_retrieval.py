@@ -323,7 +323,7 @@ def test_admitted_video_reference_uses_one_consumption_and_one_captured_revision
     assert read_calls[0][0] == fixture["paths"]
     assert read_calls[0][1].video_generation_id == fixture["identity"].video_generation_id
     assert read_calls[0][1].video_revision_id == fixture["identity"].video_revision_id
-    assert read_calls[0][1].expected_admission_receipt_sha256 == fixture["admission_digest"]
+    assert read_calls[0][1].admission_receipt_sha256 == fixture["admission_digest"]
 
     query = result["query_provenance"]
     assert query["query_modality"] == "VIDEO_REFERENCE"

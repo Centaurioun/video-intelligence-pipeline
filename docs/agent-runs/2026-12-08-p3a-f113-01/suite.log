@@ -1,0 +1,72 @@
+F...................................................................     [100%]
+=================================== FAILURES ===================================
+_ test_admitted_video_reference_uses_one_consumption_and_one_captured_revision _
+
+tmp_path = PosixPath('/private/tmp/vip07-p3a-f113-01-suite-20261208c/test_admitted_video_reference_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10be4eea0>
+
+    def test_admitted_video_reference_uses_one_consumption_and_one_captured_revision(
+        tmp_path: Path, monkeypatch,
+    ) -> None:
+        from vip_fvs import video_serving
+    
+        fixture = _make_reference_fixture(tmp_path)
+        read_calls = _instrument_admitted_reader(monkeypatch)
+        context = _make_service_context(fixture)
+    
+        result = video_serving.search_by_video_reference(
+            context, "p3-video-reference-9", top_k=10
+        )
+    
+        assert len(fixture["query_calls"]) == 1
+        assert len(fixture["query_calls"][0]) == 1
+        assert len(fixture["query_calls"][0][0].frames) == 2
+        assert len(read_calls) == 1
+        assert read_calls[0][0] == fixture["paths"]
+        assert read_calls[0][1].video_generation_id == fixture["identity"].video_generation_id
+        assert read_calls[0][1].video_revision_id == fixture["identity"].video_revision_id
+        assert read_calls[0][1].admission_receipt_sha256 == fixture["admission_digest"]
+    
+        query = result["query_provenance"]
+        assert query["query_modality"] == "VIDEO_REFERENCE"
+        assert query["reference_id"] == "p3-video-reference-9"
+        assert query["query_media_sha256"] == fixture["registry"].entries[
+            "p3-video-reference-9"
+        ].expected_sha256
+        assert query["source_revision_id"] == "query-source-revision-9"
+        assert query["ordered_frame_pts"] == (10, 20)
+        assert query["original_query"] is None
+        assert query["rrf_score"] is None
+        assert query["processor_receipt"]["evidence_scope"] == "preflight"
+    
+        assert len(result["hits"]) == 1
+        hit = result["hits"][0]
+        expected_candidate = fixture["identity"].expected_coverage[0]
+        assert hit["score"] == 1.0
+        assert hit["generation_id"] == fixture["identity"].video_generation_id
+        assert hit["revision_id"] == fixture["identity"].video_revision_id
+        assert hit["source_sha256"] == expected_candidate["source_sha256"]
+        assert hit["source_sha256"] != query["source_sha256"]
+        assert hit["occurrence_bindings"][0]["source_revision_id"] == "synthetic-source-revision-0"
+        assert (
+            hit["start_pts"], hit["end_pts_exclusive"], hit["timebase_num"], hit["timebase_den"]
+        ) == (0, 2, 1, 30)
+        assert hit["processor_receipt"]["evidence_scope"] == "forward_bound"
+        assert hit["processor_receipt"] != query["processor_receipt"]
+    
+        rendered = repr(result)
+        assert str(tmp_path) not in rendered
+>       assert fixture["registry_commitment"] not in rendered
+E       assert 'c7c63cf2b12...e4d2f964cbb5' not in "{'operation...e': False}]}"
+E         
+E         'c7c63cf2b12e239ca6...e8da159e4d2f964cbb5' is contained here:
+E         ?           ^^
+E           sha256': 'c7c63cf2b12e239ca67dab45295efbc6ca8ad5fe2d38de8da159e4d2f964cbb5', 'video_manifest_sha256': 'cbcc74ea464d531fda979621cba667e5b5f4bc6d881edda5af9012b0d1d01ec7', 'ordered_frame_digests': ('777caa6370425b187fa3992fe0316776bc88d2e92e5c147d0948be1c82d66226', 'be50a221a4339943fb7a3fd7f6de538f9a41182b6a6610aa567e5b55584e340b'), 'ordered_frame_pts': (10, 20), 'generation_id': '908ec6dd7daa3adae7b4dc3eaf34f8d5849be1217c7bb1a37245472a2ef7230e', 'revision_id': '123e4567-e89b-42d3-a456-4266141740...
+E         
+E         ...Full output truncated (2 lines hidden), use '-vv' to show
+
+tests/vip_fvs/integration/test_video_reference_retrieval.py:357: AssertionError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/integration/test_video_reference_retrieval.py::test_admitted_video_reference_uses_one_consumption_and_one_captured_revision
+1 failed, 67 passed in 2.65s
+exit_code=1
