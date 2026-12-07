@@ -143,3 +143,14 @@ PYTHONPATH=src:experiments /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qua
 
 ## 12. Remaining Uncertainties & Non-Claims
 - `W06` remains `OPEN`; `F73-03` (42 historical `test_eg2_runtime.py` nodes) remains `NOT_OBSERVED` for Task 072; synthetic qualification does not claim real model-forward evidence.
+
+
+---
+
+## Binding Ruling 083 Amendments (`A83-01..A83-06`)
+- **`A83-01`:** `runtime: CheckedRealEG2Runtime | CheckedSyntheticEG2Runtime`. `POINT` uses `CheckedRealEG2Runtime` (via `resolve_real_eg2_runtime()` with explicit non-qualifying test-double `embed_images()`); `VIDEO_WINDOW` uses `CheckedSyntheticEG2Runtime` (`encode_video_windows()`). Controlled-real runtime execution is refused.
+- **`A83-02`:** `TrustedServerStartupContext` enforces `operational_domain="SYNTHETIC_ONLY"`, `allow_image_reference: bool = False`, `allow_video_reference: bool = False`, `expected_registry_snapshot_sha256`, `expected_runtime_implementation_id`, `expected_profile_fingerprint`, `expected_space_id`, `expected_generation_id`, and `expected_video_revision_id`.
+- **`A83-03`:** `PreparedReferenceEmbeddingResult` retains `reference_id`, `modality`, `target_representation`, `expected_registry_snapshot_sha256`, `reference_media_sha256`, `source_revision_id`, `decoded_content_sha256` / `ordered_frame_digests`, `runtime_implementation_id`, `profile_fingerprint`, `space_id`, `generation_id`, `video_revision_id`, `video_manifest_sha256`, `embedding`, `embedding_dim`, `processor_receipt`, and `is_synthetic_double=True`.
+- **`A83-04`:** Reconcile `POINT` via `semantic_space_for_real_eg2_profile()` / `semantic_space_id()` and `GenerationSpec` / `generation_id_for()`, and `VIDEO_WINDOW` via `VideoBuildSpec` / `build_video_identity()`.
+- **`A83-05`:** Retire detached `validate_reference_consumption()` (fail-closed `RuntimeError("DETACHED_CONSUMPTION_AUTHORITY_RETIRED")`) and replace `SimpleNamespace` positive tests in `test_query_modality.py`.
+- **`A83-06`:** Full P1/runtime regression (`134+` nodes) + preserved `194`-node P6 compatibility regression.

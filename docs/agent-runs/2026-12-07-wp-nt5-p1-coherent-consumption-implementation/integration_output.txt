@@ -1,0 +1,14 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206
+plugins: anyio-4.16.0
+collecting ... collected 5 items
+
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_image_reference_reaches_point_encoder_once PASSED [ 20%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_video_reference_reaches_video_encoder_once PASSED [ 40%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_wrong_registry_commitment_and_disabled_modality_refused_zero_calls PASSED [ 60%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_file_mutated_before_and_after_admission PASSED [ 80%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_malformed_encoder_output_rejected PASSED [100%]
+
+============================== 5 passed in 0.07s ===============================

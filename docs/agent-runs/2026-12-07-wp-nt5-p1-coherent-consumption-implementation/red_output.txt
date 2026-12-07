@@ -1,0 +1,58 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206
+plugins: anyio-4.16.0
+collecting ... collected 25 items
+
+tests/vip_fvs/unit/test_query_modality.py::test_text_envelope_normalizes_round_trips_and_legacy_text_retrieval_remains_compatible PASSED [  4%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_envelopes_require_opaque_identity_and_provenance_and_round_trip[IMAGE_REFERENCE] PASSED [  8%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_envelopes_require_opaque_identity_and_provenance_and_round_trip[VIDEO_REFERENCE] PASSED [ 12%]
+tests/vip_fvs/unit/test_query_modality.py::test_unsupported_reference_execution_fails_before_embed_query_or_index_mutation[IMAGE_REFERENCE] PASSED [ 16%]
+tests/vip_fvs/unit/test_query_modality.py::test_unsupported_reference_execution_fails_before_embed_query_or_index_mutation[VIDEO_REFERENCE] PASSED [ 20%]
+tests/vip_fvs/unit/test_query_modality.py::test_declared_capability_is_not_executable_even_with_matching_vector_dimensions PASSED [ 24%]
+tests/vip_fvs/unit/test_query_modality.py::test_coarse_reference_interval_is_nonbinding_provenance_not_measured_source_pts_authority PASSED [ 28%]
+tests/vip_fvs/unit/test_query_modality.py::test_phrase_lookup_returns_versioned_alias_suggestion_without_rewriting_query PASSED [ 32%]
+tests/vip_fvs/unit/test_query_modality.py::test_legacy_develope_alias_and_turkish_dotted_dotless_i_are_preserved PASSED [ 36%]
+tests/vip_fvs/unit/test_query_modality.py::test_broad_legacy_attitude_semantics_remain_distinct_from_specific_pose PASSED [ 40%]
+tests/vip_fvs/unit/test_query_modality.py::test_ambiguity_survives_when_arabesk_occurs_inside_descriptive_text PASSED [ 44%]
+tests/vip_fvs/unit/test_query_modality.py::test_f69_01_text_remains_executable_and_declared_reference_remains_non_executable PASSED [ 48%]
+tests/vip_fvs/unit/test_query_modality.py::test_f69_01_explicit_capability_gate_activates_reference_without_forging_pts PASSED [ 52%]
+tests/vip_fvs/unit/test_query_modality.py::test_f70_01_string_modality_bypass_and_gate_validation_refused PASSED [ 56%]
+tests/vip_fvs/unit/test_query_modality.py::test_activated_descriptor_without_trusted_context_refused PASSED [ 60%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_runtime_profile_mismatch_refused PASSED [ 64%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_representation_mismatch_refused PASSED [ 68%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_valid_trusted_context PASSED [ 72%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_rejects_unadmitted_reference PASSED [ 76%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_rejects_different_admitted_reference PASSED [ 80%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_rejects_actual_runtime_profile_mismatch PASSED [ 84%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_rejects_invalid_context_flags PASSED [ 88%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_accepts_bound_synthetic_point_context PASSED [ 92%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_consumption_accepts_bound_synthetic_video_context PASSED [ 96%]
+tests/vip_fvs/unit/test_query_modality.py::test_detached_validate_reference_consumption_is_retired_and_refuses_simplenamespace FAILED [100%]
+
+=================================== FAILURES ===================================
+_ test_detached_validate_reference_consumption_is_retired_and_refuses_simplenamespace _
+
+    def test_detached_validate_reference_consumption_is_retired_and_refuses_simplenamespace() -> None:
+        from types import SimpleNamespace
+        from vip_fvs import query_modality as api
+    
+        desc = api.ActivatedReferenceQuery(
+            reference_id="ref-1",
+            modality=api.QueryModality.IMAGE_REFERENCE,
+            target_representation="POINT",
+>           capability_level=api.CapabilityLevel.SYNTHETIC_ONLY,
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            runtime_identity="a" * 64,
+            profile_fingerprint="b" * 64,
+            target_space_id="c" * 64,
+            generation_id="d" * 64,
+            source_revision_id="rev-1",
+        )
+E       AttributeError: type object 'CapabilityLevel' has no attribute 'SYNTHETIC_ONLY'
+
+tests/vip_fvs/unit/test_query_modality.py:453: AttributeError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/unit/test_query_modality.py::test_detached_validate_reference_consumption_is_retired_and_refuses_simplenamespace
+========================= 1 failed, 24 passed in 0.08s =========================

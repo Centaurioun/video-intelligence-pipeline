@@ -89,3 +89,9 @@
 ## Decision 082 — `VIP07-WP-NT5-P1-COHERENT-CONSUMPTION-EXECUTABLE-PLAN-082`
 - **Disposition of Task 081:** `TASK_081_ACCEPTED_WITH_BINDING_ARCHITECTURE_AMENDMENTS` (`NT5-P1_EXECUTABLE_IMPLEMENTATION_PLANNING_ONLY`, documentation-only).
 - **Deliverable:** `docs/superpowers/plans/2026-12-07-vip-wp-nt5-p1-coherent-consumption-implementation-plan.md` + `A82-01..A82-05` + `AC-A..AC-F`.
+
+
+## Decision 083 — `VIP07-WP-NT5-P1-COHERENT-CONSUMPTION-IMPLEMENTATION-083`
+- **Disposition of Task 082:** `TASK_082_ACCEPTED_WITH_BINDING_IMPLEMENTATION_AMENDMENTS` (`NT5-P1_COMPOSED_CONSUMPTION_MODEL_FREE_IMPLEMENTATION_ONLY` activated).
+- **Deliverables:** `TrustedServerStartupContext`, `PreparedReferenceEmbeddingResult`, `prepare_and_consume_reference_query` in `src/vip_fvs/reference_admission.py`; detached `validate_reference_consumption` retired in `src/vip_fvs/query_modality.py`; `tests/vip_fvs/integration/test_reference_consumption_integration.py`.
+- **Verification:** `43 passed` (focused P1 unit), `5 passed` (composed integration), `130 passed in 0.32s` (full P1/runtime regression), `194 passed in 0.14s` (preserved P6 compatibility).
