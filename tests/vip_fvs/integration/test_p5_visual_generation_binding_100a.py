@@ -154,6 +154,8 @@ def _assert_search_and_inspection(search_result: dict, inspected: dict, fx, snap
     assert item["retrieval_evidence"]["rrf_score"] is None
     assert item["retrieval_evidence"]["dense_score"] == 1.0
     assert item["retrieval_evidence"]["original_query"] is None
+    assert item["retrieval_evidence"]["reference_id"] == search_result["reference"]["reference_id"]
+    assert item["retrieval_evidence"]["query_media_sha256"] == search_result["reference"]["media_sha256"]
     assert image_digest == hashlib.sha256(_png_bytes((35, 120, 210), (16, 16))).hexdigest()
 
 
@@ -244,8 +246,13 @@ def test_100a_ordinary_bridge_image_candidate_is_inspectable_in_same_session(tmp
             "arguments": {"candidates": [candidate], "include_images": True},
         }).encode()))["result"]
         assert inspected["status"] == "OK", inspected
+        assert len(inspected["images"]) == 1
+        image = inspected["images"][0]
+        image_bytes = base64.b64decode(image["data_base64"])
+        image_digest = hashlib.sha256(image_bytes).hexdigest()
+        assert image_digest == image["artifact_sha256"]
         _assert_search_and_inspection(
-            search, inspected, fx, snapshot, inspected["images"][0]["artifact_sha256"],
+            search, inspected, fx, snapshot, image_digest,
         )
     finally:
         server.close()

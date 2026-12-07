@@ -1,0 +1,277 @@
+F.F                                                                      [100%]
+=================================== FAILURES ===================================
+___ test_q66_01_02_04_06_mcp_end_to_end_real_synthetic_search_to_inspection ____
+  + Exception Group Traceback (most recent call last):
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/_pytest/runner.py", line 341, in from_call
+  |     result: TResult | None = func()
+  |                              ~~~~^^
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/_pytest/runner.py", line 242, in <lambda>
+  |     lambda: runtest_hook(item=item, **kwds), when=when, reraise=reraise
+  |             ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/pluggy/_caller.py", line 197, in __call__
+  |     return self._hookexec(
+  |            ~~~~~~~~~~~~~~^
+  |         self.name, self._hookimpls.copy(), call_kwargs, firstresult
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |     )
+  |     ^
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/pluggy/_manager.py", line 183, in _hookexec
+  |     return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+  |            ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/pluggy/_execution.py", line 195, in _multicall
+  |     raise exception
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/pluggy/_execution.py", line 167, in _multicall
+  |     teardown.throw(exception)
+  |     ~~~~~~~~~~~~~~^^^^^^^^^^^
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/_pytest/threadexception.py", line 92, in pytest_runtest_call
+  |     yield from thread_exception_runtest_hook()
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/_pytest/threadexception.py", line 68, in thread_exception_runtest_hook
+  |     yield
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/pluggy/_execution.py", line 167, in _multicall
+  |     teardown.throw(exception)
+  |     ~~~~~~~~~~~~~~^^^^^^^^^^^
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/_pytest/unraisableexception.py", line 95, in pytest_runtest_call
+  |     yield from unraisable_exception_runtest_hook()
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/_pytest/unraisableexception.py", line 70, in unraisable_exception_runtest_hook
+  |     yield
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/pluggy/_execution.py", line 167, in _multicall
+  |     teardown.throw(exception)
+  |     ~~~~~~~~~~~~~~^^^^^^^^^^^
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/_pytest/logging.py", line 846, in pytest_runtest_call
+  |     yield from self._runtest_for(item, "call")
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/_pytest/logging.py", line 829, in _runtest_for
+  |     yield
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/pluggy/_execution.py", line 167, in _multicall
+  |     teardown.throw(exception)
+  |     ~~~~~~~~~~~~~~^^^^^^^^^^^
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/_pytest/capture.py", line 880, in pytest_runtest_call
+  |     return (yield)
+  |             ^^^^^
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/pluggy/_execution.py", line 167, in _multicall
+  |     teardown.throw(exception)
+  |     ~~~~~~~~~~~~~~^^^^^^^^^^^
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/_pytest/skipping.py", line 257, in pytest_runtest_call
+  |     return (yield)
+  |             ^^^^^
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/pluggy/_execution.py", line 147, in _multicall
+  |     res = hook_impl.function(*args)
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/_pytest/runner.py", line 174, in pytest_runtest_call
+  |     item.runtest()
+  |     ~~~~~~~~~~~~^^
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/_pytest/python.py", line 1627, in runtest
+  |     self.ihook.pytest_pyfunc_call(pyfuncitem=self)
+  |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/pluggy/_caller.py", line 197, in __call__
+  |     return self._hookexec(
+  |            ~~~~~~~~~~~~~~^
+  |         self.name, self._hookimpls.copy(), call_kwargs, firstresult
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |     )
+  |     ^
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/pluggy/_manager.py", line 183, in _hookexec
+  |     return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+  |            ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/pluggy/_execution.py", line 195, in _multicall
+  |     raise exception
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/pluggy/_execution.py", line 147, in _multicall
+  |     res = hook_impl.function(*args)
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/_pytest/python.py", line 159, in pytest_pyfunc_call
+  |     result = testfunction(**testargs)
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/tests/vip_fvs/integration/test_visual_rag_final_certification.py", line 336, in test_q66_01_02_04_06_mcp_end_to_end_real_synthetic_search_to_inspection
+  |     asyncio.run(_run())
+  |     ~~~~~~~~~~~^^^^^^^^
+  |   File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/runners.py", line 196, in run
+  |     return runner.run(main)
+  |            ~~~~~~~~~~^^^^^^
+  |   File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/runners.py", line 119, in run
+  |     return self._loop.run_until_complete(task)
+  |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  |   File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+  |     return future.result()
+  |            ~~~~~~~~~~~~~^^
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/tests/vip_fvs/integration/test_visual_rag_final_certification.py", line 279, in _run
+  |     async with stdio_client(server_params) as (read, write):
+  |                ~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  |   File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/contextlib.py", line 235, in __aexit__
+  |     await self.gen.athrow(value)
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/mcp/client/stdio.py", line 201, in stdio_client
+  |     async with anyio.create_task_group() as tg:
+  |                ~~~~~~~~~~~~~~~~~~~~~~~^^
+  |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 871, in __aexit__
+  |     raise BaseExceptionGroup(
+  |         "unhandled errors in a TaskGroup", self._exceptions
+  |     ) from None
+  | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Exception Group Traceback (most recent call last):
+    |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/mcp/client/stdio.py", line 205, in stdio_client
+    |     yield read_stream, write_stream
+    |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/tests/vip_fvs/integration/test_visual_rag_final_certification.py", line 280, in _run
+    |     async with ClientSession(read, write) as session:
+    |                ~~~~~~~~~~~~~^^^^^^^^^^^^^
+    |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/mcp/client/session.py", line 514, in __aexit__
+    |     result = await self._task_group.__aexit__(exc_type, exc_val, exc_tb)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 871, in __aexit__
+    |     raise BaseExceptionGroup(
+    |         "unhandled errors in a TaskGroup", self._exceptions
+    |     ) from None
+    | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+    +-+---------------- 1 ----------------
+      | Traceback (most recent call last):
+      |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/tests/vip_fvs/integration/test_visual_rag_final_certification.py", line 285, in _run
+      |     assert not sh_res.isError
+      |   File "/Users/yusuf/.codex/worktrees/vip07-p5-101a-compatibility-closure/video-intelligence-pipeline/.venv/lib/python3.13/site-packages/pydantic/main.py", line 1110, in __getattr__
+      |     raise AttributeError(f'{type(self).__name__!r} object has no attribute {item!r}')
+      | AttributeError: 'CallToolResult' object has no attribute 'isError'. Did you mean: 'is_error'?
+      +------------------------------------
+______ test_q66_07_transport_specific_overflow_independent_of_core_budget ______
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1238/test_q66_07_transport_specific0')
+
+    def test_q66_07_transport_specific_overflow_independent_of_core_budget(tmp_path: Path) -> None:
+        """Q66-07: Core inspect_visual_evidence fits budget, while transport envelope exceeds budget and is rejected."""
+        from mcp.client.session import ClientSession
+        from mcp.client.stdio import StdioServerParameters, stdio_client
+        from vip_fvs.visual_rag_contracts import VisualEvidenceRequest
+        from vip_fvs.visual_rag_evidence import (
+            inspect_visual_evidence,
+            load_server_visual_rag_context,
+            parse_candidate_lookup_requests,
+        )
+    
+        bundle_fix = _build_e2e_visual_rag_fixture(tmp_path)
+        fixtures = bundle_fix["fixtures"]
+        loaded = load_server_visual_rag_context(bundle_fix["vis_cfg_path"])
+        hybrid_cfg = json.loads(fixtures["hybrid_cfg_path"].read_text(encoding="utf-8"))
+        rec0 = hybrid_cfg["snapshot"]["records"][0]
+        from vip_fvs.point_metadata_snapshot import PointMetadataSnapshotRecord, stable_point_key
+        from vip_fvs.lexical_sidecar import LexicalScope
+    
+        scope = LexicalScope(**hybrid_cfg["snapshot"]["scope"])
+        pt_key = stable_point_key(PointMetadataSnapshotRecord(**rec0).to_point_identity(scope))
+        pt_lookup = {
+            "candidate_type": "POINT",
+            "generation_id": bundle_fix["pt_gen_id"],
+            "semantic_space_id": bundle_fix["pt_space_id"],
+            "point_key": pt_key,
+            "source_revision_id": rec0["source_revision_id"],
+            "source_sha256": rec0["source_digest"],
+            "occurrence_id": rec0["occurrence_id"],
+            "selected_stream_index": rec0["selected_stream_index"],
+            "coordinate_domain": "SYNTHETIC_PTS",
+            "source_sample_pts": rec0["source_sample_pts"],
+            "timebase_num": rec0["source_timebase_num"],
+            "timebase_den": rec0["source_timebase_den"],
+        }
+        parsed = parse_candidate_lookup_requests([pt_lookup])
+        core_bundle, core_imgs = inspect_visual_evidence(
+            VisualEvidenceRequest(candidates=parsed, include_images=True),
+            index_context=loaded.index_context,
+            artifact_root=loaded.artifact_root,
+            binding_manifest=loaded.binding_manifests,
+            disclosure=loaded.disclosure,
+        )
+        core_total = core_bundle["budget"]["observed_metadata_bytes"] + core_bundle["budget"]["observed_base64_bytes"]
+        # Set limit just above core_total (core PASSES), but below transport envelope (CLI/MCP/Bridge FAIL)
+        tight_limit = core_total + 15
+        tight_cfg = json.loads(bundle_fix["vis_cfg_path"].read_text(encoding="utf-8"))
+        tight_cfg["budget"] = {"max_serialized_response_bytes": tight_limit}
+        tight_cfg_path = tmp_path / "tight_visual_rag_config.json"
+        tight_cfg_path.write_text(json.dumps(tight_cfg), encoding="utf-8")
+    
+        # Verify core itself passes with tight_limit
+        tight_loaded = load_server_visual_rag_context(tight_cfg_path)
+        ok_bundle, _ = inspect_visual_evidence(
+            VisualEvidenceRequest(candidates=parsed, include_images=True),
+            index_context=tight_loaded.index_context,
+            artifact_root=tight_loaded.artifact_root,
+            binding_manifest=tight_loaded.binding_manifests,
+            disclosure=tight_loaded.disclosure,
+            budget=tight_loaded.budget,
+        )
+        assert ok_bundle["status"] == "OK"
+    
+        # CLI transport rejects envelope > tight_limit
+        cands_path = tmp_path / "tight_cands.json"
+        cands_path.write_text(json.dumps([pt_lookup]), encoding="utf-8")
+        cli_ov = subprocess.run(
+            [sys.executable, "-m", "vip_fvs.cli", "inspect-visual-evidence",
+             "--visual-rag-config-json", str(tight_cfg_path), "--candidates-json", str(cands_path), "--include-images"],
+            cwd=str(_repo_root()), env=_subprocess_env(), capture_output=True, text=True, check=False,
+        )
+        assert cli_ov.returncode == 1
+        assert json.loads(cli_ov.stdout)["error_code"] == "VISUAL_RAG_BUDGET_EXCEEDED"
+    
+        # Bridge transport rejects envelope > tight_limit
+        br_ov = subprocess.run(
+            [sys.executable, "-m", "vip_fvs.bridge", "--manifest", str(fixtures["manifest_path"]),
+             "--index-root", str(fixtures["index_root"]), "--fake-embedder",
+             "--collections-db", str(fixtures["collections_db"]),
+             "--visual-rag-config-json", str(tight_cfg_path)],
+            input=json.dumps({"protocol_version": 1, "request_id": "req-tight", "operation": "inspect_visual_evidence",
+                              "arguments": {"candidates": [pt_lookup], "include_images": True}}) + "\n",
+            cwd=str(_repo_root()), env=_subprocess_env(), capture_output=True, text=True, check=False,
+        )
+        assert br_ov.returncode == 0
+        br_json = json.loads(br_ov.stdout.strip())
+        assert br_json["status"] == "ERROR"
+        assert (br_json.get("error_code") or br_json.get("result", {}).get("error_code")) == "VISUAL_RAG_BUDGET_EXCEEDED"
+    
+        # MCP transport rejects content envelope > tight_limit
+        server_params = StdioServerParameters(
+            command=sys.executable,
+            args=["-m", "vip_fvs.mcp_server", "--manifest", str(fixtures["manifest_path"]),
+                  "--index-root", str(fixtures["index_root"]), "--fake-embedder",
+                  "--visual-rag-config-json", str(tight_cfg_path)],
+            cwd=_repo_root(), env=_subprocess_env(),
+        )
+        async def _run_mcp():
+            async with stdio_client(server_params) as (read, write):
+                async with ClientSession(read, write) as session:
+                    await session.initialize()
+                    return await session.call_tool("inspect_visual_evidence", {"candidates": [pt_lookup], "include_images": True})
+        mcp_ov = asyncio.run(_run_mcp())
+>       assert mcp_ov.isError
+
+tests/vip_fvs/integration/test_visual_rag_final_certification.py:530: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = CallToolResult(meta=None, content=[TextContent(type='text', text='{"status":"ERROR","error_code":"VISUAL_RAG_BUDGET_EXCEEDED","candidates":[]}', annotations=None, meta=None)], structured_content=None, is_error=True, result_type='complete')
+item = 'isError'
+
+    def __getattr__(self, item: str) -> Any:
+        private_attributes = object.__getattribute__(self, '__private_attributes__')
+        if item in private_attributes:
+            attribute = private_attributes[item]
+            if hasattr(attribute, '__get__'):
+                return attribute.__get__(self, type(self))  # type: ignore
+    
+            try:
+                # Note: self.__pydantic_private__ cannot be None if self.__private_attributes__ has items
+                return self.__pydantic_private__[item]  # type: ignore
+            except KeyError as exc:
+                raise AttributeError(f'{type(self).__name__!r} object has no attribute {item!r}') from exc
+        else:
+            # `__pydantic_extra__` can fail to be set if the model is not yet fully initialized.
+            # See `BaseModel.__repr_args__` for more details
+            try:
+                pydantic_extra = object.__getattribute__(self, '__pydantic_extra__')
+            except AttributeError:
+                pydantic_extra = None
+    
+            if pydantic_extra and item in pydantic_extra:
+                return pydantic_extra[item]
+            else:
+                if hasattr(self.__class__, item):
+                    return super().__getattribute__(item)  # Raises AttributeError if appropriate
+                else:
+                    # this is the current error
+>                   raise AttributeError(f'{type(self).__name__!r} object has no attribute {item!r}')
+E                   AttributeError: 'CallToolResult' object has no attribute 'isError'. Did you mean: 'is_error'?
+
+.venv/lib/python3.13/site-packages/pydantic/main.py:1110: AttributeError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/integration/test_visual_rag_final_certification.py::test_q66_01_02_04_06_mcp_end_to_end_real_synthetic_search_to_inspection
+FAILED tests/vip_fvs/integration/test_visual_rag_final_certification.py::test_q66_07_transport_specific_overflow_independent_of_core_budget
+2 failed, 1 passed in 2.31s

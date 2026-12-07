@@ -282,7 +282,7 @@ def test_q66_01_02_04_06_mcp_end_to_end_real_synthetic_search_to_inspection(tmp_
 
                 # Q66-01: Actual synthetic POINT search_hybrid
                 sh_res = await session.call_tool("search_hybrid", {"query": "arabesque", "top_k": 5, "per_query_top_k": 2})
-                assert not sh_res.isError
+                assert not sh_res.is_error
                 sh_json = json.loads(sh_res.content[0].text)
                 assert sh_json["status"] == "HYBRID"
                 # Pick sample at pts=0 (which has binding)
@@ -296,7 +296,7 @@ def test_q66_01_02_04_06_mcp_end_to_end_real_synthetic_search_to_inspection(tmp_
 
                 # Q66-02: Actual synthetic VIDEO_WINDOW search_video
                 sv_res = await session.call_tool("search_video", {"query": "a dancer turns", "top_k": 5})
-                assert not sv_res.isError
+                assert not sv_res.is_error
                 sv_json = json.loads(sv_res.content[0].text)
                 assert sv_json["status"] == "OK"
                 vd_hit = sv_json["hits"][0]
@@ -304,14 +304,14 @@ def test_q66_01_02_04_06_mcp_end_to_end_real_synthetic_search_to_inspection(tmp_
 
                 # Q66-06: Metadata-only inspection (include_images=False) -> 0 ImageContent
                 meta_res = await session.call_tool("inspect_visual_evidence", {"candidates": [pt_lookup], "include_images": False})
-                assert not meta_res.isError
+                assert not meta_res.is_error
                 assert len(meta_res.content) == 1
                 meta_bundle = json.loads(meta_res.content[0].text)
                 assert meta_bundle["items"][0]["visual_artifacts"][0]["availability"] == "METADATA_ONLY"
 
                 # Q66-04: Inspect both returned candidates with images=True -> MATCHED provenance & exact digests
                 vis_res = await session.call_tool("inspect_visual_evidence", {"candidates": [pt_lookup, vd_lookup], "include_images": True})
-                assert not vis_res.isError
+                assert not vis_res.is_error
                 vis_bundle = json.loads(vis_res.content[0].text)
                 pt_item, vd_item = vis_bundle["items"]
                 assert pt_item["retrieval_evidence"]["evidence_class"] == "MATCHED"
@@ -527,5 +527,5 @@ def test_q66_07_transport_specific_overflow_independent_of_core_budget(tmp_path:
                 await session.initialize()
                 return await session.call_tool("inspect_visual_evidence", {"candidates": [pt_lookup], "include_images": True})
     mcp_ov = asyncio.run(_run_mcp())
-    assert mcp_ov.isError
+    assert mcp_ov.is_error
     assert "VISUAL_RAG_BUDGET_EXCEEDED" in mcp_ov.content[0].text
