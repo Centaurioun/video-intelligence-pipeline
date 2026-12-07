@@ -1,6 +1,11 @@
 dfa62f3ceb5b95bfbbeecb18b8ac8fa1ee632acbf2004f1d06fd7a8c70168fa6  tests/vip_fvs/integration/test_reference_interfaces.py
-7a0135ed8ea20bc229ad6d65871f0faf71d31a67330e4f70a78e4e8934b4011d  docs/agent-runs/2026-12-07-wp-nt5-p4-point-checkpoint-094c/README.md
+40d7c4570bc073bd810db27154a992a1dd42f5031da81a6ee1b09f135eed302f  docs/agent-runs/2026-12-07-wp-nt5-p4-point-checkpoint-094c/README.md
 89e121bdc84486df8b521b8ddacd94c092628a86cb3307148fb33e6d5dcc8126  docs/agent-runs/2026-12-07-wp-nt5-p4-point-checkpoint-094c/collection_manifest.txt
 9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  docs/agent-runs/2026-12-07-wp-nt5-p4-point-checkpoint-094c/collection_exit_code.txt
 2ca4036cf4199d55f274f3e829032c5d71858187c331bc4d81d8f006be192619  docs/agent-runs/2026-12-07-wp-nt5-p4-point-checkpoint-094c/preimplementation_pytest_output.txt.gz
 4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865  docs/agent-runs/2026-12-07-wp-nt5-p4-point-checkpoint-094c/preimplementation_exit_code.txt
+94bd5c298dfe4485d62e7482f80e40389cdddbd97658d73b7ebd6c0fab1a11b8  docs/agent-runs/2026-12-07-wp-nt5-p4-point-checkpoint-094c/frozen_test_identity.txt
+d93626ef7e537e49b3900ec794a53240fbe53b6dbec825450e7a4c8a82f5088b  docs/agent-runs/2026-12-07-wp-nt5-p4-point-checkpoint-094c/verification_collection_manifest.txt
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  docs/agent-runs/2026-12-07-wp-nt5-p4-point-checkpoint-094c/verification_collection_exit_code.txt
+557d6b4dc86dd9ba19258a427fe4d89ddeea17ebdbeb5eeed389370f87e98618  docs/agent-runs/2026-12-07-wp-nt5-p4-point-checkpoint-094c/verification_preimplementation_pytest_output.txt.gz
+4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865  docs/agent-runs/2026-12-07-wp-nt5-p4-point-checkpoint-094c/verification_preimplementation_exit_code.txt
