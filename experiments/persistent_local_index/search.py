@@ -1458,11 +1458,24 @@ def _query_generation_with_locations_locked(
     top_k: int,
     metadata_filter: MetadataFilter | None = None,
     coverage_out: list[MetadataFilterCoverage] | None = None,
+    direct_query_vectors: np.ndarray | None = None,
 ) -> dict[str, tuple[LocatedSearchHit, ...]]:
     if type(top_k) is not int or top_k < 1:
         raise ValueError(f"INVALID_TOP_K:{top_k}")
     queries = [str(text) for text in texts]
-    if not queries:
+    if direct_query_vectors is not None:
+        if queries:
+            raise ValueError("DIRECT_QUERY_TEXT_MIX_FORBIDDEN")
+        query_matrix = np.asarray(direct_query_vectors)
+        if query_matrix.dtype != np.float32 or query_matrix.shape != (1, live_spec.space.embedding_dim):
+            raise ValueError("DIRECT_QUERY_VECTOR_INVALID")
+        query_labels = (None,)
+    else:
+        if not queries:
+            raise ValueError("NO_QUERIES")
+        query_matrix = None
+        query_labels = tuple(queries)
+    if not query_labels:
         raise ValueError("NO_QUERIES")
 
     generation, matrix, active_mask, close = _open_generation_for_located_query(
@@ -1481,14 +1494,15 @@ def _query_generation_with_locations_locked(
         if committed_rows == 0:
             if metadata_filter is not None and coverage_out is not None and not coverage_out:
                 coverage_out.append(MetadataFilterCoverage("COMPLETE", 0, 0))
-            return {query_text: () for query_text in queries}
+            return {query_text: () for query_text in query_labels}
 
-        query_matrix = np.asarray(text_embedder(queries))
-        if query_matrix.ndim == 1:
-            query_matrix = query_matrix.reshape(1, -1)
-        if query_matrix.shape[0] != len(queries):
+        if query_matrix is None:
+            query_matrix = np.asarray(text_embedder(queries))
+            if query_matrix.ndim == 1:
+                query_matrix = query_matrix.reshape(1, -1)
+        if query_matrix.shape[0] != len(query_labels):
             raise ValueError(
-                f"QUERY_EMBED_COUNT_MISMATCH:{query_matrix.shape[0]}!={len(queries)}"
+                f"QUERY_EMBED_COUNT_MISMATCH:{query_matrix.shape[0]}!={len(query_labels)}"
             )
         expected_dim = live_spec.space.embedding_dim
         if query_matrix.shape[1] != expected_dim:
@@ -1498,11 +1512,11 @@ def _query_generation_with_locations_locked(
 
         immutable = live_spec.schema_version == 2
         scores_per_query = [
-            _scores_for(matrix, query_matrix[index]) for index in range(len(queries))
+            _scores_for(matrix, query_matrix[index]) for index in range(len(query_labels))
         ]
         selected_per_query = [
             _select_candidate_rows(scores_per_query[index], active_mask, top_k)
-            for index in range(len(queries))
+            for index in range(len(query_labels))
         ]
         union: set[int] = set()
         for row_ids in selected_per_query:
@@ -1531,7 +1545,7 @@ def _query_generation_with_locations_locked(
             return {row_id: metadata[row_id] for row_id in row_ids if row_id in metadata}
 
         results: dict[str, tuple[LocatedSearchHit, ...]] = {}
-        for index, query_text in enumerate(queries):
+        for index, query_text in enumerate(query_labels):
             hits = _exact_top_k_located_indexed(
                 matrix,
                 query_matrix[index],
