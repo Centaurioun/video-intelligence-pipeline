@@ -26,6 +26,7 @@ MAX_LINE_BYTES = 65_536
 _REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{1,64}\Z", re.ASCII)
 _OPERATIONS = {
     "search", "search_hybrid", "search_video", "inspect_visual_evidence",
+    "search_by_image",
     "candidate_detail", "source_playback", "cached_preview", "similarity",
     "library", "source_identity_playback", "cached_preview_identity", "collection_list", "collection_detail",
     "collection_create", "collection_rename", "collection_add_candidate",
@@ -35,6 +36,7 @@ _OPERATIONS = {
 _SEARCH_FIELDS = {"query", "top_k", "metadata_filter"}
 _HYBRID_SEARCH_FIELDS = {"query", "top_k", "per_query_top_k"}
 _VIDEO_SEARCH_FIELDS = {"query", "top_k"}
+_SEARCH_BY_IMAGE_FIELDS = {"reference_id", "top_k"}
 _VISUAL_EVIDENCE_FIELDS = {"candidates", "include_images", "request_source_context_preview"}
 _DETAIL_FIELDS = {"candidate_ref"}
 _CACHED_PREVIEW_FIELDS = {"candidate_ref", "preview_kind"}
@@ -58,7 +60,8 @@ class BridgeServer:
                  recovery_startup: dict[str, Any] | None = None,
                  video_config: dict[str, Any] | None = None,
                  hybrid_runtime: object | None = None,
-                 visual_rag_config: str | Path | None = None) -> None:
+                 visual_rag_config: str | Path | None = None,
+                 image_reference_config: str | Path | None = None) -> None:
         from dataclasses import replace
         from .mcp_tools import build_visual_evidence_tool
         from .visual_rag_evidence import load_server_visual_rag_context
@@ -88,6 +91,16 @@ class BridgeServer:
             ),
         }
         self._search = build_search_tool(context)
+        self._search_by_image = None
+        if image_reference_config is not None:
+            from .mcp_tools import build_search_by_image_tool
+            from .trusted_discovery_context import load_image_reference_serving_context
+
+            image_context = load_image_reference_serving_context(image_reference_config, context)
+            if image_context is not None:
+                self._search_by_image = build_search_by_image_tool(
+                    image_context, session_history=self._session_history,
+                )
         hybrid_context = replace(context, runtime=hybrid_runtime) if hybrid_runtime is not None else context
         self._search_hybrid = (
             build_hybrid_point_search_tool(hybrid_context)
@@ -186,6 +199,7 @@ class BridgeServer:
             "search": _SEARCH_FIELDS,
             "search_hybrid": _HYBRID_SEARCH_FIELDS,
             "search_video": _VIDEO_SEARCH_FIELDS,
+            "search_by_image": _SEARCH_BY_IMAGE_FIELDS,
             "inspect_visual_evidence": _VISUAL_EVIDENCE_FIELDS,
             "candidate_detail": _DETAIL_FIELDS,
             "source_playback": _DETAIL_FIELDS,
@@ -209,6 +223,7 @@ class BridgeServer:
             "search": {"query"},
             "search_hybrid": {"query"},
             "search_video": {"query"},
+            "search_by_image": {"reference_id"},
             "inspect_visual_evidence": {"candidates"},
             "candidate_detail": _DETAIL_FIELDS,
             "source_playback": _DETAIL_FIELDS, "cached_preview": _CACHED_PREVIEW_FIELDS,
@@ -279,6 +294,14 @@ class BridgeServer:
                 point_semantic_space_id=getattr(pt_scope, "semantic_space_id", None),
             )
             return res
+        if operation == "search_by_image":
+            reference_id = arguments.get("reference_id")
+            top_k = arguments.get("top_k", 10)
+            if type(reference_id) is not str or type(top_k) is not int or not 1 <= top_k <= 100:
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            if self._search_by_image is None:
+                return {"status": "UNAVAILABLE", "error_code": "IMAGE_REFERENCE_DISABLED", "hits": []}
+            return self._search_by_image(reference_id=reference_id, top_k=top_k)
         if operation == "inspect_visual_evidence":
             cands = arguments.get("candidates")
             include_images = arguments.get("include_images", False)
@@ -733,6 +756,7 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
         video_config=video_config,
         hybrid_runtime=hybrid_runtime,
         visual_rag_config=getattr(args, "visual_rag_config_json", None),
+        image_reference_config=getattr(args, "image_reference_config_json", None),
     )
 
 
@@ -760,6 +784,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--hybrid-config-json", help="explicit trusted hybrid point metadata snapshot config")
     parser.add_argument("--video-config-json", help="explicit trusted synthetic ordered-video config")
     parser.add_argument("--visual-rag-config-json", help="explicit trusted visual RAG evidence config")
+    parser.add_argument("--image-reference-config-json", help="explicit trusted synthetic image-reference registry config")
     args = parser.parse_args(argv)
     server = None
     try:

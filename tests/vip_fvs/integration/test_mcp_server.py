@@ -263,7 +263,7 @@ def test_stdio_protocol_exposes_only_bounded_discovery_tools(tmp_path: Path) -> 
         async with stdio_client(_server_params(manifest_path, index_root, repo)) as (read_stream, write_stream):
             async with ClientSession(read_stream, write_stream) as client:
                 initialized = await client.initialize()
-                assert initialized.serverInfo.name == "vip-fvs"
+                assert initialized.server_info.name == "vip-fvs"
                 assert initialized.capabilities.tools is not None
                 tools = await client.list_tools()
                 by_name = {tool.name: tool.model_dump(by_alias=True) for tool in tools.tools}
@@ -359,7 +359,7 @@ def test_stdio_protocol_exposes_only_bounded_discovery_tools(tmp_path: Path) -> 
                     ("search", {"query": "red", "expected_attestation_sha256": "client-controlled"}),
                 ):
                     invalid = await client.call_tool(tool_name, bad_args)
-                    assert invalid.isError is True
+                    assert invalid.is_error is True
                     assert (
                         "MCP_ARGUMENTS_INVALID" in invalid.content[0].text
                         or "Input validation error" in invalid.content[0].text

@@ -576,6 +576,7 @@ def _parser() -> argparse.ArgumentParser:
     _add_query_local_subparser(subparsers)
     _add_query_multi_subparser(subparsers)
     _add_query_video_subparser(subparsers)
+    _add_search_by_image_subparser(subparsers)
     _add_inspect_visual_evidence_subparser(subparsers)
     _add_prepare_real_subparser(subparsers)
     _add_resume_real_subparser(subparsers)
@@ -751,6 +752,14 @@ def _add_query_video_subparser(subparsers: argparse._SubParsersAction[argparse.A
     query_video.add_argument("--real-eg2-model-root", default=None)
     query_video.add_argument("--real-eg2-receipt-json", default=None)
     query_video.add_argument("--expected-real-eg2-receipt-sha256", default=None)
+
+
+def _add_search_by_image_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    command = subparsers.add_parser(
+        "search-by-image", help="search POINT using a server-registered image reference"
+    )
+    command.add_argument("--reference-id", required=True)
+    command.add_argument("--top-k", type=_positive_int, default=10)
 
 
 def _add_inspect_visual_evidence_subparser(
@@ -2033,6 +2042,83 @@ def _handle_product_command(args: Any, synthetic_preflight: Any, admission_bindi
     return _emit_product_result(handlers[args.command](), runtime, is_index=is_index)
 
 
+def _handle_search_by_image_command(args: Any) -> int:
+    """Run the read-only image-reference command through trusted startup wiring."""
+    from .mcp_tools import build_product_handlers
+    from .semantic_index import PersistentLocalSemanticIndexEngine
+    from .source_adapter import load_multi_source_manifest
+    config_path = os.environ.get("VIP_FVS_IMAGE_REFERENCE_STARTUP_JSON")
+    if not config_path:
+        raise ValueError("IMAGE_REFERENCE_DISABLED")
+    startup_path = Path(config_path)
+    _validate_cli_input_file_nofollow(startup_path, "IMAGE_REFERENCE_STARTUP_CONFIG")
+    raw_config = startup_path.read_bytes()
+    if len(raw_config) > 1_048_576:
+        raise ValueError("IMAGE_REFERENCE_STARTUP_CONFIG_TOO_LARGE")
+
+    def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        result: dict[str, object] = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("IMAGE_REFERENCE_STARTUP_CONFIG_DUPLICATE_KEY")
+            result[key] = value
+        return result
+
+    config = json.loads(raw_config, object_pairs_hook=unique_object)
+    base_fields = {"schema_id", "enabled", "operational_domain"}
+    required = base_fields | {
+        "manifest_path", "index_root", "expected_attestation_sha256",
+        "hybrid_config_path", "image_reference_config_path", "model_profile_path",
+    }
+    if (type(config) is not dict
+            or config.get("schema_id") != "vip07.image-reference-cli-startup.v1"
+            or type(config.get("enabled")) is not bool
+            or config.get("operational_domain") != "SYNTHETIC_ONLY"):
+        raise ValueError("IMAGE_REFERENCE_STARTUP_CONFIG_INVALID")
+    if not config["enabled"]:
+        if set(config) != base_fields:
+            raise ValueError("IMAGE_REFERENCE_STARTUP_CONFIG_INVALID")
+        raise ValueError("IMAGE_REFERENCE_DISABLED")
+    path_fields = required - base_fields - {"model_profile_path"}
+    if (set(config) != required
+            or any(type(config[key]) is not str or not config[key] for key in path_fields)
+            or (config["model_profile_path"] is not None
+                and (type(config["model_profile_path"]) is not str or not config["model_profile_path"]))
+            or re.fullmatch(r"[0-9a-f]{64}", config["expected_attestation_sha256"]) is None):
+        raise ValueError("IMAGE_REFERENCE_STARTUP_CONFIG_INVALID")
+    manifest_path = Path(config["manifest_path"])
+    index_root = Path(config["index_root"])
+    hybrid_config_path = Path(config["hybrid_config_path"])
+    image_reference_config_path = Path(config["image_reference_config_path"])
+    model_profile_path = Path(config["model_profile_path"]) if config["model_profile_path"] else None
+    _validate_cli_input_file_nofollow(manifest_path, "MANIFEST")
+    _validate_cli_dir_nofollow(index_root, "INDEX_ROOT")
+    _validate_cli_input_file_nofollow(hybrid_config_path, "HYBRID_CONFIG")
+    _validate_cli_input_file_nofollow(image_reference_config_path, "IMAGE_REFERENCE_CONFIG")
+    if model_profile_path is not None:
+        _validate_cli_input_file_nofollow(model_profile_path, "MODEL_PROFILE")
+    startup_args = SimpleNamespace(fake_embedder=True, model_profile_json=model_profile_path)
+    runtime, _ = _product_runtime(startup_args, index_operation=False)
+    engine = PersistentLocalSemanticIndexEngine()
+    manifest = load_multi_source_manifest(manifest_path)
+    handlers = build_product_handlers(
+        image_reference_config=image_reference_config_path,
+        session_history={},
+        index_root=index_root,
+        manifest=manifest,
+        runtime=runtime,
+        semantic_space=runtime.semantic_space,
+        engine=engine,
+        expected_attestation_sha256=config["expected_attestation_sha256"],
+        hybrid_config_path=hybrid_config_path,
+    )
+    handler = handlers.get("search_by_image")
+    if handler is None:
+        raise ValueError("IMAGE_REFERENCE_DISABLED")
+    result = handler(reference_id=args.reference_id, top_k=args.top_k)
+    return _emit_product_result(result, runtime, is_index=False)
+
+
 def _validate_run_inputs(args: Any) -> str | None:
     authorization = args.pilot_authorization
     if args.fake_embedder:
@@ -2272,6 +2358,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _handle_source_select_command(args)
     if args.command == "inspect-visual-evidence":
         return _handle_inspect_visual_evidence_command(args)
+    if args.command == "search-by-image":
+        try:
+            return _handle_search_by_image_command(args)
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            message = str(exc).partition(":")[0]
+            safe_code = message if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", message) else "IMAGE_REFERENCE_FAILED"
+            print(json.dumps({"command": args.command, "status": "ERROR",
+                              "error_code": safe_code, "error_type": type(exc).__name__}, sort_keys=True))
+            return 1
     try:
         synthetic_preflight, admission_bindings = _load_cli_synthetic_preflight(args)
         if args.command in {"analyze-local", "prepare-real", "resume-real", "preview-real", "preview-fixture"}:

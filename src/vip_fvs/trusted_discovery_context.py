@@ -190,6 +190,153 @@ def build_trusted_discovery_context(
     )
 
 
+def load_image_reference_serving_context(
+    path: str | Path,
+    discovery_context: DiscoveryExecutionContext,
+) -> object | None:
+    """Load a bounded operator-owned reference registry for synthetic POINT serving.
+
+    Omitting the config, or setting its explicit enabled field to false, leaves the
+    reference capability unavailable. The request surface never supplies any
+    registry or generation commitment.
+    """
+    import hashlib
+    import json
+    import os
+    import stat
+    from types import SimpleNamespace
+
+    config_path = Path(path)
+    try:
+        info = config_path.lstat()
+    except OSError as exc:
+        raise ValueError("IMAGE_REFERENCE_CONFIG_UNAVAILABLE") from exc
+    if (stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode)
+            or info.st_nlink != 1 or info.st_size > 1_048_576):
+        raise ValueError("IMAGE_REFERENCE_CONFIG_LINK_OR_SIZE_REFUSED")
+    try:
+        fd = os.open(config_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(fd, "rb") as handle:
+            raw = handle.read(1_048_577)
+        if len(raw) > 1_048_576:
+            raise ValueError("IMAGE_REFERENCE_CONFIG_TOO_LARGE")
+
+        def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+            obj: dict[str, object] = {}
+            for key, value in pairs:
+                if key in obj:
+                    raise ValueError("IMAGE_REFERENCE_CONFIG_DUPLICATE_KEY")
+                obj[key] = value
+            return obj
+
+        config = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("IMAGE_REFERENCE_CONFIG_INVALID") from exc
+    if type(config) is not dict or set(config) != {
+        "schema_id", "enabled", "operational_domain", "expected_registry_snapshot_sha256",
+        "allowed_roots", "entries",
+    }:
+        raise ValueError("IMAGE_REFERENCE_CONFIG_SHAPE_INVALID")
+    if config["schema_id"] != "vip07.image-reference-serving-config.v1":
+        raise ValueError("IMAGE_REFERENCE_CONFIG_SCHEMA_UNSUPPORTED")
+    if type(config["enabled"]) is not bool:
+        raise ValueError("IMAGE_REFERENCE_CONFIG_ENABLED_INVALID")
+    if not config["enabled"]:
+        return None
+    if config["operational_domain"] != "SYNTHETIC_ONLY":
+        raise ValueError("IMAGE_REFERENCE_SYNTHETIC_ONLY")
+    roots = config["allowed_roots"]
+    entries_data = config["entries"]
+    if (type(roots) is not dict or not roots or type(entries_data) is not list
+            or not entries_data):
+        raise ValueError("IMAGE_REFERENCE_CONFIG_REGISTRY_INVALID")
+
+    from .query_modality import QueryModality
+    from .reference_admission import (
+        RegisteredReferenceEntry,
+        ServerReferenceRegistry,
+        TrustedServerStartupContext,
+        compute_registry_snapshot_sha256,
+    )
+    registry_entries: dict[str, RegisteredReferenceEntry] = {}
+    allowed_entry_fields = {
+        "reference_id", "relative_path", "expected_sha256", "source_revision_id",
+        "provenance_ref", "authorization_scope", "root_id",
+    }
+    for item in entries_data:
+        if type(item) is not dict or set(item) != allowed_entry_fields:
+            raise ValueError("IMAGE_REFERENCE_CONFIG_ENTRY_INVALID")
+        if any(type(value) is not str for value in item.values()):
+            raise ValueError("IMAGE_REFERENCE_CONFIG_ENTRY_INVALID")
+        entry = RegisteredReferenceEntry(
+            reference_id=item["reference_id"],
+            modality=QueryModality.IMAGE_REFERENCE,
+            relative_path=item["relative_path"],
+            expected_sha256=item["expected_sha256"],
+            source_revision_id=item["source_revision_id"],
+            provenance_ref=item["provenance_ref"],
+            authorization_scope=item["authorization_scope"],
+            lifecycle_state="ACTIVE",
+            synthetic_only=True,
+            root_id=item["root_id"],
+        )
+        if entry.reference_id in registry_entries:
+            raise ValueError("IMAGE_REFERENCE_CONFIG_DUPLICATE_REFERENCE")
+        registry_entries[entry.reference_id] = entry
+    registry = ServerReferenceRegistry(
+        allowed_roots={key: Path(value) for key, value in roots.items()
+                       if type(key) is str and type(value) is str},
+        entries=registry_entries,
+    )
+    if len(registry.allowed_roots) != len(roots):
+        raise ValueError("IMAGE_REFERENCE_CONFIG_ROOT_INVALID")
+    expected_registry_sha256 = config["expected_registry_snapshot_sha256"]
+    if (type(expected_registry_sha256) is not str
+            or compute_registry_snapshot_sha256(registry) != expected_registry_sha256):
+        raise ValueError("REFERENCE_REGISTRY_DIGEST_MISMATCH")
+
+    snapshot = discovery_context.point_metadata_snapshot
+    expected_snapshot_sha256 = discovery_context.expected_point_snapshot_sha256
+    expected_attestation_sha256 = discovery_context.expected_attestation_sha256
+    if (snapshot is None or type(expected_snapshot_sha256) is not str
+            or type(expected_attestation_sha256) is not str or not expected_attestation_sha256):
+        raise ValueError("IMAGE_REFERENCE_TRUSTED_POINT_CONTEXT_REQUIRED")
+    spec = (discovery_context.active_generation_spec
+            or discovery_context.engine.build_generation_spec(discovery_context.semantic_space))
+    runtime = discovery_context.runtime
+    profile = getattr(runtime, "profile", None)
+    runtime_identity = getattr(profile, "runtime_identity", None)
+    profile_fingerprint = getattr(profile, "profile_fingerprint", None)
+    if type(runtime_identity) is not str or type(profile_fingerprint) is not str:
+        raise ValueError("IMAGE_REFERENCE_SYNTHETIC_RUNTIME_REQUIRED")
+    startup_context = TrustedServerStartupContext(
+        operational_domain="SYNTHETIC_ONLY",
+        expected_registry_snapshot_sha256=expected_registry_sha256,
+        expected_runtime_implementation_id=runtime_identity,
+        expected_profile_fingerprint=profile_fingerprint,
+        expected_space_id=spec.space_id,
+        expected_generation_id=spec.generation_id,
+        allow_image_reference=True,
+        allow_video_reference=False,
+        generation_spec=spec,
+    )
+    return SimpleNamespace(
+        enabled=True,
+        operational_domain="SYNTHETIC_ONLY",
+        index_root=discovery_context.index_root,
+        generation_spec=spec,
+        registry=registry,
+        startup_context=startup_context,
+        runtime=runtime,
+        engine=discovery_context.engine,
+        expected_attestation_sha256=expected_attestation_sha256,
+        metadata_snapshot=snapshot,
+        expected_metadata_snapshot_sha256=expected_snapshot_sha256,
+        expected_metadata_scope=snapshot.scope,
+        expected_manifest_digest=snapshot.manifest_digest,
+    )
+
+
 def load_trusted_video_config(
     path: str | Path,
     *,

@@ -15,6 +15,12 @@ import mcp.types as types
 
 from .mcp_tools import build_product_handlers
 
+# The pinned MCP SDK serializes the aliased JSON field as ``inputSchema`` but
+# exposes it as ``input_schema`` in Python. Keep the existing adapter's public
+# camelCase access compatible with the SDK model without changing wire output.
+if not hasattr(types.Tool, "inputSchema"):
+    types.Tool.inputSchema = property(lambda self: self.input_schema)
+
 
 _FILTER_PROPERTIES = {
     "codec": {"type": "string"},
@@ -51,6 +57,9 @@ _TOOLS = (
     types.Tool(name="search_video", description="Search admitted ordered-video windows.", inputSchema={
         "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
         "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="search_by_image", description="Find POINT candidates for a registered image reference.", inputSchema={
+        "type": "object", "properties": {"reference_id": {"type": "string"}, "top_k": _TOP_K},
+        "required": ["reference_id"], "additionalProperties": False}, annotations=_READ_ONLY),
     types.Tool(name="inspect_visual_evidence", description="Inspect bounded candidate-bound native-PTS visual evidence.", inputSchema={
         "type": "object",
         "properties": {
@@ -215,29 +224,38 @@ def _build_server(args: argparse.Namespace) -> Server:
         source_manifest_paths=source_manifests,
         hybrid_config_path=getattr(args, "hybrid_config_json", None),
         visual_rag_config=getattr(args, "visual_rag_config_json", None),
+        image_reference_config=getattr(args, "image_reference_config_json", None),
         session_history={},
     )
     enabled_tools = [tool for tool in _TOOLS if tool.name in handlers]
     discovery_lock = asyncio.Lock()
-    server = Server("vip-fvs", version="1")
 
-    @server.list_tools()
-    async def list_tools() -> list[types.Tool]:
-        return list(enabled_tools)
+    async def list_tools(_request_context: Any, _params: types.PaginatedRequestParams | None) -> types.ListToolsResult:
+        return types.ListToolsResult(tools=list(enabled_tools))
 
-    @server.call_tool()
-    async def call_tool(name: str, arguments: dict[str, Any] | None) -> list[types.TextContent]:
-        args_dict = arguments if arguments is not None else {}
+    async def call_tool(_request_context: Any, params: types.CallToolRequestParams) -> types.CallToolResult:
+        name = params.name
+        args_dict = params.arguments if params.arguments is not None else {}
         if name not in handlers:
-            raise ValueError("MCP_TOOL_UNKNOWN")
+            return types.CallToolResult(
+                content=_json_result({"status": "ERROR", "error_code": "MCP_TOOL_UNKNOWN"}),
+                isError=True,
+            )
         if not _valid_arguments(name, args_dict):
-            raise ValueError("MCP_ARGUMENTS_INVALID")
+            return types.CallToolResult(
+                content=_json_result({"status": "ERROR", "error_code": "MCP_ARGUMENTS_INVALID"}),
+                isError=True,
+            )
         async with discovery_lock:
             content, is_err = _invoke_handler(handlers[name], args_dict)
-            if is_err:
-                err_code = json.loads(content[0].text).get("error_code", "DISCOVERY_FAILED")
-                raise ValueError(err_code)
-            return content
+            return types.CallToolResult(content=content, isError=is_err)
+
+    server = Server(
+        "vip-fvs", version="1", on_list_tools=list_tools, on_call_tool=call_tool,
+        get_tool_input_schema=lambda name: next(
+            (tool.inputSchema for tool in enabled_tools if tool.name == name), None
+        ),
+    )
 
     return server
 
@@ -262,6 +280,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--attribute-verified-occurrences", action="store_true", default=False)
     parser.add_argument("--expected-attestation-sha256", default=None)
     parser.add_argument("--hybrid-config-json", default=None)
+    parser.add_argument("--image-reference-config-json", default=None)
     parser.add_argument("--video-config-json", default=None)
     parser.add_argument("--visual-rag-config-json", default=None)
     args = parser.parse_args(argv)
