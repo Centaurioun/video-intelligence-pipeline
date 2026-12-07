@@ -25,4 +25,8 @@ The 101A record reports successful runs of the three modules (Q66 3 passed, visu
 
 ## Read-only closure verification
 
-This successor adds only this operational record. No production source, test source, frozen acceptance module or earlier evidence record is changed. The expected final-candidate workspace verifier, high-confidence secret scan, signed commit verification, remote ref verification and worktree status are recorded in the accompanying completion receipt after publication. No P5 engineering integration, P3/P6 implementation or canonical-main integration is part of this evidence-only task.
+This successor adds only operational evidence. No production source, test source, frozen acceptance module or earlier evidence record is changed. The original 101A verifier run and its SKIPPED / NOT_OBSERVED check are preserved in `../execution_evidence.md`.
+
+During this reconciliation, two verifier invocations used an invalid abbreviated expected-head argument (`HEAD`, then `226c90bc`); both exited 1 at argument validation before performing the verification checks. The corrected full-SHA invocation `scripts/verify-workspace.sh --feature-worktree --expected-head 226c90bc88837d1bb99afbcb62c7197441b548e7` completed with exit 0 and one SKIPPED / NOT_OBSERVED external reference-pack source/map integrity check because external sources were unavailable. Its captured output and exit status are `102a_workspace_verifier.log` and `102a_workspace_verifier.exit`. The same verifier was rerun against the final signed successor; the completion receipt reports that exact SHA and result.
+
+The verifier's high-confidence staged-file secret scan reported no tracked-file matches, and development source authorization reported `DISABLED_BY_OWNER`. No test was rerun because no previously approved MCP 2.3.0 environment was available. No P5 engineering integration, P3/P6 implementation or canonical-main integration is part of this evidence-only task.

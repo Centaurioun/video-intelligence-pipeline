@@ -1,0 +1,58 @@
+PASS  verification mode: feature-worktree
+PASS  present: README.md
+PASS  present: AGENTS.md
+PASS  present: .gitignore
+PASS  present: .env.example
+PASS  present: Video_Intelligence_Pipeline_Raporu_v1.0.md
+PASS  present: docs/INDEX.md
+PASS  present: docs/audits/ASTRA_ARCHITECTURE_REVIEW_BRIEF.md
+PASS  present: docs/audits/PRE_ASTRA_EVIDENCE_SYNTHESIS.md
+PASS  present: docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md
+PASS  present: docs/audits/ASTRA_SIX_CYCLE_LEDGER.md
+PASS  present: docs/audits/POST_ASTRA_SIX_CYCLE_REFINEMENT.md
+PASS  present: docs/architecture/ASTRA_DECISION_REGISTER.md
+PASS  present: docs/architecture/CANONICAL_CONTRACTS.md
+PASS  present: docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md
+PASS  present: docs/implementation-spec-v1.1.md
+PASS  present: docs/audits/AUTHORITATIVE_REPORT_INTEGRITY.sha256
+PASS  present: docs/audits/SECRET_SCAN.md
+PASS  present: docs/audits/PHASE_0_REQUIREMENT_TRACEABILITY.md
+PASS  present: docs/audits/PHASE_0_SIX_CYCLE_LEDGER.md
+PASS  present: reference-pack/README.md
+PASS  present: reference-pack/manifest.yaml
+PASS  present: reference-pack/selection-manifest.json
+PASS  present: scripts/bootstrap-references.py
+PASS  present: scripts/build-reference-pack.py
+PASS  present: scripts/verify-workspace.sh
+PASS  present: src/README.md
+PASS  present: prototypes/google-video-analyzer/PHASE_0_RESEARCH_NOTE.md
+PASS  Phase-0.5 has all 12 first-wave evidence memos
+PASS  Phase-0.5 has all 6 cross-critiques
+PASS  architecture audit retains 4 persisted reviewer memos
+PASS  valid local Git repository
+PASS  isolated feature worktree context and HEAD verified
+PASS  feature worktree branch is codex/vip07-p5-101a-compatibility-closure (HEAD matches expected: 226c90bc88837d1bb99afbcb62c7197441b548e7)
+PASS  origin targets Centaurioun/video-intelligence-pipeline
+PASS  authoritative v1.0 report matches pre-bootstrap SHA-256
+PASS  implementation spec is a bounded Gate-0 draft and remains review-only
+PASS  workspace guidance reflects the approved assertion-level evidence taxonomy
+PASS  Gate-0 2 FPS schedule is internally consistent at 0.5-second intervals
+PASS  current DeepSeek model retirement and compatibility-route correction is reflected in architecture artifacts
+PASS  README points to Gate-0 specification drafting as the next planning step
+PASS  Gate-0 diagnostic thresholds are reversible across protocol versions and frozen per run
+PASS  manifest.yaml parses and records 15 references
+PASS  reference configuration JSON parses
+PASS  Python bootstrap and curation scripts compile
+PASS  reference bootstrap safely re-verifies all pinned sparse checkouts
+SKIPPED  reference-pack source/map integrity: SKIPPED / NOT_OBSERVED (external reference sources unavailable in isolated worktree)
+PASS  external/ is ignored
+PASS  no external checkout is tracked
+PASS  all reference notes satisfy the 13-heading contract and copy-policy boundaries hold
+PASS  Google Video Analyzer has one canonical prototype location
+PASS  prototype .env.local is absent and properly ignored
+PASS  prototype model state and client-key issue are documented
+PASS  no tracked credential environment file is present
+PASS  high-confidence secret scan has no tracked-file matches
+DISABLED  development source authorization: DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER
+PASS  GitHub repository visibility is private
+Verification passed with 1 check(s) SKIPPED / NOT_OBSERVED.
