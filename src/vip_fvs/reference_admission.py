@@ -588,6 +588,8 @@ class TrustedServerStartupContext:
     expected_video_revision_id: str | None = None
     allow_image_reference: bool = False
     allow_video_reference: bool = False
+    generation_spec: object | None = None
+    video_build_spec: object | None = None
 
     def __post_init__(self) -> None:
         if self.operational_domain != "SYNTHETIC_ONLY":
@@ -615,6 +617,8 @@ class PreparedReferenceEmbeddingResult:
     source_revision_id: str
     decoded_content_sha256: str | None
     ordered_frame_digests: tuple[str, ...]
+    ordered_frame_pts: tuple[int, ...]
+    source_sha256: str | None
     runtime_implementation_id: str
     profile_fingerprint: str
     space_id: str
@@ -642,7 +646,7 @@ def _validate_singleton_embedding(vectors: object, *, expected_dim: int | None =
     if not np.all(np.isfinite(row)):
         raise ValueError("REFERENCE_EMBEDDING_NONFINITE")
     norm = float(np.linalg.norm(row))
-    if not math.isfinite(norm) or norm <= 0.0:
+    if not math.isfinite(norm) or abs(norm - 1.0) > 1e-4:
         raise ValueError("REFERENCE_EMBEDDING_UNNORMALIZED")
     return tuple(float(x) for x in row.tolist())
 
@@ -658,11 +662,13 @@ def prepare_and_consume_reference_query(
     import hashlib
     from io import BytesIO
     from PIL import Image
-    from persistent_local_index.model_space import semantic_space_id
+    from persistent_local_index.model_space import generation_id_for, semantic_space_id
+    from persistent_local_index.video_persistence import build_video_identity
     from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
     from vip_fvs.local_semantic import (
         CheckedRealEG2Runtime,
         CheckedSyntheticEG2Runtime,
+        is_controlled_real_runtime,
         semantic_space_for_real_eg2_profile,
     )
     from vip_fvs.query_modality import ActivatedReferenceQuery, QueryModality
@@ -679,7 +685,7 @@ def prepare_and_consume_reference_query(
             raise PermissionError("IMAGE_REFERENCE_DISABLED")
         if not isinstance(runtime, CheckedRealEG2Runtime):
             raise TypeError("POINT_REQUIRES_CHECKED_REAL_EG2_RUNTIME")
-        if getattr(runtime, "is_controlled_real_runtime", lambda: False)():
+        if is_controlled_real_runtime(runtime) or runtime.is_test_double is not True:
             raise PermissionError("CONTROLLED_REAL_RUNTIME_UNAUTHORIZED_IN_P1")
         if runtime.image_encoder is None:
             raise ValueError("POINT_IMAGE_ENCODER_MISSING")
@@ -690,6 +696,12 @@ def prepare_and_consume_reference_query(
         derived_space = semantic_space_id(semantic_space_for_real_eg2_profile(runtime.profile))
         if derived_space != startup_context.expected_space_id:
             raise ValueError("REFERENCE_SPACE_ID_MISMATCH")
+        if startup_context.generation_spec is not None:
+            gs = startup_context.generation_spec
+            if semantic_space_id(gs.space) != derived_space:
+                raise ValueError("REFERENCE_GENERATION_SPACE_MISMATCH")
+            if generation_id_for(space_id=derived_space, schema_version=gs.schema_version, sampling=gs.sampling) != startup_context.expected_generation_id:
+                raise ValueError("REFERENCE_GENERATION_ID_MISMATCH")
 
         admitted = admit_reference_image(
             request.reference,
@@ -713,6 +725,8 @@ def prepare_and_consume_reference_query(
             source_revision_id=admitted.source_revision_id,
             decoded_content_sha256=decoded_sha,
             ordered_frame_digests=(),
+            ordered_frame_pts=(),
+            source_sha256=None,
             runtime_implementation_id=runtime.profile.profile_id,
             profile_fingerprint=runtime.profile.profile_fingerprint,
             space_id=derived_space,
@@ -736,21 +750,37 @@ def prepare_and_consume_reference_query(
             raise ValueError("REFERENCE_PROFILE_FINGERPRINT_MISMATCH")
         if startup_context.expected_video_revision_id is None:
             raise ValueError("REFERENCE_VIDEO_REVISION_REQUIRED")
+        if startup_context.video_build_spec is not None:
+            bound_spec = runtime.bind_video_build_spec(startup_context.video_build_spec)
+            vid_id = build_video_identity(bound_spec)
+            if vid_id.video_space_id != startup_context.expected_space_id:
+                raise ValueError("REFERENCE_VIDEO_SPACE_MISMATCH")
+            if vid_id.generation_id != startup_context.expected_generation_id:
+                raise ValueError("REFERENCE_VIDEO_GENERATION_MISMATCH")
+            if vid_id.revision_id != startup_context.expected_video_revision_id:
+                raise ValueError("REFERENCE_VIDEO_REVISION_MISMATCH")
 
         admitted_vid = admit_reference_video_window(
             request.reference,
             registry=registry,
             expected_registry_snapshot_sha256=startup_context.expected_registry_snapshot_sha256,
         )
-        ordered_frames = tuple(
-            OrderedVideoFrame(
-                frame_id=f.frame_id,
-                pts=f.pts,
-                decoded_input_sha256=f.decoded_input_sha256,
-                payload=f.verified_image_bytes,
-            )
-            for f in admitted_vid.ordered_frames
-        )
+        decoded_frames: list[OrderedVideoFrame] = []
+        for f in admitted_vid.ordered_frames:
+            with Image.open(BytesIO(f.verified_image_bytes)) as img:
+                rgb = img.convert("RGB")
+                rgb_bytes = rgb.tobytes()
+                if hashlib.sha256(rgb_bytes).hexdigest() != f.decoded_input_sha256:
+                    raise ValueError("REFERENCE_FRAME_DECODED_DIGEST_MISMATCH")
+                decoded_frames.append(
+                    OrderedVideoFrame(
+                        frame_id=f.frame_id,
+                        pts=f.pts,
+                        decoded_input_sha256=f.decoded_input_sha256,
+                        payload=rgb_bytes,
+                    )
+                )
+        ordered_frames = tuple(decoded_frames)
         window = OrderedVideoWindow(
             source_sha256=admitted_vid.source_sha256,
             stream_index=admitted_vid.stream_index,
@@ -766,15 +796,20 @@ def prepare_and_consume_reference_query(
         batch = runtime.encode_video_windows([window])
         vecs = batch.batch.vectors if hasattr(batch, "batch") else batch.vectors
         vec = _validate_singleton_embedding(vecs, expected_dim=runtime.profile.dimension)
+        receipt = batch.receipts[0] if getattr(batch, "receipts", None) else None
+        if receipt is None or getattr(receipt, "evidence_scope", None) != "preflight":
+            raise ValueError("REFERENCE_VIDEO_PREFLIGHT_RECEIPT_REQUIRED")
         return PreparedReferenceEmbeddingResult(
             reference_id=admitted_vid.reference_id,
             modality=QueryModality.VIDEO_REFERENCE.value,
             target_representation="VIDEO_WINDOW",
             expected_registry_snapshot_sha256=startup_context.expected_registry_snapshot_sha256,
-            reference_media_sha256=admitted_vid.source_sha256,
+            reference_media_sha256=admitted_vid.media_sha256,
             source_revision_id=admitted_vid.source_revision_id,
             decoded_content_sha256=None,
             ordered_frame_digests=tuple(f.decoded_input_sha256 for f in ordered_frames),
+            ordered_frame_pts=tuple(f.pts for f in ordered_frames),
+            source_sha256=admitted_vid.source_sha256,
             runtime_implementation_id=runtime.profile.profile_id,
             profile_fingerprint=runtime.profile.profile_fingerprint,
             space_id=startup_context.expected_space_id,
@@ -783,7 +818,7 @@ def prepare_and_consume_reference_query(
             video_manifest_sha256=admitted_vid.manifest_sha256,
             embedding=vec,
             embedding_dim=len(vec),
-            processor_receipt=batch.receipts[0] if getattr(batch, "receipts", None) else None,
+            processor_receipt=receipt,
             is_synthetic_double=True,
         )
 

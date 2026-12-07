@@ -95,3 +95,9 @@
 - **Disposition of Task 082:** `TASK_082_ACCEPTED_WITH_BINDING_IMPLEMENTATION_AMENDMENTS` (`NT5-P1_COMPOSED_CONSUMPTION_MODEL_FREE_IMPLEMENTATION_ONLY` activated).
 - **Deliverables:** `TrustedServerStartupContext`, `PreparedReferenceEmbeddingResult`, `prepare_and_consume_reference_query` in `src/vip_fvs/reference_admission.py`; detached `validate_reference_consumption` retired in `src/vip_fvs/query_modality.py`; `tests/vip_fvs/integration/test_reference_consumption_integration.py`.
 - **Verification:** `43 passed` (focused P1 unit), `5 passed` (composed integration), `130 passed in 0.32s` (full P1/runtime regression), `194 passed in 0.14s` (preserved P6 compatibility).
+
+
+## Decision 084 — `VIP07-WP-NT5-P1-CANONICAL-CONSUMPTION-CORRECTION-084`
+- **Disposition of Task 083:** `TASK_083_SUBSTANTIALLY_ACCEPTED` (`NT5-P1_TARGETED_CANONICAL_CONTRACT_CORRECTION_ONLY` activated).
+- **Closure:** `F84-01..F84-06` closed; `is_controlled_real_runtime` + `is_test_double is True`, `GenerationSpec`/`VideoBuildSpec` compatibility, decoded RGB video frame payloads, `admitted_vid.media_sha256` provenance, and `preflight`-only receipt enforcement.
+- **Verification:** `2 failed, 5 passed` (RED); `43 passed` (unit); `7 passed` (integration); `132 passed in 0.32s` (P1/runtime); `194 passed in 0.15s` (P6 compat).

@@ -1,0 +1,52 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206
+plugins: anyio-4.16.0
+collecting ... collected 43 items
+
+tests/vip_fvs/unit/test_query_modality.py::test_text_envelope_normalizes_round_trips_and_legacy_text_retrieval_remains_compatible PASSED [  2%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_envelopes_require_opaque_identity_and_provenance_and_round_trip[IMAGE_REFERENCE] PASSED [  4%]
+tests/vip_fvs/unit/test_query_modality.py::test_reference_envelopes_require_opaque_identity_and_provenance_and_round_trip[VIDEO_REFERENCE] PASSED [  6%]
+tests/vip_fvs/unit/test_query_modality.py::test_unsupported_reference_execution_fails_before_embed_query_or_index_mutation[IMAGE_REFERENCE] PASSED [  9%]
+tests/vip_fvs/unit/test_query_modality.py::test_unsupported_reference_execution_fails_before_embed_query_or_index_mutation[VIDEO_REFERENCE] PASSED [ 11%]
+tests/vip_fvs/unit/test_query_modality.py::test_declared_capability_is_not_executable_even_with_matching_vector_dimensions PASSED [ 13%]
+tests/vip_fvs/unit/test_query_modality.py::test_coarse_reference_interval_is_nonbinding_provenance_not_measured_source_pts_authority PASSED [ 16%]
+tests/vip_fvs/unit/test_query_modality.py::test_phrase_lookup_returns_versioned_alias_suggestion_without_rewriting_query PASSED [ 18%]
+tests/vip_fvs/unit/test_query_modality.py::test_legacy_develope_alias_and_turkish_dotted_dotless_i_are_preserved PASSED [ 20%]
+tests/vip_fvs/unit/test_query_modality.py::test_broad_legacy_attitude_semantics_remain_distinct_from_specific_pose PASSED [ 23%]
+tests/vip_fvs/unit/test_query_modality.py::test_ambiguity_survives_when_arabesk_occurs_inside_descriptive_text PASSED [ 25%]
+tests/vip_fvs/unit/test_query_modality.py::test_f69_01_text_remains_executable_and_declared_reference_remains_non_executable PASSED [ 27%]
+tests/vip_fvs/unit/test_query_modality.py::test_f69_01_explicit_capability_gate_activates_reference_without_forging_pts PASSED [ 30%]
+tests/vip_fvs/unit/test_query_modality.py::test_f70_01_string_modality_bypass_and_gate_validation_refused PASSED [ 32%]
+tests/vip_fvs/unit/test_query_modality.py::test_detached_validate_reference_consumption_is_retired_and_refuses_simplenamespace PASSED [ 34%]
+tests/vip_fvs/unit/test_reference_admission.py::test_f69_02_image_admission_success_and_path_free_public_projection PASSED [ 37%]
+tests/vip_fvs/unit/test_reference_admission.py::test_f69_02_registry_lifecycle_traversal_symlinks_and_digest_refusals PASSED [ 39%]
+tests/vip_fvs/unit/test_reference_admission.py::test_f69_02_video_ordered_frame_admission_and_native_pts_validation PASSED [ 41%]
+tests/vip_fvs/unit/test_reference_admission.py::test_f70_02_03_05_06_scope_immutability_predecode_budget_and_safe_projection PASSED [ 44%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_manifest_expected_commitment_required PASSED [ 46%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_manifest_valid_commitment_admitted PASSED [ 48%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_manifest_stale_commitment_rejects_metadata_tampering[source_sha256] PASSED [ 51%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_manifest_stale_commitment_rejects_metadata_tampering[stream_index] PASSED [ 53%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_manifest_stale_commitment_rejects_metadata_tampering[pts1] PASSED [ 55%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_manifest_stale_commitment_rejects_metadata_tampering[sampling_policy_version] PASSED [ 58%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_missing_source_identity_refused PASSED [ 60%]
+tests/vip_fvs/unit/test_reference_admission.py::test_registered_root_does_not_fallback PASSED [ 62%]
+tests/vip_fvs/unit/test_reference_admission.py::test_registry_snapshot_commitment_mismatch_refused PASSED [ 65%]
+tests/vip_fvs/unit/test_reference_admission.py::test_public_error_projection_does_not_leak_paths PASSED [ 67%]
+tests/vip_fvs/unit/test_reference_admission.py::test_image_admission_requires_trusted_registry_commitment PASSED [ 69%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_admission_requires_trusted_registry_commitment PASSED [ 72%]
+tests/vip_fvs/unit/test_reference_admission.py::test_image_admission_rejects_wrong_registry_commitment_before_io PASSED [ 74%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_admission_rejects_wrong_registry_commitment_before_io PASSED [ 76%]
+tests/vip_fvs/unit/test_reference_admission.py::test_image_admission_accepts_valid_trusted_registry_commitment PASSED [ 79%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_admission_accepts_valid_trusted_registry_commitment PASSED [ 81%]
+tests/vip_fvs/unit/test_reference_admission.py::test_admitted_video_satisfies_existing_ordered_window_contract PASSED [ 83%]
+tests/vip_fvs/unit/test_reference_admission.py::test_video_admission_rejects_whitespace_only_policy_or_frame_id PASSED [ 86%]
+tests/vip_fvs/unit/test_reference_admission.py::test_registry_frame_declarations_are_immutable PASSED [ 88%]
+tests/vip_fvs/unit/test_reference_admission.py::test_aggregate_decoded_budget_refused_before_conversion PASSED [ 90%]
+tests/vip_fvs/unit/test_reference_admission.py::test_admitted_content_independent_of_later_file_mutation PASSED [ 93%]
+tests/vip_fvs/unit/test_reference_admission.py::test_public_error_projection_rejects_unknown_error_tokens PASSED [ 95%]
+tests/vip_fvs/unit/test_reference_admission.py::test_public_reference_projection_rejects_malformed_digest PASSED [ 97%]
+tests/vip_fvs/unit/test_reference_admission.py::test_nonregular_reference_media_refused PASSED [100%]
+
+============================== 43 passed in 0.13s ==============================

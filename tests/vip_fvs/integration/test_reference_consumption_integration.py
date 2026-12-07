@@ -293,3 +293,70 @@ def test_malformed_encoder_output_rejected(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="REAL_EG2_IMAGE_EMBEDDINGS_INVALID|REFERENCE_EMBEDDING_NONFINITE"):
         prepare_and_consume_reference_query(req, registry=reg, startup_context=ctx, runtime=rt)
     assert calls == [1]
+
+
+# --- Task 084 Behavior-Specific RED Reproduction (F84-01, F84-04) ---
+
+
+def test_point_refuses_non_test_double_runtime_before_io(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    raw, content_sha, _ = _make_png_bytes()
+    (tmp_path / "ref.png").write_bytes(raw)
+    reg = ServerReferenceRegistry(allowed_roots={"root_0": tmp_path}, entries={"ref-img-1": _img_entry(content_sha)})
+    rt, calls = _make_point_runtime()
+    rt_non_double = replace(rt, is_test_double=False)
+    space_id = semantic_space_id(semantic_space_for_real_eg2_profile(rt.profile))
+    ctx = TrustedServerStartupContext(
+        "SYNTHETIC_ONLY", compute_registry_snapshot_sha256(reg), rt.profile.profile_id, rt.profile.profile_fingerprint, space_id, "1" * 64, allow_image_reference=True
+    )
+    req = _req(QueryModality.IMAGE_REFERENCE, "ref-img-1", "vip07-runtime-v1")
+    with pytest.raises(PermissionError, match="CONTROLLED_REAL_RUNTIME_UNAUTHORIZED_IN_P1"):
+        prepare_and_consume_reference_query(req, registry=reg, startup_context=ctx, runtime=rt_non_double)
+    assert calls == []
+
+
+def test_video_reference_media_identity_is_not_source_identity(tmp_path: Path) -> None:
+    raw, content_sha, _ = _make_png_bytes((30, 40, 50))
+    (tmp_path / "f0.png").write_bytes(raw)
+    frames = (ReferenceFrameSpec(frame_id="frame-0", relative_path="f0.png", expected_sha256=content_sha, pts=10),)
+    manifest_sha = compute_video_reference_manifest_sha256(
+        source_sha256="2" * 64,
+        source_revision_id="rev-vid-1",
+        stream_index=0,
+        timebase=RationalTimebase(1, 30),
+        start_pts=0,
+        end_pts_exclusive=30,
+        sampling_policy_id="vip.video_sampling.uniform.v1",
+        sampling_policy_version=1,
+        occurrence_id="occ-vid-1",
+        construction_id="ordered-window-v1",
+        frames=frames,
+    )
+    entry = RegisteredReferenceEntry(
+        reference_id="ref-vid-1",
+        modality=QueryModality.VIDEO_REFERENCE,
+        relative_path="f0.png",
+        expected_sha256=content_sha,
+        source_revision_id="rev-vid-1",
+        provenance_ref="prov-1",
+        authorization_scope="SYNTHETIC_LOCAL_TEST_CLIENT",
+        expected_manifest_sha256=manifest_sha,
+        stream_index=0,
+        timebase=RationalTimebase(1, 30),
+        start_pts=0,
+        end_pts_exclusive=30,
+        sampling_policy_id="vip.video_sampling.uniform.v1",
+        sampling_policy_version=1,
+        frames=frames,
+        source_sha256="2" * 64,
+        occurrence_id="occ-vid-1",
+    )
+    reg = ServerReferenceRegistry(allowed_roots={"root_0": tmp_path}, entries={"ref-vid-1": entry})
+    rt, _ = _make_video_runtime()
+    ctx = TrustedServerStartupContext(
+        "SYNTHETIC_ONLY", compute_registry_snapshot_sha256(reg), rt.profile.profile_id, rt.profile.profile_fingerprint, "3" * 64, "4" * 64, expected_video_revision_id="vid-rev-1", allow_video_reference=True
+    )
+    req = _req(QueryModality.VIDEO_REFERENCE, "ref-vid-1", "vip07-runtime-v1")
+    res = prepare_and_consume_reference_query(req, registry=reg, startup_context=ctx, runtime=rt)
+    assert res.reference_media_sha256 != "2" * 64

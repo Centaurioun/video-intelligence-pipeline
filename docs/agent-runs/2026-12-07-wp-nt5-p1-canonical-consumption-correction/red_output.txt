@@ -1,0 +1,94 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.9, pytest-9.2.0, pluggy-1.7.0 -- /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/vip07_shared_product_retrieval_recovery_20261206
+plugins: anyio-4.16.0
+collecting ... collected 7 items
+
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_image_reference_reaches_point_encoder_once PASSED [ 14%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_video_reference_reaches_video_encoder_once PASSED [ 28%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_wrong_registry_commitment_and_disabled_modality_refused_zero_calls PASSED [ 42%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_file_mutated_before_and_after_admission PASSED [ 57%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_malformed_encoder_output_rejected PASSED [ 71%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_point_refuses_non_test_double_runtime_before_io FAILED [ 85%]
+tests/vip_fvs/integration/test_reference_consumption_integration.py::test_video_reference_media_identity_is_not_source_identity FAILED [100%]
+
+=================================== FAILURES ===================================
+_____________ test_point_refuses_non_test_double_runtime_before_io _____________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1029/test_point_refuses_non_test_do0')
+
+    def test_point_refuses_non_test_double_runtime_before_io(tmp_path: Path) -> None:
+        from dataclasses import replace
+    
+        raw, content_sha, _ = _make_png_bytes()
+        (tmp_path / "ref.png").write_bytes(raw)
+        reg = ServerReferenceRegistry(allowed_roots={"root_0": tmp_path}, entries={"ref-img-1": _img_entry(content_sha)})
+        rt, calls = _make_point_runtime()
+        rt_non_double = replace(rt, is_test_double=False)
+        space_id = semantic_space_id(semantic_space_for_real_eg2_profile(rt.profile))
+        ctx = TrustedServerStartupContext(
+            "SYNTHETIC_ONLY", compute_registry_snapshot_sha256(reg), rt.profile.profile_id, rt.profile.profile_fingerprint, space_id, "1" * 64, allow_image_reference=True
+        )
+        req = _req(QueryModality.IMAGE_REFERENCE, "ref-img-1", "vip07-runtime-v1")
+>       with pytest.raises(PermissionError, match="TEST_DOUBLE"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE PermissionError
+
+tests/vip_fvs/integration/test_reference_consumption_integration.py:314: Failed
+__________ test_video_reference_media_identity_is_not_source_identity __________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1029/test_video_reference_media_ide0')
+
+    def test_video_reference_media_identity_is_not_source_identity(tmp_path: Path) -> None:
+        raw, content_sha, _ = _make_png_bytes((30, 40, 50))
+        (tmp_path / "f0.png").write_bytes(raw)
+        frames = (ReferenceFrameSpec(frame_id="frame-0", relative_path="f0.png", expected_sha256=content_sha, pts=10),)
+        manifest_sha = compute_video_reference_manifest_sha256(
+            source_sha256="2" * 64,
+            source_revision_id="rev-vid-1",
+            stream_index=0,
+            timebase=RationalTimebase(1, 30),
+            start_pts=0,
+            end_pts_exclusive=30,
+            sampling_policy_id="vip.video_sampling.uniform.v1",
+            sampling_policy_version=1,
+            occurrence_id="occ-vid-1",
+            construction_id="ordered-window-v1",
+            frames=frames,
+        )
+        entry = RegisteredReferenceEntry(
+            reference_id="ref-vid-1",
+            modality=QueryModality.VIDEO_REFERENCE,
+            relative_path="f0.png",
+            expected_sha256=content_sha,
+            source_revision_id="rev-vid-1",
+            provenance_ref="prov-1",
+            authorization_scope="SYNTHETIC_LOCAL_TEST_CLIENT",
+            expected_manifest_sha256=manifest_sha,
+            stream_index=0,
+            timebase=RationalTimebase(1, 30),
+            start_pts=0,
+            end_pts_exclusive=30,
+            sampling_policy_id="vip.video_sampling.uniform.v1",
+            sampling_policy_version=1,
+            frames=frames,
+            source_sha256="2" * 64,
+            occurrence_id="occ-vid-1",
+        )
+        reg = ServerReferenceRegistry(allowed_roots={"root_0": tmp_path}, entries={"ref-vid-1": entry})
+        rt, _ = _make_video_runtime()
+        ctx = TrustedServerStartupContext(
+            "SYNTHETIC_ONLY", compute_registry_snapshot_sha256(reg), rt.profile.profile_id, rt.profile.profile_fingerprint, "3" * 64, "4" * 64, expected_video_revision_id="vid-rev-1", allow_video_reference=True
+        )
+        req = _req(QueryModality.VIDEO_REFERENCE, "ref-vid-1", "vip07-runtime-v1")
+        res = prepare_and_consume_reference_query(req, registry=reg, startup_context=ctx, runtime=rt)
+>       assert res.reference_media_sha256 != "2" * 64
+E       AssertionError: assert '2222222222222222222222222222222222222222222222222222222222222222' != ('2' * 64)
+E        +  where '2222222222222222222222222222222222222222222222222222222222222222' = PreparedReferenceEmbeddingResult(reference_id='ref-vid-1', modality='VIDEO_REFERENCE', target_representation='VIDEO_WINDOW', expected_registry_snapshot_sha256='952093d20dcf8ecdf9048b7cfa8d417a86e06959f967e82a4c310fa8fd941cd7', reference_media_sha256='2222222222222222222222222222222222222222222222222222222222222222', source_revision_id='rev-vid-1', decoded_content_sha256=None, ordered_frame_digests=('741ae9934d63e55532583ba002da1d4e1749e4527ffa5d06099cc199fa7113e7',), runtime_implementation_id='vip07-synth-video-v1', profile_fingerprint='b739d673409760ef27f199d9153ca1d938051b3f67046df048352724892a9a63', space_id='3333333333333333333333333333333333333333333333333333333333333333', generation_id='4444444444444444444444444444444444444444444444444444444444444444', video_revision_id='vid-rev-1', video_manifest_sha256='ff7f11e123e57a9e3890968ce3345a9d943714340b495d8a8824b06827e742a6', embedding=(0.3535533845424652, 0.3535533845424652, 0.3535533845424652, 0.3535533845424652, 0.3535533845424652, 0.3535533845424652, 0.3535533845424652, 0.3535533845424652), embedding_dim=8, processor_receipt=ProcessorReceipt(window_fingerprint='cdf02b00077734a349198bd75e420ba4981f25e86572227d26fced0bfbfeca01', frame_ids=('frame-0',), decoded_input_sha256s=('741ae9934d63e55532583ba002da1d4e1749e4527ffa5d06099cc199fa7113e7',), retained_frame_count=1, output_frame_ids=('frame-0',), evidence_scope='preflight', processor_tensor_sha256=None, model_consumed_tensor_sha256=None), is_synthetic_double=True).reference_media_sha256
+
+tests/vip_fvs/integration/test_reference_consumption_integration.py:362: AssertionError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/integration/test_reference_consumption_integration.py::test_point_refuses_non_test_double_runtime_before_io
+FAILED tests/vip_fvs/integration/test_reference_consumption_integration.py::test_video_reference_media_identity_is_not_source_identity
+========================= 2 failed, 5 passed in 0.09s ==========================

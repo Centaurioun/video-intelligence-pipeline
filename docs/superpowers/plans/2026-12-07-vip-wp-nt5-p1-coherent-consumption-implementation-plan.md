@@ -154,3 +154,14 @@ PYTHONPATH=src:experiments /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qua
 - **`A83-04`:** Reconcile `POINT` via `semantic_space_for_real_eg2_profile()` / `semantic_space_id()` and `GenerationSpec` / `generation_id_for()`, and `VIDEO_WINDOW` via `VideoBuildSpec` / `build_video_identity()`.
 - **`A83-05`:** Retire detached `validate_reference_consumption()` (fail-closed `RuntimeError("DETACHED_CONSUMPTION_AUTHORITY_RETIRED")`) and replace `SimpleNamespace` positive tests in `test_query_modality.py`.
 - **`A83-06`:** Full P1/runtime regression (`134+` nodes) + preserved `194`-node P6 compatibility regression.
+
+
+---
+
+## Ruling 084 Targeted Canonical Contract Correction Checklist (`F84-01..F84-06`)
+- **`F84-01`:** Use module-level `is_controlled_real_runtime(runtime)` and `runtime.is_test_double is True` for `POINT`.
+- **`F84-02`:** Use `runtime.profile.profile_id` / `runtime.runtime_identity` consistently without conflating `profile_id` and `runtime_implementation_id`.
+- **`F84-03`:** Require canonical `GenerationSpec` (`POINT`) and `VideoBuildSpec` (`VIDEO_WINDOW`) in `TrustedServerStartupContext`, recomputing `generation_id_for` and `build_video_identity` before I/O.
+- **`F84-04`:** Decode video `f.verified_image_bytes` to RGB pixels for `OrderedVideoFrame.payload`, set `reference_media_sha256 = admitted_vid.media_sha256`, and retain full video provenance.
+- **`F84-05`:** Enforce `receipt.evidence_scope == "preflight"` (refuse `"forward_bound"`) and unit normalization.
+- **`F84-06`:** Reproduce behavioral RED on unchanged Task 083 source, then verify full `130`-node P1/runtime + `194`-node P6 compatibility regressions.
