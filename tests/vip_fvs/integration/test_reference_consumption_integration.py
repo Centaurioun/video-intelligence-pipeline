@@ -500,18 +500,24 @@ def _make_point_acceptance_fixture(
     )
     expected_snapshot_sha256 = compute_registry_snapshot_sha256(reg)
 
-    counters = {"media_reads": 0, "encoder_invocations": 0}
+    counters = {"admission_calls": 0, "media_read_attempts": 0, "encoder_invocations": 0}
     captured_batches: list[list[dict[str, object]]] = []
 
     orig_admit = ra.admit_reference_image
+    orig_read = ra._read_from_bound_root
+
+    def _instrumented_read(*args, **kwargs):
+        counters["media_read_attempts"] += 1
+        return orig_read(*args, **kwargs)
 
     def _instrumented_admit(*args, **kwargs):
-        counters["media_reads"] += 1
+        counters["admission_calls"] += 1
         admitted = orig_admit(*args, **kwargs)
         if mutate_file_after_admission:
             img_path.write_bytes(b"corrupted-post-admission")
         return admitted
 
+    monkeypatch.setattr(ra, "_read_from_bound_root", _instrumented_read)
     monkeypatch.setattr(ra, "admit_reference_image", _instrumented_admit)
 
     def _instrumented_embed_images(images: list[object]) -> np.ndarray:
@@ -613,7 +619,8 @@ def test_ac87_01_unsupported_self_consistent_generation_policy_refused_before_io
     ctx = replace(fx["ctx"], expected_generation_id=recomputed_gen_id, generation_spec=bad_gs)
     with pytest.raises(ValueError, match="SAMPLING_POLICY|UNSUPPORTED"):
         prepare_and_consume_reference_query(fx["req"], registry=fx["reg"], startup_context=ctx, runtime=fx["rt"])
-    assert fx["counters"]["media_reads"] == 0
+    assert fx["counters"]["admission_calls"] == 0
+    assert fx["counters"]["media_read_attempts"] == 0
     assert fx["counters"]["encoder_invocations"] == 0
 
 
@@ -633,7 +640,8 @@ def test_ac87_01_valid_schema_v2_non_default_sampling_accepted(
     ctx = replace(fx["ctx"], expected_generation_id=gs_v2.generation_id, generation_spec=gs_v2)
     res = prepare_and_consume_reference_query(fx["req"], registry=fx["reg"], startup_context=ctx, runtime=fx["rt"])
     assert res.generation_id == gs_v2.generation_id
-    assert fx["counters"]["media_reads"] == 1
+    assert fx["counters"]["admission_calls"] == 1
+    assert fx["counters"]["media_read_attempts"] == 1
     assert fx["counters"]["encoder_invocations"] == 1
 
 
@@ -689,7 +697,8 @@ def test_ac87_02_independent_runtime_and_target_refusals(
 
     with pytest.raises(expected_exc, match=expected_pattern):
         prepare_and_consume_reference_query(fx["req"], registry=reg, startup_context=ctx, runtime=rt)
-    assert fx["counters"]["media_reads"] == expected_reads
+    assert fx["counters"]["admission_calls"] == expected_reads
+    assert fx["counters"]["media_read_attempts"] == 0
     assert fx["counters"]["encoder_invocations"] == 0
 
 
@@ -698,7 +707,8 @@ def test_ac87_03_encoder_receives_exact_rgb_fixture_pixels(
 ) -> None:
     fx = _make_point_acceptance_fixture(tmp_path, monkeypatch)
     prepare_and_consume_reference_query(fx["req"], registry=fx["reg"], startup_context=fx["ctx"], runtime=fx["rt"])
-    assert fx["counters"]["media_reads"] == 1
+    assert fx["counters"]["admission_calls"] == 1
+    assert fx["counters"]["media_read_attempts"] == 1
     assert fx["counters"]["encoder_invocations"] == 1
     assert len(fx["captured_batches"]) == 1
     batch = fx["captured_batches"][0]
@@ -714,7 +724,8 @@ def test_ac87_03_post_admission_file_mutation_preserves_admitted_rgb_pixels(
 ) -> None:
     fx = _make_point_acceptance_fixture(tmp_path, monkeypatch, mutate_file_after_admission=True)
     prepare_and_consume_reference_query(fx["req"], registry=fx["reg"], startup_context=fx["ctx"], runtime=fx["rt"])
-    assert fx["counters"]["media_reads"] == 1
+    assert fx["counters"]["admission_calls"] == 1
+    assert fx["counters"]["media_read_attempts"] == 1
     assert fx["counters"]["encoder_invocations"] == 1
     assert len(fx["captured_batches"]) == 1
     batch = fx["captured_batches"][0]
@@ -742,4 +753,6 @@ def test_ac87_04_malformed_encoder_output_rejected(
     fx = _make_point_acceptance_fixture(tmp_path, monkeypatch, encoder_output_override=bad_output)
     with pytest.raises(ValueError):
         prepare_and_consume_reference_query(fx["req"], registry=fx["reg"], startup_context=fx["ctx"], runtime=fx["rt"])
+    assert fx["counters"]["admission_calls"] == 1
+    assert fx["counters"]["media_read_attempts"] == 1
     assert fx["counters"]["encoder_invocations"] == 1
