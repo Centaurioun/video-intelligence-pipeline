@@ -2,14 +2,15 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import asyncio
 import json
+import os
 import pytest
 from dataclasses import asdict, replace
 from pathlib import Path
-
-import mcp.types as mcp_types
+import sys
 
 from tests.vip_fvs.integration.test_p4_ruling_095_regressions import (
     _prepare_normal_startup_files,
@@ -174,31 +175,51 @@ def _args(fx, manifest_path: Path, hybrid_path: Path, image_config: Path,
 
 
 def test_100a_ordinary_mcp_image_candidate_is_inspectable_in_same_session(tmp_path: Path):
-    from vip_fvs.mcp_server import _build_server
+    from mcp.client.session import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
 
     fx, manifest, hybrid, image_config, _snapshot = _prepare_normal_startup_files(tmp_path)
     snapshot = _upgrade_fixture_manifest(fx, manifest, hybrid)
     visual_config = _visual_config(tmp_path, fx, manifest, snapshot)
-    server = _build_server(_args(
-        fx, manifest, hybrid, image_config, visual_config,
-        collections=tmp_path / "mcp-collections.sqlite3",
-    ))
-    call_tool = server._request_handlers["tools/call"].handler
-    search = asyncio.run(call_tool(None, mcp_types.CallToolRequestParams(
-        name="search_by_image", arguments={"reference_id": "reference-image-1", "top_k": 1},
-    )))
-    assert not search.is_error
-    result = json.loads(search.content[0].text)
-    candidate = result["hits"][0]["candidate_identity"]
-    inspect = asyncio.run(call_tool(None, mcp_types.CallToolRequestParams(
-        name="inspect_visual_evidence", arguments={"candidates": [candidate], "include_images": True},
-    )))
-    observed = json.loads(inspect.content[0].text)
-    assert observed["status"] == "OK", observed
-    import base64
-    assert len(inspect.content) == 2 and inspect.content[1].type == "image"
-    image_digest = hashlib.sha256(base64.b64decode(inspect.content[1].data)).hexdigest()
-    _assert_search_and_inspection(result, observed, fx, snapshot, image_digest)
+    env = os.environ.copy()
+    env.pop("VIP_FVS_TRUST_CONFIG", None)
+    env.pop("VIP_FVS_ACTIVATION_SLOT", None)
+    repo_root = Path(__file__).resolve().parents[3]
+    server_params = StdioServerParameters(
+        command=sys.executable,
+        args=[
+            "-m", "vip_fvs.mcp_server", "--manifest", str(manifest),
+            "--index-root", str(fx["index_root"]), "--fake-embedder",
+            "--hybrid-config-json", str(hybrid),
+            "--image-reference-config-json", str(image_config),
+            "--visual-rag-config-json", str(visual_config),
+            "--expected-attestation-sha256", fx["attestation_sha"],
+        ],
+        cwd=str(repo_root), env=env,
+    )
+
+    async def _run_transport_session():
+        async with stdio_client(server_params) as (read_stream, write_stream):
+            async with ClientSession(read_stream, write_stream) as session:
+                await session.initialize()
+                search = await session.call_tool(
+                    "search_by_image", {"reference_id": "reference-image-1", "top_k": 1},
+                )
+                assert not search.is_error
+                result = json.loads(search.content[0].text)
+                candidate = result["hits"][0]["candidate_identity"]
+                inspect = await session.call_tool(
+                    "inspect_visual_evidence",
+                    {"candidates": [candidate], "include_images": True},
+                )
+                assert not inspect.is_error
+                observed = json.loads(inspect.content[0].text)
+                assert observed["status"] == "OK", observed
+                assert len(inspect.content) == 2 and inspect.content[1].type == "image"
+                image_digest = hashlib.sha256(base64.b64decode(inspect.content[1].data)).hexdigest()
+                _assert_search_and_inspection(result, observed, fx, snapshot, image_digest)
+
+    asyncio.run(_run_transport_session())
 
 
 def test_100a_ordinary_bridge_image_candidate_is_inspectable_in_same_session(tmp_path: Path):
