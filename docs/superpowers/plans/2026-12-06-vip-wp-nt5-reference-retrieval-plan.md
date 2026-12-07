@@ -172,3 +172,11 @@
 - **Binding P2 amendment:** The R68 `query_by_vector()` proposal is insufficient as the image-reference route because it permits encoding before target attestation and a separately reopened search snapshot. P2 now requires one protected transaction verifying schema-v2 generation attestation and independently committed metadata snapshot before invoking P1 consumption exactly once, then ranking the persisted vector snapshot and resolving candidate attribution under the same shared creation/generation locks.
 - **Executable P2 plan:** `docs/superpowers/plans/2026-12-07-vip-wp-nt5-p2-image-point-retrieval-plan.md` defines the exact product-facing method/result contract, lock ownership, expected commitments, attribution behavior, 091B implementation file ownership, and AC91-01..10 test mapping.
 - **Task 091A boundary:** Test-only checkpoint plus append-only plan/ledger/evidence reconciliation. Zero production source changes. Task 091B production implementation remains unauthorized until separate Architect adjudication.
+
+## Ruling 092 Reconciliation — `NT5-P2` Acceptance Amendment
+
+- **Task:** `VIP07-WP-NT5-P2-ACCEPTANCE-AMENDMENT-092A` (`BOUNDED_TEST_ONLY_AMENDMENT`), based on published test-only checkpoint `a98c76ebe6a3b1d933c65102b3b080fab8f7eb32`.
+- **Disposition:** 091A is durable; its immutable commit and original evidence remain unchanged. Production implementation is withheld pending review of this amendment.
+- **Bounded findings:** Repair attested fixture ordering; exercise stale persisted artifact integrity; prove actual shared lock coverage and release on success/encoder/ranking failure; bind metadata scope to generation/POINT/semantic-space/canonical runtime identity; strengthen attribution, score, provenance and COMPLETE/PARTIAL coverage assertions. Correct the plan's corrupt-generation and single-revision wording and align documented node names with pytest collection.
+- **Scope:** Acceptance test module, P2 plan, append-only execution ledger/reconciliation, and compact 092A evidence only. Production source diff remains empty. P1, canonical main, `.build/`, and unrelated tests remain untouched.
+- **Implementation gate:** No P2 production implementation until the Principal Architect reviews the signed/published 092A test-only successor.
