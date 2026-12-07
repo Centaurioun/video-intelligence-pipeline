@@ -166,3 +166,9 @@
 
 ## Ruling 082 Reconciliation — `NT5-P1` Executable Plan
 - **Plan Document:** `docs/superpowers/plans/2026-12-07-vip-wp-nt5-p1-coherent-consumption-implementation-plan.md` (`NT5-P1_EXECUTABLE_IMPLEMENTATION_PLANNING_ONLY`).
+
+## Ruling 091 Reconciliation — `NT5-P2` Image-to-POINT Retrieval
+- **Task:** `VIP07-WP-NT5-P2-POINT-ACCEPTANCE-CHECKPOINT-091A` (`P2_PLAN_RECONCILIATION_AND_TEST_ONLY_CHECKPOINT`).
+- **Binding P2 amendment:** The R68 `query_by_vector()` proposal is insufficient as the image-reference route because it permits encoding before target attestation and a separately reopened search snapshot. P2 now requires one protected transaction verifying schema-v2 generation attestation and independently committed metadata snapshot before invoking P1 consumption exactly once, then ranking the persisted vector snapshot and resolving candidate attribution under the same shared creation/generation locks.
+- **Executable P2 plan:** `docs/superpowers/plans/2026-12-07-vip-wp-nt5-p2-image-point-retrieval-plan.md` defines the exact product-facing method/result contract, lock ownership, expected commitments, attribution behavior, 091B implementation file ownership, and AC91-01..10 test mapping.
+- **Task 091A boundary:** Test-only checkpoint plus append-only plan/ledger/evidence reconciliation. Zero production source changes. Task 091B production implementation remains unauthorized until separate Architect adjudication.

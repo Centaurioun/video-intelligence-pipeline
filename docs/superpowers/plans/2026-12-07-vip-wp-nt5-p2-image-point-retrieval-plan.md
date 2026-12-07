@@ -1,0 +1,159 @@
+# VIP-07 WP-NT5-P2 — Image-to-POINT Retrieval Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
+
+**Goal:** Search an attested persisted POINT generation from one trusted admitted image reference and return deterministic, source-attributed dense results.
+
+**Architecture:** Add one product-facing image-reference query operation to `PersistentLocalSemanticIndexEngine`. It owns one shared-lock transaction: verify schema-v2 generation attestation and independently committed POINT metadata snapshot, invoke accepted P1 consumption exactly once, validate the bound singleton embedding, rank through the existing exact-search core, and resolve candidate attribution from the verified metadata snapshot before releasing either lock.
+
+**Tech Stack:** Python 3.14, NumPy float32, SQLite, immutable `vectors.f32`, existing `WriterLock`, P1 reference admission/consumption, generation provenance, POINT metadata snapshots.
+
+**Spec:** `docs/superpowers/specs/2026-12-06-vip-wp-nt5-real-reference-retrieval-design.md`; binding P2 amendments: Principal Architect Ruling 091, Sections 3–5.
+
+## Global Constraints
+
+- P2 image retrieval requires generation schema 2 with provenance contract version 1.
+- Verify both independently trusted generation-attestation and metadata-snapshot commitments before image reads or encoder calls.
+- Preserve accepted P1 RGB-byte consumption; call `prepare_and_consume_reference_query` once per accepted image query.
+- Acquire the existing shared creation lock before the existing shared generation writer lock; hold both through attestation, snapshot verification, P1 consumption, ranking and attribution.
+- Do not recursively acquire either non-reentrant lock or reopen a different index snapshot between verification and ranking.
+- Preserve exact-search arithmetic, active-row eligibility, metadata-filter coverage, guarded metadata fetch and deterministic tie-breaking.
+- No fabricated text, lexical score, RRF score, cross-representation fallback or calibrated relevance probability.
+- `top_k` must satisfy `type(top_k) is int and top_k > 0`; booleans are invalid.
+- Preserve source-native PTS and rational timebase; an unknown or ambiguous occurrence/stream attribution is never `VERIFIED`.
+- Keep reference identity/provenance separate from candidate-source identity.
+- Preserve schema-v1 P1 compatibility; do not create a schema-v1 P2 execution fallback.
+- Synthetic-only tests; no model load, model/download activity, real archive, provider call, dataset acquisition or Gate promotion.
+
+## Review Focus
+
+- Index or snapshot changes between validation and ranking: prove the two shared locks span the entire operation and are released on every exit.
+- Missing, wrong, stale or internally inconsistent generation/metadata commitment: refuse before image file read and encoder invocation.
+- Empty generation or no eligible rows: return an empty candidate tuple with explicit metadata coverage.
+- Duplicate, missing or conflicting source-native attribution: do not promote it to verified occurrence/stream evidence.
+- Tied scores, inactive rows and metadata filters: match current exact ranking and coverage semantics.
+
+---
+
+## Exact Interface Contract
+
+Add the following method and result records in `src/vip_fvs/semantic_index.py`:
+
+```python
+@dataclass(frozen=True)
+class ImagePointCandidate:
+    rank: int
+    similarity_score: float
+    row_id: int
+    candidate_source_sha256: str
+    source_revision_id: str | None
+    occurrence_id: str | None
+    occurrence_identity_state: Literal["VERIFIED", "UNVERIFIED"]
+    stream_index: int | None
+    stream_attribution_state: Literal["VERIFIED", "UNVERIFIED"]
+    source_sample_pts: int
+    source_timebase_num: int
+    source_timebase_den: int
+    provenance_ref: str | None
+
+@dataclass(frozen=True)
+class ImagePointSearchResult:
+    reference_id: str
+    reference_media_sha256: str
+    reference_source_revision_id: str
+    reference_provenance_ref: str
+    target_representation: Literal["POINT"]
+    target_generation_id: str
+    semantic_space_id: str
+    generation_attestation_sha256: str
+    metadata_snapshot_sha256: str
+    candidates: tuple[ImagePointCandidate, ...]
+    metadata_filter_coverage: MetadataFilterCoverage | None
+
+def query_image_reference(
+    self,
+    index_root: Path,
+    spec: GenerationSpec,
+    request: ActivatedReferenceQuery,
+    *,
+    registry: ServerReferenceRegistry,
+    startup_context: TrustedServerStartupContext,
+    runtime: CheckedRealEG2Runtime,
+    expected_attestation_sha256: str,
+    metadata_snapshot: PointMetadataSnapshot,
+    expected_metadata_snapshot_sha256: str,
+    expected_metadata_scope: LexicalScope,
+    expected_manifest_digest: str,
+    top_k: int,
+    metadata_filter: MetadataFilter | None = None,
+) -> ImagePointSearchResult: ...
+```
+
+`expected_*` commitments and `expected_metadata_scope` are independent trusted inputs; never derive the expected values from a mutable/untrusted snapshot argument. Require `request.modality == IMAGE_REFERENCE`, target `POINT`, matching schema-v2 `GenerationSpec`, startup context, registry, runtime and all commitments. Reject empty/corrupt generation as a defined safe empty result only when generation attestation and metadata snapshot are valid; otherwise fail closed. Invalid `top_k` raises `ValueError("INVALID_TOP_K")` before locks, media reads or encoding.
+
+The reference result fields come from the verified registered reference entry and accepted P1 consumption. Candidate attribution joins each `LocatedSearchHit` to exactly one independently verified `PointMetadataSnapshotRecord` by candidate source digest, PTS, rational timebase and selected stream. Zero or multiple matches produce `UNVERIFIED` attribution fields; they must never be inferred from the reference identity or from a candidate path alone. Similarity values remain the canonical exact-search scores.
+
+## Lock and Snapshot Contract
+
+1. Validate argument types, strict positive `top_k`, modality and required non-empty commitments without touching reference media.
+2. Resolve and validate the existing schema-v2 generation paths and regular lock files.
+3. Acquire `WriterLock.existing_shared(index_root / "generations" / ".creation.lock")`, then `WriterLock.existing_shared(paths.lock)`.
+4. Under both locks, verify expected attestation using an unlocked internal verifier over these already-locked paths; do not call a wrapper that reacquires locks.
+5. Verify `PointMetadataSnapshot` with `verify_point_metadata_snapshot`, passing the independent expected digest, scope, manifest digest and attestation digest.
+6. Invoke `prepare_and_consume_reference_query(request, registry=..., startup_context=..., runtime=...)` exactly once. Confirm the result binds the same generation, POINT representation, semantic space, runtime/profile and registry commitment.
+7. Reuse the existing single-snapshot located-query loader and exact ranking arithmetic with the validated float32 vector; do not pass through text embedding or public `query_by_vector()` that can open another snapshot.
+8. Resolve attribution against the already verified snapshot records, construct the immutable result, then release generation and creation locks in reverse order on success or exception.
+
+For the single-snapshot code path, factor internal locked helpers from `generation_provenance.py` and `search.py` as needed. Existing public text-query and similarity-query signatures/results remain backward compatible. Schema-v1 paths and standalone precomputed embeddings cannot invoke this image-reference method.
+
+## Files and Ownership
+
+### Task 091A — Test-only checkpoint (completed before production authorization)
+
+- Create `tests/vip_fvs/unit/test_image_reference_retrieval.py` with the persisted fixture and acceptance nodes below.
+- Create this plan.
+- Append a dated Ruling 091 reconciliation pointer to `docs/superpowers/plans/2026-12-06-vip-wp-nt5-reference-retrieval-plan.md`.
+- Create compact append-only execution state under `docs/agent-runs/2026-12-07-wp-nt5-p2-point-acceptance-checkpoint/`.
+- **Zero production-source changes.**
+
+### Task 091B — Production implementation (not authorized by Ruling 091)
+
+- Modify `src/vip_fvs/semantic_index.py`: result records and `query_image_reference` boundary.
+- Modify `experiments/persistent_local_index/search.py`: unlocked single-snapshot vector ranking helper, preserving existing exact arithmetic and guarded metadata access.
+- Modify `experiments/persistent_local_index/generation_provenance.py`: locked verifier core plus existing public lock-owning wrapper, only if necessary to avoid nested shared-lock acquisition.
+- Modify `src/vip_fvs/point_metadata_snapshot.py` only if the current immutable snapshot validator cannot express the required independent expected scope/digests; preserve existing API behavior.
+- Modify only strictly necessary task-local fixture code in the authorized new test module; do not edit the frozen P1 test source.
+
+## Task 091B Acceptance Nodes
+
+The authorized test module must contain compact fixtures and nodes mapped to Architect requirements:
+
+| Requirement | Test node | Required evidence |
+|---|---|---|
+| AC91-01, AC91-08 | `test_ac91_01_attested_image_reference_returns_exact_dense_point_hits` | Actual persisted schema-v2 SQLite + `vectors.f32`, actual generation attestation verifier, actual P1 RGB image consumption once, independent vector oracle, reference provenance, separate candidate identity, `rrf_score` absent/not fabricated. |
+| AC91-02 | `test_ac91_02_invalid_generation_attestation_refuses_before_image_read_or_encode` | Missing/wrong/stale attestation variants; zero reference-media reads and zero encoder calls. |
+| AC91-03 | `test_ac91_03_generation_and_snapshot_commitment_mismatch_fail_closed` | Parameterized wrong generation, semantic space, runtime/profile, registry and metadata-snapshot commitments; no successful consumption. |
+| AC91-04, AC91-09 | `test_ac91_04_shared_locks_span_consumption_rank_and_release_on_failure` | Instrument actual shared lock boundary; both held across encoder and rank; release on success and injected ranking/encoder exception. |
+| AC91-05, AC91-06 | `test_ac91_05_exact_oracle_ties_inactive_rows_filters_and_top_k` | Independent dot-product oracle; deterministic tie order, inactive exclusion, strict positive `top_k`, metadata eligibility/unknown coverage. |
+| AC91-07 | `test_ac91_07_missing_or_ambiguous_candidate_attribution_is_unverified` | Source revision, occurrence, stream, source-native PTS and rational timebase preserved only when uniquely matched; missing/ambiguous joins remain unverified. |
+| AC91-09 | `test_ac91_09_invalid_encoder_result_never_returns_hits` | Wrong batch, dimension, dtype, non-finite and unnormalized embeddings fail with no result; lock release. |
+| AC91-10 | `test_ac91_10_text_and_existing_similarity_queries_remain_compatible` | Existing text/vector APIs retain output contracts using the same fixture or existing regression nodes. |
+
+Additional nodes cover empty valid generations, zero eligible rows, schema-v1 refusal, stale metadata commitment, registry mutation, and failure before any media read. Use parameters where the same invariant is exercised.
+
+## Executable Steps for Task 091B
+
+1. Run the test-only checkpoint from its recorded base and record `INTERFACE_RED`, `BEHAVIOR_RED`, `BASELINE_GREEN`, `PREREQUISITE_RED` or `BLOCKED` per node. An absent method is `INTERFACE_RED`, never claimed as a reproduced behavior defect.
+2. After Architect authorizes 091B, factor locked helpers only where needed and implement the method minimally against these frozen tests.
+3. Run the exact acceptance nodes, relevant existing exact-search and text/similarity regressions, frozen P1 test module, 153-node P1/runtime regression, 194-node P6 compatibility inventory, and workspace verifier. Preserve unrelated pre-existing untracked `.build/`.
+4. Secret-audit the staged candidate and full commit range; inspect exact changed paths and prove the frozen P1 test blob remains `67c1666a4482b6d0e5e5639141576922e96f11c2`.
+5. Create a signed immutable successor of the then-current accepted engineering HEAD; publish only by ordinary fast-forward-safe, non-force update to the existing engineering branch after task authorization.
+
+## Six-Cycle Reconciliation for Ruling 091
+
+1. **Current evidence:** accepted base `571d3a3f4ff22cee142b4d603696af9c118d016b`; P1 has one composed admission-to-consumption operation; search already has canonical exact ranking, active-row filtering, guarded metadata fetch, and attestation-aware locking.
+2. **Assumptions/root cause:** a precomputed `query_by_vector()` allows encoding before index attestation and may rank a later reopened generation. That cannot satisfy the P2 image-reference trust order.
+3. **Contract/dependency reconciliation:** schema-v2 generation attestation, independent metadata snapshot digest/scope, registry commitment, checked P1 runtime, exact persisted vectors and native POINT attribution are mandatory inputs to one transaction.
+4. **Acceptance design:** use actual schema-v2 SQLite/vector files and valid synthetic generation attestations; maintain independent vectors, media-read/encoder/lock instrumentation, and map AC91-01..10 to named compact nodes.
+5. **Adversarial review:** include stale/wrong commitments, pre-read refusal ordering, tied scores, inactive/unknown rows, invalid outputs, empty/no-eligible generations, and ambiguous attribution; keep test setup failures distinct from feature red.
+6. **Scope/evidence reconciliation:** Task 091A writes tests/planning/evidence only. Task 091B is a separate Architect authorization boundary. P1 frozen source, VIDEO_WINDOW, P6, CLI/MCP/Bridge, model execution and protected media remain untouched.
