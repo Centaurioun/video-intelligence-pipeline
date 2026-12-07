@@ -264,6 +264,25 @@ def _retrieval_evidence_block(
     cand = resolved.identity
     key = cand.point_key if isinstance(cand, PointCandidateIdentity) else cand.window_fingerprint
     hist = session_history.get(key) if session_history is not None else None
+    if hist is not None and hist.get("retrieval_history_status") == "AMBIGUOUS":
+        return (
+            {
+                "evidence_class": None,
+                "retrieval_history_status": "AMBIGUOUS",
+                "original_query": None,
+                "rank": None,
+                "rrf_score": None,
+                "dense_score": None,
+                "channel_ranks": (),
+                "exact_term_matches": (),
+                "exact_term_provenance": (),
+                "query_modality": None,
+                "reference_id": None,
+                "query_media_sha256": None,
+                "binding_eligible": False,
+            },
+            False,
+        )
     if hist is not None:
         if isinstance(cand, PointCandidateIdentity):
             matches_full = (
@@ -309,6 +328,9 @@ def _retrieval_evidence_block(
                     "channel_ranks": hist.get("channel_ranks", ()),
                     "exact_term_matches": hist.get("exact_term_matches", ()),
                     "exact_term_provenance": hist.get("exact_term_provenance", ()),
+                    "query_modality": hist.get("query_modality"),
+                    "reference_id": hist.get("reference_id"),
+                    "query_media_sha256": hist.get("query_media_sha256"),
                     "binding_eligible": False,
                 },
                 True,
@@ -324,6 +346,9 @@ def _retrieval_evidence_block(
             "channel_ranks": (),
             "exact_term_matches": (),
             "exact_term_provenance": (),
+            "query_modality": None,
+            "reference_id": None,
+            "query_media_sha256": None,
             "binding_eligible": False,
         },
         False,

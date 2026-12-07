@@ -99,6 +99,8 @@ def build_trusted_discovery_context(
     derived_storage_root: Path | None = None,
     point_sidecar_path: Path | None = None,
     hybrid_config_path: str | Path | None = None,
+    active_generation_spec: object | None = None,
+    expected_point_revision_id: str | None = None,
 ) -> DiscoveryExecutionContext:
     """Bind a catalog only from startup-local trust settings, never request data."""
     trust_path = os.environ.get("VIP_FVS_TRUST_CONFIG")
@@ -170,6 +172,22 @@ def build_trusted_discovery_context(
         expected_point_snapshot_sha256 = raw_cfg["expected_snapshot_sha256"]
         derived_storage_root = raw_cfg.get("derived_storage_root")
         point_sidecar_path = raw_cfg.get("sidecar_path")
+        configured_revision = raw_cfg.get("expected_revision_id")
+        if configured_revision is not None:
+            if type(configured_revision) is not str or not configured_revision:
+                raise ValueError("POINT_METADATA_TRUSTED_REVISION_INVALID")
+            if (expected_point_revision_id is not None
+                    and expected_point_revision_id != configured_revision):
+                raise ValueError("POINT_METADATA_TRUSTED_REVISION_CONFLICT")
+            expected_point_revision_id = configured_revision
+
+    if expected_point_revision_id is not None:
+        manifest_revisions = {
+            getattr(entry, "revision_id", None)
+            for entry in getattr(manifest, "entries", ())
+        }
+        if expected_point_revision_id not in manifest_revisions:
+            raise ValueError("POINT_METADATA_TRUSTED_REVISION_NOT_IN_MANIFEST")
 
     return DiscoveryExecutionContext(
         index_root=Path(index_root), manifest=manifest, runtime=runtime,
@@ -183,6 +201,8 @@ def build_trusted_discovery_context(
         preview_cache_root=preview_cache_root,
         activation_catalog=catalog, activation_slot_id=slot_id if catalog else None,
         activation_runtime_resolver=activation_runtime_resolver,
+        active_generation_spec=active_generation_spec,
+        expected_point_revision_id=expected_point_revision_id,
         point_metadata_snapshot=point_metadata_snapshot,
         expected_point_snapshot_sha256=expected_point_snapshot_sha256,
         derived_storage_root=Path(derived_storage_root) if derived_storage_root is not None else None,
@@ -309,6 +329,27 @@ def load_image_reference_serving_context(
     profile_fingerprint = getattr(profile, "profile_fingerprint", None)
     if type(runtime_identity) is not str or type(profile_fingerprint) is not str:
         raise ValueError("IMAGE_REFERENCE_SYNTHETIC_RUNTIME_REQUIRED")
+    manifest = discovery_context.manifest
+    manifest_digest = getattr(manifest, "manifest_digest", None)
+    manifest_entries = getattr(manifest, "entries", ())
+    trusted_revisions = {
+        getattr(entry, "revision_id", None) for entry in manifest_entries
+    }
+    expected_revision = getattr(discovery_context, "expected_point_revision_id", None)
+    if expected_revision is None and len(trusted_revisions) == 1:
+        expected_revision = next(iter(trusted_revisions))
+    if (type(manifest_digest) is not str or len(manifest_digest) != 64
+            or expected_revision not in trusted_revisions):
+        raise ValueError("IMAGE_REFERENCE_METADATA_REVISION_NOT_IN_TRUSTED_MANIFEST")
+    from .lexical_sidecar import LexicalScope
+    from .point_metadata_snapshot import _runtime_identity
+    expected_scope = LexicalScope(
+        generation_id=spec.generation_id,
+        revision_id=expected_revision,
+        representation="POINT",
+        semantic_space_id=spec.space_id,
+        runtime_identity=_runtime_identity(runtime),
+    )
     startup_context = TrustedServerStartupContext(
         operational_domain="SYNTHETIC_ONLY",
         expected_registry_snapshot_sha256=expected_registry_sha256,
@@ -332,9 +373,75 @@ def load_image_reference_serving_context(
         expected_attestation_sha256=expected_attestation_sha256,
         metadata_snapshot=snapshot,
         expected_metadata_snapshot_sha256=expected_snapshot_sha256,
-        expected_metadata_scope=snapshot.scope,
-        expected_manifest_digest=snapshot.manifest_digest,
+        expected_metadata_scope=expected_scope,
+        expected_manifest_digest=manifest_digest,
     )
+
+
+def resolve_synthetic_image_reference_runtime() -> object:
+    """Resolve the fixed, explicitly synthetic P1-compatible POINT test double."""
+    import numpy as np
+    from .local_semantic import RealEG2Profile, resolve_real_eg2_runtime
+
+    profile = RealEG2Profile(
+        profile_id="vip07-real-eg2-v1",
+        model_identity="google/embeddinggemma-2",
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256="1" * 64,
+        processor_digest="2" * 64,
+        processor_identity="EmbeddingGemma2Processor",
+        encoder_contract_id="vip07-real-eg2-contract-v1",
+        preprocessing_id="vip07-real-eg2-preproc-v1",
+        prompt_name="Retrieval-query",
+        representation_kind="POINT",
+        dimension=768,
+    )
+
+    def encode_rows(values: object) -> np.ndarray:
+        rows = len(values)  # type: ignore[arg-type]
+        vectors = np.zeros((rows, profile.dimension), dtype=np.float32)
+        if rows:
+            vectors[:, 0] = 1.0
+        return vectors
+
+    def unavailable_video_encoder(_windows: object) -> object:
+        raise ValueError("SYNTHETIC_IMAGE_REFERENCE_VIDEO_DISABLED")
+
+    return resolve_real_eg2_runtime(
+        profile=profile,
+        text_encoder=encode_rows,
+        video_encoder=unavailable_video_encoder,
+        image_encoder=encode_rows,
+        is_test_double=True,
+    )
+
+
+def synthetic_image_reference_generation_spec(runtime: object) -> object:
+    """Build and validate the image route's schema-v2 generation binding explicitly."""
+    from persistent_local_index.model_space import build_generation_spec
+    from .local_semantic import CheckedRealEG2Runtime, semantic_space_for_real_eg2_profile
+
+    if (type(runtime) is not CheckedRealEG2Runtime or runtime.is_test_double is not True
+            or runtime.profile.profile_id != "vip07-real-eg2-v1"
+            or runtime.image_encoder is None):
+        raise ValueError("IMAGE_REFERENCE_SYNTHETIC_RUNTIME_BINDING_INVALID")
+    spec = build_generation_spec(
+        semantic_space_for_real_eg2_profile(runtime.profile),
+        schema_version=2,
+        provenance_contract_version=1,
+    )
+    if spec.schema_version != 2:
+        raise ValueError("IMAGE_REFERENCE_SCHEMA_V2_REQUIRED")
+    return spec
+
+
+def synthetic_image_reference_semantic_space(runtime: object) -> object:
+    """Return the semantic-space identity for the fixed image test-double profile."""
+    from .local_semantic import CheckedRealEG2Runtime, semantic_space_for_real_eg2_profile
+
+    if type(runtime) is not CheckedRealEG2Runtime or runtime.is_test_double is not True:
+        raise ValueError("IMAGE_REFERENCE_SYNTHETIC_RUNTIME_BINDING_INVALID")
+    return semantic_space_for_real_eg2_profile(runtime.profile)
 
 
 def load_trusted_video_config(

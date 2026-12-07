@@ -1,0 +1,37 @@
+Final-source reruns after independent expected-revision binding change
+
+Focused regressions (Python 3.13.18 + cached MCP 2.3.0)
+Command: PYTHONPATH=src:experiments:/Users/yusuf/.cache/uv/archive-v0/9gryDrLbYTS5UoNj/lib/python3.13/site-packages /Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/bin/python3.13 -m pytest -q tests/vip_fvs/integration/test_p4_ruling_095_regressions.py
+Exit: 0
+Output: 10 passed in 0.42s
+
+Frozen P4 interface + supplementary tests (same Python 3.13 environment)
+Command: pytest -q tests/vip_fvs/integration/test_reference_interfaces.py tests/vip_fvs/integration/test_reference_interfaces_supplementary.py
+Exit: 0
+Output: 31 passed in 0.53s
+
+MCP compatibility (same Python 3.13 environment)
+Command: pytest -q tests/vip_fvs/integration/test_mcp_server.py tests/vip_fvs/integration/test_mcp_shared_parity.py
+Exit: 0
+Output: 7 passed in 6.39s
+
+Persistent Bridge subprocess (Python 3.14.9 qualification environment)
+Command: PYTHONPATH=src:experiments /Users/yusuf/VIP-Workspace/environments/vip07-mcp-qual-py314/bin/python -m pytest -q tests/vip_fvs/integration/test_bridge_discovery.py
+Exit: 0
+Output: 1 passed in 0.79s
+
+P1/P2 contract regressions (same Python 3.14.9 qualification environment)
+Command: pytest -q tests/vip_fvs/integration/test_reference_consumption_integration.py tests/vip_fvs/unit/test_image_reference_retrieval.py
+Exit: 0
+Output: 58 passed in 0.55s
+
+Combined Python 3.13 compatibility command including Bridge subprocess
+Exit: 1 (environment mismatch only)
+Output: 7 passed, 1 failed in 6.35s; spawned subprocess selected Python 3.14.9 without NumPy and raised ModuleNotFoundError: numpy. Isolated Bridge subprocess passed under the established Python 3.14.9 qualification environment above. No environment mutation or dependency installation.
+
+Pre-commit workspace verifier on staged index, before candidate commit
+Command: scripts/verify-workspace.sh --feature-worktree --expected-head 1e3251c9df2c853657380827e8e81a58836d80e3
+Exit: 0
+Output: Verification passed with 1 check SKIPPED / NOT_OBSERVED (external reference source/map integrity unavailable in isolated worktree); secret scan found no tracked-file matches; development source authorization reported DISABLED_BY_OWNER.
+
+git diff --cached --check: exit 0.

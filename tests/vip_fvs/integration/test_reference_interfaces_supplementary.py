@@ -21,6 +21,11 @@ def _discovery_context(fx):
     ctx.semantic_space = semantic_space_for_real_eg2_profile(fx["runtime"].profile)
     object.__setattr__(fx["runtime"], "semantic_space", ctx.semantic_space)
     ctx.expected_metadata_scope = fx["scope"]
+    from types import SimpleNamespace
+    ctx.manifest = SimpleNamespace(
+        manifest_digest=fx["manifest_sha"],
+        entries=(SimpleNamespace(revision_id=fx["scope"].revision_id),),
+    )
     return ctx
 
 

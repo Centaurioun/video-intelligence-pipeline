@@ -223,6 +223,7 @@ class DiscoveryExecutionContext:
         default=None, repr=False, compare=False
     )
     active_generation_spec: object | None = field(default=None, repr=False, compare=False)
+    expected_point_revision_id: str | None = None
     activation_epoch: int | None = None
     point_metadata_snapshot: object | None = field(default=None, repr=False, compare=False)
     expected_point_snapshot_sha256: str | None = None

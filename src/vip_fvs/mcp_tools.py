@@ -363,7 +363,7 @@ def build_search_by_image_tool(
                     "coordinate_domain": "SYNTHETIC_PTS",
                 }
                 if session_history is not None:
-                    session_history[point_key] = {
+                    _store_session_retrieval_history(session_history, point_key, {
                         "query_modality": "IMAGE_REFERENCE",
                         "reference_id": result.reference_id,
                         "query_media_sha256": result.reference_media_sha256,
@@ -389,7 +389,7 @@ def build_search_by_image_tool(
                         "rrf_score": None,
                         "dense_score": float(item.similarity_score),
                         "original_query": None,
-                    }
+                    })
             hits.append({
                 "rank": item.rank,
                 "row_id": item.row_id,
@@ -562,7 +562,7 @@ def _record_session_retrieval_hits(
         rrf_score = cand.get("rrf_score")
         if rrf_score is None:
             rrf_score = cand.get("score")
-        session_history[key] = {
+        _store_session_retrieval_history(session_history, key, {
             "generation_id": cand.get("generation_id") or point_generation_id,
             "semantic_space_id": cand.get("semantic_space_id") or point_semantic_space_id,
             "point_key": key,
@@ -579,7 +579,7 @@ def _record_session_retrieval_hits(
             "channel_ranks": cand.get("channel_ranks", ()),
             "exact_term_matches": cand.get("exact_term_matches", ()),
             "exact_term_provenance": cand.get("exact_term_provenance", ()),
-        }
+        })
     for idx, hit in enumerate(response.get("hits", ()), start=1):
         if not isinstance(hit, Mapping):
             continue
@@ -588,7 +588,7 @@ def _record_session_retrieval_hits(
             continue
         occ_bindings = hit.get("occurrence_bindings", ())
         first_occ = occ_bindings[0] if isinstance(occ_bindings, (list, tuple)) and occ_bindings and isinstance(occ_bindings[0], Mapping) else {}
-        session_history[key] = {
+        _store_session_retrieval_history(session_history, key, {
             "generation_id": hit.get("generation_id"),
             "index_revision_id": hit.get("revision_id"),
             "video_space_id": hit.get("video_space_id"),
@@ -604,7 +604,23 @@ def _record_session_retrieval_hits(
             "channel_ranks": (("VIDEO_DENSE", hit.get("rank", idx)),),
             "exact_term_matches": (),
             "exact_term_provenance": (),
-        }
+        })
+
+
+def _store_session_retrieval_history(
+    session_history: dict[str, dict[str, object]],
+    key: str,
+    record: dict[str, object],
+) -> None:
+    """Keep one unambiguous provenance row per identity; conflicts permanently abstain."""
+    current = session_history.get(key)
+    if current is None:
+        session_history[key] = record
+        return
+    if current.get("retrieval_history_status") == "AMBIGUOUS":
+        return
+    if current != record:
+        session_history[key] = {"retrieval_history_status": "AMBIGUOUS"}
 
 
 __all__ = [

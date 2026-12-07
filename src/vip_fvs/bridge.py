@@ -690,6 +690,9 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
         receipt_path=getattr(args, "real_eg2_receipt_json", None),
         expected_receipt_sha256=getattr(args, "expected_real_eg2_receipt_sha256", None),
     )
+    image_reference_mode = bool(getattr(args, "image_reference_config_json", None))
+    if image_reference_mode and (real_eg2_cfg is not None or profile_path is not None):
+        raise ValueError("IMAGE_REFERENCE_SYNTHETIC_STARTUP_INPUTS_AMBIGUOUS")
     fake_embedder = bool(args.fake_embedder) if hasattr(args, "fake_embedder") else (real_eg2_cfg is None)
     if fake_embedder and real_eg2_cfg is not None:
         raise ValueError("FAKE_AND_REAL_EG2_MODE_AMBIGUOUS")
@@ -716,9 +719,20 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
                 weights_sha256=None,
                 pilot_authorization=None,
                 output_root=None,
+                image_reference_mode=image_reference_mode,
             ),
             index_operation=False,
         )
+    active_generation_spec = None
+    if image_reference_mode:
+        from .trusted_discovery_context import (
+            synthetic_image_reference_generation_spec,
+            synthetic_image_reference_semantic_space,
+        )
+        active_generation_spec = synthetic_image_reference_generation_spec(runtime)
+        semantic_space = synthetic_image_reference_semantic_space(runtime)
+    else:
+        semantic_space = runtime.semantic_space
     hybrid_cfg_path = getattr(args, "hybrid_config_json", None)
     if hybrid_cfg_path:
         _validate_cli_input_file_nofollow(Path(hybrid_cfg_path), "HYBRID_CONFIG")
@@ -731,7 +745,7 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
         index_root=index_root,
         manifest=load_multi_source_manifest(manifest_path),
         runtime=runtime,
-        semantic_space=runtime.semantic_space,
+        semantic_space=semantic_space,
         engine=PersistentLocalSemanticIndexEngine(),
         expected_attestation_sha256=args.expected_attestation_sha256,
         allow_verified_multi_occurrence_attribution=args.attribute_verified_occurrences,
@@ -742,6 +756,7 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
         source_playback_egress_manifest_digest=policy_egress_digest,
         preview_cache_root=(Path(args.preview_cache_root) if args.preview_cache_root else None),
         hybrid_config_path=hybrid_cfg_path,
+        active_generation_spec=active_generation_spec,
     )
     from .desktop_workspace import load_synthetic_recovery_startup
     recovery_startup = load_synthetic_recovery_startup(

@@ -1087,6 +1087,16 @@ def _validate_product_runtime_identity(args: Any, runtime: Any) -> None:
 
 def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     """Resolve an explicit fake runtime or a fully specified local one."""
+    if getattr(args, "image_reference_mode", False):
+        if (getattr(args, "model_profile_json", None) is not None
+                or any(getattr(args, name, None) is not None for name in (
+                    "model_root", "model_identity", "model_revision", "weights_sha256",
+                    "pilot_authorization", "output_root", "real_eg2_model_root",
+                    "real_eg2_receipt_json", "expected_real_eg2_receipt_sha256",
+                ))):
+            raise ValueError("IMAGE_REFERENCE_SYNTHETIC_STARTUP_INPUTS_AMBIGUOUS")
+        from .trusted_discovery_context import resolve_synthetic_image_reference_runtime
+        return resolve_synthetic_image_reference_runtime(), None
     if getattr(args, "command", None) == "query-video":
         from .local_semantic import (
             SyntheticEG2Profile,
@@ -2015,7 +2025,9 @@ def _emit_product_result(result: Any, runtime: Any, *, is_index: bool) -> int:
     summary = dict(result)
     from .local_semantic import CheckedRealEG2Runtime, CheckedSyntheticEG2Runtime
     summary["runtime_mode"] = (
-        "real-eg2" if type(runtime) is CheckedRealEG2Runtime
+        "synthetic-eg2-test-double"
+        if type(runtime) is CheckedRealEG2Runtime and runtime.is_test_double
+        else "real-eg2" if type(runtime) is CheckedRealEG2Runtime
         else "synthetic-eg2" if type(runtime) is CheckedSyntheticEG2Runtime
         else "fake" if runtime.fake else "real"
     )
@@ -2052,9 +2064,20 @@ def _handle_search_by_image_command(args: Any) -> int:
         raise ValueError("IMAGE_REFERENCE_DISABLED")
     startup_path = Path(config_path)
     _validate_cli_input_file_nofollow(startup_path, "IMAGE_REFERENCE_STARTUP_CONFIG")
-    raw_config = startup_path.read_bytes()
-    if len(raw_config) > 1_048_576:
-        raise ValueError("IMAGE_REFERENCE_STARTUP_CONFIG_TOO_LARGE")
+    import stat
+    try:
+        fd = os.open(startup_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(fd, "rb") as handle:
+            info = os.fstat(handle.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("IMAGE_REFERENCE_STARTUP_CONFIG_LINK_OR_TYPE_REFUSED")
+            if info.st_size > 1_048_576:
+                raise ValueError("IMAGE_REFERENCE_STARTUP_CONFIG_TOO_LARGE")
+            raw_config = handle.read(1_048_577)
+            if len(raw_config) > 1_048_576:
+                raise ValueError("IMAGE_REFERENCE_STARTUP_CONFIG_TOO_LARGE")
+    except OSError as exc:
+        raise ValueError("IMAGE_REFERENCE_STARTUP_CONFIG_UNAVAILABLE") from exc
 
     def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
         result: dict[str, object] = {}
@@ -2097,8 +2120,20 @@ def _handle_search_by_image_command(args: Any) -> int:
     _validate_cli_input_file_nofollow(image_reference_config_path, "IMAGE_REFERENCE_CONFIG")
     if model_profile_path is not None:
         _validate_cli_input_file_nofollow(model_profile_path, "MODEL_PROFILE")
-    startup_args = SimpleNamespace(fake_embedder=True, model_profile_json=model_profile_path)
+    if model_profile_path is not None:
+        raise ValueError("IMAGE_REFERENCE_PROFILE_OVERRIDE_UNSUPPORTED")
+    startup_args = SimpleNamespace(
+        image_reference_mode=True,
+        fake_embedder=True,
+        model_profile_json=None,
+    )
     runtime, _ = _product_runtime(startup_args, index_operation=False)
+    from .trusted_discovery_context import (
+        synthetic_image_reference_generation_spec,
+        synthetic_image_reference_semantic_space,
+    )
+    generation_spec = synthetic_image_reference_generation_spec(runtime)
+    semantic_space = synthetic_image_reference_semantic_space(runtime)
     engine = PersistentLocalSemanticIndexEngine()
     manifest = load_multi_source_manifest(manifest_path)
     handlers = build_product_handlers(
@@ -2107,10 +2142,11 @@ def _handle_search_by_image_command(args: Any) -> int:
         index_root=index_root,
         manifest=manifest,
         runtime=runtime,
-        semantic_space=runtime.semantic_space,
+        semantic_space=semantic_space,
         engine=engine,
         expected_attestation_sha256=config["expected_attestation_sha256"],
         hybrid_config_path=hybrid_config_path,
+        active_generation_spec=generation_spec,
     )
     handler = handlers.get("search_by_image")
     if handler is None:

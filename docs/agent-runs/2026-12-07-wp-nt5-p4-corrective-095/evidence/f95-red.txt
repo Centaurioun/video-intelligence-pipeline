@@ -1,0 +1,205 @@
+FFFFFF                                                                   [100%]
+=================================== FAILURES ===================================
+_ test_095a_normal_runtime_resolver_binds_checked_image_test_double_and_schema_v2 _
+
+    def test_095a_normal_runtime_resolver_binds_checked_image_test_double_and_schema_v2():
+        from persistent_local_index.model_space import build_generation_spec
+        from vip_fvs.cli import _product_runtime
+        from vip_fvs.local_semantic import CheckedRealEG2Runtime
+
+        runtime, _ = _product_runtime(
+            SimpleNamespace(
+                fake_embedder=True, model_profile_json=None, model_root=None,
+                model_identity=None, model_revision=None, weights_sha256=None,
+                pilot_authorization=None, output_root=None,
+            ),
+            index_operation=False,
+        )
+
+>       assert type(runtime) is CheckedRealEG2Runtime
+E       AssertionError: assert <class 'vip_fvs.local_semantic.CheckedLocalSemanticRuntime'> is <class 'vip_fvs.local_semantic.CheckedRealEG2Runtime'>
+E        +  where <class 'vip_fvs.local_semantic.CheckedLocalSemanticRuntime'> = type(CheckedLocalSemanticRuntime(image_embedder=<function fake_image_embedder at 0x10c97d0c0>, text_embedder=<function fake...ength', embedding_dim=768, dtype='float32', normalization='l2'), fake=True, runtime_identity='vip-fvs-fake-runtime/v1'))
+
+tests/vip_fvs/integration/test_p4_ruling_095_regressions.py:72: AssertionError
+_______ test_095b_expected_manifest_is_independent_of_metadata_snapshot ________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1130/test_095b_expected_manifest_is0')
+
+    def test_095b_expected_manifest_is_independent_of_metadata_snapshot(tmp_path: Path):
+        from vip_fvs.trusted_discovery_context import load_image_reference_serving_context
+        fx = _persisted_fixture(tmp_path)
+        trusted_manifest_digest = "9" * 64
+        manifest = SimpleNamespace(
+            manifest_digest=trusted_manifest_digest,
+            entries=(SimpleNamespace(revision_id=fx["scope"].revision_id),),
+        )
+        serving = _serving_context(fx, manifest)
+        config = _write_image_config(fx, tmp_path / "image-config.json")
+
+        image_context = load_image_reference_serving_context(config, serving)
+
+>       assert image_context.expected_manifest_digest == trusted_manifest_digest
+E       AssertionError: assert '869e829e219c...5095b4df19c59' == '999999999999...9999999999999'
+E
+E         - 9999999999999999999999999999999999999999999999999999999999999999
+E         + 869e829e219c7a84f0153cd34fb706cdbf6c292a90d8bac524b5095b4df19c59
+
+tests/vip_fvs/integration/test_p4_ruling_095_regressions.py:96: AssertionError
+____ test_095b_snapshot_for_unbound_revision_refuses_before_reference_read _____
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1130/test_095b_snapshot_for_unbound0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10cdf5480>
+
+    def test_095b_snapshot_for_unbound_revision_refuses_before_reference_read(tmp_path: Path, monkeypatch):
+        from vip_fvs import reference_admission
+        from vip_fvs.mcp_tools import build_search_by_image_tool
+        from vip_fvs.trusted_discovery_context import load_image_reference_serving_context
+        fx = _persisted_fixture(tmp_path)
+        manifest = SimpleNamespace(
+            manifest_digest="9" * 64,
+            entries=(SimpleNamespace(revision_id="trusted-other-revision"),),
+        )
+        serving = _serving_context(fx, manifest)
+        config = _write_image_config(fx, tmp_path / "image-config.json")
+        image_context = load_image_reference_serving_context(config, serving)
+        reads: list[object] = []
+        original_read = reference_admission._read_from_bound_root
+
+        def observe_read(*args, **kwargs):
+            reads.append(args[0] if args else kwargs.get("path"))
+            return original_read(*args, **kwargs)
+
+        monkeypatch.setattr(reference_admission, "_read_from_bound_root", observe_read)
+        handler = build_search_by_image_tool(image_context)
+
+>       with pytest.raises((ValueError, PermissionError)):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE any of (ValueError, PermissionError)
+
+tests/vip_fvs/integration/test_p4_ruling_095_regressions.py:122: Failed
+___________ test_095b_cli_startup_read_is_bounded_before_allocation ____________
+
+tmp_path = PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1130/test_095b_cli_startup_read_is_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10cdf5350>
+
+    def test_095b_cli_startup_read_is_bounded_before_allocation(tmp_path: Path, monkeypatch):
+        from vip_fvs import cli
+
+        oversized = tmp_path / "oversized-startup.json"
+        oversized.write_bytes(b" " * (1_048_576 + 8))
+        monkeypatch.setenv("VIP_FVS_IMAGE_REFERENCE_STARTUP_JSON", str(oversized))
+        calls: list[Path] = []
+        original = Path.read_bytes
+
+        def observe_read(path: Path) -> bytes:
+            calls.append(path)
+            return original(path)
+
+        monkeypatch.setattr(Path, "read_bytes", observe_read)
+        with pytest.raises(ValueError, match="IMAGE_REFERENCE_STARTUP_CONFIG_TOO_LARGE"):
+            cli._handle_search_by_image_command(
+                SimpleNamespace(reference_id="reference-image-1", top_k=1),
+            )
+
+>       assert calls == []
+E       AssertionError: assert [PosixPath('/...tartup.json')] == []
+E
+E         Left contains one more item: PosixPath('/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/pytest-of-yusuf/pytest-1130/test_095b_cli_startup_read_is_0/oversized-startup.json')
+E         Use -v to get more diff
+
+tests/vip_fvs/integration/test_p4_ruling_095_regressions.py:147: AssertionError
+______ test_095c_visual_evidence_preserves_image_reference_query_identity ______
+
+    def test_095c_visual_evidence_preserves_image_reference_query_identity():
+        from vip_fvs.visual_rag_contracts import (
+            PointCandidateIdentity,
+            RationalTimebase,
+            ResolvedCandidate,
+        )
+        from vip_fvs.visual_rag_evidence import _retrieval_evidence_block
+
+        candidate = PointCandidateIdentity(
+            generation_id="a" * 64,
+            semantic_space_id="b" * 64,
+            point_key="point-key-1",
+            source_revision_id="source-revision-1",
+            source_sha256="c" * 64,
+            occurrence_id="occurrence-1",
+            selected_stream_index=2,
+            source_sample_pts=30,
+            timebase=RationalTimebase(1, 30),
+        )
+        resolved = ResolvedCandidate(
+            identity=candidate,
+            authoritative_source_revision_id="source-revision-1",
+            authoritative_occurrence_id="occurrence-1",
+            trusted_coordinate_domain="SYNTHETIC_PTS",
+        )
+        history = {
+            candidate.point_key: {
+                "generation_id": candidate.generation_id,
+                "semantic_space_id": candidate.semantic_space_id,
+                "point_key": candidate.point_key,
+                "source_revision_id": candidate.source_revision_id,
+                "occurrence_id": candidate.occurrence_id,
+                "selected_stream_index": candidate.selected_stream_index,
+                "source_sample_pts": candidate.source_sample_pts,
+                "timebase_num": 1,
+                "timebase_den": 30,
+                "query_modality": "IMAGE_REFERENCE",
+                "reference_id": "reference-image-1",
+                "query_media_sha256": "d" * 64,
+                "original_query": None,
+                "rrf_score": None,
+                "rank": 1,
+            },
+        }
+
+        evidence, matched = _retrieval_evidence_block(resolved, history)
+
+        assert matched is True
+>       assert evidence["query_modality"] == "IMAGE_REFERENCE"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'query_modality'
+
+tests/vip_fvs/integration/test_p4_ruling_095_regressions.py:198: KeyError
+___ test_095c_conflicting_point_history_is_marked_ambiguous_not_overwritten ____
+
+    def test_095c_conflicting_point_history_is_marked_ambiguous_not_overwritten():
+        from vip_fvs.mcp_tools import _record_session_retrieval_hits
+
+        history: dict[str, dict[str, object]] = {}
+        response = {
+            "status": "HYBRID",
+            "candidates": [{
+                "point_key": "same-point",
+                "generation_id": "generation-1",
+                "semantic_space_id": "space-1",
+                "source_revision_id": "revision-1",
+                "occurrence_id": "occurrence-1",
+                "selected_stream_index": 2,
+                "source_sample_pts": 30,
+                "timebase_num": 1,
+                "timebase_den": 30,
+                "rank": 1,
+                "score": 0.5,
+            }],
+        }
+
+        _record_session_retrieval_hits(history, query="first", response=response)
+        _record_session_retrieval_hits(history, query="second", response=response)
+
+>       assert history["same-point"].get("retrieval_history_status") == "AMBIGUOUS"
+E       AssertionError: assert None == 'AMBIGUOUS'
+E        +  where None = <built-in method get of dict object at 0x10d052340>('retrieval_history_status')
+E        +    where <built-in method get of dict object at 0x10d052340> = {'generation_id': 'generation-1', 'semantic_space_id': 'space-1', 'point_key': 'same-point', 'source_revision_id': 'revision-1', ...}.get
+
+tests/vip_fvs/integration/test_p4_ruling_095_regressions.py:229: AssertionError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/integration/test_p4_ruling_095_regressions.py::test_095a_normal_runtime_resolver_binds_checked_image_test_double_and_schema_v2
+FAILED tests/vip_fvs/integration/test_p4_ruling_095_regressions.py::test_095b_expected_manifest_is_independent_of_metadata_snapshot
+FAILED tests/vip_fvs/integration/test_p4_ruling_095_regressions.py::test_095b_snapshot_for_unbound_revision_refuses_before_reference_read
+FAILED tests/vip_fvs/integration/test_p4_ruling_095_regressions.py::test_095b_cli_startup_read_is_bounded_before_allocation
+FAILED tests/vip_fvs/integration/test_p4_ruling_095_regressions.py::test_095c_visual_evidence_preserves_image_reference_query_identity
+FAILED tests/vip_fvs/integration/test_p4_ruling_095_regressions.py::test_095c_conflicting_point_history_is_marked_ambiguous_not_overwritten
+6 failed in 0.13s
