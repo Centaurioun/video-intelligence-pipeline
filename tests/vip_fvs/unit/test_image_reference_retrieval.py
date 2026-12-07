@@ -489,11 +489,18 @@ def test_ac91_04_shared_locks_cover_consumption_ranking_and_exception_release(tm
     fx = _persisted_fixture(tmp_path)
     with monkeypatch.context() as patch:
         _instrument_transaction_boundaries(fx, patch)
-        _p2_query(fx)
+        result = _p2_query(fx)
+    assert [candidate.row_id for candidate in result.candidates] == [0, 1, 2]
     expected_paths = [str(fx["index_root"] / "generations" / ".creation.lock"), str(fx["paths"].lock)]
     assert fx["lock_enter_paths"] == expected_paths
     assert fx["lock_exit_paths"] == list(reversed(expected_paths))
-    assert fx["boundaries"] == ["generation attestation", "metadata snapshot", "P1 media read", "image encoder", "exact ranking", "candidate attribution"]
+    assert fx["boundaries"] == [
+        "generation attestation",
+        "metadata snapshot",
+        "P1 media read",
+        "image encoder",
+        "exact ranking",
+    ] + ["candidate attribution"] * len(result.candidates)
     assert fx["active_locks"] == []
 
     encoder_failure = _persisted_fixture(tmp_path / "encoder-failure", encoder_shape=(2, _DIM))
