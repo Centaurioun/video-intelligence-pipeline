@@ -37,6 +37,7 @@ _SEARCH_FIELDS = {"query", "top_k", "metadata_filter"}
 _HYBRID_SEARCH_FIELDS = {"query", "top_k", "per_query_top_k"}
 _VIDEO_SEARCH_FIELDS = {"query", "top_k"}
 _SEARCH_BY_IMAGE_FIELDS = {"reference_id", "top_k"}
+_SEARCH_BY_VIDEO_FIELDS = {"reference_id", "top_k"}
 _VISUAL_EVIDENCE_FIELDS = {"candidates", "include_images", "request_source_context_preview"}
 _DETAIL_FIELDS = {"candidate_ref"}
 _CACHED_PREVIEW_FIELDS = {"candidate_ref", "preview_kind"}
@@ -61,7 +62,8 @@ class BridgeServer:
                  video_config: dict[str, Any] | None = None,
                  hybrid_runtime: object | None = None,
                  visual_rag_config: str | Path | None = None,
-                 image_reference_config: str | Path | None = None) -> None:
+                 image_reference_config: str | Path | None = None,
+                 video_reference_context: object | None = None) -> None:
         from dataclasses import replace
         from .mcp_tools import build_visual_evidence_tool
         from .visual_rag_evidence import load_server_visual_rag_context
@@ -70,6 +72,9 @@ class BridgeServer:
         self._collections_path = str(Path(collections_path).resolve()) if collections_path is not None else None
         self._video_config = dict(video_config) if video_config is not None else None
         self._session_history: dict[str, dict[str, Any]] = {}
+        self._video_reference_context = video_reference_context
+        self._video_reference_session_history = None
+        self._search_by_video = None
         if visual_rag_config is not None:
             loaded_vis = load_server_visual_rag_context(visual_rag_config)
             self._visual_rag_max_serialized_bytes = (
@@ -100,6 +105,23 @@ class BridgeServer:
             if image_context is not None:
                 self._search_by_image = build_search_by_image_tool(
                     image_context, session_history=self._session_history,
+                )
+        from .mcp_tools import is_video_reference_context_enabled
+        if is_video_reference_context_enabled(video_reference_context):
+            from .mcp_tools import build_search_by_video_reference_tool
+            from .video_reference_session import VideoReferenceSessionHistory
+
+            history = VideoReferenceSessionHistory()
+            self._video_reference_session_history = history
+            self._search_by_video = build_search_by_video_reference_tool(
+                video_reference_context,
+                session_history=history,
+                session_key=history.session_key,
+                resolver_history=self._session_history,
+            )
+            if self._inspect_visual_evidence is not None:
+                self._inspect_visual_evidence.set_video_history_refresh(
+                    self._search_by_video.refresh_resolver_projection
                 )
         hybrid_context = replace(context, runtime=hybrid_runtime) if hybrid_runtime is not None else context
         self._search_hybrid = (
@@ -138,6 +160,11 @@ class BridgeServer:
         if self._workspace is not None:
             self._workspace.close()
 
+    @property
+    def operations(self) -> frozenset[str]:
+        """Operations discoverable for this startup capability snapshot."""
+        return frozenset(_OPERATIONS | ({"search_by_video"} if self._search_by_video is not None else set()))
+
     def handle_line(self, line: bytes) -> bytes:
         request_id: str | None = None
         try:
@@ -155,7 +182,7 @@ class BridgeServer:
             if type(request["protocol_version"]) is not int or request["protocol_version"] != PROTOCOL_VERSION:
                 raise ValueError("BRIDGE_PROTOCOL_VERSION_UNSUPPORTED")
             operation, arguments = request["operation"], request["arguments"]
-            if type(operation) is not str or operation not in _OPERATIONS or type(arguments) is not dict:
+            if type(operation) is not str or operation not in self.operations or type(arguments) is not dict:
                 raise ValueError("BRIDGE_OPERATION_UNSUPPORTED")
             result = self._dispatch(operation, arguments)
             status = result.get("status")
@@ -192,7 +219,19 @@ class BridgeServer:
             if isinstance(locals().get("request"), dict) and locals()["request"].get("operation") == "inspect_visual_evidence"
             else MAX_LINE_BYTES
         )
-        return self._encode(response, max_bytes=max_out)
+        encoded = self._encode(response, max_bytes=max_out)
+        if isinstance(locals().get("request"), dict) and locals()["request"].get("operation") == "search_by_video":
+            handler = self._search_by_video
+            if handler is not None:
+                try:
+                    serialized = json.loads(encoded)
+                    if serialized.get("result") == locals().get("result"):
+                        handler.commit_session_history()
+                    else:
+                        handler.discard_session_history()
+                except Exception:
+                    handler.discard_session_history()
+        return encoded
 
     def _dispatch(self, operation: str, arguments: dict[str, Any]) -> dict[str, Any]:
         fields = {
@@ -200,6 +239,7 @@ class BridgeServer:
             "search_hybrid": _HYBRID_SEARCH_FIELDS,
             "search_video": _VIDEO_SEARCH_FIELDS,
             "search_by_image": _SEARCH_BY_IMAGE_FIELDS,
+            "search_by_video": _SEARCH_BY_VIDEO_FIELDS,
             "inspect_visual_evidence": _VISUAL_EVIDENCE_FIELDS,
             "candidate_detail": _DETAIL_FIELDS,
             "source_playback": _DETAIL_FIELDS,
@@ -224,6 +264,7 @@ class BridgeServer:
             "search_hybrid": {"query"},
             "search_video": {"query"},
             "search_by_image": {"reference_id"},
+            "search_by_video": {"reference_id"},
             "inspect_visual_evidence": {"candidates"},
             "candidate_detail": _DETAIL_FIELDS,
             "source_playback": _DETAIL_FIELDS, "cached_preview": _CACHED_PREVIEW_FIELDS,
@@ -302,6 +343,14 @@ class BridgeServer:
             if self._search_by_image is None:
                 return {"status": "UNAVAILABLE", "error_code": "IMAGE_REFERENCE_DISABLED", "hits": []}
             return self._search_by_image(reference_id=reference_id, top_k=top_k)
+        if operation == "search_by_video":
+            reference_id = arguments.get("reference_id")
+            top_k = arguments.get("top_k", 10)
+            if type(reference_id) is not str or not reference_id or type(top_k) is not int or not 1 <= top_k <= 100:
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            if self._search_by_video is None:
+                raise ValueError("BRIDGE_OPERATION_UNSUPPORTED")
+            return self._search_by_video(reference_id=reference_id, top_k=top_k)
         if operation == "inspect_visual_evidence":
             cands = arguments.get("candidates")
             include_images = arguments.get("include_images", False)
