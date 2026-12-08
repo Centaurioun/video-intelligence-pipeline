@@ -225,7 +225,16 @@ class BridgeServer:
             if handler is not None:
                 try:
                     serialized = json.loads(encoded)
-                    if serialized.get("result") == locals().get("result"):
+                    result = locals().get("result")
+                    serialized_result = json.loads(json.dumps(
+                        result, ensure_ascii=False, allow_nan=False,
+                        separators=(",", ":"),
+                    ))
+                    if (
+                        serialized.get("request_id") == request_id
+                        and serialized.get("status") == response_status
+                        and serialized.get("result") == serialized_result
+                    ):
                         handler.commit_session_history()
                     else:
                         handler.discard_session_history()
