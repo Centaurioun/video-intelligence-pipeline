@@ -1,6 +1,9 @@
 """MCP adapter contracts for the P4 VIDEO_REFERENCE route."""
 from __future__ import annotations
 
+import runpy
+from pathlib import Path
+
 import pytest
 
 pytest.importorskip("mcp")
@@ -37,6 +40,20 @@ def _video_result():
             "processor_receipt": {"evidence_scope": "forward_bound"},
         }],
     }
+
+
+def _context_fixture_helpers():
+    fixture_path = Path(__file__).parents[1] / "unit" / "test_video_reference_context.py"
+    helpers = runpy.run_path(str(fixture_path))
+    return helpers["_fixture_config"], helpers["_write"]
+
+
+def _bridge_line(operation, arguments, request_id):
+    import json
+    return json.dumps({
+        "protocol_version": 1, "request_id": request_id,
+        "operation": operation, "arguments": arguments,
+    }).encode()
 
 
 def test_mcp_video_tool_has_exact_public_arguments_and_delegates(monkeypatch):
@@ -199,7 +216,7 @@ def test_mcp_video_discovery_requires_complete_validated_enabled_context(tmp_pat
     import asyncio
     import json
     import mcp.types as types
-    from tests.vip_fvs.unit.test_video_reference_context import _fixture_config, _write
+    _fixture_config, _write = _context_fixture_helpers()
 
     config, commitment = _fixture_config(tmp_path)
     (tmp_path / "index").mkdir()
@@ -336,7 +353,7 @@ def test_mcp_video_registry_commitment_tampering_disables_tool(monkeypatch, tmp_
         load_synthetic_video_reference_context,
     )
     from vip_fvs.video_reference_session import VideoReferenceSessionHistory
-    from tests.vip_fvs.unit.test_video_reference_context import _fixture_config, _write
+    _fixture_config, _write = _context_fixture_helpers()
 
     config, commitment = _fixture_config(tmp_path)
     (tmp_path / "index").mkdir()
@@ -385,3 +402,133 @@ def test_mcp_video_registry_commitment_tampering_disables_tool(monkeypatch, tmp_
     assert response.is_error is True
     assert json.loads(response.content[0].text)["error_code"] == "MCP_TOOL_UNKNOWN"
     assert p3_calls == []
+
+
+def test_validated_context_registers_video_handler_through_product_builder(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from vip_fvs import video_serving
+    from vip_fvs.mcp_tools import build_product_handlers
+    from vip_fvs.video_reference_context import (
+        SyntheticVideoReferenceBootstrapAuthority,
+        load_synthetic_video_reference_context,
+    )
+    from vip_fvs.video_reference_session import VideoReferenceSessionHistory
+    _fixture_config, _write = _context_fixture_helpers()
+
+    config, commitment = _fixture_config(tmp_path)
+    (tmp_path / "index").mkdir()
+    context = load_synthetic_video_reference_context(
+        _write(tmp_path, config),
+        authority=SyntheticVideoReferenceBootstrapAuthority(commitment),
+    )
+    assert context is not None
+    monkeypatch.setattr(
+        "vip_fvs.trusted_discovery_context.build_trusted_discovery_context",
+        lambda **_: SimpleNamespace(),
+    )
+    history = VideoReferenceSessionHistory()
+    sibling_history = VideoReferenceSessionHistory()
+    resolver_projection = {}
+    sibling_projection = {}
+    result = _video_result()
+    result["query_provenance"]["original_query"] = "synthetic query"
+    service_calls = []
+    monkeypatch.setattr(
+        video_serving,
+        "search_by_video_reference",
+        lambda *args: service_calls.append(args) or result,
+    )
+
+    handlers = build_product_handlers(
+        video_reference_context=context,
+        video_reference_session_history=history,
+        session_history=resolver_projection,
+    )
+    sibling_handlers = build_product_handlers(
+        video_reference_context=context,
+        video_reference_session_history=sibling_history,
+        session_history=sibling_projection,
+    )
+
+    search = handlers["search_by_video"]
+    sibling_search = sibling_handlers["search_by_video"]
+    assert callable(search)
+    assert callable(search.refresh_resolver_projection)
+    assert callable(search.commit_session_history)
+    assert search(reference_id="fixture-video-1", top_k=1) == result
+    search.commit_session_history()
+    assert service_calls == [(context, "fixture-video-1", 1)]
+
+    hit = result["hits"][0]
+    identity = {
+        key: hit[key] for key in (
+            "generation_id", "index_revision_id", "video_space_id",
+            "profile_fingerprint", "window_fingerprint", "source_revision_id",
+        )
+    }
+    resolved = history.resolve(history.session_key, identity)
+    assert resolved.status == "MATCHED"
+    assert resolved.record["original_query"] == "synthetic query"
+    assert resolved.record["rank"] == 1
+    search.refresh_resolver_projection()
+    assert resolver_projection["4" * 64]["retrieval_history_status"] == "MATCHED"
+    sibling_search.refresh_resolver_projection()
+    assert sibling_projection == {}
+    assert sibling_history.resolve(sibling_history.session_key, identity).status == "NOT_OBSERVED"
+
+
+def test_bridge_video_search_history_is_available_to_inspection_without_rewriting_pts(monkeypatch):
+    """P3 inspection is a test double; this verifies only P4 Bridge history handoff."""
+    import json
+    from vip_fvs.bridge import BridgeServer
+    from vip_fvs import video_serving
+
+    monkeypatch.setattr("vip_fvs.mcp_tools.is_video_reference_context_enabled", lambda value: value == "enabled")
+    result = _video_result()
+    result["hits"][0].update({
+        "selected_stream_index": 2,
+        "coordinate_domain": "SOURCE_PTS",
+        "start_pts": 900,
+        "end_pts_exclusive": 1200,
+        "timebase_num": 1,
+        "timebase_den": 90000,
+    })
+    monkeypatch.setattr(video_serving, "search_by_video_reference", lambda *_: result)
+    server = BridgeServer(object(), video_reference_context="enabled")
+    observed = {}
+
+    def mocked_p3_inspection(*, candidates, **_kwargs):
+        # Mock is only at the P3 inspection boundary; P4 retained-history projection is real.
+        server._search_by_video.refresh_resolver_projection()
+        observed.update(server._session_history)
+        return {"status": "OK", "candidates": candidates}
+
+    server._inspect_visual_evidence = mocked_p3_inspection
+    searched = json.loads(server.handle_line(_bridge_line(
+        "search_by_video", {"reference_id": "registered-ref"}, "search-1",
+    )))
+    returned_hit = searched["result"]["hits"][0]
+    assert {key: returned_hit[key] for key in (
+        "selected_stream_index", "coordinate_domain", "start_pts",
+        "end_pts_exclusive", "timebase_num", "timebase_den",
+    )} == {
+        "selected_stream_index": 2, "coordinate_domain": "SOURCE_PTS",
+        "start_pts": 900, "end_pts_exclusive": 1200,
+        "timebase_num": 1, "timebase_den": 90000,
+    }
+
+    inspected = json.loads(server.handle_line(_bridge_line(
+        "inspect_visual_evidence", {"candidates": [{
+            "candidate_type": "VIDEO_WINDOW", **{
+                key: returned_hit[key] for key in (
+                    "generation_id", "revision_id", "video_space_id", "profile_fingerprint",
+                    "window_fingerprint", "source_revision_id", "occurrence_id",
+                    "selected_stream_index", "coordinate_domain", "start_pts",
+                    "end_pts_exclusive", "timebase_num", "timebase_den",
+                )
+            },
+        }]}, "inspect-1",
+    )))
+    assert inspected["status"] == "OK"
+    assert observed["4" * 64]["retrieval_history_status"] == "MATCHED"
+    assert observed["4" * 64]["query_modality"] == "VIDEO_REFERENCE"
