@@ -38,6 +38,17 @@ QUERY_RESULT_SCHEMA_VERSION = "vip.eval.query_metrics_result.v2"
 AGGREGATE_REPORT_SCHEMA_VERSION = "vip.eval.aggregate_metrics_report.v2"
 ARM_IDENTITY_SCHEMA_VERSION = "vip.eval.arm_identity.v1"
 
+
+class MetricInputContract(str, Enum):
+    """Explicit provenance class; the enum value binds the exact input schema."""
+
+    LEGACY_SYNTHETIC = METRIC_INPUT_SCHEMA_VERSION
+    EVIDENCE_QUALIFIED = EVIDENCE_METRIC_INPUT_SCHEMA_VERSION
+
+    @property
+    def evidence_qualified(self) -> bool:
+        return self is MetricInputContract.EVIDENCE_QUALIFIED
+
 _ACTUAL_JUDGMENT_LABELS = frozenset(
     {RelevanceLabel.STRICT, RelevanceLabel.BROAD_ONLY, RelevanceLabel.IRRELEVANT}
 )
@@ -674,6 +685,18 @@ class QueryMetricsResult:
     schema_version: str = QUERY_RESULT_SCHEMA_VERSION
     authority_binding: MetricAuthorityBinding | None = None
     authority_binding_required: bool = False
+    input_contract: MetricInputContract | None = None
+    result_integrity_commitment: str = ""
+
+    def __post_init__(self) -> None:
+        if self.schema_version != QUERY_RESULT_SCHEMA_VERSION:
+            raise ValueError("unsupported query result schema")
+        if not isinstance(self.input_contract, MetricInputContract):
+            raise ValueError("query result requires explicit originating input contract")
+        if self.authority_binding_required != self.input_contract.evidence_qualified:
+            raise ValueError("query result authority classification disagrees with originating input schema")
+        if not self.input_contract.evidence_qualified and self.authority_binding is not None:
+            raise ValueError("legacy query result cannot carry evidence authority binding")
 
 
 def _not_observed_map(k_values: tuple[int, ...]) -> Mapping[int, MetricValue]:
@@ -732,7 +755,7 @@ def compute_query_metrics(
     if validated_input.execution_status in (RetrievalExecutionStatus.FAILED, RetrievalExecutionStatus.UNEXECUTED):
         no_k = _not_observed_map(policy.k_values)
         no_v = MetricValue(ObservationStatus.NOT_OBSERVED, None)
-        return QueryMetricsResult(
+        result = QueryMetricsResult(
             evaluation_case_id=validated_input.evaluation_case_id,
             query_id=validated_input.query_id,
             track=validated_input.track,
@@ -766,7 +789,10 @@ def compute_query_metrics(
             validated_input_commitment=validated_input.input_commitment,
             authority_binding=validated_input.authority_binding,
             authority_binding_required=validated_input.schema_version == EVIDENCE_METRIC_INPUT_SCHEMA_VERSION,
+            input_contract=(MetricInputContract.EVIDENCE_QUALIFIED if validated_input.schema_version == EVIDENCE_METRIC_INPUT_SCHEMA_VERSION else MetricInputContract.LEGACY_SYNTHETIC),
         )
+        object.__setattr__(result, "result_integrity_commitment", query_metrics_result_commitment(result))
+        return result
 
     seen_mids: set[str] = set()
     dup_count = 0
@@ -899,7 +925,7 @@ def compute_query_metrics(
         pooled_ndcg = MetricValue(ObservationStatus.OBSERVED, dcg_10 / idcg_10) if idcg_10 > 0 else MetricValue(ObservationStatus.NOT_OBSERVED, None)
         exh_ndcg = pooled_ndcg if gallery_complete else MetricValue(ObservationStatus.NOT_OBSERVED, None)
 
-    return QueryMetricsResult(
+    result = QueryMetricsResult(
         evaluation_case_id=validated_input.evaluation_case_id,
         query_id=validated_input.query_id,
         track=validated_input.track,
@@ -933,7 +959,10 @@ def compute_query_metrics(
         validated_input_commitment=validated_input.input_commitment,
         authority_binding=validated_input.authority_binding,
         authority_binding_required=validated_input.schema_version == EVIDENCE_METRIC_INPUT_SCHEMA_VERSION,
+        input_contract=(MetricInputContract.EVIDENCE_QUALIFIED if validated_input.schema_version == EVIDENCE_METRIC_INPUT_SCHEMA_VERSION else MetricInputContract.LEGACY_SYNTHETIC),
     )
+    object.__setattr__(result, "result_integrity_commitment", query_metrics_result_commitment(result))
+    return result
 
 
 @dataclass(frozen=True)
@@ -978,6 +1007,7 @@ def _result_projection(r: QueryMetricsResult) -> dict[str, object]:
     return {
         "evaluation_case_id": r.evaluation_case_id, "query_id": r.query_id,
         "schema_version": r.schema_version,
+        "input_contract": r.input_contract.value if r.input_contract else None,
         "authority_binding_required": r.authority_binding_required,
         "validated_input_commitment": r.validated_input_commitment,
         "track": r.track.value, "scope": {
@@ -1046,6 +1076,7 @@ def query_metrics_result_commitment(result: QueryMetricsResult) -> str:
 def verify_query_metrics_result(result: QueryMetricsResult, *, expected_commitment: str) -> bool:
     """Compare a recomputed query-result digest with an independently held root."""
     return (isinstance(result, QueryMetricsResult) and type(expected_commitment) is str
+            and result.result_integrity_commitment == expected_commitment
             and query_metrics_result_commitment(result) == expected_commitment)
 
 
@@ -1061,11 +1092,17 @@ def verify_aggregate_report(report: AggregateMetricsReport, *, expected_commitme
 
 def aggregate_query_metrics(results: tuple[QueryMetricsResult, ...]) -> AggregateMetricsReport:
     if results:
+        if any(not r.result_integrity_commitment or query_metrics_result_commitment(r) != r.result_integrity_commitment for r in results):
+            raise ValueError("aggregate query result integrity mismatch (incompatible metric scopes or verified authority content)")
         ref_scope = results[0].comparison_scope
-        authority_bound = any(r.authority_binding_required for r in results) or bool(
-            ref_scope.partition_commitment and ref_scope.annotation_commitment
-            and ref_scope.query_population_commitment
-        )
+        contracts = tuple(r.input_contract for r in results)
+        if any(not isinstance(contract, MetricInputContract) for contract in contracts):
+            raise ValueError("aggregate results require explicit originating input schema classification")
+        if len(set(contracts)) != 1:
+            raise ValueError("aggregate cannot mix legacy and evidence-qualified input schemas")
+        authority_bound = contracts[0] is MetricInputContract.EVIDENCE_QUALIFIED
+        if any(r.authority_binding_required != authority_bound or (r.authority_binding is not None) != authority_bound for r in results):
+            raise ValueError("aggregate authority classification is inconsistent with originating input schema")
         if authority_bound:
             expected_ids = ref_scope.ordered_query_ids
             for result in results:
@@ -1185,6 +1222,8 @@ class PairedComparisonCase:
     component_id: str
     arm_a: QueryMetricsResult
     arm_b: QueryMetricsResult
+    arm_a_expected_commitment: str | None = None
+    arm_b_expected_commitment: str | None = None
 
     def __post_init__(self) -> None:
         if type(self.evaluation_case_id) is not str or not self.evaluation_case_id.strip():
@@ -1215,27 +1254,50 @@ class PairedComparisonCase:
             raise ValueError("paired arms must share complete comparison scope")
         if sa.partition_class != sb.partition_class:
             raise ValueError("paired arms must share partition_class")
+        evidence = self.arm_a.input_contract == MetricInputContract.EVIDENCE_QUALIFIED
+        if evidence != (self.arm_b.input_contract == MetricInputContract.EVIDENCE_QUALIFIED):
+            raise ValueError("paired arms cannot mix originating input schemas")
+        if evidence:
+            if not verify_query_metrics_result(self.arm_a, expected_commitment=self.arm_a_expected_commitment or ""):
+                raise ValueError("evidence-qualified paired arm A requires an independent result commitment")
+            if not verify_query_metrics_result(self.arm_b, expected_commitment=self.arm_b_expected_commitment or ""):
+                raise ValueError("evidence-qualified paired arm B requires an independent result commitment")
+        elif self.arm_a_expected_commitment is not None or self.arm_b_expected_commitment is not None:
+            if (self.arm_a_expected_commitment is not None and not verify_query_metrics_result(self.arm_a, expected_commitment=self.arm_a_expected_commitment)) or (self.arm_b_expected_commitment is not None and not verify_query_metrics_result(self.arm_b, expected_commitment=self.arm_b_expected_commitment)):
+                raise ValueError("paired legacy result commitment mismatch")
 
 
 def _validate_authority_bound_paired_population(cases: tuple[PairedComparisonCase, ...]) -> None:
     """Reverify a complete evidence-qualified paired population before any statistics."""
     if not cases:
         return
-    evidence_bound = any(
-        result.authority_binding_required
-        or bool(result.comparison_scope.partition_commitment and result.comparison_scope.query_population_commitment)
-        for case in cases for result in (case.arm_a, case.arm_b)
-    )
+    results = tuple(result for case in cases for result in (case.arm_a, case.arm_b))
+    if any(not result.result_integrity_commitment or query_metrics_result_commitment(result) != result.result_integrity_commitment for result in results):
+        raise ValueError("paired query result integrity mismatch against input schema or authority")
+    if any(not isinstance(result.input_contract, MetricInputContract) for result in results):
+        raise ValueError("paired results require explicit originating input schema classification")
+    contracts = {result.input_contract for result in results}
+    if len(contracts) != 1:
+        raise ValueError("paired results cannot mix legacy and evidence-qualified input schemas")
+    evidence_bound = contracts == {MetricInputContract.EVIDENCE_QUALIFIED}
+    if any(result.authority_binding_required != evidence_bound or (result.authority_binding is not None) != evidence_bound for result in results):
+        raise ValueError("paired authority classification is inconsistent with originating input schema")
     if not evidence_bound:
         return  # Preserve the historical synthetic schema behavior.
 
     reference_partition = reference_annotation = reference_authorities = None
     expected_query_ids: tuple[str, ...] | None = None
     ordered_case_query_ids: list[str] = []
+    reference_population_projection: dict[str, object] | None = None
+    reference_arm_a_identity: ArmIdentity | None = None
+    reference_arm_b_identity: ArmIdentity | None = None
     for case in cases:
         arm_results = (case.arm_a, case.arm_b)
         if not all(result.authority_binding_required and result.authority_binding is not None for result in arm_results):
             raise ValueError("authority-bound paired population requires verified authority for both arms")
+        if (not verify_query_metrics_result(case.arm_a, expected_commitment=case.arm_a_expected_commitment or "")
+                or not verify_query_metrics_result(case.arm_b, expected_commitment=case.arm_b_expected_commitment or "")):
+            raise ValueError("paired arm result commitment differs from independent expected commitment")
         if case.arm_a.query_id != case.arm_b.query_id:
             raise ValueError("paired arms must have exact query-case authority matching")
         if case.arm_a.comparison_scope.query_case_projection() != case.arm_b.comparison_scope.query_case_projection():
@@ -1260,8 +1322,13 @@ def _validate_authority_bound_paired_population(cases: tuple[PairedComparisonCas
             scope = result.comparison_scope
             if (scope.ordered_query_ids != ids or scope.query_population_commitment != population_commitment
                     or scope.partition_commitment != partition.commitment
+                    or scope.partition_manifest_id != partition.manifest.manifest_digest
                     or scope.annotation_commitment != annotation.commitment
+                    or scope.annotation_identity_schema != annotation.manifest.schema_version
+                    or scope.annotation_version != annotation.manifest.annotation_manifest_version
                     or scope.component_leakage_assignment_commitment != component_commitment
+                    or scope.ordered_gallery_ids != universe.gallery_movement_instance_ids
+                    or scope.gallery_universe_digest != digest_json(list(universe.gallery_movement_instance_ids))
                     or result.query_id not in ids):
                 raise ValueError("paired result scope differs from verified evaluation authority")
             index = ids.index(result.query_id)
@@ -1271,19 +1338,36 @@ def _validate_authority_bound_paired_population(cases: tuple[PairedComparisonCas
                     or scope.judgment_manifest_schema != current.manifest.schema_version
                     or scope.judgment_content_commitment != current.manifest_commitment
                     or scope.frozen_pool_digest != digest_json(list(current.pool.eligible_movement_instance_ids))
-                    or scope.ordered_pool_membership != current.pool.eligible_movement_instance_ids):
+                    or scope.ordered_pool_membership != current.pool.eligible_movement_instance_ids
+                    or scope.case_relevance_digest != digest_json([
+                        {"mid": j.movement_instance_id, "rel": j.relevance.value}
+                        for j in sorted(current.records, key=lambda j: j.movement_instance_id)])):
                 raise ValueError("paired result query-case authority differs from verified judgment/pool authority")
             if expected_query_ids is None:
                 expected_query_ids = ids
                 reference_partition, reference_annotation = partition.commitment, annotation.commitment
                 reference_authorities = tuple((a.manifest_commitment, a.pool_commitment) for a in authorities)
+                reference_population_projection = scope.population_projection()
             elif (ids != expected_query_ids or partition.commitment != reference_partition
                     or annotation.commitment != reference_annotation
-                    or tuple((a.manifest_commitment, a.pool_commitment) for a in authorities) != reference_authorities):
+                    or tuple((a.manifest_commitment, a.pool_commitment) for a in authorities) != reference_authorities
+                    or scope.population_projection() != reference_population_projection):
                 raise ValueError("paired results carry mismatched per-query judgment or pool authorities")
+            if result is case.arm_a:
+                if reference_arm_a_identity is None:
+                    reference_arm_a_identity = scope.arm_identity
+                elif scope.arm_identity != reference_arm_a_identity:
+                    raise ValueError("arm A identity must remain stable across the complete query population")
+            else:
+                if reference_arm_b_identity is None:
+                    reference_arm_b_identity = scope.arm_identity
+                elif scope.arm_identity != reference_arm_b_identity:
+                    raise ValueError("arm B identity must remain stable across the complete query population")
     assert expected_query_ids is not None
     if tuple(ordered_case_query_ids) != expected_query_ids:
         raise ValueError("paired cases must exactly cover the complete ordered evaluation population")
+    if reference_arm_a_identity == reference_arm_b_identity:
+        raise ValueError("paired arms must retain distinct arm identities")
     for case in cases:
         expected_component = case.arm_a.authority_binding.verified_partition.manifest.asset_to_component.get(case.arm_a.query_id)  # type: ignore[union-attr]
         if expected_component is None or case.component_id != expected_component:
@@ -1305,6 +1389,34 @@ class PairedComparisonReport:
     population_commitment: str = ""
     query_case_commitments: tuple[str, ...] = ()
     exclusion_reasons: tuple[tuple[str, str], ...] = ()
+    paired_case_records: tuple[tuple[object, ...], ...] = ()
+
+
+def _paired_comparison_projection(report: PairedComparisonReport) -> dict[str, object]:
+    return {
+        "observed_case_count": report.observed_case_count,
+        "excluded_case_count": report.excluded_case_count,
+        "mean_strict_rr_delta": [report.mean_strict_rr_delta.status.value, report.mean_strict_rr_delta.value],
+        "nominal_case_count": report.nominal_case_count,
+        "eligible_case_ids": report.eligible_case_ids,
+        "excluded_case_ids": report.excluded_case_ids,
+        "exclusion_reasons": report.exclusion_reasons,
+        "population_commitment": report.population_commitment,
+        "query_case_commitments": report.query_case_commitments,
+        "input_commitments": report.input_commitments,
+        "paired_case_records": report.paired_case_records,
+    }
+
+
+def verify_paired_comparison_report(report: PairedComparisonReport, *, expected_commitment: str) -> bool:
+    """Verify every paired-report field against an independently held root."""
+    try:
+        return (isinstance(report, PairedComparisonReport)
+            and type(expected_commitment) is str
+            and report.report_commitment == expected_commitment
+            and digest_json(_paired_comparison_projection(report)) == expected_commitment)
+    except (AttributeError, TypeError, ValueError):
+        return False
 
 
 def compute_paired_comparison(cases: tuple[PairedComparisonCase, ...]) -> PairedComparisonReport:
@@ -1336,14 +1448,17 @@ def compute_paired_comparison(cases: tuple[PairedComparisonCase, ...]) -> Paired
     commitments = tuple(query_metrics_result_commitment(r) for c in cases for r in (c.arm_a, c.arm_b))
     population_commitment = digest_json(cases[0].arm_a.comparison_scope.population_projection()) if cases else ""
     query_case_commitments = tuple(digest_json(c.arm_a.comparison_scope.query_case_projection()) for c in cases)
+    case_records = tuple((c.evaluation_case_id, c.component_id,
+        commitments[i * 2], commitments[i * 2 + 1],
+        tuple(sorted(c.arm_a.comparison_scope.arm_identity.projection().items())),
+        tuple(sorted(c.arm_b.comparison_scope.arm_identity.projection().items())),
+        query_case_commitments[i], c.arm_a.strict_rr.status.value, c.arm_a.strict_rr.value,
+        c.arm_b.strict_rr.status.value, c.arm_b.strict_rr.value) for i, c in enumerate(cases))
     report = PairedComparisonReport(observed_case_count=len(deltas), excluded_case_count=len(excluded_ids), mean_strict_rr_delta=mean_delta,
         nominal_case_count=len(cases), eligible_case_ids=tuple(eligible), excluded_case_ids=tuple(excluded_ids), input_commitments=commitments,
         population_commitment=population_commitment, query_case_commitments=query_case_commitments,
-        exclusion_reasons=tuple(exclusion_reasons))
-    object.__setattr__(report, "report_commitment", digest_json({"nominal": len(cases), "eligible": eligible,
-        "excluded": excluded_ids, "exclusion_reasons": exclusion_reasons,
-        "population": population_commitment, "query_cases": query_case_commitments,
-        "inputs": commitments, "mean": [mean_delta.status.value, mean_delta.value]}))
+        exclusion_reasons=tuple(exclusion_reasons), paired_case_records=case_records)
+    object.__setattr__(report, "report_commitment", digest_json(_paired_comparison_projection(report)))
     return report
 
 
@@ -1422,6 +1537,11 @@ class BootstrapUncertaintyReport:
     interval_method: str = "empirical_component_percentile_v1"
     population_commitment: str = ""
     query_case_commitments: tuple[str, ...] = ()
+    confidence_level: float = 0.95
+    seed: int = 0
+    num_resamples: int = 0
+    min_independent_components: int = 0
+    paired_case_records: tuple[tuple[object, ...], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1434,6 +1554,52 @@ class BootstrapMetricSummary:
     ci_low: MetricValue
     ci_high: MetricValue
     exclusion_reasons: tuple[tuple[str, str], ...] = ()
+    eligible_component_ids: tuple[str, ...] = ()
+    bootstrap_means: tuple[float, ...] = ()
+
+
+def _bootstrap_uncertainty_projection(report: BootstrapUncertaintyReport) -> dict[str, object]:
+    return {
+        "independent_component_count": report.independent_component_count,
+        "estimand": report.estimand,
+        "ci_low": [report.ci_low.status.value, report.ci_low.value],
+        "ci_high": [report.ci_high.status.value, report.ci_high.value],
+        "unobserved_reason": report.unobserved_reason,
+        "metric_summaries": {name: {
+            "nominal_case_count": s.nominal_case_count,
+            "eligible_case_ids": s.eligible_case_ids,
+            "excluded_case_ids": s.excluded_case_ids,
+            "eligible_component_ids": s.eligible_component_ids,
+            "independent_component_count": s.independent_component_count,
+            "unobserved_reason": s.unobserved_reason,
+            "ci_low": [s.ci_low.status.value, s.ci_low.value],
+            "ci_high": [s.ci_high.status.value, s.ci_high.value],
+            "exclusion_reasons": s.exclusion_reasons,
+            "bootstrap_means": s.bootstrap_means,
+        } for name, s in sorted(report.metric_summaries.items())},
+        "authority_commitment": report.authority_commitment,
+        "population_commitment": report.population_commitment,
+        "query_case_commitments": report.query_case_commitments,
+        "input_commitments": report.input_commitments,
+        "bootstrap_means": report.bootstrap_means,
+        "interval_method": report.interval_method,
+        "confidence_level": report.confidence_level,
+        "seed": report.seed,
+        "num_resamples": report.num_resamples,
+        "min_independent_components": report.min_independent_components,
+        "paired_case_records": report.paired_case_records,
+    }
+
+
+def verify_bootstrap_uncertainty_report(report: BootstrapUncertaintyReport, *, expected_commitment: str) -> bool:
+    """Verify all interval, eligibility, input, arm, and configuration fields."""
+    try:
+        return (isinstance(report, BootstrapUncertaintyReport)
+            and type(expected_commitment) is str
+            and report.report_commitment == expected_commitment
+            and digest_json(_bootstrap_uncertainty_projection(report)) == expected_commitment)
+    except (AttributeError, TypeError, ValueError):
+        return False
 
 
 def bootstrap_paired_components(
@@ -1496,7 +1662,9 @@ def bootstrap_paired_components(
             low = MetricValue(ObservationStatus.OBSERVED, means[max(0, int(math.floor(alpha * len(means))))])
             high = MetricValue(ObservationStatus.OBSERVED, means[min(len(means) - 1, int(math.ceil((1-alpha)*len(means))-1))])
         intervals[name] = (low, high)
-        summaries[name] = BootstrapMetricSummary(len(cases), eligible_ids, tuple(excluded[name]), n_comp, reason, low, high, tuple(exclusion_reasons[name]))
+        eligible_components = tuple(comp_ids)
+        summaries[name] = BootstrapMetricSummary(len(cases), eligible_ids, tuple(excluded[name]), n_comp, reason, low, high,
+            tuple(exclusion_reasons[name]), eligible_components, sampled_means_by_metric.get(name, ()))
 
     comp_ids = sorted(by_metric["strict_rr"].keys())
     n_comp = len(comp_ids)
@@ -1504,30 +1672,24 @@ def bootstrap_paired_components(
     roots = tuple(query_metrics_result_commitment(r) for case in cases for r in (case.arm_a, case.arm_b))
     population_commitment = digest_json(cases[0].arm_a.comparison_scope.population_projection()) if cases else ""
     query_case_commitments = tuple(digest_json(case.arm_a.comparison_scope.query_case_projection()) for case in cases)
+    case_records = tuple((case.evaluation_case_id, case.component_id,
+        roots[i * 2], roots[i * 2 + 1],
+        tuple(sorted(case.arm_a.comparison_scope.arm_identity.projection().items())),
+        tuple(sorted(case.arm_b.comparison_scope.arm_identity.projection().items())), query_case_commitments[i])
+        for i, case in enumerate(cases))
     authority_commitment = config.authority.commitment if config.authority else digest_json({
         "num_resamples": config.num_resamples, "seed": config.seed,
         "confidence_level": config.confidence_level, "minimum_components": config.min_independent_components,
         "estimand": config.estimand, "interval_method": "empirical_component_percentile_v1",
     })
     reason = summaries["strict_rr"].unobserved_reason
-    report = BootstrapUncertaintyReport(n_comp, config.estimand, ci_low, ci_high, reason, MappingProxyType(summaries), authority_commitment, roots)
-    projection = {
-        "components": n_comp, "estimand": config.estimand,
-        "metrics": {k: (v.nominal_case_count, v.eligible_case_ids, v.excluded_case_ids,
-            v.independent_component_count, v.unobserved_reason, v.ci_low.status.value,
-            v.ci_low.value, v.ci_high.status.value, v.ci_high.value,
-            sampled_means_by_metric.get(k, ()), v.exclusion_reasons) for k, v in summaries.items()},
-        "authority": authority_commitment,
-        "population": population_commitment,
-        "query_cases": query_case_commitments,
-        "inputs": roots,
-        "paired_cases": tuple((case.evaluation_case_id, case.component_id,
-            case.arm_a.comparison_scope.arm_identity.projection(),
-            case.arm_b.comparison_scope.arm_identity.projection()) for case in cases),
-        "interval_method": "empirical_component_percentile_v1",
-    }
-    object.__setattr__(report, "report_commitment", digest_json(projection))
-    object.__setattr__(report, "bootstrap_means", sampled_means_by_metric.get("strict_rr", ()))
-    object.__setattr__(report, "population_commitment", population_commitment)
-    object.__setattr__(report, "query_case_commitments", query_case_commitments)
+    report = BootstrapUncertaintyReport(
+        independent_component_count=n_comp, estimand=config.estimand, ci_low=ci_low, ci_high=ci_high,
+        unobserved_reason=reason, metric_summaries=MappingProxyType(summaries),
+        authority_commitment=authority_commitment, input_commitments=roots,
+        bootstrap_means=sampled_means_by_metric.get("strict_rr", ()),
+        population_commitment=population_commitment, query_case_commitments=query_case_commitments,
+        confidence_level=config.confidence_level, seed=config.seed, num_resamples=config.num_resamples,
+        min_independent_components=config.min_independent_components, paired_case_records=case_records)
+    object.__setattr__(report, "report_commitment", digest_json(_bootstrap_uncertainty_projection(report)))
     return report

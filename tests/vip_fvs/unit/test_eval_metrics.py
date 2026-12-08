@@ -949,7 +949,8 @@ def _authority_paired_cases(*, unavailable: tuple[int, ...] = ()) -> tuple[Metri
             arm_b_input = replace(arm_b_input, execution_status=RetrievalExecutionStatus.FAILED, submitted_ranking=(), rank_prefix_support=RankPrefixSupport(0, 0, "4" * 64))
         a = compute_query_metrics(arm_a_input, policy=policy, expected_input_commitment=arm_a_input.input_commitment)
         b = compute_query_metrics(arm_b_input, policy=policy, expected_input_commitment=arm_b_input.input_commitment)
-        cases.append(PairedComparisonCase(a.evaluation_case_id, components[qi.query_id], a, b))
+        cases.append(PairedComparisonCase(a.evaluation_case_id, components[qi.query_id], a, b,
+            query_metrics_result_commitment(a), query_metrics_result_commitment(b)))
     return binding, tuple(cases)
 
 
@@ -1009,7 +1010,13 @@ def test_paired_authority_rejects_mismatched_query_judgment_or_pool_authority() 
     changed_scope = replace(second_a.comparison_scope, judgment_content_commitment="f" * 64)
     second_b = cases[1].arm_b
     changed_b_scope = replace(second_b.comparison_scope, judgment_content_commitment="f" * 64)
-    altered = replace(cases[1], arm_a=replace(second_a, comparison_scope=changed_scope), arm_b=replace(second_b, comparison_scope=changed_b_scope))
+    arm_a = replace(second_a, comparison_scope=changed_scope)
+    arm_b = replace(second_b, comparison_scope=changed_b_scope)
+    object.__setattr__(arm_a, "result_integrity_commitment", query_metrics_result_commitment(arm_a))
+    object.__setattr__(arm_b, "result_integrity_commitment", query_metrics_result_commitment(arm_b))
+    altered = replace(cases[1], arm_a=arm_a, arm_b=arm_b,
+        arm_a_expected_commitment=query_metrics_result_commitment(arm_a),
+        arm_b_expected_commitment=query_metrics_result_commitment(arm_b))
     with pytest.raises(ValueError, match="verified judgment/pool authority"):
         compute_paired_comparison((cases[0], altered))
 
@@ -1029,9 +1036,13 @@ def test_paired_authority_metric_eligible_components_are_thresholded_separately(
     # and broad metrics therefore have different actual component populations.
     last = cases[-1]
     no_broad = MetricValue(ObservationStatus.NOT_OBSERVED, None)
-    adjusted = replace(last,
-        arm_a=replace(last.arm_a, broad_rr=no_broad),
-        arm_b=replace(last.arm_b, broad_rr=no_broad))
+    arm_a = replace(last.arm_a, broad_rr=no_broad)
+    arm_b = replace(last.arm_b, broad_rr=no_broad)
+    object.__setattr__(arm_a, "result_integrity_commitment", query_metrics_result_commitment(arm_a))
+    object.__setattr__(arm_b, "result_integrity_commitment", query_metrics_result_commitment(arm_b))
+    adjusted = replace(last, arm_a=arm_a, arm_b=arm_b,
+        arm_a_expected_commitment=query_metrics_result_commitment(arm_a),
+        arm_b_expected_commitment=query_metrics_result_commitment(arm_b))
     cases = (*cases[:-1], adjusted)
     result = bootstrap_paired_components(cases, config=_authority_bootstrap_config(cases, minimum=2))
     strict = result.metric_summaries["strict_rr"]
@@ -1041,6 +1052,123 @@ def test_paired_authority_metric_eligible_components_are_thresholded_separately(
     assert strict.unobserved_reason is None
     assert broad.unobserved_reason == "INSUFFICIENT_INDEPENDENT_COMPONENTS"
     assert broad.exclusion_reasons == ((cases[-1].evaluation_case_id, "METRIC_NOT_OBSERVED"),)
+
+
+def _strip_evidence_result(result):
+    from vip_fvs.eval_metrics import MetricInputContract
+
+    scope = replace(result.comparison_scope,
+        evaluation_id="", partition_manifest_id="", partition_commitment="",
+        annotation_identity_schema="", annotation_commitment="", query_population_commitment="",
+        ordered_query_ids=(), ordered_gallery_ids=(), ordered_pool_membership=(),
+        judgment_manifest_schema="", judgment_content_commitment="",
+        component_leakage_assignment_commitment="")
+    downgraded = replace(result)
+    object.__setattr__(downgraded, "authority_binding", None)
+    object.__setattr__(downgraded, "authority_binding_required", False)
+    object.__setattr__(downgraded, "input_contract", MetricInputContract.LEGACY_SYNTHETIC)
+    object.__setattr__(downgraded, "comparison_scope", scope)
+    return downgraded
+
+
+def _corrupt_pair_after_construction(case, arm_a, arm_b):
+    corrupted = object.__new__(PairedComparisonCase)
+    for name in ("evaluation_case_id", "component_id", "arm_a_expected_commitment", "arm_b_expected_commitment"):
+        object.__setattr__(corrupted, name, getattr(case, name))
+    object.__setattr__(corrupted, "arm_a", arm_a)
+    object.__setattr__(corrupted, "arm_b", arm_b)
+    return corrupted
+
+
+def test_r141_paired_comparison_rejects_authority_stripping() -> None:
+    _, cases = _authority_paired_cases()
+    stripped = tuple(_corrupt_pair_after_construction(case, _strip_evidence_result(case.arm_a), _strip_evidence_result(case.arm_b)) for case in cases)
+    with pytest.raises(ValueError, match="classification|input schema|authority"):
+        compute_paired_comparison(stripped)
+
+
+def test_r141_bootstrap_rejects_authority_stripping() -> None:
+    _, cases = _authority_paired_cases()
+    stripped = tuple(_corrupt_pair_after_construction(case, _strip_evidence_result(case.arm_a), _strip_evidence_result(case.arm_b)) for case in cases)
+    with pytest.raises(ValueError, match="classification|input schema|authority"):
+        bootstrap_paired_components(stripped, config=BootstrapConfig())
+
+
+def test_r141_aggregate_rejects_authority_downgrade() -> None:
+    _, cases = _authority_paired_cases()
+    stripped = tuple(_strip_evidence_result(case.arm_a) for case in cases)
+    with pytest.raises(ValueError, match="classification|input schema|authority"):
+        aggregate_query_metrics(stripped)
+
+
+def test_r141_aggregate_rejects_mixed_input_contracts() -> None:
+    _, cases = _authority_paired_cases()
+    legacy_input = _qinput("legacy-q", (_rc(1, "M-01"),), (_j("legacy-q", "M-01", RelevanceLabel.STRICT),), frozenset({"M-01"}), frozenset({"M-01"}))
+    legacy = compute_query_metrics(legacy_input, policy=_policy(), expected_input_commitment=legacy_input.input_commitment)
+    with pytest.raises(ValueError, match="mix legacy and evidence-qualified"):
+        aggregate_query_metrics((legacy, cases[0].arm_a))
+
+
+@pytest.mark.parametrize("field,value", [
+    ("ordered_gallery_ids", ("forged-gallery",)),
+    ("partition_manifest_id", "forged-partition"),
+    ("case_relevance_digest", "f" * 64),
+    ("frozen_pool_digest", "e" * 64),
+    ("ordered_pool_membership", ("forged-pool-member",)),
+])
+def test_r141_identically_tampered_arm_scope_rejected(field: str, value) -> None:
+    _, cases = _authority_paired_cases()
+    case = cases[0]
+    scope_a = replace(case.arm_a.comparison_scope, **{field: value})
+    scope_b = replace(case.arm_b.comparison_scope, **{field: value})
+    arm_a = replace(case.arm_a, comparison_scope=scope_a)
+    arm_b = replace(case.arm_b, comparison_scope=scope_b)
+    object.__setattr__(arm_a, "result_integrity_commitment", query_metrics_result_commitment(arm_a))
+    object.__setattr__(arm_b, "result_integrity_commitment", query_metrics_result_commitment(arm_b))
+    altered = replace(case, arm_a=arm_a, arm_b=arm_b,
+        arm_a_expected_commitment=query_metrics_result_commitment(arm_a),
+        arm_b_expected_commitment=query_metrics_result_commitment(arm_b))
+    with pytest.raises(ValueError, match="verified|authority"):
+        compute_paired_comparison((altered, *cases[1:]))
+
+
+def test_r141_arm_identity_must_remain_stable_across_population() -> None:
+    _, cases = _authority_paired_cases()
+    case = cases[1]
+    identity = ArmIdentity("replacement-arm", "IMAGE", "POINT", "route-x", "gen-x", "space-x")
+    changed_scope = replace(case.arm_b.comparison_scope, arm_identity=identity)
+    changed = replace(case.arm_b, comparison_scope=changed_scope)
+    object.__setattr__(changed, "result_integrity_commitment", query_metrics_result_commitment(changed))
+    changed_case = replace(case, arm_b=changed, arm_b_expected_commitment=query_metrics_result_commitment(changed))
+    with pytest.raises(ValueError, match="stable across the complete query population"):
+        compute_paired_comparison((cases[0], changed_case))
+
+
+def test_r141_pair_report_verifier_rejects_mutation_and_reordering() -> None:
+    from vip_fvs.eval_metrics import verify_paired_comparison_report
+    _, cases = _authority_paired_cases()
+    report = compute_paired_comparison(cases)
+    assert verify_paired_comparison_report(report, expected_commitment=report.report_commitment)
+    assert not verify_paired_comparison_report(replace(report, mean_strict_rr_delta=MetricValue(ObservationStatus.OBSERVED, 9.0)), expected_commitment=report.report_commitment)
+    assert not verify_paired_comparison_report(replace(report, input_commitments=tuple(reversed(report.input_commitments))), expected_commitment=report.report_commitment)
+    records = list(report.paired_case_records)
+    fields = list(records[0]); fields[4] = "substituted-arm"
+    records[0] = tuple(fields)
+    assert not verify_paired_comparison_report(replace(report, paired_case_records=tuple(records)), expected_commitment=report.report_commitment)
+
+
+def test_r141_bootstrap_report_verifier_rejects_mutation_and_arm_substitution() -> None:
+    from vip_fvs.eval_metrics import verify_bootstrap_uncertainty_report
+    _, cases = _authority_paired_cases()
+    report = bootstrap_paired_components(cases, config=_authority_bootstrap_config(cases, minimum=1))
+    assert verify_bootstrap_uncertainty_report(report, expected_commitment=report.report_commitment)
+    assert not verify_bootstrap_uncertainty_report(replace(report, ci_low=MetricValue(ObservationStatus.OBSERVED, -9.0)), expected_commitment=report.report_commitment)
+    changed = replace(report, input_commitments=tuple(reversed(report.input_commitments)))
+    assert not verify_bootstrap_uncertainty_report(changed, expected_commitment=report.report_commitment)
+    records = list(report.paired_case_records)
+    fields = list(records[0]); fields[5] = "substituted-arm"
+    records[0] = tuple(fields)
+    assert not verify_bootstrap_uncertainty_report(replace(report, paired_case_records=tuple(records)), expected_commitment=report.report_commitment)
 
 
 # --- Task 080 T3 RED Reproduction (F80-01, F80-02) ---
