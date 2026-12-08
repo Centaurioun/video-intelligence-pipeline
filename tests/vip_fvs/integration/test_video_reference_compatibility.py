@@ -313,4 +313,3 @@ def test_disabled_reference_routes_and_existing_point_text_routes(monkeypatch, c
         "arguments": {"reference_id": "r"},
     }).encode()))
     assert bridge_unknown["error_code"] == "BRIDGE_OPERATION_UNSUPPORTED"
-

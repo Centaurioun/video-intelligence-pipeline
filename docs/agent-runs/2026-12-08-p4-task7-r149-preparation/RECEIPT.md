@@ -1,7 +1,7 @@
 # P4 Task7 R149 compatibility preparation receipt
 
-**Goal/lane:** `VIP07-SUCCESSOR-20261208-R149` / `VIP07-P4-T7-PREP`  
-**Base:** `7eecd99825b055d691bd91a60ef37e298c5890a2` (tree `9649b7e1c8dc6c02e0cde2ffd176f5f7b2006e67`)  
+**Goal/lane:** `VIP07-SUCCESSOR-20261208-R149` / `VIP07-P4-T7-PREP`
+**Base:** `7eecd99825b055d691bd91a60ef37e298c5890a2` (tree `9649b7e1c8dc6c02e0cde2ffd176f5f7b2006e67`)
 **Branch:** `codex/vip07-p4-task7-prep-r149-20261208`
 
 ## Preparation
