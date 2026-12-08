@@ -850,7 +850,11 @@ def is_video_reference_context_enabled(context: object | None) -> bool:
         from pathlib import Path
         from .local_semantic import CheckedSyntheticEG2Runtime
         from .query_modality import QueryModality
-        from .reference_admission import ServerReferenceRegistry, TrustedServerStartupContext
+        from .reference_admission import (
+            ServerReferenceRegistry,
+            TrustedServerStartupContext,
+            verify_registry_snapshot,
+        )
         from .video_serving import VideoReferenceServingContext
         from persistent_local_index.video_persistence import VideoBuildSpec, build_video_identity
 
@@ -899,6 +903,10 @@ def is_video_reference_context_enabled(context: object | None) -> bool:
         entries = registry.entries
         if not isinstance(entries, Mapping) or not entries:
             return False
+        verify_registry_snapshot(
+            registry,
+            expected_snapshot_sha256=startup.expected_registry_snapshot_sha256,
+        )
         for entry in entries.values():
             if (getattr(entry, "modality", None) is not QueryModality.VIDEO_REFERENCE
                     or getattr(entry, "lifecycle_state", None) != "ACTIVE"

@@ -321,3 +321,67 @@ def test_mcp_video_serialization_failure_does_not_commit_history(monkeypatch):
         "window_fingerprint", "source_revision_id",
     )}
     assert history.resolve(history.session_key, identity).status == "NOT_OBSERVED"
+
+
+def test_mcp_video_registry_commitment_tampering_disables_tool(monkeypatch, tmp_path):
+    import asyncio
+    import json
+    from dataclasses import replace
+    import mcp.types as types
+    from vip_fvs.mcp_server import _make_server
+    from vip_fvs.mcp_tools import is_video_reference_context_enabled, build_search_by_video_reference_tool
+    from vip_fvs.reference_admission import ServerReferenceRegistry
+    from vip_fvs.video_reference_context import (
+        SyntheticVideoReferenceBootstrapAuthority,
+        load_synthetic_video_reference_context,
+    )
+    from vip_fvs.video_reference_session import VideoReferenceSessionHistory
+    from tests.vip_fvs.unit.test_video_reference_context import _fixture_config, _write
+
+    config, commitment = _fixture_config(tmp_path)
+    (tmp_path / "index").mkdir()
+    context = load_synthetic_video_reference_context(
+        _write(tmp_path, config),
+        authority=SyntheticVideoReferenceBootstrapAuthority(commitment),
+    )
+    assert is_video_reference_context_enabled(context) is True
+
+    entries = dict(context.registry.entries)
+    entries["fixture-video-1"] = replace(
+        entries["fixture-video-1"], provenance_ref="replacement-provenance",
+    )
+    replacement_registry = ServerReferenceRegistry(
+        allowed_roots=context.registry.allowed_roots,
+        entries=entries,
+    )
+    tampered = replace(context, registry=replacement_registry)
+    assert is_video_reference_context_enabled(tampered) is False
+
+    p3_calls = []
+    monkeypatch.setattr(
+        "vip_fvs.video_serving.search_by_video_reference",
+        lambda *args: p3_calls.append(args) or _video_result(),
+    )
+    history = VideoReferenceSessionHistory()
+    handlers = {"search_video": lambda **_: {"status": "OK"}}
+    if is_video_reference_context_enabled(tampered):
+        handlers["search_by_video"] = build_search_by_video_reference_tool(
+            tampered,
+            session_history=history,
+            session_key=history.session_key,
+            resolver_history={},
+        )
+    server = _make_server(handlers, session_transport="single_peer_stdio")
+    listed = asyncio.run(
+        server._request_handlers["tools/list"].handler(None, types.PaginatedRequestParams())
+    )
+    assert "search_by_video" not in {tool.name for tool in listed.tools}
+    response = asyncio.run(server._request_handlers["tools/call"].handler(
+        None,
+        types.CallToolRequestParams(
+            name="search_by_video", arguments={"reference_id": "fixture-video-1"},
+        ),
+    ))
+    assert response.is_error is True
+    assert json.loads(response.content[0].text)["error_code"] == "MCP_TOOL_UNKNOWN"
+    assert p3_calls == []
