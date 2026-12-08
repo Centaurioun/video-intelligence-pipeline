@@ -48,4 +48,12 @@ Keep tests synthetic/model-free. No real-reference registration, model/provider 
 
 ## Binding verification
 
-The accepted design blob is the referenced D135 design input. The separate Ruling 135 record was not present in this checkout at plan authoring; this addendum therefore records the exact D135 requirements provided in the lane task as the binding decision set and makes no claim to reproduce an absent ruling artifact. The plan is ready for adjudication against that binding set; it does not imply approval to implement.
+The accepted design blob is the referenced D135 design input. The separate Ruling 135 record was not present in this checkout at plan authoring; this addendum therefore records the exact D135 requirements provided in the lane task as the binding decision set and makes no claim to reproduce an absent ruling artifact. The revised plan is submitted for fresh independent review against that binding set; it does not imply approval to implement.
+
+## Plan repair after independent review
+
+The follow-up plan revision resolves the two findings in the independent review memo at `docs/agent-runs/2026-12-08-p4-video-implementation-plan-review/REVIEW.md` without changing D135-01 through D135-06 or the accepted design. Session identity is now bound to a server-generated opaque key and bounded store per supported one-peer MCP stdio server instance and per `BridgeServer` JSONL stream/client instance. Reconnect creates a new instance and empty history; loss/expiry is `NOT_OBSERVED`. A future multiplexed transport must provide trusted per-session identity or fail closed; request IDs, client arguments, and process-global stores are prohibited.
+
+The same canonical bounded store now has an explicit projection into the existing candidate-keyed mapping consumed by `build_visual_evidence_tool` and `_retrieval_evidence_block`, keyed by `window_fingerprint`. The plan enumerates the full video-window identity, source revision/occurrence identity, query/rank/score/receipt metadata, ambiguity and abstention mapping, adapter-owned files, and synthetic search-then-inspect, isolation, reconnect, and cross-session tests. `visual_rag_evidence.py` remains the resolver contract; any required P3/WP-NT3 core change is escalated rather than included silently.
+
+This is a document-only plan repair. It does not modify the accepted design, Ruling set, implementation code/tests, or authorize P4 implementation.
