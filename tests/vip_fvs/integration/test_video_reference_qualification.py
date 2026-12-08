@@ -7,6 +7,7 @@ independent assertions and failure-path coverage without editing that contract.
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 import pytest
@@ -45,7 +46,13 @@ def test_video_reference_qualification_reconciles_query_and_candidate_provenance
     # commitment describe different objects and must remain separate fields.
     assert query["query_media_sha256"] == entry.expected_sha256
     assert query["video_manifest_sha256"] == entry.expected_manifest_sha256
+    ordered_reference_media_sha256 = hashlib.sha256(
+        "".join(frame.expected_sha256 for frame in entry.frames).encode("ascii")
+    ).hexdigest()
+    assert query["ordered_reference_media_sha256"] == ordered_reference_media_sha256
     assert query["query_media_sha256"] != query["video_manifest_sha256"]
+    assert query["ordered_reference_media_sha256"] != query["query_media_sha256"]
+    assert query["ordered_reference_media_sha256"] != query["video_manifest_sha256"]
     assert query["source_revision_id"] == "query-source-revision-9"
     assert query["ordered_frame_pts"] == (10, 20)
     assert query["query_stream_index"] == entry.stream_index
