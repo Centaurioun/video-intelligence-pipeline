@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import FrozenInstanceError
+from dataclasses import replace
 from fractions import Fraction
 import uuid
 
@@ -10,8 +11,12 @@ import pytest
 
 from vip_fvs.eval_contracts import (
     EvaluationDomain,
+    CoordinateOriginAuthority,
+    FrozenJudgmentPool,
+    JudgmentManifest,
     EvalAssetRecord,
     EvalJudgmentRecord,
+    EvalJudgmentRecordV2,
     EvalRightsRecord,
     JudgmentTrack,
     MappingOutcome,
@@ -20,8 +25,12 @@ from vip_fvs.eval_contracts import (
     MovementInstanceUnit,
     ObservationStatus,
     RelevanceLabel,
+    MOVEMENT_ANNOTATION_MANIFEST_V3_SCHEMA_VERSION,
     VerifiedSourceOccurrenceBinding,
     map_candidate_to_movement_instances,
+    map_candidate_to_movement_instances_v3,
+    verify_judgment_authorities,
+    verify_movement_annotation_manifest,
 )
 from vip_fvs.visual_rag_contracts import (
     PointCandidateIdentity,
@@ -33,6 +42,18 @@ _SHA_A = "a" * 64
 _SHA_B = "b" * 64
 _SHA_C = "c" * 64
 _SHA_D = "d" * 64
+_JUDGMENT_MANIFEST_COMMITMENT = "0c184e40baf6554fa2c9a96b4be45fc3d4cee867c8f00ec2c5053f1ff7320c09"
+_JUDGMENT_POOL_COMMITMENT = "b6e27cb3fd0f813125e2905c6ddb991eaa9a7e8ee19c28ddf4387b4e767836b0"
+_JUDGMENT_RECORD_V1_FIXTURE_DIGEST = "839629f9410f5edb8205e2ed1615374a42727730438c0dfebbc86e947685bb32"
+_JUDGMENT_RECORD_V2_FIXTURE_DIGEST = "1264cbe24c0ef4cc240978361ef5130940568359d5cba2cd0a0a466a027b6001"
+_ANNOTATION_V3_COMMITMENT = "e0aad0e239a0a23758d6d56ef7c0cd261f20a97b13de9582834dc6a0c45d2a22"
+_CANDIDATE_ORIGIN_AUTHORITY_COMMITMENT = "2d8d551fd3b363b74527ba1bb6b3ec3b47384d931d589149627090c407d0aa99"
+_ANNOTATION_V3_COMMITMENTS_BY_ORIGIN = {
+    "origin-explicit-1": _ANNOTATION_V3_COMMITMENT,
+    "origin-A": "42b93b1565c1a92dd056e73969b07340aa4e9da20d656f986886114e0bdbd2d8",
+    "origin-B": "4206e43cb1453ddf80a658516de5a1b2e359c45a00bd9a3c98dfcc00d39a13e9",
+    "SYNTHETIC_ORIGIN_0": "ed8687125327d6fc929d8eb23352d781d38351db03139ee63e4ee551ff7487d2",
+}
 _UUID_1 = str(uuid.UUID("11111111-1111-4111-8111-111111111111"))
 
 
@@ -146,6 +167,22 @@ def _make_manifest(
         movement_units=units,
         source_bindings=bindings if bindings is not None else (_make_binding(),),
     )
+
+
+def _make_v3_manifest(*, origin: str = "origin-explicit-1", timebase: RationalTimebase = RationalTimebase(1, 30)):
+    authority = CoordinateOriginAuthority("src-001", _SHA_A, "rev-001", "occ-001", 0, timebase,
+        "SYNTHETIC_PTS", origin, "fixture-probe")
+    unit = replace(_make_unit(timebase=timebase), coordinate_origin=origin,
+        identity_schema_version="vip.eval.movement_instance.v2",
+        origin_authority_commitment=authority.commitment)
+    binding = replace(_make_binding(), coordinate_origin=origin,
+        origin_authority_commitment=authority.commitment, selected_stream_index=0, timebase=timebase)
+    manifest = MovementAnnotationManifest("ann.v1", "SYNTHETIC_PTS", Fraction(1, 2),
+        (unit,), (binding,), schema_version=MOVEMENT_ANNOTATION_MANIFEST_V3_SCHEMA_VERSION,
+        origin_authorities=(authority,))
+    verified = verify_movement_annotation_manifest(manifest,
+        expected_manifest_digest=_ANNOTATION_V3_COMMITMENTS_BY_ORIGIN[origin])
+    return authority, manifest, verified
 
 
 def test_movement_instance_identity_is_representation_independent() -> None:
@@ -458,6 +495,96 @@ def test_judgment_track_and_domain_require_valid_enum_types() -> None:
         )
 
 
+def test_judgment_record_v1_projection_remains_historical() -> None:
+    record = EvalJudgmentRecord(
+        query_id="q-1", movement_instance_id="mov-1", track=JudgmentTrack.TRACK_E_EXPLORATORY,
+        relevance=RelevanceLabel.STRICT, annotation_version="ann.v1", provenance_ref="fixture",
+        manifest_id="manifest-1", evaluation_domain=EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
+    )
+    assert record.schema_version == "vip.eval.judgment_record.v1"
+    assert record.judgment_digest == _JUDGMENT_RECORD_V1_FIXTURE_DIGEST
+
+
+def test_judgment_record_v2_projection_has_frozen_schema_identifier() -> None:
+    from vip_fvs import eval_contracts as contracts
+    assert getattr(contracts, "JUDGMENT_RECORD_V2_SCHEMA_VERSION", None) == "vip.eval.judgment_record.v2"
+    record = contracts.EvalJudgmentRecordV2(
+        query_id="q-1", movement_instance_id="mov-1", track=contracts.JudgmentTrack.TRACK_E_EXPLORATORY,
+        relevance=contracts.RelevanceLabel.STRICT, annotation_version="ann.v1", provenance_ref="fixture",
+        manifest_id="manifest-1", evaluation_domain=contracts.EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
+    )
+    assert record.schema_version == "vip.eval.judgment_record.v2"
+
+
+def test_judgment_record_v2_digest_includes_versioned_projection() -> None:
+    record = EvalJudgmentRecordV2(
+        query_id="q-1", movement_instance_id="mov-1", track=JudgmentTrack.TRACK_E_EXPLORATORY,
+        relevance=RelevanceLabel.STRICT, annotation_version="ann.v1", provenance_ref="fixture",
+        manifest_id="manifest-1", evaluation_domain=EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
+    )
+    assert record.judgment_digest == _JUDGMENT_RECORD_V2_FIXTURE_DIGEST
+    assert record.judgment_digest != _JUDGMENT_RECORD_V1_FIXTURE_DIGEST
+
+
+def test_judgment_manifest_rejects_legacy_v1_records() -> None:
+    from vip_fvs import eval_contracts as contracts
+    assert hasattr(contracts, "JudgmentManifest")
+    legacy = contracts.EvalJudgmentRecord(
+        query_id="q-1", movement_instance_id="mov-1", track=JudgmentTrack.TRACK_E_EXPLORATORY,
+        relevance=RelevanceLabel.STRICT, annotation_version="ann.v1", provenance_ref="fixture",
+        manifest_id="manifest-1", evaluation_domain=EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
+    )
+    with pytest.raises(ValueError, match="EvalJudgmentRecordV2"):
+        contracts.JudgmentManifest("eval-1", legacy.track, "ann.v1", "manifest-1", ("q-1",),
+            (legacy,), _JUDGMENT_POOL_COMMITMENT)
+
+
+def test_candidate_origin_authority_fixture_commitment_is_independent() -> None:
+    from vip_fvs import eval_contracts as contracts
+    assert hasattr(contracts, "CoordinateOriginAuthority")
+    authority = contracts.CoordinateOriginAuthority(
+        "src-001", "a" * 64, "rev-001", "occ-001", 0, RationalTimebase(1, 30),
+        "SYNTHETIC_PTS", "origin-explicit-1", "fixture-probe"
+    )
+    expected = "2d8d551fd3b363b74527ba1bb6b3ec3b47384d931d589149627090c407d0aa99"
+    assert authority.commitment == expected
+
+
+def test_origin_authority_binds_selected_stream_and_timebase() -> None:
+    base = CoordinateOriginAuthority("src-001", _SHA_A, "rev-001", "occ-001", 0,
+        RationalTimebase(1, 30), "SYNTHETIC_PTS", "origin-explicit-1", "fixture-probe")
+    other_stream = replace(base, selected_stream_index=1)
+    other_timebase = replace(base, timebase=RationalTimebase(1, 60))
+    assert base.commitment == "2d8d551fd3b363b74527ba1bb6b3ec3b47384d931d589149627090c407d0aa99"
+    assert base.commitment != other_stream.commitment
+    assert base.commitment != other_timebase.commitment
+
+
+@pytest.mark.parametrize("mismatch", ["stream", "timebase"])
+def test_candidate_stream_timebase_mismatch_rejected_before_fraction_conversion(mismatch, monkeypatch) -> None:
+    authority, _, verified = _make_v3_manifest()
+    candidate = _make_point(
+        stream_index=1 if mismatch == "stream" else 0,
+        timebase=RationalTimebase(1, 60) if mismatch == "timebase" else RationalTimebase(1, 30),
+    )
+    monkeypatch.setattr("vip_fvs.eval_contracts.Fraction",
+        lambda *a, **k: (_ for _ in ()).throw(AssertionError("conversion ran before authority refusal")))
+    result = map_candidate_to_movement_instances_v3(candidate, verified,
+        candidate_origin_authority=authority,
+        expected_candidate_origin_authority_commitment="2d8d551fd3b363b74527ba1bb6b3ec3b47384d931d589149627090c407d0aa99")
+    assert result.outcome == MappingOutcome.INVALID_OR_INCOMPATIBLE
+
+
+@pytest.mark.parametrize("mismatch", ["stream", "timebase"])
+def test_annotated_movement_stream_timebase_mismatch_is_rejected(mismatch) -> None:
+    _, manifest, _ = _make_v3_manifest()
+    changed = replace(manifest.movement_units[0],
+        stream_index=1 if mismatch == "stream" else 0,
+        timebase=RationalTimebase(1, 60) if mismatch == "timebase" else RationalTimebase(1, 30))
+    with pytest.raises(ValueError, match="origin authority"):
+        replace(manifest, movement_units=(changed,))
+
+
 def test_mapping_requires_verified_manifest_commitment() -> None:
     unit = _make_unit()
     m = _make_manifest((unit,))
@@ -536,6 +663,78 @@ def test_verified_point_and_video_map_to_same_movement_instance() -> None:
     assert res_pt.outcome == MappingOutcome.UNIQUE_MAPPED
     assert res_vid.outcome == MappingOutcome.UNIQUE_MAPPED
     assert res_pt.matched_instance_ids == res_vid.matched_instance_ids == (unit.movement_instance_id,)
+
+
+def test_temporal_mapping_requires_committed_origin_authority_on_both_sides() -> None:
+    authority, manifest, verified = _make_v3_manifest()
+    assert map_candidate_to_movement_instances(_make_point(), manifest,
+        expected_manifest_digest=manifest.manifest_digest).outcome == MappingOutcome.INVALID_OR_INCOMPATIBLE
+    assert map_candidate_to_movement_instances_v3(_make_point(), verified,
+        candidate_origin_authority=authority,
+        expected_candidate_origin_authority_commitment=_SHA_D).outcome == MappingOutcome.INVALID_OR_INCOMPATIBLE
+    assert map_candidate_to_movement_instances_v3(_make_point(), verified,
+        candidate_origin_authority=authority,
+        expected_candidate_origin_authority_commitment=_CANDIDATE_ORIGIN_AUTHORITY_COMMITMENT).outcome == MappingOutcome.UNIQUE_MAPPED
+    assert authority.commitment == _CANDIDATE_ORIGIN_AUTHORITY_COMMITMENT
+
+
+def test_rational_convertibility_without_origin_compatibility_is_rejected() -> None:
+    authority, _, verified = _make_v3_manifest()
+    incompatible = CoordinateOriginAuthority("src-001", _SHA_A, "rev-001", "occ-001", 0,
+        RationalTimebase(1, 30), "SYNTHETIC_PTS", "different-origin", "fixture-probe")
+    candidate = _make_point(source_sample_pts=300, timebase=RationalTimebase(1, 60))
+    result = map_candidate_to_movement_instances_v3(candidate, verified,
+        candidate_origin_authority=incompatible,
+        expected_candidate_origin_authority_commitment=incompatible.commitment)
+    assert result.outcome == MappingOutcome.INVALID_OR_INCOMPATIBLE
+    assert authority.coordinate_origin != incompatible.coordinate_origin
+
+
+def test_annotation_digest_commits_unit_and_binding_origin_and_origin_authority() -> None:
+    _, manifest_a, _ = _make_v3_manifest(origin="origin-A")
+    _, manifest_b, _ = _make_v3_manifest(origin="origin-B")
+    assert manifest_a.manifest_digest != manifest_b.manifest_digest
+    assert verify_movement_annotation_manifest(manifest_a,
+        expected_manifest_digest="42b93b1565c1a92dd056e73969b07340aa4e9da20d656f986886114e0bdbd2d8").commitment == manifest_a.manifest_digest
+    assert verify_movement_annotation_manifest(manifest_b,
+        expected_manifest_digest="4206e43cb1453ddf80a658516de5a1b2e359c45a00bd9a3c98dfcc00d39a13e9").commitment == manifest_b.manifest_digest
+
+
+def test_movement_identity_changes_when_coordinate_origin_changes() -> None:
+    auth_a = CoordinateOriginAuthority("src-001", _SHA_A, "rev-001", "occ-001", 0, RationalTimebase(1, 30), "SYNTHETIC_PTS", "origin-A", "fixture-probe")
+    auth_b = CoordinateOriginAuthority("src-001", _SHA_A, "rev-001", "occ-001", 0, RationalTimebase(1, 30), "SYNTHETIC_PTS", "origin-B", "fixture-probe")
+    unit_a = replace(_make_unit(), coordinate_origin="origin-A", identity_schema_version="vip.eval.movement_instance.v2",
+        origin_authority_commitment=auth_a.commitment)
+    unit_b = replace(_make_unit(), coordinate_origin="origin-B", identity_schema_version="vip.eval.movement_instance.v2",
+        origin_authority_commitment=auth_b.commitment)
+    assert unit_a.movement_instance_id != unit_b.movement_instance_id
+
+
+def test_default_only_legacy_origin_cannot_map_candidate() -> None:
+    _, manifest, verified = _make_v3_manifest(origin="SYNTHETIC_ORIGIN_0")
+    # The historical mapping entrypoint is intentionally v2-only; a default on old
+    # candidate/manifest objects cannot stand in for the new committed authority.
+    assert map_candidate_to_movement_instances(_make_point(), manifest,
+        expected_manifest_digest=manifest.manifest_digest).outcome == MappingOutcome.INVALID_OR_INCOMPATIBLE
+    assert map_candidate_to_movement_instances_v3(_make_point(), verified,
+        candidate_origin_authority=None,  # type: ignore[arg-type]
+        expected_candidate_origin_authority_commitment=_SHA_D).outcome == MappingOutcome.INVALID_OR_INCOMPATIBLE
+
+
+def test_origin_authority_scope_mismatch_is_incompatible() -> None:
+    _, _, verified = _make_v3_manifest()
+    wrong_scope = CoordinateOriginAuthority("src-other", _SHA_A, "rev-001", "occ-001",
+        0, RationalTimebase(1, 30), "SYNTHETIC_PTS", "origin-explicit-1", "fixture-probe")
+    result = map_candidate_to_movement_instances_v3(_make_point(), verified,
+        candidate_origin_authority=wrong_scope,
+        expected_candidate_origin_authority_commitment=wrong_scope.commitment)
+    assert result.outcome == MappingOutcome.INVALID_OR_INCOMPATIBLE
+
+
+def test_mapping_requires_external_expected_annotation_commitment() -> None:
+    _, manifest, _ = _make_v3_manifest()
+    with pytest.raises(ValueError, match="commitment mismatch"):
+        verify_movement_annotation_manifest(manifest, expected_manifest_digest=_SHA_D)
 
 
 @pytest.mark.parametrize("bad_id", ["", "   ", None, 123])
@@ -680,6 +879,68 @@ def test_metric_value_supports_finite_signed_deltas() -> None:
     pos = MetricValue(status=ObservationStatus.OBSERVED, value=0.5)
     assert neg.value == -0.25
     assert pos.value == 0.5
+
+
+def _judgment_authorities():
+    pool = FrozenJudgmentPool(
+        evaluation_id="eval-1", track=JudgmentTrack.TRACK_E_EXPLORATORY,
+        query_id="q-1", annotation_version="ann.v1", gallery_universe_id="gallery-1",
+        eligible_movement_instance_ids=("mov-1",), membership_policy="frozen-fixture-membership-v1",
+    )
+    record = EvalJudgmentRecordV2(
+        query_id="q-1", movement_instance_id="mov-1", track=JudgmentTrack.TRACK_E_EXPLORATORY,
+        relevance=RelevanceLabel.STRICT, annotation_version="ann.v1", provenance_ref="fixture",
+        manifest_id="manifest-1", evaluation_domain=EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
+    )
+    manifest = JudgmentManifest(
+        evaluation_id="eval-1", track=JudgmentTrack.TRACK_E_EXPLORATORY,
+        annotation_identity="ann.v1", manifest_id="manifest-1",
+        ordered_query_ids=("q-1",), judgments=(record,),
+        frozen_pool_commitment=pool.commitment,
+    )
+    assert manifest.commitment == _JUDGMENT_MANIFEST_COMMITMENT
+    assert pool.commitment == _JUDGMENT_POOL_COMMITMENT
+    return manifest, pool, (record,)
+
+
+def test_judgment_manifest_verifier_rejects_content_tamper() -> None:
+    manifest, pool, _ = _judgment_authorities()
+    tampered = replace(manifest, judgments=(replace(manifest.judgments[0], relevance=RelevanceLabel.BROAD_ONLY),))
+    assert verify_judgment_authorities(tampered.judgments, tampered, pool,
+        expected_manifest_commitment=_JUDGMENT_MANIFEST_COMMITMENT,
+        expected_pool_commitment=_JUDGMENT_POOL_COMMITMENT) is None
+
+
+def test_frozen_judgment_pool_verifier_rejects_membership_tamper() -> None:
+    manifest, pool, records = _judgment_authorities()
+    tampered = replace(pool, eligible_movement_instance_ids=("mov-1", "mov-2"))
+    assert verify_judgment_authorities(records, manifest, tampered,
+        expected_manifest_commitment=_JUDGMENT_MANIFEST_COMMITMENT,
+        expected_pool_commitment=_JUDGMENT_POOL_COMMITMENT) is None
+
+
+def test_judgment_authority_verifier_rejects_external_expected_commitment_mismatch() -> None:
+    manifest, pool, records = _judgment_authorities()
+    assert verify_judgment_authorities(records, manifest, pool, expected_manifest_commitment=_SHA_D,
+        expected_pool_commitment=_JUDGMENT_POOL_COMMITMENT) is None
+
+
+def test_judgment_authorities_verifier_returns_only_scope_validated_output() -> None:
+    manifest, pool, records = _judgment_authorities()
+    verified = verify_judgment_authorities(records, manifest, pool,
+        expected_manifest_commitment=_JUDGMENT_MANIFEST_COMMITMENT,
+        expected_pool_commitment=_JUDGMENT_POOL_COMMITMENT)
+    assert verified is not None
+    assert verified.records == records
+    assert verified.manifest_commitment == _JUDGMENT_MANIFEST_COMMITMENT
+
+
+def test_judgment_authorities_verifier_rejects_manifest_pool_scope_mismatch() -> None:
+    manifest, pool, records = _judgment_authorities()
+    mismatched = replace(manifest, evaluation_id="different-evaluation")
+    assert verify_judgment_authorities(records, mismatched, pool,
+        expected_manifest_commitment=mismatched.commitment,
+        expected_pool_commitment=_JUDGMENT_POOL_COMMITMENT) is None
 
 
 # --- Task 080 T1 RED Reproduction (F76-01) ---
