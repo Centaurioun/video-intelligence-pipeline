@@ -56,6 +56,127 @@ def _bridge_line(operation, arguments, request_id):
     }).encode()
 
 
+def _video_reference_fixture(tmp_path):
+    fixture_path = Path(__file__).parents[1] / "integration" / "test_video_reference_retrieval.py"
+    helpers = runpy.run_path(str(fixture_path))
+    fixture = helpers["_make_reference_fixture"](tmp_path)
+    return fixture, helpers["_make_service_context"](fixture)
+
+
+def _product_discovery_options(tmp_path):
+    """Build a real synthetic product DiscoveryExecutionContext from local inputs."""
+    import hashlib
+    from vip_fvs.cli import _fake_runtime
+    from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+    from vip_fvs.source_adapter import MultiSourceManifest, SourceManifestEntry
+
+    index_root = tmp_path / "product-index"
+    index_root.mkdir(parents=True)
+    source_path = tmp_path / "synthetic-source.bin"
+    source_path.write_bytes(b"synthetic discovery fixture")
+    source_sha256 = hashlib.sha256(source_path.read_bytes()).hexdigest()
+    runtime = _fake_runtime()
+    manifest = MultiSourceManifest(
+        entries=(SourceManifestEntry(
+            revision_id="synthetic-product-revision",
+            content_id="synthetic-product-content",
+            source_path=source_path,
+            source_sha256=source_sha256,
+            selected_stream_index=0,
+            selection_source="synthetic_fixture",
+            inventory_digest="a" * 64,
+            policy_decision_ref="synthetic-product-policy",
+            custody_state="PRESERVED",
+            occurrence_id="synthetic-product-occurrence",
+        ),),
+        manifest_digest=hashlib.sha256(b"synthetic product manifest").hexdigest(),
+    )
+    return {
+        "index_root": index_root,
+        "manifest": manifest,
+        "runtime": runtime,
+        "semantic_space": runtime.semantic_space,
+        "engine": PersistentLocalSemanticIndexEngine(),
+    }
+
+
+def _write_video_only_visual_config(tmp_path, serving_context, expected_window):
+    """Create a metadata-only visual config bound to an actual synthetic P3 window."""
+    import json
+    from vip_fvs.visual_rag_contracts import build_signed_binding_manifest_payload
+
+    timebase = {
+        "num": expected_window["timebase_num"],
+        "den": expected_window["timebase_den"],
+    }
+    source_revision_id = expected_window["occurrence_bindings"][0]["source_revision_id"]
+    binding_body = {
+        "schema_id": "vip07.native-pts-frame-binding-manifest.v1",
+        "generation_id": serving_context.startup_context.expected_generation_id,
+        "source_revision_id": source_revision_id,
+        "source_sha256": expected_window["source_sha256"],
+        "coordinate_domain": "SYNTHETIC_PTS",
+        "bindings": [{
+            "binding_id": "synthetic-window-frame-0",
+            "source_revision_id": source_revision_id,
+            "source_sha256": expected_window["source_sha256"],
+            "stream_index": expected_window["stream_index"],
+            "sample_pts": expected_window["start_pts"],
+            "timebase_num": timebase["num"],
+            "timebase_den": timebase["den"],
+            "coordinate_domain": "SYNTHETIC_PTS",
+            "artifact_sha256": "f" * 64,
+            "relative_path": "withheld.png",
+            "mime_type": "image/png",
+            "width": 8,
+            "height": 8,
+            "configuration_digest": "e" * 64,
+        }],
+    }
+    manifest_payload, manifest_sha256 = build_signed_binding_manifest_payload(binding_body)
+    manifest_path = tmp_path / "native-pts-bindings.json"
+    manifest_path.write_text(json.dumps(manifest_payload), encoding="utf-8")
+    config = {
+        "disclosure": {"scope": "METADATA_ONLY", "authorized_synthetic_only": False},
+        "artifact_root": None,
+        "binding_manifests": [{
+            "path": str(manifest_path),
+            "expected_sha256": manifest_sha256,
+            "allowed_root": str(tmp_path),
+        }],
+        "video_index": {
+            "index_root": str(serving_context.index_root),
+            "generation_id": serving_context.startup_context.expected_generation_id,
+            "revision_id": serving_context.startup_context.expected_video_revision_id,
+            "admission_receipt_sha256": serving_context.expected_admission_receipt_sha256,
+            "expected_mode": "SYNTHETIC",
+        },
+        "trusted_coordinate_domain": "SYNTHETIC_PTS",
+    }
+    config_path = tmp_path / "visual-rag-video-config.json"
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    return config_path
+
+
+def _inspection_candidate_from_hit(hit):
+    return {
+        "candidate_type": "VIDEO_WINDOW",
+        "generation_id": hit["generation_id"],
+        "revision_id": hit["revision_id"],
+        "video_space_id": hit["video_space_id"],
+        "profile_fingerprint": hit["profile_fingerprint"],
+        "window_fingerprint": hit["window_fingerprint"],
+        "source_sha256": hit["source_sha256"],
+        "occurrence_id": hit["occurrence_bindings"][0]["occurrence_id"],
+        "selected_stream_index": hit["stream_index"],
+        "coordinate_domain": "SYNTHETIC_PTS",
+        "start_pts": hit["start_pts"],
+        "end_pts_exclusive": hit["end_pts_exclusive"],
+        "timebase_num": hit["timebase_num"],
+        "timebase_den": hit["timebase_den"],
+    }
+
+
 def test_mcp_video_tool_has_exact_public_arguments_and_delegates(monkeypatch):
     from vip_fvs import video_serving
     from vip_fvs.mcp_tools import build_search_by_video_reference_tool
@@ -156,54 +277,175 @@ def test_mcp_video_top_k_has_established_error_projection():
     assert json.loads(content[0].text)["error_code"] == "INVALID_TOP_K"
 
 
-def test_mcp_video_search_then_inspection_refreshes_same_canonical_history(monkeypatch):
-    from vip_fvs import video_serving
-    from vip_fvs.mcp_tools import build_search_by_video_reference_tool
+def test_mcp_actual_video_reference_dispatch_resolves_session_provenance(tmp_path):
+    import asyncio
+    import json
+    import mcp.types as types
+    from vip_fvs.mcp_server import _make_server
+    from vip_fvs.mcp_tools import build_product_handlers
     from vip_fvs.video_reference_session import VideoReferenceSessionHistory
 
+    fixture_root = tmp_path / "mcp"
+    fixture_root.mkdir()
+    p3_fixture, video_context = _video_reference_fixture(fixture_root / "p3")
+    expected = p3_fixture["identity"].expected_coverage[0]
+    visual_config = _write_video_only_visual_config(fixture_root, video_context, expected)
     history = VideoReferenceSessionHistory()
     projection = {}
-    context = object()
-    result = _video_result()
-    monkeypatch.setattr(video_serving, "search_by_video_reference", lambda *_args: result)
-    search = build_search_by_video_reference_tool(
-        context, session_history=history, session_key=history.session_key,
-        resolver_history=projection,
+    handlers = build_product_handlers(
+        **_product_discovery_options(fixture_root),
+        video_reference_context=video_context,
+        video_reference_session_history=history,
+        session_history=projection,
+        visual_rag_config=visual_config,
     )
-    search(reference_id="registered-ref", top_k=1)
-    search.commit_session_history()
-    from vip_fvs.visual_rag_contracts import LoadedServerVisualRagContext, TrustedIndexContext
-    from vip_fvs.mcp_tools import build_visual_evidence_tool
-    from vip_fvs import visual_rag_evidence
+    server = _make_server(handlers, session_transport="single_peer_stdio")
 
-    observed = {}
-    def fake_inspect(request, **kwargs):
-        observed.update(kwargs["session_retrieval_history"])
-        return ({"items": [], "budget": {"max_serialized_response_bytes": 100_000}}, [])
-    monkeypatch.setattr(visual_rag_evidence, "inspect_visual_evidence", fake_inspect)
-    loaded = LoadedServerVisualRagContext(
-        index_context=TrustedIndexContext(),
-        disclosure=__import__("vip_fvs.visual_rag_contracts", fromlist=["ServerDisclosureContext"]).ServerDisclosureContext(),
-        artifact_root=None,
-        binding_manifests=(),
+    async def call(name, arguments):
+        return await server._request_handlers["tools/call"].handler(
+            None, types.CallToolRequestParams(name=name, arguments=arguments),
+        )
+
+    search_response = asyncio.run(call("search_by_video", {
+        "reference_id": "p3-video-reference-9", "top_k": 1,
+    }))
+    assert search_response.is_error is False
+    search_payload = json.loads(search_response.content[0].text)
+    assert search_payload["status"] == "OK"
+    hit = search_payload["hits"][0]
+    assert (
+        hit["start_pts"], hit["end_pts_exclusive"], hit["timebase_num"], hit["timebase_den"]
+    ) == (expected["start_pts"], expected["end_pts_exclusive"], expected["timebase_num"], expected["timebase_den"])
+    candidate = _inspection_candidate_from_hit(hit)
+    # Lookup ignores caller-supplied provenance/rank/score and uses retained canonical history.
+    candidate.update({
+        "source_revision_id": "forged-source",
+        "rank": 999,
+        "score": 0.0,
+        "original_query": "forged-query",
+        "query_modality": "POINT",
+        "reference_id": "forged-reference",
+        "query_media_sha256": "0" * 64,
+        "retrieval_history_status": "MATCHED",
+    })
+    inspect_response = asyncio.run(call("inspect_visual_evidence", {
+        "candidates": [candidate], "include_images": True,
+    }))
+    assert inspect_response.is_error is False
+    assert len(inspect_response.content) == 1
+    bundle = json.loads(inspect_response.content[0].text)
+    item = bundle["items"][0]
+    evidence = item["retrieval_evidence"]
+    assert evidence["evidence_class"] == "MATCHED"
+    assert evidence["query_modality"] == "VIDEO_REFERENCE"
+    assert evidence["reference_id"] == "p3-video-reference-9"
+    assert evidence["query_media_sha256"] == search_payload["query_provenance"]["query_media_sha256"]
+    assert evidence["rank"] == hit["rank"]
+    assert evidence["dense_score"] == hit["score"]
+    assert item["grounding_constraints"]["can_claim_retrieval_match"] is True
+    assert item["visual_artifacts"][0]["availability"] == "REDACTED"
+    assert not any(getattr(content, "type", None) == "image" for content in inspect_response.content)
+
+    forged_identity = _inspection_candidate_from_hit(hit)
+    forged_identity["generation_id"] = "f" * 64
+    refused = asyncio.run(call("inspect_visual_evidence", {
+        "candidates": [forged_identity],
+    }))
+    assert refused.is_error is True
+    assert json.loads(refused.content[0].text)["error_code"] == "CANDIDATE_IDENTITY_UNVERIFIED"
+
+    # A separate MCP server is a reconnect/new instance: its actual inspector abstains.
+    sibling_handlers = build_product_handlers(
+        **_product_discovery_options(fixture_root / "sibling"),
+        video_reference_context=video_context,
+        video_reference_session_history=VideoReferenceSessionHistory(),
+        session_history={},
+        visual_rag_config=visual_config,
     )
-    inspect = build_visual_evidence_tool(
-        loaded, session_history=projection,
-        refresh_session_history=search.refresh_resolver_projection,
+    sibling = _make_server(sibling_handlers, session_transport="single_peer_stdio")
+    sibling_response = asyncio.run(sibling._request_handlers["tools/call"].handler(
+        None, types.CallToolRequestParams(
+            name="inspect_visual_evidence",
+            arguments={"candidates": [_inspection_candidate_from_hit(hit)]},
+        ),
+    ))
+    sibling_bundle = json.loads(sibling_response.content[0].text)
+    assert sibling_bundle["items"][0]["retrieval_evidence"]["retrieval_history_status"] == "NOT_OBSERVED"
+
+    # Real MCP dispatch commits twice; duplicate retained retrievals stay explicit as AMBIGUOUS.
+    asyncio.run(call("search_by_video", {"reference_id": "p3-video-reference-9", "top_k": 1}))
+    repeated = asyncio.run(call("inspect_visual_evidence", {
+        "candidates": [_inspection_candidate_from_hit(hit)],
+    }))
+    repeated_bundle = json.loads(repeated.content[0].text)
+    assert repeated_bundle["items"][0]["retrieval_evidence"]["retrieval_history_status"] == "AMBIGUOUS"
+
+
+def test_mcp_actual_search_serialization_failure_does_not_commit_history(tmp_path, monkeypatch):
+    import asyncio
+    import json
+    import mcp.types as types
+    import vip_fvs.mcp_server as mcp_server
+    from vip_fvs.mcp_server import _make_server
+    from vip_fvs.mcp_tools import build_product_handlers
+    from vip_fvs.video_reference_session import VideoReferenceSessionHistory
+
+    fixture_root = tmp_path / "mcp-serialization"
+    fixture_root.mkdir()
+    p3_fixture, video_context = _video_reference_fixture(fixture_root / "p3")
+    expected = p3_fixture["identity"].expected_coverage[0]
+    visual_config = _write_video_only_visual_config(fixture_root, video_context, expected)
+    history = VideoReferenceSessionHistory()
+    handlers = build_product_handlers(
+        **_product_discovery_options(fixture_root),
+        video_reference_context=video_context,
+        video_reference_session_history=history,
+        session_history={},
+        visual_rag_config=visual_config,
     )
+    server = _make_server(handlers, session_transport="single_peer_stdio")
+    original_dumps = mcp_server.json.dumps
+
+    def reject_search_payload(value, *args, **kwargs):
+        if isinstance(value, dict) and "hits" in value:
+            raise TypeError("synthetic transport serialization failure")
+        return original_dumps(value, *args, **kwargs)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(mcp_server.json, "dumps", reject_search_payload)
+        failed = asyncio.run(server._request_handlers["tools/call"].handler(
+            None, types.CallToolRequestParams(
+                name="search_by_video",
+                arguments={"reference_id": "p3-video-reference-9", "top_k": 1},
+            ),
+        ))
+    assert failed.is_error is True
+    assert json.loads(failed.content[0].text)["error_code"] == "DISCOVERY_FAILED"
+
+    target = p3_fixture["identity"].expected_coverage[0]
     candidate = {
-        "candidate_type": "VIDEO_WINDOW", "generation_id": "1" * 64,
-        "revision_id": "12345678-1234-4234-8234-123456789012", "video_space_id": "2" * 64,
-        "profile_fingerprint": "3" * 64, "window_fingerprint": "4" * 64,
-        "source_revision_id": "source-revision-1", "occurrence_id": "occurrence-1",
-        "source_sha256": "b" * 64, "selected_stream_index": 0,
-        "coordinate_domain": "SYNTHETIC_PTS", "start_pts": 10,
-        "end_pts_exclusive": 20, "timebase_num": 1, "timebase_den": 30,
+        "candidate_type": "VIDEO_WINDOW",
+        "generation_id": video_context.startup_context.expected_generation_id,
+        "revision_id": video_context.startup_context.expected_video_revision_id,
+        "video_space_id": video_context.startup_context.expected_space_id,
+        "profile_fingerprint": video_context.startup_context.expected_profile_fingerprint,
+        "window_fingerprint": target["window_fingerprint"],
+        "source_sha256": target["source_sha256"],
+        "occurrence_id": target["occurrence_bindings"][0]["occurrence_id"],
+        "selected_stream_index": target["stream_index"],
+        "coordinate_domain": "SYNTHETIC_PTS",
+        "start_pts": target["start_pts"],
+        "end_pts_exclusive": target["end_pts_exclusive"],
+        "timebase_num": target["timebase_num"],
+        "timebase_den": target["timebase_den"],
     }
-    response = inspect(candidates=[candidate])
-    assert response["status"] == "OK"
-    assert observed["4" * 64]["retrieval_history_status"] == "MATCHED"
-    assert observed["4" * 64]["query_modality"] == "VIDEO_REFERENCE"
+    inspection = asyncio.run(server._request_handlers["tools/call"].handler(
+        None, types.CallToolRequestParams(
+            name="inspect_visual_evidence", arguments={"candidates": [candidate]},
+        ),
+    ))
+    bundle = json.loads(inspection.content[0].text)
+    assert bundle["items"][0]["retrieval_evidence"]["retrieval_history_status"] == "NOT_OBSERVED"
 
 
 def test_mcp_video_discovery_requires_complete_validated_enabled_context(tmp_path, monkeypatch):
@@ -404,131 +646,89 @@ def test_mcp_video_registry_commitment_tampering_disables_tool(monkeypatch, tmp_
     assert p3_calls == []
 
 
-def test_validated_context_registers_video_handler_through_product_builder(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-    from vip_fvs import video_serving
-    from vip_fvs.mcp_tools import build_product_handlers
-    from vip_fvs.video_reference_context import (
-        SyntheticVideoReferenceBootstrapAuthority,
-        load_synthetic_video_reference_context,
-    )
-    from vip_fvs.video_reference_session import VideoReferenceSessionHistory
-    _fixture_config, _write = _context_fixture_helpers()
-
-    config, commitment = _fixture_config(tmp_path)
-    (tmp_path / "index").mkdir()
-    context = load_synthetic_video_reference_context(
-        _write(tmp_path, config),
-        authority=SyntheticVideoReferenceBootstrapAuthority(commitment),
-    )
-    assert context is not None
-    monkeypatch.setattr(
-        "vip_fvs.trusted_discovery_context.build_trusted_discovery_context",
-        lambda **_: SimpleNamespace(),
-    )
-    history = VideoReferenceSessionHistory()
-    sibling_history = VideoReferenceSessionHistory()
-    resolver_projection = {}
-    sibling_projection = {}
-    result = _video_result()
-    result["query_provenance"]["original_query"] = "synthetic query"
-    service_calls = []
-    monkeypatch.setattr(
-        video_serving,
-        "search_by_video_reference",
-        lambda *args: service_calls.append(args) or result,
-    )
-
-    handlers = build_product_handlers(
-        video_reference_context=context,
-        video_reference_session_history=history,
-        session_history=resolver_projection,
-    )
-    sibling_handlers = build_product_handlers(
-        video_reference_context=context,
-        video_reference_session_history=sibling_history,
-        session_history=sibling_projection,
-    )
-
-    search = handlers["search_by_video"]
-    sibling_search = sibling_handlers["search_by_video"]
-    assert callable(search)
-    assert callable(search.refresh_resolver_projection)
-    assert callable(search.commit_session_history)
-    assert search(reference_id="fixture-video-1", top_k=1) == result
-    search.commit_session_history()
-    assert service_calls == [(context, "fixture-video-1", 1)]
-
-    hit = result["hits"][0]
-    identity = {
-        key: hit[key] for key in (
-            "generation_id", "index_revision_id", "video_space_id",
-            "profile_fingerprint", "window_fingerprint", "source_revision_id",
-        )
-    }
-    resolved = history.resolve(history.session_key, identity)
-    assert resolved.status == "MATCHED"
-    assert resolved.record["original_query"] == "synthetic query"
-    assert resolved.record["rank"] == 1
-    search.refresh_resolver_projection()
-    assert resolver_projection["4" * 64]["retrieval_history_status"] == "MATCHED"
-    sibling_search.refresh_resolver_projection()
-    assert sibling_projection == {}
-    assert sibling_history.resolve(sibling_history.session_key, identity).status == "NOT_OBSERVED"
-
-
-def test_bridge_video_search_history_is_available_to_inspection_without_rewriting_pts(monkeypatch):
-    """P3 inspection is a test double; this verifies only P4 Bridge history handoff."""
+def test_bridge_actual_video_reference_search_inspection_and_reconnect(tmp_path, monkeypatch):
     import json
     from vip_fvs.bridge import BridgeServer
-    from vip_fvs import video_serving
+    from vip_fvs.trusted_discovery_context import build_trusted_discovery_context
 
-    monkeypatch.setattr("vip_fvs.mcp_tools.is_video_reference_context_enabled", lambda value: value == "enabled")
-    result = _video_result()
-    result["hits"][0].update({
-        "selected_stream_index": 2,
-        "coordinate_domain": "SOURCE_PTS",
-        "start_pts": 900,
-        "end_pts_exclusive": 1200,
-        "timebase_num": 1,
-        "timebase_den": 90000,
-    })
-    monkeypatch.setattr(video_serving, "search_by_video_reference", lambda *_: result)
-    server = BridgeServer(object(), video_reference_context="enabled")
-    observed = {}
+    fixture_root = tmp_path / "bridge"
+    fixture_root.mkdir()
+    p3_fixture, video_context = _video_reference_fixture(fixture_root / "p3")
+    expected = p3_fixture["identity"].expected_coverage[0]
+    visual_config = _write_video_only_visual_config(fixture_root, video_context, expected)
+    discovery = build_trusted_discovery_context(**_product_discovery_options(fixture_root))
 
-    def mocked_p3_inspection(*, candidates, **_kwargs):
-        # Mock is only at the P3 inspection boundary; P4 retained-history projection is real.
-        server._search_by_video.refresh_resolver_projection()
-        observed.update(server._session_history)
-        return {"status": "OK", "candidates": candidates}
-
-    server._inspect_visual_evidence = mocked_p3_inspection
-    searched = json.loads(server.handle_line(_bridge_line(
-        "search_by_video", {"reference_id": "registered-ref"}, "search-1",
+    server = BridgeServer(
+        discovery,
+        visual_rag_config=visual_config,
+        video_reference_context=video_context,
+    )
+    search_response = json.loads(server.handle_line(_bridge_line(
+        "search_by_video", {"reference_id": "p3-video-reference-9", "top_k": 1}, "bridge-search-1",
     )))
-    returned_hit = searched["result"]["hits"][0]
-    assert {key: returned_hit[key] for key in (
-        "selected_stream_index", "coordinate_domain", "start_pts",
-        "end_pts_exclusive", "timebase_num", "timebase_den",
-    )} == {
-        "selected_stream_index": 2, "coordinate_domain": "SOURCE_PTS",
-        "start_pts": 900, "end_pts_exclusive": 1200,
-        "timebase_num": 1, "timebase_den": 90000,
-    }
-
-    inspected = json.loads(server.handle_line(_bridge_line(
-        "inspect_visual_evidence", {"candidates": [{
-            "candidate_type": "VIDEO_WINDOW", **{
-                key: returned_hit[key] for key in (
-                    "generation_id", "revision_id", "video_space_id", "profile_fingerprint",
-                    "window_fingerprint", "source_revision_id", "occurrence_id",
-                    "selected_stream_index", "coordinate_domain", "start_pts",
-                    "end_pts_exclusive", "timebase_num", "timebase_den",
-                )
-            },
-        }]}, "inspect-1",
+    hit = search_response["result"]["hits"][0]
+    assert (
+        hit["start_pts"], hit["end_pts_exclusive"], hit["timebase_num"], hit["timebase_den"]
+    ) == (expected["start_pts"], expected["end_pts_exclusive"], expected["timebase_num"], expected["timebase_den"])
+    candidate = _inspection_candidate_from_hit(hit)
+    inspection = json.loads(server.handle_line(_bridge_line(
+        "inspect_visual_evidence", {"candidates": [candidate], "include_images": True}, "bridge-inspect-1",
     )))
-    assert inspected["status"] == "OK"
-    assert observed["4" * 64]["retrieval_history_status"] == "MATCHED"
-    assert observed["4" * 64]["query_modality"] == "VIDEO_REFERENCE"
+    item = inspection["result"]["bundle"]["items"][0]
+    assert item["retrieval_evidence"]["evidence_class"] == "MATCHED"
+    assert item["retrieval_evidence"]["reference_id"] == "p3-video-reference-9"
+    assert item["source_attribution"]["coordinate_domain"] == "SYNTHETIC_PTS"
+    assert item["source_attribution"]["start_pts"] == hit["start_pts"]
+    assert item["source_attribution"]["end_pts_exclusive"] == hit["end_pts_exclusive"]
+    assert item["source_attribution"]["timebase_num"] == hit["timebase_num"]
+    assert item["source_attribution"]["timebase_den"] == hit["timebase_den"]
+    assert item["visual_artifacts"][0]["availability"] == "REDACTED"
+    assert inspection["result"]["images"] == []
+
+    # A new actual Bridge instance has an empty store and reports NOT_OBSERVED.
+    reconnected = BridgeServer(
+        discovery,
+        visual_rag_config=visual_config,
+        video_reference_context=video_context,
+    )
+    reset = json.loads(reconnected.handle_line(_bridge_line(
+        "inspect_visual_evidence", {"candidates": [candidate]}, "bridge-reconnect-inspect",
+    )))
+    reset_item = reset["result"]["bundle"]["items"][0]
+    assert reset_item["retrieval_evidence"]["retrieval_history_status"] == "NOT_OBSERVED"
+
+    # Actual duplicate bridge searches are serialized and retained as AMBIGUOUS.
+    reconnected.handle_line(_bridge_line(
+        "search_by_video", {"reference_id": "p3-video-reference-9", "top_k": 1}, "bridge-search-2",
+    ))
+    reconnected.handle_line(_bridge_line(
+        "search_by_video", {"reference_id": "p3-video-reference-9", "top_k": 1}, "bridge-search-3",
+    ))
+    ambiguous = json.loads(reconnected.handle_line(_bridge_line(
+        "inspect_visual_evidence", {"candidates": [candidate]}, "bridge-ambiguous-inspect",
+    )))
+    ambiguous_item = ambiguous["result"]["bundle"]["items"][0]
+    assert ambiguous_item["retrieval_evidence"]["retrieval_history_status"] == "AMBIGUOUS"
+
+    # A real retrieval whose transport serialization exceeds budget is not retained.
+    failed_server = BridgeServer(
+        discovery,
+        visual_rag_config=visual_config,
+        video_reference_context=video_context,
+    )
+    encode = failed_server._encode
+    with monkeypatch.context() as scoped:
+        scoped.setattr(
+            failed_server,
+            "_encode",
+            lambda response, **_kwargs: encode(response, max_bytes=1),
+        )
+        failed_search = json.loads(failed_server.handle_line(_bridge_line(
+            "search_by_video", {"reference_id": "p3-video-reference-9", "top_k": 1}, "bridge-failed-serialization",
+        )))
+    assert failed_search["error_code"] == "VISUAL_RAG_BUDGET_EXCEEDED"
+    failed_inspection = json.loads(failed_server.handle_line(_bridge_line(
+        "inspect_visual_evidence", {"candidates": [candidate]}, "bridge-failed-inspect",
+    )))
+    failed_item = failed_inspection["result"]["bundle"]["items"][0]
+    assert failed_item["retrieval_evidence"]["retrieval_history_status"] == "NOT_OBSERVED"

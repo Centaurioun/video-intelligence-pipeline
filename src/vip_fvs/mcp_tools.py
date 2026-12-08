@@ -499,6 +499,15 @@ def build_search_by_video_reference_tool(
 
     def refresh_projection() -> None:
         projection = session_history.resolver_projection(session_key)
+        for fingerprint, row in projection.items():
+            if row.get("retrieval_history_status") != "MATCHED":
+                continue
+            lookup = session_history.resolve(session_key, row)
+            if lookup.status != "MATCHED" or lookup.record is None:
+                continue
+            for field in ("reference_id", "processor_receipt", "processor_receipt_sha256"):
+                if field in lookup.record:
+                    row[field] = lookup.record[field]
         current_video_keys = {
             key for key, value in resolver_history.items()
             if isinstance(value, Mapping) and value.get("query_modality") == "VIDEO_REFERENCE"
