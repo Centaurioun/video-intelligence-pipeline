@@ -35,9 +35,16 @@ R183-A1 correction: accepted B1 synthetic evidence **does** exercise actual MCP 
 - This focused run retains checks for ordinary stdio retrieval (`OK`, nonempty hits, `VIDEO_REFERENCE` modality and matching reference ID), partial-authority default disablement, commitment mismatch exit/diagnostic, injected-context precedence, decoded synthetic artifact-byte digest, metadata-only response, and disclosure refusal.
 - No broad 923-execution campaign, real media, real EG2 model, provider, native GUI, desktop or Bridge process was run.
 
-## Publication and independent review
+## R184 independent review and closeout
 
-Pending final scoped verification, immutable-candidate review, signed commit and remote readback. No canonical-main merge or Gate promotion is authorized.
+- The two native Codex reviewer launches did not execute a review: despite pinned starting-state requests, each isolated checkout opened detached at canonical `main@988d89d8ba31d5cc87e393b1a13d04699c51bc81` rather than this candidate. Both independently reported the binding mismatch and stopped without examining a candidate delta. These are recorded as `REVIEW_NOT_EXECUTED / WORKTREE_BINDING_MISMATCH`; the harness cause is not established.
+- Under R184, the Principal Architect performed an independent read-only review of the exact published GitHub commit `0f36db6865e45da833a62c696fa94dd33306d697`, tree `ca1db4cbfaca03a9dc38ba6c181a4c264898a640`, parent `6bf82551a4389eb49581e08db071ffaa9dd33be7`. It verified the valid signature, remote branch HEAD, three authorized paths, unchanged engineering/main refs, R183-A1/B1 correction, R183-A2 runtime boundary, R183-A3 stdio assertions, explicit context precedence and retained B1 visual assertions. Disposition: `READY`; no blocking findings.
+- The Architect inspected code and assertions but did not rerun tests. Its real-EG2 finding is limited to the test's stubbed startup-control boundary and does not establish actual real-EG2 runtime behavior.
+- The signed R183 candidate was normally pushed to `origin/codex/vip07-r183-trusted-startup-closure-20261209`. Post-push fetch and `git ls-remote` readback confirmed exact branch HEAD `0f36db6865e45da833a62c696fa94dd33306d697`; origin `main` stayed `988d89d8ba31d5cc87e393b1a13d04699c51bc81`, and engineering stayed `61a1e438e5f1de9029a47daf8c15c7ecd8c17562` at review time.
+- Scoped verification at the candidate passed: four-file focused suite `26 passed`; py_compile; `git diff --check`; commit signature verification; `scripts/verify-workspace.sh --feature-worktree` passed with one external reference-pack source/map integrity check `SKIPPED / NOT_OBSERVED`; scoped Gitleaks reported no leaks. Development source-authorization enforcement remains `DISABLED_BY_OWNER`.
+- Acceptance is limited to ordinary synthetic `VIDEO_REFERENCE` MCP stdio startup and the fixed synthetic fixture. It does not establish real-EG2 execution, real visual observation/source frame extraction, real-video usefulness, desktop playback/inspection, W06, B3, P6-T4, P7, production provisioning, archive-scale behavior or Gate promotion.
+
+R184 authorizes one signed, receipt-only successor on this execution branch. It further conditionally authorizes an exact engineering fast-forward to that successor only after verifying its parent/signature/path set and that both accepted source/test blobs remain identical to the reviewed R183 candidate. No canonical-main integration or Gate promotion is authorized.
 
 ## Remaining limits
 
