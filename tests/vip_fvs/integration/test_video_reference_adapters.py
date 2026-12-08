@@ -56,6 +56,7 @@ def test_mcp_video_tool_has_exact_public_arguments_and_delegates(monkeypatch):
     )
 
     assert handler(reference_id="registered-ref", top_k=7) == expected
+    handler.commit_session_history()
     assert calls == [(context, "registered-ref", 7)]
     assert projection["4" * 64]["retrieval_history_status"] == "MATCHED"
     assert projection["4" * 64]["query_modality"] == "VIDEO_REFERENCE"
@@ -82,7 +83,10 @@ def test_mcp_video_route_is_hidden_without_context_and_rejects_direct_call():
     ))
     assert unknown.is_error is True
     assert json.loads(unknown.content[0].text)["error_code"] == "MCP_TOOL_UNKNOWN"
-    enabled = _make_server({"search_by_video": lambda **_: {"status": "OK"}})
+    enabled = _make_server(
+        {"search_by_video": lambda **_: {"status": "OK"}},
+        session_transport="single_peer_stdio",
+    )
     enabled_list = asyncio.run(enabled._request_handlers["tools/list"].handler(None, types.PaginatedRequestParams()))
     assert "search_by_video" in {item.name for item in enabled_list.tools}
     for forged in (
@@ -150,6 +154,7 @@ def test_mcp_video_search_then_inspection_refreshes_same_canonical_history(monke
         resolver_history=projection,
     )
     search(reference_id="registered-ref", top_k=1)
+    search.commit_session_history()
     from vip_fvs.visual_rag_contracts import LoadedServerVisualRagContext, TrustedIndexContext
     from vip_fvs.mcp_tools import build_visual_evidence_tool
     from vip_fvs import visual_rag_evidence
@@ -182,3 +187,137 @@ def test_mcp_video_search_then_inspection_refreshes_same_canonical_history(monke
     assert response["status"] == "OK"
     assert observed["4" * 64]["retrieval_history_status"] == "MATCHED"
     assert observed["4" * 64]["query_modality"] == "VIDEO_REFERENCE"
+
+
+def test_mcp_video_discovery_requires_complete_validated_enabled_context(tmp_path, monkeypatch):
+    from vip_fvs.mcp_tools import is_video_reference_context_enabled
+    from vip_fvs.video_reference_context import (
+        SyntheticVideoReferenceBootstrapAuthority,
+        load_synthetic_video_reference_context,
+    )
+    from vip_fvs.mcp_server import _make_server
+    import asyncio
+    import json
+    import mcp.types as types
+    from tests.vip_fvs.unit.test_video_reference_context import _fixture_config, _write
+
+    config, commitment = _fixture_config(tmp_path)
+    (tmp_path / "index").mkdir()
+    valid = load_synthetic_video_reference_context(
+        _write(tmp_path, config),
+        authority=SyntheticVideoReferenceBootstrapAuthority(commitment),
+    )
+    assert is_video_reference_context_enabled(valid) is True
+
+    disabled_config = dict(config, enabled=False)
+    disabled = load_synthetic_video_reference_context(
+        _write(tmp_path, disabled_config, "disabled.json"),
+        authority=SyntheticVideoReferenceBootstrapAuthority(commitment),
+    )
+    incompatible = __import__("dataclasses").replace(
+        valid,
+        startup_context=__import__("dataclasses").replace(valid.startup_context, allow_video_reference=False),
+    )
+    incompatible_binding = __import__("dataclasses").replace(
+        valid,
+        startup_context=__import__("dataclasses").replace(
+            valid.startup_context, expected_profile_fingerprint="0" * 64,
+        ),
+    )
+    incomplete = __import__("dataclasses").replace(valid, video_build_spec=None)
+    calls = []
+    monkeypatch.setattr(
+        "vip_fvs.video_serving.search_by_video_reference",
+        lambda *args: calls.append(args) or _video_result(),
+    )
+
+    for context in (None, disabled, incomplete, incompatible, incompatible_binding, object()):
+        assert is_video_reference_context_enabled(context) is False
+        handlers = {"search_video": lambda **_: {"status": "OK"}}
+        if is_video_reference_context_enabled(context):
+            handlers["search_by_video"] = lambda **_: {"status": "OK"}
+        server = _make_server(handlers)
+        listed = asyncio.run(server._request_handlers["tools/list"].handler(None, types.PaginatedRequestParams()))
+        assert "search_by_video" not in {tool.name for tool in listed.tools}
+        response = asyncio.run(server._request_handlers["tools/call"].handler(
+            None, types.CallToolRequestParams(name="search_by_video", arguments={"reference_id": "fixture-video-1"})
+        ))
+        assert response.is_error is True
+        assert json.loads(response.content[0].text)["error_code"] == "MCP_TOOL_UNKNOWN"
+    assert calls == []
+
+    from vip_fvs.mcp_tools import build_search_by_video_reference_tool
+    from vip_fvs.video_reference_session import VideoReferenceSessionHistory
+    history = VideoReferenceSessionHistory()
+    valid_search = build_search_by_video_reference_tool(
+        valid, session_history=history, session_key=history.session_key, resolver_history={},
+    )
+    valid_server = _make_server(
+        {"search_by_video": valid_search}, session_transport="single_peer_stdio",
+    )
+    enabled_result = asyncio.run(valid_server._request_handlers["tools/call"].handler(
+        None, types.CallToolRequestParams(name="search_by_video", arguments={"reference_id": "fixture-video-1"})
+    ))
+    assert enabled_result.is_error is False
+    assert calls == [(valid, "fixture-video-1", 10)]
+
+
+def test_mcp_video_route_fails_closed_for_unsupported_transport_before_history_use():
+    import asyncio
+    import json
+    import mcp.types as types
+    from vip_fvs.mcp_server import _make_server
+
+    calls = []
+    history_refreshes = []
+    def search(**_):
+        calls.append("search")
+        return {"status": "OK"}
+    search.commit_session_history = lambda: calls.append("commit")
+    search.discard_session_history = lambda: None
+    def inspect(**_):
+        return {"status": "OK"}
+    inspect.set_video_history_refresh = lambda callback: history_refreshes.append(callback)
+    server = _make_server(
+        {"search_by_video": search, "inspect_visual_evidence": inspect},
+        session_transport="unsupported-multiplexed",
+    )
+    assert history_refreshes == [None]
+    listed = asyncio.run(server._request_handlers["tools/list"].handler(None, types.PaginatedRequestParams()))
+    assert "search_by_video" not in {tool.name for tool in listed.tools}
+    response = asyncio.run(server._request_handlers["tools/call"].handler(
+        None, types.CallToolRequestParams(name="search_by_video", arguments={"reference_id": "r"})
+    ))
+    assert response.is_error is True
+    assert json.loads(response.content[0].text)["error_code"] == "MCP_TOOL_UNKNOWN"
+    assert calls == []
+
+
+def test_mcp_video_serialization_failure_does_not_commit_history(monkeypatch):
+    import asyncio
+    import mcp.types as types
+    from vip_fvs import video_serving
+    from vip_fvs.mcp_server import _make_server
+    from vip_fvs.mcp_tools import build_search_by_video_reference_tool
+    from vip_fvs.video_reference_session import VideoReferenceSessionHistory
+
+    history = VideoReferenceSessionHistory()
+    projection = {}
+    result = _video_result()
+    result["not_json_serializable"] = object()
+    monkeypatch.setattr(video_serving, "search_by_video_reference", lambda *_: result)
+    search = build_search_by_video_reference_tool(
+        object(), session_history=history, session_key=history.session_key,
+        resolver_history=projection,
+    )
+    server = _make_server({"search_by_video": search}, session_transport="single_peer_stdio")
+    response = asyncio.run(server._request_handlers["tools/call"].handler(
+        None, types.CallToolRequestParams(name="search_by_video", arguments={"reference_id": "registered-ref"})
+    ))
+    assert response.is_error is True
+    hit = result["hits"][0]
+    identity = {key: hit[key] for key in (
+        "generation_id", "index_revision_id", "video_space_id", "profile_fingerprint",
+        "window_fingerprint", "source_revision_id",
+    )}
+    assert history.resolve(history.session_key, identity).status == "NOT_OBSERVED"

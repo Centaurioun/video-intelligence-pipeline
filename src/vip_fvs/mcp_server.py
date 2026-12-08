@@ -120,9 +120,23 @@ def _enabled_tool_specs(handlers: dict[str, Any]) -> tuple[types.Tool, ...]:
     return tuple(tool for tool in _TOOLS if tool.name in handlers)
 
 
-def _make_server(handlers: dict[str, Any]) -> Server:
-    """Construct MCP discovery and dispatch from the enabled startup handlers."""
-    enabled_tools = list(_enabled_tool_specs(handlers))
+_SUPPORTED_HISTORY_TRANSPORT = "single_peer_stdio"
+
+
+def _make_server(
+    handlers: dict[str, Any],
+    *,
+    session_transport: str | None = None,
+) -> Server:
+    """Construct MCP dispatch, disabling shared history outside one-peer stdio."""
+    active_handlers = dict(handlers)
+    if session_transport != _SUPPORTED_HISTORY_TRANSPORT:
+        active_handlers.pop("search_by_video", None)
+        inspector = active_handlers.get("inspect_visual_evidence")
+        disable_refresh = getattr(inspector, "set_video_history_refresh", None)
+        if callable(disable_refresh):
+            disable_refresh(None)
+    enabled_tools = list(_enabled_tool_specs(active_handlers))
     discovery_lock = asyncio.Lock()
 
     async def list_tools(_request_context: Any, _params: types.PaginatedRequestParams | None) -> types.ListToolsResult:
@@ -131,7 +145,7 @@ def _make_server(handlers: dict[str, Any]) -> Server:
     async def call_tool(_request_context: Any, params: types.CallToolRequestParams) -> types.CallToolResult:
         name = params.name
         args_dict = params.arguments if params.arguments is not None else {}
-        if name not in handlers:
+        if name not in active_handlers:
             return types.CallToolResult(
                 content=_json_result({"status": "ERROR", "error_code": "MCP_TOOL_UNKNOWN"}),
                 isError=True,
@@ -142,7 +156,17 @@ def _make_server(handlers: dict[str, Any]) -> Server:
                 isError=True,
             )
         async with discovery_lock:
-            content, is_err = _invoke_handler(handlers[name], args_dict)
+            handler = active_handlers[name]
+            discard = getattr(handler, "discard_session_history", None)
+            if callable(discard):
+                discard()
+            content, is_err = _invoke_handler(handler, args_dict)
+            commit = getattr(handler, "commit_session_history", None)
+            if not is_err and callable(commit):
+                try:
+                    commit()
+                except Exception:
+                    pass
             return types.CallToolResult(content=content, isError=is_err)
 
     return Server(
@@ -285,7 +309,7 @@ def _build_server(
         ),
         video_reference_session_history=video_session_history,
     )
-    return _make_server(handlers)
+    return _make_server(handlers, session_transport=_SUPPORTED_HISTORY_TRANSPORT)
 
 
 async def _serve(server: Server) -> None:

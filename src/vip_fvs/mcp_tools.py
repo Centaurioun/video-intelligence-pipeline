@@ -495,6 +495,7 @@ def build_search_by_video_reference_tool(
         raise ValueError("VIDEO_REFERENCE_SESSION_KEY_MISMATCH")
 
     projected_keys: set[str] = set()
+    pending_result: dict[str, object] | None = None
 
     def refresh_projection() -> None:
         projection = session_history.resolver_projection(session_key)
@@ -509,6 +510,8 @@ def build_search_by_video_reference_tool(
         projected_keys.update(projection)
 
     def search_by_video(reference_id: str, top_k: int = 10) -> dict[str, object]:
+        nonlocal pending_result
+        pending_result = None
         try:
             if type(reference_id) is not str or not reference_id:
                 raise ValueError("REFERENCE_IDENTITY_INVALID")
@@ -518,15 +521,28 @@ def build_search_by_video_reference_tool(
 
             result = dict(search_by_video_reference(context, reference_id, top_k))
             if result.get("status") not in {"ERROR", "UNAVAILABLE", "NO_MATCH", "ABSTAIN"}:
-                session_history.record_search(session_key, "VIDEO_REFERENCE", result)
-                refresh_projection()
+                # Commit only after MCP has successfully serialized this exact response.
+                pending_result = result
             return result
         except Exception as exc:
             return _error_response(exc)
 
+    def discard_session_history() -> None:
+        nonlocal pending_result
+        pending_result = None
+
+    def commit_session_history() -> None:
+        nonlocal pending_result
+        result, pending_result = pending_result, None
+        if result is not None:
+            session_history.record_search(session_key, "VIDEO_REFERENCE", result)
+            refresh_projection()
+
     # The inspection builder calls this immediately before resolver invocation;
     # the canonical store, rather than a retained parallel copy, is authoritative.
     setattr(search_by_video, "refresh_resolver_projection", refresh_projection)
+    setattr(search_by_video, "discard_session_history", discard_session_history)
+    setattr(search_by_video, "commit_session_history", commit_session_history)
     return search_by_video
 
 
@@ -546,14 +562,16 @@ def build_visual_evidence_tool(
     if not isinstance(loaded_context, LoadedServerVisualRagContext):
         raise TypeError("LOADED_VISUAL_RAG_CONTEXT_REQUIRED")
 
+    active_history_refresh = [refresh_session_history]
+
     def inspect_visual_evidence_tool(
         candidates: list[dict[str, object]] | tuple[dict[str, object], ...],
         include_images: bool = False,
         request_source_context_preview: str | None = None,
     ) -> dict[str, object]:
         try:
-            if refresh_session_history is not None:
-                refresh_session_history()
+            if active_history_refresh[0] is not None:
+                active_history_refresh[0]()
             parsed = parse_candidate_lookup_requests(candidates)
             bundle, image_bytes = inspect_visual_evidence(
                 VisualEvidenceRequest(
@@ -603,6 +621,11 @@ def build_visual_evidence_tool(
         except Exception as exc:
             return _error_response(exc)
 
+    setattr(
+        inspect_visual_evidence_tool,
+        "set_video_history_refresh",
+        lambda callback: active_history_refresh.__setitem__(0, callback),
+    )
     return inspect_visual_evidence_tool
 
 
@@ -783,7 +806,7 @@ def build_product_handlers(
         handlers["search_video"] = search_video_tracked if session_history is not None else raw_video
 
     video_reference_search = None
-    if video_reference_context is not None:
+    if is_video_reference_context_enabled(video_reference_context):
         from .video_reference_session import VideoReferenceSessionHistory
 
         if not isinstance(video_reference_session_history, VideoReferenceSessionHistory):
@@ -810,4 +833,79 @@ def build_product_handlers(
             ),
         )
     return handlers
+
+
+def is_video_reference_context_enabled(context: object | None) -> bool:
+    """Check the accepted Task1 capability's shape and internal startup bindings.
+
+    The loader remains the sole registry-authority verifier. This adapter guard
+    rejects absent, disabled, incomplete, or internally inconsistent contexts
+    before registering a route; P3 retains its serving-time trust checks.
+    """
+    if context is None:
+        return False
+    try:
+        import re
+        from dataclasses import replace
+        from pathlib import Path
+        from .local_semantic import CheckedSyntheticEG2Runtime
+        from .query_modality import QueryModality
+        from .reference_admission import ServerReferenceRegistry, TrustedServerStartupContext
+        from .video_serving import VideoReferenceServingContext
+        from persistent_local_index.video_persistence import VideoBuildSpec, build_video_identity
+
+        if type(context) is not VideoReferenceServingContext:
+            return False
+        startup = context.startup_context
+        registry = context.registry
+        runtime = context.runtime
+        spec = context.video_build_spec
+        if (type(startup) is not TrustedServerStartupContext
+                or type(registry) is not ServerReferenceRegistry
+                or type(runtime) is not CheckedSyntheticEG2Runtime
+                or type(spec) is not VideoBuildSpec):
+            return False
+        if (startup.allow_video_reference is not True
+                or startup.operational_domain != "SYNTHETIC_ONLY"
+                or startup.video_build_spec != spec
+                or not isinstance(context.index_root, Path)
+                or not context.expected_admission_receipt_sha256
+                or re.fullmatch(r"[0-9a-f]{64}", context.expected_admission_receipt_sha256) is None):
+            return False
+        def thaw(value: object) -> object:
+            if isinstance(value, Mapping):
+                return {key: thaw(item) for key, item in value.items()}
+            if isinstance(value, (tuple, list)):
+                return tuple(thaw(item) for item in value)
+            return value
+
+        profile = runtime.profile
+        mutable_spec = replace(
+            spec,
+            space=thaw(spec.space),
+            policy=thaw(spec.policy),
+            declared_inventory=thaw(spec.declared_inventory),
+            expected_coverage=thaw(spec.expected_coverage),
+        )
+        identity = build_video_identity(runtime.bind_video_build_spec(mutable_spec))
+        if (startup.expected_runtime_implementation_id != profile.profile_id
+                or startup.expected_profile_fingerprint != profile.profile_fingerprint
+                or startup.expected_generation_id != identity.video_generation_id
+                or startup.expected_video_revision_id != identity.video_revision_id
+                or startup.expected_space_id != identity.video_space_id
+                or type(startup.expected_registry_snapshot_sha256) is not str
+                or re.fullmatch(r"[0-9a-f]{64}", startup.expected_registry_snapshot_sha256) is None):
+            return False
+        entries = registry.entries
+        if not isinstance(entries, Mapping) or not entries:
+            return False
+        for entry in entries.values():
+            if (getattr(entry, "modality", None) is not QueryModality.VIDEO_REFERENCE
+                    or getattr(entry, "lifecycle_state", None) != "ACTIVE"
+                    or getattr(entry, "synthetic_only", None) is not True
+                    or getattr(entry, "authorization_scope", None) != "SYNTHETIC_LOCAL_TEST_CLIENT"):
+                return False
+        return True
+    except Exception:
+        return False
 
