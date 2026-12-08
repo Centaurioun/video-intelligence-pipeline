@@ -1,6 +1,7 @@
 """Direct unit tests for shared ordered-video serving and public projection."""
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 import sys
@@ -124,9 +125,115 @@ def test_video_reference_public_projection_hides_trust_commitments(tmp_path):
     assert result["query_provenance"]["processor_receipt"]["evidence_scope"] == "preflight"
 
 
+def test_video_reference_query_provenance_keeps_query_coordinates_and_digest_domains_separate(tmp_path):
+    import importlib.util
+
+    from vip_fvs.video_serving import search_by_video_reference
+
+    repo_root = Path(__file__).resolve().parents[3]
+    integration_path = repo_root / "tests/vip_fvs/integration/test_video_reference_retrieval.py"
+    spec = importlib.util.spec_from_file_location("p3_reference_provenance_fixture", integration_path)
+    fixture_module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(fixture_module)
+    fixture = fixture_module._make_reference_fixture(tmp_path)
+    context = fixture_module._make_service_context(fixture)
+    result = search_by_video_reference(context, "p3-video-reference-9")
+    entry = fixture["registry"].entries["p3-video-reference-9"]
+    ordered_reference_media_sha256 = hashlib.sha256(
+        "".join(frame.expected_sha256 for frame in entry.frames).encode("ascii")
+    ).hexdigest()
+
+    provenance = result["query_provenance"]
+    assert provenance["query_media_sha256"] == entry.expected_sha256
+    assert provenance["ordered_reference_media_sha256"] == ordered_reference_media_sha256
+    assert provenance["ordered_reference_media_sha256"] != entry.expected_sha256
+    assert provenance["query_stream_index"] == entry.stream_index
+    assert provenance["query_timebase_num"] == entry.timebase.num
+    assert provenance["query_timebase_den"] == entry.timebase.den
+    assert provenance["query_start_pts"] == entry.start_pts
+    assert provenance["query_end_pts_exclusive"] == entry.end_pts_exclusive
+    assert "reference_id" not in result
+    assert provenance["reference_id"] == "p3-video-reference-9"
+
+
+def test_video_reference_symlink_index_root_refuses_before_snapshot_or_encoding(tmp_path, monkeypatch):
+    import importlib.util
+    import persistent_local_index.video_persistence as video_persistence
+
+    from vip_fvs.video_serving import search_by_video_reference
+
+    repo_root = Path(__file__).resolve().parents[3]
+    integration_path = repo_root / "tests/vip_fvs/integration/test_video_reference_retrieval.py"
+    spec = importlib.util.spec_from_file_location("p3_reference_root_fixture", integration_path)
+    fixture_module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(fixture_module)
+    fixture = fixture_module._make_reference_fixture(tmp_path)
+    context = fixture_module._make_service_context(fixture)
+    real_root = Path(context.index_root)
+    symlink_root = tmp_path / "index-root-link"
+    symlink_root.symlink_to(real_root, target_is_directory=True)
+    object.__setattr__(context, "index_root", symlink_root)
+    snapshot_calls = []
+    monkeypatch.setattr(
+        video_persistence,
+        "read_admitted_video_revision",
+        lambda *args, **kwargs: snapshot_calls.append((args, kwargs)),
+    )
+
+    with pytest.raises(ValueError, match="INDEX_ROOT_SYMLINK_REFUSED"):
+        search_by_video_reference(context, "p3-video-reference-9")
+    assert snapshot_calls == []
+
+
+def test_video_reference_rejects_preflight_receipt_window_fingerprint_mismatch_before_scoring(
+    tmp_path, monkeypatch
+):
+    import importlib.util
+    from dataclasses import replace
+
+    import vip_fvs.reference_admission as reference_admission
+    import vip_fvs.video_serving as video_serving
+    import vip_fvs.video_retrieval as video_retrieval
+
+    repo_root = Path(__file__).resolve().parents[3]
+    integration_path = repo_root / "tests/vip_fvs/integration/test_video_reference_retrieval.py"
+    spec = importlib.util.spec_from_file_location("p3_reference_receipt_fixture", integration_path)
+    fixture_module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(fixture_module)
+    fixture = fixture_module._make_reference_fixture(tmp_path)
+    context = fixture_module._make_service_context(fixture)
+    original = reference_admission.prepare_and_consume_reference_query
+
+    def bad_receipt(*args, **kwargs):
+        prepared = original(*args, **kwargs)
+        return replace(prepared, processor_receipt=replace(
+            prepared.processor_receipt, window_fingerprint="f" * 64
+        ))
+
+    monkeypatch.setattr(reference_admission, "prepare_and_consume_reference_query", bad_receipt)
+    score_calls = []
+    monkeypatch.setattr(
+        video_retrieval, "_score_video_window_snapshot",
+        lambda *args, **kwargs: score_calls.append((args, kwargs)),
+    )
+    with pytest.raises(ValueError, match="REFERENCE_ADMISSION_FAILED"):
+        video_serving.search_by_video_reference(context, "p3-video-reference-9")
+    assert score_calls == []
+
+
 def test_w1_r01_shared_serving_imports_independently_of_cli():
     repo_root = Path(__file__).resolve().parents[3]
-    env = dict(os.environ, PYTHONPATH=f"{repo_root / 'src'}:{repo_root / 'experiments'}:{repo_root / 'scripts'}")
+    repo_pythonpath = os.pathsep.join(
+        str(path) for path in (repo_root / "src", repo_root / "experiments", repo_root / "scripts")
+    )
+    inherited_pythonpath = os.environ.get("PYTHONPATH")
+    child_pythonpath = os.pathsep.join(
+        value for value in (repo_pythonpath, inherited_pythonpath) if value
+    )
+    env = dict(os.environ, PYTHONPATH=child_pythonpath)
     proc = subprocess.run(
         [
             sys.executable,

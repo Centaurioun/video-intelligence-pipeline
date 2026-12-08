@@ -94,6 +94,7 @@ def search_by_video_reference(
             or re.fullmatch(r"[0-9a-f]{64}", context.expected_admission_receipt_sha256) is None):
         raise ValueError("VIDEO_QUERY_ADMISSION_IDENTITY_INVALID")
 
+    _validate_index_root(Path(context.index_root))
     try:
         bound_spec = runtime.bind_video_build_spec(context.video_build_spec)
         identity = build_video_identity(bound_spec)
@@ -133,6 +134,9 @@ def search_by_video_reference(
             runtime=runtime,
         )
         _validate_prepared_video_reference(prepared, entry, startup, identity, profile)
+        ordered_reference_media_sha256 = hashlib.sha256(
+            "".join(frame.expected_sha256 for frame in entry.frames).encode("ascii")
+        ).hexdigest()
         query_vector = np.asarray(prepared.embedding, dtype=np.float32)
         if (query_vector.shape != (profile.dimension,) or not np.isfinite(query_vector).all()):
             raise ValueError("REFERENCE_EMBEDDING_DIM_INVALID")
@@ -175,6 +179,12 @@ def search_by_video_reference(
             "query_modality": "VIDEO_REFERENCE",
             "reference_id": prepared.reference_id,
             "query_media_sha256": entry.expected_sha256,
+            "ordered_reference_media_sha256": ordered_reference_media_sha256,
+            "query_stream_index": entry.stream_index,
+            "query_timebase_num": entry.timebase.num,
+            "query_timebase_den": entry.timebase.den,
+            "query_start_pts": entry.start_pts,
+            "query_end_pts_exclusive": entry.end_pts_exclusive,
             "source_revision_id": prepared.source_revision_id,
             "source_sha256": prepared.source_sha256,
             "video_manifest_sha256": prepared.video_manifest_sha256,
@@ -195,7 +205,6 @@ def search_by_video_reference(
             "query": None,
             "original_query": None,
             "query_modality": "VIDEO_REFERENCE",
-            "reference_id": prepared.reference_id,
             "query_media_sha256": entry.expected_sha256,
             "rrf_score": None,
             "generation_id": identity.video_generation_id,
@@ -240,6 +249,7 @@ def _validate_video_reference_snapshot(snapshot: object, identity: object, runti
 
 def _validate_prepared_video_reference(prepared, entry, startup, identity, profile) -> None:
     from .query_modality import QueryModality
+    from .eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ordered_video_window_fingerprint
     expected_admitted_media_sha256 = hashlib.sha256(
         "".join(frame.expected_sha256 for frame in entry.frames).encode("ascii")
     ).hexdigest()
@@ -260,7 +270,24 @@ def _validate_prepared_video_reference(prepared, entry, startup, identity, profi
         raise ValueError("VIDEO_REFERENCE_PREPARED_RESULT_MISMATCH")
     receipt = prepared.processor_receipt
     expected_frame_ids = tuple(frame.frame_id for frame in entry.frames)
+    expected_window = OrderedVideoWindow(
+        source_sha256=entry.source_sha256,
+        stream_index=entry.stream_index,
+        start_pts=entry.start_pts,
+        end_pts_exclusive=entry.end_pts_exclusive,
+        timebase_num=entry.timebase.num,
+        timebase_den=entry.timebase.den,
+        construction_id=entry.construction_id,
+        sampling_policy_id=entry.sampling_policy_id,
+        sampling_policy_version=entry.sampling_policy_version,
+        frames=tuple(
+            OrderedVideoFrame(frame.frame_id, frame.pts, decoded_digest, None)
+            for frame, decoded_digest in zip(entry.frames, prepared.ordered_frame_digests)
+        ),
+    )
+    expected_window_fingerprint = ordered_video_window_fingerprint(expected_window)
     if (receipt is None or getattr(receipt, "evidence_scope", None) != "preflight"
+            or getattr(receipt, "window_fingerprint", None) != expected_window_fingerprint
             or tuple(getattr(receipt, "frame_ids", ())) != expected_frame_ids
             or tuple(getattr(receipt, "decoded_input_sha256s", ())) != prepared.ordered_frame_digests
             or tuple(getattr(receipt, "output_frame_ids", ())) != expected_frame_ids
