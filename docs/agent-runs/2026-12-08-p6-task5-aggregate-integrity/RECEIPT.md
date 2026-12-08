@@ -32,3 +32,15 @@
 ## Problem IDs
 
 - No repository Problem ID created. The missing cross-manifest scope inputs are documented above for coordinator disposition; this lane did not edit shared contracts or broaden its write set.
+
+## R119 §3.1 scope repair follow-up
+
+- **Repair base:** `5905313fd915ce40d61ccefcc00ec44e0f7b077a` (tree `c707171dd579e34a1bdb3b5238fae76705a5ee91`, parent `a987c9f9743cae6ec4589d23c1e6bce31223c626`), branch `codex/vip07-p6-task5-scope-repair-20261208`.
+- `QueryMetricInput` and `ComparisonScope` now carry evaluation identity/domain, partition manifest ID and separate expected/verified partition roots, annotation identity schema and separate expected/verified annotation roots, committed query population and ordered query IDs, ordered gallery and pool membership, judgment-manifest schema/content root, track/annotation version, metric-policy digest (which covers version, all cutoffs/depth/tie/dedup fields), partition class and component/leakage assignment root, and arm identity. Evidence-qualified inputs reject mismatched external roots and memberships inconsistent with their supplied commitments; expected roots are never derived from the input under test.
+- Query-result commitments include the expanded full scope and the arm identity. Aggregate scope compatibility checks every shared field and requires the same arm; aggregate report commitments include both the shared-scope projection and the separate arm identity. Paired scope compatibility compares all shared fields while retaining each arm's own identity/commitments.
+- Upstream partition and annotation verifiers remain the owners of source manifest verification. Task5 consumes their independently expected/verified commitment values; it does not recompute those upstream manifest contents. Synthetic fixtures use frozen literal authority placeholders and do not establish real data provenance.
+- **RED evidence:** before implementation, the focused command
+  `PYTHONPATH=src:experiments /Users/yusuf/.codex/envs/pr258-final-py314/bin/python -m pytest -q tests/vip_fvs/unit/test_eval_metrics.py -k 'independently_expected_partition_root_mismatch or ordered_gallery_and_pool'`
+  failed both new cases because the exact predecessor had no `evaluation_id` authority field (2 failed, 45 deselected). The first attempted run exposed a test-fixture policy-depth error and is not counted as behavioral RED. Chronological RED for the omitted Task5 authority envelope is observed; test output before implementation was an API-missing `TypeError`, as expected for absent fields.
+- **GREEN evidence:** the focused authority/aggregate/paired selector passed (4 tests); the full owning unit file passed (`48 passed`). Environment remained the cached Python 3.14.9 / pytest 8.3.3 / NumPy 2.5.4 environment. No installation or network use. `git diff --check` passed.
+- **Disposition:** synthetic contract/control-flow evidence only. No route, human relevance, data, model, P6 integration, T4, or production qualification. Task6 paired/bootstrap implementation remains outside this lane.

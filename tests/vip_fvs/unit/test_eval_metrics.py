@@ -17,6 +17,7 @@ from vip_fvs.eval_contracts import (
 )
 from vip_fvs.eval_metrics import (
     ArmIdentity,
+    RankPrefixSupport,
     BootstrapConfig,
     CandidateMappingState,
     MetricPolicy,
@@ -101,6 +102,23 @@ def _qinput(
         declared_ranking_depth=declared_depth,
         policy=_policy(),
     )
+
+
+def _scope_authority_kwargs(base: QueryMetricInput) -> dict[str, object]:
+    """Frozen synthetic external roots for evidence-qualified metric fixtures."""
+    root = digest_json({"fixture_authority": "task5-scope-v1"})
+    return {
+        "expected_partition_commitment": root,
+        "verified_partition_commitment": root,
+        "expected_annotation_commitment": root,
+        "verified_annotation_commitment": root,
+        "query_population_commitment": digest_json([base.query_id]),
+        "ordered_query_ids": (base.query_id,),
+        "ordered_gallery_ids": tuple(sorted(base.gallery_universe)),
+        "ordered_pool_membership": tuple(sorted(base.frozen_judgment_pool)),
+        "judgment_content_commitment": root,
+        "component_leakage_assignment_commitment": root,
+    }
 
 
 # --- T3-02: Original rank preservation and duplicate credit ---
@@ -382,6 +400,33 @@ def test_query_and_report_commitments_bind_content_order_and_arm() -> None:
     different_arm = replace(a, comparison_scope=replace(a.comparison_scope, arm_identity=ArmIdentity("image-point", "IMAGE", "POINT", "route.v1", "generation.v1", "space.v1")))
     with pytest.raises(ValueError, match="incompatible metric scopes"):
         aggregate_query_metrics((a, different_arm))
+    assert report.shared_scope_projection["gallery_universe_digest"] == a.comparison_scope.gallery_universe_digest
+    assert dict(report.arm_identity_projection) == a.comparison_scope.arm_identity.projection()
+    assert not verify_aggregate_report(
+        replace(report, shared_scope_projection={**report.shared_scope_projection, "partition_commitment": "tampered"}),
+        expected_commitment=report.report_commitment,
+    )
+
+
+def test_paired_arms_match_complete_shared_scope_and_keep_distinct_arm_identity() -> None:
+    gallery = frozenset({"M-01"})
+    pool = frozenset({"M-01"})
+    arm_a_identity = ArmIdentity("text-point", "TEXT", "POINT", "route-a.v1", "gen-a", "space-a")
+    arm_b_identity = ArmIdentity("image-point", "IMAGE", "POINT", "route-b.v1", "gen-b", "space-b")
+    input_a = replace(
+        _qinput("qa", (_rc(1, "M-01"),), (_j("qa", "M-01", RelevanceLabel.STRICT),), gallery, pool, case_id="case"),
+        arm_identity=arm_a_identity,
+    )
+    input_b = replace(
+        _qinput("qb", (), (_j("qb", "M-01", RelevanceLabel.STRICT),), gallery, pool, case_id="case"),
+        arm_identity=arm_b_identity,
+    )
+    result_a = compute_query_metrics(input_a, policy=_policy(), expected_input_commitment=input_a.input_commitment)
+    result_b = compute_query_metrics(input_b, policy=_policy(), expected_input_commitment=input_b.input_commitment)
+    pair = PairedComparisonCase("case", "component", result_a, result_b)
+    assert pair.arm_a.comparison_scope.arm_identity == arm_a_identity
+    assert pair.arm_b.comparison_scope.arm_identity == arm_b_identity
+    assert pair.arm_a.comparison_scope.shared_projection() == pair.arm_b.comparison_scope.shared_projection()
 
 
 # --- T3-05 & T3-06: Aggregate, paired comparison, and group-aware bootstrap ---
@@ -634,7 +679,7 @@ def _evidence_input(*, status, ranking, declared_depth=10, prefix=None, exhauste
         eligible_universe_digest=universe_digest,
         exhaustion_verified=exhausted,
     )
-    return replace(base, schema_version="vip.eval.metric_input.v3", rank_prefix_support=support, eligible_universe_digest=universe_digest)
+    return replace(base, schema_version="vip.eval.metric_input.v3", rank_prefix_support=support, eligible_universe_digest=universe_digest, **_scope_authority_kwargs(base))
 
 
 def test_declared_depth_does_not_establish_cutoff_support() -> None:
@@ -713,7 +758,7 @@ def test_exhaustion_receipt_rejects_unbound_or_incomplete_universe() -> None:
     from vip_fvs.eval_metrics import RankPrefixSupport
     base = _qinput("q1", (), (_j("q1", "M-01", RelevanceLabel.STRICT),), frozenset({"M-01"}), frozenset({"M-01"}), status=RetrievalExecutionStatus.SUCCESS_EXHAUSTED)
     universe_digest = digest_json(["M-01"])
-    bad = replace(base, schema_version="vip.eval.metric_input.v3", rank_prefix_support=RankPrefixSupport(emitted_candidate_count=0, eligible_universe_digest=universe_digest), eligible_universe_digest=universe_digest)
+    bad = replace(base, schema_version="vip.eval.metric_input.v3", rank_prefix_support=RankPrefixSupport(emitted_candidate_count=0, eligible_universe_digest=universe_digest), eligible_universe_digest=universe_digest, **_scope_authority_kwargs(base))
     result = compute_query_metrics(bad, policy=bad.policy, expected_input_commitment=bad.input_commitment)
     assert result.strict_precision_at[1].status == ObservationStatus.NOT_OBSERVED
     with pytest.raises(ValueError, match="bind the committed eligible universe"):
@@ -735,6 +780,54 @@ def test_exhaustive_recall_at_k_requires_complete_gallery_judgments_and_positive
     from vip_fvs.eval_metrics import RankPrefixSupport
     base = _qinput("q1", ranking, judgments, gallery, gallery)
     universe_digest = digest_json(sorted(gallery))
-    qi = replace(base, schema_version="vip.eval.metric_input.v3", rank_prefix_support=RankPrefixSupport(emitted_candidate_count=5, complete_prefix_length=5, eligible_universe_digest=universe_digest), eligible_universe_digest=universe_digest)
+    qi = replace(base, schema_version="vip.eval.metric_input.v3", rank_prefix_support=RankPrefixSupport(emitted_candidate_count=5, complete_prefix_length=5, eligible_universe_digest=universe_digest), eligible_universe_digest=universe_digest, **_scope_authority_kwargs(base))
     result = compute_query_metrics(qi, policy=qi.policy, expected_input_commitment=qi.input_commitment)
     assert result.strict_exhaustive_recall_at[5].status == ObservationStatus.OBSERVED
+
+# R119 §3.1 scope authority regressions (Task5 scope repair).
+def test_evidence_input_rejects_independently_expected_partition_root_mismatch() -> None:
+    import hashlib
+
+    g = frozenset({"M-01"})
+    p = frozenset({"M-01"})
+    root = lambda value: hashlib.sha256(value.encode()).hexdigest()
+    with pytest.raises(ValueError, match="partition commitment"):
+        QueryMetricInput(
+            evaluation_case_id="case-q", query_id="q", track=JudgmentTrack.TRACK_E_EXPLORATORY,
+            evaluation_domain=EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
+            annotation_version="ann.v1", judgment_manifest_id="man-1", gallery_universe=g,
+            frozen_judgment_pool=p, judgments=(), submitted_ranking=(),
+            execution_status=RetrievalExecutionStatus.SUCCESS, declared_ranking_depth=1,
+            policy=_policy(k_values=(1,)), schema_version="vip.eval.metric_input.v3",
+            rank_prefix_support=RankPrefixSupport(0, 0, root("eligible")), eligible_universe_digest=root("eligible"),
+            evaluation_id="evaluation", partition_manifest_id="partition",
+            expected_partition_commitment=root("expected"), verified_partition_commitment=root("verified"),
+            expected_annotation_commitment=root("annotation"), verified_annotation_commitment=root("annotation"),
+            query_population_commitment=digest_json(["q"]), ordered_query_ids=("q",),
+            ordered_gallery_ids=("M-01",), ordered_pool_membership=("M-01",),
+            judgment_content_commitment=root("judgments"), component_leakage_assignment_commitment=root("components"),
+        )
+
+
+def test_evidence_input_requires_ordered_gallery_and_pool_to_match_membership() -> None:
+    import hashlib
+
+    g = frozenset({"M-01", "M-02"})
+    p = frozenset({"M-01"})
+    root = lambda value: hashlib.sha256(value.encode()).hexdigest()
+    with pytest.raises(ValueError, match="ordered_gallery_ids"):
+        QueryMetricInput(
+            evaluation_case_id="case-q", query_id="q", track=JudgmentTrack.TRACK_E_EXPLORATORY,
+            evaluation_domain=EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
+            annotation_version="ann.v1", judgment_manifest_id="man-1", gallery_universe=g,
+            frozen_judgment_pool=p, judgments=(), submitted_ranking=(),
+            execution_status=RetrievalExecutionStatus.SUCCESS, declared_ranking_depth=1,
+            policy=_policy(k_values=(1,)), schema_version="vip.eval.metric_input.v3",
+            rank_prefix_support=RankPrefixSupport(0, 0, root("eligible")), eligible_universe_digest=root("eligible"),
+            evaluation_id="evaluation", partition_manifest_id="partition",
+            expected_partition_commitment=root("partition"), verified_partition_commitment=root("partition"),
+            expected_annotation_commitment=root("annotation"), verified_annotation_commitment=root("annotation"),
+            query_population_commitment=digest_json(["q"]), ordered_query_ids=("q",),
+            ordered_gallery_ids=("M-01",), ordered_pool_membership=("M-01",),
+            judgment_content_commitment=root("judgments"), component_leakage_assignment_commitment=root("components"),
+        )

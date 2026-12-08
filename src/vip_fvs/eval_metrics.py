@@ -212,6 +212,44 @@ class ComparisonScope:
     partition_class: str = "PRIMARY"
     schema_version: str = COMPARISON_SCOPE_SCHEMA_VERSION
     arm_identity: ArmIdentity = ArmIdentity("synthetic-contract", "TEXT", "POINT", "synthetic.v1", "fixture.v1", "synthetic-space")
+    evaluation_id: str = ""
+    partition_manifest_id: str = ""
+    partition_commitment: str = ""
+    annotation_identity_schema: str = ""
+    annotation_commitment: str = ""
+    query_population_commitment: str = ""
+    ordered_query_ids: tuple[str, ...] = ()
+    ordered_gallery_ids: tuple[str, ...] = ()
+    ordered_pool_membership: tuple[str, ...] = ()
+    judgment_manifest_schema: str = ""
+    judgment_content_commitment: str = ""
+    component_leakage_assignment_commitment: str = ""
+
+    def shared_projection(self) -> dict[str, object]:
+        """Scope shared across arms; arm identity remains a separate commitment."""
+        return {
+            "schema_version": self.schema_version,
+            "evaluation_id": self.evaluation_id,
+            "evaluation_domain": self.evaluation_domain.value,
+            "track": self.track.value,
+            "annotation_version": self.annotation_version,
+            "annotation_identity_schema": self.annotation_identity_schema,
+            "annotation_commitment": self.annotation_commitment,
+            "partition_manifest_id": self.partition_manifest_id,
+            "partition_commitment": self.partition_commitment,
+            "query_population_commitment": self.query_population_commitment,
+            "ordered_query_ids": list(self.ordered_query_ids),
+            "gallery_universe_digest": self.gallery_universe_digest,
+            "ordered_gallery_ids": list(self.ordered_gallery_ids),
+            "frozen_pool_digest": self.frozen_pool_digest,
+            "ordered_pool_membership": list(self.ordered_pool_membership),
+            "judgment_manifest_id": self.judgment_manifest_id,
+            "judgment_manifest_schema": self.judgment_manifest_schema,
+            "judgment_content_commitment": self.judgment_content_commitment,
+            "policy_digest": self.policy_digest,
+            "partition_class": self.partition_class,
+            "component_leakage_assignment_commitment": self.component_leakage_assignment_commitment,
+        }
 
 
 @dataclass(frozen=True)
@@ -234,6 +272,20 @@ class QueryMetricInput:
     rank_prefix_support: RankPrefixSupport | None = None
     eligible_universe_digest: str | None = None
     arm_identity: ArmIdentity | None = None
+    evaluation_id: str = "synthetic-evaluation"
+    partition_manifest_id: str = "synthetic-partition"
+    expected_partition_commitment: str = ""
+    verified_partition_commitment: str = ""
+    annotation_identity_schema: str = "synthetic-annotation-identity.v1"
+    expected_annotation_commitment: str = ""
+    verified_annotation_commitment: str = ""
+    query_population_commitment: str = ""
+    ordered_query_ids: tuple[str, ...] = ()
+    ordered_gallery_ids: tuple[str, ...] = ()
+    ordered_pool_membership: tuple[str, ...] = ()
+    judgment_manifest_schema: str = "vip.eval.judgment_manifest.v1"
+    judgment_content_commitment: str = ""
+    component_leakage_assignment_commitment: str = ""
 
     def __post_init__(self) -> None:
         if self.evaluation_domain != EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION:
@@ -284,6 +336,36 @@ class QueryMetricInput:
             raise ValueError("exhaustion receipt must match the committed eligible universe")
         if not self.frozen_judgment_pool.issubset(self.gallery_universe):
             raise ValueError("frozen_judgment_pool must be a subset of gallery_universe")
+
+        # These are external authority roots supplied by the caller. Never synthesize
+        # expected roots from the metric input being verified.
+        if self.schema_version == EVIDENCE_METRIC_INPUT_SCHEMA_VERSION:
+            for name in ("evaluation_id", "partition_manifest_id", "annotation_identity_schema", "judgment_manifest_schema"):
+                if type(getattr(self, name)) is not str or not getattr(self, name).strip():
+                    raise ValueError(f"{name} must be non-empty")
+            for name in ("expected_partition_commitment", "verified_partition_commitment",
+                         "expected_annotation_commitment", "verified_annotation_commitment",
+                         "query_population_commitment", "judgment_content_commitment",
+                         "component_leakage_assignment_commitment"):
+                value = getattr(self, name)
+                if type(value) is not str or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
+                    raise ValueError(f"{name} must be lowercase SHA-256 hex")
+            if self.expected_partition_commitment != self.verified_partition_commitment:
+                raise ValueError("independently expected partition commitment mismatch")
+            if self.expected_annotation_commitment != self.verified_annotation_commitment:
+                raise ValueError("independently expected annotation commitment mismatch")
+            if type(self.ordered_query_ids) is not tuple or not self.ordered_query_ids or len(set(self.ordered_query_ids)) != len(self.ordered_query_ids) or self.query_id not in self.ordered_query_ids:
+                raise ValueError("ordered_query_ids must be unique and include query_id")
+            if digest_json(list(self.ordered_query_ids)) != self.query_population_commitment:
+                raise ValueError("query population commitment mismatch")
+            if type(self.ordered_gallery_ids) is not tuple or set(self.ordered_gallery_ids) != set(self.gallery_universe) or len(set(self.ordered_gallery_ids)) != len(self.ordered_gallery_ids):
+                raise ValueError("ordered_gallery_ids must exactly match gallery_universe")
+            if type(self.ordered_pool_membership) is not tuple or set(self.ordered_pool_membership) != set(self.frozen_judgment_pool) or len(set(self.ordered_pool_membership)) != len(self.ordered_pool_membership):
+                raise ValueError("ordered_pool_membership must exactly match frozen_judgment_pool")
+            if digest_json(list(self.ordered_gallery_ids)) != digest_json(sorted(self.gallery_universe)):
+                raise ValueError("gallery commitment mismatch")
+            if digest_json(list(self.ordered_pool_membership)) != digest_json(sorted(self.frozen_judgment_pool)):
+                raise ValueError("frozen pool commitment mismatch")
 
         seen_mid: set[str] = set()
         for j in self.judgments:
@@ -337,6 +419,7 @@ class QueryMetricInput:
             "arm_identity": self.arm_identity.projection(),
             "rank_prefix_support": self.rank_prefix_support.projection() if self.rank_prefix_support else None,
             "eligible_universe_digest": self.eligible_universe_digest,
+            "scope_authorities": self.comparison_scope.shared_projection(),
         }
         return digest_json(body)
 
@@ -359,6 +442,18 @@ class QueryMetricInput:
             policy_digest=self.policy.policy_digest,
             partition_class=self.partition_class,
             arm_identity=self.arm_identity,
+            evaluation_id=self.evaluation_id,
+            partition_manifest_id=self.partition_manifest_id,
+            partition_commitment=self.verified_partition_commitment or self.expected_partition_commitment,
+            annotation_identity_schema=self.annotation_identity_schema,
+            annotation_commitment=self.verified_annotation_commitment or self.expected_annotation_commitment,
+            query_population_commitment=self.query_population_commitment,
+            ordered_query_ids=self.ordered_query_ids,
+            ordered_gallery_ids=self.ordered_gallery_ids,
+            ordered_pool_membership=self.ordered_pool_membership,
+            judgment_manifest_schema=self.judgment_manifest_schema,
+            judgment_content_commitment=self.judgment_content_commitment,
+            component_leakage_assignment_commitment=self.component_leakage_assignment_commitment,
         )
 
 
@@ -688,6 +783,8 @@ class AggregateMetricsReport:
     population_counts: Mapping[str, int] = MappingProxyType({})
     metric_summaries: Mapping[str, AggregateMetricSummary] = MappingProxyType({})
     report_commitment: str = ""
+    shared_scope_projection: Mapping[str, object] = MappingProxyType({})
+    arm_identity_projection: Mapping[str, str] = MappingProxyType({})
 
 
 def _result_projection(r: QueryMetricsResult) -> dict[str, object]:
@@ -714,6 +811,7 @@ def _result_projection(r: QueryMetricsResult) -> dict[str, object]:
             "partition_class": r.comparison_scope.partition_class,
             "schema_version": r.comparison_scope.schema_version,
             "arm_identity": r.comparison_scope.arm_identity.projection(),
+            **r.comparison_scope.shared_projection(),
         },
         "execution_status": r.execution_status.value,
         "strict_population": r.strict_population.value, "broad_population": r.broad_population.value,
@@ -732,6 +830,8 @@ def _result_projection(r: QueryMetricsResult) -> dict[str, object]:
 def _aggregate_projection(report: AggregateMetricsReport) -> dict[str, object]:
     return {
         "schema_version": report.schema_version,
+        "shared_scope": dict(report.shared_scope_projection),
+        "arm_identity": dict(report.arm_identity_projection),
         "ordered_query_commitments": list(report.ordered_query_commitments),
         "population_counts": dict(sorted(report.population_counts.items())),
         "metric_summaries": {
@@ -781,14 +881,7 @@ def aggregate_query_metrics(results: tuple[QueryMetricsResult, ...]) -> Aggregat
         ref_scope = results[0].comparison_scope
         for r in results[1:]:
             scope = r.comparison_scope
-            if (scope.evaluation_domain != ref_scope.evaluation_domain
-                    or scope.track != ref_scope.track
-                    or scope.annotation_version != ref_scope.annotation_version
-                    or scope.judgment_manifest_id != ref_scope.judgment_manifest_id
-                    or scope.policy_digest != ref_scope.policy_digest
-                    or scope.partition_class != ref_scope.partition_class
-                    or scope.schema_version != ref_scope.schema_version
-                    or scope.arm_identity != ref_scope.arm_identity):
+            if scope.shared_projection() != ref_scope.shared_projection() or scope.arm_identity != ref_scope.arm_identity:
                 raise ValueError("cannot aggregate incompatible metric scopes")
         if len({(r.evaluation_case_id, r.query_id) for r in results}) != len(results):
             raise ValueError("duplicate query result identity in aggregate")
@@ -841,6 +934,8 @@ def aggregate_query_metrics(results: tuple[QueryMetricsResult, ...]) -> Aggregat
         ordered_query_commitments=tuple(query_metrics_result_commitment(r) for r in results),
         population_counts=MappingProxyType(pop_counts),
         metric_summaries=MappingProxyType(summaries),
+        shared_scope_projection=MappingProxyType(results[0].comparison_scope.shared_projection() if results else {}),
+        arm_identity_projection=MappingProxyType(results[0].comparison_scope.arm_identity.projection() if results else {}),
     )
     object.__setattr__(report, "report_commitment", digest_json(_aggregate_projection(report)))
     return report
@@ -874,6 +969,8 @@ class PairedComparisonCase:
             raise ValueError("paired arms must share annotation_version")
         if sa.judgment_manifest_id != sb.judgment_manifest_id:
             raise ValueError("paired arms must share judgment_manifest_id")
+        if sa.shared_projection() != sb.shared_projection():
+            raise ValueError("paired arms must share complete comparison scope")
         if sa.partition_class != sb.partition_class:
             raise ValueError("paired arms must share partition_class")
 
