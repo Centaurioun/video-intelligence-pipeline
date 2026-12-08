@@ -2185,7 +2185,48 @@ def _load_cli_video_reference_context():
     )
 
     authority = SyntheticVideoReferenceBootstrapAuthority(expected_commitment)
-    return load_synthetic_video_reference_context(config_path, authority=authority)
+    return load_synthetic_video_reference_context(
+        config_path,
+        authority=authority,
+        synthetic_video_encoder=_trusted_cli_video_reference_encoder,
+    )
+
+
+def _trusted_cli_video_reference_encoder(windows: Sequence[Any]):
+    """Encode only synthetic fixture windows through the checked startup binding.
+
+    This deterministic vector is deliberately static Python code. It is never
+    selected by a CLI argument, environment variable, request field, or config
+    value; the context loader still validates its output against the synthetic
+    runtime profile before P3 can use it.
+    """
+    import numpy as np
+    from .eg2_runtime import (
+        ProcessorReceipt,
+        VideoEmbeddingBatch,
+        ordered_video_window_fingerprint,
+    )
+
+    submitted = tuple(windows)
+    receipts = tuple(
+        ProcessorReceipt(
+            window_fingerprint=ordered_video_window_fingerprint(window),
+            frame_ids=tuple(frame.frame_id for frame in window.frames),
+            decoded_input_sha256s=tuple(
+                frame.decoded_input_sha256 for frame in window.frames
+            ),
+            retained_frame_count=len(window.frames),
+            output_frame_ids=tuple(frame.frame_id for frame in window.frames),
+            evidence_scope="preflight",
+            processor_tensor_sha256=None,
+            model_consumed_tensor_sha256=None,
+        )
+        for window in submitted
+    )
+    vectors = np.tile(
+        np.asarray([[1.0, 0.0]], dtype=np.float32), (len(submitted), 1),
+    )
+    return VideoEmbeddingBatch(vectors=vectors, receipts=receipts)
 
 
 def _handle_search_by_video_command(args: Any) -> int:
