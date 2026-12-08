@@ -192,3 +192,31 @@ was used.
   `ea6f0a257804636ddd245a1a180b7958a3146473` remain preserved historical evidence;
   the new bounded candidate requires the separately recorded R176 immutable-delta
   review below.
+
+### Exact R176 candidate evidence
+
+- Candidate commit: `b552ba8c935cab53a93091bf2ad203026aee6b26`
+- Candidate tree: `76217e62899d55cf0031a736ce90ad9274b56e78`
+- Parent/frozen R176 base: `e5507db2adb6cf514b9afa47ba85a3b4e5ca6b5d`
+- Changed paths: this receipt, `src/vip_fvs/eval_runner.py`, and
+  `tests/vip_fvs/integration/test_eval_p6_route_composition.py` only.
+- `git verify-commit b552ba8c935cab53a93091bf2ad203026aee6b26`: valid RSA
+  signature; fingerprint matches the independently verified predecessor key.
+- Exact committed candidate rerun: focused composition **10 passed**; owning
+  composition + P6 contract + metrics suites **108 passed**; `py_compile` passed.
+- `scripts/verify-workspace.sh --feature-worktree --expected-head b552ba8c935cab53a93091bf2ad203026aee6b26` passed with one
+  `SKIPPED / NOT_OBSERVED` reference-pack source/map check because external source
+  checkouts are absent. Source-authorization enforcement reported
+  `DISABLED_BY_OWNER`; it is not a failure.
+- `git diff --check` on the base-to-candidate range passed. Gitleaks scanned the
+  two changed code/test paths and the two-commit candidate range; no leaks found.
+- Independent immutable-candidate delta review: **READY** for the exact SHA/tree
+  above. Reviewer independently verified the commit, signature, exact three-path
+  delta, trusted route/context identity binding, frozen metric arm comparison,
+  Text→POINT candidate resolution, query provenance checks, and absence of public
+  or shared-contract changes. Reviewer did not rerun tests; behavioral conclusions
+  rely on the exact-candidate runs recorded above. The earlier READY memo on
+  `ea6f0a25` remains intact and is not substituted for this delta disposition.
+- Return status: `READY_FOR_A_SYNTHETIC_COMPOSITION_ADJUDICATION`. Candidate and
+  receipt publication are limited to the A execution branch; no engineering or
+  canonical-main advancement or A/B1 integration is included.
