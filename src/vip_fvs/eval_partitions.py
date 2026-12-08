@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 import math
 import re
@@ -15,7 +15,10 @@ from gate0.split import relation_components
 from vip_fvs.eval_contracts import EvalAssetRecord, EvalRightsRecord
 
 PARTITION_INVENTORY_SCHEMA_VERSION = "vip.eval.partition_inventory.v1"
-PARTITION_MANIFEST_SCHEMA_VERSION = "vip.eval.partition_manifest.v3"
+PARTITION_MANIFEST_SCHEMA_VERSION = "vip.eval.partition_manifest.v4"
+VERIFIED_PARTITION_SCHEMA_VERSION = "vip.eval.verified_partition_manifest.v1"
+PRIMARY_METRIC_UNIVERSE_SCHEMA_VERSION = "vip.eval.primary_metric_universe.v1"
+_VERIFIED_PARTITION_TOKEN = object()
 _ASCII_HEX_RE = re.compile(r"^[0-9a-fA-F]+$")
 
 
@@ -316,6 +319,62 @@ class PartitionManifest:
     challenge_pairs: Mapping[EvalPartitionName, tuple[tuple[str, str], ...]]
     unavailable_challenges: Mapping[EvalPartitionName, tuple[tuple[str, str, str], ...]]
     manifest_digest: str
+    asset_source_occurrences: Mapping[str, tuple[str, str, str | None, str | None]] = field(
+        default_factory=lambda: MappingProxyType({}))
+
+
+@dataclass(frozen=True)
+class VerifiedPartitionManifest:
+    """Partition content validated against independent input and manifest roots."""
+
+    schema_version: str
+    manifest: PartitionManifest
+    input_commitment: str
+    commitment: str
+    _verification_token: object
+
+    def __post_init__(self) -> None:
+        if self._verification_token is not _VERIFIED_PARTITION_TOKEN:
+            raise ValueError("verified partition must come from the verifier")
+
+
+class CrosswalkDisposition(str, Enum):
+    MAPPED = "MAPPED"
+    QUARANTINED = "QUARANTINED"
+    MISSING = "MISSING"
+    INCOMPATIBLE = "INCOMPATIBLE"
+    UNMAPPED = "UNMAPPED"
+    AMBIGUOUS = "AMBIGUOUS"
+
+
+@dataclass(frozen=True)
+class AssetMovementCrosswalkEntry:
+    asset_id: str
+    role: AssetRole
+    disposition: CrosswalkDisposition
+    movement_instance_ids: tuple[str, ...] = ()
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
+class AssetMovementCrosswalk:
+    schema_version: str
+    entries: tuple[AssetMovementCrosswalkEntry, ...]
+    commitment: str
+
+
+@dataclass(frozen=True)
+class PrimaryMetricUniverse:
+    schema_version: str
+    partition_commitment: str
+    annotation_commitment: str
+    crosswalk: AssetMovementCrosswalk
+    query_movement_instance_ids: tuple[str, ...]
+    gallery_movement_instance_ids: tuple[str, ...]
+    counts: Mapping[str, int]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "counts", MappingProxyType(dict(self.counts)))
 
 
 def _compute_partition_manifest_digest(manifest: PartitionManifest) -> str:
@@ -329,6 +388,7 @@ def _compute_partition_manifest_digest(manifest: PartitionManifest) -> str:
         "quarantine_reasons": {k: v.value for k, v in sorted(manifest.quarantine_reasons.items())},
         "challenges": {k.value: [list(p) for p in v] for k, v in sorted(manifest.challenge_pairs.items(), key=lambda x: x[0].value)},
         "unavailable_challenges": {k.value: [list(p) for p in v] for k, v in sorted(manifest.unavailable_challenges.items(), key=lambda x: x[0].value)},
+        "asset_source_occurrences": {k: list(v) for k, v in sorted((manifest.asset_source_occurrences or {}).items())},
     }
     return digest_json(body)
 
@@ -348,6 +408,114 @@ def verify_partition_manifest_commitment(
         and manifest.manifest_digest == expected_manifest_digest
         and recomputed == expected_manifest_digest
     )
+
+
+def verify_partition_manifest(
+    manifest: PartitionManifest,
+    *,
+    expected_input_commitment: str,
+    expected_manifest_digest: str,
+) -> VerifiedPartitionManifest:
+    """Validate schema and recomputed content against separately supplied commitments."""
+    if not isinstance(manifest, PartitionManifest):
+        raise ValueError("partition manifest is invalid")
+    if manifest.schema_version != PARTITION_MANIFEST_SCHEMA_VERSION:
+        raise ValueError("partition manifest schema is incompatible")
+    if (not validate_digest(expected_input_commitment) or not validate_digest(expected_manifest_digest)
+            or not verify_partition_manifest_commitment(
+                manifest, expected_input_commitment=expected_input_commitment,
+                expected_manifest_digest=expected_manifest_digest)):
+        raise ValueError("partition manifest commitment mismatch")
+    ids = set(manifest.asset_to_component)
+    if (len(set(manifest.primary_query_ids)) != len(manifest.primary_query_ids)
+            or len(set(manifest.primary_gallery_ids)) != len(manifest.primary_gallery_ids)
+            or set(manifest.primary_query_ids) & set(manifest.primary_gallery_ids)
+            or not set(manifest.primary_query_ids + manifest.primary_gallery_ids) <= ids):
+        raise ValueError("partition membership is inconsistent")
+    return VerifiedPartitionManifest(VERIFIED_PARTITION_SCHEMA_VERSION, manifest,
+        expected_input_commitment, expected_manifest_digest, _VERIFIED_PARTITION_TOKEN)
+
+
+def derive_primary_metric_universe(verified_partition, verified_annotation):
+    """Join committed primary partition assets through verified source bindings to movements."""
+    from vip_fvs.eval_contracts import VerifiedMovementAnnotationManifest
+
+    if (not isinstance(verified_partition, VerifiedPartitionManifest)
+            or verified_partition.schema_version != VERIFIED_PARTITION_SCHEMA_VERSION
+            or verified_partition.manifest.input_commitment != verified_partition.input_commitment
+            or _compute_partition_manifest_digest(verified_partition.manifest) != verified_partition.commitment
+            or not isinstance(verified_annotation, VerifiedMovementAnnotationManifest)
+            or verified_annotation.schema_version != "vip.eval.verified_movement_annotation_manifest.v1"
+            or verified_annotation.manifest.manifest_digest != verified_annotation.commitment):
+        raise ValueError("verified partition and annotation authorities are required")
+    partition = verified_partition.manifest
+    annotation = verified_annotation.manifest
+    if annotation.schema_version != "vip.eval.movement_annotation_manifest.v3":
+        raise ValueError("annotation schema is incompatible")
+    assets: dict[str, AssetRole] = {}
+    for aid in partition.primary_query_ids:
+        assets[aid] = AssetRole.QUERY
+    for aid in partition.primary_gallery_ids:
+        assets[aid] = AssetRole.GALLERY
+    for aid in partition.quarantine_reasons:
+        assets.setdefault(aid, AssetRole.EXCLUDED)
+    entries: list[AssetMovementCrosswalkEntry] = []
+    queries: set[str] = set()
+    galleries: set[str] = set()
+    counts = {d.value.lower(): 0 for d in CrosswalkDisposition}
+    for aid, role in sorted(assets.items()):
+        if role == AssetRole.EXCLUDED:
+            entry = AssetMovementCrosswalkEntry(aid, role, CrosswalkDisposition.QUARANTINED,
+                reason=partition.quarantine_reasons[aid].value)
+            counts[entry.disposition.value.lower()] += 1
+            entries.append(entry)
+            continue
+        identity = (partition.asset_source_occurrences or {}).get(aid)
+        if identity is None or identity[2] is None or identity[3] is None:
+            entry = AssetMovementCrosswalkEntry(aid, role, CrosswalkDisposition.MISSING,
+                reason="partition asset lacks source-occurrence identity")
+            counts[entry.disposition.value.lower()] += 1
+            entries.append(entry)
+            continue
+        source_id, revision_id, occurrence_id, source_content_sha256 = identity
+        occurrence_bindings = [b for b in annotation.source_bindings
+            if b.source_id == source_id and b.occurrence_id == occurrence_id]
+        candidates = [b for b in occurrence_bindings
+            if b.source_revision_id == revision_id and b.source_sha256 == source_content_sha256]
+        if not candidates:
+            disposition = CrosswalkDisposition.INCOMPATIBLE if occurrence_bindings else CrosswalkDisposition.MISSING
+            entry = AssetMovementCrosswalkEntry(aid, role, disposition,
+                reason="source-occurrence binding disagrees with partition identity or content digest" if occurrence_bindings
+                else "partition asset has no source-occurrence binding")
+        else:
+            units = [u for b in candidates for u in annotation.movement_units
+                if (u.source_id, u.source_sha256, u.source_revision_id, u.occurrence_id, u.stream_index)
+                == (b.source_id, b.source_sha256, b.source_revision_id, b.occurrence_id, b.selected_stream_index)]
+            unit_ids = tuple(sorted({u.movement_instance_id for u in units}))
+            if len(candidates) != 1:
+                entry = AssetMovementCrosswalkEntry(aid, role, CrosswalkDisposition.AMBIGUOUS,
+                    unit_ids, "multiple source-occurrence bindings")
+            elif not units:
+                entry = AssetMovementCrosswalkEntry(aid, role, CrosswalkDisposition.UNMAPPED,
+                    reason="binding has no movement instance")
+            elif len(unit_ids) != 1:
+                entry = AssetMovementCrosswalkEntry(aid, role, CrosswalkDisposition.AMBIGUOUS,
+                    unit_ids, "source occurrence resolves to multiple movements")
+            else:
+                entry = AssetMovementCrosswalkEntry(aid, role, CrosswalkDisposition.MAPPED, unit_ids)
+                (queries if role == AssetRole.QUERY else galleries).add(unit_ids[0])
+        counts[entry.disposition.value.lower()] += 1
+        entries.append(entry)
+    crosswalk_body = [{"asset_id": e.asset_id, "role": e.role.value,
+        "disposition": e.disposition.value, "movement_instance_ids": list(e.movement_instance_ids),
+        "reason": e.reason} for e in entries]
+    crosswalk = AssetMovementCrosswalk("vip.eval.asset_movement_crosswalk.v1", tuple(entries), digest_json({
+        "schema_version": "vip.eval.asset_movement_crosswalk.v1", "entries": crosswalk_body}))
+    if queries & galleries:
+        raise ValueError("partition-derived query and gallery movement universes overlap")
+    return PrimaryMetricUniverse(PRIMARY_METRIC_UNIVERSE_SCHEMA_VERSION,
+        verified_partition.commitment, verified_annotation.commitment, crosswalk,
+        tuple(sorted(queries)), tuple(sorted(galleries)), counts)
 
 
 def build_eval_partitions(inventory: PartitionInventory) -> PartitionManifest:
@@ -515,6 +683,12 @@ def build_eval_partitions(inventory: PartitionInventory) -> PartitionManifest:
         {k: tuple(sorted(v)) for k, v in sorted(unavailable_map.items(), key=lambda x: x[0].value)}
     )
 
+    asset_source_occurrences = MappingProxyType({
+        a.asset_id: (a.source_id, a.source_revision_id, a.occurrence_id,
+            supp_by_id[a.asset_id].source_content_sha256 if a.asset_id in supp_by_id else None)
+        for a in inventory.assets
+    })
+
     input_comm = inventory.input_commitment
     result_digest_body = {
         "schema_version": PARTITION_MANIFEST_SCHEMA_VERSION,
@@ -526,6 +700,7 @@ def build_eval_partitions(inventory: PartitionInventory) -> PartitionManifest:
         "quarantine_reasons": {k: v.value for k, v in sorted(quarantine_reasons.items())},
         "challenges": {k.value: [list(p) for p in v] for k, v in frozen_challenges.items()},
         "unavailable_challenges": {k.value: [list(p) for p in v] for k, v in frozen_unavailable.items()},
+        "asset_source_occurrences": {k: list(v) for k, v in sorted(asset_source_occurrences.items())},
     }
 
     return PartitionManifest(
@@ -539,4 +714,5 @@ def build_eval_partitions(inventory: PartitionInventory) -> PartitionManifest:
         challenge_pairs=frozen_challenges,
         unavailable_challenges=frozen_unavailable,
         manifest_digest=digest_json(result_digest_body),
+        asset_source_occurrences=asset_source_occurrences,
     )
