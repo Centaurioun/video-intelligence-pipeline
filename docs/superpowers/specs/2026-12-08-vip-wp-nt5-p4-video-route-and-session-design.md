@@ -33,7 +33,13 @@ This proposal is only for route integration and provenance. It does not authoriz
 
 ## 3. Design decision proposed
 
-Keep P3 as the sole serving authority for the video-reference operation. Add adapter-level access to the already existing startup-owned `search_by_video_reference` operation only where Ruling 133 and the P3 public contract permit it. Route adapters must not reconstruct trust, decode reference media, accept vectors/paths/receipts, or score candidates themselves.
+Keep P3 as the sole serving authority for the video-reference operation. The P3 function `search_by_video_reference(context, reference_id, top_k)` exists, and `VideoReferenceServingContext` requires `registry`, `runtime`, `startup_context`, `video_build_spec`, `index_root`, and `expected_admission_receipt_sha256`. However, no existing adapter startup path constructs that context. In particular, `load_trusted_video_config` currently returns only text-video index/runtime fields (`index_root`, generation/revision IDs, admission receipt digest, runtime); it does not create a `ServerReferenceRegistry`, a video-reference `TrustedServerStartupContext`, or a `VideoReferenceServingContext`. The existing `build_video_search_tool` is for text query search; MCP and Bridge currently expose that text route, while CLI has no video-reference command. P4 must therefore define and later implement a new startup-to-adapter seam; it must not describe this route as already wired.
+
+Proposed P4 seam: a single server-owned startup loader/factory constructs a complete immutable `VideoReferenceServingContext` once, before adapter registration. It binds the checked synthetic EG2 runtime and its profile identity; the exact `video_build_spec`; admitted target index root, generation/revision/space identity and expected admission-receipt digest; a `TrustedServerStartupContext` with `allow_video_reference=True` and matching runtime/profile/target identities; and an immutable `ServerReferenceRegistry`. It verifies the registry commitment against an independently trusted startup commitment before returning the context. The registry entries must be explicitly `VIDEO_REFERENCE`, `ACTIVE`, `synthetic_only=True`, and `authorization_scope="SYNTHETIC_LOCAL_TEST_CLIENT"`, with bounded, no-follow roots and the complete frame/source metadata required by P3. The request supplies only opaque `reference_id` and bounded `top_k`; it cannot provide registry entries, roots, commitments, modality, runtime, build spec, index paths, or admission receipts.
+
+No current video-reference registry loader or authority-bearing configuration contract was found. The image-reference loader is source evidence for a related synthetic-only pattern, not a video loader and not proof that a commitment supplied in the same mutable config file is independently trusted. Until a separate Architect/Owner decision defines the trusted commitment source, permitted synthetic reference-entry provisioning/lifecycle, and startup-config trust mechanism, the proposed video-reference capability remains disabled and unregistered. This design makes no production registration recommendation and does not authorize creating or populating reference entries.
+
+Once separately authorized, CLI, MCP, and Bridge receive the same frozen context (or the same server-owned capability object wrapping it) by dependency injection at process/server construction. Adapter code calls only P3 with `reference_id` and `top_k`; it does not rebuild any field or reinterpret modality. Startup failure, absent or disabled config, commitment mismatch, invalid entry lifecycle/scope, incomplete target binding, or context-construction error leaves the capability unavailable in every adapter. Do not silently create a partial context or fall back to text search or POINT. Route adapters must not reconstruct trust, decode reference media, accept vectors/paths/receipts, or score candidates themselves.
 
 Treat search output as a candidate set. When an MCP client asks to inspect selected candidates, pass their stable P3 candidate identity and the originating retrieval facts into the existing WP-NT-3 session-history seam. `inspect_visual_evidence` remains a separate explicit operation. The session binds the retrieval query context to the exact returned candidates, target generation/revision/space/profile, and query/candidate receipts needed for trusted provenance. Inspection resolves only the selected candidate IDs against that session. If a transport/session cannot retain or match the context, it returns `NOT_OBSERVED` retrieval provenance; it must not infer that a candidate came from a prior search based on a score, timestamp, or caller-supplied claim.
 
@@ -45,12 +51,13 @@ The shared semantic result is transport-neutral. MCP may return `ImageContent`; 
 sequenceDiagram
     participant U as User or AI client
     participant A as CLI / MCP / Bridge adapter
-    participant S as P3 video-serving capability
+    participant S as Startup-frozen P3 capability (disabled until authorized)
     participant H as Adapter session history
     participant V as WP-NT-3 evidence resolver
 
+    Note over S: Startup loader verifies the complete synthetic-only binding once
     U->>A: search by opaque VIDEO_REFERENCE id
-    A->>S: reference_id, top_k
+    A->>S: reference_id, top_k (only when capability is enabled)
     S-->>A: ranked VIDEO_WINDOW candidates + query/candidate provenance
     A->>H: bind request identity, target identity, candidate identities, provenance
     A-->>U: bounded ranked candidates
@@ -78,9 +85,11 @@ Query-source PTS and target-candidate PTS remain distinct coordinate systems. `s
 
 | Surface | Proposed video-reference integration | Existing behavior preserved |
 |---|---|---|
-| CLI | Add/use the P3 `search-by-video` route through the shared service and configured trusted startup context; accept only opaque ID and bounded `top_k`. Add no implicit image bytes to search results. Inspection stays an explicit `inspect-visual-evidence` step. | `query-video` text route and `inspect-visual-evidence` remain unchanged in purpose and public contract. CLI inspection remains metadata-only by default. |
-| MCP | Register/use the P3 `search_by_video` tool only when startup-owned capability configuration enables it. Record retrieval context in that MCP server session. Reuse `inspect_visual_evidence` for selected candidates. | `search_video` (text) and POINT tools such as `search_hybrid` keep their names, inputs, result order, and semantics. MCP image transport remains `ImageContent`. |
-| Bridge | Add/use the P3 `search_by_video` operation through the same service, closed operation/field allowlist, and Bridge session history. Reuse `inspect_visual_evidence`. | Text `search_video`, POINT search, JSONL error framing, bounded image/base64 transport, and legacy preview operations remain compatible. |
+| CLI | Proposed `search-by-video-reference` route injects the one startup-frozen P3 capability; accepts only opaque ID and bounded `top_k`. Do not register or invoke it while capability is disabled. Add no implicit image bytes to search results. Inspection stays an explicit `inspect-visual-evidence` step. | Existing `query-video` text route and `inspect-visual-evidence` retain their purpose and public contract. CLI inspection remains metadata-only by default. |
+| MCP | Register `search_by_video_reference` only when the validated capability is enabled. Its handler receives the same injected P3 capability and records retrieval context in the MCP server session. When disabled, omit the tool from `list_tools` and return the standard unknown-tool error if called by name; do not disclose why configuration is unavailable. Reuse `inspect_visual_evidence` for selected candidates. | Existing `search_video` text and POINT tools such as `search_hybrid` keep their names, inputs, result order, and semantics. MCP image transport remains `ImageContent`. |
+| Bridge | Add `search_by_video_reference` to the closed operation/field map only when the same validated capability is enabled and injected. When disabled, omit it from operation discovery and return the existing unknown-operation error if called. Record history in the Bridge server session; reuse `inspect_visual_evidence`. | Text `search_video`, POINT search, JSONL error framing, bounded image/base64 transport, and legacy preview operations remain compatible. |
+
+Capability state is computed once at startup and shared by all adapters. If validation cannot produce the complete context, MCP omits the tool and Bridge omits the operation; the CLI may still parse the stable command name, but invocation returns the canonical unavailable result `status=UNAVAILABLE, error_code=VIDEO_REFERENCE_DISABLED` before any reference read, encoding, or scoring. MCP/Bridge discovery absence and CLI's refusal represent the same disabled state and disclose no config details. When enabled, all three adapters receive the same context; startup freezes modality to `VIDEO_REFERENCE` and the approved authority object, and request fields cannot override either. No adapter-specific interpretation or mixed enabled/disabled state is allowed inside one process.
 
 POINT is not a candidate representation fallback for this route. `VIDEO_REFERENCE → VIDEO_WINDOW` remains representation matched. Existing POINT image/text/hybrid routes continue to use their current scorer and provenance contracts. A future request to search video references against POINT candidates, or fuse POINT and VIDEO_WINDOW ranks, needs a separate design decision with representation-matched scoring/evaluation obligations; it is not an adapter convenience.
 
@@ -88,7 +97,7 @@ For each successful request, the adapters expose the same service result and pre
 
 ## 6. Failure semantics and transport parity
 
-- Disabled/unavailable capability: stable fail-closed refusal before reference I/O or encoding. Do not silently omit the route in one adapter while accepting it in another unless startup capability discovery intentionally advertises the difference.
+- Disabled/unavailable capability: fail closed before reference I/O or encoding. From one shared startup state, omit the route in MCP and Bridge discovery and return `UNAVAILABLE/VIDEO_REFERENCE_DISABLED` from CLI invocation; never accept the route in any adapter while disabled.
 - Invalid ID, modality, or top-K: same public error category across adapters, before media read, snapshot scoring, or query encoding.
 - P3 trust, target, registry, admission, profile, runtime, or snapshot refusal: no partial candidates. Keep paths and trust-only commitments private; normalize the public error through each adapter’s existing allowlist.
 - Session absent, expired, stale, wrong-session, or candidate not returned by this search: inspection may return a valid artifact bundle only if the resolver can independently resolve the candidate and clearly reports retrieval provenance as `NOT_OBSERVED`; otherwise refuse unknown candidate identity. Never attach unrelated session search provenance.
@@ -111,7 +120,7 @@ Parity acceptance should compare the normalized semantic envelope: status, query
 ## 8. Acceptance obligations for a later authorized plan
 
 1. Each adapter calls the single startup-owned P3 service with only permitted inputs; no caller-supplied path, vector, runtime, trust receipt, or authority flag.
-2. Startup capability/trust configuration is loaded once into a server-owned context and is consistent across all active routes. Disabled, malformed, or inconsistent startup authority fails closed before input media processing.
+2. A separately authorized loader/factory constructs `VideoReferenceServingContext` once and verifies registry commitment, lifecycle/scope, checked runtime/profile, build spec, target generation/revision/space, index root, and admission receipt as one consistent binding. The exact context is injected into all adapters; current `load_trusted_video_config` is insufficient for this purpose. Disabled, absent, malformed, or inconsistent startup authority means route unavailability before reference I/O, encoding, or scoring.
 3. A successful search records session-bound provenance for every returned candidate with query/candidate identities and receipts kept distinct. A later selected inspection resolves only the originating result identity.
 4. Missing or mismatched history produces explicit `NOT_OBSERVED` retrieval provenance; cross-session, stale-target, and forged-candidate references cannot inherit another search's MATCHED claim.
 5. CLI, MCP, and Bridge return semantically equivalent search and evidence envelopes; transport-only image packaging follows established budgets and disclosure controls.
@@ -120,6 +129,7 @@ Parity acceptance should compare the normalized semantic envelope: status, query
 8. All claims use the five canonical assertion evidence classes; `NOT_OBSERVED` is an availability/provenance status, not an evidence class. Search match alone does not support visual/audio content claims.
 9. Failure injection covers unavailable service, disabled capability, invalid request, each P3 trust refusal family, history loss/mismatch, missing previews, budget limit, and serialization failure; every refusal has no partial untrusted hits or unauthorized disclosure.
 10. Synthetic/model-free adapter tests establish only route/provenance/contract behavior. They do not qualify real model inference, useful retrieval, human relevance, production serving, archive scale, or provider behavior.
+11. One startup capability state drives all adapters: MCP and Bridge omit their route when disabled; CLI invocation returns `UNAVAILABLE/VIDEO_REFERENCE_DISABLED`; when enabled, discovery and handler injection agree on the same frozen `VIDEO_REFERENCE` context.
 
 ## 9. Risks, open decisions, and reconsideration
 
@@ -128,16 +138,18 @@ Parity acceptance should compare the normalized semantic envelope: status, query
 - Current MCP uses session history, Bridge appears session-oriented, and CLI may be stateless; exact lifecycle/expiry and memory bounds require concrete existing configuration review before implementation.
 - The inspection API currently accepts caller-provided candidates plus session history. P4 must ensure route code cannot accidentally supply stale history or let caller provenance override the server's retained record.
 - Existing P3 qualification receipts report partial support for some D103 obligations and synthetic-only evidence. This design must not imply all P3 acceptance is production-qualified.
-- Bridge’s closed operation/field map and MCP conditional registration need consistent capability visibility, without revealing private roots or creating a route that bypasses startup trust.
+- Bridge’s closed operation/field map and MCP conditional registration need consistent capability visibility, without revealing private roots or creating a route that bypasses startup trust. CLI command visibility must follow the same startup snapshot.
+- No current video-reference registry loader exists. The independent trust source for the registry commitment, and the Owner/Architect-approved mechanism for supplying/lifecycling synthetic-only entries, are unresolved and block enabling any adapter route.
 - Retaining source and receipt digests in session state may increase sensitive-data exposure. Limit lifetime/scope and ensure public projection excludes trust commitments.
 
 ### Open decisions for Architect adjudication
 
 1. Does P4-VIDEO only adapt the already integrated P3 service to CLI/MCP/Bridge, or is any further serving-core change intended? This proposal recommends adapters and session handoff only.
 2. Which exact session-expiry and bounded-history policy should be shared by MCP and Bridge, and should CLI expose only stateless `NOT_OBSERVED` provenance or hold an explicitly scoped in-process search session for a chained command?
-3. Is capability discovery a startup manifest/tool-registration fact, or should disabled capability be exposed as a stable callable refusal across all transports? Keep the choice consistent and do not disclose configuration internals.
-4. Which parts of candidate receipt provenance are safe to retain in memory, and which should be represented by a server-only opaque binding to minimize duplication?
-5. Does parity mean normalized semantic JSON equality, as proposed, plus matching artifact digests, or is a stronger canonical serialization required?
+3. What separately trusted startup source will bind the expected registry commitment, and what Owner/Architect-approved process may provision, activate, expire, or revoke synthetic-only `VIDEO_REFERENCE` entries? Until decided and specified, keep the capability disabled.
+4. Does the proposed discovery contract fit the product clients: MCP and Bridge omit disabled routes, while CLI keeps a stable command name that returns the canonical `VIDEO_REFERENCE_DISABLED` result? If another uniform discovery contract is required, resolve it across all surfaces without revealing configuration internals.
+5. Which parts of candidate receipt provenance are safe to retain in memory, and which should be represented by a server-only opaque binding to minimize duplication?
+6. Does parity mean normalized semantic JSON equality, as proposed, plus matching artifact digests, or is a stronger canonical serialization required?
 
 ### Reconsideration conditions
 
@@ -147,12 +159,13 @@ Return to architecture review if the P3 service contract or accepted Ruling 133 
 
 | Cycle | Challenge and refinement | Disposition |
 |---|---|---|
-| 1 — Source and authority inventory | Read governing product docs, accepted P3 design/addendum, integrated P3 serving/scorer, WP-NT-3 design/resolver and existing adapters. The accepted P3 spec/plan blobs were read from their exact commits because those files are not present in the current baseline tree. | Sources and evidence limits recorded above; do not imply current-tree document presence. |
+| 1 — Source and authority inventory | Read governing product docs, accepted P3 design/addendum, P3 serving/scorer/context types, `load_trusted_video_config`, the image-reference loader/registry commitment code, and CLI/MCP/Bridge startup and discovery paths. The accepted P3 spec/plan blobs were read from their exact commits because those files are not present in the current baseline tree. | Explicitly separated existing P3 operation/type and text-video configuration from the missing video-reference context factory and adapter bindings. Recorded that the related image loader is not a video loader and does not alone establish an independent trust source for its commitment. |
 | 2 — Boundary and alternatives | Tested whether route adapters should orchestrate admission, attach previews eagerly, or delegate to the P3 service. Only shared service delegation preserves startup-owned trust and route parity. | Recommend P3 service + explicit selected inspection; reject duplicate trust/scoring and eager image attachment. |
 | 3 — Identity and representation | Separated reference-source PTS/receipt from target-window PTS/receipt; evaluated POINT fallback/fusion. | Keep `VIDEO_REFERENCE → VIDEO_WINDOW`; do not merge coordinate or score domains. |
 | 4 — Session provenance | Challenged whether a score, client-supplied candidate, or stateless request could recover prior MATCHED provenance. None is sufficient without exact server-retained identity. | Bind candidates to the originating server session; absent/mismatch is `NOT_OBSERVED` or unknown-candidate refusal. |
 | 5 — Failure and transport adversarial pass | Covered disabled startup, bad IDs/top-K, P3 trust failures, session loss/replay, unavailable preview, budget and serialization failures, and differences among `ImageContent`, base64 and text JSON. | Normalize semantic contract and errors; keep hard budgets and no-partial-result rule. |
 | 6 — Scope and acceptance | Checked against Owner product direction, evidence classes, source immutability, PTS/timebase, P3 partial synthetic receipts, and Ruling 133 design-only limit. | Acceptance obligations are future-planning inputs only; no code, tests, P5, T4, runtime/provider/media activity or production claims. |
+| Review repair — startup binding adversarial pass (after Cycle 6) | Rechecked the independent review's P1: the earlier proposal jumped from “startup-owned authority” to adapter calls without defining context construction, registry provenance/lifecycle, frozen modality injection, or discovery symmetry. Verified current source again and treated unsupported provisioning as an open authority choice. | Added the complete required context fields and validation boundary, distinguished source-backed behavior from proposed P4 work, and made unavailable/conditional discovery the default until separate commitment/provisioning authority is approved. No runtime or reference entry was created or exercised. |
 
 ## 11. Decision requested
 
