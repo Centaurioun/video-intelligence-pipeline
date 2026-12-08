@@ -3,9 +3,13 @@
 ## Disposition
 
 The first published candidate `b0cb5eea32df636c748c4fc6f78e11881b48f738`
-was rejected by R174 and remains historical evidence. This receipt now records
-the single bounded remediation authorized by R174. The successor is awaiting
-independent review and Architect adjudication.
+was rejected by R174 and remains historical evidence. This receipt records the
+single bounded remediation authorized by R174. The exact successor
+`ea6f0a257804636ddd245a1a180b7958a3146473` (tree
+`a21a962215c6029f28a1463beeb107d6b3ad5730`) received an independent READY
+review for this synthetic composition scope. Review did not rerun tests; the
+test evidence below is from the recorded parent runs. The candidate is published
+on its execution branch and awaits Architect adjudication.
 
 This is synthetic contract and integration evidence only. It does not qualify
 real media, establish route-prefix exhaustion, promote P6, or authorize P6-T4 or
@@ -109,7 +113,7 @@ that control is not being treated as a failure or synthesized into a grant.
   integration was used.
 - Development source-authorization enforcement is
   `DISABLED_BY_OWNER`, as specified by the repository decision.
-- The signed successor commit exists locally, but independent review and normal
-  non-force publication have not yet occurred. The accepted engineering baseline,
-  canonical main, P6-T4, P7, Gate promotion, real-media evaluation, provider
-  execution, and production operation remain unchanged or held.
+- The signed successor and its documentation update are published on the
+  execution branch; canonical main was not changed. P6-T4, P7, Gate promotion,
+  real-media evaluation, provider execution, and production operation remain
+  held.
