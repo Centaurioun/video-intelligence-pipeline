@@ -197,6 +197,48 @@ def test_video_reference_refuses_mutation_during_snapshot_capture_and_releases_r
         pass
 
 
+@pytest.mark.parametrize("refusal", ["incompatible_target", "wrong_admission_commitment"])
+def test_video_reference_refuses_unqualified_target_before_p1_encoding(
+    tmp_path: Path, monkeypatch, refusal: str,
+) -> None:
+    from dataclasses import replace
+
+    from vip_fvs import video_serving
+
+    fixture = p3a._make_reference_fixture(tmp_path)
+    read_calls = p3a._instrument_admitted_reader(monkeypatch)
+    context = p3a._make_service_context(fixture)
+    if refusal == "incompatible_target":
+        startup = replace(
+            fixture["startup_context"],
+            expected_generation_id="f" * 64,
+        )
+        context = replace(context, startup_context=startup)
+    else:
+        # The wrong server-owned receipt cannot turn the admitted fixture into
+        # an authorized target; persistence must refuse before P1 encoding.
+        context = replace(context, expected_admission_receipt_sha256="f" * 64)
+
+    index_payloads = {
+        path: path.read_bytes()
+        for path in (
+            fixture["paths"].manifest,
+            fixture["paths"].vectors,
+            fixture["paths"].database,
+        )
+    }
+    with pytest.raises(ValueError, match="REFERENCE_(VIDEO_TARGET_IDENTITY|ADMISSION_FAILED)"):
+        video_serving.search_by_video_reference(context, "p3-video-reference-9", top_k=10)
+
+    assert fixture["query_calls"] == []
+    assert len(read_calls) == (0 if refusal == "incompatible_target" else 1)
+    assert all(path.read_bytes() == content for path, content in index_payloads.items())
+    assert all(path.read_bytes() == content
+               for path, content in fixture["original_reference_files"].items())
+    with WriterLock(fixture["paths"].lock):
+        pass
+
+
 def test_video_reference_and_text_routes_have_identical_scoring_for_equal_vectors(
     tmp_path: Path, monkeypatch,
 ) -> None:
