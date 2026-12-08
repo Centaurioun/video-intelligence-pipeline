@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from fractions import Fraction
 import uuid
+import random
+from dataclasses import replace
 
 import pytest
+from gate0.identity import digest_json
 
 from vip_fvs.eval_contracts import (
     EvaluationDomain,
@@ -23,8 +25,11 @@ from vip_fvs.eval_contracts import (
     map_candidate_to_movement_instances,
 )
 from vip_fvs.eval_metrics import (
+    ArmIdentity,
     BootstrapConfig,
+    BootstrapAuthority,
     CandidateMappingState,
+    MetricInputContract,
     MetricPolicy,
     PairedComparisonCase,
     QueryMetricInput,
@@ -33,6 +38,10 @@ from vip_fvs.eval_metrics import (
     bootstrap_paired_components,
     compute_paired_comparison,
     compute_query_metrics,
+    query_metrics_result_commitment,
+    verify_query_metrics_result,
+    verify_paired_comparison_report,
+    verify_bootstrap_uncertainty_report,
 )
 from vip_fvs.eval_partitions import (
     AssetRole,
@@ -143,3 +152,204 @@ def test_integration_negative_guards() -> None:
     am = MovementAnnotationManifest("ann.v1", "SYNTHETIC_PTS", Fraction(1, 2), (unit,), (binding,))
     pt = PointCandidateIdentity(_SHA_3, _SHA_4, "pt-1", "rev-1", _SHA_1, "occ-1", 0, 120, RationalTimebase(1, 30))
     assert map_candidate_to_movement_instances(pt, am, expected_manifest_digest=am.manifest_digest).outcome == MappingOutcome.UNMAPPED
+
+
+def _trusted_task7_execution():
+    """Compose the existing verified synthetic authority fixture through the caller boundary."""
+    from tests.vip_fvs.unit.test_eval_metrics import _authority_metric_inputs, _policy
+
+    binding, source_inputs = _authority_metric_inputs()
+    components = dict(binding.verified_partition.manifest.asset_to_component)
+    policy = replace(_policy(), rr_cutoff=1)
+    # This state models the trusted caller's frozen contract before the evaluator
+    # runs. It remains separate from mutable/replaced result objects below.
+    frozen = {
+        "partition_commitment": binding.verified_partition.commitment,
+        "annotation_commitment": binding.verified_annotation.commitment,
+        "query_ids": tuple(qi.query_id for qi in source_inputs),
+        "case_ids": tuple(qi.evaluation_case_id for qi in source_inputs),
+        "components": components,
+        "input_commitments": {},
+        "result_commitments": {},
+    }
+    cases = []
+    for qi in source_inputs:
+        for arm, identity in (
+            ("a", ArmIdentity("trusted-text", "TEXT", "POINT", "route-a", "gen-a", "space-a")),
+            ("b", ArmIdentity("trusted-image", "IMAGE", "POINT", "route-b", "gen-b", "space-b")),
+        ):
+            arm_input = replace(qi, policy=policy, arm_identity=identity)
+            frozen["input_commitments"][(qi.query_id, arm)] = arm_input.input_commitment
+            result = compute_query_metrics(
+                arm_input, policy=policy,
+                expected_input_commitment=frozen["input_commitments"][(qi.query_id, arm)],
+            )
+            frozen["result_commitments"][(qi.query_id, arm)] = query_metrics_result_commitment(result)
+            if arm == "a":
+                result_a = result
+            else:
+                result_b = result
+        case_id = result_a.evaluation_case_id
+        assert case_id == result_b.evaluation_case_id
+        cases.append(PairedComparisonCase(
+            case_id, components[result_a.query_id], result_a, result_b,
+            frozen["result_commitments"][(result_a.query_id, "a")],
+            frozen["result_commitments"][(result_b.query_id, "b")],
+        ))
+    population = cases[0].arm_a.comparison_scope.population_projection()
+    authority = BootstrapAuthority(
+        population_commitment=digest_json(population),
+        metric_policy_commitments=(("broad_rr", cases[0].arm_a.comparison_scope.policy_digest),
+                                   ("strict_rr", cases[0].arm_a.comparison_scope.policy_digest)),
+        nominal_partition_scope=cases[0].arm_a.comparison_scope.partition_class,
+        confidence_level=0.95, seed=0, num_resamples=64,
+        estimand="query_weighted_paired_mean_delta", min_independent_components=1,
+    )
+    config = BootstrapConfig(num_resamples=64, seed=0, min_independent_components=1, authority=authority)
+    return frozen, tuple(cases), config
+
+
+def _caller_accepts_results(frozen, cases) -> bool:
+    """Trusted caller verifies original commitments and contract before statistics."""
+    from vip_fvs.eval_metrics import MetricInputContract
+
+    if tuple(case.evaluation_case_id for case in cases) != frozen["case_ids"]:
+        return False
+    for case in cases:
+        for arm, result in (("a", case.arm_a), ("b", case.arm_b)):
+            if result.input_contract is not MetricInputContract.EVIDENCE_QUALIFIED:
+                return False
+            if not verify_query_metrics_result(
+                result,
+                expected_commitment=frozen["result_commitments"][(result.query_id, arm)],
+            ):
+                return False
+            scope = result.comparison_scope
+            if (scope.partition_commitment != frozen["partition_commitment"]
+                    or scope.annotation_commitment != frozen["annotation_commitment"]
+                    or scope.ordered_query_ids != frozen["query_ids"]):
+                return False
+            if case.component_id != frozen["components"].get(result.query_id):
+                return False
+    return True
+
+
+def _unsafe_case(case, *, arm_a=None, arm_b=None, component_id=None):
+    """Model replacement after the caller's commit point without dataclass revalidation."""
+    changed = object.__new__(PairedComparisonCase)
+    for name in ("evaluation_case_id", "component_id", "arm_a", "arm_b",
+                 "arm_a_expected_commitment", "arm_b_expected_commitment"):
+        value = getattr(case, name)
+        if name == "arm_a" and arm_a is not None:
+            value = arm_a
+        elif name == "arm_b" and arm_b is not None:
+            value = arm_b
+        elif name == "component_id" and component_id is not None:
+            value = component_id
+        object.__setattr__(changed, name, value)
+    return changed
+
+
+def test_task7_trusted_caller_composes_authority_and_verifiable_reports() -> None:
+    frozen, cases, config = _trusted_task7_execution()
+    assert _caller_accepts_results(frozen, cases)
+    paired = compute_paired_comparison(cases)
+    bootstrap = bootstrap_paired_components(cases, config=config)
+    assert paired.nominal_case_count == len(frozen["query_ids"])
+    assert paired.population_commitment == digest_json(cases[0].arm_a.comparison_scope.population_projection())
+    assert bootstrap.independent_component_count == len({frozen["components"][qid] for qid in frozen["query_ids"]})
+    assert bootstrap.authority_commitment == config.authority.commitment
+    assert verify_paired_comparison_report(paired, expected_commitment=paired.report_commitment)
+    assert verify_bootstrap_uncertainty_report(bootstrap, expected_commitment=bootstrap.report_commitment)
+    assert compute_paired_comparison(cases).report_commitment == paired.report_commitment
+    assert bootstrap_paired_components(cases, config=config).report_commitment == bootstrap.report_commitment
+    deltas = [float(case.arm_a.strict_rr.value) - float(case.arm_b.strict_rr.value)
+              for case in cases if case.arm_a.strict_rr.value is not None and case.arm_b.strict_rr.value is not None]
+    assert paired.mean_strict_rr_delta.value == pytest.approx(sum(deltas) / len(deltas))
+    grouped = {}
+    for case in cases:
+        if case.arm_a.strict_rr.value is not None and case.arm_b.strict_rr.value is not None:
+            grouped.setdefault(case.component_id, []).append(float(case.arm_a.strict_rr.value) - float(case.arm_b.strict_rr.value))
+    component_ids = sorted(grouped)
+    rng = random.Random(config.seed)
+    sampled_means = []
+    for _ in range(config.num_resamples):
+        sampled_components = [component_ids[rng.randrange(len(component_ids))] for _ in component_ids]
+        sampled_values = [value for component in sampled_components for value in grouped[component]]
+        sampled_means.append(sum(sampled_values) / len(sampled_values))
+    assert bootstrap.bootstrap_means == tuple(sorted(sampled_means))
+
+
+@pytest.mark.parametrize("field,value", [
+    ("judgment_content_commitment", "f" * 64),
+    ("partition_commitment", "e" * 64),
+])
+def test_task7_postcommit_authority_mutation_refused_by_trusted_caller(field: str, value: str) -> None:
+    frozen, cases, _ = _trusted_task7_execution()
+    original = cases[0]
+    changed_scope = replace(original.arm_a.comparison_scope, **{field: value})
+    changed = replace(original.arm_a, comparison_scope=changed_scope)
+    object.__setattr__(changed, "result_integrity_commitment", query_metrics_result_commitment(changed))
+    replaced_case = _unsafe_case(original, arm_a=changed)
+    mutated = (replaced_case, *cases[1:])
+    assert not _caller_accepts_results(frozen, mutated)
+    with pytest.raises(ValueError):
+        compute_paired_comparison(mutated)
+
+
+def test_task7_downgrade_and_replacement_commitment_refused_by_trusted_caller() -> None:
+    frozen, cases, _ = _trusted_task7_execution()
+    original = cases[0]
+    downgraded = replace(original.arm_a)
+    object.__setattr__(downgraded, "authority_binding", None)
+    object.__setattr__(downgraded, "authority_binding_required", False)
+    object.__setattr__(downgraded, "input_contract", MetricInputContract.LEGACY_SYNTHETIC)
+    object.__setattr__(downgraded, "result_integrity_commitment", query_metrics_result_commitment(downgraded))
+    assert not _caller_accepts_results(frozen, (_unsafe_case(original, arm_a=downgraded), *cases[1:]))
+
+    replacement = replace(original.arm_a, emitted_candidate_count=original.arm_a.emitted_candidate_count + 1)
+    object.__setattr__(replacement, "result_integrity_commitment", query_metrics_result_commitment(replacement))
+    assert query_metrics_result_commitment(replacement) != frozen["result_commitments"][(replacement.query_id, "a")]
+    assert not _caller_accepts_results(frozen, (_unsafe_case(original, arm_a=replacement), *cases[1:]))
+
+
+def test_task7_frozen_input_commitment_refuses_judgment_mutation_before_metrics() -> None:
+    from tests.vip_fvs.unit.test_eval_metrics import _authority_metric_inputs, _policy
+
+    _, source_inputs = _authority_metric_inputs()
+    trusted_input = source_inputs[0]
+    original_commitment = trusted_input.input_commitment
+    with pytest.raises(ValueError, match="verified records for this query|input commitment mismatch"):
+        changed = replace(trusted_input, judgments=())
+        compute_query_metrics(changed, policy=_policy(), expected_input_commitment=original_commitment)
+
+
+@pytest.mark.parametrize("mutation", ["missing", "reordered", "component"])
+def test_task7_trusted_caller_rejects_population_and_component_substitution(mutation: str) -> None:
+    frozen, cases, _ = _trusted_task7_execution()
+    if mutation == "missing":
+        candidate = cases[:-1]
+    elif mutation == "reordered":
+        candidate = tuple(reversed(cases))
+    else:
+        candidate = (_unsafe_case(cases[0], component_id="forged-component"), *cases[1:])
+    assert not _caller_accepts_results(frozen, candidate)
+    with pytest.raises(ValueError):
+        compute_paired_comparison(candidate)
+
+
+def test_task7_report_recommitment_does_not_replace_original_caller_commitment() -> None:
+    frozen, cases, config = _trusted_task7_execution()
+    paired = compute_paired_comparison(cases)
+    bootstrap = bootstrap_paired_components(cases, config=config)
+    paired_original = paired.report_commitment
+    bootstrap_original = bootstrap.report_commitment
+    paired_changed = replace(paired, observed_case_count=paired.observed_case_count + 1)
+    bootstrap_changed = replace(bootstrap, independent_component_count=bootstrap.independent_component_count + 1)
+    # Even if a changed report's embedded digest is recalculated by an attacker,
+    # the original caller-held commitment remains authoritative.
+    from vip_fvs.eval_metrics import _paired_comparison_projection, _bootstrap_uncertainty_projection
+    object.__setattr__(paired_changed, "report_commitment", digest_json(_paired_comparison_projection(paired_changed)))
+    object.__setattr__(bootstrap_changed, "report_commitment", digest_json(_bootstrap_uncertainty_projection(bootstrap_changed)))
+    assert not verify_paired_comparison_report(paired_changed, expected_commitment=paired_original)
+    assert not verify_bootstrap_uncertainty_report(bootstrap_changed, expected_commitment=bootstrap_original)
