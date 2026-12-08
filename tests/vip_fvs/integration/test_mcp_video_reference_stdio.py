@@ -111,7 +111,9 @@ def test_ordinary_startup_is_disabled_and_injected_stdio_searches(tmp_path: Path
               "--index-root", str(point_index), "--fake-embedder"],
         cwd=repo, env=env,
     )
-    assert "search_by_video" not in asyncio.run(asyncio.wait_for(listed(ordinary), timeout=20))
+    ordinary_tools = asyncio.run(asyncio.wait_for(listed(ordinary), timeout=20))
+    assert "search_by_video" not in ordinary_tools
+    assert "inspect_visual_evidence" not in ordinary_tools
 
     bootstrap = repo / "tests/vip_fvs/integration/mcp_video_reference_stdio_bootstrap.py"
     injected = StdioServerParameters(
