@@ -244,8 +244,12 @@ def test_actual_image_route_candidate_maps_with_independent_v3_origin(tmp_path) 
     from vip_fvs.eval_metrics import ArmIdentity
     from vip_fvs.eval_runner import compose_route_execution
 
-    route = build_search_by_image_tool(_serving_context(fx))
-    arm = ArmIdentity("image-point", "IMAGE", "POINT", "route-v1", "gen-v1", "space-v1")
+    context = _serving_context(fx)
+    route = build_search_by_image_tool(context)
+    arm = ArmIdentity(
+        "image-point", "IMAGE", "POINT", "route-v1", fx["spec"].generation_id,
+        f"{fx['spec'].space_id}:{fx['scope'].runtime_identity}",
+    )
     verified, metric_template = _p6_input_for_candidate_annotation(verified, arm=arm)
     authorities = verified.manifest.origin_authorities
     roots = tuple(item.commitment for item in authorities)
@@ -415,22 +419,24 @@ def test_successful_candidates_without_v3_origin_authority_are_not_scored() -> N
 
     _, inputs = _authority_metric_inputs()
     record = compose_route_execution(
-        lambda: {"status": "OK", "operation": "search-by-image",
+        lambda **_kwargs: {"status": "OK", "operation": "search-by-image",
                  "query_modality": "IMAGE_REFERENCE", "target": {"representation": "POINT"},
+                 "reference": {"reference_id": "synthetic-ref"},
                  "hits": [_Hit(1, 0.9, {"candidate_ref": "opaque-ref"})]},
         query_metric_input=inputs[0],
         arm_identity=ArmIdentity("image-point", "IMAGE", "POINT", "route-v1", "gen-v1", "space-v1"),
         policy=_policy(),
         expected_eligible_universe_digest=inputs[0].eligible_universe_digest,
+        route_arguments={"reference_id": "synthetic-ref"},
     )
 
     assert record.metric_result is None
-    assert record.error_code == "CANDIDATE_ORIGIN_AUTHORITY_UNAVAILABLE"
+    assert record.error_code == "ROUTE_EXECUTION_IDENTITY_MISMATCH"
 
 
-def test_evidence_qualified_metric_is_built_from_mapped_ranked_route_result() -> None:
+def test_unbound_route_callable_cannot_be_scored_as_evidence_qualified() -> None:
     from tests.vip_fvs.unit.test_eval_metrics import _authority_metric_inputs, _policy
-    from vip_fvs.eval_metrics import ArmIdentity, RetrievalExecutionStatus
+    from vip_fvs.eval_metrics import ArmIdentity
     from vip_fvs.eval_runner import compose_route_execution
     from vip_fvs.visual_rag_contracts import PointCandidateIdentity
 
@@ -447,7 +453,7 @@ def test_evidence_qualified_metric_is_built_from_mapped_ranked_route_result() ->
     roots = tuple(item.commitment for item in authorities)
     route_calls = []
 
-    def image_route():
+    def image_route(**_kwargs):
         route_calls.append("search_by_image")
         return {
             "status": "OK",
@@ -468,16 +474,13 @@ def test_evidence_qualified_metric_is_built_from_mapped_ranked_route_result() ->
         verified_manifest=annotation,
         candidate_origin_authorities=authorities,
         expected_candidate_origin_authority_commitments=roots,
+        route_arguments={"reference_id": "synthetic-ref"},
     )
 
     assert route_calls == ["search_by_image"]
-    assert record.error_code is None, record.candidates
-    assert record.execution_status is RetrievalExecutionStatus.SUCCESS_TRUNCATED
-    assert record.query_metric_input is not None
-    assert record.query_metric_input.schema_version == "vip.eval.metric_input.v3"
-    assert record.query_metric_input.arm_identity == arm
-    assert record.query_metric_input.submitted_ranking[0].movement_instance_id == unit.movement_instance_id
-    assert record.metric_result is not None
+    assert record.error_code == "ROUTE_EXECUTION_IDENTITY_MISMATCH"
+    assert record.query_metric_input is None
+    assert record.metric_result is None
 
 
 def test_actual_text_video_window_route_preserves_native_identity_and_maps(tmp_path) -> None:
@@ -540,7 +543,10 @@ def test_actual_text_video_window_route_preserves_native_identity_and_maps(tmp_p
         admission_receipt_sha256=trust.admission_receipt_sha256,
         runtime=runtime,
     )
-    arm = ArmIdentity("text-video-window", "TEXT", "VIDEO_WINDOW", "route-v1", "gen-v1", "space-v1")
+    arm = ArmIdentity(
+        "text-video-window", "TEXT", "VIDEO_WINDOW", "route-v1",
+        identity.video_generation_id, f"{identity.video_space_id}:{profile.profile_fingerprint}",
+    )
     verified, metric_template = _p6_input_for_candidate_annotation(verified, arm=arm)
     authorities = verified.manifest.origin_authorities
     roots = tuple(item.commitment for item in authorities)
@@ -633,11 +639,17 @@ def test_actual_video_reference_route_keeps_query_provenance_separate_from_candi
     )
     history = VideoReferenceSessionHistory()
     resolver_history = {}
+    context = _make_service_context(fixture)
     route = build_search_by_video_reference_tool(
-        _make_service_context(fixture), session_history=history,
+        context, session_history=history,
         session_key=history.session_key, resolver_history=resolver_history,
     )
-    arm = ArmIdentity("video-reference-window", "VIDEO", "VIDEO_WINDOW", "route-v1", "gen-v1", "space-v1")
+    startup = context.startup_context
+    arm = ArmIdentity(
+        "video-reference-window", "VIDEO", "VIDEO_WINDOW", "route-v1",
+        startup.expected_generation_id,
+        f"{startup.expected_space_id}:{startup.expected_profile_fingerprint}",
+    )
     verified, metric_template = _p6_input_for_candidate_annotation(verified, arm=arm)
     authorities = verified.manifest.origin_authorities
     roots = tuple(item.commitment for item in authorities)
@@ -735,7 +747,12 @@ def test_actual_text_point_route_resolves_private_candidate_reference_and_maps(t
     route = build_search_tool(context)
     assert route.__module__ == "vip_fvs.mcp_tools"
     assert route.__qualname__ == "build_search_tool.<locals>.search"
-    arm = ArmIdentity("text-point", "TEXT", "POINT", "route-v1", "gen-v1", "space-v1")
+    spec = context.active_generation_spec or context.engine.build_generation_spec(context.semantic_space)
+    from vip_fvs.point_metadata_snapshot import _runtime_identity
+    arm = ArmIdentity(
+        "text-point", "TEXT", "POINT", "route-v1", spec.generation_id,
+        f"{spec.space_id}:{_runtime_identity(context.runtime)}",
+    )
     verified, metric_template = _p6_input_for_candidate_annotation(verified, arm=arm)
     authorities = verified.manifest.origin_authorities
     roots = tuple(item.commitment for item in authorities)
@@ -778,6 +795,35 @@ def test_actual_text_point_route_resolves_private_candidate_reference_and_maps(t
                for candidate in record.candidates.candidates)
     assert record.query_metric_input.schema_version == "vip.eval.metric_input.v3"
     assert record.metric_result is not None
+    from dataclasses import replace
+    spoofed_arm = ArmIdentity("text-point", "TEXT", "POINT", "route-v1", "caller-generation", "caller-profile")
+    spoofed_template = replace(metric_template, arm_identity=spoofed_arm)
+    spoofed = compose_route_execution(
+        route, route_arguments={"query": "arabesque", "top_k": 5, "metadata_filter": None},
+        query_metric_input=spoofed_template, arm_identity=spoofed_arm, policy=_policy(),
+        expected_eligible_universe_digest=spoofed_template.eligible_universe_digest,
+        verified_manifest=verified, candidate_origin_authorities=authorities,
+        expected_candidate_origin_authority_commitments=roots,
+        candidate_reference_context=context,
+    )
+    assert spoofed.error_code == "ROUTE_EXECUTION_IDENTITY_MISMATCH"
+    assert spoofed.metric_result is None
+    assert record.query_provenance == {
+        "evaluation_case_id": metric_template.evaluation_case_id,
+        "query_id": metric_template.query_id,
+        "query_modality": "TEXT",
+        "query": "arabesque",
+    }
+    from vip_fvs.eval_runner import _route_query_provenance
+    mismatched_result = dict(route_result)
+    mismatched_result["candidates"] = [
+        {**route_result["candidates"][0], "query": "different query"},
+        *route_result["candidates"][1:],
+    ]
+    assert _route_query_provenance(
+        mismatched_result, "TEXT", {"query": "arabesque"}, metric_template,
+    ) is None
+
     rejected = compose_route_execution(
         lambda: route_result, query_metric_input=metric_template,
         arm_identity=ArmIdentity("image-point", "IMAGE", "POINT", "route-v1", "gen-v1", "space-v1"),

@@ -117,3 +117,78 @@ that control is not being treated as a failure or synthesized into a grant.
   execution branch; canonical main was not changed. P6-T4, P7, Gate promotion,
   real-media evaluation, provider execution, and production operation remain
   held.
+
+## R176-A1 bounded identity and query-provenance closure (2026-12-09)
+
+R176 authorized one closure after independently reproducing both reported gaps.
+The discriminating RED runs used only the existing actual Text→POINT integration
+fixture and cached project interpreter:
+
+- `pytest -q tests/vip_fvs/integration/test_eval_p6_route_composition.py -k actual_text_point_route` first failed because `record.query_provenance` was `None` although the invoked route's projected candidates carried `query="arabesque"`.
+- After putting the identity assertion ahead of the provenance assertion, the same focused case failed because a caller-supplied `ArmIdentity` with `caller-generation` / `caller-profile` was accepted and produced a metric.
+
+The minimal closure is limited to `eval_runner.py` and the existing route-composition
+integration test. The runner now derives the evaluated generation/profile identity
+from the invoked existing route builder and its trusted bound context, cross-checks
+route-result identity where the route already returns it, and requires those labels
+to equal both the supplied `ArmIdentity` and the frozen metric template's arm.
+`generation_revision` records the bound generation ID; the existing profile identity
+slot records `<space_id>:<runtime_identity-or-profile_fingerprint>`. Text→POINT
+candidate references are resolved only in the same captured trusted context and
+must retain that generation and space.
+
+The private query provenance record now carries the frozen `evaluation_case_id`,
+`query_id`, and modality. Text query evidence comes from the actual invocation
+arguments and is checked against the actual result query (Text→VIDEO_WINDOW) or
+every projected candidate query (Text→POINT). Image/video reference IDs must match
+the actual invocation arguments and the route's existing reference provenance.
+Missing or mismatched identity/provenance refuses metric construction. No public
+response field, shared contract, or product route changed.
+
+The four positive actual-route fixtures now derive labels from their existing
+trusted route contexts instead of `gen-v1` / `space-v1`. Additional adversarial
+assertions demonstrate refusal of caller-substituted Text→POINT generation/profile
+labels and a mismatched candidate query. Unbound synthetic callables cannot stand
+in for actual route builders when producing an evidence-qualified metric.
+
+### R176-A1 verification
+
+Cached environment: Python 3.13.18, pytest 8.3.3, with `PYTHONPATH=src:experiments`;
+no package installation or network access.
+
+| Command | Result |
+|---|---|
+| `pytest -q tests/vip_fvs/integration/test_eval_p6_route_composition.py -k actual_text_point_route` before repair | RED: provenance was `None`; second discriminating RED: spoofed generation/profile was accepted and returned a metric |
+| `pytest -q tests/vip_fvs/integration/test_eval_p6_route_composition.py` | 10 passed |
+| `pytest -q tests/vip_fvs/integration/test_eval_p6_route_composition.py tests/vip_fvs/integration/test_eval_p6_contract_integration.py tests/vip_fvs/unit/test_eval_metrics.py` | 108 passed |
+| `python -m py_compile src/vip_fvs/eval_runner.py tests/vip_fvs/integration/test_eval_p6_route_composition.py` | passed |
+| `git diff --check` | passed before candidate commit |
+| `gitleaks dir` on each changed code/test path | no leaks found |
+
+The owning 108-test run reuses the prescribed focused composition, P6 contract,
+and metric suites; the 923-test integrated campaign was not repeated. Workspace
+verification is recorded against the exact committed candidate below. No real media,
+provider/model, dependency, protected source, P6-T4, P7, Gate, or production action
+was used.
+
+### R176 custody reconciliation
+
+- A predecessor `ea6f0a257804636ddd245a1a180b7958a3146473` and B1 predecessor
+  `73f912b0a493ea8727b00b1acf5338c25d0ac77a` were independently verified by the
+  Architect through RSA signature validation and exact signed Git-object SHA
+  reconstruction. Their public key matches GitHub-verified neighboring commits,
+  fingerprint `SHA256:krasL3b0r/WLfZR85fBc7b8d3yMEs9qScDYfS5wN0+A`.
+- GitHub continues to report `unknown_key`; that hosting metadata is preserved as
+  distinct from the independently established cryptographic validity. No commit
+  was re-signed and no history or key was changed.
+- B1 R175 technical acceptance remains final. Receipt successor
+  `22ec826dbed3ef18efde099a69f7c72545419f9e` is documentation-only and code/blob
+  equivalent to accepted candidate `9dde9203344d2ac878f7281cb93f4856e6fd12af`.
+  B1 custody is reconciled. The Architect did not find the original independent
+  reviewer memo in the checked published branches; its separate publication is
+  therefore recorded as unavailable. No B1 tests, review, or implementation work
+  was repeated.
+- The prior A review memo and READY disposition for exact predecessor candidate
+  `ea6f0a257804636ddd245a1a180b7958a3146473` remain preserved historical evidence;
+  the new bounded candidate requires the separately recorded R176 immutable-delta
+  review below.

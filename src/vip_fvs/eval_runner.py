@@ -228,15 +228,14 @@ def compose_route_execution(
             "ROUTE_INVOCATION_FAILED",
         )
     status = _field(result, "status")
-    provenance = _route_query_provenance(result, arm_identity.query_modality)
     if status in {"ERROR", "UNAVAILABLE", "ABSTAIN"}:
         return RouteExecutionRecord(
-            RetrievalExecutionStatus.FAILED, result, provenance, None, None, None,
+            RetrievalExecutionStatus.FAILED, result, None, None, None, None,
             _field(result, "error_code") or status,
         )
     if status not in {"OK", "NO_MATCH", "SUCCESS"}:
         return RouteExecutionRecord(
-            RetrievalExecutionStatus.FAILED, result, provenance, None, None, None,
+            RetrievalExecutionStatus.FAILED, result, None, None, None, None,
             "ROUTE_STATUS_UNRECOGNIZED",
         )
     if not _route_result_matches_arm(
@@ -244,8 +243,25 @@ def compose_route_execution(
         candidate_reference_context=candidate_reference_context,
     ):
         return RouteExecutionRecord(
-            RetrievalExecutionStatus.FAILED, result, provenance, None, None, None,
+            RetrievalExecutionStatus.FAILED, result, None, None, None, None,
             "ROUTE_ARM_IDENTITY_MISMATCH",
+        )
+    provenance = _route_query_provenance(
+        result, arm_identity.query_modality, route_arguments or {}, query_metric_input,
+    )
+    if provenance is None:
+        return RouteExecutionRecord(
+            RetrievalExecutionStatus.FAILED, result, None, None, None, None,
+            "ROUTE_QUERY_PROVENANCE_MISMATCH",
+        )
+    actual_identity = _route_execution_identity(result, arm_identity, route_callable)
+    if (actual_identity is None
+            or actual_identity != (arm_identity.generation_revision,
+                                  arm_identity.semantic_space_profile_identity)
+            or query_metric_input.arm_identity != arm_identity):
+        return RouteExecutionRecord(
+            RetrievalExecutionStatus.FAILED, result, provenance, None, None, None,
+            "ROUTE_EXECUTION_IDENTITY_MISMATCH",
         )
     route_hits = _field(result, "hits")
     if route_hits is None:
@@ -322,15 +338,138 @@ def compose_route_execution(
     )
 
 
-def _route_query_provenance(result: object, query_modality: str) -> object | None:
+def _route_query_provenance(
+    result: object,
+    query_modality: str,
+    route_arguments: dict[str, object],
+    query_metric_input: QueryMetricInput,
+) -> object | None:
+    base = {
+        "evaluation_case_id": query_metric_input.evaluation_case_id,
+        "query_id": query_metric_input.query_id,
+        "query_modality": query_modality,
+    }
     if query_modality == "IMAGE":
-        return _field(result, "reference")
+        reference = _field(result, "reference")
+        reference_id = _field(reference, "reference_id")
+        if (type(route_arguments.get("reference_id")) is not str
+                or route_arguments.get("reference_id") != reference_id):
+            return None
+        return {**base, "reference": reference}
     if query_modality == "VIDEO":
-        return {
-            "query_media_sha256": _field(result, "query_media_sha256"),
-            "query_provenance": _field(result, "query_provenance"),
-        }
-    return _field(result, "query")
+        provenance = _field(result, "query_provenance")
+        if (type(route_arguments.get("reference_id")) is not str
+                or _field(provenance, "reference_id") != route_arguments.get("reference_id")):
+            return None
+        return {**base, "query_media_sha256": _field(result, "query_media_sha256"),
+            "query_provenance": provenance}
+    query = route_arguments.get("query")
+    if type(query) is not str or not query:
+        return None
+    if query_modality == "TEXT":
+        response_query = _field(result, "query")
+        candidates = _field(result, "candidates") or ()
+        if _field(result, "representation_kind") == "VIDEO_WINDOW":
+            if response_query != query:
+                return None
+        elif candidates:
+            if any(_field(candidate, "query") != query for candidate in candidates):
+                return None
+        elif response_query is not None and response_query != query:
+            return None
+        return {**base, "query": query}
+    return None
+
+
+def _closure_values(route_callable: object) -> dict[str, object]:
+    closure = getattr(route_callable, "__closure__", None) or ()
+    freevars = getattr(getattr(route_callable, "__code__", None), "co_freevars", ())
+    try:
+        return dict(zip(freevars, (cell.cell_contents for cell in closure)))
+    except ValueError:
+        return {}
+
+
+def _route_execution_identity(
+    result: object, arm: ArmIdentity, route_callable: object,
+) -> tuple[str, str] | None:
+    """Derive the arm labels from the invoked builder's trusted startup binding."""
+    captured = _closure_values(route_callable)
+    name = getattr(route_callable, "__qualname__", "")
+    if getattr(route_callable, "__module__", "") != "vip_fvs.mcp_tools":
+        return None
+    if (arm.query_modality, arm.target_representation) == ("TEXT", "VIDEO_WINDOW"):
+        runtime = captured.get("runtime")
+        generation_id = captured.get("generation_id")
+        revision_id = captured.get("revision_id")
+        profile = getattr(runtime, "profile", None)
+        profile_fingerprint = getattr(profile, "profile_fingerprint", None)
+        space_id = _field(result, "video_space_id")
+        if (name != "build_video_search_tool.<locals>.search_video"
+                or type(generation_id) is not str or not generation_id
+                or type(revision_id) is not str or not revision_id
+                or type(profile_fingerprint) is not str or not profile_fingerprint
+                or _field(result, "generation_id") != generation_id
+                or _field(result, "revision_id") != revision_id
+                or _field(result, "profile_fingerprint") != profile_fingerprint
+                or type(space_id) is not str or not space_id):
+            return None
+        return generation_id, f"{space_id}:{profile_fingerprint}"
+
+    context = captured.get("context")
+    if context is None:
+        return None
+    if (arm.query_modality, arm.target_representation) == ("IMAGE", "POINT"):
+        spec = getattr(context, "generation_spec", None)
+        profile_identity = _field(getattr(context, "expected_metadata_scope", None), "runtime_identity")
+        target = _field(result, "target")
+        if (name != "build_search_by_image_tool.<locals>.search_by_image"
+                or not isinstance(getattr(spec, "generation_id", None), str)
+                or not getattr(spec, "generation_id", "")
+                or not isinstance(getattr(spec, "space_id", None), str)
+                or not getattr(spec, "space_id", "")
+                or _field(target, "generation_id") != getattr(spec, "generation_id", None)
+                or _field(target, "semantic_space_id") != getattr(spec, "space_id", None)
+                or type(profile_identity) is not str or not profile_identity):
+            return None
+        return spec.generation_id, f"{spec.space_id}:{profile_identity}"
+    if (arm.query_modality, arm.target_representation) == ("TEXT", "POINT"):
+        if name != "build_search_tool.<locals>.search":
+            return None
+        from .discovery_service import DiscoveryExecutionContext, _resolve_candidate_reference
+        if not isinstance(context, DiscoveryExecutionContext):
+            return None
+        try:
+            spec = context.active_generation_spec or context.engine.build_generation_spec(context.semantic_space)
+            candidates = _field(result, "candidates") or ()
+            if any(
+                (binding := _resolve_candidate_reference(context, _field(candidate, "candidate_ref")))
+                and (binding.generation_id != spec.generation_id or binding.semantic_space_id != spec.space_id)
+                for candidate in candidates
+            ):
+                return None
+            from .point_metadata_snapshot import _runtime_identity
+            profile_identity = _runtime_identity(context.runtime)
+        except (TypeError, ValueError, AttributeError):
+            return None
+        return spec.generation_id, f"{spec.space_id}:{profile_identity}"
+    if (arm.query_modality, arm.target_representation) == ("VIDEO", "VIDEO_WINDOW"):
+        startup = getattr(context, "startup_context", None)
+        generation_id = getattr(startup, "expected_generation_id", None)
+        revision_id = getattr(startup, "expected_video_revision_id", None)
+        space_id = getattr(startup, "expected_space_id", None)
+        profile_fingerprint = getattr(startup, "expected_profile_fingerprint", None)
+        if (name != "build_search_by_video_reference_tool.<locals>.search_by_video"
+                or any(type(value) is not str or not value for value in (
+                    generation_id, revision_id, space_id, profile_fingerprint,
+                ))
+                or _field(result, "generation_id") != generation_id
+                or _field(result, "revision_id") != revision_id
+                or _field(result, "video_space_id") != space_id
+                or _field(result, "profile_fingerprint") != profile_fingerprint):
+            return None
+        return generation_id, f"{space_id}:{profile_fingerprint}"
+    return None
 
 
 def _route_result_matches_arm(
