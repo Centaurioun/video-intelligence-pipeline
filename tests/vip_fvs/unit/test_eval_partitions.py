@@ -7,6 +7,13 @@ from dataclasses import FrozenInstanceError
 import pytest
 
 from vip_fvs.eval_contracts import EvalAssetRecord, EvalRightsRecord
+from dataclasses import replace
+from fractions import Fraction
+from vip_fvs.eval_contracts import (
+    CoordinateOriginAuthority, MOVEMENT_ANNOTATION_MANIFEST_V3_SCHEMA_VERSION,
+    MovementAnnotationManifest, MovementInstanceUnit, VerifiedSourceOccurrenceBinding,
+    verify_movement_annotation_manifest,
+)
 from vip_fvs.eval_partitions import (
     verify_partition_manifest_commitment,
     AssetRole,
@@ -18,7 +25,10 @@ from vip_fvs.eval_partitions import (
     SupplementalLineageRecord,
     build_eval_partitions,
     hamming_distance_hex,
+    verify_partition_manifest,
+    derive_primary_metric_universe,
 )
+from vip_fvs.visual_rag_contracts import RationalTimebase
 
 _SHA_1 = "1" * 64
 _SHA_2 = "2" * 64
@@ -914,6 +924,59 @@ def test_partition_manifest_rejects_stale_expected_commitment() -> None:
     assert not verify_partition_manifest_commitment(
         m, expected_input_commitment=_SHA_4, expected_manifest_digest=m.manifest_digest
     )
+
+
+def test_primary_metric_crosswalk_rejects_post_commit_asset_source_occurrence_movement_tamper_before_metric_input() -> None:
+    asset = _asset("asset-1", exact_sha=_SHA_1)
+    partition = build_eval_partitions(PartitionInventory(
+        (asset,), (_rights("asset-1"),), {"asset-1": AssetRole.GALLERY},
+        (_supp("asset-1", content_sha=_SHA_1),), _default_policy()))
+    tb = RationalTimebase(1, 30)
+    origin = "synthetic-origin-fixture"
+    authority = CoordinateOriginAuthority(asset.source_id, _SHA_1, asset.source_revision_id,
+        asset.occurrence_id or "", 0, tb, "SYNTHETIC_PTS", origin, "fixture-probe")
+    unit = MovementInstanceUnit(asset.source_id, _SHA_1, asset.source_revision_id,
+        asset.occurrence_id or "", 0, tb, 0, 30, "SYNTHETIC_PTS", "ann.v1", _SHA_3,
+        coordinate_origin=origin, identity_schema_version="vip.eval.movement_instance.v2",
+        origin_authority_commitment=authority.commitment)
+    binding = VerifiedSourceOccurrenceBinding(asset.source_id, _SHA_1, asset.source_revision_id,
+        asset.occurrence_id or "", coordinate_origin=origin,
+        origin_authority_commitment=authority.commitment, selected_stream_index=0, timebase=tb)
+    annotation = MovementAnnotationManifest("ann.v1", "SYNTHETIC_PTS", Fraction(1, 2),
+        (unit,), (binding,), schema_version=MOVEMENT_ANNOTATION_MANIFEST_V3_SCHEMA_VERSION,
+        origin_authorities=(authority,))
+    verified_annotation = verify_movement_annotation_manifest(annotation,
+        expected_manifest_digest=annotation.manifest_digest)
+    verified_partition = verify_partition_manifest(partition,
+        expected_input_commitment=partition.input_commitment,
+        expected_manifest_digest=partition.manifest_digest)
+    universe = derive_primary_metric_universe(verified_partition, verified_annotation)
+    assert universe.gallery_movement_instance_ids == (unit.movement_instance_id,)
+    assert universe.counts["mapped"] == 1
+    assert universe.counts["quarantined"] == 0
+
+    # A separately committed partition carrying a different asset content hash must
+    # retain an explicit incompatible disposition instead of mapping by occurrence alone.
+    mismatched_partition = build_eval_partitions(PartitionInventory(
+        (asset,), (_rights("asset-1"),), {"asset-1": AssetRole.GALLERY},
+        (_supp("asset-1", content_sha=_SHA_2),), _default_policy()))
+    verified_mismatch = verify_partition_manifest(mismatched_partition,
+        expected_input_commitment=mismatched_partition.input_commitment,
+        expected_manifest_digest=mismatched_partition.manifest_digest)
+    mismatch_universe = derive_primary_metric_universe(verified_mismatch, verified_annotation)
+    mismatch_entry = mismatch_universe.crosswalk.entries[0]
+    assert mismatch_entry.disposition.value == "INCOMPATIBLE"
+    assert mismatch_universe.gallery_movement_instance_ids == ()
+    assert mismatch_universe.counts["incompatible"] == 1
+
+    tampered_identity = dict(partition.asset_source_occurrences or {})
+    tampered_identity["asset-1"] = (asset.source_id, asset.source_revision_id, "other-occurrence", _SHA_1)
+    tampered = replace(partition, asset_source_occurrences=tampered_identity)
+    with pytest.raises(ValueError, match="commitment"):
+        forged_verified_partition = verify_partition_manifest(tampered,
+            expected_input_commitment=partition.input_commitment,
+            expected_manifest_digest=partition.manifest_digest)
+        derive_primary_metric_universe(forged_verified_partition, verified_annotation)
 
 
 def test_unresolved_lineage_propagates_to_affected_component() -> None:
