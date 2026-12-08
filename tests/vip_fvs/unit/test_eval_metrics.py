@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 import pytest
+from gate0.identity import digest_json
 
 from vip_fvs.eval_contracts import (
     EvaluationDomain,
@@ -545,3 +546,126 @@ def test_truncated_one_rank_negative_returns_not_observed_for_rr_and_ndcg() -> N
     res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
     assert res.strict_rr.status == ObservationStatus.NOT_OBSERVED
     assert res.pooled_ndcg_at_10.status == ObservationStatus.NOT_OBSERVED
+
+
+# --- Ruling 119 T3.4: evidence-qualified result support and per-cutoff status ---
+
+def _evidence_input(*, status, ranking, declared_depth=10, prefix=None, exhausted=False):
+    from dataclasses import replace
+    from vip_fvs.eval_metrics import RankPrefixSupport
+
+    gallery = frozenset(f"M-{i:02d}" for i in range(1, 11))
+    base = _qinput(
+        "q1", ranking, (_j("q1", "M-01", RelevanceLabel.STRICT),), gallery,
+        frozenset({"M-01"}), status=status, declared_depth=declared_depth,
+    )
+    universe_digest = digest_json(sorted(gallery))
+    support = RankPrefixSupport(
+        emitted_candidate_count=len(ranking), complete_prefix_length=prefix,
+        eligible_universe_digest=universe_digest,
+        exhaustion_verified=exhausted,
+    )
+    return replace(base, schema_version="vip.eval.metric_input.v3", rank_prefix_support=support, eligible_universe_digest=universe_digest)
+
+
+def test_declared_depth_does_not_establish_cutoff_support() -> None:
+    qi = _evidence_input(status=RetrievalExecutionStatus.SUCCESS, ranking=(_rc(1, "M-01"),), declared_depth=10)
+    res = compute_query_metrics(qi, policy=qi.policy, expected_input_commitment=qi.input_commitment)
+    assert res.strict_precision_at[1].status == ObservationStatus.NOT_OBSERVED
+    assert res.strict_precision_at[5].status == ObservationStatus.NOT_OBSERVED
+
+
+def test_supported_prefix_accepts_complete_k_prefix_or_proven_short_exhaustion() -> None:
+    ranking = tuple(_rc(i, f"M-{i:02d}") for i in range(1, 6))
+    qi = _evidence_input(status=RetrievalExecutionStatus.SUCCESS, ranking=ranking, prefix=5)
+    res = compute_query_metrics(qi, policy=qi.policy, expected_input_commitment=qi.input_commitment)
+    assert res.strict_precision_at[5].status == ObservationStatus.OBSERVED
+    short = _evidence_input(status=RetrievalExecutionStatus.SUCCESS_EXHAUSTED, ranking=(_rc(1, "M-01"),), exhausted=True)
+    short_res = compute_query_metrics(short, policy=short.policy, expected_input_commitment=short.input_commitment)
+    assert short_res.strict_precision_at[5].status == ObservationStatus.OBSERVED
+
+
+def test_status_enum_alone_does_not_prove_exhaustion() -> None:
+    qi = _evidence_input(status=RetrievalExecutionStatus.SUCCESS_EXHAUSTED, ranking=(_rc(1, "M-01"),))
+    res = compute_query_metrics(qi, policy=qi.policy, expected_input_commitment=qi.input_commitment)
+    assert res.strict_precision_at[5].status == ObservationStatus.NOT_OBSERVED
+
+
+def test_emitted_candidate_count_is_distinct_from_unique_movement_count() -> None:
+    ranking = (_rc(1, "M-01"), _rc(2, "M-01"))
+    qi = _evidence_input(status=RetrievalExecutionStatus.SUCCESS_TRUNCATED, ranking=ranking, prefix=2)
+    res = compute_query_metrics(qi, policy=qi.policy, expected_input_commitment=qi.input_commitment)
+    assert res.emitted_candidate_count == 2
+    assert res.unique_movement_count == 1
+
+
+@pytest.mark.parametrize("status", [RetrievalExecutionStatus.FAILED, RetrievalExecutionStatus.UNEXECUTED])
+def test_result_status_cutoff_acceptance_matrix(status: RetrievalExecutionStatus) -> None:
+    legacy = _qinput("q1", (), (_j("q1", "M-01", RelevanceLabel.STRICT),), frozenset({"M-01"}), frozenset({"M-01"}))
+    legacy_result = compute_query_metrics(legacy, policy=legacy.policy, expected_input_commitment=legacy.input_commitment)
+    assert legacy_result.strict_precision_at[1].value == 0.0
+    empty = _evidence_input(status=RetrievalExecutionStatus.SUCCESS, ranking=())
+    empty_result = compute_query_metrics(empty, policy=empty.policy, expected_input_commitment=empty.input_commitment)
+    assert empty_result.strict_precision_at[1].status == ObservationStatus.NOT_OBSERVED
+    exhausted = _evidence_input(status=RetrievalExecutionStatus.SUCCESS_EXHAUSTED, ranking=(), exhausted=True)
+    exhausted_result = compute_query_metrics(exhausted, policy=exhausted.policy, expected_input_commitment=exhausted.input_commitment)
+    assert exhausted_result.strict_precision_at[1].status == ObservationStatus.OBSERVED
+    failed = _evidence_input(status=status, ranking=(_rc(1, "M-01"),), prefix=1, exhausted=True)
+    failed_result = compute_query_metrics(failed, policy=failed.policy, expected_input_commitment=failed.input_commitment)
+    assert all(v.status == ObservationStatus.NOT_OBSERVED for v in failed_result.strict_precision_at.values())
+    assert all(v.status == ObservationStatus.NOT_OBSERVED for v in failed_result.strict_pooled_recall_at.values())
+    assert all(v.status == ObservationStatus.NOT_OBSERVED for v in failed_result.strict_exhaustive_recall_at.values())
+
+
+def test_evidence_qualified_cutoff_requires_prefix_or_valid_short_exhaustion() -> None:
+    full = _evidence_input(status=RetrievalExecutionStatus.SUCCESS, ranking=tuple(_rc(i, f"M-{i:02d}") for i in range(1, 6)), prefix=5)
+    result = compute_query_metrics(full, policy=full.policy, expected_input_commitment=full.input_commitment)
+    assert result.strict_precision_at[1].status == ObservationStatus.OBSERVED
+    assert result.strict_precision_at[5].status == ObservationStatus.OBSERVED
+    truncated = _evidence_input(status=RetrievalExecutionStatus.SUCCESS_TRUNCATED, ranking=(_rc(1, "M-01"),), prefix=1)
+    truncated_result = compute_query_metrics(truncated, policy=truncated.policy, expected_input_commitment=truncated.input_commitment)
+    assert truncated_result.strict_precision_at[1].status == ObservationStatus.OBSERVED
+    assert truncated_result.strict_precision_at[5].status == ObservationStatus.NOT_OBSERVED
+    zero_prefix = _evidence_input(status=RetrievalExecutionStatus.SUCCESS_TRUNCATED, ranking=(), prefix=0)
+    zero_result = compute_query_metrics(zero_prefix, policy=zero_prefix.policy, expected_input_commitment=zero_prefix.input_commitment)
+    assert zero_result.strict_precision_at[1].status == ObservationStatus.NOT_OBSERVED
+
+
+def test_success_response_alone_does_not_establish_prefix_completeness() -> None:
+    qi = _evidence_input(status=RetrievalExecutionStatus.SUCCESS, ranking=(_rc(1, "M-01"),))
+    result = compute_query_metrics(qi, policy=qi.policy, expected_input_commitment=qi.input_commitment)
+    assert result.strict_precision_at[1].status == ObservationStatus.NOT_OBSERVED
+    from vip_fvs.eval_metrics import CutoffSupportReason
+    assert result.rank_cutoff_support[1] == CutoffSupportReason.PREFIX_TOO_SHORT
+
+
+def test_exhaustion_receipt_rejects_unbound_or_incomplete_universe() -> None:
+    from dataclasses import replace
+    from vip_fvs.eval_metrics import RankPrefixSupport
+    base = _qinput("q1", (), (_j("q1", "M-01", RelevanceLabel.STRICT),), frozenset({"M-01"}), frozenset({"M-01"}), status=RetrievalExecutionStatus.SUCCESS_EXHAUSTED)
+    universe_digest = digest_json(["M-01"])
+    bad = replace(base, schema_version="vip.eval.metric_input.v3", rank_prefix_support=RankPrefixSupport(emitted_candidate_count=0, eligible_universe_digest=universe_digest), eligible_universe_digest=universe_digest)
+    result = compute_query_metrics(bad, policy=bad.policy, expected_input_commitment=bad.input_commitment)
+    assert result.strict_precision_at[1].status == ObservationStatus.NOT_OBSERVED
+    with pytest.raises(ValueError, match="bind the committed eligible universe"):
+        replace(
+            bad,
+            rank_prefix_support=RankPrefixSupport(
+                emitted_candidate_count=0,
+                eligible_universe_digest="b" * 64,
+                exhaustion_verified=True,
+            ),
+        )
+
+
+def test_exhaustive_recall_at_k_requires_complete_gallery_judgments_and_positive_denominator_without_full_search_exhaustion() -> None:
+    gallery = frozenset(f"M-{i:02d}" for i in range(1, 6))
+    judgments = tuple(_j("q1", mid, RelevanceLabel.STRICT if mid == "M-01" else RelevanceLabel.IRRELEVANT) for mid in sorted(gallery))
+    ranking = tuple(_rc(i, mid) for i, mid in enumerate(sorted(gallery), 1))
+    from dataclasses import replace
+    from vip_fvs.eval_metrics import RankPrefixSupport
+    base = _qinput("q1", ranking, judgments, gallery, gallery)
+    universe_digest = digest_json(sorted(gallery))
+    qi = replace(base, schema_version="vip.eval.metric_input.v3", rank_prefix_support=RankPrefixSupport(emitted_candidate_count=5, complete_prefix_length=5, eligible_universe_digest=universe_digest), eligible_universe_digest=universe_digest)
+    result = compute_query_metrics(qi, policy=qi.policy, expected_input_commitment=qi.input_commitment)
+    assert result.strict_exhaustive_recall_at[5].status == ObservationStatus.OBSERVED

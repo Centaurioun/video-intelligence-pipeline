@@ -21,6 +21,7 @@ from vip_fvs.eval_contracts import (
 )
 
 METRIC_INPUT_SCHEMA_VERSION = "vip.eval.metric_input.v2"
+EVIDENCE_METRIC_INPUT_SCHEMA_VERSION = "vip.eval.metric_input.v3"
 COMPARISON_SCOPE_SCHEMA_VERSION = "vip.eval.comparison_scope.v1"
 
 _ACTUAL_JUDGMENT_LABELS = frozenset(
@@ -47,6 +48,52 @@ class QueryPopulationClass(str, Enum):
     KNOWN_POSITIVE = "KNOWN_POSITIVE"
     CONFIRMED_NO_POSITIVE = "CONFIRMED_NO_POSITIVE"
     INSUFFICIENT_JUDGMENT = "INSUFFICIENT_JUDGMENT"
+
+
+class CutoffSupportReason(str, Enum):
+    SUPPORTED_PREFIX = "SUPPORTED_PREFIX"
+    VERIFIED_EXHAUSTION = "VERIFIED_EXHAUSTION"
+    PREFIX_TOO_SHORT = "PREFIX_TOO_SHORT"
+    EXHAUSTION_UNVERIFIED = "EXHAUSTION_UNVERIFIED"
+    EXECUTION_UNAVAILABLE = "EXECUTION_UNAVAILABLE"
+
+
+@dataclass(frozen=True)
+class RankPrefixSupport:
+    """Evidence attached to a route result; depth declarations are not support."""
+
+    emitted_candidate_count: int
+    complete_prefix_length: int | None = None
+    eligible_universe_digest: str | None = None
+    exhaustion_verified: bool = False
+
+    def __post_init__(self) -> None:
+        if type(self.emitted_candidate_count) is not int or self.emitted_candidate_count < 0:
+            raise ValueError("emitted_candidate_count must be a non-negative integer")
+        if self.complete_prefix_length is not None and (
+            type(self.complete_prefix_length) is not int
+            or self.complete_prefix_length < 0
+            or self.complete_prefix_length > self.emitted_candidate_count
+        ):
+            raise ValueError("complete_prefix_length must be within emitted candidate count")
+        if type(self.exhaustion_verified) is not bool:
+            raise TypeError("exhaustion_verified must be bool")
+        if self.eligible_universe_digest is not None and (
+            type(self.eligible_universe_digest) is not str
+            or len(self.eligible_universe_digest) != 64
+            or any(c not in "0123456789abcdef" for c in self.eligible_universe_digest)
+        ):
+            raise ValueError("eligible_universe_digest must be lowercase SHA-256 hex")
+        if self.exhaustion_verified and self.eligible_universe_digest is None:
+            raise ValueError("verified exhaustion requires eligible_universe_digest")
+
+    def projection(self) -> dict[str, object]:
+        return {
+            "emitted_candidate_count": self.emitted_candidate_count,
+            "complete_prefix_length": self.complete_prefix_length,
+            "eligible_universe_digest": self.eligible_universe_digest,
+            "exhaustion_verified": self.exhaustion_verified,
+        }
 
 
 @dataclass(frozen=True)
@@ -150,6 +197,8 @@ class QueryMetricInput:
     policy: MetricPolicy
     partition_class: str = "PRIMARY"
     schema_version: str = METRIC_INPUT_SCHEMA_VERSION
+    rank_prefix_support: RankPrefixSupport | None = None
+    eligible_universe_digest: str | None = None
 
     def __post_init__(self) -> None:
         if self.evaluation_domain != EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION:
@@ -168,6 +217,32 @@ class QueryMetricInput:
             raise ValueError("declared_ranking_depth must be a non-negative integer")
         if not isinstance(self.policy, MetricPolicy):
             raise TypeError("policy must be MetricPolicy")
+        if self.schema_version not in (METRIC_INPUT_SCHEMA_VERSION, EVIDENCE_METRIC_INPUT_SCHEMA_VERSION):
+            raise ValueError("unsupported metric input schema")
+        if self.schema_version == EVIDENCE_METRIC_INPUT_SCHEMA_VERSION and not isinstance(self.rank_prefix_support, RankPrefixSupport):
+            raise ValueError("evidence-qualified metric input requires RankPrefixSupport")
+        if self.schema_version == EVIDENCE_METRIC_INPUT_SCHEMA_VERSION and (
+            type(self.eligible_universe_digest) is not str
+            or len(self.eligible_universe_digest) != 64
+            or any(c not in "0123456789abcdef" for c in self.eligible_universe_digest)
+        ):
+            raise ValueError("evidence-qualified metric input requires eligible_universe_digest")
+        if (
+            self.schema_version == EVIDENCE_METRIC_INPUT_SCHEMA_VERSION
+            and self.rank_prefix_support is not None
+            and self.rank_prefix_support.eligible_universe_digest != self.eligible_universe_digest
+        ):
+            raise ValueError("rank-prefix receipt must bind the committed eligible universe")
+        if self.schema_version == METRIC_INPUT_SCHEMA_VERSION and self.rank_prefix_support is not None:
+            raise ValueError("legacy metric input cannot carry evidence-qualified support")
+        if self.rank_prefix_support is not None and self.rank_prefix_support.emitted_candidate_count != len(self.submitted_ranking):
+            raise ValueError("emitted_candidate_count must match submitted ranking length")
+        if (
+            self.rank_prefix_support is not None
+            and self.rank_prefix_support.exhaustion_verified
+            and self.rank_prefix_support.eligible_universe_digest != self.eligible_universe_digest
+        ):
+            raise ValueError("exhaustion receipt must match the committed eligible universe")
         if not self.frozen_judgment_pool.issubset(self.gallery_universe):
             raise ValueError("frozen_judgment_pool must be a subset of gallery_universe")
 
@@ -220,6 +295,8 @@ class QueryMetricInput:
             "declared_ranking_depth": self.declared_ranking_depth,
             "partition_class": self.partition_class,
             "policy_digest": self.policy.policy_digest,
+            "rank_prefix_support": self.rank_prefix_support.projection() if self.rank_prefix_support else None,
+            "eligible_universe_digest": self.eligible_universe_digest,
         }
         return digest_json(body)
 
@@ -279,6 +356,9 @@ class QueryMetricsResult:
     duplicate_hit_count: int
     unmapped_rank_count: int
     ambiguous_rank_count: int
+    emitted_candidate_count: int
+    unique_movement_count: int
+    rank_cutoff_support: Mapping[int, CutoffSupportReason]
 
 
 def _not_observed_map(k_values: tuple[int, ...]) -> Mapping[int, MetricValue]:
@@ -365,6 +445,9 @@ def compute_query_metrics(
             duplicate_hit_count=0,
             unmapped_rank_count=0,
             ambiguous_rank_count=0,
+            emitted_candidate_count=len(validated_input.submitted_ranking),
+            unique_movement_count=len({r.movement_instance_id for r in validated_input.submitted_ranking if r.movement_instance_id is not None}),
+            rank_cutoff_support=MappingProxyType({k: CutoffSupportReason.EXECUTION_UNAVAILABLE for k in sorted(set(policy.k_values) | {policy.rr_cutoff, policy.ndcg_cutoff})}),
         )
 
     seen_mids: set[str] = set()
@@ -414,8 +497,28 @@ def compute_query_metrics(
     ret_cov = judged_ranks / n_ret if n_ret > 0 else None
     unk_cov = explicit_unknown_ranks / n_ret if n_ret > 0 else None
 
+    is_evidence_qualified = validated_input.schema_version == EVIDENCE_METRIC_INPUT_SCHEMA_VERSION
     is_truncated = validated_input.execution_status == RetrievalExecutionStatus.SUCCESS_TRUNCATED
     avail_depth = validated_input.declared_ranking_depth if is_truncated else policy.max_evaluated_depth
+
+    def cutoff_reason(cutoff: int) -> CutoffSupportReason:
+        if not is_evidence_qualified:
+            return CutoffSupportReason.SUPPORTED_PREFIX
+        if validated_input.execution_status in (RetrievalExecutionStatus.FAILED, RetrievalExecutionStatus.UNEXECUTED):
+            return CutoffSupportReason.EXECUTION_UNAVAILABLE
+        support = validated_input.rank_prefix_support
+        assert support is not None
+        if support.complete_prefix_length is not None and support.complete_prefix_length >= cutoff:
+            return CutoffSupportReason.SUPPORTED_PREFIX
+        if (
+            validated_input.execution_status == RetrievalExecutionStatus.SUCCESS_EXHAUSTED
+            and support.exhaustion_verified
+            and support.eligible_universe_digest == validated_input.eligible_universe_digest
+        ):
+            return CutoffSupportReason.VERIFIED_EXHAUSTION
+        if validated_input.execution_status == RetrievalExecutionStatus.SUCCESS_EXHAUSTED:
+            return CutoffSupportReason.EXHAUSTION_UNVERIFIED
+        return CutoffSupportReason.PREFIX_TOO_SHORT
 
     s_p: dict[int, MetricValue] = {}
     b_p: dict[int, MetricValue] = {}
@@ -423,9 +526,13 @@ def compute_query_metrics(
     b_pr: dict[int, MetricValue] = {}
     s_er: dict[int, MetricValue] = {}
     b_er: dict[int, MetricValue] = {}
+    cutoff_support: dict[int, CutoffSupportReason] = {
+        k: cutoff_reason(k) for k in sorted(set(policy.k_values) | {policy.rr_cutoff, policy.ndcg_cutoff})
+    }
 
     for k in policy.k_values:
-        if is_truncated and k > avail_depth:
+        reason = cutoff_support[k]
+        if (is_evidence_qualified and reason not in (CutoffSupportReason.SUPPORTED_PREFIX, CutoffSupportReason.VERIFIED_EXHAUSTION)) or (not is_evidence_qualified and is_truncated and k > avail_depth):
             no_v = MetricValue(ObservationStatus.NOT_OBSERVED, None)
             s_p[k] = no_v
             b_p[k] = no_v
@@ -445,7 +552,8 @@ def compute_query_metrics(
 
     rr_s_hits = [r for r in credited_strict_ranks if r <= policy.rr_cutoff]
     rr_b_hits = [r for r in credited_broad_ranks if r <= policy.rr_cutoff]
-    if is_truncated and avail_depth < policy.rr_cutoff:
+    rr_supported = cutoff_reason(policy.rr_cutoff) in (CutoffSupportReason.SUPPORTED_PREFIX, CutoffSupportReason.VERIFIED_EXHAUSTION)
+    if (is_evidence_qualified and not rr_supported) or (not is_evidence_qualified and is_truncated and avail_depth < policy.rr_cutoff):
         s_rr = MetricValue(ObservationStatus.NOT_OBSERVED, None)
         b_rr = MetricValue(ObservationStatus.NOT_OBSERVED, None)
     else:
@@ -465,7 +573,8 @@ def compute_query_metrics(
         reverse=True,
     )[: policy.ndcg_cutoff]
     idcg_10 = sum(((2 ** g) - 1) / math.log2(idx + 2) for idx, g in enumerate(grades))
-    if is_truncated and avail_depth < policy.ndcg_cutoff:
+    ndcg_supported = cutoff_reason(policy.ndcg_cutoff) in (CutoffSupportReason.SUPPORTED_PREFIX, CutoffSupportReason.VERIFIED_EXHAUSTION)
+    if (is_evidence_qualified and not ndcg_supported) or (not is_evidence_qualified and is_truncated and avail_depth < policy.ndcg_cutoff):
         pooled_ndcg = MetricValue(ObservationStatus.NOT_OBSERVED, None)
         exh_ndcg = MetricValue(ObservationStatus.NOT_OBSERVED, None)
     else:
@@ -500,6 +609,9 @@ def compute_query_metrics(
         duplicate_hit_count=dup_count,
         unmapped_rank_count=unmapped_count,
         ambiguous_rank_count=ambiguous_count,
+        emitted_candidate_count=n_ret,
+        unique_movement_count=len({r.movement_instance_id for r in validated_input.submitted_ranking if r.movement_instance_id is not None}),
+        rank_cutoff_support=MappingProxyType(cutoff_support),
     )
 
 
