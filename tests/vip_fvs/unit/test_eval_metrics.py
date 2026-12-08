@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import pytest
 from gate0.identity import digest_json
@@ -15,6 +16,7 @@ from vip_fvs.eval_contracts import (
     RelevanceLabel,
 )
 from vip_fvs.eval_metrics import (
+    ArmIdentity,
     BootstrapConfig,
     CandidateMappingState,
     MetricPolicy,
@@ -28,6 +30,9 @@ from vip_fvs.eval_metrics import (
     compute_paired_comparison,
     compute_query_metrics,
     verify_metric_input_commitment,
+    verify_aggregate_report,
+    query_metrics_result_commitment,
+    verify_query_metrics_result,
 )
 
 
@@ -313,6 +318,70 @@ def test_complete_gallery_can_establish_confirmed_no_positive() -> None:
     qi = _qinput("q1", (_rc(1, "M-01"),), (_j("q1", "M-01", RelevanceLabel.IRRELEVANT),), gallery, pool)
     res = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
     assert res.strict_population == QueryPopulationClass.CONFIRMED_NO_POSITIVE
+
+
+def test_aggregate_reports_per_metric_denominators_and_unobserved_reasons() -> None:
+    g = frozenset({"M-01"})
+    p = frozenset({"M-01"})
+    known = compute_query_metrics(_qinput("qa", (_rc(1, "M-01"),), (_j("qa", "M-01", RelevanceLabel.STRICT),), g, p), policy=_policy(), expected_input_commitment=_qinput("qa", (_rc(1, "M-01"),), (_j("qa", "M-01", RelevanceLabel.STRICT),), g, p).input_commitment)
+    unobserved = compute_query_metrics(_qinput("qb", (), (), g, p, status=RetrievalExecutionStatus.UNEXECUTED), policy=_policy(), expected_input_commitment=_qinput("qb", (), (), g, p, status=RetrievalExecutionStatus.UNEXECUTED).input_commitment)
+    report = aggregate_query_metrics((known, unobserved))
+    assert report.total_queries == 2
+    assert report.observed_strict_rr_count == 1
+    assert report.unobserved_strict_rr_count == 1
+    assert report.metric_summaries["strict_rr"].denominator == 1
+    assert report.metric_summaries["strict_rr"].unobserved_reasons["EXECUTION_UNAVAILABLE"] == 1
+    assert len(report.ordered_query_commitments) == 2
+    assert verify_aggregate_report(report, expected_commitment=report.report_commitment)
+    assert not verify_aggregate_report(replace(report, total_queries=1), expected_commitment=report.report_commitment)
+
+
+def test_exhaustive_recall_requires_all_gallery_judgments() -> None:
+    qi = _qinput("q", (_rc(1, "M-01"),), (_j("q", "M-01", RelevanceLabel.STRICT),), frozenset({"M-01", "M-02"}), frozenset({"M-01", "M-02"}))
+    result = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
+    assert result.strict_exhaustive_recall_at[5].status == ObservationStatus.NOT_OBSERVED
+
+
+def test_no_observed_population_returns_not_observed_not_zero() -> None:
+    qi = _qinput("q", (), (), frozenset({"M-01"}), frozenset({"M-01"}), status=RetrievalExecutionStatus.UNEXECUTED)
+    result = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
+    report = aggregate_query_metrics((result,))
+    assert report.strict_mrr.status == ObservationStatus.NOT_OBSERVED
+    assert report.strict_mrr.value is None
+
+
+def test_aggregate_reports_complete_query_population_classes() -> None:
+    qi = _qinput("q", (_rc(1, "M-01"),), (_j("q", "M-01", RelevanceLabel.IRRELEVANT),), frozenset({"M-01"}), frozenset({"M-01"}))
+    result = compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
+    report = aggregate_query_metrics((result,))
+    assert report.strict_confirmed_no_positive_count == 1
+    assert report.strict_known_positive_count == 0
+    assert report.population_counts[f"strict:{QueryPopulationClass.CONFIRMED_NO_POSITIVE.value}"] == 1
+    assert report.population_counts[f"broad:{QueryPopulationClass.CONFIRMED_NO_POSITIVE.value}"] == 1
+
+
+def test_query_input_commitment_binds_arm_identity() -> None:
+    base = _qinput("q", (), (), frozenset({"M-01"}), frozenset({"M-01"}))
+    other = replace(base, arm_identity=ArmIdentity("synthetic-other", "VIDEO", "VIDEO_WINDOW", "fixture-route.v1", "gen.v1", "space.v1"))
+    assert base.input_commitment != other.input_commitment
+
+
+def test_query_and_report_commitments_bind_content_order_and_arm() -> None:
+    g = frozenset({"M-01"})
+    p = frozenset({"M-01"})
+    a_in = _qinput("qa", (_rc(1, "M-01"),), (_j("qa", "M-01", RelevanceLabel.STRICT),), g, p)
+    b_in = _qinput("qb", (), (_j("qb", "M-01", RelevanceLabel.STRICT),), g, p)
+    a = compute_query_metrics(a_in, policy=_policy(), expected_input_commitment=a_in.input_commitment)
+    b = compute_query_metrics(b_in, policy=_policy(), expected_input_commitment=b_in.input_commitment)
+    root = query_metrics_result_commitment(a)
+    assert verify_query_metrics_result(a, expected_commitment=root)
+    assert not verify_query_metrics_result(replace(a, emitted_candidate_count=0), expected_commitment=root)
+    report = aggregate_query_metrics((a, b))
+    reordered = aggregate_query_metrics((b, a))
+    assert report.report_commitment != reordered.report_commitment
+    different_arm = replace(a, comparison_scope=replace(a.comparison_scope, arm_identity=ArmIdentity("image-point", "IMAGE", "POINT", "route.v1", "generation.v1", "space.v1")))
+    with pytest.raises(ValueError, match="incompatible metric scopes"):
+        aggregate_query_metrics((a, different_arm))
 
 
 # --- T3-05 & T3-06: Aggregate, paired comparison, and group-aware bootstrap ---

@@ -23,6 +23,8 @@ from vip_fvs.eval_contracts import (
 METRIC_INPUT_SCHEMA_VERSION = "vip.eval.metric_input.v2"
 EVIDENCE_METRIC_INPUT_SCHEMA_VERSION = "vip.eval.metric_input.v3"
 COMPARISON_SCOPE_SCHEMA_VERSION = "vip.eval.comparison_scope.v1"
+AGGREGATE_REPORT_SCHEMA_VERSION = "vip.eval.aggregate_metrics_report.v2"
+ARM_IDENTITY_SCHEMA_VERSION = "vip.eval.arm_identity.v1"
 
 _ACTUAL_JUDGMENT_LABELS = frozenset(
     {RelevanceLabel.STRICT, RelevanceLabel.BROAD_ONLY, RelevanceLabel.IRRELEVANT}
@@ -146,6 +148,36 @@ class MetricPolicy:
 
 
 @dataclass(frozen=True)
+class ArmIdentity:
+    """Stable arm label; synthetic defaults never claim a route was executed."""
+
+    arm_id: str
+    query_modality: str
+    target_representation: str
+    route_contract_version: str
+    generation_revision: str
+    semantic_space_profile_identity: str
+    schema_version: str = ARM_IDENTITY_SCHEMA_VERSION
+
+    def __post_init__(self) -> None:
+        for name in ("arm_id", "query_modality", "target_representation", "route_contract_version", "generation_revision", "semantic_space_profile_identity", "schema_version"):
+            value = getattr(self, name)
+            if type(value) is not str or not value.strip():
+                raise ValueError(f"{name} must be non-empty")
+        allowed = {("TEXT", "POINT"), ("TEXT", "VIDEO_WINDOW"), ("IMAGE", "POINT"), ("VIDEO", "VIDEO_WINDOW")}
+        if (self.query_modality, self.target_representation) not in allowed:
+            raise ValueError("unsupported query modality / target representation pair")
+        if self.schema_version != ARM_IDENTITY_SCHEMA_VERSION:
+            raise ValueError("unsupported arm identity schema")
+
+    def projection(self) -> dict[str, str]:
+        return {"schema_version": self.schema_version, "arm_id": self.arm_id,
+                "query_modality": self.query_modality, "target_representation": self.target_representation,
+                "route_contract_version": self.route_contract_version, "generation_revision": self.generation_revision,
+                "semantic_space_profile_identity": self.semantic_space_profile_identity}
+
+
+@dataclass(frozen=True)
 class RankedCandidate:
     rank: int
     movement_instance_id: str | None
@@ -178,6 +210,7 @@ class ComparisonScope:
     policy_digest: str
     partition_class: str = "PRIMARY"
     schema_version: str = COMPARISON_SCOPE_SCHEMA_VERSION
+    arm_identity: ArmIdentity = ArmIdentity("synthetic-contract", "TEXT", "POINT", "synthetic.v1", "fixture.v1", "synthetic-space")
 
 
 @dataclass(frozen=True)
@@ -199,6 +232,7 @@ class QueryMetricInput:
     schema_version: str = METRIC_INPUT_SCHEMA_VERSION
     rank_prefix_support: RankPrefixSupport | None = None
     eligible_universe_digest: str | None = None
+    arm_identity: ArmIdentity | None = None
 
     def __post_init__(self) -> None:
         if self.evaluation_domain != EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION:
@@ -219,6 +253,10 @@ class QueryMetricInput:
             raise TypeError("policy must be MetricPolicy")
         if self.schema_version not in (METRIC_INPUT_SCHEMA_VERSION, EVIDENCE_METRIC_INPUT_SCHEMA_VERSION):
             raise ValueError("unsupported metric input schema")
+        if self.arm_identity is None:
+            object.__setattr__(self, "arm_identity", ArmIdentity("synthetic-contract", "TEXT", "POINT", "synthetic.v1", "fixture.v1", "synthetic-space"))
+        elif not isinstance(self.arm_identity, ArmIdentity):
+            raise TypeError("arm_identity must be ArmIdentity")
         if self.schema_version == EVIDENCE_METRIC_INPUT_SCHEMA_VERSION and not isinstance(self.rank_prefix_support, RankPrefixSupport):
             raise ValueError("evidence-qualified metric input requires RankPrefixSupport")
         if self.schema_version == EVIDENCE_METRIC_INPUT_SCHEMA_VERSION and (
@@ -295,6 +333,7 @@ class QueryMetricInput:
             "declared_ranking_depth": self.declared_ranking_depth,
             "partition_class": self.partition_class,
             "policy_digest": self.policy.policy_digest,
+            "arm_identity": self.arm_identity.projection(),
             "rank_prefix_support": self.rank_prefix_support.projection() if self.rank_prefix_support else None,
             "eligible_universe_digest": self.eligible_universe_digest,
         }
@@ -318,6 +357,7 @@ class QueryMetricInput:
             ),
             policy_digest=self.policy.policy_digest,
             partition_class=self.partition_class,
+            arm_identity=self.arm_identity,
         )
 
 
@@ -359,6 +399,7 @@ class QueryMetricsResult:
     emitted_candidate_count: int
     unique_movement_count: int
     rank_cutoff_support: Mapping[int, CutoffSupportReason]
+    validated_input_commitment: str = ""
 
 
 def _not_observed_map(k_values: tuple[int, ...]) -> Mapping[int, MetricValue]:
@@ -448,6 +489,7 @@ def compute_query_metrics(
             emitted_candidate_count=len(validated_input.submitted_ranking),
             unique_movement_count=len({r.movement_instance_id for r in validated_input.submitted_ranking if r.movement_instance_id is not None}),
             rank_cutoff_support=MappingProxyType({k: CutoffSupportReason.EXECUTION_UNAVAILABLE for k in sorted(set(policy.k_values) | {policy.rr_cutoff, policy.ndcg_cutoff})}),
+            validated_input_commitment=validated_input.input_commitment,
         )
 
     seen_mids: set[str] = set()
@@ -612,7 +654,20 @@ def compute_query_metrics(
         emitted_candidate_count=n_ret,
         unique_movement_count=len({r.movement_instance_id for r in validated_input.submitted_ranking if r.movement_instance_id is not None}),
         rank_cutoff_support=MappingProxyType(cutoff_support),
+        validated_input_commitment=validated_input.input_commitment,
     )
+
+
+@dataclass(frozen=True)
+class AggregateMetricSummary:
+    """Numerator/denominator accounting for one aggregate metric."""
+
+    numerator: float
+    denominator: int
+    observed_count: int
+    unobserved_count: int
+    unobserved_reasons: Mapping[str, int]
+    value: MetricValue
 
 
 @dataclass(frozen=True)
@@ -626,22 +681,151 @@ class AggregateMetricsReport:
     strict_insufficient_judgment_count: int
     strict_mrr: MetricValue
     broad_mrr: MetricValue
+    schema_version: str = AGGREGATE_REPORT_SCHEMA_VERSION
+    ordered_query_commitments: tuple[str, ...] = ()
+    population_counts: Mapping[str, int] = MappingProxyType({})
+    metric_summaries: Mapping[str, AggregateMetricSummary] = MappingProxyType({})
+    report_commitment: str = ""
+
+
+def _result_projection(r: QueryMetricsResult) -> dict[str, object]:
+    def metric(v: MetricValue) -> dict[str, object]:
+        return {"status": v.status.value, "value": v.value}
+
+    def metric_map(values: Mapping[int, MetricValue]) -> dict[str, object]:
+        return {str(k): metric(v) for k, v in sorted(values.items())}
+
+    return {
+        "evaluation_case_id": r.evaluation_case_id, "query_id": r.query_id,
+        "validated_input_commitment": r.validated_input_commitment,
+        "track": r.track.value, "scope": {
+            "evaluation_case_id": r.comparison_scope.evaluation_case_id,
+            "evaluation_domain": r.comparison_scope.evaluation_domain.value,
+            "track": r.comparison_scope.track.value,
+            "annotation_version": r.comparison_scope.annotation_version,
+            "judgment_manifest_id": r.comparison_scope.judgment_manifest_id,
+            "gallery_universe_digest": r.comparison_scope.gallery_universe_digest,
+            "frozen_pool_digest": r.comparison_scope.frozen_pool_digest,
+            "case_relevance_digest": r.comparison_scope.case_relevance_digest,
+            "policy_digest": r.comparison_scope.policy_digest,
+            "partition_class": r.comparison_scope.partition_class,
+            "schema_version": r.comparison_scope.schema_version,
+            "arm_identity": r.comparison_scope.arm_identity.projection(),
+        },
+        "execution_status": r.execution_status.value,
+        "strict_population": r.strict_population.value, "broad_population": r.broad_population.value,
+        "strict_precision_at": metric_map(r.strict_precision_at), "broad_precision_at": metric_map(r.broad_precision_at),
+        "strict_pooled_recall_at": metric_map(r.strict_pooled_recall_at), "broad_pooled_recall_at": metric_map(r.broad_pooled_recall_at),
+        "strict_exhaustive_recall_at": metric_map(r.strict_exhaustive_recall_at), "broad_exhaustive_recall_at": metric_map(r.broad_exhaustive_recall_at),
+        "strict_rr": metric(r.strict_rr), "broad_rr": metric(r.broad_rr),
+        "pooled_ndcg_at_10": metric(r.pooled_ndcg_at_10), "exhaustive_ndcg_at_10": metric(r.exhaustive_ndcg_at_10),
+        "coverage": [r.retrieved_judgment_coverage, r.unknown_rank_coverage, r.pool_judgment_coverage, r.gallery_judgment_coverage],
+        "counts": [r.actually_judged_rank_count, r.explicit_unknown_rank_count, r.missing_judgment_rank_count,
+                   r.duplicate_hit_count, r.unmapped_rank_count, r.ambiguous_rank_count, r.emitted_candidate_count, r.unique_movement_count],
+        "cutoff_support": {str(k): v.value for k, v in sorted(r.rank_cutoff_support.items())},
+    }
+
+
+def _aggregate_projection(report: AggregateMetricsReport) -> dict[str, object]:
+    return {
+        "schema_version": report.schema_version,
+        "ordered_query_commitments": list(report.ordered_query_commitments),
+        "population_counts": dict(sorted(report.population_counts.items())),
+        "metric_summaries": {
+            name: {"numerator": item.numerator, "denominator": item.denominator,
+                   "observed_count": item.observed_count, "unobserved_count": item.unobserved_count,
+                   "unobserved_reasons": dict(sorted(item.unobserved_reasons.items())),
+                   "value": {"status": item.value.status.value, "value": item.value.value}}
+            for name, item in sorted(report.metric_summaries.items())
+        },
+        "total_queries": report.total_queries,
+        "observed_strict_rr_count": report.observed_strict_rr_count,
+        "observed_broad_rr_count": report.observed_broad_rr_count,
+        "unobserved_strict_rr_count": report.unobserved_strict_rr_count,
+        "strict_known_positive_count": report.strict_known_positive_count,
+        "strict_confirmed_no_positive_count": report.strict_confirmed_no_positive_count,
+        "strict_insufficient_judgment_count": report.strict_insufficient_judgment_count,
+        "strict_mrr": [report.strict_mrr.status.value, report.strict_mrr.value],
+        "broad_mrr": [report.broad_mrr.status.value, report.broad_mrr.value],
+    }
+
+
+def query_metrics_result_commitment(result: QueryMetricsResult) -> str:
+    """Canonical query-result digest, excluding any stored digest field."""
+    if not isinstance(result, QueryMetricsResult):
+        raise TypeError("result must be QueryMetricsResult")
+    return digest_json(_result_projection(result))
+
+
+def verify_query_metrics_result(result: QueryMetricsResult, *, expected_commitment: str) -> bool:
+    """Compare a recomputed query-result digest with an independently held root."""
+    return (isinstance(result, QueryMetricsResult) and type(expected_commitment) is str
+            and query_metrics_result_commitment(result) == expected_commitment)
+
+
+def verify_aggregate_report(report: AggregateMetricsReport, *, expected_commitment: str) -> bool:
+    """Verify report content against a separately held expected digest."""
+    return (
+        isinstance(report, AggregateMetricsReport)
+        and type(expected_commitment) is str
+        and report.report_commitment == expected_commitment
+        and digest_json(_aggregate_projection(report)) == expected_commitment
+    )
 
 
 def aggregate_query_metrics(results: tuple[QueryMetricsResult, ...]) -> AggregateMetricsReport:
     if results:
         ref_scope = results[0].comparison_scope
         for r in results[1:]:
-            if (
-                r.comparison_scope.track != ref_scope.track
-                or r.comparison_scope.policy_digest != ref_scope.policy_digest
-                or r.comparison_scope.partition_class != ref_scope.partition_class
-            ):
+            scope = r.comparison_scope
+            if (scope.evaluation_domain != ref_scope.evaluation_domain
+                    or scope.track != ref_scope.track
+                    or scope.annotation_version != ref_scope.annotation_version
+                    or scope.judgment_manifest_id != ref_scope.judgment_manifest_id
+                    or scope.policy_digest != ref_scope.policy_digest
+                    or scope.partition_class != ref_scope.partition_class
+                    or scope.schema_version != ref_scope.schema_version
+                    or scope.arm_identity != ref_scope.arm_identity):
                 raise ValueError("cannot aggregate incompatible metric scopes")
+        if len({(r.evaluation_case_id, r.query_id) for r in results}) != len(results):
+            raise ValueError("duplicate query result identity in aggregate")
 
     s_obs = [r.strict_rr.value for r in results if r.strict_rr.status == ObservationStatus.OBSERVED and r.strict_rr.value is not None]
     b_obs = [r.broad_rr.value for r in results if r.broad_rr.status == ObservationStatus.OBSERVED and r.broad_rr.value is not None]
-    return AggregateMetricsReport(
+    pop_counts = {
+        f"strict:{c.value}": sum(1 for r in results if r.strict_population == c)
+        for c in QueryPopulationClass
+    } | {
+        f"broad:{c.value}": sum(1 for r in results if r.broad_population == c)
+        for c in QueryPopulationClass
+    }
+    summaries: dict[str, AggregateMetricSummary] = {}
+
+    def summarize(name: str, values: list[MetricValue], reasons: list[str]) -> None:
+        observed = [float(v.value) for v in values if v.status == ObservationStatus.OBSERVED and v.value is not None]
+        reason_counts: dict[str, int] = defaultdict(int)
+        for reason in reasons:
+            reason_counts[reason] += 1
+        denominator = len(observed)
+        summaries[name] = AggregateMetricSummary(
+            numerator=sum(observed), denominator=denominator, observed_count=denominator,
+            unobserved_count=len(values) - denominator, unobserved_reasons=MappingProxyType(dict(reason_counts)),
+            value=MetricValue(ObservationStatus.OBSERVED, sum(observed) / denominator) if denominator else MetricValue(ObservationStatus.NOT_OBSERVED, None),
+        )
+
+    summarize("strict_rr", [r.strict_rr for r in results], ["EXECUTION_UNAVAILABLE" if r.execution_status in (RetrievalExecutionStatus.FAILED, RetrievalExecutionStatus.UNEXECUTED) else "NO_OBSERVED_VALUE" for r in results if r.strict_rr.status == ObservationStatus.NOT_OBSERVED])
+    summarize("broad_rr", [r.broad_rr for r in results], ["EXECUTION_UNAVAILABLE" if r.execution_status in (RetrievalExecutionStatus.FAILED, RetrievalExecutionStatus.UNEXECUTED) else "NO_OBSERVED_VALUE" for r in results if r.broad_rr.status == ObservationStatus.NOT_OBSERVED])
+    for attr in ("strict_precision_at", "broad_precision_at", "strict_pooled_recall_at", "broad_pooled_recall_at", "strict_exhaustive_recall_at", "broad_exhaustive_recall_at"):
+        cutoffs = sorted({k for r in results for k in getattr(r, attr)})
+        for k in cutoffs:
+            vals = [getattr(r, attr).get(k, MetricValue(ObservationStatus.NOT_OBSERVED, None)) for r in results]
+            rs = []
+            for r, v in zip(results, vals):
+                if v.status == ObservationStatus.NOT_OBSERVED:
+                    support = r.rank_cutoff_support.get(k)
+                    rs.append("EXECUTION_UNAVAILABLE" if r.execution_status in (RetrievalExecutionStatus.FAILED, RetrievalExecutionStatus.UNEXECUTED) else (support.value if support else "NO_POSITIVE_DENOMINATOR"))
+            summarize(f"{attr}@{k}", vals, rs)
+    report = AggregateMetricsReport(
         total_queries=len(results),
         observed_strict_rr_count=len(s_obs),
         observed_broad_rr_count=len(b_obs),
@@ -651,7 +835,12 @@ def aggregate_query_metrics(results: tuple[QueryMetricsResult, ...]) -> Aggregat
         strict_insufficient_judgment_count=sum(1 for r in results if r.strict_population == QueryPopulationClass.INSUFFICIENT_JUDGMENT),
         strict_mrr=MetricValue(ObservationStatus.OBSERVED, sum(s_obs) / len(s_obs)) if s_obs else MetricValue(ObservationStatus.NOT_OBSERVED, None),
         broad_mrr=MetricValue(ObservationStatus.OBSERVED, sum(b_obs) / len(b_obs)) if b_obs else MetricValue(ObservationStatus.NOT_OBSERVED, None),
+        ordered_query_commitments=tuple(query_metrics_result_commitment(r) for r in results),
+        population_counts=MappingProxyType(pop_counts),
+        metric_summaries=MappingProxyType(summaries),
     )
+    object.__setattr__(report, "report_commitment", digest_json(_aggregate_projection(report)))
+    return report
 
 
 @dataclass(frozen=True)
