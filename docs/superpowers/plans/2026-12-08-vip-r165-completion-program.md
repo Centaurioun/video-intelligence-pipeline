@@ -16,6 +16,10 @@
 | B3 | [Desktop playback](2026-12-08-vip-r165-desktop-video-playback.md) | VIDEO_WINDOW inspection and verified original playback/PTS seek, with truthful unavailable states. | Waits B2 plus separate code/native execution release. |
 | C | [Pilot protocol](2026-12-08-vip-r165-real-pilot-protocol.md) | Rights-aware, leakage-controlled, human-qualified protocol aligned to existing contracts. | Protocol prep only; actual run requires a distinct exact authorization. |
 
+## R166 current adjudication status
+
+R166 accepted the programme with two required plan amendments. A now binds exact existing route/result interfaces, the evidence-qualified metric input, V3 mapping and independent commitment roots; B1 now distinguishes ordinary default-disabled MCP startup from a test-owned trusted-context subprocess over actual stdio. Neither amendment grants implementation or execution. B2 read-only diagnosis and C protocol preparation are released independently; B3 remains held pending the B2 safe-path adjudication. Submit each amended packet as soon as its artifact is verified; do not wait for unrelated packets.
+
 ## Dependency graph
 
 ```text
