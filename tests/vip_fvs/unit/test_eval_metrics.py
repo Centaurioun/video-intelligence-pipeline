@@ -21,6 +21,7 @@ from vip_fvs.eval_contracts import (
     JudgmentManifest,
     MovementAnnotationManifest,
     MovementInstanceUnit,
+    MetricValue,
     ObservationStatus,
     RelevanceLabel,
     VerifiedSourceOccurrenceBinding,
@@ -811,6 +812,235 @@ def test_bootstrap_preserves_query_weighted_estimand_on_unequal_components() -> 
     )
     assert boot.ci_low.status == ObservationStatus.OBSERVED
     assert boot.ci_low.value <= 0.5 <= boot.ci_high.value
+
+
+def test_paired_uncertainty_requires_matching_case_component_and_scope() -> None:
+    g = frozenset({"M-01"}); p = g
+    a = _qinput("qa", (_rc(1, "M-01"),), (_j("qa", "M-01", RelevanceLabel.STRICT),), g, p, case_id="case")
+    b = _qinput("qb", (), (_j("qb", "M-01", RelevanceLabel.STRICT),), g, p, case_id="case")
+    ra = compute_query_metrics(a, policy=_policy(), expected_input_commitment=a.input_commitment)
+    rb = compute_query_metrics(b, policy=_policy(), expected_input_commitment=b.input_commitment)
+    with pytest.raises(ValueError, match="complete comparison scope"):
+        PairedComparisonCase("case", "component-1", ra, replace(rb, comparison_scope=replace(rb.comparison_scope, evaluation_id="other")))
+    with pytest.raises(ValueError, match="component"):
+        PairedComparisonCase("case", "", ra, rb)
+
+
+def test_bootstrap_uses_shared_component_draws_and_query_weighted_estimand() -> None:
+    g = frozenset({"M-01"}); cases = []
+    for cid, comp, a_hits, b_hits in (("a1", "A", True, False), ("a2", "A", True, False), ("a3", "A", True, False), ("b1", "B", False, True)):
+        ja = _j(f"qa-{cid}", "M-01", RelevanceLabel.STRICT); jb = _j(f"qb-{cid}", "M-01", RelevanceLabel.STRICT)
+        ia = _qinput(f"qa-{cid}", (_rc(1, "M-01"),) if a_hits else (), (ja,), g, g, case_id=cid)
+        ib = _qinput(f"qb-{cid}", (_rc(1, "M-01"),) if b_hits else (), (jb,), g, g, case_id=cid)
+        cases.append(PairedComparisonCase(cid, comp, compute_query_metrics(ia, policy=_policy(), expected_input_commitment=ia.input_commitment), compute_query_metrics(ib, policy=_policy(), expected_input_commitment=ib.input_commitment)))
+    config = BootstrapConfig(num_resamples=100, seed=41, min_independent_components=2)
+    first = bootstrap_paired_components(tuple(cases), config=config)
+    second = bootstrap_paired_components(tuple(cases), config=config)
+    assert first.metric_summaries["strict_rr"].eligible_case_ids == ("a1", "a2", "a3", "b1")
+    assert first.ci_low.status == ObservationStatus.OBSERVED
+    assert first.report_commitment == second.report_commitment
+
+
+def test_insufficient_components_reports_typed_not_observed_reason() -> None:
+    # Reuse the established four-component fixture with a higher bound threshold.
+    g = frozenset({"M-01"}); p = g; cases = []
+    for i in range(2):
+        cid = f"small-{i}"
+        a = _qinput(f"qa-{i}", (_rc(1, "M-01"),), (_j(f"qa-{i}", "M-01", RelevanceLabel.STRICT),), g, p, case_id=cid)
+        b = _qinput(f"qb-{i}", (), (_j(f"qb-{i}", "M-01", RelevanceLabel.STRICT),), g, p, case_id=cid)
+        cases.append(PairedComparisonCase(cid, f"component-{i}", compute_query_metrics(a, policy=_policy(), expected_input_commitment=a.input_commitment), compute_query_metrics(b, policy=_policy(), expected_input_commitment=b.input_commitment)))
+    report = bootstrap_paired_components(tuple(cases), config=BootstrapConfig(min_independent_components=3))
+    assert report.ci_low.status == ObservationStatus.NOT_OBSERVED
+    assert report.unobserved_reason == "INSUFFICIENT_INDEPENDENT_COMPONENTS"
+
+
+def test_bootstrap_authority_is_precommitted_before_results() -> None:
+    from vip_fvs.eval_metrics import BootstrapAuthority
+    with pytest.raises(ValueError, match="precommitted"):
+        BootstrapAuthority(population_commitment="0" * 64, metric_policy_commitments=(), nominal_partition_scope="PRIMARY", confidence_level=0.95, seed=1, num_resamples=10, estimand="query_weighted_paired_mean_delta", min_independent_components=2)
+    g = frozenset({"M-01"})
+    inputs = [_qinput("qa", (_rc(1, "M-01"),), (_j("qa", "M-01", RelevanceLabel.STRICT),), g, g, case_id="bound"),
+              _qinput("qb", (), (_j("qb", "M-01", RelevanceLabel.STRICT),), g, g, case_id="bound")]
+    results = [compute_query_metrics(q, policy=_policy(), expected_input_commitment=q.input_commitment) for q in inputs]
+    scope = results[0].comparison_scope
+    kwargs = dict(population_commitment=digest_json(scope.population_projection()),
+        metric_policy_commitments=(("broad_rr", scope.policy_digest), ("strict_rr", scope.policy_digest)),
+        nominal_partition_scope=scope.partition_class, confidence_level=0.95, seed=2, num_resamples=20,
+        estimand="query_weighted_paired_mean_delta", min_independent_components=1)
+    authority = BootstrapAuthority(**kwargs)
+    config = BootstrapConfig(num_resamples=20, seed=2, min_independent_components=1, authority=authority)
+    pair = (PairedComparisonCase("bound", "component", *results),)
+    report = bootstrap_paired_components(pair, config=config)
+    assert report.authority_commitment == authority.commitment
+    mismatched = BootstrapAuthority(**{**kwargs, "population_commitment": "f" * 64})
+    with pytest.raises(ValueError, match="precommitted bootstrap authority"):
+        bootstrap_paired_components(pair, config=BootstrapConfig(num_resamples=20, seed=2, min_independent_components=1, authority=mismatched))
+
+
+def test_minimum_components_applies_per_metric_eligible_paired_population() -> None:
+    g = frozenset({"M-01", "M-02"}); cases = []
+    for i in range(3):
+        cid = f"metric-{i}"
+        label = RelevanceLabel.STRICT if i < 2 else RelevanceLabel.BROAD_ONLY
+        ja = (_j(f"qa-{i}", "M-01", label), _j(f"qa-{i}", "M-02", RelevanceLabel.STRICT))
+        jb = (_j(f"qb-{i}", "M-01", label), _j(f"qb-{i}", "M-02", RelevanceLabel.STRICT))
+        ia = _qinput(f"qa-{i}", (_rc(1, "M-02"),), ja, g, g, case_id=cid)
+        ib = _qinput(f"qb-{i}", (), jb, g, g, case_id=cid)
+        cases.append(PairedComparisonCase(cid, f"component-{i}", compute_query_metrics(ia, policy=_policy(), expected_input_commitment=ia.input_commitment), compute_query_metrics(ib, policy=_policy(), expected_input_commitment=ib.input_commitment)))
+    report = bootstrap_paired_components(tuple(cases), config=BootstrapConfig(min_independent_components=3))
+    assert report.metric_summaries["strict_rr"].independent_component_count == 3
+    assert report.metric_summaries["broad_rr"].independent_component_count == 3
+
+
+def test_bootstrap_preserves_sampled_component_multiplicity_and_query_weighting() -> None:
+    import random
+    g = frozenset({"M-01"}); cases = []
+    for i in range(3):
+        cid = f"multi-a-{i}"
+        ia = _qinput(f"qa-{i}", (_rc(1, "M-01"),), (_j(f"qa-{i}", "M-01", RelevanceLabel.STRICT),), g, g, case_id=cid)
+        ib = _qinput(f"qb-{i}", (), (_j(f"qb-{i}", "M-01", RelevanceLabel.STRICT),), g, g, case_id=cid)
+        cases.append(PairedComparisonCase(cid, "A", compute_query_metrics(ia, policy=_policy(), expected_input_commitment=ia.input_commitment), compute_query_metrics(ib, policy=_policy(), expected_input_commitment=ib.input_commitment)))
+    cid = "multi-b"
+    ia = _qinput("qa-b", (), (_j("qa-b", "M-01", RelevanceLabel.STRICT),), g, g, case_id=cid)
+    ib = _qinput("qb-b", (_rc(1, "M-01"),), (_j("qb-b", "M-01", RelevanceLabel.STRICT),), g, g, case_id=cid)
+    cases.append(PairedComparisonCase(cid, "B", compute_query_metrics(ia, policy=_policy(), expected_input_commitment=ia.input_commitment), compute_query_metrics(ib, policy=_policy(), expected_input_commitment=ib.input_commitment)))
+    config = BootstrapConfig(num_resamples=80, seed=13, min_independent_components=2)
+    report = bootstrap_paired_components(tuple(cases), config=config)
+    rng = random.Random(config.seed)
+    expected = []
+    for _ in range(config.num_resamples):
+        sampled = [("A", "B")[rng.randrange(2)] for _ in range(2)]
+        sampled_values = [value for component in sampled for value in ([1.0] * 3 if component == "A" else [-1.0])]
+        expected.append(sum(sampled_values) / len(sampled_values))
+    assert report.bootstrap_means == tuple(sorted(expected))
+    assert 1.0 in report.bootstrap_means  # A drawn twice retains both occurrences and all its queries.
+
+
+def test_paired_report_does_not_substitute_nominal_partition_population() -> None:
+    g = frozenset({"M-01"}); p = g; cases = []
+    for i in range(2):
+        cid = f"partial-{i}"
+        a = _qinput(f"qa-{i}", (_rc(1, "M-01"),), (_j(f"qa-{i}", "M-01", RelevanceLabel.STRICT),), g, p, case_id=cid)
+        b = _qinput(f"qb-{i}", (), (_j(f"qb-{i}", "M-01", RelevanceLabel.STRICT),), g, p, case_id=cid)
+        ra = compute_query_metrics(a, policy=_policy(), expected_input_commitment=a.input_commitment)
+        rb = compute_query_metrics(b, policy=_policy(), expected_input_commitment=b.input_commitment)
+        cases.append(PairedComparisonCase(cid, f"component-{i}", ra, rb))
+    cid = "partial-unobserved"
+    a = _qinput("qa-u", (), (_j("qa-u", "M-01", RelevanceLabel.IRRELEVANT),), g, p, case_id=cid)
+    b = _qinput("qb-u", (), (_j("qb-u", "M-01", RelevanceLabel.IRRELEVANT),), g, p, case_id=cid)
+    cases.append(PairedComparisonCase(cid, "component-u", compute_query_metrics(a, policy=_policy(), expected_input_commitment=a.input_commitment), compute_query_metrics(b, policy=_policy(), expected_input_commitment=b.input_commitment)))
+    report = compute_paired_comparison(tuple(cases))
+    assert report.observed_case_count == 2
+    assert report.nominal_case_count == 3
+    assert report.eligible_case_ids == ("partial-0", "partial-1")
+    assert report.excluded_case_ids == ("partial-unobserved",)
+
+
+def _authority_paired_cases(*, unavailable: tuple[int, ...] = ()) -> tuple[MetricAuthorityBinding, tuple[PairedComparisonCase, ...]]:
+    binding, inputs = _authority_metric_inputs()
+    components = binding.verified_partition.manifest.asset_to_component
+    cases = []
+    policy = replace(_policy(), rr_cutoff=1)
+    for i, qi in enumerate(inputs):
+        arm_a_input = replace(qi, policy=policy, arm_identity=ArmIdentity("text-point", "TEXT", "POINT", "route-a", "gen-a", "space-a"))
+        arm_b_input = replace(qi, policy=policy, arm_identity=ArmIdentity("image-point", "IMAGE", "POINT", "route-b", "gen-b", "space-b"))
+        if i in unavailable:
+            arm_a_input = replace(arm_a_input, execution_status=RetrievalExecutionStatus.FAILED, submitted_ranking=(), rank_prefix_support=RankPrefixSupport(0, 0, "4" * 64))
+            arm_b_input = replace(arm_b_input, execution_status=RetrievalExecutionStatus.FAILED, submitted_ranking=(), rank_prefix_support=RankPrefixSupport(0, 0, "4" * 64))
+        a = compute_query_metrics(arm_a_input, policy=policy, expected_input_commitment=arm_a_input.input_commitment)
+        b = compute_query_metrics(arm_b_input, policy=policy, expected_input_commitment=arm_b_input.input_commitment)
+        cases.append(PairedComparisonCase(a.evaluation_case_id, components[qi.query_id], a, b))
+    return binding, tuple(cases)
+
+
+def _authority_bootstrap_config(cases: tuple[PairedComparisonCase, ...], *, minimum: int) -> BootstrapConfig:
+    from vip_fvs.eval_metrics import BootstrapAuthority
+
+    scope = cases[0].arm_a.comparison_scope
+    authority = BootstrapAuthority(
+        population_commitment=digest_json(scope.population_projection()),
+        metric_policy_commitments=(("broad_rr", scope.policy_digest), ("strict_rr", scope.policy_digest)),
+        nominal_partition_scope=scope.partition_class,
+        confidence_level=0.95, seed=0, num_resamples=1000,
+        estimand="query_weighted_paired_mean_delta", min_independent_components=minimum,
+    )
+    return BootstrapConfig(min_independent_components=minimum, authority=authority)
+
+
+def test_paired_authority_rejects_nonempty_forged_component_id() -> None:
+    _, cases = _authority_paired_cases()
+    forged = replace(cases[0], component_id="forged-but-nonempty")
+    candidate = (forged, *cases[1:])
+    with pytest.raises(ValueError, match="verified component assignment"):
+        compute_paired_comparison(candidate)
+
+
+def test_paired_authority_component_substitution_cannot_inflate_independence() -> None:
+    _, cases = _authority_paired_cases()
+    substituted = tuple(replace(case, component_id=f"fake-{i}") for i, case in enumerate(cases))
+    with pytest.raises(ValueError, match="verified component assignment"):
+        bootstrap_paired_components(substituted, config=_authority_bootstrap_config(substituted, minimum=1))
+
+
+def test_paired_authority_rejects_strict_subset() -> None:
+    _, cases = _authority_paired_cases()
+    with pytest.raises(ValueError, match="complete ordered evaluation population"):
+        compute_paired_comparison(cases[:1])
+
+
+@pytest.mark.parametrize("mutation", ["reorder", "duplicate", "substitute"])
+def test_paired_authority_rejects_population_order_duplicates_and_substitutions(mutation: str) -> None:
+    _, cases = _authority_paired_cases()
+    if mutation == "reorder":
+        candidate = tuple(reversed(cases))
+    elif mutation == "duplicate":
+        candidate = (cases[0], cases[0])
+    else:
+        with pytest.raises(ValueError, match="evaluation_case_id"):
+            replace(cases[0], evaluation_case_id="substituted-case")
+        return
+    with pytest.raises(ValueError, match="complete ordered evaluation population"):
+        bootstrap_paired_components(candidate, config=_authority_bootstrap_config(candidate, minimum=1))
+
+
+def test_paired_authority_rejects_mismatched_query_judgment_or_pool_authority() -> None:
+    _, cases = _authority_paired_cases()
+    second_a = cases[1].arm_a
+    changed_scope = replace(second_a.comparison_scope, judgment_content_commitment="f" * 64)
+    second_b = cases[1].arm_b
+    changed_b_scope = replace(second_b.comparison_scope, judgment_content_commitment="f" * 64)
+    altered = replace(cases[1], arm_a=replace(second_a, comparison_scope=changed_scope), arm_b=replace(second_b, comparison_scope=changed_b_scope))
+    with pytest.raises(ValueError, match="verified judgment/pool authority"):
+        compute_paired_comparison((cases[0], altered))
+
+
+def test_paired_authority_full_population_retains_unavailable_observations() -> None:
+    _, cases = _authority_paired_cases(unavailable=(1,))
+    report = compute_paired_comparison(cases)
+    assert report.nominal_case_count == len(cases)
+    assert report.nominal_case_count == len(cases)
+    assert report.excluded_case_ids == tuple(case.evaluation_case_id for case in cases if case.evaluation_case_id == cases[1].evaluation_case_id)
+    assert report.exclusion_reasons == ((cases[1].evaluation_case_id, "EXECUTION_UNAVAILABLE"),)
+
+
+def test_paired_authority_metric_eligible_components_are_thresholded_separately() -> None:
+    _, cases = _authority_paired_cases()
+    # Make the last query unavailable only for broad RR in both arms. The strict
+    # and broad metrics therefore have different actual component populations.
+    last = cases[-1]
+    no_broad = MetricValue(ObservationStatus.NOT_OBSERVED, None)
+    adjusted = replace(last,
+        arm_a=replace(last.arm_a, broad_rr=no_broad),
+        arm_b=replace(last.arm_b, broad_rr=no_broad))
+    cases = (*cases[:-1], adjusted)
+    result = bootstrap_paired_components(cases, config=_authority_bootstrap_config(cases, minimum=2))
+    strict = result.metric_summaries["strict_rr"]
+    broad = result.metric_summaries["broad_rr"]
+    assert strict.independent_component_count == len(cases)
+    assert broad.independent_component_count == len(cases) - 1
+    assert strict.unobserved_reason is None
+    assert broad.unobserved_reason == "INSUFFICIENT_INDEPENDENT_COMPONENTS"
+    assert broad.exclusion_reasons == ((cases[-1].evaluation_case_id, "METRIC_NOT_OBSERVED"),)
 
 
 # --- Task 080 T3 RED Reproduction (F80-01, F80-02) ---
