@@ -261,6 +261,13 @@ def _unsafe_case(case, *, arm_a=None, arm_b=None, component_id=None):
 
 def test_task7_trusted_caller_composes_authority_and_verifiable_reports() -> None:
     frozen, cases, config = _trusted_task7_execution()
+    # Fixture authority holds these golden report roots before any report is
+    # computed. They were independently checked against the synthetic fixture.
+    expected_report_roots = {
+        "paired": "4618814f87a1c0d01b703c445beb3c5b4f48ee91c09a591fac4c90bbf87edad2",
+        "bootstrap": "89a267b4511b8de0f6d038b258b376ab75b5331a2977615d9ea2309ba1a23f2e",
+        "aggregate": "e2585ac4a5c4c3afe978f0dab7d913f74deb331325a41bfed3364cd6a08dbb53",
+    }
     assert _caller_accepts_results(frozen, cases)
     paired = compute_paired_comparison(cases)
     bootstrap = bootstrap_paired_components(cases, config=config)
@@ -268,14 +275,26 @@ def test_task7_trusted_caller_composes_authority_and_verifiable_reports() -> Non
     assert paired.population_commitment == digest_json(cases[0].arm_a.comparison_scope.population_projection())
     assert bootstrap.independent_component_count == len({frozen["components"][qid] for qid in frozen["query_ids"]})
     assert bootstrap.authority_commitment == config.authority.commitment
-    assert verify_paired_comparison_report(paired, expected_commitment=paired.report_commitment)
-    assert verify_bootstrap_uncertainty_report(bootstrap, expected_commitment=bootstrap.report_commitment)
+    assert verify_paired_comparison_report(paired, expected_commitment=expected_report_roots["paired"])
+    assert verify_bootstrap_uncertainty_report(bootstrap, expected_commitment=expected_report_roots["bootstrap"])
     aggregate = aggregate_query_metrics(tuple(case.arm_a for case in cases))
-    expected_aggregate_commitment = aggregate.report_commitment
     assert aggregate.total_queries == len(frozen["query_ids"])
-    assert verify_aggregate_report(aggregate, expected_commitment=expected_aggregate_commitment)
-    assert not verify_aggregate_report(replace(aggregate, total_queries=aggregate.total_queries + 1),
-        expected_commitment=expected_aggregate_commitment)
+    assert verify_aggregate_report(aggregate, expected_commitment=expected_report_roots["aggregate"])
+    from vip_fvs.eval_metrics import (
+        _aggregate_projection, _bootstrap_uncertainty_projection,
+        _paired_comparison_projection,
+    )
+    # An attacker can change content and recompute each embedded digest; the
+    # pre-frozen caller roots still reject all three replacement reports.
+    paired_forgery = replace(paired, mean_strict_rr_delta=type(paired.mean_strict_rr_delta)(ObservationStatus.OBSERVED, 9.0))
+    object.__setattr__(paired_forgery, "report_commitment", digest_json(_paired_comparison_projection(paired_forgery)))
+    bootstrap_forgery = replace(bootstrap, seed=bootstrap.seed + 1)
+    object.__setattr__(bootstrap_forgery, "report_commitment", digest_json(_bootstrap_uncertainty_projection(bootstrap_forgery)))
+    aggregate_forgery = replace(aggregate, total_queries=aggregate.total_queries + 1)
+    object.__setattr__(aggregate_forgery, "report_commitment", digest_json(_aggregate_projection(aggregate_forgery)))
+    assert not verify_paired_comparison_report(paired_forgery, expected_commitment=expected_report_roots["paired"])
+    assert not verify_bootstrap_uncertainty_report(bootstrap_forgery, expected_commitment=expected_report_roots["bootstrap"])
+    assert not verify_aggregate_report(aggregate_forgery, expected_commitment=expected_report_roots["aggregate"])
     assert aggregate.shared_scope_projection["partition_commitment"] == frozen["partition_commitment"]
     assert aggregate.shared_scope_projection["policy_digest"] == frozen["policy_commitment"]
     assert compute_paired_comparison(cases).report_commitment == paired.report_commitment
@@ -361,6 +380,11 @@ def test_task8_actual_judgment_and_partition_content_mutations_refused_before_me
         expected_manifest_digest=binding.verified_partition.commitment,
     )
     assert original_root == binding.judgment_expected_commitments[0][1]
+    changed_verified_partition = replace(binding.verified_partition, manifest=mutated_partition)
+    changed_binding = replace(binding, verified_partition=changed_verified_partition)
+    with pytest.raises(ValueError):
+        changed_input = replace(trusted, authority_binding=changed_binding)
+        compute_query_metrics(changed_input, policy=_policy(), expected_input_commitment=trusted.input_commitment)
 
 
 def test_task8_unsupported_prefix_refused_and_paired_delta_is_nonzero() -> None:
