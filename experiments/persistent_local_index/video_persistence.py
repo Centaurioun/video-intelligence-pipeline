@@ -47,6 +47,20 @@ def _validate_json_value(value: object) -> None:
     raise ValueError("JSON_VALUE_TYPE_UNSUPPORTED")
 
 
+def _detached_json_value(value: object) -> object:
+    """Project validated JSON content onto detached built-in containers."""
+    if isinstance(value, Mapping):
+        return {key: _detached_json_value(item) for key, item in value.items()}
+    if type(value) in (list, tuple):
+        return [_detached_json_value(item) for item in value]
+    return value
+
+
+def _detached_json_object(value: Mapping[str, object]) -> dict[str, object]:
+    _validate_json_value(value)
+    return {key: _detached_json_value(item) for key, item in value.items()}
+
+
 def parse_canonical_json(raw: bytes) -> dict[str, object]:
     """Parse one canonical JSON object, refusing duplicate keys and byte drift."""
     if type(raw) is not bytes:
@@ -316,7 +330,7 @@ def _require_i64(value: object, label: str, *, minimum: int = _I64_MIN) -> int:
 def _exact_object(value: Mapping[str, object], fields: Sequence[str], label: str) -> dict[str, object]:
     if not isinstance(value, Mapping) or set(value) != set(fields):
         raise ValueError(f"{label}_FIELDS_INVALID")
-    copied = {field_name: value[field_name] for field_name in fields}
+    copied = _detached_json_object({field_name: value[field_name] for field_name in fields})
     canonical_json_bytes(copied)
     return copied
 
