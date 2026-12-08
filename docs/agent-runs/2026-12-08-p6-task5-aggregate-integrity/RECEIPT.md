@@ -12,6 +12,7 @@
 - Aggregate compatibility now checks the shared metric scope and full arm identity. Query-specific case, gallery, pool, and relevance commitments remain attached to each ordered query result, rather than requiring those naturally query-varying values to be equal across an evaluation.
 - Added per-metric aggregate numerator, denominator, observed/unobserved counts, typed reason counts, and `OBSERVED`/`NOT_OBSERVED` values. Strict population class counts are explicit.
 - Added canonical query-result and aggregate-report digests. `verify_query_metrics_result` and `verify_aggregate_report` compare recomputed projections to independently supplied expected digests. Ordered query-result digests, report membership, and metric values are included in the report projection; retaining an expected digest after content mutation fails verification.
+- Versioned the extended comparison scope as `vip.eval.comparison_scope.v2`, query results as `vip.eval.query_metrics_result.v2`, and aggregate reports as `vip.eval.aggregate_metrics_report.v2`.
 - Preserved `UNKNOWN` as distinct from judged labels, confirmed-no-positive only with complete eligible-gallery judgments, exhaustive recall only with complete judgments and a positive denominator, and empty observation populations as `NOT_OBSERVED` rather than zero.
 
 ## Verification

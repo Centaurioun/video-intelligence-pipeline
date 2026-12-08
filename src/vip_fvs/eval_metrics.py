@@ -22,7 +22,8 @@ from vip_fvs.eval_contracts import (
 
 METRIC_INPUT_SCHEMA_VERSION = "vip.eval.metric_input.v2"
 EVIDENCE_METRIC_INPUT_SCHEMA_VERSION = "vip.eval.metric_input.v3"
-COMPARISON_SCOPE_SCHEMA_VERSION = "vip.eval.comparison_scope.v1"
+COMPARISON_SCOPE_SCHEMA_VERSION = "vip.eval.comparison_scope.v2"
+QUERY_RESULT_SCHEMA_VERSION = "vip.eval.query_metrics_result.v2"
 AGGREGATE_REPORT_SCHEMA_VERSION = "vip.eval.aggregate_metrics_report.v2"
 ARM_IDENTITY_SCHEMA_VERSION = "vip.eval.arm_identity.v1"
 
@@ -400,6 +401,7 @@ class QueryMetricsResult:
     unique_movement_count: int
     rank_cutoff_support: Mapping[int, CutoffSupportReason]
     validated_input_commitment: str = ""
+    schema_version: str = QUERY_RESULT_SCHEMA_VERSION
 
 
 def _not_observed_map(k_values: tuple[int, ...]) -> Mapping[int, MetricValue]:
@@ -697,6 +699,7 @@ def _result_projection(r: QueryMetricsResult) -> dict[str, object]:
 
     return {
         "evaluation_case_id": r.evaluation_case_id, "query_id": r.query_id,
+        "schema_version": r.schema_version,
         "validated_input_commitment": r.validated_input_commitment,
         "track": r.track.value, "scope": {
             "evaluation_case_id": r.comparison_scope.evaluation_case_id,
