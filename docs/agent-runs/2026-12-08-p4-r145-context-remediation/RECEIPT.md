@@ -43,5 +43,8 @@ Using the existing cached Python 3.13 environment at `/Users/yusuf/.codex/worktr
 - The original R145 composition failure was projected publicly as `REFERENCE_ADMISSION_FAILED`; diagnosis recorded underlying `CANONICAL_JSON_VALUE_INVALID` when `json.dumps` received immutable mapping proxies. R147 resolves the failure at the identity projection boundary without weakening deep immutability or changing P3 consumers.
 - The passing integration test proves two same-process retrievals return the same semantic candidate/rank/source-PTS result and leave fixture source/index bytes unchanged. Scope is synthetic and model-free; no real media, archive, provider, model service, production data, Gate, or production operation was used.
 - Chronological pre-implementation TDD RED: `NOT_OBSERVED` (the prior R145 candidate was already implemented when supplied).
-- Signed checkpoint, commit, push, and remote SHA: `NOT_OBSERVED`; withheld pending controller review and explicit checkpoint approval.
+- Initial signed checkpoint: commit `e55a6a2bc767d5cbbafd048354cb171c5faec2ec`; `git show --show-signature` verified its RSA signature (key fingerprint `SHA256:krasL3b0r/WLfZR85fBc7b8d3yMEs9qScDYfS5wN0+A`).
+- Post-commit focused suite at that exact HEAD: **20 passed**. Gitleaks 8.30.1 scanned each of the four authorized files separately with no leaks; `git diff HEAD^ HEAD --check` passed.
+- Before publication, `git fetch origin` and `git ls-remote` confirmed the lane branch was absent, so this was an initial fast-forward-safe publication. Non-force `git push` created `origin/codex/vip07-p4-r145-compose-r154-20261208` at `e55a6a2bc767d5cbbafd048354cb171c5faec2ec`.
+- This receipt update records the just-published checkpoint; the follow-up signed receipt-only commit and its publication will be reported in the controller handoff.
 - No main integration or engineering integration was performed. This does not complete Tasks 6–8.
