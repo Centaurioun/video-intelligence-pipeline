@@ -1,0 +1,221 @@
+{
+  "schema_version": 1,
+  "registry": "VIP07 successor controller live lane registry",
+  "ruling": "Architect Ruling 144",
+  "observed_at_utc": "2026-12-08 13:41:01 UTC",
+  "evidence_labels": {
+    "CONFIRMED": "Direct Codex inventory or independent Git command observation.",
+    "REPORTED": "Task or controller message; not independently validated as a result.",
+    "NOT_OBSERVED": "The required evidence was unavailable in this reconciliation.",
+    "PRESERVED": "Worktree or state is retained; no cleanup performed."
+  },
+  "authority": {
+    "source_thread_id": "01a255d9-27e7-79d0-8679-17d0acfa7e1d",
+    "controller_thread_id": "01a255d9-27e7-79d0-8679-17d0acfa7e1d",
+    "repository": "/Users/yusuf/Repos/video-intelligence-pipeline",
+    "expected_execution_base": {
+      "branch": "codex/vip07-evidence-first-discovery",
+      "commit": "7c94502fd168e903217728c5e89d5d772d238172",
+      "tree": "a1903b8d9583bc5cca3a1395cfdff9da0dbee2bc",
+      "evidence": "CONFIRMED: exact branch ref and commit observed locally; controller lane reverified exact commit/tree."
+    },
+    "canonical_main_sync": "NOT_OBSERVED: this registry task did not synchronize canonical main; no claim about main is made."
+  },
+  "lanes": [
+    {
+      "lane_id": "R144-OPS-REGISTRY",
+      "owner": "registry worker",
+      "thread": {
+        "id": "01a255de-73e3-7603-bec4-6fc9900c80a4",
+        "host": "local",
+        "title": "VIP07 R144 Operations Registry",
+        "status": "active",
+        "evidence": "CONFIRMED from Codex thread inventory."
+      },
+      "worktree": {
+        "path": "/Users/yusuf/.codex/worktrees/fce6/video-intelligence-pipeline",
+        "branch": "codex/vip07-r144-ops-registry-20261208",
+        "detached": false,
+        "head": "7c94502fd168e903217728c5e89d5d772d238172",
+        "tree": "a1903b8d9583bc5cca3a1395cfdff9da0dbee2bc",
+        "status": "clean before registry write",
+        "evidence": "CONFIRMED by Git."
+      },
+      "base": "7c94502fd168e903217728c5e89d5d772d238172",
+      "candidate": "single-file documentation checkpoint to be created on this lane",
+      "remote_checkpoint": {
+        "ref": "origin/codex/vip07-r144-ops-registry-20261208",
+        "observed": "NOT_OBSERVED: remote head absent from ls-remote result before checkpoint."
+      },
+      "exclusive_paths": [
+        "docs/agent-runs/2026-12-08-vip-successor-controller/CONTROLLER-REGISTRY.json"
+      ],
+      "dependencies": [
+        "Controller's R144 task grant",
+        "live Codex inventory",
+        "Git refs/worktree status"
+      ],
+      "disposition": "ACTIVE: writing and verifying the one authorized registry file.",
+      "next_action": "Sign a single-file checkpoint, run workspace verifier and changed-range secret audit, fetch, fast-forward-safe push this branch, verify exact remote SHA."
+    },
+    {
+      "lane_id": "R144-P4-TASK4-BRIDGE",
+      "owner": "Bridge implementation worker",
+      "thread": {
+        "id": "01a255dd-3349-77d2-9b07-85293fae3a1c",
+        "host": "local",
+        "title": "VIP07 R144 P4 Task 4 Bridge",
+        "status": "active",
+        "evidence": "CONFIRMED from Codex thread inventory; task scope REPORTED by controller message."
+      },
+      "worktree": {
+        "path": "/Users/yusuf/.codex/worktrees/6655/video-intelligence-pipeline",
+        "branch": "codex/vip07-p4-task4-bridge-20261208",
+        "detached": false,
+        "head": "efc95e2f608eaf43fa55fdd27becffb712214ecd",
+        "tree": "9deef5232716f65c7722e27e9b15a40ff3059a1b",
+        "status": "clean",
+        "evidence": "CONFIRMED by Git."
+      },
+      "base": "efc95e2f608eaf43fa55fdd27becffb712214ecd",
+      "candidate": "NOT_OBSERVED: thread is active; no code candidate changes observed at reconciliation.",
+      "remote_checkpoint": {
+        "ref": "origin/codex/vip07-p4-task4-bridge-20261208",
+        "observed": "NOT_OBSERVED: no remote head returned by ls-remote."
+      },
+      "exclusive_paths": [
+        "src/vip_fvs/bridge.py",
+        "tests/vip_fvs/integration/test_video_reference_bridge.py"
+      ],
+      "dependencies": [
+        "Accepted P4 plan/design and shared startup capability contract; exact predecessor commit efc95e2f608eaf43fa55fdd27becffb712214ecd."
+      ],
+      "disposition": "ACTIVE: implementation grant reported; no completion or test evidence observed.",
+      "next_action": "Continue within granted paths; provide exact candidate, focused test evidence, signed checkpoint and remote verification to controller."
+    },
+    {
+      "lane_id": "R144-P4-TASK5-CLI",
+      "owner": "CLI implementation worker",
+      "thread": {
+        "id": "01a255de-665a-7060-a674-a8f115a92457",
+        "host": "local",
+        "title": "VIP07 R144 P4 Task 5 CLI",
+        "status": "active",
+        "evidence": "CONFIRMED from Codex thread inventory; task scope REPORTED by controller message."
+      },
+      "worktree": {
+        "path": "/Users/yusuf/.codex/worktrees/211e/video-intelligence-pipeline",
+        "branch": "codex/vip07-p4-task5-cli-20261208",
+        "detached": false,
+        "head": "efc95e2f608eaf43fa55fdd27becffb712214ecd",
+        "tree": "9deef5232716f65c7722e27e9b15a40ff3059a1b",
+        "status": "clean",
+        "evidence": "CONFIRMED by Git."
+      },
+      "base": "efc95e2f608eaf43fa55fdd27becffb712214ecd",
+      "candidate": "NOT_OBSERVED: thread is active; no code candidate changes observed at reconciliation.",
+      "remote_checkpoint": {
+        "ref": "origin/codex/vip07-p4-task5-cli-20261208",
+        "observed": "NOT_OBSERVED: no remote head returned by ls-remote."
+      },
+      "exclusive_paths": [
+        "src/vip_fvs/cli.py",
+        "tests/vip_fvs/integration/test_video_reference_cli.py"
+      ],
+      "dependencies": [
+        "Accepted P4 plan/design and disabled-before-reference-I/O behavior; exact predecessor commit efc95e2f608eaf43fa55fdd27becffb712214ecd."
+      ],
+      "disposition": "ACTIVE: implementation grant reported; no completion or test evidence observed.",
+      "next_action": "Continue within granted paths; provide exact candidate, focused test evidence, signed checkpoint and remote verification to controller."
+    },
+    {
+      "lane_id": "R144-P6-TASK6-REVIEW",
+      "owner": "independent P6 Task 6 reviewer",
+      "thread": {
+        "id": "01a255de-742e-77f1-861a-1ae1bc5c0859",
+        "host": "local",
+        "title": "VIP07 R144 P6 Task 6 Independent Review",
+        "status": "active",
+        "evidence": "CONFIRMED from Codex thread inventory; reviewer grant REPORTED by controller message."
+      },
+      "worktree": {
+        "path": "/Users/yusuf/.codex/worktrees/b44a/video-intelligence-pipeline",
+        "branch": "codex/vip07-p6-task6-r144-review-20261208",
+        "detached": false,
+        "head": "79ca322d1f8baf744412278815df79bd4d2e618f",
+        "tree": "6ab898975fec794ca514f0db2d4fa152708c8250",
+        "status": "dirty: untracked docs/agent-runs/2026-12-08-p6-task6-r141-review/REVIEW.md",
+        "evidence": "CONFIRMED by Git; file contents and review disposition not inspected."
+      },
+      "base": "79ca322d1f8baf744412278815df79bd4d2e618f",
+      "candidate": "Frozen candidate at base; review artifact is untracked and preserved.",
+      "remote_checkpoint": {
+        "ref": "origin/codex/vip07-p6-task6-r144-review-20261208",
+        "observed": "NOT_OBSERVED: no remote head returned by ls-remote."
+      },
+      "exclusive_paths": [
+        "docs/agent-runs/2026-12-08-p6-task6-r141-review/REVIEW.md"
+      ],
+      "dependencies": [
+        "Frozen P6 Task 6 candidate at 79ca322d1f8baf744412278815df79bd4d2e618f."
+      ],
+      "disposition": "ACTIVE: independent review in progress per controller-reported grant; no review outcome observed.",
+      "next_action": "Complete read-only review and checkpoint only the unique review artifact on the review lane."
+    },
+    {
+      "lane_id": "R144-P4-LOADER-INVESTIGATION",
+      "owner": "read-only investigator",
+      "thread": {
+        "id": "01a255de-67e1-7a70-886e-f4d4f97024c8",
+        "host": "local",
+        "title": "VIP07 R144 P4 Loader Contract Investigation",
+        "status": "terminal / NOT_WRITING",
+        "evidence": "CONFIRMED thread identity/status from prior Codex inventory; investigation findings REPORTED by investigator/controller message."
+      },
+      "worktree": {
+        "path": "/Users/yusuf/.codex/worktrees/ec5e/video-intelligence-pipeline",
+        "branch": null,
+        "detached": true,
+        "head": "efc95e2f608eaf43fa55fdd27becffb712214ecd",
+        "tree": "9deef5232716f65c7722e27e9b15a40ff3059a1b",
+        "status": "clean",
+        "evidence": "CONFIRMED by Git before terminal report; no subsequent mutations reported."
+      },
+      "base": "efc95e2f608eaf43fa55fdd27becffb712214ecd",
+      "candidate": "NOT_OBSERVED: investigation reports no files changed and no tests run.",
+      "remote_checkpoint": {
+        "ref": null,
+        "observed": "NOT_APPLICABLE: no write grant or branch."
+      },
+      "exclusive_paths": [],
+      "dependencies": [
+        "Read-only P4 loader contract investigation."
+      ],
+      "disposition": "TERMINAL / NOT_WRITING: investigator reports that load_synthetic_video_reference_context hardcodes an encoder raising SYNTHETIC_REFERENCE_CONTEXT_ENCODER_UNAVAILABLE and exposes no injection seam, preventing composed P3 search through the loaded context. Report referred to Architect for adjudication; no independent code inspection in this lane.",
+      "next_action": "Await Architect adjudication. P4 Bridge and CLI adapter-only lanes continue; composed end-to-end verification remains pending the shared loader issue disposition."
+    }
+  ],
+  "preserved_worktrees": [
+    {
+      "path": "/Users/yusuf/.codex/worktrees/b44a/video-intelligence-pipeline",
+      "lane": "R144-P6-TASK6-REVIEW",
+      "state": "PRESERVED: untracked REVIEW.md exists; do not overwrite or clean."
+    },
+    {
+      "path": "/Users/yusuf/.codex/worktrees/ec5e/video-intelligence-pipeline",
+      "lane": "R144-P4-LOADER-INVESTIGATION",
+      "state": "PRESERVED: detached clean read-only checkout; idle, not quarantined."
+    }
+  ],
+  "quarantined_worktrees": [],
+  "stale_worktrees": [],
+  "observations": {
+    "codex_inventory": "CONFIRMED: recent native inventory returned controller, Bridge, CLI, P6 review, and idle loader thread records; inventory is time-bounded and may not include older/non-recent threads.",
+    "git_inventory": "CONFIRMED: exact refs, worktree paths, HEADs, trees, and current statuses recorded above.",
+    "remote_heads": "CONFIRMED at observation time: ls-remote returned no heads for the four requested R144 lane refs.",
+    "tests": "NOT_OBSERVED: no tests were run for this registry task.",
+    "cleanup": "No cleanup or deletion performed.",
+    "loader_investigation": "REPORTED by investigator/controller: no files/tests changed; hardcoded encoder limitation described above; referred to Architect. Not independently confirmed in this registry lane.",
+    "p4_composed_verification": "NOT_OBSERVED / PENDING: adapter-only Bridge and CLI work can proceed, but composed end-to-end verification is pending shared loader issue adjudication."
+  }
+}
