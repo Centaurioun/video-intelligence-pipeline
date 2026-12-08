@@ -2,8 +2,10 @@
 
 - **Run/lane:** `VIP07-P6-T2-R119`
 - **Base:** `6f06891021dae97d4144a0352678947fd1cce8a5` (tree `f5a7e72ef44252ccad2b688298b9ea21fb060b2a`)
+- **Candidate:** `5abd46af249a80af43d82c509a43e8f2dc2cb670` (tree `01f05dd42d5b685fafbe4638df52d937287b33dc`)
 - **Branch:** `codex/vip07-p6-t2-r119`
-- **Disposition:** implementation complete; no commit or push; integration qualification remains held.
+- **Candidate contents:** commit `5abd46af249a80af43d82c509a43e8f2dc2cb670` contains the implementation, source, tests, and the original receipt version. No source or test blob has changed from that candidate.
+- **Post-review receipt amendment:** this docs-only traceability update is a successor to the candidate and is intended for the root's checkpoint. The amended receipt bytes are not present in `5abd46af`; this amendment remains uncommitted and unpushed. Integration qualification remains held.
 
 ## Scope and traceability
 
