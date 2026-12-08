@@ -113,10 +113,84 @@ def test_disabled_returns_none_without_constructing_serving_context(tmp_path: Pa
     )
     config, commitment = _fixture_config(tmp_path)
     config["enabled"] = False
+    calls = []
     assert load_synthetic_video_reference_context(
         _write(tmp_path, config),
         authority=SyntheticVideoReferenceBootstrapAuthority(commitment),
+        synthetic_video_encoder=lambda windows: calls.append(tuple(windows)),
     ) is None
+    assert calls == []
+
+
+def test_invalid_authority_refuses_before_encoder_is_called(tmp_path: Path) -> None:
+    from vip_fvs.video_reference_context import SyntheticVideoReferenceBootstrapAuthority, load_synthetic_video_reference_context
+    config, _commitment = _fixture_config(tmp_path)
+    calls = []
+    with pytest.raises(ValueError, match="REFERENCE_REGISTRY_COMMITMENT_MISMATCH"):
+        load_synthetic_video_reference_context(
+            _write(tmp_path, config),
+            authority=SyntheticVideoReferenceBootstrapAuthority("0" * 64),
+            synthetic_video_encoder=lambda windows: calls.append(tuple(windows)),
+        )
+    assert calls == []
+
+
+def test_missing_synthetic_encoder_remains_explicitly_unavailable(tmp_path: Path) -> None:
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
+    from vip_fvs.video_reference_context import SyntheticVideoReferenceBootstrapAuthority, load_synthetic_video_reference_context
+    config, commitment = _fixture_config(tmp_path)
+    context = load_synthetic_video_reference_context(
+        _write(tmp_path, config), authority=SyntheticVideoReferenceBootstrapAuthority(commitment),
+    )
+    window = OrderedVideoWindow(
+        source_sha256="a" * 64, stream_index=0, start_pts=0, end_pts_exclusive=1,
+        timebase_num=1, timebase_den=30, construction_id=context.runtime.profile.window_construction_id,
+        sampling_policy_id=context.runtime.profile.sampling_policy_id,
+        sampling_policy_version=context.runtime.profile.sampling_policy_version,
+        frames=(OrderedVideoFrame("frame-0", 0, "b" * 64, None),),
+    )
+    with pytest.raises(ValueError, match="SYNTHETIC_REFERENCE_CONTEXT_ENCODER_UNAVAILABLE"):
+        context.runtime.encode_video_windows((window,))
+
+
+def test_injected_encoder_runs_through_checked_runtime_and_rejects_malformed_batch(tmp_path: Path) -> None:
+    import numpy as np
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt, VideoEmbeddingBatch, ordered_video_window_fingerprint
+    from vip_fvs.video_reference_context import SyntheticVideoReferenceBootstrapAuthority, load_synthetic_video_reference_context
+    config, commitment = _fixture_config(tmp_path)
+    calls = []
+    window = OrderedVideoWindow(
+        source_sha256="a" * 64, stream_index=0, start_pts=0, end_pts_exclusive=1,
+        timebase_num=1, timebase_den=30, construction_id="synthetic-window-v1",
+        sampling_policy_id="synthetic-sampling-v1", sampling_policy_version=1,
+        frames=(OrderedVideoFrame("frame-0", 0, "b" * 64, None),),
+    )
+
+    def encoder(windows):
+        calls.append(tuple(windows))
+        receipts = tuple(ProcessorReceipt(
+            window_fingerprint=ordered_video_window_fingerprint(item),
+            frame_ids=tuple(frame.frame_id for frame in item.frames),
+            decoded_input_sha256s=tuple(frame.decoded_input_sha256 for frame in item.frames),
+            retained_frame_count=len(item.frames), output_frame_ids=tuple(frame.frame_id for frame in item.frames),
+            evidence_scope="preflight", processor_tensor_sha256=None, model_consumed_tensor_sha256=None,
+        ) for item in windows)
+        return VideoEmbeddingBatch(np.tile(np.asarray([[1.0, 0.0]], dtype=np.float32), (len(windows), 1)), receipts)
+
+    context = load_synthetic_video_reference_context(
+        _write(tmp_path, config), authority=SyntheticVideoReferenceBootstrapAuthority(commitment),
+        synthetic_video_encoder=encoder,
+    )
+    batch = context.runtime.encode_video_windows((window,))
+    assert len(calls) == 1 and calls[0] == (window,)
+    assert batch.vectors.shape == (1, 2)
+
+    malformed = load_synthetic_video_reference_context(
+        _write(tmp_path, config, "malformed.json"), authority=SyntheticVideoReferenceBootstrapAuthority(commitment),
+        synthetic_video_encoder=lambda _windows: object(),
+    )
+    with pytest.raises((ValueError, TypeError)):
+        malformed.runtime.encode_video_windows((window,))
 
 
 def test_valid_fixture_builds_complete_immutable_context(tmp_path: Path) -> None:

@@ -47,6 +47,15 @@ def _validate_json_value(value: object) -> None:
     raise ValueError("JSON_VALUE_TYPE_UNSUPPORTED")
 
 
+def _detached_json_value(value: object) -> object:
+    """Detach recursive containers only for video identity projection."""
+    if isinstance(value, Mapping):
+        return {key: _detached_json_value(item) for key, item in value.items()}
+    if type(value) in (list, tuple):
+        return [_detached_json_value(item) for item in value]
+    return value
+
+
 def parse_canonical_json(raw: bytes) -> dict[str, object]:
     """Parse one canonical JSON object, refusing duplicate keys and byte drift."""
     if type(raw) is not bytes:
@@ -321,6 +330,21 @@ def _exact_object(value: Mapping[str, object], fields: Sequence[str], label: str
     return copied
 
 
+def _video_identity_expected_coverage(value: object) -> object:
+    """Detach expected occurrence bindings at the VideoBuildSpec identity boundary."""
+    if not isinstance(value, (tuple, list)) or not value:
+        return value
+    projected = []
+    for item in value:
+        if not isinstance(item, Mapping) or set(item) != set(_EXPECTED_FIELDS):
+            projected.append(item)
+            continue
+        copied = {field_name: item[field_name] for field_name in _EXPECTED_FIELDS}
+        copied["occurrence_bindings"] = _detached_json_value(copied["occurrence_bindings"])
+        projected.append(copied)
+    return tuple(projected)
+
+
 def temporal_binding_sha256(**binding: object) -> str:
     fields = (
         "window_fingerprint", "occurrence_id", "source_revision_id", "source_sha256",
@@ -376,7 +400,11 @@ def _validated_inputs(spec: VideoBuildSpec) -> tuple[dict[str, object], dict[str
     if space["dtype"] != "<f4" or type(space["normalization_tolerance"]) is not float or space["normalization_tolerance"] != 1e-6:
         raise ValueError("VIDEO_VECTOR_CONTRACT_INVALID")
     inventory = _canonical_array(spec.declared_inventory, _INVENTORY_FIELDS, "DECLARED_INVENTORY")
-    expected = _canonical_array(spec.expected_coverage, _EXPECTED_FIELDS, "EXPECTED_COVERAGE")
+    expected = _canonical_array(
+        _video_identity_expected_coverage(spec.expected_coverage),
+        _EXPECTED_FIELDS,
+        "EXPECTED_COVERAGE",
+    )
     by_occurrence: dict[str, dict[str, object]] = {}
     for entry in inventory:
         for key in ("occurrence_id", "source_revision_id", "authorization_ref"):
