@@ -59,6 +59,22 @@ _SAFE_HANDLER_ERROR_CODES = _SAFE_ERROR_CODES | frozenset({
     "VISUAL_EVIDENCE_SYMLINK_REFUSED",
     "POINT_METADATA_SNAPSHOT_DIGEST_MISMATCH",
     "CACHED_PREVIEW_UNAVAILABLE",
+    "INVALID_TOP_K",
+    "REFERENCE_IDENTITY_INVALID",
+    "VIDEO_REFERENCE_DISABLED",
+    "VIDEO_REFERENCE_SERVING_CONTEXT_REQUIRED",
+    "REFERENCE_REGISTRY_REQUIRED",
+    "REFERENCE_TRUSTED_CONTEXT_REQUIRED",
+    "VIDEO_WINDOW_REQUIRES_CHECKED_SYNTHETIC_EG2_RUNTIME",
+    "REFERENCE_NOT_REGISTERED",
+    "REFERENCE_MODALITY_MISMATCH",
+    "REFERENCE_NOT_ACTIVE",
+    "REFERENCE_SCOPE_NOT_AUTHORIZED",
+    "REFERENCE_VIDEO_BUILD_SPEC_REQUIRED",
+    "REFERENCE_VIDEO_BUILD_SPEC_MISMATCH",
+    "REFERENCE_RUNTIME_IDENTITY_MISMATCH",
+    "REFERENCE_PROFILE_FINGERPRINT_MISMATCH",
+    "REFERENCE_ADMISSION_FAILED",
 })
 
 
@@ -463,10 +479,62 @@ def build_video_search_tool(
     return search_video
 
 
+def build_search_by_video_reference_tool(
+    context: object,
+    *,
+    session_history: object,
+    session_key: str,
+    resolver_history: dict[str, dict[str, object]],
+) -> Callable[..., dict[str, object]]:
+    """Bind the MCP route to trusted P3 context and one server-owned history."""
+    from .video_reference_session import VideoReferenceSessionHistory
+
+    if not isinstance(session_history, VideoReferenceSessionHistory):
+        raise TypeError("VIDEO_REFERENCE_SESSION_HISTORY_REQUIRED")
+    if session_key != session_history.session_key:
+        raise ValueError("VIDEO_REFERENCE_SESSION_KEY_MISMATCH")
+
+    projected_keys: set[str] = set()
+
+    def refresh_projection() -> None:
+        projection = session_history.resolver_projection(session_key)
+        current_video_keys = {
+            key for key, value in resolver_history.items()
+            if isinstance(value, Mapping) and value.get("query_modality") == "VIDEO_REFERENCE"
+        }
+        for key in current_video_keys | projected_keys:
+            resolver_history.pop(key, None)
+        resolver_history.update(projection)
+        projected_keys.clear()
+        projected_keys.update(projection)
+
+    def search_by_video(reference_id: str, top_k: int = 10) -> dict[str, object]:
+        try:
+            if type(reference_id) is not str or not reference_id:
+                raise ValueError("REFERENCE_IDENTITY_INVALID")
+            if type(top_k) is not int or not 1 <= top_k <= 100:
+                raise ValueError("INVALID_TOP_K")
+            from .video_serving import search_by_video_reference
+
+            result = dict(search_by_video_reference(context, reference_id, top_k))
+            if result.get("status") not in {"ERROR", "UNAVAILABLE", "NO_MATCH", "ABSTAIN"}:
+                session_history.record_search(session_key, "VIDEO_REFERENCE", result)
+                refresh_projection()
+            return result
+        except Exception as exc:
+            return _error_response(exc)
+
+    # The inspection builder calls this immediately before resolver invocation;
+    # the canonical store, rather than a retained parallel copy, is authoritative.
+    setattr(search_by_video, "refresh_resolver_projection", refresh_projection)
+    return search_by_video
+
+
 def build_visual_evidence_tool(
     loaded_context: object,
     *,
     session_history: dict[str, dict[str, object]] | None = None,
+    refresh_session_history: Callable[[], None] | None = None,
 ) -> Callable[..., dict[str, object]]:
     """Expose bounded candidate-bound native-PTS visual evidence inspection."""
     import base64
@@ -484,6 +552,8 @@ def build_visual_evidence_tool(
         request_source_context_preview: str | None = None,
     ) -> dict[str, object]:
         try:
+            if refresh_session_history is not None:
+                refresh_session_history()
             parsed = parse_candidate_lookup_requests(candidates)
             bundle, image_bytes = inspect_visual_evidence(
                 VisualEvidenceRequest(
@@ -643,6 +713,8 @@ def build_product_handlers(
     visual_rag_config: object | None = None,
     image_reference_config: str | Path | None = None,
     session_history: dict[str, dict[str, object]] | None = None,
+    video_reference_context: object | None = None,
+    video_reference_session_history: object | None = None,
     **context_options: object,
 ) -> dict[str, Callable[..., dict[str, object]]]:
     """Construct the existing read-only handlers from trusted process startup."""
@@ -653,6 +725,7 @@ def build_product_handlers(
     from .visual_rag_evidence import load_server_visual_rag_context
 
     context = build_trusted_discovery_context(**context_options)
+    resolver_history = session_history if session_history is not None else {}
     hybrid_context = replace(context, runtime=hybrid_runtime) if hybrid_runtime is not None else context
     raw_hybrid = build_hybrid_point_search_tool(hybrid_context)
 
@@ -709,6 +782,20 @@ def build_product_handlers(
 
         handlers["search_video"] = search_video_tracked if session_history is not None else raw_video
 
+    video_reference_search = None
+    if video_reference_context is not None:
+        from .video_reference_session import VideoReferenceSessionHistory
+
+        if not isinstance(video_reference_session_history, VideoReferenceSessionHistory):
+            raise TypeError("VIDEO_REFERENCE_SESSION_HISTORY_REQUIRED")
+        video_reference_search = build_search_by_video_reference_tool(
+            video_reference_context,
+            session_history=video_reference_session_history,
+            session_key=video_reference_session_history.session_key,
+            resolver_history=resolver_history,
+        )
+        handlers["search_by_video"] = video_reference_search
+
     if visual_rag_config is not None:
         loaded_vis = (
             visual_rag_config
@@ -717,7 +804,10 @@ def build_product_handlers(
         )
         handlers["inspect_visual_evidence"] = build_visual_evidence_tool(
             loaded_vis,
-            session_history=session_history,
+            session_history=resolver_history,
+            refresh_session_history=(
+                getattr(video_reference_search, "refresh_resolver_projection", None)
+            ),
         )
     return handlers
 

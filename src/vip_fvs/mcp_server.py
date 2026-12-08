@@ -60,6 +60,9 @@ _TOOLS = (
     types.Tool(name="search_by_image", description="Find POINT candidates for a registered image reference.", inputSchema={
         "type": "object", "properties": {"reference_id": {"type": "string"}, "top_k": _TOP_K},
         "required": ["reference_id"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="search_by_video", description="Find VIDEO_WINDOW candidates for a registered video reference.", inputSchema={
+        "type": "object", "properties": {"reference_id": {"type": "string"}, "top_k": _TOP_K},
+        "required": ["reference_id"], "additionalProperties": False}, annotations=_READ_ONLY),
     types.Tool(name="inspect_visual_evidence", description="Inspect bounded candidate-bound native-PTS visual evidence.", inputSchema={
         "type": "object",
         "properties": {
@@ -112,6 +115,44 @@ def _valid_arguments(name: str, args: object) -> bool:
     return True
 
 
+def _enabled_tool_specs(handlers: dict[str, Any]) -> tuple[types.Tool, ...]:
+    """Return only tools whose trusted startup handlers were constructed."""
+    return tuple(tool for tool in _TOOLS if tool.name in handlers)
+
+
+def _make_server(handlers: dict[str, Any]) -> Server:
+    """Construct MCP discovery and dispatch from the enabled startup handlers."""
+    enabled_tools = list(_enabled_tool_specs(handlers))
+    discovery_lock = asyncio.Lock()
+
+    async def list_tools(_request_context: Any, _params: types.PaginatedRequestParams | None) -> types.ListToolsResult:
+        return types.ListToolsResult(tools=list(enabled_tools))
+
+    async def call_tool(_request_context: Any, params: types.CallToolRequestParams) -> types.CallToolResult:
+        name = params.name
+        args_dict = params.arguments if params.arguments is not None else {}
+        if name not in handlers:
+            return types.CallToolResult(
+                content=_json_result({"status": "ERROR", "error_code": "MCP_TOOL_UNKNOWN"}),
+                isError=True,
+            )
+        if not _valid_arguments(name, args_dict):
+            return types.CallToolResult(
+                content=_json_result({"status": "ERROR", "error_code": "MCP_ARGUMENTS_INVALID"}),
+                isError=True,
+            )
+        async with discovery_lock:
+            content, is_err = _invoke_handler(handlers[name], args_dict)
+            return types.CallToolResult(content=content, isError=is_err)
+
+    return Server(
+        "vip-fvs", version="1", on_list_tools=list_tools, on_call_tool=call_tool,
+        get_tool_input_schema=lambda name: next(
+            (tool.inputSchema for tool in enabled_tools if tool.name == name), None
+        ),
+    )
+
+
 def _json_result(value: object, *, is_error: bool = False) -> list[types.TextContent]:
     return [types.TextContent(type="text", text=json.dumps(value, ensure_ascii=False, separators=(",", ":")))]
 
@@ -154,7 +195,11 @@ def _invoke_handler(handler: Any, arguments: dict[str, Any]) -> tuple[list[types
         ), True
 
 
-def _build_server(args: argparse.Namespace) -> Server:
+def _build_server(
+    args: argparse.Namespace,
+    *,
+    video_reference_context: object | None = None,
+) -> Server:
     from .cli import _product_runtime, _validate_cli_dir_nofollow, _validate_cli_input_file_nofollow
     from .semantic_index import PersistentLocalSemanticIndexEngine
     from .source_adapter import load_multi_source_manifest
@@ -212,6 +257,9 @@ def _build_server(args: argparse.Namespace) -> Server:
         if video_cfg_path
         else None
     )
+    from .video_reference_session import VideoReferenceSessionHistory
+
+    video_session_history = VideoReferenceSessionHistory()
     handlers = build_product_handlers(
         video_config=video_config,
         hybrid_runtime=hybrid_runtime,
@@ -230,38 +278,14 @@ def _build_server(args: argparse.Namespace) -> Server:
         image_reference_config=getattr(args, "image_reference_config_json", None),
         active_generation_spec=active_generation_spec,
         session_history={},
-    )
-    enabled_tools = [tool for tool in _TOOLS if tool.name in handlers]
-    discovery_lock = asyncio.Lock()
-
-    async def list_tools(_request_context: Any, _params: types.PaginatedRequestParams | None) -> types.ListToolsResult:
-        return types.ListToolsResult(tools=list(enabled_tools))
-
-    async def call_tool(_request_context: Any, params: types.CallToolRequestParams) -> types.CallToolResult:
-        name = params.name
-        args_dict = params.arguments if params.arguments is not None else {}
-        if name not in handlers:
-            return types.CallToolResult(
-                content=_json_result({"status": "ERROR", "error_code": "MCP_TOOL_UNKNOWN"}),
-                isError=True,
-            )
-        if not _valid_arguments(name, args_dict):
-            return types.CallToolResult(
-                content=_json_result({"status": "ERROR", "error_code": "MCP_ARGUMENTS_INVALID"}),
-                isError=True,
-            )
-        async with discovery_lock:
-            content, is_err = _invoke_handler(handlers[name], args_dict)
-            return types.CallToolResult(content=content, isError=is_err)
-
-    server = Server(
-        "vip-fvs", version="1", on_list_tools=list_tools, on_call_tool=call_tool,
-        get_tool_input_schema=lambda name: next(
-            (tool.inputSchema for tool in enabled_tools if tool.name == name), None
+        video_reference_context=(
+            video_reference_context
+            if video_reference_context is not None
+            else getattr(args, "video_reference_context", None)
         ),
+        video_reference_session_history=video_session_history,
     )
-
-    return server
+    return _make_server(handlers)
 
 
 async def _serve(server: Server) -> None:
