@@ -39,7 +39,7 @@ Ruling119 cutoff, aggregate, paired and bootstrap requirements are represented b
 - Result: **233 passed**.
 - `git diff --check`: passed.
 - Changed-range secret scan: `gitleaks git --pre-commit` — **0 commits scanned; ~5.41 KB diff scanned; no leaks found**.
-- Exact feature verifier: to be recorded after the signed checkpoint has an immutable HEAD.
+- `scripts/verify-workspace.sh --feature-worktree --expected-head 66dbb945e374c07b4623a9df4e86de1788870359`: passed with **1 check SKIPPED / NOT_OBSERVED** because external reference sources are unavailable in the isolated worktree. All other checks passed, including the tracked-file secret scan; development source-authorization reports `DISABLED_BY_OWNER` and is not counted as a failure.
 - An earlier Task7 receipt records its own prior verifier limitations; those historical results are not replaced by this receipt.
 
 ## Status and limits
