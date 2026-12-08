@@ -44,3 +44,34 @@
   failed both new cases because the exact predecessor had no `evaluation_id` authority field (2 failed, 45 deselected). The first attempted run exposed a test-fixture policy-depth error and is not counted as behavioral RED. Chronological RED for the omitted Task5 authority envelope is observed; test output before implementation was an API-missing `TypeError`, as expected for absent fields.
 - **GREEN evidence:** the focused authority/aggregate/paired selector passed (4 tests); the full owning unit file passed (`48 passed`). Environment remained the cached Python 3.14.9 / pytest 8.3.3 / NumPy 2.5.4 environment. No installation or network use. `git diff --check` passed.
 - **Disposition:** synthetic contract/control-flow evidence only. No route, human relevance, data, model, P6 integration, T4, or production qualification. Task6 paired/bootstrap implementation remains outside this lane.
+
+## Ruling136 Task5 authority repair
+
+- **Run/lane:** `VIP07-P6-TASK5-R136-20261208`
+- **Authority:** Architect Ruling136 as relayed in the lane grant; Ruling119 addendum §§3.1–3.2 and 4.4; preserve Ruling125 and Task4 semantics.
+- **Base:** `6325c526ac1031d69ac408e982f65c1dcb683d1e` (tree `d14a7994f3fd163c8db5d7ae1c83333d385fe206`), parent `5905313fd915ce40d61ccefcc00ec44e0f7b077a`.
+- **Branch:** `codex/vip07-p6-task5-r136-20261208`.
+- **Write scope:** `src/vip_fvs/eval_metrics.py`, `tests/vip_fvs/unit/test_eval_metrics.py`, and this receipt only. No push or integration.
+
+### Changes
+
+- Added typed `MetricAuthorityBinding`. Evidence-qualified Task5 inputs re-run the existing partition and annotation verifiers against independently supplied roots, freshly call T2 `derive_primary_metric_universe`, and compare any supplied universe against all newly derived content. No T1/T2 logic or crosswalk implementation was copied into Task5.
+- Recompute every supplied `VerifiedJudgmentAuthorities` from its actual V2 records, manifest, pool and independent manifest/pool roots. Require ordered, singleton query-specific manifests/pools to cover the partition's ordered primary **query asset IDs** exactly. Each query asset must have one `MAPPED` crosswalk entry; each metric input consumes that query's verified records and pool while retaining gallery movement IDs only for candidate/judgment membership.
+- Bind partition/annotation roots, ordered query assets, ordered query-specific judgment and pool commitments, derived component assignments, gallery, policy, arm and result content. Aggregation re-verifies the authority bundle and rejects missing, extra, duplicate, substituted or reordered query results. Evaluation-population compatibility excludes query-varying judgment/pool commitments; each query result separately commits its query-case manifest, pool and relevance authority. Failed/unexecuted result records remain in the required ordered population.
+- Preserved existing public function signatures and legacy metric behavior. No Task6 or integration changes.
+
+### Verification
+
+- Environment: existing cached `/Users/yusuf/.codex/envs/pr258-final-py314/bin/python`, Python 3.14.9; pytest 8.3.3. No installs, environment sync or network activity.
+- Baseline at the exact assigned commit: owning Task5 unit suite passed `48 passed`. A RED probe loaded `src/vip_fvs/eval_metrics.py` directly from base `6325c526ac1031d69ac408e982f65c1dcb683d1e` and ran `test_aggregate_rejects_missing_query_population_on_pre_repair_candidate`; it failed as expected because `aggregate_query_metrics((one_result,))` did not raise (`1 failed`, specifically `Failed: DID NOT RAISE <class 'ValueError'>`). The probe used a temporary test harness and left no repository files.
+- Focused authority tests: `9 passed, 48 deselected`.
+- Full owning suite after implementation: `57 passed`.
+- `python -m py_compile src/vip_fvs/eval_metrics.py`: passed.
+- `git diff --check`: passed.
+
+### Limits and status
+
+- Results exercise synthetic contract/control flow only. They do not qualify real media, retrieval quality, routes, human relevance, P6 integration, Task6, production operation or a Gate.
+- Final source SHA-256: `a429598744a21b5f6a161544f0f4a362182477103e21dc68a91eb26553306cbb` (`src/vip_fvs/eval_metrics.py`).
+- Final test SHA-256: `b07fa84364f277acf666bcf477c23c0edc408a946ffec6f2f88bc356e92a7984` (`tests/vip_fvs/unit/test_eval_metrics.py`).
+- Signed commit identity is reported in the lane handoff; receipt self-hashing is intentionally omitted.

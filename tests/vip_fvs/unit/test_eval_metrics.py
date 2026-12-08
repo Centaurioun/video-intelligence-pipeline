@@ -4,16 +4,37 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from fractions import Fraction
 
 import pytest
 from gate0.identity import digest_json
 
 from vip_fvs.eval_contracts import (
+    CoordinateOriginAuthority,
+    EvalAssetRecord,
     EvaluationDomain,
     EvalJudgmentRecord,
+    EvalJudgmentRecordV2,
+    EvalRightsRecord,
+    FrozenJudgmentPool,
     JudgmentTrack,
+    JudgmentManifest,
+    MovementAnnotationManifest,
+    MovementInstanceUnit,
     ObservationStatus,
     RelevanceLabel,
+    VerifiedSourceOccurrenceBinding,
+    verify_judgment_authorities,
+    verify_movement_annotation_manifest,
+)
+from vip_fvs.eval_partitions import (
+    AssetRole,
+    NearDuplicatePolicy,
+    PartitionInventory,
+    SupplementalLineageRecord,
+    build_eval_partitions,
+    derive_primary_metric_universe,
+    verify_partition_manifest,
 )
 from vip_fvs.eval_metrics import (
     ArmIdentity,
@@ -21,6 +42,7 @@ from vip_fvs.eval_metrics import (
     BootstrapConfig,
     CandidateMappingState,
     MetricPolicy,
+    MetricAuthorityBinding,
     PairedComparisonCase,
     QueryMetricInput,
     QueryPopulationClass,
@@ -35,6 +57,7 @@ from vip_fvs.eval_metrics import (
     query_metrics_result_commitment,
     verify_query_metrics_result,
 )
+from vip_fvs.visual_rag_contracts import RationalTimebase
 
 
 def _j(
@@ -86,6 +109,7 @@ def _qinput(
     case_id: str | None = None,
     track: JudgmentTrack = JudgmentTrack.TRACK_E_EXPLORATORY,
     declared_depth: int = 10,
+    manifest_id: str = "man-1",
 ) -> QueryMetricInput:
     return QueryMetricInput(
         evaluation_case_id=case_id or f"case-{qid}",
@@ -93,7 +117,7 @@ def _qinput(
         track=track,
         evaluation_domain=EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION,
         annotation_version="ann.v1",
-        judgment_manifest_id="man-1",
+        judgment_manifest_id=manifest_id,
         gallery_universe=gallery,
         frozen_judgment_pool=pool,
         judgments=judgments,
@@ -119,6 +143,72 @@ def _scope_authority_kwargs(base: QueryMetricInput) -> dict[str, object]:
         "judgment_content_commitment": root,
         "component_leakage_assignment_commitment": root,
     }
+
+
+def _verified_multi_query_binding() -> tuple[MetricAuthorityBinding, tuple[tuple[str, tuple[EvalJudgmentRecordV2, ...]], ...]]:
+    asset_ids = ("asset-q1", "asset-q2", "asset-g1", "asset-g2")
+    roles = {asset_ids[0]: AssetRole.QUERY, asset_ids[1]: AssetRole.QUERY,
+             asset_ids[2]: AssetRole.GALLERY, asset_ids[3]: AssetRole.GALLERY}
+    assets = []
+    rights = []
+    supplemental = []
+    units = []
+    bindings = []
+    origin_authorities = []
+    sha_by_asset = {aid: str(i + 1) * 64 for i, aid in enumerate(asset_ids)}
+    tb = RationalTimebase(1, 30)
+    for aid in asset_ids:
+        sha = sha_by_asset[aid]
+        source, revision, occurrence = f"src-{aid}", f"rev-{aid}", f"occ-{aid}"
+        assets.append(EvalAssetRecord(aid, source, revision, occurrence, f"event-{aid}", f"session-{aid}",
+            f"performer-{aid}", f"group-{aid}", None, None, sha))
+        rights.append(EvalRightsRecord(aid, True, True, False, False, True, "synthetic-grant", True, True, "synthetic-retention"))
+        supplemental.append(SupplementalLineageRecord(aid, sha, True, True))
+        origin = f"origin-{aid}"
+        authority = CoordinateOriginAuthority(source, sha, revision, occurrence, 0, tb,
+            "SYNTHETIC_PTS", origin, f"fixture-{aid}")
+        origin_authorities.append(authority)
+        unit = MovementInstanceUnit(source, sha, revision, occurrence, 0, tb, 0, 30,
+            "SYNTHETIC_PTS", "ann.v1", digest_json({"unit": aid}), coordinate_origin=origin,
+            identity_schema_version="vip.eval.movement_instance.v2",
+            origin_authority_commitment=authority.commitment)
+        units.append(unit)
+        bindings.append(VerifiedSourceOccurrenceBinding(source, sha, revision, occurrence,
+            coordinate_origin=origin, origin_authority_commitment=authority.commitment,
+            selected_stream_index=0, timebase=tb))
+    partition = build_eval_partitions(PartitionInventory(tuple(assets), tuple(rights), roles,
+        tuple(supplemental), NearDuplicatePolicy("phash", "v1", 64, 4, "synthetic-v1")))
+    verified_partition = verify_partition_manifest(partition,
+        expected_input_commitment=partition.input_commitment, expected_manifest_digest=partition.manifest_digest)
+    annotation = MovementAnnotationManifest("ann.v1", "SYNTHETIC_PTS", Fraction(1, 2),
+        tuple(units), tuple(bindings), schema_version="vip.eval.movement_annotation_manifest.v3",
+        origin_authorities=tuple(origin_authorities))
+    verified_annotation = verify_movement_annotation_manifest(annotation, expected_manifest_digest=annotation.manifest_digest)
+    universe = derive_primary_metric_universe(verified_partition, verified_annotation)
+    gallery_ids = universe.gallery_movement_instance_ids
+    gallery_id = digest_json(list(gallery_ids))
+    authorities = []
+    expected = []
+    judgments_by_query = []
+    for query_index, query_id in enumerate(partition.primary_query_ids):
+        eligible_pool = (gallery_ids[query_index % len(gallery_ids)],)
+        pool = FrozenJudgmentPool("eval-authority", JudgmentTrack.TRACK_E_EXPLORATORY,
+            query_id, "ann.v1", gallery_id, eligible_pool, "query-specific-primary-pool")
+        manifest_id = f"manifest-{query_id}"
+        record = EvalJudgmentRecordV2(query_id, eligible_pool[0], JudgmentTrack.TRACK_E_EXPLORATORY,
+            RelevanceLabel.STRICT, "ann.v1", f"synthetic-{query_id}", manifest_id,
+            EvaluationDomain.SYNTHETIC_CONTRACT_VERIFICATION)
+        manifest = JudgmentManifest("eval-authority", JudgmentTrack.TRACK_E_EXPLORATORY,
+            "ann.v1", manifest_id, (query_id,), (record,), pool.commitment)
+        verified = verify_judgment_authorities((record,), manifest, pool,
+            expected_manifest_commitment=manifest.commitment, expected_pool_commitment=pool.commitment)
+        assert verified is not None
+        authorities.append(verified)
+        expected.append((manifest.commitment, pool.commitment))
+        judgments_by_query.append((query_id, (record,)))
+    binding = MetricAuthorityBinding(verified_partition, partition.input_commitment, partition.manifest_digest,
+        verified_annotation, annotation.manifest_digest, universe, tuple(authorities), tuple(expected))
+    return binding, tuple(judgments_by_query)
 
 
 # --- T3-02: Original rank preservation and duplicate credit ---
@@ -406,6 +496,95 @@ def test_query_and_report_commitments_bind_content_order_and_arm() -> None:
         replace(report, shared_scope_projection={**report.shared_scope_projection, "partition_commitment": "tampered"}),
         expected_commitment=report.report_commitment,
     )
+
+
+def _authority_metric_inputs() -> tuple[MetricAuthorityBinding, tuple[QueryMetricInput, ...]]:
+    binding, per_query_judgments = _verified_multi_query_binding()
+    gallery = frozenset(binding.primary_metric_universe.gallery_movement_instance_ids)
+    inputs = []
+    for index, (qid, judgments) in enumerate(per_query_judgments):
+        pool = frozenset(binding.verified_judgment_authorities[index].pool.eligible_movement_instance_ids)
+        base = _qinput(qid, (_rc(1, next(iter(pool))),), judgments, gallery, pool,
+            case_id=f"case-{qid}", manifest_id=f"manifest-{qid}")
+        metric_input = replace(base, schema_version="vip.eval.metric_input.v3",
+            rank_prefix_support=RankPrefixSupport(1, 1, "4" * 64), eligible_universe_digest="4" * 64,
+            evaluation_id="eval-authority", judgment_manifest_id=f"manifest-{qid}",
+            authority_binding=binding, **_scope_authority_kwargs(base))
+        inputs.append(metric_input)
+    return binding, tuple(inputs)
+
+
+def test_authority_bound_aggregate_accepts_distinct_query_authorities_and_enforces_order() -> None:
+    _, metric_inputs = _authority_metric_inputs()
+    query_ids = tuple(qi.query_id for qi in metric_inputs)
+    results = []
+    for metric_input in metric_inputs:
+        result = compute_query_metrics(metric_input, policy=_policy(), expected_input_commitment=metric_input.input_commitment)
+        results.append(result)
+    report = aggregate_query_metrics(tuple(results))
+    assert report.total_queries == 2
+    assert len(report.ordered_query_commitments) == 2
+    with pytest.raises(ValueError, match="ordered primary query population"):
+        aggregate_query_metrics(tuple(reversed(results)))
+    with pytest.raises(ValueError, match="ordered primary query population"):
+        aggregate_query_metrics(tuple(results[:1]))
+
+
+def test_authority_binding_rejects_forged_universe_even_with_copied_roots() -> None:
+    binding, inputs = _authority_metric_inputs()
+    forged = replace(binding.primary_metric_universe, query_movement_instance_ids=("forged-movement",))
+    with pytest.raises(ValueError, match="freshly derived universe"):
+        replace(inputs[0], authority_binding=replace(binding, primary_metric_universe=forged))
+
+
+@pytest.mark.parametrize("field", ["partition", "annotation", "judgment"])
+def test_authority_binding_rejects_independent_root_substitution(field: str) -> None:
+    binding, inputs = _authority_metric_inputs()
+    if field == "partition":
+        changed = replace(binding, expected_partition_commitment="f" * 64)
+    elif field == "annotation":
+        changed = replace(binding, expected_annotation_commitment="f" * 64)
+    else:
+        roots = list(binding.judgment_expected_commitments)
+        roots[0] = (roots[0][0], "f" * 64)
+        changed = replace(binding, judgment_expected_commitments=tuple(roots))
+    with pytest.raises(ValueError):
+        replace(inputs[0], authority_binding=changed)
+
+
+@pytest.mark.parametrize("mutation", ["judgment", "pool"])
+def test_authority_binding_rejects_judgment_or_pool_substitution_with_copied_roots(mutation: str) -> None:
+    binding, inputs = _authority_metric_inputs()
+    authorities = list(binding.verified_judgment_authorities)
+    current = authorities[0]
+    if mutation == "judgment":
+        substituted_record = replace(current.records[0], relevance=RelevanceLabel.IRRELEVANT)
+        authorities[0] = replace(current, records=(substituted_record,))
+    else:
+        other_gallery_member = next(mid for mid in binding.primary_metric_universe.gallery_movement_instance_ids
+            if mid not in current.pool.eligible_movement_instance_ids)
+        authorities[0] = replace(current, pool=replace(current.pool,
+            eligible_movement_instance_ids=(other_gallery_member,)))
+    changed = replace(binding, verified_judgment_authorities=tuple(authorities))
+    with pytest.raises(ValueError, match="failed independent verification"):
+        replace(inputs[0], authority_binding=changed)
+
+
+def test_authority_bound_aggregate_rejects_component_scope_tampering() -> None:
+    _, inputs = _authority_metric_inputs()
+    results = [compute_query_metrics(qi, policy=_policy(), expected_input_commitment=qi.input_commitment)
+        for qi in inputs]
+    tampered = replace(results[0], comparison_scope=replace(
+        results[0].comparison_scope, component_leakage_assignment_commitment="f" * 64))
+    with pytest.raises(ValueError, match="verified authority content"):
+        aggregate_query_metrics((tampered, results[1]))
+
+
+def test_authority_binding_rejects_incompatible_derived_gallery() -> None:
+    _, inputs = _authority_metric_inputs()
+    qi = inputs[0]
+    with pytest.raises(ValueError):
+        replace(qi, gallery_universe=frozenset({"unrelated-gallery"}))
 
 
 def test_paired_arms_match_complete_shared_scope_and_keep_distinct_arm_identity() -> None:
