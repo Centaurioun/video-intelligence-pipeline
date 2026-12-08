@@ -154,6 +154,10 @@ def compose_candidate_projection(
                 hit, raw_identity, query_modality=query_modality,
                 target_representation=target_representation,
                 candidate_reference_context=candidate_reference_context,
+                candidate_origin_authorities=candidate_origin_authorities,
+                expected_candidate_origin_authority_commitments=(
+                    expected_candidate_origin_authority_commitments
+                ),
             )
             authority = _origin_authority_for(
                 candidate, bindings, candidate_origin_authorities,
@@ -235,9 +239,10 @@ def compose_route_execution(
             RetrievalExecutionStatus.FAILED, result, provenance, None, None, None,
             "ROUTE_STATUS_UNRECOGNIZED",
         )
-    if (arm_identity.query_modality == "IMAGE"
-            and (_field(result, "query_modality") != "IMAGE_REFERENCE"
-                 or _field(_field(result, "target"), "representation") != "POINT")):
+    if not _route_result_matches_arm(
+        result, arm_identity, route_callable=route_callable,
+        candidate_reference_context=candidate_reference_context,
+    ):
         return RouteExecutionRecord(
             RetrievalExecutionStatus.FAILED, result, provenance, None, None, None,
             "ROUTE_ARM_IDENTITY_MISMATCH",
@@ -328,9 +333,72 @@ def _route_query_provenance(result: object, query_modality: str) -> object | Non
     return _field(result, "query")
 
 
+def _route_result_matches_arm(
+    result: object,
+    arm: ArmIdentity,
+    *,
+    route_callable: object,
+    candidate_reference_context: object | None,
+) -> bool:
+    """Match the existing trusted invocation/result contract to its declared arm."""
+    if (arm.query_modality, arm.target_representation) == ("IMAGE", "POINT"):
+        return (
+            _field(result, "operation") == "search-by-image"
+            and _field(result, "query_modality") == "IMAGE_REFERENCE"
+            and _field(_field(result, "target"), "representation") == "POINT"
+        )
+    if (arm.query_modality, arm.target_representation) == ("VIDEO", "VIDEO_WINDOW"):
+        return (
+            _field(result, "operation") == "search_by_video"
+            and _field(result, "query_modality") == "VIDEO_REFERENCE"
+            and _field(result, "representation_kind") == "VIDEO_WINDOW"
+        )
+    if (arm.query_modality, arm.target_representation) == ("TEXT", "VIDEO_WINDOW"):
+        return (
+            _field(result, "operation") == "query-video"
+            and type(_field(result, "query")) is str
+            and _field(result, "representation_kind") == "VIDEO_WINDOW"
+        )
+    if (arm.query_modality, arm.target_representation) == ("TEXT", "POINT"):
+        from .discovery_service import _resolve_candidate_reference
+
+        candidates = _field(result, "candidates")
+        closure = getattr(route_callable, "__closure__", None) or ()
+        freevars = getattr(getattr(route_callable, "__code__", None), "co_freevars", ())
+        captured = dict(zip(freevars, (cell.cell_contents for cell in closure)))
+        if not isinstance(candidates, (list, tuple)):
+            return False
+        if (getattr(route_callable, "__module__", None) != "vip_fvs.mcp_tools"
+                or getattr(route_callable, "__qualname__", None)
+                    != "build_search_tool.<locals>.search"
+                or captured.get("context") is not candidate_reference_context
+                or _field(result, "index_availability") not in {"AVAILABLE", "UNAVAILABLE"}
+                or any(type(_field(candidate, "candidate_ref")) is not str
+                       for candidate in candidates)):
+            return False
+        if candidates and candidate_reference_context is None:
+            return False
+        try:
+            for public in candidates:
+                binding = _resolve_candidate_reference(
+                    candidate_reference_context, _field(public, "candidate_ref"),
+                )
+                internal = binding.candidate
+                if (getattr(internal, "candidate_type", None) != "POINT"
+                        or binding.source_revision_id != getattr(internal, "revision_id", None)
+                        or binding.source_occurrence_id != getattr(internal, "occurrence_id", None)):
+                    return False
+        except (AttributeError, TypeError, ValueError):
+            return False
+        return True
+    return False
+
+
 def _candidate_identity(hit: object, identity: object, *, query_modality: str,
                         target_representation: str,
-                        candidate_reference_context: object | None = None
+                        candidate_reference_context: object | None = None,
+                        candidate_origin_authorities: tuple[CoordinateOriginAuthority, ...] = (),
+                        expected_candidate_origin_authority_commitments: tuple[str, ...] = (),
                         ) -> PointCandidateIdentity | VideoWindowCandidateIdentity:
     if target_representation == "POINT":
         if query_modality == "IMAGE":
@@ -378,7 +446,17 @@ def _candidate_identity(hit: object, identity: object, *, query_modality: str,
                 candidate.source_sha256, candidate.occurrence_id,
                 candidate.selected_stream_index, candidate.source_sample_pts,
                 candidate.source_timebase_num, candidate.source_timebase_den,
-                "SYNTHETIC_PTS",
+                _coordinate_domain_from_authority(
+                    source_sha256=candidate.source_sha256,
+                    source_revision_id=binding.source_revision_id,
+                    occurrence_id=candidate.occurrence_id,
+                    selected_stream_index=candidate.selected_stream_index,
+                    timebase=RationalTimebase(
+                        candidate.source_timebase_num, candidate.source_timebase_den,
+                    ),
+                    authorities=candidate_origin_authorities,
+                    expected_commitments=expected_candidate_origin_authority_commitments,
+                ),
             )
         return PointCandidateIdentity(
             *values[:8], RationalTimebase(values[8], values[9]), values[10],
@@ -394,15 +472,58 @@ def _candidate_identity(hit: object, identity: object, *, query_modality: str,
     stream = _field(identity, "selected_stream_index")
     if stream is None:
         stream = _field(identity, "stream_index")
+    timebase = RationalTimebase(_field(identity, "timebase_num"), _field(identity, "timebase_den"))
+    coordinate_domain = _field(identity, "coordinate_domain")
+    if coordinate_domain is None:
+        source_binding = raw_bindings[0]
+        coordinate_domain = _coordinate_domain_from_authority(
+            source_sha256=_field(identity, "source_sha256"),
+            source_revision_id=_field(source_binding, "source_revision_id"),
+            occurrence_id=_field(source_binding, "occurrence_id"),
+            selected_stream_index=stream,
+            timebase=timebase,
+            source_id=_field(source_binding, "source_id"),
+            authorities=candidate_origin_authorities,
+            expected_commitments=expected_candidate_origin_authority_commitments,
+        )
     return VideoWindowCandidateIdentity(
         _field(identity, "generation_id"), _field(identity, "revision_id"),
         _field(identity, "video_space_id"), _field(identity, "profile_fingerprint"),
         _field(identity, "window_fingerprint"), _field(identity, "source_sha256"),
         stream, _field(identity, "start_pts"), _field(identity, "end_pts_exclusive"),
-        RationalTimebase(_field(identity, "timebase_num"), _field(identity, "timebase_den")),
+        timebase,
         _field(occurrence, "occurrence_id"),
-        _field(identity, "coordinate_domain") or "SYNTHETIC_PTS",
+        coordinate_domain,
     )
+
+
+def _coordinate_domain_from_authority(
+    *,
+    source_sha256: str,
+    source_revision_id: str,
+    occurrence_id: str,
+    selected_stream_index: int,
+    timebase: RationalTimebase,
+    authorities: tuple[CoordinateOriginAuthority, ...],
+    expected_commitments: tuple[str, ...],
+    source_id: str | None = None,
+) -> str:
+    if (type(authorities) is not tuple or type(expected_commitments) is not tuple
+            or len(authorities) != len(expected_commitments)
+            or any(not isinstance(authority, CoordinateOriginAuthority)
+                   or authority.commitment != root
+                   for authority, root in zip(authorities, expected_commitments))):
+        raise ValueError("independent coordinate-origin authority is missing or inconsistent")
+    matches = tuple(authority for authority in authorities
+        if authority.source_sha256 == source_sha256
+        and authority.source_revision_id == source_revision_id
+        and authority.occurrence_id == occurrence_id
+        and authority.selected_stream_index == selected_stream_index
+        and authority.timebase == timebase
+        and (source_id is None or authority.source_id == source_id))
+    if len(matches) != 1:
+        raise ValueError("candidate coordinate domain is missing or ambiguous")
+    return matches[0].coordinate_domain
 
 
 def _origin_authority_for(candidate: PointCandidateIdentity | VideoWindowCandidateIdentity,
