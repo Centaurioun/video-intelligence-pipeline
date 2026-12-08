@@ -25,5 +25,26 @@ inspection and candidate-generation mismatch refusal.
 - The initial system Python 3.14 attempt could not import pytest. Rerun in the existing Python 3.13.18 cached environment with `PYTHONPATH=src:experiments`: `1 passed in 1.66s`. Parent reran after adding the explicit ordinary-startup visual-tool absence assertion: `1 passed in 1.34s`; `py_compile` and `git diff --check` passed.
 - The artifact-digest refusal is exercised by modifying only the generated synthetic artifact after the signed commitment is frozen; the server returns `VISUAL_EVIDENCE_DIGEST_MISMATCH`. The unauthorized disclosure case uses metadata-only server configuration and verifies `DISCLOSURE_NOT_AUTHORIZED` abstention with no image content.
 
-No product code, dependency, model/provider, or media input was changed. No push
-or canonical integration was performed.
+No product code, dependency, model/provider, or media input was changed. At the
+original R171 handoff this candidate had not been pushed or canonically
+integrated. Following Architect ruling R175, the accepted technical candidate
+was published on its execution branch at `9dde9203344d2ac878f7281cb93f4856e6fd12af`
+(tree `90f4be038f26be57529903671e2e4a719dd3cac1`); it is not canonically
+integrated.
+
+## R175 custody clarification
+
+- Independent review of `7c592882deea6073af9aacc8fef5e305450c1e48` returned
+  READY for the synthetic stdio qualification scope. A read-only follow-up of
+  final candidate `9dde9203344d2ac878f7281cb93f4856e6fd12af` preserved READY.
+  The reviewer inspected the candidate and receipt and did not rerun tests; the
+  parent-run focused test evidence above remains the test evidence.
+- The prior `unknown_key` report for ancestor commit `73f912b0...` is historical
+  and was not reproducible during R175 custody verification: local Git verified
+  the full commit signature as valid, signed by
+  `86323645+Centaurioun@users.noreply.github.com`. No commit history was
+  rewritten. The identifier `9575219efef...` previously associated with the
+  review is an R169 W06 tree object, not a B1 review commit.
+- R175 accepted only synthetic qualification. Actual source-native frame
+  extraction and visual observation remain `NOT_OBSERVED`; no such activity was
+  performed under this receipt.
