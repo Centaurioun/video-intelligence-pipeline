@@ -6,7 +6,12 @@ from collections.abc import Mapping
 
 import pytest
 
-from persistent_local_index.video_persistence import VideoBuildSpec, build_video_identity, canonical_json_bytes
+from persistent_local_index.video_persistence import (
+    VideoBuildSpec,
+    build_video_identity,
+    canonical_json_bytes,
+    temporal_binding_sha256,
+)
 
 
 def _freeze(value: object) -> object:
@@ -90,3 +95,77 @@ def test_altered_inventory_and_temporal_binding_remain_refused():
     window["occurrence_bindings"] = (binding,)
     with pytest.raises(ValueError, match="TEMPORAL_BINDING_MISMATCH"):
         build_video_identity(replace(spec, expected_coverage=(window,)))
+
+
+def test_append_malformed_nested_binding_keeps_original_error_category_and_refuses_write(tmp_path):
+    import numpy as np
+
+    from persistent_local_index.video_persistence import (
+        append_video_window,
+        open_video_revision,
+        video_revision_paths,
+    )
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt
+
+    spec = VideoBuildSpec.synthetic_fixture()
+    expected = spec.expected_coverage[0]
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(tmp_path, identity.video_generation_id, identity.video_revision_id)
+    window = OrderedVideoWindow(
+        source_sha256=expected["source_sha256"],
+        stream_index=expected["stream_index"],
+        start_pts=expected["start_pts"],
+        end_pts_exclusive=expected["end_pts_exclusive"],
+        timebase_num=expected["timebase_num"],
+        timebase_den=expected["timebase_den"],
+        construction_id=expected["construction_id"],
+        sampling_policy_id=expected["sampling_policy_id"],
+        sampling_policy_version=expected["sampling_policy_version"],
+        frames=(OrderedVideoFrame("frame-0", expected["start_pts"], "b" * 64, None),),
+    )
+    receipt = ProcessorReceipt(
+        expected["window_fingerprint"], ("frame-0",), ("b" * 64,), 1, None,
+        "preflight", None, None,
+    )
+    malformed_binding = {
+        **expected["occurrence_bindings"][0],
+        "authorization_ref": MappingProxyType({"nested": "immutable"}),
+    }
+
+    with open_video_revision(paths, identity, create=True) as store:
+        vector_bytes_before = paths.vectors.read_bytes()
+        state_before = tuple(store.connection.execute(
+            "SELECT committed_window_count, committed_vector_bytes FROM video_generation_state"
+        ).fetchone())
+        with pytest.raises(ValueError, match="^CANONICAL_JSON_VALUE_INVALID$"):
+            append_video_window(
+                store,
+                window,
+                receipt,
+                (malformed_binding,),
+                np.asarray([1.0, 0.0], dtype=np.float32),
+            )
+        assert paths.vectors.read_bytes() == vector_bytes_before == b""
+        assert tuple(store.connection.execute(
+            "SELECT committed_window_count, committed_vector_bytes FROM video_generation_state"
+        ).fetchone()) == state_before == (0, 0)
+
+
+def test_temporal_binding_malformed_nested_value_keeps_original_error_category():
+    spec = VideoBuildSpec.synthetic_fixture()
+    window = spec.expected_coverage[0]
+    binding = window["occurrence_bindings"][0]
+
+    with pytest.raises(ValueError, match="^CANONICAL_JSON_VALUE_INVALID$"):
+        temporal_binding_sha256(
+            window_fingerprint=window["window_fingerprint"],
+            occurrence_id=binding["occurrence_id"],
+            source_revision_id=binding["source_revision_id"],
+            source_sha256=window["source_sha256"],
+            authorization_ref=MappingProxyType({"nested": "immutable"}),
+            stream_index=window["stream_index"],
+            start_pts=window["start_pts"],
+            end_pts_exclusive=window["end_pts_exclusive"],
+            timebase_num=window["timebase_num"],
+            timebase_den=window["timebase_den"],
+        )
