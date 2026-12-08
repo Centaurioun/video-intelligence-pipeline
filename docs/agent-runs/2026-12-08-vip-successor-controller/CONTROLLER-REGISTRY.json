@@ -2,7 +2,7 @@
   "schema_version": 1,
   "registry": "VIP07 successor controller live lane registry",
   "ruling": "Architect Ruling 144",
-  "observed_at_utc": "2026-12-08 13:44:40 UTC",
+  "observed_at_utc": "2026-12-08 13:45:46 UTC",
   "evidence_labels": {
     "CONFIRMED": "Direct Codex inventory or independent Git command observation.",
     "REPORTED": "Task or controller message; not independently validated as a result.",
@@ -220,11 +220,11 @@
         "detached": false,
         "head": "efc95e2f608eaf43fa55fdd27becffb712214ecd",
         "tree": "9deef5232716f65c7722e27e9b15a40ff3059a1b",
-        "status": "dirty in authorized paths: src/vip_fvs/video_reference_context.py and tests/vip_fvs/unit/test_video_reference_context.py; no other status entries observed at refresh",
+        "status": "dirty in authorized paths: modified src/vip_fvs/video_reference_context.py and tests/vip_fvs/unit/test_video_reference_context.py; untracked tests/vip_fvs/integration/test_video_reference_loader_composition.py; no other status entries observed.",
         "evidence": "CONFIRMED by Git; candidate edits are uncommitted."
       },
       "base": "efc95e2f608eaf43fa55fdd27becffb712214ecd",
-      "candidate": "NOT_YET_COMMITTED: HEAD remains exact base; two authorized files are modified in worktree.",
+      "candidate": "NOT_YET_COMMITTED: HEAD remains exact base; two authorized existing files modified and authorized loader-composition integration test untracked.",
       "remote_checkpoint": {
         "ref": "origin/codex/vip07-p4-context-r145-20261208",
         "observed": "NOT_OBSERVED: no remote head returned at refresh."
@@ -266,6 +266,6 @@
     "loader_investigation": "REPORTED by investigator/controller: no files/tests changed; hardcoded encoder limitation described above; referred to Architect. Not independently confirmed in this registry lane.",
     "p4_composed_verification": "NOT_OBSERVED / PENDING until the R145 shared loader repair is completed and adjudicated.",
     "p6_review": "CONFIRMED Git: signed commit daa6e5c341c7f94b3a76187d60782389b041d0ed, parent 79ca322d1f8baf744412278815df79bd4d2e618f, tree bc34125943f39c6688e9a3acb818c6912dbe4323, sole path REVIEW.md, and remote SHA matches. Thread is idle in Codex inventory; terminal READY_FOR_P6_MODEL_FREE_CONTRACT_CLOSURE_ADJUDICATION is controller-reported. No tests rerun; review-receipt test claims remain reported.",
-    "r145_repair": "CONFIRMED from fresh Codex inventory/thread and Git: R145 thread active; authorized isolated worktree at exact base/tree with two authorized paths modified, no commit or remote head observed."
+    "r145_repair": "CONFIRMED from fresh Codex inventory/thread and Git at 2026-12-08 13:45:46 UTC: R145 thread active; isolated worktree remains at exact base/tree; two authorized paths modified and authorized loader-composition integration test untracked; no commit or remote head observed."
   }
 }
