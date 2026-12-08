@@ -10,6 +10,8 @@ import stat
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
+from .eg2_runtime import EncodeVideoWindows
+
 if TYPE_CHECKING:
     from .video_serving import VideoReferenceServingContext
 
@@ -50,6 +52,7 @@ def load_synthetic_video_reference_context(
     config_path: str | Path,
     *,
     authority: SyntheticVideoReferenceBootstrapAuthority,
+    synthetic_video_encoder: EncodeVideoWindows | None = None,
 ) -> VideoReferenceServingContext | None:
     """Load an immutable P3 context from a closed synthetic fixture config.
 
@@ -169,11 +172,13 @@ def load_synthetic_video_reference_context(
         normalization_tolerance=1e-6,
     )
 
-    def video_encoder(_windows):
+    def unavailable_video_encoder(_windows):
         raise ValueError("SYNTHETIC_REFERENCE_CONTEXT_ENCODER_UNAVAILABLE")
 
     runtime = resolve_synthetic_eg2_runtime(
-        profile=profile, text_encoder=fake_text_embedder, video_encoder=video_encoder,
+        profile=profile, text_encoder=fake_text_embedder,
+        video_encoder=(synthetic_video_encoder if synthetic_video_encoder is not None
+                       else unavailable_video_encoder),
     )
     if (binding["expected_runtime_implementation_id"] != profile.profile_id
             or binding["expected_profile_fingerprint"] != profile.profile_fingerprint):
