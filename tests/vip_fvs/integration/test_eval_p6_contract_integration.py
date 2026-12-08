@@ -42,6 +42,8 @@ from vip_fvs.eval_metrics import (
     verify_query_metrics_result,
     verify_paired_comparison_report,
     verify_bootstrap_uncertainty_report,
+    aggregate_query_metrics,
+    verify_aggregate_report,
 )
 from vip_fvs.eval_partitions import (
     AssetRole,
@@ -163,12 +165,29 @@ def _trusted_task7_execution():
     policy = replace(_policy(), rr_cutoff=1)
     # This state models the trusted caller's frozen contract before the evaluator
     # runs. It remains separate from mutable/replaced result objects below.
+    population = tuple(qi.query_id for qi in source_inputs)
+    # Freeze population, policy and bootstrap configuration before producing any
+    # per-arm metric result, matching the trusted-caller execution order.
+    components = dict(binding.verified_partition.manifest.asset_to_component)
+    preflight_input = replace(source_inputs[0], policy=policy)
+    policy_digest = preflight_input.comparison_scope.policy_digest
+    authority = BootstrapAuthority(
+        population_commitment=digest_json(preflight_input.comparison_scope.population_projection()),
+        metric_policy_commitments=(("broad_rr", policy_digest), ("strict_rr", policy_digest)),
+        nominal_partition_scope=preflight_input.comparison_scope.partition_class,
+        confidence_level=0.95, seed=0, num_resamples=64,
+        estimand="query_weighted_paired_mean_delta", min_independent_components=1,
+    )
+    config = BootstrapConfig(num_resamples=64, seed=0, min_independent_components=1, authority=authority)
     frozen = {
         "partition_commitment": binding.verified_partition.commitment,
+        "partition_membership": tuple(sorted(binding.verified_partition.manifest.primary_query_ids)),
         "annotation_commitment": binding.verified_annotation.commitment,
-        "query_ids": tuple(qi.query_id for qi in source_inputs),
+        "query_ids": population,
         "case_ids": tuple(qi.evaluation_case_id for qi in source_inputs),
         "components": components,
+        "policy_commitment": policy_digest,
+        "bootstrap_commitment": authority.commitment,
         "input_commitments": {},
         "result_commitments": {},
     }
@@ -196,16 +215,6 @@ def _trusted_task7_execution():
             frozen["result_commitments"][(result_a.query_id, "a")],
             frozen["result_commitments"][(result_b.query_id, "b")],
         ))
-    population = cases[0].arm_a.comparison_scope.population_projection()
-    authority = BootstrapAuthority(
-        population_commitment=digest_json(population),
-        metric_policy_commitments=(("broad_rr", cases[0].arm_a.comparison_scope.policy_digest),
-                                   ("strict_rr", cases[0].arm_a.comparison_scope.policy_digest)),
-        nominal_partition_scope=cases[0].arm_a.comparison_scope.partition_class,
-        confidence_level=0.95, seed=0, num_resamples=64,
-        estimand="query_weighted_paired_mean_delta", min_independent_components=1,
-    )
-    config = BootstrapConfig(num_resamples=64, seed=0, min_independent_components=1, authority=authority)
     return frozen, tuple(cases), config
 
 
@@ -261,6 +270,14 @@ def test_task7_trusted_caller_composes_authority_and_verifiable_reports() -> Non
     assert bootstrap.authority_commitment == config.authority.commitment
     assert verify_paired_comparison_report(paired, expected_commitment=paired.report_commitment)
     assert verify_bootstrap_uncertainty_report(bootstrap, expected_commitment=bootstrap.report_commitment)
+    aggregate = aggregate_query_metrics(tuple(case.arm_a for case in cases))
+    expected_aggregate_commitment = aggregate.report_commitment
+    assert aggregate.total_queries == len(frozen["query_ids"])
+    assert verify_aggregate_report(aggregate, expected_commitment=expected_aggregate_commitment)
+    assert not verify_aggregate_report(replace(aggregate, total_queries=aggregate.total_queries + 1),
+        expected_commitment=expected_aggregate_commitment)
+    assert aggregate.shared_scope_projection["partition_commitment"] == frozen["partition_commitment"]
+    assert aggregate.shared_scope_projection["policy_digest"] == frozen["policy_commitment"]
     assert compute_paired_comparison(cases).report_commitment == paired.report_commitment
     assert bootstrap_paired_components(cases, config=config).report_commitment == bootstrap.report_commitment
     deltas = [float(case.arm_a.strict_rr.value) - float(case.arm_b.strict_rr.value)
@@ -322,6 +339,63 @@ def test_task7_frozen_input_commitment_refuses_judgment_mutation_before_metrics(
     with pytest.raises(ValueError, match="verified records for this query|input commitment mismatch"):
         changed = replace(trusted_input, judgments=())
         compute_query_metrics(changed, policy=_policy(), expected_input_commitment=original_commitment)
+
+
+def test_task8_actual_judgment_and_partition_content_mutations_refused_before_metrics() -> None:
+    from tests.vip_fvs.unit.test_eval_metrics import _authority_metric_inputs, _policy
+    binding, inputs = _authority_metric_inputs()
+    trusted = inputs[0]
+    original_root = trusted.authority_binding.judgment_expected_commitments[0][1]
+    for changed_judgment in (
+        replace(trusted.judgments[0], relevance=RelevanceLabel.IRRELEVANT),
+        replace(trusted.judgments[0], movement_instance_id="forged-membership"),
+    ):
+        with pytest.raises(ValueError):
+            mutated_judgments = replace(trusted, judgments=(changed_judgment, *trusted.judgments[1:]))
+            compute_query_metrics(mutated_judgments, policy=_policy(), expected_input_commitment=trusted.input_commitment)
+    mutated_partition = replace(binding.verified_partition.manifest,
+        primary_query_ids=("forged-membership", *binding.verified_partition.manifest.primary_query_ids[1:]))
+    assert not verify_partition_manifest_commitment(
+        mutated_partition,
+        expected_input_commitment=binding.verified_partition.manifest.input_commitment,
+        expected_manifest_digest=binding.verified_partition.commitment,
+    )
+    assert original_root == binding.judgment_expected_commitments[0][1]
+
+
+def test_task8_unsupported_prefix_refused_and_paired_delta_is_nonzero() -> None:
+    from tests.vip_fvs.unit.test_eval_metrics import _evidence_input, _j, _qinput, _rc
+
+    unsupported = _evidence_input(
+        status=RetrievalExecutionStatus.SUCCESS_TRUNCATED,
+        ranking=(_rc(1, "M-01"),), prefix=1,
+    )
+    unsupported_result = compute_query_metrics(
+        unsupported, policy=unsupported.policy,
+        expected_input_commitment=unsupported.input_commitment,
+    )
+    assert unsupported_result.strict_precision_at[5].status is ObservationStatus.NOT_OBSERVED
+
+    legacy_empty = _qinput("legacy-empty", (),
+        (_j("legacy-empty", "M-01", RelevanceLabel.STRICT),),
+        frozenset({"M-01"}), frozenset({"M-01"}))
+    legacy_result = compute_query_metrics(legacy_empty, policy=legacy_empty.policy,
+        expected_input_commitment=legacy_empty.input_commitment)
+    assert legacy_result.strict_precision_at[1].status is ObservationStatus.OBSERVED
+    assert legacy_result.strict_precision_at[1].value == 0.0
+
+    from vip_fvs.eval_metrics import ArmIdentity
+    gallery = frozenset({"M-01", "M-02"})
+    judgments = (_j("delta-q", "M-01", RelevanceLabel.STRICT),
+                 _j("delta-q", "M-02", RelevanceLabel.IRRELEVANT))
+    base = _qinput("delta-q", (), judgments, gallery, gallery, case_id="delta-case")
+    arm_a_input = replace(base, submitted_ranking=(_rc(1, "M-01"),), arm_identity=ArmIdentity("arm-a", "TEXT", "POINT", "route-a", "gen-a", "space-a"))
+    arm_b_input = replace(base, submitted_ranking=(_rc(1, "M-02"), _rc(2, "M-01")), arm_identity=ArmIdentity("arm-b", "IMAGE", "POINT", "route-b", "gen-b", "space-b"))
+    arm_a = compute_query_metrics(arm_a_input, policy=arm_a_input.policy, expected_input_commitment=arm_a_input.input_commitment)
+    arm_b = compute_query_metrics(arm_b_input, policy=arm_b_input.policy, expected_input_commitment=arm_b_input.input_commitment)
+    paired = compute_paired_comparison((PairedComparisonCase("delta-case", "component-delta", arm_a, arm_b),))
+    assert paired.mean_strict_rr_delta.status is ObservationStatus.OBSERVED
+    assert paired.mean_strict_rr_delta.value == pytest.approx(0.5)
 
 
 @pytest.mark.parametrize("mutation", ["missing", "reordered", "component"])
