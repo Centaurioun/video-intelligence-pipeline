@@ -1,14 +1,80 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
 import json
 import os
 from pathlib import Path
+import struct
 import sys
+import zlib
 
 import pytest
 
 pytest.importorskip("mcp")
+
+
+_SYNTHETIC_PNG_SHA256 = "26660bd8ce9f697a4f5674cc5fa5577dd3bfc0ad6501572c745b172191f3a063"
+
+
+def _synthetic_png() -> bytes:
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        body = kind + data
+        return struct.pack("!I", len(data)) + body + struct.pack("!I", zlib.crc32(body) & 0xffffffff)
+    signature = b"\x89PNG\r\n\x1a\n"
+    header = struct.pack("!2I5B", 8, 8, 8, 2, 0, 0, 0)
+    pixels = b"".join(b"\x00" + bytes((11, 22, 33)) * 8 for _ in range(8))
+    return signature + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b"")
+
+
+def _write_stdio_visual_config(tmp_path: Path, fixture: dict) -> Path:
+    from vip_fvs.visual_rag_contracts import build_signed_binding_manifest_payload
+    identity = fixture["identity"]
+    expected = identity.expected_coverage[0]
+    image = _synthetic_png()
+    assert hashlib.sha256(image).hexdigest() == _SYNTHETIC_PNG_SHA256
+    artifact_root = tmp_path / "visual-artifacts"
+    artifact_root.mkdir()
+    (artifact_root / "frame.png").write_bytes(image)
+    occurrence = expected["occurrence_bindings"][0]
+    revision = occurrence["source_revision_id"]
+    body = {
+        "schema_id": "vip07.native-pts-frame-binding-manifest.v1",
+        "generation_id": identity.video_generation_id,
+        "source_revision_id": revision,
+        "source_sha256": expected["source_sha256"],
+        "coordinate_domain": "SYNTHETIC_PTS",
+        "bindings": [{
+            "binding_id": "stdio-synthetic-frame", "source_revision_id": revision,
+            "source_sha256": expected["source_sha256"], "stream_index": expected["stream_index"],
+            "sample_pts": expected["start_pts"], "timebase_num": expected["timebase_num"],
+            "timebase_den": expected["timebase_den"], "coordinate_domain": "SYNTHETIC_PTS",
+            "artifact_sha256": _SYNTHETIC_PNG_SHA256, "relative_path": "frame.png",
+            "mime_type": "image/png", "width": 8, "height": 8,
+            "configuration_digest": "e" * 64,
+        }],
+    }
+    manifest, digest = build_signed_binding_manifest_payload(body)
+    manifest_path = tmp_path / "visual-bindings.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    cfg = {
+        "disclosure": {"scope": "SYNTHETIC_LOCAL_TEST_CLIENT", "authorized_synthetic_only": True,
+                       "authorized_generation_ids": [identity.video_generation_id],
+                       "authorized_artifact_root": str(artifact_root)},
+        "artifact_root": str(artifact_root),
+        "binding_manifests": [{"path": str(manifest_path), "expected_sha256": digest,
+                               "allowed_root": str(tmp_path)}],
+        "video_index": {"index_root": str(fixture["index_root"]),
+                        "generation_id": identity.video_generation_id,
+                        "revision_id": identity.video_revision_id,
+                        "admission_receipt_sha256": fixture["admission_digest"],
+                        "expected_mode": "SYNTHETIC"},
+        "trusted_coordinate_domain": "SYNTHETIC_PTS",
+    }
+    config_path = tmp_path / "visual-config.json"
+    config_path.write_text(json.dumps(cfg), encoding="utf-8")
+    return config_path
 
 
 def test_ordinary_startup_is_disabled_and_injected_stdio_searches(tmp_path: Path):
@@ -21,6 +87,7 @@ def test_ordinary_startup_is_disabled_and_injected_stdio_searches(tmp_path: Path
     repo = Path(__file__).resolve().parents[3]
     fixture = _make_reference_fixture(tmp_path)
     config = _write_serving_config(fixture, tmp_path / "serving.json")
+    visual_config = _write_stdio_visual_config(tmp_path, fixture)
     manifest_source = tmp_path / "manifest-source.bin"
     manifest_source.write_bytes(b"synthetic test manifest source")
     _, manifest = _manifest((manifest_source,))
@@ -50,7 +117,8 @@ def test_ordinary_startup_is_disabled_and_injected_stdio_searches(tmp_path: Path
     injected = StdioServerParameters(
         command=sys.executable,
         args=[str(bootstrap), "--manifest", str(manifest), "--index-root", str(point_index),
-              "--config", str(config), "--registry-commitment", fixture["registry_commitment"]],
+              "--config", str(config), "--registry-commitment", fixture["registry_commitment"],
+              "--visual-rag-config", str(visual_config)],
         cwd=repo, env=env,
     )
 
@@ -60,13 +128,80 @@ def test_ordinary_startup_is_disabled_and_injected_stdio_searches(tmp_path: Path
                 await client.initialize()
                 tools = {tool.name for tool in (await client.list_tools()).tools}
                 assert "search_by_video" in tools
-                # This startup has no trusted visual evidence configuration.
-                assert "inspect_visual_evidence" not in tools
+                assert "inspect_visual_evidence" in tools
                 result = await client.call_tool(
                     "search_by_video", {"reference_id": "p3-video-reference-9", "top_k": 5}
                 )
                 assert not result.is_error
-                return json.loads(result.content[0].text)
+                payload = json.loads(result.content[0].text)
+                hit = payload["hits"][0]
+                candidate = {
+                    "candidate_type": "VIDEO_WINDOW", "generation_id": hit["generation_id"],
+                    "revision_id": hit["revision_id"], "video_space_id": hit["video_space_id"],
+                    "profile_fingerprint": hit["profile_fingerprint"],
+                    "window_fingerprint": hit["window_fingerprint"], "source_sha256": hit["source_sha256"],
+                    "occurrence_id": hit["occurrence_bindings"][0]["occurrence_id"],
+                    "selected_stream_index": hit["stream_index"], "coordinate_domain": "SYNTHETIC_PTS",
+                    "start_pts": hit["start_pts"], "end_pts_exclusive": hit["end_pts_exclusive"],
+                    "timebase_num": hit["timebase_num"], "timebase_den": hit["timebase_den"],
+                }
+                inspected = await client.call_tool("inspect_visual_evidence", {
+                    "candidates": [candidate], "include_images": True,
+                })
+                assert not inspected.is_error
+                images = [item for item in inspected.content if getattr(item, "type", None) == "image"]
+                assert len(images) == 1
+                returned = images[0].data
+                raw = base64.b64decode(returned) if isinstance(returned, str) else returned
+                assert hashlib.sha256(raw).hexdigest() == _SYNTHETIC_PNG_SHA256
+
+                metadata = await client.call_tool("inspect_visual_evidence", {
+                    "candidates": [candidate], "include_images": False,
+                })
+                assert not metadata.is_error
+                metadata_bundle = json.loads(metadata.content[0].text)
+                assert metadata_bundle["items"][0]["visual_artifacts"][0]["availability"] == "METADATA_ONLY"
+                assert not any(getattr(item, "type", None) == "image" for item in metadata.content)
+
+                mismatched = dict(candidate, generation_id="f" * 64)
+                refused = await client.call_tool("inspect_visual_evidence", {
+                    "candidates": [mismatched], "include_images": True,
+                })
+                assert refused.is_error
+                assert json.loads(refused.content[0].text)["error_code"] == "CANDIDATE_IDENTITY_UNVERIFIED"
+
+                # Artifact bytes changed after the trusted manifest was frozen.
+                (tmp_path / "visual-artifacts" / "frame.png").write_bytes(b"tampered synthetic image")
+                bad_artifact = await client.call_tool("inspect_visual_evidence", {
+                    "candidates": [candidate], "include_images": True,
+                })
+                assert bad_artifact.is_error
+                assert json.loads(bad_artifact.content[0].text)["error_code"] == "VISUAL_EVIDENCE_DIGEST_MISMATCH"
+
+                denied_doc = json.loads(visual_config.read_text(encoding="utf-8"))
+                denied_doc["disclosure"] = {
+                    "scope": "METADATA_ONLY", "authorized_synthetic_only": False,
+                }
+                denied_config = tmp_path / "metadata-only-config.json"
+                denied_config.write_text(json.dumps(denied_doc), encoding="utf-8")
+                denied_params = StdioServerParameters(
+                    command=sys.executable,
+                    args=[str(bootstrap), "--manifest", str(manifest), "--index-root", str(point_index),
+                          "--config", str(config), "--registry-commitment", fixture["registry_commitment"],
+                          "--visual-rag-config", str(denied_config)],
+                    cwd=repo, env=env,
+                )
+                async with stdio_client(denied_params) as (denied_read, denied_write):
+                    async with ClientSession(denied_read, denied_write) as denied_client:
+                        await denied_client.initialize()
+                        denied = await denied_client.call_tool("inspect_visual_evidence", {
+                            "candidates": [candidate], "include_images": True,
+                        })
+                        assert not denied.is_error
+                        denied_bundle = json.loads(denied.content[0].text)
+                        assert "DISCLOSURE_NOT_AUTHORIZED" in denied_bundle["items"][0]["grounding_constraints"]["abstention_reasons"]
+                        assert not any(getattr(item, "type", None) == "image" for item in denied.content)
+                return payload
 
     payload = asyncio.run(asyncio.wait_for(search(), timeout=20))
     assert payload["status"] == "OK"
