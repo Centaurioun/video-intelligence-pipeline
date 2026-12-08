@@ -5,6 +5,7 @@
 - Goal/lane: `VIP07-SUCCESSOR-20261208-R146` / `VIP07-P6-TASK8-R146`
 - Branch: `codex/vip07-p6-task8-r146-20261208`
 - Exact base: `179f2c7e9ee51ffdda773ae008b4f9c89ae29e0c` (tree `abb2f0f40fb3fa9a0d1e0797a5d07ca89e05ae0e`)
+- Test implementation checkpoint: `66dbb945e374c07b4623a9df4e86de1788870359` (tree `722f1a8a817b243ee1aeb564eec52f24b88892e6`); receipt checkpoint before this follow-up: `d8b43ca806fe3d0a2211763c7a93fe03046b605f` (tree `26eb7599dcbcc3ae59b27e1cda1ebedb2ac6cf29`).
 - Write scope used: `tests/vip_fvs/integration/test_eval_p6_contract_integration.py` and this receipt, under the subsequently expanded Ruling150 grant. No production interface/source, unit test, accepted design, or legacy evidence file was edited.
 - The Task8 packet cited `docs/superpowers/plans/2026-12-08-vip-wp-nt5-p6-contract-closure-plan.md`; that path is absent from this candidate tree. Its accepted commit `af183bb5f9bde03a5c09452488fd36bb90a602af` is an ancestor and was read directly from Git for the exact Task8 and F81/F107 obligations.
 
@@ -40,6 +41,8 @@ Ruling119 cutoff, aggregate, paired and bootstrap requirements are represented b
 - `git diff --check`: passed.
 - Changed-range secret scan: `gitleaks git --pre-commit` — **0 commits scanned; ~5.41 KB diff scanned; no leaks found**.
 - `scripts/verify-workspace.sh --feature-worktree --expected-head 66dbb945e374c07b4623a9df4e86de1788870359`: passed with **1 check SKIPPED / NOT_OBSERVED** because external reference sources are unavailable in the isolated worktree. All other checks passed, including the tracked-file secret scan; development source-authorization reports `DISABLED_BY_OWNER` and is not counted as a failure.
+- Final pre-follow-up check: `scripts/verify-workspace.sh --feature-worktree --expected-head d8b43ca806fe3d0a2211763c7a93fe03046b605f` passed with the same single `SKIPPED / NOT_OBSERVED` reference-source check. The GPG/SSH commit signature verifies for the base, test checkpoint, and receipt checkpoint (`git verify-commit` reported `Good` for each).
+- Push succeeded as a new fast-forward branch creation. The immediate default `git fetch --prune` did not create an `origin/<branch>` tracking ref because no upstream was configured; fetching the explicit branch ref then confirmed remote HEAD exactly matched `d8b43ca806fe3d0a2211763c7a93fe03046b605f`. No push error occurred and no force operation was used.
 - An earlier Task7 receipt records its own prior verifier limitations; those historical results are not replaced by this receipt.
 
 ## Status and limits
