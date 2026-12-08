@@ -406,6 +406,7 @@ def test_mcp_video_registry_commitment_tampering_disables_tool(monkeypatch, tmp_
 
 def test_validated_context_registers_video_handler_through_product_builder(tmp_path, monkeypatch):
     from types import SimpleNamespace
+    from vip_fvs import video_serving
     from vip_fvs.mcp_tools import build_product_handlers
     from vip_fvs.video_reference_context import (
         SyntheticVideoReferenceBootstrapAuthority,
@@ -426,15 +427,54 @@ def test_validated_context_registers_video_handler_through_product_builder(tmp_p
         lambda **_: SimpleNamespace(),
     )
     history = VideoReferenceSessionHistory()
+    sibling_history = VideoReferenceSessionHistory()
+    resolver_projection = {}
+    sibling_projection = {}
+    result = _video_result()
+    result["query_provenance"]["original_query"] = "synthetic query"
+    service_calls = []
+    monkeypatch.setattr(
+        video_serving,
+        "search_by_video_reference",
+        lambda *args: service_calls.append(args) or result,
+    )
 
     handlers = build_product_handlers(
         video_reference_context=context,
         video_reference_session_history=history,
+        session_history=resolver_projection,
+    )
+    sibling_handlers = build_product_handlers(
+        video_reference_context=context,
+        video_reference_session_history=sibling_history,
+        session_history=sibling_projection,
     )
 
-    assert callable(handlers["search_by_video"])
-    assert callable(handlers["search_by_video"].refresh_resolver_projection)
-    assert callable(handlers["search_by_video"].commit_session_history)
+    search = handlers["search_by_video"]
+    sibling_search = sibling_handlers["search_by_video"]
+    assert callable(search)
+    assert callable(search.refresh_resolver_projection)
+    assert callable(search.commit_session_history)
+    assert search(reference_id="fixture-video-1", top_k=1) == result
+    search.commit_session_history()
+    assert service_calls == [(context, "fixture-video-1", 1)]
+
+    hit = result["hits"][0]
+    identity = {
+        key: hit[key] for key in (
+            "generation_id", "index_revision_id", "video_space_id",
+            "profile_fingerprint", "window_fingerprint", "source_revision_id",
+        )
+    }
+    resolved = history.resolve(history.session_key, identity)
+    assert resolved.status == "MATCHED"
+    assert resolved.record["original_query"] == "synthetic query"
+    assert resolved.record["rank"] == 1
+    search.refresh_resolver_projection()
+    assert resolver_projection["4" * 64]["retrieval_history_status"] == "MATCHED"
+    sibling_search.refresh_resolver_projection()
+    assert sibling_projection == {}
+    assert sibling_history.resolve(sibling_history.session_key, identity).status == "NOT_OBSERVED"
 
 
 def test_bridge_video_search_history_is_available_to_inspection_without_rewriting_pts(monkeypatch):
