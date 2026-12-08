@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
 import struct
 import sys
 import zlib
@@ -111,9 +112,59 @@ def test_ordinary_startup_is_disabled_and_injected_stdio_searches(tmp_path: Path
               "--index-root", str(point_index), "--fake-embedder"],
         cwd=repo, env=env,
     )
+    # A configured path without its independent registry commitment must not
+    # be opened. Use a nonexistent path so any accidental read fails startup.
+    partial_authority_env = dict(env)
+    partial_authority_env["VIP_FVS_VIDEO_REFERENCE_CONFIG_JSON"] = str(
+        tmp_path / "must-not-open-without-commitment.json"
+    )
+    ordinary = StdioServerParameters(
+        command=ordinary.command, args=ordinary.args, cwd=ordinary.cwd,
+        env=partial_authority_env,
+    )
     ordinary_tools = asyncio.run(asyncio.wait_for(listed(ordinary), timeout=20))
     assert "search_by_video" not in ordinary_tools
     assert "inspect_visual_evidence" not in ordinary_tools
+
+    # Ordinary startup with both trusted inputs must serve through the product
+    # MCP entry point and retain the reference query's own attribution.
+    configured_env = dict(env)
+    configured_env["VIP_FVS_VIDEO_REFERENCE_CONFIG_JSON"] = str(config)
+    configured_env["VIP_FVS_VIDEO_REFERENCE_EXPECTED_REGISTRY_SHA256"] = fixture[
+        "registry_commitment"
+    ]
+    configured = StdioServerParameters(
+        command=ordinary.command, args=ordinary.args, cwd=ordinary.cwd,
+        env=configured_env,
+    )
+
+    async def ordinary_search():
+        async with stdio_client(configured) as (read_stream, write_stream):
+            async with ClientSession(read_stream, write_stream) as client:
+                await client.initialize()
+                tools = {tool.name for tool in (await client.list_tools()).tools}
+                assert "search_by_video" in tools
+                result = await client.call_tool(
+                    "search_by_video", {"reference_id": "p3-video-reference-9", "top_k": 5}
+                )
+                assert not result.is_error
+                return json.loads(result.content[0].text)
+
+    ordinary_payload = asyncio.run(asyncio.wait_for(ordinary_search(), timeout=20))
+    assert ordinary_payload["status"] == "OK"
+    assert ordinary_payload["hits"]
+    assert ordinary_payload["query_provenance"]["query_modality"] == "VIDEO_REFERENCE"
+    assert ordinary_payload["query_provenance"]["reference_id"] == "p3-video-reference-9"
+
+    mismatch_env = dict(configured_env)
+    mismatch_env["VIP_FVS_VIDEO_REFERENCE_EXPECTED_REGISTRY_SHA256"] = "0" * 64
+    refused = subprocess.run(
+        [ordinary.command, *ordinary.args], cwd=ordinary.cwd, env=mismatch_env,
+        input="", capture_output=True, text=True, timeout=20,
+    )
+    assert refused.returncode == 2
+    assert refused.stdout == ""
+    assert refused.stderr == "MCP_SERVER_STARTUP_FAILED\n"
 
     bootstrap = repo / "tests/vip_fvs/integration/mcp_video_reference_stdio_bootstrap.py"
     injected = StdioServerParameters(
@@ -121,7 +172,9 @@ def test_ordinary_startup_is_disabled_and_injected_stdio_searches(tmp_path: Path
         args=[str(bootstrap), "--manifest", str(manifest), "--index-root", str(point_index),
               "--config", str(config), "--registry-commitment", fixture["registry_commitment"],
               "--visual-rag-config", str(visual_config)],
-        cwd=repo, env=env,
+        # Explicit injection must win even when ambient configuration is
+        # incompatible; it must not be replaced by the environment loader.
+        cwd=repo, env=mismatch_env,
     )
 
     async def search():
@@ -208,3 +261,61 @@ def test_ordinary_startup_is_disabled_and_injected_stdio_searches(tmp_path: Path
     payload = asyncio.run(asyncio.wait_for(search(), timeout=20))
     assert payload["status"] == "OK"
     assert payload["hits"]
+
+
+def test_real_eg2_startup_does_not_load_synthetic_video_reference_context(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    from argparse import Namespace
+    from types import SimpleNamespace
+
+    from vip_fvs import cli, mcp_server, trusted_discovery_context
+
+    from tests.vip_fvs.integration.test_mcp_server import _manifest
+
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"synthetic manifest source")
+    _record, manifest = _manifest((source,))
+    index_root = tmp_path / "index"
+    index_root.mkdir()
+    monkeypatch.setenv("VIP_FVS_VIDEO_REFERENCE_CONFIG_JSON", str(tmp_path / "invalid.json"))
+    monkeypatch.setenv("VIP_FVS_VIDEO_REFERENCE_EXPECTED_REGISTRY_SHA256", "0" * 64)
+
+    real_config = object()
+    runtime = SimpleNamespace(semantic_space=object())
+    bundle = SimpleNamespace(
+        point_local_runtime=lambda: runtime,
+        point_runtime=object(),
+        video_runtime=object(),
+    )
+    monkeypatch.setattr(
+        trusted_discovery_context, "validate_real_eg2_startup_flags",
+        lambda **_kwargs: real_config,
+    )
+    monkeypatch.setattr(
+        trusted_discovery_context, "resolve_process_local_real_eg2_bundle",
+        lambda _config: bundle,
+    )
+    captured = {}
+
+    def build_handlers(**kwargs):
+        captured.update(kwargs)
+        return {}
+
+    monkeypatch.setattr(mcp_server, "build_product_handlers", build_handlers)
+
+    def forbidden_loader():
+        pytest.fail("real EG2 startup attempted synthetic VIDEO_REFERENCE loading")
+
+    monkeypatch.setattr(cli, "_load_cli_video_reference_context", forbidden_loader)
+    args = Namespace(
+        manifest=str(manifest), index_root=str(index_root), model_profile_json=None,
+        source_manifest_json=(), fake_embedder=False, real_eg2_model_root="validated-model-root",
+        real_eg2_receipt_json="validated-receipt.json", expected_real_eg2_receipt_sha256="a" * 64,
+        video_config_json=None, expected_attestation_sha256=None,
+        attribute_verified_occurrences=False, hybrid_config_json=None,
+        visual_rag_config_json=None, image_reference_config_json=None,
+    )
+
+    mcp_server._build_server(args)
+    assert captured["video_reference_context"] is None

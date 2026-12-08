@@ -224,7 +224,12 @@ def _build_server(
     *,
     video_reference_context: object | None = None,
 ) -> Server:
-    from .cli import _product_runtime, _validate_cli_dir_nofollow, _validate_cli_input_file_nofollow
+    from .cli import (
+        _load_cli_video_reference_context,
+        _product_runtime,
+        _validate_cli_dir_nofollow,
+        _validate_cli_input_file_nofollow,
+    )
     from .semantic_index import PersistentLocalSemanticIndexEngine
     from .source_adapter import load_multi_source_manifest
     from .trusted_discovery_context import load_trusted_video_config
@@ -274,6 +279,14 @@ def _build_server(
             pilot_authorization=None, output_root=None,
             image_reference_mode=False,
         ), index_operation=False)
+    resolved_video_reference_context = (
+        video_reference_context
+        if video_reference_context is not None
+        else getattr(args, "video_reference_context", None)
+    )
+    if (resolved_video_reference_context is None and real_eg2_cfg is None
+            and fake_embedder and getattr(runtime, "fake", False)):
+        resolved_video_reference_context = _load_cli_video_reference_context()
     active_generation_spec = None
     semantic_space = runtime.semantic_space
     video_config = (
@@ -302,11 +315,7 @@ def _build_server(
         image_reference_config=getattr(args, "image_reference_config_json", None),
         active_generation_spec=active_generation_spec,
         session_history={},
-        video_reference_context=(
-            video_reference_context
-            if video_reference_context is not None
-            else getattr(args, "video_reference_context", None)
-        ),
+        video_reference_context=resolved_video_reference_context,
         video_reference_session_history=video_session_history,
     )
     return _make_server(handlers, session_transport=_SUPPORTED_HISTORY_TRANSPORT)
