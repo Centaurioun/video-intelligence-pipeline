@@ -577,6 +577,7 @@ def _parser() -> argparse.ArgumentParser:
     _add_query_multi_subparser(subparsers)
     _add_query_video_subparser(subparsers)
     _add_search_by_image_subparser(subparsers)
+    _add_search_by_video_subparser(subparsers)
     _add_inspect_visual_evidence_subparser(subparsers)
     _add_prepare_real_subparser(subparsers)
     _add_resume_real_subparser(subparsers)
@@ -760,6 +761,21 @@ def _add_search_by_image_subparser(subparsers: argparse._SubParsersAction[argpar
     )
     command.add_argument("--reference-id", required=True)
     command.add_argument("--top-k", type=_positive_int, default=10)
+
+
+def _add_search_by_video_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    command = subparsers.add_parser(
+        "search-by-video", help="search VIDEO_WINDOW using a server-registered video reference"
+    )
+    command.add_argument("--reference-id", required=True)
+    command.add_argument("--top-k", type=_video_reference_top_k, default=10)
+
+
+def _video_reference_top_k(value: str) -> int:
+    top_k = _positive_int(value)
+    if top_k > 100:
+        raise argparse.ArgumentTypeError("must be at most 100")
+    return top_k
 
 
 def _add_inspect_visual_evidence_subparser(
@@ -2155,6 +2171,43 @@ def _handle_search_by_image_command(args: Any) -> int:
     return _emit_product_result(result, runtime, is_index=False)
 
 
+def _load_cli_video_reference_context():
+    """Load an immutable context using a separately supplied registry commitment."""
+    config_path = os.environ.get("VIP_FVS_VIDEO_REFERENCE_CONFIG_JSON")
+    expected_commitment = os.environ.get("VIP_FVS_VIDEO_REFERENCE_EXPECTED_REGISTRY_SHA256")
+    # If the independent commitment is missing, stay disabled without opening
+    # the configured registry or any reference media.
+    if not config_path or not expected_commitment:
+        return None
+    from .video_reference_context import (
+        SyntheticVideoReferenceBootstrapAuthority,
+        load_synthetic_video_reference_context,
+    )
+
+    authority = SyntheticVideoReferenceBootstrapAuthority(expected_commitment)
+    return load_synthetic_video_reference_context(config_path, authority=authority)
+
+
+def _handle_search_by_video_command(args: Any) -> int:
+    """Dispatch the stateless CLI route through P3 when enabled."""
+    context = _load_cli_video_reference_context()
+    if context is None:
+        print(json.dumps({
+            "command": "search-by-video",
+            "status": "UNAVAILABLE",
+            "error_code": "VIDEO_REFERENCE_DISABLED",
+        }, sort_keys=True, separators=(",", ":")))
+        return 1
+    from .video_serving import search_by_video_reference
+
+    result = dict(search_by_video_reference(context, args.reference_id, args.top_k))
+    # CLI invocations have no shared history store, so prior-match provenance
+    # cannot be asserted or restored across invocations.
+    result["retrieval_provenance"] = "NOT_OBSERVED"
+    print(json.dumps(result, sort_keys=True, separators=(",", ":")))
+    return 0 if result.get("status") in {"OK", "NO_MATCH"} else 1
+
+
 def _validate_run_inputs(args: Any) -> str | None:
     authorization = args.pilot_authorization
     if args.fake_embedder:
@@ -2402,6 +2455,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             safe_code = message if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", message) else "IMAGE_REFERENCE_FAILED"
             print(json.dumps({"command": args.command, "status": "ERROR",
                               "error_code": safe_code, "error_type": type(exc).__name__}, sort_keys=True))
+            return 1
+    if args.command == "search-by-video":
+        try:
+            return _handle_search_by_video_command(args)
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            message = str(exc).partition(":")[0]
+            safe_code = message if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", message) else "VIDEO_REFERENCE_FAILED"
+            print(json.dumps({"command": args.command, "status": "ERROR",
+                              "error_code": safe_code, "error_type": type(exc).__name__},
+                             sort_keys=True, separators=(",", ":")))
             return 1
     try:
         synthetic_preflight, admission_bindings = _load_cli_synthetic_preflight(args)
