@@ -1,5 +1,11 @@
 # Workspace Guidance
 
+## 2026-12-08 Owner completion-first priority — R164
+
+Read [R164 Post-Integration Architecture & Next-Phase Planning](docs/superpowers/specs/2026-12-08-vip-post-integration-completion-design.md) and [current state](docs/project/01_CURRENT_STATE_AND_HANDOFF.md) first. **Finish the existing approved product before optional feature expansion.** New features are deferred by default; only a demonstrated necessary existing acceptance gap, reproduced correctness/security/custody issue, or smallest missing approved dependency may justify a bounded change, with evidence and explicit scope/authority. Do not manufacture work, repeat accepted certification without invalidating evidence, reopen parked capabilities, redesign the system or add models/infrastructure speculatively. Preserve deferred work.
+
+R163 controller is released; R164 is a new planning-only phase. The latest verified engineering branch is `antigravity/vip07-shared-product-retrieval-recovery-20261206` at `6dbdc3c4c76ee40780fd6a221624e6d33708caa3` at reconciliation; reverify live refs. Canonical main has only a policy/handoff update, not the engineering integration. New code, route-dependent P6 qualification, P6-T4, P7, real-media/model/provider activity, production/Gate and canonical-main product integration remain held until separate authorization. Existing narrower security, evidence and execution rules remain controlling. Use the minimum evidence-driven planning frontier in R164 rather than stale historical next actions.
+
 ## 2026-12-01 Owner product-scope override (documentation only)
 
 Read the [AI-first MCP retrieval design](docs/superpowers/specs/2026-12-01-vip-ai-first-mcp-retrieval-design.md), [PRODUCT.md](PRODUCT.md), [Charter](docs/project/00_PROJECT_CHARTER.md), and [current handoff](docs/project/01_CURRENT_STATE_AND_HANDOFF.md) before product planning. This prospective Owner decision supersedes conflicting older product outcome, prioritization and finish-line statements, including the Reels outcome in ADR-0004; it does not change evidence/operational authority or repository execution protocols.
