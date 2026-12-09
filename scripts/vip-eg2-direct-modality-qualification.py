@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Isolated, one-load EG2 direct-modality experiment for R212.
+"""R213 evidence-capture correction for the isolated R212 EG2 experiment.
 
 This runner is intentionally separate from the product loader/profile. It never
 changes checkpoint files or installed packages and it produces experimental
@@ -8,11 +8,14 @@ evidence, not a production qualification receipt.
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import copy
 import hashlib
+import inspect
 import json
 import os
 from pathlib import Path
+import re
 import resource
 import subprocess
 import sys
@@ -20,6 +23,8 @@ import time
 
 
 REPRESENTATION_ID = "vip07-eg2-direct-modality-experimental-v1"
+TASK_ID = "VIP07-R213-DIRECT-MODALITY-EVIDENCE-CLOSURE"
+CAMPAIGN_ID = "vip07-r213-eg2-direct-modality-004"
 MODEL_REVISION = "f9972ac22e696a105c482202646979e33e4b5a1e"
 MODEL_WEIGHTS_SHA256 = "197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79"
 PROCESSOR_DIGEST = "168f6a08522f3ce5dea596d94d003af2fd691742d4f41fe1f9d8cce76bfbf69c"
@@ -49,7 +54,10 @@ def _canonical_sha256(value: object) -> str:
 
 def array_sha256(value: object) -> str:
     if hasattr(value, "detach"):
-        value = value.detach().to("cpu").contiguous().numpy()
+        import torch
+
+        tensor = value.detach().to("cpu").contiguous()
+        value = tensor.view(torch.uint8).numpy() if tensor.dtype == torch.bfloat16 else tensor.numpy()
     import numpy as np
 
     arr = np.ascontiguousarray(value)
@@ -203,6 +211,23 @@ def _interpreter_sha256() -> str:
     return hashlib.sha256(Path(sys.executable).resolve().read_bytes()).hexdigest()
 
 
+def _verify_locked_package_set(package_versions: object) -> dict[str, str]:
+    import importlib.metadata
+
+    if not isinstance(package_versions, dict) or len(package_versions) != 49:
+        raise ValueError("R213_LOCKED_PACKAGE_SET_MISMATCH")
+    normalize_name = lambda name: re.sub(r"[-_.]+", "-", name).lower()
+    expected = {normalize_name(name): version for name, version in package_versions.items()}
+    actual = {
+        normalize_name(dist.metadata["Name"]): dist.version
+        for dist in importlib.metadata.distributions()
+        if dist.metadata.get("Name")
+    }
+    if actual != expected:
+        raise ValueError("R213_LOCKED_PACKAGE_SET_MISMATCH")
+    return actual
+
+
 def _load_identity(args: argparse.Namespace) -> tuple[dict[str, object], str]:
     path = Path(args.identity_record)
     raw = path.read_bytes()
@@ -216,7 +241,8 @@ def _load_identity(args: argparse.Namespace) -> tuple[dict[str, object], str]:
     observed_tree = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD^{tree}"], text=True).strip()
     rep_identity = build_experimental_representation_identity(representation_contract(root))
     if (
-        identity.get("task") != "VIP07-R212-EG2-DIRECT-MODALITY-EXPERIMENT"
+        identity.get("schema_id") != "vip07.r213-execution-identity.v1"
+        or identity.get("task") != TASK_ID
         or identity.get("representation_id") != REPRESENTATION_ID
         or identity.get("candidate_commit") != args.candidate_commit
         or identity.get("candidate_tree") != args.candidate_tree
@@ -226,14 +252,21 @@ def _load_identity(args: argparse.Namespace) -> tuple[dict[str, object], str]:
         or identity.get("representation_identity_sha256") != rep_identity["identity_sha256"]
         or identity.get("runtime_lock_sha256") != RUNTIME_LOCK_SHA256
         or identity.get("interpreter_path") != str(Path(sys.executable).resolve())
+        or identity.get("interpreter_lexical_path") != str(Path(sys.executable).absolute())
+        or identity.get("environment_prefix") != str(Path(sys.prefix).resolve())
+        or sys.prefix == sys.base_prefix
+        or identity.get("python_version") != sys.version.split()[0]
+        or sys.version.split()[0] != "3.13.18"
         or identity.get("interpreter_sha256") != _interpreter_sha256()
         or identity.get("model_root") != str(root)
         or identity.get("model_inventory_sha256") != MODEL_INVENTORY_SHA256
         or identity.get("work_root") != str(Path(args.work_root).resolve())
-        or identity.get("campaign_id") != args.campaign_id
+        or identity.get("campaign_id") != CAMPAIGN_ID
+        or args.campaign_id != CAMPAIGN_ID
         or identity.get("resource_ceilings") != CEILINGS
     ):
         raise ValueError("R212_EXECUTION_IDENTITY_BINDING_MISMATCH")
+    _verify_locked_package_set(identity.get("package_versions"))
     preflight = identity.get("preflight_result")
     if not args.preflight_only:
         if not isinstance(preflight, dict) or identity.get("preflight_result_sha256") != _canonical_sha256(preflight):
@@ -261,6 +294,18 @@ def _load_identity(args: argparse.Namespace) -> tuple[dict[str, object], str]:
             raise ValueError("R212_DIRECT_MODALITY_PREFLIGHT_MISSING")
         if preflight.get("video_single", {}).get("frame_row_sha256") != list(reversed(preflight.get("video_reversed", {}).get("frame_row_sha256", []))):
             raise ValueError("R212_VIDEO_ORDER_PREFLIGHT_MISSING")
+        runtime_preflight = preflight.get("runtime_identity")
+        if (
+            not isinstance(runtime_preflight, dict)
+            or runtime_preflight.get("interpreter_lexical_path") != identity.get("interpreter_lexical_path")
+            or runtime_preflight.get("environment_prefix") != identity.get("environment_prefix")
+            or runtime_preflight.get("runtime_lock_sha256") != RUNTIME_LOCK_SHA256
+            or runtime_preflight.get("model_inventory_sha256") != MODEL_INVENTORY_SHA256
+            or runtime_preflight.get("mps_available") is not True
+            or runtime_preflight.get("mps_bfloat16_tensor", {}).get("dtype") != "torch.bfloat16"
+            or runtime_preflight.get("package_versions") != identity.get("package_versions")
+        ):
+            raise ValueError("R213_RUNTIME_PREFLIGHT_IDENTITY_MISSING")
     return identity, observed
 
 
@@ -355,7 +400,6 @@ def run_model_free_preflight(model_root: Path, *, expected_prompt: str = RETRIEV
 
 
 def _verify_runtime_identity(args: argparse.Namespace, identity: dict[str, object]) -> dict[str, object]:
-    import importlib.metadata
     import torch
     import torchvision
     import transformers
@@ -372,21 +416,23 @@ def _verify_runtime_identity(args: argparse.Namespace, identity: dict[str, objec
         raise ValueError("R212_RUNTIME_LOCK_MISMATCH")
     if not torch.backends.mps.is_available():
         raise RuntimeError("R212_MPS_UNAVAILABLE")
+    if sys.prefix == sys.base_prefix:
+        raise ValueError("R213_VIRTUAL_ENVIRONMENT_PREFIX_MISSING")
+    if (
+        identity.get("interpreter_lexical_path") != str(Path(sys.executable).absolute())
+        or identity.get("environment_prefix") != str(Path(sys.prefix).resolve())
+    ):
+        raise ValueError("R213_VIRTUAL_ENVIRONMENT_BINDING_MISMATCH")
     inventory = verify_eg2_artifact_inventory(args.model_root)
     if hashlib.sha256(json.dumps(inventory, sort_keys=True, separators=(",", ":")).encode()).hexdigest() != MODEL_INVENTORY_SHA256:
         raise ValueError("R212_MODEL_INVENTORY_MISMATCH")
-    package_versions = identity.get("package_versions")
-    if not isinstance(package_versions, dict) or len(package_versions) != 49:
-        raise ValueError("R212_PACKAGE_IDENTITY_INCOMPLETE")
-    observed_packages = {}
-    for name, expected in package_versions.items():
-        actual = importlib.metadata.version(name)
-        observed_packages[name] = actual
-        if actual != expected:
-            raise ValueError(f"R212_PACKAGE_VERSION_MISMATCH:{name}:{actual}:{expected}")
+    observed_packages = _verify_locked_package_set(identity.get("package_versions"))
     bf16_probe = torch.ones((1,), dtype=torch.bfloat16, device="mps")
     return {
         "interpreter_path": str(Path(sys.executable).resolve()),
+        "interpreter_lexical_path": str(Path(sys.executable).absolute()),
+        "environment_prefix": str(Path(sys.prefix).resolve()),
+        "base_prefix": str(Path(sys.base_prefix).resolve()),
         "interpreter_sha256": _interpreter_sha256(),
         "runtime_lock_sha256": RUNTIME_LOCK_SHA256,
         "versions": {
@@ -429,6 +475,124 @@ def _hook_tensor_summary(kwargs: dict[str, object]) -> dict[str, object]:
             dtype, device = str(cpu_value.dtype), "cpu"
         summary[key] = {"shape": shape, "dtype": dtype, "device_at_forward": device, "values": values, "row_sha256": row_hashes, "row_means": row_means}
     return summary
+
+
+@contextmanager
+def observe_model_entry_arguments(
+    model: object, observer: object, *, observation_errors: list[dict[str, str]] | None = None,
+):
+    """Temporarily observe direct .forward() calls while preserving the original method call."""
+    original_forward = model.forward
+    had_instance_forward = "forward" in getattr(model, "__dict__", {})
+    original_instance_forward = getattr(model, "__dict__", {}).get("forward")
+    errors = observation_errors if observation_errors is not None else []
+
+    def observed_forward(*args: object, **kwargs: object):
+        try:
+            signature = inspect.signature(original_forward)
+            bound = signature.bind_partial(*args, **kwargs)
+            arguments: dict[str, object] = {}
+            for name, value in bound.arguments.items():
+                if signature.parameters[name].kind is inspect.Parameter.VAR_KEYWORD:
+                    arguments.update(value)
+                else:
+                    arguments[name] = value
+            observer({
+                "scope": "model_entry_arguments",
+                "argument_names": sorted(arguments),
+                "bound_arguments": arguments,
+            })
+        except Exception as exc:  # Observation must not alter model call behavior.
+            errors.append({"type": type(exc).__name__, "message": str(exc) or type(exc).__name__})
+        return original_forward(*args, **kwargs)
+
+    model.forward = observed_forward
+    try:
+        yield errors
+    finally:
+        if had_instance_forward:
+            model.forward = original_instance_forward
+        else:
+            delattr(model, "forward")
+
+
+def _as_cpu_tensor(value: object):
+    import numpy as np
+    import torch
+
+    if isinstance(value, torch.Tensor):
+        return value.detach().to("cpu").contiguous()
+    return torch.from_numpy(np.ascontiguousarray(value))
+
+
+def validate_video_entry_correspondence(
+    expected: dict[str, object],
+    observed: dict[str, object],
+    *,
+    expected_video_frame_counts: list[int],
+) -> dict[str, object]:
+    """Check model-entry video tensors against same-runtime expected preprocessing."""
+    import torch
+
+    required = ("pixel_values_videos", "video_position_ids", "num_frames_per_video")
+    try:
+        expected_tensors = {key: _as_cpu_tensor(expected[key]) for key in required}
+        observed_tensors = {key: _as_cpu_tensor(observed[key]) for key in required}
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("R213_VIDEO_ENTRY_CORRESPONDENCE_INVALID") from exc
+    exp_pixels = expected_tensors["pixel_values_videos"]
+    obs_pixels = observed_tensors["pixel_values_videos"]
+    exp_positions = expected_tensors["video_position_ids"]
+    obs_positions = observed_tensors["video_position_ids"]
+    exp_counts = expected_tensors["num_frames_per_video"]
+    obs_counts = observed_tensors["num_frames_per_video"]
+    total_frames = sum(expected_video_frame_counts)
+    if (
+        exp_counts.tolist() != expected_video_frame_counts
+        or obs_counts.tolist() != expected_video_frame_counts
+        or exp_pixels.ndim < 2 or obs_pixels.ndim < 2
+        or exp_positions.ndim < 2 or obs_positions.ndim < 2
+        or exp_pixels.shape[0] != total_frames or obs_pixels.shape[0] != total_frames
+        or exp_positions.shape[0] != total_frames or obs_positions.shape[0] != total_frames
+        or tuple(exp_pixels.shape) != tuple(obs_pixels.shape)
+        or tuple(exp_positions.shape) != tuple(obs_positions.shape)
+    ):
+        raise ValueError("R213_VIDEO_ENTRY_CORRESPONDENCE_INVALID")
+    # Compare in the observed entry dtype to allow only the explicit transfer/cast
+    # that occurred between preprocessing and model entry (including bfloat16).
+    if (
+        not torch.equal(obs_pixels, exp_pixels.to(dtype=obs_pixels.dtype))
+        or not torch.equal(obs_positions, exp_positions.to(dtype=obs_positions.dtype))
+    ):
+        raise ValueError("R213_VIDEO_ENTRY_CORRESPONDENCE_INVALID")
+    return {
+        "scope": "model_entry_arguments",
+        "num_frames_per_video_values": [int(v) for v in obs_counts.tolist()],
+        "pixel_values_videos": {
+            "shape": list(obs_pixels.shape), "dtype": str(observed_tensors["pixel_values_videos"].dtype),
+            "row_sha256": [array_sha256(obs_pixels[i]) for i in range(total_frames)],
+        },
+        "video_position_ids": {
+            "shape": list(obs_positions.shape), "dtype": str(observed_tensors["video_position_ids"].dtype),
+            "row_sha256": [array_sha256(obs_positions[i]) for i in range(total_frames)],
+        },
+        "expected_preprocessing_pixel_row_sha256": [array_sha256(exp_pixels[i]) for i in range(total_frames)],
+        "dtype_conversion": str(exp_pixels.dtype) != str(obs_pixels.dtype),
+    }
+
+
+def require_single_video_model_entry_observation(observations: list[dict[str, object]]) -> dict[str, object]:
+    if len(observations) != 1 or observations[0].get("scope") != "model_entry_arguments":
+        raise ValueError("R213_VIDEO_MODEL_ENTRY_OBSERVATION_MISSING")
+    return observations[0]
+
+
+def serialize_model_entry_observation(record: dict[str, object]) -> dict[str, object]:
+    return {
+        "scope": record["scope"],
+        "argument_names": record["argument_names"],
+        **_hook_tensor_summary(record["bound_arguments"]),
+    }
 
 
 def _normalize_vectors(value: object):
@@ -476,8 +640,17 @@ def execute_counted_route(session: object, route: str, model: object, inputs: li
     validate_supported_route(route)
     return session.execute_operation(
         route, len(inputs), lambda: encode_route(model, route, inputs),
-        retained_frame_count=retained_frame_count, evidence_scope="forward_bound",
+        retained_frame_count=retained_frame_count, evidence_scope=None,
     )
+
+
+def execute_and_record_embedding(
+    session: object, route: str, model: object, inputs: list[object], summaries: dict[str, object],
+    *, retained_frame_count: int | None = None,
+):
+    vector = execute_counted_route(session, route, model, inputs, retained_frame_count=retained_frame_count)
+    summaries[route] = {"evidence_scope": "encoder_return", **summarize_embedding(vector)}
+    return vector
 
 
 def _child_execute(args: argparse.Namespace) -> int:
@@ -500,10 +673,12 @@ def _child_execute(args: argparse.Namespace) -> int:
         campaign_id=args.campaign_id,
     )
     snapshots: list[dict[str, object]] = []
+    video_model_entry_raw: list[dict[str, object]] = []
+    observer_errors: list[dict[str, str]] = []
     details: dict[str, object] = {
-        "schema_id": "vip07.eg2-direct-modality-experimental-receipt.v1",
+        "schema_id": "vip07.r213-evidence-closure-receipt.v1",
         "campaign_id": args.campaign_id,
-        "task": "VIP07-R212-EG2-DIRECT-MODALITY-EXPERIMENT",
+        "task": TASK_ID,
         "representation_id": REPRESENTATION_ID,
         "representation_identity_sha256": identity["representation_identity_sha256"],
         "execution_identity_sha256": identity_sha,
@@ -515,6 +690,9 @@ def _child_execute(args: argparse.Namespace) -> int:
         "resource_ceilings": CEILINGS,
         "model_loads": 0,
         "encoded_input_units": 0,
+        "embedding_summaries": {},
+        "video_model_entry_observations": [],
+        "observer_errors": [],
         "status": "RUNNING",
     }
     try:
@@ -556,6 +734,7 @@ def _child_execute(args: argparse.Namespace) -> int:
         }
         details["checkpoint_config_sha256_before"] = config_hashes_before
         video_observation = identity["preflight_result"]["video_single"]
+        details["video_processor_preflight"] = video_observation
         query = "pirouette"
         image = Image.new("RGB", (224, 224), (128, 64, 32))
         frames = [Image.new("RGB", (224, 224), (i * 50, 20, 200 - i * 30)) for i in range(4)]
@@ -578,46 +757,63 @@ def _child_execute(args: argparse.Namespace) -> int:
             snapshots.append(snapshot_record)
 
         sample_and_check()
-        text_vec = execute_counted_route(session, "text", model, [query])
+        text_vec = execute_and_record_embedding(
+            session, "text", model, [query], details["embedding_summaries"],
+        )
         sample_and_check()
-        image_vec = execute_counted_route(session, "image", model, [{"image": image}])
+        image_vec = execute_and_record_embedding(
+            session, "image", model, [{"image": image}], details["embedding_summaries"],
+        )
         sample_and_check()
 
-        video_forward: list[dict[str, object]] = []
         auto_model = module.auto_model
-
-        def capture_video_forward(_module: object, _args: tuple[object, ...], kwargs: dict[str, object]):
-            video_forward.append(_hook_tensor_summary(kwargs))
-
-        hook_handle = auto_model.register_forward_pre_hook(capture_video_forward, with_kwargs=True)
-        try:
-            video_vec = execute_counted_route(session, "video", model, [{"video": frames}], retained_frame_count=4)
-        finally:
-            hook_handle.remove()
+        expected_video_features = session.execute_operation(
+            "video",
+            1,
+            lambda: model.preprocess(
+                [{"video": frames}],
+                prompt=None,
+                processing_kwargs={"video": dict(VIDEO_PROCESSING_KWARGS)},
+            ),
+            retained_frame_count=4,
+            evidence_scope="preflight",
+        )
+        details["video_in_attempt_preprocessing"] = summarize_video_retention(
+            expected_video_features, expected_video_frame_counts=[4],
+        )
+        video_vec = None
+        with observe_model_entry_arguments(
+            auto_model, video_model_entry_raw.append, observation_errors=observer_errors,
+        ) as observer_errors:
+            video_vec = execute_and_record_embedding(
+                session, "video", model, [{"video": frames}], details["embedding_summaries"],
+                retained_frame_count=4,
+            )
+        details["observer_errors"] = observer_errors
         sample_and_check()
-        if len(video_forward) != 1:
-            raise ValueError("R212_VIDEO_FORWARD_OBSERVATION_MISSING")
-        consumed = video_forward[0]
-        counts = consumed.get("num_frames_per_video", {}).get("values")
-        pixels = consumed.get("pixel_values_videos", {})
-        positions = consumed.get("video_position_ids", {})
-        if counts != [4] or pixels.get("shape", [0])[0] != 4 or positions.get("shape", [0])[0] != 4:
-            raise ValueError("R212_VIDEO_FORWARD_GROUPING_INVALID")
-        if len(set(pixels.get("row_sha256") or [])) != 4:
-            raise ValueError("R212_VIDEO_FORWARD_ORDER_NOT_DISTINCT")
-        if pixels.get("row_means") != sorted(pixels.get("row_means") or []):
-            raise ValueError("R212_VIDEO_FORWARD_ORDER_NOT_MONOTONIC")
+        if observer_errors:
+            raise ValueError("R213_MODEL_ENTRY_OBSERVER_FAILED")
+        entry = require_single_video_model_entry_observation(video_model_entry_raw)
+        observed_arguments = entry["bound_arguments"]
+        details["video_model_entry_observations"] = [
+            serialize_model_entry_observation(record) for record in video_model_entry_raw
+        ]
+        consumed = validate_video_entry_correspondence(
+            expected_video_features, observed_arguments, expected_video_frame_counts=[4],
+        )
+        details["video_model_entry_correspondence"] = consumed
 
         details.update({
             "status": "EXPERIMENTAL_EMBEDDINGS_GENERATED_NOT_QUALIFIED",
             "model_loads": session.model_loads,
             "model_loaded": session.model_loaded,
-            "text_embedding": summarize_embedding(text_vec),
-            "image_embedding": summarize_embedding(image_vec),
-            "ordered_video_embedding": summarize_embedding(video_vec),
+            "text_embedding": details["embedding_summaries"]["text"],
+            "image_embedding": details["embedding_summaries"]["image"],
+            "ordered_video_embedding": details["embedding_summaries"]["video"],
             "prompt": {"name": "Retrieval-query", "effective_text": config["retrieval_query_prompt"], "task": "query", "encoder_normalize_embeddings": False},
             "video_processor_preflight": video_observation,
-            "video_forward_bound_observation": consumed,
+            "video_model_entry_observation": consumed,
+            "internal_model_consumption": "NOT_OBSERVED",
             "synthetic_cosine_similarity": {
                 "text_to_image": float(np.dot(text_vec[0], image_vec[0])),
                 "text_to_video": float(np.dot(text_vec[0], video_vec[0])),
@@ -637,8 +833,19 @@ def _child_execute(args: argparse.Namespace) -> int:
         (work_root / "experimental_receipt.json").write_text(json.dumps(details, sort_keys=True, indent=2), encoding="utf-8")
         return 0
     except Exception as exc:
-        details["status"] = "BLOCKED_R212_DIRECT_MODALITY_INFERENCE"
+        details["status"] = "BLOCKED_R213_ACTUAL_MODEL_EXECUTION"
         details["failure"] = {"type": type(exc).__name__, "message": str(exc) or type(exc).__name__}
+        details["observer_errors"] = observer_errors
+        if video_model_entry_raw and not details["video_model_entry_observations"]:
+            try:
+                details["video_model_entry_observations"] = [
+                    serialize_model_entry_observation(record) for record in video_model_entry_raw
+                ]
+            except Exception as observation_exc:
+                details["observer_errors"].append({
+                    "type": type(observation_exc).__name__,
+                    "message": str(observation_exc) or type(observation_exc).__name__,
+                })
         details["resource_snapshots"] = snapshots
         details["model_loads"] = session.model_loads
         details["model_loaded"] = session.model_loaded
@@ -675,8 +882,8 @@ def _parent_execute(args: argparse.Namespace) -> int:
         receipt = {
             "schema_id": "vip07.eg2-direct-modality-experimental-receipt.v1",
             "campaign_id": args.campaign_id,
-            "status": "BLOCKED_R212_DIRECT_MODALITY_INFERENCE",
-            "stop_reason": "R212_WATCHDOG_TIMEOUT",
+            "status": "BLOCKED_R213_ACTUAL_MODEL_EXECUTION",
+            "stop_reason": "R213_WATCHDOG_TIMEOUT",
             "timeout_seconds": 60,
             "model_loads": "NOT_OBSERVED",
             "model_load_attempts": 1,
@@ -713,7 +920,9 @@ def _main() -> int:
         if Path(args.work_root).exists():
             raise ValueError("R212_PREFLIGHT_WORK_ROOT_MUST_BE_ABSENT")
         identity, identity_sha = _load_identity(args)
+        runtime_identity = _verify_runtime_identity(args, identity)
         result = run_model_free_preflight(Path(args.model_root).resolve())
+        result["runtime_identity"] = runtime_identity
         video_observation = result["video_single"]
         result["representation_contract"] = representation_contract(Path(args.model_root).resolve())
         rep = build_experimental_representation_identity(result["representation_contract"])

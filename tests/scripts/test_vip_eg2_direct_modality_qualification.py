@@ -20,6 +20,148 @@ SPEC.loader.exec_module(QUAL)
 
 
 class DirectModalityQualificationTests(unittest.TestCase):
+    def test_installed_transformer_direct_forward_bypasses_hooks_but_r213_observer_captures_entry(self):
+        import torch
+        from sentence_transformers.sentence_transformer.modules import Transformer
+
+        class StandInBackbone(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.config = SimpleNamespace(output_hidden_states=False)
+                self.calls = []
+
+            def forward(self, **kwargs):
+                self.calls.append(kwargs)
+                return {"last_hidden_state": torch.ones((1, 4, 768), dtype=torch.float32)}
+
+        backbone = StandInBackbone()
+        legacy_hook_calls = []
+        handle = backbone.register_forward_pre_hook(lambda *_args: legacy_hook_calls.append(True), with_kwargs=True)
+        module = Transformer.__new__(Transformer)
+        torch.nn.Module.__init__(module)
+        module.model = backbone
+        self.assertIs(module.auto_model, backbone)
+        module.modality_config = {"video": {"method": "forward", "method_output_name": "last_hidden_state"}}
+        module.model_forward_params = None
+        module._declared_forward_params = set()
+        module.module_output_name = "token_embeddings"
+        features = {
+            "modality": "video",
+            "pixel_values_videos": torch.arange(4 * 2, dtype=torch.float32).reshape(4, 2),
+            "video_position_ids": torch.zeros((4, 2, 2), dtype=torch.int64),
+            "num_frames_per_video": torch.tensor([4]),
+        }
+
+        unobserved_output = Transformer.forward(module, dict(features))
+        self.assertEqual(len(backbone.calls), 1)
+        self.assertEqual(legacy_hook_calls, [])  # Reproduces the R212 missing-hook mechanism.
+        observations = []
+        with QUAL.observe_model_entry_arguments(backbone, observations.append):
+            observed_output = Transformer.forward(module, dict(features))
+        handle.remove()
+
+        self.assertEqual(len(observations), 1)
+        self.assertEqual(observations[0]["scope"], "model_entry_arguments")
+        self.assertEqual(observations[0]["bound_arguments"]["num_frames_per_video"].tolist(), [4])
+        self.assertEqual(observations[0]["bound_arguments"]["pixel_values_videos"].shape[0], 4)
+        self.assertIs(backbone.calls[1]["pixel_values_videos"], features["pixel_values_videos"])
+        self.assertEqual(backbone.calls[1]["num_frames_per_video"].tolist(), [4])
+        self.assertIsNotNone(unobserved_output["token_embeddings"])
+        self.assertEqual(observed_output["token_embeddings"].shape, (1, 4, 768))
+
+    def test_model_entry_observer_preserves_call_return_and_model_exception(self):
+        import torch
+
+        class StandIn(torch.nn.Module):
+            def forward(self, value=None, fail=False):
+                if fail:
+                    raise RuntimeError("original-forward-error")
+                return value
+
+        model = StandIn()
+        value = torch.tensor([1.0])
+        records = []
+        original_forward = model.forward
+        with QUAL.observe_model_entry_arguments(model, records.append):
+            self.assertIs(model.forward(value=value), value)
+            with self.assertRaisesRegex(RuntimeError, "original-forward-error"):
+                model.forward(value=value, fail=True)
+        self.assertIs(model.forward.__func__, original_forward.__func__)
+        self.assertEqual(len(records), 2)
+        observer_errors = []
+        with QUAL.observe_model_entry_arguments(
+            model, lambda _record: (_ for _ in ()).throw(ValueError("observer-only-error")),
+        ) as observer_errors:
+            self.assertIs(model.forward(value=value), value)
+            with self.assertRaisesRegex(RuntimeError, "original-forward-error"):
+                model.forward(value=value, fail=True)
+        self.assertEqual(len(observer_errors), 2)
+        self.assertEqual(len(records), 2)
+
+    def test_dtype_safe_tensor_summary_accepts_bfloat16(self):
+        import torch
+
+        summary = QUAL._hook_tensor_summary({
+            "pixel_values_videos": torch.arange(8, dtype=torch.bfloat16).reshape(4, 2),
+            "video_position_ids": torch.arange(16, dtype=torch.int64).reshape(4, 2, 2),
+            "num_frames_per_video": torch.tensor([4], dtype=torch.int64),
+        })
+        self.assertEqual(summary["pixel_values_videos"]["shape"], [4, 2])
+        self.assertEqual(summary["pixel_values_videos"]["dtype"], "torch.bfloat16")
+        self.assertEqual(len(summary["pixel_values_videos"]["row_sha256"]), 4)
+
+    def test_frame_entry_correspondence_refuses_reordered_missing_and_duplicate_rows(self):
+        import torch
+
+        expected = {
+            "pixel_values_videos": torch.arange(8, dtype=torch.float32).reshape(4, 2),
+            "video_position_ids": torch.arange(16, dtype=torch.int64).reshape(4, 2, 2),
+            "num_frames_per_video": torch.tensor([4], dtype=torch.int64),
+        }
+        good = {key: value.clone() for key, value in expected.items()}
+        QUAL.validate_video_entry_correspondence(expected, good, expected_video_frame_counts=[4])
+        for altered in (
+            {**good, "pixel_values_videos": good["pixel_values_videos"].flip(0)},
+            {**good, "pixel_values_videos": good["pixel_values_videos"][:-1]},
+            {**good, "pixel_values_videos": good["pixel_values_videos"][[0, 1, 1, 3]]},
+        ):
+            with self.assertRaisesRegex(ValueError, "R213_VIDEO_ENTRY_CORRESPONDENCE_INVALID"):
+                QUAL.validate_video_entry_correspondence(expected, altered, expected_video_frame_counts=[4])
+
+    def test_missing_or_ambiguous_model_entry_observation_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "R213_VIDEO_MODEL_ENTRY_OBSERVATION_MISSING"):
+            QUAL.require_single_video_model_entry_observation([])
+        two = [{"scope": "model_entry_arguments"}, {"scope": "model_entry_arguments"}]
+        with self.assertRaisesRegex(ValueError, "R213_VIDEO_MODEL_ENTRY_OBSERVATION_MISSING"):
+            QUAL.require_single_video_model_entry_observation(two)
+        with self.assertRaisesRegex(ValueError, "R213_VIDEO_MODEL_ENTRY_OBSERVATION_MISSING"):
+            QUAL.require_single_video_model_entry_observation([{"scope": "processor_preprocessing"}])
+
+    def test_embedding_summary_is_retained_before_later_route_failure(self):
+        from vip_fvs.eg2_runtime import EG2QualificationSession
+
+        class SequentialModel:
+            calls = 0
+
+            def encode_query(self, *_args, **_kwargs):
+                self.calls += 1
+                return np.full((1, 768), 1 / np.sqrt(768), dtype=np.float32)
+
+            def encode(self, *_args, **_kwargs):
+                self.calls += 1
+                if self.calls > 1:
+                    raise RuntimeError("later-modality-failure")
+                return np.full((1, 768), 1 / np.sqrt(768), dtype=np.float32)
+
+        model = SequentialModel()
+        session = EG2QualificationSession(campaign_id="r213-partial-evidence")
+        summaries = {}
+        QUAL.execute_and_record_embedding(session, "text", model, ["pirouette"], summaries)
+        with self.assertRaisesRegex(RuntimeError, "later-modality-failure"):
+            QUAL.execute_and_record_embedding(session, "image", model, [{"image": object()}], summaries)
+        self.assertIn("text", summaries)
+        self.assertTrue(summaries["text"]["normalized_l2"])
+
     def test_child_launch_preserves_virtual_environment_python_path(self):
         expected = "/runtime/eg2-v2/bin/python"
         original = sys.executable
@@ -139,6 +281,7 @@ class DirectModalityQualificationTests(unittest.TestCase):
         self.assertEqual(session.encoded_inputs, 1)
         self.assertEqual(model.calls, 1)
         self.assertEqual([entry.status for entry in session.ledger], ["EXECUTED", "STOPPED_BUDGET"])
+        self.assertIsNone(session.ledger[0].evidence_scope)
 
 
 if __name__ == "__main__":
