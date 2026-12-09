@@ -710,6 +710,7 @@ def _main() -> int:
         video_observation = result["video_single"]
         result["representation_contract"] = representation_contract(Path(args.model_root).resolve())
         rep = build_experimental_representation_identity(result["representation_contract"])
+        result["representation_identity"] = rep
         if identity.get("representation_identity_sha256") != rep["identity_sha256"]:
             raise ValueError("R212_REPRESENTATION_IDENTITY_MISMATCH")
         result["execution_identity_sha256"] = identity_sha
