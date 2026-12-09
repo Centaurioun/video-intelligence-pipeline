@@ -1,5 +1,9 @@
 # Workspace Guidance
 
+## Persistent runtime discovery
+
+For the approved EG2 macOS arm64 / Python 3.13 profile, first read [Persistent Runtime Foundation](docs/architecture/PERSISTENT_RUNTIME_FOUNDATION.md) and run `python scripts/vip-runtime-bootstrap.py` from the active worktree. The tracked profile and exact dependency lock define identity; the machine-local registry under `~/VIP-Workspace/runtime/` is discovery data only. A clean check must resolve source from the active worktree and return `READY_MODEL_FREE` before consuming the shared environment. On a routine missing prerequisite, the Controller follows the documented recovery ladder without asking the Owner for routine approval; verify/cache-only recovery uses `--recover --offline`, and the standing exact-artifact/public-package recovery scope is limited to the fixed pinned identities in that runbook. Do not load model weights, run inference, access media, or infer qualification from bootstrap readiness.
+
 ## 2026-12-01 Owner product-scope override (documentation only)
 
 Read the [AI-first MCP retrieval design](docs/superpowers/specs/2026-12-01-vip-ai-first-mcp-retrieval-design.md), [PRODUCT.md](PRODUCT.md), [Charter](docs/project/00_PROJECT_CHARTER.md), and [current handoff](docs/project/01_CURRENT_STATE_AND_HANDOFF.md) before product planning. This prospective Owner decision supersedes conflicting older product outcome, prioritization and finish-line statements, including the Reels outcome in ADR-0004; it does not change evidence/operational authority or repository execution protocols.

@@ -1,0 +1,6 @@
+# Direct requirements used to resolve the preserved exact lock.
+# Runtime is Python 3.13 / macOS arm64 / PyTorch MPS; inference is separately authorized.
+sentence-transformers==6.3.0
+safetensors==0.8.0
+huggingface-hub==2.6.0
+Pillow==13.0.0
