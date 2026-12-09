@@ -92,11 +92,25 @@ class EG2CandidatePrecallBinding:
     def from_mapping(cls, value: object) -> "EG2CandidatePrecallBinding":
         if not isinstance(value, dict) or set(value) != _TOP_LEVEL_FIELDS:
             raise ValueError("EG2_PRECALL_BINDING_INVALID:SCHEMA_FIELDS")
+        legacy_identity = (
+            value.get("task_id"), value.get("campaign_id"), value.get("attempt_id"),
+            value.get("output_root"),
+        ) == (
+            "VIP07-R221-OBSERVER-AND-EXECUTION-CONTROL-REMEDIATION",
+            "vip07-r221-eg2-shared-retrieval-006", "attempt-006",
+            "/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006",
+        )
+        r223_identity = (
+            value.get("task_id"), value.get("campaign_id"), value.get("attempt_id"),
+            value.get("output_root"),
+        ) == (
+            "VIP07-R223-QUALIFICATION-PREDICATE-AND-EVIDENCE-CLOSURE",
+            "vip07-r223-eg2-shared-retrieval-007", "attempt-007",
+            "/Users/yusuf/VIP-Workspace/evidence/vip07_r223_shared_retrieval/attempt-007",
+        )
         if (value.get("schema_id") != "vip07.eg2-candidate-precall-binding.v3"
-                or value.get("task_id") != "VIP07-R221-OBSERVER-AND-EXECUTION-CONTROL-REMEDIATION"
-                or value.get("campaign_id") != "vip07-r221-eg2-shared-retrieval-006"
-                or value.get("operational_scope") != "SYNTHETIC_ONLY"
-                or value.get("attempt_id") != "attempt-006"):
+                or not (legacy_identity or r223_identity)
+                or value.get("operational_scope") != "SYNTHETIC_ONLY"):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:AUTHORITY")
         if any(value.get(name) != pinned for name, pinned in _PINNED_MODEL.items()):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:PINNED_MODEL_OR_RUNTIME")
@@ -128,8 +142,12 @@ class EG2CandidatePrecallBinding:
             raise ValueError("EG2_PRECALL_BINDING_INVALID:COMMAND")
         mode_index = value["command"].index("--execution-mode") if "--execution-mode" in value["command"] else -1
         command_mode = value["command"][mode_index + 1] if 0 <= mode_index < len(value["command"]) - 1 else None
+        expected_evidence_parent = (
+            "/Users/yusuf/VIP-Workspace/evidence/vip07_r223_shared_retrieval/attempt-007"
+            if r223_identity else "/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006"
+        )
         if (value["command"][0] != value["lexical_interpreter"]
-                or value["output_root"] != "/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006"
+                or value["output_root"] != expected_evidence_parent
                 or value["command"][1:4] != ["-m", "vip_fvs.eg2_qualification", "--representation-version"]
                 or "direct-modality-v2" not in value["command"]
                 or value["command"].count("--execution-mode") != 1

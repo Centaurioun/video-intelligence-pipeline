@@ -200,7 +200,9 @@ def _exercise_provisional_persistence_and_retrieval(
         return vecs
 
     pt_engine = PersistentLocalSemanticIndexEngine()
-    pt_hits_map = pt_engine.query(pt_index_root, pt_spec, [query], _accounted_point_embed, top_k=1)
+    point_query_vectors = _accounted_point_embed([query])
+    point_query_commitment = _vector_commitment(point_query_vectors)
+    pt_hits_map = pt_engine.query(pt_index_root, pt_spec, [query], lambda _texts: point_query_vectors, top_k=1)
     pt_candidates = pt_hits_map.get(query, ())
     if not pt_candidates:
         raise ValueError("REAL_EG2_POINT_RETRIEVAL_EMPTY")
@@ -275,8 +277,29 @@ def _exercise_provisional_persistence_and_retrieval(
             synthetic_refused = True
 
     profile_refused = False
+    probe_results: dict[str, str] = {}
     try:
-        wrong_profile = replace(vid_profile, profile_id="wrong-profile-id")
+        # Retain the historical malformed-outer-ID reproduction separately;
+        # it must never count as retrieval-boundary refusal evidence.
+        try:
+            replace(vid_profile, profile_id="wrong-profile-id")
+            probe_results["invalid_outer_profile_id"] = "UNEXPECTEDLY_CONSTRUCTED"
+        except ValueError:
+            probe_results["invalid_outer_profile_id"] = "REFUSED_BY_PROFILE_CONSTRUCTOR"
+
+        # Keep the profile structurally valid so refusal is reached at the
+        # retrieval compatibility boundary, not in the profile constructor.
+        if vid_profile.representation_identity is not None:
+            wrong_identity = replace(
+                vid_profile.representation_identity,
+                encoder_implementation_sha256=(
+                    "0" * 64 if vid_profile.representation_identity.encoder_implementation_sha256 != "0" * 64
+                    else "1" * 64
+                ),
+            )
+            wrong_profile = replace(vid_profile, representation_identity=wrong_identity)
+        else:
+            wrong_profile = replace(vid_profile, encoder_contract_id=vid_profile.encoder_contract_id + ":incompatible")
         wrong_rt = replace(video_runtime, profile=wrong_profile)
         rank_provisional_real_eg2_video_windows(
             vid_paths,
@@ -292,6 +315,52 @@ def _exercise_provisional_persistence_and_retrieval(
     except ValueError as exc:
         if "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE" in str(exc):
             profile_refused = True
+            probe_results["valid_alternative_video_profile"] = "REFUSED_AT_RETRIEVAL_BOUNDARY"
+
+    # Cross-modality and generation controls are explicit retrieval-layer
+    # refusal probes over the same provisional generation.
+    from .local_semantic import resolve_real_eg2_runtime
+    point_as_video_rt = point_runtime
+    if point_as_video_rt.profile.representation_identity is not None:
+        try:
+            rank_provisional_real_eg2_video_windows(
+                vid_paths, vid_identity.video_generation_id, vid_identity.video_revision_id,
+                prov_trust, point_as_video_rt, query, top_k=1, query_vector=vid_query_vec,
+                allow_test_double_for_model_free_harness=allow_nonqualifying_test_double,
+            )
+        except ValueError as exc:
+            if "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE" in str(exc):
+                probe_results["point_runtime_against_video_generation"] = "REFUSED_AT_RETRIEVAL_BOUNDARY"
+    try:
+        rank_provisional_real_eg2_video_windows(
+            vid_paths, "0" * 64, vid_identity.video_revision_id, prov_trust,
+            video_runtime, query, top_k=1, query_vector=vid_query_vec,
+            allow_test_double_for_model_free_harness=allow_nonqualifying_test_double,
+        )
+    except ValueError as exc:
+        if "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE" in str(exc):
+            probe_results["correct_profile_against_wrong_generation"] = "REFUSED_AT_RETRIEVAL_BOUNDARY"
+    if vid_profile.representation_identity is not None:
+        from .eg2_model_loader import _build_real_eg2_profiles
+        _, historical_video_profile = _build_real_eg2_profiles(
+            model_revision=vid_profile.model_revision, weights_sha256=vid_profile.weights_sha256,
+            processor_digest=vid_profile.processor_digest,
+            artifact_inventory_sha256=vid_profile.artifact_inventory_sha256,
+        )
+        historical_video_runtime = resolve_real_eg2_runtime(
+            profile=historical_video_profile,
+            text_encoder=lambda texts: video_runtime.embed_texts(texts),
+            video_encoder=lambda submitted: video_runtime.encode_video_windows(submitted),
+        )
+        try:
+            rank_provisional_real_eg2_video_windows(
+                vid_paths, vid_identity.video_generation_id, vid_identity.video_revision_id,
+                prov_trust, historical_video_runtime, query, top_k=1, query_vector=vid_query_vec,
+                allow_test_double_for_model_free_harness=allow_nonqualifying_test_double,
+            )
+        except ValueError as exc:
+            if "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE" in str(exc):
+                probe_results["historical_p13_profile_against_v2_generation"] = "REFUSED_AT_RETRIEVAL_BOUNDARY"
 
     persistence_ev = {
         "point_generation_id": pt_spec.generation_id,
@@ -309,12 +378,28 @@ def _exercise_provisional_persistence_and_retrieval(
     retrieval_ev = {
         "point_hit_count": len(pt_candidates),
         "point_top_score": float(pt_candidates[0].score),
+        "point_hits": [{"source_sha256": hit.source_sha256, "rank": rank, "score": float(hit.score)}
+                       for rank, hit in enumerate(pt_candidates, 1)],
+        "point_query_vector": {**point_query_commitment, "profile_fingerprint": pt_profile.profile_fingerprint},
         "video_hit_count": len(vid_result.hits),
         "video_top_score": float(top_hit.score),
+        "video_hits": [{"window_fingerprint": hit.window_fingerprint, "rank": rank, "score": float(hit.score)}
+                       for rank, hit in enumerate(vid_result.hits, 1)],
+        "video_query_vector": {**_vector_commitment(vid_query_vec), "profile_fingerprint": vid_profile.profile_fingerprint},
         "incompatible_synthetic_read_refused": synthetic_refused,
+        "incompatible_synthetic_read_outcome": "REFUSED" if synthetic_refused else "NOT_REFUSED",
         "incompatible_profile_read_refused": profile_refused,
+        "incompatible_profile_read_outcome": "REFUSED_AT_RETRIEVAL_BOUNDARY" if profile_refused else "NOT_REFUSED",
+        "negative_probe_results": probe_results,
+        "video_admission_receipt_sha256": prov_digest,
     }
     return persistence_ev, retrieval_ev
+
+
+def _vector_commitment(vectors: np.ndarray) -> dict[str, object]:
+    array = np.ascontiguousarray(vectors)
+    return {"shape": list(array.shape), "dtype": str(array.dtype),
+            "sha256": hashlib.sha256(array.view(np.uint8).tobytes()).hexdigest()}
 
 
 def run_bounded_eg2_qualification(
@@ -383,6 +468,9 @@ def run_bounded_eg2_qualification(
         old_handler = signal.signal(signal.SIGALRM, _timeout_handler)
         signal.setitimer(signal.ITIMER_REAL, float(active_limits.max_wall_clock_seconds))
 
+    persistence_ev: dict[str, object] | None = None
+    retrieval_ev: dict[str, object] | None = None
+    operation_embedding_evidence: dict[str, object] = {}
     try:
         session.check_resources(resource_sampler())
         artifact_inventory = list(artifact_verifier())
@@ -399,7 +487,10 @@ def run_bounded_eg2_qualification(
             raise ValueError("EG2_QUERY_TEXT_INVALID")
 
         session.check_resources(resource_sampler())
-        session.execute_operation("text", len(query_list), lambda: point_runtime.embed_texts(query_list))
+        initial_text_vectors = session.execute_operation("text", len(query_list), lambda: point_runtime.embed_texts(query_list))
+        operation_embedding_evidence["initial_text"] = {
+            **_vector_commitment(initial_text_vectors), "profile_fingerprint": point_runtime.profile.profile_fingerprint,
+        }
         session.check_resources(resource_sampler())
 
         image_list = tuple(images)
@@ -414,6 +505,9 @@ def run_bounded_eg2_qualification(
             lambda: point_runtime.embed_images(image_list),
             evidence_scope="preflight",
         )
+        operation_embedding_evidence["image"] = {
+            **_vector_commitment(image_vectors), "profile_fingerprint": point_runtime.profile.profile_fingerprint,
+        }
         session.check_resources(resource_sampler())
 
         window_list = tuple(windows)
@@ -424,6 +518,9 @@ def run_bounded_eg2_qualification(
             retained_frame_count=sum(len(w.frames) for w in window_list),
             evidence_scope="preflight",
         )
+        operation_embedding_evidence["video"] = {
+            **_vector_commitment(video_batch.vectors), "profile_fingerprint": video_runtime.profile.profile_fingerprint,
+        }
         session.check_resources(resource_sampler())
 
         persistence_ev, retrieval_ev = _exercise_provisional_persistence_and_retrieval(
@@ -454,6 +551,7 @@ def run_bounded_eg2_qualification(
             processor_observations=list(processor_observer()),
             persistence_evidence=persistence_ev,
             retrieval_evidence=retrieval_ev,
+            operation_embedding_evidence=operation_embedding_evidence,
             allow_nonqualifying_test_double=allow_nonqualifying_test_double,
             candidate_binding_sha256=(precall_binding.sha256 if direct_modality else None),
             expected_point_generation_id=(precomputed_index_identities[0].generation_id if direct_modality else None),
@@ -466,6 +564,10 @@ def run_bounded_eg2_qualification(
             error_message=str(exc) or type(exc).__name__,
             processor_observations=tuple(processor_observer()),
             model_entry_observations=tuple(model_entry_observations),
+            persistence_evidence=persistence_ev,
+            retrieval_evidence=retrieval_ev,
+            operation_embedding_evidence=operation_embedding_evidence,
+            qualification_predicates=getattr(session, "last_qualification_predicates", {}),
         )
         if direct_modality:
             failure_receipt.update({
@@ -536,16 +638,16 @@ def run_with_process_watchdog(
 
 
 def _r221_execution_log_paths(log_root: Path, binding_sha256: str) -> tuple[Path, Path]:
-    """Return candidate-bound parent logs without colliding with prior evidence."""
+    """Return candidate-bound logs without colliding with prior evidence."""
     if (len(binding_sha256) != 64
             or any(char not in "0123456789abcdef" for char in binding_sha256)):
         raise ValueError("R221_EXECUTION_LOG_BINDING_DIGEST_INVALID")
-    prefix = f"attempt-006-{binding_sha256}"
+    prefix = f"attempt-007-{binding_sha256}"
     return log_root / f"{prefix}.stdout.log", log_root / f"{prefix}.stderr.log"
 
 
 def _run_direct_modality_attempt(args: object) -> int:
-    """Validate a mode-bound R221 release before either preflight or execution."""
+    """Validate a mode-bound R223 release before either preflight or execution."""
     import importlib.metadata
     import platform
     import stat
@@ -816,14 +918,11 @@ def _run_direct_modality_attempt(args: object) -> int:
         # trusted identity, source, artifact, profile, fixture and command check.
         # It deliberately precedes the model factory, qualification runner and
         # work-root creation.
-        preflight_path = (
-            Path(record["output_root"]).parent
-            / f"attempt-006-preflight-result-{observed_commit}.json"
-        )
+        preflight_path = Path(record["output_root"]).parent / f"attempt-007-preflight-result-{observed_commit}.json"
         if preflight_path.exists() or preflight_path.is_symlink():
             raise ValueError("R221_PREFLIGHT_RESULT_ALREADY_EXISTS")
         preflight = {
-            "schema_id": "vip07.r221-model-free-preflight-result.v1",
+            "schema_id": "vip07.r223-model-free-preflight-result.v1",
             "campaign_id": binding.campaign_id,
             "attempt_id": record["attempt_id"],
             "execution_mode": "preflight-only",
@@ -910,7 +1009,7 @@ def _main() -> int:
         if (not all((args.precall_binding, args.expected_binding_sha256, args.execution_release))
                 or args.execution_mode not in {"preflight-only", "actual-qualification"}):
             raise ValueError("R221_MODE_BOUND_PRECALL_ARGUMENTS_REQUIRED")
-        if args.timeout_seconds != 60.0 or args.campaign_id != "vip07-r221-eg2-shared-retrieval-006":
+        if args.timeout_seconds != 60.0 or args.campaign_id != "vip07-r223-eg2-shared-retrieval-007":
             raise ValueError("R221_EXECUTION_CAMPAIGN_OR_TIMEOUT_MISMATCH")
         if not args.supervised_child:
             command = [

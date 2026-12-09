@@ -315,6 +315,7 @@ class EG2QualificationSession:
         self.budget_violated = False
         self.terminal_stopped = False
         self.stop_reason: str | None = None
+        self.last_qualification_predicates: dict[str, object] = {}
 
     def _ensure_active(self) -> None:
         if self.terminal_stopped:
@@ -486,6 +487,10 @@ class EG2QualificationSession:
         self, *, error_message: str,
         processor_observations: Sequence[dict[str, object]] = (),
         model_entry_observations: Sequence[dict[str, object]] = (),
+        persistence_evidence: dict[str, object] | None = None,
+        retrieval_evidence: dict[str, object] | None = None,
+        operation_embedding_evidence: dict[str, object] | None = None,
+        qualification_predicates: dict[str, object] | None = None,
     ) -> dict[str, object]:
         return {
             "schema_id": "vip07.real-eg2-failure-receipt.v1",
@@ -497,6 +502,10 @@ class EG2QualificationSession:
             "encoded_inputs": self.encoded_inputs,
             "processor_observations": list(processor_observations),
             "model_entry_observations": list(model_entry_observations),
+            "persistence_evidence": dict(persistence_evidence) if persistence_evidence else None,
+            "retrieval_evidence": dict(retrieval_evidence) if retrieval_evidence else None,
+            "operation_embedding_evidence": dict(operation_embedding_evidence or {}),
+            "qualification_predicates": dict(qualification_predicates or {}),
             "internal_model_consumption": "NOT_OBSERVED",
             "resource_snapshots": [
                 {
@@ -536,6 +545,7 @@ class EG2QualificationSession:
         expected_video_generation_id: str | None = None,
         expected_video_revision_id: str | None = None,
         model_entry_observations: Sequence[dict[str, object]] = (),
+        operation_embedding_evidence: dict[str, object] | None = None,
     ) -> dict[str, object]:
         from .local_semantic import CheckedRealEG2Runtime, is_controlled_real_runtime
 
@@ -559,30 +569,44 @@ class EG2QualificationSession:
             and runtime.profile.artifact_inventory_sha256 == inv_sha
             and video_profile.artifact_inventory_sha256 == inv_sha
         )
-        if (
-            self.terminal_stopped
-            or self.budget_violated
-            or not self.model_loaded
-            or self.model_loads != 1
-            or self.encoded_inputs <= 0
-            or not {"text", "image", "video"}.issubset(executed_ops)
-            or not artifact_inventory
-            or not processor_observations
-            or not self.resource_snapshots
-            or not isinstance(persistence_evidence, dict)
-            or not isinstance(retrieval_evidence, dict)
-            or retrieval_evidence.get("point_hit_count", 0) <= 0
-            or retrieval_evidence.get("video_hit_count", 0) <= 0
-            or retrieval_evidence.get("incompatible_synthetic_read_refused") is not True
-            or retrieval_evidence.get("incompatible_profile_read_refused") is not True
-            or not distinct_profiles
-            or (controlled and not inv_committed)
-        ):
+        predicates = {
+            "campaign_not_terminal": not self.terminal_stopped,
+            "resource_budget_not_violated": not self.budget_violated,
+            "model_loaded": self.model_loaded,
+            "exactly_one_model_load": self.model_loads == 1,
+            "positive_encoded_input_count": self.encoded_inputs > 0,
+            "text_image_video_operations_executed": {"text", "image", "video"}.issubset(executed_ops),
+            "artifact_inventory_present": bool(artifact_inventory),
+            "processor_observations_present": bool(processor_observations),
+            "resource_observations_present": bool(self.resource_snapshots),
+            "persistence_evidence_present": isinstance(persistence_evidence, dict),
+            "retrieval_evidence_present": isinstance(retrieval_evidence, dict),
+            "point_retrieval_has_hits": isinstance(retrieval_evidence, dict) and retrieval_evidence.get("point_hit_count", 0) > 0,
+            "video_retrieval_has_hits": isinstance(retrieval_evidence, dict) and retrieval_evidence.get("video_hit_count", 0) > 0,
+            "provisional_admission_refused": isinstance(retrieval_evidence, dict) and retrieval_evidence.get("incompatible_synthetic_read_refused") is True,
+            "incompatible_profile_refused_at_retrieval": isinstance(retrieval_evidence, dict) and retrieval_evidence.get("incompatible_profile_read_refused") is True,
+            "point_video_profiles_are_distinct": bool(distinct_profiles),
+            "controlled_runtime_inventory_committed": not controlled or inv_committed,
+        }
+        failed = [name for name, passed in predicates.items() if not passed]
+        self.last_qualification_predicates = {
+            "predicates": predicates,
+            "failed_predicate_ids": failed,
+            "qualification_failure_class": "REAL_EG2_QUALIFICATION_INCOMPLETE" if failed else None,
+        }
+        if failed:
             raise ValueError("REAL_EG2_QUALIFICATION_INCOMPLETE")
         is_qualified = bool(controlled)
         versioned = getattr(runtime.profile, "representation_identity", None) is not None
         if versioned:
-            _require_video_entry_correspondence(processor_observations, model_entry_observations)
+            try:
+                _require_video_entry_correspondence(processor_observations, model_entry_observations)
+                self.last_qualification_predicates["predicates"]["video_entry_correspondence_valid"] = True
+            except ValueError as exc:
+                self.last_qualification_predicates["predicates"]["video_entry_correspondence_valid"] = False
+                self.last_qualification_predicates["failed_predicate_ids"].append("video_entry_correspondence_valid")
+                self.last_qualification_predicates["qualification_failure_class"] = "REAL_EG2_QUALIFICATION_INCOMPLETE"
+                raise
         if versioned and (
             not isinstance(candidate_binding_sha256, str)
             or len(candidate_binding_sha256) != 64
@@ -593,7 +617,13 @@ class EG2QualificationSession:
             or persistence_evidence.get("video_generation_id") != expected_video_generation_id
             or persistence_evidence.get("video_revision_id") != expected_video_revision_id
         ):
+            self.last_qualification_predicates["predicates"]["candidate_binding_and_index_identities_match"] = False
+            self.last_qualification_predicates["failed_predicate_ids"].append("candidate_binding_and_index_identities_match")
+            self.last_qualification_predicates["qualification_failure_class"] = "REAL_EG2_V2_QUALIFICATION_BINDING_MISMATCH"
             raise ValueError("REAL_EG2_V2_QUALIFICATION_BINDING_MISMATCH")
+        if versioned:
+            self.last_qualification_predicates["predicates"]["candidate_binding_and_index_identities_match"] = True
+            self.last_qualification_predicates["qualification_mode"] = runtime.profile.qualification_mode
         return {
             "schema_id": (
                 "vip07.real-eg2-direct-modality-qualification-receipt.v2"
@@ -611,6 +641,7 @@ class EG2QualificationSession:
             } if versioned else None),
             "is_qualified_real_eg2": is_qualified,
             "is_test_double": not is_qualified,
+            "qualification_predicates": dict(self.last_qualification_predicates),
             "authority": {
                 "campaign_id": self.campaign_id,
                 "limits": {
@@ -643,6 +674,7 @@ class EG2QualificationSession:
             "internal_model_consumption": "NOT_OBSERVED" if versioned else None,
             "persistence_evidence": dict(persistence_evidence),
             "retrieval_evidence": dict(retrieval_evidence),
+            "operation_embedding_evidence": dict(operation_embedding_evidence or {}),
             "resource_snapshots": [
                 {
                     "elapsed_seconds": snap.elapsed_seconds,

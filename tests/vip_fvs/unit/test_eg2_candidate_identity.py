@@ -9,8 +9,8 @@ import pytest
 def _record():
     return {
         "schema_id": "vip07.eg2-candidate-precall-binding.v3",
-        "task_id": "VIP07-R221-OBSERVER-AND-EXECUTION-CONTROL-REMEDIATION",
-        "campaign_id": "vip07-r221-eg2-shared-retrieval-006",
+        "task_id": "VIP07-R223-QUALIFICATION-PREDICATE-AND-EVIDENCE-CLOSURE",
+        "campaign_id": "vip07-r223-eg2-shared-retrieval-007",
         "operational_scope": "SYNTHETIC_ONLY",
         "resource_ceilings": {
             "max_model_loads": 1,
@@ -57,11 +57,11 @@ def _record():
         "expected_coverage_sha256": "0" * 64,
         "command": ["/Users/yusuf/VIP-Workspace/runtime/environments/eg2-mps-py313-macos-arm64-v2-f2cc0cf598d2f9c27d193a6f8717612687e3d5b2a7990da1e554475254628b8b-recovered-1796841074342524000/bin/python", "-m", "vip_fvs.eg2_qualification",
                     "--representation-version", "direct-modality-v2",
-                    "--precall-binding", "/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006-precall-binding.json",
-                    "--execution-release", "/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006-preflight-release.json",
+                    "--precall-binding", "/Users/yusuf/VIP-Workspace/evidence/vip07_r223_shared_retrieval/attempt-007-precall-binding.json",
+                    "--execution-release", "/Users/yusuf/VIP-Workspace/evidence/vip07_r223_shared_retrieval/attempt-007-preflight-release.json",
                     "--execution-mode", "preflight-only"],
-        "output_root": "/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006",
-        "attempt_id": "attempt-006",
+        "output_root": "/Users/yusuf/VIP-Workspace/evidence/vip07_r223_shared_retrieval/attempt-007",
+        "attempt_id": "attempt-007",
     }
 
 
@@ -76,6 +76,21 @@ def test_precall_binding_canonical_digest_is_stable_and_closed():
     first = EG2CandidatePrecallBinding.from_mapping(_record())
     second = EG2CandidatePrecallBinding.from_mapping(json.loads(json.dumps(_record())))
     assert first.sha256 == second.sha256 == _canonical_digest(_record())
+
+
+def test_historical_r221_binding_identity_remains_readable():
+    from vip_fvs.eg2_candidate_identity import EG2CandidatePrecallBinding
+
+    record = _record()
+    record.update({
+        "task_id": "VIP07-R221-OBSERVER-AND-EXECUTION-CONTROL-REMEDIATION",
+        "campaign_id": "vip07-r221-eg2-shared-retrieval-006",
+        "attempt_id": "attempt-006",
+        "output_root": "/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006",
+    })
+    record["command"][record["command"].index("--precall-binding") + 1] = "/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006-precall-binding.json"
+    record["command"][record["command"].index("--execution-release") + 1] = "/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006-preflight-release.json"
+    assert EG2CandidatePrecallBinding.from_mapping(record).canonical_record() == record
 
 
 def test_execution_mode_is_bound_across_command_and_release():
