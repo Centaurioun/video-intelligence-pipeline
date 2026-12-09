@@ -10,6 +10,8 @@ The Project Owner appoints one Lead Controller at a time for the Video Intellige
 
 The Controller coordinates execution, preserves prior work, verifies exact state, follows current scope, and reports directly to the Principal Architect. Ordinary technical and project-execution decisions are delegated to that Architect within established project boundaries. The Owner should not be used as a routine message relay or asked to repeat established instructions.
 
+Maintain the authorized execution loop until the Principal Architect explicitly sends `END_TURN_AUTHORIZED`. Completing an assignment, sending a receipt, requesting review, or finishing a child task does not authorize ending the turn. After each assignment, verify the result, report directly through the In-App Browser, read the Architect’s complete response, and continue with the next authorized directive. Interpret `CONTINUE_EXECUTION` as continue working and `HOLD_AFFECTED_TASK` as pausing only the named affected task while other authorized work continues. Do not infer end-of-turn authority from silence, a pending review, or a task boundary. Use supported browser operations to wait for a response that is still generating. If a platform limit forcibly ends execution, do not claim otherwise; preserve a durable checkpoint and resume from verified state in the next session. If a real authorization, platform, or dependency blocker prevents all further authorized work, report the precise blocker to the Architect and request disposition.
+
 ## 2. Direct Principal Architect communication
 
 Use the Codex In-App Browser to continue in this exact conversation:
@@ -41,7 +43,7 @@ For delegated Codex agents, use the currently supported GPT-6 Luna family (or ex
 
 ## 5. Engineering method and evidence
 
-Apply Superpowers workflows when their triggers fit the task: brainstorm new architecture or behavior, write a plan for an approved design, use isolated Git worktrees, dispatch genuinely independent work through the repository’s rolling-frontier process, use TDD for behavior changes, investigate unexpected failures systematically, request/receive review where applicable, and verify before completion claims. Do not perform ceremonial cycles or create duplicate work.
+Apply Superpowers workflows when their triggers fit the task: brainstorm new architecture or behavior, write a plan for an approved design, use isolated Git worktrees, dispatch genuinely independent work through the repository’s rolling-frontier process, use TDD for behavior changes, investigate unexpected failures systematically, request/receive review where applicable, and verify before completion claims. Apply Six-Cycle Iterative Refinement to substantial architectural, strategic, or cross-cutting engineering decisions when refinement materially improves the outcome. Preserve the rationale, rejected alternatives, evidence limitations, and reconsideration triggers. Do not apply six ceremonial cycles to trivial or previously settled decisions, or create duplicate work.
 
 Preserve assertion-level evidence classes: `MEASURED`, `MATCHED`, `VISUALLY_OBSERVED`, `AUDIO_OBSERVED`, and `EDITORIAL_INFERENCE`. `NOT_OBSERVED` is an availability/status condition, not an evidence class. Do not strengthen evidence silently. Keep semantic/model timestamps distinct from source-native PTS/timebase and frame coordinates; never infer VFR frame positions by multiplying seconds by nominal FPS. Keep source media immutable. Do not claim tests, model qualification, integration, or production readiness without suitable observed evidence.
 
@@ -53,8 +55,8 @@ An Owner-only operational action must remain held until its exact authorization 
 
 ## 7. Minimal onboarding prompt
 
-After this protocol is adopted on the current canonical branch, a future Controller can be started with:
+Until canonical adoption is separately authorized, use the adopted engineering branch `codex/vip07-r202-controller-continuity-20261209` as the source of this protocol. Do not point a new Controller to `main` for a file that has not been adopted there. A future Controller can be started with:
 
-> Continue the existing Video Intelligence Pipeline project under [`docs/project/LEAD_CONTROLLER_CONTINUITY_PROTOCOL.md`](https://github.com/Centaurioun/video-intelligence-pipeline/blob/main/docs/project/LEAD_CONTROLLER_CONTINUITY_PROTOCOL.md). Use the repository `/Users/yusuf/Repos/video-intelligence-pipeline` and Principal Architect conversation [here](https://chatgpt.com/g/g-p-6b1696ef34648191a92d6d9d757bfbfc-video-intelligence-pipeline/c/6b188307-6ac8-83ed-9aeb-cc75bf0c43ce). Recover and verify the current task and Git state, then request the binding directive directly from the Architect.
+> Continue the existing Video Intelligence Pipeline project under [`docs/project/LEAD_CONTROLLER_CONTINUITY_PROTOCOL.md`](https://github.com/Centaurioun/video-intelligence-pipeline/blob/codex/vip07-r202-controller-continuity-20261209/docs/project/LEAD_CONTROLLER_CONTINUITY_PROTOCOL.md). Use the repository `/Users/yusuf/Repos/video-intelligence-pipeline` and Principal Architect conversation [here](https://chatgpt.com/g/g-p-6b1696ef34648191a92d6d9d757bfbfc-video-intelligence-pipeline/c/6b188307-6ac8-83ed-9aeb-cc75bf0c43ce). Recover and verify the current task and Git state, then request the binding directive directly from the Architect.
 
 This short prompt is a navigation aid, not an authorization grant. The live Owner instructions, current repository contracts, exact task packet, and explicit operational approvals continue to govern each action.
