@@ -20,6 +20,15 @@ SPEC.loader.exec_module(QUAL)
 
 
 class DirectModalityQualificationTests(unittest.TestCase):
+    def test_child_launch_preserves_virtual_environment_python_path(self):
+        expected = "/runtime/eg2-v2/bin/python"
+        original = sys.executable
+        try:
+            sys.executable = expected
+            self.assertEqual(QUAL._child_python_executable(), expected)
+        finally:
+            sys.executable = original
+
     def test_instance_config_copy_removes_only_message_without_mutating_checkpoint_config(self):
         canonical = {"text": {}, "image": {}, "audio": {}, "video": {}, "message": {"format": "structured"}}
         module = SimpleNamespace(modality_config={key: dict(value) for key, value in canonical.items()})

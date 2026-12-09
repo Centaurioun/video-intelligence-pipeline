@@ -654,7 +654,9 @@ def _parent_execute(args: argparse.Namespace) -> int:
         raise ValueError("R212_ATTEMPT_DIRECTORY_ALREADY_EXISTS")
     identity, identity_sha = _load_identity(args)
     command = [
-        str(Path(sys.executable).resolve()), str(Path(__file__).resolve()), "--child",
+        # Keep a V2 environment's bin/python symlink intact. Resolving it can
+        # escape the venv and launch the base interpreter without locked packages.
+        _child_python_executable(), str(Path(__file__).resolve()), "--child",
         "--model-root", args.model_root, "--work-root", args.work_root,
         "--campaign-id", args.campaign_id, "--candidate-commit", args.candidate_commit,
         "--candidate-tree", args.candidate_tree, "--identity-record", args.identity_record,
@@ -688,6 +690,11 @@ def _parent_execute(args: argparse.Namespace) -> int:
     print(stdout, end="")
     print(stderr, end="", file=sys.stderr)
     return int(process.returncode)
+
+
+def _child_python_executable() -> str:
+    """Return the active interpreter path without resolving a venv symlink."""
+    return str(Path(sys.executable).absolute())
 
 
 def _main() -> int:
