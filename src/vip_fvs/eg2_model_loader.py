@@ -306,6 +306,10 @@ def load_controlled_local_eg2_runtime(
     _offline_override_for_test: bool = False,
 ) -> tuple[CheckedRealEG2Runtime, CheckedRealEG2Runtime]:
     """Load ONE physical SentenceTransformer on MPS (bf16) and bind POINT + VIDEO_WINDOW runtimes."""
+    if representation_version not in {"p13-v1", "direct-modality-v2"}:
+        raise ValueError("REAL_EG2_REPRESENTATION_VERSION_INVALID")
+    if representation_version == "direct-modality-v2" and model_entry_observations_out is None:
+        raise ValueError("EG2_MODEL_ENTRY_OBSERVER_REQUIRED")
     if not _offline_override_for_test and (
         os.environ.get("HF_HUB_OFFLINE") != "1" or os.environ.get("TRANSFORMERS_OFFLINE") != "1"
     ):
@@ -322,8 +326,6 @@ def load_controlled_local_eg2_runtime(
     if not torch.backends.mps.is_available():
         raise RuntimeError("EG2_MPS_UNAVAILABLE")
 
-    if representation_version not in {"p13-v1", "direct-modality-v2"}:
-        raise ValueError("REAL_EG2_REPRESENTATION_VERSION_INVALID")
     if representation_version == "direct-modality-v2":
         if type(direct_modality_identity) is not DirectModalityEG2Identity:
             raise ValueError("EG2_DIRECT_MODALITY_IDENTITY_REQUIRED")

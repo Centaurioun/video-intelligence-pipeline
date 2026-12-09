@@ -704,8 +704,7 @@ def test_direct_modality_loader_requires_trusted_binding_before_model_constructo
                 def is_available():
                     return True
 
-    with pytest.raises(ValueError, match="EG2_PRECALL_BINDING_REQUIRED"):
-        load_controlled_local_eg2_runtime(
+    loader_args = dict(
             model_root=tmp_path,
             model_revision=identity.model_revision,
             weights_sha256=identity.weights_sha256,
@@ -718,7 +717,11 @@ def test_direct_modality_loader_requires_trusted_binding_before_model_constructo
             _sentence_transformer_cls=_NoLoad,
             _torch_module=_Torch(),
             _offline_override_for_test=True,
-        )
+    )
+    with pytest.raises(ValueError, match="EG2_MODEL_ENTRY_OBSERVER_REQUIRED"):
+        load_controlled_local_eg2_runtime(**loader_args)
+    with pytest.raises(ValueError, match="EG2_PRECALL_BINDING_REQUIRED"):
+        load_controlled_local_eg2_runtime(**loader_args, model_entry_observations_out=[])
     assert constructor_calls == []
 
 

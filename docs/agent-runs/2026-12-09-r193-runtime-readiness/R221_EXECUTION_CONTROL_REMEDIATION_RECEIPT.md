@@ -29,6 +29,8 @@
   identity.
 - Processor tensors are cloned before the model call; entry comparison uses
   that detached snapshot, not mutable processor output references.
+- Direct-modality-v2 refuses to load unless a model-entry observation sink is
+  supplied; omission is rejected before model imports or construction.
 
 ## Verification
 
@@ -40,7 +42,7 @@ tests/vip_fvs/unit/test_eg2_qualification.py
 tests/vip_fvs/unit/test_eg2_candidate_identity.py
 tests/vip_fvs/unit/test_eg2_runtime.py
 tests/vip_fvs/integration/test_eg2_runtime_persistence.py
-75 passed
+76 passed
 ```
 
 Coverage includes the original scalar serialization failure, scalar and nested
@@ -51,7 +53,10 @@ propagation with fail-closed refusal of conflicting release mode. The initial
 independent review found mutable processor-output aliases and a binding that
 hardcoded preflight mode. The successor snapshots expected tensors before
 `model.encode` and requires the CLI, binding and release modes to agree.
-Follow-up independent review is required before Architect adjudication.
+The follow-up review found that optional model-entry observation could bypass
+video correspondence capture. The loader now rejects direct-modality-v2 before
+imports or construction when the observation sink is absent. A further exact-
+candidate review is required before Architect adjudication.
 
 The final candidate-bound native preflight evidence is kept outside Git at:
 

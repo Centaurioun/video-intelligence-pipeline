@@ -76,6 +76,13 @@ initial preflight result is retained as historical evidence; the successor
 preflight uses a candidate-SHA-suffixed result path. Follow-up independent
 review is required before Architect adjudication.
 
+The follow-up review found that callers could omit the model-entry observer and
+thereby bypass video correspondence capture. Direct-modality-v2 now requires
+the observer at the loader boundary before model imports or construction. The
+regression test verifies that omission fails first and that the normal trusted
+binding check remains active when observation is supplied. The exact-candidate
+independent review of this remediation remains pending.
+
 ## Verification
 
 Verification evidence is recorded in the matching R221 receipt. In particular,

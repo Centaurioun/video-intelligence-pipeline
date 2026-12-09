@@ -256,7 +256,7 @@ def test_direct_modality_factory_shares_one_physical_model_after_exact_binding(t
             "model_inventory_sha256": record["model_inventory_sha256"],
         },
         _sentence_transformer_cls=SentenceTransformer, _torch_module=Torch(),
-        _offline_override_for_test=True,
+        _offline_override_for_test=True, model_entry_observations_out=[],
     )
 
     assert len(loads) == 1
