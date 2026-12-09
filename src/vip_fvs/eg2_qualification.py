@@ -535,6 +535,15 @@ def run_with_process_watchdog(
     return subprocess.CompletedProcess(list(command), proc.returncode, stdout, stderr)
 
 
+def _r221_execution_log_paths(log_root: Path, binding_sha256: str) -> tuple[Path, Path]:
+    """Return candidate-bound parent logs without colliding with prior evidence."""
+    if (len(binding_sha256) != 64
+            or any(char not in "0123456789abcdef" for char in binding_sha256)):
+        raise ValueError("R221_EXECUTION_LOG_BINDING_DIGEST_INVALID")
+    prefix = f"attempt-006-{binding_sha256}"
+    return log_root / f"{prefix}.stdout.log", log_root / f"{prefix}.stderr.log"
+
+
 def _run_direct_modality_attempt(args: object) -> int:
     """Validate a mode-bound R221 release before either preflight or execution."""
     import importlib.metadata
@@ -923,8 +932,8 @@ def _main() -> int:
             )
             log_root = Path(args.work_root).parent
             log_root.mkdir(parents=True, exist_ok=True)
-            for suffix, content in (("stdout", completed.stdout), ("stderr", completed.stderr)):
-                log_path = log_root / f"attempt-006.{suffix}.log"
+            log_paths = _r221_execution_log_paths(log_root, args.expected_binding_sha256)
+            for log_path, content in zip(log_paths, (completed.stdout, completed.stderr), strict=True):
                 if log_path.exists() or log_path.is_symlink():
                     raise ValueError("R221_EXECUTION_LOG_ALREADY_EXISTS")
                 log_path.write_text(content, encoding="utf-8")

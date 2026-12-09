@@ -85,6 +85,8 @@ candidate-SHA-suffixed filename; the
 reserved `attempt-006` work root is not created by preflight. A successful
 preflight is not model loading, inference, indexing, retrieval, real-media
 qualification or release authorization.
+Supervised stdout/stderr logs also use the immutable binding digest in their
+filenames so successive candidates preserve earlier execution evidence.
 
 ## Product and operational boundary
 

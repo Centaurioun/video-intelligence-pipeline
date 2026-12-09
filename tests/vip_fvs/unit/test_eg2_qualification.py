@@ -74,6 +74,17 @@ def test_direct_modality_preflight_binds_sys_for_runtime_identity_checks():
     assert qual_mod._run_direct_modality_attempt.__globals__["sys"] is sys
 
 
+def test_r221_execution_logs_are_binding_digest_scoped(tmp_path):
+    from vip_fvs.eg2_qualification import _r221_execution_log_paths
+
+    first = _r221_execution_log_paths(tmp_path, "a" * 64)
+    second = _r221_execution_log_paths(tmp_path, "b" * 64)
+    assert first == (tmp_path / f"attempt-006-{'a' * 64}.stdout.log",
+                     tmp_path / f"attempt-006-{'a' * 64}.stderr.log")
+    assert first[0] != second[0]
+    assert first[1] != second[1]
+
+
 def test_direct_modality_subprocess_propagates_mode_and_fails_closed(tmp_path):
     import os
     import subprocess
