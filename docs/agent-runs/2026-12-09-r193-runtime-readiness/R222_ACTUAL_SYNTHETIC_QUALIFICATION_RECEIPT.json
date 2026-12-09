@@ -1,0 +1,264 @@
+{
+  "additional_model_load_authorized_by_R222": false,
+  "architect_directive": "R222",
+  "architect_disposition": "ATTEMPT_006_ACTUAL_SYNTHETIC_QUALIFICATION_AUTHORIZED",
+  "attempt_id": "attempt-006",
+  "authorization": {
+    "accepted_preflight_binding_file_sha256": "7adfc94e21d2a55605d65529d876b172f6a195a65c456ca6f55f55847a56cda1",
+    "accepted_preflight_release_sha256": "8b6e94b82727ccb69ee3fa22635c67853906f028d61d310e6c4f2b2c0fe12ee7",
+    "accepted_preflight_result_sha256": "eb5454d1fc796ab112f47dc7dc50f2cb0d529005cb77f6f88ebfbb4b858d8db7",
+    "actual_binding_canonical_sha256": "0658e9a9eb97d18a3f7586f75adf1c1138275b9f42825c774744f6c8bef9c934",
+    "actual_binding_file": "evidence/vip07_r221_shared_retrieval/attempt-006-actual-precall-binding.json",
+    "actual_binding_file_sha256": "9d4c4aa2c107a87c853190979f1c191c42502c772e5de877d595da80c5d817c8",
+    "actual_release_file": "evidence/vip07_r221_shared_retrieval/attempt-006-actual-execution-release.json",
+    "actual_release_sha256": "f7b83fe04762972e01bdada932e72bc90bf6fcc2d7a7b5cca37012dbdd13577d",
+    "authority_file": "evidence/vip07_r221_shared_retrieval/attempt-006-r222-authority.json",
+    "authority_file_sha256": "5f97e9e0b060a411b46c5b9ff6fcddda6db8e4e6b907e760cf1be56232478607"
+  },
+  "campaign_id": "vip07-r221-eg2-shared-retrieval-006",
+  "candidate": {
+    "branch": "codex/vip07-r193-runtime-readiness-20261209",
+    "commit": "6b33d1113f3235027d96a1ee720196fa7691f2a3",
+    "tree": "6a8942ebdbfdff4d313095e8a0223d7dd32be465"
+  },
+  "execution_evidence": {
+    "parent_stderr_sha256": "819188f4c3cd8ed4ceca5c089b111af6645f9954c6c51e97ad0fd9e5d947604a",
+    "parent_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "traceback_origin": "src/vip_fvs/eg2_runtime.py:581, EG2QualificationSession.build_qualification_receipt; ValueError REAL_EG2_QUALIFICATION_INCOMPLETE"
+  },
+  "file_manifest": [
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006-0658e9a9eb97d18a3f7586f75adf1c1138275b9f42825c774744f6c8bef9c934.stderr.log",
+      "sha256": "819188f4c3cd8ed4ceca5c089b111af6645f9954c6c51e97ad0fd9e5d947604a",
+      "size_bytes": 1995
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006-0658e9a9eb97d18a3f7586f75adf1c1138275b9f42825c774744f6c8bef9c934.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006-actual-execution-release.json",
+      "sha256": "f7b83fe04762972e01bdada932e72bc90bf6fcc2d7a7b5cca37012dbdd13577d",
+      "size_bytes": 6429
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006-actual-precall-binding.json",
+      "sha256": "9d4c4aa2c107a87c853190979f1c191c42502c772e5de877d595da80c5d817c8",
+      "size_bytes": 4851
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006-precall-binding.json",
+      "sha256": "7adfc94e21d2a55605d65529d876b172f6a195a65c456ca6f55f55847a56cda1",
+      "size_bytes": 4831
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006-preflight-release.json",
+      "sha256": "8b6e94b82727ccb69ee3fa22635c67853906f028d61d310e6c4f2b2c0fe12ee7",
+      "size_bytes": 6383
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006-preflight-result-6b33d1113f3235027d96a1ee720196fa7691f2a3.json",
+      "sha256": "eb5454d1fc796ab112f47dc7dc50f2cb0d529005cb77f6f88ebfbb4b858d8db7",
+      "size_bytes": 1007
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006-r222-authority.json",
+      "sha256": "5f97e9e0b060a411b46c5b9ff6fcddda6db8e4e6b907e760cf1be56232478607",
+      "size_bytes": 4857
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/eg2_failure_receipt.json",
+      "sha256": "afa0ea2a386d9aff501ea49b57fcaedeef58860fdc464f397f06aa7b46989d61",
+      "size_bytes": 15468
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/f.png",
+      "sha256": "ed90ccbe3ef2f2c2521e369e83b983d1f5f4ce7d835f9d6e38fb3984eb3da24c",
+      "size_bytes": 679
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/point_index/generations/c4aedba40aa3f3e7507fc9f34449ed28f69a62ea4f31a31195bc19d9eb1233fb/index.sqlite",
+      "sha256": "8a80386445b3ddfd1f5a2af17e8d285acabff1f2e55cfcd6dcabba44707f2334",
+      "size_bytes": 40960
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/point_index/generations/c4aedba40aa3f3e7507fc9f34449ed28f69a62ea4f31a31195bc19d9eb1233fb/index.sqlite-shm",
+      "sha256": "fd4c9fda9cd3f9ae7c962b0ddf37232294d55580e1aa165aa06129b8549389eb",
+      "size_bytes": 32768
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/point_index/generations/c4aedba40aa3f3e7507fc9f34449ed28f69a62ea4f31a31195bc19d9eb1233fb/index.sqlite-wal",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/point_index/generations/c4aedba40aa3f3e7507fc9f34449ed28f69a62ea4f31a31195bc19d9eb1233fb/manifest.json",
+      "sha256": "ef90e90d2ea147b4bd20fe2f9faad8df4cb77340861a068ea90ac9165a9a5de9",
+      "size_bytes": 1116
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/point_index/generations/c4aedba40aa3f3e7507fc9f34449ed28f69a62ea4f31a31195bc19d9eb1233fb/vectors.f32",
+      "sha256": "3fe6ba08a38615d03f56bdbf72ca76d61d5aa906e4364ce74f20e8decb9e7d96",
+      "size_bytes": 3072
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/point_index/generations/c4aedba40aa3f3e7507fc9f34449ed28f69a62ea4f31a31195bc19d9eb1233fb/writer.lock",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/video_index/video_generations/ab29ddadb2b24743c6463a37abef721966dd4adfd9916200c025e054da74f1b9/.123e4567-e89b-42d3-a456-426614174000.writer.lock",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/video_index/video_generations/ab29ddadb2b24743c6463a37abef721966dd4adfd9916200c025e054da74f1b9/123e4567-e89b-42d3-a456-426614174000/admission-receipt.json",
+      "sha256": "9d4cd44656b10f8ef042bd406db12e89429a75bc11252ee3e1e80254e9833cde",
+      "size_bytes": 582
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/video_index/video_generations/ab29ddadb2b24743c6463a37abef721966dd4adfd9916200c025e054da74f1b9/123e4567-e89b-42d3-a456-426614174000/committed-mirror.json",
+      "sha256": "401cebc59a3b45866d9c4609daf7827dabda33b09e094994a4e74cec17e2a2b0",
+      "size_bytes": 206
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/video_index/video_generations/ab29ddadb2b24743c6463a37abef721966dd4adfd9916200c025e054da74f1b9/123e4567-e89b-42d3-a456-426614174000/finalization-intent.json",
+      "sha256": "b92cd2ae4bfe9dae0d6e708a5f3bfc3efd6aa6d24ffc0f9ecd58bc13f8fabe47",
+      "size_bytes": 293
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/video_index/video_generations/ab29ddadb2b24743c6463a37abef721966dd4adfd9916200c025e054da74f1b9/123e4567-e89b-42d3-a456-426614174000/index.sqlite",
+      "sha256": "fe4cbc8f3208abdd5e578fe7ac62e89185f7fd416326bae596928ce649f3616a",
+      "size_bytes": 98304
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/video_index/video_generations/ab29ddadb2b24743c6463a37abef721966dd4adfd9916200c025e054da74f1b9/123e4567-e89b-42d3-a456-426614174000/index.sqlite-shm",
+      "sha256": "fd4c9fda9cd3f9ae7c962b0ddf37232294d55580e1aa165aa06129b8549389eb",
+      "size_bytes": 32768
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/video_index/video_generations/ab29ddadb2b24743c6463a37abef721966dd4adfd9916200c025e054da74f1b9/123e4567-e89b-42d3-a456-426614174000/index.sqlite-wal",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/video_index/video_generations/ab29ddadb2b24743c6463a37abef721966dd4adfd9916200c025e054da74f1b9/123e4567-e89b-42d3-a456-426614174000/manifest.json",
+      "sha256": "ce65006b5eb5be36113b5539ca655e49632c6906dfb6f3d1a1f138c64ec1086e",
+      "size_bytes": 1849
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/video_index/video_generations/ab29ddadb2b24743c6463a37abef721966dd4adfd9916200c025e054da74f1b9/123e4567-e89b-42d3-a456-426614174000/seal-receipt.json",
+      "sha256": "91e435302795953e13150a53c3e636a11e30517739b1d886298ad221144e1fd1",
+      "size_bytes": 1166
+    },
+    {
+      "path": "evidence/vip07_r221_shared_retrieval/attempt-006/video_index/video_generations/ab29ddadb2b24743c6463a37abef721966dd4adfd9916200c025e054da74f1b9/123e4567-e89b-42d3-a456-426614174000/vectors.f32",
+      "sha256": "8f262df0a7bf104511a48f9426b7ea7fc0d927a75df53a0b71c9d3ab1fecb384",
+      "size_bytes": 3072
+    }
+  ],
+  "goal": "VIP07-R193-REAL-WORLD-QUALIFICATION",
+  "independent_review": {
+    "candidate_commit": "6b33d1113f3235027d96a1ee720196fa7691f2a3",
+    "candidate_tree": "6a8942ebdbfdff4d313095e8a0223d7dd32be465",
+    "model": "gpt-6-luna",
+    "native_thread_id": "01a25cef-383b-7681-bd93-035efe491ab0",
+    "reasoning": "medium",
+    "result": "PASS_NO_FINDINGS"
+  },
+  "limits": {
+    "encoded_inputs": 16,
+    "model_loads": 1,
+    "mps_driver_bytes": 8589934592,
+    "rss_bytes": 6442450944,
+    "temporary_bytes": 67108864,
+    "wall_seconds": 60
+  },
+  "model": {
+    "id": "google/embeddinggemma-2",
+    "revision": "f9972ac22e696a105c482202646979e33e4b5a1e",
+    "weights_sha256": "197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79"
+  },
+  "observed": {
+    "ceilings_respected": true,
+    "encoded_inputs": 5,
+    "max_sampled_elapsed_seconds": 6.026912583038211,
+    "max_sampled_mps_allocated_bytes": 1494520320,
+    "max_sampled_mps_driver_bytes": 2685714432,
+    "max_sampled_peak_rss_bytes": 1249755136,
+    "max_sampled_temporary_bytes": 184067,
+    "model_loaded": true,
+    "model_loads": 1,
+    "snapshots": 11
+  },
+  "observed_artifacts": {
+    "point_generation_id": "c4aedba40aa3f3e7507fc9f34449ed28f69a62ea4f31a31195bc19d9eb1233fb",
+    "point_revision_id": "revision-point-005",
+    "production_admission_or_qualification": "NOT_ESTABLISHED",
+    "provisional_artifacts_present": true,
+    "retrieval_calls_passed_preliminary_nonempty/identity_guards": "SUPPORTED_BY_CONTROL_FLOW; exact hits/scores NOT_OBSERVED",
+    "video_generation_id": "ab29ddadb2b24743c6463a37abef721966dd4adfd9916200c025e054da74f1b9",
+    "video_revision_id": "123e4567-e89b-42d3-a456-426614174000",
+    "video_seal_and_provisional_admission_receipts_report_complete_coverage": true
+  },
+  "operations": [
+    {
+      "operation": "text",
+      "scope": "not marked preflight",
+      "status": "EXECUTED",
+      "unit_count": 1
+    },
+    {
+      "operation": "image",
+      "scope": "preflight",
+      "status": "EXECUTED",
+      "unit_count": 1
+    },
+    {
+      "operation": "video",
+      "retained_frames": 4,
+      "scope": "preflight",
+      "status": "EXECUTED",
+      "unit_count": 1
+    },
+    {
+      "operation": "text",
+      "scope": "not marked preflight",
+      "status": "EXECUTED",
+      "unit_count": 1
+    },
+    {
+      "operation": "text",
+      "scope": "not marked preflight",
+      "status": "EXECUTED",
+      "unit_count": 1
+    }
+  ],
+  "result": {
+    "exact_incomplete_predicate": "NOT_OBSERVED",
+    "exit_code": 1,
+    "failure_receipt_schema": "vip07.real-eg2-direct-modality-failure-receipt.v2",
+    "failure_receipt_sha256": "afa0ea2a386d9aff501ea49b57fcaedeef58860fdc464f397f06aa7b46989d61",
+    "internal_model_consumption": "NOT_OBSERVED",
+    "qualification_receipt": "NOT_PRODUCED",
+    "real_ballet_relevance": "NOT_OBSERVED",
+    "retrieval_values_and_compatibility_refusal_evidence": "NOT_OBSERVED",
+    "stop_reason": "REAL_EG2_QUALIFICATION_INCOMPLETE",
+    "terminal_stopped": true
+  },
+  "retry_performed": false,
+  "runtime": {
+    "device": "mps",
+    "dtype": "bfloat16",
+    "identity": "eg2-mps-py313-macos-arm64-v2-f2cc0cf598d2f9c27d193a6f8717612687e3d5b2a7990da1e554475254628b8b",
+    "lock_sha256": "f2cc0cf598d2f9c27d193a6f8717612687e3d5b2a7990da1e554475254628b8b",
+    "offline": true,
+    "python": "3.13.18"
+  },
+  "schema_id": "vip07.r222.actual-synthetic-qualification-receipt.v1",
+  "scope": "SYNTHETIC_ONLY; isolated POINT and VIDEO_WINDOW qualification; no archive media, providers, external inference, production operation or Gate promotion",
+  "status": "BLOCKED_R222_ACTUAL_SYNTHETIC_QUALIFICATION",
+  "task": "VIP07-R221-OBSERVER-AND-EXECUTION-CONTROL-REMEDIATION",
+  "terminal": true
+}
