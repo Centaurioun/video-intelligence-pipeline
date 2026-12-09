@@ -490,6 +490,8 @@ class EG2QualificationSession:
         persistence_evidence: dict[str, object] | None = None,
         retrieval_evidence: dict[str, object] | None = None,
         operation_embedding_evidence: dict[str, object] | None = None,
+        query_vector_artifacts: Sequence[dict[str, object]] = (),
+        completed_stages: dict[str, object] | None = None,
         qualification_predicates: dict[str, object] | None = None,
     ) -> dict[str, object]:
         return {
@@ -505,6 +507,8 @@ class EG2QualificationSession:
             "persistence_evidence": dict(persistence_evidence) if persistence_evidence else None,
             "retrieval_evidence": dict(retrieval_evidence) if retrieval_evidence else None,
             "operation_embedding_evidence": dict(operation_embedding_evidence or {}),
+            "query_vector_artifacts": list(query_vector_artifacts),
+            "completed_stages": dict(completed_stages or {}),
             "qualification_predicates": dict(qualification_predicates or {}),
             "internal_model_consumption": "NOT_OBSERVED",
             "resource_snapshots": [
@@ -546,6 +550,8 @@ class EG2QualificationSession:
         expected_video_revision_id: str | None = None,
         model_entry_observations: Sequence[dict[str, object]] = (),
         operation_embedding_evidence: dict[str, object] | None = None,
+        query_vector_artifacts: Sequence[dict[str, object]] = (),
+        completed_stages: dict[str, object] | None = None,
     ) -> dict[str, object]:
         from .local_semantic import CheckedRealEG2Runtime, is_controlled_real_runtime
 
@@ -564,6 +570,7 @@ class EG2QualificationSession:
             video_runtime is not None
             and runtime.profile.profile_fingerprint != video_profile.profile_fingerprint
         )
+        versioned = getattr(runtime.profile, "representation_identity", None) is not None
         inv_committed = (
             inv_sha is not None
             and runtime.profile.artifact_inventory_sha256 == inv_sha
@@ -588,6 +595,10 @@ class EG2QualificationSession:
             "point_video_profiles_are_distinct": bool(distinct_profiles),
             "controlled_runtime_inventory_committed": not controlled or inv_committed,
         }
+        if versioned:
+            from .eg2_qualification import _v2_negative_probe_predicates
+            probe_results = retrieval_evidence.get("negative_probe_results") if isinstance(retrieval_evidence, dict) else None
+            predicates.update(_v2_negative_probe_predicates(probe_results))
         failed = [name for name, passed in predicates.items() if not passed]
         self.last_qualification_predicates = {
             "predicates": predicates,
@@ -597,7 +608,6 @@ class EG2QualificationSession:
         if failed:
             raise ValueError("REAL_EG2_QUALIFICATION_INCOMPLETE")
         is_qualified = bool(controlled)
-        versioned = getattr(runtime.profile, "representation_identity", None) is not None
         if versioned:
             try:
                 _require_video_entry_correspondence(processor_observations, model_entry_observations)
@@ -675,6 +685,8 @@ class EG2QualificationSession:
             "persistence_evidence": dict(persistence_evidence),
             "retrieval_evidence": dict(retrieval_evidence),
             "operation_embedding_evidence": dict(operation_embedding_evidence or {}),
+            "query_vector_artifacts": list(query_vector_artifacts),
+            "completed_stages": dict(completed_stages or {}),
             "resource_snapshots": [
                 {
                     "elapsed_seconds": snap.elapsed_seconds,

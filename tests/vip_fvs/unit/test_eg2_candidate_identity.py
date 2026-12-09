@@ -79,7 +79,7 @@ def test_precall_binding_canonical_digest_is_stable_and_closed():
 
 
 def test_historical_r221_binding_identity_remains_readable():
-    from vip_fvs.eg2_candidate_identity import EG2CandidatePrecallBinding
+    from vip_fvs.eg2_candidate_identity import EG2CandidatePrecallBinding, validate_trusted_precall_binding
 
     record = _record()
     record.update({
@@ -90,7 +90,12 @@ def test_historical_r221_binding_identity_remains_readable():
     })
     record["command"][record["command"].index("--precall-binding") + 1] = "/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006-precall-binding.json"
     record["command"][record["command"].index("--execution-release") + 1] = "/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006-preflight-release.json"
-    assert EG2CandidatePrecallBinding.from_mapping(record).canonical_record() == record
+    binding = EG2CandidatePrecallBinding.from_mapping(record)
+    assert binding.canonical_record() == record
+    with pytest.raises(ValueError, match="EG2_PRECALL_BINDING_RETIRED"):
+        validate_trusted_precall_binding(
+            binding, expected_digest=binding.sha256, expected_values={"campaign_id": binding.campaign_id},
+        )
 
 
 def test_execution_mode_is_bound_across_command_and_release():

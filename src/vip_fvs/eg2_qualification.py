@@ -125,6 +125,7 @@ def _exercise_provisional_persistence_and_retrieval(
     video_spec_override: object | None = None,
     expected_video_generation_id: str | None = None,
     expected_video_space_id: str | None = None,
+    evidence_accumulator: dict[str, object],
 ) -> tuple[dict[str, object], dict[str, object]]:
     from persistent_local_index.model_space import build_generation_spec
     from persistent_local_index.storage import (
@@ -148,6 +149,10 @@ def _exercise_provisional_persistence_and_retrieval(
     from .video_retrieval import rank_provisional_real_eg2_video_windows
 
     img_sha = hashlib.sha256(image_bytes).hexdigest()
+    persistence_ev = evidence_accumulator.setdefault("persistence_evidence", {})
+    retrieval_ev = evidence_accumulator.setdefault("retrieval_evidence", {})
+    if not isinstance(persistence_ev, dict) or not isinstance(retrieval_ev, dict):
+        raise ValueError("EG2_EVIDENCE_ACCUMULATOR_INVALID")
 
     # 1. Provisional POINT persistence + session-accounted retrieval
     pt_profile = point_runtime.profile
@@ -192,6 +197,16 @@ def _exercise_provisional_persistence_and_retrieval(
     finally:
         pt_conn.close()
 
+    persistence_ev.update({
+        "point_generation_id": pt_spec.generation_id,
+        "point_profile_fingerprint": pt_profile.profile_fingerprint,
+        "point_source_sha256": img_sha,
+        "point_source_revision": None,
+        "point_temporal_binding": {"stream_index": 0, "start_pts": 10, "end_pts_exclusive": 11,
+                                    "timebase_num": 1, "timebase_den": 30},
+    })
+    evidence_accumulator.setdefault("completed_stages", {})["point_persistence"] = True
+
     def _accounted_point_embed(texts: Sequence[str]) -> np.ndarray:
         vals = tuple(texts)
         session.check_resources(resource_sampler())
@@ -202,12 +217,29 @@ def _exercise_provisional_persistence_and_retrieval(
     pt_engine = PersistentLocalSemanticIndexEngine()
     point_query_vectors = _accounted_point_embed([query])
     point_query_commitment = _vector_commitment(point_query_vectors)
+    point_query_artifact = _persist_query_vector(
+        work_root, name="point_query", vectors=point_query_vectors,
+        profile_fingerprint=pt_profile.profile_fingerprint,
+    )
+    evidence_accumulator.setdefault("query_vector_artifacts", []).append(point_query_artifact)
+    retrieval_ev.update({
+        "point_query_vector": {**point_query_commitment, "profile_fingerprint": pt_profile.profile_fingerprint},
+        "point_query_vector_artifact": point_query_artifact,
+    })
     pt_hits_map = pt_engine.query(pt_index_root, pt_spec, [query], lambda _texts: point_query_vectors, top_k=1)
     pt_candidates = pt_hits_map.get(query, ())
     if not pt_candidates:
         raise ValueError("REAL_EG2_POINT_RETRIEVAL_EMPTY")
     if pt_candidates[0].source_sha256 != img_sha or not math.isfinite(pt_candidates[0].score):
         raise ValueError("REAL_EG2_POINT_RETRIEVAL_IDENTITY_INVALID")
+    retrieval_ev.update({
+        "point_hit_count": len(pt_candidates), "point_top_score": float(pt_candidates[0].score),
+        "point_hits": [{"source_sha256": hit.source_sha256, "rank": rank, "score": float(hit.score),
+                        "generation_id": pt_spec.generation_id, "source_revision": None,
+                        "stream_index": 0, "pts": 10, "timebase_num": 1, "timebase_den": 30}
+                       for rank, hit in enumerate(pt_candidates, 1)],
+    })
+    evidence_accumulator.setdefault("completed_stages", {})["point_retrieval"] = True
 
     # 2. Provisional VIDEO_WINDOW persistence + session-accounted retrieval + specific refusals
     vid_profile = video_runtime.profile
@@ -239,6 +271,24 @@ def _exercise_provisional_persistence_and_retrieval(
         begin_video_finalization(store)
     seal = resume_video_finalization(vid_paths, vid_identity)
     _, prov_digest = record_provisional_real_eg2_qualification(vid_paths, seal, trusted_authorization_ref="p13-qual")
+    persistence_ev.update({
+        "video_generation_id": vid_identity.video_generation_id,
+        "video_revision_id": vid_identity.video_revision_id,
+        "video_space_id": vid_identity.video_space_id,
+        "video_profile_fingerprint": vid_profile.profile_fingerprint,
+        "video_source_kind": "synthetic_ordered_frame_sequence",
+        "video_source_sha256": w0.source_sha256,
+        "video_temporal_binding": {
+            "stream_index": w0.stream_index, "start_pts": w0.start_pts,
+            "end_pts_exclusive": w0.end_pts_exclusive,
+            "timebase_num": w0.timebase_num, "timebase_den": w0.timebase_den,
+            "window_fingerprint": wf,
+        },
+        "video_sqlite_file_sha256": seal.get("sqlite_file_sha256"),
+        "video_seal_receipt_sha256": hashlib.sha256(vid_paths.seal_receipt.read_bytes()).hexdigest(),
+        "provisional_receipt_sha256": prov_digest,
+    })
+    evidence_accumulator.setdefault("completed_stages", {})["video_persistence"] = True
     prov_trust = AdmissionTrustExpectation(
         video_generation_id=vid_identity.video_generation_id,
         video_revision_id=vid_identity.video_revision_id,
@@ -249,6 +299,15 @@ def _exercise_provisional_persistence_and_retrieval(
     session.check_resources(resource_sampler())
     vid_query_vec = session.execute_operation("text", 1, lambda: video_runtime.embed_texts([query]))
     session.check_resources(resource_sampler())
+    video_query_artifact = _persist_query_vector(
+        work_root, name="video_window_query", vectors=vid_query_vec,
+        profile_fingerprint=vid_profile.profile_fingerprint,
+    )
+    evidence_accumulator.setdefault("query_vector_artifacts", []).append(video_query_artifact)
+    retrieval_ev.update({
+        "video_query_vector": {**_vector_commitment(vid_query_vec), "profile_fingerprint": vid_profile.profile_fingerprint},
+        "video_query_vector_artifact": video_query_artifact,
+    })
     vid_result = rank_provisional_real_eg2_video_windows(
         vid_paths,
         vid_identity.video_generation_id,
@@ -265,134 +324,122 @@ def _exercise_provisional_persistence_and_retrieval(
     top_hit = vid_result.hits[0]
     if top_hit.window_fingerprint != wf or not math.isfinite(top_hit.score):
         raise ValueError("REAL_EG2_VIDEO_RETRIEVAL_IDENTITY_INVALID")
+    retrieval_ev.update({
+        "video_hit_count": len(vid_result.hits), "video_top_score": float(top_hit.score),
+        "video_hits": [{
+            "window_fingerprint": hit.window_fingerprint, "rank": rank, "score": float(hit.score),
+            "generation_id": hit.generation_id, "revision_id": hit.revision_id,
+            "video_space_id": hit.video_space_id, "source_sha256": hit.source_sha256,
+            "stream_index": w0.stream_index, "start_pts": w0.start_pts,
+            "end_pts_exclusive": w0.end_pts_exclusive,
+            "timebase_num": w0.timebase_num, "timebase_den": w0.timebase_den,
+        } for rank, hit in enumerate(vid_result.hits, 1)],
+    })
+    evidence_accumulator.setdefault("completed_stages", {})["video_retrieval"] = True
 
-    synthetic_refused = False
-    try:
-        read_admitted_video_revision(
-            vid_paths,
-            AdmissionTrustExpectation(vid_identity.video_generation_id, vid_identity.video_revision_id, prov_digest),
+    probe_results: dict[str, dict[str, object]] = {}
+    versioned = vid_profile.representation_identity is not None
+    constructor_probe = _observe_refusal_probe(
+        name="invalid_outer_profile_id", boundary="profile_constructor",
+        expected_codes=_REQUIRED_V2_NEGATIVE_PROBES["invalid_outer_profile_id"]["expected_refusal_codes"],
+        operation=lambda: replace(vid_profile, profile_id="wrong-profile-id"),
+    )
+    if versioned:
+        probe_results["invalid_outer_profile_id"] = constructor_probe
+
+    if versioned:
+        wrong_identity = replace(
+            vid_profile.representation_identity,
+            encoder_implementation_sha256=(
+                "0" * 64 if vid_profile.representation_identity.encoder_implementation_sha256 != "0" * 64
+                else "1" * 64
+            ),
         )
-    except ValueError as exc:
-        if "VIDEO_SEAL_RECEIPT_INVALID" in str(exc) or "VIDEO_PROVISIONAL_QUALIFICATION_NOT_ADMITTED" in str(exc):
-            synthetic_refused = True
-
-    profile_refused = False
-    probe_results: dict[str, str] = {}
-    try:
-        # Retain the historical malformed-outer-ID reproduction separately;
-        # it must never count as retrieval-boundary refusal evidence.
-        try:
-            replace(vid_profile, profile_id="wrong-profile-id")
-            probe_results["invalid_outer_profile_id"] = "UNEXPECTEDLY_CONSTRUCTED"
-        except ValueError:
-            probe_results["invalid_outer_profile_id"] = "REFUSED_BY_PROFILE_CONSTRUCTOR"
-
-        # Keep the profile structurally valid so refusal is reached at the
-        # retrieval compatibility boundary, not in the profile constructor.
-        if vid_profile.representation_identity is not None:
-            wrong_identity = replace(
-                vid_profile.representation_identity,
-                encoder_implementation_sha256=(
-                    "0" * 64 if vid_profile.representation_identity.encoder_implementation_sha256 != "0" * 64
-                    else "1" * 64
-                ),
-            )
-            wrong_profile = replace(vid_profile, representation_identity=wrong_identity)
-        else:
-            wrong_profile = replace(vid_profile, encoder_contract_id=vid_profile.encoder_contract_id + ":incompatible")
-        wrong_rt = replace(video_runtime, profile=wrong_profile)
-        rank_provisional_real_eg2_video_windows(
-            vid_paths,
-            vid_identity.video_generation_id,
-            vid_identity.video_revision_id,
-            prov_trust,
-            wrong_rt,
-            query,
-            top_k=1,
-            query_vector=vid_query_vec,
-            allow_test_double_for_model_free_harness=allow_nonqualifying_test_double,
-        )
-    except ValueError as exc:
-        if "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE" in str(exc):
-            profile_refused = True
-            probe_results["valid_alternative_video_profile"] = "REFUSED_AT_RETRIEVAL_BOUNDARY"
-
-    # Cross-modality and generation controls are explicit retrieval-layer
-    # refusal probes over the same provisional generation.
-    from .local_semantic import resolve_real_eg2_runtime
-    point_as_video_rt = point_runtime
-    if point_as_video_rt.profile.representation_identity is not None:
-        try:
-            rank_provisional_real_eg2_video_windows(
+        wrong_profile = replace(vid_profile, representation_identity=wrong_identity)
+    else:
+        wrong_profile = replace(vid_profile, encoder_contract_id=vid_profile.encoder_contract_id + ":incompatible")
+    wrong_rt = replace(video_runtime, profile=wrong_profile)
+    probe_results["valid_alternative_video_profile"] = _observe_refusal_probe(
+        name="valid_alternative_video_profile", boundary="video_retrieval_compatibility",
+        expected_codes=_REQUIRED_V2_NEGATIVE_PROBES["valid_alternative_video_profile"]["expected_refusal_codes"],
+        operation=lambda: rank_provisional_real_eg2_video_windows(
+            vid_paths, vid_identity.video_generation_id, vid_identity.video_revision_id,
+            prov_trust, wrong_rt, query, top_k=1, query_vector=vid_query_vec,
+            allow_test_double_for_model_free_harness=True,
+        ),
+    )
+    if versioned:
+        probe_results["point_runtime_against_video_generation"] = _observe_refusal_probe(
+            name="point_runtime_against_video_generation", boundary="video_retrieval_compatibility",
+            expected_codes=_REQUIRED_V2_NEGATIVE_PROBES["point_runtime_against_video_generation"]["expected_refusal_codes"],
+            operation=lambda: rank_provisional_real_eg2_video_windows(
                 vid_paths, vid_identity.video_generation_id, vid_identity.video_revision_id,
-                prov_trust, point_as_video_rt, query, top_k=1, query_vector=vid_query_vec,
-                allow_test_double_for_model_free_harness=allow_nonqualifying_test_double,
-            )
-        except ValueError as exc:
-            if "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE" in str(exc):
-                probe_results["point_runtime_against_video_generation"] = "REFUSED_AT_RETRIEVAL_BOUNDARY"
-    try:
-        rank_provisional_real_eg2_video_windows(
-            vid_paths, "0" * 64, vid_identity.video_revision_id, prov_trust,
-            video_runtime, query, top_k=1, query_vector=vid_query_vec,
-            allow_test_double_for_model_free_harness=allow_nonqualifying_test_double,
+                prov_trust, point_runtime, query, top_k=1, query_vector=vid_query_vec,
+                allow_test_double_for_model_free_harness=True,
+            ),
         )
-    except ValueError as exc:
-        if "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE" in str(exc):
-            probe_results["correct_profile_against_wrong_generation"] = "REFUSED_AT_RETRIEVAL_BOUNDARY"
-    if vid_profile.representation_identity is not None:
+        probe_results["correct_profile_against_wrong_generation"] = _observe_refusal_probe(
+            name="correct_profile_against_wrong_generation", boundary="video_retrieval_compatibility",
+            expected_codes=_REQUIRED_V2_NEGATIVE_PROBES["correct_profile_against_wrong_generation"]["expected_refusal_codes"],
+            operation=lambda: rank_provisional_real_eg2_video_windows(
+                vid_paths, "0" * 64, vid_identity.video_revision_id, prov_trust,
+                video_runtime, query, top_k=1, query_vector=vid_query_vec,
+                allow_test_double_for_model_free_harness=True,
+            ),
+        )
+        from .local_semantic import resolve_real_eg2_runtime
         from .eg2_model_loader import _build_real_eg2_profiles
         _, historical_video_profile = _build_real_eg2_profiles(
             model_revision=vid_profile.model_revision, weights_sha256=vid_profile.weights_sha256,
             processor_digest=vid_profile.processor_digest,
             artifact_inventory_sha256=vid_profile.artifact_inventory_sha256,
         )
+        probe_encoder_calls: list[str] = []
+        def _tripwire_text(_texts):
+            probe_encoder_calls.append("text")
+            raise AssertionError("R224_HISTORICAL_PROFILE_PROBE_MUST_NOT_ENCODE")
+        def _tripwire_video(_windows):
+            probe_encoder_calls.append("video")
+            raise AssertionError("R224_HISTORICAL_PROFILE_PROBE_MUST_NOT_ENCODE")
         historical_video_runtime = resolve_real_eg2_runtime(
             profile=historical_video_profile,
-            text_encoder=lambda texts: video_runtime.embed_texts(texts),
-            video_encoder=lambda submitted: video_runtime.encode_video_windows(submitted),
+            text_encoder=_tripwire_text,
+            video_encoder=_tripwire_video,
         )
-        try:
-            rank_provisional_real_eg2_video_windows(
+        probe_results["historical_p13_profile_against_v2_generation"] = _observe_refusal_probe(
+            name="historical_p13_profile_against_v2_generation", boundary="video_retrieval_compatibility",
+            expected_codes=_REQUIRED_V2_NEGATIVE_PROBES["historical_p13_profile_against_v2_generation"]["expected_refusal_codes"],
+            operation=lambda: rank_provisional_real_eg2_video_windows(
                 vid_paths, vid_identity.video_generation_id, vid_identity.video_revision_id,
                 prov_trust, historical_video_runtime, query, top_k=1, query_vector=vid_query_vec,
-                allow_test_double_for_model_free_harness=allow_nonqualifying_test_double,
-            )
-        except ValueError as exc:
-            if "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE" in str(exc):
-                probe_results["historical_p13_profile_against_v2_generation"] = "REFUSED_AT_RETRIEVAL_BOUNDARY"
+                # Probe-only: the deliberately nonqualifying runtime has
+                # tripwire encoders and receives the already computed vector.
+                allow_test_double_for_model_free_harness=True,
+            ),
+        )
+        if probe_encoder_calls:
+            probe_results["historical_p13_profile_against_v2_generation"]["actual_outcome"] = "UNEXPECTED_ERROR"
+            probe_results["historical_p13_profile_against_v2_generation"]["actual_refusal_code"] = "ENCODER_TRIPWIRE_FIRED"
 
-    persistence_ev = {
-        "point_generation_id": pt_spec.generation_id,
-        "point_profile_fingerprint": pt_profile.profile_fingerprint,
-        "point_source_sha256": img_sha,
-        "video_generation_id": vid_identity.video_generation_id,
-        "video_revision_id": vid_identity.video_revision_id,
-        "video_space_id": vid_identity.video_space_id,
-        "video_profile_fingerprint": vid_profile.profile_fingerprint,
-        "video_source_kind": "synthetic_ordered_frame_sequence",
-        "video_sqlite_file_sha256": seal.get("sqlite_file_sha256"),
-        "video_seal_receipt_sha256": hashlib.sha256(vid_paths.seal_receipt.read_bytes()).hexdigest(),
-        "provisional_receipt_sha256": prov_digest,
-    }
-    retrieval_ev = {
-        "point_hit_count": len(pt_candidates),
-        "point_top_score": float(pt_candidates[0].score),
-        "point_hits": [{"source_sha256": hit.source_sha256, "rank": rank, "score": float(hit.score)}
-                       for rank, hit in enumerate(pt_candidates, 1)],
-        "point_query_vector": {**point_query_commitment, "profile_fingerprint": pt_profile.profile_fingerprint},
-        "video_hit_count": len(vid_result.hits),
-        "video_top_score": float(top_hit.score),
-        "video_hits": [{"window_fingerprint": hit.window_fingerprint, "rank": rank, "score": float(hit.score)}
-                       for rank, hit in enumerate(vid_result.hits, 1)],
-        "video_query_vector": {**_vector_commitment(vid_query_vec), "profile_fingerprint": vid_profile.profile_fingerprint},
-        "incompatible_synthetic_read_refused": synthetic_refused,
-        "incompatible_synthetic_read_outcome": "REFUSED" if synthetic_refused else "NOT_REFUSED",
-        "incompatible_profile_read_refused": profile_refused,
-        "incompatible_profile_read_outcome": "REFUSED_AT_RETRIEVAL_BOUNDARY" if profile_refused else "NOT_REFUSED",
+    normal_admission_probe = _observe_refusal_probe(
+        name="provisional_generation_against_normal_admission", boundary="normal_video_admission",
+        expected_codes=_REQUIRED_V2_NEGATIVE_PROBES["provisional_generation_against_normal_admission"]["expected_refusal_codes"],
+        operation=lambda: read_admitted_video_revision(
+            vid_paths,
+            AdmissionTrustExpectation(vid_identity.video_generation_id, vid_identity.video_revision_id, prov_digest),
+        ),
+    )
+    if versioned:
+        probe_results["provisional_generation_against_normal_admission"] = normal_admission_probe
+    retrieval_ev.update({
+        "incompatible_synthetic_read_refused": normal_admission_probe["actual_outcome"] == "REFUSED",
+        "incompatible_synthetic_read_outcome": normal_admission_probe["actual_refusal_code"],
+        "incompatible_profile_read_refused": probe_results["valid_alternative_video_profile"]["actual_outcome"] == "REFUSED",
+        "incompatible_profile_read_outcome": probe_results["valid_alternative_video_profile"]["actual_refusal_code"],
         "negative_probe_results": probe_results,
         "video_admission_receipt_sha256": prov_digest,
-    }
+    })
+    evidence_accumulator.setdefault("completed_stages", {})["negative_probes"] = True
     return persistence_ev, retrieval_ev
 
 
@@ -400,6 +447,76 @@ def _vector_commitment(vectors: np.ndarray) -> dict[str, object]:
     array = np.ascontiguousarray(vectors)
     return {"shape": list(array.shape), "dtype": str(array.dtype),
             "sha256": hashlib.sha256(array.view(np.uint8).tobytes()).hexdigest()}
+
+
+def _persist_query_vector(
+    work_root: Path, *, name: str, vectors: np.ndarray, profile_fingerprint: str,
+) -> dict[str, object]:
+    """Persist the already computed synthetic query vector outside Git for replay."""
+    array = np.ascontiguousarray(vectors, dtype="<f4")
+    artifact_root = work_root / "query_vectors"
+    artifact_root.mkdir(parents=True, exist_ok=True)
+    artifact_path = artifact_root / f"{name}.float32"
+    raw = array.tobytes(order="C")
+    with artifact_path.open("xb") as output:
+        output.write(raw)
+        output.flush()
+        os.fsync(output.fileno())
+    return {
+        "path": str(artifact_path), "format": "raw_little_endian_float32",
+        "shape": list(array.shape), "dtype": str(array.dtype),
+        "profile_fingerprint": profile_fingerprint,
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "size_bytes": len(raw),
+    }
+
+
+_REQUIRED_V2_NEGATIVE_PROBES: dict[str, dict[str, object]] = {
+    "invalid_outer_profile_id": {"boundary": "profile_constructor", "expected_refusal_codes": ["REAL_EG2_PROFILE_INCOMPATIBLE"]},
+    "valid_alternative_video_profile": {"boundary": "video_retrieval_compatibility", "expected_refusal_codes": ["VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE"]},
+    "point_runtime_against_video_generation": {"boundary": "video_retrieval_compatibility", "expected_refusal_codes": ["VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE"]},
+    "correct_profile_against_wrong_generation": {"boundary": "video_retrieval_compatibility", "expected_refusal_codes": ["VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE"]},
+    "historical_p13_profile_against_v2_generation": {"boundary": "video_retrieval_compatibility", "expected_refusal_codes": ["VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE"]},
+    "provisional_generation_against_normal_admission": {
+        "boundary": "normal_video_admission",
+        "expected_refusal_codes": ["VIDEO_SEAL_RECEIPT_INVALID", "VIDEO_PROVISIONAL_QUALIFICATION_NOT_ADMITTED"],
+    },
+}
+
+
+def _observe_refusal_probe(
+    *, name: str, boundary: str, expected_codes: Sequence[str], operation: Callable[[], object],
+) -> dict[str, object]:
+    """Record accepted, refused and unexpected-error outcomes without masking them."""
+    try:
+        operation()
+    except Exception as exc:
+        code = str(exc).split(":", 1)[0] or type(exc).__name__
+        matched = code in expected_codes
+        return {
+            "boundary": boundary, "expected_refusal_codes": list(expected_codes),
+            "actual_outcome": "REFUSED" if matched else "UNEXPECTED_ERROR",
+            "actual_refusal_code": code, "exception_type": type(exc).__name__,
+        }
+    return {
+        "boundary": boundary, "expected_refusal_codes": list(expected_codes),
+        "actual_outcome": "ACCEPTED_UNEXPECTEDLY", "actual_refusal_code": None,
+    }
+
+
+def _v2_negative_probe_predicates(probe_results: object) -> dict[str, bool]:
+    """Return one fail-closed named predicate per required v2 refusal probe."""
+    results = probe_results if isinstance(probe_results, dict) else {}
+    predicates = {"required_v2_negative_probe_set_complete": set(results) == set(_REQUIRED_V2_NEGATIVE_PROBES)}
+    for probe_id, contract in _REQUIRED_V2_NEGATIVE_PROBES.items():
+        result = results.get(probe_id)
+        predicates[f"negative_probe:{probe_id}"] = (
+            isinstance(result, dict)
+            and result.get("boundary") == contract["boundary"]
+            and result.get("actual_outcome") == "REFUSED"
+            and result.get("actual_refusal_code") in contract["expected_refusal_codes"]
+        )
+    return predicates
 
 
 def run_bounded_eg2_qualification(
@@ -471,6 +588,10 @@ def run_bounded_eg2_qualification(
     persistence_ev: dict[str, object] | None = None
     retrieval_ev: dict[str, object] | None = None
     operation_embedding_evidence: dict[str, object] = {}
+    evidence_accumulator: dict[str, object] = {
+        "persistence_evidence": {}, "retrieval_evidence": {},
+        "query_vector_artifacts": [], "completed_stages": {},
+    }
     try:
         session.check_resources(resource_sampler())
         artifact_inventory = list(artifact_verifier())
@@ -541,6 +662,7 @@ def run_bounded_eg2_qualification(
             video_spec_override=(precomputed_index_identities[1] if direct_modality else None),
             expected_video_generation_id=(precomputed_index_identities[2].video_generation_id if direct_modality else None),
             expected_video_space_id=(precomputed_index_identities[2].video_space_id if direct_modality else None),
+            evidence_accumulator=evidence_accumulator,
         )
         session.check_resources(resource_sampler())
 
@@ -552,6 +674,8 @@ def run_bounded_eg2_qualification(
             persistence_evidence=persistence_ev,
             retrieval_evidence=retrieval_ev,
             operation_embedding_evidence=operation_embedding_evidence,
+            query_vector_artifacts=evidence_accumulator["query_vector_artifacts"],
+            completed_stages=evidence_accumulator["completed_stages"],
             allow_nonqualifying_test_double=allow_nonqualifying_test_double,
             candidate_binding_sha256=(precall_binding.sha256 if direct_modality else None),
             expected_point_generation_id=(precomputed_index_identities[0].generation_id if direct_modality else None),
@@ -564,9 +688,11 @@ def run_bounded_eg2_qualification(
             error_message=str(exc) or type(exc).__name__,
             processor_observations=tuple(processor_observer()),
             model_entry_observations=tuple(model_entry_observations),
-            persistence_evidence=persistence_ev,
-            retrieval_evidence=retrieval_ev,
+            persistence_evidence=(evidence_accumulator["persistence_evidence"] or persistence_ev),
+            retrieval_evidence=(evidence_accumulator["retrieval_evidence"] or retrieval_ev),
             operation_embedding_evidence=operation_embedding_evidence,
+            query_vector_artifacts=evidence_accumulator["query_vector_artifacts"],
+            completed_stages=evidence_accumulator["completed_stages"],
             qualification_predicates=getattr(session, "last_qualification_predicates", {}),
         )
         if direct_modality:

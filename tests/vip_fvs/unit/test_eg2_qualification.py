@@ -381,6 +381,7 @@ def test_complete_model_free_campaign_with_fake_sentence_transformer(tmp_path):
     assert receipt["disposition"] == "MODEL_FREE_CAMPAIGN_VALIDATED"
     assert receipt["is_qualified_real_eg2"] is False
     assert receipt["is_test_double"] is True
+    assert "required_v2_negative_probe_set_complete" not in receipt["qualification_predicates"]["predicates"]
 
     # C-R06 & C-R07 & C-R08: non-zero actual candidate counts and specific refusals verified
     assert receipt["retrieval_evidence"]["point_hit_count"] == 1
@@ -406,7 +407,7 @@ def test_complete_model_free_campaign_with_fake_sentence_transformer(tmp_path):
     assert adm.disposition == AdmissionDisposition.INCOMPATIBLE
 
 
-def test_direct_modality_v2_full_path_is_model_free_and_nonqualifying(tmp_path):
+def test_direct_modality_v2_full_path_is_model_free_and_nonqualifying(tmp_path, monkeypatch):
     """Exercise v2 persistence/retrieval using deterministic doubles only."""
     from dataclasses import replace
     from vip_fvs.eg2_candidate_identity import EG2CandidatePrecallBinding
@@ -414,6 +415,8 @@ def test_direct_modality_v2_full_path_is_model_free_and_nonqualifying(tmp_path):
     from vip_fvs.eg2_runtime import ProcessorReceipt, VideoEmbeddingBatch, ordered_video_window_fingerprint
     from vip_fvs.local_semantic import DirectModalityEG2Identity, resolve_real_eg2_runtime
     from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
+    from vip_fvs.video_retrieval import rank_provisional_real_eg2_video_windows
+    from persistent_local_index.video_persistence import AdmissionTrustExpectation, video_revision_paths
 
     record = __import__("tests.vip_fvs.unit.test_eg2_candidate_identity", fromlist=["_record"])._record()
     identity = DirectModalityEG2Identity(
@@ -426,6 +429,28 @@ def test_direct_modality_v2_full_path_is_model_free_and_nonqualifying(tmp_path):
         "vip07-eg2-direct-modality-route-v2", "vip07-real-eg2-point-direct-modality-preprocessing-v2", "POINT",
     )
     point_profile, video_profile = _build_direct_modality_eg2_profiles(identity)
+    historical_identity = DirectModalityEG2Identity(
+        "vip07-real-eg2-point-direct-modality-v2", 2,
+        "f9972ac22e696a105c482202646979e33e4b5a1e",
+        "2769fd6bf11808a068d036c5acc51a7a245a6dd6e77d00d7a0037960cc1f3e50",
+        "197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79",
+        "EmbeddingGemma2Processor", "168f6a08522f3ce5dea596d94d003af2fd691742d4f41fe1f9d8cce76bfbf69c",
+        "6a3339cb670785c1c3107342f9d82bc56895a4efe27bab7c87732b7bbf4eb753",
+        "67e097ea8b5057adf58d6e7b639d9ae81c6a0839df89cd31901c8b72509fc5f2",
+        "f2cc0cf598d2f9c27d193a6f8717612687e3d5b2a7990da1e554475254628b8b",
+        "eg2-mps-py313-macos-arm64-v2-f2cc0cf598d2f9c27d193a6f8717612687e3d5b2a7990da1e554475254628b8b",
+        "84e2c0f6bc42133e2b567925e989ba1771f17541f4636871a2a89fb9b220885b",
+        "747ca8797fea0949368e9e39d0f75b1eeadbae6c24edadda792ae22299e47a01",
+        "vip07-real-eg2-point-direct-modality-contract-v2",
+        "2f6f7be6243199f95d55f22181fa25cdcd58d4d4d060342e2f9241666a6c82b3",
+        "Retrieval-query", "search result", "task: search result | query: ",
+        "vip07-eg2-direct-modality-route-v2",
+        "vip07-real-eg2-point-direct-modality-preprocessing-v2", "POINT",
+    )
+    _, historical_video_profile = _build_direct_modality_eg2_profiles(historical_identity)
+    historical_point_profile, _ = _build_direct_modality_eg2_profiles(historical_identity)
+    assert historical_point_profile.profile_fingerprint == "92e14dca9cf186049b29ba1964bcd01a5c754720ac550102c4b61aa7eedd2754"
+    assert historical_video_profile.profile_fingerprint == "b2f9f5baa81332b4ced3e859b863496dae1740933e52448ed9f58a5f5832c51f"
     make_vectors = lambda count: np.tile(np.eye(1, 768, 0, dtype=np.float32), (count, 1))
     point_runtime = resolve_real_eg2_runtime(
         profile=point_profile, text_encoder=lambda texts: make_vectors(len(texts)),
@@ -499,14 +524,43 @@ def test_direct_modality_v2_full_path_is_model_free_and_nonqualifying(tmp_path):
     assert receipt["retrieval_evidence"]["point_hit_count"] == 1
     assert receipt["retrieval_evidence"]["video_hit_count"] == 1
     assert receipt["retrieval_evidence"]["point_query_vector"]["profile_fingerprint"] == point_profile.profile_fingerprint
-    assert receipt["retrieval_evidence"]["incompatible_profile_read_outcome"] == "REFUSED_AT_RETRIEVAL_BOUNDARY"
-    assert receipt["retrieval_evidence"]["negative_probe_results"] == {
-        "invalid_outer_profile_id": "REFUSED_BY_PROFILE_CONSTRUCTOR",
-        "valid_alternative_video_profile": "REFUSED_AT_RETRIEVAL_BOUNDARY",
-        "point_runtime_against_video_generation": "REFUSED_AT_RETRIEVAL_BOUNDARY",
-        "correct_profile_against_wrong_generation": "REFUSED_AT_RETRIEVAL_BOUNDARY",
-        "historical_p13_profile_against_v2_generation": "REFUSED_AT_RETRIEVAL_BOUNDARY",
+    assert receipt["retrieval_evidence"]["incompatible_profile_read_outcome"] == "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE"
+    probes = receipt["retrieval_evidence"]["negative_probe_results"]
+    assert set(probes) == {
+        "invalid_outer_profile_id", "valid_alternative_video_profile",
+        "point_runtime_against_video_generation", "correct_profile_against_wrong_generation",
+        "historical_p13_profile_against_v2_generation", "provisional_generation_against_normal_admission",
     }
+    assert all(result["actual_outcome"] == "REFUSED" for result in probes.values())
+    assert probes["invalid_outer_profile_id"]["actual_refusal_code"] == "REAL_EG2_PROFILE_INCOMPATIBLE"
+    assert probes["historical_p13_profile_against_v2_generation"]["actual_refusal_code"] == "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE"
+    assert probes["provisional_generation_against_normal_admission"]["boundary"] == "normal_video_admission"
+    vector_artifact = receipt["retrieval_evidence"]["video_query_vector_artifact"]
+    raw_vector = (tmp_path / "v2-run" / "query_vectors" / "video_window_query.float32").read_bytes()
+    assert hashlib.sha256(raw_vector).hexdigest() == vector_artifact["sha256"]
+    replay_vector = np.frombuffer(raw_vector, dtype="<f4").reshape(vector_artifact["shape"])
+    assert replay_vector.dtype == np.dtype("float32")
+    assert vector_artifact["profile_fingerprint"] == video_profile.profile_fingerprint
+    replay_paths = video_revision_paths(
+        tmp_path / "v2-run" / "video_index", video_ident.video_generation_id, video_ident.video_revision_id,
+    )
+    replay_trust = AdmissionTrustExpectation(
+        video_generation_id=video_ident.video_generation_id,
+        video_revision_id=video_ident.video_revision_id,
+        admission_receipt_sha256=receipt["retrieval_evidence"]["video_admission_receipt_sha256"],
+        provisional_qualification=True, expected_qualification_mode="REAL_EG2",
+    )
+    before_encoder_calls = []
+    replay_runtime = replace(video_runtime, text_encoder=lambda texts: before_encoder_calls.append(texts))
+    replay = rank_provisional_real_eg2_video_windows(
+        replay_paths, video_ident.video_generation_id, video_ident.video_revision_id,
+        replay_trust, replay_runtime, "synthetic retrieval query", top_k=1,
+        query_vector=replay_vector, allow_test_double_for_model_free_harness=True,
+    )
+    assert before_encoder_calls == []
+    assert [(hit.window_fingerprint, hit.score) for hit in replay.hits] == [
+        (hit["window_fingerprint"], hit["score"]) for hit in receipt["retrieval_evidence"]["video_hits"]
+    ]
     admission = decide_real_eg2_representation_admission(RealEG2RepresentationEvidence(
         profile=video_profile, expected_profile_fingerprint=video_profile.profile_fingerprint,
         expected_campaign_id=binding.campaign_id, expected_receipt_sha256="0" * 64,
@@ -539,6 +593,37 @@ def test_direct_modality_v2_full_path_is_model_free_and_nonqualifying(tmp_path):
     assert failure["retrieval_evidence"]["video_query_vector"]["shape"] == [1, 768]
     assert failure["operation_embedding_evidence"]["video"]["profile_fingerprint"] == video_profile.profile_fingerprint
     assert failure["qualification_predicates"]["failed_predicate_ids"] == ["video_entry_correspondence_valid"]
+
+    import persistent_local_index.video_persistence as video_persistence
+    original_append = video_persistence.append_video_window
+    def fail_video_append(*args, **kwargs):
+        raise RuntimeError("R224_INJECTED_BETWEEN_POINT_AND_VIDEO")
+    monkeypatch.setattr(video_persistence, "append_video_window", fail_video_append)
+    with pytest.raises(RuntimeError, match="R224_INJECTED_BETWEEN_POINT_AND_VIDEO"):
+        run_bounded_eg2_qualification(
+            campaign_id=binding.campaign_id, work_root=tmp_path / "v2-between-stages",
+            artifact_verifier=lambda: [{"source": "deterministic_test_double"}],
+            loader=lambda: (point_runtime, video_runtime),
+            queries=("synthetic retrieval query",), images=(image,), image_bytes=image_bytes, windows=(window,),
+            processor_observer=lambda: proc_obs,
+            resource_sampler=lambda: EG2ResourceSnapshot(.1, 1024, 1024, 2048, 512),
+            allow_nonqualifying_test_double=True,
+            precall_binding=binding, expected_binding_digest=binding.sha256,
+            expected_binding_values=expected_values, precomputed_index_identities=prepared,
+            expected_point_generation_id=point_spec.generation_id,
+            expected_video_revision_id=video_ident.video_revision_id,
+            model_entry_observations=entry_obs,
+        )
+    monkeypatch.setattr(video_persistence, "append_video_window", original_append)
+    partial = json.loads((tmp_path / "v2-between-stages" / "eg2_failure_receipt.json").read_text())
+    assert partial["completed_stages"]["point_persistence"] is True
+    assert partial["completed_stages"]["point_retrieval"] is True
+    assert "video_persistence" not in partial["completed_stages"]
+    assert partial["persistence_evidence"]["point_generation_id"] == point_spec.generation_id
+    assert partial["retrieval_evidence"]["point_hits"][0]["source_sha256"] == frame_sha
+    partial_vector = partial["retrieval_evidence"]["point_query_vector_artifact"]
+    partial_raw = (tmp_path / "v2-between-stages" / "query_vectors" / "point_query.float32").read_bytes()
+    assert hashlib.sha256(partial_raw).hexdigest() == partial_vector["sha256"]
 
 
 def test_terminal_failure_writes_attributable_failure_receipt(tmp_path):

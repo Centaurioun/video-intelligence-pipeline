@@ -216,9 +216,15 @@ def validate_trusted_precall_binding(
     """Compare trusted expected values before optionally crossing a load boundary."""
     if type(binding) is not EG2CandidatePrecallBinding:
         raise ValueError("EG2_PRECALL_BINDING_INVALID:TYPE")
+    record = binding.canonical_record()
+    if (record.get("task_id"), record.get("campaign_id"), record.get("attempt_id")) != (
+        "VIP07-R223-QUALIFICATION-PREDICATE-AND-EVIDENCE-CLOSURE",
+        "vip07-r223-eg2-shared-retrieval-007",
+        "attempt-007",
+    ):
+        raise ValueError("EG2_PRECALL_BINDING_RETIRED")
     if not _is_digest(expected_digest) or binding.sha256 != expected_digest:
         raise ValueError("EG2_PRECALL_BINDING_DIGEST_MISMATCH")
-    record = binding.canonical_record()
     if not isinstance(expected_values, Mapping) or set(expected_values) - _TOP_LEVEL_FIELDS:
         raise ValueError("EG2_PRECALL_BINDING_INVALID:EXPECTED_FIELDS")
     if any(record.get(name) != expected for name, expected in expected_values.items()):

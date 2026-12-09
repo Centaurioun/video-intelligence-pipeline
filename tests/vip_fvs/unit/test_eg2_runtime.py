@@ -404,3 +404,27 @@ def test_reservation_is_not_execution_and_failed_load_cannot_qualify():
     assert load_session.model_loads == 1
     assert load_session.model_loaded is False
     assert load_session.terminal_stopped is True
+
+
+def test_v2_negative_probe_predicates_fail_closed_for_every_required_probe():
+    from copy import deepcopy
+    from vip_fvs.eg2_qualification import _REQUIRED_V2_NEGATIVE_PROBES, _v2_negative_probe_predicates
+
+    complete = {
+        probe_id: {
+            "boundary": contract["boundary"], "actual_outcome": "REFUSED",
+            "actual_refusal_code": contract["expected_refusal_codes"][0],
+        }
+        for probe_id, contract in _REQUIRED_V2_NEGATIVE_PROBES.items()
+    }
+    assert all(_v2_negative_probe_predicates(complete).values())
+    absent = deepcopy(complete)
+    absent.pop(next(iter(_REQUIRED_V2_NEGATIVE_PROBES)))
+    assert _v2_negative_probe_predicates(absent)["required_v2_negative_probe_set_complete"] is False
+    for probe_id, contract in _REQUIRED_V2_NEGATIVE_PROBES.items():
+        for field, wrong in (("boundary", "wrong_boundary"), ("actual_outcome", "UNEXPECTED_ERROR"),
+                             ("actual_refusal_code", "WRONG_REFUSAL")):
+            malformed = deepcopy(complete)
+            malformed[probe_id][field] = wrong
+            predicates = _v2_negative_probe_predicates(malformed)
+            assert predicates[f"negative_probe:{probe_id}"] is False
