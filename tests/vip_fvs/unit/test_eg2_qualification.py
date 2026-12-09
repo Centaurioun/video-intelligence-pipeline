@@ -550,6 +550,25 @@ def test_direct_modality_v2_full_path_is_model_free_and_nonqualifying(tmp_path, 
         admission_receipt_sha256=receipt["retrieval_evidence"]["video_admission_receipt_sha256"],
         provisional_qualification=True, expected_qualification_mode="REAL_EG2",
     )
+    tripwire_calls = []
+    historical_runtime = resolve_real_eg2_runtime(
+        profile=historical_video_profile,
+        text_encoder=lambda _texts: tripwire_calls.append("text"),
+        video_encoder=lambda _windows: tripwire_calls.append("video"),
+    )
+    with pytest.raises(ValueError, match="VIDEO_RETRIEVAL_CONTROLLED_REAL_RUNTIME_REQUIRED"):
+        rank_provisional_real_eg2_video_windows(
+            replay_paths, video_ident.video_generation_id, video_ident.video_revision_id,
+            replay_trust, historical_runtime, "synthetic retrieval query", top_k=1,
+            query_vector=replay_vector, allow_test_double_for_model_free_harness=False,
+        )
+    with pytest.raises(ValueError, match="VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE"):
+        rank_provisional_real_eg2_video_windows(
+            replay_paths, video_ident.video_generation_id, video_ident.video_revision_id,
+            replay_trust, historical_runtime, "synthetic retrieval query", top_k=1,
+            query_vector=replay_vector, allow_test_double_for_model_free_harness=True,
+        )
+    assert tripwire_calls == []
     before_encoder_calls = []
     replay_runtime = replace(video_runtime, text_encoder=lambda texts: before_encoder_calls.append(texts))
     replay = rank_provisional_real_eg2_video_windows(
