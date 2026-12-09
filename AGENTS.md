@@ -1,5 +1,7 @@
 # Workspace Guidance
 
+For durable Controller succession, direct Architect coordination, and future-session onboarding, see [Lead Controller Continuity Protocol](docs/project/LEAD_CONTROLLER_CONTINUITY_PROTOCOL.md). Current mutable task and Git state must still be recovered and verified from the current handoff, task receipts, and live refs.
+
 ## Persistent runtime discovery
 
 For the approved EG2 macOS arm64 / Python 3.13 profile, first read [Persistent Runtime Foundation](docs/architecture/PERSISTENT_RUNTIME_FOUNDATION.md) and run `python scripts/vip-runtime-bootstrap.py` from the active worktree. The tracked profile and exact dependency lock define identity; the machine-local registry under `~/VIP-Workspace/runtime/` is discovery data only. A clean check must resolve source from the active worktree and return `READY_MODEL_FREE` before consuming the shared environment. On a routine missing prerequisite, the Controller follows the documented recovery ladder without asking the Owner for routine approval; verify/cache-only recovery uses `--recover --offline`, and the standing exact-artifact/public-package recovery scope is limited to the fixed pinned identities in that runbook. Do not load model weights, run inference, access media, or infer qualification from bootstrap readiness.
