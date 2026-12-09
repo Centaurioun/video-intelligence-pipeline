@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -21,6 +22,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path, PurePosixPath
+from urllib.parse import urlparse
 
 REPO = Path(__file__).resolve().parents[1]
 CONFIG = REPO / "config/runtime/eg2-mps-py313-darwin-arm64.json"
@@ -51,6 +53,12 @@ def validate_config(cfg: dict) -> None:
         raise Blocked("UNSUPPORTED_CONFIG_SCHEMA")
     if model.get("id") != MODEL_ID or model.get("revision") != MODEL_REVISION:
         raise Blocked("UNAPPROVED_MODEL_REVISION")
+    try:
+        approved = json.loads(CONFIG.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise Blocked("APPROVED_RUNTIME_PROFILE_UNAVAILABLE") from exc
+    if cfg != approved:
+        raise Blocked("UNAPPROVED_RUNTIME_PROFILE")
     if runtime.get("lock_sha256") != LOCK_DIGEST:
         raise Blocked("UNAPPROVED_DEPENDENCY_LOCK")
     if runtime.get("lock_path") != LOCK_PATH or runtime.get("direct_requirements") != DIRECT_INPUT:
@@ -74,6 +82,61 @@ def check_platform(cfg: dict, os_name: str, architecture: str, python_version: s
         raise Blocked("ARCHITECTURE_OR_PYTHON_MISMATCH")
 
 
+def _absolute(path: Path) -> Path:
+    return Path(os.path.abspath(Path(path).expanduser()))
+
+
+def ensure_no_symlink_components(path: Path, *, stop_at: Path | None = None) -> None:
+    path = _absolute(path)
+    stop = _absolute(stop_at) if stop_at is not None else Path(path.anchor)
+    current = path
+    while True:
+        if current.is_symlink():
+            raise Blocked(f"RUNTIME_PATH_SYMLINK:{current}")
+        if current == stop or current.parent == current:
+            break
+        current = current.parent
+
+
+def validate_runtime_root(root: Path, *, create: bool = False) -> Path:
+    root = _absolute(root)
+    if root.is_symlink():
+        raise Blocked("RUNTIME_ROOT_SYMLINK")
+    if create:
+        root.mkdir(parents=True, exist_ok=True)
+    if root.exists() and not root.is_dir():
+        raise Blocked("RUNTIME_ROOT_NOT_DIRECTORY")
+    # macOS temporary directories commonly traverse /var -> /private/var;
+    # use the resolved root as the trust boundary and inspect descendants only.
+    return root.resolve(strict=False)
+
+
+def validate_registry_path(root: Path, registry_path: Path, *, create: bool = False) -> Path:
+    root = validate_runtime_root(root, create=create)
+    expected = root / "registry/resources.json"
+    candidate = _absolute(registry_path)
+    if candidate.resolve(strict=False) != expected:
+        raise Blocked("REGISTRY_PATH_OUTSIDE_RUNTIME_ROOT")
+    ensure_no_symlink_components(expected, stop_at=root)
+    if create:
+        expected.parent.mkdir(parents=True, exist_ok=True)
+    return expected
+
+
+def validate_runtime_subpath(root: Path, path: Path, allowed_parent: str, *, create: bool = False) -> Path:
+    root = validate_runtime_root(root, create=create)
+    allowed = root / allowed_parent
+    lexical_target = _absolute(path)
+    if lexical_target.is_symlink():
+        raise Blocked("RUNTIME_PATH_SYMLINK")
+    target = lexical_target.resolve(strict=False)
+    if not target.is_relative_to(allowed):
+        raise Blocked(f"RUNTIME_DESTINATION_OUTSIDE_{allowed_parent.upper()}")
+    if create:
+        target.mkdir(parents=True, exist_ok=True)
+    return target
+
+
 def _model_entry(registry: dict) -> dict:
     return registry.get("resources", {}).get("eg2_native", {})
 
@@ -88,10 +151,11 @@ def registry_model_path(cfg: dict, registry: dict, root: Path) -> Path:
     expected_id = f"{model['id']}@{model['revision']}:safetensors:inventory-{model['canonical_inventory_sha256'][:8]}"
     if entry.get("logical_id") != expected_id or entry.get("model_id") != model["id"] or entry.get("revision") != model["revision"]:
         raise Blocked("REGISTRY_IDENTITY_MISMATCH")
-    dest = Path(entry.get("path", "")).expanduser().resolve()
-    runtime_root = Path(root).expanduser().resolve()
+    runtime_root = validate_runtime_root(root)
+    dest = _absolute(Path(entry.get("path", ""))).resolve(strict=False)
     if not dest.is_relative_to(runtime_root / "models"):
         raise Blocked("REGISTRY_DESTINATION_OUTSIDE_MODEL_ROOT")
+    ensure_no_symlink_components(dest, stop_at=runtime_root)
     return dest
 
 
@@ -137,11 +201,24 @@ def verify_lock(lock: Path, expected: str) -> None:
         raise Blocked("LOCK_DIGEST_MISMATCH")
 
 
+def locked_package_versions(lock: Path) -> dict[str, str]:
+    result: dict[str, str] = {}
+    for line in Path(lock).read_text(encoding="utf-8").splitlines():
+        match = re.match(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s\\]+)(?:\s+\\)?$", line)
+        if not match:
+            continue
+        name = re.sub(r"[-_.]+", "-", match.group(1)).lower()
+        if name in result:
+            raise Blocked("LOCK_DUPLICATE_PACKAGE_IDENTITY")
+        result[name] = match.group(2)
+    if not result:
+        raise Blocked("LOCK_PACKAGE_INVENTORY_EMPTY")
+    return result
+
+
 def verify_source_binding(executable: Path, repo: Path, *, import_package: bool = False) -> Path:
     repo = Path(repo).resolve()
-    env = os.environ.copy()
-    env["PYTHONPATH"] = os.pathsep.join((str(repo / "src"), str(repo / "experiments")))
-    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env = {"PATH": os.defpath, "HOME": str(Path.home()), "PYTHONPATH": os.pathsep.join((str(repo / "src"), str(repo / "experiments"))), "PYTHONDONTWRITEBYTECODE": "1"}
     expression = (
         "import pathlib,vip_fvs; print(pathlib.Path(vip_fvs.__file__).resolve())"
         if import_package else
@@ -160,39 +237,53 @@ def verify_source_binding(executable: Path, repo: Path, *, import_package: bool 
 def verify_environment(cfg: dict, entry: dict, *, root: Path = DEFAULT_ROOT) -> dict:
     logical_id = entry.get("logical_id", "")
     allowed_runtime_id = cfg["runtime"]["id"]
-    if logical_id != allowed_runtime_id and not logical_id.startswith(allowed_runtime_id + "-recovered-"):
+    if re.fullmatch(re.escape(allowed_runtime_id) + r"(?:-recovered-[0-9]+)?", logical_id) is None:
         raise Blocked("RUNTIME_IDENTITY_MISMATCH")
     if entry.get("lock_sha256") != cfg["runtime"]["lock_sha256"]:
         raise Blocked("RUNTIME_LOCK_IDENTITY_MISMATCH")
-    exe = Path(entry.get("python", "")).expanduser()
-    declared_env = Path(entry.get("path", "")).expanduser()
-    if os.path.abspath(exe) != os.path.abspath(declared_env / "bin/python"):
+    root = validate_runtime_root(root)
+    environments = root / "environments"
+    ensure_no_symlink_components(environments, stop_at=root)
+    logical_path = environments / logical_id
+    declared_env = _absolute(Path(entry.get("path", ""))).resolve(strict=False)
+    if declared_env != logical_path:
+        if not declared_env.is_relative_to(environments):
+            raise Blocked("RUNTIME_PATH_OUTSIDE_ROOT")
+        raise Blocked("RUNTIME_PATH_IDENTITY_MISMATCH")
+    ensure_no_symlink_components(declared_env, stop_at=root)
+    exe = _absolute(Path(entry.get("python", "")))
+    if exe != declared_env / "bin/python":
         raise Blocked("RUNTIME_INTERPRETER_PATH_MISMATCH")
+    ensure_no_symlink_components(exe.parent, stop_at=root)
+    if exe.is_symlink():
+        managed_root = _absolute(Path.home() / ".local/share/uv/python")
+        target = exe.resolve(strict=False)
+        if not target.is_relative_to(managed_root):
+            raise Blocked("RUNTIME_INTERPRETER_TARGET_OUTSIDE_MANAGED_ROOT")
     if not exe.is_file():
         raise Blocked("RUNTIME_INTERPRETER_MISSING")
-    root = Path(root).expanduser().resolve()
     lock = Path(cfg["runtime"]["lock_path"])
     if not lock.is_absolute():
         lock = REPO / lock
     verify_lock(lock, cfg["runtime"]["lock_sha256"])
-    probe = "import importlib.metadata as m, json, platform, torch; import PIL; print(json.dumps({'python':platform.python_version(),'os':platform.system(),'architecture':platform.machine(),'packages':{k:m.version(k) for k in %r},'mps_built':torch.backends.mps.is_built(),'mps_available':torch.backends.mps.is_available()}))" % list(cfg["runtime"]["packages"])
-    verify_env = os.environ.copy()
-    verify_env["PYTHONDONTWRITEBYTECODE"] = "1"
+    locked = locked_package_versions(lock)
+    probe = "import importlib.metadata as m, json, platform, torch; import PIL; print(json.dumps({'python':platform.python_version(),'os':platform.system(),'architecture':platform.machine(),'packages':{k:m.version(k) for k in %r},'mps_built':torch.backends.mps.is_built(),'mps_available':torch.backends.mps.is_available()}))" % list(locked)
+    verify_env = {"PATH": os.defpath, "HOME": str(Path.home()), "PYTHONDONTWRITEBYTECODE": "1"}
     cp = subprocess.run([str(exe), "-c", probe], env=verify_env, check=False, capture_output=True, text=True)
     if cp.returncode:
         raise Blocked("RUNTIME_IMPORT_OR_METADATA_FAILURE:" + cp.stderr[-500:])
     observed = json.loads(cp.stdout)
     if (observed["python"], observed["os"], observed["architecture"]) != (cfg["runtime"]["python_version"], cfg["runtime"]["os"], cfg["runtime"]["architecture"]):
         raise Blocked("RUNTIME_PLATFORM_MISMATCH")
-    if observed["packages"] != cfg["runtime"]["packages"]:
-        raise Blocked("RUNTIME_PACKAGE_IDENTITY_MISMATCH")
+    actual_locked = {re.sub(r"[-_.]+", "-", k).lower(): v for k, v in observed["packages"].items()}
+    expected_locked = {re.sub(r"[-_.]+", "-", k).lower(): v for k, v in locked.items()}
+    if actual_locked != expected_locked:
+        raise Blocked("RUNTIME_LOCK_PACKAGE_MISMATCH")
     if not observed["mps_built"] or not observed["mps_available"]:
         raise Blocked("MPS_BACKEND_UNAVAILABLE")
-    if not Path(entry.get("path", "")).expanduser().resolve().is_relative_to(root / "environments"):
-        raise Blocked("RUNTIME_PATH_OUTSIDE_ROOT")
     uv = shutil.which("uv")
     if uv:
-        check = subprocess.run([uv, "pip", "check", "--python", str(exe)], capture_output=True, text=True)
+        check = subprocess.run([uv, "pip", "check", "--python", str(exe)], env=verify_env, capture_output=True, text=True)
         if check.returncode:
             raise Blocked("DEPENDENCY_CONSISTENCY_FAILURE:" + check.stdout[-400:] + check.stderr[-400:])
     else:
@@ -204,6 +295,9 @@ def verify_environment(cfg: dict, entry: dict, *, root: Path = DEFAULT_ROOT) -> 
 @contextlib.contextmanager
 def exclusive_lock(path: Path):
     path = Path(path)
+    # Callers validate the runtime root and lock directory before acquiring.
+    if path.is_symlink():
+        raise Blocked("RECOVERY_LOCK_SYMLINK")
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         path.mkdir()
@@ -218,6 +312,9 @@ def exclusive_lock(path: Path):
 
 def atomic_json(path: Path, value: dict) -> None:
     path = Path(path)
+    ensure_no_symlink_components(path.parent)
+    if path.is_symlink():
+        raise Blocked("REGISTRY_FILE_SYMLINK")
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=path.name + ".", dir=path.parent)
     try:
@@ -247,28 +344,67 @@ def obtain_artifact(cfg: dict, artifact: dict, dest: Path, source_dirs: list[Pat
             return
     if offline:
         raise Blocked(f"OFFLINE_ARTIFACT_UNAVAILABLE:{artifact['path']}")
+    dest = Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
     url = f"https://huggingface.co/{MODEL_ID}/resolve/{MODEL_REVISION}/{artifact['path']}"
     fetch(url, dest)
     if dest.stat().st_size != artifact["size_bytes"] or sha256(dest) != artifact["sha256"]:
         raise Blocked(f"ARTIFACT_DIGEST_MISMATCH:{artifact['path']}")
 
 
+class ApprovedRedirectHandler(urllib.request.HTTPRedirectHandler):
+    approved_hosts = {"huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs-us-1.hf.co", "cas-bridge.xethub.hf.co"}
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urlparse(newurl)
+        if parsed.scheme != "https" or parsed.hostname not in self.approved_hosts or parsed.username or parsed.password or parsed.port not in (None, 443):
+            raise Blocked("UNAPPROVED_MODEL_REDIRECT")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def fetch_official(url: str, dest: Path) -> None:
     if not url.startswith(f"https://huggingface.co/{MODEL_ID}/resolve/{MODEL_REVISION}/"):
         raise Blocked("MODEL_SOURCE_NOT_APPROVED")
     req = urllib.request.Request(url, headers={"User-Agent": "VIP-persistent-runtime-bootstrap/1"})
-    with urllib.request.urlopen(req, timeout=60) as response, Path(dest).open("wb") as out:
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), ApprovedRedirectHandler())
+    with opener.open(req, timeout=60) as response, Path(dest).open("wb") as out:
         shutil.copyfileobj(response, out)
 
 
+def uv_recovery_environment(root: Path, *, offline: bool) -> dict[str, str]:
+    root = validate_runtime_root(root, create=True)
+    stage = validate_runtime_subpath(root, root / "staging", "staging", create=True)
+    cache = validate_runtime_subpath(root, root / "cache/uv", "cache", create=True)
+    env = {
+        "PATH": os.defpath,
+        "HOME": str(Path.home()),
+        "TMPDIR": str(stage),
+        "UV_NO_CONFIG": "1",
+        "UV_PYTHON_DOWNLOADS": "never",
+        "UV_INDEX_URL": "https://pypi.org/simple",
+        "UV_CACHE_DIR": str(cache),
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+    if offline:
+        env["UV_OFFLINE"] = "1"
+    return env
+
+
 def recover_model(cfg: dict, published: Path, staging: Path, registry_path: Path, *, root=DEFAULT_ROOT, source_dirs=(), fetch=fetch_official, inventory_verifier=None, offline=False) -> dict:
+    validate_config(cfg)
+    root = validate_runtime_root(root)
+    registry_path = validate_registry_path(root, registry_path)
+    published = validate_runtime_subpath(root, published, "models")
+    staging = validate_runtime_subpath(root, staging, "staging", create=True)
     registry = json.loads(Path(registry_path).read_text())
-    if registry_model_path(cfg, registry, root) != Path(published).resolve():
+    if registry_model_path(cfg, registry, root) != _absolute(published):
         raise Blocked("REGISTRY_DESTINATION_MISMATCH")
     # Any present wrong file is a tamper/mismatch signal, never a repair trigger.
     published = Path(published)
     for artifact in cfg["model"]["artifacts"]:
         p = published / artifact["path"]
+        if p.is_symlink():
+            raise Blocked(f"ARTIFACT_SYMLINK_NOT_ALLOWED:{artifact['path']}")
         if p.exists() and (not p.is_file() or p.stat().st_size != artifact["size_bytes"] or sha256(p) != artifact["sha256"]):
             raise Blocked(f"ARTIFACT_DIGEST_MISMATCH:{artifact['path']}")
     attempt = Path(staging) / ("model-" + str(time.time_ns()))
@@ -284,12 +420,7 @@ def recover_model(cfg: dict, published: Path, staging: Path, registry_path: Path
                 obtain_artifact(cfg, artifact, target, list(source_dirs), offline=offline, fetch=fetch)
         if inventory_verifier is not None and not inventory_verifier(attempt):
             raise Blocked("CANONICAL_INVENTORY_MISMATCH")
-        if len(cfg["model"]["artifacts"]) != 12:
-            raise Blocked("CANONICAL_INVENTORY_MISMATCH")
-        inventory = [{"expected_sha256": x["expected_sha256"], "matched_prior_commitment": x["matched_prior_commitment"], "observed_sha256": sha256(attempt / x["path"]), "path": x["path"], "upstream_authenticity_established": x["upstream_authenticity_established"]} for x in cfg["model"]["artifacts"]]
-        digest = hashlib.sha256(json.dumps(inventory, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
-        if digest != cfg["model"]["canonical_inventory_sha256"]:
-            raise Blocked("CANONICAL_INVENTORY_MISMATCH")
+        verify_model(cfg, attempt)
         final = published.with_name(published.name + ".recovered-" + str(time.time_ns()))
         os.replace(attempt, final)
         updated = json.loads(Path(registry_path).read_text())
@@ -319,21 +450,18 @@ def recover_environment(cfg: dict, entry: dict, root: Path, uv: str, offline=Fal
         check_platform(cfg, identity["os"], identity["architecture"], identity["python"])
     except (OSError, subprocess.CalledProcessError) as exc:
         raise Blocked("BASE_INTERPRETER_UNVERIFIABLE") from exc
-    parent = Path(root) / "environments"
-    parent.mkdir(parents=True, exist_ok=True)
+    root = validate_runtime_root(root, create=True)
+    parent = validate_runtime_subpath(root, root / "environments", "environments", create=True)
     candidate = parent / (cfg["runtime"]["id"] + "-recovered-" + str(time.time_ns()))
-    stage = Path(root) / "staging" / candidate.name
+    stage_root = validate_runtime_subpath(root, root / "staging", "staging", create=True)
+    stage = stage_root / candidate.name
     stage.mkdir(parents=True, exist_ok=False)
     py = candidate / "bin/python"
     try:
-        cp = subprocess.run([uv, "venv", "--python", str(base_interpreter), str(candidate)], capture_output=True, text=True)
+        env = uv_recovery_environment(root, offline=offline)
+        cp = subprocess.run([uv, "venv", "--python", str(base_interpreter), str(candidate)], env=env, capture_output=True, text=True)
         if cp.returncode:
             raise Blocked("VENV_CREATE_FAILED:" + cp.stderr[-500:])
-        env = os.environ.copy()
-        env["UV_INDEX_URL"] = "https://pypi.org/simple"
-        env["UV_CACHE_DIR"] = str(Path(root) / "cache/uv")
-        if offline:
-            env["UV_OFFLINE"] = "1"
         cp = subprocess.run([uv, "pip", "sync", "--python", str(py), "--require-hashes", str(REPO / cfg["runtime"]["lock_path"])], env=env, capture_output=True, text=True)
         if cp.returncode:
             raise Blocked("LOCK_SYNC_FAILED:" + cp.stderr[-500:])
@@ -347,22 +475,44 @@ def recover_environment(cfg: dict, entry: dict, root: Path, uv: str, offline=Fal
         raise Blocked("ENVIRONMENT_RECOVERY_INCOMPLETE:" + str(exc)) from exc
 
 
-def run(cfg: dict, registry: dict, *, recover=False, root=DEFAULT_ROOT, registry_path=REGISTRY, offline=False) -> dict:
+def _discovered_registry(cfg: dict, root: Path) -> dict:
+    model = cfg["model"]
+    logical_id = f"{model['id']}@{model['revision']}:safetensors:inventory-{model['canonical_inventory_sha256'][:8]}"
+    model_path = root / "models" / "embeddinggemma-2" / model["revision"] / "safetensors"
+    runtime_path = root / "environments" / cfg["runtime"]["id"]
+    return {"schema_version": 1, "resources": {
+        "eg2_native": {"logical_id": logical_id, "model_id": model["id"], "revision": model["revision"], "path": str(model_path), "status": "DISCOVERED"},
+        "eg2_runtime": {"logical_id": cfg["runtime"]["id"], "lock_sha256": cfg["runtime"]["lock_sha256"], "path": str(runtime_path), "python": str(runtime_path / "bin/python"), "status": "DISCOVERED"},
+    }}
+
+
+def run(cfg: dict | None, registry: dict | None, *, recover=False, root=DEFAULT_ROOT, registry_path=REGISTRY, offline=False) -> dict:
+    if cfg is None:
+        cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
     validate_config(cfg)
+    root = validate_runtime_root(root, create=recover)
+    registry_path = validate_registry_path(root, registry_path, create=recover)
+    reconstructed = registry is None
+    if reconstructed:
+        registry = _discovered_registry(cfg, root)
     model_path = registry_model_path(cfg, registry, root)
     env_entry = _runtime_entry(registry)
     try:
         model_result = verify_model(cfg, model_path)
         env_result = verify_environment(cfg, env_entry, root=Path(root))
+        if reconstructed and recover:
+            atomic_json(registry_path, registry)
         return {"status": "READY_MODEL_FREE", "model": model_result, "environment": env_result, "model_load": "NOT_PERFORMED", "inference": "NOT_PERFORMED"}
     except Blocked as first:
         if not recover:
             raise
         if "DIGEST_MISMATCH" in str(first) or "IDENTITY_MISMATCH" in str(first):
             raise
-    root = Path(root)
-    with exclusive_lock(root / "locks/env_admin.lock"):
-        fresh = json.loads(Path(registry_path).read_text())
+    lock_dir = validate_runtime_subpath(root, root / "locks", "locks", create=True)
+    with exclusive_lock(lock_dir / "env_admin.lock"):
+        if reconstructed and not Path(registry_path).is_file():
+            atomic_json(registry_path, registry)
+        fresh = json.loads(Path(registry_path).read_text()) if Path(registry_path).is_file() else registry
         model_path = registry_model_path(cfg, fresh, root)
         try:
             model_result = verify_model(cfg, model_path)
@@ -390,14 +540,12 @@ def run(cfg: dict, registry: dict, *, recover=False, root=DEFAULT_ROOT, registry
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, default=CONFIG)
-    parser.add_argument("--registry", type=Path, default=REGISTRY)
-    parser.add_argument("--root", type=Path, default=DEFAULT_ROOT)
     parser.add_argument("--recover", action="store_true", help="authorize exact-scope local recovery")
     parser.add_argument("--offline", action="store_true", help="prohibit network recovery")
     args = parser.parse_args(argv)
     try:
-        result = run(json.loads(args.config.read_text()), json.loads(args.registry.read_text()), recover=args.recover, root=args.root, registry_path=args.registry, offline=args.offline)
+        registry = json.loads(REGISTRY.read_text(encoding="utf-8")) if REGISTRY.is_file() else None
+        result = run(json.loads(CONFIG.read_text(encoding="utf-8")), registry, recover=args.recover, offline=args.offline)
         print(json.dumps(result, sort_keys=True))
         return 0
     except (Blocked, OSError, ValueError, KeyError) as exc:
