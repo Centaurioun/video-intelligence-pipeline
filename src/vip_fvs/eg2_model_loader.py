@@ -155,6 +155,18 @@ def _validate_retention_count(num_frames_seq: object, expected_frames: int) -> i
     return val
 
 
+def _snapshot_expected_video_tensors(processor_output: Mapping[str, object], torch: object) -> dict[str, object]:
+    """Detach expected processor tensors before model.encode can mutate them."""
+    required = ("num_frames_per_video", "pixel_values_videos", "video_position_ids")
+    snapshot: dict[str, object] = {}
+    for name in required:
+        value = processor_output.get(name)
+        if not isinstance(value, torch.Tensor):
+            raise ValueError("EG2_VIDEO_ENTRY_EXPECTED_TENSOR_MISSING:" + name)
+        snapshot[name] = value.detach().clone()
+    return snapshot
+
+
 def _call_with_model_entry_capture(
     model: object, call: Callable[[], object], observations: list[dict[str, object]] | None,
     *, video_context: Mapping[str, object] | None = None,
@@ -435,7 +447,7 @@ def load_controlled_local_eg2_runtime(
         return _l2_f32(vecs)
 
     def encode_video_windows(windows: Sequence[OrderedVideoWindow]) -> VideoEmbeddingBatch:
-        from collections.abc import Mapping, Sequence as Seq
+        from collections.abc import Mapping
 
         vectors_out: list[np.ndarray] = []
         receipts: list[ProcessorReceipt] = []
@@ -461,6 +473,10 @@ def load_controlled_local_eg2_runtime(
             measured_retained = _validate_retention_count(
                 proc_out.get("num_frames_per_video"),
                 len(frames),
+            )
+            expected_video_tensors = (
+                _snapshot_expected_video_tensors(proc_out, torch)
+                if representation_version == "direct-modality-v2" else None
             )
             processor_observations_out.append(
                 {
@@ -491,12 +507,12 @@ def load_controlled_local_eg2_runtime(
                 [{"video": frames}], processing_kwargs={"video": options},
                 prompt_name=None, convert_to_numpy=True,
                 normalize_embeddings=False, show_progress_bar=False,
-            ), model_entry_observations_out, video_context={
+            ), model_entry_observations_out, video_context=({
                 "window_fingerprint": ordered_video_window_fingerprint(w),
                 "expected_frame_count": len(frames),
-                "tensors": proc_out,
-            })
-            if model_entry_observations_out is not None:
+                "tensors": expected_video_tensors,
+            } if expected_video_tensors is not None else None))
+            if expected_video_tensors is not None and model_entry_observations_out is not None:
                 video_entries = [entry for entry in model_entry_observations_out[obs_start:]
                                  if "video_correspondence" in entry]
                 if len(video_entries) != 1 or video_entries[0]["video_correspondence"].get("matched") is not True:

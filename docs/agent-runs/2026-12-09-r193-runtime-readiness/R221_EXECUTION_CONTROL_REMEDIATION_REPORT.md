@@ -41,10 +41,11 @@ Video entry capture now binds named and positional backbone arguments,
 compares the processor's expected per-video frame count, pixel values and video
 position IDs against the actual entry tensors, records any legitimate
 pixel-dtype conversion, and attributes each result to the ordered video-window
-fingerprint. Shape, dtype, count, order, value, missing-input and ambiguous
-entry mismatches fail closed. A failed correspondence snapshot is preserved
-with the failure receipt. Internal model consumption remains
-`NOT_OBSERVED`.
+fingerprint. Expected tensors are detached and cloned before calling
+`model.encode`, so an intermediate mutation cannot rewrite the comparison
+baseline. Shape, dtype, count, order, value, missing-input and ambiguous entry
+mismatches fail closed. A failed correspondence snapshot is preserved with the
+failure receipt. Internal model consumption remains `NOT_OBSERVED`.
 
 ## Native mode boundary
 
@@ -54,16 +55,33 @@ preflight branch follows the complete binding, candidate, source, runtime,
 model-inventory, profile, fixture, generation and command checks, then writes
 model-free preflight evidence and exits before creating the attempt root,
 calling the model loader, or entering `run_bounded_eg2_qualification()`.
-The parent command propagates the exact mode to its supervised child. A
-preflight-only binding/release cannot satisfy the actual-qualification mode.
+The parent command propagates the exact mode to its supervised child. The
+immutable binding command, release mode and requested mode must all match. Thus
+a preflight-only binding/release cannot satisfy the actual-qualification mode;
+a future actual attempt needs a distinct actual-mode binding and separately
+issued actual-mode release. R221 creates no actual-mode release.
 Attempt-005 identity remains historical and is no longer accepted as current
 direct-modality authority.
+
+## Independent review and follow-up
+
+The first focused read-only review was bound to the initial R221 candidate and
+identified two high-severity gaps: the expected processor tensors shared mutable
+storage with `model.encode`, and the identity validator forced
+`preflight-only` in the bound command, preventing a distinct actual-mode
+command/release from satisfying the contract. Both findings were corrected in
+the successor: processor values are snapshotted before model processing, and
+the command, request and release modes are validated as one bound value. The
+initial preflight result is retained as historical evidence; the successor
+preflight uses a candidate-SHA-suffixed result path. Follow-up independent
+review is required before Architect adjudication.
 
 ## Verification
 
 Verification evidence is recorded in the matching R221 receipt. In particular,
 the model-free native CLI result is persisted outside the repository beneath
-`/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/`; the
+`/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/` with a
+candidate-SHA-suffixed filename; the
 reserved `attempt-006` work root is not created by preflight. A successful
 preflight is not model loading, inference, indexing, retrieval, real-media
 qualification or release authorization.

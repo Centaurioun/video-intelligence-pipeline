@@ -222,6 +222,50 @@ def test_video_entry_observer_rejects_reordered_pixel_rows():
         )
     assert observations[0]["video_correspondence"]["matched"] is False
     assert observations[0]["arguments"]["keyword"]["pixel_values_videos"]["row_sha256"]
+
+
+def test_video_processor_expected_tensors_are_cloned_before_model_processing():
+    import torch
+    from types import SimpleNamespace
+    from vip_fvs.eg2_model_loader import (
+        _call_with_model_entry_capture,
+        _snapshot_expected_video_tensors,
+    )
+
+    class Backbone:
+        def forward(self, **kwargs):
+            return kwargs
+
+    class Model:
+        def __init__(self):
+            self.backbone = Backbone()
+
+        def __getitem__(self, _index):
+            return SimpleNamespace(auto_model=self.backbone)
+
+    processor_output = {
+        "num_frames_per_video": torch.tensor([2]),
+        "pixel_values_videos": torch.tensor([[1.0], [2.0]]),
+        "video_position_ids": torch.tensor([[[0]], [[1]]]),
+    }
+    snapshot = _snapshot_expected_video_tensors(processor_output, torch)
+    processor_output["pixel_values_videos"].add_(5)
+    assert torch.equal(snapshot["pixel_values_videos"], torch.tensor([[1.0], [2.0]]))
+
+    observations = []
+    model = Model()
+    with pytest.raises(ValueError, match="EG2_VIDEO_ENTRY_ORDER_OR_VALUE_MISMATCH:pixel_values_videos"):
+        _call_with_model_entry_capture(
+            model,
+            lambda: (
+                processor_output["pixel_values_videos"].add_(5),
+                model.backbone.forward(**processor_output),
+            )[1],
+            observations,
+            video_context={"window_fingerprint": "c" * 64, "expected_frame_count": 2,
+                           "tensors": snapshot},
+        )
+    assert observations[0]["video_correspondence"]["matched"] is False
 def test_complete_model_free_campaign_with_fake_sentence_transformer(tmp_path):
     # C-R09: loader enumerates pooling and normalize module configs too (12 artifacts)
     rel_paths = {p for p, _ in EG2_REQUIRED_ARTIFACTS}

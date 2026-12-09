@@ -126,7 +126,7 @@ def _exercise_provisional_persistence_and_retrieval(
     expected_video_generation_id: str | None = None,
     expected_video_space_id: str | None = None,
 ) -> tuple[dict[str, object], dict[str, object]]:
-    from persistent_local_index.model_space import SemanticSpace, build_generation_spec
+    from persistent_local_index.model_space import build_generation_spec
     from persistent_local_index.storage import (
         PersistedSample,
         append_source_segment,
@@ -135,7 +135,6 @@ def _exercise_provisional_persistence_and_retrieval(
     )
     from persistent_local_index.video_persistence import (
         AdmissionTrustExpectation,
-        VideoBuildSpec,
         append_video_window,
         begin_video_finalization,
         build_video_identity,
@@ -143,7 +142,6 @@ def _exercise_provisional_persistence_and_retrieval(
         read_admitted_video_revision,
         record_provisional_real_eg2_qualification,
         resume_video_finalization,
-        temporal_binding_sha256,
         video_revision_paths,
     )
     from .semantic_index import PersistentLocalSemanticIndexEngine
@@ -543,9 +541,11 @@ def _run_direct_modality_attempt(args: object) -> int:
     import platform
     import stat
     import subprocess
-    from dataclasses import asdict
-
-    from .eg2_candidate_identity import load_trusted_precall_binding, validate_trusted_precall_binding
+    from .eg2_candidate_identity import (
+        load_trusted_precall_binding,
+        validate_mode_bound_release,
+        validate_trusted_precall_binding,
+    )
     from .eg2_model_loader import (
         PINNED_EG2_MODEL_REVISION,
         _build_direct_modality_eg2_profiles,
@@ -580,6 +580,9 @@ def _run_direct_modality_attempt(args: object) -> int:
     if args.expected_binding_sha256 != release["binding_sha256"]:
         raise ValueError("R221_EXECUTION_RELEASE_BINDING_DIGEST_MISMATCH")
     binding = load_trusted_precall_binding(binding_path, expected_digest=release["binding_sha256"])
+    validate_mode_bound_release(
+        binding, requested_mode=args.execution_mode, release_mode=release["execution_mode"],
+    )
     record = binding.canonical_record()
     if (release.get("expected_binding_values") != record
             or release.get("candidate_commit") != record["source_commit"]
@@ -804,7 +807,10 @@ def _run_direct_modality_attempt(args: object) -> int:
         # trusted identity, source, artifact, profile, fixture and command check.
         # It deliberately precedes the model factory, qualification runner and
         # work-root creation.
-        preflight_path = Path(record["output_root"]).parent / "attempt-006-preflight-result.json"
+        preflight_path = (
+            Path(record["output_root"]).parent
+            / f"attempt-006-preflight-result-{observed_commit}.json"
+        )
         if preflight_path.exists() or preflight_path.is_symlink():
             raise ValueError("R221_PREFLIGHT_RESULT_ALREADY_EXISTS")
         preflight = {

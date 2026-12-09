@@ -78,14 +78,27 @@ def test_precall_binding_canonical_digest_is_stable_and_closed():
     assert first.sha256 == second.sha256 == _canonical_digest(_record())
 
 
-def test_preflight_binding_cannot_be_relabelled_as_actual_execution():
-    from vip_fvs.eg2_candidate_identity import EG2CandidatePrecallBinding
+def test_execution_mode_is_bound_across_command_and_release():
+    from vip_fvs.eg2_candidate_identity import (
+        EG2CandidatePrecallBinding,
+        validate_mode_bound_release,
+    )
 
-    record = _record()
-    mode_index = record["command"].index("preflight-only")
-    record["command"][mode_index] = "actual-qualification"
-    with pytest.raises(ValueError, match="EG2_PRECALL_BINDING_INVALID:EXECUTION"):
-        EG2CandidatePrecallBinding.from_mapping(record)
+    preflight_binding = EG2CandidatePrecallBinding.from_mapping(_record())
+    with pytest.raises(ValueError, match="EG2_EXECUTION_MODE_BINDING_MISMATCH"):
+        validate_mode_bound_release(
+            preflight_binding, requested_mode="actual-qualification",
+            release_mode="actual-qualification",
+        )
+
+    actual_record = _record()
+    mode_index = actual_record["command"].index("preflight-only")
+    actual_record["command"][mode_index] = "actual-qualification"
+    actual_binding = EG2CandidatePrecallBinding.from_mapping(actual_record)
+    validate_mode_bound_release(
+        actual_binding, requested_mode="actual-qualification",
+        release_mode="actual-qualification",
+    )
 
 
 @pytest.mark.parametrize("mutation", ["unknown-key", "bad-digest", "missing-key", "profile-swap", "source-digest-set"])

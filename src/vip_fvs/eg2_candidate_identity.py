@@ -126,12 +126,14 @@ class EG2CandidatePrecallBinding:
             not isinstance(part, str) or not part for part in value["command"]
         ):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:COMMAND")
+        mode_index = value["command"].index("--execution-mode") if "--execution-mode" in value["command"] else -1
+        command_mode = value["command"][mode_index + 1] if 0 <= mode_index < len(value["command"]) - 1 else None
         if (value["command"][0] != value["lexical_interpreter"]
                 or value["output_root"] != "/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006"
                 or value["command"][1:4] != ["-m", "vip_fvs.eg2_qualification", "--representation-version"]
                 or "direct-modality-v2" not in value["command"]
-                or "--execution-mode" not in value["command"]
-                or "preflight-only" not in value["command"]
+                or value["command"].count("--execution-mode") != 1
+                or command_mode not in {"preflight-only", "actual-qualification"}
                 or "--precall-binding" not in value["command"]
                 or "--execution-release" not in value["command"]):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:EXECUTION")
@@ -168,6 +170,22 @@ def load_trusted_precall_binding(path: str | Path, *, expected_digest: str) -> E
     if not _is_digest(expected_digest) or binding.sha256 != expected_digest:
         raise ValueError("EG2_PRECALL_BINDING_DIGEST_MISMATCH")
     return binding
+
+
+def validate_mode_bound_release(
+    binding: EG2CandidatePrecallBinding, *, requested_mode: str, release_mode: object,
+) -> None:
+    """Require CLI, immutable binding command, and release to agree on the mode."""
+    if requested_mode not in {"preflight-only", "actual-qualification"}:
+        raise ValueError("EG2_EXECUTION_MODE_INVALID")
+    command = binding.canonical_record()["command"]
+    try:
+        mode_index = command.index("--execution-mode")
+        bound_mode = command[mode_index + 1]
+    except (ValueError, IndexError) as exc:
+        raise ValueError("EG2_EXECUTION_MODE_BINDING_MISMATCH") from exc
+    if command.count("--execution-mode") != 1 or bound_mode != requested_mode or release_mode != requested_mode:
+        raise ValueError("EG2_EXECUTION_MODE_BINDING_MISMATCH")
 
 
 def validate_trusted_precall_binding(

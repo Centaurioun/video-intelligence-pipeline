@@ -22,9 +22,13 @@
   snapshots while keeping `internal_model_consumption=NOT_OBSERVED`.
 - Direct-modality R221 campaign and mode-bound pre-call identity. The CLI
   propagates explicit mode through its supervised child. Model-free preflight
-  returns before the weight factory and qualification runner. Preflight release
-  identity is not accepted for actual-qualification mode. Historical attempt-005
-  is not an executable current identity.
+  returns before the weight factory and qualification runner. A preflight
+  binding/release pair cannot be relabelled for actual qualification; a later
+  actual run requires a separate actual-mode binding and independently issued
+  actual-mode release. Historical attempt-005 is not an executable current
+  identity.
+- Processor tensors are cloned before the model call; entry comparison uses
+  that detached snapshot, not mutable processor output references.
 
 ## Verification
 
@@ -36,18 +40,22 @@ tests/vip_fvs/unit/test_eg2_qualification.py
 tests/vip_fvs/unit/test_eg2_candidate_identity.py
 tests/vip_fvs/unit/test_eg2_runtime.py
 tests/vip_fvs/integration/test_eg2_runtime_persistence.py
-74 passed
+75 passed
 ```
 
 Coverage includes the original scalar serialization failure, scalar and nested
 tensor types, bfloat16, empty and noncontiguous tensors, mutation after entry,
 pixel-row reorder refusal, correspondence order/duplication/completeness
 refusals, permitted and invalid dtype conversion, and real subprocess CLI mode
-propagation with fail-closed refusal of conflicting release mode.
+propagation with fail-closed refusal of conflicting release mode. The initial
+independent review found mutable processor-output aliases and a binding that
+hardcoded preflight mode. The successor snapshots expected tensors before
+`model.encode` and requires the CLI, binding and release modes to agree.
+Follow-up independent review is required before Architect adjudication.
 
 The final candidate-bound native preflight evidence is kept outside Git at:
 
-`/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006-preflight-result.json`
+`/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006-preflight-result-<candidate-sha>.json`
 
 The result binds its candidate commit/tree and records zero loads, zero
 inference calls, zero index writes, and no qualification-runner invocation.
