@@ -195,6 +195,7 @@ class RealEG2RepresentationEvidence:
     expected_receipt_sha256: str = ""
     qualification_receipt: dict[str, object] | None = None
     is_test_double: bool = False
+    expected_candidate_binding_sha256: str | None = None
 
 
 def decide_real_eg2_representation_admission(
@@ -212,12 +213,50 @@ def decide_real_eg2_representation_admission(
     receipt = evidence.qualification_receipt
     if not isinstance(receipt, dict):
         return AdmissionDecision(AdmissionDisposition.INSUFFICIENT_EVIDENCE, "QUALIFICATION_RECEIPT_MISSING")
+    versioned_profile = evidence.profile.representation_identity is not None
+    if versioned_profile:
+        expected_binding = evidence.expected_candidate_binding_sha256
+        profiles = receipt.get("profiles")
+        expected_profile_key = ("point_profile_fingerprint" if evidence.profile.representation_kind == "POINT"
+                                else "video_profile_fingerprint")
+        indexes = receipt.get("expected_index_identities")
+        persistence = receipt.get("persistence_evidence")
+        receipt_digest_valid = (
+            isinstance(evidence.expected_receipt_sha256, str)
+            and len(evidence.expected_receipt_sha256) == 64
+            and hashlib.sha256(canonical_json(receipt).encode("utf-8")).hexdigest()
+            == evidence.expected_receipt_sha256
+        )
+        if (
+            receipt.get("schema_id") != "vip07.real-eg2-direct-modality-qualification-receipt.v2"
+            or receipt.get("candidate_binding_sha256") != expected_binding
+            or not isinstance(expected_binding, str) or len(expected_binding) != 64
+            or receipt.get("operational_scope") != "SYNTHETIC_ONLY"
+            or receipt.get("campaign_id") != evidence.expected_campaign_id
+            or not isinstance(profiles, dict)
+            or profiles.get(expected_profile_key) != evidence.expected_profile_fingerprint
+            or profiles.get("point_profile_fingerprint") == profiles.get("video_profile_fingerprint")
+            or not isinstance(indexes, dict) or not isinstance(persistence, dict)
+            or any(indexes.get(key) != persistence.get(key) for key in (
+                "point_generation_id", "video_generation_id", "video_revision_id",
+            ))
+            or not receipt_digest_valid
+        ):
+            return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "REAL_EG2_V2_BINDING_MISMATCH")
+        return AdmissionDecision(
+            AdmissionDisposition.INSUFFICIENT_EVIDENCE,
+            "SYNTHETIC_ONLY_NOT_REAL_MEDIA_AUTHORITY",
+        )
     if receipt.get("is_test_double") is True:
         return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "TEST_DOUBLE_CANNOT_QUALIFY")
     if receipt.get("is_qualified_real_eg2") is not True:
         return AdmissionDecision(AdmissionDisposition.INSUFFICIENT_EVIDENCE, "REAL_EG2_NOT_QUALIFIED")
+    expected_schema = (
+        "vip07.real-eg2-direct-modality-qualification-receipt.v2"
+        if versioned_profile else "vip07.real-eg2-qualification-receipt.v1"
+    )
     if (
-        receipt.get("schema_id") != "vip07.real-eg2-qualification-receipt.v1"
+        receipt.get("schema_id") != expected_schema
         or receipt.get("disposition") != "QUALIFIED_REAL_EG2"
         or not isinstance(evidence.expected_campaign_id, str)
         or not evidence.expected_campaign_id
@@ -237,6 +276,8 @@ def decide_real_eg2_representation_admission(
         or not isinstance(receipt.get("input_ledger"), list)
     ):
         return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "REAL_EG2_RECEIPT_MISMATCH")
+    if receipt.get("schema_id") == "vip07.real-eg2-direct-modality-qualification-receipt.v2":
+        return AdmissionDecision(AdmissionDisposition.INCOMPATIBLE, "REAL_EG2_RECEIPT_VERSION_MISMATCH")
     retrieval_ev = receipt["retrieval_evidence"]
     profiles = receipt["profiles"]
     expected_profile_key = (

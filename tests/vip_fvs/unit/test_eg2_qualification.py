@@ -446,3 +446,104 @@ def test_main_uses_supervised_watchdog_and_retrieval_checks_resources(tmp_path, 
     assert "--supervised-child" in called["cmd"]
     assert called["timeout_seconds"] == 60.0
     assert called["campaign_id"] == "camp-sup"
+
+
+def test_direct_modality_loader_requires_trusted_binding_before_model_constructor(tmp_path):
+    import json
+    from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
+    from vip_fvs.local_semantic import DirectModalityEG2Identity
+
+    def digest(text):
+        return hashlib.sha256(text.encode()).hexdigest()
+
+    modality = {"text": {"enabled": True}, "message": {"enabled": True}}
+    (tmp_path / "sentence_bert_config.json").write_text(json.dumps({"modality_config": modality}))
+    prompt = "task: search result | query: "
+    (tmp_path / "config_sentence_transformers.json").write_text(json.dumps({
+        "prompts": {"Retrieval-query": prompt},
+    }))
+    tokenizer_bytes = b"synthetic-tokenizer-inventory"
+    (tmp_path / "tokenizer.json").write_bytes(tokenizer_bytes)
+    effective_digest = hashlib.sha256(json.dumps(
+        {"text": modality["text"]}, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+    ).encode()).hexdigest()
+    tokenizer_entries = [{"path": "tokenizer.json", "sha256": hashlib.sha256(tokenizer_bytes).hexdigest()}]
+    tokenizer_digest = hashlib.sha256(json.dumps(
+        tokenizer_entries, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+    ).encode()).hexdigest()
+    identity = DirectModalityEG2Identity(
+        "vip07-real-eg2-point-direct-modality-v2", 2,
+        "f9972ac22e696a105c482202646979e33e4b5a1e", digest("inventory"), digest("weights"),
+        "EmbeddingGemma2Processor", digest("processor"), tokenizer_digest, effective_digest,
+        digest("lock"), "eg2-v2-runtime", digest("package-set"), digest("interpreter"),
+        "point-contract", digest("encoder"), "Retrieval-query", "search result", prompt,
+        "direct-route-v2", "point-policy-v2", "POINT",
+    )
+    profiles = _build_direct_modality_eg2_profiles(identity)
+    constructor_calls = []
+
+    class _NoLoad:
+        def __init__(self, *_args, **_kwargs):
+            constructor_calls.append(True)
+
+    class _Torch:
+        bfloat16 = object()
+
+        class backends:
+            class mps:
+                @staticmethod
+                def is_available():
+                    return True
+
+    with pytest.raises(ValueError, match="EG2_PRECALL_BINDING_REQUIRED"):
+        load_controlled_local_eg2_runtime(
+            model_root=tmp_path,
+            model_revision=identity.model_revision,
+            weights_sha256=identity.weights_sha256,
+            processor_digest=identity.processor_digest,
+            processor_observations_out=[],
+            artifact_inventory_sha256=identity.model_inventory_sha256,
+            representation_version="direct-modality-v2",
+            direct_modality_identity=identity,
+            expected_profile_fingerprints=tuple(p.profile_fingerprint for p in profiles),
+            _sentence_transformer_cls=_NoLoad,
+            _torch_module=_Torch(),
+            _offline_override_for_test=True,
+        )
+    assert constructor_calls == []
+
+
+def test_model_entry_capture_commits_positional_tensor_before_model_mutation():
+    import torch
+
+    from vip_fvs.eg2_model_loader import _call_with_model_entry_capture
+
+    tensor = torch.arange(6, dtype=torch.float32).reshape(2, 3)
+    expected = hashlib.sha256(tensor.contiguous().view(torch.uint8).numpy().tobytes()).hexdigest()
+    calls = []
+
+    class _Backbone:
+        def forward(self, value):
+            calls.append(True)
+            value.zero_()
+            return value
+
+    class _Wrapper:
+        def __init__(self):
+            self.auto_model = _Backbone()
+
+        def __getitem__(self, index):
+            assert index == 0
+            return self
+
+    model = _Wrapper()
+    observations = []
+    result = _call_with_model_entry_capture(
+        model, lambda: model.auto_model.forward(tensor), observations,
+    )
+
+    assert calls == [True]
+    assert result is tensor
+    assert torch.count_nonzero(tensor) == 0
+    assert observations[0]["positional_argument_count"] == 1
+    assert observations[0]["arguments"]["positional"][0]["sha256"] == expected

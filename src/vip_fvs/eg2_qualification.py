@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 import math
+import os
 from pathlib import Path
 import signal
 import subprocess
@@ -25,7 +26,74 @@ from .eg2_runtime import (
     EG2ResourceLimits,
     EG2ResourceSnapshot,
     OrderedVideoWindow,
+    ordered_video_window_fingerprint,
 )
+
+
+def prepare_direct_modality_index_identities(
+    *, point_profile: object, video_profile: object, window: OrderedVideoWindow,
+    video_revision_id: str,
+) -> tuple[object, object, object]:
+    """Derive exact POINT and VIDEO_WINDOW identities before model invocation."""
+    from persistent_local_index.model_space import build_generation_spec
+    from persistent_local_index.video_persistence import VideoBuildSpec, build_video_identity
+    from .local_semantic import RealEG2Profile, semantic_space_for_real_eg2_profile
+    from persistent_local_index.video_persistence import temporal_binding_sha256
+
+    if (type(point_profile) is not RealEG2Profile or point_profile.representation_kind != "POINT"
+            or type(video_profile) is not RealEG2Profile or video_profile.representation_kind != "VIDEO_WINDOW"
+            or not isinstance(window, OrderedVideoWindow)):
+        raise ValueError("EG2_PRECALL_PROFILE_OR_WINDOW_INVALID")
+    point_spec = build_generation_spec(semantic_space_for_real_eg2_profile(point_profile))
+    frame_fp = ordered_video_window_fingerprint(window)
+    temporal_binding = temporal_binding_sha256(
+        window_fingerprint=frame_fp,
+        occurrence_id="occ-p13",
+        source_revision_id="rev-p13",
+        source_sha256=window.source_sha256,
+        authorization_ref="p13-qual",
+        stream_index=window.stream_index,
+        start_pts=window.start_pts,
+        end_pts_exclusive=window.end_pts_exclusive,
+        timebase_num=window.timebase_num,
+        timebase_den=window.timebase_den,
+    )
+    spec = VideoBuildSpec(
+        runtime_identity=video_profile.profile_fingerprint,
+        space={
+            "schema_id": "vip07.video-space.v1", "representation_kind": "VIDEO_WINDOW",
+            "model_identity": video_profile.model_identity,
+            "processor_identity": video_profile.processor_identity,
+            "encoder_contract_id": video_profile.encoder_contract_id,
+            "d01_fingerprint": "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176",
+            "dimension": video_profile.dimension, "dtype": video_profile.dtype,
+            "normalization_tolerance": video_profile.normalization_tolerance,
+        },
+        policy={
+            "schema_id": "vip07.video-policy.v1",
+            "window_construction_id": video_profile.window_construction_id,
+            "sampling_policy_id": video_profile.sampling_policy_id,
+            "sampling_policy_version": video_profile.sampling_policy_version,
+            "preprocessing_id": video_profile.preprocessing_id,
+            "stream_selection_policy_id": video_profile.stream_selection_policy_id,
+            "source_time_policy_id": video_profile.source_time_policy_id,
+        },
+        declared_inventory=[{"inventory_ordinal": 0, "occurrence_id": "occ-p13",
+            "source_revision_id": "rev-p13", "source_sha256": window.source_sha256,
+            "authorization_ref": "p13-qual"}],
+        expected_coverage=[{"expected_ordinal": 0, "window_fingerprint": frame_fp,
+            "source_sha256": window.source_sha256, "stream_index": window.stream_index,
+            "start_pts": window.start_pts, "end_pts_exclusive": window.end_pts_exclusive,
+            "timebase_num": window.timebase_num, "timebase_den": window.timebase_den,
+            "construction_id": video_profile.window_construction_id,
+            "sampling_policy_id": video_profile.sampling_policy_id,
+            "sampling_policy_version": video_profile.sampling_policy_version,
+            "occurrence_bindings": [{"occurrence_id": "occ-p13",
+                "source_revision_id": "rev-p13", "authorization_ref": "p13-qual",
+                "temporal_binding_sha256": temporal_binding}]}],
+        qualification_mode="REAL_EG2", revision_id=video_revision_id,
+    )
+    return point_spec, spec, build_video_identity(spec)
 
 
 @dataclass(frozen=True)
@@ -50,6 +118,12 @@ def _exercise_provisional_persistence_and_retrieval(
     video_batch: object,
     query: str,
     allow_nonqualifying_test_double: bool,
+    point_generation_id: str | None = None,
+    video_revision_id: str | None = None,
+    point_spec_override: object | None = None,
+    video_spec_override: object | None = None,
+    expected_video_generation_id: str | None = None,
+    expected_video_space_id: str | None = None,
 ) -> tuple[dict[str, object], dict[str, object]]:
     from persistent_local_index.model_space import SemanticSpace, build_generation_spec
     from persistent_local_index.storage import (
@@ -78,18 +152,12 @@ def _exercise_provisional_persistence_and_retrieval(
 
     # 1. Provisional POINT persistence + session-accounted retrieval
     pt_profile = point_runtime.profile
-    pt_space = SemanticSpace(
-        model_identity=pt_profile.model_identity,
-        frozen_revision=pt_profile.model_revision,
-        weights_sha256=pt_profile.weights_sha256,
-        processor_digest=pt_profile.processor_digest,
-        image_preprocessing_digest=pt_profile.profile_fingerprint,
-        text_preprocessing_contract=pt_profile.prompt_name,
-        embedding_dim=pt_profile.dimension,
-        dtype="float32",
-        normalization=pt_profile.normalization,
-    )
-    pt_spec = build_generation_spec(pt_space)
+    from .local_semantic import semantic_space_for_real_eg2_profile
+
+    pt_space = semantic_space_for_real_eg2_profile(pt_profile)
+    pt_spec = point_spec_override or build_generation_spec(pt_space)
+    if point_generation_id is not None and pt_spec.generation_id != point_generation_id:
+        raise ValueError("EG2_PRECALL_POINT_GENERATION_MISMATCH")
     pt_index_root = work_root / "point_index"
     pt_paths = open_or_create_generation(pt_index_root, pt_spec)
     pt_conn = connect_db(pt_paths)
@@ -143,46 +211,21 @@ def _exercise_provisional_persistence_and_retrieval(
     # 2. Provisional VIDEO_WINDOW persistence + session-accounted retrieval + specific refusals
     vid_profile = video_runtime.profile
     w0 = windows[0]
-    wf = w0.frames and video_batch.receipts[0].window_fingerprint
-    tb = temporal_binding_sha256(
-        window_fingerprint=wf,
-        occurrence_id="occ-p13",
-        source_revision_id="rev-p13",
-        source_sha256=w0.source_sha256,
-        authorization_ref="p13-qual",
-        stream_index=w0.stream_index,
-        start_pts=w0.start_pts,
-        end_pts_exclusive=w0.end_pts_exclusive,
-        timebase_num=w0.timebase_num,
-        timebase_den=w0.timebase_den,
-    )
-    vid_spec = VideoBuildSpec(
-        runtime_identity=vid_profile.profile_fingerprint,
-        space={
-            "schema_id": "vip07.video-space.v1",
-            "representation_kind": "VIDEO_WINDOW",
-            "model_identity": vid_profile.model_identity,
-            "processor_identity": vid_profile.processor_identity,
-            "encoder_contract_id": vid_profile.encoder_contract_id,
-            "d01_fingerprint": "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176",
-            "dimension": vid_profile.dimension,
-            "dtype": vid_profile.dtype,
-            "normalization_tolerance": vid_profile.normalization_tolerance,
-        },
-        policy={
-            "schema_id": "vip07.video-policy.v1",
-            "window_construction_id": vid_profile.window_construction_id,
-            "sampling_policy_id": vid_profile.sampling_policy_id,
-            "sampling_policy_version": vid_profile.sampling_policy_version,
-            "preprocessing_id": vid_profile.preprocessing_id,
-            "stream_selection_policy_id": vid_profile.stream_selection_policy_id,
-            "source_time_policy_id": vid_profile.source_time_policy_id,
-        },
-        declared_inventory=[{"inventory_ordinal": 0, "occurrence_id": "occ-p13", "source_revision_id": "rev-p13", "source_sha256": w0.source_sha256, "authorization_ref": "p13-qual"}],
-        expected_coverage=[{"expected_ordinal": 0, "window_fingerprint": wf, "source_sha256": w0.source_sha256, "stream_index": w0.stream_index, "start_pts": w0.start_pts, "end_pts_exclusive": w0.end_pts_exclusive, "timebase_num": w0.timebase_num, "timebase_den": w0.timebase_den, "construction_id": vid_profile.window_construction_id, "sampling_policy_id": vid_profile.sampling_policy_id, "sampling_policy_version": vid_profile.sampling_policy_version, "occurrence_bindings": [{"occurrence_id": "occ-p13", "source_revision_id": "rev-p13", "authorization_ref": "p13-qual", "temporal_binding_sha256": tb}]}],
-        qualification_mode="REAL_EG2",
-    )
+    vid_spec = video_spec_override
+    if vid_spec is None:
+        _, vid_spec, _ = prepare_direct_modality_index_identities(
+            point_profile=pt_profile, video_profile=vid_profile, window=w0,
+            video_revision_id=video_revision_id or "123e4567-e89b-42d3-a456-426614174000",
+        )
+    wf = ordered_video_window_fingerprint(w0)
+    if not video_batch.receipts or video_batch.receipts[0].window_fingerprint != wf:
+        raise ValueError("EG2_VIDEO_WINDOW_FINGERPRINT_MISMATCH")
     vid_identity = build_video_identity(vid_spec)
+    if (expected_video_generation_id is not None
+            and vid_identity.video_generation_id != expected_video_generation_id):
+        raise ValueError("EG2_PRECALL_VIDEO_GENERATION_MISMATCH")
+    if expected_video_space_id is not None and vid_identity.video_space_id != expected_video_space_id:
+        raise ValueError("EG2_PRECALL_VIDEO_SPACE_MISMATCH")
     vid_paths = video_revision_paths(work_root / "video_index", vid_identity.video_generation_id, vid_identity.video_revision_id)
     with open_video_revision(vid_paths, vid_identity, create=True) as store:
         append_video_window(
@@ -257,6 +300,7 @@ def _exercise_provisional_persistence_and_retrieval(
         "point_source_sha256": img_sha,
         "video_generation_id": vid_identity.video_generation_id,
         "video_revision_id": vid_identity.video_revision_id,
+        "video_space_id": vid_identity.video_space_id,
         "video_profile_fingerprint": vid_profile.profile_fingerprint,
         "video_source_kind": "synthetic_ordered_frame_sequence",
         "video_sqlite_file_sha256": seal.get("sqlite_file_sha256"),
@@ -288,11 +332,44 @@ def run_bounded_eg2_qualification(
     limits: EG2ResourceLimits | None = None,
     allow_nonqualifying_test_double: bool = False,
     image_bytes: bytes | None = None,
+    expected_point_generation_id: str | None = None,
+    expected_video_revision_id: str | None = None,
+    precall_binding: object | None = None,
+    expected_binding_digest: str | None = None,
+    expected_binding_values: dict[str, object] | None = None,
+    precomputed_index_identities: tuple[object, object, object] | None = None,
+    model_entry_observations: Sequence[dict[str, object]] = (),
 ) -> dict[str, object]:
     """Execute the complete bounded P1.3 qualification campaign."""
     work_root = Path(work_root)
     if work_root.exists():
         raise ValueError("EG2_WORK_ROOT_ALREADY_EXISTS")
+    direct_modality = precall_binding is not None
+    if direct_modality:
+        from .eg2_candidate_identity import (
+            EG2CandidatePrecallBinding,
+            validate_trusted_precall_binding,
+        )
+
+        if (type(precall_binding) is not EG2CandidatePrecallBinding
+                or precomputed_index_identities is None
+                or not isinstance(expected_binding_values, dict)):
+            raise ValueError("EG2_PRECALL_BINDING_OR_INDEX_IDENTITIES_REQUIRED")
+        point_spec, video_spec, video_identity = precomputed_index_identities
+        expected_derived = {
+            "point_generation_id": point_spec.generation_id,
+            "point_space_id": point_spec.space_id,
+            "video_generation_id": video_identity.video_generation_id,
+            "video_revision_id": video_identity.video_revision_id,
+            "video_space_id": video_identity.video_space_id,
+        }
+        if any(expected_binding_values.get(name) != value for name, value in expected_derived.items()):
+            raise ValueError("EG2_PRECALL_INDEX_IDENTITY_MISMATCH")
+        validate_trusted_precall_binding(
+            precall_binding,
+            expected_digest=str(expected_binding_digest or ""),
+            expected_values=expected_binding_values,
+        )
     work_root.mkdir(parents=True, exist_ok=False)
 
     active_limits = limits or EG2ResourceLimits()
@@ -312,6 +389,10 @@ def run_bounded_eg2_qualification(
         artifact_inventory = list(artifact_verifier())
         session.check_resources(resource_sampler())
         point_runtime, video_runtime = session.execute_model_load(loader)
+        if direct_modality:
+            if (point_runtime.profile.profile_fingerprint != expected_binding_values.get("point_profile_fingerprint")
+                    or video_runtime.profile.profile_fingerprint != expected_binding_values.get("video_profile_fingerprint")):
+                raise ValueError("EG2_LOADED_PROFILE_BINDING_MISMATCH")
 
         query_list = tuple(queries)
         if not query_list or any(not isinstance(q, str) or not q.strip() for q in query_list):
@@ -358,6 +439,12 @@ def run_bounded_eg2_qualification(
             video_batch=video_batch,
             query=query_list[0],
             allow_nonqualifying_test_double=allow_nonqualifying_test_double,
+            point_generation_id=expected_point_generation_id,
+            video_revision_id=expected_video_revision_id,
+            point_spec_override=(precomputed_index_identities[0] if direct_modality else None),
+            video_spec_override=(precomputed_index_identities[1] if direct_modality else None),
+            expected_video_generation_id=(precomputed_index_identities[2].video_generation_id if direct_modality else None),
+            expected_video_space_id=(precomputed_index_identities[2].video_space_id if direct_modality else None),
         )
         session.check_resources(resource_sampler())
 
@@ -369,9 +456,25 @@ def run_bounded_eg2_qualification(
             persistence_evidence=persistence_ev,
             retrieval_evidence=retrieval_ev,
             allow_nonqualifying_test_double=allow_nonqualifying_test_double,
+            candidate_binding_sha256=(precall_binding.sha256 if direct_modality else None),
+            expected_point_generation_id=(precomputed_index_identities[0].generation_id if direct_modality else None),
+            expected_video_generation_id=(precomputed_index_identities[2].video_generation_id if direct_modality else None),
+            expected_video_revision_id=(precomputed_index_identities[2].video_revision_id if direct_modality else None),
+            model_entry_observations=model_entry_observations,
         )
     except Exception as exc:
         failure_receipt = session.build_failure_receipt(error_message=str(exc) or type(exc).__name__)
+        if direct_modality:
+            failure_receipt.update({
+                "schema_id": "vip07.real-eg2-direct-modality-failure-receipt.v2",
+                "operational_scope": "SYNTHETIC_ONLY",
+                "candidate_binding_sha256": precall_binding.sha256,
+                "expected_index_identities": {
+                    "point_generation_id": precomputed_index_identities[0].generation_id,
+                    "video_generation_id": precomputed_index_identities[2].video_generation_id,
+                    "video_revision_id": precomputed_index_identities[2].video_revision_id,
+                },
+            })
         (work_root / "eg2_failure_receipt.json").write_text(
             json.dumps(failure_receipt, indent=2, sort_keys=True),
             encoding="utf-8",
@@ -409,6 +512,8 @@ def run_with_process_watchdog(
         proc.kill()
         proc.wait()
         work_root.mkdir(parents=True, exist_ok=True)
+        (work_root / "stdout.partial.log").write_text(exc.stdout or "", encoding="utf-8")
+        (work_root / "stderr.partial.log").write_text(exc.stderr or "", encoding="utf-8")
         (work_root / "eg2_failure_receipt.json").write_text(
             json.dumps(
                 {
@@ -427,6 +532,301 @@ def run_with_process_watchdog(
     return subprocess.CompletedProcess(list(command), proc.returncode, stdout, stderr)
 
 
+def _run_direct_modality_attempt(args: object) -> int:
+    """Validate R215's frozen release, then execute one bounded shared-runtime attempt."""
+    import importlib.metadata
+    import platform
+    import stat
+    import subprocess
+    from dataclasses import asdict
+
+    from .eg2_candidate_identity import load_trusted_precall_binding, validate_trusted_precall_binding
+    from .eg2_model_loader import (
+        PINNED_EG2_MODEL_REVISION,
+        _build_direct_modality_eg2_profiles,
+        load_controlled_local_eg2_runtime,
+        sample_local_mps_resources,
+        verify_eg2_artifact_inventory,
+    )
+    from .eg2_runtime import OrderedVideoFrame
+    from .local_semantic import DirectModalityEG2Identity
+    if (os.environ.get("HF_HUB_OFFLINE") != "1"
+            or os.environ.get("TRANSFORMERS_OFFLINE") != "1"
+            or os.environ.get("PYTHONDONTWRITEBYTECODE") != "1"):
+        raise ValueError("R215_RESTRICTED_ENVIRONMENT_REQUIRED")
+    repo = Path(__file__).resolve().parents[2]
+    binding_path = Path(args.precall_binding)
+    release_path = Path(args.execution_release)
+    for path, error in ((binding_path, "EG2_PRECALL_BINDING_PATH_INVALID"),
+                        (release_path, "R215_EXECUTION_RELEASE_PATH_INVALID")):
+        st = path.lstat()
+        if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+            raise ValueError(error)
+    if release_path.stat().st_mode & 0o222:
+        raise ValueError("R215_EXECUTION_RELEASE_NOT_IMMUTABLE")
+    release = json.loads(release_path.read_text(encoding="utf-8"))
+    if (type(release) is not dict
+            or set(release) != {"schema_id", "binding_sha256", "candidate_commit", "candidate_tree",
+                               "command", "expected_binding_values"}
+            or release.get("schema_id") != "vip07.r215-execution-release.v1"):
+        raise ValueError("R215_EXECUTION_RELEASE_INVALID")
+    if args.expected_binding_sha256 != release["binding_sha256"]:
+        raise ValueError("R215_EXECUTION_RELEASE_BINDING_DIGEST_MISMATCH")
+    binding = load_trusted_precall_binding(binding_path, expected_digest=release["binding_sha256"])
+    record = binding.canonical_record()
+    if (release.get("expected_binding_values") != record
+            or release.get("candidate_commit") != record["source_commit"]
+            or release.get("candidate_tree") != record["source_tree"]):
+        raise ValueError("R215_EXECUTION_RELEASE_BINDING_MISMATCH")
+    if (args.campaign_id != binding.campaign_id
+            or Path(args.work_root).resolve() != Path(record["output_root"])
+            or Path(args.model_root).resolve() != Path(record["model_root"])):
+        raise ValueError("R215_EXECUTION_ARGUMENT_MISMATCH")
+    if Path(args.work_root).exists():
+        raise ValueError("EG2_WORK_ROOT_ALREADY_EXISTS")
+
+    def git(*argv: str) -> str:
+        return subprocess.check_output(["git", "-C", str(repo), *argv], text=True).strip()
+
+    observed_commit = git("rev-parse", "HEAD")
+    observed_tree = git("rev-parse", "HEAD^{tree}")
+    if (observed_commit != release["candidate_commit"]
+            or observed_tree != release["candidate_tree"]
+            or observed_commit != record["source_commit"]
+            or observed_tree != record["source_tree"]):
+        raise ValueError("EG2_CANDIDATE_SOURCE_IDENTITY_MISMATCH")
+    subprocess.check_call(["git", "-C", str(repo), "verify-commit", observed_commit])
+    digest_paths = {
+        "local_semantic": repo / "src/vip_fvs/local_semantic.py",
+        "model_loader": repo / "src/vip_fvs/eg2_model_loader.py",
+        "qualification": repo / "src/vip_fvs/eg2_qualification.py",
+        "observer": repo / "scripts/vip-eg2-direct-modality-qualification.py",
+    }
+    source_digests = {name: hashlib.sha256(path.read_bytes()).hexdigest()
+                      for name, path in digest_paths.items()}
+    if source_digests != record["source_implementation_digests"]:
+        raise ValueError("EG2_CANDIDATE_IMPLEMENTATION_DIGEST_MISMATCH")
+
+    runtime_cfg = json.loads((repo / "config/runtime/eg2-mps-py313-darwin-arm64-v2.json").read_text())
+    runtime = runtime_cfg["runtime"]
+    registry = json.loads(Path("/Users/yusuf/VIP-Workspace/runtime/registry/resources.json").read_text())
+    registry_entry = registry.get("resources", {}).get("eg2_runtime_v2")
+    if (runtime["lock_sha256"] != record["runtime_lock_sha256"]
+            or runtime["id"] != record["runtime_identity"]
+            or runtime_cfg["model"]["canonical_inventory_sha256"] != record["model_inventory_sha256"]
+            or hashlib.sha256((repo / runtime["lock_path"]).read_bytes()).hexdigest() != runtime["lock_sha256"]
+            or not isinstance(registry_entry, dict)
+            or registry_entry.get("lock_sha256") != runtime["lock_sha256"]
+            or registry_entry.get("path") != record["environment_prefix"]
+            or registry_entry.get("python") != record["lexical_interpreter"]
+            or registry_entry.get("logical_id") != Path(record["environment_prefix"]).name
+            or registry_entry.get("status") != "ENV_READY_MODEL_FREE"):
+        raise ValueError("EG2_V2_RUNTIME_IDENTITY_MISMATCH")
+    dist = {}
+    for package in importlib.metadata.distributions():
+        name = package.metadata.get("Name")
+        if name:
+            dist[name.lower().replace("_", "-")] = package.version
+    if len(dist) != 49:
+        raise ValueError("EG2_V2_PACKAGE_COUNT_MISMATCH")
+    package_sha = hashlib.sha256(json.dumps(dist, sort_keys=True, separators=(",", ":"),
+                                   ensure_ascii=True).encode()).hexdigest()
+    interpreter = Path(sys.executable).absolute()
+    interpreter_sha = hashlib.sha256(interpreter.read_bytes()).hexdigest()
+    prefix = str(Path(sys.prefix).resolve())
+    observed_platform = f"{platform.system().lower()}-{platform.machine().lower()}"
+    if (str(interpreter) != record["lexical_interpreter"]
+            or interpreter_sha != record["lexical_interpreter_sha256"]
+            or prefix != record["environment_prefix"]
+            or sys.version.split()[0] != record["python_version"]
+            or observed_platform != record["platform"]
+            or record["device"] != "mps" or record["weight_dtype"] != "bfloat16"
+            or package_sha != record["package_set_sha256"]):
+        raise ValueError("EG2_V2_EXECUTION_RUNTIME_MISMATCH")
+
+    model_root = Path(args.model_root)
+    if model_root.is_symlink() or str(model_root.resolve()) != record["model_root"]:
+        raise ValueError("EG2_MODEL_ROOT_BINDING_MISMATCH")
+    artifact_inventory = verify_eg2_artifact_inventory(model_root)
+    inventory_sha = hashlib.sha256(json.dumps(artifact_inventory, sort_keys=True,
+                                     separators=(",", ":")).encode()).hexdigest()
+    if (inventory_sha != record["model_inventory_sha256"]
+            or len(artifact_inventory) != 12):
+        raise ValueError("EG2_MODEL_INVENTORY_BINDING_MISMATCH")
+    prompts = json.loads((model_root / "config_sentence_transformers.json").read_text()).get("prompts", {})
+    prompt_text = prompts.get("Retrieval-query")
+    if not isinstance(prompt_text, str) or not prompt_text:
+        raise ValueError("EG2_DIRECT_MODALITY_PROMPT_MISMATCH")
+    sentence_cfg = json.loads((model_root / "sentence_bert_config.json").read_text())
+    modality = sentence_cfg.get("modality_config")
+    if not isinstance(modality, dict) or "message" not in modality:
+        raise ValueError("EG2_DIRECT_MODALITY_CONFIG_INVALID")
+    effective_config = {key: value for key, value in modality.items() if key != "message"}
+    effective_sha = hashlib.sha256(json.dumps(effective_config, sort_keys=True,
+                                     separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
+    tokenizer_names = {"tokenizer.json", "tokenizer_config.json", "special_tokens_map.json",
+                       "spiece.model", "tokenizer.model", "added_tokens.json"}
+    tokenizer_entries = [{"path": path.relative_to(model_root).as_posix(),
+                          "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+                         for path in sorted(model_root.rglob("*"))
+                         if path.is_file() and not path.is_symlink() and path.name in tokenizer_names]
+    tokenizer_sha = hashlib.sha256(json.dumps(tokenizer_entries, sort_keys=True,
+                                      separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
+    weights_sha = next(item["observed_sha256"] for item in artifact_inventory
+                       if item["path"] == "model.safetensors")
+    processor_sha = next(item["observed_sha256"] for item in artifact_inventory
+                         if item["path"] == "processor_config.json")
+
+    identity = DirectModalityEG2Identity(
+        representation_id="vip07-real-eg2-point-direct-modality-v2",
+        representation_version=2,
+        model_revision=PINNED_EG2_MODEL_REVISION,
+        model_inventory_sha256=inventory_sha,
+        weights_sha256=weights_sha,
+        processor_identity="EmbeddingGemma2Processor",
+        processor_digest=processor_sha,
+        tokenizer_inventory_sha256=tokenizer_sha,
+        effective_modality_config_sha256=effective_sha,
+        runtime_lock_sha256=runtime["lock_sha256"],
+        runtime_identity=runtime["id"],
+        package_set_sha256=package_sha,
+        lexical_interpreter_sha256=interpreter_sha,
+        encoder_contract_id="vip07-real-eg2-point-direct-modality-contract-v2",
+        encoder_implementation_sha256=source_digests["model_loader"],
+        prompt_name="Retrieval-query",
+        prompt_task="search result",
+        prompt_text=prompt_text,
+        route_contract_id="vip07-eg2-direct-modality-route-v2",
+        preprocessing_policy_id="vip07-real-eg2-point-direct-modality-preprocessing-v2",
+        capability_kind="POINT",
+    )
+    point_profile, video_profile = _build_direct_modality_eg2_profiles(identity)
+    if (record["point_profile_fingerprint"] != point_profile.profile_fingerprint
+            or record["video_profile_fingerprint"] != video_profile.profile_fingerprint):
+        raise ValueError("EG2_PRECALL_PROFILE_FINGERPRINT_MISMATCH")
+
+    from PIL import Image
+    image = Image.new("RGB", (224, 224), color=(128, 64, 32))
+    img_buf = io.BytesIO()
+    image.save(img_buf, format="PNG")
+    image_bytes = img_buf.getvalue()
+    frame_list = []
+    frame_digests = []
+    for i in range(4):
+        frame = Image.new("RGB", (224, 224), color=(i * 20, 40, 80))
+        buf = io.BytesIO()
+        frame.save(buf, format="PNG")
+        payload = buf.getvalue()
+        frame_sha = hashlib.sha256(payload).hexdigest()
+        frame_digests.append(frame_sha)
+        frame_list.append(OrderedVideoFrame(f"r215-f{i}", i * 1000, frame_sha, frame))
+    video_source_sha = hashlib.sha256(json.dumps(frame_digests, separators=(",", ":")).encode()).hexdigest()
+    window = OrderedVideoWindow(
+        source_sha256=video_source_sha, stream_index=0, start_pts=0, end_pts_exclusive=4000,
+        timebase_num=1, timebase_den=1000,
+        construction_id=video_profile.window_construction_id,
+        sampling_policy_id=video_profile.sampling_policy_id,
+        sampling_policy_version=video_profile.sampling_policy_version,
+        frames=tuple(frame_list),
+    )
+    prepared = prepare_direct_modality_index_identities(
+        point_profile=point_profile, video_profile=video_profile, window=window,
+        video_revision_id=record["video_revision_id"],
+    )
+    point_spec, video_spec, video_identity = prepared
+    from persistent_local_index.model_space import canonical_json as model_canonical_json
+    from dataclasses import asdict as dataclass_asdict
+    point_config_sha = hashlib.sha256(model_canonical_json(dataclass_asdict(point_spec)).encode()).hexdigest()
+    video_config_sha = hashlib.sha256(model_canonical_json(video_identity.manifest).encode()).hexdigest()
+    fixture_inventory = {
+        "image_sha256": hashlib.sha256(image_bytes).hexdigest(),
+        "ordered_frame_sha256s": frame_digests,
+        "video_source_sha256": video_source_sha,
+        "query_sha256": hashlib.sha256("Sahnenin ortasında piruet yapan balerini bul.".encode()).hexdigest(),
+    }
+    fixture_sha = hashlib.sha256(json.dumps(fixture_inventory, sort_keys=True,
+                                    separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
+    live = {
+        **record,
+        "source_commit": observed_commit, "source_tree": observed_tree,
+        "source_implementation_digests": source_digests,
+        "model_revision": PINNED_EG2_MODEL_REVISION,
+        "model_inventory_sha256": inventory_sha, "weights_sha256": weights_sha,
+        "processor_digest": processor_sha, "tokenizer_inventory_sha256": tokenizer_sha,
+        "runtime_lock_sha256": runtime["lock_sha256"], "package_set_sha256": package_sha,
+        "lexical_interpreter": str(interpreter), "lexical_interpreter_sha256": interpreter_sha,
+        "runtime_identity": runtime["id"], "environment_prefix": prefix,
+        "python_version": sys.version.split()[0], "platform": observed_platform,
+        "device": "mps", "weight_dtype": "bfloat16",
+        "effective_modality_config_sha256": effective_sha,
+        "point_profile_fingerprint": point_profile.profile_fingerprint,
+        "video_profile_fingerprint": video_profile.profile_fingerprint,
+        "point_space_id": point_spec.space_id, "point_generation_id": point_spec.generation_id,
+        "point_config_sha256": point_config_sha,
+        "video_space_id": video_identity.video_space_id,
+        "video_generation_id": video_identity.video_generation_id,
+        "video_config_sha256": video_config_sha,
+        "fixture_inventory_sha256": fixture_sha,
+        "expected_coverage_sha256": video_identity.expected_coverage_sha256,
+    }
+    validate_trusted_precall_binding(binding, expected_digest=release["binding_sha256"],
+                                     expected_values=live)
+    expected_command = list(release["command"])
+    if type(expected_command) is not list or any(not isinstance(part, str) for part in expected_command):
+        raise ValueError("R215_EXECUTION_RELEASE_COMMAND_INVALID")
+    bound_command = list(expected_command)
+    try:
+        digest_index = bound_command.index("--expected-binding-sha256")
+    except ValueError as exc:
+        raise ValueError("R215_EXECUTION_RELEASE_COMMAND_INVALID") from exc
+    if bound_command[digest_index + 1] != release["binding_sha256"]:
+        raise ValueError("R215_EXECUTION_RELEASE_COMMAND_BINDING_MISMATCH")
+    bound_command[digest_index:digest_index + 2] = []
+    if bound_command != record["command"]:
+        raise ValueError("R215_EXECUTION_RELEASE_COMMAND_BINDING_MISMATCH")
+    observed_command = list(sys.orig_argv)
+    if observed_command and observed_command[0] != record["lexical_interpreter"]:
+        raise ValueError("R215_EXECUTION_COMMAND_INTERPRETER_MISMATCH")
+    if "--supervised-child" in observed_command:
+        observed_command.remove("--supervised-child")
+    if observed_command != expected_command:
+        raise ValueError("R215_EXECUTION_COMMAND_MISMATCH")
+    processor_obs: list[dict[str, object]] = []
+    model_entry_obs: list[dict[str, object]] = []
+    started = time.monotonic()
+
+    def load():
+        return load_controlled_local_eg2_runtime(
+            model_root=model_root, model_revision=PINNED_EG2_MODEL_REVISION,
+            weights_sha256=weights_sha, processor_digest=processor_sha,
+            processor_observations_out=processor_obs,
+            artifact_inventory_sha256=inventory_sha,
+            representation_version="direct-modality-v2",
+            direct_modality_identity=identity,
+            expected_profile_fingerprints=(point_profile.profile_fingerprint, video_profile.profile_fingerprint),
+            precall_binding=binding, expected_binding_digest=release["binding_sha256"],
+            expected_binding_values=live, model_entry_observations_out=model_entry_obs,
+        )
+
+    receipt = run_bounded_eg2_qualification(
+        campaign_id=binding.campaign_id, work_root=Path(args.work_root),
+        artifact_verifier=lambda: artifact_inventory, loader=load,
+        queries=("Sahnenin ortasında piruet yapan balerini bul.",),
+        images=(image,), image_bytes=image_bytes, windows=(window,),
+        processor_observer=lambda: processor_obs,
+        resource_sampler=lambda: sample_local_mps_resources(started, Path(args.work_root)),
+        limits=EG2ResourceLimits(), expected_point_generation_id=point_spec.generation_id,
+        expected_video_revision_id=video_identity.video_revision_id,
+        precall_binding=binding, expected_binding_digest=release["binding_sha256"],
+        expected_binding_values=live, precomputed_index_identities=prepared,
+        model_entry_observations=model_entry_obs,
+    )
+    output = Path(args.work_root) / "eg2_direct_modality_qualification_receipt.json"
+    output.write_text(json.dumps(receipt, indent=2, sort_keys=True), encoding="utf-8")
+    print(str(output))
+    return 0
+
+
 def _main() -> int:
     import argparse
     import sys
@@ -438,17 +838,57 @@ def _main() -> int:
     )
     from .eg2_runtime import OrderedVideoFrame
 
-    parser = argparse.ArgumentParser(description="Bounded P1.3 EmbeddingGemma 2 Qualification")
+    parser = argparse.ArgumentParser(description="Bounded EmbeddingGemma 2 Qualification")
     parser.add_argument("--model-root", required=True)
     parser.add_argument("--work-root", required=True)
     parser.add_argument("--campaign-id", default="vip07-p13-eg2-campaign-1")
     parser.add_argument("--timeout-seconds", type=float, default=60.0)
     parser.add_argument("--supervised-child", action="store_true")
+    parser.add_argument("--representation-version", choices=("p13-v1", "direct-modality-v2"), default="p13-v1")
+    parser.add_argument("--precall-binding")
+    parser.add_argument("--expected-binding-sha256")
+    parser.add_argument("--execution-release")
     args = parser.parse_args()
 
     work_root = Path(args.work_root)
     if work_root.exists():
         raise ValueError("EG2_WORK_ROOT_ALREADY_EXISTS")
+
+    if args.representation_version == "direct-modality-v2":
+        if not all((args.precall_binding, args.expected_binding_sha256, args.execution_release)):
+            raise ValueError("R215_PRECALL_BINDING_ARGUMENTS_REQUIRED")
+        if args.timeout_seconds != 60.0 or args.campaign_id != "vip07-r215-eg2-shared-retrieval-005":
+            raise ValueError("R215_EXECUTION_CAMPAIGN_OR_TIMEOUT_MISMATCH")
+        if not args.supervised_child:
+            command = [
+                sys.executable, "-m", "vip_fvs.eg2_qualification",
+                "--representation-version", "direct-modality-v2",
+                "--model-root", args.model_root, "--work-root", args.work_root,
+                "--campaign-id", args.campaign_id, "--timeout-seconds", "60",
+                "--precall-binding", args.precall_binding,
+                "--expected-binding-sha256", args.expected_binding_sha256,
+                "--execution-release", args.execution_release,
+            ]
+            env = os.environ.copy()
+            env.update({"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
+                        "PYTHONDONTWRITEBYTECODE": "1"})
+            completed = run_with_process_watchdog(
+                [*command, "--supervised-child"], timeout_seconds=60.0,
+                work_root=work_root, campaign_id=args.campaign_id, env=env,
+            )
+            log_root = Path(args.work_root).parent
+            log_root.mkdir(parents=True, exist_ok=True)
+            for suffix, content in (("stdout", completed.stdout), ("stderr", completed.stderr)):
+                log_path = log_root / f"attempt-005.{suffix}.log"
+                if log_path.exists() or log_path.is_symlink():
+                    raise ValueError("R215_EXECUTION_LOG_ALREADY_EXISTS")
+                log_path.write_text(content, encoding="utf-8")
+            if completed.stdout:
+                print(completed.stdout, end="")
+            if completed.stderr:
+                print(completed.stderr, end="", file=sys.stderr)
+            return int(completed.returncode)
+        return _run_direct_modality_attempt(args)
 
     if not args.supervised_child:
         cmd = [

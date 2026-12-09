@@ -419,6 +419,92 @@ _REAL_EG2_LOADER_TOKEN = object()
 
 
 @dataclass(frozen=True)
+class DirectModalityEG2Identity:
+    """Versioned identity fields that distinguish the direct-modality EG2 encoder."""
+
+    representation_id: str
+    representation_version: int
+    model_revision: str
+    model_inventory_sha256: str
+    weights_sha256: str
+    processor_identity: str
+    processor_digest: str
+    tokenizer_inventory_sha256: str
+    effective_modality_config_sha256: str
+    runtime_lock_sha256: str
+    runtime_identity: str
+    package_set_sha256: str
+    lexical_interpreter_sha256: str
+    encoder_contract_id: str
+    encoder_implementation_sha256: str
+    prompt_name: str
+    prompt_task: str
+    prompt_text: str
+    route_contract_id: str
+    preprocessing_policy_id: str
+    capability_kind: str
+
+    def __post_init__(self) -> None:
+        text_fields = (
+            "representation_id", "model_revision", "processor_identity", "runtime_identity",
+            "encoder_contract_id", "prompt_name", "prompt_task", "prompt_text",
+            "route_contract_id", "preprocessing_policy_id",
+        )
+        digest_fields = (
+            "model_inventory_sha256", "weights_sha256", "processor_digest",
+            "tokenizer_inventory_sha256", "effective_modality_config_sha256",
+            "runtime_lock_sha256", "package_set_sha256", "lexical_interpreter_sha256",
+            "encoder_implementation_sha256",
+        )
+        if any(not isinstance(getattr(self, name), str) or not getattr(self, name).strip()
+               for name in text_fields):
+            raise LocalSemanticRuntimeError("DIRECT_MODALITY_IDENTITY_INCOMPATIBLE")
+        if type(self.representation_version) is not int or self.representation_version != 2:
+            raise LocalSemanticRuntimeError("DIRECT_MODALITY_IDENTITY_INCOMPATIBLE")
+        if self.capability_kind not in {"POINT", "VIDEO_WINDOW"}:
+            raise LocalSemanticRuntimeError("DIRECT_MODALITY_IDENTITY_INCOMPATIBLE")
+        expected_capability = {
+            "vip07-real-eg2-point-direct-modality-v2": "POINT",
+            "vip07-real-eg2-video-direct-modality-v2": "VIDEO_WINDOW",
+        }.get(self.representation_id)
+        if expected_capability != self.capability_kind:
+            raise LocalSemanticRuntimeError("DIRECT_MODALITY_IDENTITY_INCOMPATIBLE")
+        if any(not _is_sha256(getattr(self, name)) for name in digest_fields):
+            raise LocalSemanticRuntimeError("DIRECT_MODALITY_IDENTITY_INCOMPATIBLE")
+
+    def canonical_record(self) -> dict[str, object]:
+        """Return the complete stable identity record for fingerprinting."""
+        return {
+            "representation_id": self.representation_id,
+            "representation_version": self.representation_version,
+            "model_revision": self.model_revision,
+            "model_inventory_sha256": self.model_inventory_sha256,
+            "weights_sha256": self.weights_sha256,
+            "processor_identity": self.processor_identity,
+            "processor_digest": self.processor_digest,
+            "tokenizer_inventory_sha256": self.tokenizer_inventory_sha256,
+            "effective_modality_config_sha256": self.effective_modality_config_sha256,
+            "runtime_lock_sha256": self.runtime_lock_sha256,
+            "runtime_identity": self.runtime_identity,
+            "package_set_sha256": self.package_set_sha256,
+            "lexical_interpreter_sha256": self.lexical_interpreter_sha256,
+            "encoder_contract_id": self.encoder_contract_id,
+            "encoder_implementation_sha256": self.encoder_implementation_sha256,
+            "prompt_name": self.prompt_name,
+            "prompt_task": self.prompt_task,
+            "prompt_text": self.prompt_text,
+            "route_contract_id": self.route_contract_id,
+            "preprocessing_policy_id": self.preprocessing_policy_id,
+            "capability_kind": self.capability_kind,
+        }
+
+
+def _is_sha256(value: object) -> bool:
+    return (isinstance(value, str) and len(value) == 64
+            and all(character in "0123456789abcdef" for character in value))
+
+
+@dataclass(frozen=True)
 class RealEG2Profile:
     """Explicit, fail-closed identity for real local EmbeddingGemma 2 qualification."""
 
@@ -450,6 +536,7 @@ class RealEG2Profile:
     source_time_policy_id: str = "source-pts-v1"
     runtime_identity: str = "vip07-real-eg2-runtime-v1"
     qualification_mode: str = "REAL_EG2"
+    representation_identity: DirectModalityEG2Identity | None = None
 
     def __post_init__(self) -> None:
         for name in (
@@ -496,6 +583,20 @@ class RealEG2Profile:
             raise LocalSemanticRuntimeError("REAL_EG2_PROFILE_INCOMPATIBLE")
         if self.qualification_mode != "REAL_EG2":
             raise LocalSemanticRuntimeError("REAL_EG2_PROFILE_INCOMPATIBLE")
+        if self.representation_identity is not None and (
+            type(self.representation_identity) is not DirectModalityEG2Identity
+            or self.profile_id != self.representation_identity.representation_id
+            or self.representation_kind != self.representation_identity.capability_kind
+            or self.model_revision != self.representation_identity.model_revision
+            or self.weights_sha256 != self.representation_identity.weights_sha256
+            or self.processor_identity != self.representation_identity.processor_identity
+            or self.processor_digest != self.representation_identity.processor_digest
+            or self.encoder_contract_id != self.representation_identity.encoder_contract_id
+            or self.preprocessing_id != self.representation_identity.preprocessing_policy_id
+            or self.prompt_name != self.representation_identity.prompt_name
+            or self.artifact_inventory_sha256 != self.representation_identity.model_inventory_sha256
+        ):
+            raise LocalSemanticRuntimeError("REAL_EG2_PROFILE_INCOMPATIBLE")
 
     @property
     def profile_fingerprint(self) -> str:
@@ -529,6 +630,8 @@ class RealEG2Profile:
             "runtime_identity": self.runtime_identity,
             "qualification_mode": self.qualification_mode,
         }
+        if self.representation_identity is not None:
+            identity["representation_identity"] = self.representation_identity.canonical_record()
         encoded = json.dumps(identity, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
         return hashlib.sha256(encoded.encode("ascii")).hexdigest()
 
@@ -554,6 +657,36 @@ def validate_p13_real_eg2_profile(profile: object) -> RealEG2Profile:
     ):
         raise LocalSemanticRuntimeError("REAL_EG2_P13_POLICY_INCOMPATIBLE")
     return profile
+
+
+def validate_direct_modality_real_eg2_profile(profile: object) -> RealEG2Profile:
+    """Validate the separately versioned direct-modality POINT or video profile."""
+    identity = getattr(profile, "representation_identity", None)
+    if (type(profile) is not RealEG2Profile or type(identity) is not DirectModalityEG2Identity
+            or profile.profile_id != identity.representation_id
+            or profile.representation_kind != identity.capability_kind
+            or profile.document_prompt_name is not None
+            or profile.normalization_tolerance != 1e-6
+            or profile.prompt_name != identity.prompt_name
+            or profile.model_revision != identity.model_revision
+            or profile.weights_sha256 != identity.weights_sha256
+            or profile.processor_digest != identity.processor_digest
+            or profile.processor_identity != identity.processor_identity
+            or profile.encoder_contract_id != identity.encoder_contract_id
+            or profile.preprocessing_id != identity.preprocessing_policy_id
+            or profile.artifact_inventory_sha256 != identity.model_inventory_sha256
+            or profile.runtime_identity != identity.runtime_identity):
+        raise LocalSemanticRuntimeError("REAL_EG2_DIRECT_MODALITY_PROFILE_INCOMPATIBLE")
+    return profile
+
+
+def validate_real_eg2_profile(profile: object) -> RealEG2Profile:
+    """Explicitly dispatch legacy P1.3 and versioned direct-modality validation."""
+    if type(profile) is not RealEG2Profile:
+        raise LocalSemanticRuntimeError("REAL_EG2_PROFILE_REQUIRED")
+    if profile.representation_identity is None:
+        return validate_p13_real_eg2_profile(profile)
+    return validate_direct_modality_real_eg2_profile(profile)
 
 
 @dataclass(frozen=True)
@@ -632,7 +765,7 @@ def _bind_controlled_real_eg2_runtime(
     is_test_double: bool = False,
 ) -> CheckedRealEG2Runtime:
     """Internal trusted factory for the controlled local EG2 loader only."""
-    validated = validate_p13_real_eg2_profile(profile)
+    validated = validate_real_eg2_profile(profile)
     return CheckedRealEG2Runtime(
         profile=validated,
         text_encoder=text_encoder,
@@ -689,6 +822,7 @@ def semantic_space_for_real_eg2_profile(profile: RealEG2Profile) -> SemanticSpac
     """Build a fail-closed SemanticSpace bound to the full qualified REAL_EG2 POINT profile."""
     if type(profile) is not RealEG2Profile or profile.representation_kind != "POINT":
         raise LocalSemanticRuntimeError("REAL_EG2_POINT_PROFILE_REQUIRED")
+    validate_real_eg2_profile(profile)
     return SemanticSpace(
         model_identity=profile.model_identity,
         frozen_revision=profile.model_revision,
@@ -727,6 +861,7 @@ run_local_semantic = retrieve_local_semantic
 
 __all__ = [
     "SyntheticEG2Profile",
+    "DirectModalityEG2Identity",
     "RealEG2Profile",
     "ProfiledVideoEmbeddingBatch",
     "CheckedSyntheticEG2Runtime",
@@ -734,6 +869,9 @@ __all__ = [
     "resolve_synthetic_eg2_runtime",
     "resolve_real_eg2_runtime",
     "semantic_space_for_real_eg2_profile",
+    "validate_p13_real_eg2_profile",
+    "validate_direct_modality_real_eg2_profile",
+    "validate_real_eg2_profile",
     "real_eg2_point_local_runtime",
     "CheckedLocalSemanticRuntime",
     "LocalSemanticResult",

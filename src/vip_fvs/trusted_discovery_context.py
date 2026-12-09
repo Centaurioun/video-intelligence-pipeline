@@ -17,10 +17,13 @@ class RealEG2StartupConfig:
     model_root: Path
     receipt_path: Path
     expected_receipt_sha256: str
+    representation_version: str = "p13-v1"
+    precall_binding_path: Path | None = None
+    expected_precall_binding_sha256: str | None = None
 
 
 _REAL_EG2_BUNDLE_LOCK = threading.Lock()
-_REAL_EG2_BUNDLE_CACHE: dict[tuple[Path, Path, str], object] = {}
+_REAL_EG2_BUNDLE_CACHE: dict[tuple[Path, Path, str, str, str | None], object] = {}
 
 
 def clear_process_local_real_eg2_bundle_cache() -> None:
@@ -34,20 +37,39 @@ def validate_real_eg2_startup_flags(
     model_root: str | Path | None,
     receipt_path: str | Path | None,
     expected_receipt_sha256: str | None,
+    representation_version: str = "p13-v1",
+    precall_binding_path: str | Path | None = None,
+    expected_precall_binding_sha256: str | None = None,
 ) -> RealEG2StartupConfig | None:
     """Validate explicit real-EG2 startup flags without consulting ambient env."""
     vals = (model_root, receipt_path, expected_receipt_sha256)
+    if representation_version not in {"p13-v1", "direct-modality-v2"}:
+        raise ValueError("REAL_EG2_REPRESENTATION_VERSION_INVALID")
     if all(v is None or (isinstance(v, str) and not v.strip()) for v in vals):
+        if (representation_version != "p13-v1" or precall_binding_path is not None
+                or expected_precall_binding_sha256 is not None):
+            raise ValueError("REAL_EG2_STARTUP_FLAGS_INCOMPLETE")
         return None
     if any(v is None or (isinstance(v, str) and not v.strip()) for v in vals):
         raise ValueError("REAL_EG2_STARTUP_FLAGS_INCOMPLETE")
     digest = str(expected_receipt_sha256).strip()
     if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
         raise ValueError("REAL_EG2_EXPECTED_RECEIPT_SHA256_INVALID")
+    if representation_version == "direct-modality-v2":
+        binding_digest = expected_precall_binding_sha256
+        if (precall_binding_path is None or not isinstance(binding_digest, str)
+                or len(binding_digest) != 64
+                or any(ch not in "0123456789abcdef" for ch in binding_digest)):
+            raise ValueError("REAL_EG2_V2_BINDING_FLAGS_INCOMPLETE")
+    elif precall_binding_path is not None or expected_precall_binding_sha256 is not None:
+        raise ValueError("REAL_EG2_V2_BINDING_FLAGS_AMBIGUOUS")
     return RealEG2StartupConfig(
         model_root=Path(model_root),
         receipt_path=Path(receipt_path),
         expected_receipt_sha256=digest,
+        representation_version=representation_version,
+        precall_binding_path=Path(precall_binding_path) if precall_binding_path is not None else None,
+        expected_precall_binding_sha256=expected_precall_binding_sha256,
     )
 
 
@@ -59,7 +81,8 @@ def resolve_process_local_real_eg2_bundle(
     """Return one process-local RealEG2SessionBundle; invalidate stale cache on config change or failure."""
     if not isinstance(config, RealEG2StartupConfig):
         raise TypeError("REAL_EG2_STARTUP_CONFIG_REQUIRED")
-    key = (config.model_root.resolve(), config.receipt_path.resolve(), config.expected_receipt_sha256)
+    key = (config.model_root.resolve(), config.receipt_path.resolve(), config.expected_receipt_sha256,
+           config.representation_version, config.expected_precall_binding_sha256)
     with _REAL_EG2_BUNDLE_LOCK:
         cached = _REAL_EG2_BUNDLE_CACHE.get(key)
         if cached is not None:
@@ -70,6 +93,8 @@ def resolve_process_local_real_eg2_bundle(
             if _loader is not None:
                 bundle = _loader(config)
             else:
+                if config.representation_version == "direct-modality-v2":
+                    raise ValueError("REAL_EG2_V2_SYNTHETIC_QUALIFICATION_NOT_SERVABLE")
                 from .eg2_model_loader import load_real_eg2_session_bundle
                 bundle = load_real_eg2_session_bundle(
                     model_root=config.model_root,

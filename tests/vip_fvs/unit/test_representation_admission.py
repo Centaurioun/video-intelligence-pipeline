@@ -1008,3 +1008,56 @@ def test_real_eg2_representation_admission_admits_both_point_and_video_from_trus
         )
     )
     assert missing_inv_decision.disposition == AdmissionDisposition.INCOMPATIBLE
+
+
+def test_direct_modality_synthetic_receipt_cannot_authorize_real_media_admission():
+    import hashlib
+    from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
+    from vip_fvs.local_semantic import DirectModalityEG2Identity
+    from vip_fvs.representation_admission import (
+        AdmissionDisposition, RealEG2RepresentationEvidence,
+        decide_real_eg2_representation_admission,
+    )
+    from persistent_local_index.model_space import canonical_json
+
+    digest = lambda value: hashlib.sha256(value.encode()).hexdigest()
+    identity = DirectModalityEG2Identity(
+        "vip07-real-eg2-point-direct-modality-v2", 2,
+        "f9972ac22e696a105c482202646979e33e4b5a1e", digest("inventory"), digest("weights"),
+        "EmbeddingGemma2Processor", digest("processor"), digest("tokenizer"), digest("modality"),
+        digest("lock"), "runtime", digest("packages"), digest("interpreter"),
+        "contract", digest("implementation"), "Retrieval-query", "search result", "prompt",
+        "route", "preprocess", "POINT",
+    )
+    point, video = _build_direct_modality_eg2_profiles(identity)
+    binding_sha = digest("trusted-binding")
+    persistence = {
+        "point_generation_id": "p" * 64,
+        "video_generation_id": "v" * 64,
+        "video_revision_id": "123e4567-e89b-42d3-a456-426614174000",
+    }
+    receipt = {
+        "schema_id": "vip07.real-eg2-direct-modality-qualification-receipt.v2",
+        "campaign_id": "vip07-r215-eg2-shared-retrieval-005",
+        "candidate_binding_sha256": binding_sha,
+        "operational_scope": "SYNTHETIC_ONLY",
+        "profiles": {
+            "point_profile_fingerprint": point.profile_fingerprint,
+            "video_profile_fingerprint": video.profile_fingerprint,
+        },
+        "profile_fingerprint": point.profile_fingerprint,
+        "expected_index_identities": dict(persistence),
+        "persistence_evidence": dict(persistence),
+    }
+    evidence = RealEG2RepresentationEvidence(
+        profile=point,
+        expected_profile_fingerprint=point.profile_fingerprint,
+        expected_campaign_id="vip07-r215-eg2-shared-retrieval-005",
+        expected_receipt_sha256=hashlib.sha256(canonical_json(receipt).encode()).hexdigest(),
+        qualification_receipt=receipt,
+        expected_candidate_binding_sha256=binding_sha,
+    )
+
+    decision = decide_real_eg2_representation_admission(evidence)
+    assert decision.disposition == AdmissionDisposition.INSUFFICIENT_EVIDENCE
+    assert decision.reason == "SYNTHETIC_ONLY_NOT_REAL_MEDIA_AUTHORITY"

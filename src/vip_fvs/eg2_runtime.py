@@ -472,6 +472,11 @@ class EG2QualificationSession:
         persistence_evidence: dict[str, object] | None = None,
         retrieval_evidence: dict[str, object] | None = None,
         allow_nonqualifying_test_double: bool = False,
+        candidate_binding_sha256: str | None = None,
+        expected_point_generation_id: str | None = None,
+        expected_video_generation_id: str | None = None,
+        expected_video_revision_id: str | None = None,
+        model_entry_observations: Sequence[dict[str, object]] = (),
     ) -> dict[str, object]:
         from .local_semantic import CheckedRealEG2Runtime, is_controlled_real_runtime
 
@@ -516,11 +521,35 @@ class EG2QualificationSession:
         ):
             raise ValueError("REAL_EG2_QUALIFICATION_INCOMPLETE")
         is_qualified = bool(controlled)
+        versioned = getattr(runtime.profile, "representation_identity", None) is not None
+        if versioned and (
+            not isinstance(candidate_binding_sha256, str)
+            or len(candidate_binding_sha256) != 64
+            or not isinstance(expected_point_generation_id, str)
+            or not isinstance(expected_video_generation_id, str)
+            or not isinstance(expected_video_revision_id, str)
+            or persistence_evidence.get("point_generation_id") != expected_point_generation_id
+            or persistence_evidence.get("video_generation_id") != expected_video_generation_id
+            or persistence_evidence.get("video_revision_id") != expected_video_revision_id
+            or not model_entry_observations
+            or any(item.get("scope") != "model_entry_arguments" for item in model_entry_observations)
+        ):
+            raise ValueError("REAL_EG2_V2_QUALIFICATION_BINDING_MISMATCH")
         return {
-            "schema_id": "vip07.real-eg2-qualification-receipt.v1",
+            "schema_id": (
+                "vip07.real-eg2-direct-modality-qualification-receipt.v2"
+                if versioned else "vip07.real-eg2-qualification-receipt.v1"
+            ),
             "campaign_id": self.campaign_id,
             "disposition": "QUALIFIED_REAL_EG2" if is_qualified else "MODEL_FREE_CAMPAIGN_VALIDATED",
             "qualification_mode": runtime.profile.qualification_mode,
+            "operational_scope": "SYNTHETIC_ONLY" if versioned else "REAL_EG2",
+            "candidate_binding_sha256": candidate_binding_sha256 if versioned else None,
+            "expected_index_identities": ({
+                "point_generation_id": expected_point_generation_id,
+                "video_generation_id": expected_video_generation_id,
+                "video_revision_id": expected_video_revision_id,
+            } if versioned else None),
             "is_qualified_real_eg2": is_qualified,
             "is_test_double": not is_qualified,
             "authority": {
@@ -551,6 +580,7 @@ class EG2QualificationSession:
             "encoded_inputs": self.encoded_inputs,
             "artifact_inventory": list(artifact_inventory),
             "processor_observations": list(processor_observations),
+            "model_entry_observations": list(model_entry_observations) if versioned else None,
             "persistence_evidence": dict(persistence_evidence),
             "retrieval_evidence": dict(retrieval_evidence),
             "resource_snapshots": [

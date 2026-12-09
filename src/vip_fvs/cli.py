@@ -738,7 +738,8 @@ def _add_query_video_subparser(subparsers: argparse._SubParsersAction[argparse.A
     query_video.add_argument("--admission-receipt-sha256", required=True)
     query_video.add_argument(
         "--runtime-profile", required=True,
-        choices=("vip07-query-video-synthetic-v1", "vip07-real-eg2-video-v1"),
+        choices=("vip07-query-video-synthetic-v1", "vip07-real-eg2-video-v1",
+                 "vip07-real-eg2-video-direct-modality-v2"),
         help="select the explicit ordered-video query profile",
     )
     query_video.add_argument("--top-k", type=_positive_int, default=10)
@@ -753,6 +754,8 @@ def _add_query_video_subparser(subparsers: argparse._SubParsersAction[argparse.A
     query_video.add_argument("--real-eg2-model-root", default=None)
     query_video.add_argument("--real-eg2-receipt-json", default=None)
     query_video.add_argument("--expected-real-eg2-receipt-sha256", default=None)
+    query_video.add_argument("--real-eg2-precall-binding-json", default=None)
+    query_video.add_argument("--expected-real-eg2-precall-binding-sha256", default=None)
 
 
 def _add_search_by_image_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -1109,6 +1112,7 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
                     "model_root", "model_identity", "model_revision", "weights_sha256",
                     "pilot_authorization", "output_root", "real_eg2_model_root",
                     "real_eg2_receipt_json", "expected_real_eg2_receipt_sha256",
+                    "real_eg2_precall_binding_json", "expected_real_eg2_precall_binding_sha256",
                 ))):
             raise ValueError("IMAGE_REFERENCE_SYNTHETIC_STARTUP_INPUTS_AMBIGUOUS")
         from .trusted_discovery_context import resolve_synthetic_image_reference_runtime
@@ -1128,13 +1132,19 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
             model_root=getattr(args, "real_eg2_model_root", None),
             receipt_path=getattr(args, "real_eg2_receipt_json", None),
             expected_receipt_sha256=getattr(args, "expected_real_eg2_receipt_sha256", None),
+            representation_version=("direct-modality-v2" if getattr(args, "runtime_profile", None)
+                                    == "vip07-real-eg2-video-direct-modality-v2" else "p13-v1"),
+            precall_binding_path=getattr(args, "real_eg2_precall_binding_json", None),
+            expected_precall_binding_sha256=getattr(args, "expected_real_eg2_precall_binding_sha256", None),
         )
         real_inputs = (
             getattr(args, "model_root", None), getattr(args, "model_identity", None),
             getattr(args, "model_revision", None), getattr(args, "weights_sha256", None),
             getattr(args, "pilot_authorization", None), getattr(args, "output_root", None),
         )
-        if getattr(args, "runtime_profile", None) == "vip07-real-eg2-video-v1":
+        if getattr(args, "runtime_profile", None) in {
+            "vip07-real-eg2-video-v1", "vip07-real-eg2-video-direct-modality-v2",
+        }:
             if any(value is not None for value in real_inputs):
                 raise ValueError("VIDEO_QUERY_SYNTHETIC_REAL_INPUTS_AMBIGUOUS")
             if real_eg2_cfg is None:
@@ -1175,6 +1185,9 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
         model_root=getattr(args, "real_eg2_model_root", None),
         receipt_path=getattr(args, "real_eg2_receipt_json", None),
         expected_receipt_sha256=getattr(args, "expected_real_eg2_receipt_sha256", None),
+        representation_version=getattr(args, "real_eg2_representation_version", "p13-v1"),
+        precall_binding_path=getattr(args, "real_eg2_precall_binding_json", None),
+        expected_precall_binding_sha256=getattr(args, "expected_real_eg2_precall_binding_sha256", None),
     )
     if real_eg2_cfg is not None:
         if args.fake_embedder or profile_path or any((

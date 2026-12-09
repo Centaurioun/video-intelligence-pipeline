@@ -98,6 +98,26 @@ class DirectModalityQualificationTests(unittest.TestCase):
         self.assertEqual(len(observer_errors), 2)
         self.assertEqual(len(records), 2)
 
+    def test_model_entry_commitment_is_immutable_when_backbone_mutates_input(self):
+        import torch
+
+        class MutatingBackbone(torch.nn.Module):
+            def forward(self, pixel_values_videos=None):
+                pixel_values_videos.add_(100)
+                return pixel_values_videos
+
+        model = MutatingBackbone()
+        source = torch.arange(8, dtype=torch.float32).reshape(4, 2)
+        original_digest = QUAL.array_sha256(source)
+        records = []
+        with QUAL.observe_model_entry_arguments(model, records.append):
+            model(pixel_values_videos=source)
+
+        observed = records[0]["bound_arguments"]["pixel_values_videos"]
+        self.assertEqual(QUAL.array_sha256(observed), original_digest)
+        self.assertNotEqual(QUAL.array_sha256(source), original_digest)
+        self.assertEqual(records[0]["scope"], "model_entry_arguments")
+
     def test_dtype_safe_tensor_summary_accepts_bfloat16(self):
         import torch
 

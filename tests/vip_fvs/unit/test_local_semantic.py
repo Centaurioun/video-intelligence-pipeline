@@ -218,6 +218,7 @@ def test_real_eg2_runtime_rejects_synthetic_interchange_and_invalid_outputs():
             video_encoder=lambda w: None,
         )
 
+
     with pytest.raises(LocalSemanticRuntimeError, match="REAL_EG2_PROFILE_INCOMPATIBLE"):
         RealEG2Profile(
             profile_id="bad-dim",
@@ -306,6 +307,167 @@ def test_real_eg2_runtime_rejects_synthetic_interchange_and_invalid_outputs():
     )
     with pytest.raises(LocalSemanticRuntimeError, match="REAL_EG2_P13_POLICY_INCOMPATIBLE"):
         validate_p13_real_eg2_profile(bad_tokens)
+
+
+def _direct_modality_identity(identity_type, *, representation_id, capability_kind):
+    return identity_type(
+        representation_id=representation_id,
+        representation_version=2,
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        model_inventory_sha256="1" * 64,
+        weights_sha256="2" * 64,
+        processor_identity="EmbeddingGemma2Processor",
+        processor_digest="3" * 64,
+        tokenizer_inventory_sha256="4" * 64,
+        effective_modality_config_sha256="5" * 64,
+        runtime_lock_sha256="6" * 64,
+        runtime_identity="eg2-mps-py313-macos-arm64-v2-test",
+        package_set_sha256="7" * 64,
+        lexical_interpreter_sha256="8" * 64,
+        encoder_contract_id=f"{representation_id}:encoder-v2",
+        encoder_implementation_sha256="9" * 64,
+        prompt_name="Retrieval-query",
+        prompt_task="query",
+        prompt_text="task: search result | query: ",
+        route_contract_id=f"{representation_id}:route-v2",
+        preprocessing_policy_id=f"{representation_id}:preprocess-v2",
+        capability_kind=capability_kind,
+    )
+
+
+def _direct_modality_profile(identity):
+    from vip_fvs.local_semantic import RealEG2Profile
+
+    return RealEG2Profile(
+        profile_id=identity.representation_id,
+        model_identity="google/embeddinggemma-2",
+        model_revision=identity.model_revision,
+        weights_sha256=identity.weights_sha256,
+        processor_digest=identity.processor_digest,
+        processor_identity=identity.processor_identity,
+        encoder_contract_id=identity.encoder_contract_id,
+        preprocessing_id=identity.preprocessing_policy_id,
+        prompt_name=identity.prompt_name,
+        representation_kind=identity.capability_kind,
+        artifact_inventory_sha256=identity.model_inventory_sha256,
+        representation_identity=identity,
+    )
+
+
+def test_p13_profile_fingerprints_remain_exact():
+    from vip_fvs.eg2_model_loader import _build_real_eg2_profiles
+
+    point, video = _build_real_eg2_profiles(
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256="1" * 64,
+        processor_digest="2" * 64,
+        artifact_inventory_sha256="3" * 64,
+    )
+
+    assert point.profile_fingerprint == "5926d96af5a46af2b047a80d3303c31012fb0f8b79c7c7a765ccddf6348bc8f3"
+    assert video.profile_fingerprint == "700dcbda74eacbe5d12c85ec893388ee613866de6019c5389331520abc3d4cf5"
+
+
+def test_direct_modality_profile_builder_creates_distinct_pair_with_shared_model_identity():
+    import hashlib
+
+    from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
+    from vip_fvs.local_semantic import DirectModalityEG2Identity
+
+    digest = lambda name: hashlib.sha256(name.encode()).hexdigest()
+    identity = DirectModalityEG2Identity(
+        representation_id="vip07-real-eg2-point-direct-modality-v2",
+        representation_version=2,
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        model_inventory_sha256=digest("inventory"),
+        weights_sha256=digest("weights"),
+        processor_identity="EmbeddingGemma2Processor",
+        processor_digest=digest("processor"),
+        tokenizer_inventory_sha256=digest("tokenizer"),
+        effective_modality_config_sha256=digest("modality"),
+        runtime_lock_sha256=digest("lock"),
+        runtime_identity="eg2-v2-runtime",
+        package_set_sha256=digest("packages"),
+        lexical_interpreter_sha256=digest("interpreter"),
+        encoder_contract_id="point-direct-v2",
+        encoder_implementation_sha256=digest("loader"),
+        prompt_name="Retrieval-query",
+        prompt_task="search result",
+        prompt_text="task: search result | query: ",
+        route_contract_id="direct-modality-v2",
+        preprocessing_policy_id="direct-point-v2",
+        capability_kind="POINT",
+    )
+
+    point, video = _build_direct_modality_eg2_profiles(identity)
+
+    assert point.profile_id == "vip07-real-eg2-point-direct-modality-v2"
+    assert video.profile_id == "vip07-real-eg2-video-direct-modality-v2"
+    assert point.profile_fingerprint != video.profile_fingerprint
+    assert point.representation_identity.model_inventory_sha256 == video.representation_identity.model_inventory_sha256
+    assert point.normalization_tolerance == video.normalization_tolerance == 1e-6
+
+
+def test_direct_modality_identity_requires_complete_committed_fields():
+    import vip_fvs.local_semantic as local_semantic
+
+    identity_type = getattr(local_semantic, "DirectModalityEG2Identity", None)
+    assert identity_type is not None, "versioned direct-modality profile identity is required"
+    with pytest.raises(ValueError, match="DIRECT_MODALITY_IDENTITY_INCOMPATIBLE"):
+        identity_type(**{
+            **_direct_modality_identity(
+                identity_type,
+                representation_id="vip07-real-eg2-point-direct-modality-v2",
+                capability_kind="POINT",
+            ).__dict__,
+            "tokenizer_inventory_sha256": "not-a-digest",
+        })
+
+
+def test_direct_modality_point_and_video_profiles_are_distinct():
+    import vip_fvs.local_semantic as local_semantic
+
+    identity_type = getattr(local_semantic, "DirectModalityEG2Identity", None)
+    assert identity_type is not None, "versioned direct-modality profile identity is required"
+    point_id = _direct_modality_identity(
+        identity_type,
+        representation_id="vip07-real-eg2-point-direct-modality-v2",
+        capability_kind="POINT",
+    )
+    video_id = _direct_modality_identity(
+        identity_type,
+        representation_id="vip07-real-eg2-video-direct-modality-v2",
+        capability_kind="VIDEO_WINDOW",
+    )
+    point, video = _direct_modality_profile(point_id), _direct_modality_profile(video_id)
+
+    assert point.profile_fingerprint != video.profile_fingerprint
+    assert point.model_revision == video.model_revision
+    assert point.weights_sha256 == video.weights_sha256
+    assert point.runtime_identity == video.runtime_identity
+    assert point_id.canonical_record()["capability_kind"] == "POINT"
+    assert video_id.canonical_record()["capability_kind"] == "VIDEO_WINDOW"
+
+
+def test_v2_real_vectors_use_one_e_minus_six_norm_tolerance():
+    import vip_fvs.local_semantic as local_semantic
+
+    identity_type = getattr(local_semantic, "DirectModalityEG2Identity", None)
+    assert identity_type is not None, "versioned direct-modality profile identity is required"
+    identity = _direct_modality_identity(
+        identity_type,
+        representation_id="vip07-real-eg2-point-direct-modality-v2",
+        capability_kind="POINT",
+    )
+    profile = _direct_modality_profile(identity)
+
+    valid = np.zeros((1, 768), dtype=np.float32)
+    valid[0, 0] = 1.0000005
+    local_semantic._validate_real_eg2_vectors(valid, 1, profile, "INVALID")
+    loose_only = np.zeros((1, 768), dtype=np.float32)
+    loose_only[0, 0] = 1.000005
+    with pytest.raises(ValueError, match="INVALID"):
+        local_semantic._validate_real_eg2_vectors(loose_only, 1, profile, "INVALID")
 
 
 def test_real_eg2_point_semantic_space_and_session_bundle_model_free(tmp_path, monkeypatch):

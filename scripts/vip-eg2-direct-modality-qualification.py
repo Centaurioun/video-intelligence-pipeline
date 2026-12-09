@@ -497,6 +497,9 @@ def observe_model_entry_arguments(
                     arguments.update(value)
                 else:
                     arguments[name] = value
+            # Capture an independent CPU-side snapshot before model code can mutate
+            # an input tensor. The original arguments still pass through unchanged.
+            arguments = _snapshot_entry_arguments(arguments)
             observer({
                 "scope": "model_entry_arguments",
                 "argument_names": sorted(arguments),
@@ -523,6 +526,23 @@ def _as_cpu_tensor(value: object):
     if isinstance(value, torch.Tensor):
         return value.detach().to("cpu").contiguous()
     return torch.from_numpy(np.ascontiguousarray(value))
+
+
+def _snapshot_entry_arguments(arguments: dict[str, object]) -> dict[str, object]:
+    import torch
+
+    def snapshot(value: object) -> object:
+        if isinstance(value, torch.Tensor):
+            return value.detach().to("cpu").contiguous().clone()
+        if isinstance(value, dict):
+            return {key: snapshot(item) for key, item in value.items()}
+        if isinstance(value, tuple):
+            return tuple(snapshot(item) for item in value)
+        if isinstance(value, list):
+            return [snapshot(item) for item in value]
+        return value
+
+    return {name: snapshot(value) for name, value in arguments.items()}
 
 
 def validate_video_entry_correspondence(

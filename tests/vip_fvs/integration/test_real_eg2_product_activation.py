@@ -937,6 +937,43 @@ def test_stage_c_executable_campaign_model_free_sc_t01_to_sc_t12(tmp_path, monke
         )
 
 
+def test_v2_startup_cache_binds_profile_and_refuses_synthetic_receipt_for_product_serving(tmp_path, monkeypatch):
+    from vip_fvs.trusted_discovery_context import (
+        clear_process_local_real_eg2_bundle_cache,
+        resolve_process_local_real_eg2_bundle,
+        validate_real_eg2_startup_flags,
+    )
+
+    clear_process_local_real_eg2_bundle_cache()
+    model_root, receipt_path, receipt_sha = _make_receipt_and_model(tmp_path, monkeypatch)
+    with pytest.raises(ValueError, match="REAL_EG2_V2_BINDING_FLAGS_INCOMPLETE"):
+        validate_real_eg2_startup_flags(
+            model_root=model_root, receipt_path=receipt_path,
+            expected_receipt_sha256=receipt_sha, representation_version="direct-modality-v2",
+        )
+    base = validate_real_eg2_startup_flags(
+        model_root=model_root, receipt_path=receipt_path,
+        expected_receipt_sha256=receipt_sha, representation_version="direct-modality-v2",
+        precall_binding_path=tmp_path / "binding.json", expected_precall_binding_sha256="a" * 64,
+    )
+    assert base is not None and base.representation_version == "direct-modality-v2"
+    calls = []
+    loader = lambda config: calls.append(config.expected_precall_binding_sha256) or object()
+    first = resolve_process_local_real_eg2_bundle(base, _loader=loader)
+    assert resolve_process_local_real_eg2_bundle(base, _loader=loader) is first
+    changed = validate_real_eg2_startup_flags(
+        model_root=model_root, receipt_path=receipt_path,
+        expected_receipt_sha256=receipt_sha, representation_version="direct-modality-v2",
+        precall_binding_path=tmp_path / "binding.json", expected_precall_binding_sha256="b" * 64,
+    )
+    second = resolve_process_local_real_eg2_bundle(changed, _loader=loader)
+    assert second is not first
+    assert calls == ["a" * 64, "b" * 64]
+    with pytest.raises(ValueError, match="REAL_EG2_V2_SYNTHETIC_QUALIFICATION_NOT_SERVABLE"):
+        resolve_process_local_real_eg2_bundle(base)
+    clear_process_local_real_eg2_bundle_cache()
+
+
 def test_stage_c_actual_stalled_child_watchdog_c48_05(tmp_path):
     import sys
     from vip_fvs.eg2_qualification import run_with_process_watchdog

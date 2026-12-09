@@ -12,7 +12,7 @@ import resource
 import sys
 import time
 from pathlib import Path
-from typing import Sequence
+from typing import Callable, Mapping, Sequence
 
 import numpy as np
 
@@ -29,6 +29,7 @@ from .local_semantic import (
     CheckedLocalSemanticRuntime,
     CheckedRealEG2Runtime,
     RealEG2Profile,
+    DirectModalityEG2Identity,
     _bind_controlled_real_eg2_runtime,
     real_eg2_point_local_runtime,
     semantic_space_for_real_eg2_profile,
@@ -154,6 +155,53 @@ def _validate_retention_count(num_frames_seq: object, expected_frames: int) -> i
     return val
 
 
+def _call_with_model_entry_capture(
+    model: object, call: Callable[[], object], observations: list[dict[str, object]] | None,
+) -> object:
+    """Capture immutable tensor commitments immediately at the backbone boundary."""
+    if observations is None:
+        return call()
+    import torch
+
+    backbone = model[0].auto_model
+    original_forward = backbone.forward
+
+    def summarize(value: object) -> object:
+        if isinstance(value, torch.Tensor):
+            cpu = value.detach().to("cpu").contiguous().clone()
+            raw = cpu.view(torch.uint8).numpy().tobytes()
+            return {
+                "shape": list(cpu.shape), "dtype": str(value.dtype),
+                "device_at_entry": str(value.device), "sha256": hashlib.sha256(raw).hexdigest(),
+                "row_sha256": [hashlib.sha256(cpu[i].contiguous().view(torch.uint8).numpy().tobytes()).hexdigest()
+                               for i in range(cpu.shape[0])] if cpu.ndim else [],
+            }
+        if isinstance(value, dict):
+            return {str(key): summarize(item) for key, item in value.items()}
+        if isinstance(value, (tuple, list)):
+            return [summarize(item) for item in value]
+        return {"type": type(value).__name__}
+
+    def observed_forward(*args: object, **kwargs: object) -> object:
+        # Preserve positional and keyword channels independently: framework
+        # versions may pass model inputs positionally, and omitting those would
+        # make the entry-time commitment incomplete.
+        captured = {"positional": summarize(args), "keyword": summarize(kwargs)}
+        observations.append({
+            "scope": "model_entry_arguments",
+            "argument_names": sorted(kwargs),
+            "positional_argument_count": len(args),
+            "arguments": captured,
+        })
+        return original_forward(*args, **kwargs)
+
+    backbone.forward = observed_forward
+    try:
+        return call()
+    finally:
+        backbone.forward = original_forward
+
+
 def load_controlled_local_eg2_runtime(
     *,
     model_root: str | Path,
@@ -162,6 +210,13 @@ def load_controlled_local_eg2_runtime(
     processor_digest: str,
     processor_observations_out: list[dict[str, object]],
     artifact_inventory_sha256: str | None = None,
+    representation_version: str = "p13-v1",
+    direct_modality_identity: DirectModalityEG2Identity | None = None,
+    expected_profile_fingerprints: tuple[str, str] | None = None,
+    precall_binding: object | None = None,
+    expected_binding_digest: str | None = None,
+    expected_binding_values: Mapping[str, object] | None = None,
+    model_entry_observations_out: list[dict[str, object]] | None = None,
     _sentence_transformer_cls: object | None = None,
     _torch_module: object | None = None,
     _offline_override_for_test: bool = False,
@@ -183,12 +238,98 @@ def load_controlled_local_eg2_runtime(
     if not torch.backends.mps.is_available():
         raise RuntimeError("EG2_MPS_UNAVAILABLE")
 
+    if representation_version not in {"p13-v1", "direct-modality-v2"}:
+        raise ValueError("REAL_EG2_REPRESENTATION_VERSION_INVALID")
+    if representation_version == "direct-modality-v2":
+        if type(direct_modality_identity) is not DirectModalityEG2Identity:
+            raise ValueError("EG2_DIRECT_MODALITY_IDENTITY_REQUIRED")
+        config_path = Path(model_root) / "sentence_bert_config.json"
+        if config_path.is_symlink() or not config_path.is_file():
+            raise ValueError("EG2_DIRECT_MODALITY_CONFIG_INVALID")
+        sentence_config = json.loads(config_path.read_text(encoding="utf-8"))
+        modality_config = sentence_config.get("modality_config")
+        if not isinstance(modality_config, dict) or "message" not in modality_config:
+            raise ValueError("EG2_DIRECT_MODALITY_CONFIG_INVALID")
+        effective_config = {key: value for key, value in modality_config.items() if key != "message"}
+        effective_digest = hashlib.sha256(json.dumps(
+            effective_config, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+            allow_nan=False,
+        ).encode("utf-8")).hexdigest()
+        if effective_digest != direct_modality_identity.effective_modality_config_sha256:
+            raise ValueError("EG2_DIRECT_MODALITY_CONFIG_DIGEST_MISMATCH")
+        st_config_path = Path(model_root) / "config_sentence_transformers.json"
+        if st_config_path.is_symlink() or not st_config_path.is_file():
+            raise ValueError("EG2_DIRECT_MODALITY_PROMPT_CONFIG_INVALID")
+        st_config = json.loads(st_config_path.read_text(encoding="utf-8"))
+        prompts = st_config.get("prompts")
+        if (not isinstance(prompts, dict)
+                or prompts.get(direct_modality_identity.prompt_name) != direct_modality_identity.prompt_text):
+            raise ValueError("EG2_DIRECT_MODALITY_PROMPT_MISMATCH")
+        tokenizer_names = {
+            "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json",
+            "spiece.model", "tokenizer.model", "added_tokens.json",
+        }
+        tokenizer_entries = []
+        for path in sorted(Path(model_root).rglob("*")):
+            if path.is_symlink() or not path.is_file() or path.name not in tokenizer_names:
+                continue
+            tokenizer_entries.append({
+                "path": path.relative_to(model_root).as_posix(),
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            })
+        if not tokenizer_entries:
+            raise ValueError("EG2_DIRECT_MODALITY_TOKENIZER_INVENTORY_MISSING")
+        tokenizer_digest = hashlib.sha256(json.dumps(
+            tokenizer_entries, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+        ).encode("utf-8")).hexdigest()
+        if tokenizer_digest != direct_modality_identity.tokenizer_inventory_sha256:
+            raise ValueError("EG2_DIRECT_MODALITY_TOKENIZER_DIGEST_MISMATCH")
+        profiles = _build_direct_modality_eg2_profiles(direct_modality_identity)
+        if expected_profile_fingerprints != tuple(p.profile_fingerprint for p in profiles):
+            raise ValueError("EG2_DIRECT_MODALITY_PROFILE_BINDING_MISMATCH")
+        from .eg2_candidate_identity import (
+            EG2CandidatePrecallBinding,
+            validate_trusted_precall_binding,
+        )
+
+        if type(precall_binding) is not EG2CandidatePrecallBinding:
+            raise ValueError("EG2_PRECALL_BINDING_REQUIRED")
+        required_expected = dict(expected_binding_values or {})
+        required_expected.update({
+            "model_revision": model_revision,
+            "weights_sha256": weights_sha256,
+            "processor_digest": processor_digest,
+            "model_inventory_sha256": artifact_inventory_sha256,
+            "point_profile_fingerprint": profiles[0].profile_fingerprint,
+            "video_profile_fingerprint": profiles[1].profile_fingerprint,
+        })
+        validate_trusted_precall_binding(
+            precall_binding,
+            expected_digest=str(expected_binding_digest or ""),
+            expected_values=required_expected,
+        )
+    elif direct_modality_identity is not None or expected_profile_fingerprints is not None:
+        raise ValueError("EG2_LEGACY_PROFILE_OVERRIDE_REFUSED")
+
     model = SentenceTransformer(
         str(Path(model_root)),
         device="mps",
         local_files_only=True,
         model_kwargs={"torch_dtype": torch.bfloat16},
     )
+    if representation_version == "direct-modality-v2":
+        import copy
+
+        module = model[0]
+        modality_config = getattr(module, "modality_config", None)
+        if not isinstance(modality_config, dict) or "message" not in modality_config:
+            raise ValueError("EG2_DIRECT_MODALITY_CONFIG_INVALID")
+        original_config = copy.deepcopy(modality_config)
+        effective_config = {key: copy.deepcopy(value) for key, value in modality_config.items()
+                            if key != "message"}
+        module.modality_config = effective_config
+        if modality_config != original_config or "message" in module.modality_config:
+            raise ValueError("EG2_DIRECT_MODALITY_CONFIG_MUTATED")
     processor = model[0].processor
 
     def _l2_f32(arr: np.ndarray) -> np.ndarray:
@@ -198,13 +339,10 @@ def load_controlled_local_eg2_runtime(
         return (f32 / norms).astype(np.float32)
 
     def embed_texts(queries: Sequence[str]) -> np.ndarray:
-        vecs = model.encode_query(
-            list(queries),
-            prompt_name="Retrieval-query",
-            convert_to_numpy=True,
-            normalize_embeddings=False,
-            show_progress_bar=False,
-        )
+        vecs = _call_with_model_entry_capture(model, lambda: model.encode_query(
+            list(queries), prompt_name="Retrieval-query", convert_to_numpy=True,
+            normalize_embeddings=False, show_progress_bar=False,
+        ), model_entry_observations_out)
         return _l2_f32(vecs)
 
     def embed_images(images: Sequence[object]) -> np.ndarray:
@@ -218,13 +356,10 @@ def load_controlled_local_eg2_runtime(
                 "evidence_scope": "preflight",
             }
         )
-        vecs = model.encode(
-            inputs,
-            prompt_name=None,
-            convert_to_numpy=True,
-            normalize_embeddings=False,
-            show_progress_bar=False,
-        )
+        vecs = _call_with_model_entry_capture(model, lambda: model.encode(
+            inputs, prompt_name=None, convert_to_numpy=True,
+            normalize_embeddings=False, show_progress_bar=False,
+        ), model_entry_observations_out)
         return _l2_f32(vecs)
 
     def encode_video_windows(windows: Sequence[OrderedVideoWindow]) -> VideoEmbeddingBatch:
@@ -278,23 +413,23 @@ def load_controlled_local_eg2_runtime(
                     model_consumed_tensor_sha256=None,
                 )
             )
-            raw_vec = model.encode(
-                [{"video": frames}],
-                processing_kwargs={"video": options},
-                prompt_name=None,
-                convert_to_numpy=True,
-                normalize_embeddings=False,
-                show_progress_bar=False,
-            )
+            raw_vec = _call_with_model_entry_capture(model, lambda: model.encode(
+                [{"video": frames}], processing_kwargs={"video": options},
+                prompt_name=None, convert_to_numpy=True,
+                normalize_embeddings=False, show_progress_bar=False,
+            ), model_entry_observations_out)
             vectors_out.append(_l2_f32(raw_vec)[0])
         return VideoEmbeddingBatch(vectors=np.stack(vectors_out, axis=0), receipts=tuple(receipts))
 
-    point_profile, video_profile = _build_real_eg2_profiles(
-        model_revision=model_revision,
-        weights_sha256=weights_sha256,
-        processor_digest=processor_digest,
-        artifact_inventory_sha256=artifact_inventory_sha256,
-    )
+    if representation_version == "direct-modality-v2":
+        point_profile, video_profile = _build_direct_modality_eg2_profiles(direct_modality_identity)
+    else:
+        point_profile, video_profile = _build_real_eg2_profiles(
+            model_revision=model_revision,
+            weights_sha256=weights_sha256,
+            processor_digest=processor_digest,
+            artifact_inventory_sha256=artifact_inventory_sha256,
+        )
     is_test = bool(_sentence_transformer_cls is not None or _torch_module is not None or _offline_override_for_test)
     point_rt = _bind_controlled_real_eg2_runtime(
         profile=point_profile,
@@ -311,6 +446,67 @@ def load_controlled_local_eg2_runtime(
         is_test_double=is_test,
     )
     return point_rt, video_rt
+
+
+def _build_direct_modality_eg2_profiles(
+    identity: DirectModalityEG2Identity,
+) -> tuple[RealEG2Profile, RealEG2Profile]:
+    """Construct the explicit direct-modality v2 POINT and VIDEO_WINDOW pair."""
+    if type(identity) is not DirectModalityEG2Identity:
+        raise ValueError("EG2_DIRECT_MODALITY_IDENTITY_REQUIRED")
+    base = identity.canonical_record()
+    point_id = DirectModalityEG2Identity(**{
+        **base,
+        "representation_id": "vip07-real-eg2-point-direct-modality-v2",
+        "representation_version": 2,
+        "capability_kind": "POINT",
+        "encoder_contract_id": "vip07-real-eg2-point-direct-modality-contract-v2",
+        "preprocessing_policy_id": "vip07-real-eg2-point-direct-modality-preprocessing-v2",
+    })
+    video_id = DirectModalityEG2Identity(**{
+        **base,
+        "representation_id": "vip07-real-eg2-video-direct-modality-v2",
+        "representation_version": 2,
+        "capability_kind": "VIDEO_WINDOW",
+        "encoder_contract_id": "vip07-real-eg2-video-direct-modality-contract-v2",
+        "preprocessing_policy_id": "vip07-real-eg2-video-direct-modality-preprocessing-v2",
+    })
+    common = {
+        "model_identity": "google/embeddinggemma-2",
+        "model_revision": identity.model_revision,
+        "weights_sha256": identity.weights_sha256,
+        "processor_digest": identity.processor_digest,
+        "processor_identity": identity.processor_identity,
+        "prompt_name": identity.prompt_name,
+        "document_prompt_name": None,
+        "artifact_inventory_sha256": identity.model_inventory_sha256,
+        "runtime_identity": identity.runtime_identity,
+    }
+    point = RealEG2Profile(
+        **common,
+        profile_id=point_id.representation_id,
+        encoder_contract_id=point_id.encoder_contract_id,
+        preprocessing_id=point_id.preprocessing_policy_id,
+        representation_kind="POINT",
+        representation_identity=point_id,
+        sampling_policy_id="real-eg2-direct-sampling-v2",
+        sampling_policy_version=2,
+        window_construction_id="real-eg2-direct-window-v2",
+        stream_selection_policy_id="real-eg2-direct-stream-v2",
+    )
+    video = RealEG2Profile(
+        **common,
+        profile_id=video_id.representation_id,
+        encoder_contract_id=video_id.encoder_contract_id,
+        preprocessing_id=video_id.preprocessing_policy_id,
+        representation_kind="VIDEO_WINDOW",
+        representation_identity=video_id,
+        sampling_policy_id="real-eg2-direct-sampling-v2",
+        sampling_policy_version=2,
+        window_construction_id="real-eg2-direct-window-v2",
+        stream_selection_policy_id="real-eg2-direct-stream-v2",
+    )
+    return point, video
 
 
 PINNED_EG2_MODEL_REVISION = "f9972ac22e696a105c482202646979e33e4b5a1e"
