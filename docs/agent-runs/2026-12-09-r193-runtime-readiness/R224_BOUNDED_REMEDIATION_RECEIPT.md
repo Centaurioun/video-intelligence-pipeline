@@ -14,6 +14,10 @@ Execution branch: `codex/vip07-r193-runtime-readiness-20261209`
 - Historical R221 bindings remain parseable for inspection. The common trusted pre-call validator rejects retired campaign identities before active execution; the loader and CLI continue to use that shared validator.
 - Regression coverage retains the R222 POINT and VIDEO_WINDOW profile fingerprints and confirms historical v1 qualification receipt construction remains compatible.
 
+## R225 narrow correction
+
+The Architect's exact-successor review accepted the four core R224 source corrections and identified a remaining attribution defect: retrieval receipts used expected fixture temporal fields instead of the fields returned by `SearchHit` and `VideoWindowSearchHit`. The authorized successor correction now records returned rank, row identity, generation/revision/space/profile and source-native temporal fields, compares them with precommitted fixture identities, and preserves expected and observed values separately on mismatch. Focused regressions corrupt POINT `pts` and VIDEO_WINDOW `start_pts`; both are refused and the mismatch evidence remains in the failure receipt. The strict-policy historical-runtime regression now uses a true P1.3 profile, distinct from the preserved direct-modality-v2 R222 fingerprint fixture.
+
 ## Verification
 
 - Pinned V2 interpreter and existing test-only site-packages: 79 tests passed across `test_eg2_qualification.py`, `test_eg2_runtime.py`, `test_eg2_candidate_identity.py`, and `test_eg2_runtime_persistence.py`.

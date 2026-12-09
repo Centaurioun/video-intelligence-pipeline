@@ -415,6 +415,7 @@ def test_direct_modality_v2_full_path_is_model_free_and_nonqualifying(tmp_path, 
     from vip_fvs.eg2_runtime import ProcessorReceipt, VideoEmbeddingBatch, ordered_video_window_fingerprint
     from vip_fvs.local_semantic import DirectModalityEG2Identity, resolve_real_eg2_runtime
     from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
+    from vip_fvs.eg2_model_loader import _build_real_eg2_profiles
     from vip_fvs.video_retrieval import rank_provisional_real_eg2_video_windows
     from persistent_local_index.video_persistence import AdmissionTrustExpectation, video_revision_paths
 
@@ -451,6 +452,12 @@ def test_direct_modality_v2_full_path_is_model_free_and_nonqualifying(tmp_path, 
     historical_point_profile, _ = _build_direct_modality_eg2_profiles(historical_identity)
     assert historical_point_profile.profile_fingerprint == "92e14dca9cf186049b29ba1964bcd01a5c754720ac550102c4b61aa7eedd2754"
     assert historical_video_profile.profile_fingerprint == "b2f9f5baa81332b4ced3e859b863496dae1740933e52448ed9f58a5f5832c51f"
+    _, historical_p13_video_profile = _build_real_eg2_profiles(
+        model_revision="f9972ac22e696a105c482202646979e33e4b5a1e",
+        weights_sha256="197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79",
+        processor_digest="168f6a08522f3ce5dea596d94d003af2fd691742d4f41fe1f9d8cce76bfbf69c",
+        artifact_inventory_sha256="2769fd6bf11808a068d036c5acc51a7a245a6dd6e77d00d7a0037960cc1f3e50",
+    )
     make_vectors = lambda count: np.tile(np.eye(1, 768, 0, dtype=np.float32), (count, 1))
     point_runtime = resolve_real_eg2_runtime(
         profile=point_profile, text_encoder=lambda texts: make_vectors(len(texts)),
@@ -552,7 +559,7 @@ def test_direct_modality_v2_full_path_is_model_free_and_nonqualifying(tmp_path, 
     )
     tripwire_calls = []
     historical_runtime = resolve_real_eg2_runtime(
-        profile=historical_video_profile,
+        profile=historical_p13_video_profile,
         text_encoder=lambda _texts: tripwire_calls.append("text"),
         video_encoder=lambda _windows: tripwire_calls.append("video"),
     )
@@ -643,6 +650,64 @@ def test_direct_modality_v2_full_path_is_model_free_and_nonqualifying(tmp_path, 
     partial_vector = partial["retrieval_evidence"]["point_query_vector_artifact"]
     partial_raw = (tmp_path / "v2-between-stages" / "query_vectors" / "point_query.float32").read_bytes()
     assert hashlib.sha256(partial_raw).hexdigest() == partial_vector["sha256"]
+
+    from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+    original_point_query = PersistentLocalSemanticIndexEngine.query
+    def return_wrong_point_pts(self, *args, **kwargs):
+        result = original_point_query(self, *args, **kwargs)
+        return {query_key: tuple(replace(hit, pts=hit.pts + 1) for hit in hits)
+                for query_key, hits in result.items()}
+    monkeypatch.setattr(PersistentLocalSemanticIndexEngine, "query", return_wrong_point_pts)
+    with pytest.raises(ValueError, match="REAL_EG2_POINT_RETRIEVAL_IDENTITY_INVALID"):
+        run_bounded_eg2_qualification(
+            campaign_id=binding.campaign_id, work_root=tmp_path / "v2-wrong-point-temporal",
+            artifact_verifier=lambda: [{"source": "deterministic_test_double"}],
+            loader=lambda: (point_runtime, video_runtime),
+            queries=("synthetic retrieval query",), images=(image,), image_bytes=image_bytes, windows=(window,),
+            processor_observer=lambda: proc_obs,
+            resource_sampler=lambda: EG2ResourceSnapshot(.1, 1024, 1024, 2048, 512),
+            allow_nonqualifying_test_double=True,
+            precall_binding=binding, expected_binding_digest=binding.sha256,
+            expected_binding_values=expected_values, precomputed_index_identities=prepared,
+            expected_point_generation_id=point_spec.generation_id,
+            expected_video_revision_id=video_ident.video_revision_id,
+            model_entry_observations=entry_obs,
+        )
+    monkeypatch.setattr(PersistentLocalSemanticIndexEngine, "query", original_point_query)
+    point_mismatch = json.loads((tmp_path / "v2-wrong-point-temporal" / "eg2_failure_receipt.json").read_text())
+    point_check = point_mismatch["retrieval_evidence"]["point_retrieval_identity_check"]
+    assert point_check["expected"]["pts"] == 10
+    assert point_check["observed"]["pts"] == 11
+    assert "point_retrieval" not in point_mismatch["completed_stages"]
+
+    import vip_fvs.video_retrieval as video_retrieval
+    original_video_rank = video_retrieval.rank_provisional_real_eg2_video_windows
+    def return_wrong_video_start_pts(*args, **kwargs):
+        result = original_video_rank(*args, **kwargs)
+        return replace(result, hits=tuple(replace(hit, start_pts=hit.start_pts + 1) for hit in result.hits))
+    monkeypatch.setattr(video_retrieval, "rank_provisional_real_eg2_video_windows", return_wrong_video_start_pts)
+    with pytest.raises(ValueError, match="REAL_EG2_VIDEO_RETRIEVAL_IDENTITY_INVALID"):
+        run_bounded_eg2_qualification(
+            campaign_id=binding.campaign_id, work_root=tmp_path / "v2-wrong-video-temporal",
+            artifact_verifier=lambda: [{"source": "deterministic_test_double"}],
+            loader=lambda: (point_runtime, video_runtime),
+            queries=("synthetic retrieval query",), images=(image,), image_bytes=image_bytes, windows=(window,),
+            processor_observer=lambda: proc_obs,
+            resource_sampler=lambda: EG2ResourceSnapshot(.1, 1024, 1024, 2048, 512),
+            allow_nonqualifying_test_double=True,
+            precall_binding=binding, expected_binding_digest=binding.sha256,
+            expected_binding_values=expected_values, precomputed_index_identities=prepared,
+            expected_point_generation_id=point_spec.generation_id,
+            expected_video_revision_id=video_ident.video_revision_id,
+            model_entry_observations=entry_obs,
+        )
+    monkeypatch.setattr(video_retrieval, "rank_provisional_real_eg2_video_windows", original_video_rank)
+    video_mismatch = json.loads((tmp_path / "v2-wrong-video-temporal" / "eg2_failure_receipt.json").read_text())
+    video_check = video_mismatch["retrieval_evidence"]["video_retrieval_identity_check"]
+    assert video_check["expected"]["start_pts"] == 0
+    assert video_check["observed"]["start_pts"] == 1
+    assert video_mismatch["completed_stages"]["video_persistence"] is True
+    assert "video_retrieval" not in video_mismatch["completed_stages"]
 
 
 def test_terminal_failure_writes_attributable_failure_receipt(tmp_path):

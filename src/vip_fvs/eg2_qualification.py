@@ -230,14 +230,31 @@ def _exercise_provisional_persistence_and_retrieval(
     pt_candidates = pt_hits_map.get(query, ())
     if not pt_candidates:
         raise ValueError("REAL_EG2_POINT_RETRIEVAL_EMPTY")
-    if pt_candidates[0].source_sha256 != img_sha or not math.isfinite(pt_candidates[0].score):
+    pt_top_hit = pt_candidates[0]
+    retrieval_ev["point_retrieval_identity_check"] = {
+        "expected": {"source_sha256": img_sha, "stream_index": 0, "pts": 10,
+                     "timebase_num": 1, "timebase_den": 30},
+        "observed": {"source_sha256": pt_top_hit.source_sha256, "stream_index": pt_top_hit.stream_index,
+                     "pts": pt_top_hit.pts, "timebase_num": pt_top_hit.timebase_num,
+                     "timebase_den": pt_top_hit.timebase_den, "row_id": pt_top_hit.row_id,
+                     "rank": pt_top_hit.rank},
+    }
+    if (
+        pt_top_hit.source_sha256 != img_sha
+        or pt_top_hit.stream_index != 0
+        or pt_top_hit.pts != 10
+        or pt_top_hit.timebase_num != 1
+        or pt_top_hit.timebase_den != 30
+        or not math.isfinite(pt_top_hit.score)
+    ):
         raise ValueError("REAL_EG2_POINT_RETRIEVAL_IDENTITY_INVALID")
     retrieval_ev.update({
-        "point_hit_count": len(pt_candidates), "point_top_score": float(pt_candidates[0].score),
-        "point_hits": [{"source_sha256": hit.source_sha256, "rank": rank, "score": float(hit.score),
-                        "generation_id": pt_spec.generation_id, "source_revision": None,
-                        "stream_index": 0, "pts": 10, "timebase_num": 1, "timebase_den": 30}
-                       for rank, hit in enumerate(pt_candidates, 1)],
+        "point_hit_count": len(pt_candidates), "point_top_score": float(pt_top_hit.score),
+        "point_hits": [{"source_sha256": hit.source_sha256, "rank": hit.rank, "score": float(hit.score),
+                        "row_id": hit.row_id, "generation_id": pt_spec.generation_id,
+                        "source_revision": None, "stream_index": hit.stream_index, "pts": hit.pts,
+                        "timebase_num": hit.timebase_num, "timebase_den": hit.timebase_den}
+                       for hit in pt_candidates],
     })
     evidence_accumulator.setdefault("completed_stages", {})["point_retrieval"] = True
 
@@ -322,18 +339,47 @@ def _exercise_provisional_persistence_and_retrieval(
     if not vid_result.hits:
         raise ValueError("REAL_EG2_VIDEO_RETRIEVAL_EMPTY")
     top_hit = vid_result.hits[0]
-    if top_hit.window_fingerprint != wf or not math.isfinite(top_hit.score):
+    retrieval_ev["video_retrieval_identity_check"] = {
+        "expected": {"window_fingerprint": wf, "generation_id": vid_identity.video_generation_id,
+                     "revision_id": vid_identity.video_revision_id, "video_space_id": vid_identity.video_space_id,
+                     "profile_fingerprint": vid_profile.profile_fingerprint, "source_sha256": w0.source_sha256,
+                     "stream_index": w0.stream_index, "start_pts": w0.start_pts,
+                     "end_pts_exclusive": w0.end_pts_exclusive,
+                     "timebase_num": w0.timebase_num, "timebase_den": w0.timebase_den},
+        "observed": {"window_fingerprint": top_hit.window_fingerprint, "generation_id": top_hit.generation_id,
+                     "revision_id": top_hit.revision_id, "video_space_id": top_hit.video_space_id,
+                     "profile_fingerprint": top_hit.profile_fingerprint, "source_sha256": top_hit.source_sha256,
+                     "stream_index": top_hit.stream_index, "start_pts": top_hit.start_pts,
+                     "end_pts_exclusive": top_hit.end_pts_exclusive,
+                     "timebase_num": top_hit.timebase_num, "timebase_den": top_hit.timebase_den,
+                     "vector_row_id": top_hit.vector_row_id, "rank": top_hit.rank},
+    }
+    if (
+        top_hit.window_fingerprint != wf
+        or top_hit.generation_id != vid_identity.video_generation_id
+        or top_hit.revision_id != vid_identity.video_revision_id
+        or top_hit.video_space_id != vid_identity.video_space_id
+        or top_hit.profile_fingerprint != vid_profile.profile_fingerprint
+        or top_hit.source_sha256 != w0.source_sha256
+        or top_hit.stream_index != w0.stream_index
+        or top_hit.start_pts != w0.start_pts
+        or top_hit.end_pts_exclusive != w0.end_pts_exclusive
+        or top_hit.timebase_num != w0.timebase_num
+        or top_hit.timebase_den != w0.timebase_den
+        or not math.isfinite(top_hit.score)
+    ):
         raise ValueError("REAL_EG2_VIDEO_RETRIEVAL_IDENTITY_INVALID")
     retrieval_ev.update({
         "video_hit_count": len(vid_result.hits), "video_top_score": float(top_hit.score),
         "video_hits": [{
-            "window_fingerprint": hit.window_fingerprint, "rank": rank, "score": float(hit.score),
+            "window_fingerprint": hit.window_fingerprint, "rank": hit.rank, "score": float(hit.score),
+            "vector_row_id": hit.vector_row_id,
             "generation_id": hit.generation_id, "revision_id": hit.revision_id,
-            "video_space_id": hit.video_space_id, "source_sha256": hit.source_sha256,
-            "stream_index": w0.stream_index, "start_pts": w0.start_pts,
-            "end_pts_exclusive": w0.end_pts_exclusive,
-            "timebase_num": w0.timebase_num, "timebase_den": w0.timebase_den,
-        } for rank, hit in enumerate(vid_result.hits, 1)],
+            "video_space_id": hit.video_space_id, "profile_fingerprint": hit.profile_fingerprint,
+            "source_sha256": hit.source_sha256, "stream_index": hit.stream_index,
+            "start_pts": hit.start_pts, "end_pts_exclusive": hit.end_pts_exclusive,
+            "timebase_num": hit.timebase_num, "timebase_den": hit.timebase_den,
+        } for hit in vid_result.hits],
     })
     evidence_accumulator.setdefault("completed_stages", {})["video_retrieval"] = True
 
