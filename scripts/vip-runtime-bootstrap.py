@@ -3,7 +3,8 @@
 
 The tracked configuration is the authority for identities and commitments.
 The user-local registry is discovery data only. This program never loads model
-weights or performs inference.
+weights or performs inference. The v2 profile additionally constructs only the
+local processor and exercises synthetic image/video preprocessing.
 """
 from __future__ import annotations
 
@@ -26,13 +27,24 @@ from urllib.parse import urlparse
 
 REPO = Path(__file__).resolve().parents[1]
 CONFIG = REPO / "config/runtime/eg2-mps-py313-darwin-arm64.json"
+CONFIG_V2 = REPO / "config/runtime/eg2-mps-py313-darwin-arm64-v2.json"
+PROFILE_CONFIGS = {"v1": CONFIG, "v2": CONFIG_V2}
+PROFILE_LOCKS = {
+    "requirements/vip-eg2-mps-py313-darwin-arm64.lock": {
+        "config": CONFIG,
+        "direct": "requirements/vip-eg2-mps-py313-darwin-arm64.in",
+        "registry_key": "eg2_runtime",
+    },
+    "requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock": {
+        "config": CONFIG_V2,
+        "direct": "requirements/vip-eg2-mps-py313-darwin-arm64-v2.in",
+        "registry_key": "eg2_runtime_v2",
+    },
+}
 DEFAULT_ROOT = Path.home() / "VIP-Workspace/runtime"
 REGISTRY = DEFAULT_ROOT / "registry/resources.json"
 MODEL_ID = "google/embeddinggemma-2"
 MODEL_REVISION = "f9972ac22e696a105c482202646979e33e4b5a1e"
-LOCK_DIGEST = "e9800cde9a91ece783cc2eb3aff57b7fa999167cb923309e5fb7f2363437b000"
-LOCK_PATH = "requirements/vip-eg2-mps-py313-darwin-arm64.lock"
-DIRECT_INPUT = "requirements/vip-eg2-mps-py313-darwin-arm64.in"
 
 
 class Blocked(RuntimeError):
@@ -53,16 +65,20 @@ def validate_config(cfg: dict) -> None:
         raise Blocked("UNSUPPORTED_CONFIG_SCHEMA")
     if model.get("id") != MODEL_ID or model.get("revision") != MODEL_REVISION:
         raise Blocked("UNAPPROVED_MODEL_REVISION")
+    profile = PROFILE_LOCKS.get(runtime.get("lock_path"))
+    if profile is None or runtime.get("direct_requirements") != profile["direct"]:
+        raise Blocked("UNAPPROVED_DEPENDENCY_PATH")
+    if runtime.get("registry_key", "eg2_runtime") != profile["registry_key"]:
+        raise Blocked("UNAPPROVED_RUNTIME_REGISTRY_KEY")
+    lock = REPO / runtime["lock_path"]
+    if runtime.get("lock_sha256") != sha256(lock):
+        raise Blocked("UNAPPROVED_DEPENDENCY_LOCK")
     try:
-        approved = json.loads(CONFIG.read_text(encoding="utf-8"))
+        approved = json.loads(profile["config"].read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise Blocked("APPROVED_RUNTIME_PROFILE_UNAVAILABLE") from exc
     if cfg != approved:
         raise Blocked("UNAPPROVED_RUNTIME_PROFILE")
-    if runtime.get("lock_sha256") != LOCK_DIGEST:
-        raise Blocked("UNAPPROVED_DEPENDENCY_LOCK")
-    if runtime.get("lock_path") != LOCK_PATH or runtime.get("direct_requirements") != DIRECT_INPUT:
-        raise Blocked("UNAPPROVED_DEPENDENCY_PATH")
     paths = [x.get("path") for x in model.get("artifacts", [])]
     if len(paths) != 12 or len(set(paths)) != 12:
         raise Blocked("ARTIFACT_ALLOWLIST_INVALID")
@@ -147,8 +163,15 @@ def _model_entry(registry: dict) -> dict:
     return registry.get("resources", {}).get("eg2_native", {})
 
 
-def _runtime_entry(registry: dict) -> dict:
-    return registry.get("resources", {}).get("eg2_runtime", {})
+def _runtime_registry_key(cfg: dict | None = None) -> str:
+    key = cfg.get("runtime", {}).get("registry_key", "eg2_runtime") if cfg else "eg2_runtime"
+    if key not in {"eg2_runtime", "eg2_runtime_v2"}:
+        raise Blocked("UNAPPROVED_RUNTIME_REGISTRY_KEY")
+    return key
+
+
+def _runtime_entry(registry: dict, cfg: dict | None = None) -> dict:
+    return registry.get("resources", {}).get(_runtime_registry_key(cfg), {})
 
 
 def registry_model_path(cfg: dict, registry: dict, root: Path) -> Path:
@@ -281,7 +304,10 @@ def verify_environment(cfg: dict, entry: dict, *, root: Path = DEFAULT_ROOT) -> 
         lock = REPO / lock
     verify_lock(lock, cfg["runtime"]["lock_sha256"])
     locked = locked_package_versions(lock)
-    probe = "import importlib.metadata as m, json, platform, torch; import PIL; print(json.dumps({'python':platform.python_version(),'os':platform.system(),'architecture':platform.machine(),'packages':{k:m.version(k) for k in %r},'mps_built':torch.backends.mps.is_built(),'mps_available':torch.backends.mps.is_available()}))" % list(locked)
+    extra = ""
+    if _runtime_registry_key(cfg) == "eg2_runtime_v2":
+        extra = "; import torchvision, transformers, sentence_transformers; from torchvision.transforms.v2 import functional as tvf"
+    probe = "import importlib.metadata as m, json, platform, torch; import PIL%s; print(json.dumps({'python':platform.python_version(),'os':platform.system(),'architecture':platform.machine(),'packages':{k:m.version(k) for k in %r},'mps_built':torch.backends.mps.is_built(),'mps_available':torch.backends.mps.is_available(), 'torchvision_native_ops':torchvision.extension._has_ops() if 'torchvision' in globals() else None}))" % (extra, list(locked))
     verify_env = {"PATH": os.defpath, "HOME": str(Path.home()), "PYTHONDONTWRITEBYTECODE": "1"}
     cp = subprocess.run([str(exe), "-c", probe], env=verify_env, check=False, capture_output=True, text=True)
     if cp.returncode:
@@ -295,6 +321,8 @@ def verify_environment(cfg: dict, entry: dict, *, root: Path = DEFAULT_ROOT) -> 
         raise Blocked("RUNTIME_LOCK_PACKAGE_MISMATCH")
     if not observed["mps_built"] or not observed["mps_available"]:
         raise Blocked("MPS_BACKEND_UNAVAILABLE")
+    if _runtime_registry_key(cfg) == "eg2_runtime_v2" and not observed["torchvision_native_ops"]:
+        raise Blocked("TORCHVISION_NATIVE_EXTENSION_UNAVAILABLE")
     uv = shutil.which("uv")
     if uv:
         check = subprocess.run([uv, "pip", "check", "--python", str(exe)], env=verify_env, capture_output=True, text=True)
@@ -304,6 +332,45 @@ def verify_environment(cfg: dict, entry: dict, *, root: Path = DEFAULT_ROOT) -> 
         raise Blocked("UV_UNAVAILABLE_FOR_DEPENDENCY_CHECK")
     verify_source_binding(exe, REPO, import_package=True)
     return {"status": "ENV_READY_MODEL_FREE", "python": str(exe), "packages": observed["packages"], "lock_sha256": cfg["runtime"]["lock_sha256"]}
+
+
+def verify_processor_runtime(executable: Path, model_path: Path) -> dict:
+    """Construct only the local EG2 processor and preprocess synthetic pixels."""
+    expression = r'''import json, sys, torch, torchvision
+from PIL import Image
+from transformers import AutoProcessor
+assert torchvision.extension._has_ops(), "TORCHVISION_NATIVE_EXTENSION_UNAVAILABLE"
+processor = AutoProcessor.from_pretrained(sys.argv[1], local_files_only=True)
+image = Image.new("RGB", (224, 224), (128, 64, 32))
+image_values = processor.image_processor(images=[image], return_tensors="pt")["pixel_values"]
+frames = [Image.new("RGB", (224, 224), (i * 20, 40, 80)) for i in range(4)]
+video_values = processor.video_processor(videos=[frames], return_tensors="pt")["pixel_values_videos"]
+assert torch.isfinite(image_values).all(), "NONFINITE_IMAGE_PREPROCESSING"
+assert torch.isfinite(video_values).all(), "NONFINITE_VIDEO_PREPROCESSING"
+print(json.dumps({"status": "PROCESSOR_READY_MODEL_FREE", "image_shape": list(image_values.shape), "image_dtype": str(image_values.dtype), "video_shape": list(video_values.shape), "video_dtype": str(video_values.dtype), "synthetic_frame_count": len(frames), "model_load": "NOT_PERFORMED", "inference": "NOT_PERFORMED"}))'''
+    env = {
+        "PATH": os.defpath,
+        "HOME": str(Path.home()),
+        "HF_HUB_OFFLINE": "1",
+        "TRANSFORMERS_OFFLINE": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+    try:
+        cp = subprocess.run(
+            [str(executable), "-c", expression, str(Path(model_path))],
+            env=env, check=False, capture_output=True, text=True, timeout=60,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise Blocked("PROCESSOR_PREFLIGHT_TIMEOUT") from exc
+    if cp.returncode:
+        raise Blocked("PROCESSOR_PREFLIGHT_FAILED:" + cp.stderr[-1000:])
+    try:
+        result = json.loads(cp.stdout)
+    except json.JSONDecodeError as exc:
+        raise Blocked("PROCESSOR_PREFLIGHT_INVALID_OUTPUT") from exc
+    if result.get("status") != "PROCESSOR_READY_MODEL_FREE":
+        raise Blocked("PROCESSOR_PREFLIGHT_NOT_READY")
+    return result
 
 
 @contextlib.contextmanager
@@ -398,7 +465,7 @@ def fetch_official(url: str, dest: Path) -> None:
         shutil.copyfileobj(response, out)
 
 
-def uv_recovery_environment(root: Path, *, offline: bool) -> dict[str, str]:
+def uv_recovery_environment(root: Path, *, offline: bool, cfg: dict | None = None) -> dict[str, str]:
     root = validate_runtime_root(root, create=True)
     stage = validate_runtime_subpath(root, root / "staging", "staging", create=True)
     cache = validate_runtime_subpath(root, root / "cache/uv", "cache", create=True)
@@ -414,6 +481,11 @@ def uv_recovery_environment(root: Path, *, offline: bool) -> dict[str, str]:
     }
     if offline:
         env["UV_OFFLINE"] = "1"
+    deployment_target = cfg.get("runtime", {}).get("macosx_deployment_target") if cfg else None
+    if deployment_target is not None:
+        if deployment_target != "14.0":
+            raise Blocked("UNAPPROVED_MACOS_DEPLOYMENT_TARGET")
+        env["MACOSX_DEPLOYMENT_TARGET"] = deployment_target
     return env
 
 
@@ -484,7 +556,7 @@ def recover_environment(cfg: dict, entry: dict, root: Path, uv: str, offline=Fal
     if not base_interpreter.is_file():
         raise Blocked("BASE_INTERPRETER_UNAVAILABLE")
     try:
-        identity_env = uv_recovery_environment(root, offline=offline)
+        identity_env = uv_recovery_environment(root, offline=offline, cfg=cfg)
         identity_cp = subprocess.run([str(base_interpreter), "-c", "import json,platform;print(json.dumps({'python':platform.python_version(),'os':platform.system(),'architecture':platform.machine()}))"], env=identity_env, capture_output=True, text=True)
         if identity_cp.returncode:
             raise OSError("base interpreter identity probe failed")
@@ -500,7 +572,7 @@ def recover_environment(cfg: dict, entry: dict, root: Path, uv: str, offline=Fal
     stage.mkdir(parents=True, exist_ok=False)
     py = candidate / "bin/python"
     try:
-        env = uv_recovery_environment(root, offline=offline)
+        env = uv_recovery_environment(root, offline=offline, cfg=cfg)
         cp = subprocess.run([uv, "venv", "--python", str(base_interpreter), str(candidate)], env=env, capture_output=True, text=True)
         if cp.returncode:
             raise Blocked("VENV_CREATE_FAILED:" + cp.stderr[-500:])
@@ -509,7 +581,7 @@ def recover_environment(cfg: dict, entry: dict, root: Path, uv: str, offline=Fal
             raise Blocked("LOCK_SYNC_FAILED:" + cp.stderr[-500:])
         new = dict(entry, logical_id=candidate.name, path=str(candidate), python=str(py))
         verify_environment(cfg, new, root=root)
-        return {"status": "ENV_READY_MODEL_FREE", "entry": new}
+        return {"status": "ENV_READY_MODEL_FREE", "entry": new, "python": str(py)}
     except Exception as exc:
         (stage / "INCOMPLETE.json").write_text(json.dumps({"state": "INCOMPLETE", "reason": str(exc)}, indent=2) + "\n")
         if isinstance(exc, Blocked):
@@ -549,14 +621,15 @@ def _discovered_registry(cfg: dict, root: Path) -> dict:
                 break
             except Blocked:
                 continue
+    registry_key = _runtime_registry_key(cfg)
     return {"schema_version": 1, "resources": {
         "eg2_native": {"logical_id": logical_id, "model_id": model["id"], "revision": model["revision"], "path": str(model_path), "status": "DISCOVERED"},
-        "eg2_runtime": {"logical_id": runtime_path.name, "lock_sha256": cfg["runtime"]["lock_sha256"], "path": str(runtime_path), "python": str(runtime_path / "bin/python"), "status": "DISCOVERED"},
+        registry_key: {"logical_id": runtime_path.name, "lock_sha256": cfg["runtime"]["lock_sha256"], "path": str(runtime_path), "python": str(runtime_path / "bin/python"), "status": "DISCOVERED"},
     }}
 
 
 def find_managed_interpreter(cfg: dict, uv: str, root: Path) -> Path:
-    env = uv_recovery_environment(root, offline=True)
+    env = uv_recovery_environment(root, offline=True, cfg=cfg)
     try:
         cp = subprocess.run([uv, "python", "find", "--no-project", "--managed-python", "--no-python-downloads", cfg["runtime"]["python_version"]], env=env, capture_output=True, text=True)
     except OSError as exc:
@@ -588,32 +661,45 @@ def run(cfg: dict | None, registry: dict | None, *, recover=False, root=DEFAULT_
     if reconstructed:
         registry = _discovered_registry(cfg, root)
     model_path = registry_model_path(cfg, registry, root)
-    env_entry = _runtime_entry(registry)
+    runtime_key = _runtime_registry_key(cfg)
+    env_entry = _runtime_entry(registry, cfg)
     try:
         model_result = verify_model(cfg, model_path)
         env_result = verify_environment(cfg, env_entry, root=Path(root))
-        if reconstructed and recover:
+        processor_result = None
+        if (reconstructed or runtime_key == "eg2_runtime_v2") and recover:
             lock_dir = validate_runtime_subpath(root, root / "locks", "locks", create=True)
             with exclusive_lock(lock_dir / "env_admin.lock"):
                 registry_path = validate_registry_path(root, registry_path, create=True)
                 if Path(registry_path).is_file():
                     current = json.loads(Path(registry_path).read_text(encoding="utf-8"))
                     current_model = verify_model(cfg, registry_model_path(cfg, current, root))
-                    current_env = verify_environment(cfg, _runtime_entry(current), root=root)
+                    current_env = verify_environment(cfg, _runtime_entry(current, cfg), root=root)
                     registry, model_result, env_result = current, current_model, current_env
-                else:
+                if runtime_key == "eg2_runtime_v2":
+                    processor_result = verify_processor_runtime(Path(env_result["python"]), model_path)
+                    registry["resources"][runtime_key] = dict(_runtime_entry(registry, cfg), status=env_result["status"])
                     atomic_json(registry_path, registry)
-        return {"status": "READY_MODEL_FREE", "model": model_result, "environment": env_result, "model_load": "NOT_PERFORMED", "inference": "NOT_PERFORMED"}
+                elif not Path(registry_path).is_file():
+                    atomic_json(registry_path, registry)
+        elif runtime_key == "eg2_runtime_v2":
+            processor_result = verify_processor_runtime(Path(env_result["python"]), model_path)
+        result = {"status": "READY_MODEL_FREE", "model": model_result, "environment": env_result, "model_load": "NOT_PERFORMED", "inference": "NOT_PERFORMED"}
+        if processor_result is not None:
+            result["processor"] = processor_result
+        return result
     except Blocked as first:
         if not recover:
             raise
-        if "DIGEST_MISMATCH" in str(first) or "IDENTITY_MISMATCH" in str(first):
+        if "DIGEST_MISMATCH" in str(first) or (
+            "IDENTITY_MISMATCH" in str(first)
+            and not (str(first) == "RUNTIME_IDENTITY_MISMATCH" and not env_entry.get("logical_id"))
+        ):
             raise
     lock_dir = validate_runtime_subpath(root, root / "locks", "locks", create=True)
     with exclusive_lock(lock_dir / "env_admin.lock"):
-        if reconstructed and not Path(registry_path).is_file():
-            atomic_json(registry_path, registry)
-        fresh = json.loads(Path(registry_path).read_text()) if Path(registry_path).is_file() else registry
+        registry_exists = Path(registry_path).is_file()
+        fresh = json.loads(Path(registry_path).read_text()) if registry_exists else registry
         model_path = registry_model_path(cfg, fresh, root)
         try:
             model_result = verify_model(cfg, model_path)
@@ -626,7 +712,19 @@ def run(cfg: dict | None, registry: dict | None, *, recover=False, root=DEFAULT_
                 offline=offline,
             )
             fresh = json.loads(Path(registry_path).read_text())
-        env_entry = _runtime_entry(fresh)
+        env_entry = _runtime_entry(fresh, cfg)
+        if not env_entry.get("logical_id"):
+            # Reuse an exact, already verified successor left by an
+            # interrupted model-free preflight before reconstructing it.
+            discovered_entry = _runtime_entry(_discovered_registry(cfg, root), cfg)
+            if Path(discovered_entry.get("python", "")).is_file():
+                env_entry = discovered_entry
+                fresh["resources"][runtime_key] = env_entry
+            else:
+                # A new approved profile may share an existing registry with
+                # no entry yet. Seed only its lock identity; recovery discovers
+                # the managed interpreter and assigns a fresh versioned path.
+                env_entry = {"lock_sha256": cfg["runtime"]["lock_sha256"]}
         try:
             env_result = verify_environment(cfg, env_entry, root=root)
         except Blocked:
@@ -634,20 +732,28 @@ def run(cfg: dict | None, registry: dict | None, *, recover=False, root=DEFAULT_
             if not uv:
                 raise Blocked("UV_NOT_REGISTERED")
             env_result = recover_environment(cfg, env_entry, root, uv, offline=offline)
-            fresh["resources"]["eg2_runtime"] = env_result["entry"]
+            fresh["resources"][runtime_key] = env_result["entry"]
+        result = {"status": "READY_MODEL_FREE", "model": model_result, "environment": env_result, "model_load": "NOT_PERFORMED", "inference": "NOT_PERFORMED"}
+        if runtime_key == "eg2_runtime_v2":
+            result["processor"] = verify_processor_runtime(Path(env_result["python"]), model_path)
+            published_entry = dict(env_result.get("entry", env_entry))
+            published_entry["status"] = env_result["status"]
+            fresh["resources"][runtime_key] = published_entry
         atomic_json(registry_path, fresh)
-        return {"status": "READY_MODEL_FREE", "model": model_result, "environment": env_result, "model_load": "NOT_PERFORMED", "inference": "NOT_PERFORMED"}
+        return result
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", choices=tuple(PROFILE_CONFIGS), default="v1", help="select the approved EG2 runtime profile")
     parser.add_argument("--recover", action="store_true", help="authorize exact-scope local recovery")
     parser.add_argument("--offline", action="store_true", help="prohibit network recovery")
     args = parser.parse_args(argv)
     try:
         registry_path = validate_registry_path(DEFAULT_ROOT, REGISTRY)
         registry = json.loads(registry_path.read_text(encoding="utf-8")) if registry_path.is_file() else None
-        result = run(json.loads(CONFIG.read_text(encoding="utf-8")), registry, recover=args.recover, offline=args.offline)
+        selected_config = PROFILE_CONFIGS[args.profile]
+        result = run(json.loads(selected_config.read_text(encoding="utf-8")), registry, recover=args.recover, offline=args.offline)
         print(json.dumps(result, sort_keys=True))
         return 0
     except (Blocked, OSError, ValueError, KeyError) as exc:

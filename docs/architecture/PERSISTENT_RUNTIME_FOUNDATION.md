@@ -8,6 +8,18 @@ Owner R195-C grants prospective maintenance authority to discover and inspect pr
 
 The tracked identity source is [`eg2-mps-py313-darwin-arm64.json`](../../config/runtime/eg2-mps-py313-darwin-arm64.json); dependency inputs and the exact hash lock are in `requirements/`. Machine-local resolved paths live only in `~/VIP-Workspace/runtime/registry/resources.json`. The CLI deliberately has no alternate config, registry, or root options, and validates the registry path before reading it. A missing registry is reconstructed from only the fixed canonical model/environment paths and their versioned recovered siblings. Each candidate is checked against the complete model inventory or model-free runtime contract; a complete recovered version can be selected when the canonical directory is incomplete. The default read-only invocation does not persist the reconstructed record. Explicit recovery publishes it only under the existing `ENV_ADMIN` lock. This local registry is discovery data, never authority: it cannot select identity, revision, hashes, package source/index, destination root, or network URL. The bootstrap accepts only the EG2 revision and PyPI/Hugging Face source constants fixed in its repository code and tracked profile. Never copy machine-specific paths, private evidence, environments, caches, weights, credentials or media into Git.
 
+## R207 processor-compatible successor
+
+R207 adds the opt-in profile [`eg2-mps-py313-darwin-arm64-v2.json`](../../config/runtime/eg2-mps-py313-darwin-arm64-v2.json), its direct requirements and 49-entry hash lock. The default remains v1. The v2 lock preserves all 48 prior package versions and adds only `torchvision==0.29.2`; it has its own runtime ID and `eg2_runtime_v2` registry key, so it does not replace or mutate the v1 binding. Its wheel compatibility floor is macOS 14 arm64, represented by `MACOSX_DEPLOYMENT_TARGET=14.0` only in the isolated v2 recovery subprocess environment. Official TorchVision 0.29.2 release notes identify compatibility with PyTorch 2.14 and later; the exact local lock still governs installation.
+
+Select the profile explicitly for its model-free processor probe:
+
+```sh
+python scripts/vip-runtime-bootstrap.py --profile v2 --recover
+```
+
+V2 recovery remains serialized by `ENV_ADMIN`, uses the approved public PyPI index and exact hashes, reuses a verified recovered runtime when present, and publishes the separate registry entry only after the environment and offline processor checks pass. In addition to locked package identity, `pip check`, imports, MPS availability and TorchVision native extension checks, the probe constructs only the local `AutoProcessor` with offline/local-only flags and preprocesses an in-memory synthetic image plus four ordered synthetic frames. It never constructs `SentenceTransformer` or the model, opens media, or performs inference. `PROCESSOR_READY_MODEL_FREE` is a dependency/processor result only; actual model loading and retrieval qualification remain governed by a later directive.
+
 ## States and verification
 
 Run from any worktree with its own checked-out source:
@@ -36,4 +48,4 @@ Offline mode uses the persistent uv cache and verified local files only. It succ
 
 ## Evidence and next qualification
 
-See [R195 report and resource manifest](../agent-runs/2026-12-09-r193-runtime-readiness/R195_PERSISTENT_RUNTIME_REPORT.md) for original local provisioning evidence and [R196 receipt](../agent-runs/2026-12-09-r193-runtime-readiness/R196_PERSISTENT_RUNTIME_RECEIPT.md) for adoption verification. The manifest is discovery evidence only. Successful bootstrap does not establish model loading, inference, retrieval-route viability, semantic quality, real-media qualification, or pilot authorization. Actual model preflight remains subject to its applicable scoped operational authorization and the Architect's next directive.
+See [R195 report and resource manifest](../agent-runs/2026-12-09-r193-runtime-readiness/R195_PERSISTENT_RUNTIME_REPORT.md) for original local provisioning evidence, [R196 receipt](../agent-runs/2026-12-09-r193-runtime-readiness/R196_PERSISTENT_RUNTIME_RECEIPT.md) for adoption verification, and the [R207 report and manifest](../agent-runs/2026-12-09-r193-runtime-readiness/R207_RUNTIME_DEPENDENCY_CLOSURE_REPORT.md) for the processor-compatible successor. These manifests are discovery evidence only. Successful bootstrap does not establish model loading, inference, retrieval-route viability, semantic quality, real-media qualification, or pilot authorization. Actual model preflight remains subject to its applicable scoped operational authorization and the Architect's next directive.

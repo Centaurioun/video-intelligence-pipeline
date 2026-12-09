@@ -17,7 +17,9 @@ class RuntimeBootstrapTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        self.cfg = json.loads((Path(__file__).resolve().parents[2] / "config/runtime/eg2-mps-py313-darwin-arm64.json").read_text())
+        config_root = Path(__file__).resolve().parents[2] / "config/runtime"
+        self.cfg = json.loads((config_root / "eg2-mps-py313-darwin-arm64.json").read_text())
+        self.cfg_v2 = json.loads((config_root / "eg2-mps-py313-darwin-arm64-v2.json").read_text())
 
     def registry_path(self):
         return self.root / "registry/resources.json"
@@ -33,6 +35,22 @@ class RuntimeBootstrapTests(unittest.TestCase):
         inventory = [{"expected_sha256": x["expected_sha256"], "matched_prior_commitment": x["matched_prior_commitment"], "observed_sha256": x["sha256"], "path": x["path"], "upstream_authenticity_established": x["upstream_authenticity_established"]} for x in artifacts]
         cfg["model"]["canonical_inventory_sha256"] = __import__("hashlib").sha256(json.dumps(inventory, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
         return cfg
+
+    def test_v2_profile_is_approved_and_bound_to_its_lock(self):
+        BOOT.validate_config(self.cfg_v2)
+        changed = json.loads(json.dumps(self.cfg_v2))
+        changed["runtime"]["lock_sha256"] = "0" * 64
+        with self.assertRaisesRegex(BOOT.Blocked, "UNAPPROVED_DEPENDENCY_LOCK"):
+            BOOT.validate_config(changed)
+
+    def test_v2_runtime_entry_is_separate_from_preserved_v1_entry(self):
+        registry = {"resources": {
+            "eg2_runtime": {"logical_id": "legacy-v1"},
+            "eg2_runtime_v2": {"logical_id": "successor-v2"},
+        }}
+        self.assertEqual(BOOT._runtime_entry(registry)["logical_id"], "legacy-v1")
+        self.assertEqual(BOOT._runtime_entry(registry, self.cfg_v2)["logical_id"], "successor-v2")
+        self.assertEqual(registry["resources"]["eg2_runtime"]["logical_id"], "legacy-v1")
 
     def test_wrong_architecture_is_rejected(self):
         with self.assertRaisesRegex(BOOT.Blocked, "ARCHITECTURE_OR_PYTHON_MISMATCH"):
@@ -73,6 +91,85 @@ class RuntimeBootstrapTests(unittest.TestCase):
         with mock.patch.object(BOOT, "run", side_effect=AssertionError("must reject before bootstrap")):
             with self.assertRaises(SystemExit):
                 BOOT.main(["--config", str(self.root / "alternate.json")])
+
+    def test_v2_registry_publication_waits_for_processor_preflight(self):
+        registry_path = self.root / "registry/resources.json"
+        registry_path.parent.mkdir(parents=True)
+        original = {"schema_version": 1, "resources": {
+            "eg2_runtime": {"logical_id": "legacy-v1", "lock_sha256": "old", "path": "/old", "python": "/old/bin/python"},
+        }}
+        registry_path.write_text(json.dumps(original))
+        recovered_entry = {"logical_id": "successor-v2", "lock_sha256": self.cfg_v2["runtime"]["lock_sha256"], "path": str(self.root / "environments/successor-v2"), "python": str(self.root / "environments/successor-v2/bin/python")}
+        def processor_check(_python, _model):
+            current = json.loads(registry_path.read_text())
+            self.assertNotIn("eg2_runtime_v2", current["resources"])
+            return {"status": "PROCESSOR_READY_MODEL_FREE"}
+        with mock.patch.object(BOOT, "validate_config"), \
+             mock.patch.object(BOOT, "validate_runtime_root", return_value=self.root), \
+             mock.patch.object(BOOT, "validate_registry_path", return_value=registry_path), \
+             mock.patch.object(BOOT, "registry_model_path", return_value=self.root / "model"), \
+             mock.patch.object(BOOT, "verify_model", return_value={"status": "MODEL_ARTIFACT_VERIFIED"}), \
+             mock.patch.object(BOOT, "verify_environment", side_effect=[BOOT.Blocked("RUNTIME_IDENTITY_MISMATCH"), BOOT.Blocked("RUNTIME_PACKAGES_INCOMPLETE")]), \
+             mock.patch.object(BOOT, "recover_environment", return_value={"status": "ENV_READY_MODEL_FREE", "entry": recovered_entry, "python": recovered_entry["python"]}), \
+             mock.patch.object(BOOT, "validate_runtime_subpath", return_value=self.root / "locks"), \
+             mock.patch.object(BOOT, "atomic_json", side_effect=lambda path, value: Path(path).write_text(json.dumps(value))), \
+             mock.patch.object(BOOT, "verify_processor_runtime", side_effect=processor_check):
+            result = BOOT.run(self.cfg_v2, original, recover=True, root=self.root, registry_path=registry_path)
+        self.assertEqual(result["processor"]["status"], "PROCESSOR_READY_MODEL_FREE")
+        final = json.loads(registry_path.read_text())
+        self.assertEqual(final["resources"]["eg2_runtime"]["logical_id"], "legacy-v1")
+        self.assertEqual(final["resources"]["eg2_runtime_v2"], dict(recovered_entry, status="ENV_READY_MODEL_FREE"))
+
+    def test_v2_reuses_verified_unregistered_runtime_and_publishes_after_processor(self):
+        registry_path = self.root / "registry/resources.json"
+        registry_path.parent.mkdir(parents=True)
+        original = {"schema_version": 1, "resources": {"eg2_runtime": {"logical_id": "legacy-v1"}}}
+        registry_path.write_text(json.dumps(original))
+        runtime_python = self.root / "environments/v2/bin/python"
+        runtime_python.parent.mkdir(parents=True)
+        runtime_python.touch()
+        discovered = {"logical_id": "v2-recovered-123", "lock_sha256": self.cfg_v2["runtime"]["lock_sha256"], "path": str(runtime_python.parent.parent), "python": str(runtime_python)}
+        def processor_check(_python, _model):
+            current = json.loads(registry_path.read_text())
+            self.assertNotIn("eg2_runtime_v2", current["resources"])
+            return {"status": "PROCESSOR_READY_MODEL_FREE"}
+        with mock.patch.object(BOOT, "validate_config"), \
+             mock.patch.object(BOOT, "validate_runtime_root", return_value=self.root), \
+             mock.patch.object(BOOT, "validate_registry_path", return_value=registry_path), \
+             mock.patch.object(BOOT, "registry_model_path", return_value=self.root / "model"), \
+             mock.patch.object(BOOT, "verify_model", return_value={"status": "MODEL_ARTIFACT_VERIFIED"}), \
+             mock.patch.object(BOOT, "verify_environment", side_effect=[BOOT.Blocked("RUNTIME_IDENTITY_MISMATCH"), {"status": "ENV_READY_MODEL_FREE", "python": str(runtime_python)}]), \
+             mock.patch.object(BOOT, "_discovered_registry", return_value={"resources": {"eg2_runtime_v2": discovered}}), \
+             mock.patch.object(BOOT, "recover_environment", side_effect=AssertionError("should reuse verified runtime")), \
+             mock.patch.object(BOOT, "validate_runtime_subpath", return_value=self.root / "locks"), \
+             mock.patch.object(BOOT, "atomic_json", side_effect=lambda path, value: Path(path).write_text(json.dumps(value))), \
+             mock.patch.object(BOOT, "verify_processor_runtime", side_effect=processor_check):
+            result = BOOT.run(self.cfg_v2, original, recover=True, root=self.root, registry_path=registry_path)
+        self.assertEqual(result["processor"]["status"], "PROCESSOR_READY_MODEL_FREE")
+        final = json.loads(registry_path.read_text())
+        self.assertEqual(final["resources"]["eg2_runtime"], original["resources"]["eg2_runtime"])
+        self.assertEqual(final["resources"]["eg2_runtime_v2"], dict(discovered, status="ENV_READY_MODEL_FREE"))
+
+    def test_v2_recovery_uses_approved_macos_wheel_floor(self):
+        env = BOOT.uv_recovery_environment(self.root, offline=True, cfg=self.cfg_v2)
+        self.assertEqual(env["MACOSX_DEPLOYMENT_TARGET"], "14.0")
+        legacy = BOOT.uv_recovery_environment(self.root, offline=True, cfg=self.cfg)
+        self.assertNotIn("MACOSX_DEPLOYMENT_TARGET", legacy)
+
+    def test_processor_preflight_is_offline_and_never_constructs_model(self):
+        output = json.dumps({"status": "PROCESSOR_READY_MODEL_FREE"})
+        completed = BOOT.subprocess.CompletedProcess([], 0, output, "")
+        with mock.patch.object(BOOT.subprocess, "run", return_value=completed) as run:
+            result = BOOT.verify_processor_runtime(self.root / "bin/python", self.root / "model")
+        self.assertEqual(result["status"], "PROCESSOR_READY_MODEL_FREE")
+        argv = run.call_args.args[0]
+        expression = argv[2]
+        self.assertIn("AutoProcessor.from_pretrained", expression)
+        self.assertIn("local_files_only=True", expression)
+        self.assertNotIn("SentenceTransformer(", expression)
+        self.assertNotIn("torch.load(", expression)
+        self.assertEqual(run.call_args.kwargs["env"]["HF_HUB_OFFLINE"], "1")
+        self.assertEqual(run.call_args.kwargs["env"]["TRANSFORMERS_OFFLINE"], "1")
 
     def test_package_recovery_ignores_ambient_package_index_settings(self):
         with mock.patch.dict("os.environ", {"UV_INDEX_URL": "https://attacker.invalid/simple", "UV_EXTRA_INDEX_URL": "https://attacker.invalid/extra", "PIP_INDEX_URL": "https://attacker.invalid/pip", "UV_CONFIG_FILE": "/tmp/untrusted-uv.toml"}, clear=False):
