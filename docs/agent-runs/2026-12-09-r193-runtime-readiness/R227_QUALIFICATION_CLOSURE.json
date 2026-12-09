@@ -1,0 +1,132 @@
+{
+  "schema_id": "vip07.r227-qualification-closure.v1",
+  "run_id": "R227",
+  "task_id": "VIP07-R227-A-EVIDENCE-CLOSURE",
+  "base_commit": "af8ead1536db9cdb2aba20b4f671fdba624bcf2e",
+  "base_tree": "ed37af9b7a2261fbb82cced591a37a49f66e5355",
+  "evidence_source": {
+    "root_label": "VIP-Workspace/evidence/vip07_r223_shared_retrieval",
+    "attempt_id": "attempt-007",
+    "campaign_id": "vip07-r223-eg2-shared-retrieval-007",
+    "candidate_commit": "6fcc75ec56aaf0029b4153653e46edd02f910880",
+    "candidate_tree": "6ec6acd17f6e2dba9b1f342b9959d9027afe7ec4",
+    "receipt": {
+      "file": "attempt-007/eg2_direct_modality_qualification_receipt.json",
+      "raw_sha256": "54fbfecc4e7137d75bc45c2f69dfabd3584dab03fce3a328d886b23ddd8a1bb7",
+      "raw_sha256_matches_r223": true,
+      "disposition": "QUALIFIED_REAL_EG2",
+      "qualification_mode": "REAL_EG2",
+      "operational_scope": "SYNTHETIC_ONLY",
+      "internal_model_consumption": "NOT_OBSERVED"
+    },
+    "manifest": {
+      "file": "attempt-007-evidence-manifest.json",
+      "file_count": 31,
+      "raw_sha256": "e6dcaf4ba38bbbf8cba341f439e776f6947629a78d1add33f6984db9413e27ba",
+      "canonical_json_sha256": "14e466701d7fdc2f966c5083d112af07b775f466b684986a3bad081f98ee0fbc",
+      "canonicalization": "UTF-8 JSON; recursively sorted object keys; compact separators; ensure_ascii=false; no trailing LF",
+      "all_manifested_file_sizes_and_sha256_match": true
+    }
+  },
+  "runtime_commitments": {
+    "model_id": "google/embeddinggemma-2",
+    "model_revision": "f9972ac22e696a105c482202646979e33e4b5a1e",
+    "weights_sha256": "197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79",
+    "processor_digest": "168f6a08522f3ce5dea596d94d003af2fd691742d4f41fe1f9d8cce76bfbf69c",
+    "tokenizer_inventory_sha256": "6a3339cb670785c1c3107342f9d82bc56895a4efe27bab7c87732b7bbf4eb753",
+    "model_inventory_sha256": "2769fd6bf11808a068d036c5acc51a7a245a6dd6e77d00d7a0037960cc1f3e50",
+    "runtime_identity": "eg2-mps-py313-macos-arm64-v2-f2cc0cf598d2f9c27d193a6f8717612687e3d5b2a7990da1e554475254628b8b",
+    "runtime_lock_sha256": "f2cc0cf598d2f9c27d193a6f8717612687e3d5b2a7990da1e554475254628b8b",
+    "package_set_sha256": "84e2c0f6bc42133e2b567925e989ba1771f17541f4636871a2a89fb9b220885b",
+    "effective_modality_config_sha256": "67e097ea8b5057adf58d6e7b639d9ae81c6a0839df89cd31901c8b72509fc5f2",
+    "device": "mps",
+    "weight_dtype": "bfloat16",
+    "python_version": "3.13.18",
+    "model_loads": 1
+  },
+  "accepted_profiles_and_indexes": {
+    "POINT": {
+      "profile_id": "vip07-real-eg2-point-direct-modality-v2",
+      "profile_fingerprint": "92e14dca9cf186049b29ba1964bcd01a5c754720ac550102c4b61aa7eedd2754",
+      "space_id": "2a6d0e397dba4cf9230a8b8e387caacacce506d6db4739360070a8e31109fa92",
+      "revision_id": "revision-point-007",
+      "generation_id": "c4aedba40aa3f3e7507fc9f34449ed28f69a62ea4f31a31195bc19d9eb1233fb",
+      "config_sha256": "5a820cc3cc8faa9bcf282a74d084d6634fa14aed2bd527751b2c27a2fe44cef4"
+    },
+    "VIDEO_WINDOW": {
+      "profile_id": "vip07-real-eg2-video-direct-modality-v2",
+      "profile_fingerprint": "b2f9f5baa81332b4ced3e859b863496dae1740933e52448ed9f58a5f5832c51f",
+      "space_id": "36701288b85ac2e5ce043405c8ca927944b8ed9d9e0f911add8a39a7d8cb9e08",
+      "revision_id": "111c8c98-a867-4081-8cff-5bffa81de560",
+      "generation_id": "ab29ddadb2b24743c6463a37abef721966dd4adfd9916200c025e054da74f1b9",
+      "config_sha256": "74b4573e944a69d7b075110007f21116db270f4b152c8870a486f768025907e3"
+    }
+  },
+  "replay": {
+    "method": "Read-only verification of manifested SQLite/vector/query-vector artifacts; SQLite databases backed up to in-memory connections, vectors and saved float32 query vectors held in memory; existing attempt-007 files not modified.",
+    "point": {
+      "query_vector_sha256": "0abdc47f6657b37cc9062909aa195853e7e42b10bdb8dfcaf8d309027a28e689",
+      "stored_vector_sha256": "3fe6ba08a38615d03f56bdbf72ca76d61d5aa906e4364ce74f20e8decb9e7d96",
+      "sqlite_integrity": "ok",
+      "score_operation": "float32 matrix-vector dot product, matching persistent_local_index.search._scores_for",
+      "rank": 1,
+      "row_id": 0,
+      "score": 0.5312461256980896,
+      "source_sha256": "ed90ccbe3ef2f2c2521e369e83b983d1f5f4ce7d835f9d6e38fb3984eb3da24c",
+      "stream_index": 0,
+      "pts": 10,
+      "timebase": "1/30",
+      "matches_recorded_attempt": true
+    },
+    "video_window": {
+      "query_vector_sha256": "0abdc47f6657b37cc9062909aa195853e7e42b10bdb8dfcaf8d309027a28e689",
+      "stored_vector_sha256": "8f262df0a7bf104511a48f9426b7ea7fc0d927a75df53a0b71c9d3ab1fecb384",
+      "sqlite_integrity": "ok",
+      "score_operation": "float64 accumulation of float32 vector components, matching video_retrieval._score_video_window_snapshot",
+      "rank": 1,
+      "vector_row_id": 0,
+      "score": 0.5859416789124813,
+      "recorded_score": 0.5859416789124812,
+      "source_sha256": "2628a3e3b6883b0686d8d84df12eeaa99d667c90aaf99fd62f07783c79c48707",
+      "window_fingerprint": "17ba5ca872050515219a3f83a89fe9ed61493a2265aafec0df155cbe550a0451",
+      "revision_id": "111c8c98-a867-4081-8cff-5bffa81de560",
+      "start_pts": 0,
+      "end_pts_exclusive": 4000,
+      "timebase": "1/1000",
+      "matches_recorded_attempt": true,
+      "score_difference_from_recorded": 1.1102230246251565e-16
+    }
+  },
+  "refusal_outcomes": {
+    "count": 6,
+    "all_refused": true,
+    "cases": [
+      {"case": "correct_profile_against_wrong_generation", "boundary": "video_retrieval_compatibility", "outcome": "REFUSED", "refusal_code": "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE"},
+      {"case": "historical_p13_profile_against_v2_generation", "boundary": "video_retrieval_compatibility", "outcome": "REFUSED", "refusal_code": "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE"},
+      {"case": "invalid_outer_profile_id", "boundary": "profile_constructor", "outcome": "REFUSED", "refusal_code": "REAL_EG2_PROFILE_INCOMPATIBLE"},
+      {"case": "point_runtime_against_video_generation", "boundary": "video_retrieval_compatibility", "outcome": "REFUSED", "refusal_code": "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE"},
+      {"case": "provisional_generation_against_normal_admission", "boundary": "normal_video_admission", "outcome": "REFUSED", "refusal_code": "VIDEO_SEAL_RECEIPT_INVALID"},
+      {"case": "valid_alternative_video_profile", "boundary": "video_retrieval_compatibility", "outcome": "REFUSED", "refusal_code": "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE"}
+    ]
+  },
+  "applicable_r191_status": {
+    "source_available_in_base": false,
+    "status_basis": "R193_RECEIPT.md summarizes R191 blockers; exact R191 record was not present in this base worktree.",
+    "open_blockers_as_summarized": [
+      "pre-call identity",
+      "query-to-source crosswalk",
+      "ordered judgment/pool commitment",
+      "schema compatibility",
+      "operational authority"
+    ],
+    "real_media_or_relevance_evidence": "NOT_OBSERVED"
+  },
+  "scope_and_limits": {
+    "evidence_scope": "Bounded synthetic EmbeddingGemma 2 execution and isolated synthetic POINT / VIDEO_WINDOW persistence and retrieval only.",
+    "model_internal_consumption": "NOT_OBSERVED",
+    "real_archive_retrieval_quality": "NOT_OBSERVED",
+    "ballet_query_relevance": "NOT_OBSERVED",
+    "production_readiness": "NOT_ESTABLISHED",
+    "gate_promotion": "NOT_AUTHORIZED"
+  }
+}
