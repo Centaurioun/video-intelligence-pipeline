@@ -30,3 +30,43 @@ The earlier R187 receipt's last section said the documentation was local/uncommi
 - Plan applies Superpowers writing-plans structure, exact file ownership, interfaces, task ordering, behavioral RED cases, focused GREEN commands, compatibility constraints and explicit stop conditions.
 - No tests or product code were run or changed. The R189 plan/receipt are documentation-only and are to be committed/published only after local plan checks. No execution branch, engineering ref or canonical main has been modified.
 - Design acceptance does not authorize product implementation or any real evaluation activity. A separate execution ruling remains required after plan adjudication.
+
+## R191 design adjudication and bounded closeout (2026-12-09)
+
+**Disposition:** `PLAN_ACCEPTED_AS_DESIGN_EVIDENCE / IMPLEMENTATION_BLOCKED_AS_SPECIFIED`.
+
+The Architect independently retrieved and verified the published plan and relevant P6 source contracts. The R189 candidate at `292049f2941115f7708e2eff20f58134849ed321` (tree `8a084ba01e92442cdfb9d7f3012f73a6a1e0f6bd`, parent `4c134c2d5c545739ab82bda5a199f5d3f57f8a2b`) has a valid GitHub signature, exactly the two authorized documentation paths, and is the remote R189 branch head. Engineering remains `007c25186501ae9e0d047733686315e66c1deced`; canonical `main` remains `988d89d8ba31d5cc87e393b1a13d04699c51bc81`.
+
+The additional complete-pool recall rule is accepted as design evidence: the real-domain path must require independently established complete eligible-gallery coverage and non-`UNKNOWN` judgments before exposing numeric strict/broad pooled or exhaustive recall. Otherwise preserve `NOT_OBSERVED`, `value=None`, and the specific reason. Synthetic metric formulas, schema identities, and commitment projections remain unchanged.
+
+The proposed five-task implementation is **not released**. R191 found these concrete blockers:
+
+- The existing trusted route closure exposes generation, revision, admission receipt digest, runtime profile fingerprint and runtime binding, but the inspected profile/route contracts do not establish exact tokenizer identity/digest or complete runtime/environment identity before invocation. Returned-result identity alone cannot authorize a real call.
+- The metric authority verifier keys judgments to primary query asset IDs. A separate natural-language query namespace therefore requires a verified, explicit mapping to its genuine primary QUERY-role source asset; merely adding a text manifest is insufficient.
+- The run manifest must bind the ordered query-specific judgment and pool commitments so that otherwise valid authority bundles cannot be substituted within a frozen run.
+- Existing metric, result and aggregate logic contains exact comparisons to the evidence-metric schema ID. Any future schema extension must classify every relevant path correctly, preserve evidence-qualified rank-prefix behavior, and leave all synthetic digest/projection compatibility unchanged.
+- Operational execution authority is not established. Software hashes or synthetic fixtures cannot establish source rights/consent, lineage, reviewer qualification/adjudication, runtime selection, disclosure/retention/resource limits, or separate authorization to execute.
+
+Rejected approaches remain rejected: fabricating runtime/tokenizer identities or using descriptive fixture labels as authority; relaxing the synthetic-only guard; or introducing a broad replacement evaluation framework. Another synthetic-only planning cycle does not resolve these operational facts.
+
+Reconsider only when an exact, separately authorized Text→VIDEO_WINDOW route/runtime can provide all required trusted identity before invocation; query IDs have a deterministic verified crosswalk to actual source assets; ordered per-query judgment and pool roots are bound into the run authority; all relevant schema-dispatch and rank-prefix paths are shown to preserve synthetic compatibility; and the required source, rights, reviewer, operational and execution authorities are independently established. Then return to the Architect for a narrower implementation release. This closeout itself grants none of those authorities.
+
+## R191 product completion frontier
+
+This is a frontier reconciliation from existing accepted receipts and the R191 adjudication, not a new gap analysis or campaign:
+
+| Workstream | Current disposition |
+|---|---|
+| A — route-to-P6 composition | Integrated; exact bounded closure is in the accepted A lineage and current engineering ancestry. |
+| B1 — MCP search and synthetic artifact inspection | Integrated and accepted; preserve its existing receipt/review evidence. |
+| Ordinary trusted synthetic MCP startup | Integrated. |
+| W06 — native containment and attachment | Blocked / parked. |
+| Real-evaluation authority contract | Blocked / parked by R191 pending the prerequisites above. |
+| B3 — native desktop playback | Held. |
+| Real-video retrieval pilot | Protocol prepared only; no pilot execution authorized. |
+
+Therefore the approved product is **not yet complete or genuinely qualified for real-video use**. Do not repeat accepted A/B1 or synthetic startup work, reopen the 923-test campaign, or start real-media/model/provider work, P6-T4, P7, Gate promotion, production provisioning, or canonical-main product integration under this closeout.
+
+## R191 closeout publication correction
+
+The earlier verification-scope sentence saying the R189 plan/receipt “are to be committed/published only after local plan checks” was written before publication. It is superseded by the published signed R189 commit recorded above. This R191 amendment is a receipt-only successor; it leaves `IMPLEMENTATION_PLAN.md` and all product/source/test files unchanged.
