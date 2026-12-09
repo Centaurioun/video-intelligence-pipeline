@@ -127,6 +127,32 @@ class RuntimeBootstrapTests(unittest.TestCase):
         self.assertTrue(Path(json.loads(registry_path.read_text())["resources"]["eg2_native"]["path"]).is_dir())
         self.assertIn(f"/{cfg['model']['revision']}/1_Pooling/config.json", calls[0])
 
+    def test_recovery_rejects_nested_published_symlink_parent_before_file_probes(self):
+        cfg = self.fixture_config()
+        published = self.root / "models" / "native"
+        published.mkdir(parents=True)
+        # The first artifact is absent; the later nested artifact traverses this link.
+        outside = self.root / "outside"
+        outside.mkdir()
+        (outside / "config.json").write_bytes(b"fixture-3")
+        (published / "1_Pooling").symlink_to(outside, target_is_directory=True)
+        staging = self.root / "staging"; staging.mkdir()
+        registry_path = self.registry_path(); registry_path.parent.mkdir(parents=True)
+        logical = f"{cfg['model']['id']}@{cfg['model']['revision']}:safetensors:inventory-{cfg['model']['canonical_inventory_sha256'][:8]}"
+        registry_path.write_text(json.dumps({"resources": {"eg2_native": {"logical_id": logical, "model_id": cfg["model"]["id"], "revision": cfg["model"]["revision"], "path": str(published)}}}))
+        victim = published / "1_Pooling" / "config.json"
+        original_exists, original_stat = Path.exists, Path.stat
+        def guarded_probe(path, original, *args, **kwargs):
+            if Path(path) == victim:
+                raise AssertionError("published artifact probed through symlink parent")
+            return original(path, *args, **kwargs)
+        with mock.patch.object(BOOT, "validate_config"), \
+             mock.patch.object(Path, "exists", new=lambda path: guarded_probe(path, original_exists)), \
+             mock.patch.object(Path, "stat", new=lambda path, *a, **kw: guarded_probe(path, original_stat, *a, **kw)), \
+             mock.patch.object(BOOT, "sha256", side_effect=AssertionError("artifact hashed before symlink rejection")):
+            with self.assertRaisesRegex(BOOT.Blocked, "RUNTIME_PATH_SYMLINK"):
+                BOOT.recover_model(cfg, published, staging, registry_path, root=self.root, source_dirs=[], fetch=lambda *_: self.fail("unexpected fetch"))
+
     def test_cache_missing_and_offline_blocks_explicitly(self):
         with self.assertRaisesRegex(BOOT.Blocked, "OFFLINE_ARTIFACT_UNAVAILABLE"):
             BOOT.obtain_artifact(self.cfg, self.cfg["model"]["artifacts"][0], self.root / "out", [], offline=True, fetch=lambda *_: self.fail("network used"))

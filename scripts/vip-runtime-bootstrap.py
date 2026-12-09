@@ -433,6 +433,7 @@ def recover_model(cfg: dict, published: Path, staging: Path, registry_path: Path
     published = Path(published)
     for artifact in cfg["model"]["artifacts"]:
         p = published / artifact["path"]
+        ensure_no_symlink_components(p, stop_at=_absolute(published))
         if p.is_symlink():
             raise Blocked(f"ARTIFACT_SYMLINK_NOT_ALLOWED:{artifact['path']}")
         if p.exists() and (not p.is_file() or p.stat().st_size != artifact["size_bytes"] or sha256(p) != artifact["sha256"]):
