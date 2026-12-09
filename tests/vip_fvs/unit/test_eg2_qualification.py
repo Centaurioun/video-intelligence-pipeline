@@ -68,6 +68,12 @@ def _fake_st_factory():
     return _FakeSentenceTransformer, recorded_calls
 
 
+def test_direct_modality_preflight_binds_sys_for_runtime_identity_checks():
+    import vip_fvs.eg2_qualification as qual_mod
+
+    assert qual_mod._run_direct_modality_attempt.__globals__["sys"] is sys
+
+
 def test_complete_model_free_campaign_with_fake_sentence_transformer(tmp_path):
     # C-R09: loader enumerates pooling and normalize module configs too (12 artifacts)
     rel_paths = {p for p, _ in EG2_REQUIRED_ARTIFACTS}
