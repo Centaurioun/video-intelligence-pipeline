@@ -54,7 +54,7 @@ class RuntimeBootstrapTests(unittest.TestCase):
         link = envroot / self.cfg["runtime"]["id"]; link.symlink_to(outside, target_is_directory=True)
         entry = {"logical_id": self.cfg["runtime"]["id"], "lock_sha256": self.cfg["runtime"]["lock_sha256"], "path": str(link), "python": str(link / "bin/python")}
         with mock.patch.object(BOOT.subprocess, "run") as run:
-            with self.assertRaisesRegex(BOOT.Blocked, "RUNTIME_PATH_OUTSIDE_ROOT"):
+            with self.assertRaisesRegex(BOOT.Blocked, "RUNTIME_PATH_SYMLINK"):
                 BOOT.verify_environment(self.cfg, entry, root=self.root)
         run.assert_not_called()
 
@@ -132,12 +132,12 @@ class RuntimeBootstrapTests(unittest.TestCase):
             BOOT.obtain_artifact(self.cfg, self.cfg["model"]["artifacts"][0], self.root / "out", [], offline=True, fetch=lambda *_: self.fail("network used"))
 
     def test_verified_local_cache_satisfies_missing_artifact_offline(self):
-        source = self.root / "cache"; source.mkdir()
+        source = self.root / "cache/models"; source.mkdir(parents=True)
         data = b"cached"
         item = {"path": "config.json", "size_bytes": len(data), "sha256": __import__("hashlib").sha256(data).hexdigest()}
         (source / item["path"]).write_bytes(data)
         target = self.root / "staged" / item["path"]
-        BOOT.obtain_artifact(self.cfg, item, target, [source], offline=True, fetch=lambda *_: self.fail("network used"))
+        BOOT.obtain_artifact(self.cfg, item, target, [source], offline=True, fetch=lambda *_: self.fail("network used"), root=self.root)
         self.assertEqual(target.read_bytes(), data)
 
     def test_interrupted_recovery_keeps_prior_registry(self):
@@ -219,12 +219,168 @@ class RuntimeBootstrapTests(unittest.TestCase):
         registry_path = self.root / "registry/resources.json"
         model_path = self.root / "models/embeddinggemma-2" / self.cfg["model"]["revision"] / "safetensors"
         env_path = self.root / "environments" / self.cfg["runtime"]["id"]
-        with mock.patch.object(BOOT, "validate_config"), mock.patch.object(BOOT, "verify_model", return_value={"status": "MODEL_ARTIFACT_VERIFIED"}), mock.patch.object(BOOT, "verify_environment", return_value={"status": "ENV_READY_MODEL_FREE"}), mock.patch.object(BOOT, "recover_model", side_effect=AssertionError("model recovery")), mock.patch.object(BOOT, "recover_environment", side_effect=AssertionError("environment recovery")):
+        atomic = BOOT.atomic_json
+        def check_locked(path, value):
+            self.assertTrue((self.root / "locks/env_admin.lock").is_dir())
+            return atomic(path, value)
+        with mock.patch.object(BOOT, "validate_config"), mock.patch.object(BOOT, "verify_model", return_value={"status": "MODEL_ARTIFACT_VERIFIED"}), mock.patch.object(BOOT, "verify_environment", return_value={"status": "ENV_READY_MODEL_FREE"}), mock.patch.object(BOOT, "atomic_json", side_effect=check_locked), mock.patch.object(BOOT, "recover_model", side_effect=AssertionError("model recovery")), mock.patch.object(BOOT, "recover_environment", side_effect=AssertionError("environment recovery")):
             result = BOOT.run(None, None, recover=True, root=self.root, registry_path=registry_path)
         self.assertEqual(result["status"], "READY_MODEL_FREE")
         saved = json.loads(registry_path.read_text())
         self.assertEqual(Path(saved["resources"]["eg2_native"]["path"]), model_path.resolve())
         self.assertEqual(Path(saved["resources"]["eg2_runtime"]["path"]), env_path.resolve())
+
+    def test_registry_loss_reuses_verified_recovered_model_and_environment(self):
+        cfg = self.fixture_config()
+        model = cfg["model"]
+        model_path = self.root / "models/embeddinggemma-2" / model["revision"] / "safetensors.recovered-123"
+        model_path.mkdir(parents=True)
+        for i, item in enumerate(model["artifacts"]):
+            target = model_path / item["path"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(f"fixture-{i}".encode())
+        runtime_id = cfg["runtime"]["id"] + "-recovered-123"
+        env_path = self.root / "environments" / runtime_id
+        env_path.mkdir(parents=True)
+        entry = {"logical_id": runtime_id, "lock_sha256": cfg["runtime"]["lock_sha256"], "path": str(env_path), "python": str(env_path / "bin/python")}
+        registry_path = self.registry_path()
+        with mock.patch.object(BOOT, "validate_config"), mock.patch.object(BOOT, "verify_environment", return_value={"status": "ENV_READY_MODEL_FREE"}), mock.patch.object(BOOT, "recover_model", side_effect=AssertionError("must rediscover model")), mock.patch.object(BOOT, "recover_environment", side_effect=AssertionError("must rediscover environment")):
+            result = BOOT.run(cfg, None, recover=True, root=self.root, registry_path=registry_path)
+        self.assertEqual(result["status"], "READY_MODEL_FREE")
+        saved = json.loads(registry_path.read_text())
+        self.assertEqual(Path(saved["resources"]["eg2_native"]["path"]), model_path.resolve())
+        self.assertEqual(saved["resources"]["eg2_runtime"]["logical_id"], runtime_id)
+
+    def test_registry_discovery_prefers_complete_recovered_versions_over_incomplete_canonical(self):
+        cfg = self.fixture_config()
+        model = cfg["model"]
+        parent = self.root / "models/embeddinggemma-2" / model["revision"]
+        canonical = parent / "safetensors"
+        canonical.mkdir(parents=True)
+        (canonical / "partial.bin").write_bytes(b"partial")
+        recovered = parent / "safetensors.recovered-456"
+        recovered.mkdir()
+        for i, item in enumerate(model["artifacts"]):
+            target = recovered / item["path"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(f"fixture-{i}".encode())
+        runtime_id = cfg["runtime"]["id"]
+        env_parent = self.root / "environments"
+        (env_parent / runtime_id).mkdir(parents=True)
+        recovered_runtime_id = runtime_id + "-recovered-456"
+        recovered_env = env_parent / recovered_runtime_id
+        recovered_env.mkdir()
+        def verify_environment(cfg_arg, entry, *, root):
+            if entry["logical_id"] != recovered_runtime_id:
+                raise BOOT.Blocked("RUNTIME_IMPORT_MISSING")
+            return {"status": "ENV_READY_MODEL_FREE"}
+        with mock.patch.object(BOOT, "validate_config"), mock.patch.object(BOOT, "verify_environment", side_effect=verify_environment):
+            registry = BOOT._discovered_registry(cfg, self.root.resolve())
+        self.assertEqual(Path(registry["resources"]["eg2_native"]["path"]), recovered.resolve())
+        self.assertEqual(registry["resources"]["eg2_runtime"]["logical_id"], recovered_runtime_id)
+
+    def test_registry_and_environment_loss_finds_managed_interpreter(self):
+        with tempfile.TemporaryDirectory() as managed:
+            managed_root = Path(managed) / ".local/share/uv/python"
+            interpreter = managed_root / "cpython-3.13.18/bin/python3.13"
+            interpreter.parent.mkdir(parents=True)
+            interpreter.write_text("stub")
+            found = type("CP", (), {"returncode": 0, "stdout": str(interpreter) + "\n", "stderr": ""})()
+            identity = type("CP", (), {"returncode": 0, "stdout": '{"python":"3.13.18","os":"Darwin","architecture":"arm64"}', "stderr": ""})()
+            with mock.patch.object(BOOT, "subprocess") as process:
+                process.run.side_effect = [found, identity]
+                with mock.patch.object(Path, "home", return_value=Path(managed)):
+                    resolved = BOOT.find_managed_interpreter(self.cfg, "/fixed/uv", self.root)
+            self.assertEqual(resolved, interpreter.resolve())
+            self.assertEqual(process.run.call_count, 2)
+
+    def test_registry_and_environment_loss_rebuilds_from_managed_python_and_cache(self):
+        cfg = self.fixture_config()
+        model = cfg["model"]
+        model_path = self.root / "models/embeddinggemma-2" / model["revision"] / "safetensors"
+        for i, item in enumerate(model["artifacts"]):
+            target = model_path / item["path"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(f"fixture-{i}".encode())
+        managed_home = self.root / "home"
+        managed_root = managed_home / ".local/share/uv/python"
+        interpreter = managed_root / "cpython-3.13.18/bin/python3.13"
+        interpreter.parent.mkdir(parents=True)
+        interpreter.write_text("not-executed-by-test")
+        calls = []
+        def fake_run(argv, **kwargs):
+            calls.append(argv)
+            if argv[1:4] == ["python", "find", "--no-project"]:
+                return __import__("subprocess").CompletedProcess(argv, 0, str(interpreter) + "\n", "")
+            if Path(argv[0]).resolve() == interpreter.resolve():
+                return __import__("subprocess").CompletedProcess(argv, 0, '{"python":"3.13.18","os":"Darwin","architecture":"arm64"}', "")
+            if argv[1] == "venv":
+                env_path = Path(argv[-1])
+                (env_path / "bin").mkdir(parents=True)
+                (env_path / "bin/python").symlink_to(interpreter)
+            return __import__("subprocess").CompletedProcess(argv, 0, "", "")
+        env_calls = 0
+        def verify_env(*args, **kwargs):
+            nonlocal env_calls
+            env_calls += 1
+            if env_calls <= 2:
+                raise BOOT.Blocked("RUNTIME_INTERPRETER_MISSING")
+            return {"status": "ENV_READY_MODEL_FREE"}
+        registry_path = self.registry_path()
+        with mock.patch.object(BOOT, "validate_config"), mock.patch.object(BOOT, "shutil") as shutil_mock, mock.patch.object(BOOT.subprocess, "run", side_effect=fake_run), mock.patch.object(BOOT, "verify_environment", side_effect=verify_env), mock.patch.object(Path, "home", return_value=managed_home):
+            shutil_mock.which.return_value = "/fixed/uv"
+            result = BOOT.run(cfg, None, recover=True, root=self.root, registry_path=registry_path, offline=True)
+        self.assertEqual(result["status"], "READY_MODEL_FREE")
+        self.assertTrue(any(call[1:3] == ["python", "find"] for call in calls), repr(calls))
+        self.assertTrue(any(call[1:2] == ["venv"] for call in calls))
+        self.assertTrue(any(call[1:3] == ["pip", "sync"] for call in calls))
+        self.assertTrue(Path(json.loads(registry_path.read_text())["resources"]["eg2_runtime"]["path"]).is_dir())
+
+    def test_missing_model_hierarchy_is_created_before_complete_publication(self):
+        cfg = self.fixture_config()
+        model = cfg["model"]
+        published = self.root / "models/embeddinggemma-2" / model["revision"] / "safetensors"
+        staging = self.root / "staging"
+        staging.mkdir()
+        registry_path = self.registry_path()
+        registry_path.parent.mkdir(parents=True)
+        logical = f"{model['id']}@{model['revision']}:safetensors:inventory-{model['canonical_inventory_sha256'][:8]}"
+        registry_path.write_text(json.dumps({"resources": {"eg2_native": {"logical_id": logical, "model_id": model["id"], "revision": model["revision"], "path": str(published)}}}))
+        def fetch(url, dest):
+            index = int(Path(dest).name.split("-")[-1].split(".")[0]) if Path(dest).name.startswith("file-") else 3
+            Path(dest).write_bytes(f"fixture-{index}".encode())
+        with mock.patch.object(BOOT, "validate_config"):
+            result = BOOT.recover_model(cfg, published, staging, registry_path, root=self.root, source_dirs=[], fetch=fetch)
+        self.assertEqual(result["status"], "MODEL_ARTIFACT_VERIFIED")
+        self.assertTrue(Path(result["path"]).is_dir())
+
+    def test_registry_symlink_is_rejected_before_read(self):
+        registry_path = self.registry_path()
+        registry_path.parent.mkdir(parents=True)
+        external = self.root / "external.json"
+        external.write_text("{}")
+        registry_path.symlink_to(external)
+        original_read_text = Path.read_text
+        def guarded_read_text(path, *args, **kwargs):
+            if Path(path) == external:
+                raise AssertionError("registry target read before symlink rejection")
+            return original_read_text(path, *args, **kwargs)
+        with mock.patch.object(BOOT, "REGISTRY", registry_path), mock.patch.object(BOOT, "DEFAULT_ROOT", self.root), mock.patch.object(BOOT, "CONFIG", Path(__file__).resolve().parents[2] / "config/runtime/eg2-mps-py313-darwin-arm64.json"), mock.patch.object(Path, "read_text", new=guarded_read_text):
+            code = BOOT.main([])
+        self.assertEqual(code, 2)
+
+    def test_nested_recovery_source_symlink_parent_is_refused_before_read(self):
+        source = self.root / "cache/models"
+        source.mkdir(parents=True)
+        outside = self.root / "outside"
+        outside.mkdir()
+        payload = outside / "config.json"
+        payload.write_bytes(b"protected fixture")
+        (source / "nested").symlink_to(outside, target_is_directory=True)
+        item = {"path": "nested/config.json", "size_bytes": payload.stat().st_size, "sha256": __import__("hashlib").sha256(payload.read_bytes()).hexdigest()}
+        with mock.patch.object(BOOT, "sha256", side_effect=AssertionError("source bytes read")):
+            with self.assertRaisesRegex(BOOT.Blocked, "RUNTIME_PATH_SYMLINK"):
+                BOOT.obtain_artifact(self.cfg, item, self.root / "staging/config.json", [source], offline=True, fetch=lambda *_: None, root=self.root)
 
     def test_lock_parser_exposes_every_transitive_package_pin(self):
         packages = BOOT.locked_package_versions(BOOT.REPO / self.cfg["runtime"]["lock_path"])
