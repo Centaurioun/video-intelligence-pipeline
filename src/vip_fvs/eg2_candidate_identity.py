@@ -92,11 +92,11 @@ class EG2CandidatePrecallBinding:
     def from_mapping(cls, value: object) -> "EG2CandidatePrecallBinding":
         if not isinstance(value, dict) or set(value) != _TOP_LEVEL_FIELDS:
             raise ValueError("EG2_PRECALL_BINDING_INVALID:SCHEMA_FIELDS")
-        if (value.get("schema_id") != "vip07.eg2-candidate-precall-binding.v2"
-                or value.get("task_id") != "VIP07-R215-VERSIONED-EG2-SHARED-RETRIEVAL"
-                or value.get("campaign_id") != "vip07-r215-eg2-shared-retrieval-005"
+        if (value.get("schema_id") != "vip07.eg2-candidate-precall-binding.v3"
+                or value.get("task_id") != "VIP07-R221-OBSERVER-AND-EXECUTION-CONTROL-REMEDIATION"
+                or value.get("campaign_id") != "vip07-r221-eg2-shared-retrieval-006"
                 or value.get("operational_scope") != "SYNTHETIC_ONLY"
-                or value.get("attempt_id") != "attempt-005"):
+                or value.get("attempt_id") != "attempt-006"):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:AUTHORITY")
         if any(value.get(name) != pinned for name, pinned in _PINNED_MODEL.items()):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:PINNED_MODEL_OR_RUNTIME")
@@ -127,9 +127,11 @@ class EG2CandidatePrecallBinding:
         ):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:COMMAND")
         if (value["command"][0] != value["lexical_interpreter"]
-                or value["output_root"] != "/Users/yusuf/VIP-Workspace/evidence/vip07_r215_shared_retrieval/attempt-005"
+                or value["output_root"] != "/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006"
                 or value["command"][1:4] != ["-m", "vip_fvs.eg2_qualification", "--representation-version"]
                 or "direct-modality-v2" not in value["command"]
+                or "--execution-mode" not in value["command"]
+                or "preflight-only" not in value["command"]
                 or "--precall-binding" not in value["command"]
                 or "--execution-release" not in value["command"]):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:EXECUTION")

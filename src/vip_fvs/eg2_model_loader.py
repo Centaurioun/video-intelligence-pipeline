@@ -157,6 +157,7 @@ def _validate_retention_count(num_frames_seq: object, expected_frames: int) -> i
 
 def _call_with_model_entry_capture(
     model: object, call: Callable[[], object], observations: list[dict[str, object]] | None,
+    *, video_context: Mapping[str, object] | None = None,
 ) -> object:
     """Capture immutable tensor commitments immediately at the backbone boundary."""
     if observations is None:
@@ -166,14 +167,18 @@ def _call_with_model_entry_capture(
     backbone = model[0].auto_model
     original_forward = backbone.forward
 
+    def tensor_bytes(value: torch.Tensor) -> bytes:
+        cpu_value = value.detach().to("cpu").contiguous().clone()
+        return cpu_value.reshape(-1).view(torch.uint8).numpy().tobytes()
+
     def summarize(value: object) -> object:
         if isinstance(value, torch.Tensor):
             cpu = value.detach().to("cpu").contiguous().clone()
-            raw = cpu.view(torch.uint8).numpy().tobytes()
+            raw = tensor_bytes(cpu)
             return {
                 "shape": list(cpu.shape), "dtype": str(value.dtype),
                 "device_at_entry": str(value.device), "sha256": hashlib.sha256(raw).hexdigest(),
-                "row_sha256": [hashlib.sha256(cpu[i].contiguous().view(torch.uint8).numpy().tobytes()).hexdigest()
+                "row_sha256": [hashlib.sha256(tensor_bytes(cpu[i])).hexdigest()
                                for i in range(cpu.shape[0])] if cpu.ndim else [],
             }
         if isinstance(value, dict):
@@ -182,17 +187,84 @@ def _call_with_model_entry_capture(
             return [summarize(item) for item in value]
         return {"type": type(value).__name__}
 
+    def video_correspondence(args: tuple[object, ...], kwargs: dict[str, object]) -> dict[str, object]:
+        if video_context is None:
+            return {}
+        import inspect
+
+        try:
+            bound = dict(inspect.signature(original_forward).bind_partial(*args, **kwargs).arguments)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("EG2_VIDEO_ENTRY_ARGUMENT_BINDING_INVALID") from exc
+        for name, value in tuple(bound.items()):
+            if isinstance(value, Mapping):
+                bound.update(value)
+        expected = video_context.get("tensors")
+        if not isinstance(expected, Mapping):
+            raise ValueError("EG2_VIDEO_ENTRY_EXPECTED_TENSORS_MISSING")
+        summaries: dict[str, object] = {}
+        for name in ("num_frames_per_video", "pixel_values_videos", "video_position_ids"):
+            expected_tensor = expected.get(name)
+            observed_tensor = bound.get(name)
+            if not isinstance(expected_tensor, torch.Tensor) or not isinstance(observed_tensor, torch.Tensor):
+                raise ValueError("EG2_VIDEO_ENTRY_REQUIRED_TENSOR_MISSING:" + name)
+            if tuple(expected_tensor.shape) != tuple(observed_tensor.shape):
+                raise ValueError("EG2_VIDEO_ENTRY_SHAPE_MISMATCH:" + name)
+            conversion: dict[str, str] | None = None
+            if expected_tensor.dtype != observed_tensor.dtype:
+                if (name == "pixel_values_videos" and expected_tensor.is_floating_point()
+                        and observed_tensor.dtype in (torch.float16, torch.bfloat16, torch.float32)):
+                    conversion = {"from": str(expected_tensor.dtype), "to": str(observed_tensor.dtype)}
+                else:
+                    raise ValueError("EG2_VIDEO_ENTRY_DTYPE_MISMATCH:" + name)
+            expected_at_entry = expected_tensor.detach().to(device="cpu", dtype=observed_tensor.dtype).contiguous()
+            observed_at_entry = observed_tensor.detach().to(device="cpu").contiguous()
+            if not torch.equal(expected_at_entry, observed_at_entry):
+                raise ValueError("EG2_VIDEO_ENTRY_ORDER_OR_VALUE_MISMATCH:" + name)
+            summaries[name] = {
+                "shape": list(observed_at_entry.shape),
+                "expected_row_sha256": [hashlib.sha256(tensor_bytes(expected_at_entry[i])).hexdigest()
+                                         for i in range(expected_at_entry.shape[0])] if expected_at_entry.ndim else [],
+                "observed_row_sha256": [hashlib.sha256(tensor_bytes(observed_at_entry[i])).hexdigest()
+                                         for i in range(observed_at_entry.shape[0])] if observed_at_entry.ndim else [],
+                "dtype_conversion": conversion,
+            }
+        expected_counts = expected["num_frames_per_video"].detach().to("cpu").reshape(-1).tolist()
+        observed_counts = bound["num_frames_per_video"].detach().to("cpu").reshape(-1).tolist()
+        if expected_counts != observed_counts or observed_counts != [video_context.get("expected_frame_count")]:
+            raise ValueError("EG2_VIDEO_ENTRY_FRAME_COUNT_MISMATCH")
+        return {
+            "window_fingerprint": video_context.get("window_fingerprint"),
+            "expected_frame_count": video_context.get("expected_frame_count"),
+            "observed_frame_counts": observed_counts,
+            "tensors": summaries,
+            "matched": True,
+        }
+
     def observed_forward(*args: object, **kwargs: object) -> object:
         # Preserve positional and keyword channels independently: framework
         # versions may pass model inputs positionally, and omitting those would
         # make the entry-time commitment incomplete.
         captured = {"positional": summarize(args), "keyword": summarize(kwargs)}
-        observations.append({
+        entry = {
             "scope": "model_entry_arguments",
             "argument_names": sorted(kwargs),
             "positional_argument_count": len(args),
             "arguments": captured,
-        })
+        }
+        if video_context is not None:
+            try:
+                entry["video_correspondence"] = video_correspondence(args, kwargs)
+            except ValueError as exc:
+                entry["video_correspondence"] = {
+                    "window_fingerprint": video_context.get("window_fingerprint"),
+                    "expected_frame_count": video_context.get("expected_frame_count"),
+                    "matched": False,
+                    "failure": str(exc),
+                }
+                observations.append(entry)
+                raise
+        observations.append(entry)
         return original_forward(*args, **kwargs)
 
     backbone.forward = observed_forward
@@ -393,6 +465,7 @@ def load_controlled_local_eg2_runtime(
             processor_observations_out.append(
                 {
                     "modality": "video",
+                    "window_fingerprint": ordered_video_window_fingerprint(w),
                     "configured_soft_tokens": 140,
                     "configured_max_frames": len(frames),
                     "input_frames": len(frames),
@@ -413,11 +486,21 @@ def load_controlled_local_eg2_runtime(
                     model_consumed_tensor_sha256=None,
                 )
             )
+            obs_start = len(model_entry_observations_out) if model_entry_observations_out is not None else 0
             raw_vec = _call_with_model_entry_capture(model, lambda: model.encode(
                 [{"video": frames}], processing_kwargs={"video": options},
                 prompt_name=None, convert_to_numpy=True,
                 normalize_embeddings=False, show_progress_bar=False,
-            ), model_entry_observations_out)
+            ), model_entry_observations_out, video_context={
+                "window_fingerprint": ordered_video_window_fingerprint(w),
+                "expected_frame_count": len(frames),
+                "tensors": proc_out,
+            })
+            if model_entry_observations_out is not None:
+                video_entries = [entry for entry in model_entry_observations_out[obs_start:]
+                                 if "video_correspondence" in entry]
+                if len(video_entries) != 1 or video_entries[0]["video_correspondence"].get("matched") is not True:
+                    raise ValueError("EG2_VIDEO_ENTRY_OBSERVATION_AMBIGUOUS")
             vectors_out.append(_l2_f32(raw_vec)[0])
         return VideoEmbeddingBatch(vectors=np.stack(vectors_out, axis=0), receipts=tuple(receipts))
 

@@ -74,6 +74,154 @@ def test_direct_modality_preflight_binds_sys_for_runtime_identity_checks():
     assert qual_mod._run_direct_modality_attempt.__globals__["sys"] is sys
 
 
+def test_direct_modality_subprocess_propagates_mode_and_fails_closed(tmp_path):
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    binding = tmp_path / "binding.json"
+    binding.write_text("{}", encoding="utf-8")
+    release = tmp_path / "release.json"
+    release.write_text(json.dumps({
+        "schema_id": "vip07.r221-execution-release.v1",
+        "execution_mode": "actual-qualification",
+        "binding_sha256": "0" * 64,
+        "candidate_commit": "0" * 40,
+        "candidate_tree": "0" * 40,
+        "command": [],
+        "expected_binding_values": {},
+    }), encoding="utf-8")
+    release.chmod(0o444)
+    env = os.environ.copy()
+    env.update({
+        "PYTHONPATH": os.pathsep.join((str(Path.cwd() / "src"), str(Path.cwd() / "experiments"))),
+        "HF_HUB_OFFLINE": "1",
+        "TRANSFORMERS_OFFLINE": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",
+    })
+    result = subprocess.run([
+        sys.executable, "-m", "vip_fvs.eg2_qualification",
+        "--representation-version", "direct-modality-v2",
+        "--model-root", str(tmp_path / "model"),
+        "--work-root", str(tmp_path / "attempt-006"),
+        "--campaign-id", "vip07-r221-eg2-shared-retrieval-006",
+        "--timeout-seconds", "60",
+        "--precall-binding", str(binding),
+        "--expected-binding-sha256", "0" * 64,
+        "--execution-release", str(release),
+        "--execution-mode", "preflight-only",
+    ], env=env, capture_output=True, text=True, check=False)
+    assert result.returncode != 0
+    assert "R221_EXECUTION_RELEASE_INVALID_OR_MODE_MISMATCH" in result.stderr
+    assert not (tmp_path / "attempt-006").exists()
+
+
+def test_model_entry_capture_serializes_scalar_and_nested_tensors_before_mutation():
+    import torch
+    from types import SimpleNamespace
+    from vip_fvs.eg2_model_loader import _call_with_model_entry_capture
+
+    class _Backbone:
+        def forward(self, **kwargs):
+            kwargs["pixel_values_videos"].add_(10)
+            return kwargs
+
+    class _Model:
+        def __init__(self):
+            self.backbone = _Backbone()
+
+        def __getitem__(self, index):
+            assert index == 0
+            return SimpleNamespace(auto_model=self.backbone)
+
+    payload = {
+        "num_frames_per_video": torch.tensor([4], dtype=torch.int64),
+        "scalar_metadata": torch.tensor(7, dtype=torch.int64),
+        "nested": ({"one_dimensional": torch.tensor([1, 2], dtype=torch.int64)},),
+        "pixel_values_videos": torch.arange(8, dtype=torch.float32).reshape(4, 2),
+        "video_position_ids": torch.arange(16, dtype=torch.int64).reshape(4, 2, 2),
+        "bf16": torch.arange(4, dtype=torch.bfloat16),
+        "empty": torch.empty((0, 2), dtype=torch.float32),
+        "noncontiguous": torch.arange(12, dtype=torch.float32).reshape(3, 4).T,
+    }
+    original_pixels = payload["pixel_values_videos"].clone()
+    expected_hash = hashlib.sha256(
+        original_pixels.reshape(-1).view(torch.uint8).numpy().tobytes()
+    ).hexdigest()
+    observations = []
+    model = _Model()
+
+    result = _call_with_model_entry_capture(
+        model, lambda: model.backbone.forward(**payload), observations,
+        video_context={
+            "window_fingerprint": "a" * 64,
+            "expected_frame_count": 4,
+            "tensors": {key: payload[key].clone() for key in (
+                "num_frames_per_video", "pixel_values_videos", "video_position_ids",
+            )},
+        },
+    )
+
+    assert result["pixel_values_videos"] is payload["pixel_values_videos"]
+    assert torch.equal(payload["pixel_values_videos"], original_pixels + 10)
+    assert len(observations) == 1
+    summary = observations[0]["arguments"]["keyword"]
+    assert summary["num_frames_per_video"]["shape"] == [1]
+    assert summary["num_frames_per_video"]["row_sha256"] == [
+        hashlib.sha256(torch.tensor(4, dtype=torch.int64).reshape(-1).view(torch.uint8).numpy().tobytes()).hexdigest()
+    ]
+    assert summary["scalar_metadata"]["shape"] == []
+    assert summary["scalar_metadata"]["row_sha256"] == []
+    correspondence = observations[0]["video_correspondence"]
+    assert correspondence["matched"] is True
+    assert correspondence["window_fingerprint"] == "a" * 64
+    assert correspondence["observed_frame_counts"] == [4]
+    assert correspondence["tensors"]["pixel_values_videos"]["expected_row_sha256"] == \
+        correspondence["tensors"]["pixel_values_videos"]["observed_row_sha256"]
+    assert summary["pixel_values_videos"]["sha256"] == expected_hash
+    assert summary["pixel_values_videos"]["row_sha256"] == [
+        hashlib.sha256(row.contiguous().reshape(-1).view(torch.uint8).numpy().tobytes()).hexdigest()
+        for row in original_pixels
+    ]
+    assert summary["bf16"]["dtype"] == "torch.bfloat16"
+    assert summary["empty"]["shape"] == [0, 2]
+    assert summary["noncontiguous"]["shape"] == [4, 3]
+
+
+def test_video_entry_observer_rejects_reordered_pixel_rows():
+    import torch
+    from types import SimpleNamespace
+    from vip_fvs.eg2_model_loader import _call_with_model_entry_capture
+
+    class Backbone:
+        def forward(self, **kwargs):
+            return kwargs
+
+    class Model:
+        def __init__(self):
+            self.backbone = Backbone()
+
+        def __getitem__(self, _index):
+            return SimpleNamespace(auto_model=self.backbone)
+
+    model = Model()
+    args = {
+        "num_frames_per_video": torch.tensor([2]),
+        "pixel_values_videos": torch.tensor([[1.0], [2.0]]),
+        "video_position_ids": torch.tensor([[[0]], [[1]]]),
+    }
+    expected = {key: value.clone() for key, value in args.items()}
+    expected["pixel_values_videos"] = expected["pixel_values_videos"].flip(0)
+    observations = []
+    with pytest.raises(ValueError, match="EG2_VIDEO_ENTRY_ORDER_OR_VALUE_MISMATCH:pixel_values_videos"):
+        _call_with_model_entry_capture(
+            model, lambda: model.backbone.forward(**args), observations,
+            video_context={"window_fingerprint": "b" * 64, "expected_frame_count": 2,
+                           "tensors": expected},
+        )
+    assert observations[0]["video_correspondence"]["matched"] is False
+    assert observations[0]["arguments"]["keyword"]["pixel_values_videos"]["row_sha256"]
 def test_complete_model_free_campaign_with_fake_sentence_transformer(tmp_path):
     # C-R09: loader enumerates pooling and normalize module configs too (12 artifacts)
     rel_paths = {p for p, _ in EG2_REQUIRED_ARTIFACTS}

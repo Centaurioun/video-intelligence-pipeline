@@ -99,6 +99,53 @@ def test_contract_dataclasses_are_frozen():
         frame.pts = 2
 
 
+def test_versioned_video_receipt_requires_one_ordered_complete_entry_match():
+    from vip_fvs.eg2_runtime import _require_video_entry_correspondence
+
+    def rows(fingerprints):
+        processor = [
+            {"modality": "video", "window_fingerprint": fingerprint,
+             "input_frames": 4, "measured_num_frames_per_video": 4}
+            for fingerprint in fingerprints
+        ]
+        entries = [
+            {"scope": "model_entry_arguments", "video_correspondence": {
+                "window_fingerprint": fingerprint, "expected_frame_count": 4,
+                "observed_frame_counts": [4], "matched": True, "tensors": {
+                    name: {"shape": [1, 2] if name == "num_frames_per_video" else [4, 2],
+                           "expected_row_sha256": ["a"] if name == "num_frames_per_video" else ["a"] * 4,
+                           "observed_row_sha256": ["a"] if name == "num_frames_per_video" else ["a"] * 4,
+                           "dtype_conversion": None}
+                    for name in ("num_frames_per_video", "pixel_values_videos", "video_position_ids")
+                },
+            }}
+            for fingerprint in fingerprints
+        ]
+        return processor, entries
+
+    processor, entries = rows(["window-a", "window-b"])
+    entries[0]["video_correspondence"]["tensors"]["pixel_values_videos"]["dtype_conversion"] = {
+        "from": "torch.float32", "to": "torch.bfloat16",
+    }
+    _require_video_entry_correspondence(processor, entries)
+    with pytest.raises(ValueError, match="WINDOW_ORDER_OR_IDENTITY"):
+        _require_video_entry_correspondence(processor, list(reversed(entries)))
+    with pytest.raises(ValueError, match="MISSING_OR_AMBIGUOUS"):
+        _require_video_entry_correspondence(processor, entries[:1])
+    duplicate_processor, duplicate_entries = rows(["window-a", "window-a"])
+    with pytest.raises(ValueError, match="WINDOW_ORDER_OR_IDENTITY"):
+        _require_video_entry_correspondence(duplicate_processor, duplicate_entries)
+    entries[0]["video_correspondence"]["tensors"]["video_position_ids"]["observed_row_sha256"] = ["x"] * 4
+    with pytest.raises(ValueError, match="TENSOR_CORRESPONDENCE_INVALID"):
+        _require_video_entry_correspondence(processor, entries)
+    processor, entries = rows(["window-a"])
+    entries[0]["video_correspondence"]["tensors"]["pixel_values_videos"]["dtype_conversion"] = {
+        "from": "torch.int64", "to": "torch.bfloat16",
+    }
+    with pytest.raises(ValueError, match="DTYPE_CONVERSION_INVALID"):
+        _require_video_entry_correspondence(processor, entries)
+
+
 @pytest.mark.parametrize(
     "changes",
     [

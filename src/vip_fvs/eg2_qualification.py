@@ -464,7 +464,11 @@ def run_bounded_eg2_qualification(
             model_entry_observations=model_entry_observations,
         )
     except Exception as exc:
-        failure_receipt = session.build_failure_receipt(error_message=str(exc) or type(exc).__name__)
+        failure_receipt = session.build_failure_receipt(
+            error_message=str(exc) or type(exc).__name__,
+            processor_observations=tuple(processor_observer()),
+            model_entry_observations=tuple(model_entry_observations),
+        )
         if direct_modality:
             failure_receipt.update({
                 "schema_id": "vip07.real-eg2-direct-modality-failure-receipt.v2",
@@ -534,7 +538,7 @@ def run_with_process_watchdog(
 
 
 def _run_direct_modality_attempt(args: object) -> int:
-    """Validate R215's frozen release, then execute one bounded shared-runtime attempt."""
+    """Validate a mode-bound R221 release before either preflight or execution."""
     import importlib.metadata
     import platform
     import stat
@@ -559,30 +563,32 @@ def _run_direct_modality_attempt(args: object) -> int:
     binding_path = Path(args.precall_binding)
     release_path = Path(args.execution_release)
     for path, error in ((binding_path, "EG2_PRECALL_BINDING_PATH_INVALID"),
-                        (release_path, "R215_EXECUTION_RELEASE_PATH_INVALID")):
+                        (release_path, "R221_EXECUTION_RELEASE_PATH_INVALID")):
         st = path.lstat()
         if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
             raise ValueError(error)
     if release_path.stat().st_mode & 0o222:
-        raise ValueError("R215_EXECUTION_RELEASE_NOT_IMMUTABLE")
+        raise ValueError("R221_EXECUTION_RELEASE_NOT_IMMUTABLE")
     release = json.loads(release_path.read_text(encoding="utf-8"))
     if (type(release) is not dict
-            or set(release) != {"schema_id", "binding_sha256", "candidate_commit", "candidate_tree",
-                               "command", "expected_binding_values"}
-            or release.get("schema_id") != "vip07.r215-execution-release.v1"):
-        raise ValueError("R215_EXECUTION_RELEASE_INVALID")
+            or set(release) != {"schema_id", "execution_mode", "binding_sha256", "candidate_commit",
+                               "candidate_tree", "command", "expected_binding_values"}
+            or release.get("schema_id") != "vip07.r221-execution-release.v1"
+            or release.get("execution_mode") not in {"preflight-only", "actual-qualification"}
+            or args.execution_mode != release.get("execution_mode")):
+        raise ValueError("R221_EXECUTION_RELEASE_INVALID_OR_MODE_MISMATCH")
     if args.expected_binding_sha256 != release["binding_sha256"]:
-        raise ValueError("R215_EXECUTION_RELEASE_BINDING_DIGEST_MISMATCH")
+        raise ValueError("R221_EXECUTION_RELEASE_BINDING_DIGEST_MISMATCH")
     binding = load_trusted_precall_binding(binding_path, expected_digest=release["binding_sha256"])
     record = binding.canonical_record()
     if (release.get("expected_binding_values") != record
             or release.get("candidate_commit") != record["source_commit"]
             or release.get("candidate_tree") != record["source_tree"]):
-        raise ValueError("R215_EXECUTION_RELEASE_BINDING_MISMATCH")
+        raise ValueError("R221_EXECUTION_RELEASE_BINDING_MISMATCH")
     if (args.campaign_id != binding.campaign_id
             or Path(args.work_root).resolve() != Path(record["output_root"])
             or Path(args.model_root).resolve() != Path(record["model_root"])):
-        raise ValueError("R215_EXECUTION_ARGUMENT_MISMATCH")
+        raise ValueError("R221_EXECUTION_ARGUMENT_MISMATCH")
     if Path(args.work_root).exists():
         raise ValueError("EG2_WORK_ROOT_ALREADY_EXISTS")
 
@@ -774,24 +780,53 @@ def _run_direct_modality_attempt(args: object) -> int:
                                      expected_values=live)
     expected_command = list(release["command"])
     if type(expected_command) is not list or any(not isinstance(part, str) for part in expected_command):
-        raise ValueError("R215_EXECUTION_RELEASE_COMMAND_INVALID")
+            raise ValueError("R221_EXECUTION_RELEASE_COMMAND_INVALID")
     bound_command = list(expected_command)
     try:
         digest_index = bound_command.index("--expected-binding-sha256")
     except ValueError as exc:
         raise ValueError("R215_EXECUTION_RELEASE_COMMAND_INVALID") from exc
     if bound_command[digest_index + 1] != release["binding_sha256"]:
-        raise ValueError("R215_EXECUTION_RELEASE_COMMAND_BINDING_MISMATCH")
+        raise ValueError("R221_EXECUTION_RELEASE_COMMAND_BINDING_MISMATCH")
     bound_command[digest_index:digest_index + 2] = []
     if bound_command != record["command"]:
-        raise ValueError("R215_EXECUTION_RELEASE_COMMAND_BINDING_MISMATCH")
+        raise ValueError("R221_EXECUTION_RELEASE_COMMAND_BINDING_MISMATCH")
     observed_command = list(sys.orig_argv)
     if observed_command and observed_command[0] != record["lexical_interpreter"]:
-        raise ValueError("R215_EXECUTION_COMMAND_INTERPRETER_MISMATCH")
+        raise ValueError("R221_EXECUTION_COMMAND_INTERPRETER_MISMATCH")
     if "--supervised-child" in observed_command:
         observed_command.remove("--supervised-child")
     if observed_command != expected_command:
-        raise ValueError("R215_EXECUTION_COMMAND_MISMATCH")
+        raise ValueError("R221_EXECUTION_COMMAND_MISMATCH")
+
+    if args.execution_mode == "preflight-only":
+        # This branch is native to the bound CLI and is reached only after every
+        # trusted identity, source, artifact, profile, fixture and command check.
+        # It deliberately precedes the model factory, qualification runner and
+        # work-root creation.
+        preflight_path = Path(record["output_root"]).parent / "attempt-006-preflight-result.json"
+        if preflight_path.exists() or preflight_path.is_symlink():
+            raise ValueError("R221_PREFLIGHT_RESULT_ALREADY_EXISTS")
+        preflight = {
+            "schema_id": "vip07.r221-model-free-preflight-result.v1",
+            "campaign_id": binding.campaign_id,
+            "attempt_id": record["attempt_id"],
+            "execution_mode": "preflight-only",
+            "binding_sha256": binding.sha256,
+            "candidate_commit": observed_commit,
+            "candidate_tree": observed_tree,
+            "validated_source_implementation_digests": source_digests,
+            "model_loads": 0,
+            "inference_calls": 0,
+            "index_writes": 0,
+            "qualification_runner_called": False,
+            "internal_model_consumption": "NOT_OBSERVED",
+            "status": "MODEL_FREE_PREFLIGHT_VALIDATED",
+        }
+        with preflight_path.open("x", encoding="utf-8") as output_file:
+            output_file.write(json.dumps(preflight, indent=2, sort_keys=True) + "\n")
+        print(str(preflight_path))
+        return 0
     processor_obs: list[dict[str, object]] = []
     model_entry_obs: list[dict[str, object]] = []
     started = time.monotonic()
@@ -849,6 +884,7 @@ def _main() -> int:
     parser.add_argument("--precall-binding")
     parser.add_argument("--expected-binding-sha256")
     parser.add_argument("--execution-release")
+    parser.add_argument("--execution-mode", choices=("preflight-only", "actual-qualification"))
     args = parser.parse_args()
 
     work_root = Path(args.work_root)
@@ -856,10 +892,11 @@ def _main() -> int:
         raise ValueError("EG2_WORK_ROOT_ALREADY_EXISTS")
 
     if args.representation_version == "direct-modality-v2":
-        if not all((args.precall_binding, args.expected_binding_sha256, args.execution_release)):
-            raise ValueError("R215_PRECALL_BINDING_ARGUMENTS_REQUIRED")
-        if args.timeout_seconds != 60.0 or args.campaign_id != "vip07-r215-eg2-shared-retrieval-005":
-            raise ValueError("R215_EXECUTION_CAMPAIGN_OR_TIMEOUT_MISMATCH")
+        if (not all((args.precall_binding, args.expected_binding_sha256, args.execution_release))
+                or args.execution_mode not in {"preflight-only", "actual-qualification"}):
+            raise ValueError("R221_MODE_BOUND_PRECALL_ARGUMENTS_REQUIRED")
+        if args.timeout_seconds != 60.0 or args.campaign_id != "vip07-r221-eg2-shared-retrieval-006":
+            raise ValueError("R221_EXECUTION_CAMPAIGN_OR_TIMEOUT_MISMATCH")
         if not args.supervised_child:
             command = [
                 sys.executable, "-m", "vip_fvs.eg2_qualification",
@@ -869,6 +906,7 @@ def _main() -> int:
                 "--precall-binding", args.precall_binding,
                 "--expected-binding-sha256", args.expected_binding_sha256,
                 "--execution-release", args.execution_release,
+                "--execution-mode", args.execution_mode,
             ]
             env = os.environ.copy()
             env.update({"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
@@ -880,9 +918,9 @@ def _main() -> int:
             log_root = Path(args.work_root).parent
             log_root.mkdir(parents=True, exist_ok=True)
             for suffix, content in (("stdout", completed.stdout), ("stderr", completed.stderr)):
-                log_path = log_root / f"attempt-005.{suffix}.log"
+                log_path = log_root / f"attempt-006.{suffix}.log"
                 if log_path.exists() or log_path.is_symlink():
-                    raise ValueError("R215_EXECUTION_LOG_ALREADY_EXISTS")
+                    raise ValueError("R221_EXECUTION_LOG_ALREADY_EXISTS")
                 log_path.write_text(content, encoding="utf-8")
             if completed.stdout:
                 print(completed.stdout, end="")

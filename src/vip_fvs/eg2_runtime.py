@@ -59,6 +59,58 @@ class VideoEmbeddingBatch:
     receipts: tuple[ProcessorReceipt, ...]
 
 
+def _require_video_entry_correspondence(
+    processor_observations: Sequence[dict[str, object]],
+    model_entry_observations: Sequence[dict[str, object]],
+) -> None:
+    """Require one ordered, complete model-entry match for every video window."""
+    processor_rows = [row for row in processor_observations if row.get("modality") == "video"]
+    entry_rows = [row for row in model_entry_observations if "video_correspondence" in row]
+    required = {"num_frames_per_video", "pixel_values_videos", "video_position_ids"}
+    if (not processor_rows or len(processor_rows) != len(entry_rows)
+            or any(row.get("scope") != "model_entry_arguments" for row in model_entry_observations)):
+        raise ValueError("REAL_EG2_VIDEO_ENTRY_OBSERVATION_MISSING_OR_AMBIGUOUS")
+    processor_ids = [row.get("window_fingerprint") for row in processor_rows]
+    entry_ids = [row.get("video_correspondence", {}).get("window_fingerprint") for row in entry_rows]
+    if (any(not isinstance(value, str) or not value for value in processor_ids + entry_ids)
+            or len(set(processor_ids)) != len(processor_ids)
+            or len(set(entry_ids)) != len(entry_ids)
+            or processor_ids != entry_ids):
+        raise ValueError("REAL_EG2_VIDEO_ENTRY_WINDOW_ORDER_OR_IDENTITY_MISMATCH")
+    for processor, entry in zip(processor_rows, entry_rows, strict=True):
+        correspondence = entry.get("video_correspondence")
+        if not isinstance(correspondence, dict):
+            raise ValueError("REAL_EG2_VIDEO_ENTRY_CORRESPONDENCE_INVALID")
+        frame_count = processor.get("input_frames")
+        if (type(frame_count) is not int or frame_count <= 0
+                or processor.get("measured_num_frames_per_video") != frame_count
+                or correspondence.get("expected_frame_count") != frame_count
+                or correspondence.get("observed_frame_counts") != [frame_count]
+                or correspondence.get("matched") is not True):
+            raise ValueError("REAL_EG2_VIDEO_ENTRY_FRAME_COUNT_OR_MATCH_MISMATCH")
+        tensors = correspondence.get("tensors")
+        if not isinstance(tensors, dict) or set(tensors) != required:
+            raise ValueError("REAL_EG2_VIDEO_ENTRY_TENSOR_SET_INVALID")
+        for name in required:
+            evidence = tensors[name]
+            expected_rows = 1 if name == "num_frames_per_video" else frame_count
+            if (not isinstance(evidence, dict)
+                    or not isinstance(evidence.get("shape"), list)
+                    or not evidence["shape"]
+                    or evidence["shape"][0] != expected_rows
+                    or not isinstance(evidence.get("expected_row_sha256"), list)
+                    or len(evidence["expected_row_sha256"]) != expected_rows
+                    or evidence.get("expected_row_sha256") != evidence.get("observed_row_sha256")):
+                raise ValueError("REAL_EG2_VIDEO_ENTRY_TENSOR_CORRESPONDENCE_INVALID:" + name)
+            conversion = evidence.get("dtype_conversion")
+            if conversion is not None and (
+                name != "pixel_values_videos" or not isinstance(conversion, dict)
+                or conversion.get("from") not in {"torch.float32", "torch.float64"}
+                or conversion.get("to") not in {"torch.float16", "torch.bfloat16", "torch.float32"}
+            ):
+                raise ValueError("REAL_EG2_VIDEO_ENTRY_DTYPE_CONVERSION_INVALID:" + name)
+
+
 EncodeVideoWindows = Callable[[Sequence[OrderedVideoWindow]], VideoEmbeddingBatch]
 
 
@@ -430,7 +482,11 @@ class EG2QualificationSession:
             self._trip_stop("EG2_TEMP_STORAGE_LIMIT_EXCEEDED")
             raise ValueError("EG2_TEMP_STORAGE_LIMIT_EXCEEDED")
 
-    def build_failure_receipt(self, *, error_message: str) -> dict[str, object]:
+    def build_failure_receipt(
+        self, *, error_message: str,
+        processor_observations: Sequence[dict[str, object]] = (),
+        model_entry_observations: Sequence[dict[str, object]] = (),
+    ) -> dict[str, object]:
         return {
             "schema_id": "vip07.real-eg2-failure-receipt.v1",
             "campaign_id": self.campaign_id,
@@ -439,6 +495,9 @@ class EG2QualificationSession:
             "model_loads": self.model_loads,
             "model_loaded": self.model_loaded,
             "encoded_inputs": self.encoded_inputs,
+            "processor_observations": list(processor_observations),
+            "model_entry_observations": list(model_entry_observations),
+            "internal_model_consumption": "NOT_OBSERVED",
             "resource_snapshots": [
                 {
                     "elapsed_seconds": snap.elapsed_seconds,
@@ -522,6 +581,8 @@ class EG2QualificationSession:
             raise ValueError("REAL_EG2_QUALIFICATION_INCOMPLETE")
         is_qualified = bool(controlled)
         versioned = getattr(runtime.profile, "representation_identity", None) is not None
+        if versioned:
+            _require_video_entry_correspondence(processor_observations, model_entry_observations)
         if versioned and (
             not isinstance(candidate_binding_sha256, str)
             or len(candidate_binding_sha256) != 64
@@ -531,8 +592,6 @@ class EG2QualificationSession:
             or persistence_evidence.get("point_generation_id") != expected_point_generation_id
             or persistence_evidence.get("video_generation_id") != expected_video_generation_id
             or persistence_evidence.get("video_revision_id") != expected_video_revision_id
-            or not model_entry_observations
-            or any(item.get("scope") != "model_entry_arguments" for item in model_entry_observations)
         ):
             raise ValueError("REAL_EG2_V2_QUALIFICATION_BINDING_MISMATCH")
         return {
@@ -581,6 +640,7 @@ class EG2QualificationSession:
             "artifact_inventory": list(artifact_inventory),
             "processor_observations": list(processor_observations),
             "model_entry_observations": list(model_entry_observations) if versioned else None,
+            "internal_model_consumption": "NOT_OBSERVED" if versioned else None,
             "persistence_evidence": dict(persistence_evidence),
             "retrieval_evidence": dict(retrieval_evidence),
             "resource_snapshots": [
