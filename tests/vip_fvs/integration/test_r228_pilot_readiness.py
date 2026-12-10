@@ -163,6 +163,10 @@ def _create_synthetic_index(root: Path, profile):
 
 
 def test_r228_model_free_startup_authenticated_snapshot_and_shared_retrieval(tmp_path, monkeypatch):
+    from vip_fvs import pilot_authority as authority_module
+
+    clock = [1_000_000]
+    monkeypatch.setattr(authority_module.time, "monotonic_ns", lambda: clock[0])
     binding, identity, profiles, qualification_receipt = _test_identities()
     video_profile = profiles[1]
     index_root = tmp_path / "synthetic-index-only"
@@ -200,7 +204,7 @@ def test_r228_model_free_startup_authenticated_snapshot_and_shared_retrieval(tmp
                   "video_profile_fingerprint": video_profile.profile_fingerprint,
                   "admission_receipt_sha256": admission_digest,
                   "window_fingerprints": [row["window_fingerprint"] for row in index_identity.expected_coverage]},
-        "limits": {"max_queries": 1, "max_assets": 1, "max_runtime_seconds": 60},
+        "limits": {"max_queries": 2, "max_assets": 1, "max_runtime_seconds": 60},
         "handling": {"retention_until": "2026-12-11T00:00:00Z", "recipients": ["r228-test"]},
     }
     envelope = canonical_bytes({
@@ -265,8 +269,42 @@ def test_r228_model_free_startup_authenticated_snapshot_and_shared_retrieval(tmp
     assert text_calls == [(query,)]
     assert result.authority_sha256 == authority.digest
     assert result.hits[0].source_sha256 == index_identity.expected_coverage[0]["source_sha256"]
+    assert pilot_runtime.run_budget is authority.run_budget
+    assert result.execution_budget is authority.run_budget
+    assert result.budget.query_invocations == 1
+    assert result.budget.asset_count == 1
+    assert not result.budget.terminal
     assert (result.hits[0].start_pts, result.hits[0].end_pts_exclusive) == (0, 2)
     assert (result.hits[0].timebase_num, result.hits[0].timebase_den) == (1, 30)
+    from dataclasses import replace
+    from vip_fvs.pilot_authority import PilotRunBudget
+    substituted_budget = PilotRunBudget(
+        authority.authority_id, authority.digest, authority.limits, query_digest,
+        tuple(authority.corpus["source_sha256s"]), _seal=PilotRunBudget._SEAL,
+    )
+    substituted_runtime = replace(pilot_runtime, run_budget=substituted_budget)
+    before_budget_substitution = list(text_calls)
+    with pytest.raises(ValueError, match="PILOT_RETRIEVAL_RUNTIME_BUDGET_MISMATCH"):
+        retrieve_pilot_video_windows(
+            authenticated, substituted_runtime, query, authority,
+            authority_revalidator=lambda _current: authority,
+        )
+    assert text_calls == before_budget_substitution
+    # The deadline is cumulative from authority verification, including startup.
+    # Expiry is cooperative: this request is refused before another encoding call.
+    clock[0] = 61_000_001_000
+    before_expired_call = list(text_calls)
+    with pytest.raises(ValueError, match="MAX_RUNTIME_SECONDS_EXCEEDED"):
+        retrieve_pilot_video_windows(
+            authenticated, pilot_runtime, query, authority,
+            authority_revalidator=lambda _current: authority,
+        )
+    assert text_calls == before_expired_call
+    assert authority.run_budget.snapshot().terminal
+    assert authority.run_budget.snapshot().refusal_count == 2
+    assert authority.run_budget.snapshot().refusal_reasons == (
+        "PILOT_RETRIEVAL_RUNTIME_BUDGET_MISMATCH", "MAX_RUNTIME_SECONDS_EXCEEDED",
+    )
 
     # A second, valid authority commits to a different corpus. It must not be
     # able to reuse authority A's startup or authenticated snapshot.

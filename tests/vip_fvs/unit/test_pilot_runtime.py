@@ -16,6 +16,7 @@ from vip_fvs.pilot_runtime import (
     load_receipt_first_pilot_runtime,
     pilot_schema_compatibility_digest,
 )
+from vip_fvs.pilot_authority import PilotRunBudget
 
 
 def _canonical(value):
@@ -101,6 +102,18 @@ def _setup():
     return binding, identity, profiles, receipt
 
 
+def _budget(authority_id, authority_sha256):
+    source = "a" * 64
+    budget = PilotRunBudget(
+        authority_id, authority_sha256,
+        {"max_assets": 1, "max_queries": 2, "max_runtime_seconds": 60},
+        hashlib.sha256(b"synthetic query").hexdigest(), (source,),
+        _seal=PilotRunBudget._SEAL,
+    )
+    budget.bind_assets(((source, "synthetic-source-revision-0"),))
+    return budget
+
+
 def test_receipt_first_loader_control_flow_shares_one_model_and_two_wrappers(tmp_path):
     binding, identity, profiles, receipt = _setup()
     receipt_path = tmp_path / "qualification.json"
@@ -125,7 +138,7 @@ def test_receipt_first_loader_control_flow_shares_one_model_and_two_wrappers(tmp
         model_root=tmp_path / "model-not-read",
         authority_verifier=lambda: _issue_verified_authority(
             "authority-fixture", "a" * 64, "b" * 64, _runtime_scope(binding, profiles),
-            _index_scope(profiles),
+            _index_scope(profiles), _budget("authority-fixture", "a" * 64),
         ),
         preconstruction_verifier=lambda _authority, _profiles: "verified synthetic scope fixture",
         loader_factory=nonqualifying_factory,
@@ -190,5 +203,39 @@ def test_pilot_runtime_is_verifier_issued():
 
     with pytest.raises(TypeError, match="issued only"):
         PilotRuntime(object(), object(), "a", "a" * 64, "b" * 64, "c" * 64,
-                     "d" * 64, "e" * 64, "f" * 64, object())
+                     "d" * 64, "e" * 64, "f" * 64, object(), object())
+
+
+def test_expired_authority_run_budget_refuses_before_preconstruction_and_loader(tmp_path, monkeypatch):
+    import vip_fvs.pilot_authority as authority_module
+
+    clock = [1_000_000]
+    monkeypatch.setattr(authority_module.time, "monotonic_ns", lambda: clock[0])
+    binding, identity, profiles, receipt = _setup()
+    receipt_path = tmp_path / "qualification.json"
+    raw = _canonical(receipt)
+    receipt_path.write_bytes(raw)
+    budget = _budget("authority-fixture", "a" * 64)
+    clock[0] += 61_000_000_000
+    authority = _issue_verified_authority(
+        "authority-fixture", "a" * 64, "b" * 64,
+        _runtime_scope(binding, profiles), _index_scope(profiles), budget,
+    )
+    calls = []
+    with pytest.raises(PilotRuntimeError, match="MAX_RUNTIME_SECONDS_EXCEEDED"):
+        load_receipt_first_pilot_runtime(
+            receipt_path=receipt_path,
+            expected_receipt_raw_sha256=hashlib.sha256(raw).hexdigest(),
+            expected_receipt_canonical_sha256=hashlib.sha256(_canonical(receipt)).hexdigest(),
+            precall_binding=binding, expected_binding_sha256=binding.sha256,
+            direct_modality_identity=identity,
+            expected_profile_fingerprints=(profiles[0].profile_fingerprint, profiles[1].profile_fingerprint),
+            model_root=tmp_path / "model-not-read",
+            authority_verifier=lambda: authority,
+            preconstruction_verifier=lambda *_: calls.append("preconstruction"),
+            loader_factory=lambda **_: calls.append("loader"),
+        )
+    assert calls == []
+    assert budget.snapshot().terminal
+    assert budget.snapshot().stop_reason == "MAX_RUNTIME_SECONDS_EXCEEDED"
 

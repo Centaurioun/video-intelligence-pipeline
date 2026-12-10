@@ -13,6 +13,7 @@ from vip_fvs.pilot_authority import (
     PilotTrustSnapshot,
     SCHEMA_VERSION,
     SIGNATURE_DOMAIN_PREFIX,
+    _RUN_BUDGETS,
     verify_pilot_authority,
 )
 from vip_fvs.source_authority.contracts import TrustAnchor, fingerprint_public_key
@@ -21,6 +22,13 @@ from vip_fvs.source_authority.signature_check import TrustStore
 NOW = "2026-12-10T12:00:00Z"
 KEY = b"synthetic-test-key"
 DIGEST = "a" * 64
+
+
+@pytest.fixture(autouse=True)
+def isolate_process_budget_registry():
+    _RUN_BUDGETS.clear()
+    yield
+    _RUN_BUDGETS.clear()
 
 
 class AcceptTestSignature:
@@ -94,7 +102,7 @@ def test_valid_authority_is_immutable_and_digest_pinned():
         type(result)(**{field: getattr(result, field) for field in (
             "authority_id", "issuer_ref", "issuer_fingerprint", "issued_at", "expires_at",
             "status_ref", "operation", "denied_operations", "corpus", "queries", "runtime",
-            "index", "limits", "handling", "digest",
+            "index", "limits", "handling", "digest", "run_budget",
         )})
 
 
@@ -109,6 +117,103 @@ def test_exact_scope_mismatch_is_rejected():
     expected["corpus"] = dict(expected["corpus"], manifest_digest="f" * 64)
     with pytest.raises(PilotAuthorityError, match="scope mismatch"):
         verify(envelope, trust, expected)
+
+
+def test_corpus_allowlist_larger_than_signed_asset_ceiling_is_rejected():
+    payload, envelope, trust, expected = fixture()
+    payload["limits"]["max_assets"] = 1
+    payload["corpus"]["source_sha256s"].append("f" * 64)
+    envelope = canonical_bytes({"algorithm": "ECDSA_P256_SHA256", "payload": payload,
+                                "signature": base64.b64encode(b"synthetic-signature").decode("ascii")})
+    expected = {key: payload[key] for key in ("corpus", "queries", "runtime", "index")}
+    with pytest.raises(PilotAuthorityError, match="max_assets"):
+        verify_pilot_authority(envelope, expected_digest=hashlib.sha256(canonical_bytes(payload)).hexdigest(),
+                               trust_snapshot=trust, now=NOW, expected_scope=expected)
+
+
+def test_asset_ceiling_counts_canonical_source_revision_pairs():
+    payload, _envelope, trust, _expected = fixture()
+    payload["limits"]["max_assets"] = 1
+    envelope = canonical_bytes({"algorithm": "ECDSA_P256_SHA256", "payload": payload,
+                                "signature": base64.b64encode(b"synthetic-signature").decode("ascii")})
+    expected = {key: payload[key] for key in ("corpus", "queries", "runtime", "index")}
+    authority = verify_pilot_authority(
+        envelope, expected_digest=hashlib.sha256(canonical_bytes(payload)).hexdigest(),
+        trust_snapshot=trust, now=NOW, expected_scope=expected,
+    )
+    with pytest.raises(ValueError, match="ASSET_SCOPE_EXCEEDED"):
+        authority.run_budget.bind_assets((
+            ("5" * 64, "source-revision-1"),
+            ("5" * 64, "source-revision-2"),
+        ))
+    assert authority.run_budget.snapshot().asset_count == 0
+    assert authority.run_budget.snapshot().refusal_count == 1
+
+
+def test_verified_authority_owns_one_nonresettable_run_budget(monkeypatch):
+    import vip_fvs.pilot_authority as pilot_authority
+
+    monkeypatch.setattr(pilot_authority.time, "monotonic_ns", lambda: 100)
+    payload, envelope, trust, expected = fixture()
+    authority = verify_pilot_authority(envelope, expected_digest=hashlib.sha256(canonical_bytes(payload)).hexdigest(),
+                                       trust_snapshot=trust, now=NOW, expected_scope=expected)
+    budget = authority.run_budget
+    assert budget.authority_id == authority.authority_id
+    assert budget.authority_sha256 == authority.digest
+    assert budget.limits == authority.limits
+    assert budget.started_monotonic_ns == 100
+    budget.bind_assets((("5" * 64, "synthetic-source-revision-0"),))
+    assert budget.snapshot().asset_count == 1
+    budget.reserve_query(authority.queries["query_sha256"])
+    budget.finish_query()
+    assert budget.snapshot().query_invocations == 1
+    reverified = verify_pilot_authority(
+        envelope, expected_digest=hashlib.sha256(canonical_bytes(payload)).hexdigest(),
+        trust_snapshot=trust, now=NOW, expected_scope=expected,
+    )
+    assert reverified.run_budget is budget
+    assert reverified.run_budget.snapshot().query_invocations == 1
+    with pytest.raises(ValueError, match="ASSETS_ALREADY_BOUND"):
+        budget.bind_assets((("5" * 64, "different-revision"),))
+    with pytest.raises(ValueError, match="QUERY_SCOPE_EXCEEDED"):
+        budget.reserve_query("f" * 64)
+    assert budget.snapshot().query_invocations == 1
+
+
+def test_budget_atomically_reserves_only_one_final_query_unit(monkeypatch):
+    import threading
+    import vip_fvs.pilot_authority as pilot_authority
+
+    monkeypatch.setattr(pilot_authority.time, "monotonic_ns", lambda: 100)
+    payload, envelope, trust, expected = fixture()
+    authority = verify_pilot_authority(envelope, expected_digest=hashlib.sha256(canonical_bytes(payload)).hexdigest(),
+                                       trust_snapshot=trust, now=NOW, expected_scope=expected)
+    budget = authority.run_budget
+    budget.bind_assets((("5" * 64, "synthetic-source-revision-0"),))
+    for _ in range(2):
+        budget.reserve_query(authority.queries["query_sha256"])
+        budget.finish_query()
+    barrier = threading.Barrier(3)
+    outcomes = []
+
+    def reserve():
+        barrier.wait()
+        try:
+            budget.reserve_query(authority.queries["query_sha256"])
+            outcomes.append("reserved")
+            budget.finish_query()
+        except ValueError:
+            outcomes.append("refused")
+
+    workers = [threading.Thread(target=reserve) for _ in range(2)]
+    for worker in workers:
+        worker.start()
+    barrier.wait()
+    for worker in workers:
+        worker.join()
+    assert outcomes.count("reserved") == 1
+    assert outcomes.count("refused") == 1
+    assert budget.snapshot().query_invocations == 3
 
 
 def test_inactive_or_missing_issuer_status_fails_closed():

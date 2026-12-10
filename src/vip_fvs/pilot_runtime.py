@@ -21,6 +21,7 @@ from .eg2_model_loader import (
     load_controlled_local_eg2_runtime,
 )
 from .local_semantic import DirectModalityEG2Identity
+from .pilot_authority import PilotRunBudget
 
 
 class PilotRuntimeError(ValueError):
@@ -30,12 +31,13 @@ class PilotRuntimeError(ValueError):
 class VerifiedPilotAuthority:
     """Opaque result type issued only after an authority verifier succeeds."""
 
-    __slots__ = ("authority_id", "authority_sha256", "scope_sha256", "runtime_scope", "index_scope")
+    __slots__ = ("authority_id", "authority_sha256", "scope_sha256", "runtime_scope", "index_scope", "run_budget")
     _SEAL = object()
 
     def __init__(self, authority_id: str, authority_sha256: str, scope_sha256: str,
                  *, runtime_scope: Mapping[str, object] | None = None,
-                 index_scope: Mapping[str, object] | None = None, _seal: object | None = None):
+                 index_scope: Mapping[str, object] | None = None,
+                 run_budget: PilotRunBudget | None = None, _seal: object | None = None):
         if _seal is not self._SEAL:
             raise TypeError("VerifiedPilotAuthority is verifier-issued")
         object.__setattr__(self, "authority_id", authority_id)
@@ -43,6 +45,7 @@ class VerifiedPilotAuthority:
         object.__setattr__(self, "scope_sha256", scope_sha256)
         object.__setattr__(self, "runtime_scope", MappingProxyType(dict(runtime_scope or {})))
         object.__setattr__(self, "index_scope", MappingProxyType(dict(index_scope or {})))
+        object.__setattr__(self, "run_budget", run_budget)
 
     def __setattr__(self, _name: str, _value: object) -> None:
         raise AttributeError("VerifiedPilotAuthority is immutable")
@@ -51,10 +54,12 @@ class VerifiedPilotAuthority:
 def _issue_verified_authority(authority_id: str, authority_sha256: str,
                               scope_sha256: str,
                               runtime_scope: Mapping[str, object] | None = None,
-                              index_scope: Mapping[str, object] | None = None) -> VerifiedPilotAuthority:
+                              index_scope: Mapping[str, object] | None = None,
+                              run_budget: PilotRunBudget | None = None) -> VerifiedPilotAuthority:
     """Private constructor for an independently trusted authority verifier."""
     return VerifiedPilotAuthority(authority_id, authority_sha256, scope_sha256,
                                   runtime_scope=runtime_scope, index_scope=index_scope,
+                                  run_budget=run_budget,
                                   _seal=VerifiedPilotAuthority._SEAL)
 
 
@@ -72,6 +77,7 @@ def issue_runtime_authority_from_pilot(authority: object) -> VerifiedPilotAuthor
         })).hexdigest(),
         runtime_scope=authority.runtime,
         index_scope=authority.index,
+        run_budget=authority.run_budget,
     )
 
 
@@ -87,6 +93,7 @@ class PilotRuntime:
     point_profile_fingerprint: str
     video_profile_fingerprint: str
     preconstruction_result: object
+    run_budget: PilotRunBudget
     _seal: object = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -113,6 +120,16 @@ def _plain(value: object) -> object:
 def _digest(value: object) -> bool:
     return (isinstance(value, str) and len(value) == 64
             and all(char in "0123456789abcdef" for char in value))
+
+
+def _budgeted_call(budget: PilotRunBudget, call: Callable[[], object], refusal_code: str) -> object:
+    before = budget.snapshot().refusal_count
+    try:
+        return call()
+    except Exception:
+        if budget.snapshot().refusal_count == before:
+            budget.record_refusal(refusal_code)
+        raise
 
 
 def pilot_schema_compatibility_digest() -> str:
@@ -307,30 +324,62 @@ def load_receipt_first_pilot_runtime(
             or not authority.authority_id.strip() or not _digest(authority.authority_sha256)
             or not _digest(authority.scope_sha256)):
         raise PilotRuntimeError("PILOT_AUTHORITY_NOT_INDEPENDENTLY_VERIFIED")
-    _authority_runtime_identity(authority, record, profiles)
-    _authority_index_identity(authority, profiles)
+    if (type(authority.run_budget) is not PilotRunBudget
+            or authority.run_budget.authority_id != authority.authority_id
+            or authority.run_budget.authority_sha256 != authority.authority_sha256):
+        raise PilotRuntimeError("PILOT_RUN_BUDGET_AUTHORITY_MISMATCH")
+    try:
+        authority.run_budget.check_runtime("before-preconstruction")
+    except ValueError as exc:
+        raise PilotRuntimeError(str(exc)) from exc
+    _budgeted_call(authority.run_budget,
+                   lambda: _authority_runtime_identity(authority, record, profiles),
+                   "PILOT_AUTHORITY_RUNTIME_SCOPE_REJECTED")
+    _budgeted_call(authority.run_budget,
+                   lambda: _authority_index_identity(authority, profiles),
+                   "PILOT_AUTHORITY_INDEX_SCOPE_REJECTED")
     if not callable(preconstruction_verifier):
+        authority.run_budget.record_refusal("PILOT_PRECONSTRUCTION_VERIFIER_REQUIRED")
         raise PilotRuntimeError("PILOT_PRECONSTRUCTION_VERIFIER_REQUIRED")
-    preconstruction_result = preconstruction_verifier(authority, profiles)
+    preconstruction_result = _budgeted_call(
+        authority.run_budget,
+        lambda: preconstruction_verifier(authority, profiles),
+        "PILOT_PRECONSTRUCTION_SCOPE_REJECTED",
+    )
     if not isinstance(authority.authority_id, str) or not authority.authority_id.strip():
         raise PilotRuntimeError("PILOT_AUTHORITY_NOT_INDEPENDENTLY_VERIFIED")
     processor_observations: list[dict[str, object]] = []
     model_entry_observations: list[dict[str, object]] = []
-    point_runtime, video_runtime = loader_factory(
-        model_root=model_root,
-        model_revision=PINNED_EG2_MODEL_REVISION,
-        weights_sha256=record["weights_sha256"],
-        processor_digest=record["processor_digest"],
-        processor_observations_out=processor_observations,
-        artifact_inventory_sha256=record["model_inventory_sha256"],
-        representation_version="direct-modality-v2",
-        direct_modality_identity=direct_modality_identity,
-        expected_profile_fingerprints=actual_fingerprints,
-        precall_binding=precall_binding,
-        expected_binding_digest=expected_binding_sha256,
-        expected_binding_values=record,
-        model_entry_observations_out=model_entry_observations,
+    if authority.run_budget.snapshot().asset_count <= 0:
+        authority.run_budget.record_refusal("PILOT_RUN_BUDGET_ASSETS_NOT_BOUND")
+        raise PilotRuntimeError("PILOT_RUN_BUDGET_ASSETS_NOT_BOUND")
+    try:
+        authority.run_budget.check_runtime("before-runtime-startup")
+    except ValueError as exc:
+        raise PilotRuntimeError(str(exc)) from exc
+    point_runtime, video_runtime = _budgeted_call(
+        authority.run_budget,
+        lambda: loader_factory(
+            model_root=model_root,
+            model_revision=PINNED_EG2_MODEL_REVISION,
+            weights_sha256=record["weights_sha256"],
+            processor_digest=record["processor_digest"],
+            processor_observations_out=processor_observations,
+            artifact_inventory_sha256=record["model_inventory_sha256"],
+            representation_version="direct-modality-v2",
+            direct_modality_identity=direct_modality_identity,
+            expected_profile_fingerprints=actual_fingerprints,
+            precall_binding=precall_binding,
+            expected_binding_digest=expected_binding_sha256,
+            expected_binding_values=record,
+            model_entry_observations_out=model_entry_observations,
+        ),
+        "PILOT_RUNTIME_STARTUP_FAILED",
     )
+    try:
+        authority.run_budget.check_runtime("after-runtime-startup")
+    except ValueError as exc:
+        raise PilotRuntimeError(str(exc)) from exc
     if (point_runtime is video_runtime
             or getattr(getattr(point_runtime, "profile", None), "profile_fingerprint", None) != actual_fingerprints[0]
             or getattr(getattr(video_runtime, "profile", None), "profile_fingerprint", None) != actual_fingerprints[1]):
@@ -340,6 +389,7 @@ def load_receipt_first_pilot_runtime(
         expected_receipt_raw_sha256, expected_receipt_canonical_sha256,
         precall_binding.sha256, actual_fingerprints[0], actual_fingerprints[1],
         preconstruction_result,
+        authority.run_budget,
         _seal=_PILOT_RUNTIME_SEAL,
     )
 

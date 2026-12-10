@@ -1,7 +1,7 @@
 """Synthetic-only pilot retrieval over an already-authenticated snapshot."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 from typing import Callable
 
@@ -15,7 +15,7 @@ from persistent_local_index.video_persistence import (
 )
 
 from .local_semantic import CheckedSyntheticEG2Runtime
-from .pilot_authority import PilotAuthority
+from .pilot_authority import PilotAuthority, PilotBudgetSnapshot, PilotRunBudget
 from .pilot_runtime import PilotRuntime
 from .video_retrieval import (
     VideoWindowSearchHit,
@@ -34,6 +34,8 @@ class PilotRetrievalResult:
     profile_fingerprint: str
     authority_sha256: str
     hits: tuple[VideoWindowSearchHit, ...]
+    budget: PilotBudgetSnapshot
+    execution_budget: PilotRunBudget = field(repr=False, compare=False)
 
 
 class AuthenticatedPilotVideoSnapshot:
@@ -145,9 +147,20 @@ def validate_pilot_snapshot_scope(
             or row_windows != index_scope["window_fingerprints"]
             or len(row_windows) != len(set(row_windows))):
         raise ValueError("PILOT_RETRIEVAL_CORPUS_SCOPE_MISMATCH")
+    asset_ids = tuple(
+        (record.metadata.get("source_sha256"), binding.source_revision_id)
+        for record in snapshot.records for binding in record.occurrence_bindings
+    )
+    if any(type(source) is not str or type(revision) is not str or not revision
+           for source, revision in asset_ids) or not asset_ids:
+        raise ValueError("PILOT_RETRIEVAL_ASSET_IDENTITY_MISSING")
+    try:
+        authority.run_budget.bind_assets(asset_ids)
+    except ValueError as exc:
+        raise ValueError(str(exc)) from exc
 
 
-def retrieve_pilot_video_windows(
+def _retrieve_pilot_video_windows(
     authenticated_snapshot: AuthenticatedPilotVideoSnapshot,
     runtime: CheckedSyntheticEG2Runtime | PilotRuntime,
     query: str,
@@ -171,16 +184,22 @@ def retrieve_pilot_video_windows(
     try:
         current_authority = authority_revalidator(authority)
     except Exception as exc:
+        if type(authority.run_budget) is PilotRunBudget:
+            authority.run_budget.terminate("AUTHORITY_REVALIDATION_FAILED")
         raise ValueError("PILOT_RETRIEVAL_AUTHORITY_NO_LONGER_VALID") from exc
     if (type(current_authority) is not PilotAuthority
             or current_authority.digest != authority.digest
-            or current_authority.authority_id != authority.authority_id):
+            or current_authority.authority_id != authority.authority_id
+            or current_authority.run_budget is not authority.run_budget):
+        authority.run_budget.terminate("AUTHORITY_CHANGED")
         raise ValueError("PILOT_RETRIEVAL_AUTHORITY_CHANGED")
     if type(runtime) is CheckedSyntheticEG2Runtime:
         video_runtime = runtime
     elif type(runtime) is PilotRuntime:
         if runtime.authority_sha256 != authority.digest:
             raise ValueError("PILOT_RETRIEVAL_RUNTIME_AUTHORITY_MISMATCH")
+        if runtime.run_budget is not authority.run_budget:
+            raise ValueError("PILOT_RETRIEVAL_RUNTIME_BUDGET_MISMATCH")
         video_runtime = runtime.video_runtime
         if runtime.preconstruction_result is not authenticated_snapshot:
             raise ValueError("PILOT_RETRIEVAL_STARTUP_SNAPSHOT_MISMATCH")
@@ -215,8 +234,22 @@ def retrieve_pilot_video_windows(
     if type(top_k) is not int or top_k <= 0:
         raise ValueError("VIDEO_RETRIEVAL_TOP_K_INVALID")
 
-    query_batch = embed_texts((query,))
-    hits = _score_video_window_snapshot(snapshot, query_batch[0], profile, top_k)
+    budget = authority.run_budget
+    if type(budget) is not PilotRunBudget:
+        raise ValueError("PILOT_RETRIEVAL_RUN_BUDGET_REQUIRED")
+    try:
+        budget.reserve_query(query_digest)
+    except ValueError as exc:
+        raise ValueError(str(exc)) from exc
+    try:
+        query_batch = embed_texts((query,))
+        budget.check_runtime("after-query-encoding")
+        hits = _score_video_window_snapshot(snapshot, query_batch[0], profile, top_k)
+        budget.check_runtime("after-ranking")
+    except BaseException:
+        budget.abort_query()
+        raise
+    budget.finish_query()
     return PilotRetrievalResult(
         run_id=run_id,
         query_sha256=query_digest,
@@ -226,7 +259,33 @@ def retrieve_pilot_video_windows(
         profile_fingerprint=profile.profile_fingerprint,
         authority_sha256=authority.digest,
         hits=hits,
+        budget=budget.snapshot(),
+        execution_budget=budget,
     )
+
+
+def retrieve_pilot_video_windows(
+    authenticated_snapshot: AuthenticatedPilotVideoSnapshot,
+    runtime: CheckedSyntheticEG2Runtime | PilotRuntime,
+    query: str,
+    authority: PilotAuthority,
+    *,
+    authority_revalidator: Callable[[PilotAuthority], PilotAuthority],
+    top_k: int = 10,
+) -> PilotRetrievalResult:
+    """Record pre-reservation refusals and preserve the run-scoped accounting."""
+    budget = getattr(authority, "run_budget", None)
+    before = budget.snapshot().refusal_count if type(budget) is PilotRunBudget else None
+    try:
+        return _retrieve_pilot_video_windows(
+            authenticated_snapshot, runtime, query, authority,
+            authority_revalidator=authority_revalidator, top_k=top_k,
+        )
+    except Exception as exc:
+        if type(budget) is PilotRunBudget and budget.snapshot().refusal_count == before:
+            reason = exc.args[0] if exc.args and type(exc.args[0]) is str else "RETRIEVAL_FAILED"
+            budget.record_refusal(reason)
+        raise
 
 
 __all__ = ["AuthenticatedPilotVideoSnapshot", "PilotRetrievalResult",

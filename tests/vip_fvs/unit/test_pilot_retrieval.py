@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from vip_fvs.local_semantic import SyntheticEG2Profile, resolve_synthetic_eg2_runtime
-from vip_fvs.pilot_authority import IssuerStatus, PilotTrustSnapshot, SCHEMA_VERSION, SIGNATURE_DOMAIN_PREFIX, verify_pilot_authority
+from vip_fvs.pilot_authority import IssuerStatus, PilotTrustSnapshot, SCHEMA_VERSION, SIGNATURE_DOMAIN_PREFIX, _RUN_BUDGETS, verify_pilot_authority
 from vip_fvs.pilot_retrieval import authenticate_pilot_video_snapshot, retrieve_pilot_video_windows
 from vip_fvs.source_authority.contracts import TrustAnchor, fingerprint_public_key
 from vip_fvs.source_authority.signature_check import TrustStore
@@ -16,6 +16,13 @@ from gate0.canonical_json import canonical_bytes
 
 _TEST_KEY = b"synthetic-test-key"
 _NOW = "2026-12-10T12:00:00Z"
+
+
+@pytest.fixture(autouse=True)
+def isolate_process_budget_registry():
+    _RUN_BUDGETS.clear()
+    yield
+    _RUN_BUDGETS.clear()
 
 
 class _AcceptTestSignature:
@@ -129,8 +136,13 @@ def test_pilot_retrieval_uses_exact_query_scope_and_shared_scorer_attribution(tm
 def test_pilot_retrieval_refuses_query_and_substituted_authority_before_encoding(tmp_path):
     snapshot, runtime, query, authority, calls = _fixture(tmp_path)
 
+    before = authority.run_budget.snapshot()
     with pytest.raises(ValueError, match="PILOT_RETRIEVAL_QUERY_SCOPE_MISMATCH"):
         retrieve_pilot_video_windows(snapshot, runtime, query + " ", authority, authority_revalidator=lambda current: current)
+    after = authority.run_budget.snapshot()
+    assert after.query_invocations == before.query_invocations == 0
+    assert after.refusal_count == before.refusal_count + 1
+    assert after.refusal_reasons[-1] == "PILOT_RETRIEVAL_QUERY_SCOPE_MISMATCH"
     with pytest.raises(ValueError, match="PILOT_RETRIEVAL_AUTHENTICATED_SNAPSHOT_REQUIRED"):
         retrieve_pilot_video_windows(snapshot.snapshot, runtime, query, authority, authority_revalidator=lambda current: current)
     assert calls == []
@@ -153,6 +165,77 @@ def test_pilot_retrieval_revalidates_authority_before_query_encoding(tmp_path):
             authority_revalidator=lambda _current: (_ for _ in ()).throw(ValueError("revoked")),
         )
     assert calls == []
+    state = authority.run_budget.snapshot()
+    assert state.terminal
+    assert state.stop_reason == "AUTHORITY_REVALIDATION_FAILED"
+    assert state.refusal_count == 1
+
+
+def test_query_budget_reserves_before_encoding_and_never_refunds_failed_encoding(tmp_path):
+    from dataclasses import replace
+
+    snapshot, runtime, query, authority, calls = _fixture(tmp_path)
+    failed_calls = []
+
+    def fail_encoding(texts):
+        failed_calls.append(tuple(texts))
+        raise RuntimeError("synthetic encoder failure")
+
+    with pytest.raises(RuntimeError, match="synthetic encoder failure"):
+        retrieve_pilot_video_windows(
+            snapshot, replace(runtime, text_encoder=fail_encoding), query, authority,
+            authority_revalidator=lambda current: current,
+        )
+    assert failed_calls == [(query,)]
+    assert authority.run_budget.snapshot().query_invocations == 1
+
+    retrieve_pilot_video_windows(snapshot, runtime, query, authority,
+                                 authority_revalidator=lambda current: current)
+    retrieve_pilot_video_windows(snapshot, runtime, query, authority,
+                                 authority_revalidator=lambda current: current)
+    assert authority.run_budget.snapshot().query_invocations == 3
+    assert authority.run_budget.snapshot().stop_reason == "MAX_QUERIES_EXCEEDED"
+    prior_calls = list(calls)
+    with pytest.raises(ValueError, match="PILOT_RUN_BUDGET_TERMINAL:MAX_QUERIES_EXCEEDED"):
+        retrieve_pilot_video_windows(snapshot, runtime, query, authority,
+                                     authority_revalidator=lambda current: current)
+    assert calls == prior_calls
+
+
+def test_runtime_expiry_during_encoding_latches_without_ranking_or_result(tmp_path, monkeypatch):
+    from dataclasses import replace
+    import vip_fvs.pilot_authority as authority_module
+    import vip_fvs.pilot_retrieval as retrieval_module
+
+    clock = [1_000_000]
+    monkeypatch.setattr(authority_module.time, "monotonic_ns", lambda: clock[0])
+    snapshot, runtime, query, authority, calls = _fixture(tmp_path)
+    score_calls = []
+
+    def score(*args, **kwargs):
+        score_calls.append((args, kwargs))
+        return ()
+
+    monkeypatch.setattr(retrieval_module, "_score_video_window_snapshot", score)
+    original_encoder = runtime.text_encoder
+
+    def expire_during_encoding(texts):
+        vectors = original_encoder(texts)
+        clock[0] += 61_000_000_000
+        return vectors
+
+    with pytest.raises(ValueError, match="MAX_RUNTIME_SECONDS_EXCEEDED"):
+        retrieve_pilot_video_windows(
+            snapshot, replace(runtime, text_encoder=expire_during_encoding), query, authority,
+            authority_revalidator=lambda current: current,
+        )
+    assert calls == [(query,)]
+    assert score_calls == []
+    state = authority.run_budget.snapshot()
+    assert state.query_invocations == 1
+    assert state.terminal
+    assert state.stop_reason == "MAX_RUNTIME_SECONDS_EXCEEDED"
+    assert state.refusal_count == 1
 
 
 def test_pilot_retrieval_does_not_reopen_persistence_after_reader_capture(tmp_path, monkeypatch):

@@ -11,6 +11,8 @@ from datetime import datetime
 import hashlib
 import json
 import re
+import threading
+import time
 from types import MappingProxyType
 from typing import Any, Mapping
 
@@ -23,6 +25,8 @@ SCHEMA_VERSION = "vip_fvs.pilot_authority.v1"
 SIGNATURE_DOMAIN_PREFIX = b"VIP-FVS-REAL-PILOT-AUTHORITY/v1\x00"
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
 _VERIFIED_AUTHORITY_SEAL = object()
+_RUN_BUDGETS: dict[str, "PilotRunBudget"] = {}
+_RUN_BUDGETS_LOCK = threading.Lock()
 _PAYLOAD_FIELDS = frozenset({
     "schema_version", "authority_id", "issuer_ref", "issuer_fingerprint",
     "issued_at", "expires_at", "status_ref", "operation", "denied_operations",
@@ -36,6 +40,183 @@ class PilotAuthorityError(ValueError):
 
 class PilotAuthorityUnavailable(RuntimeError):
     """A production signature verifier or current issuer status is unavailable."""
+
+
+@dataclass(frozen=True)
+class PilotBudgetSnapshot:
+    authority_id: str
+    authority_sha256: str
+    query_invocations: int
+    asset_count: int
+    elapsed_seconds: float
+    refusal_count: int
+    refusal_reasons: tuple[str, ...]
+    terminal: bool
+    stop_reason: str | None
+
+
+class PilotRunBudget:
+    """One in-memory, authority-bound budget shared by startup and retrieval."""
+
+    __slots__ = ("authority_id", "authority_sha256", "limits", "query_sha256",
+                 "started_monotonic_ns", "_allowed_sources", "_assets", "_queries",
+                 "_refusals", "_refusal_reasons", "_terminal_reason", "_lock", "_operation_lock", "_seal")
+    _SEAL = object()
+
+    def __init__(self, authority_id: str, authority_sha256: str, limits: Mapping[str, Any],
+                 query_sha256: str, source_sha256s: tuple[str, ...], *, _seal=None):
+        if _seal is not self._SEAL:
+            raise TypeError("PilotRunBudget is authority-issued")
+        object.__setattr__(self, "authority_id", authority_id)
+        object.__setattr__(self, "authority_sha256", authority_sha256)
+        object.__setattr__(self, "limits", MappingProxyType(dict(limits)))
+        object.__setattr__(self, "query_sha256", query_sha256)
+        object.__setattr__(self, "started_monotonic_ns", time.monotonic_ns())
+        object.__setattr__(self, "_allowed_sources", frozenset(source_sha256s))
+        object.__setattr__(self, "_assets", None)
+        object.__setattr__(self, "_queries", 0)
+        object.__setattr__(self, "_refusals", 0)
+        object.__setattr__(self, "_refusal_reasons", [])
+        object.__setattr__(self, "_terminal_reason", None)
+        object.__setattr__(self, "_lock", threading.Lock())
+        object.__setattr__(self, "_operation_lock", threading.Lock())
+        object.__setattr__(self, "_seal", self._SEAL)
+
+    def __setattr__(self, _name, _value):
+        raise AttributeError("PilotRunBudget is immutable outside its accounting methods")
+
+    def _elapsed_ns(self) -> int:
+        return max(0, time.monotonic_ns() - self.started_monotonic_ns)
+
+    def _stop_if_expired(self) -> bool:
+        if self._terminal_reason is not None:
+            return True
+        if self._elapsed_ns() >= self.limits["max_runtime_seconds"] * 1_000_000_000:
+            object.__setattr__(self, "_terminal_reason", "MAX_RUNTIME_SECONDS_EXCEEDED")
+            return True
+        return False
+
+    def record_refusal(self, reason: str) -> None:
+        """Record a bounded reason code without capturing query text or paths."""
+        code = reason if (type(reason) is str and reason
+                          and all(char.isupper() or char.isdigit() or char in "_:-" for char in reason)) else "UNCLASSIFIED_REFUSAL"
+        with self._lock:
+            object.__setattr__(self, "_refusals", self._refusals + 1)
+            if len(self._refusal_reasons) < 128:
+                self._refusal_reasons.append(code[:96])
+
+    def terminate(self, reason: str) -> None:
+        """Latch revocation/change refusals for the rest of this in-process run."""
+        code = reason if (type(reason) is str and reason
+                          and all(char.isupper() or char.isdigit() or char in "_:-" for char in reason)) else "AUTHORITY_INVALID"
+        with self._lock:
+            if self._terminal_reason is None:
+                object.__setattr__(self, "_terminal_reason", code[:96])
+            object.__setattr__(self, "_refusals", self._refusals + 1)
+            if len(self._refusal_reasons) < 128:
+                self._refusal_reasons.append(code[:96])
+
+    def check_runtime(self, stage: str) -> None:
+        del stage  # Stage names are supplied by callers for audit readability only.
+        with self._lock:
+            if self._stop_if_expired():
+                object.__setattr__(self, "_refusals", self._refusals + 1)
+                if len(self._refusal_reasons) < 128:
+                    self._refusal_reasons.append(self._terminal_reason or "RUN_BUDGET_TERMINAL")
+                raise ValueError(f"PILOT_RUN_BUDGET_TERMINAL:{self._terminal_reason}")
+
+    def bind_assets(self, asset_ids: tuple[tuple[str, str], ...]) -> None:
+        """Bind complete canonical (source digest, source revision) identities once."""
+        canonical = tuple(sorted(set(asset_ids)))
+        with self._lock:
+            if self._stop_if_expired():
+                object.__setattr__(self, "_refusals", self._refusals + 1)
+                if len(self._refusal_reasons) < 128:
+                    self._refusal_reasons.append(self._terminal_reason or "RUN_BUDGET_TERMINAL")
+                raise ValueError(f"PILOT_RUN_BUDGET_TERMINAL:{self._terminal_reason}")
+            if (not canonical or any(source not in self._allowed_sources or not revision
+                                     for source, revision in canonical)
+                    or {source for source, _ in canonical} != self._allowed_sources
+                    or len(canonical) > self.limits["max_assets"]):
+                object.__setattr__(self, "_refusals", self._refusals + 1)
+                if len(self._refusal_reasons) < 128:
+                    self._refusal_reasons.append("PILOT_RUN_BUDGET_ASSET_SCOPE_EXCEEDED")
+                raise ValueError("PILOT_RUN_BUDGET_ASSET_SCOPE_EXCEEDED")
+            if self._assets is not None and self._assets != canonical:
+                object.__setattr__(self, "_refusals", self._refusals + 1)
+                if len(self._refusal_reasons) < 128:
+                    self._refusal_reasons.append("PILOT_RUN_BUDGET_ASSETS_ALREADY_BOUND")
+                raise ValueError("PILOT_RUN_BUDGET_ASSETS_ALREADY_BOUND")
+            object.__setattr__(self, "_assets", canonical)
+
+    def reserve_query(self, query_sha256: str) -> None:
+        """Atomically consume a query unit before any query encoding begins."""
+        self._operation_lock.acquire()
+        try:
+            with self._lock:
+                if self._stop_if_expired():
+                    object.__setattr__(self, "_refusals", self._refusals + 1)
+                    if len(self._refusal_reasons) < 128:
+                        self._refusal_reasons.append(self._terminal_reason or "RUN_BUDGET_TERMINAL")
+                    raise ValueError(f"PILOT_RUN_BUDGET_TERMINAL:{self._terminal_reason}")
+                if self._assets is None:
+                    object.__setattr__(self, "_refusals", self._refusals + 1)
+                    if len(self._refusal_reasons) < 128:
+                        self._refusal_reasons.append("PILOT_RUN_BUDGET_ASSETS_NOT_BOUND")
+                    raise ValueError("PILOT_RUN_BUDGET_ASSETS_NOT_BOUND")
+                if query_sha256 != self.query_sha256:
+                    object.__setattr__(self, "_refusals", self._refusals + 1)
+                    if len(self._refusal_reasons) < 128:
+                        self._refusal_reasons.append("PILOT_RUN_BUDGET_QUERY_SCOPE_EXCEEDED")
+                    raise ValueError("PILOT_RUN_BUDGET_QUERY_SCOPE_EXCEEDED")
+                if self._queries >= self.limits["max_queries"]:
+                    object.__setattr__(self, "_terminal_reason", "MAX_QUERIES_EXCEEDED")
+                    object.__setattr__(self, "_refusals", self._refusals + 1)
+                    if len(self._refusal_reasons) < 128:
+                        self._refusal_reasons.append("PILOT_RUN_BUDGET_QUERY_LIMIT_EXCEEDED")
+                    raise ValueError("PILOT_RUN_BUDGET_QUERY_LIMIT_EXCEEDED")
+                object.__setattr__(self, "_queries", self._queries + 1)
+        except BaseException:
+            self._operation_lock.release()
+            raise
+
+    def finish_query(self) -> None:
+        """Complete a successful reserved query or fail terminally on deadline."""
+        try:
+            with self._lock:
+                if self._stop_if_expired():
+                    object.__setattr__(self, "_refusals", self._refusals + 1)
+                    if len(self._refusal_reasons) < 128:
+                        self._refusal_reasons.append(self._terminal_reason or "RUN_BUDGET_TERMINAL")
+                    raise ValueError(f"PILOT_RUN_BUDGET_TERMINAL:{self._terminal_reason}")
+                if self._terminal_reason is None and self._queries >= self.limits["max_queries"]:
+                    object.__setattr__(self, "_terminal_reason", "MAX_QUERIES_EXCEEDED")
+        finally:
+            self._operation_lock.release()
+
+    def abort_query(self) -> None:
+        """Retain a failed reservation and release exclusive run ownership."""
+        try:
+            with self._lock:
+                was_terminal = self._terminal_reason is not None
+                if self._stop_if_expired() and not was_terminal:
+                    object.__setattr__(self, "_refusals", self._refusals + 1)
+                    if len(self._refusal_reasons) < 128:
+                        self._refusal_reasons.append("MAX_RUNTIME_SECONDS_EXCEEDED")
+                if self._terminal_reason is None and self._queries >= self.limits["max_queries"]:
+                    object.__setattr__(self, "_terminal_reason", "MAX_QUERIES_EXCEEDED")
+        finally:
+            self._operation_lock.release()
+
+    def snapshot(self) -> PilotBudgetSnapshot:
+        with self._lock:
+            self._stop_if_expired()
+            return PilotBudgetSnapshot(
+                self.authority_id, self.authority_sha256, self._queries,
+                len(self._assets or ()), self._elapsed_ns() / 1_000_000_000,
+                self._refusals, tuple(self._refusal_reasons),
+                self._terminal_reason is not None, self._terminal_reason,
+            )
 
 
 @dataclass(frozen=True)
@@ -79,6 +260,7 @@ class PilotAuthority:
     limits: Mapping[str, Any]
     handling: Mapping[str, Any]
     digest: str
+    run_budget: PilotRunBudget = field(repr=False, compare=False)
     _seal: object = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -210,6 +392,8 @@ def _validate_payload(payload: dict[str, Any], now: str | datetime) -> None:
             or any(not isinstance(item, str) or not _DIGEST.fullmatch(item) for item in sources)
             or len(sources) != len(set(sources))):
         raise PilotAuthorityError("corpus.source_sha256s must be a unique digest allowlist")
+    if len(sources) > payload["limits"]["max_assets"]:
+        raise PilotAuthorityError("corpus source allowlist exceeds limits.max_assets")
     windows = payload["index"].get("window_fingerprints")
     if (type(windows) is not list or not windows
             or any(not isinstance(item, str) or not _DIGEST.fullmatch(item) for item in windows)
@@ -223,6 +407,11 @@ def _validate_payload(payload: dict[str, Any], now: str | datetime) -> None:
         ("index.video_profile_fingerprint", payload["index"].get("video_profile_fingerprint")),
     ):
         _digest(value, name)
+    # The frozen R228 query population is the one exact byte string committed by
+    # query_sha256. Repeated invocations consume the separate max_queries budget.
+    query_population = (payload["queries"]["query_sha256"],)
+    if len(query_population) > payload["limits"]["max_queries"]:
+        raise PilotAuthorityError("frozen query population exceeds limits.max_queries")
     _text(payload["index"].get("video_window_revision_id"), "index.video_window_revision_id")
     if _parse_time(payload["expires_at"]) <= _parse_time(payload["issued_at"]):
         raise PilotAuthorityError("expires_at must follow issued_at")
@@ -290,6 +479,19 @@ def verify_pilot_authority(
         except VerificationDenied as exc:
             raise PilotAuthorityError(str(exc)) from exc
         verify_signature(trust_store.verifier, anchor, source_payload, signature)
+        with _RUN_BUDGETS_LOCK:
+            run_budget = _RUN_BUDGETS.get(digest)
+            if run_budget is None:
+                run_budget = PilotRunBudget(
+                    payload["authority_id"], digest, payload["limits"],
+                    payload["queries"]["query_sha256"], tuple(payload["corpus"]["source_sha256s"]),
+                    _seal=PilotRunBudget._SEAL,
+                )
+                _RUN_BUDGETS[digest] = run_budget
+            elif (run_budget.authority_id != payload["authority_id"]
+                  or dict(run_budget.limits) != payload["limits"]
+                  or run_budget.query_sha256 != payload["queries"]["query_sha256"]):
+                raise PilotAuthorityError("existing run budget does not match verified authority")
         return PilotAuthority(
             authority_id=payload["authority_id"], issuer_ref=payload["issuer_ref"],
             issuer_fingerprint=payload["issuer_fingerprint"], issued_at=payload["issued_at"],
@@ -298,7 +500,7 @@ def verify_pilot_authority(
             corpus=_mapping(payload["corpus"], "corpus"), queries=_mapping(payload["queries"], "queries"),
             runtime=_mapping(payload["runtime"], "runtime"), index=_mapping(payload["index"], "index"),
             limits=_mapping(payload["limits"], "limits"), handling=_mapping(payload["handling"], "handling"),
-            digest=digest, _seal=_VERIFIED_AUTHORITY_SEAL,
+            digest=digest, run_budget=run_budget, _seal=_VERIFIED_AUTHORITY_SEAL,
         )
     except PilotAuthorityUnavailable:
         raise
