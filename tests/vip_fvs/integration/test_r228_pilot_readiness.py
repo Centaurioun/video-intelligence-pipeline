@@ -35,9 +35,11 @@ from vip_fvs.pilot_retrieval import (
 )
 from vip_fvs.pilot_runtime import (
     PilotRuntimeError,
+    issue_model_free_runtime_factory,
     issue_runtime_authority_from_pilot,
     load_receipt_first_pilot_runtime,
     pilot_schema_compatibility_digest,
+    verify_pilot_preconstruction,
 )
 from vip_fvs.source_authority.contracts import TrustAnchor, fingerprint_public_key
 from vip_fvs.source_authority.signature_check import TrustStore
@@ -225,25 +227,16 @@ def test_r228_model_free_startup_authenticated_snapshot_and_shared_retrieval(tmp
     receipt_path = tmp_path / "r223-receipt.json"
     receipt_path.write_text(json.dumps(qualification_receipt, indent=2, sort_keys=True), encoding="utf-8")
     authenticated = authenticate_pilot_video_snapshot(index_root, authority)
-    shared_model = object()
     text_calls = []
-    class FakeVideoRuntime:
-        profile = video_profile
-        def embed_texts(self, texts):
-            text_calls.append(tuple(texts))
-            vector = np.zeros((len(texts), video_profile.dimension), dtype=np.float32)
-            vector[:, 0] = 1.0
-            return vector
-    point = SimpleNamespace(model=shared_model, profile=profiles[0])
-    video = FakeVideoRuntime()
-    video.model = shared_model
-    factory_calls = []
-    def nonqualifying_factory(**kwargs):
-        factory_calls.append(kwargs)
-        return point, video
-    def preconstruction_check(_authority_handle, checked_profiles):
-        validate_pilot_snapshot_scope(authenticated, authority, checked_profiles[1], query)
-        return authenticated
+    from vip_fvs import pilot_runtime as pilot_runtime_module
+    original_embed_texts = pilot_runtime_module._ModelFreeWrapper.embed_texts
+    def observed_embed_texts(self, texts):
+        text_calls.append(tuple(texts))
+        return original_embed_texts(self, texts)
+    monkeypatch.setattr(pilot_runtime_module._ModelFreeWrapper, "embed_texts", observed_embed_texts)
+    preconstruction = verify_pilot_preconstruction(
+        authority_handle, authenticated, video_profile, query,
+    )
     pilot_runtime = load_receipt_first_pilot_runtime(
         receipt_path=receipt_path,
         expected_receipt_raw_sha256=hashlib.sha256(receipt_path.read_bytes()).hexdigest(),
@@ -253,12 +246,14 @@ def test_r228_model_free_startup_authenticated_snapshot_and_shared_retrieval(tmp
         expected_profile_fingerprints=(profiles[0].profile_fingerprint, profiles[1].profile_fingerprint),
         model_root=tmp_path / "model-must-not-be-read",
         authority_verifier=lambda: authority_handle,
-        preconstruction_verifier=preconstruction_check, loader_factory=nonqualifying_factory,
+        preconstruction_result=preconstruction,
+        execution_mode="MODEL_FREE",
+        model_free_factory=issue_model_free_runtime_factory(profiles),
     )
-    assert len(factory_calls) == 1
-    assert point.model is video.model is shared_model
+    assert pilot_runtime.point_runtime.model is pilot_runtime.point_runtime
+    assert pilot_runtime.video_runtime.model is pilot_runtime.video_runtime
     assert pilot_runtime.authority_sha256 == authority.digest
-    assert pilot_runtime.preconstruction_result is authenticated
+    assert pilot_runtime.preconstruction_result is preconstruction
     result = retrieve_pilot_video_windows(
         authenticated, pilot_runtime, query, authority,
         authority_revalidator=lambda current: verify_pilot_authority(
@@ -322,29 +317,15 @@ def test_r228_model_free_startup_authenticated_snapshot_and_shared_retrieval(tmp
         expected_scope=scope_b,
     )
     authenticated_b = authenticate_pilot_video_snapshot(index_root, authority_b)
-    with pytest.raises(ValueError, match="PILOT_RETRIEVAL_STARTUP_SNAPSHOT_MISMATCH"):
+    with pytest.raises(ValueError, match="PILOT_RETRIEVAL_AUTHORITY_SNAPSHOT_MISMATCH"):
         retrieve_pilot_video_windows(
             authenticated_b, pilot_runtime, query, authority,
             authority_revalidator=lambda _current: authority,
         )
-    before_factory = len(factory_calls)
-    with pytest.raises(ValueError, match="PILOT_RETRIEVAL_CORPUS_SCOPE_MISMATCH"):
-        load_receipt_first_pilot_runtime(
-        receipt_path=receipt_path,
-        expected_receipt_raw_sha256=hashlib.sha256(receipt_path.read_bytes()).hexdigest(),
-        expected_receipt_canonical_sha256=hashlib.sha256(json.dumps(qualification_receipt, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")).hexdigest(),
-        precall_binding=binding, expected_binding_sha256=binding.sha256,
-        direct_modality_identity=identity,
-        expected_profile_fingerprints=(profiles[0].profile_fingerprint, profiles[1].profile_fingerprint),
-        model_root=tmp_path / "model-must-not-be-read-b",
-        authority_verifier=lambda: issue_runtime_authority_from_pilot(authority_b),
-        preconstruction_verifier=lambda _handle, checked_profiles: (
-            validate_pilot_snapshot_scope(authenticated_b, authority_b, checked_profiles[1], query),
-            authenticated_b,
-        )[1],
-        loader_factory=nonqualifying_factory,
+    with pytest.raises(PilotRuntimeError, match="PRECONSTRUCTION_SCOPE_MISMATCH"):
+        verify_pilot_preconstruction(
+            issue_runtime_authority_from_pilot(authority_b), authenticated_b, video_profile, query,
         )
-    assert len(factory_calls) == before_factory
     before = list(text_calls)
 
     # A valid signature cannot substitute a different VIDEO_WINDOW profile for
@@ -362,7 +343,6 @@ def test_r228_model_free_startup_authenticated_snapshot_and_shared_retrieval(tmp
         envelope_c, expected_digest=digest_c, trust_snapshot=trust, now=NOW,
         expected_scope=scope_c,
     )
-    before_factory = len(factory_calls)
     with pytest.raises(PilotRuntimeError, match="PILOT_AUTHORITY_INDEX_PROFILE_MISMATCH"):
         load_receipt_first_pilot_runtime(
             receipt_path=receipt_path,
@@ -373,10 +353,9 @@ def test_r228_model_free_startup_authenticated_snapshot_and_shared_retrieval(tmp
             expected_profile_fingerprints=(profiles[0].profile_fingerprint, profiles[1].profile_fingerprint),
             model_root=tmp_path / "model-must-not-be-read-c",
             authority_verifier=lambda: issue_runtime_authority_from_pilot(authority_c),
-            preconstruction_verifier=lambda *_: authenticated,
-            loader_factory=nonqualifying_factory,
+            preconstruction_result=object(), execution_mode="MODEL_FREE",
+            model_free_factory=issue_model_free_runtime_factory(profiles),
         )
-    assert len(factory_calls) == before_factory
     assert text_calls == before
     payload_d = copy.deepcopy(payload)
     payload_d["authority_id"] = "r228-model-free-pilot-04"
@@ -391,7 +370,6 @@ def test_r228_model_free_startup_authenticated_snapshot_and_shared_retrieval(tmp
         envelope_d, expected_digest=digest_d, trust_snapshot=trust, now=NOW,
         expected_scope=scope_d,
     )
-    before_factory = len(factory_calls)
     with pytest.raises(PilotRuntimeError, match="PILOT_AUTHORITY_SCHEMA_COMPATIBILITY_MISMATCH"):
         load_receipt_first_pilot_runtime(
             receipt_path=receipt_path,
@@ -402,10 +380,9 @@ def test_r228_model_free_startup_authenticated_snapshot_and_shared_retrieval(tmp
             expected_profile_fingerprints=(profiles[0].profile_fingerprint, profiles[1].profile_fingerprint),
             model_root=tmp_path / "model-must-not-be-read-d",
             authority_verifier=lambda: issue_runtime_authority_from_pilot(authority_d),
-            preconstruction_verifier=lambda *_: authenticated,
-            loader_factory=nonqualifying_factory,
+            preconstruction_result=object(), execution_mode="MODEL_FREE",
+            model_free_factory=issue_model_free_runtime_factory(profiles),
         )
-    assert len(factory_calls) == before_factory
     assert text_calls == before
     with pytest.raises(ValueError, match="PILOT_RETRIEVAL_QUERY_SCOPE_MISMATCH"):
         retrieve_pilot_video_windows(

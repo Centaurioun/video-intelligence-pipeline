@@ -14,6 +14,8 @@ from vip_fvs.pilot_runtime import (
     VerifiedPilotAuthority,
     _issue_verified_authority,
     load_receipt_first_pilot_runtime,
+    issue_model_free_runtime_factory,
+    VerifiedPilotPreconstruction,
     pilot_schema_compatibility_digest,
 )
 from vip_fvs.pilot_authority import PilotRunBudget
@@ -140,13 +142,15 @@ def test_receipt_first_loader_control_flow_shares_one_model_and_two_wrappers(tmp
             "authority-fixture", "a" * 64, "b" * 64, _runtime_scope(binding, profiles),
             _index_scope(profiles), _budget("authority-fixture", "a" * 64),
         ),
-        preconstruction_verifier=lambda _authority, _profiles: "verified synthetic scope fixture",
-        loader_factory=nonqualifying_factory,
+        preconstruction_result=VerifiedPilotPreconstruction("a" * 64, "1" * 64, "2" * 64,
+                                                              _seal=VerifiedPilotPreconstruction._SEAL),
+        execution_mode="MODEL_FREE", model_free_factory=issue_model_free_runtime_factory(profiles),
     )
-    assert len(calls) == 1
-    assert point_wrapper.model is video_wrapper.model is physical_model
-    assert result.point_runtime is point_wrapper
-    assert result.video_runtime is video_wrapper
+    assert calls == []
+    assert result.point_runtime.model is result.point_runtime
+    assert result.video_runtime.model is result.video_runtime
+    assert result.point_runtime.profile is profiles[0]
+    assert result.video_runtime.profile is profiles[1]
     assert result.point_runtime is not result.video_runtime
     assert result.point_profile_fingerprint != result.video_profile_fingerprint
 
@@ -164,8 +168,8 @@ def test_receipt_raw_digest_refuses_before_authority_or_loader(tmp_path):
             direct_modality_identity=identity,
             expected_profile_fingerprints=(profiles[0].profile_fingerprint, profiles[1].profile_fingerprint),
             model_root=tmp_path, authority_verifier=lambda: calls.append("authority"),
-            preconstruction_verifier=lambda *_: calls.append("preconstruction"),
-            loader_factory=lambda **_: calls.append("loader"),
+            preconstruction_result=object(),
+            execution_mode="MODEL_FREE", model_free_factory=issue_model_free_runtime_factory(profiles),
         )
     assert calls == []
 
@@ -184,8 +188,8 @@ def test_authority_verifier_must_return_opaque_handle_before_loader(tmp_path):
             direct_modality_identity=identity,
             expected_profile_fingerprints=(profiles[0].profile_fingerprint, profiles[1].profile_fingerprint),
             model_root=tmp_path, authority_verifier=lambda: {"verified": True},
-            preconstruction_verifier=lambda *_: calls.append("preconstruction"),
-            loader_factory=lambda **_: calls.append("loader"),
+            preconstruction_result=object(),
+            execution_mode="MODEL_FREE", model_free_factory=issue_model_free_runtime_factory(profiles),
         )
     assert calls == []
 
@@ -232,9 +236,98 @@ def test_expired_authority_run_budget_refuses_before_preconstruction_and_loader(
             expected_profile_fingerprints=(profiles[0].profile_fingerprint, profiles[1].profile_fingerprint),
             model_root=tmp_path / "model-not-read",
             authority_verifier=lambda: authority,
-            preconstruction_verifier=lambda *_: calls.append("preconstruction"),
-            loader_factory=lambda **_: calls.append("loader"),
+            preconstruction_result=object(),
+            execution_mode="MODEL_FREE", model_free_factory=issue_model_free_runtime_factory(profiles),
         )
     assert calls == []
     assert budget.snapshot().terminal
     assert budget.snapshot().stop_reason == "MAX_RUNTIME_SECONDS_EXCEEDED"
+
+
+def test_actual_pilot_mode_without_operational_release_never_enters_loader(tmp_path, monkeypatch):
+    import vip_fvs.pilot_runtime as pilot_runtime_module
+
+    binding, identity, profiles, receipt = _setup()
+    receipt_path = tmp_path / "qualification.json"
+    raw = json.dumps(receipt, sort_keys=True).encode()
+    receipt_path.write_bytes(raw)
+    authority = _issue_verified_authority(
+        "actual-held", "f" * 64, "e" * 64,
+        runtime_scope=_runtime_scope(binding, profiles),
+        index_scope=_index_scope(profiles),
+        run_budget=_budget("actual-held", "f" * 64),
+    )
+    calls = []
+    monkeypatch.setattr(pilot_runtime_module, "load_controlled_local_eg2_runtime",
+                        lambda **_kwargs: calls.append("real-loader"))
+    with pytest.raises(PilotRuntimeError, match="OPERATIONAL_RELEASE_REQUIRED"):
+        load_receipt_first_pilot_runtime(
+            receipt_path=receipt_path,
+            expected_receipt_raw_sha256=hashlib.sha256(raw).hexdigest(),
+            expected_receipt_canonical_sha256=hashlib.sha256(_canonical(receipt)).hexdigest(),
+            precall_binding=binding, expected_binding_sha256=binding.sha256,
+            direct_modality_identity=identity,
+            expected_profile_fingerprints=tuple(p.profile_fingerprint for p in profiles),
+            model_root=tmp_path / "unused-model-root",
+            authority_verifier=lambda: authority,
+            preconstruction_result=object(),
+            execution_mode="ACTUAL_PILOT",
+            operational_release=None,
+            model_free_factory=issue_model_free_runtime_factory(profiles),
+        )
+    assert calls == []
+
+
+def test_actual_pilot_mode_remains_held_even_with_unimplemented_release(tmp_path, monkeypatch):
+    import vip_fvs.pilot_runtime as pilot_runtime_module
+
+    binding, identity, profiles, receipt = _setup()
+    receipt_path = tmp_path / "qualification.json"
+    raw = json.dumps(receipt, sort_keys=True).encode()
+    receipt_path.write_bytes(raw)
+    calls = []
+    monkeypatch.setattr(pilot_runtime_module, "load_controlled_local_eg2_runtime",
+                        lambda **_kwargs: calls.append("real-loader"))
+    with pytest.raises(PilotRuntimeError, match="OPERATIONAL_RELEASE_NOT_SUPPORTED"):
+        load_receipt_first_pilot_runtime(
+            receipt_path=receipt_path,
+            expected_receipt_raw_sha256=hashlib.sha256(raw).hexdigest(),
+            expected_receipt_canonical_sha256=hashlib.sha256(_canonical(receipt)).hexdigest(),
+            precall_binding=binding, expected_binding_sha256=binding.sha256,
+            direct_modality_identity=identity,
+            expected_profile_fingerprints=tuple(p.profile_fingerprint for p in profiles),
+            model_root=tmp_path / "unused-model-root",
+            authority_verifier=lambda: pytest.fail("actual mode must refuse before authority callback"),
+            preconstruction_result=object(), execution_mode="ACTUAL_PILOT",
+            operational_release=object(),
+        )
+    assert calls == []
+
+
+def test_model_free_mode_rejects_arbitrary_preconstruction_result_before_factory(tmp_path):
+    binding, identity, profiles, receipt = _setup()
+    receipt_path = tmp_path / "qualification.json"
+    raw = json.dumps(receipt, sort_keys=True).encode()
+    receipt_path.write_bytes(raw)
+    authority = _issue_verified_authority(
+        "model-free-held", "f" * 64, "e" * 64,
+        runtime_scope=_runtime_scope(binding, profiles),
+        index_scope=_index_scope(profiles),
+        run_budget=_budget("model-free-held", "f" * 64),
+    )
+    calls = []
+    with pytest.raises(PilotRuntimeError, match="PRECONSTRUCTION_RESULT_INVALID"):
+        load_receipt_first_pilot_runtime(
+            receipt_path=receipt_path,
+            expected_receipt_raw_sha256=hashlib.sha256(raw).hexdigest(),
+            expected_receipt_canonical_sha256=hashlib.sha256(_canonical(receipt)).hexdigest(),
+            precall_binding=binding, expected_binding_sha256=binding.sha256,
+            direct_modality_identity=identity,
+            expected_profile_fingerprints=tuple(p.profile_fingerprint for p in profiles),
+            model_root=tmp_path / "unused-model-root",
+            authority_verifier=lambda: authority,
+            preconstruction_result="looks verified",
+            execution_mode="MODEL_FREE",
+            model_free_factory=issue_model_free_runtime_factory(profiles),
+        )
+    assert calls == []

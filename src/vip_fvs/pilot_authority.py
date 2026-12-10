@@ -27,6 +27,8 @@ _DIGEST = re.compile(r"^[0-9a-f]{64}$")
 _VERIFIED_AUTHORITY_SEAL = object()
 _RUN_BUDGETS: dict[str, "PilotRunBudget"] = {}
 _RUN_BUDGETS_LOCK = threading.Lock()
+PILOT_PHASE_SCHEMA_VERSION = "vip_fvs.pilot_phase_authority.v1"
+PILOT_PHASE_SIGNATURE_DOMAIN = b"VIP-FVS-PILOT-PHASE-AUTHORITY/v1\x00"
 _PAYLOAD_FIELDS = frozenset({
     "schema_version", "authority_id", "issuer_ref", "issuer_fingerprint",
     "issued_at", "expires_at", "status_ref", "operation", "denied_operations",
@@ -40,6 +42,33 @@ class PilotAuthorityError(ValueError):
 
 class PilotAuthorityUnavailable(RuntimeError):
     """A production signature verifier or current issuer status is unavailable."""
+
+
+@dataclass(frozen=True)
+class PilotBuildAuthority:
+    """Closed pre-build scope that is independent of future index artifacts."""
+    authority_id: str
+    digest: str
+    payload: Mapping[str, Any]
+    _seal: object = field(default=None, repr=False, compare=False)
+
+    def __post_init__(self):
+        if self._seal is not _VERIFIED_AUTHORITY_SEAL:
+            raise TypeError("PilotBuildAuthority is verifier-issued")
+
+
+@dataclass(frozen=True)
+class PilotRetrievalAuthority:
+    """Post-build scope bound to one verified build authority and pilot receipt."""
+    authority_id: str
+    digest: str
+    build_authority_sha256: str
+    payload: Mapping[str, Any]
+    _seal: object = field(default=None, repr=False, compare=False)
+
+    def __post_init__(self):
+        if self._seal is not _VERIFIED_AUTHORITY_SEAL:
+            raise TypeError("PilotRetrievalAuthority is verifier-issued")
 
 
 @dataclass(frozen=True)
@@ -508,3 +537,171 @@ def verify_pilot_authority(
         raise
     except (VerificationDenied, KeyError, TypeError, ValueError) as exc:
         raise PilotAuthorityError("pilot authority verification failed closed") from exc
+
+
+def _phase_payload(envelope_bytes: bytes, expected_digest: str, trust_snapshot: PilotTrustSnapshot,
+                   now: str | datetime, *, phase: str) -> tuple[dict[str, Any], str]:
+    if type(envelope_bytes) is not bytes or not _DIGEST.fullmatch(expected_digest or ""):
+        raise PilotAuthorityError("pilot phase envelope and independent digest are required")
+    if not isinstance(trust_snapshot, PilotTrustSnapshot) or trust_snapshot.trust_store.verifier is None:
+        raise PilotAuthorityUnavailable("production signature verifier and issuer status are required")
+    try:
+        doc = json.loads(envelope_bytes.decode("utf-8", "strict"), object_pairs_hook=_object,
+                         parse_constant=_reject_constant)
+        if type(doc) is not dict or set(doc) != {"algorithm", "payload", "signature"}:
+            raise PilotAuthorityError("pilot phase envelope fields are invalid")
+        if doc["algorithm"] != ALGORITHM or canonical_bytes(doc) != envelope_bytes:
+            raise PilotAuthorityError("pilot phase envelope is not canonical")
+        payload = doc["payload"]
+        if type(payload) is not dict:
+            raise PilotAuthorityError("pilot phase payload is invalid")
+        base = {"schema_version", "phase", "authority_id", "issuer_ref", "issuer_fingerprint",
+                "issued_at", "expires_at", "status_ref", "operation", "corpus", "sampling",
+                "representation", "planned_index", "queries", "limits", "handling"}
+        extra = ({"build_authority_sha256", "pilot_admission_receipt_sha256", "artifact_inventory",
+                  "sealed_index"} if phase == "RETRIEVAL" else set())
+        if set(payload) != base | extra or payload.get("phase") != phase:
+            raise PilotAuthorityError("pilot phase payload fields or phase are invalid")
+        if payload.get("schema_version") != PILOT_PHASE_SCHEMA_VERSION:
+            raise PilotAuthorityError("pilot phase schema is unsupported")
+        for name in ("authority_id", "issuer_ref", "issued_at", "expires_at", "status_ref", "operation"):
+            _text(payload.get(name), name)
+        _digest(payload.get("issuer_fingerprint"), "issuer_fingerprint")
+        if payload["operation"] != f"PILOT_{phase}":
+            raise PilotAuthorityError("pilot phase operation mismatch")
+        for key in ("corpus", "sampling", "representation", "planned_index", "queries", "limits", "handling"):
+            _mapping(payload.get(key), key)
+        exact_sections = {
+            "corpus": {"assets", "declared_inventory_sha256", "rights_evidence_digest"},
+            "sampling": {"window_construction_id", "sampling_policy_id", "sampling_policy_version"},
+            "representation": {"profile_fingerprint"},
+            "planned_index": {"identity", "window_fingerprints"},
+            "queries": {"query_sha256"},
+            "limits": {"max_assets", "max_windows", "max_queries", "max_runtime_seconds"},
+            "handling": {"retention_until", "recipients"},
+        }
+        for section, fields in exact_sections.items():
+            if set(payload[section]) != fields:
+                raise PilotAuthorityError(f"pilot phase {section} fields are not closed")
+        _digest(payload["corpus"]["declared_inventory_sha256"], "declared_inventory_sha256")
+        _digest(payload["corpus"]["rights_evidence_digest"], "rights_evidence_digest")
+        assets = payload["corpus"]["assets"]
+        if (type(assets) is not list or not assets
+                or any(type(item) is not dict or set(item) != {"source_sha256", "source_revision_id", "authorization_ref"}
+                       or not _DIGEST.fullmatch(item.get("source_sha256", ""))
+                       or type(item.get("source_revision_id")) is not str or not item["source_revision_id"]
+                       or type(item.get("authorization_ref")) is not str or not item["authorization_ref"]
+                       for item in assets)):
+            raise PilotAuthorityError("pilot phase exact asset/revision scope is invalid")
+        if len({(item["source_sha256"], item["source_revision_id"]) for item in assets}) != len(assets):
+            raise PilotAuthorityError("pilot phase exact asset/revision scope is duplicated")
+        for section, key in (("representation", "profile_fingerprint"), ("queries", "query_sha256")):
+            _digest(payload[section][key], f"{section}.{key}")
+        sampling = payload["sampling"]
+        for key in ("window_construction_id", "sampling_policy_id"):
+            _text(sampling[key], f"sampling.{key}")
+        if type(sampling["sampling_policy_version"]) is not int or sampling["sampling_policy_version"] < 1:
+            raise PilotAuthorityError("pilot sampling policy version is invalid")
+        windows = payload["planned_index"]["window_fingerprints"]
+        if (type(windows) is not list or not windows
+                or any(type(value) is not str or not _DIGEST.fullmatch(value) for value in windows)
+                or len(windows) != len(set(windows))):
+            raise PilotAuthorityError("pilot expected window coverage is invalid")
+        _mapping(payload["planned_index"].get("identity"), "planned_index.identity")
+        if set(payload["planned_index"]["identity"]) != {
+            "generation_id", "revision_id", "space_id", "policy_id", "declared_inventory_sha256",
+            "expected_coverage_sha256", "immutable_manifest_sha256",
+        }:
+            raise PilotAuthorityError("planned index identity fields are not closed")
+        for key in ("generation_id", "space_id", "policy_id", "declared_inventory_sha256",
+                    "expected_coverage_sha256", "immutable_manifest_sha256"):
+            _digest(payload["planned_index"]["identity"][key], f"planned_index.identity.{key}")
+        _text(payload["planned_index"]["identity"]["revision_id"], "planned_index.identity.revision_id")
+        _text(payload["handling"]["retention_until"], "handling.retention_until")
+        recipients = payload["handling"]["recipients"]
+        if type(recipients) is not list or not recipients or any(type(item) is not str or not item for item in recipients):
+            raise PilotAuthorityError("pilot handling recipients are invalid")
+        for key in ("max_assets", "max_windows", "max_queries", "max_runtime_seconds"):
+            if type(payload["limits"].get(key)) is not int or payload["limits"][key] <= 0:
+                raise PilotAuthorityError(f"pilot phase limits.{key} must be a positive integer")
+        if (payload["limits"]["max_assets"] < len(assets)
+                or payload["limits"]["max_windows"] < len(windows)):
+            raise PilotAuthorityError("pilot phase signed resource ceiling is below its frozen scope")
+        if phase == "BUILD":
+            forbidden = {"seal", "artifact", "admission_receipt", "post_build"}
+            if any(any(token in str(key).lower() for token in forbidden)
+                   for section in ("corpus", "sampling", "representation", "planned_index", "queries", "limits", "handling")
+                   for key in payload[section]):
+                raise PilotAuthorityError("build authority cannot commit to future artifacts")
+        else:
+            _digest(payload.get("build_authority_sha256"), "build_authority_sha256")
+            _digest(payload.get("pilot_admission_receipt_sha256"), "pilot_admission_receipt_sha256")
+            inventory = _mapping(payload.get("artifact_inventory"), "artifact_inventory")
+            if set(inventory) != {"manifest", "database", "vectors", "seal"}:
+                raise PilotAuthorityError("pilot artifact inventory fields are not closed")
+            for key, value in inventory.items():
+                _digest(value, f"artifact_inventory.{key}")
+            sealed = _mapping(payload.get("sealed_index"), "sealed_index")
+            if canonical_bytes(_plain_authority_value(sealed)) != canonical_bytes(_plain_authority_value(payload["planned_index"]["identity"])):
+                raise PilotAuthorityError("sealed index differs from planned index identity")
+        digest = hashlib.sha256(canonical_bytes(payload)).hexdigest()
+        if digest != expected_digest:
+            raise PilotAuthorityError("pilot phase digest differs from independent commitment")
+        signature = __import__("base64").b64decode(doc["signature"], validate=True)
+        anchor = trust_snapshot.trust_store.anchors.get(payload["issuer_ref"])
+        if anchor is None:
+            raise PilotAuthorityError("unknown pilot phase issuer")
+        status = trust_snapshot.issuer_status.get(payload["issuer_ref"])
+        if (not isinstance(status, IssuerStatus) or status.fingerprint != payload["issuer_fingerprint"]
+                or status.status_ref != payload["status_ref"] or status.status != "ACTIVE"):
+            raise PilotAuthorityError("pilot phase issuer is not active")
+        if _parse_time(status.checked_at) > _parse_time(now):
+            raise PilotAuthorityError("pilot phase issuer status is from the future")
+        source_payload = type("PilotPhaseSigningAdapter", (), {
+            "issuer_ref": payload["issuer_ref"], "issuer_fingerprint": payload["issuer_fingerprint"],
+            "to_signing_bytes": lambda _self: PILOT_PHASE_SIGNATURE_DOMAIN + canonical_bytes(payload),
+        })()
+        anchor = resolve_anchor(source_payload, trust_snapshot.trust_store)
+        verify_signature(trust_snapshot.trust_store.verifier, anchor, source_payload, signature)
+        if _parse_time(payload["issued_at"]) > _parse_time(now) or _parse_time(payload["expires_at"]) <= _parse_time(now):
+            raise PilotAuthorityError("pilot phase authority is not currently valid")
+        return payload, digest
+    except PilotAuthorityError:
+        raise
+    except (VerificationDenied, KeyError, TypeError, ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise PilotAuthorityError("pilot phase authority verification failed closed") from exc
+
+
+def verify_pilot_build_authority(envelope_bytes: bytes, *, expected_digest: str,
+                                 trust_snapshot: PilotTrustSnapshot, now: str | datetime,
+                                 expected_payload: Mapping[str, Any]) -> PilotBuildAuthority:
+    payload, digest = _phase_payload(envelope_bytes, expected_digest, trust_snapshot, now, phase="BUILD")
+    if dict(expected_payload) != payload:
+        raise PilotAuthorityError("pilot build authority differs from independent expected payload")
+    return PilotBuildAuthority(payload["authority_id"], digest, _deep_freeze(payload),
+                               _seal=_VERIFIED_AUTHORITY_SEAL)
+
+
+def verify_pilot_retrieval_authority(envelope_bytes: bytes, *, expected_digest: str,
+                                     trust_snapshot: PilotTrustSnapshot, now: str | datetime,
+                                     expected_payload: Mapping[str, Any],
+                                     build_authority: PilotBuildAuthority) -> PilotRetrievalAuthority:
+    payload, digest = _phase_payload(envelope_bytes, expected_digest, trust_snapshot, now, phase="RETRIEVAL")
+    if type(build_authority) is not PilotBuildAuthority or payload.get("build_authority_sha256") != build_authority.digest:
+        raise PilotAuthorityError("pilot retrieval authority references another build")
+    base_sections = ("corpus", "sampling", "representation", "planned_index", "queries", "limits", "handling")
+    if any(canonical_bytes(payload[key]) != canonical_bytes(_plain_authority_value(build_authority.payload[key]))
+           for key in base_sections):
+        raise PilotAuthorityError("pilot retrieval authority widens or changes build scope")
+    if dict(expected_payload) != payload:
+        raise PilotAuthorityError("pilot retrieval authority differs from independent expected payload")
+    return PilotRetrievalAuthority(payload["authority_id"], digest, build_authority.digest,
+                                   _deep_freeze(payload), _seal=_VERIFIED_AUTHORITY_SEAL)
+
+
+def _plain_authority_value(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {key: _plain_authority_value(item) for key, item in value.items()}
+    if type(value) in (list, tuple):
+        return [_plain_authority_value(item) for item in value]
+    return value

@@ -201,7 +201,11 @@ def _retrieve_pilot_video_windows(
         if runtime.run_budget is not authority.run_budget:
             raise ValueError("PILOT_RETRIEVAL_RUNTIME_BUDGET_MISMATCH")
         video_runtime = runtime.video_runtime
-        if runtime.preconstruction_result is not authenticated_snapshot:
+        from .pilot_runtime import VerifiedPilotPreconstruction, pilot_preconstruction_snapshot_digest
+        if (type(runtime.preconstruction_result) is not VerifiedPilotPreconstruction
+                or runtime.preconstruction_result.authority_sha256 != authority.digest
+                or runtime.preconstruction_result.snapshot_sha256
+                != pilot_preconstruction_snapshot_digest(authenticated_snapshot.snapshot)):
             raise ValueError("PILOT_RETRIEVAL_STARTUP_SNAPSHOT_MISMATCH")
     else:
         raise ValueError("PILOT_RETRIEVAL_SYNTHETIC_RUNTIME_REQUIRED")

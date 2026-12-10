@@ -12,9 +12,13 @@ from vip_fvs.pilot_authority import (
     PilotAuthorityUnavailable,
     PilotTrustSnapshot,
     SCHEMA_VERSION,
+    PILOT_PHASE_SCHEMA_VERSION,
+    PILOT_PHASE_SIGNATURE_DOMAIN,
     SIGNATURE_DOMAIN_PREFIX,
     _RUN_BUDGETS,
     verify_pilot_authority,
+    verify_pilot_build_authority,
+    verify_pilot_retrieval_authority,
 )
 from vip_fvs.source_authority.contracts import TrustAnchor, fingerprint_public_key
 from vip_fvs.source_authority.signature_check import TrustStore
@@ -104,6 +108,84 @@ def test_valid_authority_is_immutable_and_digest_pinned():
             "status_ref", "operation", "denied_operations", "corpus", "queries", "runtime",
             "index", "limits", "handling", "digest", "run_budget",
         )})
+
+
+class AcceptPhaseTestSignature:
+    def verify(self, public_key: bytes, message: bytes, signature: bytes) -> bool:
+        assert public_key == KEY
+        assert message.startswith(PILOT_PHASE_SIGNATURE_DOMAIN)
+        assert signature == b"synthetic-signature"
+        return True
+
+
+def phase_fixture(phase, build_digest=None):
+    fingerprint = fingerprint_public_key(KEY)
+    payload = {
+        "schema_version": PILOT_PHASE_SCHEMA_VERSION, "phase": phase,
+        "authority_id": f"phase-{phase.lower()}", "issuer_ref": "test-issuer",
+        "issuer_fingerprint": fingerprint, "issued_at": "2026-12-10T11:00:00Z",
+        "expires_at": "2026-12-10T13:00:00Z", "status_ref": "issuer-status-7",
+        "operation": f"PILOT_{phase}", "corpus": {"assets": [{"source_sha256": "1" * 64,
+            "source_revision_id": "r1", "authorization_ref": "synthetic-auth"}],
+            "declared_inventory_sha256": "9" * 64, "rights_evidence_digest": "a" * 64},
+        "sampling": {"window_construction_id": "synthetic-window-v1",
+                     "sampling_policy_id": "synthetic-v1", "sampling_policy_version": 1},
+        "representation": {"profile_fingerprint": "2" * 64},
+        "planned_index": {"identity": {"generation_id": "3" * 64, "revision_id": "r1",
+            "space_id": "b" * 64, "policy_id": "c" * 64,
+            "declared_inventory_sha256": "9" * 64, "expected_coverage_sha256": "d" * 64,
+            "immutable_manifest_sha256": "e" * 64}, "window_fingerprints": ["4" * 64]},
+        "queries": {"query_sha256": "5" * 64},
+        "limits": {"max_assets": 1, "max_windows": 1, "max_queries": 1,
+                   "max_runtime_seconds": 30},
+        "handling": {"retention_until": "2026-12-11T00:00:00Z", "recipients": ["synthetic-reviewer"]},
+    }
+    if phase == "RETRIEVAL":
+        payload.update({"build_authority_sha256": build_digest or "6" * 64,
+                        "pilot_admission_receipt_sha256": "7" * 64,
+                        "artifact_inventory": {"manifest": "8" * 64, "database": "8" * 64,
+                                               "vectors": "8" * 64, "seal": "8" * 64},
+                        "sealed_index": payload["planned_index"]["identity"]})
+    envelope = canonical_bytes({"algorithm": "ECDSA_P256_SHA256", "payload": payload,
+                                "signature": base64.b64encode(b"synthetic-signature").decode("ascii")})
+    store = TrustStore({"test-issuer": TrustAnchor("test-issuer", fingerprint, KEY)}, AcceptPhaseTestSignature())
+    trust = PilotTrustSnapshot(store, {"test-issuer": IssuerStatus("test-issuer", fingerprint,
+                                "issuer-status-7", "ACTIVE", NOW)})
+    return payload, envelope, trust
+
+
+def test_phase_build_authority_excludes_future_artifact_commitments():
+    payload, envelope, trust = phase_fixture("BUILD")
+    digest = hashlib.sha256(canonical_bytes(payload)).hexdigest()
+    authority = verify_pilot_build_authority(envelope, expected_digest=digest, trust_snapshot=trust,
+                                             now=NOW, expected_payload=payload)
+    assert authority.digest == digest
+    altered = dict(payload, planned_index={**payload["planned_index"], "seal_sha256": "9" * 64})
+    altered_envelope = canonical_bytes({"algorithm": "ECDSA_P256_SHA256", "payload": altered,
+                                        "signature": base64.b64encode(b"synthetic-signature").decode("ascii")})
+    with pytest.raises(PilotAuthorityError, match="future artifacts|fields are not closed"):
+        verify_pilot_build_authority(altered_envelope,
+            expected_digest=hashlib.sha256(canonical_bytes(altered)).hexdigest(),
+            trust_snapshot=trust, now=NOW, expected_payload=altered)
+
+
+def test_phase_retrieval_authority_binds_build_and_cannot_widen_scope():
+    build_payload, build_envelope, trust = phase_fixture("BUILD")
+    build_digest = hashlib.sha256(canonical_bytes(build_payload)).hexdigest()
+    build = verify_pilot_build_authority(build_envelope, expected_digest=build_digest,
+                                         trust_snapshot=trust, now=NOW, expected_payload=build_payload)
+    payload, envelope, trust = phase_fixture("RETRIEVAL", build.digest)
+    digest = hashlib.sha256(canonical_bytes(payload)).hexdigest()
+    retrieval = verify_pilot_retrieval_authority(envelope, expected_digest=digest, trust_snapshot=trust,
+        now=NOW, expected_payload=payload, build_authority=build)
+    assert retrieval.build_authority_sha256 == build.digest
+    widened = dict(payload, limits={**payload["limits"], "max_assets": 2})
+    widened_envelope = canonical_bytes({"algorithm": "ECDSA_P256_SHA256", "payload": widened,
+        "signature": base64.b64encode(b"synthetic-signature").decode("ascii")})
+    with pytest.raises(PilotAuthorityError, match="widens or changes build scope"):
+        verify_pilot_retrieval_authority(widened_envelope,
+            expected_digest=hashlib.sha256(canonical_bytes(widened)).hexdigest(), trust_snapshot=trust,
+            now=NOW, expected_payload=widened, build_authority=build)
 
 
 def test_request_or_self_generated_digest_cannot_replace_independent_expected_digest():

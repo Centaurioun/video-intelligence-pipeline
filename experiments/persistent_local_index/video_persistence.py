@@ -1417,6 +1417,16 @@ class AdmissionTrustExpectation:
 
 
 @dataclass(frozen=True)
+class PilotAdmissionTrustExpectation:
+    """Separate reader capability for a pilot-only post-build admission receipt."""
+
+    video_generation_id: str
+    video_revision_id: str
+    admission_receipt_sha256: str
+    build_authority_sha256: str
+
+
+@dataclass(frozen=True)
 class AdmissionDecision:
     decision: str
     trusted_authorization_ref: str
@@ -1425,6 +1435,12 @@ class AdmissionDecision:
 def _admission_receipt_sha256(receipt: Mapping[str, object]) -> str:
     return _domain_sha(
         b"VIP07:VIDEO-ADMISSION-RECEIPT:v1\x00", canonical_json_bytes(dict(receipt))
+    )
+
+
+def _pilot_admission_receipt_sha256(receipt: Mapping[str, object]) -> str:
+    return _domain_sha(
+        b"VIP07:PILOT-VIDEO-ADMISSION-RECEIPT:v1\x00", canonical_json_bytes(dict(receipt))
     )
 
 
@@ -1591,6 +1607,48 @@ def record_provisional_real_eg2_qualification(
         return receipt, digest
 
 
+def publish_pilot_video_admission(
+    paths: VideoRevisionPaths, seal: Mapping[str, object], *,
+    build_authority_sha256: str, trusted_authorization_ref: str,
+) -> tuple[dict[str, object], str]:
+    """Publish a distinct pilot-only receipt after the immutable seal exists."""
+    _require_digest(build_authority_sha256, "PILOT_BUILD_AUTHORITY_SHA256")
+    if type(trusted_authorization_ref) is not str or not trusted_authorization_ref:
+        raise ValueError("PILOT_TRUSTED_AUTHORIZATION_REF_INVALID")
+    if seal.get("qualification_mode") != "SYNTHETIC":
+        raise ValueError("PILOT_ADMISSION_MODEL_FREE_ONLY")
+    if any(not path.is_file() for path in (paths.manifest, paths.database, paths.vectors, paths.seal_receipt)):
+        raise ValueError("PILOT_ADMISSION_SEALED_ARTIFACTS_MISSING")
+    seal_bytes = paths.seal_receipt.read_bytes()
+    if parse_canonical_json(seal_bytes) != dict(seal):
+        raise ValueError("PILOT_ADMISSION_SEAL_MISMATCH")
+    inventory = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in (
+        ("manifest", paths.manifest), ("database", paths.database),
+        ("vectors", paths.vectors), ("seal", paths.seal_receipt),
+    )}
+    receipt = {
+        "schema_id": "vip07.pilot-video-admission-receipt.v1",
+        "generation_id": seal["generation_id"],
+        "revision_id": seal["revision_id"],
+        "build_authority_sha256": build_authority_sha256,
+        "artifact_inventory": inventory,
+        "seal_receipt_sha256": _domain_sha(b"VIP07:VIDEO-SEAL-RECEIPT:v1\x00", canonical_json_bytes(dict(seal))),
+        "immutable_manifest_sha256": seal["immutable_manifest_sha256"],
+        "logical_records_sha256": seal["logical_records_sha256"],
+        "coverage_state": "COMPLETE",
+        "decision": "PILOT_ONLY_ADMITTED",
+        "trusted_authorization_ref": trusted_authorization_ref,
+    }
+    digest = _pilot_admission_receipt_sha256(receipt)
+    payload = canonical_json_bytes(receipt)
+    if paths.admission_receipt.exists():
+        if paths.admission_receipt.read_bytes() != payload:
+            raise ValueError("PILOT_ADMISSION_RECEIPT_CONFLICT")
+    else:
+        _write_new_file(paths.admission_receipt, payload)
+    return receipt, digest
+
+
 def publish_real_eg2_video_admission(
     paths: VideoRevisionPaths,
     seal: Mapping[str, object],
@@ -1687,8 +1745,11 @@ def _verify_admitted_video_revision_snapshot(
     payloads: Mapping[str, bytes] | None = None,
     *, database_fd: int | None = None,
     allow_provisional: bool = False,
+    allow_pilot: bool = False,
 ) -> dict[str, object]:
-    if type(expected_trust) is not AdmissionTrustExpectation:
+    pilot = type(expected_trust) is PilotAdmissionTrustExpectation
+    if (type(expected_trust) is not AdmissionTrustExpectation
+            and not (allow_pilot and pilot)):
         raise ValueError("VIDEO_ADMISSION_TRUST_EXPECTATION_REQUIRED")
     if (type(expected_trust.video_generation_id) is not str
             or type(expected_trust.video_revision_id) is not str):
@@ -1717,17 +1778,23 @@ def _verify_admitted_video_revision_snapshot(
         admission = parse_canonical_json(admission_bytes)
     except ValueError as exc:
         raise ValueError("VIDEO_ADMISSION_RECORD_INVALID") from exc
-    if _admission_receipt_sha256(admission) != expected_trust.admission_receipt_sha256:
+    receipt_digest = (_pilot_admission_receipt_sha256(admission) if pilot
+                      else _admission_receipt_sha256(admission))
+    if receipt_digest != expected_trust.admission_receipt_sha256:
         raise ValueError("VIDEO_ADMISSION_TRUST_DIGEST_MISMATCH")
-    expected_mode = "REAL_EG2" if allow_provisional else getattr(expected_trust, "expected_qualification_mode", "SYNTHETIC")
+    expected_mode = "SYNTHETIC" if pilot else ("REAL_EG2" if allow_provisional else getattr(expected_trust, "expected_qualification_mode", "SYNTHETIC"))
     if expected_mode not in {"SYNTHETIC", "REAL_EG2"}:
         raise ValueError("VIDEO_ADMISSION_MODE_INVALID")
     if not allow_provisional and getattr(expected_trust, "provisional_qualification", False):
         raise ValueError("VIDEO_PROVISIONAL_QUALIFICATION_NOT_ADMITTED")
-    expected_admission_keys = {
+    expected_admission_keys = ({
+        "schema_id", "generation_id", "revision_id", "build_authority_sha256", "artifact_inventory",
+        "seal_receipt_sha256", "immutable_manifest_sha256", "logical_records_sha256",
+        "coverage_state", "decision", "trusted_authorization_ref",
+    } if pilot else {
         "schema_id", "generation_id", "revision_id", "seal_receipt_sha256", "immutable_manifest_sha256",
         "logical_records_sha256", "coverage_state", "decision", "trusted_authorization_ref",
-    }
+    })
     if not allow_provisional and expected_mode == "REAL_EG2":
         expected_admission_keys = expected_admission_keys | {
             "qualification_mode", "profile_fingerprint", "qualification_receipt_sha256",
@@ -1742,7 +1809,13 @@ def _verify_admitted_video_revision_snapshot(
         raise ValueError("VIDEO_ADMISSION_RECORD_FIELDS_INVALID")
     if seal.get("schema_id") != "vip07.video-seal-receipt.v1" or seal.get("qualification_mode") != expected_mode:
         raise ValueError("VIDEO_SEAL_RECEIPT_INVALID")
-    if allow_provisional:
+    if pilot:
+        if (admission.get("schema_id") != "vip07.pilot-video-admission-receipt.v1"
+                or admission.get("decision") != "PILOT_ONLY_ADMITTED"
+                or admission.get("coverage_state") != "COMPLETE"
+                or admission.get("build_authority_sha256") != expected_trust.build_authority_sha256):
+            raise ValueError("VIDEO_PILOT_ADMISSION_RECEIPT_INVALID")
+    elif allow_provisional:
         if (admission.get("schema_id") != "vip07.video-provisional-qualification-receipt.v1"
                 or admission.get("decision") != "PROVISIONAL_QUALIFICATION"
                 or admission.get("coverage_state") != "COMPLETE"
@@ -1819,6 +1892,16 @@ def _verify_admitted_video_revision_snapshot(
         raise ValueError("VIDEO_SEAL_RECEIPT_DIGEST_MISMATCH")
     if hashlib.sha256(database_bytes).hexdigest() != seal.get("sqlite_file_sha256") or hashlib.sha256(vector_bytes).hexdigest() != seal.get("vector_file_sha256"):
         raise ValueError("VIDEO_SEALED_PAYLOAD_DIGEST_MISMATCH")
+    if pilot:
+        inventory = admission.get("artifact_inventory")
+        actual_inventory = {
+            "manifest": hashlib.sha256(manifest_bytes).hexdigest(),
+            "database": hashlib.sha256(database_bytes).hexdigest(),
+            "vectors": hashlib.sha256(vector_bytes).hexdigest(),
+            "seal": hashlib.sha256(seal_bytes).hexdigest(),
+        }
+        if type(inventory) is not dict or inventory != actual_inventory:
+            raise ValueError("VIDEO_PILOT_ARTIFACT_INVENTORY_MISMATCH")
     db = (_open_video_database_snapshot(database_fd) if database_fd is not None else
           sqlite3.connect(f"file:{paths.database}?mode=ro&immutable=1", uri=True))
     db.row_factory = sqlite3.Row
@@ -2008,11 +2091,22 @@ def read_admitted_video_revision(
     return _read_verified_video_revision_snapshot(paths, expected_trust, allow_provisional=False)
 
 
+def read_pilot_video_revision(
+    paths: VideoRevisionPaths,
+    expected_trust: PilotAdmissionTrustExpectation,
+) -> AdmittedVideoRevisionSnapshot:
+    """Read a model-free pilot snapshot without granting ordinary admission."""
+    if type(expected_trust) is not PilotAdmissionTrustExpectation:
+        raise ValueError("VIDEO_PILOT_ADMISSION_TRUST_EXPECTATION_REQUIRED")
+    return _read_verified_video_revision_snapshot(paths, expected_trust, allow_provisional=False, allow_pilot=True)
+
+
 def _read_verified_video_revision_snapshot(
     paths: VideoRevisionPaths,
     expected_trust: AdmissionTrustExpectation,
     *,
     allow_provisional: bool,
+    allow_pilot: bool = False,
 ) -> AdmittedVideoRevisionSnapshot:
     from persistent_local_index.storage import WriterLock
 
@@ -2020,7 +2114,8 @@ def _read_verified_video_revision_snapshot(
         payloads, signatures, database_fd = _capture_admitted_video_payloads(paths)
         try:
             _verify_admitted_video_revision_snapshot(
-                paths, expected_trust, payloads, database_fd=database_fd, allow_provisional=allow_provisional
+                paths, expected_trust, payloads, database_fd=database_fd,
+                allow_provisional=allow_provisional, allow_pilot=allow_pilot,
             )
             identity = _identity_from_persisted(
                 paths, expected_trust.video_generation_id, expected_trust.video_revision_id,

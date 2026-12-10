@@ -28,6 +28,130 @@ class PilotRuntimeError(ValueError):
     """Raised when a receipt-first pilot runtime cannot be proven safe to load."""
 
 
+class VerifiedPilotPreconstruction:
+    """Opaque proof that exact preconstruction commitments match one authority."""
+
+    __slots__ = ("authority_sha256", "snapshot_sha256", "scope_sha256", "_seal")
+    _SEAL = object()
+
+    def __init__(self, authority_sha256: str, snapshot_sha256: str, scope_sha256: str,
+                 *, _seal: object | None = None):
+        if _seal is not self._SEAL:
+            raise TypeError("VerifiedPilotPreconstruction is verifier-issued")
+        if not all(_digest(value) for value in (authority_sha256, snapshot_sha256, scope_sha256)):
+            raise TypeError("verified preconstruction digests must be lowercase SHA-256")
+        object.__setattr__(self, "authority_sha256", authority_sha256)
+        object.__setattr__(self, "snapshot_sha256", snapshot_sha256)
+        object.__setattr__(self, "scope_sha256", scope_sha256)
+        object.__setattr__(self, "_seal", self._SEAL)
+
+    def __setattr__(self, _name: str, _value: object) -> None:
+        raise AttributeError("VerifiedPilotPreconstruction is immutable")
+
+
+def verify_pilot_preconstruction(
+    authority: VerifiedPilotAuthority,
+    authenticated_snapshot: object,
+    video_profile: object,
+    query: str,
+) -> VerifiedPilotPreconstruction:
+    """Issue a startup token only after exact authenticated snapshot validation."""
+    from .pilot_retrieval import AuthenticatedPilotVideoSnapshot
+
+    if type(authority) is not VerifiedPilotAuthority:
+        raise PilotRuntimeError("PILOT_AUTHORITY_NOT_INDEPENDENTLY_VERIFIED")
+    if type(authenticated_snapshot) is not AuthenticatedPilotVideoSnapshot:
+        raise PilotRuntimeError("PILOT_PRECONSTRUCTION_SNAPSHOT_NOT_AUTHENTICATED")
+    if authenticated_snapshot.authority_sha256 != authority.authority_sha256:
+        raise PilotRuntimeError("PILOT_PRECONSTRUCTION_SCOPE_MISMATCH")
+    snapshot = authenticated_snapshot.snapshot
+    index = authority.index_scope
+    if (snapshot.generation_id != index.get("video_window_generation_id")
+            or snapshot.revision_id != index.get("video_window_revision_id")
+            or snapshot.video_space_id != index.get("video_space_id")
+            or snapshot.runtime_identity != index.get("video_profile_fingerprint")
+            or getattr(video_profile, "profile_fingerprint", None) != index.get("video_profile_fingerprint")
+            or authenticated_snapshot.admission_receipt_sha256 != index.get("admission_receipt_sha256")
+            or hashlib.sha256(query.encode("utf-8")).hexdigest() != authority.run_budget.query_sha256):
+        raise PilotRuntimeError("PILOT_PRECONSTRUCTION_SCOPE_MISMATCH")
+    windows = tuple(record.metadata.get("window_fingerprint") for record in snapshot.records)
+    if windows != index.get("window_fingerprints") or not windows or len(windows) != len(set(windows)):
+        raise PilotRuntimeError("PILOT_PRECONSTRUCTION_SCOPE_MISMATCH")
+    assets = tuple((record.metadata.get("source_sha256"), binding.source_revision_id)
+                   for record in snapshot.records for binding in record.occurrence_bindings)
+    try:
+        authority.run_budget.bind_assets(assets)
+    except ValueError as exc:
+        raise PilotRuntimeError("PILOT_PRECONSTRUCTION_SCOPE_MISMATCH") from exc
+    scope = {
+        "authority_sha256": authority.authority_sha256,
+        "snapshot_generation_id": snapshot.generation_id,
+        "snapshot_revision_id": snapshot.revision_id,
+        "snapshot_space_id": snapshot.video_space_id,
+        "profile_fingerprint": getattr(video_profile, "profile_fingerprint", None),
+        "query_sha256": hashlib.sha256(query.encode("utf-8")).hexdigest(),
+    }
+    snapshot_digest = pilot_preconstruction_snapshot_digest(snapshot)
+    return VerifiedPilotPreconstruction(
+        authority.authority_sha256, snapshot_digest,
+        hashlib.sha256(_canonical(scope)).hexdigest(),
+        _seal=VerifiedPilotPreconstruction._SEAL,
+    )
+
+
+def pilot_preconstruction_snapshot_digest(snapshot: object) -> str:
+    """Canonical digest of the immutable authenticated retrieval snapshot."""
+    return hashlib.sha256(_canonical({
+        "generation_id": snapshot.generation_id,
+        "revision_id": snapshot.revision_id,
+        "video_space_id": snapshot.video_space_id,
+        "records": [_plain(record.metadata) for record in snapshot.records],
+        "vectors_sha256": [hashlib.sha256(vector).hexdigest() for vector in snapshot.vectors],
+    })).hexdigest()
+
+
+@dataclass(frozen=True)
+class ModelFreeRuntimeFactory:
+    """Deterministic synthetic wrappers; it has no loader/model callback."""
+
+    profiles: tuple[object, object]
+    _seal: object = field(default=None, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if self._seal is not _MODEL_FREE_FACTORY_SEAL:
+            raise TypeError("ModelFreeRuntimeFactory is issued by its constructor helper")
+
+    def __call__(self, **_kwargs):
+        point, video = self.profiles
+        if point.profile_fingerprint == video.profile_fingerprint:
+            raise PilotRuntimeError("PILOT_MODEL_FREE_PROFILE_PAIR_INVALID")
+        return (_ModelFreeWrapper(point), _ModelFreeWrapper(video))
+
+
+class _ModelFreeWrapper:
+    def __init__(self, profile: object):
+        self.profile = profile
+        self.model = self
+
+    def embed_texts(self, texts):
+        import numpy as np
+
+        values = np.zeros((len(texts), self.profile.dimension), dtype=np.float32)
+        if self.profile.dimension:
+            values[:, 0] = 1.0
+        return values
+
+
+_MODEL_FREE_FACTORY_SEAL = object()
+
+
+def issue_model_free_runtime_factory(profiles: tuple[object, object]) -> ModelFreeRuntimeFactory:
+    """Construct the deterministic nonqualifying wrappers without a loader seam."""
+    if type(profiles) is not tuple or len(profiles) != 2:
+        raise PilotRuntimeError("PILOT_MODEL_FREE_PROFILE_PAIR_INVALID")
+    return ModelFreeRuntimeFactory(profiles, _seal=_MODEL_FREE_FACTORY_SEAL)
+
+
 class VerifiedPilotAuthority:
     """Opaque result type issued only after an authority verifier succeeds."""
 
@@ -287,14 +411,22 @@ def load_receipt_first_pilot_runtime(
     expected_profile_fingerprints: tuple[str, str],
     model_root: str | Path,
     authority_verifier: Callable[[], VerifiedPilotAuthority],
-    preconstruction_verifier: Callable[[VerifiedPilotAuthority, tuple[object, object]], object],
-    loader_factory: Callable[..., tuple[object, object]] = load_controlled_local_eg2_runtime,
+    preconstruction_result: object,
+    execution_mode: str,
+    model_free_factory: ModelFreeRuntimeFactory | None = None,
+    operational_release: object | None = None,
 ) -> PilotRuntime:
-    """Validate all pinned evidence and authority before entering the model loader.
-
-    ``loader_factory`` is injectable for model-free control-flow tests. Tests must
-    use nonqualifying wrappers; only the default path calls the controlled loader.
-    """
+    """Validate pinned evidence for MODEL_FREE startup; actual startup stays held."""
+    if execution_mode == "ACTUAL_PILOT":
+        if operational_release is None:
+            raise PilotRuntimeError("PILOT_OPERATIONAL_RELEASE_REQUIRED")
+        raise PilotRuntimeError("PILOT_OPERATIONAL_RELEASE_NOT_SUPPORTED")
+    if execution_mode != "MODEL_FREE":
+        raise PilotRuntimeError("PILOT_EXECUTION_MODE_INVALID")
+    if type(model_free_factory) is not ModelFreeRuntimeFactory:
+        raise PilotRuntimeError("PILOT_MODEL_FREE_FACTORY_REQUIRED")
+    if operational_release is not None:
+        raise PilotRuntimeError("PILOT_MODEL_FREE_RELEASE_MUST_BE_ABSENT")
     if type(precall_binding) is not EG2CandidatePrecallBinding:
         raise PilotRuntimeError("PILOT_PRECALL_BINDING_REQUIRED")
     if not _digest(expected_binding_sha256) or precall_binding.sha256 != expected_binding_sha256:
@@ -338,18 +470,12 @@ def load_receipt_first_pilot_runtime(
     _budgeted_call(authority.run_budget,
                    lambda: _authority_index_identity(authority, profiles),
                    "PILOT_AUTHORITY_INDEX_SCOPE_REJECTED")
-    if not callable(preconstruction_verifier):
-        authority.run_budget.record_refusal("PILOT_PRECONSTRUCTION_VERIFIER_REQUIRED")
-        raise PilotRuntimeError("PILOT_PRECONSTRUCTION_VERIFIER_REQUIRED")
-    preconstruction_result = _budgeted_call(
-        authority.run_budget,
-        lambda: preconstruction_verifier(authority, profiles),
-        "PILOT_PRECONSTRUCTION_SCOPE_REJECTED",
-    )
+    if (type(preconstruction_result) is not VerifiedPilotPreconstruction
+            or preconstruction_result.authority_sha256 != authority.authority_sha256):
+        authority.run_budget.record_refusal("PILOT_PRECONSTRUCTION_RESULT_INVALID")
+        raise PilotRuntimeError("PILOT_PRECONSTRUCTION_RESULT_INVALID")
     if not isinstance(authority.authority_id, str) or not authority.authority_id.strip():
         raise PilotRuntimeError("PILOT_AUTHORITY_NOT_INDEPENDENTLY_VERIFIED")
-    processor_observations: list[dict[str, object]] = []
-    model_entry_observations: list[dict[str, object]] = []
     if authority.run_budget.snapshot().asset_count <= 0:
         authority.run_budget.record_refusal("PILOT_RUN_BUDGET_ASSETS_NOT_BOUND")
         raise PilotRuntimeError("PILOT_RUN_BUDGET_ASSETS_NOT_BOUND")
@@ -359,22 +485,8 @@ def load_receipt_first_pilot_runtime(
         raise PilotRuntimeError(str(exc)) from exc
     point_runtime, video_runtime = _budgeted_call(
         authority.run_budget,
-        lambda: loader_factory(
-            model_root=model_root,
-            model_revision=PINNED_EG2_MODEL_REVISION,
-            weights_sha256=record["weights_sha256"],
-            processor_digest=record["processor_digest"],
-            processor_observations_out=processor_observations,
-            artifact_inventory_sha256=record["model_inventory_sha256"],
-            representation_version="direct-modality-v2",
-            direct_modality_identity=direct_modality_identity,
-            expected_profile_fingerprints=actual_fingerprints,
-            precall_binding=precall_binding,
-            expected_binding_digest=expected_binding_sha256,
-            expected_binding_values=record,
-            model_entry_observations_out=model_entry_observations,
-        ),
-        "PILOT_RUNTIME_STARTUP_FAILED",
+        lambda: model_free_factory(profiles=profiles),
+        "PILOT_MODEL_FREE_STARTUP_FAILED",
     )
     try:
         authority.run_budget.check_runtime("after-runtime-startup")
@@ -394,4 +506,9 @@ def load_receipt_first_pilot_runtime(
     )
 
 
-__all__ = ["PilotRuntime", "PilotRuntimeError", "VerifiedPilotAuthority", "load_receipt_first_pilot_runtime"]
+__all__ = [
+    "ModelFreeRuntimeFactory", "PilotRuntime", "PilotRuntimeError",
+    "VerifiedPilotAuthority", "VerifiedPilotPreconstruction",
+    "issue_model_free_runtime_factory", "load_receipt_first_pilot_runtime",
+    "pilot_preconstruction_snapshot_digest", "verify_pilot_preconstruction",
+]
