@@ -1,0 +1,272 @@
+"""Canonical, separately trusted authorization for bounded real pilots.
+
+This module validates authority only. It performs no filesystem, media, model,
+provider, or index access. Callers must supply an out-of-band digest and an
+explicit trust/status snapshot.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+import hashlib
+import json
+import re
+from types import MappingProxyType
+from typing import Any, Mapping
+
+from gate0.canonical_json import canonical_bytes
+from vip_fvs.source_authority.contracts import ALGORITHM
+from vip_fvs.source_authority.signature_check import TrustStore, resolve_anchor, verify_signature
+from vip_fvs.source_authority.verification_policy import VerificationDenied, _parse_time
+
+SCHEMA_VERSION = "vip_fvs.pilot_authority.v1"
+SIGNATURE_DOMAIN_PREFIX = b"VIP-FVS-REAL-PILOT-AUTHORITY/v1\x00"
+_DIGEST = re.compile(r"^[0-9a-f]{64}$")
+_PAYLOAD_FIELDS = frozenset({
+    "schema_version", "authority_id", "issuer_ref", "issuer_fingerprint",
+    "issued_at", "expires_at", "status_ref", "operation", "denied_operations",
+    "corpus", "queries", "runtime", "index", "limits", "handling",
+})
+
+
+class PilotAuthorityError(ValueError):
+    """Malformed, untrusted, expired, revoked, or out-of-scope pilot authority."""
+
+
+class PilotAuthorityUnavailable(RuntimeError):
+    """A production signature verifier or current issuer status is unavailable."""
+
+
+@dataclass(frozen=True)
+class IssuerStatus:
+    issuer_ref: str
+    fingerprint: str
+    status_ref: str
+    status: str
+    checked_at: str
+
+
+@dataclass(frozen=True)
+class PilotTrustSnapshot:
+    """Caller-owned trust anchors and a current, independently obtained status snapshot."""
+
+    trust_store: TrustStore
+    issuer_status: Mapping[str, IssuerStatus]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.trust_store, TrustStore):
+            raise TypeError("trust_store must be a source-authority TrustStore")
+        object.__setattr__(self, "issuer_status", MappingProxyType(dict(self.issuer_status)))
+
+
+@dataclass(frozen=True)
+class PilotAuthority:
+    """Validated immutable envelope; ``digest`` is of the canonical signed payload."""
+
+    authority_id: str
+    issuer_ref: str
+    issuer_fingerprint: str
+    issued_at: str
+    expires_at: str
+    status_ref: str
+    operation: str
+    denied_operations: tuple[str, ...]
+    corpus: Mapping[str, Any]
+    queries: Mapping[str, Any]
+    runtime: Mapping[str, Any]
+    index: Mapping[str, Any]
+    limits: Mapping[str, Any]
+    handling: Mapping[str, Any]
+    digest: str
+
+
+@dataclass(frozen=True)
+class _SigningPayload:
+    values: Mapping[str, Any]
+
+    def to_signing_bytes(self) -> bytes:
+        return SIGNATURE_DOMAIN_PREFIX + canonical_bytes(dict(self.values))
+
+
+def _object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise PilotAuthorityError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def _reject_constant(value: str) -> None:
+    raise PilotAuthorityError(f"invalid JSON constant: {value}")
+
+
+def _text(value: Any, name: str) -> str:
+    if type(value) is not str or not value or "\x00" in value:
+        raise PilotAuthorityError(f"{name} must be non-empty text")
+    return value
+
+
+def _digest(value: Any, name: str) -> str:
+    if type(value) is not str or not _DIGEST.fullmatch(value):
+        raise PilotAuthorityError(f"{name} must be lowercase SHA-256 hex")
+    return value
+
+
+def _mapping(value: Any, name: str) -> Mapping[str, Any]:
+    if type(value) is not dict or not value or any(type(k) is not str for k in value):
+        raise PilotAuthorityError(f"{name} must be a non-empty object")
+    return MappingProxyType(value)
+
+
+def _parse(raw: bytes) -> tuple[dict[str, Any], bytes]:
+    if type(raw) is not bytes:
+        raise PilotAuthorityError("authority envelope must be bytes")
+    try:
+        doc = json.loads(raw.decode("utf-8", "strict"), object_pairs_hook=_object,
+                         parse_constant=_reject_constant)
+    except PilotAuthorityError:
+        raise
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+        raise PilotAuthorityError("invalid UTF-8 JSON authority envelope") from exc
+    if type(doc) is not dict or set(doc) != {"algorithm", "payload", "signature"}:
+        raise PilotAuthorityError("invalid authority envelope fields")
+    if doc["algorithm"] != ALGORITHM:
+        raise PilotAuthorityError("unsupported signature algorithm")
+    payload = doc["payload"]
+    if type(payload) is not dict or set(payload) != _PAYLOAD_FIELDS:
+        raise PilotAuthorityError("invalid authority payload fields")
+    sig = doc["signature"]
+    if type(sig) is not str:
+        raise PilotAuthorityError("signature must be base64 text")
+    import base64
+    try:
+        signature = base64.b64decode(sig, validate=True)
+    except (ValueError, base64.binascii.Error) as exc:
+        raise PilotAuthorityError("invalid signature encoding") from exc
+    if not signature:
+        raise PilotAuthorityError("signature must be non-empty")
+    if canonical_bytes(doc) != raw:
+        raise PilotAuthorityError("authority envelope is not canonical JSON")
+    return payload, signature
+
+
+def _validate_payload(payload: dict[str, Any], now: str | datetime) -> None:
+    if payload["schema_version"] != SCHEMA_VERSION:
+        raise PilotAuthorityError("unsupported pilot authority schema")
+    for name in ("authority_id", "issuer_ref", "status_ref"):
+        _text(payload[name], name)
+    _digest(payload["issuer_fingerprint"], "issuer_fingerprint")
+    _text(payload["issued_at"], "issued_at")
+    _text(payload["expires_at"], "expires_at")
+    _text(payload["operation"], "operation")
+    if payload["operation"] != "EXPLORATORY_REAL_PILOT":
+        raise PilotAuthorityError("operation is not an exploratory real pilot")
+    denied = payload["denied_operations"]
+    required_denials = {"ORDINARY_ADMISSION", "PRODUCTION_USE", "EXPORT", "TRAINING"}
+    if type(denied) is not list or any(type(v) is not str for v in denied) or not required_denials.issubset(denied) or len(set(denied)) != len(denied):
+        raise PilotAuthorityError("denied_operations must include all prohibited uses")
+    for name in ("corpus", "queries", "runtime", "index", "limits", "handling"):
+        _mapping(payload[name], name)
+    for section, keys in {
+        "corpus": ("manifest_digest", "asset_scope_digest", "rights_evidence_digest", "group_split_digest"),
+        "queries": ("manifest_digest", "crosswalk_digest", "ordered_judgments_digest", "ordered_pool_digest"),
+        "runtime": ("representation_pair_digest", "model_inventory_digest", "processor_digest", "tokenizer_inventory_digest", "lock_digest", "package_set_digest", "code_identity_digest"),
+        "index": ("point_generation_digest", "video_window_generation_digest", "schema_compatibility_digest"),
+    }.items():
+        for key in keys:
+            _digest(payload[section].get(key), f"{section}.{key}")
+    for key in ("max_queries", "max_assets", "max_runtime_seconds"):
+        value = payload["limits"].get(key)
+        if type(value) is not int or value <= 0:
+            raise PilotAuthorityError(f"limits.{key} must be a positive integer")
+    _text(payload["handling"].get("retention_until"), "handling.retention_until")
+    try:
+        _parse_time(payload["handling"]["retention_until"])
+    except (VerificationDenied, KeyError) as exc:
+        raise PilotAuthorityError("handling.retention_until must be canonical UTC seconds") from exc
+    recipients = payload["handling"].get("recipients")
+    if type(recipients) is not list or not recipients or any(type(item) is not str or not item for item in recipients):
+        raise PilotAuthorityError("handling.recipients must be a non-empty list of names")
+    if _parse_time(payload["expires_at"]) <= _parse_time(payload["issued_at"]):
+        raise PilotAuthorityError("expires_at must follow issued_at")
+    try:
+        if _parse_time(now) < _parse_time(payload["issued_at"]):
+            raise PilotAuthorityError("authority is not yet valid")
+        if _parse_time(now) >= _parse_time(payload["expires_at"]):
+            raise PilotAuthorityError("authority expired")
+    except VerificationDenied as exc:
+        raise PilotAuthorityError(str(exc)) from exc
+
+
+def verify_pilot_authority(
+    envelope_bytes: bytes,
+    *,
+    expected_digest: str,
+    trust_snapshot: PilotTrustSnapshot,
+    now: str | datetime,
+    expected_scope: Mapping[str, Mapping[str, Any]],
+) -> PilotAuthority:
+    """Verify the signed authority against independent digest, trust, status and scope.
+
+    ``expected_digest`` and ``expected_scope`` must come from the caller's trusted
+    release context, never from the envelope, request, or environment. The status
+    snapshot is mandatory; absence of a production verifier/status fails closed.
+    """
+    try:
+        _digest(expected_digest, "expected_digest")
+        if not isinstance(trust_snapshot, PilotTrustSnapshot):
+            raise PilotAuthorityUnavailable("explicit issuer trust snapshot is required")
+        trust_store = trust_snapshot.trust_store
+        if trust_store.verifier is None:
+            raise PilotAuthorityUnavailable("production signature verifier is unavailable")
+        payload, signature = _parse(envelope_bytes)
+        _validate_payload(payload, now)
+        digest = hashlib.sha256(canonical_bytes(payload)).hexdigest()
+        if digest != expected_digest:
+            raise PilotAuthorityError("authority digest does not match independent expected digest")
+        if not isinstance(expected_scope, Mapping) or set(expected_scope) != {"corpus", "queries", "runtime", "index"}:
+            raise PilotAuthorityError("expected_scope must pin corpus, queries, runtime, and index exactly")
+        for section in ("corpus", "queries", "runtime", "index"):
+            expected = expected_scope.get(section) if isinstance(expected_scope, Mapping) else None
+            if type(expected) is not dict or dict(payload[section]) != expected:
+                raise PilotAuthorityError(f"{section} scope mismatch")
+        grant_payload = _SigningPayload(payload)
+        anchor = trust_store.anchors.get(payload["issuer_ref"])
+        if anchor is None:
+            raise PilotAuthorityError("unknown issuer")
+        # Reuse source-authority fingerprint/anchor and signature semantics.
+        source_payload = type("PilotSigningAdapter", (), {
+            "issuer_ref": payload["issuer_ref"],
+            "issuer_fingerprint": payload["issuer_fingerprint"],
+            "to_signing_bytes": grant_payload.to_signing_bytes,
+        })()
+        anchor = resolve_anchor(source_payload, trust_store)
+        status = trust_snapshot.issuer_status.get(payload["issuer_ref"])
+        if not isinstance(status, IssuerStatus):
+            raise PilotAuthorityUnavailable("current issuer status is unavailable")
+        if (status.issuer_ref != payload["issuer_ref"] or status.fingerprint != payload["issuer_fingerprint"]
+                or status.status_ref != payload["status_ref"] or status.status != "ACTIVE"):
+            raise PilotAuthorityError("issuer is not currently active for this authority")
+        try:
+            if _parse_time(status.checked_at) > _parse_time(now):
+                raise PilotAuthorityError("issuer status snapshot is from the future")
+        except VerificationDenied as exc:
+            raise PilotAuthorityError(str(exc)) from exc
+        verify_signature(trust_store.verifier, anchor, source_payload, signature)
+        return PilotAuthority(
+            authority_id=payload["authority_id"], issuer_ref=payload["issuer_ref"],
+            issuer_fingerprint=payload["issuer_fingerprint"], issued_at=payload["issued_at"],
+            expires_at=payload["expires_at"], status_ref=payload["status_ref"],
+            operation=payload["operation"], denied_operations=tuple(payload["denied_operations"]),
+            corpus=_mapping(payload["corpus"], "corpus"), queries=_mapping(payload["queries"], "queries"),
+            runtime=_mapping(payload["runtime"], "runtime"), index=_mapping(payload["index"], "index"),
+            limits=_mapping(payload["limits"], "limits"), handling=_mapping(payload["handling"], "handling"),
+            digest=digest,
+        )
+    except PilotAuthorityUnavailable:
+        raise
+    except PilotAuthorityError:
+        raise
+    except (VerificationDenied, KeyError, TypeError, ValueError) as exc:
+        raise PilotAuthorityError("pilot authority verification failed closed") from exc
