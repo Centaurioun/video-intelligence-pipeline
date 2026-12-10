@@ -163,22 +163,26 @@ def test_spawn_failure_is_terminal_and_does_not_release_reservation(tmp_path):
 
 
 def test_operational_reservation_is_atomically_consumed_once_without_refund(tmp_path):
-    root = tmp_path / "attempts"
+    root = tmp_path / "r234-test"
     root.mkdir()
+    command = ["python", "-c", "pass"]
     operational = {
         "reservation_id": "reservation-001", "workload_sha256": "4" * 64,
         "release_sha256": "5" * 64,
+        "execution_command": command, "configuration_sha256": "6" * 64,
+        "execution_identity_sha256": "7" * 64, "build_authority_sha256": "8" * 64,
+        "runtime_representation_identity_sha256": "9" * 64, "evidence_namespace": "r234-test",
     }
     record = {
         "schema_id": "vip07.pilot-attempt.v1", "attempt_id": "attempt-001",
+        "input_sha256": operational["workload_sha256"], "config_sha256": operational["configuration_sha256"],
+        "command_sha256": hashlib.sha256(json.dumps(command, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest(),
         "status": "RUNNING", "evidence_root_sha256": hashlib.sha256(
             os.fsencode(str(root.resolve()))
         ).hexdigest(), "operational_reservation": operational,
     }
     PilotAttemptRunner._reserve(root / "attempt-001.json", record)
-    snapshot = {
-        **operational, "attempt_id": "attempt-001", "evidence_namespace": "r234/test-only",
-    }
+    snapshot = {**operational, "attempt_id": "attempt-001"}
 
     assert consume_operational_reservation(snapshot, reservation_dir=root) is True
     assert consume_operational_reservation(snapshot, reservation_dir=root) is False
@@ -190,22 +194,103 @@ def test_operational_reservation_is_atomically_consumed_once_without_refund(tmp_
 
 
 def test_operational_reservation_rejects_identity_substitution(tmp_path):
-    root = tmp_path / "attempts"
+    root = tmp_path / "r234-test"
     root.mkdir()
+    command = ["python", "-c", "pass"]
+    operational = {
+        "reservation_id": "reservation-001", "workload_sha256": "4" * 64,
+        "release_sha256": "5" * 64, "execution_command": command,
+        "configuration_sha256": "6" * 64, "execution_identity_sha256": "7" * 64,
+        "build_authority_sha256": "8" * 64, "runtime_representation_identity_sha256": "9" * 64,
+        "evidence_namespace": "r234-test",
+    }
     PilotAttemptRunner._reserve(root / "attempt-001.json", {
         "schema_id": "vip07.pilot-attempt.v1", "attempt_id": "attempt-001",
+        "input_sha256": operational["workload_sha256"], "config_sha256": operational["configuration_sha256"],
+        "command_sha256": hashlib.sha256(json.dumps(command, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest(),
         "status": "RUNNING", "evidence_root_sha256": hashlib.sha256(
             os.fsencode(str(root.resolve()))
-        ).hexdigest(), "operational_reservation": {
-            "reservation_id": "reservation-001", "workload_sha256": "4" * 64,
-            "release_sha256": "5" * 64,
-        },
+        ).hexdigest(), "operational_reservation": operational,
     })
     substituted = {
-        "reservation_id": "reservation-001", "workload_sha256": "4" * 64,
-        "release_sha256": "0" * 64, "attempt_id": "attempt-001",
-        "evidence_namespace": "r234/test-only",
+        **operational, "release_sha256": "0" * 64, "attempt_id": "attempt-001",
     }
     with pytest.raises(PilotAttemptError, match="MISMATCH"):
         consume_operational_reservation(substituted, reservation_dir=root)
     assert list(root.glob("operational-*.consumed.json")) == []
+
+
+@pytest.mark.parametrize("mutation", ["command", "configuration", "workload", "namespace"])
+def test_operational_runner_rejects_execution_substitution_before_spawn(tmp_path, mutation):
+    command = [sys.executable, "-c", "print('child-ran')"]
+    namespace = "r242-evidence"
+    root = tmp_path / namespace
+    root.mkdir()
+    operational = {
+        "reservation_id": "reservation-r242", "workload_sha256": "4" * 64,
+        "release_sha256": "5" * 64, "execution_command": command,
+        "configuration_sha256": "6" * 64, "execution_identity_sha256": "7" * 64,
+        "build_authority_sha256": "8" * 64, "runtime_representation_identity_sha256": "9" * 64,
+        "evidence_namespace": namespace,
+    }
+    actual_command = list(command)
+    config = operational["configuration_sha256"]
+    workload = operational["workload_sha256"]
+    actual_root = root
+    if mutation == "command":
+        actual_command[-1] = "print('substituted')"
+    elif mutation == "configuration":
+        config = "a" * 64
+    elif mutation == "workload":
+        workload = "b" * 64
+    elif mutation == "namespace":
+        actual_root = tmp_path / "moved-evidence"
+        actual_root.mkdir()
+    with pytest.raises(PilotAttemptError, match="INVALID_OPERATIONAL_RESERVATION"):
+        PilotAttemptRunner(actual_root).run(
+            attempt_id="attempt-r242", command=actual_command,
+            input_sha256=workload, config_sha256=config, policy_sha256="c" * 64,
+            timeout_seconds=5, operational_reservation=operational,
+        )
+    assert not (actual_root / "attempt-r242.json").exists()
+
+
+def test_operational_runner_supervises_exact_signed_child_command(tmp_path):
+    root = tmp_path / "r242-evidence"
+    root.mkdir()
+    snapshot_path = tmp_path / "verified-projection.json"
+    constructor_path = tmp_path / "fake-constructor-observed"
+    operational = {
+        "reservation_id": "reservation-r242", "workload_sha256": "4" * 64,
+        "release_sha256": "5" * 64, "execution_command": [],
+        "configuration_sha256": "6" * 64, "execution_identity_sha256": "7" * 64,
+        "build_authority_sha256": "8" * 64, "runtime_representation_identity_sha256": "9" * 64,
+        "evidence_namespace": "r242-evidence",
+    }
+    snapshot = {**operational, "attempt_id": "attempt-r242"}
+    snapshot_path.write_text(json.dumps(snapshot, sort_keys=True, separators=(",", ":")))
+    child = (
+        "import hashlib,json,sys; from pathlib import Path; "
+        "from vip_fvs.pilot_execution import consume_operational_reservation; "
+        "root=Path(sys.argv[1]); s=json.loads(Path(sys.argv[2]).read_text()); "
+        "assert consume_operational_reservation(s,reservation_dir=root) is True; "
+        "marker=root/('operational-'+hashlib.sha256(s['reservation_id'].encode()).hexdigest()+'.consumed.json'); "
+        "assert marker.is_file(); Path(sys.argv[3]).write_text('constructed-after-consumption'); "
+        "print('bounded-child-consumed-before-constructor')"
+    )
+    command = [sys.executable, "-c", child, str(root), str(snapshot_path), str(constructor_path)]
+    operational["execution_command"] = command
+    result = PilotAttemptRunner(root).run(
+        attempt_id="attempt-r242", command=command, input_sha256=operational["workload_sha256"],
+        config_sha256=operational["configuration_sha256"], policy_sha256="c" * 64,
+        timeout_seconds=5, operational_reservation=operational,
+    )
+    assert result.status == "SUCCEEDED"
+    assert result.stdout.strip() == b"bounded-child-consumed-before-constructor"
+    assert constructor_path.read_text() == "constructed-after-consumption"
+    consumed_markers = list(root.glob("operational-*.consumed.json"))
+    assert len(consumed_markers) == 1
+    reservation = json.loads(result.reservation_path.read_text())
+    assert reservation["command_sha256"] == hashlib.sha256(json.dumps(
+        command, separators=(",", ":"), ensure_ascii=True,
+    ).encode()).hexdigest()

@@ -4,7 +4,8 @@ import base64
 import hashlib
 import json
 from functools import partial
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from dataclasses import replace
 from pathlib import Path
 from contextvars import copy_context
 
@@ -70,6 +71,46 @@ def _record():
     }
 
 
+def _verified_build_for_video_identity(identity):
+    from test_pilot_index import _NOW, _sign
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.pilot_authority import PILOT_PHASE_SCHEMA_VERSION, verify_pilot_build_authority
+    from vip_fvs.source_authority.contracts import fingerprint_public_key
+
+    payload = {
+        "schema_version": PILOT_PHASE_SCHEMA_VERSION, "phase": "BUILD",
+        "authority_id": "r242-bounded-synthetic-build", "issuer_ref": "r231-test",
+        "issuer_fingerprint": fingerprint_public_key(b"r231-pilot-index-test-key"),
+        "issued_at": _NOW, "expires_at": "2026-12-10T13:00:00Z", "status_ref": "r231-status",
+        "operation": "PILOT_BUILD",
+        "corpus": {"assets": [{key: item[key] for key in ("source_sha256", "source_revision_id", "authorization_ref")}
+                                for item in identity.declared_inventory],
+                   "declared_inventory_sha256": identity.declared_inventory_sha256,
+                   "rights_evidence_digest": "f" * 64},
+        "sampling": {key: identity.policy[key] for key in (
+            "window_construction_id", "sampling_policy_id", "sampling_policy_version",
+        )},
+        "planned_index": {"identity": {
+            "generation_id": identity.video_generation_id, "revision_id": identity.video_revision_id,
+            "space_id": identity.video_space_id, "policy_id": identity.video_policy_id,
+            "declared_inventory_sha256": identity.declared_inventory_sha256,
+            "expected_coverage_sha256": identity.expected_coverage_sha256,
+        }, "window_fingerprints": [item["window_fingerprint"] for item in identity.expected_coverage]},
+        "representation": {"profile_fingerprint": identity.runtime_identity,
+                           "technical_identity_sha256": "e" * 64},
+        "limits": {"max_assets": len(identity.declared_inventory), "max_windows": len(identity.expected_coverage),
+                   "max_queries": 1, "max_runtime_seconds": 60},
+        "queries": {"query_sha256": hashlib.sha256(b"synthetic query").hexdigest()},
+        "handling": {"retention_until": "2026-12-11T00:00:00Z", "recipients": ["synthetic-test"]},
+    }
+    envelope, trust = _sign(payload)
+    authority = verify_pilot_build_authority(
+        envelope, expected_digest=hashlib.sha256(canonical_bytes(payload)).hexdigest(),
+        trust_snapshot=trust, now=_NOW, expected_payload=payload,
+    )
+    return authority, payload, _sign
+
+
 def _canonical_digest(record):
     data = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
     return hashlib.sha256(data).hexdigest()
@@ -128,6 +169,20 @@ class AcceptOperationalTestSignature:
         return True
 
 
+def _operational_test_trust(payload, *, status="ACTIVE"):
+    from vip_fvs.pilot_authority import IssuerStatus, PilotTrustSnapshot
+    from vip_fvs.source_authority.contracts import TrustAnchor, fingerprint_public_key
+    from vip_fvs.source_authority.signature_check import TrustStore
+
+    key = b"synthetic-test-key"
+    fingerprint = fingerprint_public_key(key)
+    issuer = payload["issuer_ref"]
+    return PilotTrustSnapshot(
+        TrustStore({issuer: TrustAnchor(issuer, fingerprint, key)}, AcceptOperationalTestSignature()),
+        {issuer: IssuerStatus(issuer, fingerprint, payload["status_ref"], status, payload["issued_at"])},
+    )
+
+
 def _signed_operational_fixture(*, status="ACTIVE", claim_overrides=None, record=None):
     from gate0.canonical_json import canonical_bytes
     import vip_fvs.pilot_authority as authority
@@ -140,8 +195,10 @@ def _signed_operational_fixture(*, status="ACTIVE", claim_overrides=None, record
     record = _operational_record() if record is None else record
     key = b"synthetic-test-key"
     fingerprint = fingerprint_public_key(key)
-    status_row = IssuerStatus("test-issuer", fingerprint, "status-r234", status,
-                              "2026-12-10T00:00:00Z")
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    now_text = now.isoformat().replace("+00:00", "Z")
+    expires_text = (now + timedelta(days=2)).isoformat().replace("+00:00", "Z")
+    status_row = IssuerStatus("test-issuer", fingerprint, "status-r234", status, now_text)
     trust = PilotTrustSnapshot(
         TrustStore({"test-issuer": TrustAnchor("test-issuer", fingerprint, key)},
                    AcceptOperationalTestSignature()),
@@ -173,8 +230,8 @@ def _signed_operational_fixture(*, status="ACTIVE", claim_overrides=None, record
     payload = {
         "schema_version": authority.PILOT_OPERATIONAL_RELEASE_SCHEMA,
         "release_id": "r234-test-release", "issuer_ref": "test-issuer",
-        "issuer_fingerprint": fingerprint, "issued_at": "2026-12-10T00:00:00Z",
-        "valid_from": "2026-12-10T00:00:00Z", "expires_at": "2026-12-10T23:00:00Z",
+        "issuer_fingerprint": fingerprint, "issued_at": now_text,
+        "valid_from": now_text, "expires_at": expires_text,
         "status_ref": "status-r234", "status_snapshot_sha256": "0" * 64,
         "operational_scope_sha256": "0" * 64, "operation": "BUILD",
         "build_authority_sha256": build["envelope_sha256"], "source_id": workload["source_id"],
@@ -196,6 +253,8 @@ def _signed_operational_fixture(*, status="ACTIVE", claim_overrides=None, record
         "resource_ceilings": record["resource_ceilings"],
         "resource_ceilings": record["resource_ceilings"],
     }
+    record["operational_execution"]["release"]["valid_from"] = now_text
+    record["operational_execution"]["release"]["expires_at"] = expires_text
     for claim, value in (claim_overrides or {}).items():
         payload[claim] = value
     payload["status_snapshot_sha256"] = hashlib.sha256(canonical_bytes(
@@ -215,7 +274,7 @@ def _signed_operational_fixture(*, status="ACTIVE", claim_overrides=None, record
     })
     digest = hashlib.sha256(canonical_bytes(payload)).hexdigest()
     proof = verify_pilot_operational_release(
-        envelope, expected_digest=digest, trust_snapshot=trust, now="2026-12-10T12:00:00Z",
+        envelope, expected_digest=digest, trust_snapshot=trust, now=now_text,
         expected_payload=payload, current_trust_snapshot=lambda: current_trust[0],
     )
     record["operational_execution"]["release"]["release_sha256"] = digest
@@ -234,18 +293,34 @@ def _scope_callbacks(proof, reservation_dir):
 
 def _reserve_attempt(record, tmp_path):
     from vip_fvs.pilot_execution import PilotAttemptRunner
+    from vip_fvs.eg2_candidate_identity import (
+        operational_execution_identity_sha256, operational_runtime_representation_identity_sha256,
+    )
 
-    reservation_dir = tmp_path / "attempts"
+    execution = record["operational_execution"]["execution"]
+    workload = record["operational_execution"]["source_workload"]
+    reservation_dir = tmp_path / workload["evidence_namespace"]
     reservation_dir.mkdir(parents=True, exist_ok=True)
     release = record["operational_execution"]["release"]
-    workload = record["operational_execution"]["source_workload"]
+    command_sha256 = hashlib.sha256(json.dumps(
+        execution["command"], separators=(",", ":"), ensure_ascii=True,
+    ).encode("ascii")).hexdigest()
     PilotAttemptRunner._reserve(reservation_dir / f"{record['attempt_id']}.json", {
         "schema_id": "vip07.pilot-attempt.v1", "attempt_id": record["attempt_id"],
+        "input_sha256": workload["workload_sha256"],
+        "config_sha256": execution["configuration_sha256"],
+        "command_sha256": command_sha256,
         "status": "RUNNING", "evidence_root_sha256": hashlib.sha256(
             __import__("os").fsencode(str(reservation_dir.resolve(strict=True)))
         ).hexdigest(), "operational_reservation": {
             "reservation_id": workload["reservation_id"], "workload_sha256": workload["workload_sha256"],
             "release_sha256": release["release_sha256"],
+            "execution_command": execution["command"],
+            "configuration_sha256": execution["configuration_sha256"],
+            "execution_identity_sha256": operational_execution_identity_sha256(record),
+            "build_authority_sha256": record["operational_execution"]["build_authority"]["envelope_sha256"],
+            "evidence_namespace": workload["evidence_namespace"],
+            "runtime_representation_identity_sha256": operational_runtime_representation_identity_sha256(record),
         },
     })
     return reservation_dir
@@ -410,7 +485,7 @@ def test_r239_release_claim_mismatch_refuses_before_consumption_or_constructor(c
     with pytest.raises(ValueError, match="EG2_OPERATIONAL_RELEASE_MISMATCH"):
         with operational_release_scope(
             binding, status_revalidator=revalidate, consume_reservation=consume,
-            now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+            now_utc=lambda: datetime.now(timezone.utc),
             _test_only_harness_token=runtime._TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN,
         ):
             validate_trusted_precall_binding(
@@ -451,21 +526,21 @@ def test_operational_binding_requires_current_independent_release_before_loader(
         EG2CandidatePrecallBinding, operational_release_scope, validate_trusted_precall_binding,
     )
 
-    record, _payload, _envelope, _digest, trust, current_trust, proof = _signed_operational_fixture()
+    record, payload, _envelope, _digest, trust, current_trust, proof = _signed_operational_fixture()
     if mutation == "validator-source-mismatch":
         record["operational_execution"]["execution"]["operational_validator_sha256"] = "0" * 64
         from vip_fvs.eg2_candidate_identity import operational_scope_sha256
         record["operational_execution"]["release"]["operational_scope_sha256"] = operational_scope_sha256(record)
     binding = EG2CandidatePrecallBinding.from_mapping(record)
-    now = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+    now = datetime.fromisoformat(payload["valid_from"].replace("Z", "+00:00"))
     expected = _operational_expected(record)
     if mutation == "expired":
-        now = datetime(2026, 12, 12, tzinfo=timezone.utc)
+        now = datetime.fromisoformat(payload["expires_at"].replace("Z", "+00:00")) + timedelta(seconds=1)
     elif mutation == "revoked":
         current_trust[0] = type(trust)(trust.trust_store, {
             "test-issuer": type(trust.issuer_status["test-issuer"])(
                 "test-issuer", trust.issuer_status["test-issuer"].fingerprint, "status-r234", "REVOKED",
-                "2026-12-10T12:00:00Z",
+                    datetime.now(timezone.utc).isoformat(),
             )
         })
     elif mutation == "inactive-issuer":
@@ -508,7 +583,7 @@ def test_test_only_operational_scope_without_harness_token_fails_before_construc
     with pytest.raises(ValueError, match="EG2_OPERATIONAL_RELEASE_MISMATCH"):
         with operational_release_scope(
             binding, status_revalidator=revalidate, consume_reservation=consume,
-            now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+            now_utc=lambda: datetime.now(timezone.utc),
         ):
             validate_trusted_precall_binding(binding, expected_digest=binding.sha256,
                                              expected_values=expected,
@@ -516,26 +591,17 @@ def test_test_only_operational_scope_without_harness_token_fails_before_construc
     assert calls == []
 
 
-def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path):
+def _fixed_fake_runtime_inputs(tmp_path, *, record=None):
     import torch
-    from vip_fvs.eg2_candidate_identity import EG2CandidatePrecallBinding
     from vip_fvs.eg2_qualification import prepare_direct_modality_index_identities
     from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
     from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
     from vip_fvs.local_semantic import DirectModalityEG2Identity
-    from vip_fvs.pilot_runtime import run_test_only_operational_fake_constructor
-    from vip_fvs.video_retrieval import rank_provisional_real_eg2_video_windows
-    from persistent_local_index.video_persistence import (
-        AdmissionTrustExpectation, append_video_window, begin_video_finalization,
-        open_video_revision, read_provisional_real_eg2_video_revision,
-        record_provisional_real_eg2_qualification,
-        resume_video_finalization, video_revision_paths,
-    )
 
     modality = {"text": {"enabled": True}, "message": {"enabled": True}}
     prompt = "task: search result | query: "
     model_root = tmp_path / "fixture-model"
-    model_root.mkdir()
+    model_root.mkdir(parents=True, exist_ok=True)
     (model_root / "sentence_bert_config.json").write_text(json.dumps({"modality_config": modality}))
     (model_root / "config_sentence_transformers.json").write_text(
         json.dumps({"prompts": {"Retrieval-query": prompt}})
@@ -549,7 +615,7 @@ def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path)
     effective_sha = hashlib.sha256(json.dumps(
         {"text": modality["text"]}, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
     ).encode()).hexdigest()
-    record = _operational_record()
+    record = _operational_record() if record is None else json.loads(json.dumps(record))
     record["tokenizer_inventory_sha256"] = tokenizer_sha
     record["effective_modality_config_sha256"] = effective_sha
     identity = DirectModalityEG2Identity(
@@ -566,9 +632,6 @@ def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path)
     record["operational_execution"]["release"]["operational_scope_sha256"] = __import__(
         "vip_fvs.eg2_candidate_identity", fromlist=["operational_scope_sha256"]
     ).operational_scope_sha256(record)
-    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture(record=record)
-    binding = EG2CandidatePrecallBinding.from_mapping(record)
-    reservation_dir = _reserve_attempt(record, tmp_path)
     ordered_window = OrderedVideoWindow(
         "9" * 64, 0, 90, 120, 1, 30,
         profiles[1].window_construction_id, profiles[1].sampling_policy_id,
@@ -576,12 +639,41 @@ def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path)
         (OrderedVideoFrame("frame-0", 91, "a" * 64, torch.zeros((3, 2, 2))),
          OrderedVideoFrame("frame-1", 92, "b" * 64, torch.ones((3, 2, 2)))),
     )
+    _point_spec, _video_spec, video_identity = prepare_direct_modality_index_identities(
+        point_profile=profiles[0], video_profile=profiles[1], window=ordered_window,
+        video_revision_id=record["video_revision_id"],
+    )
+    return record, model_root, identity, profiles, ordered_window, video_identity
+
+
+def _run_fixed_fake_runtime(record, proof, reservation_dir, model_root, identity, profiles, ordered_window):
+    from vip_fvs.eg2_candidate_identity import EG2CandidatePrecallBinding
+    from vip_fvs.pilot_runtime import run_test_only_operational_fake_constructor
+
+    binding = EG2CandidatePrecallBinding.from_mapping(record)
     result = run_test_only_operational_fake_constructor(
         binding=binding, expected_values=_operational_expected(record), operational_release=proof,
-        reservation_dir=reservation_dir,
-        model_root=model_root, direct_modality_identity=identity,
-        ordered_windows=(ordered_window,),
+        reservation_dir=reservation_dir, model_root=model_root,
+        direct_modality_identity=identity, ordered_windows=(ordered_window,),
     )
+    return result
+
+
+def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path):
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.eg2_qualification import prepare_direct_modality_index_identities
+    from vip_fvs.video_retrieval import rank_provisional_real_eg2_video_windows
+    from persistent_local_index.video_persistence import (
+        AdmissionTrustExpectation, append_video_window, begin_video_finalization,
+        open_video_revision, read_provisional_real_eg2_video_revision,
+        record_provisional_real_eg2_qualification,
+        resume_video_finalization, video_revision_paths,
+    )
+
+    record, model_root, identity, profiles, ordered_window, video_identity = _fixed_fake_runtime_inputs(tmp_path)
+    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture(record=record)
+    reservation_dir = _reserve_attempt(record, tmp_path)
+    result = _run_fixed_fake_runtime(record, proof, reservation_dir, model_root, identity, profiles, ordered_window)
     assert result.constructor_calls == 1
     assert result.qualifying is False
     assert result.provenance == "TEST_ONLY_FAKE_CONSTRUCTOR"
@@ -633,6 +725,52 @@ def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path)
     assert len(persisted.records) == 1
     assert len(persisted.vectors) == 1
     assert persisted.vectors[0] == result.video_batch.vectors[0].astype("<f4").tobytes()
+    from persistent_local_index.video_persistence import _reconcile_pilot_build_to_authenticated_snapshot
+    build_authority, build_payload, sign_build = _verified_build_for_video_identity(video_identity)
+    reconciled = _reconcile_pilot_build_to_authenticated_snapshot(build_authority, persisted)
+    assert reconciled["build_authority_sha256"] == build_authority.digest
+    assert len(reconciled["execution_output_evidence_sha256"]) == 64
+
+    # Contradictory authorized commitments and observed persisted identities fail independently.
+    changed_profile = dict(build_payload)
+    changed_profile["representation"] = dict(build_payload["representation"], profile_fingerprint="0" * 64)
+    bad_envelope, bad_trust = sign_build(changed_profile)
+    from vip_fvs.pilot_authority import verify_pilot_build_authority
+    bad_build = verify_pilot_build_authority(
+        bad_envelope, expected_digest=hashlib.sha256(canonical_bytes(changed_profile)).hexdigest(),
+        trust_snapshot=bad_trust, now="2026-12-10T12:00:00Z", expected_payload=changed_profile,
+    )
+    with pytest.raises(ValueError, match="PILOT_BUILD_REPRESENTATION_MISMATCH"):
+        _reconcile_pilot_build_to_authenticated_snapshot(bad_build, persisted)
+    with pytest.raises(ValueError, match="PILOT_BUILD_SNAPSHOT_NOT_AUTHENTICATED"):
+        _reconcile_pilot_build_to_authenticated_snapshot(build_authority, replace(persisted, runtime_identity="0" * 64))
+    for section, key, value, reason in (
+        ("planned_index", "identity", dict(build_payload["planned_index"]["identity"], revision_id="changed-revision"),
+         "PILOT_BUILD_INDEX_IDENTITY_MISMATCH"),
+        ("corpus", "assets", [{**build_payload["corpus"]["assets"][0], "authorization_ref": "changed-auth"}],
+         "PILOT_BUILD_SOURCE_SCOPE_MISMATCH"),
+        ("sampling", "sampling_policy_id", "changed-sampling", "PILOT_BUILD_SAMPLING_POLICY_MISMATCH"),
+        ("planned_index", "window_fingerprints", ["0" * 64], "PILOT_BUILD_WINDOW_COVERAGE_MISMATCH"),
+    ):
+        changed = dict(build_payload)
+        changed[section] = dict(build_payload[section])
+        changed[section][key] = value
+        envelope, trust_snapshot = sign_build(changed)
+        authority = verify_pilot_build_authority(
+            envelope, expected_digest=hashlib.sha256(canonical_bytes(changed)).hexdigest(),
+            trust_snapshot=trust_snapshot, now="2026-12-10T12:00:00Z", expected_payload=changed,
+        )
+        with pytest.raises(ValueError, match=reason):
+            _reconcile_pilot_build_to_authenticated_snapshot(authority, persisted)
+    for observed_change in (
+        {"generation": {**dict(persisted.generation), "video_policy_id": "0" * 64}},
+        {"declared_inventory": (dict(persisted.declared_inventory[0], authorization_ref="changed-auth"),)},
+        {"policy": {**dict(persisted.policy), "sampling_policy_id": "changed-sampling"}},
+        {"expected_coverage": (dict(persisted.expected_coverage[0], window_fingerprint="0" * 64),)},
+        {"artifact_commitments": {**dict(persisted.artifact_commitments), "vectors": "0" * 64}},
+    ):
+        with pytest.raises(ValueError, match="PILOT_BUILD_SNAPSHOT_NOT_AUTHENTICATED"):
+            _reconcile_pilot_build_to_authenticated_snapshot(build_authority, replace(persisted, **observed_change))
 
 
 @pytest.mark.parametrize("change", ["expiry", "revocation"])
@@ -643,11 +781,11 @@ def test_live_authority_change_after_scope_entry_refuses_before_constructor(chan
         EG2CandidatePrecallBinding, operational_release_scope, validate_trusted_precall_binding,
     )
 
-    record, _payload, _envelope, _digest, trust, current_trust, proof = _signed_operational_fixture()
+    record, payload, _envelope, _digest, trust, current_trust, proof = _signed_operational_fixture()
     binding = EG2CandidatePrecallBinding.from_mapping(record)
     expected = _operational_expected(record)
     revalidate, consume = _scope_callbacks(proof, _reserve_attempt(record, tmp_path))
-    now = [datetime(2026, 12, 10, 12, tzinfo=timezone.utc)]
+    now = [datetime.fromisoformat(payload["valid_from"].replace("Z", "+00:00"))]
     constructors = []
     with operational_release_scope(
         binding, status_revalidator=revalidate, consume_reservation=consume,
@@ -655,12 +793,12 @@ def test_live_authority_change_after_scope_entry_refuses_before_constructor(chan
         _test_only_harness_token=runtime._TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN,
     ):
         if change == "expiry":
-            now[0] = datetime(2026, 12, 10, 23, 1, tzinfo=timezone.utc)
+            now[0] = datetime.fromisoformat(payload["expires_at"].replace("Z", "+00:00")) + timedelta(seconds=1)
         else:
             current_trust[0] = PilotTrustSnapshot(
                 trust.trust_store,
                 {"test-issuer": IssuerStatus("test-issuer", trust.issuer_status["test-issuer"].fingerprint,
-                                             "status-r234", "REVOKED", "2026-12-10T12:00:00Z")},
+                                             "status-r234", "REVOKED", datetime.now(timezone.utc).isoformat())},
             )
         with pytest.raises((ValueError, RuntimeError)):
             validate_trusted_precall_binding(
@@ -683,7 +821,7 @@ def test_test_only_scope_is_atomic_across_copied_contexts_and_cleanup(tmp_path):
     constructors = []
     with operational_release_scope(
         binding, status_revalidator=revalidate, consume_reservation=consume,
-        now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+            now_utc=lambda: datetime.now(timezone.utc),
         _test_only_harness_token=runtime._TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN,
     ):
         copied = copy_context()
@@ -712,13 +850,13 @@ def test_test_only_scope_nesting_and_constructor_failure_do_not_refund(tmp_path)
     revalidate, consume = _scope_callbacks(proof, _reserve_attempt(record, tmp_path))
     with operational_release_scope(
         binding, status_revalidator=revalidate, consume_reservation=consume,
-        now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+        now_utc=lambda: datetime.now(timezone.utc),
         _test_only_harness_token=runtime._TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN,
     ):
         with pytest.raises(ValueError, match="EG2_OPERATIONAL_SCOPE_NESTED"):
             with operational_release_scope(
                 binding, status_revalidator=revalidate, consume_reservation=consume,
-                now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+                now_utc=lambda: datetime.now(timezone.utc),
                 _test_only_harness_token=runtime._TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN,
             ):
                 pass

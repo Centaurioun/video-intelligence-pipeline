@@ -361,18 +361,29 @@ def test_verified_test_release_consumes_only_its_durable_attempt_reservation(tmp
         envelope, expected_digest=digest, trust_snapshot=trust, now=NOW,
         expected_payload=payload, current_trust_snapshot=current_status,
     )
-    PilotAttemptRunner._reserve(tmp_path / f"{payload['attempt_id']}.json", {
+    reservation_dir = tmp_path / "r234" / "test-only"
+    reservation_dir.mkdir(parents=True)
+    command = ["python", "-c", "pass"]
+    operational = {
+        "reservation_id": payload["reservation_id"],
+        "workload_sha256": payload["workload_sha256"], "release_sha256": digest,
+        "execution_command": command, "configuration_sha256": "c" * 64,
+        "execution_identity_sha256": payload["execution_identity_sha256"],
+        "build_authority_sha256": payload["build_authority_sha256"],
+        "evidence_namespace": payload["evidence_namespace"],
+        "runtime_representation_identity_sha256": payload["runtime_representation_identity_sha256"],
+    }
+    PilotAttemptRunner._reserve(reservation_dir / f"{payload['attempt_id']}.json", {
         "schema_id": "vip07.pilot-attempt.v1", "attempt_id": payload["attempt_id"],
+        "input_sha256": payload["workload_sha256"], "config_sha256": "c" * 64,
+        "command_sha256": hashlib.sha256(canonical_bytes(command)).hexdigest(),
         "status": "RUNNING", "evidence_root_sha256": hashlib.sha256(
-            os.fsencode(str(tmp_path.resolve()))
-        ).hexdigest(), "operational_reservation": {
-            "reservation_id": payload["reservation_id"],
-            "workload_sha256": payload["workload_sha256"], "release_sha256": digest,
-        },
+            os.fsencode(str(reservation_dir.resolve()))
+        ).hexdigest(), "operational_reservation": operational,
     })
 
-    assert consume_operational_reservation(proof, reservation_dir=str(tmp_path)) is True
-    assert consume_operational_reservation(proof, reservation_dir=str(tmp_path)) is False
+    assert consume_operational_reservation(proof, reservation_dir=str(reservation_dir)) is True
+    assert consume_operational_reservation(proof, reservation_dir=str(reservation_dir)) is False
     assert verify_operational_release_snapshot(proof)["test_only"] is True
 
 

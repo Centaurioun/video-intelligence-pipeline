@@ -7,7 +7,7 @@ import re
 import stat
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
 
@@ -1737,6 +1737,113 @@ def _reconcile_actual_pilot_output_commitments(
     return claims
 
 
+def _reconcile_pilot_build_to_authenticated_snapshot(
+    build_authority: object, snapshot: "AdmittedVideoRevisionSnapshot",
+) -> dict[str, str]:
+    """Reconcile an independently verified BUILD envelope with authenticated persisted bytes."""
+    from vip_fvs.pilot_authority import PilotBuildAuthority
+
+    if type(build_authority) is not PilotBuildAuthority or type(snapshot) is not AdmittedVideoRevisionSnapshot:
+        raise ValueError("PILOT_BUILD_SNAPSHOT_RECONCILIATION_INPUT_INVALID")
+    if (snapshot._seal is not _ADMITTED_VIDEO_SNAPSHOT_SEAL
+            or snapshot.authentication_sha256 != _authenticated_snapshot_digest(snapshot)):
+        raise ValueError("PILOT_BUILD_SNAPSHOT_NOT_AUTHENTICATED")
+    payload = build_authority.payload
+    generation = dict(snapshot.generation)
+    inventory = tuple(_detached_json_value(item) for item in snapshot.declared_inventory)
+    coverage = tuple(_detached_json_value(item) for item in snapshot.expected_coverage)
+    if not generation or not inventory or not coverage or set(snapshot.artifact_commitments) != {
+        "manifest", "database", "vectors", "seal", "admission",
+    }:
+        raise ValueError("PILOT_BUILD_SNAPSHOT_EVIDENCE_INCOMPLETE")
+    for value in snapshot.artifact_commitments.values():
+        _require_digest(value, "PILOT_AUTHENTICATED_ARTIFACT_COMMITMENT")
+    identity = {
+        "generation_id": snapshot.generation_id,
+        "revision_id": snapshot.revision_id,
+        "space_id": snapshot.video_space_id,
+        "policy_id": generation.get("video_policy_id"),
+        "declared_inventory_sha256": generation.get("declared_inventory_sha256"),
+        "expected_coverage_sha256": generation.get("expected_coverage_sha256"),
+    }
+    if (generation.get("video_space_id") != snapshot.video_space_id
+            or generation.get("video_policy_id") != identity["policy_id"]
+            or generation.get("runtime_identity") != snapshot.runtime_identity):
+        raise ValueError("PILOT_BUILD_INDEX_IDENTITY_MISMATCH")
+    if payload.get("planned_index", {}).get("identity") != identity:
+        raise ValueError("PILOT_BUILD_INDEX_IDENTITY_MISMATCH")
+    assets = payload.get("corpus", {}).get("assets")
+    asset_map: dict[tuple[str, str], str] = {}
+    for item in inventory:
+        key = (item["source_sha256"], item["source_revision_id"])
+        if key in asset_map and asset_map[key] != item["authorization_ref"]:
+            raise ValueError("PILOT_BUILD_SOURCE_SCOPE_MISMATCH")
+        asset_map[key] = item["authorization_ref"]
+    expected_assets = sorted((source, revision, auth_ref) for (source, revision), auth_ref in asset_map.items())
+    if (type(assets) not in (list, tuple)
+            or sorted((item.get("source_sha256"), item.get("source_revision_id"), item.get("authorization_ref"))
+                      for item in assets) != expected_assets
+            or payload.get("corpus", {}).get("declared_inventory_sha256") != identity["declared_inventory_sha256"]):
+        raise ValueError("PILOT_BUILD_SOURCE_SCOPE_MISMATCH")
+    if payload.get("representation", {}).get("profile_fingerprint") != snapshot.runtime_identity:
+        raise ValueError("PILOT_BUILD_REPRESENTATION_MISMATCH")
+    policy = dict(snapshot.policy)
+    sampling = payload.get("sampling", {})
+    if any(sampling.get(key) != policy.get(source) for key, source in (
+        ("window_construction_id", "window_construction_id"),
+        ("sampling_policy_id", "sampling_policy_id"),
+        ("sampling_policy_version", "sampling_policy_version"),
+    )):
+        raise ValueError("PILOT_BUILD_SAMPLING_POLICY_MISMATCH")
+    expected_windows = tuple(item["window_fingerprint"] for item in coverage)
+    if tuple(payload.get("planned_index", {}).get("window_fingerprints", ())) != expected_windows:
+        raise ValueError("PILOT_BUILD_WINDOW_COVERAGE_MISMATCH")
+    observed_windows = tuple(
+        record.metadata.get("window_fingerprint") for record in sorted(snapshot.records, key=lambda row: row.expected_ordinal)
+    )
+    if (observed_windows != expected_windows or len(snapshot.records) != len(expected_windows)
+            or len(snapshot.vectors) != len(snapshot.records)):
+        raise ValueError("PILOT_BUILD_WINDOW_COVERAGE_MISMATCH")
+    coverage_fields = (
+        "window_fingerprint", "source_sha256", "stream_index", "start_pts", "end_pts_exclusive",
+        "timebase_num", "timebase_den", "construction_id", "sampling_policy_id", "sampling_policy_version",
+    )
+    for row, expected in zip(sorted(snapshot.records, key=lambda item: item.expected_ordinal), coverage):
+        if (row.expected_ordinal != expected["expected_ordinal"]
+                or any(row.metadata.get(key) != expected[key] for key in coverage_fields)
+                or tuple(sorted((vars(item)["occurrence_id"], vars(item)["source_revision_id"],
+                                 vars(item)["authorization_ref"], vars(item)["temporal_binding_sha256"])
+                                for item in row.occurrence_bindings))
+                != tuple(sorted((item["occurrence_id"], item["source_revision_id"],
+                                 item["authorization_ref"], item["temporal_binding_sha256"])
+                                for item in expected["occurrence_bindings"]))):
+            raise ValueError("PILOT_BUILD_WINDOW_COVERAGE_MISMATCH")
+    output_projection = {
+        "artifact_commitments": dict(snapshot.artifact_commitments),
+        "generation_id": snapshot.generation_id,
+        "revision_id": snapshot.revision_id,
+        "window_records": [
+            {"metadata": _detached_json_value(row.metadata),
+             "processor_receipt": _detached_json_value(row.processor_receipt),
+             "vector_sha256": hashlib.sha256(vector).hexdigest()}
+            for row, vector in zip(sorted(snapshot.records, key=lambda item: item.expected_ordinal), snapshot.vectors)
+        ],
+    }
+    output_digest = hashlib.sha256(
+        b"VIP07:PILOT-AUTHENTICATED-SNAPSHOT-OUTPUT:v1\x00" + canonical_json_bytes(output_projection)
+    ).hexdigest()
+    return {
+        "build_authority_sha256": build_authority.digest,
+        "observed_generation_id": snapshot.generation_id,
+        "observed_revision_id": snapshot.revision_id,
+        "observed_index_identity_sha256": hashlib.sha256(canonical_json_bytes(identity)).hexdigest(),
+        "observed_inventory_coverage_sha256": hashlib.sha256(canonical_json_bytes({
+            "declared_inventory": list(inventory), "expected_coverage": list(coverage),
+        })).hexdigest(),
+        "execution_output_evidence_sha256": output_digest,
+    }
+
+
 def _verify_actual_pilot_authority(authorization: object, verifier: object) -> dict[str, object]:
     from vip_fvs import pilot_authority
 
@@ -2164,6 +2271,34 @@ class AdmittedVideoRevisionSnapshot:
     policy: Mapping[str, object]
     records: tuple[AdmittedVideoWindowRecord, ...]
     vectors: tuple[bytes, ...]
+    declared_inventory: tuple[Mapping[str, object], ...] = ()
+    expected_coverage: tuple[Mapping[str, object], ...] = ()
+    generation: Mapping[str, object] = field(default_factory=dict)
+    artifact_commitments: Mapping[str, str] = field(default_factory=dict)
+    authentication_sha256: str = ""
+    _seal: object = field(default=None, repr=False, compare=False)
+
+
+_ADMITTED_VIDEO_SNAPSHOT_SEAL = object()
+
+
+def _authenticated_snapshot_digest(snapshot: AdmittedVideoRevisionSnapshot) -> str:
+    projection = {
+        "generation_id": snapshot.generation_id, "revision_id": snapshot.revision_id,
+        "video_space_id": snapshot.video_space_id, "runtime_identity": snapshot.runtime_identity,
+        "space": _detached_json_value(snapshot.space), "policy": _detached_json_value(snapshot.policy),
+        "generation": _detached_json_value(snapshot.generation),
+        "declared_inventory": _detached_json_value(snapshot.declared_inventory),
+        "expected_coverage": _detached_json_value(snapshot.expected_coverage),
+        "artifact_commitments": dict(snapshot.artifact_commitments),
+        "records": [{"vector_row_id": row.vector_row_id, "expected_ordinal": row.expected_ordinal,
+                     "metadata": _detached_json_value(row.metadata),
+                     "occurrence_bindings": [vars(item) for item in row.occurrence_bindings],
+                     "processor_receipt": _detached_json_value(row.processor_receipt)}
+                    for row in snapshot.records],
+        "vectors": [hashlib.sha256(value).hexdigest() for value in snapshot.vectors],
+    }
+    return hashlib.sha256(b"VIP07:AUTHENTICATED-VIDEO-SNAPSHOT:v1\x00" + canonical_json_bytes(projection)).hexdigest()
 
 
 def _freeze_json_value(value: object) -> object:
@@ -2373,7 +2508,7 @@ def _read_verified_video_revision_snapshot(
             finally:
                 db.close()
             _ensure_admitted_payloads_unchanged(paths, signatures)
-            return AdmittedVideoRevisionSnapshot(
+            snapshot = AdmittedVideoRevisionSnapshot(
                 generation_id=identity.video_generation_id,
                 revision_id=identity.video_revision_id,
                 video_space_id=identity.video_space_id,
@@ -2382,6 +2517,15 @@ def _read_verified_video_revision_snapshot(
                 policy=_freeze_json_value(dict(identity.policy)),
                 records=tuple(records),
                 vectors=tuple(vectors),
+                declared_inventory=tuple(_freeze_json_value(dict(item)) for item in identity.declared_inventory),
+                expected_coverage=tuple(_freeze_json_value(dict(item)) for item in identity.expected_coverage),
+                generation=_freeze_json_value(dict(identity.generation)),
+                artifact_commitments=MappingProxyType({
+                    key: hashlib.sha256(payloads[key]).hexdigest()
+                    for key in ("manifest", "database", "vectors", "seal", "admission")
+                }),
+                _seal=_ADMITTED_VIDEO_SNAPSHOT_SEAL,
             )
+            return replace(snapshot, authentication_sha256=_authenticated_snapshot_digest(snapshot))
         finally:
             os.close(database_fd)

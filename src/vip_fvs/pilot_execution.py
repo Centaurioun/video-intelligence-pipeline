@@ -56,6 +56,11 @@ def _valid_digest(value: object) -> bool:
     return type(value) is str and _DIGEST.fullmatch(value) is not None
 
 
+def _evidence_namespace_matches(directory: Path, namespace: str) -> bool:
+    parts = Path(namespace).parts
+    return bool(parts) and all(part not in {".", "..", "/", "\\"} for part in parts) and tuple(directory.parts[-len(parts):]) == parts
+
+
 class PilotAttemptRunner:
     """Reserve each attempt ID once and run one bounded child process for it."""
 
@@ -75,11 +80,26 @@ class PilotAttemptRunner:
                        policy_sha256, timeout_seconds, env)
         if operational_reservation is not None and (
             not isinstance(operational_reservation, Mapping)
-            or set(operational_reservation) != {"reservation_id", "workload_sha256", "release_sha256"}
+            or set(operational_reservation) != {
+                "reservation_id", "workload_sha256", "release_sha256", "execution_command",
+                "configuration_sha256", "execution_identity_sha256", "build_authority_sha256",
+                "evidence_namespace", "runtime_representation_identity_sha256",
+            }
             or type(operational_reservation.get("reservation_id")) is not str
             or not _ATTEMPT_ID.fullmatch(operational_reservation["reservation_id"])
-            or not all(_valid_digest(operational_reservation.get(key))
-                       for key in ("workload_sha256", "release_sha256"))
+            or not all(_valid_digest(operational_reservation.get(key)) for key in (
+                "workload_sha256", "release_sha256", "configuration_sha256",
+                "execution_identity_sha256", "build_authority_sha256", "runtime_representation_identity_sha256",
+            ))
+            or type(operational_reservation.get("execution_command")) is not list
+            or not operational_reservation["execution_command"]
+            or any(type(item) is not str or not item for item in operational_reservation["execution_command"])
+            or type(operational_reservation.get("evidence_namespace")) is not str
+            or not operational_reservation["evidence_namespace"]
+            or list(command) != operational_reservation["execution_command"]
+            or config_sha256 != operational_reservation["configuration_sha256"]
+            or input_sha256 != operational_reservation["workload_sha256"]
+            or not _evidence_namespace_matches(self.reservation_dir, operational_reservation["evidence_namespace"])
         ):
             raise PilotAttemptError("INVALID_OPERATIONAL_RESERVATION")
         self.reservation_dir.mkdir(parents=True, exist_ok=True)
@@ -297,10 +317,15 @@ class PilotAttemptRunner:
 
 def consume_operational_reservation(snapshot: Mapping[str, object], *, reservation_dir: str | Path) -> bool:
     """Durably consume one signed operational reservation before model construction."""
-    required = {"release_sha256", "attempt_id", "workload_sha256", "reservation_id", "evidence_namespace"}
+    required = {
+        "release_sha256", "attempt_id", "workload_sha256", "reservation_id", "evidence_namespace",
+        "execution_identity_sha256", "runtime_representation_identity_sha256", "build_authority_sha256",
+    }
     if (not isinstance(snapshot, Mapping) or not required.issubset(snapshot)
-            or not _valid_digest(snapshot.get("release_sha256"))
-            or not _valid_digest(snapshot.get("workload_sha256"))
+            or not all(_valid_digest(snapshot.get(key)) for key in (
+                "release_sha256", "workload_sha256", "execution_identity_sha256",
+                "runtime_representation_identity_sha256", "build_authority_sha256",
+            ))
             or type(snapshot.get("attempt_id")) is not str
             or not _ATTEMPT_ID.fullmatch(snapshot["attempt_id"])
             or type(snapshot.get("reservation_id")) is not str
@@ -309,7 +334,8 @@ def consume_operational_reservation(snapshot: Mapping[str, object], *, reservati
             or not snapshot["evidence_namespace"]):
         raise PilotAttemptError("INVALID_OPERATIONAL_PROOF")
     directory = Path(reservation_dir)
-    if directory.is_symlink() or not directory.is_dir():
+    if (directory.is_symlink() or not directory.is_dir()
+            or not _evidence_namespace_matches(directory, snapshot["evidence_namespace"])):
         raise PilotAttemptError("INVALID_RESERVATION_DIRECTORY")
     lock_path = directory / ".pilot-attempt-reservation.lock"
     flags = os.O_CREAT | os.O_RDWR
@@ -361,6 +387,7 @@ def consume_operational_reservation(snapshot: Mapping[str, object], *, reservati
         if type(record) is not dict:
             raise PilotAttemptError("INVALID_OPERATIONAL_RESERVATION")
         bound = record.get("operational_reservation")
+        expected_command_sha256 = hashlib.sha256(_canonical(bound.get("execution_command"))).hexdigest() if isinstance(bound, dict) else None
         if (record.get("schema_id") != "vip07.pilot-attempt.v1"
                 or record.get("attempt_id") != snapshot["attempt_id"]
                 or record.get("status") != "RUNNING"
@@ -370,7 +397,15 @@ def consume_operational_reservation(snapshot: Mapping[str, object], *, reservati
                 or not isinstance(bound, dict)
                 or bound.get("reservation_id") != snapshot["reservation_id"]
                 or bound.get("workload_sha256") != snapshot["workload_sha256"]
-                or bound.get("release_sha256") != snapshot["release_sha256"]):
+                or bound.get("release_sha256") != snapshot["release_sha256"]
+                or bound.get("evidence_namespace") != snapshot["evidence_namespace"]
+                or bound.get("configuration_sha256") != record.get("config_sha256")
+                or bound.get("execution_identity_sha256") != snapshot["execution_identity_sha256"]
+                or bound.get("build_authority_sha256") != snapshot["build_authority_sha256"]
+                or bound.get("runtime_representation_identity_sha256") != snapshot["runtime_representation_identity_sha256"]
+                or record.get("input_sha256") != snapshot["workload_sha256"]
+                or record.get("command_sha256") != expected_command_sha256
+                ):
             raise PilotAttemptError("OPERATIONAL_RESERVATION_MISMATCH")
         marker_id = hashlib.sha256(snapshot["reservation_id"].encode("utf-8")).hexdigest()
         marker = directory / f"operational-{marker_id}.consumed.json"
