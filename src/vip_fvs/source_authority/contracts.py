@@ -6,7 +6,8 @@ import base64
 import hashlib
 import json
 import re
-from typing import Any
+from types import MappingProxyType
+from typing import Any, Mapping
 
 from gate0.canonical_json import canonical_bytes
 
@@ -136,8 +137,171 @@ class ProjectionReadScope(CacheReadScope):
         return {**super().to_dict(), "projection_scope": list(self.projection_scope)}
 
 
-_PURPOSE_OPS = {"DISCOVER": ("DISCOVER", "HASH", "PROBE"), "PROCESS": ("PROCESS",), "CACHE_READ": ("CACHE_READ",), "PROJECTION_READ": ("PROJECTION_READ",)}
-_PURPOSE_SCOPE = {"DISCOVER": DiscoverScope, "PROCESS": ProcessScope, "CACHE_READ": CacheReadScope, "PROJECTION_READ": ProjectionReadScope}
+_LOCAL_V2_FIELDS = frozenset({
+    "operator_id", "session_id", "session_namespace", "application_commit", "application_tree",
+    "implementation_digests", "model_revision", "model_inventory_sha256", "weights_sha256",
+    "processor_digest", "runtime_lock_sha256", "package_set_sha256", "representation_version",
+    "effective_modality_config_sha256", "point_profile_fingerprint", "video_profile_fingerprint",
+    "source_id", "source_revision", "source_rights_grant_sha256", "index_root_id", "generation_id",
+    "revision_id", "admission_receipt_sha256", "max_model_loads", "max_queries", "max_encoded_inputs",
+    "max_wall_clock_seconds", "max_rss_bytes", "max_mps_driver_bytes", "max_temp_bytes",
+})
+_SOURCE_RIGHTS_FIELDS = frozenset({
+    "owner_manifest_sha256", "source_id", "source_revision", "source_sha256", "authorization_ref",
+    "permitted_operations",
+})
+_OUTPUT_ATTESTATION_FIELDS = frozenset({
+    "owner_manifest_sha256", "source_id", "source_revision", "source_rights_grant_sha256",
+    "build_attempt_id", "generation_id", "revision_id", "output_inventory_sha256", "seal_sha256",
+    "representation_version", "effective_modality_config_sha256", "profile_fingerprint",
+    "model_inventory_sha256", "weights_sha256", "processor_digest", "runtime_lock_sha256",
+})
+_RESOURCE_CEILINGS = (
+    "max_model_loads", "max_queries", "max_encoded_inputs", "max_wall_clock_seconds", "max_rss_bytes",
+    "max_mps_driver_bytes", "max_temp_bytes",
+)
+_LOCAL_V2_DIGESTS = (
+    "model_inventory_sha256", "weights_sha256", "processor_digest", "runtime_lock_sha256", "package_set_sha256",
+    "effective_modality_config_sha256", "point_profile_fingerprint", "video_profile_fingerprint",
+    "source_rights_grant_sha256", "admission_receipt_sha256",
+)
+
+
+def _validate_text_fields(value: object, fields: tuple[str, ...], label: str) -> None:
+    for field in fields:
+        _text(getattr(value, field), f"{label}.{field}")
+
+
+def _validate_digest_fields(value: object, fields: tuple[str, ...], label: str) -> None:
+    for field in fields:
+        _validate_sha256(getattr(value, field), f"{label}.{field}")
+
+
+@dataclass(frozen=True)
+class LocalV2ServingScope:
+    operator_id: str
+    session_id: str
+    session_namespace: str
+    application_commit: str
+    application_tree: str
+    implementation_digests: Mapping[str, str]
+    model_revision: str
+    model_inventory_sha256: str
+    weights_sha256: str
+    processor_digest: str
+    runtime_lock_sha256: str
+    package_set_sha256: str
+    representation_version: str
+    effective_modality_config_sha256: str
+    point_profile_fingerprint: str
+    video_profile_fingerprint: str
+    source_id: str
+    source_revision: str
+    source_rights_grant_sha256: str
+    index_root_id: str
+    generation_id: str
+    revision_id: str
+    admission_receipt_sha256: str
+    max_model_loads: int
+    max_queries: int
+    max_encoded_inputs: int
+    max_wall_clock_seconds: int
+    max_rss_bytes: int
+    max_mps_driver_bytes: int
+    max_temp_bytes: int
+
+    def __post_init__(self) -> None:
+        text_fields = tuple(_LOCAL_V2_FIELDS - set(_LOCAL_V2_DIGESTS) - set(_RESOURCE_CEILINGS) - {"implementation_digests", "application_commit", "application_tree"})
+        _validate_text_fields(self, text_fields, "local_v2_scope")
+        for name in ("application_commit", "application_tree"):
+            if type(getattr(self, name)) is not str or not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", getattr(self, name)):
+                raise GrantContractError(f"local_v2_scope.{name} must be a full lowercase Git object ID")
+        _validate_digest_fields(self, _LOCAL_V2_DIGESTS, "local_v2_scope")
+        digests = self.implementation_digests
+        if not isinstance(digests, Mapping) or not digests:
+            raise GrantContractError("local_v2_scope.implementation_digests must be a non-empty mapping")
+        copied: dict[str, str] = {}
+        for path, digest in digests.items():
+            _text(path, "implementation_digests.path")
+            if not _valid_relative_locator(path):
+                raise GrantContractError("implementation digest paths must be safe relative paths")
+            _validate_sha256(digest, f"implementation_digests.{path}")
+            copied[path] = digest
+        object.__setattr__(self, "implementation_digests", MappingProxyType(copied))
+        for field in _RESOURCE_CEILINGS:
+            value = getattr(self, field)
+            if type(value) is not int or value <= 0:
+                raise GrantContractError(f"{field} must be a positive integer")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {name: dict(self.implementation_digests) if name == "implementation_digests" else getattr(self, name) for name in _LOCAL_V2_FIELDS}
+
+
+@dataclass(frozen=True)
+class OrdinaryV2SourceRightsScope:
+    owner_manifest_sha256: str
+    source_id: str
+    source_revision: str
+    source_sha256: str
+    authorization_ref: str
+    permitted_operations: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        _validate_text_fields(self, ("source_id", "source_revision", "authorization_ref"), "source_rights_scope")
+        _validate_digest_fields(self, ("owner_manifest_sha256", "source_sha256"), "source_rights_scope")
+        _unique_tuple(self.permitted_operations, "permitted_operations")
+        if tuple(sorted(self.permitted_operations)) != self.permitted_operations or set(self.permitted_operations) - {"READ_FOR_INDEX", "LOCAL_VIDEO_SEARCH"}:
+            raise GrantContractError("permitted_operations must be canonical supported source-rights operations")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"owner_manifest_sha256": self.owner_manifest_sha256, "source_id": self.source_id, "source_revision": self.source_revision,
+                "source_sha256": self.source_sha256, "authorization_ref": self.authorization_ref,
+                "permitted_operations": list(self.permitted_operations)}
+
+
+@dataclass(frozen=True)
+class OrdinaryV2OutputAttestationScope:
+    owner_manifest_sha256: str
+    source_id: str
+    source_revision: str
+    source_rights_grant_sha256: str
+    build_attempt_id: str
+    generation_id: str
+    revision_id: str
+    output_inventory_sha256: str
+    seal_sha256: str
+    representation_version: str
+    effective_modality_config_sha256: str
+    profile_fingerprint: str
+    model_inventory_sha256: str
+    weights_sha256: str
+    processor_digest: str
+    runtime_lock_sha256: str
+
+    def __post_init__(self) -> None:
+        digests = ("owner_manifest_sha256", "source_rights_grant_sha256", "output_inventory_sha256", "seal_sha256",
+                   "effective_modality_config_sha256", "profile_fingerprint", "model_inventory_sha256", "weights_sha256",
+                   "processor_digest", "runtime_lock_sha256")
+        _validate_digest_fields(self, digests, "output_attestation_scope")
+        _validate_text_fields(self, ("source_id", "source_revision", "build_attempt_id", "generation_id", "revision_id", "representation_version"), "output_attestation_scope")
+        if self.representation_version != "direct-modality-v2":
+            raise GrantContractError("output_attestation_scope representation_version must be direct-modality-v2")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {field: getattr(self, field) for field in _OUTPUT_ATTESTATION_FIELDS}
+
+
+_PURPOSE_OPS = {
+    "DISCOVER": ("DISCOVER", "HASH", "PROBE"), "PROCESS": ("PROCESS",), "CACHE_READ": ("CACHE_READ",),
+    "PROJECTION_READ": ("PROJECTION_READ",), "LOCAL_V2_SERVING": ("LOCAL_V2_SERVING",),
+    "ORDINARY_V2_SOURCE_RIGHTS": ("ORDINARY_V2_SOURCE_RIGHTS",),
+    "ORDINARY_V2_OUTPUT_ATTESTATION": ("ORDINARY_V2_OUTPUT_ATTESTATION",),
+}
+_PURPOSE_SCOPE = {
+    "DISCOVER": DiscoverScope, "PROCESS": ProcessScope, "CACHE_READ": CacheReadScope, "PROJECTION_READ": ProjectionReadScope,
+    "LOCAL_V2_SERVING": LocalV2ServingScope, "ORDINARY_V2_SOURCE_RIGHTS": OrdinaryV2SourceRightsScope,
+    "ORDINARY_V2_OUTPUT_ATTESTATION": OrdinaryV2OutputAttestationScope,
+}
 
 
 def _validate_payload_identity(payload: GrantPayload) -> None:
@@ -220,7 +384,7 @@ class GrantPayload:
     artifact_types: tuple[str, ...]
     boundary: str
     retention_scope: str
-    scope: DiscoverScope | ProcessScope | CacheReadScope | ProjectionReadScope
+    scope: DiscoverScope | ProcessScope | CacheReadScope | ProjectionReadScope | LocalV2ServingScope | OrdinaryV2SourceRightsScope | OrdinaryV2OutputAttestationScope
 
     def __post_init__(self) -> None:
         _validate_payload_identity(self)
@@ -299,11 +463,14 @@ _SCOPE_FIELDS = {
     "PROCESS": {"manifest_digest", "revision_scope", "attempt_id", "generation_id", "model_id", "processor_id", "semantic_space_id", "output_scope"},
     "CACHE_READ": {"generation_id", "generation_digest", "revision_scope"},
     "PROJECTION_READ": {"generation_id", "generation_digest", "revision_scope", "projection_scope"},
+    "LOCAL_V2_SERVING": _LOCAL_V2_FIELDS,
+    "ORDINARY_V2_SOURCE_RIGHTS": _SOURCE_RIGHTS_FIELDS,
+    "ORDINARY_V2_OUTPUT_ATTESTATION": _OUTPUT_ATTESTATION_FIELDS,
 }
 
 
 def _tuple_scope_fields(values: dict[str, Any]) -> dict[str, Any]:
-    for field in ("revision_scope", "output_scope", "projection_scope"):
+    for field in ("revision_scope", "output_scope", "projection_scope", "permitted_operations"):
         if field in values:
             if not isinstance(values[field], list):
                 raise GrantContractError(f"{field} must be an array")
@@ -316,7 +483,11 @@ def _scope_from_dict(purpose: str, obj: Any) -> Any:
         raise GrantContractError("scope must be an object")
     if purpose == "DISCOVER":
         return _discover_scope(obj)
-    if set(obj) != _SCOPE_FIELDS[purpose]:
+    if purpose == "LOCAL_V2_SERVING" and isinstance(obj.get("implementation_digests"), dict):
+        scope_fields = _LOCAL_V2_FIELDS
+    else:
+        scope_fields = _SCOPE_FIELDS[purpose]
+    if set(obj) != scope_fields:
         raise GrantContractError(f"invalid {purpose} scope fields")
     return _PURPOSE_SCOPE[purpose](**_tuple_scope_fields(dict(obj)))
 

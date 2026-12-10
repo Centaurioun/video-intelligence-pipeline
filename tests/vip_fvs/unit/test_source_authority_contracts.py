@@ -99,6 +99,74 @@ def test_all_four_permission_purposes_have_distinct_typed_scope_contracts(purpos
     assert payload.scope == scope
 
 
+def _local_v2_scope_values():
+    digest = "e" * 64
+    return {
+        "operator_id": "operator-1", "session_id": "session-1", "session_namespace": "vip-local/session-1",
+        "application_commit": "1" * 40, "application_tree": "2" * 40,
+        "implementation_digests": {"src/vip_fvs/eg2_model_loader.py": digest},
+        "model_revision": "eg2-revision", "model_inventory_sha256": digest, "weights_sha256": "3" * 64,
+        "processor_digest": "4" * 64, "runtime_lock_sha256": "5" * 64, "package_set_sha256": "6" * 64,
+        "representation_version": "direct-modality-v2", "effective_modality_config_sha256": "7" * 64,
+        "point_profile_fingerprint": "8" * 64, "video_profile_fingerprint": "9" * 64,
+        "source_id": "source-1", "source_revision": "revision-1", "source_rights_grant_sha256": "a" * 64,
+        "index_root_id": "root-1", "generation_id": "generation-1", "revision_id": "revision-1",
+        "admission_receipt_sha256": "b" * 64, "max_model_loads": 1, "max_queries": 3,
+        "max_encoded_inputs": 16, "max_wall_clock_seconds": 60, "max_rss_bytes": 6 * 1024**3,
+        "max_mps_driver_bytes": 8 * 1024**3, "max_temp_bytes": 64 * 1024**2,
+    }
+
+
+@pytest.mark.parametrize("purpose,scope,operations", [
+    ("LOCAL_V2_SERVING", _local_v2_scope_values(), ("LOCAL_V2_SERVING",)),
+    ("ORDINARY_V2_SOURCE_RIGHTS", {
+        "owner_manifest_sha256": "a" * 64, "source_id": "source-1", "source_revision": "rev-1",
+        "source_sha256": "b" * 64, "authorization_ref": "rights-1",
+        "permitted_operations": ["LOCAL_VIDEO_SEARCH", "READ_FOR_INDEX"],
+    }, ("ORDINARY_V2_SOURCE_RIGHTS",)),
+    ("ORDINARY_V2_OUTPUT_ATTESTATION", {
+        "owner_manifest_sha256": "a" * 64, "source_id": "source-1", "source_revision": "rev-1",
+        "source_rights_grant_sha256": "b" * 64, "build_attempt_id": "attempt-1",
+        "generation_id": "generation-1", "revision_id": "revision-1", "output_inventory_sha256": "c" * 64,
+        "seal_sha256": "d" * 64, "representation_version": "direct-modality-v2",
+        "effective_modality_config_sha256": "e" * 64, "profile_fingerprint": "f" * 64,
+        "model_inventory_sha256": "1" * 64, "weights_sha256": "2" * 64,
+        "processor_digest": "3" * 64, "runtime_lock_sha256": "4" * 64,
+    }, ("ORDINARY_V2_OUTPUT_ATTESTATION",)),
+])
+def test_local_and_ordinary_v2_purposes_round_trip_as_closed_scopes(purpose, scope, operations):
+    from vip_fvs.source_authority.contracts import (
+        LocalV2ServingScope,
+        OrdinaryV2OutputAttestationScope,
+        OrdinaryV2SourceRightsScope,
+    )
+
+    scope_types = {
+        "LOCAL_V2_SERVING": LocalV2ServingScope,
+        "ORDINARY_V2_SOURCE_RIGHTS": OrdinaryV2SourceRightsScope,
+        "ORDINARY_V2_OUTPUT_ATTESTATION": OrdinaryV2OutputAttestationScope,
+    }
+    if purpose == "ORDINARY_V2_SOURCE_RIGHTS":
+        scope["permitted_operations"] = tuple(scope["permitted_operations"])
+    payload = discover_payload(purpose=purpose, scope=scope_types[purpose](**scope), operations=operations)
+    document = payload.to_dict()
+    assert document["boundary"] == "LOCAL_ONLY"
+    assert document["purpose"] == purpose
+    assert tuple(document["operations"]) == operations
+    parsed = parse_envelope(GrantEnvelope(ALGORITHM, payload, b"test-signature").to_bytes())
+    assert parsed.payload.to_dict() == document
+
+
+def test_local_serving_scope_rejects_bool_or_nonpositive_resource_ceiling():
+    from vip_fvs.source_authority.contracts import GrantContractError, LocalV2ServingScope
+
+    for invalid in (True, 0, -1):
+        values = _local_v2_scope_values()
+        values["max_queries"] = invalid
+        with pytest.raises(GrantContractError):
+            LocalV2ServingScope(**values)
+
+
 def test_discover_scope_contains_no_pre_discovery_content_digest():
     encoded = discover_payload().to_signing_bytes()
     assert b"content_digest" not in encoded
