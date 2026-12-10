@@ -62,7 +62,7 @@ def _sign(payload):
     return envelope, trust
 
 
-def _setup(tmp_path):
+def _setup(tmp_path, *, include_authority_evidence=False):
     profile = SyntheticEG2Profile(
         profile_id="r231-pilot-video", model_identity="synthetic-model",
         processor_identity="synthetic-processor", encoder_contract_id="synthetic-video-v1",
@@ -113,7 +113,8 @@ def _setup(tmp_path):
                      "sampling_policy_id": spec.policy["sampling_policy_id"],
                      "sampling_policy_version": spec.policy["sampling_policy_version"]},
         "planned_index": planned,
-        "representation": {"profile_fingerprint": profile.profile_fingerprint},
+        "representation": {"profile_fingerprint": profile.profile_fingerprint,
+                            "technical_identity_sha256": "e" * 64},
         "limits": {"max_assets": 1, "max_windows": 1, "max_queries": 2,
                    "max_runtime_seconds": 60},
         "queries": {"query_sha256": hashlib.sha256(b"synthetic query").hexdigest()},
@@ -140,7 +141,10 @@ def _setup(tmp_path):
         build_authority=build_authority)
     authenticated = authenticate_pilot_index(build, retrieval_authority,
                                               authority_revalidator=_same_authority)
-    return profile, build_authority, retrieval_authority, build, authenticated, spec, windows
+    result = (profile, build_authority, retrieval_authority, build, authenticated, spec, windows)
+    if include_authority_evidence:
+        return (*result, envelope, trust, base)
+    return result
 
 
 def test_pilot_only_receipt_is_not_ordinary_admission(tmp_path):
@@ -232,6 +236,59 @@ def test_new_retrieval_authority_digest_cannot_reset_build_run_budget(tmp_path):
                                   authority_revalidator=_same_authority)
     assert result.budget.query_invocations == 1
     assert second_retrieval.run_budget is first_retrieval.run_budget
+
+
+def test_snapshot_compatibility_is_checked_before_encoder_or_query_reservation(tmp_path, monkeypatch):
+    import vip_fvs.video_retrieval as shared_retrieval
+
+    profile, build_authority, retrieval_authority, _build, authenticated, *_ = _setup(tmp_path)
+    token = verify_index_preconstruction(build_authority, authenticated, "synthetic query",
+                                         authority_revalidator=_same_authority)
+    point_profile = replace(profile, profile_id="compatibility-order-point")
+    runtime = load_model_free_index_runtime(build_authority, authenticated, token,
+                                            "synthetic query", (point_profile, profile),
+                                            authority_revalidator=_same_authority)
+    calls = []
+    runtime.video_runtime.embed_texts = lambda texts: calls.append(tuple(texts))
+
+    class RefusedCompatibility(Exception):
+        pass
+
+    def refuse(*_args, **_kwargs):
+        assert calls == []
+        assert build_authority.run_budget.snapshot().query_invocations == 0
+        raise RefusedCompatibility("incompatible")
+
+    monkeypatch.setattr(shared_retrieval, "_require_compatible_snapshot", refuse)
+    with pytest.raises(RefusedCompatibility, match="incompatible"):
+        retrieve_pilot_index(authenticated, runtime, "synthetic query", retrieval_authority,
+                             authority_revalidator=_same_authority)
+    assert calls == []
+    assert build_authority.run_budget.snapshot().query_invocations == 0
+
+
+@pytest.mark.parametrize("status,now", [("REVOKED", _NOW), ("ACTIVE", "2026-12-10T14:00:00Z")])
+def test_build_operation_revalidation_refuses_revoked_or_expired_authority(tmp_path, status, now):
+    from vip_fvs.pilot_authority import IssuerStatus, PilotAuthorityError
+
+    (_profile, build_authority, _retrieval, _build, _authenticated, spec, windows,
+     envelope, trust, payload) = _setup(tmp_path, include_authority_evidence=True)
+    current_time = [_NOW]
+
+    def revalidate(authority):
+        return verify_pilot_build_authority(
+            envelope, expected_digest=authority.digest, trust_snapshot=trust,
+            now=current_time[0], expected_payload=payload,
+        )
+
+    status_value = IssuerStatus("r231-test", fingerprint_public_key(_KEY),
+                                "r231-status", status, _NOW)
+    trust = PilotTrustSnapshot(trust.trust_store, {"r231-test": status_value})
+    current_time[0] = now
+    with pytest.raises((PilotAuthorityError, PilotIndexError)):
+        build_pilot_index(build_authority, spec, windows, tmp_path / "must-not-build",
+                          authority_revalidator=revalidate)
+    assert not (tmp_path / "must-not-build").exists()
 
 
 def test_build_refuses_if_authority_is_revoked_after_initial_verification(tmp_path):

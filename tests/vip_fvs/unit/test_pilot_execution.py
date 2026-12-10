@@ -44,6 +44,14 @@ def test_success_is_durably_recorded_and_cannot_be_replayed_after_reconstruction
         _run(PilotAttemptRunner(tmp_path / "attempts"), "attempt-001", "print('again')")
 
 
+def test_same_authorized_workload_cannot_be_replayed_with_changed_attempt_id(tmp_path):
+    root = tmp_path / "attempts"
+    _run(PilotAttemptRunner(root), "attempt-001", "print('done')")
+    with pytest.raises(PilotAttemptError, match="ALREADY_RESERVED"):
+        _run(PilotAttemptRunner(root), "attempt-002", "print('done')")
+    assert not (root / "attempt-002.json").exists()
+
+
 def test_nonzero_exit_preserves_partial_stdout_and_stderr(tmp_path):
     runner = PilotAttemptRunner(tmp_path / "attempts")
     result = _run(runner, "attempt-failed", "import sys; print('partial'); print('oops', file=sys.stderr); sys.exit(7)")

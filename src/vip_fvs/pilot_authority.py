@@ -27,8 +27,8 @@ _DIGEST = re.compile(r"^[0-9a-f]{64}$")
 _VERIFIED_AUTHORITY_SEAL = object()
 _RUN_BUDGETS: dict[str, "PilotRunBudget"] = {}
 _RUN_BUDGETS_LOCK = threading.Lock()
-PILOT_PHASE_SCHEMA_VERSION = "vip_fvs.pilot_phase_authority.v1"
-PILOT_PHASE_SIGNATURE_DOMAIN = b"VIP-FVS-PILOT-PHASE-AUTHORITY/v1\x00"
+PILOT_PHASE_SCHEMA_VERSION = "vip_fvs.pilot_phase_authority.v2"
+PILOT_PHASE_SIGNATURE_DOMAIN = b"VIP-FVS-PILOT-PHASE-AUTHORITY/v2\x00"
 _PAYLOAD_FIELDS = frozenset({
     "schema_version", "authority_id", "issuer_ref", "issuer_fingerprint",
     "issued_at", "expires_at", "status_ref", "operation", "denied_operations",
@@ -597,7 +597,7 @@ def _phase_payload(envelope_bytes: bytes, expected_digest: str, trust_snapshot: 
         exact_sections = {
             "corpus": {"assets", "declared_inventory_sha256", "rights_evidence_digest"},
             "sampling": {"window_construction_id", "sampling_policy_id", "sampling_policy_version"},
-            "representation": {"profile_fingerprint"},
+            "representation": {"profile_fingerprint", "technical_identity_sha256"},
             "planned_index": {"identity", "window_fingerprints"},
             "queries": {"query_sha256"},
             "limits": {"max_assets", "max_windows", "max_queries", "max_runtime_seconds"},
@@ -620,6 +620,8 @@ def _phase_payload(envelope_bytes: bytes, expected_digest: str, trust_snapshot: 
             raise PilotAuthorityError("pilot phase exact asset/revision scope is duplicated")
         for section, key in (("representation", "profile_fingerprint"), ("queries", "query_sha256")):
             _digest(payload[section][key], f"{section}.{key}")
+        _digest(payload["representation"]["technical_identity_sha256"],
+                "representation.technical_identity_sha256")
         sampling = payload["sampling"]
         for key in ("window_construction_id", "sampling_policy_id"):
             _text(sampling[key], f"sampling.{key}")

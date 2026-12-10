@@ -17,12 +17,31 @@ from vip_fvs.pilot_runtime import (
     issue_model_free_runtime_factory,
     VerifiedPilotPreconstruction,
     pilot_schema_compatibility_digest,
+    verify_qualified_technical_identity,
 )
 from vip_fvs.pilot_authority import PilotRunBudget
 
 
 def _canonical(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+
+
+def test_r223_technical_identity_reconciles_receipt_binding_and_frozen_preflight():
+    from pathlib import Path
+
+    repo = Path(__file__).resolve().parents[3]
+    run = repo / "docs/agent-runs/2026-12-09-r193-runtime-readiness"
+    evidence = Path("/Users/yusuf/VIP-Workspace/evidence/vip07_r223_shared_retrieval")
+    technical = verify_qualified_technical_identity(
+        preflight_path=run / "R233_LIVE_IDENTITY_PREFLIGHT.json",
+        expected_preflight_sha256="147becc519797bc7f05e2f4003036de04beb891a199da681bb6ebc36c65768d7",
+        receipt_path=evidence / "attempt-007/eg2_direct_modality_qualification_receipt.json",
+        binding_path=evidence / "attempt-007-actual-binding-corrected.json",
+    )
+    assert technical.dimension == 768
+    assert technical.point_profile_fingerprint == "92e14dca9cf186049b29ba1964bcd01a5c754720ac550102c4b61aa7eedd2754"
+    assert technical.video_profile_fingerprint == "b2f9f5baa81332b4ced3e859b863496dae1740933e52448ed9f58a5f5832c51f"
+    assert len(technical.sha256) == 64
 
 
 def _runtime_scope(binding, profiles):

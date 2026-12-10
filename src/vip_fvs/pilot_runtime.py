@@ -28,6 +28,131 @@ class PilotRuntimeError(ValueError):
     """Raised when a receipt-first pilot runtime cannot be proven safe to load."""
 
 
+@dataclass(frozen=True)
+class VerifiedEG2TechnicalIdentity:
+    """Opaque proof of accepted historical EG2 identity, separate from operation authority."""
+
+    sha256: str
+    receipt_raw_sha256: str
+    receipt_canonical_sha256: str
+    candidate_binding_sha256: str
+    point_profile_fingerprint: str
+    video_profile_fingerprint: str
+    dimension: int
+    profiles: tuple[object, object]
+    _seal: object = field(default=None, repr=False, compare=False)
+
+    def __post_init__(self):
+        if self._seal is not _EG2_TECHNICAL_IDENTITY_SEAL:
+            raise TypeError("VerifiedEG2TechnicalIdentity is verifier-issued")
+
+
+_EG2_TECHNICAL_IDENTITY_SEAL = object()
+
+
+def verify_qualified_technical_identity(
+    *, preflight_path: str | Path, expected_preflight_sha256: str,
+    receipt_path: str | Path, binding_path: str | Path,
+) -> VerifiedEG2TechnicalIdentity:
+    """Reconcile the pinned model-free live record with native R223 receipt evidence."""
+    preflight_file = Path(preflight_path)
+    if preflight_file.is_symlink() or not preflight_file.is_file():
+        raise PilotRuntimeError("PILOT_LIVE_IDENTITY_PREFLIGHT_INVALID")
+    preflight_raw = preflight_file.read_bytes()
+    if hashlib.sha256(preflight_raw).hexdigest() != expected_preflight_sha256:
+        raise PilotRuntimeError("PILOT_LIVE_IDENTITY_PREFLIGHT_DIGEST_MISMATCH")
+    try:
+        preflight = json.loads(preflight_raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise PilotRuntimeError("PILOT_LIVE_IDENTITY_PREFLIGHT_INVALID") from exc
+    if (type(preflight) is not dict or preflight.get("schema_id") != "vip07.r233-live-identity-preflight.v1"
+            or preflight.get("all_checks_pass") is not True
+            or type(preflight.get("checks")) is not dict
+            or not preflight["checks"] or any(value is not True for value in preflight["checks"].values())):
+        raise PilotRuntimeError("PILOT_LIVE_IDENTITY_PREFLIGHT_NOT_MATCHED")
+    evidence = preflight.get("historical_qualification")
+    live = preflight.get("live_identity")
+    if type(evidence) is not dict or type(live) is not dict:
+        raise PilotRuntimeError("PILOT_LIVE_IDENTITY_PREFLIGHT_INVALID")
+    expected_raw = evidence.get("receipt_raw_sha256")
+    expected_canonical = evidence.get("receipt_canonical_sha256")
+    binding_sha = evidence.get("candidate_binding_sha256")
+    binding_file = Path(binding_path)
+    if binding_file.is_symlink() or not binding_file.is_file():
+        raise PilotRuntimeError("PILOT_PRECALL_BINDING_PATH_INVALID")
+    binding_raw = binding_file.read_bytes()
+    if hashlib.sha256(binding_raw).hexdigest() != evidence.get("candidate_binding_file_sha256"):
+        raise PilotRuntimeError("PILOT_PRECALL_BINDING_FILE_DIGEST_MISMATCH")
+    binding = EG2CandidatePrecallBinding.from_json(binding_raw)
+    if binding.sha256 != binding_sha:
+        raise PilotRuntimeError("PILOT_PRECALL_BINDING_DIGEST_MISMATCH")
+    record = binding.canonical_record()
+    receipt = _load_qualification_receipt(receipt_path, expected_raw_sha256=expected_raw,
+                                          expected_canonical_sha256=expected_canonical)
+    identity_values = {
+        "model_revision": live.get("model_revision"),
+        "model_inventory_sha256": live.get("model_inventory_sha256"),
+        "weights_sha256": live.get("weights_sha256"),
+        "processor_digest": live.get("processor_sha256"),
+        "tokenizer_inventory_sha256": live.get("tokenizer_inventory_sha256"),
+        "effective_modality_config_sha256": live.get("effective_modality_config_sha256"),
+        "runtime_lock_sha256": live.get("runtime_lock_sha256"),
+        "runtime_identity": live.get("runtime_id"),
+        "package_set_sha256": live.get("package_set_sha256"),
+        "lexical_interpreter_sha256": live.get("interpreter_sha256"),
+        "source_implementation_digests": live.get("qualified_implementation_sha256"),
+        "point_profile_fingerprint": live.get("point_profile_fingerprint"),
+        "video_profile_fingerprint": live.get("video_window_profile_fingerprint"),
+    }
+    if any(record.get(key) != value for key, value in identity_values.items()):
+        raise PilotRuntimeError("PILOT_LIVE_IDENTITY_BINDING_MISMATCH")
+    prompt = live.get("prompt_identity")
+    if type(prompt) is not dict or prompt != {
+        "name": "Retrieval-query", "task": "search result", "text": "task: search result | query: "
+    }:
+        raise PilotRuntimeError("PILOT_DIRECT_MODALITY_PROMPT_MISMATCH")
+    direct = DirectModalityEG2Identity(
+        representation_id=record["point_profile_id"], representation_version=2,
+        model_revision=record["model_revision"], model_inventory_sha256=record["model_inventory_sha256"],
+        weights_sha256=record["weights_sha256"], processor_identity="EmbeddingGemma2Processor",
+        processor_digest=record["processor_digest"], tokenizer_inventory_sha256=record["tokenizer_inventory_sha256"],
+        effective_modality_config_sha256=record["effective_modality_config_sha256"],
+        runtime_lock_sha256=record["runtime_lock_sha256"], runtime_identity=record["runtime_identity"],
+        package_set_sha256=record["package_set_sha256"], lexical_interpreter_sha256=record["lexical_interpreter_sha256"],
+        encoder_contract_id="vip07-real-eg2-point-direct-modality-contract-v2",
+        encoder_implementation_sha256=record["source_implementation_digests"]["model_loader"],
+        prompt_name=prompt["name"], prompt_task=prompt["task"], prompt_text=prompt["text"],
+        route_contract_id="vip07-eg2-direct-modality-route-v2",
+        preprocessing_policy_id="vip07-real-eg2-point-direct-modality-preprocessing-v2", capability_kind="POINT",
+    )
+    profiles = _build_direct_modality_eg2_profiles(direct)
+    if tuple(p.profile_fingerprint for p in profiles) != (
+        record["point_profile_fingerprint"], record["video_profile_fingerprint"]
+    ):
+        raise PilotRuntimeError("PILOT_PROFILE_FINGERPRINTS_MISMATCH")
+    _receipt_identity(receipt, binding, profiles)
+    technical = {
+        "receipt_raw_sha256": expected_raw, "receipt_canonical_sha256": expected_canonical,
+        "candidate_binding_sha256": binding.sha256,
+        "point_profile_fingerprint": profiles[0].profile_fingerprint,
+        "video_profile_fingerprint": profiles[1].profile_fingerprint,
+        "model_revision": record["model_revision"], "model_inventory_sha256": record["model_inventory_sha256"],
+        "weights_sha256": record["weights_sha256"], "processor_digest": record["processor_digest"],
+        "tokenizer_inventory_sha256": record["tokenizer_inventory_sha256"],
+        "effective_modality_config_sha256": record["effective_modality_config_sha256"],
+        "runtime_lock_sha256": record["runtime_lock_sha256"], "runtime_identity": record["runtime_identity"],
+        "package_set_sha256": record["package_set_sha256"],
+        "source_implementation_digests": record["source_implementation_digests"],
+        "historical_source_commit": evidence.get("source_commit"),
+        "historical_source_tree": evidence.get("source_tree"),
+    }
+    return VerifiedEG2TechnicalIdentity(
+        hashlib.sha256(_canonical(technical)).hexdigest(), expected_raw, expected_canonical,
+        binding.sha256, profiles[0].profile_fingerprint, profiles[1].profile_fingerprint,
+        profiles[1].dimension, profiles, _seal=_EG2_TECHNICAL_IDENTITY_SEAL,
+    )
+
+
 class VerifiedPilotPreconstruction:
     """Opaque proof that exact preconstruction commitments match one authority."""
 
@@ -507,8 +632,9 @@ def load_receipt_first_pilot_runtime(
 
 
 __all__ = [
-    "ModelFreeRuntimeFactory", "PilotRuntime", "PilotRuntimeError",
+    "ModelFreeRuntimeFactory", "PilotRuntime", "PilotRuntimeError", "VerifiedEG2TechnicalIdentity",
     "VerifiedPilotAuthority", "VerifiedPilotPreconstruction",
     "issue_model_free_runtime_factory", "load_receipt_first_pilot_runtime",
     "pilot_preconstruction_snapshot_digest", "verify_pilot_preconstruction",
+    "verify_qualified_technical_identity",
 ]

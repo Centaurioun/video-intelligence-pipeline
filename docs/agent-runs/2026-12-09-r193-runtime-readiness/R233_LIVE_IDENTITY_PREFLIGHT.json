@@ -1,0 +1,92 @@
+{
+  "all_checks_pass": true,
+  "checks": {
+    "POINT_profile": true,
+    "VIDEO_WINDOW_profile": true,
+    "candidate_binding_file_sha256": true,
+    "candidate_binding_sha256": true,
+    "effective_modality_config": true,
+    "historical_candidate_commit_tree": true,
+    "interpreter_and_environment": true,
+    "model_artifact_inventory": true,
+    "package_set": true,
+    "processor": true,
+    "python_and_platform": true,
+    "qualification_receipt_canonical_sha256": true,
+    "qualification_receipt_raw_sha256": true,
+    "qualified_implementation_source_digests": true,
+    "receipt_manifest_entry": true,
+    "runtime_lock": true,
+    "tokenizer_inventory": true,
+    "weights": true
+  },
+  "current_application": {
+    "branch": "codex/vip07-r193-runtime-readiness-20261209",
+    "commit": "abfb1af50079094b4102a86ac36f52eb69e48a9b",
+    "tree": "89ad743080aea6ecaab0a0d39e74983bf16af2a1"
+  },
+  "execution_observation": {
+    "actual_inference_calls": 0,
+    "downloads": 0,
+    "evidence_scope": "READ_ONLY_LOCAL_IDENTITY_RECONSTRUCTION",
+    "inference": "NOT_PERFORMED",
+    "model_free_bootstrap_status": "READY_MODEL_FREE",
+    "model_weights_loaded": false,
+    "physical_model_loads": 0,
+    "provider_calls": 0,
+    "real_or_protected_media_access": 0
+  },
+  "historical_qualification": {
+    "attempt_id": "attempt-007",
+    "campaign_id": "vip07-r223-eg2-shared-retrieval-007",
+    "candidate_binding_file_sha256": "f7efb625637359158f4534b66032b9f4dfa27c91425efc905ca0918560bd3443",
+    "candidate_binding_sha256": "a2aa601bfe5e82409fc6dae8f96027939f8b067a7cdab93aa1e719df052b5e7d",
+    "evidence_manifest_sha256": "e6dcaf4ba38bbbf8cba341f439e776f6947629a78d1add33f6984db9413e27ba",
+    "historical_receipt_model_loads": 1,
+    "historical_receipt_qualification_disposition": "QUALIFIED_REAL_EG2",
+    "operational_scope": "SYNTHETIC_ONLY",
+    "receipt_canonical_sha256": "32076766becc96861cbcfa542e8b0b586a3a889eb5b89ff163eff2c4dd68fcb0",
+    "receipt_raw_sha256": "54fbfecc4e7137d75bc45c2f69dfabd3584dab03fce3a328d886b23ddd8a1bb7",
+    "source_commit": "6fcc75ec56aaf0029b4153653e46edd02f910880",
+    "source_tree": "6ec6acd17f6e2dba9b1f342b9959d9027afe7ec4"
+  },
+  "live_identity": {
+    "dimension": 768,
+    "effective_modality_config_sha256": "67e097ea8b5057adf58d6e7b639d9ae81c6a0839df89cd31901c8b72509fc5f2",
+    "interpreter_sha256": "747ca8797fea0949368e9e39d0f75b1eeadbae6c24edadda792ae22299e47a01",
+    "model_inventory_sha256": "2769fd6bf11808a068d036c5acc51a7a245a6dd6e77d00d7a0037960cc1f3e50",
+    "model_revision": "f9972ac22e696a105c482202646979e33e4b5a1e",
+    "package_count": 49,
+    "package_set_sha256": "84e2c0f6bc42133e2b567925e989ba1771f17541f4636871a2a89fb9b220885b",
+    "platform": "darwin-arm64",
+    "point_profile_fingerprint": "92e14dca9cf186049b29ba1964bcd01a5c754720ac550102c4b61aa7eedd2754",
+    "processor_sha256": "168f6a08522f3ce5dea596d94d003af2fd691742d4f41fe1f9d8cce76bfbf69c",
+    "prompt_identity": {
+      "name": "Retrieval-query",
+      "task": "search result",
+      "text": "task: search result | query: "
+    },
+    "python_version": "3.13.18",
+    "qualified_implementation_sha256": {
+      "local_semantic": "68e2d64b59531d231ae1b0ea5003577289449717181a3ee582bcaf7be6b2f095",
+      "model_loader": "2f6f7be6243199f95d55f22181fa25cdcd58d4d4d060342e2f9241666a6c82b3",
+      "observer": "117f2b0a60a74ddc032cf3d3ddfe1cf6a37ef404320cf3aa10383793e92f0995",
+      "qualification": "fe01145a2f52b92fb9a747e0b7ac89ca5f2a2cdd966bb0216406244e025d18c3"
+    },
+    "representation": "direct-modality-v2",
+    "runtime_id": "eg2-mps-py313-macos-arm64-v2-f2cc0cf598d2f9c27d193a6f8717612687e3d5b2a7990da1e554475254628b8b",
+    "runtime_lock_sha256": "f2cc0cf598d2f9c27d193a6f8717612687e3d5b2a7990da1e554475254628b8b",
+    "tokenizer_inventory_sha256": "6a3339cb670785c1c3107342f9d82bc56895a4efe27bab7c87732b7bbf4eb753",
+    "video_window_profile_fingerprint": "b2f9f5baa81332b4ced3e859b863496dae1740933e52448ed9f58a5f5832c51f",
+    "weights_sha256": "197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79"
+  },
+  "loader_feasibility": {
+    "loader_invoked": false,
+    "minimum_future_change": "Separately adjudicated loader boundary must accept independently verified technical identity plus current operational release while preserving the historical R223 binding as evidence only.",
+    "reason": "The existing trusted pre-call binding validator only accepts historical R221/R223 campaign identities and SYNTHETIC_ONLY scope; the controlled loader requires that binding before constructing SentenceTransformer. Reusing it would not establish current pilot authority.",
+    "result": "FROZEN_LOADER_NOT_REUSABLE_FOR_CURRENT_OPERATIONAL_RELEASE"
+  },
+  "result": "MODEL_ARTIFACT_INVENTORY_MATCHED;RUNTIME_IDENTITY_MATCHED;QUALIFIED_IMPLEMENTATION_MATCHED;POINT_PROFILE_MATCHED;VIDEO_WINDOW_PROFILE_MATCHED",
+  "schema_id": "vip07.r233-live-identity-preflight.v1",
+  "task_id": "VIP07-R233-QUALIFIED-RUNTIME-PILOT-INTEGRATION"
+}

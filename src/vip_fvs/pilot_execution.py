@@ -88,6 +88,20 @@ class PilotAttemptRunner:
             "status": "RUNNING",
             "started_at_unix_seconds": started_wall,
         }
+        # The BUILD authority is the one-shot identity for its signed workload.
+        # A caller cannot repeat it by choosing another attempt label or rebuilding
+        # the launcher after the original process has exited.
+        workload_reservation = self.reservation_dir / f"workload-{input_sha256}.json"
+        self._reserve(workload_reservation, {
+            "schema_id": "vip07.pilot-workload-reservation.v1",
+            "input_sha256": input_sha256,
+            "config_sha256": config_sha256,
+            "policy_sha256": policy_sha256,
+            "command_sha256": record["command_sha256"],
+            "evidence_root_sha256": record["evidence_root_sha256"],
+            "attempt_id": attempt_id,
+            "reserved_at_unix_seconds": started_wall,
+        })
         self._reserve(reservation, record)
 
         process: subprocess.Popen[bytes] | None = None

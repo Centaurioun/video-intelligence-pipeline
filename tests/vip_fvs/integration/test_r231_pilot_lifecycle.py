@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import hashlib
 import json
+import os
 from pathlib import Path
 from dataclasses import replace
 import sys
@@ -88,11 +89,17 @@ def test_supervisor_runs_the_model_free_index_lifecycle_in_the_reserved_child(tm
         "top_k": 10,
     })).hexdigest()
     policy_digest = hashlib.sha256(canonical_bytes(dict(build_authority.payload["limits"]))).hexdigest()
+    child_env = dict(os.environ)
+    child_env["PYTHONPATH"] = os.pathsep.join((
+        str(Path(__file__).resolve().parents[1] / "unit"),
+        str(Path(__file__).resolve().parents[3] / "src"),
+        str(Path(__file__).resolve().parents[3] / "experiments"),
+    ))
 
     result = runner.run(
         attempt_id="r232-lifecycle-001", command=command,
         input_sha256=build_authority.digest, config_sha256=config_digest,
-        policy_sha256=policy_digest, timeout_seconds=10, cwd=Path(__file__).resolve().parents[3],
+        policy_sha256=policy_digest, timeout_seconds=10, cwd=Path(__file__).resolve().parents[3], env=child_env,
     )
 
     assert result.status == "SUCCEEDED"
@@ -123,12 +130,18 @@ def test_supervised_lifecycle_timeout_preserves_partial_evidence_without_result(
     evidence_root = tmp_path / "attempt-evidence"
     command = [sys.executable, "-c", _child_lifecycle_script(sleep_after_seal=True),
                str(tmp_path / "child-index")]
+    child_env = dict(os.environ)
+    child_env["PYTHONPATH"] = os.pathsep.join((
+        str(Path(__file__).resolve().parents[1] / "unit"),
+        str(Path(__file__).resolve().parents[3] / "src"),
+        str(Path(__file__).resolve().parents[3] / "experiments"),
+    ))
     result = PilotAttemptRunner(evidence_root, termination_grace_seconds=0.1).run(
         attempt_id="r232-lifecycle-timeout-001", command=command,
         input_sha256=build_authority.digest,
         config_sha256=hashlib.sha256(b"model-free-timeout-config").hexdigest(),
         policy_sha256=hashlib.sha256(b"model-free-timeout-policy").hexdigest(),
-        timeout_seconds=0.3, cwd=Path(__file__).resolve().parents[3],
+        timeout_seconds=0.3, cwd=Path(__file__).resolve().parents[3], env=child_env,
     )
     assert result.status == "TIMED_OUT"
     assert b"INDEX_SEALED" in result.stdout
