@@ -260,3 +260,29 @@ tests/vip_fvs/unit/test_pilot_report.py::test_report_does_not_emit_classificatio
 tests/vip_fvs/unit/test_pilot_report.py::test_missing_measurements_are_not_observed_and_never_zero_as_evidence
 tests/vip_fvs/unit/test_pilot_report.py::test_non_synthetic_report_requires_explicit_real_pilot_authorization
 ```
+
+## R244 final adoption
+
+R244 (`R240_MODEL_FREE_READINESS_ACCEPTED = TRUE`) accepts the R243 implementation and exact-successor review within the frozen R240 software-contract scope. It authorizes no further implementation or architecture-refinement cycle and no additional independent review for this documentary adoption.
+
+- Final dispositions: A accepted; B accepted as nonqualifying; C accepted; D accepted as model-free; E accepted but not activated; F01–F04 resolved; exact-successor review accepted.
+- Accepted implementation candidate/tree: `4e2caba7257598e5993857868198b04ee3cb319a` / `67bd396cab52f2a1a11c47a181e191e807d0c353`.
+- Published pre-adoption checkpoint/tree: `1a2563feba51ff5678151ece887366586492719c` / `6b6d20d586473a46712efbd0bd2c31a167ee3328`.
+- R244 permits documentary changes only to this receipt and `R243_R240_INDEPENDENT_REVIEW.md`, plus one new `R244_R240_FINAL_ADOPTION_RECEIPT.md`.
+- The reviewer found no material regression. It performed source review and `git diff --check`, but did not independently run pytest, the workspace verifier, or Gitleaks.
+
+### Verification-count reconciliation
+
+This R243 receipt records the Controller's full-suite run at the frozen candidate as `2660 passed, 10 failed` (exit 1). The R244 Architect ruling reports `2670 passed, 10 baseline failures` while retaining the same full-suite disposition `FAIL / BASELINE_FAILURES_ONLY`. The raw test log is private under `/tmp`; the count discrepancy is not independently reconciled here. Preserve both attributions and do not present either count as independently verified by the reviewer. The focused `114/114` and affected `197/197` results remain Controller-reported.
+
+### Accepted limitations and operational holds
+
+- Full suite remains failing with ten baseline-attributed failures; scoped R240 acceptance does not erase them.
+- Fourteen historical Gitleaks pattern findings remain disclosed; repository history is not characterized as secret-free, and no destructive historical cleanup is authorized.
+- External reference-pack integrity was `SKIPPED / NOT_OBSERVED` because its sources were unavailable in the isolated worktree.
+- Development source authorization is `DISABLED_BY_OWNER`.
+- A separate historical R234 implementation report/receipt is missing.
+- The exact R241 357-node selection is unrecoverable.
+- F03 is accepted only for cooperative persistent local storage, not against an administrator or compromised process able to rewrite it.
+- Operational issuer trust is not established. Source-specific rights/preparation and actual bounded pilot execution remain held. Real-world retrieval evaluation remains not observed.
+- No actual model loading, inference, media access, operational trust activation, actual-pilot admission, provider call, download, canonical-main integration, production activation, or Gate promotion is authorized by R244.
