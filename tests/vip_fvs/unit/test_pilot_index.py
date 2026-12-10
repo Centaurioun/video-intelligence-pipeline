@@ -15,14 +15,13 @@ from vip_fvs.local_semantic import SyntheticEG2Profile, resolve_synthetic_eg2_ru
 from gate0.canonical_json import canonical_bytes
 from vip_fvs.pilot_authority import (
     IssuerStatus, PilotTrustSnapshot, PILOT_PHASE_SCHEMA_VERSION,
-    PILOT_PHASE_SIGNATURE_DOMAIN, verify_pilot_build_authority,
+    PILOT_PHASE_SIGNATURE_DOMAIN, _RUN_BUDGETS, _RUN_BUDGETS_LOCK, verify_pilot_build_authority,
     verify_pilot_retrieval_authority,
 )
 from vip_fvs.pilot_index import (
     PilotIndexError, PilotWindowInput, authenticate_pilot_index, build_pilot_index,
     load_model_free_index_runtime, retrieve_pilot_index, verify_index_preconstruction,
 )
-from vip_fvs.pilot_index import _RUN_STATES, _RUN_STATES_LOCK
 from vip_fvs.source_authority.contracts import TrustAnchor, fingerprint_public_key
 from vip_fvs.source_authority.signature_check import TrustStore
 
@@ -33,11 +32,15 @@ _NOW = "2026-12-10T12:00:00Z"
 
 @pytest.fixture(autouse=True)
 def _isolated_pilot_run_registry():
-    with _RUN_STATES_LOCK:
-        _RUN_STATES.clear()
+    with _RUN_BUDGETS_LOCK:
+        _RUN_BUDGETS.clear()
     yield
-    with _RUN_STATES_LOCK:
-        _RUN_STATES.clear()
+    with _RUN_BUDGETS_LOCK:
+        _RUN_BUDGETS.clear()
+
+
+def _same_authority(authority):
+    return authority
 
 
 class _AcceptSignature:
@@ -122,7 +125,8 @@ def _setup(tmp_path):
         now=_NOW, expected_payload=base)
     build = build_pilot_index(build_authority, spec,
         (PilotWindowInput(window, receipt, tuple(expected["occurrence_bindings"]),
-                          np.asarray([1.0, 0.0], dtype=np.float32)),), tmp_path / "isolated-index")
+                          np.asarray([1.0, 0.0], dtype=np.float32)),), tmp_path / "isolated-index",
+        authority_revalidator=_same_authority)
     retrieval_payload = dict(base, phase="RETRIEVAL", authority_id="r231-synthetic-retrieval",
         operation="PILOT_RETRIEVAL", build_authority_sha256=build_authority.digest,
         pilot_admission_receipt_sha256=build.admission_receipt_sha256,
@@ -134,7 +138,8 @@ def _setup(tmp_path):
         expected_digest=hashlib.sha256(canonical_bytes(retrieval_payload)).hexdigest(),
         trust_snapshot=retrieval_trust, now=_NOW, expected_payload=retrieval_payload,
         build_authority=build_authority)
-    authenticated = authenticate_pilot_index(build, retrieval_authority)
+    authenticated = authenticate_pilot_index(build, retrieval_authority,
+                                              authority_revalidator=_same_authority)
     return profile, build_authority, retrieval_authority, build, authenticated
 
 
@@ -153,18 +158,26 @@ def test_tampered_pilot_artifact_fails_authentication(tmp_path):
     _profile, _build_authority, retrieval_authority, build, _authenticated = _setup(tmp_path)
     build.paths.vectors.write_bytes(build.paths.vectors.read_bytes() + b"tamper")
     with pytest.raises(PilotIndexError, match="ARTIFACT_INVENTORY_MISMATCH|SEALED_PAYLOAD_DIGEST"):
-        authenticate_pilot_index(build, retrieval_authority)
+        authenticate_pilot_index(build, retrieval_authority, authority_revalidator=_same_authority)
 
 
 def test_model_free_lifecycle_uses_shared_ranker_and_keeps_pts(tmp_path, monkeypatch):
     profile, build_authority, retrieval_authority, build, authenticated = _setup(tmp_path)
-    token = verify_index_preconstruction(build_authority, authenticated, "synthetic query")
+    token = verify_index_preconstruction(build_authority, authenticated, "synthetic query",
+                                         authority_revalidator=_same_authority)
     point_profile = replace(profile, profile_id="r231-pilot-point")
     runtime = load_model_free_index_runtime(build_authority, authenticated, token,
-                                            "synthetic query", (point_profile, profile))
-    result = retrieve_pilot_index(authenticated, runtime, "synthetic query", retrieval_authority)
+                                            "synthetic query", (point_profile, profile),
+                                            authority_revalidator=_same_authority)
+    result = retrieve_pilot_index(authenticated, runtime, "synthetic query", retrieval_authority,
+                                  authority_revalidator=_same_authority)
     assert result.qualifying is False
     assert result.evidence_scope == "MODEL_FREE_SYNTHETIC_FIXTURE"
+    assert result.budget.authority_sha256 == build_authority.digest
+    assert result.budget.window_count == 1
+    assert result.budget.limits["max_windows"] == 1
+    assert retrieval_authority.run_budget is build_authority.run_budget
+    assert build.run_budget is authenticated.run_budget is retrieval_authority.run_budget
     assert len(result.hits) == 1
     expected = build.identity.expected_coverage[0]
     hit = result.hits[0]
@@ -175,12 +188,170 @@ def test_model_free_lifecycle_uses_shared_ranker_and_keeps_pts(tmp_path, monkeyp
 
 def test_reconstructing_reader_does_not_reset_query_budget(tmp_path):
     _profile, build_authority, retrieval_authority, build, authenticated = _setup(tmp_path)
-    token = verify_index_preconstruction(build_authority, authenticated, "synthetic query")
+    token = verify_index_preconstruction(build_authority, authenticated, "synthetic query",
+                                         authority_revalidator=_same_authority)
     point_profile = replace(_profile, profile_id="r231-pilot-point")
     runtime = load_model_free_index_runtime(build_authority, authenticated, token,
-                                            "synthetic query", (point_profile, _profile))
-    retrieve_pilot_index(authenticated, runtime, "synthetic query", retrieval_authority)
-    retrieve_pilot_index(authenticated, runtime, "synthetic query", retrieval_authority)
-    reconstructed = authenticate_pilot_index(build, retrieval_authority)
-    with pytest.raises(PilotIndexError, match="PILOT_QUERY_LIMIT_EXCEEDED"):
-        retrieve_pilot_index(reconstructed, runtime, "synthetic query", retrieval_authority)
+                                            "synthetic query", (point_profile, _profile),
+                                            authority_revalidator=_same_authority)
+    retrieve_pilot_index(authenticated, runtime, "synthetic query", retrieval_authority,
+                         authority_revalidator=_same_authority)
+    retrieve_pilot_index(authenticated, runtime, "synthetic query", retrieval_authority,
+                         authority_revalidator=_same_authority)
+    with pytest.raises(ValueError, match="PILOT_RUN_BUDGET_TERMINAL:MAX_QUERIES_EXCEEDED"):
+        authenticate_pilot_index(build, retrieval_authority,
+                                 authority_revalidator=_same_authority)
+
+
+def test_new_retrieval_authority_digest_cannot_reset_build_run_budget(tmp_path):
+    import json
+
+    profile, build_authority, first_retrieval, build, _authenticated = _setup(tmp_path)
+    second_payload = json.loads(json.dumps({key: value for key, value in
+        __import__("vip_fvs.pilot_authority", fromlist=["_plain_authority_value"])._plain_authority_value(
+            first_retrieval.payload).items()}))
+    second_payload["authority_id"] = "r231-synthetic-retrieval-successor"
+    envelope, trust = _sign(second_payload)
+    second_retrieval = verify_pilot_retrieval_authority(
+        envelope, expected_digest=hashlib.sha256(canonical_bytes(second_payload)).hexdigest(),
+        trust_snapshot=trust, now=_NOW, expected_payload=second_payload,
+        build_authority=build_authority,
+    )
+    assert second_retrieval.digest != first_retrieval.digest
+    assert second_retrieval.run_budget is first_retrieval.run_budget is build_authority.run_budget
+
+    authenticated = authenticate_pilot_index(build, second_retrieval,
+                                              authority_revalidator=_same_authority)
+    token = verify_index_preconstruction(build_authority, authenticated, "synthetic query",
+                                         authority_revalidator=_same_authority)
+    point_profile = replace(profile, profile_id="r231-pilot-point")
+    runtime = load_model_free_index_runtime(build_authority, authenticated, token,
+                                            "synthetic query", (point_profile, profile),
+                                            authority_revalidator=_same_authority)
+    result = retrieve_pilot_index(authenticated, runtime, "synthetic query", second_retrieval,
+                                  authority_revalidator=_same_authority)
+    assert result.budget.query_invocations == 1
+    assert second_retrieval.run_budget is first_retrieval.run_budget
+
+
+def test_build_refuses_if_authority_is_revoked_after_initial_verification(tmp_path):
+    from vip_fvs import pilot_index
+    # _setup has already prepared and admitted one build, so this check uses the authority
+    # callback at the next build entry and verifies no new artifact path is created.
+    _profile, build_authority, _retrieval_authority, _build, _authenticated = _setup(tmp_path)
+    with pytest.raises(PilotIndexError, match="PILOT_AUTHORITY_NO_LONGER_VALID"):
+        pilot_index.build_pilot_index(
+            build_authority, VideoBuildSpec.synthetic_fixture(), (object(),), tmp_path / "revoked",
+            authority_revalidator=lambda _authority: (_ for _ in ()).throw(ValueError("revoked")),
+        )
+    assert not (tmp_path / "revoked").exists()
+    assert build_authority.run_budget.snapshot().terminal
+
+
+def test_retrieval_refuses_when_authority_is_revoked_after_build(tmp_path):
+    _profile, _build_authority, retrieval_authority, _build, authenticated = _setup(tmp_path)
+    with pytest.raises(PilotIndexError, match="PILOT_AUTHORITY_NO_LONGER_VALID"):
+        retrieve_pilot_index(
+            authenticated, object(), "synthetic query", retrieval_authority,
+            authority_revalidator=lambda _authority: (_ for _ in ()).throw(ValueError("revoked")),
+        )
+    state = retrieval_authority.run_budget.snapshot()
+    assert state.terminal
+    assert state.stop_reason == "AUTHORITY_REVALIDATION_FAILED"
+
+
+@pytest.mark.parametrize("failure", ["expired", "issuer-status-unavailable"])
+def test_retrieval_revalidates_current_status_after_index_seal(tmp_path, failure):
+    from vip_fvs.pilot_authority import PilotAuthorityUnavailable
+
+    _profile, _build_authority, retrieval_authority, _build, authenticated = _setup(tmp_path)
+
+    def current_status(authority):
+        if type(authority) is PilotRetrievalAuthority:
+            if failure == "expired":
+                raise PilotIndexError("expired")
+            raise PilotAuthorityUnavailable("current issuer status is unavailable")
+        return authority
+
+    with pytest.raises(PilotIndexError, match="PILOT_AUTHORITY_NO_LONGER_VALID"):
+        retrieve_pilot_index(authenticated, object(), "synthetic query", retrieval_authority,
+                             authority_revalidator=current_status)
+    state = retrieval_authority.run_budget.snapshot()
+    assert state.terminal
+    assert state.refusal_count >= 1
+
+
+def test_run_clock_begins_at_build_authorization_and_stops_expired_bootstrap(tmp_path, monkeypatch):
+    import vip_fvs.pilot_authority as authority_module
+    import vip_fvs.pilot_index as index_module
+
+    clock = [1_000_000]
+    monkeypatch.setattr(authority_module.time, "monotonic_ns", lambda: clock[0])
+    original_append = index_module.append_video_window
+    admissions = []
+
+    def expire_during_window_write(*args, **kwargs):
+        original_append(*args, **kwargs)
+        clock[0] += 61_000_000_000
+
+    monkeypatch.setattr(index_module, "append_video_window", expire_during_window_write)
+    monkeypatch.setattr(index_module, "publish_pilot_video_admission",
+                        lambda *args, **kwargs: admissions.append("published"))
+    with pytest.raises(ValueError, match="MAX_RUNTIME_SECONDS_EXCEEDED"):
+        _setup(tmp_path)
+    assert admissions == []
+    budget = next(value for key, value in _RUN_BUDGETS.items() if key.startswith("pilot-phase:"))
+    state = budget.snapshot()
+    assert state.window_count == 1
+    assert state.terminal
+    assert state.stop_reason == "MAX_RUNTIME_SECONDS_EXCEEDED"
+
+
+def test_runtime_expiring_during_shared_ranking_cannot_publish_result(tmp_path, monkeypatch):
+    from vip_fvs import pilot_authority, video_retrieval
+
+    _profile, build_authority, retrieval_authority, _build, authenticated = _setup(tmp_path)
+    budget = retrieval_authority.run_budget
+    clock = [budget.started_monotonic_ns + 1]
+    monkeypatch.setattr(pilot_authority.time, "monotonic_ns", lambda: clock[0])
+
+    def expire_during_ranking(*_args, **_kwargs):
+        clock[0] += 61_000_000_000
+        return ()
+
+    monkeypatch.setattr(video_retrieval, "_score_video_window_snapshot", expire_during_ranking)
+    point_profile = replace(_profile, profile_id="r231-pilot-point")
+    token = verify_index_preconstruction(build_authority, authenticated, "synthetic query",
+                                         authority_revalidator=_same_authority)
+    runtime = load_model_free_index_runtime(build_authority, authenticated, token,
+                                            "synthetic query", (point_profile, _profile),
+                                            authority_revalidator=_same_authority)
+    with pytest.raises(ValueError, match="MAX_RUNTIME_SECONDS_EXCEEDED"):
+        retrieve_pilot_index(authenticated, runtime, "synthetic query", retrieval_authority,
+                             authority_revalidator=_same_authority)
+    assert budget.snapshot().terminal
+    assert budget.snapshot().query_invocations == 1
+
+
+def test_authenticated_snapshot_handle_rejects_ordinary_attribute_substitution(tmp_path):
+    _profile, _build_authority, _retrieval_authority, _build, authenticated = _setup(tmp_path)
+    replacement = object()
+    with pytest.raises(AttributeError, match="immutable"):
+        authenticated.snapshot = replacement
+
+
+def test_retrieval_rejects_runtime_with_matching_descriptive_attributes(tmp_path):
+    from types import SimpleNamespace
+
+    profile, build_authority, retrieval_authority, _build, authenticated = _setup(tmp_path)
+    calls = []
+    unchecked = SimpleNamespace(
+        authority_sha256=build_authority.digest,
+        video_runtime=SimpleNamespace(profile=profile,
+                                      embed_texts=lambda _queries: calls.append("encoded") or
+                                      np.asarray([[1.0, 0.0]], dtype=np.float32)),
+    )
+    with pytest.raises(PilotIndexError, match="PILOT_MODEL_FREE_RUNTIME_REQUIRED"):
+        retrieve_pilot_index(authenticated, unchecked, "synthetic query", retrieval_authority,
+                             authority_revalidator=_same_authority)
+    assert calls == []

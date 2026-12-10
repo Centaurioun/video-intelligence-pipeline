@@ -4,10 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
-import threading
-import time
 from pathlib import Path
-from typing import Mapping, Sequence
+from typing import Callable, Mapping, Sequence
 
 from persistent_local_index.video_persistence import (
     VideoBuildSpec, VideoIdentity, VideoRevisionPaths, build_video_identity,
@@ -17,7 +15,7 @@ from persistent_local_index.video_persistence import (
     AdmittedVideoRevisionSnapshot, video_revision_paths,
 )
 
-from .pilot_authority import PilotBuildAuthority, PilotRetrievalAuthority
+from .pilot_authority import PilotBuildAuthority, PilotBudgetSnapshot, PilotRetrievalAuthority, PilotRunBudget
 from .pilot_runtime import ModelFreeRuntimeFactory, issue_model_free_runtime_factory
 
 
@@ -40,34 +38,32 @@ class PilotIndexBuild:
     seal: Mapping[str, object]
     admission_receipt: Mapping[str, object]
     admission_receipt_sha256: str
+    run_budget: PilotRunBudget
+    budget: PilotBudgetSnapshot
 
 
 class AuthenticatedPilotIndexSnapshot:
     """Reader-issued handle kept distinct from ordinary admitted snapshots."""
     __slots__ = ("snapshot", "build_authority_sha256", "retrieval_authority_sha256",
-                 "admission_receipt_sha256", "_run_state")
+                 "admission_receipt_sha256", "snapshot_sha256", "run_budget",
+                 "_build_authority", "_retrieval_authority", "_seal")
     _SEAL = object()
 
-    def __init__(self, snapshot, build_sha, retrieval_sha, admission_sha, run_state, *, _seal=None):
+    def __init__(self, snapshot, build_authority, retrieval_authority, admission_sha, *, _seal=None):
         if _seal is not self._SEAL:
             raise TypeError("AuthenticatedPilotIndexSnapshot is reader-issued")
-        self.snapshot = snapshot
-        self.build_authority_sha256 = build_sha
-        self.retrieval_authority_sha256 = retrieval_sha
-        self.admission_receipt_sha256 = admission_sha
-        self._run_state = run_state
+        object.__setattr__(self, "snapshot", snapshot)
+        object.__setattr__(self, "build_authority_sha256", build_authority.digest)
+        object.__setattr__(self, "retrieval_authority_sha256", retrieval_authority.digest)
+        object.__setattr__(self, "admission_receipt_sha256", admission_sha)
+        object.__setattr__(self, "snapshot_sha256", _snapshot_sha256(snapshot))
+        object.__setattr__(self, "run_budget", build_authority.run_budget)
+        object.__setattr__(self, "_build_authority", build_authority)
+        object.__setattr__(self, "_retrieval_authority", retrieval_authority)
+        object.__setattr__(self, "_seal", self._SEAL)
 
-
-@dataclass
-class _PilotIndexRunState:
-    limits: tuple[int, int, int, int]
-    started: float
-    queries: int
-    lock: threading.Lock
-
-
-_RUN_STATES: dict[str, _PilotIndexRunState] = {}
-_RUN_STATES_LOCK = threading.Lock()
+    def __setattr__(self, _name, _value):
+        raise AttributeError("AuthenticatedPilotIndexSnapshot is immutable")
 
 
 @dataclass(frozen=True)
@@ -80,6 +76,7 @@ class PilotIndexRetrievalResult:
     evidence_scope: str
     qualifying: bool
     hits: tuple[object, ...]
+    budget: PilotBudgetSnapshot
 
 
 class VerifiedIndexPreconstruction:
@@ -99,11 +96,24 @@ class VerifiedIndexPreconstruction:
         raise AttributeError("VerifiedIndexPreconstruction is immutable")
 
 
-@dataclass(frozen=True)
 class PilotIndexRuntime:
-    point_runtime: object
-    video_runtime: object
-    authority_sha256: str
+    __slots__ = ("point_runtime", "video_runtime", "build_authority_sha256",
+                 "retrieval_authority_sha256", "snapshot_sha256", "run_budget", "_seal")
+    _SEAL = object()
+
+    def __init__(self, point_runtime, video_runtime, authenticated, *, _seal=None):
+        if _seal is not self._SEAL:
+            raise TypeError("PilotIndexRuntime is factory-issued")
+        object.__setattr__(self, "point_runtime", point_runtime)
+        object.__setattr__(self, "video_runtime", video_runtime)
+        object.__setattr__(self, "build_authority_sha256", authenticated.build_authority_sha256)
+        object.__setattr__(self, "retrieval_authority_sha256", authenticated.retrieval_authority_sha256)
+        object.__setattr__(self, "snapshot_sha256", authenticated.snapshot_sha256)
+        object.__setattr__(self, "run_budget", authenticated.run_budget)
+        object.__setattr__(self, "_seal", self._SEAL)
+
+    def __setattr__(self, _name, _value):
+        raise AttributeError("PilotIndexRuntime is immutable")
 
 
 def _snapshot_sha256(snapshot: AdmittedVideoRevisionSnapshot) -> str:
@@ -126,11 +136,32 @@ def _snapshot_sha256(snapshot: AdmittedVideoRevisionSnapshot) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def _revalidate(authority, revalidator: Callable[[object], object], expected_type):
+    budget = getattr(authority, "run_budget", None)
+    if type(budget) is not PilotRunBudget or not callable(revalidator):
+        raise PilotIndexError("PILOT_AUTHORITY_REVALIDATOR_REQUIRED")
+    try:
+        current = revalidator(authority)
+    except Exception as exc:
+        budget.terminate("AUTHORITY_REVALIDATION_FAILED")
+        raise PilotIndexError("PILOT_AUTHORITY_NO_LONGER_VALID") from exc
+    if (type(current) is not expected_type or current.digest != authority.digest
+            or current.authority_id != authority.authority_id
+            or current.run_budget is not budget):
+        budget.terminate("AUTHORITY_CHANGED")
+        raise PilotIndexError("PILOT_AUTHORITY_CHANGED")
+    budget.check_runtime("authority-revalidation")
+    return current
+
+
 def verify_index_preconstruction(
     build_authority: PilotBuildAuthority,
     authenticated: AuthenticatedPilotIndexSnapshot,
     query: str,
+    *, authority_revalidator: Callable[[object], object],
 ) -> VerifiedIndexPreconstruction:
+    _revalidate(build_authority, authority_revalidator, PilotBuildAuthority)
+    _revalidate(authenticated._retrieval_authority, authority_revalidator, PilotRetrievalAuthority)
     if (type(build_authority) is not PilotBuildAuthority
             or type(authenticated) is not AuthenticatedPilotIndexSnapshot
             or authenticated.build_authority_sha256 != build_authority.digest):
@@ -141,6 +172,8 @@ def verify_index_preconstruction(
     if query_sha != build_authority.payload["queries"].get("query_sha256"):
         raise PilotIndexError("PILOT_PRECONSTRUCTION_QUERY_SCOPE_MISMATCH")
     snapshot = authenticated.snapshot
+    if _snapshot_sha256(snapshot) != authenticated.snapshot_sha256:
+        raise PilotIndexError("PILOT_AUTHENTICATED_SNAPSHOT_CHANGED")
     planned = build_authority.payload["planned_index"]
     expected = planned.get("window_fingerprints")
     actual = tuple(record.metadata.get("window_fingerprint") for record in snapshot.records)
@@ -148,6 +181,8 @@ def verify_index_preconstruction(
             or type(expected) not in (list, tuple) or actual != tuple(expected)):
         raise PilotIndexError("PILOT_PRECONSTRUCTION_COVERAGE_MISMATCH")
     snapshot_sha = _snapshot_sha256(snapshot)
+    _revalidate(build_authority, authority_revalidator, PilotBuildAuthority)
+    _revalidate(authenticated._retrieval_authority, authority_revalidator, PilotRetrievalAuthority)
     return VerifiedIndexPreconstruction(build_authority.digest, snapshot_sha, query_sha,
                                         _seal=VerifiedIndexPreconstruction._SEAL)
 
@@ -158,19 +193,27 @@ def load_model_free_index_runtime(
     preconstruction: VerifiedIndexPreconstruction,
     query: str,
     profiles: tuple[object, object],
+    *, authority_revalidator: Callable[[object], object],
 ) -> PilotIndexRuntime:
     """Construct only deterministic wrappers after authority/snapshot verification."""
+    _revalidate(build_authority, authority_revalidator, PilotBuildAuthority)
+    _revalidate(authenticated._retrieval_authority, authority_revalidator, PilotRetrievalAuthority)
+    authenticated.run_budget.check_runtime("before-runtime-construction")
     if (type(build_authority) is not PilotBuildAuthority
             or type(authenticated) is not AuthenticatedPilotIndexSnapshot
             or type(preconstruction) is not VerifiedIndexPreconstruction
             or preconstruction.build_authority_sha256 != build_authority.digest
             or authenticated.build_authority_sha256 != build_authority.digest
             or preconstruction.snapshot_sha256 != _snapshot_sha256(authenticated.snapshot)
-            or preconstruction.query_sha256 != hashlib.sha256(query.encode("utf-8")).hexdigest()):
+            or preconstruction.query_sha256 != hashlib.sha256(query.encode("utf-8")).hexdigest()
+            or authenticated.snapshot_sha256 != _snapshot_sha256(authenticated.snapshot)):
         raise PilotIndexError("PILOT_PRECONSTRUCTION_RESULT_INVALID")
     factory = issue_model_free_runtime_factory(profiles)
     point, video = factory(profiles=profiles)
-    return PilotIndexRuntime(point, video, build_authority.digest)
+    _revalidate(build_authority, authority_revalidator, PilotBuildAuthority)
+    _revalidate(authenticated._retrieval_authority, authority_revalidator, PilotRetrievalAuthority)
+    authenticated.run_budget.check_runtime("after-runtime-construction")
+    return PilotIndexRuntime(point, video, authenticated, _seal=PilotIndexRuntime._SEAL)
 
 
 def _identity_projection(identity: VideoIdentity) -> dict[str, object]:
@@ -196,10 +239,13 @@ def build_pilot_index(
     spec: VideoBuildSpec,
     windows: Sequence[PilotWindowInput],
     index_root: str | Path,
+    *, authority_revalidator: Callable[[object], object],
 ) -> PilotIndexBuild:
     """Build and seal a complete isolated index using only authority-bound fixtures."""
     if type(authority) is not PilotBuildAuthority:
         raise PilotIndexError("PILOT_BUILD_AUTHORITY_REQUIRED")
+    _revalidate(authority, authority_revalidator, PilotBuildAuthority)
+    budget = authority.run_budget
     if type(windows) not in (tuple, list) or not windows:
         raise PilotIndexError("PILOT_EXPECTED_WINDOWS_REQUIRED")
     payload = authority.payload
@@ -240,26 +286,50 @@ def build_pilot_index(
         raise PilotIndexError("PILOT_BUILD_MODEL_FREE_ONLY")
     if len(actual_asset_map) > payload["limits"]["max_assets"]:
         raise PilotIndexError("PILOT_BUILD_ASSET_LIMIT_EXCEEDED")
+    try:
+        budget.bind_assets(tuple(actual_asset_map))
+        budget.bind_windows(len(windows))
+    except ValueError as exc:
+        raise PilotIndexError(str(exc)) from exc
+    budget.check_runtime("before-index-bootstrap")
     paths = video_revision_paths(Path(index_root), identity.video_generation_id, identity.video_revision_id)
     with open_video_revision(paths, identity, create=True) as store:
         for item in windows:
+            _revalidate(authority, authority_revalidator, PilotBuildAuthority)
+            budget.check_runtime("before-window-write")
             append_video_window(store, item.window, item.processor_receipt, item.occurrences, item.vector)
+            budget.check_runtime("after-window-write")
+        _revalidate(authority, authority_revalidator, PilotBuildAuthority)
+        budget.check_runtime("before-finalization")
         begin_video_finalization(store)
+        budget.check_runtime("after-finalization-start")
+    _revalidate(authority, authority_revalidator, PilotBuildAuthority)
+    budget.check_runtime("before-seal")
     seal = resume_video_finalization(paths, identity)
+    budget.check_runtime("after-seal")
+    _revalidate(authority, authority_revalidator, PilotBuildAuthority)
     receipt, receipt_digest = publish_pilot_video_admission(
         paths, seal, build_authority_sha256=authority.digest,
         trusted_authorization_ref=f"pilot-build:{authority.authority_id}",
     )
-    return PilotIndexBuild(identity, paths, seal, receipt, receipt_digest)
+    budget.check_runtime("after-pilot-admission")
+    _revalidate(authority, authority_revalidator, PilotBuildAuthority)
+    return PilotIndexBuild(identity, paths, seal, receipt, receipt_digest, budget, budget.snapshot())
 
 
 def authenticate_pilot_index(
     build: PilotIndexBuild,
     authority: PilotRetrievalAuthority,
+    *, authority_revalidator: Callable[[object], object],
 ) -> AuthenticatedPilotIndexSnapshot:
     """Authenticate exact pilot receipt/artifacts against post-build authority."""
     if type(authority) is not PilotRetrievalAuthority:
         raise PilotIndexError("PILOT_RETRIEVAL_AUTHORITY_REQUIRED")
+    if build.run_budget is not authority.run_budget:
+        raise PilotIndexError("PILOT_RETRIEVAL_RUN_BUDGET_MISMATCH")
+    _revalidate(authority.build_authority, authority_revalidator, PilotBuildAuthority)
+    _revalidate(authority, authority_revalidator, PilotRetrievalAuthority)
+    authority.run_budget.check_runtime("before-pilot-authentication")
     payload = authority.payload
     if (payload["build_authority_sha256"] != authority.build_authority_sha256
             or payload["pilot_admission_receipt_sha256"] != build.admission_receipt_sha256
@@ -274,19 +344,12 @@ def authenticate_pilot_index(
         snapshot = read_pilot_video_revision(build.paths, expectation)
     except ValueError as exc:
         raise PilotIndexError(str(exc)) from exc
-    limits = payload["limits"]
-    limits_key = tuple(limits[key] for key in ("max_assets", "max_windows", "max_queries", "max_runtime_seconds"))
-    with _RUN_STATES_LOCK:
-        state = _RUN_STATES.get(authority.digest)
-        if state is None:
-            state = _PilotIndexRunState(limits_key, time.monotonic(), 0, threading.Lock())
-            _RUN_STATES[authority.digest] = state
-        elif state.limits != limits_key:
-            raise PilotIndexError("PILOT_RETRIEVAL_LIMITS_CHANGED")
-    return AuthenticatedPilotIndexSnapshot(
-        snapshot, authority.build_authority_sha256, authority.digest,
-        build.admission_receipt_sha256, state, _seal=AuthenticatedPilotIndexSnapshot._SEAL,
-    )
+    _revalidate(authority.build_authority, authority_revalidator, PilotBuildAuthority)
+    _revalidate(authority, authority_revalidator, PilotRetrievalAuthority)
+    authority.run_budget.check_runtime("after-pilot-authentication")
+    return AuthenticatedPilotIndexSnapshot(snapshot, authority.build_authority, authority,
+                                           build.admission_receipt_sha256,
+                                           _seal=AuthenticatedPilotIndexSnapshot._SEAL)
 
 
 def retrieve_pilot_index(
@@ -294,13 +357,15 @@ def retrieve_pilot_index(
     runtime: object,
     query: str,
     authority: PilotRetrievalAuthority,
-    *, top_k: int = 10,
+    *, authority_revalidator: Callable[[object], object], top_k: int = 10,
 ) -> PilotIndexRetrievalResult:
     """Use model-free text encoding and the shared VIDEO_WINDOW ranker."""
     if type(authenticated) is not AuthenticatedPilotIndexSnapshot:
         raise PilotIndexError("PILOT_AUTHENTICATED_SNAPSHOT_REQUIRED")
     if type(authority) is not PilotRetrievalAuthority:
         raise PilotIndexError("PILOT_RETRIEVAL_AUTHORITY_REQUIRED")
+    _revalidate(authority.build_authority, authority_revalidator, PilotBuildAuthority)
+    _revalidate(authority, authority_revalidator, PilotRetrievalAuthority)
     payload = authority.payload
     if (authenticated.retrieval_authority_sha256 != authority.digest
             or authenticated.build_authority_sha256 != authority.build_authority_sha256
@@ -308,32 +373,52 @@ def retrieve_pilot_index(
         raise PilotIndexError("PILOT_RETRIEVAL_AUTHORITY_SNAPSHOT_MISMATCH")
     if type(query) is not str or hashlib.sha256(query.encode("utf-8")).hexdigest() != payload["queries"].get("query_sha256"):
         raise PilotIndexError("PILOT_RETRIEVAL_QUERY_SCOPE_MISMATCH")
-    if getattr(runtime, "authority_sha256", None) != authenticated.build_authority_sha256:
+    if (type(runtime) is not PilotIndexRuntime
+            or runtime.build_authority_sha256 != authenticated.build_authority_sha256
+            or runtime.retrieval_authority_sha256 != authority.digest
+            or runtime.snapshot_sha256 != authenticated.snapshot_sha256):
+        raise PilotIndexError("PILOT_MODEL_FREE_RUNTIME_REQUIRED")
+    if authenticated.run_budget is not authority.run_budget:
+        raise PilotIndexError("PILOT_RETRIEVAL_RUN_BUDGET_MISMATCH")
+    if runtime.run_budget is not authority.run_budget:
+        raise PilotIndexError("PILOT_RETRIEVAL_RUN_BUDGET_MISMATCH")
+    if _snapshot_sha256(authenticated.snapshot) != authenticated.snapshot_sha256:
+        raise PilotIndexError("PILOT_AUTHENTICATED_SNAPSHOT_CHANGED")
+    if getattr(runtime, "build_authority_sha256", None) != authenticated.build_authority_sha256:
         raise PilotIndexError("PILOT_MODEL_FREE_RUNTIME_AUTHORITY_MISMATCH")
     if top_k < 1 or top_k > 100:
         raise PilotIndexError("PILOT_RETRIEVAL_TOP_K_INVALID")
-    state = authenticated._run_state
-    with state.lock:
-        if state.limits[2] >= 0 and state.queries >= state.limits[2]:
-            raise PilotIndexError("PILOT_QUERY_LIMIT_EXCEEDED")
-        if time.monotonic() - state.started >= state.limits[3]:
-            raise PilotIndexError("PILOT_RUNTIME_LIMIT_EXCEEDED")
-        state.queries += 1
+    budget = authority.run_budget
+    try:
+        budget.reserve_query(hashlib.sha256(query.encode("utf-8")).hexdigest())
+    except ValueError as exc:
+        raise PilotIndexError(str(exc)) from exc
+    reservation_active = True
     try:
         profile = runtime.video_runtime.profile
         if profile.profile_fingerprint != payload["representation"].get("profile_fingerprint"):
             raise PilotIndexError("PILOT_RETRIEVAL_PROFILE_MISMATCH")
         vector = runtime.video_runtime.embed_texts((query,))[0]
+        _revalidate(authority.build_authority, authority_revalidator, PilotBuildAuthority)
+        _revalidate(authority, authority_revalidator, PilotRetrievalAuthority)
+        budget.check_runtime("after-query-encoding")
         from .video_retrieval import _require_compatible_snapshot, _score_video_window_snapshot
         snapshot = authenticated.snapshot
         _require_compatible_snapshot(snapshot, snapshot.generation_id, snapshot.revision_id, runtime.video_runtime)
         hits = _score_video_window_snapshot(snapshot, vector, profile, top_k)
+        _revalidate(authority.build_authority, authority_revalidator, PilotBuildAuthority)
+        _revalidate(authority, authority_revalidator, PilotRetrievalAuthority)
+        budget.check_runtime("after-ranking")
+        reservation_active = False
+        budget.finish_query()
         return PilotIndexRetrievalResult(
             authority.digest, hashlib.sha256(query.encode("utf-8")).hexdigest(),
             snapshot.generation_id, snapshot.revision_id,
             evidence_class="MEASURED", evidence_scope="MODEL_FREE_SYNTHETIC_FIXTURE",
-            qualifying=False, hits=hits,
+            qualifying=False, hits=hits, budget=budget.snapshot(),
         )
     except BaseException:
         # Reservations are nonrefundable, matching the signed query ceiling.
+        if reservation_active:
+            budget.abort_query()
         raise

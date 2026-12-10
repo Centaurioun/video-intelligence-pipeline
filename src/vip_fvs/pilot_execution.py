@@ -82,6 +82,9 @@ class PilotAttemptRunner:
             "config_sha256": config_sha256,
             "policy_sha256": policy_sha256,
             "command_sha256": hashlib.sha256(_canonical(list(command))).hexdigest(),
+            "evidence_root_sha256": hashlib.sha256(
+                os.fsencode(str(self.reservation_dir.resolve(strict=False)))
+            ).hexdigest(),
             "status": "RUNNING",
             "started_at_unix_seconds": started_wall,
         }

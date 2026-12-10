@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import hashlib
+import os
 import sys
 import time
 
@@ -30,6 +32,12 @@ def test_success_is_durably_recorded_and_cannot_be_replayed_after_reconstruction
     record = json.loads((tmp_path / "attempts" / "attempt-001.json").read_text())
     assert record["status"] == "SUCCEEDED"
     assert record["input_sha256"] == "1" * 64
+    assert record["command_sha256"]
+    assert record["config_sha256"] == "2" * 64
+    assert record["policy_sha256"] == "3" * 64
+    assert record["evidence_root_sha256"] == hashlib.sha256(
+        os.fsencode(str((tmp_path / "attempts").resolve()))
+    ).hexdigest()
     assert record["stdout_b64"]
 
     with pytest.raises(PilotAttemptError, match="ALREADY_RESERVED"):

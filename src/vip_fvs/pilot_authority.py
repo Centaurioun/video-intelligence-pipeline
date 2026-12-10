@@ -50,6 +50,7 @@ class PilotBuildAuthority:
     authority_id: str
     digest: str
     payload: Mapping[str, Any]
+    run_budget: "PilotRunBudget" = field(repr=False, compare=False)
     _seal: object = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
@@ -64,6 +65,8 @@ class PilotRetrievalAuthority:
     digest: str
     build_authority_sha256: str
     payload: Mapping[str, Any]
+    build_authority: PilotBuildAuthority = field(repr=False, compare=False)
+    run_budget: "PilotRunBudget" = field(repr=False, compare=False)
     _seal: object = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
@@ -75,8 +78,10 @@ class PilotRetrievalAuthority:
 class PilotBudgetSnapshot:
     authority_id: str
     authority_sha256: str
+    limits: Mapping[str, Any]
     query_invocations: int
     asset_count: int
+    window_count: int
     elapsed_seconds: float
     refusal_count: int
     refusal_reasons: tuple[str, ...]
@@ -88,7 +93,7 @@ class PilotRunBudget:
     """One in-memory, authority-bound budget shared by startup and retrieval."""
 
     __slots__ = ("authority_id", "authority_sha256", "limits", "query_sha256",
-                 "started_monotonic_ns", "_allowed_sources", "_assets", "_queries",
+                 "started_monotonic_ns", "_allowed_sources", "_assets", "_windows", "_queries",
                  "_refusals", "_refusal_reasons", "_terminal_reason", "_lock", "_operation_lock", "_seal")
     _SEAL = object()
 
@@ -103,6 +108,7 @@ class PilotRunBudget:
         object.__setattr__(self, "started_monotonic_ns", time.monotonic_ns())
         object.__setattr__(self, "_allowed_sources", frozenset(source_sha256s))
         object.__setattr__(self, "_assets", None)
+        object.__setattr__(self, "_windows", 0)
         object.__setattr__(self, "_queries", 0)
         object.__setattr__(self, "_refusals", 0)
         object.__setattr__(self, "_refusal_reasons", [])
@@ -209,6 +215,21 @@ class PilotRunBudget:
             self._operation_lock.release()
             raise
 
+    def bind_windows(self, count: int) -> None:
+        """Account for the complete signed window workload once per run."""
+        with self._lock:
+            if self._stop_if_expired():
+                raise ValueError(f"PILOT_RUN_BUDGET_TERMINAL:{self._terminal_reason}")
+            maximum = self.limits.get("max_windows")
+            if type(count) is not int or count <= 0 or (maximum is not None and count > maximum):
+                object.__setattr__(self, "_refusals", self._refusals + 1)
+                if len(self._refusal_reasons) < 128:
+                    self._refusal_reasons.append("PILOT_RUN_BUDGET_WINDOW_SCOPE_EXCEEDED")
+                raise ValueError("PILOT_RUN_BUDGET_WINDOW_SCOPE_EXCEEDED")
+            if self._windows not in (0, count):
+                object.__setattr__(self, "_refusals", self._refusals + 1)
+                raise ValueError("PILOT_RUN_BUDGET_WINDOWS_ALREADY_BOUND")
+            object.__setattr__(self, "_windows", count)
     def finish_query(self) -> None:
         """Complete a successful reserved query or fail terminally on deadline."""
         try:
@@ -241,8 +262,8 @@ class PilotRunBudget:
         with self._lock:
             self._stop_if_expired()
             return PilotBudgetSnapshot(
-                self.authority_id, self.authority_sha256, self._queries,
-                len(self._assets or ()), self._elapsed_ns() / 1_000_000_000,
+                self.authority_id, self.authority_sha256, MappingProxyType(dict(self.limits)), self._queries,
+                len(self._assets or ()), self._windows, self._elapsed_ns() / 1_000_000_000,
                 self._refusals, tuple(self._refusal_reasons),
                 self._terminal_reason is not None, self._terminal_reason,
             )
@@ -682,7 +703,24 @@ def verify_pilot_build_authority(envelope_bytes: bytes, *, expected_digest: str,
     payload, digest = _phase_payload(envelope_bytes, expected_digest, trust_snapshot, now, phase="BUILD")
     if dict(expected_payload) != payload:
         raise PilotAuthorityError("pilot build authority differs from independent expected payload")
-    return PilotBuildAuthority(payload["authority_id"], digest, _deep_freeze(payload),
+    # R231/R232 phase authorities share the existing R230 accounting primitive.
+    # The BUILD digest is the run key, so later RETRIEVAL signatures cannot reset it.
+    run_key = f"pilot-phase:{digest}"
+    with _RUN_BUDGETS_LOCK:
+        run_budget = _RUN_BUDGETS.get(run_key)
+        if run_budget is None:
+            limits = payload["limits"]
+            run_budget = PilotRunBudget(
+                payload["authority_id"], digest, limits, payload["queries"]["query_sha256"],
+                tuple(item["source_sha256"] for item in payload["corpus"]["assets"]),
+                _seal=PilotRunBudget._SEAL,
+            )
+            _RUN_BUDGETS[run_key] = run_budget
+        elif (run_budget.authority_id != payload["authority_id"]
+              or dict(run_budget.limits) != payload["limits"]
+              or run_budget.query_sha256 != payload["queries"]["query_sha256"]):
+            raise PilotAuthorityError("existing phase run budget differs from BUILD authority")
+    return PilotBuildAuthority(payload["authority_id"], digest, _deep_freeze(payload), run_budget,
                                _seal=_VERIFIED_AUTHORITY_SEAL)
 
 
@@ -699,8 +737,11 @@ def verify_pilot_retrieval_authority(envelope_bytes: bytes, *, expected_digest: 
         raise PilotAuthorityError("pilot retrieval authority widens or changes build scope")
     if dict(expected_payload) != payload:
         raise PilotAuthorityError("pilot retrieval authority differs from independent expected payload")
+    if build_authority.run_budget.authority_sha256 != build_authority.digest:
+        raise PilotAuthorityError("pilot build run budget is not bound to its authority")
     return PilotRetrievalAuthority(payload["authority_id"], digest, build_authority.digest,
-                                   _deep_freeze(payload), _seal=_VERIFIED_AUTHORITY_SEAL)
+                                   _deep_freeze(payload), build_authority, build_authority.run_budget,
+                                   _seal=_VERIFIED_AUTHORITY_SEAL)
 
 
 def _plain_authority_value(value: Any) -> Any:
