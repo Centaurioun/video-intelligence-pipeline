@@ -10,7 +10,8 @@
 - Branch: `codex/vip07-r193-runtime-readiness-20261209`
 - Published base HEAD: `409fdfa5d5627cb4c612320c9c437cc25c86b678`
 - Published base tree: `19eb71a198b157c9f7b21ed09abe734cca1a4e8e`
-- Candidate changes are not yet committed; therefore no successor commit/tree exists.
+- Signed substantive R242 candidate: commit `a8b2736dcaa3b9113a61586178b7d071de60423f`, tree `fa84d77cc04e29cf537415626755f51d317d3a53`.
+- `git verify-commit HEAD` verified the commit signature. The execution branch publication remains pending a fresh remote race check and fast-forward-safe push.
 - Exclusive writer: current Lead Controller in this worktree.
 - Modified paths: `experiments/persistent_local_index/video_persistence.py`, `src/vip_fvs/pilot_execution.py`, `tests/vip_fvs/integration/test_r240_operational_composition.py`, `tests/vip_fvs/unit/test_eg2_candidate_identity.py`, `tests/vip_fvs/unit/test_pilot_authority.py`, and `tests/vip_fvs/unit/test_pilot_execution.py`.
 - Detached immutable R241 comparison worktree remains preserved at `/Users/yusuf/.codex/worktrees/r242-r241-baseline/video-intelligence-pipeline`.
