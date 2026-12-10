@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -24,19 +25,31 @@ from vip_fvs.pilot_execution import (
 )
 
 
-def test_production_lifecycle_entrypoint_rejects_test_only_release_before_startup(tmp_path, monkeypatch):
-    from test_eg2_candidate_identity import _signed_operational_fixture
-    from vip_fvs.pilot_execution import run_actual_pilot_lifecycle
-
-    _record, _payload, _envelope, _digest, _trust, _current, release = _signed_operational_fixture(
-        evidence_namespace=str(tmp_path / "evidence"),
+def test_supervisor_runs_the_production_entrypoint_and_rejects_test_only_release(tmp_path):
+    root = tmp_path / "attempt-r248-test-only-entrypoint"
+    root.mkdir()
+    command = [sys.executable, "-c", (
+        "import os; from test_eg2_candidate_identity import _signed_operational_fixture; "
+        "from vip_fvs.pilot_execution import run_actual_pilot_lifecycle; "
+        "*_, release = _signed_operational_fixture(evidence_namespace=os.environ['VIP_EVIDENCE_NAMESPACE']); "
+        "run_actual_pilot_lifecycle(runtime_startup={'execution_mode':'ACTUAL_PILOT',"
+        "'operational_release':release}, spec=None, windows=(), "
+        "index_root=os.environ['VIP_INDEX_ROOT'], query='fixture query')"
+    )]
+    result = PilotAttemptRunner(root).run(
+        attempt_id="r234-test-attempt", command=command,
+        input_sha256="4" * 64, config_sha256="6" * 64, policy_sha256="c" * 64,
+        timeout_seconds=10, env={
+            "PYTHONPATH": os.pathsep.join(("src", "experiments", "tests/vip_fvs/unit")),
+            "VIP_EVIDENCE_NAMESPACE": str(root), "VIP_INDEX_ROOT": str(tmp_path / "index"),
+            "VIP_PILOT_DEADLINE_MONOTONIC": repr(time.monotonic() + 20),
+        },
     )
-    monkeypatch.setenv("VIP_PILOT_DEADLINE_MONOTONIC", repr(time.monotonic() + 10))
-    with pytest.raises(PilotAttemptError, match="ACTUAL_PILOT_VERIFIED_RELEASE_REQUIRED"):
-        run_actual_pilot_lifecycle(
-            runtime_startup={"execution_mode": "ACTUAL_PILOT", "operational_release": release},
-            spec=None, windows=(), index_root=tmp_path / "index", query="fixture query",
-        )
+    assert result.status == "FAILED"
+    assert b"ACTUAL_PILOT_VERIFIED_RELEASE_REQUIRED" in result.stderr
+    record_c = json.loads(result.reservation_path.read_text())
+    assert record_c["status"] == "FAILED"
+    assert "completed_build_checkpoint_sha256" not in record_c
     assert not (tmp_path / "index").exists()
 
 
@@ -169,3 +182,122 @@ def test_nonqualifying_fixture_reconciles_record_a_b_and_c_without_actual_admiss
     assert record_c["completed_build_checkpoint_sha256"] == checkpoint_sha
     assert record_c["terminal_phase_evidence_sha256"] == terminal_sha
     assert record_c["terminal_phase_evidence"]["retrieval_summary"]["hit_count"] == 1
+
+
+def _run_nonqualifying_lifecycle_child():
+    """Child target for the supervisor success-path fixture; never enters actual authority APIs."""
+    root = Path(os.environ["VIP_FIXTURE_ROOT"])
+    operational = json.loads(os.environ["VIP_FIXTURE_OPERATIONAL"])
+    attempt_id = os.environ["VIP_FIXTURE_ATTEMPT_ID"]
+    from vip_fvs.pilot_execution import consume_operational_reservation
+
+    consume_operational_reservation({**operational, "attempt_id": attempt_id}, reservation_dir=root)
+    telemetry, budget, ceilings, output = _build_checkpoint_inputs(operational)
+    budget_identity = object()
+    events = ["reservation-consumed"]
+    runtime = SimpleNamespace(run_budget=budget_identity, test_only=True)
+
+    def start_runtime():
+        events.append("runtime-startup")
+        return runtime
+
+    def build_and_seal(current_runtime):
+        events.append("build-and-seal")
+        checkpoint_path, checkpoint_sha = write_completed_build_checkpoint(
+            root, attempt_id=attempt_id, reservation_id=operational["reservation_id"],
+            release_sha256=operational["release_sha256"], workload_sha256=operational["workload_sha256"],
+            build_authority_sha256=operational["build_authority_sha256"],
+            execution_identity_sha256=operational["execution_identity_sha256"],
+            runtime_representation_identity_sha256=operational["runtime_representation_identity_sha256"],
+            stage_c_telemetry=telemetry, budget_snapshot=budget, resource_ceilings=ceilings,
+            source_window_manifest_sha256="1" * 64, ordered_window_fingerprints=("2" * 64,),
+            sealed_output_commitments=output,
+        )
+        return SimpleNamespace(runtime=current_runtime, run_budget=budget_identity,
+                               checkpoint_path=checkpoint_path, checkpoint_sha=checkpoint_sha)
+
+    def verify_output(current_runtime, build):
+        events.append("independent-output-verification")
+        read_completed_build_checkpoint(root, attempt_id=attempt_id,
+                                        expected_checkpoint_sha256=build.checkpoint_sha)
+        return {"test_only": True, "verified": True}
+
+    def admit_output(current_runtime, build, verified_output):
+        events.append("admission-boundary")
+        return {"test_only": True, "actual_admission": "NOT_OBSERVED",
+                "build_checkpoint_sha256": build.checkpoint_sha}
+
+    def authorize_retrieval(current_runtime, build, admission):
+        events.append("retrieval-authority-boundary")
+        return SimpleNamespace(run_budget=budget_identity, test_only=True)
+
+    def retrieve_same_session(current_runtime, build, admission, retrieval_authority):
+        events.append("same-session-retrieval-sequence")
+        return SimpleNamespace(execution_budget=budget_identity, qualifying=False)
+
+    _sequence_pilot_lifecycle(
+        start_runtime=start_runtime, build_and_seal=build_and_seal,
+        verify_output=verify_output, admit_output=admit_output,
+        authorize_retrieval=authorize_retrieval, retrieve_same_session=retrieve_same_session,
+        deadline_check=lambda: None,
+    )
+    fixture_budget = {**budget, "query_invocations": 1, "elapsed_seconds": 4.0}
+    write_terminal_phase_evidence(
+        root, attempt_id=attempt_id,
+        build_checkpoint_sha256=json.loads((root / f"build-checkpoint-{attempt_id}.json").read_text())[
+            "checkpoint_sha256"],
+        outcome="RETRIEVAL_COMPLETED", reason_code=None, budget_snapshot=fixture_budget,
+        retrieval_summary={
+            "retrieval_authority_sha256": "a" * 64, "query_sha256": "b" * 64,
+            "generation_id": "generation-001", "revision_id": "revision-001",
+            "hit_count": 1, "ranked_windows_sha256": "c" * 64,
+        },
+    )
+    (root / f"stage-c-telemetry-{attempt_id}.json").write_text(json.dumps(telemetry, sort_keys=True))
+    (root / f"nonqualifying-lifecycle-order-{attempt_id}.json").write_text(json.dumps(events))
+
+
+def test_nonqualifying_lifecycle_sequence_completes_under_runner_and_reconciles_a_b_c(tmp_path):
+    root = tmp_path / "r248-supervised-fixture"
+    root.mkdir()
+    attempt_id = "attempt-r248-supervised"
+    command = [sys.executable, "-c", (
+        "from test_r248_operational_lifecycle import _run_nonqualifying_lifecycle_child; "
+        "_run_nonqualifying_lifecycle_child()"
+    )]
+    operational = {
+        "reservation_id": "reservation-r248-supervised", "workload_sha256": "4" * 64,
+        "release_sha256": "5" * 64, "execution_command": command,
+        "configuration_sha256": "6" * 64, "execution_identity_sha256": "7" * 64,
+        "build_authority_sha256": "8" * 64, "runtime_representation_identity_sha256": "9" * 64,
+        "evidence_namespace": str(root),
+    }
+    result = PilotAttemptRunner(root, termination_grace_seconds=0.1).run(
+        attempt_id=attempt_id, command=command, input_sha256=operational["workload_sha256"],
+        config_sha256=operational["configuration_sha256"], policy_sha256="c" * 64,
+        timeout_seconds=10, env={
+            "PYTHONPATH": os.pathsep.join(("src", "experiments", "tests/vip_fvs/unit",
+                                             "tests/vip_fvs/integration")),
+            "VIP_FIXTURE_ROOT": str(root), "VIP_FIXTURE_OPERATIONAL": json.dumps(operational),
+            "VIP_FIXTURE_ATTEMPT_ID": attempt_id,
+        }, operational_reservation=operational,
+    )
+    assert result.status == "SUCCEEDED"
+    record_c = json.loads(result.reservation_path.read_text())
+    record_b = read_completed_build_checkpoint(
+        root, attempt_id=attempt_id, expected_checkpoint_sha256=record_c["completed_build_checkpoint_sha256"],
+    )
+    consumed = json.loads(next(root.glob("operational-*.consumed.json")).read_text())
+    events = json.loads((root / f"nonqualifying-lifecycle-order-{attempt_id}.json").read_text())
+    assert events == [
+        "reservation-consumed", "runtime-startup", "build-and-seal",
+        "independent-output-verification", "admission-boundary",
+        "retrieval-authority-boundary", "same-session-retrieval-sequence",
+    ]
+    assert record_c["status"] == "SUCCEEDED"
+    assert record_c["attempt_id"] == record_b["attempt_id"] == consumed["attempt_id"] == attempt_id
+    assert record_c["terminal_phase_evidence_sha256"]
+    assert record_c["terminal_phase_evidence"]["retrieval_summary"]["hit_count"] == 1
+    assert record_b["budget_snapshot"]["query_invocations"] == 0
+    assert record_c["terminal_phase_evidence"]["budget_snapshot"]["query_invocations"] == 1
+    assert record_b["phase_state"] == "BUILD_COMPLETED"
