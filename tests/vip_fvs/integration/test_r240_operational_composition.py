@@ -298,7 +298,7 @@ def test_actual_pilot_reader_accepts_writer_schema_then_rejects_signed_test_only
 
 @pytest.mark.parametrize("contradiction", [None, "commit", "tree", "implementation", "interpreter",
                                              "python", "configuration", "windows"])
-def test_r243_supervised_child_observes_signed_execution_identity_before_fake_loader(tmp_path, contradiction):
+def test_r242_supervised_child_reverifies_both_envelopes_then_runs_fixed_fake_loader(tmp_path, contradiction):
     from test_eg2_candidate_identity import (
         _fixed_fake_runtime_inputs, _operational_test_trust, _signed_operational_fixture,
         _operational_expected, _verified_build_for_video_identity,
