@@ -94,6 +94,7 @@ def test_supervisor_runs_the_model_free_index_lifecycle_in_the_reserved_child(tm
         str(Path(__file__).resolve().parents[1] / "unit"),
         str(Path(__file__).resolve().parents[3] / "src"),
         str(Path(__file__).resolve().parents[3] / "experiments"),
+        child_env.get("PYTHONPATH", ""),
     ))
 
     result = runner.run(
@@ -135,6 +136,7 @@ def test_supervised_lifecycle_timeout_preserves_partial_evidence_without_result(
         str(Path(__file__).resolve().parents[1] / "unit"),
         str(Path(__file__).resolve().parents[3] / "src"),
         str(Path(__file__).resolve().parents[3] / "experiments"),
+        child_env.get("PYTHONPATH", ""),
     ))
     result = PilotAttemptRunner(evidence_root, termination_grace_seconds=0.1).run(
         attempt_id="r232-lifecycle-timeout-001", command=command,

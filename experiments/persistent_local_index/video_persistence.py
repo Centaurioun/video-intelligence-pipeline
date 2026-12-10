@@ -27,6 +27,34 @@ def canonical_json_bytes(value: object) -> bytes:
         raise ValueError("CANONICAL_JSON_VALUE_INVALID") from exc
 
 
+def observed_pilot_artifact_identities(
+    *, runtime_identity: str, space: Mapping[str, object], policy: Mapping[str, object],
+    declared_inventory: Sequence[Mapping[str, object]], expected_coverage: Sequence[Mapping[str, object]],
+    seal: Mapping[str, object], artifact_inventory: Mapping[str, str],
+) -> dict[str, str]:
+    """Compute observed persisted identities without aliasing R239 authorization digests."""
+    observed_index_representation = hashlib.sha256(canonical_json_bytes({
+        "runtime_identity": runtime_identity, "space": dict(space), "policy": dict(policy),
+    })).hexdigest()
+    observed_inventory_coverage = hashlib.sha256(canonical_json_bytes({
+        "declared_inventory": [_detached_json_value(item) for item in declared_inventory],
+        "expected_coverage": [_detached_json_value(item) for item in expected_coverage],
+    })).hexdigest()
+    execution_output = _domain_sha(b"VIP07:EG2-EXECUTION-OUTPUT-EVIDENCE:v1\x00", canonical_json_bytes({
+        "observed_index_representation_sha256": observed_index_representation,
+        "observed_inventory_coverage_sha256": observed_inventory_coverage,
+        "generation_id": seal.get("generation_id"), "revision_id": seal.get("revision_id"),
+        "immutable_manifest_sha256": seal.get("immutable_manifest_sha256"),
+        "logical_records_sha256": seal.get("logical_records_sha256"),
+        "artifact_inventory": dict(artifact_inventory),
+    }))
+    return {
+        "observed_index_representation_sha256": observed_index_representation,
+        "observed_inventory_coverage_sha256": observed_inventory_coverage,
+        "execution_output_evidence_sha256": execution_output,
+    }
+
+
 def _validate_json_value(value: object) -> None:
     if value is None or type(value) in (str, bool, int):
         return
@@ -1708,8 +1736,6 @@ def publish_actual_pilot_video_admission(
         raise ValueError("ACTUAL_PILOT_REAL_EG2_MODE_REQUIRED")
     _require_digest(output_evidence_sha256, "ACTUAL_PILOT_OUTPUT_EVIDENCE_SHA256")
     verified = _verify_actual_pilot_authority(operational_authorization, operational_authority_verifier)
-    if verified["output_evidence_sha256"] != output_evidence_sha256:
-        raise ValueError("ACTUAL_PILOT_OUTPUT_EVIDENCE_MISMATCH")
     if any(not path.is_file() for path in (paths.manifest, paths.database, paths.vectors, paths.seal_receipt)):
         raise ValueError("ACTUAL_PILOT_SEALED_ARTIFACTS_MISSING")
     with WriterLock(paths.lock):
@@ -1720,21 +1746,19 @@ def publish_actual_pilot_video_admission(
         _validate_seal_payload(paths, identity, dict(seal))
         if identity.generation.get("qualification_mode") != "REAL_EG2":
             raise ValueError("ACTUAL_PILOT_REAL_EG2_MODE_REQUIRED")
-        expected_runtime_representation = hashlib.sha256(canonical_json_bytes({
-            "runtime_identity": identity.generation["runtime_identity"],
-            "space": dict(identity.space), "policy": dict(identity.policy),
-        })).hexdigest()
-        expected_source_windows = hashlib.sha256(canonical_json_bytes({
-            "declared_inventory": [dict(item) for item in identity.declared_inventory],
-            "expected_coverage": [dict(item) for item in identity.expected_coverage],
-        })).hexdigest()
-        if (verified["runtime_representation_identity_sha256"] != expected_runtime_representation
-                or verified["source_window_authorization_sha256"] != expected_source_windows):
-            raise ValueError("ACTUAL_PILOT_AUTHORITY_INDEX_BINDING_MISMATCH")
         inventory = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in (
             ("manifest", paths.manifest), ("database", paths.database),
             ("vectors", paths.vectors), ("seal", paths.seal_receipt),
         )}
+        observed = observed_pilot_artifact_identities(
+            runtime_identity=str(identity.generation["runtime_identity"]),
+            space=identity.space, policy=identity.policy,
+            declared_inventory=identity.declared_inventory, expected_coverage=identity.expected_coverage,
+            seal=seal, artifact_inventory=inventory,
+        )
+        if (verified["output_evidence_sha256"] != output_evidence_sha256
+                or observed["execution_output_evidence_sha256"] != output_evidence_sha256):
+            raise ValueError("ACTUAL_PILOT_OUTPUT_EVIDENCE_MISMATCH")
         receipt = {
             "schema_id": "vip07.actual-pilot-video-admission-receipt.v1",
             "generation_id": seal["generation_id"], "revision_id": seal["revision_id"],
@@ -1742,6 +1766,7 @@ def publish_actual_pilot_video_admission(
             "runtime_representation_identity_sha256": verified["runtime_representation_identity_sha256"],
             "source_window_authorization_sha256": verified["source_window_authorization_sha256"],
             "output_evidence_sha256": verified["output_evidence_sha256"],
+            **observed,
             "artifact_inventory": inventory,
             "seal_receipt_sha256": _domain_sha(b"VIP07:VIDEO-SEAL-RECEIPT:v1\x00", canonical_json_bytes(dict(seal))),
             "immutable_manifest_sha256": seal["immutable_manifest_sha256"],

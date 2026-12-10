@@ -520,7 +520,11 @@ class EG2CandidatePrecallBinding:
             raise ValueError("EG2_PRECALL_BINDING_INVALID:PINNED_MODEL_OR_RUNTIME")
         limits = value.get("resource_ceilings")
         if (not isinstance(limits, dict) or set(limits) != _RESOURCE_FIELDS
-                or limits != _REQUIRED_LIMITS):
+                or (not operational and limits != _REQUIRED_LIMITS)
+                or (operational and (
+                    any(type(limits[name]) is not int or limits[name] <= 0 for name in _RESOURCE_FIELDS)
+                    or limits["max_model_loads"] != 1
+                ))):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:RESOURCE_CEILINGS")
         if not _is_digest(value.get("source_commit"), length=40):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:SOURCE_COMMIT")

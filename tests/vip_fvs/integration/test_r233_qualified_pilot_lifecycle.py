@@ -193,7 +193,7 @@ def test_r233_supervised_child_consumes_parent_frozen_qualified_lifecycle(tmp_pa
     child_env["PYTHONPATH"] = os.pathsep.join((
         str(Path(__file__).resolve().parent),
         str(Path(__file__).resolve().parents[1] / "unit"),
-        str(REPO / "src"), str(REPO / "experiments"),
+            str(REPO / "src"), str(REPO / "experiments"), child_env.get("PYTHONPATH", ""),
     ))
     result = PilotAttemptRunner(root).run(
         attempt_id=config["attempt_id"], command=command,

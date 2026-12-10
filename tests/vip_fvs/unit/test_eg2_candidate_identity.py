@@ -284,6 +284,36 @@ def test_operational_pilot_binding_is_closed_and_domain_separated():
         EG2CandidatePrecallBinding.from_mapping(record)
 
 
+def test_operational_resource_ceilings_are_independent_strict_and_closed():
+    from vip_fvs.eg2_candidate_identity import EG2CandidatePrecallBinding, operational_scope_sha256
+
+    record = _operational_record()
+    record["resource_ceilings"] = {
+        "max_model_loads": 1, "max_encoded_inputs": 3, "max_wall_clock_seconds": 12,
+        "max_rss_bytes": 1024, "max_mps_driver_bytes": 2048, "max_temp_bytes": 512,
+    }
+    record["operational_execution"]["release"]["operational_scope_sha256"] = operational_scope_sha256(record)
+    EG2CandidatePrecallBinding.from_mapping(record)
+
+    for bad_value in (True, 0, -1, 1.5):
+        invalid = json.loads(json.dumps(record))
+        invalid["resource_ceilings"]["max_temp_bytes"] = bad_value
+        invalid["operational_execution"]["release"]["operational_scope_sha256"] = operational_scope_sha256(invalid)
+        with pytest.raises(ValueError, match="RESOURCE_CEILINGS"):
+            EG2CandidatePrecallBinding.from_mapping(invalid)
+
+    invalid = json.loads(json.dumps(record))
+    invalid["resource_ceilings"]["max_model_loads"] = 2
+    invalid["operational_execution"]["release"]["operational_scope_sha256"] = operational_scope_sha256(invalid)
+    with pytest.raises(ValueError, match="RESOURCE_CEILINGS"):
+        EG2CandidatePrecallBinding.from_mapping(invalid)
+
+    invalid = json.loads(json.dumps(record))
+    invalid["resource_ceilings"]["unapproved"] = 1
+    with pytest.raises(ValueError, match="RESOURCE_CEILINGS"):
+        EG2CandidatePrecallBinding.from_mapping(invalid)
+
+
 def test_operational_scope_projection_has_exact_release_exclusions_and_domain():
     from gate0.canonical_json import canonical_bytes
     from vip_fvs.eg2_candidate_identity import (
