@@ -1,7 +1,12 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
+from functools import partial
+from datetime import datetime, timezone
+from pathlib import Path
+from contextvars import copy_context
 
 import pytest
 
@@ -70,12 +75,441 @@ def _canonical_digest(record):
     return hashlib.sha256(data).hexdigest()
 
 
+def _operational_record():
+    record = _record()
+    record.update({
+        "schema_id": "vip07.eg2-operational-pilot-binding.v1",
+        "task_id": "VIP07-R234-OPERATIONAL-LOADER-AUTHORITY-AND-PILOT-EXECUTION-BOUNDARY",
+        "campaign_id": "vip07-r234-pilot-test",
+        "operational_scope": "REAL_EG2_PILOT",
+        "attempt_id": "r234-test-attempt",
+        "output_root": "/evidence/r234-test-attempt",
+        "operational_execution": {
+            "qualification_evidence": {
+                "receipt_raw_sha256": "1" * 64, "receipt_canonical_sha256": "2" * 64,
+                "historical_binding_sha256": "3" * 64, "technical_identity_sha256": "4" * 64,
+            },
+            "build_authority": {
+                "envelope_sha256": "5" * 64, "operation": "BUILD", "source_commit": "a" * 40,
+                "source_tree": "b" * 40, "source_implementation_digests": {
+                    "local_semantic": "c" * 64, "model_loader": "d" * 64,
+                    "qualification": "e" * 64, "observer": "f" * 64,
+                },
+            },
+            "release": {
+                "release_sha256": "6" * 64, "issuer_id": "test-issuer",
+                "operational_scope_sha256": "8" * 64,
+                "status_snapshot_sha256": "7" * 64, "valid_from": "2026-12-10T00:00:00Z",
+                "expires_at": "2026-12-11T00:00:00Z", "revoked": False, "test_only": True,
+            },
+            "source_workload": {
+                "source_id": "source-test", "corpus_id": "corpus-test",
+                "authorization_refs": ["source-prep-test"], "workload_sha256": "8" * 64,
+                "reservation_id": "reservation-test", "evidence_namespace": "r234-test",
+            },
+            "execution": {"command": ["python", "-m", "pilot"], "configuration_sha256": "9" * 64,
+                          "operational_validator_sha256": "0" * 64},
+        },
+    })
+    from vip_fvs import eg2_candidate_identity as identity
+    record["operational_execution"]["execution"]["operational_validator_sha256"] = hashlib.sha256(
+        Path(identity.__file__).read_bytes()
+    ).hexdigest()
+    record["operational_execution"]["release"]["operational_scope_sha256"] = identity.operational_scope_sha256(record)
+    return record
+
+
+class AcceptOperationalTestSignature:
+    def verify(self, public_key: bytes, message: bytes, signature: bytes) -> bool:
+        assert public_key == b"synthetic-test-key"
+        from vip_fvs.pilot_authority import PILOT_OPERATIONAL_RELEASE_DOMAIN
+        assert message.startswith(PILOT_OPERATIONAL_RELEASE_DOMAIN)
+        assert signature == b"operational-test-signature"
+        return True
+
+
+def _signed_operational_fixture(*, status="ACTIVE"):
+    from gate0.canonical_json import canonical_bytes
+    import vip_fvs.pilot_authority as authority
+    from vip_fvs.pilot_authority import (
+        IssuerStatus, PilotTrustSnapshot, verify_pilot_operational_release,
+    )
+    from vip_fvs.source_authority.contracts import TrustAnchor, fingerprint_public_key
+    from vip_fvs.source_authority.signature_check import TrustStore
+
+    record = _operational_record()
+    key = b"synthetic-test-key"
+    fingerprint = fingerprint_public_key(key)
+    status_row = IssuerStatus("test-issuer", fingerprint, "status-r234", status,
+                              "2026-12-10T00:00:00Z")
+    trust = PilotTrustSnapshot(
+        TrustStore({"test-issuer": TrustAnchor("test-issuer", fingerprint, key)},
+                   AcceptOperationalTestSignature()),
+        {"test-issuer": status_row},
+    )
+    current_trust = [trust]
+    execution = record["operational_execution"]
+    build = execution["build_authority"]
+    workload = execution["source_workload"]
+    run = execution["execution"]
+    representation_identity = {
+        key: record[key] for key in (
+            "model_revision", "model_inventory_sha256", "weights_sha256", "processor_digest",
+            "tokenizer_inventory_sha256", "runtime_lock_sha256", "package_set_sha256",
+            "runtime_identity", "effective_modality_config_sha256", "point_profile_id",
+            "point_profile_fingerprint", "video_profile_id", "video_profile_fingerprint",
+            "point_space_id", "point_generation_id", "point_revision_id", "point_config_sha256",
+            "video_space_id", "video_generation_id", "video_revision_id", "video_config_sha256",
+            "resource_ceilings",
+        )
+    }
+    payload = {
+        "schema_version": authority.PILOT_OPERATIONAL_RELEASE_SCHEMA,
+        "release_id": "r234-test-release", "issuer_ref": "test-issuer",
+        "issuer_fingerprint": fingerprint, "issued_at": "2026-12-10T00:00:00Z",
+        "valid_from": "2026-12-10T00:00:00Z", "expires_at": "2026-12-10T23:00:00Z",
+        "status_ref": "status-r234", "status_snapshot_sha256": "0" * 64,
+        "operational_scope_sha256": "0" * 64, "operation": "BUILD",
+        "build_authority_sha256": build["envelope_sha256"], "source_id": workload["source_id"],
+        "corpus_id": workload["corpus_id"], "authorization_refs": workload["authorization_refs"],
+        "workload_sha256": workload["workload_sha256"], "attempt_id": record["attempt_id"],
+        "reservation_id": workload["reservation_id"], "evidence_namespace": workload["evidence_namespace"],
+        "source_commit": build["source_commit"], "source_tree": build["source_tree"],
+        "source_implementation_digests": build["source_implementation_digests"],
+        "operational_validator_sha256": run["operational_validator_sha256"],
+        "execution_identity_sha256": run["configuration_sha256"],
+        "runtime_representation_identity_sha256": hashlib.sha256(canonical_bytes(representation_identity)).hexdigest(),
+        "source_window_authorization_sha256": workload["workload_sha256"],
+        "resource_ceilings": record["resource_ceilings"],
+    }
+    payload["status_snapshot_sha256"] = hashlib.sha256(canonical_bytes(
+        authority._operational_release_status_snapshot(payload, trust)
+    )).hexdigest()
+    record["operational_execution"]["release"]["status_snapshot_sha256"] = payload["status_snapshot_sha256"]
+    from vip_fvs.eg2_candidate_identity import operational_scope_sha256
+    scope_digest = operational_scope_sha256(record)
+    payload["operational_scope_sha256"] = scope_digest
+    record["operational_execution"]["release"]["operational_scope_sha256"] = scope_digest
+    assert hashlib.sha256(canonical_bytes(
+        authority._operational_release_status_snapshot(payload, trust)
+    )).hexdigest() == payload["status_snapshot_sha256"]
+    envelope = canonical_bytes({
+        "algorithm": "ECDSA_P256_SHA256", "payload": payload,
+        "signature": base64.b64encode(b"operational-test-signature").decode("ascii"),
+    })
+    digest = hashlib.sha256(canonical_bytes(payload)).hexdigest()
+    proof = verify_pilot_operational_release(
+        envelope, expected_digest=digest, trust_snapshot=trust, now="2026-12-10T12:00:00Z",
+        expected_payload=payload, current_trust_snapshot=lambda: current_trust[0],
+    )
+    record["operational_execution"]["release"]["release_sha256"] = digest
+    record["operational_execution"]["release"]["test_only"] = proof.test_only
+    return record, payload, envelope, digest, trust, current_trust, proof
+
+
+def _scope_callbacks(proof, reservation_dir):
+    import vip_fvs.pilot_authority as authority
+
+    return (
+        partial(authority.revalidate_operational_release_status, proof),
+        partial(authority.consume_operational_reservation, reservation_dir=str(reservation_dir)),
+    )
+
+
+def _reserve_attempt(record, tmp_path):
+    from vip_fvs.pilot_execution import PilotAttemptRunner
+
+    reservation_dir = tmp_path / "attempts"
+    reservation_dir.mkdir(parents=True, exist_ok=True)
+    release = record["operational_execution"]["release"]
+    workload = record["operational_execution"]["source_workload"]
+    PilotAttemptRunner._reserve(reservation_dir / f"{record['attempt_id']}.json", {
+        "schema_id": "vip07.pilot-attempt.v1", "attempt_id": record["attempt_id"],
+        "status": "RUNNING", "operational_reservation": {
+            "reservation_id": workload["reservation_id"], "workload_sha256": workload["workload_sha256"],
+            "release_sha256": release["release_sha256"],
+        },
+    })
+    return reservation_dir
+
+
+def _operational_expected(record):
+    expected = dict(record)
+    expected.pop("operational_execution")
+    for section, values in record["operational_execution"].items():
+        if section == "release":
+            continue
+        for key, value in values.items():
+            expected[f"operational_execution.{section}.{key}"] = value
+    return expected
+
+
+
+
 def test_precall_binding_canonical_digest_is_stable_and_closed():
     from vip_fvs.eg2_candidate_identity import EG2CandidatePrecallBinding
 
     first = EG2CandidatePrecallBinding.from_mapping(_record())
     second = EG2CandidatePrecallBinding.from_mapping(json.loads(json.dumps(_record())))
     assert first.sha256 == second.sha256 == _canonical_digest(_record())
+
+
+def test_operational_pilot_binding_is_closed_and_domain_separated():
+    from vip_fvs.eg2_candidate_identity import EG2CandidatePrecallBinding
+
+    record = _operational_record()
+    binding = EG2CandidatePrecallBinding.from_mapping(record)
+    assert binding.canonical_record() == record
+    assert binding.sha256 == _canonical_digest(record)
+    record["operational_execution"]["ambient_override"] = True
+    with pytest.raises(ValueError, match="EG2_PRECALL_BINDING_INVALID:OPERATIONAL_FIELDS"):
+        EG2CandidatePrecallBinding.from_mapping(record)
+
+
+def test_operational_scope_projection_has_exact_release_exclusions_and_domain():
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.eg2_candidate_identity import (
+        _OPERATIONAL_SCOPE_DOMAIN, _operational_scope_projection, operational_scope_sha256,
+    )
+
+    record = _operational_record()
+    projection = _operational_scope_projection(record)
+    assert projection["operational_execution"]["release"] == {
+        "issuer_id": "test-issuer", "status_snapshot_sha256": "7" * 64,
+    }
+    assert operational_scope_sha256(record) == hashlib.sha256(
+        _OPERATIONAL_SCOPE_DOMAIN + canonical_bytes(projection)
+    ).hexdigest()
+    excluded_change = json.loads(json.dumps(record))
+    release = excluded_change["operational_execution"]["release"]
+    release.update({"release_sha256": "0" * 64, "valid_from": "2026-12-09T00:00:00Z",
+                    "expires_at": "2026-12-13T00:00:00Z", "revoked": True, "test_only": False})
+    assert operational_scope_sha256(excluded_change) == operational_scope_sha256(record)
+    included_change = json.loads(json.dumps(record))
+    included_change["operational_execution"]["source_workload"]["source_id"] = "different-source"
+    assert operational_scope_sha256(included_change) != operational_scope_sha256(record)
+
+
+def test_operational_scope_tampering_refuses_before_load():
+    from vip_fvs.eg2_candidate_identity import EG2CandidatePrecallBinding
+
+    record = _operational_record()
+    record["operational_execution"]["source_workload"]["source_id"] = "tampered-source"
+    with pytest.raises(ValueError, match="OPERATIONAL_SCOPE_DIGEST"):
+        EG2CandidatePrecallBinding.from_mapping(record)
+
+
+def test_operational_status_comes_only_from_signed_test_proof_and_is_immutable():
+    import vip_fvs.pilot_authority as authority
+    from vip_fvs.eg2_candidate_identity import issue_verified_operational_release_status
+    from vip_fvs.pilot_authority import PilotAuthorityError
+
+    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture()
+    issued = issue_verified_operational_release_status(
+        proof, verifier=authority.verify_operational_release_snapshot,
+    )
+    assert issued.test_only is True
+    with pytest.raises((AttributeError, TypeError)):
+        issued.release_sha256 = "0" * 64
+    with pytest.raises(ValueError, match="EG2_OPERATIONAL_RELEASE_UNVERIFIED"):
+        issue_verified_operational_release_status(
+            record, verifier=authority.verify_operational_release_snapshot,
+        )
+    with pytest.raises(PilotAuthorityError, match="verified operational release proof required"):
+        authority.verify_operational_release_snapshot(record)
+    with pytest.raises(PilotAuthorityError, match="test-only operational proof"):
+        authority.verify_actual_pilot_operational_authority(proof)
+
+
+@pytest.mark.parametrize("mutation", ["expired", "revoked", "inactive-issuer", "release-mismatch",
+                                      "binding-mismatch", "validator-source-mismatch"])
+def test_operational_binding_requires_current_independent_release_before_loader(mutation, tmp_path):
+    import vip_fvs.pilot_authority as authority
+    import vip_fvs.pilot_runtime as runtime
+    from vip_fvs.eg2_candidate_identity import (
+        EG2CandidatePrecallBinding, operational_release_scope, validate_trusted_precall_binding,
+    )
+
+    record, _payload, _envelope, _digest, trust, current_trust, proof = _signed_operational_fixture()
+    if mutation == "validator-source-mismatch":
+        record["operational_execution"]["execution"]["operational_validator_sha256"] = "0" * 64
+        from vip_fvs.eg2_candidate_identity import operational_scope_sha256
+        record["operational_execution"]["release"]["operational_scope_sha256"] = operational_scope_sha256(record)
+    binding = EG2CandidatePrecallBinding.from_mapping(record)
+    now = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+    expected = _operational_expected(record)
+    if mutation == "expired":
+        now = datetime(2026, 12, 12, tzinfo=timezone.utc)
+    elif mutation == "revoked":
+        current_trust[0] = type(trust)(trust.trust_store, {
+            "test-issuer": type(trust.issuer_status["test-issuer"])(
+                "test-issuer", trust.issuer_status["test-issuer"].fingerprint, "status-r234", "REVOKED",
+                "2026-12-10T12:00:00Z",
+            )
+        })
+    elif mutation == "inactive-issuer":
+        current_trust[0] = type(trust)(trust.trust_store, {})
+    elif mutation == "release-mismatch":
+        record["operational_execution"]["release"]["release_sha256"] = "0" * 64
+        binding = EG2CandidatePrecallBinding.from_mapping(record)
+    elif mutation == "binding-mismatch":
+        expected["source_tree"] = "0" * 40
+    calls = []
+    revalidate, consume = _scope_callbacks(proof, _reserve_attempt(record, tmp_path))
+    with pytest.raises(ValueError):
+        with operational_release_scope(
+            binding, status_revalidator=revalidate, consume_reservation=consume,
+            now_utc=lambda: now, _test_only_harness_token=runtime._TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN,
+        ):
+            validate_trusted_precall_binding(binding, expected_digest=binding.sha256,
+                                             expected_values=expected,
+                                             before_load=lambda: calls.append(True))
+    assert calls == []
+
+
+def test_test_only_operational_scope_without_harness_token_fails_before_constructor(tmp_path):
+    from vip_fvs.eg2_candidate_identity import (
+        EG2CandidatePrecallBinding, operational_release_scope, validate_trusted_precall_binding,
+    )
+
+    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture()
+    binding = EG2CandidatePrecallBinding.from_mapping(record)
+    expected = _operational_expected(record)
+    reservation_dir = _reserve_attempt(record, tmp_path)
+    calls = []
+    with pytest.raises(ValueError, match="EG2_OPERATIONAL_RELEASE_UNAVAILABLE"):
+        validate_trusted_precall_binding(binding, expected_digest=binding.sha256,
+                                         expected_values=expected,
+                                         before_load=lambda: calls.append(True))
+    revalidate, consume = _scope_callbacks(proof, reservation_dir)
+    # A caller cannot use a test-only signed proof to authorize an arbitrary
+    # before_load callback. The fixed pilot_runtime harness token is required.
+    with pytest.raises(ValueError, match="EG2_OPERATIONAL_RELEASE_MISMATCH"):
+        with operational_release_scope(
+            binding, status_revalidator=revalidate, consume_reservation=consume,
+            now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+        ):
+            validate_trusted_precall_binding(binding, expected_digest=binding.sha256,
+                                             expected_values=expected,
+                                             before_load=lambda: calls.append(True))
+    assert calls == []
+
+
+def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path):
+    from vip_fvs.eg2_candidate_identity import EG2CandidatePrecallBinding
+    from vip_fvs.pilot_runtime import run_test_only_operational_fake_constructor
+
+    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture()
+    binding = EG2CandidatePrecallBinding.from_mapping(record)
+    reservation_dir = _reserve_attempt(record, tmp_path)
+    result = run_test_only_operational_fake_constructor(
+        binding=binding, expected_values=_operational_expected(record), operational_release=proof,
+        reservation_dir=reservation_dir,
+        now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+    )
+    assert result.constructor_calls == 1
+    assert result.qualifying is False
+    assert result.provenance == "TEST_ONLY_FAKE_CONSTRUCTOR"
+
+
+@pytest.mark.parametrize("change", ["expiry", "revocation"])
+def test_live_authority_change_after_scope_entry_refuses_before_constructor(change, tmp_path):
+    import vip_fvs.pilot_runtime as runtime
+    from vip_fvs.pilot_authority import IssuerStatus, PilotTrustSnapshot
+    from vip_fvs.eg2_candidate_identity import (
+        EG2CandidatePrecallBinding, operational_release_scope, validate_trusted_precall_binding,
+    )
+
+    record, _payload, _envelope, _digest, trust, current_trust, proof = _signed_operational_fixture()
+    binding = EG2CandidatePrecallBinding.from_mapping(record)
+    expected = _operational_expected(record)
+    revalidate, consume = _scope_callbacks(proof, _reserve_attempt(record, tmp_path))
+    now = [datetime(2026, 12, 10, 12, tzinfo=timezone.utc)]
+    constructors = []
+    with operational_release_scope(
+        binding, status_revalidator=revalidate, consume_reservation=consume,
+        now_utc=lambda: now[0],
+        _test_only_harness_token=runtime._TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN,
+    ):
+        if change == "expiry":
+            now[0] = datetime(2026, 12, 10, 23, 1, tzinfo=timezone.utc)
+        else:
+            current_trust[0] = PilotTrustSnapshot(
+                trust.trust_store,
+                {"test-issuer": IssuerStatus("test-issuer", trust.issuer_status["test-issuer"].fingerprint,
+                                             "status-r234", "REVOKED", "2026-12-10T12:00:00Z")},
+            )
+        with pytest.raises(ValueError):
+            validate_trusted_precall_binding(
+                binding, expected_digest=binding.sha256, expected_values=expected,
+                before_load=lambda: constructors.append(True),
+            )
+    assert constructors == []
+
+
+def test_test_only_scope_is_atomic_across_copied_contexts_and_cleanup(tmp_path):
+    import vip_fvs.pilot_runtime as runtime
+    from vip_fvs.eg2_candidate_identity import (
+        EG2CandidatePrecallBinding, operational_release_scope, validate_trusted_precall_binding,
+    )
+
+    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture()
+    binding = EG2CandidatePrecallBinding.from_mapping(record)
+    expected = _operational_expected(record)
+    revalidate, consume = _scope_callbacks(proof, _reserve_attempt(record, tmp_path))
+    constructors = []
+    with operational_release_scope(
+        binding, status_revalidator=revalidate, consume_reservation=consume,
+        now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+        _test_only_harness_token=runtime._TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN,
+    ):
+        copied = copy_context()
+        copied.run(
+            validate_trusted_precall_binding, binding, expected_digest=binding.sha256,
+            expected_values=expected, before_load=lambda: constructors.append(True),
+        )
+        with pytest.raises(ValueError, match="EG2_OPERATIONAL_ATTEMPT_CONSUMED"):
+            validate_trusted_precall_binding(
+                binding, expected_digest=binding.sha256, expected_values=expected,
+            )
+    assert constructors == [True]
+    with pytest.raises(ValueError, match="EG2_OPERATIONAL_RELEASE_UNAVAILABLE"):
+        validate_trusted_precall_binding(binding, expected_digest=binding.sha256, expected_values=expected)
+
+
+def test_test_only_scope_nesting_and_constructor_failure_do_not_refund(tmp_path):
+    import vip_fvs.pilot_runtime as runtime
+    from vip_fvs.eg2_candidate_identity import (
+        EG2CandidatePrecallBinding, operational_release_scope, validate_trusted_precall_binding,
+    )
+
+    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture()
+    binding = EG2CandidatePrecallBinding.from_mapping(record)
+    expected = _operational_expected(record)
+    revalidate, consume = _scope_callbacks(proof, _reserve_attempt(record, tmp_path))
+    with operational_release_scope(
+        binding, status_revalidator=revalidate, consume_reservation=consume,
+        now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+        _test_only_harness_token=runtime._TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN,
+    ):
+        with pytest.raises(ValueError, match="EG2_OPERATIONAL_SCOPE_NESTED"):
+            with operational_release_scope(
+                binding, status_revalidator=revalidate, consume_reservation=consume,
+                now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+                _test_only_harness_token=runtime._TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN,
+            ):
+                pass
+        with pytest.raises(RuntimeError, match="constructor failed"):
+            validate_trusted_precall_binding(
+                binding, expected_digest=binding.sha256, expected_values=expected,
+                before_load=lambda: (_ for _ in ()).throw(RuntimeError("constructor failed")),
+            )
+        with pytest.raises(ValueError, match="EG2_OPERATIONAL_ATTEMPT_CONSUMED"):
+            validate_trusted_precall_binding(
+                binding, expected_digest=binding.sha256, expected_values=expected,
+            )
+    with pytest.raises(ValueError, match="EG2_OPERATIONAL_RELEASE_UNAVAILABLE"):
+        validate_trusted_precall_binding(binding, expected_digest=binding.sha256, expected_values=expected)
 
 
 def test_historical_r221_binding_identity_remains_readable():
@@ -95,6 +529,19 @@ def test_historical_r221_binding_identity_remains_readable():
     with pytest.raises(ValueError, match="EG2_PRECALL_BINDING_RETIRED"):
         validate_trusted_precall_binding(
             binding, expected_digest=binding.sha256, expected_values={"campaign_id": binding.campaign_id},
+        )
+
+
+def test_consumed_r223_attempt_007_remains_readable_but_is_not_executable():
+    from vip_fvs.eg2_candidate_identity import EG2CandidatePrecallBinding, validate_trusted_precall_binding
+
+    binding = EG2CandidatePrecallBinding.from_mapping(_record())
+    assert binding.canonical_record()["attempt_id"] == "attempt-007"
+    assert binding.sha256 == _canonical_digest(_record())
+    with pytest.raises(ValueError, match="EG2_PRECALL_BINDING_RETIRED"):
+        validate_trusted_precall_binding(
+            binding, expected_digest=binding.sha256,
+            expected_values={"campaign_id": binding.campaign_id},
         )
 
 

@@ -2,10 +2,18 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from contextlib import contextmanager
+from contextvars import ContextVar
+from datetime import datetime, timezone
+from functools import partial
 import hashlib
 import json
 from pathlib import Path
+from threading import Lock, get_ident
+from types import MappingProxyType
 from typing import Callable, Mapping
+
+from gate0.canonical_json import canonical_bytes
 
 
 _TOP_LEVEL_FIELDS = frozenset({
@@ -22,6 +30,83 @@ _TOP_LEVEL_FIELDS = frozenset({
     "fixture_inventory_sha256", "expected_coverage_sha256", "command", "output_root",
     "attempt_id",
 })
+_OPERATIONAL_BINDING_FIELDS = _TOP_LEVEL_FIELDS | {"operational_execution"}
+_OPERATIONAL_EXECUTION_FIELDS = frozenset({
+    "qualification_evidence", "build_authority", "release", "source_workload", "execution",
+})
+_OPERATIONAL_SUBFIELDS = {
+    "qualification_evidence": frozenset({"receipt_raw_sha256", "receipt_canonical_sha256",
+                                          "historical_binding_sha256", "technical_identity_sha256"}),
+    "build_authority": frozenset({"envelope_sha256", "operation", "source_commit", "source_tree",
+                                  "source_implementation_digests"}),
+    "release": frozenset({"release_sha256", "operational_scope_sha256", "issuer_id",
+                          "status_snapshot_sha256", "valid_from", "expires_at", "revoked", "test_only"}),
+    "source_workload": frozenset({"source_id", "corpus_id", "authorization_refs", "workload_sha256",
+                                  "reservation_id", "evidence_namespace"}),
+    "execution": frozenset({"command", "configuration_sha256", "operational_validator_sha256"}),
+}
+_VERIFIED_STATUS_FIELDS = frozenset({
+    "operational_scope_sha256", "release_sha256", "issuer_id", "status_snapshot_sha256", "issuer_status",
+    "valid_from", "expires_at", "revoked", "consumed", "attempt_id", "workload_sha256",
+    "reservation_id", "evidence_namespace", "source_id", "corpus_id", "authorization_refs",
+    "source_commit", "source_tree", "source_implementation_digests", "operational_validator_sha256",
+    "test_only",
+})
+_OPERATIONAL_SCOPE_DOMAIN = b"VIP07:EG2-OPERATIONAL-SCOPE:v1\x00"
+_OPERATIONAL_SCOPE_RELEASE_EXCLUSIONS = frozenset({
+    "release_sha256", "operational_scope_sha256", "valid_from", "expires_at", "revoked", "test_only",
+})
+
+
+def _thaw_verified_value(value: object) -> object:
+    if isinstance(value, Mapping):
+        return {key: _thaw_verified_value(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return [_thaw_verified_value(item) for item in value]
+    return value
+
+
+def _is_deeply_immutable(value: object) -> bool:
+    if isinstance(value, Mapping):
+        return type(value) is MappingProxyType and all(_is_deeply_immutable(item) for item in value.values())
+    if isinstance(value, tuple):
+        return all(_is_deeply_immutable(item) for item in value)
+    return value is None or type(value) in {str, int, float, bool}
+
+
+def _operational_scope_projection(record: Mapping[str, object]) -> dict[str, object]:
+    """Closed v1 projection: all binding fields, with only release-derived exclusions removed."""
+    execution = record.get("operational_execution")
+    if set(record) != _OPERATIONAL_BINDING_FIELDS or not isinstance(execution, Mapping):
+        raise ValueError("EG2_OPERATIONAL_SCOPE_INVALID")
+    if set(execution) != _OPERATIONAL_EXECUTION_FIELDS:
+        raise ValueError("EG2_OPERATIONAL_SCOPE_INVALID")
+    projection = {key: record[key] for key in _TOP_LEVEL_FIELDS}
+    operational: dict[str, object] = {}
+    for section, fields in _OPERATIONAL_SUBFIELDS.items():
+        value = execution.get(section)
+        if not isinstance(value, Mapping) or set(value) != fields:
+            raise ValueError("EG2_OPERATIONAL_SCOPE_INVALID")
+        if section == "release":
+            if fields - _OPERATIONAL_SCOPE_RELEASE_EXCLUSIONS != {
+                "issuer_id", "status_snapshot_sha256",
+            }:
+                raise ValueError("EG2_OPERATIONAL_SCOPE_INVALID")
+            operational[section] = {
+                "issuer_id": value["issuer_id"],
+                "status_snapshot_sha256": value["status_snapshot_sha256"],
+            }
+        else:
+            operational[section] = dict(value)
+    projection["operational_execution"] = operational
+    return projection
+
+
+def operational_scope_sha256(record: Mapping[str, object]) -> str:
+    """Return the R237 domain-separated digest of the closed R234 scope projection."""
+    return hashlib.sha256(
+        _OPERATIONAL_SCOPE_DOMAIN + canonical_bytes(_operational_scope_projection(record))
+    ).hexdigest()
 _RESOURCE_FIELDS = frozenset({
     "max_model_loads", "max_encoded_inputs", "max_wall_clock_seconds", "max_rss_bytes",
     "max_mps_driver_bytes", "max_temp_bytes",
@@ -59,6 +144,205 @@ _PINNED_MODEL = {
     "device": "mps",
     "weight_dtype": "bfloat16",
 }
+
+
+@dataclass(frozen=True, init=False)
+class VerifiedOperationalReleaseStatus:
+    """Immutable verifier-issued projection of current release and reservation state."""
+
+    _canonical_payload: str
+
+    @classmethod
+    def _from_verifier_projection(
+        cls, proof: object, *, verifier: Callable[[object], object],
+    ):
+        from . import pilot_authority
+        if (verifier is not pilot_authority.verify_operational_release_snapshot
+                or type(proof) is not pilot_authority.VerifiedPilotOperationalRelease):
+            raise ValueError("EG2_OPERATIONAL_RELEASE_UNVERIFIED")
+        snapshot = verifier(proof)
+        if type(snapshot) is not MappingProxyType or set(snapshot) != _VERIFIED_STATUS_FIELDS:
+            raise ValueError("EG2_OPERATIONAL_RELEASE_STATUS_INVALID")
+        if not all(_is_deeply_immutable(item) for item in snapshot.values()):
+            raise ValueError("EG2_OPERATIONAL_RELEASE_STATUS_INVALID")
+        snapshot = _thaw_verified_value(snapshot)
+        for name in ("release_sha256", "operational_scope_sha256", "status_snapshot_sha256", "workload_sha256",
+                     "operational_validator_sha256"):
+            if not _is_digest(snapshot.get(name)):
+                raise ValueError("EG2_OPERATIONAL_RELEASE_STATUS_INVALID")
+        if any(not isinstance(snapshot.get(name), str) or not snapshot[name].strip()
+               for name in ("issuer_id", "issuer_status", "valid_from", "expires_at", "attempt_id",
+                            "reservation_id", "evidence_namespace", "source_id", "corpus_id")):
+            raise ValueError("EG2_OPERATIONAL_RELEASE_STATUS_INVALID")
+        if (snapshot.get("revoked") is not False or snapshot.get("consumed") is not False
+                or not isinstance(snapshot.get("test_only"), bool)
+                or not isinstance(snapshot.get("authorization_refs"), list)
+                or not snapshot["authorization_refs"]
+                or not all(isinstance(item, str) and item for item in snapshot["authorization_refs"])
+                or not _is_digest(snapshot.get("source_commit"), length=40)
+                or not _is_digest(snapshot.get("source_tree"), length=40)):
+            raise ValueError("EG2_OPERATIONAL_RELEASE_STATUS_INVALID")
+        source_digests = snapshot.get("source_implementation_digests")
+        if (not isinstance(source_digests, dict) or set(source_digests) != _SOURCE_IMPLEMENTATIONS
+                or any(not _is_digest(item) for item in source_digests.values())):
+            raise ValueError("EG2_OPERATIONAL_RELEASE_STATUS_INVALID")
+        instance = object.__new__(cls)
+        object.__setattr__(instance, "_canonical_payload", _canonical_json(snapshot))
+        return instance
+
+    def canonical_record(self) -> dict[str, object]:
+        return json.loads(self._canonical_payload)
+
+    @property
+    def test_only(self) -> bool:
+        return bool(self.canonical_record()["test_only"])
+
+
+def issue_verified_operational_release_status(
+    proof: object, *, verifier: Callable[[object], object],
+) -> VerifiedOperationalReleaseStatus:
+    """Mint status only from the authority module's sealed verified proof."""
+    from . import pilot_authority
+    if (verifier is not pilot_authority.verify_operational_release_snapshot
+            or type(proof) is not pilot_authority.VerifiedPilotOperationalRelease):
+        raise ValueError("EG2_OPERATIONAL_RELEASE_UNVERIFIED")
+    return VerifiedOperationalReleaseStatus._from_verifier_projection(proof, verifier=verifier)
+
+
+def _authority_entrypoint(callback: object, name: str) -> bool:
+    while isinstance(callback, partial):
+        callback = callback.func
+    from . import pilot_authority
+    return callable(callback) and callback is getattr(pilot_authority, name, None)
+
+
+@dataclass
+class _OperationalReleaseScopeState:
+    binding_digest: str
+    status_revalidator: Callable[[], object]
+    now_utc: Callable[[], datetime]
+    consume_reservation: Callable[[object], object]
+    owner_thread: int
+    lock: Lock
+    test_harness_only: bool = False
+    consumed: bool = False
+
+    def consume(self, binding: "EG2CandidatePrecallBinding") -> None:
+        with self.lock:
+            if self.consumed:
+                raise ValueError("EG2_OPERATIONAL_ATTEMPT_CONSUMED")
+            self.consumed = True
+            proof, _status = _verify_operational_scope_state(self, binding)
+            if self.consume_reservation(proof) is not True:
+                raise ValueError("EG2_OPERATIONAL_ATTEMPT_CONSUMED")
+
+
+_OPERATIONAL_RELEASE_SCOPE: ContextVar[_OperationalReleaseScopeState | None] = ContextVar(
+    "vip_fvs_operational_release_scope", default=None,
+)
+
+
+def operational_release_scope(
+    binding: "EG2CandidatePrecallBinding", *,
+    status_revalidator: Callable[[], object],
+    consume_reservation: Callable[[object], object],
+    now_utc: Callable[[], datetime],
+    _test_only_harness_token: object | None = None,
+):
+    """Bind live verifier authority and one atomic attempt to a frozen-loader call."""
+    from . import pilot_runtime
+    test_harness_only = (
+        _test_only_harness_token is not None
+        and _test_only_harness_token is getattr(pilot_runtime, "_TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN", None)
+    )
+    return _operational_release_scope(
+        binding, status_revalidator=status_revalidator, consume_reservation=consume_reservation,
+        now_utc=now_utc, test_harness_only=test_harness_only,
+    )
+
+
+@contextmanager
+def _operational_release_scope(
+    binding: "EG2CandidatePrecallBinding", *, status_revalidator: Callable[[], object],
+    consume_reservation: Callable[[object], object], now_utc: Callable[[], datetime],
+    test_harness_only: bool,
+):
+    if _OPERATIONAL_RELEASE_SCOPE.get() is not None:
+        raise ValueError("EG2_OPERATIONAL_SCOPE_NESTED")
+    if (type(binding) is not EG2CandidatePrecallBinding
+            or binding.canonical_record().get("schema_id") != "vip07.eg2-operational-pilot-binding.v1"
+            or not _authority_entrypoint(status_revalidator, "revalidate_operational_release_status")
+            or not _authority_entrypoint(consume_reservation, "consume_operational_reservation")
+            or not callable(now_utc)):
+        raise ValueError("EG2_OPERATIONAL_RELEASE_UNAVAILABLE")
+    state = _OperationalReleaseScopeState(
+        binding_digest=binding.sha256, status_revalidator=status_revalidator, now_utc=now_utc,
+        consume_reservation=consume_reservation, owner_thread=get_ident(), lock=Lock(),
+        test_harness_only=test_harness_only,
+    )
+    _verify_operational_scope_state(state, binding)
+    token = _OPERATIONAL_RELEASE_SCOPE.set(state)
+    try:
+        yield
+    finally:
+        _OPERATIONAL_RELEASE_SCOPE.reset(token)
+
+
+def _as_aware_datetime(value: object) -> datetime:
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if not isinstance(value, datetime) or value.tzinfo is None:
+        raise ValueError("EG2_OPERATIONAL_RELEASE_TIME_INVALID")
+    return value.astimezone(timezone.utc)
+
+
+def _verify_operational_scope_state(
+    state: _OperationalReleaseScopeState, binding: "EG2CandidatePrecallBinding",
+) -> tuple[object, VerifiedOperationalReleaseStatus]:
+    if state.owner_thread != get_ident():
+        raise ValueError("EG2_OPERATIONAL_SCOPE_THREAD_MISMATCH")
+    if state.binding_digest != binding.sha256:
+        raise ValueError("EG2_OPERATIONAL_BINDING_MISMATCH")
+    from . import pilot_authority
+    proof = state.status_revalidator()
+    if type(proof) is not pilot_authority.VerifiedPilotOperationalRelease:
+        raise ValueError("EG2_OPERATIONAL_RELEASE_UNAVAILABLE")
+    status = issue_verified_operational_release_status(
+        proof, verifier=pilot_authority.verify_operational_release_snapshot,
+    )
+    snapshot = status.canonical_record()
+    record = binding.canonical_record()
+    execution = record["operational_execution"]
+    release = execution["release"]
+    workload = execution["source_workload"]
+    build = execution["build_authority"]
+    validator_digest = execution["execution"]["operational_validator_sha256"]
+    current_validator_digest = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    if (snapshot.get("issuer_status") != "ACTIVE_VERIFIED" or snapshot.get("revoked") is not False
+            or snapshot.get("consumed") is not False
+            or (snapshot.get("test_only") is True and not state.test_harness_only)
+            or any(snapshot.get(key) != release.get(key) for key in
+                   ("release_sha256", "operational_scope_sha256", "issuer_id", "status_snapshot_sha256",
+                    "valid_from", "expires_at", "revoked", "test_only"))
+            or snapshot.get("attempt_id") != record.get("attempt_id")
+            or snapshot.get("workload_sha256") != workload.get("workload_sha256")
+            or snapshot.get("reservation_id") != workload.get("reservation_id")
+            or snapshot.get("evidence_namespace") != workload.get("evidence_namespace")
+            or snapshot.get("source_id") != workload.get("source_id")
+            or snapshot.get("corpus_id") != workload.get("corpus_id")
+            or snapshot.get("authorization_refs") != workload.get("authorization_refs")
+            or snapshot.get("source_commit") != build.get("source_commit")
+            or snapshot.get("source_tree") != build.get("source_tree")
+            or snapshot.get("source_implementation_digests") != build.get("source_implementation_digests")
+            or snapshot.get("operational_validator_sha256") != validator_digest
+            or validator_digest != current_validator_digest):
+        raise ValueError("EG2_OPERATIONAL_RELEASE_MISMATCH")
+    now = _as_aware_datetime(state.now_utc())
+    start = _as_aware_datetime(release.get("valid_from"))
+    end = _as_aware_datetime(release.get("expires_at"))
+    if not start <= now < end:
+        raise ValueError("EG2_OPERATIONAL_RELEASE_INACTIVE")
+    return proof, status
 _SOURCE_IMPLEMENTATIONS = {
     "local_semantic", "model_loader", "qualification", "observer",
 }
@@ -90,8 +374,9 @@ class EG2CandidatePrecallBinding:
 
     @classmethod
     def from_mapping(cls, value: object) -> "EG2CandidatePrecallBinding":
-        if not isinstance(value, dict) or set(value) != _TOP_LEVEL_FIELDS:
+        if not isinstance(value, dict) or frozenset(value) not in {_TOP_LEVEL_FIELDS, _OPERATIONAL_BINDING_FIELDS}:
             raise ValueError("EG2_PRECALL_BINDING_INVALID:SCHEMA_FIELDS")
+        operational = set(value) == _OPERATIONAL_BINDING_FIELDS
         legacy_identity = (
             value.get("task_id"), value.get("campaign_id"), value.get("attempt_id"),
             value.get("output_root"),
@@ -108,10 +393,57 @@ class EG2CandidatePrecallBinding:
             "vip07-r223-eg2-shared-retrieval-007", "attempt-007",
             "/Users/yusuf/VIP-Workspace/evidence/vip07_r223_shared_retrieval/attempt-007",
         )
-        if (value.get("schema_id") != "vip07.eg2-candidate-precall-binding.v3"
-                or not (legacy_identity or r223_identity)
-                or value.get("operational_scope") != "SYNTHETIC_ONLY"):
+        operational_identity = (
+            value.get("schema_id") == "vip07.eg2-operational-pilot-binding.v1"
+            and value.get("task_id") == "VIP07-R234-OPERATIONAL-LOADER-AUTHORITY-AND-PILOT-EXECUTION-BOUNDARY"
+            and value.get("operational_scope") == "REAL_EG2_PILOT"
+        )
+        historical_identity = (
+            value.get("schema_id") == "vip07.eg2-candidate-precall-binding.v3"
+            and (legacy_identity or r223_identity)
+            and value.get("operational_scope") == "SYNTHETIC_ONLY"
+        )
+        if (operational and not operational_identity) or (not operational and not historical_identity):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:AUTHORITY")
+        if operational:
+            execution = value.get("operational_execution")
+            if not isinstance(execution, dict) or set(execution) != _OPERATIONAL_EXECUTION_FIELDS:
+                raise ValueError("EG2_PRECALL_BINDING_INVALID:OPERATIONAL_FIELDS")
+            for section, required in _OPERATIONAL_SUBFIELDS.items():
+                section_value = execution.get(section)
+                if not isinstance(section_value, dict) or set(section_value) != required:
+                    raise ValueError(f"EG2_PRECALL_BINDING_INVALID:OPERATIONAL_{section.upper()}")
+                for key, item in section_value.items():
+                    if key.endswith("sha256") and not _is_digest(item):
+                        raise ValueError(f"EG2_PRECALL_BINDING_INVALID:OPERATIONAL_{section.upper()}_DIGEST")
+            build = execution["build_authority"]
+            operational_source_digests = build.get("source_implementation_digests")
+            if (not _is_digest(build.get("envelope_sha256"))
+                    or not _is_digest(build.get("source_commit"), length=40)
+                    or not _is_digest(build.get("source_tree"), length=40)
+                    or not isinstance(operational_source_digests, dict)
+                    or set(operational_source_digests) != _SOURCE_IMPLEMENTATIONS
+                    or any(not _is_digest(item) for item in operational_source_digests.values())):
+                raise ValueError("EG2_PRECALL_BINDING_INVALID:OPERATIONAL_BUILD")
+            release = execution["release"]
+            if (not all(isinstance(release.get(key), str) and release[key].strip()
+                         for key in ("issuer_id", "valid_from", "expires_at"))
+                    or type(release.get("revoked")) is not bool
+                    or type(release.get("test_only")) is not bool):
+                raise ValueError("EG2_PRECALL_BINDING_INVALID:OPERATIONAL_RELEASE")
+            workload = execution["source_workload"]
+            if not all(isinstance(workload.get(key), str) and workload[key].strip()
+                       for key in ("source_id", "corpus_id", "reservation_id", "evidence_namespace")):
+                raise ValueError("EG2_PRECALL_BINDING_INVALID:OPERATIONAL_SOURCE_WORKLOAD")
+            if (execution["build_authority"].get("operation") != "BUILD"
+                    or execution["release"].get("revoked") is not False
+                    or not isinstance(execution["source_workload"].get("authorization_refs"), list)
+                    or not execution["source_workload"]["authorization_refs"]
+                    or not all(isinstance(x, str) and x for x in execution["source_workload"]["authorization_refs"])
+                    or not isinstance(execution["execution"].get("command"), list)
+                    or not execution["execution"]["command"]
+                    or not all(isinstance(x, str) and x for x in execution["execution"]["command"])):
+                raise ValueError("EG2_PRECALL_BINDING_INVALID:OPERATIONAL_AUTHORITY")
         if any(value.get(name) != pinned for name, pinned in _PINNED_MODEL.items()):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:PINNED_MODEL_OR_RUNTIME")
         limits = value.get("resource_ceilings")
@@ -147,7 +479,7 @@ class EG2CandidatePrecallBinding:
             if r223_identity else "/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006"
         )
         if (value["command"][0] != value["lexical_interpreter"]
-                or value["output_root"] != expected_evidence_parent
+                or (not operational and value["output_root"] != expected_evidence_parent)
                 or value["command"][1:4] != ["-m", "vip_fvs.eg2_qualification", "--representation-version"]
                 or "direct-modality-v2" not in value["command"]
                 or value["command"].count("--execution-mode") != 1
@@ -155,6 +487,8 @@ class EG2CandidatePrecallBinding:
                 or "--precall-binding" not in value["command"]
                 or "--execution-release" not in value["command"]):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:EXECUTION")
+        if operational and value["operational_execution"]["release"]["operational_scope_sha256"] != operational_scope_sha256(value):
+            raise ValueError("EG2_PRECALL_BINDING_INVALID:OPERATIONAL_SCOPE_DIGEST")
         return cls(_canonical_json(value))
 
     @classmethod
@@ -172,6 +506,8 @@ class EG2CandidatePrecallBinding:
 
     @property
     def sha256(self) -> str:
+        if self.canonical_record().get("schema_id") == "vip07.eg2-operational-pilot-binding.v1":
+            return hashlib.sha256(canonical_bytes(self.canonical_record())).hexdigest()
         return hashlib.sha256(self._canonical_payload.encode("ascii")).hexdigest()
 
     @property
@@ -217,18 +553,41 @@ def validate_trusted_precall_binding(
     if type(binding) is not EG2CandidatePrecallBinding:
         raise ValueError("EG2_PRECALL_BINDING_INVALID:TYPE")
     record = binding.canonical_record()
-    if (record.get("task_id"), record.get("campaign_id"), record.get("attempt_id")) != (
-        "VIP07-R223-QUALIFICATION-PREDICATE-AND-EVIDENCE-CLOSURE",
-        "vip07-r223-eg2-shared-retrieval-007",
-        "attempt-007",
-    ):
-        raise ValueError("EG2_PRECALL_BINDING_RETIRED")
     if not _is_digest(expected_digest) or binding.sha256 != expected_digest:
         raise ValueError("EG2_PRECALL_BINDING_DIGEST_MISMATCH")
-    if not isinstance(expected_values, Mapping) or set(expected_values) - _TOP_LEVEL_FIELDS:
+    operational = record.get("schema_id") == "vip07.eg2-operational-pilot-binding.v1"
+    if not operational:
+        raise ValueError("EG2_PRECALL_BINDING_RETIRED")
+    if not isinstance(expected_values, Mapping):
         raise ValueError("EG2_PRECALL_BINDING_INVALID:EXPECTED_FIELDS")
-    if any(record.get(name) != expected for name, expected in expected_values.items()):
+    if not operational and set(expected_values) - _TOP_LEVEL_FIELDS:
+        raise ValueError("EG2_PRECALL_BINDING_INVALID:EXPECTED_FIELDS")
+    if operational:
+        expected_paths = set(_TOP_LEVEL_FIELDS)
+        for section, fields in _OPERATIONAL_SUBFIELDS.items():
+            if section == "release":
+                continue  # Independently checked against the verifier-issued status below.
+            expected_paths.update(f"operational_execution.{section}.{field}" for field in fields)
+        if set(expected_values) != expected_paths:
+            raise ValueError("EG2_PRECALL_BINDING_INVALID:EXPECTED_FIELDS")
+        def observed(path: str) -> object:
+            current: object = record
+            for part in path.split("."):
+                if not isinstance(current, Mapping) or part not in current:
+                    return None
+                current = current[part]
+            return current
+        if any(observed(name) != expected for name, expected in expected_values.items()):
+            raise ValueError("EG2_PRECALL_BINDING_MISMATCH")
+    elif any(record.get(name) != expected for name, expected in expected_values.items()):
         raise ValueError("EG2_PRECALL_BINDING_MISMATCH")
+    if operational:
+        release_scope = _OPERATIONAL_RELEASE_SCOPE.get()
+        if release_scope is None:
+            raise ValueError("EG2_OPERATIONAL_RELEASE_UNAVAILABLE")
+        _verify_operational_scope_state(release_scope, binding)
+        # Shared across copied contexts; consumption survives constructor failure.
+        release_scope.consume(binding)
     if before_load is not None:
         before_load()
     return binding
