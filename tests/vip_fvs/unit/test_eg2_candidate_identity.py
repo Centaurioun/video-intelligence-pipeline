@@ -128,7 +128,7 @@ class AcceptOperationalTestSignature:
         return True
 
 
-def _signed_operational_fixture(*, status="ACTIVE"):
+def _signed_operational_fixture(*, status="ACTIVE", claim_overrides=None):
     from gate0.canonical_json import canonical_bytes
     import vip_fvs.pilot_authority as authority
     from vip_fvs.pilot_authority import (
@@ -152,16 +152,23 @@ def _signed_operational_fixture(*, status="ACTIVE"):
     build = execution["build_authority"]
     workload = execution["source_workload"]
     run = execution["execution"]
-    representation_identity = {
-        key: record[key] for key in (
-            "model_revision", "model_inventory_sha256", "weights_sha256", "processor_digest",
-            "tokenizer_inventory_sha256", "runtime_lock_sha256", "package_set_sha256",
-            "runtime_identity", "effective_modality_config_sha256", "point_profile_id",
-            "point_profile_fingerprint", "video_profile_id", "video_profile_fingerprint",
-            "point_space_id", "point_generation_id", "point_revision_id", "point_config_sha256",
-            "video_space_id", "video_generation_id", "video_revision_id", "video_config_sha256",
-            "resource_ceilings",
-        )
+    representation_fields = {
+        "model_revision", "model_inventory_sha256", "weights_sha256", "processor_digest",
+        "tokenizer_inventory_sha256", "runtime_lock_sha256", "package_set_sha256",
+        "lexical_interpreter", "lexical_interpreter_sha256", "runtime_identity", "environment_prefix",
+        "model_root", "python_version", "platform", "device", "weight_dtype",
+        "effective_modality_config_sha256", "point_profile_id", "point_profile_fingerprint",
+        "video_profile_id", "video_profile_fingerprint", "point_space_id", "point_generation_id",
+        "point_revision_id", "point_config_sha256", "video_space_id", "video_generation_id",
+        "video_revision_id", "video_config_sha256",
+    }
+    representation_identity = {key: record[key] for key in representation_fields}
+    execution_identity = {
+        "command": run["command"], "configuration_sha256": run["configuration_sha256"],
+        "operational_validator_sha256": run["operational_validator_sha256"],
+    }
+    source_window_authorization = {
+        key: workload[key] for key in ("source_id", "corpus_id", "authorization_refs", "workload_sha256")
     }
     payload = {
         "schema_version": authority.PILOT_OPERATIONAL_RELEASE_SCHEMA,
@@ -177,11 +184,20 @@ def _signed_operational_fixture(*, status="ACTIVE"):
         "source_commit": build["source_commit"], "source_tree": build["source_tree"],
         "source_implementation_digests": build["source_implementation_digests"],
         "operational_validator_sha256": run["operational_validator_sha256"],
-        "execution_identity_sha256": run["configuration_sha256"],
-        "runtime_representation_identity_sha256": hashlib.sha256(canonical_bytes(representation_identity)).hexdigest(),
-        "source_window_authorization_sha256": workload["workload_sha256"],
+        "execution_identity_sha256": hashlib.sha256(
+            b"VIP07:EG2-EXECUTION-IDENTITY:v1\x00" + canonical_bytes(execution_identity)
+        ).hexdigest(),
+        "runtime_representation_identity_sha256": hashlib.sha256(
+            b"VIP07:EG2-RUNTIME-REPRESENTATION-IDENTITY:v1\x00" + canonical_bytes(representation_identity)
+        ).hexdigest(),
+        "source_window_authorization_sha256": hashlib.sha256(
+            b"VIP07:EG2-SOURCE-WINDOW-AUTHORIZATION:v1\x00" + canonical_bytes(source_window_authorization)
+        ).hexdigest(),
+        "resource_ceilings": record["resource_ceilings"],
         "resource_ceilings": record["resource_ceilings"],
     }
+    for claim, value in (claim_overrides or {}).items():
+        payload[claim] = value
     payload["status_snapshot_sha256"] = hashlib.sha256(canonical_bytes(
         authority._operational_release_status_snapshot(payload, trust)
     )).hexdigest()
@@ -297,6 +313,79 @@ def test_operational_scope_tampering_refuses_before_load():
     record["operational_execution"]["source_workload"]["source_id"] = "tampered-source"
     with pytest.raises(ValueError, match="OPERATIONAL_SCOPE_DIGEST"):
         EG2CandidatePrecallBinding.from_mapping(record)
+
+
+def test_r239_identity_claim_digests_use_exact_domains_and_projections():
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.eg2_candidate_identity import (
+        _RUNTIME_REPRESENTATION_FIELDS, operational_execution_identity_sha256,
+        operational_runtime_representation_identity_sha256,
+        operational_source_window_authorization_sha256,
+    )
+
+    record = _operational_record()
+    execution = record["operational_execution"]["execution"]
+    execution_projection = {
+        "command": execution["command"],
+        "configuration_sha256": execution["configuration_sha256"],
+        "operational_validator_sha256": execution["operational_validator_sha256"],
+    }
+    runtime_projection = {key: record[key] for key in _RUNTIME_REPRESENTATION_FIELDS}
+    workload = record["operational_execution"]["source_workload"]
+    source_projection = {key: workload[key] for key in
+                         ("source_id", "corpus_id", "authorization_refs", "workload_sha256")}
+    assert operational_execution_identity_sha256(record) == hashlib.sha256(
+        b"VIP07:EG2-EXECUTION-IDENTITY:v1\x00" + canonical_bytes(execution_projection)
+    ).hexdigest()
+    assert operational_runtime_representation_identity_sha256(record) == hashlib.sha256(
+        b"VIP07:EG2-RUNTIME-REPRESENTATION-IDENTITY:v1\x00" + canonical_bytes(runtime_projection)
+    ).hexdigest()
+    assert operational_source_window_authorization_sha256(record) == hashlib.sha256(
+        b"VIP07:EG2-SOURCE-WINDOW-AUTHORIZATION:v1\x00" + canonical_bytes(source_projection)
+    ).hexdigest()
+
+    changed_limits = json.loads(json.dumps(record))
+    changed_limits["resource_ceilings"]["max_temp_bytes"] += 1
+    assert operational_runtime_representation_identity_sha256(changed_limits) == \
+        operational_runtime_representation_identity_sha256(record)
+    changed_runtime = json.loads(json.dumps(record))
+    changed_runtime["environment_prefix"] += "/different"
+    assert operational_runtime_representation_identity_sha256(changed_runtime) != \
+        operational_runtime_representation_identity_sha256(record)
+
+
+@pytest.mark.parametrize("claim", [
+    "execution_identity_sha256", "runtime_representation_identity_sha256",
+    "source_window_authorization_sha256", "build_authority_sha256", "resource_ceilings",
+])
+def test_r239_release_claim_mismatch_refuses_before_consumption_or_constructor(claim, tmp_path):
+    import vip_fvs.pilot_runtime as runtime
+    from vip_fvs.eg2_candidate_identity import (
+        EG2CandidatePrecallBinding, operational_release_scope, validate_trusted_precall_binding,
+    )
+
+    if claim == "resource_ceilings":
+        override = json.loads(json.dumps(_operational_record()["resource_ceilings"]))
+        override["max_temp_bytes"] += 1
+    else:
+        override = "0" * 64
+    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture(
+        claim_overrides={claim: override},
+    )
+    binding = EG2CandidatePrecallBinding.from_mapping(record)
+    revalidate, consume = _scope_callbacks(proof, _reserve_attempt(record, tmp_path))
+    constructors = []
+    with pytest.raises(ValueError, match="EG2_OPERATIONAL_RELEASE_MISMATCH"):
+        with operational_release_scope(
+            binding, status_revalidator=revalidate, consume_reservation=consume,
+            now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+            _test_only_harness_token=runtime._TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN,
+        ):
+            validate_trusted_precall_binding(
+                binding, expected_digest=binding.sha256, expected_values=_operational_expected(record),
+                before_load=lambda: constructors.append(True),
+            )
+    assert constructors == []
 
 
 def test_operational_status_comes_only_from_signed_test_proof_and_is_immutable():

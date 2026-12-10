@@ -50,9 +50,23 @@ _VERIFIED_STATUS_FIELDS = frozenset({
     "valid_from", "expires_at", "revoked", "consumed", "attempt_id", "workload_sha256",
     "reservation_id", "evidence_namespace", "source_id", "corpus_id", "authorization_refs",
     "source_commit", "source_tree", "source_implementation_digests", "operational_validator_sha256",
-    "test_only",
+    "test_only", "execution_identity_sha256", "runtime_representation_identity_sha256",
+    "source_window_authorization_sha256", "build_authority_sha256", "resource_ceilings",
 })
 _OPERATIONAL_SCOPE_DOMAIN = b"VIP07:EG2-OPERATIONAL-SCOPE:v1\x00"
+_EXECUTION_IDENTITY_DOMAIN = b"VIP07:EG2-EXECUTION-IDENTITY:v1\x00"
+_RUNTIME_REPRESENTATION_IDENTITY_DOMAIN = b"VIP07:EG2-RUNTIME-REPRESENTATION-IDENTITY:v1\x00"
+_SOURCE_WINDOW_AUTHORIZATION_DOMAIN = b"VIP07:EG2-SOURCE-WINDOW-AUTHORIZATION:v1\x00"
+_RUNTIME_REPRESENTATION_FIELDS = frozenset({
+    "model_revision", "model_inventory_sha256", "weights_sha256", "processor_digest",
+    "tokenizer_inventory_sha256", "runtime_lock_sha256", "package_set_sha256",
+    "lexical_interpreter", "lexical_interpreter_sha256", "runtime_identity", "environment_prefix",
+    "model_root", "python_version", "platform", "device", "weight_dtype",
+    "effective_modality_config_sha256", "point_profile_id", "point_profile_fingerprint",
+    "video_profile_id", "video_profile_fingerprint", "point_space_id", "point_generation_id",
+    "point_revision_id", "point_config_sha256", "video_space_id", "video_generation_id",
+    "video_revision_id", "video_config_sha256",
+})
 _OPERATIONAL_SCOPE_RELEASE_EXCLUSIONS = frozenset({
     "release_sha256", "operational_scope_sha256", "valid_from", "expires_at", "revoked", "test_only",
 })
@@ -107,6 +121,49 @@ def operational_scope_sha256(record: Mapping[str, object]) -> str:
     return hashlib.sha256(
         _OPERATIONAL_SCOPE_DOMAIN + canonical_bytes(_operational_scope_projection(record))
     ).hexdigest()
+
+
+def _domain_digest(domain: bytes, projection: Mapping[str, object]) -> str:
+    return hashlib.sha256(domain + canonical_bytes(dict(projection))).hexdigest()
+
+
+def operational_execution_identity_sha256(record: Mapping[str, object]) -> str:
+    execution = record.get("operational_execution")
+    section = execution.get("execution") if isinstance(execution, Mapping) else None
+    if not isinstance(section, Mapping) or set(section) != _OPERATIONAL_SUBFIELDS["execution"]:
+        raise ValueError("EG2_EXECUTION_IDENTITY_INVALID")
+    return _domain_digest(_EXECUTION_IDENTITY_DOMAIN, {
+        "command": section["command"],
+        "configuration_sha256": section["configuration_sha256"],
+        "operational_validator_sha256": section["operational_validator_sha256"],
+    })
+
+
+def operational_runtime_representation_identity_sha256(record: Mapping[str, object]) -> str:
+    if not _RUNTIME_REPRESENTATION_FIELDS <= set(record):
+        raise ValueError("EG2_RUNTIME_REPRESENTATION_IDENTITY_INVALID")
+    projection = {key: record[key] for key in _RUNTIME_REPRESENTATION_FIELDS}
+    return _domain_digest(_RUNTIME_REPRESENTATION_IDENTITY_DOMAIN, projection)
+
+
+def operational_source_window_authorization_sha256(record: Mapping[str, object]) -> str:
+    execution = record.get("operational_execution")
+    workload = execution.get("source_workload") if isinstance(execution, Mapping) else None
+    fields = {"source_id", "corpus_id", "authorization_refs", "workload_sha256"}
+    if not isinstance(workload, Mapping) or not fields <= set(workload):
+        raise ValueError("EG2_SOURCE_WINDOW_AUTHORIZATION_INVALID")
+    return _domain_digest(_SOURCE_WINDOW_AUTHORIZATION_DOMAIN, {
+        key: workload[key] for key in fields
+    })
+
+
+def _typed_resource_ceilings_equal(actual: object, expected: object) -> bool:
+    return (
+        isinstance(actual, dict) and isinstance(expected, dict)
+        and set(actual) == _RESOURCE_FIELDS and set(expected) == _RESOURCE_FIELDS
+        and all(type(actual[key]) is type(expected[key]) and actual[key] == expected[key]
+                for key in _RESOURCE_FIELDS)
+    )
 _RESOURCE_FIELDS = frozenset({
     "max_model_loads", "max_encoded_inputs", "max_wall_clock_seconds", "max_rss_bytes",
     "max_mps_driver_bytes", "max_temp_bytes",
@@ -167,7 +224,9 @@ class VerifiedOperationalReleaseStatus:
             raise ValueError("EG2_OPERATIONAL_RELEASE_STATUS_INVALID")
         snapshot = _thaw_verified_value(snapshot)
         for name in ("release_sha256", "operational_scope_sha256", "status_snapshot_sha256", "workload_sha256",
-                     "operational_validator_sha256"):
+                     "operational_validator_sha256", "execution_identity_sha256",
+                     "runtime_representation_identity_sha256", "source_window_authorization_sha256",
+                     "build_authority_sha256"):
             if not _is_digest(snapshot.get(name)):
                 raise ValueError("EG2_OPERATIONAL_RELEASE_STATUS_INVALID")
         if any(not isinstance(snapshot.get(name), str) or not snapshot[name].strip()
@@ -185,6 +244,8 @@ class VerifiedOperationalReleaseStatus:
         source_digests = snapshot.get("source_implementation_digests")
         if (not isinstance(source_digests, dict) or set(source_digests) != _SOURCE_IMPLEMENTATIONS
                 or any(not _is_digest(item) for item in source_digests.values())):
+            raise ValueError("EG2_OPERATIONAL_RELEASE_STATUS_INVALID")
+        if not _typed_resource_ceilings_equal(snapshot.get("resource_ceilings"), _REQUIRED_LIMITS):
             raise ValueError("EG2_OPERATIONAL_RELEASE_STATUS_INVALID")
         instance = object.__new__(cls)
         object.__setattr__(instance, "_canonical_payload", _canonical_json(snapshot))
@@ -336,6 +397,14 @@ def _verify_operational_scope_state(
             or snapshot.get("source_implementation_digests") != build.get("source_implementation_digests")
             or snapshot.get("operational_validator_sha256") != validator_digest
             or validator_digest != current_validator_digest):
+        raise ValueError("EG2_OPERATIONAL_RELEASE_MISMATCH")
+    if (snapshot.get("execution_identity_sha256") != operational_execution_identity_sha256(record)
+            or snapshot.get("runtime_representation_identity_sha256")
+            != operational_runtime_representation_identity_sha256(record)
+            or snapshot.get("source_window_authorization_sha256")
+            != operational_source_window_authorization_sha256(record)
+            or snapshot.get("build_authority_sha256") != build.get("envelope_sha256")
+            or not _typed_resource_ceilings_equal(snapshot.get("resource_ceilings"), record.get("resource_ceilings"))):
         raise ValueError("EG2_OPERATIONAL_RELEASE_MISMATCH")
     now = _as_aware_datetime(state.now_utc())
     start = _as_aware_datetime(release.get("valid_from"))
