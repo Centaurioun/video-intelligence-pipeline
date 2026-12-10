@@ -408,7 +408,7 @@ def test_complete_model_free_campaign_with_fake_sentence_transformer(tmp_path):
 
 
 def test_direct_modality_v2_full_path_is_model_free_and_nonqualifying(tmp_path, monkeypatch):
-    """Exercise v2 persistence/retrieval using deterministic doubles only."""
+    """Exercise historical downstream model-free characterization after real retirement refusal."""
     from dataclasses import replace
     from vip_fvs.eg2_candidate_identity import EG2CandidatePrecallBinding
     from vip_fvs.eg2_qualification import prepare_direct_modality_index_identities
@@ -509,11 +509,22 @@ def test_direct_modality_v2_full_path_is_model_free_and_nonqualifying(tmp_path, 
         "window_fingerprint": ordered_video_window_fingerprint(window), "expected_frame_count": 1,
         "observed_frame_counts": [1], "matched": True, "tensors": tensor_rows,
     }}]
+    from vip_fvs.eg2_candidate_identity import validate_trusted_precall_binding as production_validator
+    from vip_fvs import eg2_candidate_identity as candidate_identity
+    import vip_fvs.eg2_model_loader as model_loader
+
+    work_root = tmp_path / "v2-run"
     load_invocations = []
-    receipt = run_bounded_eg2_qualification(
-        campaign_id=binding.campaign_id, work_root=tmp_path / "v2-run",
+    loader_tripwires = []
+
+    def fixed_model_free_loader():
+        load_invocations.append("test-local-model-free-runtime")
+        return point_runtime, video_runtime
+
+    qualification_args = dict(
+        campaign_id=binding.campaign_id, work_root=work_root,
         artifact_verifier=lambda: [{"source": "deterministic_test_double"}],
-        loader=lambda: (load_invocations.append("loader") or (point_runtime, video_runtime)),
+        loader=fixed_model_free_loader,
         queries=("synthetic retrieval query",), images=(image,), image_bytes=image_bytes, windows=(window,),
         processor_observer=lambda: proc_obs,
         resource_sampler=lambda: EG2ResourceSnapshot(.1, 1024, 1024, 2048, 512),
@@ -524,7 +535,35 @@ def test_direct_modality_v2_full_path_is_model_free_and_nonqualifying(tmp_path, 
         expected_video_revision_id=video_ident.video_revision_id,
         model_entry_observations=entry_obs,
     )
-    assert load_invocations == ["loader"]  # Harness invocation; no model loader or inference was used.
+    with pytest.raises(ValueError, match="EG2_PRECALL_BINDING_RETIRED"):
+        run_bounded_eg2_qualification(**qualification_args)
+    assert load_invocations == []
+    assert not work_root.exists()
+
+    def historical_replay_validator(candidate_binding, *, expected_digest, expected_values, before_load=None):
+        if candidate_binding is not binding or expected_digest != binding.sha256 or expected_values is not qualification_args["expected_binding_values"]:
+            raise AssertionError("historical replay fixture received an unexpected binding")
+        try:
+            production_validator(
+                candidate_binding, expected_digest=expected_digest,
+                expected_values=expected_values, before_load=before_load,
+            )
+        except ValueError as exc:
+            if str(exc) != "EG2_PRECALL_BINDING_RETIRED":
+                raise
+        else:
+            raise AssertionError("historical SYNTHETIC_ONLY binding unexpectedly remained executable")
+        return candidate_binding
+
+    def actual_loader_tripwire(*_args, **_kwargs):
+        loader_tripwires.append("actual-loader-called")
+        raise AssertionError("historical characterization reached actual model loader")
+
+    monkeypatch.setattr(candidate_identity, "validate_trusted_precall_binding", historical_replay_validator)
+    monkeypatch.setattr(model_loader, "load_controlled_local_eg2_runtime", actual_loader_tripwire)
+    receipt = run_bounded_eg2_qualification(**qualification_args)
+    assert load_invocations == ["test-local-model-free-runtime"]
+    assert loader_tripwires == []
     assert receipt["disposition"] == "MODEL_FREE_CAMPAIGN_VALIDATED"
     assert receipt["is_qualified_real_eg2"] is False and receipt["is_test_double"] is True
     assert receipt["qualification_predicates"]["failed_predicate_ids"] == []

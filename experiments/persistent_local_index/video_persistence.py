@@ -1489,6 +1489,16 @@ def _actual_pilot_admission_receipt_sha256(receipt: Mapping[str, object]) -> str
     )
 
 
+_ACTUAL_PILOT_ADMISSION_RECEIPT_FIELDS = frozenset({
+    "schema_id", "generation_id", "revision_id", "operational_authorization",
+    "runtime_representation_identity_sha256", "source_window_authorization_sha256",
+    "output_evidence_sha256", "observed_index_representation_sha256",
+    "observed_inventory_coverage_sha256", "execution_output_evidence_sha256",
+    "artifact_inventory", "seal_receipt_sha256", "immutable_manifest_sha256",
+    "logical_records_sha256", "coverage_state", "decision",
+})
+
+
 def _open_video_database_snapshot(fd: int) -> sqlite3.Connection:
     # /dev/fd keeps SQLite on the already-opened, hashed file object while the
     # reader holds its cooperative shared lock; no second path lookup is used.
@@ -1701,6 +1711,32 @@ _ACTUAL_PILOT_AUTHORITY_FIELDS = frozenset({
 })
 
 
+def _reconcile_actual_pilot_output_commitments(
+    verified_authority: Mapping[str, object], observed_output: Mapping[str, object],
+) -> dict[str, str]:
+    """Keep the five R239/R240 commitments distinct and bind signed output to observed bytes."""
+    observed_fields = {
+        "observed_index_representation_sha256", "observed_inventory_coverage_sha256",
+        "execution_output_evidence_sha256",
+    }
+    if set(verified_authority) != _ACTUAL_PILOT_AUTHORITY_FIELDS:
+        raise ValueError("ACTUAL_PILOT_AUTHORITY_VERIFICATION_INVALID")
+    if set(observed_output) != observed_fields:
+        raise ValueError("ACTUAL_PILOT_OBSERVED_OUTPUT_IDENTITY_INVALID")
+    claims = {
+        key: verified_authority[key] for key in (
+            "runtime_representation_identity_sha256", "source_window_authorization_sha256",
+            "output_evidence_sha256",
+        )
+    }
+    claims.update(observed_output)
+    for key, value in claims.items():
+        _require_digest(value, "ACTUAL_PILOT_" + key.upper())
+    if claims["output_evidence_sha256"] != claims["execution_output_evidence_sha256"]:
+        raise ValueError("ACTUAL_PILOT_OUTPUT_EVIDENCE_MISMATCH")
+    return claims
+
+
 def _verify_actual_pilot_authority(authorization: object, verifier: object) -> dict[str, object]:
     from vip_fvs import pilot_authority
 
@@ -1756,23 +1792,23 @@ def publish_actual_pilot_video_admission(
             declared_inventory=identity.declared_inventory, expected_coverage=identity.expected_coverage,
             seal=seal, artifact_inventory=inventory,
         )
+        reconciled = _reconcile_actual_pilot_output_commitments(verified, observed)
         if (verified["output_evidence_sha256"] != output_evidence_sha256
-                or observed["execution_output_evidence_sha256"] != output_evidence_sha256):
+                or reconciled["execution_output_evidence_sha256"] != output_evidence_sha256):
             raise ValueError("ACTUAL_PILOT_OUTPUT_EVIDENCE_MISMATCH")
         receipt = {
             "schema_id": "vip07.actual-pilot-video-admission-receipt.v1",
             "generation_id": seal["generation_id"], "revision_id": seal["revision_id"],
             "operational_authorization": verified,
-            "runtime_representation_identity_sha256": verified["runtime_representation_identity_sha256"],
-            "source_window_authorization_sha256": verified["source_window_authorization_sha256"],
-            "output_evidence_sha256": verified["output_evidence_sha256"],
-            **observed,
+            **reconciled,
             "artifact_inventory": inventory,
             "seal_receipt_sha256": _domain_sha(b"VIP07:VIDEO-SEAL-RECEIPT:v1\x00", canonical_json_bytes(dict(seal))),
             "immutable_manifest_sha256": seal["immutable_manifest_sha256"],
             "logical_records_sha256": seal["logical_records_sha256"],
             "coverage_state": "COMPLETE", "decision": "ACTUAL_PILOT_ONLY_ADMITTED",
         }
+        if set(receipt) != _ACTUAL_PILOT_ADMISSION_RECEIPT_FIELDS:
+            raise ValueError("ACTUAL_PILOT_ADMISSION_RECEIPT_FIELDS_INVALID")
         payload = canonical_json_bytes(receipt)
         if paths.admission_receipt.exists():
             if paths.admission_receipt.read_bytes() != payload:
@@ -1927,10 +1963,7 @@ def _verify_admitted_video_revision_snapshot(
     if not allow_provisional and getattr(expected_trust, "provisional_qualification", False):
         raise ValueError("VIDEO_PROVISIONAL_QUALIFICATION_NOT_ADMITTED")
     expected_admission_keys = ({
-        "schema_id", "generation_id", "revision_id", "operational_authorization",
-        "runtime_representation_identity_sha256", "source_window_authorization_sha256",
-        "output_evidence_sha256", "artifact_inventory", "seal_receipt_sha256",
-        "immutable_manifest_sha256", "logical_records_sha256", "coverage_state", "decision",
+        *_ACTUAL_PILOT_ADMISSION_RECEIPT_FIELDS,
     } if actual_pilot else {
         "schema_id", "generation_id", "revision_id", "build_authority_sha256", "artifact_inventory",
         "seal_receipt_sha256", "immutable_manifest_sha256", "logical_records_sha256",
@@ -1939,7 +1972,7 @@ def _verify_admitted_video_revision_snapshot(
         "schema_id", "generation_id", "revision_id", "seal_receipt_sha256", "immutable_manifest_sha256",
         "logical_records_sha256", "coverage_state", "decision", "trusted_authorization_ref",
     })
-    if not allow_provisional and expected_mode == "REAL_EG2":
+    if not actual_pilot and not allow_provisional and expected_mode == "REAL_EG2":
         expected_admission_keys = expected_admission_keys | {
             "qualification_mode", "profile_fingerprint", "qualification_receipt_sha256",
         }
@@ -1965,6 +1998,8 @@ def _verify_admitted_video_revision_snapshot(
                 or admission.get("source_window_authorization_sha256") != verified_authority["source_window_authorization_sha256"]):
             raise ValueError("VIDEO_ACTUAL_PILOT_ADMISSION_RECEIPT_INVALID")
         _require_digest(admission.get("output_evidence_sha256"), "ACTUAL_PILOT_OUTPUT_EVIDENCE_SHA256")
+        _require_digest(admission.get("execution_output_evidence_sha256"),
+                        "ACTUAL_PILOT_EXECUTION_OUTPUT_EVIDENCE_SHA256")
     elif pilot:
         if (admission.get("schema_id") != "vip07.pilot-video-admission-receipt.v1"
                 or admission.get("decision") != "PILOT_ONLY_ADMITTED"
@@ -2058,6 +2093,17 @@ def _verify_admitted_video_revision_snapshot(
         }
         if type(inventory) is not dict or inventory != actual_inventory:
             raise ValueError("VIDEO_PILOT_ARTIFACT_INVENTORY_MISMATCH")
+    if actual_pilot:
+        observed = observed_pilot_artifact_identities(
+            runtime_identity=str(identity.generation["runtime_identity"]),
+            space=identity.space, policy=identity.policy,
+            declared_inventory=identity.declared_inventory,
+            expected_coverage=identity.expected_coverage,
+            seal=seal, artifact_inventory=actual_inventory,
+        )
+        reconciled = _reconcile_actual_pilot_output_commitments(verified_authority, observed)
+        if any(admission.get(key) != value for key, value in reconciled.items()):
+            raise ValueError("VIDEO_ACTUAL_PILOT_OUTPUT_EVIDENCE_MISMATCH")
     db = (_open_video_database_snapshot(database_fd) if database_fd is not None else
           sqlite3.connect(f"file:{paths.database}?mode=ro&immutable=1", uri=True))
     db.row_factory = sqlite3.Row

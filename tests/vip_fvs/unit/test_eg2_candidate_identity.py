@@ -128,7 +128,7 @@ class AcceptOperationalTestSignature:
         return True
 
 
-def _signed_operational_fixture(*, status="ACTIVE", claim_overrides=None):
+def _signed_operational_fixture(*, status="ACTIVE", claim_overrides=None, record=None):
     from gate0.canonical_json import canonical_bytes
     import vip_fvs.pilot_authority as authority
     from vip_fvs.pilot_authority import (
@@ -137,7 +137,7 @@ def _signed_operational_fixture(*, status="ACTIVE", claim_overrides=None):
     from vip_fvs.source_authority.contracts import TrustAnchor, fingerprint_public_key
     from vip_fvs.source_authority.signature_check import TrustStore
 
-    record = _operational_record()
+    record = _operational_record() if record is None else record
     key = b"synthetic-test-key"
     fingerprint = fingerprint_public_key(key)
     status_row = IssuerStatus("test-issuer", fingerprint, "status-r234", status,
@@ -517,20 +517,122 @@ def test_test_only_operational_scope_without_harness_token_fails_before_construc
 
 
 def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path):
+    import torch
     from vip_fvs.eg2_candidate_identity import EG2CandidatePrecallBinding
+    from vip_fvs.eg2_qualification import prepare_direct_modality_index_identities
+    from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
+    from vip_fvs.local_semantic import DirectModalityEG2Identity
     from vip_fvs.pilot_runtime import run_test_only_operational_fake_constructor
+    from vip_fvs.video_retrieval import rank_provisional_real_eg2_video_windows
+    from persistent_local_index.video_persistence import (
+        AdmissionTrustExpectation, append_video_window, begin_video_finalization,
+        open_video_revision, read_provisional_real_eg2_video_revision,
+        record_provisional_real_eg2_qualification,
+        resume_video_finalization, video_revision_paths,
+    )
 
-    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture()
+    modality = {"text": {"enabled": True}, "message": {"enabled": True}}
+    prompt = "task: search result | query: "
+    model_root = tmp_path / "fixture-model"
+    model_root.mkdir()
+    (model_root / "sentence_bert_config.json").write_text(json.dumps({"modality_config": modality}))
+    (model_root / "config_sentence_transformers.json").write_text(
+        json.dumps({"prompts": {"Retrieval-query": prompt}})
+    )
+    tokenizer = model_root / "tokenizer.json"
+    tokenizer.write_bytes(b"test-only loader tokenizer")
+    tokenizer_rows = [{"path": "tokenizer.json", "sha256": hashlib.sha256(tokenizer.read_bytes()).hexdigest()}]
+    tokenizer_sha = hashlib.sha256(json.dumps(
+        tokenizer_rows, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+    ).encode()).hexdigest()
+    effective_sha = hashlib.sha256(json.dumps(
+        {"text": modality["text"]}, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+    ).encode()).hexdigest()
+    record = _operational_record()
+    record["tokenizer_inventory_sha256"] = tokenizer_sha
+    record["effective_modality_config_sha256"] = effective_sha
+    identity = DirectModalityEG2Identity(
+        record["point_profile_id"], 2, record["model_revision"], record["model_inventory_sha256"],
+        record["weights_sha256"], "EmbeddingGemma2Processor", record["processor_digest"], tokenizer_sha,
+        effective_sha, record["runtime_lock_sha256"], record["runtime_identity"], record["package_set_sha256"],
+        record["lexical_interpreter_sha256"], "point-contract", "d" * 64,
+        "Retrieval-query", "search result", prompt, "route-v2", "preprocess-v2", "POINT",
+    )
+    profiles = _build_direct_modality_eg2_profiles(identity)
+    record["point_profile_fingerprint"], record["video_profile_fingerprint"] = (
+        profile.profile_fingerprint for profile in profiles
+    )
+    record["operational_execution"]["release"]["operational_scope_sha256"] = __import__(
+        "vip_fvs.eg2_candidate_identity", fromlist=["operational_scope_sha256"]
+    ).operational_scope_sha256(record)
+    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture(record=record)
     binding = EG2CandidatePrecallBinding.from_mapping(record)
     reservation_dir = _reserve_attempt(record, tmp_path)
+    ordered_window = OrderedVideoWindow(
+        "9" * 64, 0, 90, 120, 1, 30,
+        profiles[1].window_construction_id, profiles[1].sampling_policy_id,
+        profiles[1].sampling_policy_version,
+        (OrderedVideoFrame("frame-0", 91, "a" * 64, torch.zeros((3, 2, 2))),
+         OrderedVideoFrame("frame-1", 92, "b" * 64, torch.ones((3, 2, 2)))),
+    )
     result = run_test_only_operational_fake_constructor(
         binding=binding, expected_values=_operational_expected(record), operational_release=proof,
         reservation_dir=reservation_dir,
-        now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+        model_root=model_root, direct_modality_identity=identity,
+        ordered_windows=(ordered_window,),
     )
     assert result.constructor_calls == 1
     assert result.qualifying is False
     assert result.provenance == "TEST_ONLY_FAKE_CONSTRUCTOR"
+    assert result.shared_loader_pair is True
+    assert result.point_runtime is not result.video_runtime
+    assert result.point_runtime.is_test_double is True
+    assert result.video_runtime.is_test_double is True
+    assert result.video_batch is not None
+    assert result.video_batch.vectors.shape == (1, profiles[1].dimension)
+    assert len(result.processor_observations) == 1
+    video_entries = [row for row in result.model_entry_observations if "video_correspondence" in row]
+    assert len(video_entries) == 1
+    assert video_entries[0]["video_correspondence"]["matched"] is True
+
+    point_spec, video_spec, video_identity = prepare_direct_modality_index_identities(
+        point_profile=profiles[0], video_profile=profiles[1], window=ordered_window,
+        video_revision_id="00000000-0000-4000-8000-000000000002",
+    )
+    video_paths = video_revision_paths(
+        tmp_path / "synthetic-video-index", video_identity.video_generation_id,
+        video_identity.video_revision_id,
+    )
+    occurrence_bindings = video_spec.expected_coverage[0]["occurrence_bindings"]
+    with open_video_revision(video_paths, video_identity, create=True) as store:
+        append_video_window(
+            store, ordered_window, result.video_batch.receipts[0], occurrence_bindings,
+            result.video_batch.vectors[0],
+        )
+        begin_video_finalization(store)
+    seal = resume_video_finalization(video_paths, video_identity)
+    admission, admission_digest = record_provisional_real_eg2_qualification(
+        video_paths, seal, trusted_authorization_ref="r240-test-only-nonqualifying",
+    )
+    trust = AdmissionTrustExpectation(
+        video_identity.video_generation_id, video_identity.video_revision_id, admission_digest,
+        provisional_qualification=True, expected_qualification_mode="REAL_EG2",
+    )
+    ranked = rank_provisional_real_eg2_video_windows(
+        video_paths, video_identity.video_generation_id, video_identity.video_revision_id,
+        trust, result.video_runtime, "synthetic query", top_k=1,
+        allow_test_double_for_model_free_harness=True,
+    )
+    assert admission["decision"] == "PROVISIONAL_QUALIFICATION"
+    assert ranked.hits[0].start_pts == 90
+    assert ranked.hits[0].timebase_num == 1 and ranked.hits[0].timebase_den == 30
+    persisted = read_provisional_real_eg2_video_revision(video_paths, trust)
+    assert persisted.generation_id == video_identity.video_generation_id
+    assert persisted.revision_id == video_identity.video_revision_id
+    assert len(persisted.records) == 1
+    assert len(persisted.vectors) == 1
+    assert persisted.vectors[0] == result.video_batch.vectors[0].astype("<f4").tobytes()
 
 
 @pytest.mark.parametrize("change", ["expiry", "revocation"])

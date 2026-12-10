@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import Callable, Mapping
 from types import MappingProxyType
 
+import numpy as np
+
 from .eg2_candidate_identity import EG2CandidatePrecallBinding
 from .eg2_model_loader import (
     PINNED_EG2_MODEL_REVISION,
@@ -362,6 +364,12 @@ class TestOnlyOperationalFakeResult:
     constructor_calls: int
     qualifying: bool = False
     provenance: str = "TEST_ONLY_FAKE_CONSTRUCTOR"
+    point_runtime: object | None = field(default=None, repr=False, compare=False)
+    video_runtime: object | None = field(default=None, repr=False, compare=False)
+    shared_loader_pair: bool = False
+    processor_observations: tuple[Mapping[str, object], ...] = field(default=(), repr=False, compare=False)
+    model_entry_observations: tuple[Mapping[str, object], ...] = field(default=(), repr=False, compare=False)
+    video_batch: object | None = field(default=None, repr=False, compare=False)
 
 
 _TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN = object()
@@ -370,32 +378,160 @@ _TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN = object()
 def run_test_only_operational_fake_constructor(
     *, binding: EG2CandidatePrecallBinding, expected_values: Mapping[str, object],
     operational_release: object, reservation_dir: str | Path,
-    now_utc: Callable[[], datetime] | None = None,
+    model_root: str | Path, direct_modality_identity: DirectModalityEG2Identity,
+    ordered_windows: tuple[object, ...],
 ) -> TestOnlyOperationalFakeResult:
-    """Exercise the delegated pre-call boundary with one fixed fake constructor.
+    """Exercise the frozen loader using only this harness's fixed test doubles.
 
-    This function accepts no constructor, model, loader, or callback injection.
-    It cannot load or infer with EG2 and always returns a nonqualifying result.
+    Callers supply fixture identity and files, never executable/model seams. The
+    fixed constructor discards the path and returns one inert object; fixed Torch
+    reports MPS availability solely so the frozen loader can build its wrappers.
+    This is model-free and always nonqualifying.
     """
     from . import eg2_candidate_identity, pilot_authority
+    from .eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
 
     if type(binding) is not EG2CandidatePrecallBinding:
         raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_BINDING_REQUIRED")
+    if type(expected_values) is not dict:
+        raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_EXPECTED_VALUES_INVALID")
     if type(operational_release) is not pilot_authority.VerifiedPilotOperationalRelease:
         raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_PROOF_REQUIRED")
     proof_status = pilot_authority.verify_operational_release_snapshot(operational_release)
     if proof_status.get("test_only") is not True:
         raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_PROOF_REQUIRED")
-    if now_utc is None:
-        now_utc = lambda: datetime.now(timezone.utc)
-    if not callable(now_utc):
-        raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_CLOCK_INVALID")
+    if type(direct_modality_identity) is not DirectModalityEG2Identity:
+        raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_IDENTITY_INVALID")
+    if type(ordered_windows) is not tuple or not ordered_windows:
+        raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_WINDOWS_REQUIRED")
+    import torch as real_torch
+    model_root_path = Path(model_root)
+    if model_root_path.is_symlink() or not model_root_path.is_dir():
+        raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_MODEL_FIXTURE_INVALID")
+    if any(
+        type(window) is not OrderedVideoWindow
+        or any(type(frame) is not OrderedVideoFrame or type(frame.payload) is not real_torch.Tensor
+               or frame.payload.device.type != "cpu" or frame.payload.requires_grad
+               for frame in window.frames)
+        for window in ordered_windows
+    ):
+        raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_FRAME_FIXTURE_INVALID")
     constructor_calls = 0
+    constructed_models: list[object] = []
+    fake_encode_calls = 0
+    profile_dimension = _build_direct_modality_eg2_profiles(direct_modality_identity)[1].dimension
+    record = binding.canonical_record()
+    workload = record["operational_execution"]["source_workload"]
+    reservation_marker = Path(reservation_dir) / (
+        "operational-" + hashlib.sha256(str(workload["reservation_id"]).encode("utf-8")).hexdigest()
+        + ".consumed.json"
+    )
 
-    def fixed_fake_constructor() -> object:
-        nonlocal constructor_calls
-        constructor_calls += 1
-        return object()
+    class FixedSentenceTransformer:
+        def __init__(self, _path: str, **kwargs: object) -> None:
+            nonlocal constructor_calls
+            if kwargs != {
+                "device": "mps", "local_files_only": True,
+                "model_kwargs": {"torch_dtype": FixedTorch.bfloat16},
+            }:
+                raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_LOADER_ARGUMENTS_INVALID")
+            if reservation_marker.is_symlink() or not reservation_marker.is_file():
+                raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_RESERVATION_NOT_CONSUMED")
+            try:
+                consumed = json.loads(reservation_marker.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_RESERVATION_INVALID") from exc
+            if (consumed.get("attempt_id") != record["attempt_id"]
+                    or consumed.get("reservation_id") != workload["reservation_id"]
+                    or consumed.get("workload_sha256") != workload["workload_sha256"]
+                    or consumed.get("release_sha256") != record["operational_execution"]["release"]["release_sha256"]
+                    or consumed.get("evidence_namespace") != workload["evidence_namespace"]):
+                raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_RESERVATION_MISMATCH")
+            constructor_calls += 1
+            constructed_models.append(self)
+            self.module = type("FixedModule", (), {})()
+            self.module.modality_config = {"text": {"enabled": True}, "message": {"enabled": True}}
+            self.module.processor = FixedProcessor()
+            self.module.auto_model = FixedAutoModel()
+
+        def encode(self, _inputs: object, **_kwargs: object) -> object:
+            nonlocal fake_encode_calls
+            batch = self.module.processor.last_output
+            self.module.auto_model.forward(
+                num_frames_per_video=batch["num_frames_per_video"],
+                pixel_values_videos=batch["pixel_values_videos"],
+                video_position_ids=batch["video_position_ids"],
+            )
+            fake_encode_calls += 1
+            vector = np.zeros((1, profile_dimension), dtype=np.float32)
+            vector[0, 0] = 1.0
+            return vector
+
+        def encode_query(self, _queries: object, **_kwargs: object) -> object:
+            self.module.auto_model.forward(input_ids=real_torch.ones((1, 1), dtype=real_torch.int64))
+            vector = np.zeros((1, profile_dimension), dtype=np.float32)
+            vector[0, 0] = 1.0
+            return vector
+
+        def __getitem__(self, index: int) -> object:
+            if index != 0:
+                raise IndexError(index)
+            return self.module
+
+    class FixedTorch:
+        bfloat16 = object()
+        Tensor = real_torch.Tensor
+        float16 = real_torch.float16
+        float32 = real_torch.float32
+        equal = staticmethod(real_torch.equal)
+
+        class mps:
+            @staticmethod
+            def current_allocated_memory() -> int:
+                return 0
+
+            @staticmethod
+            def driver_allocated_memory() -> int:
+                return 0
+
+        class backends:
+            class mps:
+                @staticmethod
+                def is_available() -> bool:
+                    return True
+
+    class FixedAutoModel:
+        def forward(self, **_model_inputs: object) -> object:
+            return None
+
+    class FixedProcessor:
+        last_output: Mapping[str, object]
+
+        def __call__(self, *, videos: list[list[object]], text: list[str],
+                     do_sample_frames: bool, add_timestamps: bool, max_frames: int,
+                     max_soft_tokens: int, return_tensors: str) -> Mapping[str, object]:
+            import torch
+
+            frames = videos[0]
+            if (len(videos) != 1 or not frames or text != ["<|video|>"]
+                    or do_sample_frames is not False or add_timestamps is not False
+                    or max_frames != len(frames) or max_soft_tokens != 140 or return_tensors != "pt"):
+                raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_PROCESSOR_ARGUMENTS_INVALID")
+            pixels = torch.stack(tuple(torch.as_tensor(frame, dtype=torch.float32) for frame in frames))
+            self.last_output = {
+                "input_ids": torch.ones((1, 1), dtype=torch.int64),
+                "num_frames_per_video": torch.tensor([len(frames)], dtype=torch.int64),
+                "pixel_values_videos": pixels,
+                "video_position_ids": torch.arange(len(frames), dtype=torch.int64),
+            }
+            return self.last_output
+
+    # The frozen loader captures a single model in the shared video encoder
+    # closure used by both runtime wrappers. Keep the constructor and Torch
+    # implementations local so callers cannot substitute executable seams.
+    point_runtime = video_runtime = None
+    processor_observations: list[dict[str, object]] = []
+    model_entry_observations: list[dict[str, object]] = []
 
     status_revalidator = partial(pilot_authority.revalidate_operational_release_status, operational_release)
     consume_reservation = partial(
@@ -407,22 +543,58 @@ def run_test_only_operational_fake_constructor(
             binding,
             status_revalidator=status_revalidator,
             consume_reservation=consume_reservation,
-            now_utc=now_utc,
+            now_utc=lambda: datetime.now(timezone.utc),
             _test_only_harness_token=_TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN,
         ):
-            eg2_candidate_identity.validate_trusted_precall_binding(
-                binding,
-                expected_digest=binding.sha256,
-                expected_values=expected_values,
-                before_load=fixed_fake_constructor,
+            point_runtime, video_runtime = load_controlled_local_eg2_runtime(
+                model_root=model_root_path,
+                model_revision=str(binding.canonical_record()["model_revision"]),
+                weights_sha256=str(binding.canonical_record()["weights_sha256"]),
+                processor_digest=str(binding.canonical_record()["processor_digest"]),
+                processor_observations_out=processor_observations,
+                artifact_inventory_sha256=str(binding.canonical_record()["model_inventory_sha256"]),
+                representation_version="direct-modality-v2",
+                direct_modality_identity=direct_modality_identity,
+                expected_profile_fingerprints=(
+                    _build_direct_modality_eg2_profiles(direct_modality_identity)[0].profile_fingerprint,
+                    _build_direct_modality_eg2_profiles(direct_modality_identity)[1].profile_fingerprint,
+                ),
+                precall_binding=binding,
+                expected_binding_digest=binding.sha256,
+                expected_binding_values=expected_values,
+                model_entry_observations_out=model_entry_observations,
+                _sentence_transformer_cls=FixedSentenceTransformer,
+                _torch_module=FixedTorch(),
+                _offline_override_for_test=True,
             )
+        video_batch = video_runtime.encode_video_windows(ordered_windows)
     except Exception as exc:
         if constructor_calls:
             raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_CONSTRUCTOR_BOUNDARY_BROKEN") from exc
         raise
-    if constructor_calls != 1:
+    from .local_semantic import CheckedRealEG2Runtime
+    encoder_model = next((cell.cell_contents for cell in (video_runtime.video_encoder.__closure__ or ())
+                          if cell.cell_contents is constructed_models[0]), None) if constructed_models else None
+    video_observations = [row for row in processor_observations if row.get("modality") == "video"]
+    model_video_observations = [row for row in model_entry_observations
+                                if row.get("video_correspondence", {}).get("matched") is True]
+    if (constructor_calls != 1 or fake_encode_calls != len(ordered_windows)
+            or len(video_observations) != len(ordered_windows)
+            or len(model_video_observations) != len(ordered_windows)
+            or len(constructed_models) != 1 or encoder_model is None
+            or type(point_runtime) is not CheckedRealEG2Runtime
+            or type(video_runtime) is not CheckedRealEG2Runtime
+            or point_runtime is video_runtime
+            or point_runtime.video_encoder is not video_runtime.video_encoder
+            or point_runtime.is_test_double is not True or video_runtime.is_test_double is not True):
         raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_CONSTRUCTOR_COUNT_INVALID")
-    return TestOnlyOperationalFakeResult(constructor_calls=constructor_calls)
+    return TestOnlyOperationalFakeResult(
+        constructor_calls=constructor_calls, point_runtime=point_runtime,
+        video_runtime=video_runtime, shared_loader_pair=True,
+        processor_observations=tuple(MappingProxyType(dict(row)) for row in processor_observations),
+        model_entry_observations=tuple(MappingProxyType(dict(row)) for row in model_entry_observations),
+        video_batch=video_batch,
+    )
 
 
 def _canonical(value: object) -> bytes:
