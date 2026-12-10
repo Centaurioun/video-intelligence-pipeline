@@ -12,6 +12,7 @@ from vip_fvs.pilot_execution import (
     PilotAttemptError,
     PilotAttemptRunner,
     consume_operational_reservation,
+    read_attempt_operational_handoff,
     read_completed_build_checkpoint,
     read_completed_build_checkpoint_identity,
     write_completed_build_checkpoint,
@@ -545,3 +546,81 @@ def test_operational_runner_supervises_exact_signed_child_command(tmp_path):
     assert reservation["command_sha256"] == hashlib.sha256(json.dumps(
         command, separators=(",", ":"), ensure_ascii=True,
     ).encode()).hexdigest()
+
+
+def test_operational_supervisor_passes_its_unextendable_deadline_to_child(tmp_path):
+    root = tmp_path / "r248-deadline"
+    root.mkdir()
+    command = [sys.executable, "-c", (
+        "import os,time; d=float(os.environ['VIP_PILOT_DEADLINE_MONOTONIC']); "
+        "assert d > time.monotonic(); print('deadline-present')"
+    )]
+    operational = {
+        "reservation_id": "reservation-deadline", "workload_sha256": "4" * 64,
+        "release_sha256": "5" * 64, "execution_command": command,
+        "configuration_sha256": "6" * 64, "execution_identity_sha256": "7" * 64,
+        "build_authority_sha256": "8" * 64, "runtime_representation_identity_sha256": "9" * 64,
+        "evidence_namespace": str(root),
+    }
+    result = PilotAttemptRunner(root).run(
+        attempt_id="attempt-deadline", command=command,
+        input_sha256=operational["workload_sha256"],
+        config_sha256=operational["configuration_sha256"], policy_sha256="c" * 64,
+        timeout_seconds=5, operational_reservation=operational,
+    )
+    assert result.status == "SUCCEEDED"
+    assert result.stdout.strip() == b"deadline-present"
+    override_root = tmp_path / "override"
+    override_root.mkdir()
+    override_operational = {**operational, "evidence_namespace": str(override_root)}
+    with pytest.raises(PilotAttemptError, match="DEADLINE_ENVIRONMENT_RESERVED"):
+        PilotAttemptRunner(override_root).run(
+            attempt_id="attempt-deadline", command=command,
+            input_sha256=override_operational["workload_sha256"],
+            config_sha256=override_operational["configuration_sha256"], policy_sha256="c" * 64,
+            timeout_seconds=5, env={"VIP_PILOT_DEADLINE_MONOTONIC": "inf"},
+            operational_reservation=override_operational,
+        )
+
+
+def test_operational_handoff_reads_fixed_attempt_file_and_checks_commitment(tmp_path):
+    root = tmp_path / "attempts"
+    root.mkdir()
+    raw = b'{"envelope":"signed-candidate"}\n'
+    (root / "output-attestation-attempt-001.json").write_bytes(raw)
+    observed, digest = read_attempt_operational_handoff(
+        root, evidence_namespace=str(root), attempt_id="attempt-001", kind="output-attestation",
+        deadline_monotonic=time.monotonic() + 1,
+        expected_sha256=hashlib.sha256(raw).hexdigest(),
+    )
+    assert observed == raw
+    assert digest == hashlib.sha256(raw).hexdigest()
+
+
+def test_operational_handoff_rejects_expired_missing_substituted_and_symlinked_files(tmp_path):
+    root = tmp_path / "attempts"
+    root.mkdir()
+    handoff = root / "retrieval-authority-attempt-001.json"
+    handoff.write_bytes(b'{"envelope":"candidate"}\n')
+    with pytest.raises(PilotAttemptError, match="DIGEST_MISMATCH"):
+        read_attempt_operational_handoff(
+            root, evidence_namespace=str(root), attempt_id="attempt-001", kind="retrieval-authority",
+            deadline_monotonic=time.monotonic() + 1, expected_sha256="0" * 64,
+        )
+    with pytest.raises(PilotAttemptError, match="INVALID_OPERATIONAL_HANDOFF_KIND"):
+        read_attempt_operational_handoff(
+            root, evidence_namespace=str(root), attempt_id="attempt-001", kind="arbitrary-authority",
+            deadline_monotonic=time.monotonic() + 1,
+        )
+    with pytest.raises(PilotAttemptError, match="DEADLINE_EXPIRED"):
+        read_attempt_operational_handoff(
+            root, evidence_namespace=str(root), attempt_id="attempt-002", kind="output-attestation",
+            deadline_monotonic=time.monotonic() - 1,
+        )
+    handoff.unlink()
+    handoff.symlink_to(root / "missing-target")
+    with pytest.raises(PilotAttemptError, match="INVALID_OPERATIONAL_HANDOFF"):
+        read_attempt_operational_handoff(
+            root, evidence_namespace=str(root), attempt_id="attempt-001", kind="retrieval-authority",
+            deadline_monotonic=time.monotonic() + 1,
+        )

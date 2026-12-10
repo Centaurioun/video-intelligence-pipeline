@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import base64
 from contextlib import contextmanager
+from datetime import datetime, timezone
 import fcntl
 import hashlib
 import json
@@ -22,7 +23,7 @@ import stat
 import subprocess
 import time
 from types import MappingProxyType
-from typing import Mapping, Sequence
+from typing import Callable, Mapping, Sequence
 from uuid import uuid4
 
 
@@ -31,6 +32,9 @@ _ATTEMPT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _MAX_TIMEOUT_SECONDS = 24 * 60 * 60
 _MAX_TERMINATION_GRACE_SECONDS = 30
 _KILL_REAP_TIMEOUT_SECONDS = 1.0
+_MAX_OPERATIONAL_HANDOFF_BYTES = 1024 * 1024
+_OPERATIONAL_HANDOFF_KINDS = frozenset({"output-attestation", "retrieval-authority"})
+_OPERATIONAL_DEADLINE_ENV = "VIP_PILOT_DEADLINE_MONOTONIC"
 
 
 class PilotAttemptError(RuntimeError):
@@ -110,6 +114,286 @@ def _operational_namespace_matches(directory: Path, namespace: str) -> bool:
         return False
 
 
+def read_attempt_operational_handoff(
+    reservation_dir: str | Path,
+    *,
+    evidence_namespace: str,
+    attempt_id: str,
+    kind: str,
+    deadline_monotonic: float,
+    expected_sha256: str | None = None,
+    poll_interval_seconds: float = 0.1,
+) -> tuple[bytes, str]:
+    """Read one fixed attempt-bound issuer handoff before the original deadline.
+
+    The returned bytes are only an envelope candidate. Callers must still run
+    the existing pinned signature, status, role, and independent-commitment
+    verification before using it as authority.
+    """
+    if (type(attempt_id) is not str or not _ATTEMPT_ID.fullmatch(attempt_id)
+            or attempt_id in {".", ".."}):
+        raise PilotAttemptError("INVALID_ATTEMPT_ID")
+    if kind not in _OPERATIONAL_HANDOFF_KINDS:
+        raise PilotAttemptError("INVALID_OPERATIONAL_HANDOFF_KIND")
+    if (type(deadline_monotonic) not in (int, float) or not math.isfinite(deadline_monotonic)
+            or type(poll_interval_seconds) not in (int, float)
+            or not math.isfinite(poll_interval_seconds) or not 0 < poll_interval_seconds <= 1):
+        raise PilotAttemptError("INVALID_OPERATIONAL_HANDOFF_DEADLINE")
+    if expected_sha256 is not None and not _valid_digest(expected_sha256):
+        raise PilotAttemptError("INVALID_OPERATIONAL_HANDOFF_DIGEST")
+
+    directory = Path(reservation_dir)
+    namespace = evidence_namespace
+    if (directory.is_symlink() or not directory.is_dir()
+            or type(namespace) is not str or str(directory) != namespace
+            or not _operational_namespace_matches(directory, namespace)):
+        raise PilotAttemptError("INVALID_RESERVATION_DIRECTORY")
+    path = directory / f"{kind}-{attempt_id}.json"
+    while True:
+        if time.monotonic() >= deadline_monotonic:
+            raise PilotAttemptError("OPERATIONAL_HANDOFF_DEADLINE_EXPIRED")
+        if os.path.lexists(path):
+            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+            try:
+                fd = os.open(path, flags)
+            except OSError as exc:
+                raise PilotAttemptError("INVALID_OPERATIONAL_HANDOFF") from exc
+            try:
+                info = os.fstat(fd)
+                if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                        or info.st_size <= 0 or info.st_size > _MAX_OPERATIONAL_HANDOFF_BYTES):
+                    raise PilotAttemptError("INVALID_OPERATIONAL_HANDOFF")
+                chunks = []
+                remaining = _MAX_OPERATIONAL_HANDOFF_BYTES + 1
+                while remaining:
+                    chunk = os.read(fd, min(65536, remaining))
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                    remaining -= len(chunk)
+                raw = b"".join(chunks)
+                if len(raw) > _MAX_OPERATIONAL_HANDOFF_BYTES or time.monotonic() >= deadline_monotonic:
+                    raise PilotAttemptError("OPERATIONAL_HANDOFF_DEADLINE_OR_SIZE_EXCEEDED")
+            finally:
+                os.close(fd)
+            digest = hashlib.sha256(raw).hexdigest()
+            if expected_sha256 is not None and digest != expected_sha256:
+                raise PilotAttemptError("OPERATIONAL_HANDOFF_DIGEST_MISMATCH")
+            return raw, digest
+        time.sleep(min(float(poll_interval_seconds), max(0.0, deadline_monotonic - time.monotonic())))
+
+
+def _signed_handoff_payload(raw: bytes) -> tuple[dict[str, object], str]:
+    from gate0.canonical_json import canonical_bytes
+
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate signed handoff field")
+            result[key] = value
+        return result
+
+    try:
+        document = json.loads(raw.decode("utf-8", "strict"), object_pairs_hook=unique_object,
+                              parse_constant=lambda _value: (_ for _ in ()).throw(ValueError("invalid constant")))
+        if (type(document) is not dict or set(document) != {"algorithm", "payload", "signature"}
+                or canonical_bytes(document) != raw or type(document.get("payload")) is not dict):
+            raise ValueError("signed handoff envelope invalid")
+        payload = document["payload"]
+        return payload, hashlib.sha256(canonical_bytes(payload)).hexdigest()
+    except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as exc:
+        raise PilotAttemptError("INVALID_OPERATIONAL_HANDOFF_ENVELOPE") from exc
+
+
+def _sequence_pilot_lifecycle(
+    *,
+    start_runtime: Callable[[], object],
+    build_and_seal: Callable[[object], object],
+    verify_output: Callable[[object, object], object],
+    admit_output: Callable[[object, object, object], object],
+    authorize_retrieval: Callable[[object, object, object], object],
+    retrieve_same_session: Callable[[object, object, object, object], object],
+    deadline_check: Callable[[], None],
+) -> tuple[object, object, object, object, object, object]:
+    """One ordered stage sequence shared by the actual entrypoint and fixture harness."""
+    deadline_check()
+    runtime = start_runtime()
+    deadline_check()
+    build = build_and_seal(runtime)
+    if (getattr(build, "runtime", None) is not runtime
+            or getattr(build, "run_budget", None) is not getattr(runtime, "run_budget", object())):
+        raise PilotAttemptError("PILOT_LIFECYCLE_RUNTIME_IDENTITY_CHANGED_AFTER_BUILD")
+    deadline_check()
+    verified_output = verify_output(runtime, build)
+    deadline_check()
+    admission = admit_output(runtime, build, verified_output)
+    deadline_check()
+    retrieval_authority = authorize_retrieval(runtime, build, admission)
+    if (getattr(retrieval_authority, "run_budget", None)
+            is not getattr(runtime, "run_budget", object())):
+        raise PilotAttemptError("PILOT_LIFECYCLE_BUDGET_CHANGED_BEFORE_RETRIEVAL")
+    deadline_check()
+    result = retrieve_same_session(runtime, build, admission, retrieval_authority)
+    if getattr(result, "execution_budget", None) is not getattr(runtime, "run_budget", object()):
+        raise PilotAttemptError("PILOT_LIFECYCLE_BUDGET_CHANGED_DURING_RETRIEVAL")
+    deadline_check()
+    return runtime, build, verified_output, admission, retrieval_authority, result
+
+
+def run_actual_pilot_lifecycle(
+    *, runtime_startup: Mapping[str, object], spec: object, windows: Sequence[object],
+    index_root: str | Path, query: str, top_k: int = 10,
+) -> object:
+    """Production child entrypoint for one supervised BUILD-to-RETRIEVAL attempt.
+
+    The caller invokes this function from the exact child command committed by
+    the operational release and supervised by ``PilotAttemptRunner``. The
+    parent supplies the sole deadline through its private child environment;
+    the child accepts issuer envelopes only at fixed names in the release's
+    evidence namespace and verifies each through the existing pinned APIs.
+    """
+    from .pilot_authority import (
+        PilotRetrievalAuthority, VerifiedPilotOperationalRelease,
+        revalidate_pinned_pilot_build_authority, verify_actual_pilot_operational_authority,
+        verify_pinned_pilot_output_attestation, verify_pinned_pilot_retrieval_authority,
+    )
+    from .pilot_index import build_actual_pilot_index
+    from .pilot_output_evidence import ObservedPilotBuildOutput
+    from .pilot_retrieval import authenticate_actual_pilot_video_snapshot, retrieve_actual_pilot_video_windows
+    from .pilot_runtime import PilotRuntime, load_receipt_first_pilot_runtime
+    from persistent_local_index.video_persistence import (
+        ActualPilotAdmissionTrustExpectation, publish_actual_pilot_video_admission,
+    )
+
+    try:
+        deadline = float(os.environ[_OPERATIONAL_DEADLINE_ENV])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise PilotAttemptError("OPERATIONAL_SUPERVISOR_DEADLINE_REQUIRED") from exc
+    if not math.isfinite(deadline) or deadline <= time.monotonic():
+        raise PilotAttemptError("OPERATIONAL_HANDOFF_DEADLINE_EXPIRED")
+    if not isinstance(runtime_startup, Mapping):
+        raise PilotAttemptError("ACTUAL_PILOT_RUNTIME_STARTUP_INPUTS_REQUIRED")
+    startup = dict(runtime_startup)
+    release = startup.get("operational_release")
+    if (type(release) is not VerifiedPilotOperationalRelease or release.test_only
+            or startup.get("execution_mode") != "ACTUAL_PILOT"):
+        raise PilotAttemptError("ACTUAL_PILOT_VERIFIED_RELEASE_REQUIRED")
+    payload = release.payload
+    namespace, attempt_id = payload.get("evidence_namespace"), payload.get("attempt_id")
+    if type(namespace) is not str or type(attempt_id) is not str:
+        raise PilotAttemptError("ACTUAL_PILOT_ATTEMPT_BINDING_INVALID")
+    directory = Path(namespace)
+    record_path = directory / f"{attempt_id}.json"
+    attempt = _read_checkpoint_json(record_path)
+    bound = attempt.get("operational_reservation")
+    if (attempt.get("status") != "RUNNING" or attempt.get("attempt_id") != attempt_id
+            or not isinstance(bound, Mapping)
+            or bound.get("release_sha256") != release.digest
+            or bound.get("reservation_id") != payload.get("reservation_id")
+            or bound.get("workload_sha256") != payload.get("workload_sha256")
+            or bound.get("evidence_namespace") != namespace):
+        raise PilotAttemptError("ACTUAL_PILOT_SUPERVISED_ATTEMPT_BINDING_INVALID")
+
+    def before_deadline():
+        if time.monotonic() >= deadline:
+            raise PilotAttemptError("OPERATIONAL_HANDOFF_DEADLINE_EXPIRED")
+
+    def start_runtime():
+        runtime = load_receipt_first_pilot_runtime(**startup)
+        if (type(runtime) is not PilotRuntime or runtime.operational_release is not release
+                or runtime.run_budget is not runtime.phase_build_authority.run_budget
+                or runtime.phase_build_authority.test_only):
+            raise PilotAttemptError("ACTUAL_PILOT_QUALIFIED_RUNTIME_REQUIRED")
+        return runtime
+
+    def build_and_seal(runtime):
+        build = build_actual_pilot_index(
+            runtime, spec, windows, index_root,
+            authority_revalidator=revalidate_pinned_pilot_build_authority,
+        )
+        if (build.runtime is not runtime or build.run_budget is not runtime.run_budget
+                or build.build_authority is not runtime.phase_build_authority
+                or type(build.output_observation) is not ObservedPilotBuildOutput
+                or not build.execution_checkpoint_sha256):
+            runtime.run_budget.terminate("ACTUAL_PILOT_BUILD_HANDOFF_INVALID")
+            raise PilotAttemptError("ACTUAL_PILOT_BUILD_HANDOFF_INVALID")
+        return build
+
+    def verify_output(runtime, build):
+        output_raw, _output_file_sha = read_attempt_operational_handoff(
+            directory, evidence_namespace=namespace, attempt_id=attempt_id,
+            kind="output-attestation", deadline_monotonic=deadline,
+        )
+        output_payload, output_digest = _signed_handoff_payload(output_raw)
+        return verify_pinned_pilot_output_attestation(
+            output_raw, expected_digest=output_digest, expected_payload=output_payload,
+            operational_release=release, build_authority=runtime.phase_build_authority,
+            observed_output=build.output_observation, now=datetime.now(timezone.utc),
+        )
+
+    def admit_output(runtime, build, output_attestation):
+        admission_receipt, admission_sha = publish_actual_pilot_video_admission(
+            build.paths, build.seal, operational_authorization=output_attestation,
+            operational_authority_verifier=verify_actual_pilot_operational_authority,
+            output_evidence_sha256=build.output_observation.execution_output_evidence_sha256,
+        )
+        if (admission_receipt.get("decision") != "ACTUAL_PILOT_ONLY_ADMITTED"
+                or admission_receipt.get("generation_id") != build.identity.video_generation_id
+                or admission_receipt.get("revision_id") != build.identity.video_revision_id
+                or not _valid_digest(admission_sha)):
+            runtime.run_budget.terminate("ACTUAL_PILOT_ADMISSION_HANDOFF_INVALID")
+            raise PilotAttemptError("ACTUAL_PILOT_ADMISSION_HANDOFF_INVALID")
+        return admission_receipt, admission_sha, output_attestation
+
+    def authorize_retrieval(runtime, build, admission):
+        admission_receipt, admission_sha, _output_attestation = admission
+        retrieval_raw, _retrieval_file_sha = read_attempt_operational_handoff(
+            directory, evidence_namespace=namespace, attempt_id=attempt_id,
+            kind="retrieval-authority", deadline_monotonic=deadline,
+        )
+        retrieval_payload, retrieval_digest = _signed_handoff_payload(retrieval_raw)
+        retrieval_authority = verify_pinned_pilot_retrieval_authority(
+            retrieval_raw, expected_digest=retrieval_digest, expected_payload=retrieval_payload,
+            build_authority=runtime.phase_build_authority, operational_release=release,
+            now=datetime.now(timezone.utc),
+        )
+        if (type(retrieval_authority) is not PilotRetrievalAuthority
+                or retrieval_authority.test_only
+                or retrieval_authority.build_authority is not runtime.phase_build_authority
+                or retrieval_authority.run_budget is not runtime.run_budget
+                or retrieval_authority.operational_release is not release
+                or retrieval_authority.payload.get("pilot_admission_receipt_sha256") != admission_sha
+                or retrieval_authority.payload.get("artifact_inventory")
+                    != admission_receipt.get("artifact_inventory")):
+            runtime.run_budget.terminate("ACTUAL_PILOT_RETRIEVAL_AUTHORITY_HANDOFF_INVALID")
+            raise PilotAttemptError("ACTUAL_PILOT_RETRIEVAL_AUTHORITY_HANDOFF_INVALID")
+        return retrieval_authority
+
+    def retrieve_same_session(runtime, build, admission, retrieval_authority):
+        admission_receipt, admission_sha, output_attestation = admission
+        trust = ActualPilotAdmissionTrustExpectation(
+            build.identity.video_generation_id, build.identity.video_revision_id,
+            admission_sha, output_attestation, verify_actual_pilot_operational_authority,
+        )
+        authenticated = authenticate_actual_pilot_video_snapshot(index_root, retrieval_authority, trust)
+        result = retrieve_actual_pilot_video_windows(
+            authenticated, runtime, query, retrieval_authority, top_k=top_k,
+        )
+        if result.execution_budget is not runtime.run_budget:
+            runtime.run_budget.terminate("ACTUAL_PILOT_RETRIEVAL_BUDGET_HANDOFF_INVALID")
+            raise PilotAttemptError("ACTUAL_PILOT_RETRIEVAL_BUDGET_HANDOFF_INVALID")
+        return result
+
+    _runtime, _build, _output, _admission, _retrieval, result = _sequence_pilot_lifecycle(
+        start_runtime=start_runtime, build_and_seal=build_and_seal,
+        verify_output=verify_output, admit_output=admit_output,
+        authorize_retrieval=authorize_retrieval, retrieve_same_session=retrieve_same_session,
+        deadline_check=before_deadline,
+    )
+    return result
+
+
 class PilotAttemptRunner:
     """Reserve each attempt ID once and run one bounded child process for it."""
 
@@ -151,6 +435,8 @@ class PilotAttemptRunner:
             or not _operational_namespace_matches(self.reservation_dir, operational_reservation["evidence_namespace"])
         ):
             raise PilotAttemptError("INVALID_OPERATIONAL_RESERVATION")
+        if operational_reservation is not None and env is not None and _OPERATIONAL_DEADLINE_ENV in env:
+            raise PilotAttemptError("OPERATIONAL_DEADLINE_ENVIRONMENT_RESERVED")
         self.reservation_dir.mkdir(parents=True, exist_ok=True)
         if (self.reservation_dir.is_symlink() or not self.reservation_dir.is_dir()
                 or (operational_reservation is not None and not _operational_namespace_matches(
@@ -201,13 +487,18 @@ class PilotAttemptRunner:
         status = "FAILED"
         failure_code: str | None = None
         try:
+            supervised_deadline = time.monotonic() + float(timeout_seconds)
             process = subprocess.Popen(
-                list(command), cwd=cwd, env=dict(env) if env is not None else None,
+                list(command), cwd=cwd, env=self._child_environment(
+                    env, operational_reservation, supervised_deadline,
+                ),
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 close_fds=True, start_new_session=True,
             )
             try:
-                stdout, stderr = process.communicate(timeout=float(timeout_seconds))
+                remaining = (max(0.0, supervised_deadline - time.monotonic())
+                             if operational_reservation is not None else float(timeout_seconds))
+                stdout, stderr = process.communicate(timeout=remaining)
                 returncode = process.returncode
                 status = "SUCCEEDED" if returncode == 0 else "FAILED"
             except subprocess.TimeoutExpired as exc:
@@ -269,6 +560,14 @@ class PilotAttemptRunner:
         if failure_code is not None:
             raise PilotAttemptError(failure_code)
         return PilotAttemptResult(attempt_id, status, returncode, stdout, stderr, reservation, elapsed)
+
+    @staticmethod
+    def _child_environment(env, operational_reservation, supervised_deadline):
+        if operational_reservation is None:
+            return dict(env) if env is not None else None
+        child_env = dict(os.environ if env is None else env)
+        child_env[_OPERATIONAL_DEADLINE_ENV] = repr(float(supervised_deadline))
+        return child_env
 
     @staticmethod
     def _validate(attempt_id: object, command: object, input_sha256: object,
