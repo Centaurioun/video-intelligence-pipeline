@@ -238,4 +238,3 @@ def test_expired_authority_run_budget_refuses_before_preconstruction_and_loader(
     assert calls == []
     assert budget.snapshot().terminal
     assert budget.snapshot().stop_reason == "MAX_RUNTIME_SECONDS_EXCEEDED"
-
