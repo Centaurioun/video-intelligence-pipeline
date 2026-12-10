@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 import hashlib
 import json
+from pathlib import Path
 import re
 import threading
 import time
@@ -357,6 +358,10 @@ def _validate_operational_release_payload(payload: Mapping[str, Any], now: str |
     for key in ("release_id", "issuer_ref", "status_ref", "operation", "source_id", "corpus_id",
                 "attempt_id", "reservation_id", "evidence_namespace"):
         _text(payload[key], key)
+    namespace = Path(payload["evidence_namespace"])
+    if (not namespace.is_absolute() or str(namespace) != payload["evidence_namespace"]
+            or namespace == namespace.parent or any(part in {".", ".."} for part in namespace.parts)):
+        raise PilotAuthorityError("operational release evidence namespace must be canonical absolute path")
     _digest(payload["issuer_fingerprint"], "issuer_fingerprint")
     for key in ("status_snapshot_sha256", "operational_scope_sha256", "build_authority_sha256", "workload_sha256",
                 "operational_validator_sha256", "execution_identity_sha256",

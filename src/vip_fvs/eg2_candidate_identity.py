@@ -507,6 +507,11 @@ class EG2CandidatePrecallBinding:
             if not all(isinstance(workload.get(key), str) and workload[key].strip()
                        for key in ("source_id", "corpus_id", "reservation_id", "evidence_namespace")):
                 raise ValueError("EG2_PRECALL_BINDING_INVALID:OPERATIONAL_SOURCE_WORKLOAD")
+            namespace = Path(workload["evidence_namespace"])
+            if (not namespace.is_absolute() or str(namespace) != workload["evidence_namespace"]
+                    or namespace == namespace.parent
+                    or any(part in {".", ".."} for part in namespace.parts)):
+                raise ValueError("EG2_PRECALL_BINDING_INVALID:OPERATIONAL_EVIDENCE_NAMESPACE")
             if (execution["build_authority"].get("operation") != "BUILD"
                     or execution["release"].get("revoked") is not False
                     or not isinstance(execution["source_workload"].get("authorization_refs"), list)

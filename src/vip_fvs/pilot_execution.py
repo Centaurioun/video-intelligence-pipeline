@@ -61,6 +61,33 @@ def _evidence_namespace_matches(directory: Path, namespace: str) -> bool:
     return bool(parts) and all(part not in {".", "..", "/", "\\"} for part in parts) and tuple(directory.parts[-len(parts):]) == parts
 
 
+def _operational_namespace_matches(directory: Path, namespace: str) -> bool:
+    """Bind an operational reservation namespace to one absolute canonical path."""
+    if type(namespace) is not str or not namespace or not Path(namespace).is_absolute():
+        return False
+    signed_path = Path(namespace)
+    if str(signed_path) != namespace or any(part in {".", ".."} for part in signed_path.parts):
+        return False
+    raw_directory = os.fspath(directory)
+    requested = Path(raw_directory)
+    if (not requested.is_absolute() or str(requested) != raw_directory
+            or any(part in {".", ".."} for part in requested.parts)
+            or requested != signed_path):
+        return False
+    # Existing symlink ancestors can redirect creation or later access to another root.
+    cursor = signed_path
+    while True:
+        if cursor.is_symlink():
+            return False
+        if cursor.parent == cursor:
+            break
+        cursor = cursor.parent
+    try:
+        return requested.resolve(strict=False) == signed_path
+    except OSError:
+        return False
+
+
 class PilotAttemptRunner:
     """Reserve each attempt ID once and run one bounded child process for it."""
 
@@ -99,11 +126,14 @@ class PilotAttemptRunner:
             or list(command) != operational_reservation["execution_command"]
             or config_sha256 != operational_reservation["configuration_sha256"]
             or input_sha256 != operational_reservation["workload_sha256"]
-            or not _evidence_namespace_matches(self.reservation_dir, operational_reservation["evidence_namespace"])
+            or not _operational_namespace_matches(self.reservation_dir, operational_reservation["evidence_namespace"])
         ):
             raise PilotAttemptError("INVALID_OPERATIONAL_RESERVATION")
         self.reservation_dir.mkdir(parents=True, exist_ok=True)
-        if self.reservation_dir.is_symlink() or not self.reservation_dir.is_dir():
+        if (self.reservation_dir.is_symlink() or not self.reservation_dir.is_dir()
+                or (operational_reservation is not None and not _operational_namespace_matches(
+                    self.reservation_dir, operational_reservation["evidence_namespace"]
+                ))):
             raise PilotAttemptError("INVALID_RESERVATION_DIRECTORY")
         reservation = self.reservation_dir / f"{attempt_id}.json"
         started_wall = time.time()
@@ -335,7 +365,7 @@ def consume_operational_reservation(snapshot: Mapping[str, object], *, reservati
         raise PilotAttemptError("INVALID_OPERATIONAL_PROOF")
     directory = Path(reservation_dir)
     if (directory.is_symlink() or not directory.is_dir()
-            or not _evidence_namespace_matches(directory, snapshot["evidence_namespace"])):
+            or not _operational_namespace_matches(directory, snapshot["evidence_namespace"])):
         raise PilotAttemptError("INVALID_RESERVATION_DIRECTORY")
     lock_path = directory / ".pilot-attempt-reservation.lock"
     flags = os.O_CREAT | os.O_RDWR

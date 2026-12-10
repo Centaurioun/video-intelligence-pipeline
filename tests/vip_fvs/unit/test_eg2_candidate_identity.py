@@ -116,7 +116,7 @@ def _canonical_digest(record):
     return hashlib.sha256(data).hexdigest()
 
 
-def _operational_record():
+def _operational_record(*, evidence_namespace="/tmp/r234-test"):
     record = _record()
     record.update({
         "schema_id": "vip07.eg2-operational-pilot-binding.v1",
@@ -146,7 +146,7 @@ def _operational_record():
             "source_workload": {
                 "source_id": "source-test", "corpus_id": "corpus-test",
                 "authorization_refs": ["source-prep-test"], "workload_sha256": "8" * 64,
-                "reservation_id": "reservation-test", "evidence_namespace": "r234-test",
+                "reservation_id": "reservation-test", "evidence_namespace": evidence_namespace,
             },
             "execution": {"command": ["python", "-m", "pilot"], "configuration_sha256": "9" * 64,
                           "operational_validator_sha256": "0" * 64},
@@ -183,7 +183,8 @@ def _operational_test_trust(payload, *, status="ACTIVE"):
     )
 
 
-def _signed_operational_fixture(*, status="ACTIVE", claim_overrides=None, record=None):
+def _signed_operational_fixture(*, status="ACTIVE", claim_overrides=None, record=None,
+                                evidence_namespace=None):
     from gate0.canonical_json import canonical_bytes
     import vip_fvs.pilot_authority as authority
     from vip_fvs.pilot_authority import (
@@ -192,7 +193,7 @@ def _signed_operational_fixture(*, status="ACTIVE", claim_overrides=None, record
     from vip_fvs.source_authority.contracts import TrustAnchor, fingerprint_public_key
     from vip_fvs.source_authority.signature_check import TrustStore
 
-    record = _operational_record() if record is None else record
+    record = _operational_record(evidence_namespace=evidence_namespace or "/tmp/r234-test") if record is None else record
     key = b"synthetic-test-key"
     fingerprint = fingerprint_public_key(key)
     now = datetime.now(timezone.utc).replace(microsecond=0)
@@ -299,7 +300,7 @@ def _reserve_attempt(record, tmp_path):
 
     execution = record["operational_execution"]["execution"]
     workload = record["operational_execution"]["source_workload"]
-    reservation_dir = tmp_path / workload["evidence_namespace"]
+    reservation_dir = Path(workload["evidence_namespace"])
     reservation_dir.mkdir(parents=True, exist_ok=True)
     release = record["operational_execution"]["release"]
     command_sha256 = hashlib.sha256(json.dumps(
@@ -477,7 +478,7 @@ def test_r239_release_claim_mismatch_refuses_before_consumption_or_constructor(c
     else:
         override = "0" * 64
     record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture(
-        claim_overrides={claim: override},
+        claim_overrides={claim: override}, evidence_namespace=str(tmp_path / "r239-evidence"),
     )
     binding = EG2CandidatePrecallBinding.from_mapping(record)
     revalidate, consume = _scope_callbacks(proof, _reserve_attempt(record, tmp_path))
@@ -526,7 +527,9 @@ def test_operational_binding_requires_current_independent_release_before_loader(
         EG2CandidatePrecallBinding, operational_release_scope, validate_trusted_precall_binding,
     )
 
-    record, payload, _envelope, _digest, trust, current_trust, proof = _signed_operational_fixture()
+    record, payload, _envelope, _digest, trust, current_trust, proof = _signed_operational_fixture(
+        evidence_namespace=str(tmp_path / "r239-evidence"),
+    )
     if mutation == "validator-source-mismatch":
         record["operational_execution"]["execution"]["operational_validator_sha256"] = "0" * 64
         from vip_fvs.eg2_candidate_identity import operational_scope_sha256
@@ -568,7 +571,9 @@ def test_test_only_operational_scope_without_harness_token_fails_before_construc
         EG2CandidatePrecallBinding, operational_release_scope, validate_trusted_precall_binding,
     )
 
-    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture()
+    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture(
+        evidence_namespace=str(tmp_path / "r239-evidence"),
+    )
     binding = EG2CandidatePrecallBinding.from_mapping(record)
     expected = _operational_expected(record)
     reservation_dir = _reserve_attempt(record, tmp_path)
@@ -671,6 +676,7 @@ def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path)
     )
 
     record, model_root, identity, profiles, ordered_window, video_identity = _fixed_fake_runtime_inputs(tmp_path)
+    record["operational_execution"]["source_workload"]["evidence_namespace"] = str(tmp_path / "r234-evidence")
     record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture(record=record)
     reservation_dir = _reserve_attempt(record, tmp_path)
     result = _run_fixed_fake_runtime(record, proof, reservation_dir, model_root, identity, profiles, ordered_window)
@@ -729,7 +735,28 @@ def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path)
     build_authority, build_payload, sign_build = _verified_build_for_video_identity(video_identity)
     reconciled = _reconcile_pilot_build_to_authenticated_snapshot(build_authority, persisted)
     assert reconciled["build_authority_sha256"] == build_authority.digest
-    assert len(reconciled["execution_output_evidence_sha256"]) == 64
+    independent_index = hashlib.sha256(canonical_bytes({
+        "runtime_identity": persisted.runtime_identity,
+        "space": dict(persisted.space), "policy": dict(persisted.policy),
+    })).hexdigest()
+    independent_coverage = hashlib.sha256(canonical_bytes({
+        "declared_inventory": [dict(row) for row in persisted.declared_inventory],
+        "expected_coverage": [dict(row) for row in persisted.expected_coverage],
+    })).hexdigest()
+    expected_output = hashlib.sha256(
+        b"VIP07:EG2-EXECUTION-OUTPUT-EVIDENCE:v1\x00" + canonical_bytes({
+            "observed_index_representation_sha256": independent_index,
+            "observed_inventory_coverage_sha256": independent_coverage,
+            "generation_id": persisted.seal["generation_id"],
+            "revision_id": persisted.seal["revision_id"],
+            "immutable_manifest_sha256": persisted.seal["immutable_manifest_sha256"],
+            "logical_records_sha256": persisted.seal["logical_records_sha256"],
+            "artifact_inventory": {key: persisted.artifact_commitments[key]
+                                   for key in ("manifest", "database", "vectors", "seal")},
+        })
+    ).hexdigest()
+    assert reconciled["observed_inventory_coverage_sha256"] == independent_coverage
+    assert reconciled["execution_output_evidence_sha256"] == expected_output
 
     # Contradictory authorized commitments and observed persisted identities fail independently.
     changed_profile = dict(build_payload)
@@ -781,7 +808,9 @@ def test_live_authority_change_after_scope_entry_refuses_before_constructor(chan
         EG2CandidatePrecallBinding, operational_release_scope, validate_trusted_precall_binding,
     )
 
-    record, payload, _envelope, _digest, trust, current_trust, proof = _signed_operational_fixture()
+    record, payload, _envelope, _digest, trust, current_trust, proof = _signed_operational_fixture(
+        evidence_namespace=str(tmp_path / "r239-evidence"),
+    )
     binding = EG2CandidatePrecallBinding.from_mapping(record)
     expected = _operational_expected(record)
     revalidate, consume = _scope_callbacks(proof, _reserve_attempt(record, tmp_path))
@@ -814,7 +843,9 @@ def test_test_only_scope_is_atomic_across_copied_contexts_and_cleanup(tmp_path):
         EG2CandidatePrecallBinding, operational_release_scope, validate_trusted_precall_binding,
     )
 
-    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture()
+    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture(
+        evidence_namespace=str(tmp_path / "r239-evidence"),
+    )
     binding = EG2CandidatePrecallBinding.from_mapping(record)
     expected = _operational_expected(record)
     revalidate, consume = _scope_callbacks(proof, _reserve_attempt(record, tmp_path))
@@ -844,7 +875,9 @@ def test_test_only_scope_nesting_and_constructor_failure_do_not_refund(tmp_path)
         EG2CandidatePrecallBinding, operational_release_scope, validate_trusted_precall_binding,
     )
 
-    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture()
+    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture(
+        evidence_namespace=str(tmp_path / "r239-evidence"),
+    )
     binding = EG2CandidatePrecallBinding.from_mapping(record)
     expected = _operational_expected(record)
     revalidate, consume = _scope_callbacks(proof, _reserve_attempt(record, tmp_path))

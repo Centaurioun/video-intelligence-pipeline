@@ -1818,29 +1818,30 @@ def _reconcile_pilot_build_to_authenticated_snapshot(
                                  item["authorization_ref"], item["temporal_binding_sha256"])
                                 for item in expected["occurrence_bindings"]))):
             raise ValueError("PILOT_BUILD_WINDOW_COVERAGE_MISMATCH")
-    output_projection = {
-        "artifact_commitments": dict(snapshot.artifact_commitments),
-        "generation_id": snapshot.generation_id,
-        "revision_id": snapshot.revision_id,
-        "window_records": [
-            {"metadata": _detached_json_value(row.metadata),
-             "processor_receipt": _detached_json_value(row.processor_receipt),
-             "vector_sha256": hashlib.sha256(vector).hexdigest()}
-            for row, vector in zip(sorted(snapshot.records, key=lambda item: item.expected_ordinal), snapshot.vectors)
-        ],
+    seal_fields = {
+        "schema_id", "generation_id", "revision_id", "space_id", "policy_id", "d01_fingerprint",
+        "declared_inventory_sha256", "expected_coverage_sha256", "immutable_manifest_sha256",
+        "logical_records_sha256", "sqlite_file_sha256", "vector_file_sha256", "vector_dimension",
+        "vector_dtype", "normalization_tolerance", "committed_window_count", "committed_vector_bytes",
+        "coverage_state", "qualification_mode",
     }
-    output_digest = hashlib.sha256(
-        b"VIP07:PILOT-AUTHENTICATED-SNAPSHOT-OUTPUT:v1\x00" + canonical_json_bytes(output_projection)
-    ).hexdigest()
+    if set(snapshot.seal) != seal_fields:
+        raise ValueError("PILOT_BUILD_SNAPSHOT_EVIDENCE_INCOMPLETE")
+    canonical_artifact_inventory = {
+        key: snapshot.artifact_commitments[key] for key in ("manifest", "database", "vectors", "seal")
+    }
+    observed = observed_pilot_artifact_identities(
+        runtime_identity=snapshot.runtime_identity, space=snapshot.space, policy=snapshot.policy,
+        declared_inventory=inventory, expected_coverage=coverage, seal=snapshot.seal,
+        artifact_inventory=canonical_artifact_inventory,
+    )
     return {
         "build_authority_sha256": build_authority.digest,
         "observed_generation_id": snapshot.generation_id,
         "observed_revision_id": snapshot.revision_id,
         "observed_index_identity_sha256": hashlib.sha256(canonical_json_bytes(identity)).hexdigest(),
-        "observed_inventory_coverage_sha256": hashlib.sha256(canonical_json_bytes({
-            "declared_inventory": list(inventory), "expected_coverage": list(coverage),
-        })).hexdigest(),
-        "execution_output_evidence_sha256": output_digest,
+        "observed_inventory_coverage_sha256": observed["observed_inventory_coverage_sha256"],
+        "execution_output_evidence_sha256": observed["execution_output_evidence_sha256"],
     }
 
 
@@ -2274,6 +2275,7 @@ class AdmittedVideoRevisionSnapshot:
     declared_inventory: tuple[Mapping[str, object], ...] = ()
     expected_coverage: tuple[Mapping[str, object], ...] = ()
     generation: Mapping[str, object] = field(default_factory=dict)
+    seal: Mapping[str, object] = field(default_factory=dict)
     artifact_commitments: Mapping[str, str] = field(default_factory=dict)
     authentication_sha256: str = ""
     _seal: object = field(default=None, repr=False, compare=False)
@@ -2288,6 +2290,7 @@ def _authenticated_snapshot_digest(snapshot: AdmittedVideoRevisionSnapshot) -> s
         "video_space_id": snapshot.video_space_id, "runtime_identity": snapshot.runtime_identity,
         "space": _detached_json_value(snapshot.space), "policy": _detached_json_value(snapshot.policy),
         "generation": _detached_json_value(snapshot.generation),
+        "seal": _detached_json_value(snapshot.seal),
         "declared_inventory": _detached_json_value(snapshot.declared_inventory),
         "expected_coverage": _detached_json_value(snapshot.expected_coverage),
         "artifact_commitments": dict(snapshot.artifact_commitments),
@@ -2520,6 +2523,7 @@ def _read_verified_video_revision_snapshot(
                 declared_inventory=tuple(_freeze_json_value(dict(item)) for item in identity.declared_inventory),
                 expected_coverage=tuple(_freeze_json_value(dict(item)) for item in identity.expected_coverage),
                 generation=_freeze_json_value(dict(identity.generation)),
+                seal=_freeze_json_value(parse_canonical_json(payloads["seal"])),
                 artifact_commitments=MappingProxyType({
                     key: hashlib.sha256(payloads[key]).hexdigest()
                     for key in ("manifest", "database", "vectors", "seal", "admission")

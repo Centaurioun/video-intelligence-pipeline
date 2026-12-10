@@ -171,7 +171,7 @@ def test_operational_reservation_is_atomically_consumed_once_without_refund(tmp_
         "release_sha256": "5" * 64,
         "execution_command": command, "configuration_sha256": "6" * 64,
         "execution_identity_sha256": "7" * 64, "build_authority_sha256": "8" * 64,
-        "runtime_representation_identity_sha256": "9" * 64, "evidence_namespace": "r234-test",
+        "runtime_representation_identity_sha256": "9" * 64, "evidence_namespace": str(root),
     }
     record = {
         "schema_id": "vip07.pilot-attempt.v1", "attempt_id": "attempt-001",
@@ -202,7 +202,7 @@ def test_operational_reservation_rejects_identity_substitution(tmp_path):
         "release_sha256": "5" * 64, "execution_command": command,
         "configuration_sha256": "6" * 64, "execution_identity_sha256": "7" * 64,
         "build_authority_sha256": "8" * 64, "runtime_representation_identity_sha256": "9" * 64,
-        "evidence_namespace": "r234-test",
+        "evidence_namespace": str(root),
     }
     PilotAttemptRunner._reserve(root / "attempt-001.json", {
         "schema_id": "vip07.pilot-attempt.v1", "attempt_id": "attempt-001",
@@ -220,18 +220,74 @@ def test_operational_reservation_rejects_identity_substitution(tmp_path):
     assert list(root.glob("operational-*.consumed.json")) == []
 
 
+def test_operational_namespace_requires_exact_absolute_reservation_root(tmp_path):
+    from vip_fvs.pilot_execution import _operational_namespace_matches
+
+    root = tmp_path / "root-a" / "same-suffix"
+    root.mkdir(parents=True)
+    other_root = tmp_path / "root-b" / "same-suffix"
+    other_root.mkdir(parents=True)
+    assert _operational_namespace_matches(root, str(root)) is True
+    assert _operational_namespace_matches(root, "same-suffix") is False
+    assert _operational_namespace_matches(other_root, str(root)) is False
+    assert _operational_namespace_matches(root, str(root.parent / ".." / "root-a" / "same-suffix")) is False
+    assert _operational_namespace_matches(root.parent / ".." / "root-a" / "same-suffix", str(root)) is False
+
+
+def test_operational_namespace_rejects_symlink_redirection(tmp_path):
+    from vip_fvs.pilot_execution import _operational_namespace_matches
+
+    actual = tmp_path / "actual" / "same-suffix"
+    actual.mkdir(parents=True)
+    redirected = tmp_path / "redirected"
+    redirected.symlink_to(actual.parent, target_is_directory=True)
+    signed = redirected / "same-suffix"
+    assert _operational_namespace_matches(signed, str(signed)) is False
+    assert _operational_namespace_matches(actual, str(signed)) is False
+
+
+def test_operational_consumption_refuses_relocated_reservation_and_changed_attempt(tmp_path):
+    original = tmp_path / "original" / "same-suffix"
+    original.mkdir(parents=True)
+    command = ["python", "-c", "pass"]
+    operational = {
+        "reservation_id": "reservation-relocation", "workload_sha256": "4" * 64,
+        "release_sha256": "5" * 64, "execution_command": command,
+        "configuration_sha256": "6" * 64, "execution_identity_sha256": "7" * 64,
+        "build_authority_sha256": "8" * 64, "runtime_representation_identity_sha256": "9" * 64,
+        "evidence_namespace": str(original),
+    }
+    PilotAttemptRunner._reserve(original / "attempt-original.json", {
+        "schema_id": "vip07.pilot-attempt.v1", "attempt_id": "attempt-original",
+        "input_sha256": operational["workload_sha256"], "config_sha256": operational["configuration_sha256"],
+        "command_sha256": hashlib.sha256(json.dumps(command, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest(),
+        "status": "RUNNING", "evidence_root_sha256": hashlib.sha256(os.fsencode(str(original.resolve()))).hexdigest(),
+        "operational_reservation": operational,
+    })
+    snapshot = {**operational, "attempt_id": "attempt-original"}
+    relocated = tmp_path / "relocated" / "same-suffix"
+    relocated.mkdir(parents=True)
+    (relocated / "attempt-original.json").write_bytes((original / "attempt-original.json").read_bytes())
+    with pytest.raises(PilotAttemptError, match="INVALID_RESERVATION_DIRECTORY"):
+        consume_operational_reservation(snapshot, reservation_dir=relocated)
+    assert consume_operational_reservation(snapshot, reservation_dir=original) is True
+    assert consume_operational_reservation(snapshot, reservation_dir=original) is False
+    changed_attempt = {**snapshot, "attempt_id": "attempt-changed"}
+    with pytest.raises(PilotAttemptError, match="OPERATIONAL_RESERVATION_NOT_FOUND"):
+        consume_operational_reservation(changed_attempt, reservation_dir=original)
+
+
 @pytest.mark.parametrize("mutation", ["command", "configuration", "workload", "namespace"])
 def test_operational_runner_rejects_execution_substitution_before_spawn(tmp_path, mutation):
     command = [sys.executable, "-c", "print('child-ran')"]
-    namespace = "r242-evidence"
-    root = tmp_path / namespace
+    root = tmp_path / "r242-evidence"
     root.mkdir()
     operational = {
         "reservation_id": "reservation-r242", "workload_sha256": "4" * 64,
         "release_sha256": "5" * 64, "execution_command": command,
         "configuration_sha256": "6" * 64, "execution_identity_sha256": "7" * 64,
         "build_authority_sha256": "8" * 64, "runtime_representation_identity_sha256": "9" * 64,
-        "evidence_namespace": namespace,
+        "evidence_namespace": str(root),
     }
     actual_command = list(command)
     config = operational["configuration_sha256"]
@@ -265,7 +321,7 @@ def test_operational_runner_supervises_exact_signed_child_command(tmp_path):
         "release_sha256": "5" * 64, "execution_command": [],
         "configuration_sha256": "6" * 64, "execution_identity_sha256": "7" * 64,
         "build_authority_sha256": "8" * 64, "runtime_representation_identity_sha256": "9" * 64,
-        "evidence_namespace": "r242-evidence",
+        "evidence_namespace": str(root),
     }
     snapshot = {**operational, "attempt_id": "attempt-r242"}
     snapshot_path.write_text(json.dumps(snapshot, sort_keys=True, separators=(",", ":")))

@@ -260,7 +260,7 @@ def _operational_release_fixture(*, active_status="ACTIVE"):
         "build_authority_sha256": "2" * 64, "source_id": "asset-r234", "corpus_id": "corpus-r234",
         "authorization_refs": ["source-prep-not-issued"], "workload_sha256": "3" * 64,
         "attempt_id": "r234-attempt-test", "reservation_id": "r234-reservation-test",
-        "evidence_namespace": "r234/test-only", "source_commit": "a" * 40, "source_tree": "b" * 40,
+        "evidence_namespace": "/tmp/r234-test-only", "source_commit": "a" * 40, "source_tree": "b" * 40,
         "source_implementation_digests": {"local_semantic": "4" * 64,
                                            "model_loader": "5" * 64,
                                            "qualification": "a" * 64,
