@@ -90,3 +90,44 @@ R193_GOAL_COMPLETE = FALSE
 CONTINUE_EXECUTION = TRUE
 END_TURN_AUTHORIZED = FALSE
 ```
+
+## 7. R251-R1 remediation and incident addendum
+
+**Task:** `R251-R1`
+**Disposition:** `FOCUSED_REMEDIATION_CANDIDATE / ARCHITECT_SUCCESSOR_DISPOSITION_PENDING`
+
+The four R251-R1 findings have bounded implementation and focused regression coverage in the authorized source/test paths:
+
+- **F01 — Grant-to-binding association and one-shot consumption:** the verified grant's closed `binding_sha256` must equal the active binding digest. A supervisor-created, attempt-specific reservation records the grant, workload, configuration, command, source, evidence namespace and temporary-root commitments. The child verifies the parent reservation and consumes one durable marker under the supervisor's existing lock immediately before the loader call. Rejection and later failure do not refund the one-shot state.
+- **F02 — Current identity before construction:** the child checks the exact interpreter path and digest, virtual-environment prefix, Python/platform, runtime lock, runtime-registry entry, complete locked 49-package set, model artifact inventory and tokenizer inventory before any loader construction. A direct check in the pinned interpreter passed for the current recorded identity. This was integrity verification only: no model deserialization, load or inference occurred.
+- **F03 — Supervised executable lifecycle:** a subprocess integration fixture exercises the real parent and child entrypoints, `PilotAttemptRunner`, private reservation consumption, lifecycle recording and result reconciliation. Its model/runtime constructors and encoder are fixture stubs; it is synthetic software evidence, not a model or retrieval qualification. Both success and terminal encoding-failure cases pass, and failure does not refund the consumed reservation.
+- **F04 — Expiry, temporary storage, failure evidence, canonicalization and frozen manifest compatibility:** the bound private temporary root is fixed through `TMPDIR`, `TMP` and `TEMP`; the grant is rechecked before each encoder operation and ranking; terminal private failure evidence retains counters; command/grant commitments use canonical UTF-8 bytes. The adapter test maps the frozen R250 metadata schema to the execution reader without opening frame artifacts. The expiry regression confirms that a grant expiring after video encoding prevents the text operation.
+
+Focused verification on the remediation candidate: `71 passed` across `test_eg2_candidate_identity.py`, `test_local_exploratory.py` and `test_r251_local_exploratory.py`. `git diff --check` passed. This is implementation evidence pending exact successor verification/adoption; it is not an independent review or authorization to execute Stage 2.
+
+### 7.1 Bounded procedural scope deviation
+
+During restricted packet preparation, a directory-wide `find` command invoked both `stat` and `shasum -a 256` for each file in the R250 preparation directory. Its purpose was to locate private metadata artifacts. Because the operation was not restricted to allowlisted non-media files, it unintentionally read and hashed retained JPEG derivatives and the contact sheet. Pixel decoding, display, visual inspection, original source-video access, source or derivative modification, model loading, inference, provider use, transfer and network access were not performed. No raw digest or media identifier is reproduced here.
+
+The derivative digests appeared in this Controller's tool output. The available session evidence shows no deliberate external transmission; external disclosure is `NOT_ESTABLISHED`. The retention/confidentiality behavior of downstream tool-context logs is `NOT_OBSERVED`. The Architect classified this as a bounded procedural scope deviation, not a semantic/media inspection or source-integrity incident. Work is contained by stopping directory-wide byte operations; no logs, artifacts or retention records were deleted or changed.
+
+The corrected packet procedure is limited to explicit allowlisted paths: enumerate names and filesystem metadata without opening media; read only the identified manifest and preparation JSON records; hash only identified non-media authorization artifacts; and reuse recorded derivative digest commitments. Rehashing or decoding derivatives, visual inspection and opening the source video remain held. The frozen workload commitment is unchanged.
+
+The Architect directed that R251-R1 remediation continue and that the incident be recorded in this receipt. The deviation does not invalidate model-free software tests or accepted preparation evidence. No additional incident investigation campaign is required unless unauthorized disclosure is later established.
+
+```text
+R251_R1_F01_F04_FOCUSED_TESTS = 71_PASS
+R251_R1_INCIDENT_RECORDED = TRUE
+UNINTENDED_DERIVATIVE_BYTE_ACCESS = REPORTED
+EXTERNAL_DISCLOSURE_ESTABLISHED = FALSE
+TOOL_CONTEXT_RETENTION_BOUNDARY = NOT_OBSERVED
+ADDITIONAL_MEDIA_BYTE_ACCESS_AUTHORIZED = FALSE
+ACTUAL_MODEL_LOAD_AUTHORIZED = FALSE
+STAGE2_ACTUAL_EXECUTION_AUTHORIZED = FALSE
+OPERATIONAL_TRUST_ACTIVATION_AUTHORIZED = FALSE
+OPERATIONAL_ADMISSION_AUTHORIZED = FALSE
+GATE_PROMOTION_AUTHORIZED = FALSE
+R193_GOAL_COMPLETE = FALSE
+CONTINUE_EXECUTION = TRUE
+END_TURN_AUTHORIZED = FALSE
+```

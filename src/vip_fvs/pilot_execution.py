@@ -26,6 +26,8 @@ from types import MappingProxyType
 from typing import Callable, Mapping, Sequence
 from uuid import uuid4
 
+from gate0.canonical_json import canonical_bytes
+
 
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
 _ATTEMPT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
@@ -35,6 +37,8 @@ _KILL_REAP_TIMEOUT_SECONDS = 1.0
 _MAX_OPERATIONAL_HANDOFF_BYTES = 1024 * 1024
 _OPERATIONAL_HANDOFF_KINDS = frozenset({"output-attestation", "retrieval-authority"})
 _OPERATIONAL_DEADLINE_ENV = "VIP_PILOT_DEADLINE_MONOTONIC"
+_LOCAL_EXPLORATORY_RESERVATION_ENV = "VIP_LOCAL_EXPLORATORY_RESERVATION_DIR"
+_LOCAL_EXPLORATORY_SUPERVISOR_PID_ENV = "VIP_LOCAL_EXPLORATORY_SUPERVISOR_PID"
 
 
 class PilotAttemptError(RuntimeError):
@@ -80,6 +84,11 @@ def _canonical(value: object) -> bytes:
 
 def _valid_digest(value: object) -> bool:
     return type(value) is str and _DIGEST.fullmatch(value) is not None
+
+
+def _valid_git_object_id(value: object) -> bool:
+    return (type(value) is str and len(value) in {40, 64}
+            and all(char in "0123456789abcdef" for char in value))
 
 
 def _evidence_namespace_matches(directory: Path, namespace: str) -> bool:
@@ -408,9 +417,40 @@ class PilotAttemptRunner:
     def run(self, *, attempt_id: str, command: Sequence[str], input_sha256: str,
             config_sha256: str, policy_sha256: str, timeout_seconds: float,
             cwd: str | Path | None = None, env: Mapping[str, str] | None = None,
-            operational_reservation: Mapping[str, str] | None = None) -> PilotAttemptResult:
+            operational_reservation: Mapping[str, str] | None = None,
+            local_exploratory_reservation: Mapping[str, str] | None = None) -> PilotAttemptResult:
         self._validate(attempt_id, command, input_sha256, config_sha256,
                        policy_sha256, timeout_seconds, env)
+        if operational_reservation is not None and local_exploratory_reservation is not None:
+            raise PilotAttemptError("MULTIPLE_SPECIALIZED_RESERVATIONS_REFUSED")
+        if local_exploratory_reservation is not None and (
+            not isinstance(local_exploratory_reservation, Mapping)
+            or set(local_exploratory_reservation) != {
+                "attempt_id", "binding_sha256", "grant_sha256", "workload_sha256",
+                "configuration_sha256", "command_sha256", "evidence_namespace",
+                "source_commit", "source_tree", "temp_root",
+            }
+            or local_exploratory_reservation.get("attempt_id") != attempt_id
+            or not all(_valid_digest(local_exploratory_reservation.get(key)) for key in (
+                "binding_sha256", "grant_sha256", "workload_sha256", "configuration_sha256",
+                "command_sha256",
+            ))
+            or not _valid_git_object_id(local_exploratory_reservation.get("source_commit"))
+            or not _valid_git_object_id(local_exploratory_reservation.get("source_tree"))
+            or input_sha256 != local_exploratory_reservation["workload_sha256"]
+            or config_sha256 != local_exploratory_reservation["configuration_sha256"]
+            or type(local_exploratory_reservation.get("evidence_namespace")) is not str
+            or type(local_exploratory_reservation.get("temp_root")) is not str
+            or hashlib.sha256(canonical_bytes(list(command))).hexdigest()
+            != local_exploratory_reservation.get("command_sha256")
+            or Path(local_exploratory_reservation["temp_root"]) != Path(local_exploratory_reservation["evidence_namespace"]) / "tmp"
+            or not _operational_namespace_matches(self.reservation_dir, local_exploratory_reservation["evidence_namespace"])
+        ):
+            raise PilotAttemptError("INVALID_LOCAL_EXPLORATORY_RESERVATION")
+        if local_exploratory_reservation is not None and env is not None and any(
+            key in env for key in (_LOCAL_EXPLORATORY_RESERVATION_ENV, _LOCAL_EXPLORATORY_SUPERVISOR_PID_ENV)
+        ):
+            raise PilotAttemptError("LOCAL_EXPLORATORY_SUPERVISOR_ENVIRONMENT_RESERVED")
         if operational_reservation is not None and (
             not isinstance(operational_reservation, Mapping)
             or set(operational_reservation) != {
@@ -461,6 +501,8 @@ class PilotAttemptRunner:
         }
         if operational_reservation is not None:
             record["operational_reservation"] = dict(operational_reservation)
+        if local_exploratory_reservation is not None:
+            record["local_exploratory_reservation"] = dict(local_exploratory_reservation)
         # The BUILD authority is the one-shot identity for its signed workload.
         # A caller cannot repeat it by choosing another attempt label or rebuilding
         # the launcher after the original process has exited.
@@ -491,13 +533,15 @@ class PilotAttemptRunner:
             process = subprocess.Popen(
                 list(command), cwd=cwd, env=self._child_environment(
                     env, operational_reservation, supervised_deadline,
+                    local_exploratory_reservation,
                 ),
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 close_fds=True, start_new_session=True,
             )
             try:
                 remaining = (max(0.0, supervised_deadline - time.monotonic())
-                             if operational_reservation is not None else float(timeout_seconds))
+                             if operational_reservation is not None or local_exploratory_reservation is not None
+                             else float(timeout_seconds))
                 stdout, stderr = process.communicate(timeout=remaining)
                 returncode = process.returncode
                 status = "SUCCEEDED" if returncode == 0 else "FAILED"
@@ -561,12 +605,16 @@ class PilotAttemptRunner:
             raise PilotAttemptError(failure_code)
         return PilotAttemptResult(attempt_id, status, returncode, stdout, stderr, reservation, elapsed)
 
-    @staticmethod
-    def _child_environment(env, operational_reservation, supervised_deadline):
-        if operational_reservation is None:
+    def _child_environment(self, env, operational_reservation, supervised_deadline,
+                           local_exploratory_reservation=None):
+        if operational_reservation is None and local_exploratory_reservation is None:
             return dict(env) if env is not None else None
         child_env = dict(os.environ if env is None else env)
-        child_env[_OPERATIONAL_DEADLINE_ENV] = repr(float(supervised_deadline))
+        if operational_reservation is not None:
+            child_env[_OPERATIONAL_DEADLINE_ENV] = repr(float(supervised_deadline))
+        if local_exploratory_reservation is not None:
+            child_env[_LOCAL_EXPLORATORY_RESERVATION_ENV] = str(self.reservation_dir)
+            child_env[_LOCAL_EXPLORATORY_SUPERVISOR_PID_ENV] = str(os.getpid())
         return child_env
 
     @staticmethod
@@ -696,6 +744,80 @@ class PilotAttemptRunner:
             os.killpg(process.pid, signum)
         except ProcessLookupError:
             pass
+
+
+def consume_local_exploratory_reservation(
+    *, attempt_id: str, binding_sha256: str, grant_sha256: str, workload_sha256: str,
+    configuration_sha256: str, command: Sequence[str], source_commit: str, source_tree: str,
+    evidence_namespace: str, temp_root: str, consume: bool = True,
+) -> bool:
+    """Validate the live supervisor-owned attempt and durably consume its exact grant once."""
+    directory_value = os.environ.get(_LOCAL_EXPLORATORY_RESERVATION_ENV)
+    supervisor_value = os.environ.get(_LOCAL_EXPLORATORY_SUPERVISOR_PID_ENV)
+    if (type(directory_value) is not str or directory_value != evidence_namespace
+            or type(supervisor_value) is not str or not supervisor_value.isdecimal()
+            or int(supervisor_value) != os.getppid()
+            or not all(_valid_digest(value) for value in (
+                binding_sha256, grant_sha256, workload_sha256, configuration_sha256,
+            ))
+            or not _valid_git_object_id(source_commit) or not _valid_git_object_id(source_tree)
+            or not command or any(type(part) is not str or not part for part in command)):
+        raise PilotAttemptError("LOCAL_EXPLORATORY_SUPERVISOR_IDENTITY_MISMATCH")
+    directory = Path(directory_value)
+    if (str(directory) != directory_value or not directory.is_absolute()
+            or not _operational_namespace_matches(directory, evidence_namespace)
+            or Path(temp_root) != directory / "tmp"):
+        raise PilotAttemptError("LOCAL_EXPLORATORY_RESERVATION_NAMESPACE_MISMATCH")
+    expected = {
+        "attempt_id": attempt_id,
+        "binding_sha256": binding_sha256,
+        "grant_sha256": grant_sha256,
+        "workload_sha256": workload_sha256,
+        "configuration_sha256": configuration_sha256,
+        "command_sha256": hashlib.sha256(canonical_bytes(list(command))).hexdigest(),
+        "evidence_namespace": evidence_namespace,
+        "source_commit": source_commit,
+        "source_tree": source_tree,
+        "temp_root": temp_root,
+    }
+    reservation_path = directory / f"{attempt_id}.json"
+    workload_path = directory / f"workload-{workload_sha256}.json"
+    consumed_path = directory / f"local-exploratory-{attempt_id}.consumed.json"
+    with _reservation_lock(directory):
+        try:
+            attempt = _read_checkpoint_json(reservation_path)
+            workload = _read_checkpoint_json(workload_path)
+        except PilotAttemptError as exc:
+            raise PilotAttemptError("LOCAL_EXPLORATORY_RESERVATION_UNAVAILABLE") from exc
+        local = attempt.get("local_exploratory_reservation")
+        expected_supervisor_command_sha = hashlib.sha256(_canonical(list(command))).hexdigest()
+        if (attempt.get("schema_id") != "vip07.pilot-attempt.v1"
+                or attempt.get("status") != "RUNNING"
+                or attempt.get("attempt_id") != attempt_id
+                or attempt.get("input_sha256") != workload_sha256
+                or attempt.get("config_sha256") != configuration_sha256
+                or attempt.get("policy_sha256") != grant_sha256
+                or attempt.get("command_sha256") != expected_supervisor_command_sha
+                or local != expected
+                or workload.get("schema_id") != "vip07.pilot-workload-reservation.v1"
+                or workload.get("input_sha256") != workload_sha256
+                or workload.get("config_sha256") != configuration_sha256
+                or workload.get("policy_sha256") != grant_sha256
+                or workload.get("command_sha256") != expected_supervisor_command_sha
+                or workload.get("attempt_id") != attempt_id
+                or (consume and os.path.lexists(consumed_path))
+                or (not consume and os.path.lexists(consumed_path))):
+            raise PilotAttemptError("LOCAL_EXPLORATORY_RESERVATION_MISMATCH_OR_CONSUMED")
+        if consume:
+            marker = {
+                "schema_id": "vip07.local-exploratory-reservation-consumed.v1",
+                **expected,
+                "supervisor_pid": int(supervisor_value),
+                "child_pid": os.getpid(),
+                "consumed_at_unix_seconds": time.time(),
+            }
+            PilotAttemptRunner._reserve(consumed_path, marker)
+    return True
 
 
 def consume_operational_reservation(snapshot: Mapping[str, object], *, reservation_dir: str | Path) -> bool:

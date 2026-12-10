@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from gate0.canonical_json import canonical_bytes
 
 
 _QUERY = "Bale barında egzersiz yapan dansçıyı bul."
@@ -93,7 +94,8 @@ def _expected_values(record):
     return expected
 
 
-def _grant_payload(binding, *, test_only=False, expires_at="2026-12-10T13:00:00Z"):
+def _grant_payload(binding, *, test_only=False, valid_from="2026-12-10T11:00:00Z",
+                   expires_at="2026-12-10T13:00:00Z"):
     record = binding.canonical_record()
     return {
         "schema_id": "vip07.local-exploratory-one-run-grant.v1",
@@ -110,20 +112,18 @@ def _grant_payload(binding, *, test_only=False, expires_at="2026-12-10T13:00:00Z
         "query_sha256": record["exploratory_execution"]["workload"]["query_sha256"],
         "attempt_id": record["attempt_id"],
         "evidence_namespace": record["exploratory_execution"]["handling"]["evidence_namespace"],
-        "command_sha256": hashlib.sha256(json.dumps(
-            record["command"], separators=(",", ":"), ensure_ascii=True,
-        ).encode("ascii")).hexdigest(),
+        "command_sha256": hashlib.sha256(canonical_bytes(record["command"])).hexdigest(),
         "configuration_sha256": record["exploratory_execution"]["execution"]["configuration_sha256"],
         "runtime_identity": record["runtime_identity"],
         "resource_ceilings": record["resource_ceilings"],
-        "valid_from": "2026-12-10T11:00:00Z",
+        "valid_from": valid_from,
         "expires_at": expires_at,
     }
 
 
 def _grant_bytes(binding, **kwargs):
     payload = _grant_payload(binding, **kwargs)
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+    return canonical_bytes(payload)
 
 
 def test_local_exploratory_binding_has_a_distinct_closed_schema_and_scope():
@@ -274,7 +274,8 @@ def test_grant_expiry_is_checked_at_scope_entry_and_preload():
         raw, expected_sha256=hashlib.sha256(raw).hexdigest(), binding=binding,
     )
     with pytest.raises(ValueError, match="EXPIRED"):
-        with local_exploratory_scope(binding, grant, now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc)):
+        with local_exploratory_scope(binding, grant, consume_reservation=lambda _grant: True,
+                                     now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc)):
             validate_trusted_precall_binding(
                 binding, expected_digest=binding.sha256, expected_values=_expected_values(record),
             )
@@ -295,7 +296,8 @@ def test_one_run_authority_is_consumed_before_loader_and_never_refunded():
     )
     constructor = []
     with pytest.raises(ValueError, match="CONSUMED"):
-        with local_exploratory_scope(binding, grant, now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc)):
+        with local_exploratory_scope(binding, grant, consume_reservation=lambda _grant: True,
+                                     now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc)):
             validate_trusted_precall_binding(
                 binding, expected_digest=binding.sha256, expected_values=_expected_values(record),
                 before_load=lambda: constructor.append("constructor-failed"),
@@ -305,6 +307,211 @@ def test_one_run_authority_is_consumed_before_loader_and_never_refunded():
                 binding, expected_digest=binding.sha256, expected_values=_expected_values(record),
             )
     assert constructor == ["constructor-failed"]
+
+
+def test_verified_grant_cannot_be_reassociated_with_another_binding():
+    from vip_fvs.eg2_candidate_identity import (
+        EG2CandidatePrecallBinding, local_exploratory_configuration_sha256, local_exploratory_scope,
+    )
+    from vip_fvs.local_exploratory import verify_local_exploratory_grant
+
+    record_a = _local_record()
+    binding_a = EG2CandidatePrecallBinding.from_mapping(record_a)
+    raw_a = _grant_bytes(binding_a)
+    grant_a = verify_local_exploratory_grant(
+        raw_a, expected_sha256=hashlib.sha256(raw_a).hexdigest(), binding=binding_a,
+    )
+    record_b = _local_record()
+    record_b["exploratory_execution"]["workload"]["query"] += "!"
+    record_b["exploratory_execution"]["workload"]["query_sha256"] = hashlib.sha256(
+        record_b["exploratory_execution"]["workload"]["query"].encode("utf-8")
+    ).hexdigest()
+    record_b["exploratory_execution"]["execution"]["configuration_sha256"] = (
+        local_exploratory_configuration_sha256(record_b)
+    )
+    binding_b = EG2CandidatePrecallBinding.from_mapping(record_b)
+    with pytest.raises(ValueError, match="BINDING_MISMATCH"):
+        with local_exploratory_scope(
+            binding_b, grant_a, consume_reservation=lambda _grant: True,
+            now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+        ):
+            pytest.fail("grant for binding A must not enter binding B scope")
+
+
+def test_durable_consumer_refuses_same_grant_in_a_fresh_scope():
+    from vip_fvs.eg2_candidate_identity import (
+        EG2CandidatePrecallBinding, local_exploratory_scope, validate_trusted_precall_binding,
+    )
+    from vip_fvs.local_exploratory import verify_local_exploratory_grant
+
+    record = _local_record()
+    binding = EG2CandidatePrecallBinding.from_mapping(record)
+    raw = _grant_bytes(binding)
+    grant = verify_local_exploratory_grant(
+        raw, expected_sha256=hashlib.sha256(raw).hexdigest(), binding=binding,
+    )
+    consumed = False
+
+    def consume(candidate):
+        nonlocal consumed
+        if consumed:
+            return False
+        consumed = True
+        return True
+
+    with local_exploratory_scope(
+        binding, grant, consume_reservation=consume,
+        now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+    ):
+        validate_trusted_precall_binding(
+            binding, expected_digest=binding.sha256, expected_values=_expected_values(record),
+        )
+    with pytest.raises(ValueError, match="CONSUMED"):
+        with local_exploratory_scope(
+            binding, grant, consume_reservation=consume,
+            now_utc=lambda: datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+        ):
+            validate_trusted_precall_binding(
+                binding, expected_digest=binding.sha256, expected_values=_expected_values(record),
+            )
+
+
+def test_grant_expiry_during_encoding_stops_before_the_next_operation():
+    from vip_fvs.eg2_candidate_identity import EG2CandidatePrecallBinding, local_exploratory_scope
+    from vip_fvs.eg2_runtime import EG2QualificationSession, EG2ResourceLimits, EG2ResourceSnapshot
+    from vip_fvs.local_exploratory import _budgeted_local_encodings, verify_local_exploratory_grant
+
+    record = _local_record()
+    binding = EG2CandidatePrecallBinding.from_mapping(record)
+    raw = _grant_bytes(binding, expires_at="2026-12-10T12:30:00Z")
+    grant = verify_local_exploratory_grant(
+        raw, expected_sha256=hashlib.sha256(raw).hexdigest(), binding=binding,
+    )
+    profile = __import__("test_video_retrieval")._profile()
+    events = []
+
+    class PointRuntime:
+        def embed_texts(self, _queries):
+            events.append("text")
+            return np.asarray([[1.0, 0.0]], dtype="float32")
+
+    class VideoRuntime:
+        def encode_video_windows(self, _windows):
+            events.append("video")
+            return SimpleNamespace(vectors=np.asarray([[0.0, 1.0]] * 3, dtype="float32"))
+
+    moments = iter((
+        datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+        datetime(2026, 12, 10, 12, 20, tzinfo=timezone.utc),
+        datetime(2026, 12, 10, 12, 40, tzinfo=timezone.utc),
+    ))
+    session = EG2QualificationSession(
+        EG2ResourceLimits(max_model_loads=1, max_encoded_inputs=4), campaign_id="r251-expiry-fixture",
+    )
+    with local_exploratory_scope(
+        binding, grant, consume_reservation=lambda _grant: True, now_utc=lambda: next(moments),
+    ):
+        with pytest.raises(ValueError, match="EXPIRED"):
+            _budgeted_local_encodings(
+                session=session, point_runtime=PointRuntime(), video_runtime=VideoRuntime(),
+                windows=_synthetic_windows(profile, record["exploratory_execution"]["source"]["source_sha256"]),
+                query=record["exploratory_execution"]["workload"]["query"],
+                resource_sampler=lambda: EG2ResourceSnapshot(0, 0, 0, 0, 0), binding=binding,
+            )
+    assert events == ["video"]
+    assert session.encoded_inputs == 3
+
+
+def test_current_runtime_mismatch_is_rejected_before_any_constructor():
+    from pathlib import Path
+    from vip_fvs.local_exploratory import _verify_current_local_exploratory_runtime
+
+    record = _local_record()
+    record["lexical_interpreter"] = "/untrusted/alternate/python"
+    constructors = []
+    with pytest.raises(ValueError, match="INTERPRETER_IDENTITY_MISMATCH"):
+        _verify_current_local_exploratory_runtime(record, Path(__file__).resolve().parents[3])
+    assert constructors == []
+
+
+def test_frozen_r250_manifest_metadata_adapts_without_opening_frame_artifacts(tmp_path):
+    from pathlib import Path
+    from vip_fvs.local_exploratory import _normalize_r250_s07_workload_metadata
+
+    source_sha = "5" * 64
+    query = _QUERY
+    record = _local_record()
+    record["exploratory_execution"]["source"].update({
+        "source_sha256": source_sha, "source_revision_id": f"sha256:{source_sha}",
+    })
+    workload = record["exploratory_execution"]["workload"]
+    manifest = {
+        "schema": "vip07.r250.s07-workload.v1", "source_revision_sha256": source_sha,
+        "source_crosswalk": {"source_id": "R246-S07"}, "query_utf8": query,
+        "workload_commitment_sha256": workload["workload_sha256"], "stream_index": 0,
+        "timebase_num": 1, "timebase_den": 30000, "window_count": 3, "retained_frames": 24,
+        "audio_decoded": False, "external_transfer": False,
+        "inference_performed": False, "model_loaded": False,
+        "windows": [], "frame_artifacts": [],
+    }
+    canonical_rows = []
+    for ordinal in range(3):
+        start = 100000 + ordinal * 90000
+        frame_ids, pts = [], []
+        frames = []
+        for frame_index in range(8):
+            frame_id = f"S07-W{ordinal + 1:02d}-F{frame_index + 1:02d}"
+            frame_pts = start + frame_index * 5000
+            digest = hashlib.sha256(frame_id.encode()).hexdigest()
+            artifact_name = f"{frame_id}.jpg"
+            frame_ids.append(frame_id)
+            pts.append(frame_pts)
+            frames.append({"frame_id": frame_id, "pts": frame_pts, "sha256": digest,
+                           "path": str(tmp_path.resolve() / artifact_name)})
+            manifest["frame_artifacts"].append({
+                "artifact": artifact_name, "frame_id": frame_id, "height": 960,
+                "sha256": digest, "size_bytes": 100, "source_pts": frame_pts, "width": 540,
+            })
+        end = start + 45000
+        manifest["windows"].append({
+            "construction_id": "r250-centered-prior-sample-window-v1",
+            "end_pts_exclusive": end, "frame_ids": frame_ids, "measured_candidate_frames": 45,
+            "sampling_policy_id": "r250-s07-even-ranked-measured-pts-v1",
+            "sampling_policy_version": 1, "source_pts": pts, "start_pts": start,
+            "timebase_den": 30000, "timebase_num": 1, "window_id": f"S07-W{ordinal + 1:02d}",
+        })
+        canonical_rows.append({
+            "expected_ordinal": ordinal, "stream_index": 0, "start_pts": start,
+            "end_pts_exclusive": end, "timebase_num": 1, "timebase_den": 30000, "frames": frames,
+        })
+    workload["query_sha256"] = hashlib.sha256(query.encode("utf-8")).hexdigest()
+    workload["windows_sha256"] = hashlib.sha256(canonical_bytes(canonical_rows)).hexdigest()
+
+    normalized = _normalize_r250_s07_workload_metadata(manifest, tmp_path, record)
+
+    assert normalized["schema_id"] == "vip07.r250.s07-exploratory-workload.v1"
+    assert len(normalized["windows"]) == 3
+    assert sum(len(row["frames"]) for row in normalized["windows"]) == 24
+    assert not any(Path(frame["path"]).exists()
+                   for row in normalized["windows"] for frame in row["frames"])
+
+
+def test_missing_supervisor_reservation_is_rejected_before_any_loader_use(tmp_path, monkeypatch):
+    import os
+    from vip_fvs.pilot_execution import PilotAttemptError, consume_local_exploratory_reservation
+
+    namespace = tmp_path / "missing-supervisor-reservation"
+    namespace.mkdir(mode=0o700)
+    monkeypatch.setenv("VIP_LOCAL_EXPLORATORY_RESERVATION_DIR", str(namespace))
+    monkeypatch.setenv("VIP_LOCAL_EXPLORATORY_SUPERVISOR_PID", str(os.getppid()))
+    with pytest.raises(PilotAttemptError, match="RESERVATION_UNAVAILABLE"):
+        consume_local_exploratory_reservation(
+            attempt_id="r251-missing-reservation", binding_sha256="a" * 64,
+            grant_sha256="b" * 64, workload_sha256="c" * 64,
+            configuration_sha256="d" * 64, command=["/pinned/python", "-m", "fixture"],
+            source_commit="e" * 40, source_tree="f" * 40,
+            evidence_namespace=str(namespace), temp_root=str(namespace / "tmp"), consume=False,
+        )
 
 
 def _synthetic_windows(profile, source_sha256):

@@ -451,6 +451,7 @@ def _aware_time(value: object) -> datetime | None:
 class _LocalExploratoryScopeState:
     binding_sha256: str
     grant: VerifiedLocalExploratoryGrant
+    consume_reservation: Callable[[VerifiedLocalExploratoryGrant], object]
     now_utc: Callable[[], datetime]
     owner_thread: int
     lock: Lock
@@ -464,11 +465,14 @@ class _LocalExploratoryScopeState:
                 raise ValueError("LOCAL_EXPLORATORY_GRANT_CONSUMED")
             _verify_local_exploratory_scope_state(self, binding)
             self.consumed = True
+            if self.consume_reservation(self.grant) is not True:
+                raise ValueError("LOCAL_EXPLORATORY_GRANT_CONSUMED")
 
 
 @contextmanager
 def local_exploratory_scope(
     binding: "EG2CandidatePrecallBinding", grant: VerifiedLocalExploratoryGrant, *,
+    consume_reservation: Callable[[VerifiedLocalExploratoryGrant], object],
     now_utc: Callable[[], datetime],
 ):
     """Carry a verified one-shot local grant to the frozen loader's delegated validator."""
@@ -476,9 +480,12 @@ def local_exploratory_scope(
         raise ValueError("LOCAL_EXPLORATORY_SCOPE_NESTED")
     if (type(binding) is not EG2CandidatePrecallBinding
             or type(grant) is not VerifiedLocalExploratoryGrant
-            or grant._seal is not _LOCAL_EXPLORATORY_GRANT_SEAL or not callable(now_utc)):
+            or grant._seal is not _LOCAL_EXPLORATORY_GRANT_SEAL
+            or not callable(consume_reservation) or not callable(now_utc)):
         raise ValueError("LOCAL_EXPLORATORY_AUTHORIZATION_UNAVAILABLE")
-    state = _LocalExploratoryScopeState(binding.sha256, grant, now_utc, get_ident(), Lock())
+    state = _LocalExploratoryScopeState(
+        binding.sha256, grant, consume_reservation, now_utc, get_ident(), Lock(),
+    )
     _verify_local_exploratory_scope_state(state, binding)
     token = _LOCAL_EXPLORATORY_SCOPE.set(state)
     try:
@@ -495,11 +502,23 @@ def _verify_local_exploratory_scope_state(
             or state.grant._seal is not _LOCAL_EXPLORATORY_GRANT_SEAL):
         raise ValueError("LOCAL_EXPLORATORY_BINDING_MISMATCH")
     payload = state.grant.canonical_record()
+    if payload.get("binding_sha256") != state.binding_sha256:
+        raise ValueError("LOCAL_EXPLORATORY_BINDING_MISMATCH")
     now = _aware_time(state.now_utc().isoformat())
     start = _aware_time(payload.get("valid_from"))
     end = _aware_time(payload.get("expires_at"))
     if now is None or start is None or end is None or not start <= now < end:
         raise ValueError("LOCAL_EXPLORATORY_GRANT_EXPIRED_OR_INACTIVE")
+
+
+def ensure_local_exploratory_scope_active(binding: "EG2CandidatePrecallBinding") -> None:
+    """Recheck the bound grant interval immediately before each later operation."""
+    state = _LOCAL_EXPLORATORY_SCOPE.get()
+    if state is None:
+        raise ValueError("LOCAL_EXPLORATORY_AUTHORIZATION_UNAVAILABLE")
+    if get_ident() != state.owner_thread:
+        raise ValueError("LOCAL_EXPLORATORY_SCOPE_THREAD_MISMATCH")
+    _verify_local_exploratory_scope_state(state, binding)
 
 
 def operational_release_scope(
