@@ -281,6 +281,12 @@ class IssuerStatus:
     status_ref: str
     status: str
     checked_at: str
+    sequence: int | None = None
+    authenticated_sha256: str | None = None
+    config_sha256: str | None = None
+    release_sha256: str | None = None
+    attempt_id: str | None = None
+    expires_at: str | None = None
 
 
 @dataclass(frozen=True)
@@ -289,6 +295,7 @@ class PilotTrustSnapshot:
 
     trust_store: TrustStore
     issuer_status: Mapping[str, IssuerStatus]
+    config_sha256: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.trust_store, TrustStore):
@@ -332,6 +339,8 @@ class VerifiedPilotOperationalRelease:
     trust_snapshot: PilotTrustSnapshot = field(repr=False, compare=False)
     status_revalidator: Any = field(repr=False, compare=False)
     test_only: bool = False
+    current_status: IssuerStatus | None = field(default=None, repr=False, compare=False)
+    trust_config_sha256: str | None = field(default=None, repr=False, compare=False)
     _seal: object = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -457,7 +466,72 @@ def verify_pilot_operational_release(
     )
     return VerifiedPilotOperationalRelease(
         payload["release_id"], digest, envelope_bytes, payload, trust_snapshot, current_trust_snapshot,
-        _trust_is_test_only(trust_snapshot), _seal=_VERIFIED_OPERATIONAL_RELEASE_SEAL,
+        _trust_is_test_only(trust_snapshot), trust_snapshot.issuer_status[payload["issuer_ref"]],
+        _seal=_VERIFIED_OPERATIONAL_RELEASE_SEAL,
+    )
+
+
+def _pilot_issuer_status_from_operational_status(status: object) -> IssuerStatus:
+    from vip_fvs.pilot_operational_status import VerifiedOperationalStatus
+
+    if type(status) is not VerifiedOperationalStatus or status.test_only:
+        raise PilotAuthorityUnavailable("independently verified operational issuer status is required")
+    return IssuerStatus(
+        status.issuer_ref, status.claims["fingerprint"], status.claims["status_ref"],
+        status.status, status.checked_at, status.sequence, status.authenticated_sha256,
+        status.config_sha256, status.release_sha256, status.attempt_id, status.expires_at,
+    )
+
+
+def verify_pinned_pilot_operational_release(
+    envelope_bytes: bytes, *, expected_digest: str, now: str | datetime,
+    expected_payload: Mapping[str, Any],
+) -> VerifiedPilotOperationalRelease:
+    """Verify a release using only fixed deployment trust and signed status inputs."""
+    from vip_fvs.pilot_operational_status import load_current_operational_status
+    from vip_fvs.pilot_trust_config import (
+        VerifiedOperationalTrustConfig, load_pinned_operational_trust_config,
+    )
+
+    config = load_pinned_operational_trust_config()
+    if (type(config) is not VerifiedOperationalTrustConfig
+            or type(config.trust_store) is not TrustStore):
+        # Parsed config contents themselves are never authority. The sealed
+        # root-loader object is the sole path that can move past this guard.
+        raise PilotAuthorityUnavailable("independent operational trust deployment is unavailable")
+    initial_status = load_current_operational_status(
+        expected_release_sha256=expected_digest,
+        expected_attempt_id=str(expected_payload.get("attempt_id", "")),
+    )
+    status = _pilot_issuer_status_from_operational_status(initial_status)
+    initial_snapshot = PilotTrustSnapshot(
+        config.trust_store, {status.issuer_ref: status}, config.parsed.config_sha256,
+    )
+    payload, digest = _verify_operational_release_signature(
+        envelope_bytes, expected_digest=expected_digest, trust_snapshot=initial_snapshot,
+        now=now, expected_payload=expected_payload,
+    )
+    if (payload["issuer_ref"] != config.parsed.issuer_ref
+            or payload["issuer_fingerprint"] != config.parsed.fingerprint_sha256):
+        raise PilotAuthorityError("operational release issuer does not match pinned configuration")
+
+    def refresh_status() -> PilotTrustSnapshot:
+        fresh_config = load_pinned_operational_trust_config()
+        if (type(fresh_config) is not VerifiedOperationalTrustConfig
+                or fresh_config.parsed.config_sha256 != config.parsed.config_sha256):
+            raise PilotAuthorityUnavailable("independently approved operational trust config changed")
+        fresh_status = load_current_operational_status(
+            expected_release_sha256=digest, expected_attempt_id=payload["attempt_id"],
+        )
+        current = _pilot_issuer_status_from_operational_status(fresh_status)
+        return PilotTrustSnapshot(
+            fresh_config.trust_store, {current.issuer_ref: current}, fresh_config.parsed.config_sha256,
+        )
+
+    return VerifiedPilotOperationalRelease(
+        payload["release_id"], digest, envelope_bytes, payload, initial_snapshot,
+        refresh_status, False, status, config.parsed.config_sha256,
+        _seal=_VERIFIED_OPERATIONAL_RELEASE_SEAL,
     )
 
 
@@ -480,22 +554,38 @@ def revalidate_pilot_operational_release(
     if (not isinstance(status, IssuerStatus) or status.status != "ACTIVE"
             or status.issuer_ref != payload["issuer_ref"]
             or status.fingerprint != payload["issuer_fingerprint"]
-            or status.status_ref != payload["status_ref"]
             or current_anchor is None or original_anchor is None
             or current_anchor.fingerprint != original_anchor.fingerprint
             or current_anchor.fingerprint != payload["issuer_fingerprint"]
-            or _parse_time(status.checked_at) > _parse_time(now)
-            or (isinstance(old_status, IssuerStatus) and old_status.status_ref != status.status_ref)):
+            or _parse_time(status.checked_at) > _parse_time(now)):
         raise PilotAuthorityUnavailable("operational issuer status is no longer active")
-    if _trust_is_test_only(fresh) and not release.test_only:
-        raise PilotAuthorityUnavailable("operational issuer trust was downgraded to a test verifier")
+    if release.test_only:
+        if isinstance(old_status, IssuerStatus) and old_status.status_ref != status.status_ref:
+            raise PilotAuthorityUnavailable("test-only issuer status reference changed")
+    else:
+        if (status.sequence is None or type(status.sequence) is not int or status.sequence < 1
+                or not _DIGEST.fullmatch(status.authenticated_sha256 or "")
+                or status.config_sha256 != release.trust_config_sha256
+                or status.release_sha256 != release.digest or status.attempt_id != payload["attempt_id"]
+                or status.expires_at is None or _parse_time(status.expires_at) <= _parse_time(now)
+                or not isinstance(old_status, IssuerStatus) or old_status.sequence is None):
+            raise PilotAuthorityUnavailable("operational issuer status binding is invalid")
+        if fresh.config_sha256 != release.trust_config_sha256:
+            raise PilotAuthorityUnavailable("operational trust config changed during revalidation")
+        if status.sequence < old_status.sequence:
+            raise PilotAuthorityUnavailable("operational issuer status sequence rollback")
+        if (status.sequence == old_status.sequence
+                and status.authenticated_sha256 != old_status.authenticated_sha256):
+            raise PilotAuthorityUnavailable("operational issuer status same-sequence contradiction")
+    if not release.test_only and fresh.config_sha256 != release.trust_config_sha256:
+        raise PilotAuthorityUnavailable("operational issuer trust was downgraded or changed")
     _fresh_payload, digest = _verify_operational_release_signature(
         release.envelope_bytes, expected_digest=release.digest, trust_snapshot=release.trust_snapshot,
         now=now, expected_payload=payload,
     )
     return VerifiedPilotOperationalRelease(
         release.release_id, digest, release.envelope_bytes, _fresh_payload, release.trust_snapshot,
-        release.status_revalidator, release.test_only,
+        release.status_revalidator, release.test_only, status, release.trust_config_sha256,
         _seal=_VERIFIED_OPERATIONAL_RELEASE_SEAL,
     )
 
@@ -525,7 +615,7 @@ def verify_operational_release_snapshot(proof: object) -> Mapping[str, Any]:
         raise PilotAuthorityError("verified operational release proof required")
     proof = revalidate_pilot_operational_release(proof, now=datetime.now().astimezone())
     payload = _deep_thaw(proof.payload)
-    status = proof.trust_snapshot.issuer_status.get(payload["issuer_ref"])
+    status = proof.current_status or proof.trust_snapshot.issuer_status.get(payload["issuer_ref"])
     if not isinstance(status, IssuerStatus) or status.status != "ACTIVE":
         raise PilotAuthorityUnavailable("operational release issuer status is not active")
     projection = {

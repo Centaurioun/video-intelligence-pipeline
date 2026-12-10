@@ -1,0 +1,122 @@
+import base64
+import hashlib
+import json
+
+import pytest
+
+from gate0.canonical_json import canonical_bytes
+from vip_fvs.source_authority.contracts import fingerprint_public_key
+
+
+def _config():
+    public_key = b"\x04" + bytes(range(1, 65))
+    return {
+        "schema_id": "vip_fvs.operational_trust_config.v1",
+        "config_id": "vip07-r193-stage2-build",
+        "issuer_ref": "vip07-independent-issuer",
+        "algorithm": "ECDSA_P256_SHA256",
+        "public_key_x963": base64.b64encode(public_key).decode("ascii"),
+        "fingerprint_sha256": fingerprint_public_key(public_key),
+        "provenance_ref": "external-approval-record-1",
+        "effective_at": "2026-12-10T00:00:00Z",
+        "expires_at": "2027-12-10T00:00:00Z",
+        "scope_id": "VIP07-R193-STAGE2-BUILD",
+        "helper": {
+            "path": "/Library/Application Support/Centaurioun/VIP/SourceAuthorityHelper",
+            "bundle_identifier": "org.centaurioun.vip.SourceAuthorityHelper",
+            "team_identifier": "ABCDE12345",
+        },
+    }
+
+
+def _parse(config=None):
+    from vip_fvs.pilot_trust_config import parse_operational_trust_config
+
+    encoded = canonical_bytes(config or _config())
+    return parse_operational_trust_config(encoded, approved_sha256=hashlib.sha256(encoded).hexdigest())
+
+
+def test_closed_config_parser_returns_non_authorizing_immutable_configuration():
+    from vip_fvs.pilot_trust_config import ParsedOperationalTrustConfig
+
+    parsed = _parse()
+    assert type(parsed) is ParsedOperationalTrustConfig
+    assert parsed.issuer_ref == "vip07-independent-issuer"
+    assert parsed.algorithm == "ECDSA_P256_SHA256"
+    assert parsed.provenance_ref == "external-approval-record-1"
+    assert parsed.test_only is True
+    with pytest.raises((AttributeError, TypeError)):
+        parsed.issuer_ref = "attacker"
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda cfg: cfg.update(unexpected="field"),
+    lambda cfg: cfg.update(algorithm="RSA_SHA256"),
+    lambda cfg: cfg.update(fingerprint_sha256="0" * 64),
+    lambda cfg: cfg.update(public_key_x963="not-base64"),
+    lambda cfg: cfg["helper"].update(path="relative/helper"),
+    lambda cfg: cfg["helper"].update(team_identifier="bad"),
+    lambda cfg: cfg.update(scope_id="OTHER_PROJECT"),
+])
+def test_closed_config_parser_rejects_malformed_or_out_of_scope_claims(mutate):
+    config = _config()
+    mutate(config)
+    with pytest.raises(ValueError):
+        _parse(config)
+
+
+def test_config_digest_must_match_independently_supplied_commitment():
+    from vip_fvs.pilot_trust_config import parse_operational_trust_config
+
+    encoded = canonical_bytes(_config())
+    with pytest.raises(ValueError, match="digest"):
+        parse_operational_trust_config(encoded, approved_sha256="0" * 64)
+
+
+def test_noncanonical_config_bytes_are_rejected():
+    from vip_fvs.pilot_trust_config import parse_operational_trust_config
+
+    encoded = json.dumps(_config(), indent=2).encode()
+    with pytest.raises(ValueError, match="canonical"):
+        parse_operational_trust_config(encoded, approved_sha256=hashlib.sha256(encoded).hexdigest())
+
+
+def test_runtime_config_loader_has_no_caller_selected_digest_or_path():
+    import inspect
+    from vip_fvs.pilot_trust_config import load_pinned_operational_trust_config
+
+    assert tuple(inspect.signature(load_pinned_operational_trust_config).parameters) == ()
+
+
+def test_unavailable_deployment_root_fails_closed_without_issuer_activation():
+    from vip_fvs.pilot_authority import PilotAuthorityUnavailable
+    from vip_fvs.pilot_trust_config import load_pinned_operational_trust_config
+
+    with pytest.raises(PilotAuthorityUnavailable, match="deployment root"):
+        load_pinned_operational_trust_config()
+
+
+def test_pinned_release_verifier_has_no_caller_trust_or_status_seam():
+    import inspect
+    from vip_fvs.pilot_authority import verify_pinned_pilot_operational_release
+
+    assert tuple(inspect.signature(verify_pinned_pilot_operational_release).parameters) == (
+        "envelope_bytes", "expected_digest", "now", "expected_payload",
+    )
+
+
+def test_pinned_release_verifier_fails_closed_without_deployment_root():
+    from vip_fvs.pilot_authority import PilotAuthorityUnavailable, verify_pinned_pilot_operational_release
+
+    with pytest.raises(PilotAuthorityUnavailable, match="deployment root"):
+        verify_pinned_pilot_operational_release(b"{}", expected_digest="0" * 64,
+                                                now="2026-12-10T12:00:00Z", expected_payload={})
+
+
+def test_caller_owned_pilot_trust_remains_test_only():
+    from vip_fvs.pilot_authority import _trust_is_test_only
+    from vip_fvs.pilot_authority import PilotTrustSnapshot
+    from vip_fvs.source_authority.signature_check import TrustStore
+
+    trust = PilotTrustSnapshot(TrustStore({}), {})
+    assert _trust_is_test_only(trust) is True
