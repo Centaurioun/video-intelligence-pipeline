@@ -181,3 +181,77 @@ def test_admission_expectation_is_closed_and_does_not_commit_back_to_serving_gra
     assert expectation.to_dict() == fields
     with pytest.raises(OrdinaryV2AdmissionDenied, match="fields"):
         OrdinaryV2AdmissionCommitmentV1.from_mapping({**fields, "serving_grant_sha256": "c" * 64})
+
+
+def test_video_identity_can_opt_into_v2_admission_receipt_without_changing_v1_default():
+    from dataclasses import replace
+    from persistent_local_index.video_persistence import VideoBuildSpec, build_video_identity
+
+    v1 = build_video_identity(VideoBuildSpec.synthetic_fixture())
+    v2 = build_video_identity(replace(
+        VideoBuildSpec.synthetic_fixture(), admission_receipt_schema_id="vip07.video-admission-receipt.v2",
+    ))
+    assert v1.generation["admission_receipt_schema_id"] == "vip07.video-admission-receipt.v1"
+    assert v2.generation["admission_receipt_schema_id"] == "vip07.video-admission-receipt.v2"
+    assert v1.video_generation_id != v2.video_generation_id
+
+
+def test_test_only_proofs_cannot_publish_or_read_production_ordinary_v2_admission(monkeypatch):
+    from persistent_local_index.video_persistence import (
+        publish_ordinary_v2_video_admission, read_admitted_ordinary_v2_video_revision,
+    )
+    from vip_fvs.ordinary_v2_admission import (
+        OrdinaryV2AdmissionCommitmentV1, OrdinaryV2AdmissionDenied,
+        verify_ordinary_v2_output_attestation, verify_ordinary_v2_source_rights,
+    )
+
+    rights_scope = _source_scope()
+    rights_bytes = _signed_grant("ORDINARY_V2_SOURCE_RIGHTS", rights_scope, "ordinary_v2_source_rights")
+    rights_trust = _trust("ORDINARY_V2_SOURCE_RIGHTS", monkeypatch)
+    rights = verify_ordinary_v2_source_rights(
+        rights_bytes, expected_sha256=hashlib.sha256(rights_bytes).hexdigest(),
+        expected_trust_config_sha256=rights_trust.config_sha256, expected_status_sha256=rights_trust.status_sha256,
+        expected_scope=_expected("ORDINARY_V2_SOURCE_RIGHTS", rights_scope, "ordinary_v2_source_rights"),
+        trust=rights_trust, now_utc=NOW,
+    )
+    output_scope = _output_scope(rights.envelope_sha256)
+    output_bytes = _signed_grant("ORDINARY_V2_OUTPUT_ATTESTATION", output_scope, "ordinary_v2_output_attestation")
+    output_trust = _trust("ORDINARY_V2_OUTPUT_ATTESTATION", monkeypatch)
+    output = verify_ordinary_v2_output_attestation(
+        output_bytes, expected_sha256=hashlib.sha256(output_bytes).hexdigest(),
+        expected_trust_config_sha256=output_trust.config_sha256, expected_status_sha256=output_trust.status_sha256,
+        expected_scope=_expected("ORDINARY_V2_OUTPUT_ATTESTATION", output_scope, "ordinary_v2_output_attestation"),
+        trust=output_trust, now_utc=NOW,
+    )
+    fields = {
+        "owner_manifest_sha256": rights_scope.owner_manifest_sha256, "source_id": rights_scope.source_id,
+        "source_revision": rights_scope.source_revision, "source_rights_grant_sha256": rights.envelope_sha256,
+        "source_rights_issuer_ref": rights.payload.issuer_ref,
+        "source_rights_issuer_fingerprint": rights.payload.issuer_fingerprint,
+        "source_rights_trust_config_sha256": rights.trust_config_sha256,
+        "source_rights_trust_status_sha256": rights.status_sha256,
+        "output_attestation_sha256": output.envelope_sha256, "output_issuer_ref": output.payload.issuer_ref,
+        "output_issuer_fingerprint": output.payload.issuer_fingerprint,
+        "output_trust_config_sha256": output.trust_config_sha256,
+        "output_trust_status_sha256": output.status_sha256,
+        "representation_version": output_scope.representation_version,
+        "effective_modality_config_sha256": output_scope.effective_modality_config_sha256,
+        "profile_fingerprint": output_scope.profile_fingerprint, "model_revision": "eg2-revision-1",
+        "model_inventory_sha256": output_scope.model_inventory_sha256, "weights_sha256": output_scope.weights_sha256,
+        "processor_digest": output_scope.processor_digest, "runtime_lock_sha256": output_scope.runtime_lock_sha256,
+        "package_set_sha256": "a" * 64, "index_root_id": "root-1", "generation_id": output_scope.generation_id,
+        "revision_id": output_scope.revision_id, "vector_inventory_sha256": "b" * 64,
+        "admission_receipt_sha256": "c" * 64,
+    }
+    commitment = OrdinaryV2AdmissionCommitmentV1.from_mapping(fields)
+    kwargs = dict(
+        commitment=commitment, source_rights=rights, output_evidence=output,
+        source_rights_trust=rights_trust, output_trust=output_trust,
+        source_rights_expected_scope=_expected("ORDINARY_V2_SOURCE_RIGHTS", rights_scope, "ordinary_v2_source_rights"),
+        output_expected_scope=_expected("ORDINARY_V2_OUTPUT_ATTESTATION", output_scope, "ordinary_v2_output_attestation"),
+        now_utc=NOW,
+    )
+    with pytest.raises(OrdinaryV2AdmissionDenied, match="test-only"):
+        publish_ordinary_v2_video_admission(None, **kwargs)
+    with pytest.raises(OrdinaryV2AdmissionDenied, match="test-only"):
+        read_admitted_ordinary_v2_video_revision(None, **kwargs)

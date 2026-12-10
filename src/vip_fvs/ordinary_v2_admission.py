@@ -50,9 +50,12 @@ class VerifiedSourceRights:
     status_sha256: str
     test_only: bool
     _seal: object = field(default=None, repr=False, compare=False)
+    envelope_bytes: bytes = field(default=b"", repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        if self._seal is not _PROOF_SEAL or type(self.payload.scope) is not OrdinaryV2SourceRightsScope:
+        if (self._seal is not _PROOF_SEAL or type(self.payload.scope) is not OrdinaryV2SourceRightsScope
+                or type(self.envelope_bytes) is not bytes
+                or hashlib.sha256(self.envelope_bytes).hexdigest() != self.envelope_sha256):
             raise TypeError("source-rights proof is not verifier-issued")
 
 
@@ -64,9 +67,12 @@ class VerifiedOrdinaryV2OutputEvidence:
     status_sha256: str
     test_only: bool
     _seal: object = field(default=None, repr=False, compare=False)
+    envelope_bytes: bytes = field(default=b"", repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        if self._seal is not _PROOF_SEAL or type(self.payload.scope) is not OrdinaryV2OutputAttestationScope:
+        if (self._seal is not _PROOF_SEAL or type(self.payload.scope) is not OrdinaryV2OutputAttestationScope
+                or type(self.envelope_bytes) is not bytes
+                or hashlib.sha256(self.envelope_bytes).hexdigest() != self.envelope_sha256):
             raise TypeError("ordinary V2 output evidence is not verifier-issued")
 
 
@@ -196,7 +202,9 @@ def verify_ordinary_v2_source_rights(
         trust=trust, now_utc=now_utc, purpose="ORDINARY_V2_SOURCE_RIGHTS",
         scope_type=OrdinaryV2SourceRightsScope,
     )
-    return VerifiedSourceRights(payload, digest, trust.config_sha256, trust.status_sha256, trust.test_only, _PROOF_SEAL)
+    return VerifiedSourceRights(
+        payload, digest, trust.config_sha256, trust.status_sha256, trust.test_only, _PROOF_SEAL, envelope_bytes,
+    )
 
 
 def verify_ordinary_v2_output_attestation(
@@ -216,7 +224,7 @@ def verify_ordinary_v2_output_attestation(
         scope_type=OrdinaryV2OutputAttestationScope,
     )
     return VerifiedOrdinaryV2OutputEvidence(
-        payload, digest, trust.config_sha256, trust.status_sha256, trust.test_only, _PROOF_SEAL,
+        payload, digest, trust.config_sha256, trust.status_sha256, trust.test_only, _PROOF_SEAL, envelope_bytes,
     )
 
 
@@ -233,6 +241,8 @@ def require_ordinary_v2_proof_chain(
         raise OrdinaryV2AdmissionDenied("ordinary V2 proof chain requires verifier-issued proofs")
     rights = source_rights.payload.scope
     output = output_evidence.payload.scope
+    if "LOCAL_VIDEO_SEARCH" not in rights.permitted_operations:
+        raise OrdinaryV2AdmissionDenied("source-rights grant does not permit local video search")
     if (not all(type(value) is str and value for value in (
             expected_owner_manifest_sha256, expected_source_id, expected_source_revision, expected_source_sha256))
             or rights.owner_manifest_sha256 != expected_owner_manifest_sha256
@@ -261,33 +271,10 @@ def issue_ordinary_v2_admission_capability(
         raise OrdinaryV2AdmissionDenied("ordinary V2 capability requires an internally authenticated snapshot")
     if source_rights.test_only or output_evidence.test_only:
         raise OrdinaryV2AdmissionDenied("test-only grants cannot establish ordinary V2 admission")
+    require_ordinary_v2_commitment_matches_proofs(commitment, source_rights, output_evidence)
     rights = source_rights.payload.scope
     output = output_evidence.payload.scope
     expected = commitment.to_dict()
-    proof_values = {
-        "owner_manifest_sha256": rights.owner_manifest_sha256,
-        "source_id": rights.source_id, "source_revision": rights.source_revision,
-        "source_rights_grant_sha256": source_rights.envelope_sha256,
-        "source_rights_issuer_ref": source_rights.payload.issuer_ref,
-        "source_rights_issuer_fingerprint": source_rights.payload.issuer_fingerprint,
-        "source_rights_trust_config_sha256": source_rights.trust_config_sha256,
-        "source_rights_trust_status_sha256": source_rights.status_sha256,
-        "output_attestation_sha256": output_evidence.envelope_sha256,
-        "output_issuer_ref": output_evidence.payload.issuer_ref,
-        "output_issuer_fingerprint": output_evidence.payload.issuer_fingerprint,
-        "output_trust_config_sha256": output_evidence.trust_config_sha256,
-        "output_trust_status_sha256": output_evidence.status_sha256,
-        "representation_version": output.representation_version,
-        "effective_modality_config_sha256": output.effective_modality_config_sha256,
-        "profile_fingerprint": output.profile_fingerprint,
-        "model_inventory_sha256": output.model_inventory_sha256,
-        "weights_sha256": output.weights_sha256,
-        "processor_digest": output.processor_digest,
-        "runtime_lock_sha256": output.runtime_lock_sha256,
-        "generation_id": output.generation_id, "revision_id": output.revision_id,
-    }
-    if any(expected[key] != value for key, value in proof_values.items()):
-        raise OrdinaryV2AdmissionDenied("ordinary V2 admission commitment differs from signed proofs")
     artifact_inventory = {
         key: snapshot.artifact_commitments.get(key)
         for key in ("manifest", "database", "vectors", "seal")
@@ -320,6 +307,52 @@ def issue_ordinary_v2_admission_capability(
     )
 
 
+def require_ordinary_v2_commitment_matches_proofs(
+    commitment: OrdinaryV2AdmissionCommitmentV1,
+    source_rights: VerifiedSourceRights,
+    output_evidence: VerifiedOrdinaryV2OutputEvidence,
+) -> None:
+    if (type(commitment) is not OrdinaryV2AdmissionCommitmentV1
+            or type(source_rights) is not VerifiedSourceRights or source_rights._seal is not _PROOF_SEAL
+            or type(output_evidence) is not VerifiedOrdinaryV2OutputEvidence
+            or output_evidence._seal is not _PROOF_SEAL):
+        raise OrdinaryV2AdmissionDenied("ordinary V2 commitment comparison requires verified claims")
+    rights = source_rights.payload.scope
+    output = output_evidence.payload.scope
+    expected = commitment.to_dict()
+    proof_values = {
+        "owner_manifest_sha256": rights.owner_manifest_sha256,
+        "source_id": rights.source_id, "source_revision": rights.source_revision,
+        "source_rights_grant_sha256": source_rights.envelope_sha256,
+        "source_rights_issuer_ref": source_rights.payload.issuer_ref,
+        "source_rights_issuer_fingerprint": source_rights.payload.issuer_fingerprint,
+        "source_rights_trust_config_sha256": source_rights.trust_config_sha256,
+        "source_rights_trust_status_sha256": source_rights.status_sha256,
+        "output_attestation_sha256": output_evidence.envelope_sha256,
+        "output_issuer_ref": output_evidence.payload.issuer_ref,
+        "output_issuer_fingerprint": output_evidence.payload.issuer_fingerprint,
+        "output_trust_config_sha256": output_evidence.trust_config_sha256,
+        "output_trust_status_sha256": output_evidence.status_sha256,
+        "representation_version": output.representation_version,
+        "effective_modality_config_sha256": output.effective_modality_config_sha256,
+        "profile_fingerprint": output.profile_fingerprint,
+        "model_inventory_sha256": output.model_inventory_sha256,
+        "weights_sha256": output.weights_sha256,
+        "processor_digest": output.processor_digest,
+        "runtime_lock_sha256": output.runtime_lock_sha256,
+        "generation_id": output.generation_id, "revision_id": output.revision_id,
+    }
+    if any(expected[key] != value for key, value in proof_values.items()):
+        raise OrdinaryV2AdmissionDenied("ordinary V2 admission commitment differs from signed proofs")
+    require_ordinary_v2_proof_chain(
+        source_rights, output_evidence,
+        expected_owner_manifest_sha256=commitment.owner_manifest_sha256,
+        expected_source_id=commitment.source_id,
+        expected_source_revision=commitment.source_revision,
+        expected_source_sha256=rights.source_sha256,
+    )
+
+
 def require_ordinary_v2_admission_capability(
     snapshot: object, capability: VerifiedOrdinaryV2AdmissionCapability,
 ) -> None:
@@ -341,5 +374,5 @@ __all__ = [
     "verify_ordinary_v2_source_rights", "verify_ordinary_v2_output_attestation",
     "require_ordinary_v2_proof_chain", "OrdinaryV2AdmissionCommitmentV1",
     "VerifiedOrdinaryV2AdmissionCapability", "issue_ordinary_v2_admission_capability",
-    "require_ordinary_v2_admission_capability",
+    "require_ordinary_v2_admission_capability", "require_ordinary_v2_commitment_matches_proofs",
 ]

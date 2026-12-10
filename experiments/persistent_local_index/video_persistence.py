@@ -406,6 +406,12 @@ def _validated_inputs(spec: VideoBuildSpec) -> tuple[dict[str, object], dict[str
         raise ValueError("QUALIFICATION_MODE_INVALID")
     if _require_i64(spec.video_storage_schema_version, "SCHEMA_VERSION", minimum=1) != 1:
         raise ValueError("VIDEO_SCHEMA_VERSION_UNSUPPORTED")
+    if (spec.processor_receipt_schema_id != "vip07.video-processor-receipt.v1"
+            or spec.seal_receipt_schema_id != "vip07.video-seal-receipt.v1"
+            or spec.admission_receipt_schema_id not in {
+                "vip07.video-admission-receipt.v1", "vip07.video-admission-receipt.v2",
+            }):
+        raise ValueError("VIDEO_RECEIPT_SCHEMA_UNSUPPORTED")
     if type(spec.runtime_identity) is not str or not spec.runtime_identity:
         raise ValueError("RUNTIME_IDENTITY_REQUIRED")
     space = _exact_object(spec.space, _SPACE_FIELDS, "VIDEO_SPACE")
@@ -514,9 +520,9 @@ def build_video_identity(spec: VideoBuildSpec) -> VideoIdentity:
         "runtime_identity": spec.runtime_identity,
         "qualification_mode": spec.qualification_mode,
         "video_storage_schema_version": 1,
-        "processor_receipt_schema_id": "vip07.video-processor-receipt.v1",
-        "seal_receipt_schema_id": "vip07.video-seal-receipt.v1",
-        "admission_receipt_schema_id": "vip07.video-admission-receipt.v1",
+        "processor_receipt_schema_id": spec.processor_receipt_schema_id,
+        "seal_receipt_schema_id": spec.seal_receipt_schema_id,
+        "admission_receipt_schema_id": spec.admission_receipt_schema_id,
         "declared_inventory_sha256": inventory_id,
         "expected_coverage_sha256": expected_id,
     }
@@ -1497,6 +1503,17 @@ _ACTUAL_PILOT_ADMISSION_RECEIPT_FIELDS = frozenset({
     "artifact_inventory", "seal_receipt_sha256", "immutable_manifest_sha256",
     "logical_records_sha256", "coverage_state", "decision",
 })
+_ORDINARY_V2_ADMISSION_RECEIPT_FIELDS = frozenset({
+    "schema_id", "generation_id", "revision_id", "owner_manifest_sha256", "source_id", "source_revision",
+    "source_rights_grant_sha256", "source_rights_issuer_ref", "source_rights_issuer_fingerprint",
+    "source_rights_trust_config_sha256", "source_rights_trust_status_sha256", "output_attestation_sha256",
+    "output_issuer_ref", "output_issuer_fingerprint", "output_trust_config_sha256",
+    "output_trust_status_sha256", "representation_version", "effective_modality_config_sha256",
+    "profile_fingerprint", "model_revision", "model_inventory_sha256", "weights_sha256",
+    "processor_digest", "runtime_lock_sha256", "package_set_sha256", "index_root_id",
+    "vector_inventory_sha256", "output_inventory_sha256", "artifact_inventory", "seal_receipt_sha256",
+    "immutable_manifest_sha256", "logical_records_sha256", "coverage_state", "decision",
+})
 
 
 def _open_video_database_snapshot(fd: int) -> sqlite3.Connection:
@@ -2022,6 +2039,97 @@ def publish_real_eg2_video_admission(
         return receipt, digest
 
 
+def publish_ordinary_v2_video_admission(
+    paths: VideoRevisionPaths,
+    *, commitment: object,
+    source_rights: object,
+    output_evidence: object,
+    source_rights_trust: object,
+    output_trust: object,
+    source_rights_expected_scope: object,
+    output_expected_scope: object,
+    now_utc: object,
+) -> tuple[dict[str, object], str]:
+    """Publish an ordinary V2 receipt only from separately pinned, production proofs."""
+    from persistent_local_index.storage import WriterLock
+    from vip_fvs.ordinary_v2_admission import (
+        OrdinaryV2AdmissionCommitmentV1, OrdinaryV2AdmissionDenied,
+        VerifiedOrdinaryV2OutputEvidence, VerifiedSourceRights,
+        require_ordinary_v2_commitment_matches_proofs, verify_ordinary_v2_output_attestation,
+        verify_ordinary_v2_source_rights,
+    )
+
+    if (type(commitment) is not OrdinaryV2AdmissionCommitmentV1
+            or type(source_rights) is not VerifiedSourceRights
+            or type(output_evidence) is not VerifiedOrdinaryV2OutputEvidence):
+        raise OrdinaryV2AdmissionDenied("ordinary V2 admission requires verifier-issued external proofs")
+    if source_rights.test_only or output_evidence.test_only:
+        raise OrdinaryV2AdmissionDenied("test-only proofs cannot publish ordinary V2 admission")
+    if (source_rights.envelope_sha256 != commitment.source_rights_grant_sha256
+            or output_evidence.envelope_sha256 != commitment.output_attestation_sha256):
+        raise OrdinaryV2AdmissionDenied("ordinary V2 proof digest differs from independent expectation")
+    verified_rights = verify_ordinary_v2_source_rights(
+        source_rights.envelope_bytes, expected_sha256=commitment.source_rights_grant_sha256,
+        expected_trust_config_sha256=commitment.source_rights_trust_config_sha256,
+        expected_status_sha256=commitment.source_rights_trust_status_sha256,
+        expected_scope=source_rights_expected_scope, trust=source_rights_trust, now_utc=now_utc,
+    )
+    verified_output = verify_ordinary_v2_output_attestation(
+        output_evidence.envelope_bytes, expected_sha256=commitment.output_attestation_sha256,
+        expected_trust_config_sha256=commitment.output_trust_config_sha256,
+        expected_status_sha256=commitment.output_trust_status_sha256,
+        expected_scope=output_expected_scope, trust=output_trust, now_utc=now_utc,
+    )
+    require_ordinary_v2_commitment_matches_proofs(commitment, verified_rights, verified_output)
+    if verified_rights.test_only or verified_output.test_only:
+        raise OrdinaryV2AdmissionDenied("test-only trust cannot publish ordinary V2 admission")
+
+    with WriterLock(paths.lock):
+        stored_seal_bytes = paths.seal_receipt.read_bytes()
+        seal = parse_canonical_json(stored_seal_bytes)
+        identity = _identity_from_persisted(paths, commitment.generation_id, commitment.revision_id)
+        if (identity.generation.get("qualification_mode") != "REAL_EG2"
+                or identity.generation.get("admission_receipt_schema_id") != "vip07.video-admission-receipt.v2"
+                or paths.root.parents[2].name != commitment.index_root_id):
+            raise OrdinaryV2AdmissionDenied("candidate is not the exact ordinary V2 video revision")
+        _validate_seal_payload(paths, identity, seal)
+        artifact_inventory = {
+            "manifest": hashlib.sha256(paths.manifest.read_bytes()).hexdigest(),
+            "database": hashlib.sha256(paths.database.read_bytes()).hexdigest(),
+            "vectors": hashlib.sha256(paths.vectors.read_bytes()).hexdigest(),
+            "seal": hashlib.sha256(stored_seal_bytes).hexdigest(),
+        }
+        output_scope = verified_output.payload.scope
+        if (hashlib.sha256(canonical_json_bytes(artifact_inventory)).hexdigest() != output_scope.output_inventory_sha256
+                or artifact_inventory["seal"] != output_scope.seal_sha256
+                or artifact_inventory["vectors"] != commitment.vector_inventory_sha256
+                or (identity.video_generation_id, identity.video_revision_id)
+                != (commitment.generation_id, commitment.revision_id)):
+            raise OrdinaryV2AdmissionDenied("sealed ordinary V2 artifacts differ from signed output evidence")
+        receipt = {
+            **{key: value for key, value in commitment.to_dict().items() if key != "admission_receipt_sha256"},
+            "schema_id": "vip07.video-admission-receipt.v2",
+            "output_inventory_sha256": output_scope.output_inventory_sha256,
+            "artifact_inventory": artifact_inventory,
+            "seal_receipt_sha256": _domain_sha(b"VIP07:VIDEO-SEAL-RECEIPT:v1\x00", canonical_json_bytes(seal)),
+            "immutable_manifest_sha256": identity.immutable_manifest_sha256,
+            "logical_records_sha256": seal["logical_records_sha256"],
+            "coverage_state": "COMPLETE", "decision": "ADMITTED",
+        }
+        if set(receipt) != _ORDINARY_V2_ADMISSION_RECEIPT_FIELDS:
+            raise OrdinaryV2AdmissionDenied("ordinary V2 admission receipt schema mismatch")
+        payload = canonical_json_bytes(receipt)
+        digest = hashlib.sha256(payload).hexdigest()
+        if digest != commitment.admission_receipt_sha256:
+            raise OrdinaryV2AdmissionDenied("ordinary V2 receipt digest differs from independent expectation")
+        if paths.admission_receipt.exists():
+            if paths.admission_receipt.read_bytes() != payload:
+                raise OrdinaryV2AdmissionDenied("ordinary V2 admission receipt conflict")
+        else:
+            _write_new_file(paths.admission_receipt, payload)
+        return receipt, digest
+
+
 def _verify_admitted_video_revision_snapshot(
     paths: VideoRevisionPaths,
     expected_trust: AdmissionTrustExpectation,
@@ -2030,6 +2138,7 @@ def _verify_admitted_video_revision_snapshot(
     allow_provisional: bool = False,
     allow_pilot: bool = False,
     allow_actual_pilot: bool = False,
+    allow_ordinary_v2: bool = False,
 ) -> dict[str, object]:
     pilot = type(expected_trust) is PilotAdmissionTrustExpectation
     actual_pilot = type(expected_trust) is ActualPilotAdmissionTrustExpectation
@@ -2064,19 +2173,20 @@ def _verify_admitted_video_revision_snapshot(
         admission = parse_canonical_json(admission_bytes)
     except ValueError as exc:
         raise ValueError("VIDEO_ADMISSION_RECORD_INVALID") from exc
-    receipt_digest = (_actual_pilot_admission_receipt_sha256(admission) if actual_pilot else
+    receipt_digest = (hashlib.sha256(canonical_json_bytes(admission)).hexdigest() if allow_ordinary_v2 else
+                      _actual_pilot_admission_receipt_sha256(admission) if actual_pilot else
                       _pilot_admission_receipt_sha256(admission) if pilot else
                       _admission_receipt_sha256(admission))
     if receipt_digest != expected_trust.admission_receipt_sha256:
         raise ValueError("VIDEO_ADMISSION_TRUST_DIGEST_MISMATCH")
-    expected_mode = ("REAL_EG2" if actual_pilot else "SYNTHETIC" if pilot else
+    expected_mode = ("REAL_EG2" if allow_ordinary_v2 or actual_pilot else "SYNTHETIC" if pilot else
                      "REAL_EG2" if allow_provisional else
                      getattr(expected_trust, "expected_qualification_mode", "SYNTHETIC"))
     if expected_mode not in {"SYNTHETIC", "REAL_EG2"}:
         raise ValueError("VIDEO_ADMISSION_MODE_INVALID")
     if not allow_provisional and getattr(expected_trust, "provisional_qualification", False):
         raise ValueError("VIDEO_PROVISIONAL_QUALIFICATION_NOT_ADMITTED")
-    expected_admission_keys = ({
+    expected_admission_keys = (_ORDINARY_V2_ADMISSION_RECEIPT_FIELDS if allow_ordinary_v2 else {
         *_ACTUAL_PILOT_ADMISSION_RECEIPT_FIELDS,
     } if actual_pilot else {
         "schema_id", "generation_id", "revision_id", "build_authority_sha256", "artifact_inventory",
@@ -2086,7 +2196,7 @@ def _verify_admitted_video_revision_snapshot(
         "schema_id", "generation_id", "revision_id", "seal_receipt_sha256", "immutable_manifest_sha256",
         "logical_records_sha256", "coverage_state", "decision", "trusted_authorization_ref",
     })
-    if not actual_pilot and not allow_provisional and expected_mode == "REAL_EG2":
+    if not actual_pilot and not allow_provisional and not allow_ordinary_v2 and expected_mode == "REAL_EG2":
         expected_admission_keys = expected_admission_keys | {
             "qualification_mode", "profile_fingerprint", "qualification_receipt_sha256",
         }
@@ -2126,6 +2236,12 @@ def _verify_admitted_video_revision_snapshot(
                 or admission.get("coverage_state") != "COMPLETE"
                 or not admission.get("trusted_authorization_ref")):
             raise ValueError("VIDEO_PROVISIONAL_RECEIPT_INVALID")
+    elif allow_ordinary_v2:
+        if (admission.get("schema_id") != "vip07.video-admission-receipt.v2"
+                or admission.get("decision") != "ADMITTED"
+                or admission.get("coverage_state") != "COMPLETE"
+                or admission.get("representation_version") != "direct-modality-v2"):
+            raise ValueError("VIDEO_ORDINARY_V2_ADMISSION_RECEIPT_INVALID")
     elif (admission.get("schema_id") != "vip07.video-admission-receipt.v1"
           or admission.get("decision") != "ADMITTED"
           or admission.get("coverage_state") != "COMPLETE"
@@ -2133,7 +2249,9 @@ def _verify_admitted_video_revision_snapshot(
         raise ValueError("VIDEO_ADMISSION_RECEIPT_INVALID")
     elif expected_mode == "REAL_EG2" and admission.get("qualification_mode") != "REAL_EG2":
         raise ValueError("VIDEO_ADMISSION_RECEIPT_INVALID")
-    if (not actual_pilot and type(admission.get("trusted_authorization_ref")) is not str) or type(admission.get("decision")) is not str or type(admission.get("coverage_state")) is not str:
+    if ((not actual_pilot and not allow_ordinary_v2
+         and type(admission.get("trusted_authorization_ref")) is not str)
+            or type(admission.get("decision")) is not str or type(admission.get("coverage_state")) is not str):
         raise ValueError("VIDEO_ADMISSION_RECEIPT_FIELDS_INVALID")
     if (manifest.get("video_generation_id"), manifest.get("video_revision_id")) != (
         expected_trust.video_generation_id, expected_trust.video_revision_id
@@ -2154,9 +2272,16 @@ def _verify_admitted_video_revision_snapshot(
         raise ValueError("VIDEO_GENERATION_MODE_MISMATCH")
     if not allow_provisional and expected_mode == "REAL_EG2" and not actual_pilot:
         _require_digest(admission.get("profile_fingerprint"), "REAL_EG2_PROFILE_FINGERPRINT")
-        _require_digest(admission.get("qualification_receipt_sha256"), "REAL_EG2_QUALIFICATION_RECEIPT_SHA256")
         if identity.generation.get("runtime_identity") != admission.get("profile_fingerprint"):
             raise ValueError("VIDEO_REAL_EG2_PROFILE_FINGERPRINT_MISMATCH")
+        if allow_ordinary_v2:
+            _require_digest(admission.get("model_inventory_sha256"), "ORDINARY_V2_MODEL_INVENTORY_SHA256")
+            _require_digest(admission.get("weights_sha256"), "ORDINARY_V2_WEIGHTS_SHA256")
+            _require_digest(admission.get("processor_digest"), "ORDINARY_V2_PROCESSOR_DIGEST")
+            if admission.get("index_root_id") != str(paths.root.parents[2]):
+                raise ValueError("VIDEO_ORDINARY_V2_INDEX_ROOT_MISMATCH")
+        else:
+            _require_digest(admission.get("qualification_receipt_sha256"), "REAL_EG2_QUALIFICATION_RECEIPT_SHA256")
     if _domain_sha(b"VIP07:VIDEO-MANIFEST:v1\x00", canonical_json_bytes(manifest)) != seal.get("immutable_manifest_sha256"):
         raise ValueError("VIDEO_MANIFEST_DIGEST_MISMATCH")
     _validate_seal_payload(
@@ -2197,7 +2322,7 @@ def _verify_admitted_video_revision_snapshot(
         raise ValueError("VIDEO_SEAL_RECEIPT_DIGEST_MISMATCH")
     if hashlib.sha256(database_bytes).hexdigest() != seal.get("sqlite_file_sha256") or hashlib.sha256(vector_bytes).hexdigest() != seal.get("vector_file_sha256"):
         raise ValueError("VIDEO_SEALED_PAYLOAD_DIGEST_MISMATCH")
-    if pilot or actual_pilot:
+    if pilot or actual_pilot or allow_ordinary_v2:
         inventory = admission.get("artifact_inventory")
         actual_inventory = {
             "manifest": hashlib.sha256(manifest_bytes).hexdigest(),
@@ -2206,7 +2331,11 @@ def _verify_admitted_video_revision_snapshot(
             "seal": hashlib.sha256(seal_bytes).hexdigest(),
         }
         if type(inventory) is not dict or inventory != actual_inventory:
-            raise ValueError("VIDEO_PILOT_ARTIFACT_INVENTORY_MISMATCH")
+            raise ValueError("VIDEO_ADMITTED_ARTIFACT_INVENTORY_MISMATCH")
+        if allow_ordinary_v2 and hashlib.sha256(canonical_json_bytes(actual_inventory)).hexdigest() != admission.get("output_inventory_sha256"):
+            # The scope is verified by the independent output verifier; its
+            # output inventory digest binds this exact sealed artifact set.
+            raise ValueError("VIDEO_ORDINARY_V2_OUTPUT_INVENTORY_MISMATCH")
     if actual_pilot:
         observed = observed_pilot_artifact_identities(
             runtime_identity=str(identity.generation["runtime_identity"]),
@@ -2459,6 +2588,67 @@ def read_actual_pilot_video_revision(
     )
 
 
+def read_admitted_ordinary_v2_video_revision(
+    paths: VideoRevisionPaths,
+    *, commitment: object,
+    source_rights: object,
+    output_evidence: object,
+    source_rights_trust: object,
+    output_trust: object,
+    source_rights_expected_scope: object,
+    output_expected_scope: object,
+    now_utc: object,
+) -> AdmittedVideoRevisionSnapshot:
+    """Reverify independent rights/output proofs and return only an authenticated V2 snapshot."""
+    from vip_fvs.ordinary_v2_admission import (
+        OrdinaryV2AdmissionCommitmentV1, OrdinaryV2AdmissionDenied,
+        VerifiedOrdinaryV2OutputEvidence, VerifiedSourceRights,
+        require_ordinary_v2_commitment_matches_proofs, verify_ordinary_v2_output_attestation,
+        verify_ordinary_v2_source_rights,
+    )
+
+    if (type(commitment) is not OrdinaryV2AdmissionCommitmentV1
+            or type(source_rights) is not VerifiedSourceRights
+            or type(output_evidence) is not VerifiedOrdinaryV2OutputEvidence):
+        raise OrdinaryV2AdmissionDenied("ordinary V2 reader requires verifier-issued proof inputs")
+    rights = verify_ordinary_v2_source_rights(
+        source_rights.envelope_bytes, expected_sha256=commitment.source_rights_grant_sha256,
+        expected_trust_config_sha256=commitment.source_rights_trust_config_sha256,
+        expected_status_sha256=commitment.source_rights_trust_status_sha256,
+        expected_scope=source_rights_expected_scope, trust=source_rights_trust, now_utc=now_utc,
+    )
+    output = verify_ordinary_v2_output_attestation(
+        output_evidence.envelope_bytes, expected_sha256=commitment.output_attestation_sha256,
+        expected_trust_config_sha256=commitment.output_trust_config_sha256,
+        expected_status_sha256=commitment.output_trust_status_sha256,
+        expected_scope=output_expected_scope, trust=output_trust, now_utc=now_utc,
+    )
+    if rights.test_only or output.test_only:
+        raise OrdinaryV2AdmissionDenied("test-only proofs cannot authorize ordinary V2 snapshot reading")
+    require_ordinary_v2_commitment_matches_proofs(commitment, rights, output)
+    expected_trust = AdmissionTrustExpectation(
+        commitment.generation_id, commitment.revision_id, commitment.admission_receipt_sha256,
+        provisional_qualification=False, expected_qualification_mode="REAL_EG2",
+    )
+    snapshot = _read_verified_video_revision_snapshot(
+        paths, expected_trust, allow_provisional=False, allow_ordinary_v2=True,
+    )
+    receipt_bytes = paths.admission_receipt.read_bytes()
+    if hashlib.sha256(receipt_bytes).hexdigest() != snapshot.artifact_commitments.get("admission"):
+        raise OrdinaryV2AdmissionDenied("ordinary V2 receipt changed after snapshot authentication")
+    receipt = parse_canonical_json(receipt_bytes)
+    for field_name, expected_value in commitment.to_dict().items():
+        if field_name == "admission_receipt_sha256":
+            continue
+        if receipt.get(field_name) != expected_value:
+            raise OrdinaryV2AdmissionDenied("ordinary V2 receipt differs from independent commitment")
+    from vip_fvs.ordinary_v2_admission import issue_ordinary_v2_admission_capability
+    issue_ordinary_v2_admission_capability(
+        snapshot, commitment=commitment, source_rights=rights, output_evidence=output,
+    )
+    return snapshot
+
+
 def _read_verified_video_revision_snapshot(
     paths: VideoRevisionPaths,
     expected_trust: AdmissionTrustExpectation,
@@ -2466,6 +2656,7 @@ def _read_verified_video_revision_snapshot(
     allow_provisional: bool,
     allow_pilot: bool = False,
     allow_actual_pilot: bool = False,
+    allow_ordinary_v2: bool = False,
 ) -> AdmittedVideoRevisionSnapshot:
     from persistent_local_index.storage import WriterLock
 
@@ -2475,7 +2666,7 @@ def _read_verified_video_revision_snapshot(
             _verify_admitted_video_revision_snapshot(
                 paths, expected_trust, payloads, database_fd=database_fd,
                 allow_provisional=allow_provisional, allow_pilot=allow_pilot,
-                allow_actual_pilot=allow_actual_pilot,
+                allow_actual_pilot=allow_actual_pilot, allow_ordinary_v2=allow_ordinary_v2,
             )
             identity = _identity_from_persisted(
                 paths, expected_trust.video_generation_id, expected_trust.video_revision_id,
