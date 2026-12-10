@@ -7,11 +7,12 @@ production construction seam.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import json
 from pathlib import Path
 from typing import Callable, Mapping
+from types import MappingProxyType
 
 from .eg2_candidate_identity import EG2CandidatePrecallBinding
 from .eg2_model_loader import (
@@ -29,26 +30,49 @@ class PilotRuntimeError(ValueError):
 class VerifiedPilotAuthority:
     """Opaque result type issued only after an authority verifier succeeds."""
 
-    __slots__ = ("authority_id", "authority_sha256", "scope_sha256")
+    __slots__ = ("authority_id", "authority_sha256", "scope_sha256", "runtime_scope", "index_scope")
     _SEAL = object()
 
     def __init__(self, authority_id: str, authority_sha256: str, scope_sha256: str,
-                 *, _seal: object | None = None):
+                 *, runtime_scope: Mapping[str, object] | None = None,
+                 index_scope: Mapping[str, object] | None = None, _seal: object | None = None):
         if _seal is not self._SEAL:
             raise TypeError("VerifiedPilotAuthority is verifier-issued")
         object.__setattr__(self, "authority_id", authority_id)
         object.__setattr__(self, "authority_sha256", authority_sha256)
         object.__setattr__(self, "scope_sha256", scope_sha256)
+        object.__setattr__(self, "runtime_scope", MappingProxyType(dict(runtime_scope or {})))
+        object.__setattr__(self, "index_scope", MappingProxyType(dict(index_scope or {})))
 
     def __setattr__(self, _name: str, _value: object) -> None:
         raise AttributeError("VerifiedPilotAuthority is immutable")
 
 
 def _issue_verified_authority(authority_id: str, authority_sha256: str,
-                              scope_sha256: str) -> VerifiedPilotAuthority:
+                              scope_sha256: str,
+                              runtime_scope: Mapping[str, object] | None = None,
+                              index_scope: Mapping[str, object] | None = None) -> VerifiedPilotAuthority:
     """Private constructor for an independently trusted authority verifier."""
     return VerifiedPilotAuthority(authority_id, authority_sha256, scope_sha256,
+                                  runtime_scope=runtime_scope, index_scope=index_scope,
                                   _seal=VerifiedPilotAuthority._SEAL)
+
+
+def issue_runtime_authority_from_pilot(authority: object) -> VerifiedPilotAuthority:
+    """Bind startup to the exact digest and runtime commitments of a verified pilot authority."""
+    from .pilot_authority import PilotAuthority
+
+    if type(authority) is not PilotAuthority:
+        raise PilotRuntimeError("PILOT_AUTHORITY_NOT_INDEPENDENTLY_VERIFIED")
+    return _issue_verified_authority(
+        authority.authority_id, authority.digest,
+        hashlib.sha256(_canonical({
+            "corpus": _plain(authority.corpus), "queries": _plain(authority.queries),
+            "runtime": _plain(authority.runtime), "index": _plain(authority.index),
+        })).hexdigest(),
+        runtime_scope=authority.runtime,
+        index_scope=authority.index,
+    )
 
 
 @dataclass(frozen=True)
@@ -62,6 +86,15 @@ class PilotRuntime:
     precall_binding_sha256: str
     point_profile_fingerprint: str
     video_profile_fingerprint: str
+    preconstruction_result: object
+    _seal: object = field(default=None, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if self._seal is not _PILOT_RUNTIME_SEAL:
+            raise TypeError("PilotRuntime is issued only by load_receipt_first_pilot_runtime")
+
+
+_PILOT_RUNTIME_SEAL = object()
 
 
 def _canonical(value: object) -> bytes:
@@ -69,9 +102,45 @@ def _canonical(value: object) -> bytes:
                       allow_nan=False).encode("ascii")
 
 
+def _plain(value: object) -> object:
+    if isinstance(value, Mapping):
+        return {key: _plain(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_plain(item) for item in value]
+    return value
+
+
 def _digest(value: object) -> bool:
     return (isinstance(value, str) and len(value) == 64
             and all(char in "0123456789abcdef" for char in value))
+
+
+def pilot_schema_compatibility_digest() -> str:
+    """Commit the exact existing authenticated persistence reader and shared ranker source."""
+    repo_root = Path(__file__).resolve().parents[2]
+    paths = {
+        "authenticated_reader": repo_root / "experiments/persistent_local_index/video_persistence.py",
+        "shared_ranker": Path(__file__).with_name("video_retrieval.py"),
+    }
+    source_digests: dict[str, str] = {}
+    for name, path in paths.items():
+        if path.is_symlink() or not path.is_file():
+            raise PilotRuntimeError("PILOT_SCHEMA_COMPATIBILITY_SOURCE_UNAVAILABLE")
+        source_digests[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    contract = {
+        "schema_contract": "vip07.r228.synthetic-video-schema-compatibility.v1",
+        "qualification_mode": "SYNTHETIC",
+        "manifest_schema_id": "vip07.video-manifest.v1",
+        "generation_schema_id": "vip07.video-generation.v1",
+        "space_schema_id": "vip07.video-space.v1",
+        "policy_schema_id": "vip07.video-policy.v1",
+        "seal_schema_id": "vip07.video-seal-receipt.v1",
+        "admission_schema_id": "vip07.video-admission-receipt.v1",
+        "reader": "persistent_local_index.video_persistence.read_admitted_video_revision",
+        "ranker": "vip_fvs.video_retrieval._score_video_window_snapshot",
+        "implementation_sha256": source_digests,
+    }
+    return hashlib.sha256(_canonical(contract)).hexdigest()
 
 
 def _load_qualification_receipt(path: str | Path, *, expected_raw_sha256: str,
@@ -147,6 +216,49 @@ def _receipt_identity(receipt: Mapping[str, object], binding: EG2CandidatePrecal
         raise PilotRuntimeError("PILOT_QUALIFICATION_ARTIFACT_INVENTORY_MISMATCH")
 
 
+def _authority_runtime_identity(authority: VerifiedPilotAuthority, record: Mapping[str, object],
+                                profiles: tuple[object, object]) -> None:
+    """Require the independently verified operation scope to pin this exact R223 runtime."""
+    scope = getattr(authority, "runtime_scope", None)
+    if not isinstance(scope, Mapping):
+        raise PilotRuntimeError("PILOT_AUTHORITY_RUNTIME_SCOPE_MISSING")
+    pair_digest = hashlib.sha256(_canonical({
+        "point_profile_fingerprint": profiles[0].profile_fingerprint,
+        "video_profile_fingerprint": profiles[1].profile_fingerprint,
+    })).hexdigest()
+    code_digest = hashlib.sha256(_canonical(record["source_implementation_digests"])).hexdigest()
+    expected = {
+        "representation_pair_digest": pair_digest,
+        "model_inventory_digest": record["model_inventory_sha256"],
+        "processor_digest": record["processor_digest"],
+        "tokenizer_inventory_digest": record["tokenizer_inventory_sha256"],
+        "lock_digest": record["runtime_lock_sha256"],
+        "package_set_digest": record["package_set_sha256"],
+        "code_identity_digest": code_digest,
+    }
+    if any(scope.get(key) != value for key, value in expected.items()):
+        raise PilotRuntimeError("PILOT_AUTHORITY_RUNTIME_SCOPE_MISMATCH")
+
+
+def _authority_index_identity(authority: VerifiedPilotAuthority, profiles: tuple[object, object]) -> None:
+    scope = authority.index_scope
+    if not isinstance(scope, Mapping):
+        raise PilotRuntimeError("PILOT_AUTHORITY_INDEX_SCOPE_MISSING")
+    if scope.get("video_profile_fingerprint") != profiles[1].profile_fingerprint:
+        raise PilotRuntimeError("PILOT_AUTHORITY_INDEX_PROFILE_MISMATCH")
+    if scope.get("schema_compatibility_digest") != pilot_schema_compatibility_digest():
+        raise PilotRuntimeError("PILOT_AUTHORITY_SCHEMA_COMPATIBILITY_MISMATCH")
+    for key in ("video_window_generation_id", "video_space_id", "admission_receipt_sha256"):
+        if not _digest(scope.get(key)):
+            raise PilotRuntimeError("PILOT_AUTHORITY_INDEX_SCOPE_INVALID")
+    if type(scope.get("video_window_revision_id")) is not str or not scope["video_window_revision_id"]:
+        raise PilotRuntimeError("PILOT_AUTHORITY_INDEX_SCOPE_INVALID")
+    windows = scope.get("window_fingerprints")
+    if (type(windows) is not tuple or not windows
+            or any(not _digest(item) for item in windows) or len(windows) != len(set(windows))):
+        raise PilotRuntimeError("PILOT_AUTHORITY_INDEX_SCOPE_INVALID")
+
+
 def load_receipt_first_pilot_runtime(
     *,
     receipt_path: str | Path,
@@ -158,6 +270,7 @@ def load_receipt_first_pilot_runtime(
     expected_profile_fingerprints: tuple[str, str],
     model_root: str | Path,
     authority_verifier: Callable[[], VerifiedPilotAuthority],
+    preconstruction_verifier: Callable[[VerifiedPilotAuthority, tuple[object, object]], object],
     loader_factory: Callable[..., tuple[object, object]] = load_controlled_local_eg2_runtime,
 ) -> PilotRuntime:
     """Validate all pinned evidence and authority before entering the model loader.
@@ -194,6 +307,11 @@ def load_receipt_first_pilot_runtime(
             or not authority.authority_id.strip() or not _digest(authority.authority_sha256)
             or not _digest(authority.scope_sha256)):
         raise PilotRuntimeError("PILOT_AUTHORITY_NOT_INDEPENDENTLY_VERIFIED")
+    _authority_runtime_identity(authority, record, profiles)
+    _authority_index_identity(authority, profiles)
+    if not callable(preconstruction_verifier):
+        raise PilotRuntimeError("PILOT_PRECONSTRUCTION_VERIFIER_REQUIRED")
+    preconstruction_result = preconstruction_verifier(authority, profiles)
     if not isinstance(authority.authority_id, str) or not authority.authority_id.strip():
         raise PilotRuntimeError("PILOT_AUTHORITY_NOT_INDEPENDENTLY_VERIFIED")
     processor_observations: list[dict[str, object]] = []
@@ -213,10 +331,16 @@ def load_receipt_first_pilot_runtime(
         expected_binding_values=record,
         model_entry_observations_out=model_entry_observations,
     )
+    if (point_runtime is video_runtime
+            or getattr(getattr(point_runtime, "profile", None), "profile_fingerprint", None) != actual_fingerprints[0]
+            or getattr(getattr(video_runtime, "profile", None), "profile_fingerprint", None) != actual_fingerprints[1]):
+        raise PilotRuntimeError("PILOT_RUNTIME_WRAPPER_PAIR_MISMATCH")
     return PilotRuntime(
         point_runtime, video_runtime, authority.authority_id, authority.authority_sha256,
         expected_receipt_raw_sha256, expected_receipt_canonical_sha256,
         precall_binding.sha256, actual_fingerprints[0], actual_fingerprints[1],
+        preconstruction_result,
+        _seal=_PILOT_RUNTIME_SEAL,
     )
 
 

@@ -44,16 +44,24 @@ def fixture(status="ACTIVE", verifier=True):
         "operation": "EXPLORATORY_REAL_PILOT",
         "denied_operations": ["ORDINARY_ADMISSION", "PRODUCTION_USE", "EXPORT", "TRAINING"],
         "corpus": {"manifest_digest": "1" * 64, "asset_scope_digest": "2" * 64,
-                   "rights_evidence_digest": "3" * 64, "group_split_digest": "4" * 64},
+                   "rights_evidence_digest": "3" * 64, "group_split_digest": "4" * 64,
+                   "source_sha256s": ["5" * 64]},
         "queries": {"manifest_digest": "5" * 64, "crosswalk_digest": "6" * 64,
-                    "ordered_judgments_digest": "7" * 64, "ordered_pool_digest": "8" * 64},
+                    "ordered_judgments_digest": "7" * 64, "ordered_pool_digest": "8" * 64,
+                    "query_sha256": "9" * 64},
         "runtime": {"representation_pair_digest": "9" * 64, "model_inventory_digest": "a" * 64,
                     "processor_digest": "b" * 64, "tokenizer_inventory_digest": "c" * 64,
                     "lock_digest": "d" * 64, "package_set_digest": "e" * 64,
                     "code_identity_digest": "f" * 64},
         "index": {"point_generation_digest": "0" * 64,
                   "video_window_generation_digest": "1" * 64,
-                  "schema_compatibility_digest": "2" * 64},
+                  "schema_compatibility_digest": "2" * 64,
+                  "video_window_generation_id": "a" * 64,
+                  "video_window_revision_id": "revision-1",
+                  "video_space_id": "b" * 64,
+                  "video_profile_fingerprint": "c" * 64,
+                  "admission_receipt_sha256": "e" * 64,
+                  "window_fingerprints": ["d" * 64]},
         "limits": {"max_queries": 3, "max_assets": 5, "max_runtime_seconds": 60},
         "handling": {"retention_until": "2026-12-11T00:00:00Z", "recipients": ["pilot-reviewer"]},
     }
@@ -80,6 +88,14 @@ def test_valid_authority_is_immutable_and_digest_pinned():
     assert result.digest == hashlib.sha256(canonical_bytes(payload)).hexdigest()
     with pytest.raises(TypeError):
         result.corpus["manifest_digest"] = "f" * 64
+    with pytest.raises(TypeError):
+        result.corpus["source_sha256s"][0] = "f" * 64
+    with pytest.raises(TypeError, match="only be issued"):
+        type(result)(**{field: getattr(result, field) for field in (
+            "authority_id", "issuer_ref", "issuer_fingerprint", "issued_at", "expires_at",
+            "status_ref", "operation", "denied_operations", "corpus", "queries", "runtime",
+            "index", "limits", "handling", "digest",
+        )})
 
 
 def test_request_or_self_generated_digest_cannot_replace_independent_expected_digest():

@@ -6,7 +6,7 @@ explicit trust/status snapshot.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 import hashlib
 import json
@@ -22,6 +22,7 @@ from vip_fvs.source_authority.verification_policy import VerificationDenied, _pa
 SCHEMA_VERSION = "vip_fvs.pilot_authority.v1"
 SIGNATURE_DOMAIN_PREFIX = b"VIP-FVS-REAL-PILOT-AUTHORITY/v1\x00"
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
+_VERIFIED_AUTHORITY_SEAL = object()
 _PAYLOAD_FIELDS = frozenset({
     "schema_version", "authority_id", "issuer_ref", "issuer_fingerprint",
     "issued_at", "expires_at", "status_ref", "operation", "denied_operations",
@@ -78,6 +79,11 @@ class PilotAuthority:
     limits: Mapping[str, Any]
     handling: Mapping[str, Any]
     digest: str
+    _seal: object = field(default=None, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if self._seal is not _VERIFIED_AUTHORITY_SEAL:
+            raise TypeError("PilotAuthority can only be issued by verify_pilot_authority")
 
 
 @dataclass(frozen=True)
@@ -113,10 +119,18 @@ def _digest(value: Any, name: str) -> str:
     return value
 
 
+def _deep_freeze(value: Any) -> Any:
+    if type(value) is dict:
+        return MappingProxyType({key: _deep_freeze(item) for key, item in value.items()})
+    if type(value) is list:
+        return tuple(_deep_freeze(item) for item in value)
+    return value
+
+
 def _mapping(value: Any, name: str) -> Mapping[str, Any]:
     if type(value) is not dict or not value or any(type(k) is not str for k in value):
         raise PilotAuthorityError(f"{name} must be a non-empty object")
-    return MappingProxyType(value)
+    return _deep_freeze(value)
 
 
 def _parse(raw: bytes) -> tuple[dict[str, Any], bytes]:
@@ -170,9 +184,12 @@ def _validate_payload(payload: dict[str, Any], now: str | datetime) -> None:
         _mapping(payload[name], name)
     for section, keys in {
         "corpus": ("manifest_digest", "asset_scope_digest", "rights_evidence_digest", "group_split_digest"),
-        "queries": ("manifest_digest", "crosswalk_digest", "ordered_judgments_digest", "ordered_pool_digest"),
+        "queries": ("manifest_digest", "crosswalk_digest", "ordered_judgments_digest", "ordered_pool_digest",
+                    "query_sha256"),
         "runtime": ("representation_pair_digest", "model_inventory_digest", "processor_digest", "tokenizer_inventory_digest", "lock_digest", "package_set_digest", "code_identity_digest"),
-        "index": ("point_generation_digest", "video_window_generation_digest", "schema_compatibility_digest"),
+        "index": ("point_generation_digest", "video_window_generation_digest", "schema_compatibility_digest",
+                  "video_window_generation_id", "video_space_id", "video_profile_fingerprint",
+                  "admission_receipt_sha256"),
     }.items():
         for key in keys:
             _digest(payload[section].get(key), f"{section}.{key}")
@@ -188,6 +205,25 @@ def _validate_payload(payload: dict[str, Any], now: str | datetime) -> None:
     recipients = payload["handling"].get("recipients")
     if type(recipients) is not list or not recipients or any(type(item) is not str or not item for item in recipients):
         raise PilotAuthorityError("handling.recipients must be a non-empty list of names")
+    sources = payload["corpus"].get("source_sha256s")
+    if (type(sources) is not list or not sources
+            or any(not isinstance(item, str) or not _DIGEST.fullmatch(item) for item in sources)
+            or len(sources) != len(set(sources))):
+        raise PilotAuthorityError("corpus.source_sha256s must be a unique digest allowlist")
+    windows = payload["index"].get("window_fingerprints")
+    if (type(windows) is not list or not windows
+            or any(not isinstance(item, str) or not _DIGEST.fullmatch(item) for item in windows)
+            or len(windows) != len(set(windows))):
+        raise PilotAuthorityError("index.window_fingerprints must be an ordered unique digest list")
+    for name, value in (
+        ("queries.query_sha256", payload["queries"].get("query_sha256")),
+        ("index.video_window_generation_id", payload["index"].get("video_window_generation_id")),
+        ("index.admission_receipt_sha256", payload["index"].get("admission_receipt_sha256")),
+        ("index.video_space_id", payload["index"].get("video_space_id")),
+        ("index.video_profile_fingerprint", payload["index"].get("video_profile_fingerprint")),
+    ):
+        _digest(value, name)
+    _text(payload["index"].get("video_window_revision_id"), "index.video_window_revision_id")
     if _parse_time(payload["expires_at"]) <= _parse_time(payload["issued_at"]):
         raise PilotAuthorityError("expires_at must follow issued_at")
     try:
@@ -262,7 +298,7 @@ def verify_pilot_authority(
             corpus=_mapping(payload["corpus"], "corpus"), queries=_mapping(payload["queries"], "queries"),
             runtime=_mapping(payload["runtime"], "runtime"), index=_mapping(payload["index"], "index"),
             limits=_mapping(payload["limits"], "limits"), handling=_mapping(payload["handling"], "handling"),
-            digest=digest,
+            digest=digest, _seal=_VERIFIED_AUTHORITY_SEAL,
         )
     except PilotAuthorityUnavailable:
         raise

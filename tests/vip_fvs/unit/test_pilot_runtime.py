@@ -14,11 +14,40 @@ from vip_fvs.pilot_runtime import (
     VerifiedPilotAuthority,
     _issue_verified_authority,
     load_receipt_first_pilot_runtime,
+    pilot_schema_compatibility_digest,
 )
 
 
 def _canonical(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+
+
+def _runtime_scope(binding, profiles):
+    record = binding.canonical_record()
+    return {
+        "representation_pair_digest": hashlib.sha256(_canonical({
+            "point_profile_fingerprint": profiles[0].profile_fingerprint,
+            "video_profile_fingerprint": profiles[1].profile_fingerprint,
+        })).hexdigest(),
+        "model_inventory_digest": record["model_inventory_sha256"],
+        "processor_digest": record["processor_digest"],
+        "tokenizer_inventory_digest": record["tokenizer_inventory_sha256"],
+        "lock_digest": record["runtime_lock_sha256"],
+        "package_set_digest": record["package_set_sha256"],
+        "code_identity_digest": hashlib.sha256(_canonical(record["source_implementation_digests"])).hexdigest(),
+    }
+
+
+def _index_scope(profiles):
+    return {
+        "video_window_generation_id": "a" * 64,
+        "video_window_revision_id": "123e4567-e89b-42d3-a456-426614174000",
+        "video_space_id": "b" * 64,
+        "video_profile_fingerprint": profiles[1].profile_fingerprint,
+        "schema_compatibility_digest": pilot_schema_compatibility_digest(),
+        "admission_receipt_sha256": "c" * 64,
+        "window_fingerprints": ("d" * 64,),
+    }
 
 
 def _setup():
@@ -94,7 +123,11 @@ def test_receipt_first_loader_control_flow_shares_one_model_and_two_wrappers(tmp
         direct_modality_identity=identity,
         expected_profile_fingerprints=(profiles[0].profile_fingerprint, profiles[1].profile_fingerprint),
         model_root=tmp_path / "model-not-read",
-        authority_verifier=lambda: _issue_verified_authority("authority-fixture", "a" * 64, "b" * 64),
+        authority_verifier=lambda: _issue_verified_authority(
+            "authority-fixture", "a" * 64, "b" * 64, _runtime_scope(binding, profiles),
+            _index_scope(profiles),
+        ),
+        preconstruction_verifier=lambda _authority, _profiles: "verified synthetic scope fixture",
         loader_factory=nonqualifying_factory,
     )
     assert len(calls) == 1
@@ -118,6 +151,7 @@ def test_receipt_raw_digest_refuses_before_authority_or_loader(tmp_path):
             direct_modality_identity=identity,
             expected_profile_fingerprints=(profiles[0].profile_fingerprint, profiles[1].profile_fingerprint),
             model_root=tmp_path, authority_verifier=lambda: calls.append("authority"),
+            preconstruction_verifier=lambda *_: calls.append("preconstruction"),
             loader_factory=lambda **_: calls.append("loader"),
         )
     assert calls == []
@@ -137,6 +171,7 @@ def test_authority_verifier_must_return_opaque_handle_before_loader(tmp_path):
             direct_modality_identity=identity,
             expected_profile_fingerprints=(profiles[0].profile_fingerprint, profiles[1].profile_fingerprint),
             model_root=tmp_path, authority_verifier=lambda: {"verified": True},
+            preconstruction_verifier=lambda *_: calls.append("preconstruction"),
             loader_factory=lambda **_: calls.append("loader"),
         )
     assert calls == []
@@ -148,4 +183,12 @@ def test_verified_authority_handle_cannot_be_caller_constructed_or_mutated():
     authority = _issue_verified_authority("fixture", "a" * 64, "b" * 64)
     with pytest.raises(AttributeError, match="immutable"):
         authority.authority_id = "changed"
+
+
+def test_pilot_runtime_is_verifier_issued():
+    from vip_fvs.pilot_runtime import PilotRuntime
+
+    with pytest.raises(TypeError, match="issued only"):
+        PilotRuntime(object(), object(), "a", "a" * 64, "b" * 64, "c" * 64,
+                     "d" * 64, "e" * 64, "f" * 64, object())
 

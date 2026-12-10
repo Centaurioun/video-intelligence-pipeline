@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "task_id": "VIP07-R228-RECEIPT-FIRST-PILOT-AUTHORITY-IMPLEMENTATION",
+  "source_receipt": {
+    "repository_pointer": "docs/agent-runs/2026-12-09-r193-runtime-readiness/R223_ATTEMPT_007_EXECUTION_RECEIPT.md",
+    "native_artifact": "eg2_direct_modality_qualification_receipt.json (attempt-007 native evidence; machine-local absolute path omitted)",
+    "raw_sha256": "54fbfecc4e7137d75bc45c2f69dfabd3584dab03fce3a328d886b23ddd8a1bb7",
+    "canonical_sha256": "32076766becc96861cbcfa542e8b0b586a3a889eb5b89ff163eff2c4dd68fcb0",
+    "canonicalization": "persistent_local_index.model_space.canonical_json(parsed receipt payload)"
+  },
+  "replay_precision_note": "Independent VIDEO_WINDOW score replay numerically matches the recorded value within applicable floating-point precision; observed difference was approximately 1.11e-16. No byte-identical score claim is made.",
+  "evidence_boundary": "Synthetic qualification receipt only; it does not authorize real-media access, model inference, or ordinary/production admission."
+}
