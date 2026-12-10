@@ -8,7 +8,7 @@ R232 consolidates the supervised synthetic phase lifecycle around one authority-
 
 The R223 receipt-first startup contract is not yet composed end-to-end into the R231 phase lifecycle. Both currently use the same deterministic `ModelFreeRuntimeFactory` primitive, but R223 requires a `VerifiedPilotAuthority`, R223 candidate binding and qualification receipt, direct-modality profile pair, and `VerifiedPilotPreconstruction`; R231 phase execution uses `PilotBuildAuthority`/`PilotRetrievalAuthority` and a synthetic fixture profile pair. R232 did not bridge these distinct authority and profile contracts or create a third runtime-construction path. This integration finding remains open for Architect review. The live runtime reconstruction gap remains `NOT_IMPLEMENTED`.
 
-Fresh review of the first R232 candidate found that an identical second window bind could reuse the same BUILD authority for a second full workload. The budget now treats window reservation as one-shot, and a regression test attempts a second build under the same authority and confirms refusal before the second index root is created. The fresh review was performed on the prior candidate and must be repeated on the updated candidate before acceptance.
+Fresh review of the first R232 candidate found that an identical second window bind could reuse the same BUILD authority for a second full workload. The budget now treats window reservation as one-shot, and a regression test attempts a second build under the same authority and confirms refusal before the second index root is created. A fresh review of implementation candidate `83aab4b6eb2a2147665c0983d6d8c86adc4b8e81` (tree `3e947d5d9b0960393328b774344823ec76908201`) confirmed the correction and found no other material source/test findings. The reviewer did not run tests.
 
 ## Changes
 
@@ -23,7 +23,7 @@ Fresh review of the first R232 candidate found that an identical second window b
 
 - Focused index and supervised lifecycle suite after one-shot build correction: `17 passed`.
 - R228/R231 initial focused suite: `55 passed`.
-- Broader pilot and video retrieval suite before the final review correction: `195 passed in 2.94s`.
+- Final broader pilot and video retrieval suite after the one-shot reservation correction: `196 passed in 2.88s`.
 - `git diff --check`: passed.
 - The model-free tests use test-owned signing/status fixtures and synthetic profiles. They do not establish production trust, real model behavior, real-media retrieval quality, or actual runtime reconstruction.
 
