@@ -3,19 +3,24 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import hashlib
-from typing import Callable
+import json
+from typing import Callable, Mapping
 
 from pathlib import Path
 
 from persistent_local_index.video_persistence import (
+    ActualPilotAdmissionTrustExpectation,
     AdmissionTrustExpectation,
     AdmittedVideoRevisionSnapshot,
     read_admitted_video_revision,
+    read_actual_pilot_video_revision,
     video_revision_paths,
 )
 
 from .local_semantic import CheckedSyntheticEG2Runtime
-from .pilot_authority import PilotAuthority, PilotBudgetSnapshot, PilotRunBudget
+from .pilot_authority import (
+    PilotAuthority, PilotBudgetSnapshot, PilotRetrievalAuthority, PilotRunBudget,
+)
 from .pilot_runtime import PilotRuntime
 from .video_retrieval import (
     VideoWindowSearchHit,
@@ -54,6 +59,9 @@ class AuthenticatedPilotVideoSnapshot:
     def __setattr__(self, _name, _value):
         raise AttributeError("AuthenticatedPilotVideoSnapshot is immutable")
 
+    def __setattr__(self, _name, _value):
+        raise AttributeError("AuthenticatedPilotVideoSnapshot is immutable")
+
 
 def authenticate_pilot_video_snapshot(
     index_root: str | Path,
@@ -83,6 +91,262 @@ def authenticate_pilot_video_snapshot(
     snapshot = read_admitted_video_revision(paths, trust)
     return AuthenticatedPilotVideoSnapshot(
         snapshot, authority.digest, admission_digest, _seal=AuthenticatedPilotVideoSnapshot._SEAL,
+    )
+
+
+def authenticate_actual_pilot_video_snapshot(
+    index_root: str | Path,
+    authority: PilotRetrievalAuthority,
+    admission_trust: ActualPilotAdmissionTrustExpectation,
+) -> AuthenticatedPilotVideoSnapshot:
+    """Read only the exact pilot-admitted REAL_EG2 index named by RETRIEVAL."""
+    from .pilot_authority import _VERIFIED_AUTHORITY_SEAL
+
+    if (type(authority) is not PilotRetrievalAuthority or authority._seal is not _VERIFIED_AUTHORITY_SEAL
+            or authority.test_only
+            or type(admission_trust) is not ActualPilotAdmissionTrustExpectation):
+        raise ValueError("ACTUAL_PILOT_VERIFIED_RETRIEVAL_AUTHORITY_REQUIRED")
+    payload = authority.payload
+    try:
+        sealed = payload["sealed_index"]
+        inventory = payload["artifact_inventory"]
+        generation_id, revision_id = sealed["generation_id"], sealed["revision_id"]
+        admission_digest = payload["pilot_admission_receipt_sha256"]
+    except (KeyError, TypeError) as exc:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_INDEX_COMMITMENT_MISSING") from exc
+    if (admission_trust.video_generation_id, admission_trust.video_revision_id,
+            admission_trust.admission_receipt_sha256) != (generation_id, revision_id, admission_digest):
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_ADMISSION_SCOPE_MISMATCH")
+    paths = video_revision_paths(Path(index_root), generation_id, revision_id)
+    snapshot = read_actual_pilot_video_revision(paths, admission_trust)
+    expected_commitments = {
+        **dict(inventory),
+        "admission": admission_digest,
+    }
+    if (snapshot.generation_id != generation_id or snapshot.revision_id != revision_id
+            or snapshot.video_space_id != sealed["space_id"]
+            or dict(snapshot.artifact_commitments) != expected_commitments
+            or snapshot.seal.get("immutable_manifest_sha256") != sealed["immutable_manifest_sha256"]):
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_SEALED_OUTPUT_MISMATCH")
+    return AuthenticatedPilotVideoSnapshot(
+        snapshot, authority.digest, admission_digest, _seal=AuthenticatedPilotVideoSnapshot._SEAL,
+    )
+
+
+def retrieve_actual_pilot_video_windows(
+    authenticated_snapshot: AuthenticatedPilotVideoSnapshot,
+    runtime: PilotRuntime,
+    query: str,
+    authority: PilotRetrievalAuthority,
+    *,
+    top_k: int = 10,
+) -> PilotRetrievalResult:
+    """Revalidate authority, run the shared session, and persist final phase evidence."""
+    from .pilot_execution import (
+        PilotAttemptError, read_completed_build_checkpoint_identity,
+        write_terminal_phase_evidence,
+    )
+
+    def terminal_evidence(outcome: str, reason_code: str | None, result: PilotRetrievalResult | None) -> None:
+        from . import pilot_authority
+
+        if (type(runtime) is not PilotRuntime or type(authority) is not PilotRetrievalAuthority
+                or authority._seal is not pilot_authority._VERIFIED_AUTHORITY_SEAL
+                or authority.test_only
+                or runtime.run_budget is not authority.run_budget
+                or authority.build_authority.run_budget is not authority.run_budget
+                or type(runtime.operational_release) is not pilot_authority.VerifiedPilotOperationalRelease
+                or runtime.operational_release.test_only
+                or runtime.operational_release is not authority.operational_release
+                or runtime.operational_release is not authority.build_authority.operational_release):
+            return
+        release = getattr(runtime, "operational_release", None)
+        payload = getattr(release, "payload", None)
+        if not isinstance(payload, Mapping):
+            return
+        namespace = payload.get("evidence_namespace")
+        attempt_id = payload.get("attempt_id")
+        if type(namespace) is not str or type(attempt_id) is not str:
+            return
+        try:
+            _build_payload, checkpoint_digest = read_completed_build_checkpoint_identity(
+                namespace, attempt_id=attempt_id,
+            )
+        except PilotAttemptError as exc:
+            if "MISSING" in str(exc):
+                return
+            raise
+        budget = authority.run_budget.snapshot()
+        budget_record = {
+            "authority_id": budget.authority_id,
+            "authority_sha256": budget.authority_sha256,
+            "limits": dict(budget.limits),
+            "query_invocations": budget.query_invocations,
+            "asset_count": budget.asset_count,
+            "window_count": budget.window_count,
+            "elapsed_seconds": budget.elapsed_seconds,
+            "refusal_count": budget.refusal_count,
+            "refusal_reasons": list(budget.refusal_reasons),
+            "terminal": budget.terminal,
+            "stop_reason": budget.stop_reason,
+        }
+        summary = None
+        if result is not None:
+            ranked = [{"rank": hit.rank, "window_fingerprint": hit.window_fingerprint}
+                      for hit in result.hits]
+            ranked_bytes = json.dumps(
+                ranked, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False,
+            ).encode("ascii")
+            summary = {
+                "retrieval_authority_sha256": result.authority_sha256,
+                "query_sha256": result.query_sha256,
+                "generation_id": result.generation_id,
+                "revision_id": result.revision_id,
+                "hit_count": len(result.hits),
+                "ranked_windows_sha256": hashlib.sha256(ranked_bytes).hexdigest(),
+            }
+        write_terminal_phase_evidence(
+            namespace, attempt_id=attempt_id, build_checkpoint_sha256=checkpoint_digest,
+            outcome=outcome, reason_code=reason_code, budget_snapshot=budget_record,
+            retrieval_summary=summary,
+        )
+
+    try:
+        result = _retrieve_actual_pilot_video_windows(
+            authenticated_snapshot, runtime, query, authority, top_k=top_k,
+        )
+    except BaseException as exc:
+        try:
+            candidate_reason = exc.args[0] if exc.args else None
+            reason_code = (
+                candidate_reason[:96]
+                if type(candidate_reason) is str and 0 < len(candidate_reason) <= 96
+                and all(char.isupper() or char.isdigit() or char in "_:-" for char in candidate_reason)
+                else "RETRIEVAL_OPERATION_FAILED"
+            )
+            terminal_evidence("RETRIEVAL_FAILED", reason_code, None)
+        except Exception as evidence_error:
+            raise PilotAttemptError("TERMINAL_PHASE_EVIDENCE_WRITE_FAILED") from evidence_error
+        raise
+    terminal_evidence("RETRIEVAL_COMPLETED", None, result)
+    return result
+
+
+def _retrieve_actual_pilot_video_windows(
+    authenticated_snapshot: AuthenticatedPilotVideoSnapshot,
+    runtime: PilotRuntime,
+    query: str,
+    authority: PilotRetrievalAuthority,
+    *,
+    top_k: int = 10,
+) -> PilotRetrievalResult:
+    """Revalidate exact pinned RETRIEVAL authority and query the same live BUILD session."""
+    from . import pilot_authority
+    from .local_semantic import CheckedRealEG2Runtime
+    from .pilot_runtime import PilotRuntime as SealedPilotRuntime, VerifiedPilotBuildPreconstruction
+
+    if (type(authenticated_snapshot) is not AuthenticatedPilotVideoSnapshot
+            or type(runtime) is not SealedPilotRuntime
+            or type(authority) is not PilotRetrievalAuthority
+            or authority._seal is not pilot_authority._VERIFIED_AUTHORITY_SEAL
+            or authority.test_only):
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_INPUTS_REQUIRED")
+    try:
+        current = pilot_authority.revalidate_pinned_pilot_retrieval_authority(authority)
+    except Exception as exc:
+        authority.run_budget.terminate("RETRIEVAL_AUTHORITY_REVALIDATION_FAILED")
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_AUTHORITY_NO_LONGER_VALID") from exc
+    if (current.digest != authority.digest or current.build_authority is not authority.build_authority
+            or current.run_budget is not authority.run_budget
+            or current.trust_config_sha256 != authority.trust_config_sha256
+            or authenticated_snapshot.authority_sha256 != authority.digest
+            or authenticated_snapshot.admission_receipt_sha256
+            != authority.payload.get("pilot_admission_receipt_sha256")):
+        authority.run_budget.terminate("RETRIEVAL_AUTHORITY_CHANGED")
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_AUTHORITY_CHANGED")
+    if (runtime.phase_build_authority is not authority.build_authority
+            or runtime.run_budget is not authority.run_budget
+            or type(runtime.operational_release) is not pilot_authority.VerifiedPilotOperationalRelease
+            or runtime.operational_release.digest != authority.operational_release.digest
+            or type(runtime.preconstruction_result) is not VerifiedPilotBuildPreconstruction
+            or type(runtime.point_runtime) is not CheckedRealEG2Runtime
+            or type(runtime.video_runtime) is not CheckedRealEG2Runtime
+            or runtime.point_runtime.is_test_double or runtime.video_runtime.is_test_double):
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_RUNTIME_SESSION_MISMATCH")
+    snapshot = authenticated_snapshot.snapshot
+    if (type(snapshot) is not AdmittedVideoRevisionSnapshot
+            or authenticated_snapshot.admission_receipt_sha256
+            != authority.payload["pilot_admission_receipt_sha256"]):
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_AUTHENTICATED_SNAPSHOT_REQUIRED")
+    payload = authority.payload
+    try:
+        expected_query = payload["queries"]["query_sha256"]
+        generation = payload["sealed_index"]["generation_id"]
+        revision = payload["sealed_index"]["revision_id"]
+        space_id = payload["sealed_index"]["space_id"]
+        expected_windows = tuple(payload["planned_index"]["window_fingerprints"])
+        expected_sources = {asset["source_sha256"] for asset in payload["corpus"]["assets"]}
+    except (KeyError, TypeError) as exc:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID") from exc
+    if (type(query) is not str or not query
+            or hashlib.sha256(query.encode("utf-8")).hexdigest() != expected_query
+            or (snapshot.generation_id, snapshot.revision_id, snapshot.video_space_id)
+            != (generation, revision, space_id)
+            or tuple(record.metadata.get("window_fingerprint") for record in snapshot.records) != expected_windows
+            or {record.metadata.get("source_sha256") for record in snapshot.records} != expected_sources):
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_QUERY_OR_CORPUS_SCOPE_MISMATCH")
+    video_runtime = runtime.video_runtime
+    _require_compatible_snapshot(snapshot, generation, revision, video_runtime)
+    if type(top_k) is not int or top_k <= 0:
+        raise ValueError("VIDEO_RETRIEVAL_TOP_K_INVALID")
+    budget = authority.run_budget
+    query_digest = hashlib.sha256(query.encode("utf-8")).hexdigest()
+    try:
+        budget.check_runtime("before-actual-retrieval-handoff")
+        from .pilot_execution import read_stage_c_telemetry
+        if not isinstance(runtime.stage_c_telemetry_path, Path):
+            raise ValueError("STAGE_C_TELEMETRY_PATH_MISSING")
+        telemetry = read_stage_c_telemetry(runtime.stage_c_telemetry_path)
+        ceilings = runtime.operational_release.payload["resource_ceilings"]
+        prior_inputs = sum(telemetry[key] for key in ("image_inputs", "video_inputs", "text_inputs"))
+        if (telemetry["model_loads"] != 1 or telemetry["video_inputs"] != len(expected_windows)
+                or telemetry["terminal_stopped"] is not False or telemetry["is_test_double"] is not False
+                or prior_inputs + 1 > ceilings["max_encoded_inputs"]
+                or telemetry["resource_snapshots"][-1]["elapsed_seconds"] > ceilings["max_wall_clock_seconds"]):
+            budget.terminate("ACTUAL_RETRIEVAL_RESOURCE_CEILING_EXCEEDED")
+            raise ValueError("ACTUAL_RETRIEVAL_RESOURCE_CEILING_EXCEEDED")
+    except Exception as exc:
+        budget.terminate("ACTUAL_RETRIEVAL_HANDOFF_INVALID")
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_HANDOFF_INVALID") from exc
+    budget.reserve_query(query_digest)
+    try:
+        query_batch = video_runtime.embed_texts((query,))
+        budget.check_runtime("after-actual-query-encoding")
+        telemetry = read_stage_c_telemetry(runtime.stage_c_telemetry_path)
+        encoded_inputs = sum(telemetry[key] for key in ("image_inputs", "video_inputs", "text_inputs"))
+        samples = telemetry["resource_snapshots"]
+        ceilings = runtime.operational_release.payload["resource_ceilings"]
+        if (telemetry["model_loads"] != 1 or telemetry["terminal_stopped"] is not False
+                or encoded_inputs > ceilings["max_encoded_inputs"]
+                or samples[-1]["elapsed_seconds"] > ceilings["max_wall_clock_seconds"]
+                or max(sample["peak_rss_bytes"] for sample in samples) > ceilings["max_rss_bytes"]
+                or max(sample["mps_driver_bytes"] for sample in samples) > ceilings["max_mps_driver_bytes"]
+                or max(sample["temp_bytes"] for sample in samples) > ceilings["max_temp_bytes"]):
+            budget.terminate("ACTUAL_RETRIEVAL_RESOURCE_CEILING_EXCEEDED")
+            raise ValueError("ACTUAL_RETRIEVAL_RESOURCE_CEILING_EXCEEDED")
+        hits = _score_video_window_snapshot(snapshot, query_batch[0], video_runtime.profile, top_k)
+        budget.check_runtime("after-actual-ranking")
+    except BaseException:
+        budget.abort_query()
+        raise
+    budget.finish_query()
+    return PilotRetrievalResult(
+        run_id=authority.authority_id, query_sha256=query_digest,
+        generation_id=snapshot.generation_id, revision_id=snapshot.revision_id,
+        video_space_id=snapshot.video_space_id,
+        profile_fingerprint=video_runtime.profile.profile_fingerprint,
+        authority_sha256=authority.digest, hits=hits,
+        budget=budget.snapshot(), execution_budget=budget,
     )
 
 
@@ -294,4 +558,5 @@ def retrieve_pilot_video_windows(
 
 __all__ = ["AuthenticatedPilotVideoSnapshot", "PilotRetrievalResult",
            "authenticate_pilot_video_snapshot", "retrieve_pilot_video_windows",
-           "validate_pilot_snapshot_scope"]
+           "validate_pilot_snapshot_scope", "authenticate_actual_pilot_video_snapshot",
+           "retrieve_actual_pilot_video_windows"]

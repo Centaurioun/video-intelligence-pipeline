@@ -1850,8 +1850,14 @@ def _verify_actual_pilot_authority(authorization: object, verifier: object) -> d
 
     if verifier is not pilot_authority.verify_actual_pilot_operational_authority:
         raise ValueError("ACTUAL_PILOT_TRUSTED_VERIFIER_REQUIRED")
-    if type(authorization) is not pilot_authority.VerifiedPilotOperationalRelease:
-        raise ValueError("ACTUAL_PILOT_AUTHORIZATION_PROOF_REQUIRED")
+    if (type(authorization) is pilot_authority.VerifiedPilotOperationalRelease
+            and authorization.test_only):
+        try:
+            verifier(authorization)
+        except Exception as exc:
+            raise ValueError("ACTUAL_PILOT_AUTHORITY_NO_LONGER_VALID") from exc
+    if type(authorization) is not pilot_authority.VerifiedPilotOutputAttestation:
+        raise ValueError("ACTUAL_PILOT_OUTPUT_ATTESTATION_REQUIRED")
     try:
         verified = verifier(authorization)
     except Exception as exc:

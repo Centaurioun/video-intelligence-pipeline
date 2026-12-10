@@ -20,7 +20,8 @@ from vip_fvs.pilot_authority import (
     verify_pilot_retrieval_authority,
 )
 from vip_fvs.pilot_index import (
-    PilotIndexError, PilotWindowInput, authenticate_pilot_index, build_pilot_index,
+    PilotIndexError, PilotWindowInput, SealedActualPilotIndexBuild, authenticate_pilot_index,
+    build_actual_pilot_index, build_pilot_index,
     load_model_free_index_runtime, retrieve_pilot_index, verify_index_preconstruction,
 )
 from vip_fvs.source_authority.contracts import TrustAnchor, fingerprint_public_key
@@ -157,6 +158,19 @@ def test_pilot_only_receipt_is_not_ordinary_admission(tmp_path):
             build.admission_receipt_sha256, "a" * 64,
         ))
     assert build.admission_receipt["schema_id"] == "vip07.pilot-video-admission-receipt.v1"
+
+
+def test_actual_build_rejects_unverified_runtime_before_creating_index(tmp_path):
+    with pytest.raises(PilotIndexError, match="ACTUAL_PILOT_BUILD_RUNTIME_REQUIRED"):
+        build_actual_pilot_index(
+            object(), object(), (), tmp_path / "must-not-exist", authority_revalidator=_same_authority,
+        )
+    assert not (tmp_path / "must-not-exist").exists()
+
+
+def test_actual_sealed_build_is_not_caller_constructible():
+    with pytest.raises(TypeError, match="verifier-issued"):
+        SealedActualPilotIndexBuild(None, None, None, None, None, None, None)
 
 
 def test_actual_pilot_admission_rejects_model_free_and_test_double_paths(tmp_path):

@@ -31,12 +31,16 @@ APPROVED_DIGEST_PATH = Path("/Library/Application Support/Centaurioun/VIP/operat
 HELPER_PATH = Path("/Library/Application Support/Centaurioun/VIP/SourceAuthorityHelper")
 CONFIG_SCHEMA = "vip_fvs.operational_trust_config.v1"
 CONFIG_SCOPE = "VIP07-R193-STAGE2-BUILD"
+ROLE_CONFIG_SCHEMA = "vip_fvs.operational_trust_config.v2"
+ROLE_CONFIG_SCOPE = "VIP07-R193-STAGE2"
+OPERATIONAL_ROLES = frozenset({"BUILD", "OUTPUT_ATTESTATION", "RETRIEVAL"})
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
 _CONFIG_FIELDS = frozenset({
     "schema_id", "config_id", "issuer_ref", "algorithm", "public_key_x963",
     "fingerprint_sha256", "provenance_ref", "effective_at", "expires_at",
     "scope_id", "helper",
 })
+_ROLE_CONFIG_FIELDS = _CONFIG_FIELDS | {"permitted_roles"}
 _HELPER_FIELDS = frozenset({"path", "bundle_identifier", "team_identifier"})
 _VERIFIED_CONFIG_SEAL = object()
 
@@ -55,6 +59,7 @@ class ParsedOperationalTrustConfig:
     expires_at: str
     helper_identity: HelperIdentity
     config_sha256: str
+    permitted_roles: tuple[str, ...] = ("BUILD",)
     test_only: bool = field(default=True, init=False)
 
 
@@ -84,7 +89,7 @@ def parse_operational_trust_config(raw: bytes, *, approved_sha256: str) -> Parse
         document = json.loads(raw.decode("utf-8", "strict"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("operational trust config is not valid UTF-8 JSON") from exc
-    if type(document) is not dict or set(document) != _CONFIG_FIELDS:
+    if type(document) is not dict or set(document) not in (_CONFIG_FIELDS, _ROLE_CONFIG_FIELDS):
         raise ValueError("operational trust config fields are not closed")
     if canonical_bytes(document) != raw:
         raise ValueError("operational trust config must use canonical JSON")
@@ -92,12 +97,28 @@ def parse_operational_trust_config(raw: bytes, *, approved_sha256: str) -> Parse
         value = document[key]
         if type(value) is not str or not value or "\x00" in value:
             raise ValueError(f"operational trust config {key} is invalid")
-    if document["schema_id"] != CONFIG_SCHEMA:
+    schema_id = document["schema_id"]
+    if schema_id not in {CONFIG_SCHEMA, ROLE_CONFIG_SCHEMA}:
         raise ValueError("unsupported operational trust config schema")
+    if schema_id == CONFIG_SCHEMA and set(document) != _CONFIG_FIELDS:
+        raise ValueError("v1 operational trust config must retain its frozen BUILD-only fields")
+    if schema_id == ROLE_CONFIG_SCHEMA and set(document) != _ROLE_CONFIG_FIELDS:
+        raise ValueError("v2 operational trust config requires an explicit closed role policy")
     if document["algorithm"] != "ECDSA_P256_SHA256":
         raise ValueError("unsupported operational trust signature algorithm")
-    if document["scope_id"] != CONFIG_SCOPE:
-        raise ValueError("operational trust config scope is invalid")
+    roles = ("BUILD",)
+    if schema_id == CONFIG_SCHEMA:
+        if document["scope_id"] != CONFIG_SCOPE:
+            raise ValueError("operational trust config scope is invalid")
+    else:
+        if document["scope_id"] != ROLE_CONFIG_SCOPE:
+            raise ValueError("role-enabled operational trust config scope is invalid")
+        declared_roles = document["permitted_roles"]
+        if (type(declared_roles) is not list or not declared_roles
+                or any(type(role) is not str or role not in OPERATIONAL_ROLES for role in declared_roles)
+                or len(declared_roles) != len(set(declared_roles))):
+            raise ValueError("operational trust permitted_roles must be a unique closed role list")
+        roles = tuple(declared_roles)
     for field_name in ("effective_at", "expires_at"):
         value = document[field_name]
         if type(value) is not str or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", value):
@@ -136,7 +157,23 @@ def parse_operational_trust_config(raw: bytes, *, approved_sha256: str) -> Parse
         document["config_id"], document["issuer_ref"], document["algorithm"], public_key,
         fingerprint, document["provenance_ref"], document["effective_at"], document["expires_at"],
         helper_identity, observed,
+        roles,
     )
+
+
+def require_pinned_operational_role(config: VerifiedOperationalTrustConfig, role: str) -> None:
+    """Require a role from the root-loaded, independently digest-pinned config."""
+    if (type(config) is not VerifiedOperationalTrustConfig or config._seal is not _VERIFIED_CONFIG_SEAL
+            or type(role) is not str or role not in OPERATIONAL_ROLES):
+        raise PilotAuthorityUnavailable("pinned operational trust role is unavailable")
+    if not _parsed_config_permits_role(config.parsed, role):
+        raise PilotAuthorityUnavailable(f"operational trust configuration does not permit {role}")
+
+
+def _parsed_config_permits_role(config: ParsedOperationalTrustConfig, role: str) -> bool:
+    """Non-authorizing predicate for unit checks; parsed config never mints proof."""
+    return (type(config) is ParsedOperationalTrustConfig and type(role) is str
+            and role in OPERATIONAL_ROLES and role in config.permitted_roles)
 
 
 def load_pinned_operational_trust_config() -> VerifiedOperationalTrustConfig:
@@ -163,4 +200,5 @@ def load_pinned_operational_trust_config() -> VerifiedOperationalTrustConfig:
 __all__ = [
     "ParsedOperationalTrustConfig", "VerifiedOperationalTrustConfig",
     "load_pinned_operational_trust_config", "parse_operational_trust_config",
+    "require_pinned_operational_role", "OPERATIONAL_ROLES",
 ]

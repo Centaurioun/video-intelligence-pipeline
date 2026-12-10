@@ -44,9 +44,62 @@ def test_closed_config_parser_returns_non_authorizing_immutable_configuration():
     assert parsed.issuer_ref == "vip07-independent-issuer"
     assert parsed.algorithm == "ECDSA_P256_SHA256"
     assert parsed.provenance_ref == "external-approval-record-1"
+    assert parsed.permitted_roles == ("BUILD",)
     assert parsed.test_only is True
     with pytest.raises((AttributeError, TypeError)):
         parsed.issuer_ref = "attacker"
+
+
+def test_v1_config_remains_build_only_and_cannot_be_role_expanded_by_parsed_input():
+    from vip_fvs.pilot_trust_config import (
+        ParsedOperationalTrustConfig, _parsed_config_permits_role,
+        require_pinned_operational_role,
+    )
+    from vip_fvs.pilot_authority import PilotAuthorityUnavailable
+
+    parsed = _parse()
+    assert type(parsed) is ParsedOperationalTrustConfig
+    assert parsed.permitted_roles == ("BUILD",)
+    assert _parsed_config_permits_role(parsed, "BUILD")
+    assert not _parsed_config_permits_role(parsed, "RETRIEVAL")
+    assert not _parsed_config_permits_role(parsed, "OUTPUT_ATTESTATION")
+    with pytest.raises(PilotAuthorityUnavailable, match="pinned operational trust role"):
+        require_pinned_operational_role(parsed, "RETRIEVAL")
+    with pytest.raises(PilotAuthorityUnavailable, match="pinned operational trust role"):
+        require_pinned_operational_role(object(), "OUTPUT_ATTESTATION")
+
+
+def test_v2_role_policy_is_explicit_closed_and_non_authorizing():
+    config = _config()
+    config["schema_id"] = "vip_fvs.operational_trust_config.v2"
+    config["scope_id"] = "VIP07-R193-STAGE2"
+    config["permitted_roles"] = ["BUILD", "OUTPUT_ATTESTATION", "RETRIEVAL"]
+    parsed = _parse(config)
+    assert parsed.permitted_roles == ("BUILD", "OUTPUT_ATTESTATION", "RETRIEVAL")
+    assert parsed.test_only is True
+
+
+@pytest.mark.parametrize("roles", [[], ["BUILD", "BUILD"], ["STATUS"], [True], "RETRIEVAL"])
+def test_v2_role_policy_rejects_empty_unknown_duplicate_or_malformed_roles(roles):
+    config = _config()
+    config["schema_id"] = "vip_fvs.operational_trust_config.v2"
+    config["scope_id"] = "VIP07-R193-STAGE2"
+    config["permitted_roles"] = roles
+    with pytest.raises(ValueError, match="permitted_roles"):
+        _parse(config)
+
+
+def test_v1_schema_rejects_role_extension_and_v2_scope_cannot_be_substituted():
+    config = _config()
+    config["permitted_roles"] = ["BUILD", "RETRIEVAL"]
+    with pytest.raises(ValueError, match="fields"):
+        _parse(config)
+    config = _config()
+    config["schema_id"] = "vip_fvs.operational_trust_config.v2"
+    config["scope_id"] = "VIP07-R193-STAGE2-BUILD"
+    config["permitted_roles"] = ["BUILD", "RETRIEVAL"]
+    with pytest.raises(ValueError, match="scope"):
+        _parse(config)
 
 
 @pytest.mark.parametrize("mutate", [

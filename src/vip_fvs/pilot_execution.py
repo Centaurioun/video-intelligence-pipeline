@@ -21,6 +21,7 @@ import signal
 import stat
 import subprocess
 import time
+from types import MappingProxyType
 from typing import Mapping, Sequence
 from uuid import uuid4
 
@@ -34,6 +35,27 @@ _KILL_REAP_TIMEOUT_SECONDS = 1.0
 
 class PilotAttemptError(RuntimeError):
     """Invalid or previously consumed attempt, or a terminal spawn failure."""
+
+
+@contextmanager
+def _reservation_lock(reservation_dir: Path):
+    lock_path = reservation_dir / ".pilot-attempt-reservation.lock"
+    flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(lock_path, flags, 0o600)
+    except OSError as exc:
+        raise PilotAttemptError("RESERVATION_LOCK_FAILED") from exc
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise PilotAttemptError("INVALID_RESERVATION_LOCK")
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
 
 
 @dataclass(frozen=True)
@@ -291,28 +313,60 @@ class PilotAttemptRunner:
 
     @contextmanager
     def _reservation_lock(self):
-        lock_path = self.reservation_dir / ".pilot-attempt-reservation.lock"
-        flags = os.O_CREAT | os.O_RDWR
-        if hasattr(os, "O_NOFOLLOW"):
-            flags |= os.O_NOFOLLOW
-        try:
-            fd = os.open(lock_path, flags, 0o600)
-        except OSError as exc:
-            raise PilotAttemptError("RESERVATION_LOCK_FAILED") from exc
-        try:
-            info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-                raise PilotAttemptError("INVALID_RESERVATION_LOCK")
-            fcntl.flock(fd, fcntl.LOCK_EX)
+        with _reservation_lock(self.reservation_dir):
             yield
-        finally:
-            try:
-                fcntl.flock(fd, fcntl.LOCK_UN)
-            finally:
-                os.close(fd)
 
     @staticmethod
     def _finish(path: Path, record: dict[str, object]) -> None:
+        # Record C is supervisor-owned. It links (but never overwrites) the
+        # child-published immutable BUILD checkpoint and retains final telemetry.
+        bound = record.get("operational_reservation")
+        if isinstance(bound, Mapping):
+            attempt_id = record.get("attempt_id")
+            checkpoint_path = path.parent / f"build-checkpoint-{attempt_id}.json"
+            if checkpoint_path.is_file() and not checkpoint_path.is_symlink():
+                try:
+                    checkpoint = _read_checkpoint_json(checkpoint_path)
+                    payload = checkpoint.get("payload")
+                    digest = checkpoint.get("checkpoint_sha256")
+                    if (isinstance(payload, Mapping) and _valid_digest(digest)
+                            and hashlib.sha256(_BUILD_CHECKPOINT_DOMAIN + _canonical(payload)).hexdigest() == digest
+                            and payload.get("attempt_id") == attempt_id):
+                        record["completed_build_checkpoint_sha256"] = digest
+                    else:
+                        record["completed_build_checkpoint_sha256"] = "INVALID"
+                except PilotAttemptError:
+                    record["completed_build_checkpoint_sha256"] = "INVALID"
+            else:
+                record["completed_build_checkpoint_sha256"] = "NOT_OBSERVED"
+            telemetry_path = path.parent / f"stage-c-telemetry-{attempt_id}.json"
+            try:
+                raw_telemetry = telemetry_path.read_bytes()
+                telemetry = _read_checkpoint_json(telemetry_path)
+                record["terminal_stage_c_telemetry_sha256"] = hashlib.sha256(raw_telemetry).hexdigest()
+                record["terminal_stage_c_telemetry"] = telemetry
+            except (OSError, PilotAttemptError):
+                record["terminal_stage_c_telemetry_sha256"] = "NOT_OBSERVED"
+                record["terminal_stage_c_telemetry"] = "NOT_OBSERVED"
+            terminal_path = path.parent / f"terminal-phase-{attempt_id}.json"
+            try:
+                terminal_phase = _read_checkpoint_json(terminal_path)
+                raw_terminal = terminal_path.read_bytes()
+                terminal_payload = terminal_phase.get("payload")
+                terminal_digest = terminal_phase.get("terminal_evidence_sha256")
+                if (raw_terminal == _canonical(terminal_phase) + b"\n"
+                        and isinstance(terminal_payload, Mapping) and _valid_digest(terminal_digest)
+                        and hashlib.sha256(_TERMINAL_PHASE_DOMAIN + _canonical(terminal_payload)).hexdigest()
+                            == terminal_digest
+                        and terminal_payload.get("attempt_id") == attempt_id):
+                    record["terminal_phase_evidence_sha256"] = terminal_digest
+                    record["terminal_phase_evidence"] = terminal_payload
+                else:
+                    record["terminal_phase_evidence_sha256"] = "INVALID"
+                    record["terminal_phase_evidence"] = "INVALID"
+            except (OSError, PilotAttemptError):
+                record["terminal_phase_evidence_sha256"] = "NOT_OBSERVED"
+                record["terminal_phase_evidence"] = "NOT_OBSERVED"
         temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
         flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
         if hasattr(os, "O_NOFOLLOW"):
@@ -468,3 +522,447 @@ def consume_operational_reservation(snapshot: Mapping[str, object], *, reservati
             fcntl.flock(lock_fd, fcntl.LOCK_UN)
         finally:
             os.close(lock_fd)
+
+
+_BUILD_CHECKPOINT_DOMAIN = b"VIP07:PILOT-COMPLETED-BUILD-CHECKPOINT:v1\x00"
+_BUILD_CHECKPOINT_FIELDS = frozenset({
+    "schema_id", "attempt_id", "reservation_id", "release_sha256", "workload_sha256",
+    "build_authority_sha256", "execution_identity_sha256", "runtime_representation_identity_sha256",
+    "command_sha256", "configuration_sha256", "source_window_manifest_sha256",
+    "ordered_window_fingerprints", "budget_snapshot", "resource_ceilings", "stage_c_telemetry",
+    "sealed_output_commitments", "phase_state",
+})
+
+
+def write_completed_build_checkpoint(
+    reservation_dir: str | Path, *, attempt_id: str, reservation_id: str,
+    release_sha256: str, workload_sha256: str, build_authority_sha256: str,
+    execution_identity_sha256: str, runtime_representation_identity_sha256: str,
+    stage_c_telemetry: Mapping[str, object], budget_snapshot: Mapping[str, object],
+    resource_ceilings: Mapping[str, object],
+    source_window_manifest_sha256: str, ordered_window_fingerprints: Sequence[str],
+    sealed_output_commitments: Mapping[str, object],
+) -> tuple[Path, str]:
+    """Persist one immutable BUILD checkpoint beside the existing attempt record.
+
+    The checkpoint is phase evidence only. It neither changes the supervisor-owned
+    attempt record nor authorizes admission. The supervisor may still have the
+    process in RUNNING state so that a separately authorized RETRIEVAL phase can
+    reuse the same loaded runtime.
+    """
+    directory = Path(reservation_dir)
+    digests = (release_sha256, workload_sha256, build_authority_sha256,
+               execution_identity_sha256, runtime_representation_identity_sha256,
+               source_window_manifest_sha256)
+    if (not _ATTEMPT_ID.fullmatch(attempt_id) or not _ATTEMPT_ID.fullmatch(reservation_id)
+            or not all(_valid_digest(value) for value in digests)
+            or not isinstance(stage_c_telemetry, Mapping) or not isinstance(budget_snapshot, Mapping)
+            or not isinstance(resource_ceilings, Mapping)
+            or not isinstance(sealed_output_commitments, Mapping)
+            or type(ordered_window_fingerprints) not in (tuple, list)
+            or not ordered_window_fingerprints
+            or any(not _valid_digest(value) for value in ordered_window_fingerprints)):
+        raise PilotAttemptError("INVALID_COMPLETED_BUILD_CHECKPOINT")
+    if (directory.is_symlink() or not directory.is_dir()
+            or not _operational_namespace_matches(directory, str(directory))):
+        raise PilotAttemptError("INVALID_RESERVATION_DIRECTORY")
+    attempt_record = _read_checkpoint_json(directory / f"{attempt_id}.json")
+    operational = attempt_record.get("operational_reservation")
+    consumed_path = directory / (
+        "operational-" + hashlib.sha256(reservation_id.encode("utf-8")).hexdigest() + ".consumed.json"
+    )
+    consumed = _read_checkpoint_json(consumed_path)
+    if (attempt_record.get("schema_id") != "vip07.pilot-attempt.v1"
+            or attempt_record.get("status") != "RUNNING"
+            or attempt_record.get("attempt_id") != attempt_id
+            or not isinstance(operational, Mapping)
+            or operational.get("reservation_id") != reservation_id
+            or operational.get("release_sha256") != release_sha256
+            or operational.get("workload_sha256") != workload_sha256
+            or operational.get("build_authority_sha256") != build_authority_sha256
+            or operational.get("execution_identity_sha256") != execution_identity_sha256
+            or operational.get("runtime_representation_identity_sha256") != runtime_representation_identity_sha256
+            or consumed.get("schema_id") != "vip07.operational-reservation-consumed.v1"
+            or consumed.get("attempt_id") != attempt_id
+            or consumed.get("reservation_id") != reservation_id
+            or consumed.get("release_sha256") != release_sha256
+            or consumed.get("workload_sha256") != workload_sha256
+            or consumed.get("evidence_namespace") != operational.get("evidence_namespace")):
+        raise PilotAttemptError("COMPLETED_BUILD_ATTEMPT_BINDING_MISMATCH")
+    telemetry = _validate_stage_c_telemetry(stage_c_telemetry)
+    budget = _validate_completed_build_budget(budget_snapshot)
+    if budget["query_invocations"] != 0 or budget["terminal"] is not False:
+        raise PilotAttemptError("PILOT_BUILD_BUDGET_SNAPSHOT_INVALID")
+    ceilings = _validate_build_resource_ceilings(resource_ceilings, telemetry)
+    if not isinstance(sealed_output_commitments, Mapping) or set(sealed_output_commitments) != {
+        "generation_id", "revision_id", "observed_index_representation_sha256",
+        "observed_inventory_coverage_sha256", "execution_output_evidence_sha256",
+        "artifact_inventory",
+    }:
+        raise PilotAttemptError("INVALID_SEALED_OUTPUT_COMMITMENTS")
+    if any(not _valid_digest(sealed_output_commitments.get(key)) for key in (
+        "observed_index_representation_sha256", "observed_inventory_coverage_sha256",
+        "execution_output_evidence_sha256",
+    )):
+        raise PilotAttemptError("INVALID_SEALED_OUTPUT_COMMITMENTS")
+    if (not isinstance(sealed_output_commitments.get("artifact_inventory"), Mapping)
+            or set(sealed_output_commitments["artifact_inventory"]) != {"manifest", "database", "vectors", "seal"}
+            or any(not _valid_digest(value) for value in sealed_output_commitments["artifact_inventory"].values())):
+        raise PilotAttemptError("INVALID_SEALED_OUTPUT_COMMITMENTS")
+    payload: dict[str, object] = {
+        "schema_id": "vip07.pilot-completed-build-checkpoint.v1",
+        "attempt_id": attempt_id,
+        "reservation_id": reservation_id,
+        "release_sha256": release_sha256,
+        "workload_sha256": workload_sha256,
+        "build_authority_sha256": build_authority_sha256,
+        "execution_identity_sha256": execution_identity_sha256,
+        "runtime_representation_identity_sha256": runtime_representation_identity_sha256,
+        "command_sha256": attempt_record.get("command_sha256"),
+        "configuration_sha256": attempt_record.get("config_sha256"),
+        "source_window_manifest_sha256": source_window_manifest_sha256,
+        "ordered_window_fingerprints": list(ordered_window_fingerprints),
+        "budget_snapshot": budget,
+        "resource_ceilings": ceilings,
+        "stage_c_telemetry": telemetry,
+        "sealed_output_commitments": dict(sealed_output_commitments),
+        "phase_state": "BUILD_COMPLETED",
+    }
+    digest = hashlib.sha256(_BUILD_CHECKPOINT_DOMAIN + _canonical(payload)).hexdigest()
+    envelope = _canonical({"payload": payload, "checkpoint_sha256": digest}) + b"\n"
+    checkpoint = directory / f"build-checkpoint-{attempt_id}.json"
+    lock_path = directory / ".pilot-attempt-reservation.lock"
+    flags = os.O_CREAT | os.O_RDWR | (getattr(os, "O_NOFOLLOW", 0))
+    lock_fd = os.open(lock_path, flags, 0o600)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        fd = os.open(checkpoint, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        try:
+            offset = 0
+            while offset < len(envelope):
+                offset += os.write(fd, envelope[offset:])
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        PilotAttemptRunner._fsync_directory(directory)
+    except FileExistsError as exc:
+        raise PilotAttemptError("COMPLETED_BUILD_CHECKPOINT_ALREADY_EXISTS") from exc
+    except OSError as exc:
+        raise PilotAttemptError("COMPLETED_BUILD_CHECKPOINT_WRITE_FAILED") from exc
+    finally:
+        fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        os.close(lock_fd)
+    return checkpoint, digest
+
+
+def read_completed_build_checkpoint(reservation_dir: str | Path, *, attempt_id: str,
+                                    expected_checkpoint_sha256: str | None = None) -> Mapping[str, object]:
+    """Reopen and digest-check the checkpoint under the reservation lock."""
+    directory = Path(reservation_dir)
+    if not _ATTEMPT_ID.fullmatch(attempt_id) or directory.is_symlink() or not directory.is_dir():
+        raise PilotAttemptError("INVALID_COMPLETED_BUILD_CHECKPOINT")
+    with _reservation_lock(directory):
+        return _read_completed_build_checkpoint_unlocked(
+            directory, attempt_id=attempt_id, expected_checkpoint_sha256=expected_checkpoint_sha256,
+        )
+
+
+def _read_completed_build_checkpoint_unlocked(reservation_dir: str | Path, *, attempt_id: str,
+                                              expected_checkpoint_sha256: str | None = None) -> Mapping[str, object]:
+    """Validate the checkpoint and its supervisor-owned attempt records."""
+    directory = Path(reservation_dir)
+    if not _ATTEMPT_ID.fullmatch(attempt_id) or directory.is_symlink() or not directory.is_dir():
+        raise PilotAttemptError("INVALID_COMPLETED_BUILD_CHECKPOINT")
+    checkpoint = _read_checkpoint_json(directory / f"build-checkpoint-{attempt_id}.json")
+    checkpoint_raw = (directory / f"build-checkpoint-{attempt_id}.json").read_bytes()
+    payload = checkpoint.get("payload")
+    digest = checkpoint.get("checkpoint_sha256")
+    if (checkpoint_raw != _canonical(checkpoint) + b"\n"
+            or set(checkpoint) != {"payload", "checkpoint_sha256"} or not isinstance(payload, Mapping)
+            or set(payload) != _BUILD_CHECKPOINT_FIELDS
+            or payload.get("schema_id") != "vip07.pilot-completed-build-checkpoint.v1"
+            or payload.get("attempt_id") != attempt_id or payload.get("phase_state") != "BUILD_COMPLETED"
+            or not _valid_digest(digest)
+            or hashlib.sha256(_BUILD_CHECKPOINT_DOMAIN + _canonical(payload)).hexdigest() != digest
+            or (expected_checkpoint_sha256 is not None and expected_checkpoint_sha256 != digest)):
+        raise PilotAttemptError("COMPLETED_BUILD_CHECKPOINT_DIGEST_MISMATCH")
+    _validate_stage_c_telemetry(payload["stage_c_telemetry"])
+    _validate_completed_build_budget(payload["budget_snapshot"])
+    _validate_build_resource_ceilings(payload["resource_ceilings"], payload["stage_c_telemetry"])
+    record = _read_checkpoint_json(directory / f"{attempt_id}.json")
+    operational = record.get("operational_reservation")
+    reservation_id = payload.get("reservation_id")
+    consumed_path = directory / (
+        "operational-" + hashlib.sha256(str(reservation_id).encode("utf-8")).hexdigest() + ".consumed.json"
+    )
+    consumed = _read_checkpoint_json(consumed_path)
+    terminal = record.get("status") in {"SUCCEEDED", "FAILED", "TIMED_OUT", "INTERRUPTED"}
+    expected_state = (record.get("completed_build_checkpoint_sha256") == digest) if terminal else record.get("status") == "RUNNING"
+    if (not expected_state or record.get("attempt_id") != attempt_id
+            or not isinstance(operational, Mapping)
+            or any(operational.get(key) != payload.get(key) for key in (
+                "reservation_id", "release_sha256", "workload_sha256", "build_authority_sha256",
+                "execution_identity_sha256", "runtime_representation_identity_sha256",
+            ))
+            or consumed.get("attempt_id") != attempt_id
+            or consumed.get("reservation_id") != reservation_id
+            or consumed.get("release_sha256") != payload.get("release_sha256")
+            or consumed.get("workload_sha256") != payload.get("workload_sha256")):
+        raise PilotAttemptError("COMPLETED_BUILD_CHECKPOINT_RECORD_MISMATCH")
+    if terminal:
+        telemetry_digest = record.get("terminal_stage_c_telemetry_sha256")
+        telemetry_record = record.get("terminal_stage_c_telemetry")
+        telemetry_path = directory / f"stage-c-telemetry-{attempt_id}.json"
+        if telemetry_digest == "NOT_OBSERVED":
+            if telemetry_record != "NOT_OBSERVED":
+                raise PilotAttemptError("TERMINAL_EXECUTION_EVIDENCE_MISMATCH")
+        elif (not _valid_digest(telemetry_digest) or not telemetry_path.is_file()
+                or hashlib.sha256(telemetry_path.read_bytes()).hexdigest() != telemetry_digest
+                or _read_checkpoint_json(telemetry_path) != telemetry_record):
+            raise PilotAttemptError("TERMINAL_EXECUTION_EVIDENCE_MISMATCH")
+        phase_digest = record.get("terminal_phase_evidence_sha256")
+        phase_record = record.get("terminal_phase_evidence")
+        phase_path = directory / f"terminal-phase-{attempt_id}.json"
+        if phase_digest == "NOT_OBSERVED":
+            if phase_record != "NOT_OBSERVED" or record.get("status") == "SUCCEEDED":
+                raise PilotAttemptError("TERMINAL_PHASE_EVIDENCE_MISSING")
+        else:
+            persisted = _read_checkpoint_json(phase_path)
+            phase_payload = persisted.get("payload")
+            if (not _valid_digest(phase_digest) or not isinstance(phase_record, Mapping)
+                    or persisted.get("terminal_evidence_sha256") != phase_digest
+                    or phase_payload != phase_record or not isinstance(phase_payload, Mapping)
+                    or phase_payload.get("build_checkpoint_sha256") != digest
+                    or hashlib.sha256(_TERMINAL_PHASE_DOMAIN + _canonical(phase_payload)).hexdigest()
+                        != phase_digest):
+                raise PilotAttemptError("TERMINAL_PHASE_EVIDENCE_MISMATCH")
+            final_budget = phase_payload.get("budget_snapshot")
+            initial_budget = payload["budget_snapshot"]
+            if (not isinstance(final_budget, Mapping)
+                    or not _terminal_budget_extends(initial_budget, final_budget)
+                    or (record.get("status") == "SUCCEEDED"
+                        and phase_payload.get("outcome") != "RETRIEVAL_COMPLETED")
+                    or (record.get("status") != "SUCCEEDED"
+                        and phase_payload.get("outcome") == "RETRIEVAL_COMPLETED")):
+                raise PilotAttemptError("TERMINAL_BUDGET_OR_OUTCOME_MISMATCH")
+    return payload
+
+
+def read_completed_build_checkpoint_identity(
+    reservation_dir: str | Path, *, attempt_id: str,
+) -> tuple[Mapping[str, object], str]:
+    """Return the independently revalidated immutable BUILD payload and digest."""
+    directory = Path(reservation_dir)
+    if not _ATTEMPT_ID.fullmatch(attempt_id) or directory.is_symlink() or not directory.is_dir():
+        raise PilotAttemptError("INVALID_COMPLETED_BUILD_CHECKPOINT")
+    with _reservation_lock(directory):
+        checkpoint = _read_checkpoint_json(directory / f"build-checkpoint-{attempt_id}.json")
+        digest = checkpoint.get("checkpoint_sha256")
+        if not _valid_digest(digest):
+            raise PilotAttemptError("COMPLETED_BUILD_CHECKPOINT_DIGEST_MISMATCH")
+        payload = _read_completed_build_checkpoint_unlocked(
+            directory, attempt_id=attempt_id, expected_checkpoint_sha256=digest,
+        )
+        return payload, digest
+
+
+def _read_checkpoint_json(path: Path) -> dict[str, object]:
+    if path.is_symlink() or not path.is_file():
+        raise PilotAttemptError("COMPLETED_BUILD_EVIDENCE_MISSING")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags)
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise PilotAttemptError("COMPLETED_BUILD_EVIDENCE_INVALID")
+        with os.fdopen(fd, "r", encoding="utf-8") as stream:
+            def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+                result: dict[str, object] = {}
+                for key, value in pairs:
+                    if key in result:
+                        raise ValueError("duplicate evidence field")
+                    result[key] = value
+                return result
+            value = json.load(stream, object_pairs_hook=unique_object,
+                              parse_constant=lambda _value: (_ for _ in ()).throw(ValueError("invalid number")))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise PilotAttemptError("COMPLETED_BUILD_EVIDENCE_INVALID") from exc
+    if type(value) is not dict:
+        raise PilotAttemptError("COMPLETED_BUILD_EVIDENCE_INVALID")
+    return value
+
+
+def _validate_stage_c_telemetry(value: Mapping[str, object]) -> dict[str, object]:
+    required = {"model_loads", "image_inputs", "video_inputs", "text_inputs", "is_test_double",
+                "terminal_stopped", "stop_reason", "operations", "resource_snapshots",
+                "peak_rss_bytes", "peak_mps_driver_bytes"}
+    if (set(value) != required or value.get("is_test_double") is not False
+            or value.get("terminal_stopped") is not False or value.get("stop_reason") is not None
+            or value.get("model_loads") != 1
+            or any(type(value.get(key)) is not int or value[key] < 0
+                   for key in ("image_inputs", "video_inputs", "text_inputs"))
+            or type(value.get("peak_rss_bytes")) is not int or value["peak_rss_bytes"] < 0
+            or (value.get("peak_mps_driver_bytes") is not None
+                and (type(value["peak_mps_driver_bytes"]) is not int or value["peak_mps_driver_bytes"] < 0))
+            or type(value.get("operations")) is not list or not value["operations"]
+            or type(value.get("resource_snapshots")) is not list or not value["resource_snapshots"]):
+        raise PilotAttemptError("STAGE_C_TELEMETRY_NOT_SUCCESSFUL_BUILD")
+    for sample in value["resource_snapshots"]:
+        if (type(sample) is not dict or set(sample) != {
+            "elapsed_seconds", "peak_rss_bytes", "mps_allocated_bytes", "mps_driver_bytes", "temp_bytes",
+        } or type(sample.get("peak_rss_bytes")) is not int or sample["peak_rss_bytes"] < 0
+                or type(sample.get("mps_driver_bytes")) is not int or sample["mps_driver_bytes"] < 0
+                or type(sample.get("temp_bytes")) is not int or sample["temp_bytes"] < 0
+                or (sample.get("mps_allocated_bytes") is not None
+                    and (type(sample["mps_allocated_bytes"]) is not int or sample["mps_allocated_bytes"] < 0))
+                or type(sample.get("elapsed_seconds")) not in (int, float)
+                or not math.isfinite(sample["elapsed_seconds"]) or sample["elapsed_seconds"] < 0):
+            raise PilotAttemptError("STAGE_C_RESOURCE_OBSERVATION_INVALID")
+    for operation in value["operations"]:
+        if (type(operation) is not dict or set(operation) != {"operation", "unit_count"}
+                or type(operation["operation"]) is not str
+                or type(operation["unit_count"]) is not int or operation["unit_count"] <= 0):
+            raise PilotAttemptError("STAGE_C_OPERATION_LEDGER_INVALID")
+    completed_counts = {
+        name: sum(item["unit_count"] for item in value["operations"] if item["operation"] == name)
+        for name in ("text", "image", "video")
+    }
+    if any(completed_counts[name] != value[f"{name}_inputs"] for name in completed_counts):
+        raise PilotAttemptError("STAGE_C_OPERATION_LEDGER_MISMATCH")
+    return json.loads(_canonical(value))
+
+
+def read_stage_c_telemetry(path: str | Path) -> Mapping[str, object]:
+    """Read existing loader telemetry and validate its closed sampled evidence shape."""
+    telemetry = _read_checkpoint_json(Path(path))
+    return MappingProxyType(_validate_stage_c_telemetry(telemetry))
+
+
+_TERMINAL_PHASE_DOMAIN = b"VIP07:PILOT-TERMINAL-PHASE-EVIDENCE:v1\x00"
+
+
+def write_terminal_phase_evidence(
+    reservation_dir: str | Path, *, attempt_id: str, build_checkpoint_sha256: str,
+    outcome: str, reason_code: str | None, budget_snapshot: Mapping[str, object],
+    retrieval_summary: Mapping[str, object] | None,
+) -> tuple[Path, str]:
+    """Publish child-attributable final phase evidence for supervisor Record C."""
+    if outcome not in {"RETRIEVAL_COMPLETED", "RETRIEVAL_FAILED"}:
+        raise PilotAttemptError("INVALID_TERMINAL_PHASE_EVIDENCE")
+    if (outcome == "RETRIEVAL_COMPLETED"
+            and (reason_code is not None or not isinstance(retrieval_summary, Mapping))):
+        raise PilotAttemptError("INVALID_TERMINAL_PHASE_EVIDENCE")
+    if (outcome == "RETRIEVAL_FAILED"
+            and (type(reason_code) is not str or not reason_code
+                 or any(not (char.isupper() or char.isdigit() or char in "_:-") for char in reason_code)
+                 or retrieval_summary is not None)):
+        raise PilotAttemptError("INVALID_TERMINAL_PHASE_EVIDENCE")
+    if not _valid_digest(build_checkpoint_sha256):
+        raise PilotAttemptError("INVALID_TERMINAL_PHASE_EVIDENCE")
+    budget = _validate_completed_build_budget(budget_snapshot)
+    directory = Path(reservation_dir)
+    build_payload = read_completed_build_checkpoint(
+        directory, attempt_id=attempt_id, expected_checkpoint_sha256=build_checkpoint_sha256,
+    )
+    if not _terminal_budget_extends(build_payload["budget_snapshot"], budget):
+        raise PilotAttemptError("TERMINAL_BUDGET_REGRESSION")
+    summary = None
+    if retrieval_summary is not None:
+        required = {"retrieval_authority_sha256", "query_sha256", "generation_id", "revision_id",
+                    "hit_count", "ranked_windows_sha256"}
+        if (set(retrieval_summary) != required
+                or not all(_valid_digest(retrieval_summary.get(key)) for key in (
+                    "retrieval_authority_sha256", "query_sha256", "ranked_windows_sha256",
+                ))
+                or type(retrieval_summary.get("hit_count")) is not int
+                or retrieval_summary["hit_count"] < 0):
+            raise PilotAttemptError("INVALID_TERMINAL_RETRIEVAL_SUMMARY")
+        summary = json.loads(_canonical(retrieval_summary))
+    payload = {
+        "schema_id": "vip07.pilot-terminal-phase-evidence.v1",
+        "attempt_id": attempt_id,
+        "build_checkpoint_sha256": build_checkpoint_sha256,
+        "outcome": outcome,
+        "reason_code": reason_code,
+        "budget_snapshot": budget,
+        "retrieval_summary": summary,
+    }
+    digest = hashlib.sha256(_TERMINAL_PHASE_DOMAIN + _canonical(payload)).hexdigest()
+    envelope = _canonical({"payload": payload, "terminal_evidence_sha256": digest}) + b"\n"
+    path = directory / f"terminal-phase-{attempt_id}.json"
+    flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags, 0o600)
+    except FileExistsError as exc:
+        raise PilotAttemptError("TERMINAL_PHASE_EVIDENCE_ALREADY_EXISTS") from exc
+    except OSError as exc:
+        raise PilotAttemptError("TERMINAL_PHASE_EVIDENCE_WRITE_FAILED") from exc
+    try:
+        offset = 0
+        while offset < len(envelope):
+            offset += os.write(fd, envelope[offset:])
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    PilotAttemptRunner._fsync_directory(directory)
+    return path, digest
+
+
+def _validate_completed_build_budget(value: Mapping[str, object]) -> dict[str, object]:
+    required = {"authority_id", "authority_sha256", "limits", "query_invocations", "asset_count",
+                "window_count", "elapsed_seconds", "refusal_count", "refusal_reasons", "terminal", "stop_reason"}
+    if (set(value) != required or type(value.get("authority_id")) is not str or not value["authority_id"]
+            or not _valid_digest(value.get("authority_sha256"))
+            or type(value.get("limits")) is not dict or not value["limits"]
+            or any(type(limit) is not int or limit <= 0 for limit in value["limits"].values())
+            or type(value.get("query_invocations")) is not int or value.get("query_invocations") < 0
+            or type(value.get("asset_count")) is not int or value["asset_count"] < 0
+            or type(value.get("window_count")) is not int or value.get("window_count") <= 0
+            or type(value.get("refusal_count")) is not int or value["refusal_count"] < 0
+            or type(value.get("refusal_reasons")) not in (list, tuple)
+            or any(type(reason) is not str for reason in value["refusal_reasons"])
+            or type(value.get("terminal")) is not bool
+            or (value.get("stop_reason") is not None and type(value["stop_reason"]) is not str)
+            or type(value.get("elapsed_seconds")) not in (int, float)
+            or not math.isfinite(value["elapsed_seconds"]) or value["elapsed_seconds"] < 0):
+        raise PilotAttemptError("PILOT_BUILD_BUDGET_SNAPSHOT_INVALID")
+    return json.loads(_canonical(value))
+
+
+def _terminal_budget_extends(initial: Mapping[str, object], final: Mapping[str, object]) -> bool:
+    try:
+        start = _validate_completed_build_budget(initial)
+        end = _validate_completed_build_budget(final)
+    except PilotAttemptError:
+        return False
+    return (
+        end["authority_id"] == start["authority_id"]
+        and end["authority_sha256"] == start["authority_sha256"]
+        and end["limits"] == start["limits"]
+        and end["asset_count"] == start["asset_count"]
+        and end["window_count"] == start["window_count"]
+        and end["query_invocations"] >= start["query_invocations"]
+        and end["refusal_count"] >= start["refusal_count"]
+        and end["elapsed_seconds"] >= start["elapsed_seconds"]
+        and (not start["terminal"] or end["terminal"])
+    )
+
+
+def _validate_build_resource_ceilings(value: Mapping[str, object], telemetry: Mapping[str, object]) -> dict[str, int]:
+    fields = {"max_model_loads", "max_encoded_inputs", "max_wall_clock_seconds", "max_rss_bytes",
+              "max_mps_driver_bytes", "max_temp_bytes"}
+    if set(value) != fields or any(type(value.get(key)) is not int or value[key] <= 0 for key in fields):
+        raise PilotAttemptError("PILOT_BUILD_RESOURCE_CEILINGS_INVALID")
+    samples = telemetry["resource_snapshots"]
+    totals = int(telemetry["image_inputs"]) + int(telemetry["video_inputs"]) + int(telemetry["text_inputs"])
+    measured = {
+        "max_model_loads": telemetry["model_loads"],
+        "max_encoded_inputs": totals,
+        "max_wall_clock_seconds": max(sample["elapsed_seconds"] for sample in samples),
+        "max_rss_bytes": max(sample["peak_rss_bytes"] for sample in samples),
+        "max_mps_driver_bytes": max(sample["mps_driver_bytes"] for sample in samples),
+        "max_temp_bytes": max(sample["temp_bytes"] for sample in samples),
+    }
+    if any(measured[key] > value[key] for key in fields):
+        raise PilotAttemptError("PILOT_BUILD_RESOURCE_CEILING_EXCEEDED")
+    return {key: value[key] for key in sorted(fields)}

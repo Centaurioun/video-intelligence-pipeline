@@ -198,6 +198,40 @@ def test_phase_retrieval_authority_binds_build_and_cannot_widen_scope():
             now=NOW, expected_payload=widened, build_authority=build)
 
 
+def test_build_authority_alone_cannot_enter_actual_retrieval_or_reserve_query():
+    from vip_fvs.pilot_retrieval import retrieve_actual_pilot_video_windows
+
+    build_payload, build_envelope, trust = phase_fixture("BUILD")
+    build_digest = hashlib.sha256(canonical_bytes(build_payload)).hexdigest()
+    build = verify_pilot_build_authority(
+        build_envelope, expected_digest=build_digest, trust_snapshot=trust,
+        now=NOW, expected_payload=build_payload,
+    )
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_RETRIEVAL_INPUTS_REQUIRED"):
+        retrieve_actual_pilot_video_windows(object(), object(), "query", build)
+    assert build.run_budget.snapshot().query_invocations == 0
+
+
+def test_caller_snapshot_retrieval_authority_is_test_only_for_actual_route():
+    from vip_fvs.pilot_retrieval import retrieve_actual_pilot_video_windows
+
+    build_payload, build_envelope, trust = phase_fixture("BUILD")
+    build_digest = hashlib.sha256(canonical_bytes(build_payload)).hexdigest()
+    build = verify_pilot_build_authority(
+        build_envelope, expected_digest=build_digest, trust_snapshot=trust,
+        now=NOW, expected_payload=build_payload,
+    )
+    payload, envelope, trust = phase_fixture("RETRIEVAL", build.digest)
+    retrieval = verify_pilot_retrieval_authority(
+        envelope, expected_digest=hashlib.sha256(canonical_bytes(payload)).hexdigest(),
+        trust_snapshot=trust, now=NOW, expected_payload=payload, build_authority=build,
+    )
+    assert retrieval.test_only is True
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_RETRIEVAL_INPUTS_REQUIRED"):
+        retrieve_actual_pilot_video_windows(object(), object(), "query", retrieval)
+    assert retrieval.run_budget.snapshot().query_invocations == 0
+
+
 def test_request_or_self_generated_digest_cannot_replace_independent_expected_digest():
     _, envelope, trust, expected = fixture()
     with pytest.raises(PilotAuthorityError, match="expected digest"):

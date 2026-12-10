@@ -301,7 +301,37 @@ def test_actual_pilot_mode_without_operational_release_never_enters_loader(tmp_p
     assert calls == []
 
 
-def test_actual_pilot_mode_remains_held_even_with_unimplemented_release(tmp_path, monkeypatch):
+def test_actual_pilot_mode_rejects_caller_trust_proof_before_any_runtime_setup(tmp_path, monkeypatch):
+    from test_eg2_candidate_identity import _signed_operational_fixture
+    import vip_fvs.pilot_runtime as pilot_runtime_module
+
+    calls = []
+    monkeypatch.setattr(pilot_runtime_module, "load_controlled_local_eg2_runtime",
+                        lambda **_kwargs: calls.append("real-loader"))
+    _record, _payload, _envelope, _digest, _trust, _current, test_only_proof = _signed_operational_fixture()
+    with pytest.raises(PilotRuntimeError, match="ACTUAL_PILOT_TEST_ONLY_RELEASE"):
+        load_receipt_first_pilot_runtime(
+            receipt_path=tmp_path / "not-read.json", expected_receipt_raw_sha256="a" * 64,
+            expected_receipt_canonical_sha256="b" * 64, precall_binding=object(),
+            expected_binding_sha256="c" * 64, direct_modality_identity=object(),
+            expected_profile_fingerprints=("d" * 64, "e" * 64), model_root=tmp_path / "unused",
+            authority_verifier=lambda: pytest.fail("test-only proof must be rejected first"),
+            preconstruction_result=object(), execution_mode="ACTUAL_PILOT",
+            operational_release=test_only_proof,
+        )
+    assert calls == []
+
+
+def test_actual_build_preconstruction_never_promotes_test_only_release():
+    from test_eg2_candidate_identity import _signed_operational_fixture
+    from vip_fvs.pilot_runtime import verify_pilot_build_preconstruction
+
+    _record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture()
+    with pytest.raises(PilotRuntimeError, match="PILOT_BUILD_TEST_ONLY_RELEASE"):
+        verify_pilot_build_preconstruction(object(), object(), proof, ())
+
+
+def test_actual_pilot_mode_rejects_unverified_release_object(tmp_path, monkeypatch):
     import vip_fvs.pilot_runtime as pilot_runtime_module
 
     binding, identity, profiles, receipt = _setup()
@@ -311,7 +341,7 @@ def test_actual_pilot_mode_remains_held_even_with_unimplemented_release(tmp_path
     calls = []
     monkeypatch.setattr(pilot_runtime_module, "load_controlled_local_eg2_runtime",
                         lambda **_kwargs: calls.append("real-loader"))
-    with pytest.raises(PilotRuntimeError, match="OPERATIONAL_RELEASE_NOT_SUPPORTED"):
+    with pytest.raises(PilotRuntimeError, match="OPERATIONAL_RELEASE_REQUIRED"):
         load_receipt_first_pilot_runtime(
             receipt_path=receipt_path,
             expected_receipt_raw_sha256=hashlib.sha256(raw).hexdigest(),

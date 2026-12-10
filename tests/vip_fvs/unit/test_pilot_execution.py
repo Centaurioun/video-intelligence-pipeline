@@ -12,6 +12,10 @@ from vip_fvs.pilot_execution import (
     PilotAttemptError,
     PilotAttemptRunner,
     consume_operational_reservation,
+    read_completed_build_checkpoint,
+    read_completed_build_checkpoint_identity,
+    write_completed_build_checkpoint,
+    write_terminal_phase_evidence,
 )
 
 
@@ -191,6 +195,197 @@ def test_operational_reservation_is_atomically_consumed_once_without_refund(tmp_
     consumed = json.loads(marker[0].read_text())
     assert consumed["attempt_id"] == "attempt-001"
     assert consumed["release_sha256"] == "5" * 64
+
+
+def _running_consumed_operational_attempt(root):
+    root.mkdir()
+    command = ["python", "-c", "pass"]
+    operational = {
+        "reservation_id": "reservation-001", "workload_sha256": "4" * 64,
+        "release_sha256": "5" * 64, "execution_command": command,
+        "configuration_sha256": "6" * 64, "execution_identity_sha256": "7" * 64,
+        "build_authority_sha256": "8" * 64, "runtime_representation_identity_sha256": "9" * 64,
+        "evidence_namespace": str(root),
+    }
+    record = {
+        "schema_id": "vip07.pilot-attempt.v1", "attempt_id": "attempt-001",
+        "input_sha256": operational["workload_sha256"], "config_sha256": operational["configuration_sha256"],
+        "command_sha256": hashlib.sha256(json.dumps(command, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest(),
+        "status": "RUNNING", "evidence_root_sha256": hashlib.sha256(os.fsencode(str(root.resolve()))).hexdigest(),
+        "operational_reservation": operational,
+    }
+    PilotAttemptRunner._reserve(root / "attempt-001.json", record)
+    consume_operational_reservation({**operational, "attempt_id": "attempt-001"}, reservation_dir=root)
+    return operational
+
+
+def _build_checkpoint_inputs(operational):
+    telemetry = {
+        "model_loads": 1, "image_inputs": 0, "video_inputs": 1, "text_inputs": 0,
+        "is_test_double": False, "terminal_stopped": False, "stop_reason": None,
+        "operations": [{"operation": "pre_video", "unit_count": 1}, {"operation": "video", "unit_count": 1}],
+        "peak_rss_bytes": 1024, "peak_mps_driver_bytes": 2048,
+        "resource_snapshots": [{
+            "elapsed_seconds": 2.5, "peak_rss_bytes": 1024, "mps_allocated_bytes": None,
+            "mps_driver_bytes": 2048, "temp_bytes": 128,
+        }],
+    }
+    budget = {
+        "authority_id": "build-authority", "authority_sha256": "8" * 64,
+        "limits": {"max_runtime_seconds": 30}, "query_invocations": 0, "asset_count": 1,
+        "window_count": 1, "elapsed_seconds": 3.0, "refusal_count": 0,
+        "refusal_reasons": [], "terminal": False, "stop_reason": None,
+    }
+    ceilings = {
+        "max_model_loads": 1, "max_encoded_inputs": 4, "max_wall_clock_seconds": 30,
+        "max_rss_bytes": 4096, "max_mps_driver_bytes": 4096, "max_temp_bytes": 4096,
+    }
+    output = {
+        "generation_id": "generation-001", "revision_id": "revision-001",
+        "observed_index_representation_sha256": "a" * 64,
+        "observed_inventory_coverage_sha256": "b" * 64,
+        "execution_output_evidence_sha256": "c" * 64,
+        "artifact_inventory": {key: value for key, value in zip(
+            ("manifest", "database", "vectors", "seal"), ("d" * 64, "e" * 64, "f" * 64, "0" * 64)
+        )},
+    }
+    return telemetry, budget, ceilings, output
+
+
+def test_completed_build_checkpoint_is_immutable_and_verifiable_while_runner_active(tmp_path):
+    root = tmp_path / "r248-attempt"
+    operational = _running_consumed_operational_attempt(root)
+    telemetry, budget, ceilings, output = _build_checkpoint_inputs(operational)
+
+    checkpoint_path, digest = write_completed_build_checkpoint(
+        root, attempt_id="attempt-001", reservation_id=operational["reservation_id"],
+        release_sha256=operational["release_sha256"], workload_sha256=operational["workload_sha256"],
+        build_authority_sha256=operational["build_authority_sha256"],
+        execution_identity_sha256=operational["execution_identity_sha256"],
+        runtime_representation_identity_sha256=operational["runtime_representation_identity_sha256"],
+        stage_c_telemetry=telemetry, budget_snapshot=budget,
+        resource_ceilings=ceilings,
+        source_window_manifest_sha256="1" * 64, ordered_window_fingerprints=("2" * 64,),
+        sealed_output_commitments=output,
+    )
+    observed = read_completed_build_checkpoint(root, attempt_id="attempt-001", expected_checkpoint_sha256=digest)
+
+    assert checkpoint_path.name == "build-checkpoint-attempt-001.json"
+    assert observed["phase_state"] == "BUILD_COMPLETED"
+    assert observed["stage_c_telemetry"] == telemetry
+    assert observed["budget_snapshot"] == budget
+    assert json.loads((root / "attempt-001.json").read_text())["status"] == "RUNNING"
+    final_budget = {**budget, "query_invocations": 1, "elapsed_seconds": 4.0}
+    _, loaded_digest = read_completed_build_checkpoint_identity(root, attempt_id="attempt-001")
+    _, terminal_digest = write_terminal_phase_evidence(
+        root, attempt_id="attempt-001", build_checkpoint_sha256=loaded_digest,
+        outcome="RETRIEVAL_COMPLETED", reason_code=None, budget_snapshot=final_budget,
+        retrieval_summary={
+            "retrieval_authority_sha256": "a" * 64, "query_sha256": "b" * 64,
+            "generation_id": "generation-001", "revision_id": "revision-001", "hit_count": 1,
+            "ranked_windows_sha256": "c" * 64,
+        },
+    )
+    assert len(terminal_digest) == 64
+    telemetry_path = root / "stage-c-telemetry-attempt-001.json"
+    telemetry_path.write_text(json.dumps(telemetry, sort_keys=True), encoding="utf-8")
+    terminal = json.loads((root / "attempt-001.json").read_text())
+    terminal.update({"status": "SUCCEEDED", "returncode": 0})
+    PilotAttemptRunner._finish(root / "attempt-001.json", terminal)
+    observed_after_terminal = read_completed_build_checkpoint(
+        root, attempt_id="attempt-001", expected_checkpoint_sha256=digest,
+    )
+    assert observed_after_terminal["phase_state"] == "BUILD_COMPLETED"
+    final_record = json.loads((root / "attempt-001.json").read_text())
+    assert final_record["completed_build_checkpoint_sha256"] == digest
+    assert final_record["terminal_stage_c_telemetry"] == telemetry
+    assert final_record["terminal_phase_evidence_sha256"] == terminal_digest
+    assert final_record["terminal_phase_evidence"]["budget_snapshot"] == final_budget
+    with pytest.raises(PilotAttemptError, match="MISMATCH"):
+        write_completed_build_checkpoint(
+            root, attempt_id="attempt-001", reservation_id=operational["reservation_id"],
+            release_sha256=operational["release_sha256"], workload_sha256=operational["workload_sha256"],
+            build_authority_sha256=operational["build_authority_sha256"],
+            execution_identity_sha256=operational["execution_identity_sha256"],
+            runtime_representation_identity_sha256=operational["runtime_representation_identity_sha256"],
+            stage_c_telemetry=telemetry, budget_snapshot=budget, resource_ceilings=ceilings,
+            source_window_manifest_sha256="1" * 64, ordered_window_fingerprints=("2" * 64,),
+            sealed_output_commitments=output,
+        )
+
+
+def test_completed_build_checkpoint_refuses_missing_reservation_and_incomplete_resources(tmp_path):
+    root = tmp_path / "r248-attempt"
+    operational = _running_consumed_operational_attempt(root)
+    telemetry, budget, ceilings, output = _build_checkpoint_inputs(operational)
+    marker = next(root.glob("operational-*.consumed.json"))
+    marker_bytes = marker.read_bytes()
+    marker.unlink()
+    with pytest.raises(PilotAttemptError, match="MISSING"):
+        write_completed_build_checkpoint(
+            root, attempt_id="attempt-001", reservation_id=operational["reservation_id"],
+            release_sha256=operational["release_sha256"], workload_sha256=operational["workload_sha256"],
+            build_authority_sha256=operational["build_authority_sha256"],
+            execution_identity_sha256=operational["execution_identity_sha256"],
+            runtime_representation_identity_sha256=operational["runtime_representation_identity_sha256"],
+            stage_c_telemetry=telemetry, budget_snapshot=budget,
+            resource_ceilings=ceilings,
+            source_window_manifest_sha256="1" * 64, ordered_window_fingerprints=("2" * 64,),
+            sealed_output_commitments=output,
+        )
+    marker.write_bytes(marker_bytes)
+    with pytest.raises(PilotAttemptError, match="RESOURCE_OBSERVATION_INVALID"):
+        bad = {**telemetry, "resource_snapshots": [{**telemetry["resource_snapshots"][0], "mps_driver_bytes": None}]}
+        write_completed_build_checkpoint(
+            root, attempt_id="attempt-001", reservation_id=operational["reservation_id"],
+            release_sha256=operational["release_sha256"], workload_sha256=operational["workload_sha256"],
+            build_authority_sha256=operational["build_authority_sha256"],
+            execution_identity_sha256=operational["execution_identity_sha256"],
+            runtime_representation_identity_sha256=operational["runtime_representation_identity_sha256"],
+            stage_c_telemetry=bad, budget_snapshot=budget,
+            resource_ceilings=ceilings,
+            source_window_manifest_sha256="1" * 64, ordered_window_fingerprints=("2" * 64,),
+            sealed_output_commitments=output,
+        )
+
+
+def test_terminal_phase_evidence_preserves_build_accounting_and_is_immutable(tmp_path):
+    root = tmp_path / "r248-attempt"
+    operational = _running_consumed_operational_attempt(root)
+    telemetry, budget, ceilings, output = _build_checkpoint_inputs(operational)
+    _, build_digest = write_completed_build_checkpoint(
+        root, attempt_id="attempt-001", reservation_id=operational["reservation_id"],
+        release_sha256=operational["release_sha256"], workload_sha256=operational["workload_sha256"],
+        build_authority_sha256=operational["build_authority_sha256"],
+        execution_identity_sha256=operational["execution_identity_sha256"],
+        runtime_representation_identity_sha256=operational["runtime_representation_identity_sha256"],
+        stage_c_telemetry=telemetry, budget_snapshot=budget, resource_ceilings=ceilings,
+        source_window_manifest_sha256="1" * 64, ordered_window_fingerprints=("2" * 64,),
+        sealed_output_commitments=output,
+    )
+    regressed = {**budget, "elapsed_seconds": 2.0}
+    with pytest.raises(PilotAttemptError, match="REGRESSION"):
+        write_terminal_phase_evidence(
+            root, attempt_id="attempt-001", build_checkpoint_sha256=build_digest,
+            outcome="RETRIEVAL_FAILED", reason_code="RETRIEVAL_OPERATION_FAILED",
+            budget_snapshot=regressed, retrieval_summary=None,
+        )
+    completed = {**budget, "query_invocations": 1, "elapsed_seconds": 4.0}
+    _, terminal_digest = write_terminal_phase_evidence(
+        root, attempt_id="attempt-001", build_checkpoint_sha256=build_digest,
+        outcome="RETRIEVAL_FAILED", reason_code="RETRIEVAL_OPERATION_FAILED",
+        budget_snapshot=completed, retrieval_summary=None,
+    )
+    terminal_path = root / "terminal-phase-attempt-001.json"
+    envelope = json.loads(terminal_path.read_text(encoding="utf-8"))
+    envelope["payload"]["budget_snapshot"]["query_invocations"] = 0
+    terminal_path.write_text(json.dumps(envelope, sort_keys=True, separators=(",", ":")) + "\n",
+                             encoding="utf-8")
+    record = json.loads((root / "attempt-001.json").read_text(encoding="utf-8"))
+    record.update({"status": "FAILED", "returncode": 1})
+    PilotAttemptRunner._finish(root / "attempt-001.json", record)
+    with pytest.raises(PilotAttemptError, match="MISMATCH"):
+        read_completed_build_checkpoint(root, attempt_id="attempt-001", expected_checkpoint_sha256=build_digest)
 
 
 def test_operational_reservation_rejects_identity_substitution(tmp_path):

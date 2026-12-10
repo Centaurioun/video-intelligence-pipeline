@@ -42,6 +42,247 @@ class PilotIndexBuild:
     budget: PilotBudgetSnapshot
 
 
+class SealedActualPilotIndexBuild:
+    """BUILD-owned actual output after sealing and before any admission proof."""
+    __slots__ = ("identity", "paths", "seal", "run_budget", "budget", "runtime",
+                 "build_authority", "output_observation", "execution_checkpoint_sha256", "_seal_token")
+    _SEAL = object()
+
+    def __init__(self, identity, paths, seal, run_budget, budget, runtime, build_authority,
+                 output_observation=None, execution_checkpoint_sha256=None, *, _seal=None):
+        if _seal is not self._SEAL:
+            raise TypeError("SealedActualPilotIndexBuild is verifier-issued")
+        for name, value in (("identity", identity), ("paths", paths), ("seal", seal),
+                            ("run_budget", run_budget), ("budget", budget),
+                            ("runtime", runtime), ("build_authority", build_authority),
+                            ("output_observation", output_observation),
+                            ("execution_checkpoint_sha256", execution_checkpoint_sha256),
+                            ("_seal_token", self._SEAL)):
+            object.__setattr__(self, name, value)
+
+    def __setattr__(self, _name, _value):
+        raise AttributeError("SealedActualPilotIndexBuild is immutable")
+
+
+def build_actual_pilot_index(
+    runtime: object,
+    spec: VideoBuildSpec,
+    windows: Sequence[object],
+    index_root: str | Path,
+    *,
+    authority_revalidator: Callable[[object], object],
+) -> SealedActualPilotIndexBuild:
+    """Encode and seal the exact BUILD scope without creating an admission receipt."""
+    from .eg2_runtime import ordered_video_window_fingerprint
+    from .local_semantic import is_controlled_real_runtime
+    from .pilot_authority import (
+        PilotBuildAuthority, PilotRunBudget, revalidate_pinned_pilot_build_authority,
+        verify_operational_release_snapshot,
+    )
+    from .pilot_execution import PilotAttemptError, write_completed_build_checkpoint
+    from .pilot_output_evidence import inspect_sealed_pilot_build_output
+    from .pilot_runtime import (
+        PilotRuntime, VerifiedPilotBuildPreconstruction, _authority_build_index_identity,
+    )
+
+    if (type(runtime) is not PilotRuntime
+            or type(runtime.preconstruction_result) is not VerifiedPilotBuildPreconstruction
+            or type(runtime.phase_build_authority) is not PilotBuildAuthority
+            or runtime.phase_build_authority.test_only
+            or type(runtime.operational_binding) is not __import__(
+                "vip_fvs.eg2_candidate_identity", fromlist=["EG2CandidatePrecallBinding"]
+            ).EG2CandidatePrecallBinding
+            or runtime.operational_release is None
+            or type(runtime.run_budget) is not PilotRunBudget
+            or runtime.phase_build_authority.run_budget is not runtime.run_budget
+            or runtime.preconstruction_result.authority_sha256 != runtime.phase_build_authority.digest
+            or runtime.preconstruction_result.binding_sha256 != runtime.operational_binding.sha256
+            or runtime.preconstruction_result.release_sha256 != runtime.operational_release.digest):
+        raise PilotIndexError("ACTUAL_PILOT_BUILD_RUNTIME_REQUIRED")
+    if type(spec) is not VideoBuildSpec or spec.qualification_mode != "REAL_EG2":
+        raise PilotIndexError("ACTUAL_PILOT_REAL_EG2_BUILD_SPEC_REQUIRED")
+    if type(windows) not in (tuple, list) or not windows:
+        raise PilotIndexError("PILOT_EXPECTED_WINDOWS_REQUIRED")
+    if not is_controlled_real_runtime(runtime.video_runtime):
+        raise PilotIndexError("ACTUAL_PILOT_CONTROLLED_VIDEO_RUNTIME_REQUIRED")
+    authority = runtime.phase_build_authority
+    if authority_revalidator is not revalidate_pinned_pilot_build_authority:
+        raise PilotIndexError("PILOT_BUILD_PINNED_AUTHORITY_REVALIDATOR_REQUIRED")
+    identity = build_video_identity(spec)
+    phase = authority.payload
+    planned_identity = phase["planned_index"]["identity"]
+    expected_windows = tuple(phase["planned_index"]["window_fingerprints"])
+    actual_windows = tuple(ordered_video_window_fingerprint(item) for item in windows)
+    if (phase.get("phase") != "BUILD"
+            or phase.get("operation") != "PILOT_BUILD"
+            or planned_identity != _planned_identity_projection(identity)
+            or actual_windows != expected_windows
+            or sorted((item["source_sha256"], item["source_revision_id"], item["authorization_ref"])
+                      for item in identity.declared_inventory)
+            != sorted((item["source_sha256"], item["source_revision_id"], item["authorization_ref"])
+                      for item in phase["corpus"]["assets"])
+            or tuple(item["window_fingerprint"] for item in identity.expected_coverage) != expected_windows
+            or len(windows) > phase["limits"]["max_windows"]
+            or len(windows) > runtime.operational_release.payload["resource_ceilings"]["max_encoded_inputs"]
+            or runtime.video_profile_fingerprint != runtime.video_runtime.profile.profile_fingerprint
+            or identity.runtime_identity != runtime.video_profile_fingerprint
+            or identity.generation["qualification_mode"] != "REAL_EG2"):
+        raise PilotIndexError("ACTUAL_PILOT_BUILD_SCOPE_MISMATCH")
+    assets = tuple(sorted({(item["source_sha256"], item["source_revision_id"])
+                           for item in identity.declared_inventory}))
+    try:
+        runtime.run_budget.bind_assets(assets)
+        runtime.run_budget.bind_windows(len(windows))
+    except ValueError as exc:
+        raise PilotIndexError(str(exc)) from exc
+    paths = video_revision_paths(Path(index_root), identity.video_generation_id, identity.video_revision_id)
+    if paths.admission_receipt.exists():
+        raise PilotIndexError("ACTUAL_PILOT_ADMISSION_PREEXISTS")
+
+    def revalidate_build(stage: str) -> None:
+        try:
+            current = authority_revalidator(authority)
+            if (type(current) is not PilotBuildAuthority or current.digest != authority.digest
+                    or current.run_budget is not runtime.run_budget):
+                raise ValueError("PILOT_BUILD_AUTHORITY_CHANGED")
+            release_status = verify_operational_release_snapshot(runtime.operational_release)
+            if (release_status.get("test_only") is not False
+                    or runtime.operational_release.payload.get("operation") != "BUILD"
+                    or release_status.get("release_sha256") != runtime.operational_release.digest
+                    or release_status.get("build_authority_sha256") != authority.digest):
+                raise ValueError("PILOT_OPERATIONAL_BUILD_RELEASE_CHANGED")
+            runtime.run_budget.check_runtime(stage)
+        except Exception as exc:
+            runtime.run_budget.terminate("ACTUAL_PILOT_BUILD_AUTHORITY_INVALID")
+            raise PilotIndexError("ACTUAL_PILOT_BUILD_AUTHORITY_INVALID") from exc
+
+    try:
+        revalidate_build("before-index-bootstrap")
+        with open_video_revision(paths, identity, create=True) as store:
+            for ordinal, item in enumerate(windows):
+                revalidate_build("before-window-encode")
+                batch = runtime.video_runtime.encode_video_windows((item,))
+                if (batch.profile_fingerprint != runtime.video_profile_fingerprint
+                        or len(batch.receipts) != 1 or len(batch.vectors) != 1
+                        or batch.receipts[0].window_fingerprint != actual_windows[ordinal]):
+                    raise PilotIndexError("ACTUAL_PILOT_VIDEO_BATCH_SCOPE_MISMATCH")
+                revalidate_build("before-window-write")
+                append_video_window(
+                    store, item, batch.receipts[0],
+                    tuple(identity.expected_coverage[ordinal]["occurrence_bindings"]), batch.vectors[0],
+                )
+                revalidate_build("after-window-write")
+            revalidate_build("before-finalization")
+            begin_video_finalization(store)
+        revalidate_build("before-seal")
+        sealed = resume_video_finalization(paths, identity)
+        revalidate_build("after-seal")
+        if paths.admission_receipt.exists():
+            raise PilotIndexError("ACTUAL_PILOT_ADMISSION_PREEXISTS")
+        release_payload = runtime.operational_release.payload
+        namespace = Path(release_payload["evidence_namespace"])
+        attempt_id = release_payload["attempt_id"]
+        telemetry_path = runtime.stage_c_telemetry_path
+        if (not isinstance(telemetry_path, Path) or telemetry_path.is_symlink()
+                or telemetry_path != namespace / f"stage-c-telemetry-{attempt_id}.json"
+                or not telemetry_path.is_file()):
+            raise PilotIndexError("ACTUAL_PILOT_BUILD_TELEMETRY_MISSING")
+        try:
+            telemetry = _load_stage_c_telemetry(telemetry_path)
+            if (telemetry.get("video_inputs") != len(windows)
+                    or telemetry.get("text_inputs") != 0 or telemetry.get("image_inputs") != 0):
+                raise ValueError("BUILD_TELEMETRY_INPUT_SCOPE_MISMATCH")
+            observed = inspect_sealed_pilot_build_output(
+                paths, generation_id=identity.video_generation_id,
+                revision_id=identity.video_revision_id,
+            )
+            budget = runtime.run_budget.snapshot()
+            budget_record = {
+                "authority_id": budget.authority_id,
+                "authority_sha256": budget.authority_sha256,
+                "limits": dict(budget.limits),
+                "query_invocations": budget.query_invocations,
+                "asset_count": budget.asset_count,
+                "window_count": budget.window_count,
+                "elapsed_seconds": budget.elapsed_seconds,
+                "refusal_count": budget.refusal_count,
+                "refusal_reasons": list(budget.refusal_reasons),
+                "terminal": budget.terminal,
+                "stop_reason": budget.stop_reason,
+            }
+            commitments = {
+                "generation_id": observed.generation_id,
+                "revision_id": observed.revision_id,
+                "observed_index_representation_sha256": observed.observed_index_representation_sha256,
+                "observed_inventory_coverage_sha256": observed.observed_inventory_coverage_sha256,
+                "execution_output_evidence_sha256": observed.execution_output_evidence_sha256,
+                "artifact_inventory": dict(observed.artifact_inventory),
+            }
+            _, checkpoint_sha256 = write_completed_build_checkpoint(
+                namespace, attempt_id=attempt_id,
+                reservation_id=release_payload["reservation_id"],
+                release_sha256=runtime.operational_release.digest,
+                workload_sha256=release_payload["workload_sha256"],
+                build_authority_sha256=authority.digest,
+                execution_identity_sha256=release_payload["execution_identity_sha256"],
+                runtime_representation_identity_sha256=release_payload[
+                    "runtime_representation_identity_sha256"],
+                stage_c_telemetry=telemetry, budget_snapshot=budget_record,
+                resource_ceilings=release_payload["resource_ceilings"],
+                source_window_manifest_sha256=release_payload["source_window_authorization_sha256"],
+                ordered_window_fingerprints=expected_windows,
+                sealed_output_commitments=commitments,
+            )
+            observed = inspect_sealed_pilot_build_output(
+                paths, generation_id=identity.video_generation_id,
+                revision_id=identity.video_revision_id,
+                execution_evidence_dir=namespace, attempt_id=attempt_id,
+                expected_checkpoint_sha256=checkpoint_sha256,
+            )
+        except Exception as exc:
+            runtime.run_budget.terminate("ACTUAL_PILOT_BUILD_EVIDENCE_INVALID")
+            if isinstance(exc, PilotIndexError):
+                raise
+            raise PilotIndexError("ACTUAL_PILOT_BUILD_EVIDENCE_INVALID") from exc
+        return SealedActualPilotIndexBuild(
+            identity, paths, sealed, runtime.run_budget, runtime.run_budget.snapshot(),
+            runtime, authority, observed, checkpoint_sha256,
+            _seal=SealedActualPilotIndexBuild._SEAL,
+        )
+    except BaseException:
+        runtime.run_budget.terminate("ACTUAL_PILOT_BUILD_FAILED")
+        raise
+
+
+def _load_stage_c_telemetry(path: Path) -> dict[str, object]:
+    import os
+    import stat
+
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("STAGE_C_TELEMETRY_MISSING")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError("STAGE_C_TELEMETRY_INVALID")
+        with os.fdopen(fd, "r", encoding="utf-8") as stream:
+            def unique_object(pairs):
+                result = {}
+                for key, value in pairs:
+                    if key in result:
+                        raise ValueError("duplicate telemetry field")
+                    result[key] = value
+                return result
+            telemetry = json.load(stream, object_pairs_hook=unique_object,
+                                  parse_constant=lambda _value: (_ for _ in ()).throw(ValueError("invalid telemetry number")))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("STAGE_C_TELEMETRY_INVALID") from exc
+    if type(telemetry) is not dict:
+        raise ValueError("STAGE_C_TELEMETRY_INVALID")
+    return telemetry
+
+
 class AuthenticatedPilotIndexSnapshot:
     """Reader-issued handle kept distinct from ordinary admitted snapshots."""
     __slots__ = ("snapshot", "build_authority_sha256", "retrieval_authority_sha256",

@@ -26,12 +26,15 @@ SCHEMA_VERSION = "vip_fvs.pilot_authority.v1"
 SIGNATURE_DOMAIN_PREFIX = b"VIP-FVS-REAL-PILOT-AUTHORITY/v1\x00"
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
 _VERIFIED_AUTHORITY_SEAL = object()
+_VERIFIED_OUTPUT_ATTESTATION_SEAL = object()
 _RUN_BUDGETS: dict[str, "PilotRunBudget"] = {}
 _RUN_BUDGETS_LOCK = threading.Lock()
 PILOT_PHASE_SCHEMA_VERSION = "vip_fvs.pilot_phase_authority.v2"
 PILOT_PHASE_SIGNATURE_DOMAIN = b"VIP-FVS-PILOT-PHASE-AUTHORITY/v2\x00"
 PILOT_OPERATIONAL_RELEASE_SCHEMA = "vip_fvs.pilot_operational_release.v1"
 PILOT_OPERATIONAL_RELEASE_DOMAIN = b"VIP-FVS-PILOT-OPERATIONAL-RELEASE/v1\x00"
+PILOT_OUTPUT_ATTESTATION_SCHEMA = "vip_fvs.pilot_output_attestation.v2"
+PILOT_OUTPUT_ATTESTATION_DOMAIN = b"VIP-FVS-PILOT-OUTPUT-ATTESTATION/v1\x00"
 _PAYLOAD_FIELDS = frozenset({
     "schema_version", "authority_id", "issuer_ref", "issuer_fingerprint",
     "issued_at", "expires_at", "status_ref", "operation", "denied_operations",
@@ -55,6 +58,11 @@ class PilotBuildAuthority:
     payload: Mapping[str, Any]
     run_budget: "PilotRunBudget" = field(repr=False, compare=False)
     _seal: object = field(default=None, repr=False, compare=False)
+    test_only: bool = True
+    trust_config_sha256: str | None = None
+    envelope_bytes: bytes | None = field(default=None, repr=False, compare=False)
+    expected_payload: Mapping[str, Any] | None = field(default=None, repr=False, compare=False)
+    operational_release: "VerifiedPilotOperationalRelease | None" = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
         if self._seal is not _VERIFIED_AUTHORITY_SEAL:
@@ -71,10 +79,44 @@ class PilotRetrievalAuthority:
     build_authority: PilotBuildAuthority = field(repr=False, compare=False)
     run_budget: "PilotRunBudget" = field(repr=False, compare=False)
     _seal: object = field(default=None, repr=False, compare=False)
+    test_only: bool = True
+    trust_config_sha256: str | None = None
+    envelope_bytes: bytes | None = field(default=None, repr=False, compare=False)
+    expected_payload: Mapping[str, Any] | None = field(default=None, repr=False, compare=False)
+    operational_release: "VerifiedPilotOperationalRelease | None" = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
         if self._seal is not _VERIFIED_AUTHORITY_SEAL:
             raise TypeError("PilotRetrievalAuthority is verifier-issued")
+
+
+_PILOT_OUTPUT_ATTESTATION_FIELDS = frozenset({
+    "schema_id", "attestation_id", "issuer_ref", "issuer_fingerprint", "issued_at", "expires_at",
+    "status_ref", "release_sha256", "build_authority_sha256", "attempt_id", "workload_sha256",
+    "reservation_id", "output_evidence_sha256", "build_checkpoint_sha256", "verification_result",
+})
+
+
+@dataclass(frozen=True)
+class VerifiedPilotOutputAttestation:
+    """Independent, pinned-role signed statement about one completed BUILD output."""
+
+    attestation_id: str
+    digest: str
+    payload: Mapping[str, Any]
+    envelope_bytes: bytes = field(repr=False, compare=False)
+    operational_release: "VerifiedPilotOperationalRelease" = field(repr=False, compare=False)
+    build_authority: PilotBuildAuthority = field(repr=False, compare=False)
+    observed_output: object = field(repr=False, compare=False)
+    trust_config_sha256: str
+    expected_payload: Mapping[str, Any] = field(repr=False, compare=False)
+    _seal: object = field(default=None, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if self._seal is not _VERIFIED_OUTPUT_ATTESTATION_SEAL:
+            raise TypeError("VerifiedPilotOutputAttestation is verifier-issued")
+        object.__setattr__(self, "payload", _deep_freeze(self.payload))
+        object.__setattr__(self, "expected_payload", _deep_freeze(self.expected_payload))
 
 
 @dataclass(frozen=True)
@@ -499,6 +541,9 @@ def verify_pinned_pilot_operational_release(
         # Parsed config contents themselves are never authority. The sealed
         # root-loader object is the sole path that can move past this guard.
         raise PilotAuthorityUnavailable("independent operational trust deployment is unavailable")
+    from vip_fvs.pilot_trust_config import require_pinned_operational_role
+
+    require_pinned_operational_role(config, "BUILD")
     initial_status = load_current_operational_status(
         expected_release_sha256=expected_digest,
         expected_attempt_id=str(expected_payload.get("attempt_id", "")),
@@ -646,15 +691,29 @@ def verify_operational_release_snapshot(proof: object) -> Mapping[str, Any]:
 
 
 def verify_actual_pilot_operational_authority(authorization: object) -> dict[str, object]:
-    """Fail closed until a non-test signed execution and output evidence proof exists."""
-    if type(authorization) is not VerifiedPilotOperationalRelease:
-        raise PilotAuthorityError("verified actual-pilot execution proof required")
-    projection = verify_operational_release_snapshot(authorization)
-    if projection["test_only"] is not False:
+    """Project a refreshed BUILD release plus separate signed output attestation."""
+    if type(authorization) is VerifiedPilotOperationalRelease and authorization.test_only:
         raise PilotAuthorityError("test-only operational proof cannot admit actual pilot output")
-    # R234 intentionally issues no actual execution or output evidence proof. A
-    # signed pre-run release alone cannot attest an output that does not yet exist.
-    raise PilotAuthorityUnavailable("actual-pilot output evidence proof is not available")
+    if type(authorization) is not VerifiedPilotOutputAttestation:
+        raise PilotAuthorityError("verified actual-pilot output attestation required")
+    proof = revalidate_pinned_pilot_output_attestation(authorization)
+    release = proof.operational_release
+    release_claims = verify_operational_release_snapshot(revalidate_pilot_operational_release(
+        release, now=datetime.now().astimezone(),
+    ))
+    if release_claims["test_only"] is not False:
+        raise PilotAuthorityError("test-only operational proof cannot admit actual pilot output")
+    payload = proof.payload
+    claims = {
+        "authorization_digest": proof.digest,
+        "authorization_ref": payload["attestation_id"],
+        "execution_identity_sha256": release.payload["execution_identity_sha256"],
+        "build_authority_sha256": release.payload["build_authority_sha256"],
+        "source_window_authorization_sha256": release.payload["source_window_authorization_sha256"],
+        "runtime_representation_identity_sha256": release.payload["runtime_representation_identity_sha256"],
+        "output_evidence_sha256": payload["output_evidence_sha256"],
+    }
+    return MappingProxyType(claims)
 
 
 def consume_operational_reservation(
@@ -1116,7 +1175,73 @@ def verify_pilot_build_authority(envelope_bytes: bytes, *, expected_digest: str,
               or run_budget.query_sha256 != payload["queries"]["query_sha256"]):
             raise PilotAuthorityError("existing phase run budget differs from BUILD authority")
     return PilotBuildAuthority(payload["authority_id"], digest, _deep_freeze(payload), run_budget,
-                               _seal=_VERIFIED_AUTHORITY_SEAL)
+                               _seal=_VERIFIED_AUTHORITY_SEAL, test_only=True,
+                               envelope_bytes=envelope_bytes,
+                               expected_payload=_deep_freeze(dict(expected_payload)))
+
+
+def verify_pinned_pilot_build_authority(
+    envelope_bytes: bytes, *, expected_digest: str, expected_payload: Mapping[str, Any],
+    operational_release: VerifiedPilotOperationalRelease, now: str | datetime,
+) -> PilotBuildAuthority:
+    """Verify BUILD phase authority under the explicit root-pinned BUILD role."""
+    from vip_fvs.pilot_trust_config import (
+        VerifiedOperationalTrustConfig, load_pinned_operational_trust_config,
+        require_pinned_operational_role,
+    )
+
+    if (type(operational_release) is not VerifiedPilotOperationalRelease
+            or operational_release._seal is not _VERIFIED_OPERATIONAL_RELEASE_SEAL):
+        raise PilotAuthorityError("pinned BUILD phase requires a verified operational release")
+    if operational_release.test_only:
+        raise PilotAuthorityError("test-only operational release cannot establish BUILD authority")
+    release = revalidate_pilot_operational_release(operational_release, now=now)
+    config = load_pinned_operational_trust_config()
+    if (type(config) is not VerifiedOperationalTrustConfig
+            or config.parsed.config_sha256 != release.trust_config_sha256):
+        raise PilotAuthorityUnavailable("pinned operational trust configuration changed")
+    require_pinned_operational_role(config, "BUILD")
+    status = release.current_status
+    if not isinstance(status, IssuerStatus):
+        raise PilotAuthorityUnavailable("current release-bound issuer status is unavailable")
+    snapshot = PilotTrustSnapshot(config.trust_store, {status.issuer_ref: status}, config.parsed.config_sha256)
+    verified = verify_pilot_build_authority(
+        envelope_bytes, expected_digest=expected_digest, trust_snapshot=snapshot,
+        now=now, expected_payload=expected_payload,
+    )
+    if (status.issuer_ref != verified.payload.get("issuer_ref")
+            or release.payload.get("operation") != "BUILD"
+            or release.payload.get("build_authority_sha256") != verified.digest):
+        raise PilotAuthorityError("operational release does not bind this BUILD phase authority")
+    return PilotBuildAuthority(
+        verified.authority_id, verified.digest, verified.payload, verified.run_budget,
+        _seal=_VERIFIED_AUTHORITY_SEAL, test_only=False,
+        trust_config_sha256=config.parsed.config_sha256,
+        envelope_bytes=envelope_bytes, expected_payload=_deep_freeze(dict(expected_payload)),
+        operational_release=release,
+    )
+
+
+def revalidate_pinned_pilot_build_authority(
+    authority: PilotBuildAuthority, *, now: str | datetime | None = None,
+) -> PilotBuildAuthority:
+    """Refresh BUILD release status, role and retained phase signature."""
+    if (type(authority) is not PilotBuildAuthority or authority._seal is not _VERIFIED_AUTHORITY_SEAL
+            or authority.test_only or type(authority.envelope_bytes) is not bytes
+            or not isinstance(authority.expected_payload, Mapping)
+            or type(authority.operational_release) is not VerifiedPilotOperationalRelease):
+        raise PilotAuthorityError("pinned BUILD phase proof required")
+    if now is None:
+        now = datetime.now().astimezone()
+    refreshed = verify_pinned_pilot_build_authority(
+        authority.envelope_bytes, expected_digest=authority.digest,
+        expected_payload=_plain_authority_value(authority.expected_payload),
+        operational_release=authority.operational_release, now=now,
+    )
+    if (refreshed.digest != authority.digest or refreshed.run_budget is not authority.run_budget
+            or refreshed.trust_config_sha256 != authority.trust_config_sha256):
+        raise PilotAuthorityError("pinned BUILD phase authority changed during refresh")
+    return refreshed
 
 
 def verify_pilot_retrieval_authority(envelope_bytes: bytes, *, expected_digest: str,
@@ -1136,7 +1261,292 @@ def verify_pilot_retrieval_authority(envelope_bytes: bytes, *, expected_digest: 
         raise PilotAuthorityError("pilot build run budget is not bound to its authority")
     return PilotRetrievalAuthority(payload["authority_id"], digest, build_authority.digest,
                                    _deep_freeze(payload), build_authority, build_authority.run_budget,
-                                   _seal=_VERIFIED_AUTHORITY_SEAL)
+                                   _seal=_VERIFIED_AUTHORITY_SEAL, test_only=True,
+                                   envelope_bytes=envelope_bytes, expected_payload=_deep_freeze(dict(expected_payload)))
+
+
+def verify_pinned_pilot_retrieval_authority(
+    envelope_bytes: bytes, *, expected_digest: str, expected_payload: Mapping[str, Any],
+    build_authority: PilotBuildAuthority, operational_release: VerifiedPilotOperationalRelease,
+    now: str | datetime,
+) -> PilotRetrievalAuthority:
+    """Verify RETRIEVAL under its explicit role in the root-pinned local config.
+
+    Caller-supplied PilotTrustSnapshot proofs remain test-only. Status is reused
+    only after it has been refreshed through the exact release/attempt-bound
+    status path, and the RETRIEVAL phase signature is separately checked under
+    the same pinned issuer and explicit role grant.
+    """
+    from vip_fvs.pilot_trust_config import (
+        VerifiedOperationalTrustConfig, load_pinned_operational_trust_config,
+        require_pinned_operational_role,
+    )
+
+    if (type(build_authority) is not PilotBuildAuthority
+            or build_authority._seal is not _VERIFIED_AUTHORITY_SEAL
+            or type(operational_release) is not VerifiedPilotOperationalRelease
+            or operational_release._seal is not _VERIFIED_OPERATIONAL_RELEASE_SEAL):
+        raise PilotAuthorityError("pinned retrieval requires verifier-issued BUILD and release proofs")
+    if operational_release.test_only or build_authority.test_only:
+        raise PilotAuthorityError("test-only operational proof cannot authorize retrieval")
+    current_release = revalidate_pilot_operational_release(operational_release, now=now)
+    if (current_release.payload.get("operation") != "BUILD"
+            or current_release.payload.get("build_authority_sha256") != build_authority.digest):
+        raise PilotAuthorityError("operational BUILD release does not match retrieval BUILD authority")
+    config = load_pinned_operational_trust_config()
+    if (type(config) is not VerifiedOperationalTrustConfig
+            or config.parsed.config_sha256 != current_release.trust_config_sha256):
+        raise PilotAuthorityUnavailable("pinned operational trust configuration changed")
+    require_pinned_operational_role(config, "RETRIEVAL")
+    status = current_release.current_status
+    if not isinstance(status, IssuerStatus):
+        raise PilotAuthorityUnavailable("current release-bound issuer status is unavailable")
+    snapshot = PilotTrustSnapshot(
+        config.trust_store, {status.issuer_ref: status}, config.parsed.config_sha256,
+    )
+    verified = verify_pilot_retrieval_authority(
+        envelope_bytes, expected_digest=expected_digest, trust_snapshot=snapshot,
+        now=now, expected_payload=expected_payload, build_authority=build_authority,
+    )
+    if status.issuer_ref != verified.payload.get("issuer_ref"):
+        raise PilotAuthorityError("retrieval phase issuer differs from pinned release status")
+    return PilotRetrievalAuthority(
+        verified.authority_id, verified.digest, verified.build_authority_sha256, verified.payload,
+        verified.build_authority, verified.run_budget, _seal=_VERIFIED_AUTHORITY_SEAL,
+        test_only=False, trust_config_sha256=config.parsed.config_sha256,
+        envelope_bytes=envelope_bytes, expected_payload=_deep_freeze(dict(expected_payload)),
+        operational_release=current_release,
+    )
+
+
+def revalidate_pinned_pilot_retrieval_authority(
+    authority: PilotRetrievalAuthority, *, now: str | datetime | None = None,
+) -> PilotRetrievalAuthority:
+    """Refresh release status, config role and the exact retained RETRIEVAL signature."""
+    if (type(authority) is not PilotRetrievalAuthority or authority._seal is not _VERIFIED_AUTHORITY_SEAL
+            or authority.test_only or type(authority.envelope_bytes) is not bytes
+            or not isinstance(authority.expected_payload, Mapping)
+            or type(authority.operational_release) is not VerifiedPilotOperationalRelease):
+        raise PilotAuthorityError("pinned retrieval proof required")
+    if now is None:
+        now = datetime.now().astimezone()
+    refreshed = verify_pinned_pilot_retrieval_authority(
+        authority.envelope_bytes, expected_digest=authority.digest,
+        expected_payload=_plain_authority_value(authority.expected_payload),
+        build_authority=authority.build_authority,
+        operational_release=authority.operational_release, now=now,
+    )
+    if (refreshed.digest != authority.digest
+            or refreshed.build_authority is not authority.build_authority
+            or refreshed.run_budget is not authority.run_budget
+            or refreshed.trust_config_sha256 != authority.trust_config_sha256):
+        raise PilotAuthorityError("pinned retrieval authority changed during refresh")
+    return refreshed
+
+
+def verify_pinned_pilot_output_attestation(
+    envelope_bytes: bytes, *, expected_digest: str, expected_payload: Mapping[str, Any],
+    operational_release: VerifiedPilotOperationalRelease, build_authority: PilotBuildAuthority,
+    observed_output: object, now: str | datetime,
+) -> VerifiedPilotOutputAttestation:
+    """Verify a separate output attestation using only pinned trust and its explicit role."""
+    from vip_fvs.pilot_output_evidence import ObservedPilotBuildOutput, _OBSERVATION_SEAL
+    from vip_fvs.pilot_trust_config import (
+        VerifiedOperationalTrustConfig, load_pinned_operational_trust_config,
+        require_pinned_operational_role,
+    )
+
+    if (type(observed_output) is not ObservedPilotBuildOutput
+            or observed_output._seal is not _OBSERVATION_SEAL):
+        raise PilotAuthorityError("independently observed completed BUILD output is required")
+    if (type(operational_release) is not VerifiedPilotOperationalRelease
+            or operational_release._seal is not _VERIFIED_OPERATIONAL_RELEASE_SEAL
+            or type(build_authority) is not PilotBuildAuthority
+            or build_authority._seal is not _VERIFIED_AUTHORITY_SEAL):
+        raise PilotAuthorityError("verified BUILD and operational release proofs are required")
+    if operational_release.test_only:
+        raise PilotAuthorityError("test-only operational proof cannot attest actual pilot output")
+    current_release = revalidate_pilot_operational_release(operational_release, now=now)
+    if (current_release.payload.get("operation") != "BUILD"
+            or current_release.payload.get("build_authority_sha256") != build_authority.digest):
+        raise PilotAuthorityError("output attestation release does not match verified BUILD")
+    build_payload = build_authority.payload
+    checkpoint = observed_output.execution_checkpoint
+    if (not _DIGEST.fullmatch(observed_output.execution_checkpoint_sha256 or "")
+            or not isinstance(checkpoint, Mapping)
+            or checkpoint.get("phase_state") != "BUILD_COMPLETED"):
+        raise PilotAuthorityError("independently verified completed BUILD checkpoint is required")
+    resource_ceilings = current_release.payload["resource_ceilings"]
+    telemetry = checkpoint.get("stage_c_telemetry")
+    checkpoint_budget = checkpoint.get("budget_snapshot")
+    observed_inputs = (telemetry.get("image_inputs"), telemetry.get("video_inputs"),
+                       telemetry.get("text_inputs")) if isinstance(telemetry, Mapping) else ()
+    if (not isinstance(telemetry, Mapping) or not isinstance(checkpoint_budget, Mapping)
+            or len(observed_inputs) != 3
+            or any(type(value) is not int or value < 0 for value in observed_inputs)
+            or checkpoint.get("release_sha256") != current_release.digest
+            or checkpoint.get("build_authority_sha256") != build_authority.digest
+            or checkpoint.get("attempt_id") != current_release.payload["attempt_id"]
+            or checkpoint.get("reservation_id") != current_release.payload["reservation_id"]
+            or checkpoint.get("workload_sha256") != current_release.payload["workload_sha256"]
+            or checkpoint.get("execution_identity_sha256") != current_release.payload["execution_identity_sha256"]
+            or checkpoint.get("runtime_representation_identity_sha256")
+                != current_release.payload["runtime_representation_identity_sha256"]
+            or checkpoint.get("source_window_manifest_sha256")
+                != current_release.payload["source_window_authorization_sha256"]
+            or tuple(checkpoint.get("ordered_window_fingerprints", ()))
+                != tuple(build_authority.payload["planned_index"]["window_fingerprints"])
+            or dict(checkpoint.get("resource_ceilings", {})) != dict(resource_ceilings)
+            or checkpoint_budget.get("authority_sha256") != build_authority.digest
+            or checkpoint_budget.get("window_count") != len(build_authority.payload["planned_index"]["window_fingerprints"])
+            or checkpoint_budget.get("query_invocations") != 0
+            or telemetry.get("model_loads") != 1 or telemetry.get("is_test_double") is not False
+            or telemetry.get("terminal_stopped") is not False or telemetry.get("stop_reason") is not None
+            or sum(observed_inputs) > resource_ceilings["max_encoded_inputs"]):
+        raise PilotAuthorityError("completed BUILD checkpoint does not match operational authority")
+    # Re-open the original attempt, consumed reservation, immutable checkpoint
+    # and sealed artifacts immediately before accepting the independent signature.
+    try:
+        from vip_fvs.pilot_output_evidence import inspect_sealed_pilot_build_output
+        refreshed_observation = inspect_sealed_pilot_build_output(
+            observed_output.revision_paths, generation_id=observed_output.generation_id,
+            revision_id=observed_output.revision_id,
+            execution_evidence_dir=observed_output.execution_evidence_dir,
+            attempt_id=checkpoint["attempt_id"],
+            expected_checkpoint_sha256=observed_output.execution_checkpoint_sha256,
+        )
+    except Exception as exc:
+        raise PilotAuthorityError("completed BUILD evidence changed during verification") from exc
+    if (refreshed_observation.execution_output_evidence_sha256
+            != observed_output.execution_output_evidence_sha256
+            or refreshed_observation.execution_checkpoint_sha256 != observed_output.execution_checkpoint_sha256):
+        raise PilotAuthorityError("completed BUILD evidence changed during verification")
+    planned = build_payload.get("planned_index")
+    planned_identity = planned.get("identity") if isinstance(planned, Mapping) else None
+    phase_assets = build_payload.get("corpus", {}).get("assets", ())
+    output_assets = tuple(sorted(observed_output.assets))
+    expected_assets = tuple(sorted((
+        item["source_sha256"], item["source_revision_id"], item["authorization_ref"],
+    ) for item in phase_assets))
+    if (not isinstance(planned_identity, Mapping)
+            or (observed_output.generation_id, observed_output.revision_id, observed_output.space_id,
+                observed_output.policy_id, observed_output.declared_inventory_sha256,
+                observed_output.expected_coverage_sha256)
+            != (planned_identity.get("generation_id"), planned_identity.get("revision_id"),
+                planned_identity.get("space_id"), planned_identity.get("policy_id"),
+                planned_identity.get("declared_inventory_sha256"), planned_identity.get("expected_coverage_sha256"))
+            or observed_output.window_fingerprints != tuple(planned["window_fingerprints"])
+            or output_assets != expected_assets
+            or observed_output.runtime_identity != build_payload.get("representation", {}).get("profile_fingerprint")
+            or tuple(sorted({item["authorization_ref"] for item in phase_assets}))
+            != tuple(sorted(current_release.payload["authorization_refs"]))):
+        raise PilotAuthorityError("observed output does not match the signed BUILD phase scope")
+    config = load_pinned_operational_trust_config()
+    if (type(config) is not VerifiedOperationalTrustConfig
+            or config.parsed.config_sha256 != current_release.trust_config_sha256):
+        raise PilotAuthorityUnavailable("pinned operational trust configuration changed")
+    require_pinned_operational_role(config, "OUTPUT_ATTESTATION")
+    if type(envelope_bytes) is not bytes or not _DIGEST.fullmatch(expected_digest or ""):
+        raise PilotAuthorityError("output attestation envelope and independent digest are required")
+    try:
+        document = json.loads(envelope_bytes.decode("utf-8", "strict"), object_pairs_hook=_object,
+                              parse_constant=_reject_constant)
+        if (type(document) is not dict or set(document) != {"algorithm", "payload", "signature"}
+                or document["algorithm"] != ALGORITHM or canonical_bytes(document) != envelope_bytes):
+            raise PilotAuthorityError("output attestation envelope is invalid")
+        payload = document["payload"]
+        if type(payload) is not dict or set(payload) != _PILOT_OUTPUT_ATTESTATION_FIELDS:
+            raise PilotAuthorityError("output attestation fields are not closed")
+        if payload.get("schema_id") != PILOT_OUTPUT_ATTESTATION_SCHEMA:
+            raise PilotAuthorityError("unsupported output attestation schema")
+        if dict(expected_payload) != payload:
+            raise PilotAuthorityError("output attestation differs from independent expected claims")
+        digest = hashlib.sha256(canonical_bytes(payload)).hexdigest()
+        if digest != expected_digest:
+            raise PilotAuthorityError("output attestation digest mismatch")
+        release_payload = current_release.payload
+        required = {
+            "issuer_ref": config.parsed.issuer_ref,
+            "issuer_fingerprint": config.parsed.fingerprint_sha256,
+            "status_ref": (current_release.current_status.status_ref
+                           if current_release.current_status is not None else None),
+            "release_sha256": current_release.digest,
+            "build_authority_sha256": build_authority.digest,
+            "attempt_id": release_payload["attempt_id"],
+            "workload_sha256": release_payload["workload_sha256"],
+            "reservation_id": release_payload["reservation_id"],
+            "output_evidence_sha256": observed_output.execution_output_evidence_sha256,
+            "build_checkpoint_sha256": observed_output.execution_checkpoint_sha256,
+            "verification_result": "VERIFIED",
+        }
+        if any(payload.get(key) != value for key, value in required.items()):
+            raise PilotAuthorityError("output attestation does not match the observed BUILD output")
+        _text(payload.get("attestation_id"), "attestation_id")
+        issued, expires = _parse_time(payload.get("issued_at")), _parse_time(payload.get("expires_at"))
+        current = _parse_time(now)
+        if (issued > current or expires <= current or expires <= issued
+                or issued < _parse_time(config.parsed.effective_at)
+                or expires > _parse_time(config.parsed.expires_at)):
+            raise PilotAuthorityError("output attestation is outside current validity")
+        status = current_release.current_status
+        if (not isinstance(status, IssuerStatus) or status.status != "ACTIVE"
+                or status.expires_at is None or _parse_time(status.expires_at) <= current):
+            raise PilotAuthorityUnavailable("current output attestation issuer status is unavailable")
+        signature = __import__("base64").b64decode(document["signature"], validate=True)
+        anchor = config.trust_store.anchors.get(payload["issuer_ref"])
+        if anchor is None:
+            raise PilotAuthorityError("unknown output attestation issuer")
+        source_payload = type("PilotOutputAttestationSigningAdapter", (), {
+            "issuer_ref": payload["issuer_ref"],
+            "issuer_fingerprint": payload["issuer_fingerprint"],
+            "to_signing_bytes": lambda _self: PILOT_OUTPUT_ATTESTATION_DOMAIN + canonical_bytes(payload),
+        })()
+        anchor = resolve_anchor(source_payload, config.trust_store)
+        verify_signature(config.trust_store.verifier, anchor, source_payload, signature)
+    except PilotAuthorityError:
+        raise
+    except (VerificationDenied, KeyError, TypeError, ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise PilotAuthorityError("output attestation verification failed closed") from exc
+    return VerifiedPilotOutputAttestation(
+        payload["attestation_id"], digest, _deep_freeze(payload), envelope_bytes,
+        current_release, build_authority, observed_output, config.parsed.config_sha256,
+        _deep_freeze(dict(expected_payload)),
+        _seal=_VERIFIED_OUTPUT_ATTESTATION_SEAL,
+    )
+
+
+def revalidate_pinned_pilot_output_attestation(
+    proof: VerifiedPilotOutputAttestation, *, now: str | datetime | None = None,
+) -> VerifiedPilotOutputAttestation:
+    """Refresh release status, role and the retained independent output signature."""
+    if (type(proof) is not VerifiedPilotOutputAttestation
+            or proof._seal is not _VERIFIED_OUTPUT_ATTESTATION_SEAL):
+        raise PilotAuthorityError("verified output attestation required")
+    if now is None:
+        now = datetime.now().astimezone()
+    try:
+        from vip_fvs.pilot_output_evidence import inspect_sealed_pilot_build_output
+        observation = proof.observed_output
+        current_observation = inspect_sealed_pilot_build_output(
+            observation.revision_paths, generation_id=observation.generation_id,
+            revision_id=observation.revision_id,
+            execution_evidence_dir=observation.execution_evidence_dir,
+            attempt_id=proof.operational_release.payload["attempt_id"],
+            expected_checkpoint_sha256=observation.execution_checkpoint_sha256,
+        )
+    except Exception as exc:
+        raise PilotAuthorityError("completed BUILD evidence is no longer valid") from exc
+    refreshed = verify_pinned_pilot_output_attestation(
+        proof.envelope_bytes, expected_digest=proof.digest,
+        expected_payload=_plain_authority_value(proof.expected_payload),
+        operational_release=proof.operational_release,
+        build_authority=proof.build_authority,
+        observed_output=current_observation, now=now,
+    )
+    if (refreshed.digest != proof.digest
+            or refreshed.trust_config_sha256 != proof.trust_config_sha256):
+        raise PilotAuthorityError("output attestation changed during refresh")
+    return refreshed
 
 
 def _plain_authority_value(value: Any) -> Any:
