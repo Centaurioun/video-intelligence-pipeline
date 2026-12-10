@@ -242,7 +242,7 @@ def test_asset_ceiling_counts_canonical_source_revision_pairs():
     assert authority.run_budget.snapshot().refusal_count == 1
 
 
-def _operational_release_fixture(*, active_status="ACTIVE"):
+def _operational_release_fixture(*, active_status="ACTIVE", evidence_namespace="/tmp/r234-test-only"):
     from vip_fvs.pilot_authority import _operational_release_status_snapshot
 
     fingerprint = fingerprint_public_key(KEY)
@@ -260,7 +260,7 @@ def _operational_release_fixture(*, active_status="ACTIVE"):
         "build_authority_sha256": "2" * 64, "source_id": "asset-r234", "corpus_id": "corpus-r234",
         "authorization_refs": ["source-prep-not-issued"], "workload_sha256": "3" * 64,
         "attempt_id": "r234-attempt-test", "reservation_id": "r234-reservation-test",
-        "evidence_namespace": "/tmp/r234-test-only", "source_commit": "a" * 40, "source_tree": "b" * 40,
+        "evidence_namespace": evidence_namespace, "source_commit": "a" * 40, "source_tree": "b" * 40,
         "source_implementation_digests": {"local_semantic": "4" * 64,
                                            "model_loader": "5" * 64,
                                            "qualification": "a" * 64,
@@ -356,13 +356,15 @@ def test_operational_release_refresh_reverifies_signature_and_uses_current_statu
 def test_verified_test_release_consumes_only_its_durable_attempt_reservation(tmp_path):
     from vip_fvs.pilot_execution import PilotAttemptRunner
 
-    payload, envelope, digest, trust, current_status = _operational_release_fixture()
+    reservation_dir = tmp_path / "r234" / "test-only"
+    reservation_dir.mkdir(parents=True)
+    payload, envelope, digest, trust, current_status = _operational_release_fixture(
+        evidence_namespace=str(reservation_dir),
+    )
     proof = verify_pilot_operational_release(
         envelope, expected_digest=digest, trust_snapshot=trust, now=NOW,
         expected_payload=payload, current_trust_snapshot=current_status,
     )
-    reservation_dir = tmp_path / "r234" / "test-only"
-    reservation_dir.mkdir(parents=True)
     command = ["python", "-c", "pass"]
     operational = {
         "reservation_id": payload["reservation_id"],
@@ -385,6 +387,16 @@ def test_verified_test_release_consumes_only_its_durable_attempt_reservation(tmp
     assert consume_operational_reservation(proof, reservation_dir=str(reservation_dir)) is True
     assert consume_operational_reservation(proof, reservation_dir=str(reservation_dir)) is False
     assert verify_operational_release_snapshot(proof)["test_only"] is True
+
+
+@pytest.mark.parametrize("namespace", ["relative/evidence", "/tmp/../tmp/evidence", "/"])
+def test_signed_operational_release_rejects_noncanonical_evidence_namespace(namespace):
+    from vip_fvs.pilot_authority import _validate_operational_release_payload
+
+    payload, *_ = _operational_release_fixture()
+    payload["evidence_namespace"] = namespace
+    with pytest.raises(PilotAuthorityError, match="canonical absolute path"):
+        _validate_operational_release_payload(payload, NOW)
 
 
 def test_signed_operational_release_fails_when_issuer_is_not_active():
