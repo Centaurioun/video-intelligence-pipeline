@@ -16,9 +16,11 @@
 - Implementation candidate: `617533f633e1c236923295b341b307e0fbd9a68b`
 - Candidate tree: `6655d3881b6bec7221469b4b86b5523154463f64`
 - Signed implementation commits: `ae556e65759a09b1d11b9760e74ed22c0c7b64ff`, `cae702e0f0a96e5e3e854a4bc34650375516f6b9`, `617533f633e1c236923295b341b307e0fbd9a68b`
+- Signed evidence commit: `dec05e2b53c131020afeea3830cc1954c7315e1e`
+- Published execution branch HEAD: `dec05e2b53c131020afeea3830cc1954c7315e1e` (tree `516b6482d4f35f6eca176b638c350320f5f9a5f2`)
 - Task E original isolated-lane commit: `12927c4a0e634f8f463ebb0b4707c6cc7d25867d`; signed integration commit: `cae702e0f0a96e5e3e854a4bc34650375516f6b9`.
 - Canonical `main` observed: local and `origin/main` both `8b726fdb38835b808deddf6a654b22575abb3889`.
-- At receipt drafting, the execution remote still requires final fetch, fast-forward check, push and direct readback; publication is not claimed until those are observed.
+- Before push, a fresh fetch observed remote `21751b34c9fe9f4188f80b693f7184b33559441c`, an ancestor of the candidate. The branch was pushed without force, and `git ls-remote` directly confirmed `origin/codex/vip07-r193-runtime-readiness-20261209` at `dec05e2b53c131020afeea3830cc1954c7315e1e`.
 
 ## Authorized work completed
 
@@ -36,8 +38,8 @@
 **Other checks:**
 
 - `git diff --check`: passed on staged implementation changes.
-- R231 implementation candidate's workspace verifier: passed with one expected external reference source/map integrity check `SKIPPED / NOT_OBSERVED`; its development-source-authorization result was `DISABLED_BY_OWNER`.
-- Gitleaks 8.30.1: an initial scan of the first two implementation commits reported no leaks. The final full implementation-range scan, including the post-build digest correction, is pending and must pass before publication.
+- Final published HEAD workspace verifier: passed with one expected external reference source/map integrity check `SKIPPED / NOT_OBSERVED`; its development-source-authorization result was `DISABLED_BY_OWNER`.
+- Gitleaks 8.30.1 scanned all four implementation/evidence commits from base `21751b34c9fe9f4188f80b693f7184b33559441c` through evidence commit `dec05e2b53c131020afeea3830cc1954c7315e1e`: no leaks found.
 - Protected encoder, loader, candidate-identity, qualification and representation-admission files are byte-identical to the authorized base. Their matching SHA-256 values are in the implementation report.
 - Original Task E isolated worktree was clean after its signed commit. The parent verified the exact base, two authorized changed paths, signature and focused 9-test result before integration.
 
@@ -53,8 +55,6 @@
 
 ## Required completion actions
 
-1. Re-run `scripts/verify-workspace.sh --feature-worktree --expected-head <exact-final-code-head>` and Gitleaks over the full implementation range after all code changes.
-2. Fetch the live execution ref, confirm it has not advanced, push only with a fast-forward-safe non-force update, and verify the remote SHA directly.
-3. Send this receipt and the implementation report to the Principal Architect, request independent exact-candidate review, read the full response and continue under its next binding directive.
+1. Send this receipt and the implementation report to the Principal Architect, request independent exact-candidate review, read the full response and continue under its next binding directive.
 
 The updated permanent Owner delegation has not been added to `LEAD_CONTROLLER_CONTINUITY_PROTOCOL.md`; that file is outside R231's exact path grant. The Architect should disposition that documentation change at the next authorized checkpoint. Actual model and real-media execution remain held.
