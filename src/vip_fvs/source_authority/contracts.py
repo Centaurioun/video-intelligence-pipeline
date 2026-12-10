@@ -213,6 +213,8 @@ class LocalV2ServingScope:
     def __post_init__(self) -> None:
         text_fields = tuple(_LOCAL_V2_FIELDS - set(_LOCAL_V2_DIGESTS) - set(_RESOURCE_CEILINGS) - {"implementation_digests", "application_commit", "application_tree"})
         _validate_text_fields(self, text_fields, "local_v2_scope")
+        if self.representation_version != "direct-modality-v2":
+            raise GrantContractError("local_v2_scope representation_version must be direct-modality-v2")
         for name in ("application_commit", "application_tree"):
             if type(getattr(self, name)) is not str or not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", getattr(self, name)):
                 raise GrantContractError(f"local_v2_scope.{name} must be a full lowercase Git object ID")
@@ -232,6 +234,8 @@ class LocalV2ServingScope:
             value = getattr(self, field)
             if type(value) is not int or value <= 0:
                 raise GrantContractError(f"{field} must be a positive integer")
+        if self.max_model_loads != 1:
+            raise GrantContractError("local_v2_scope max_model_loads must be exactly one")
 
     def to_dict(self) -> dict[str, Any]:
         return {name: dict(self.implementation_digests) if name == "implementation_digests" else getattr(self, name) for name in _LOCAL_V2_FIELDS}
@@ -422,7 +426,8 @@ class ExpectedGrantScope:
     operations: tuple[str, ...]
     artifact_types: tuple[str, ...]
     retention_scope: str
-    scope: DiscoverScope | ProcessScope | CacheReadScope | ProjectionReadScope
+    scope: (DiscoverScope | ProcessScope | CacheReadScope | ProjectionReadScope | LocalV2ServingScope
+            | OrdinaryV2SourceRightsScope | OrdinaryV2OutputAttestationScope)
 
 
 @dataclass(frozen=True)

@@ -8,7 +8,9 @@ from datetime import datetime, timezone
 from functools import partial
 import hashlib
 import json
+import os
 from pathlib import Path
+import stat
 from threading import Lock, get_ident
 from types import MappingProxyType
 from typing import Callable, Mapping
@@ -29,6 +31,15 @@ _TOP_LEVEL_FIELDS = frozenset({
     "video_generation_id", "video_revision_id", "video_config_sha256",
     "fixture_inventory_sha256", "expected_coverage_sha256", "command", "output_root",
     "attempt_id",
+})
+_LOCAL_V2_SERVING_BINDING_FIELDS = frozenset({
+    "schema_id", "task_id", "operational_scope", "application_commit", "application_tree",
+    "application_implementation_digests", "model_root", "runtime_identity", "model_revision",
+    "model_inventory_sha256", "weights_sha256", "processor_digest", "runtime_lock_sha256",
+    "package_set_sha256", "qualification_preflight_sha256", "qualification_receipt_sha256",
+    "historical_binding_sha256", "representation_version", "effective_modality_config_sha256",
+    "point_profile_fingerprint", "video_profile_fingerprint", "reservation_root",
+    "reservation_root_sha256",
 })
 _OPERATIONAL_BINDING_FIELDS = _TOP_LEVEL_FIELDS | {"operational_execution"}
 _LOCAL_EXPLORATORY_BINDING_FIELDS = _TOP_LEVEL_FIELDS | {"exploratory_execution"}
@@ -894,6 +905,106 @@ def load_trusted_precall_binding(path: str | Path, *, expected_digest: str) -> E
     binding = EG2CandidatePrecallBinding.from_json(source.read_bytes())
     if not _is_digest(expected_digest) or binding.sha256 != expected_digest:
         raise ValueError("EG2_PRECALL_BINDING_DIGEST_MISMATCH")
+    return binding
+
+
+@dataclass(frozen=True)
+class LocalV2ServingPrecallBinding:
+    """Purpose-specific current-serving commitment kept separate from historical qualification."""
+
+    _canonical_payload: str
+
+    @classmethod
+    def from_mapping(cls, value: object) -> "LocalV2ServingPrecallBinding":
+        if not isinstance(value, dict) or set(value) != _LOCAL_V2_SERVING_BINDING_FIELDS:
+            raise ValueError("EG2_LOCAL_V2_SERVING_BINDING_INVALID:FIELDS")
+        if (value.get("schema_id") != "vip07.eg2-local-v2-serving-binding.v1"
+                or value.get("task_id") != "VIP07-R261-LOCAL-V2-PRODUCT-SERVING-IMPLEMENTATION"
+                or value.get("operational_scope") != "LOCAL_V2_SERVING"):
+            raise ValueError("EG2_LOCAL_V2_SERVING_BINDING_INVALID:IDENTITY")
+        for field in (
+            "model_inventory_sha256", "weights_sha256", "processor_digest", "runtime_lock_sha256",
+            "package_set_sha256", "qualification_preflight_sha256", "qualification_receipt_sha256",
+            "historical_binding_sha256", "effective_modality_config_sha256", "point_profile_fingerprint",
+            "video_profile_fingerprint", "reservation_root_sha256",
+        ):
+            if not _is_digest(value.get(field)):
+                raise ValueError(f"EG2_LOCAL_V2_SERVING_BINDING_INVALID:{field.upper()}")
+        for field in ("application_commit", "application_tree"):
+            if not _is_digest(value.get(field), length=40):
+                raise ValueError(f"EG2_LOCAL_V2_SERVING_BINDING_INVALID:{field.upper()}")
+        implementation_digests = value.get("application_implementation_digests")
+        if (not isinstance(implementation_digests, dict)
+                or set(implementation_digests) != _SOURCE_IMPLEMENTATIONS
+                or any(not _is_digest(item) for item in implementation_digests.values())):
+            raise ValueError("EG2_LOCAL_V2_SERVING_BINDING_INVALID:IMPLEMENTATION_DIGESTS")
+        if (value.get("representation_version") != "direct-modality-v2"
+                or any(value.get(name) != _PINNED_MODEL[name] for name in (
+                    "model_root", "runtime_identity", "model_revision", "model_inventory_sha256",
+                    "weights_sha256", "processor_digest", "runtime_lock_sha256", "package_set_sha256",
+                ))):
+            raise ValueError("EG2_LOCAL_V2_SERVING_BINDING_INVALID:PINNED_RUNTIME")
+        reservation_root = value.get("reservation_root")
+        if (type(reservation_root) is not str or not Path(reservation_root).is_absolute()
+                or str(Path(reservation_root)) != reservation_root):
+            raise ValueError("EG2_LOCAL_V2_SERVING_BINDING_INVALID:RESERVATION_ROOT")
+        return cls(_canonical_json(value))
+
+    @classmethod
+    def from_json(cls, raw: str | bytes) -> "LocalV2ServingPrecallBinding":
+        if type(raw) is bytes:
+            raw = raw.decode("utf-8", "strict")
+        if type(raw) is not str:
+            raise ValueError("EG2_LOCAL_V2_SERVING_BINDING_INVALID:JSON")
+        try:
+            value = json.loads(raw, object_pairs_hook=_reject_duplicate_pairs)
+        except (json.JSONDecodeError, RecursionError) as exc:
+            raise ValueError("EG2_LOCAL_V2_SERVING_BINDING_INVALID:JSON") from exc
+        binding = cls.from_mapping(value)
+        if binding.sha256_bytes != raw.encode("utf-8"):
+            raise ValueError("EG2_LOCAL_V2_SERVING_BINDING_INVALID:NONCANONICAL")
+        return binding
+
+    @property
+    def sha256_bytes(self) -> bytes:
+        return self._canonical_payload.encode("utf-8")
+
+    @property
+    def sha256(self) -> str:
+        return hashlib.sha256(self.sha256_bytes).hexdigest()
+
+    def canonical_record(self) -> dict[str, object]:
+        return json.loads(self._canonical_payload)
+
+
+def load_local_v2_serving_binding(path: str | Path, *, expected_digest: str) -> LocalV2ServingPrecallBinding:
+    source = Path(path)
+    if not _is_digest(expected_digest):
+        raise ValueError("EG2_LOCAL_V2_SERVING_BINDING_UNAVAILABLE")
+    try:
+        fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError as exc:
+        raise ValueError("EG2_LOCAL_V2_SERVING_BINDING_UNAVAILABLE") from exc
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("EG2_LOCAL_V2_SERVING_BINDING_PATH_INVALID")
+        raw = stream.read()
+    if hashlib.sha256(raw).hexdigest() != expected_digest:
+        raise ValueError("EG2_LOCAL_V2_SERVING_BINDING_DIGEST_MISMATCH")
+    return LocalV2ServingPrecallBinding.from_json(raw)
+
+
+def validate_local_v2_serving_binding(
+    binding: LocalV2ServingPrecallBinding, *, expected_digest: str,
+    expected_values: Mapping[str, object],
+) -> LocalV2ServingPrecallBinding:
+    if type(binding) is not LocalV2ServingPrecallBinding or binding.sha256 != expected_digest:
+        raise ValueError("EG2_LOCAL_V2_SERVING_BINDING_DIGEST_MISMATCH")
+    if not isinstance(expected_values, Mapping) or set(expected_values) != _LOCAL_V2_SERVING_BINDING_FIELDS:
+        raise ValueError("EG2_LOCAL_V2_SERVING_BINDING_EXPECTED_FIELDS_INVALID")
+    if binding.canonical_record() != dict(expected_values):
+        raise ValueError("EG2_LOCAL_V2_SERVING_BINDING_MISMATCH")
     return binding
 
 

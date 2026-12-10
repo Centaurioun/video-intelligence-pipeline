@@ -167,6 +167,16 @@ def test_local_serving_scope_rejects_bool_or_nonpositive_resource_ceiling():
             LocalV2ServingScope(**values)
 
 
+def test_local_serving_scope_requires_v2_representation_and_single_construction():
+    from vip_fvs.source_authority.contracts import GrantContractError, LocalV2ServingScope
+
+    for field, invalid in (("representation_version", "p13-v1"), ("max_model_loads", 2)):
+        values = _local_v2_scope_values()
+        values[field] = invalid
+        with pytest.raises(GrantContractError):
+            LocalV2ServingScope(**values)
+
+
 def test_discover_scope_contains_no_pre_discovery_content_digest():
     encoded = discover_payload().to_signing_bytes()
     assert b"content_digest" not in encoded

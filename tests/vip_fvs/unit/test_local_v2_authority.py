@@ -1,0 +1,199 @@
+from __future__ import annotations
+
+import base64
+from datetime import datetime, timezone
+import hashlib
+import json
+import multiprocessing
+
+import pytest
+
+from gate0.canonical_json import canonical_bytes
+from vip_fvs.source_authority.contracts import (
+    ALGORITHM, GrantEnvelope, GrantPayload, LocalV2ServingScope, fingerprint_public_key,
+)
+
+
+NOW = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
+PUBLIC_KEY = b"\x04" + b"k" * 64
+FINGERPRINT = fingerprint_public_key(PUBLIC_KEY)
+
+
+class _TestVerifier:
+    def verify(self, public_key, message, signature):
+        return signature == b"test-signature"
+
+
+def trust_documents(*, expires="2026-12-11T13:00:00Z", valid_until="2026-12-11T12:30:00Z"):
+    config = {
+        "schema_id": "vip_fvs.local_v2_trust_config.v1", "config_id": "test-config-1",
+        "issuer_ref": "local-owner-1", "algorithm": "ECDSA_P256_SHA256",
+        "public_key_x963": base64.b64encode(PUBLIC_KEY).decode("ascii"), "fingerprint_sha256": FINGERPRINT,
+        "provenance_ref": "test-fixture", "classification": "TEST_ONLY",
+        "permitted_purposes": ["LOCAL_V2_SERVING"], "helper_path": "/test/SourceAuthorityHelper",
+        "helper_bundle_identifier": "org.example.SourceAuthorityHelper", "helper_team_identifier": "ABCDE12345",
+        "effective_at": "2026-12-11T00:00:00Z", "expires_at": expires,
+    }
+    status = {
+        "schema_id": "vip_fvs.local_v2_trust_status.v1", "issuer_ref": "local-owner-1",
+        "fingerprint_sha256": FINGERPRINT, "status": "ACTIVE", "checked_at": "2026-12-11T11:00:00Z",
+        "valid_until": valid_until, "sequence": 1, "revoked_grant_ids": [],
+    }
+    return canonical_bytes(config), canonical_bytes(status)
+
+
+def _verified_test_grant(config: bytes, status: bytes):
+    import vip_fvs.local_v2_authority as authority
+
+    authority._build_signature_verifier = lambda helper_runtime: _TestVerifier()
+    trust = authority.load_local_v2_trust_snapshot(
+        config, status, expected_config_sha256=hashlib.sha256(config).hexdigest(),
+        expected_status_sha256=hashlib.sha256(status).hexdigest(), expected_issuer_ref="local-owner-1",
+        expected_fingerprint=FINGERPRINT, expected_purpose="LOCAL_V2_SERVING", now_utc=NOW,
+    )
+    digest = "a" * 64
+    scope = LocalV2ServingScope(
+        operator_id="operator-1", session_id="session-1", session_namespace="vip-local/session-1",
+        application_commit="1" * 40, application_tree="2" * 40,
+        implementation_digests={"src/vip_fvs/eg2_model_loader.py": digest}, model_revision="eg2-r1",
+        model_inventory_sha256=digest, weights_sha256="b" * 64, processor_digest="c" * 64,
+        runtime_lock_sha256="d" * 64, package_set_sha256="e" * 64, representation_version="direct-modality-v2",
+        effective_modality_config_sha256="f" * 64, point_profile_fingerprint="1" * 64,
+        video_profile_fingerprint="2" * 64, source_id="source-1", source_revision="rev-1",
+        source_rights_grant_sha256="3" * 64, index_root_id="root-1", generation_id="gen-1",
+        revision_id="rev-1", admission_receipt_sha256="4" * 64, max_model_loads=1, max_queries=3,
+        max_encoded_inputs=16, max_wall_clock_seconds=60, max_rss_bytes=1024, max_mps_driver_bytes=1024,
+        max_temp_bytes=1024,
+    )
+    payload = GrantPayload(
+        schema_version="vip_fvs.source_authority.grant.v1", signature_domain="vip-source-authority/grant/v1",
+        grant_id="local-grant-1", issuer_ref="local-owner-1", issuer_fingerprint=FINGERPRINT,
+        issued_at="2026-12-11T11:00:00Z", expires_at="2026-12-11T12:20:00Z", purpose="LOCAL_V2_SERVING",
+        operations=("LOCAL_V2_SERVING",), artifact_types=("local_v2_session",), boundary="LOCAL_ONLY",
+        retention_scope="LOCAL_SESSION_ONLY", scope=scope,
+    )
+    envelope = GrantEnvelope(ALGORITHM, payload, b"test-signature").to_bytes()
+    verified = authority.verify_local_v2_serving_grant(
+        envelope, expected_grant_sha256=hashlib.sha256(envelope).hexdigest(),
+        expected_trust_config_sha256=trust.config_sha256, expected_status_sha256=trust.status_sha256,
+        expected_commitments=scope.to_dict(), trust=trust, now_utc=NOW,
+    )
+    return authority, envelope, verified
+
+
+def _reserve_in_spawned_child(config: bytes, status: bytes, root: str, result_queue) -> None:
+    import vip_fvs.local_v2_authority as authority
+
+    try:
+        authority, _, grant = _verified_test_grant(config, status)
+        authority._reserve_local_v2_construction_at(__import__("pathlib").Path(root), grant)
+        result_queue.put("RESERVED")
+    except authority.LocalV2AuthorityDenied:
+        result_queue.put("ALREADY_CONSUMED")
+
+
+def test_pinned_trust_loader_rejects_changed_config_and_expired_status():
+    from vip_fvs.local_v2_authority import load_local_v2_trust_snapshot
+
+    config, status = trust_documents(valid_until="2026-12-11T11:59:00Z")
+    with pytest.raises(ValueError, match="status|fresh|valid"):
+        load_local_v2_trust_snapshot(
+            config, status, expected_config_sha256=hashlib.sha256(config).hexdigest(),
+            expected_status_sha256=hashlib.sha256(status).hexdigest(), expected_issuer_ref="local-owner-1",
+            expected_fingerprint=FINGERPRINT, expected_purpose="LOCAL_V2_SERVING", now_utc=NOW,
+        )
+    config, status = trust_documents()
+    with pytest.raises(ValueError, match="digest"):
+        load_local_v2_trust_snapshot(
+            config, status, expected_config_sha256="0" * 64, expected_status_sha256=hashlib.sha256(status).hexdigest(),
+            expected_issuer_ref="local-owner-1", expected_fingerprint=FINGERPRINT,
+            expected_purpose="LOCAL_V2_SERVING", now_utc=NOW,
+        )
+
+
+def test_closed_startup_config_pins_every_product_path_and_expected_identity(tmp_path):
+    import vip_fvs.local_v2_authority as authority
+    load_local_v2_startup_config = authority.load_local_v2_startup_config
+
+    paths = {
+        "model_root": tmp_path / "model",
+        "qualification_preflight_path": tmp_path / "qualification.json",
+        "qualification_receipt_path": tmp_path / "qualification-receipt.json",
+        "historical_binding_path": tmp_path / "historical-binding.json",
+        "serving_binding_path": tmp_path / "serving-binding.json",
+        "grant_path": tmp_path / "grant.json",
+        "trust_config_path": tmp_path / "trust.json",
+        "trust_status_path": tmp_path / "trust-status.json",
+        "reservation_root": authority._RESERVATION_ROOT,
+        "admission_policy_path": tmp_path / "admission-policy.json",
+        "owner_manifest_path": tmp_path / "owner-manifest.json",
+        "admission_expectation_path": tmp_path / "admission-expectation.json",
+        "source_rights_path": tmp_path / "source-rights.json",
+        "source_rights_trust_config_path": tmp_path / "source-trust.json",
+        "source_rights_trust_status_path": tmp_path / "source-status.json",
+        "output_attestation_path": tmp_path / "output-attestation.json",
+        "output_trust_config_path": tmp_path / "output-trust.json",
+        "output_trust_status_path": tmp_path / "output-status.json",
+    }
+    document = {"schema_id": "vip_fvs.local_v2_startup_config.v1", "config_id": "owner-pinned-1"}
+    document.update({key: str(path) for key, path in paths.items()})
+    for key in (
+        "model_inventory_sha256", "runtime_identity_sha256", "qualification_preflight_sha256",
+        "qualification_receipt_sha256",
+        "historical_binding_sha256", "serving_binding_sha256", "grant_sha256", "trust_config_sha256",
+        "trust_status_sha256", "reservation_root_sha256", "admission_policy_sha256", "owner_manifest_sha256",
+        "admission_expectation_sha256", "source_rights_sha256", "source_rights_trust_config_sha256",
+        "source_rights_trust_status_sha256", "output_attestation_sha256", "output_trust_config_sha256",
+        "output_trust_status_sha256",
+    ):
+        document[key] = hashlib.sha256(key.encode()).hexdigest()
+    document["reservation_root_sha256"] = hashlib.sha256(
+        authority._RESERVATION_ROOT_DOMAIN + canonical_bytes(str(authority._RESERVATION_ROOT))
+    ).hexdigest()
+    raw = canonical_bytes(document)
+    config = load_local_v2_startup_config(raw, expected_config_sha256=hashlib.sha256(raw).hexdigest())
+    assert config.model_root == paths["model_root"]
+    assert config.historical_binding_path == paths["historical_binding_path"]
+    assert config.serving_binding_path == paths["serving_binding_path"]
+    assert config.reservation_root == paths["reservation_root"]
+    assert config.output_attestation_sha256 == document["output_attestation_sha256"]
+    with pytest.raises(TypeError):
+        type(config)(**{key: value for key, value in config.__dict__.items() if key != "_seal"})
+
+
+def test_startup_config_refuses_partial_fields_noncanonical_paths_and_unpinned_bytes(tmp_path):
+    from vip_fvs.local_v2_authority import LocalV2AuthorityDenied, load_local_v2_startup_config
+
+    raw = canonical_bytes({"schema_id": "vip_fvs.local_v2_startup_config.v1", "config_id": "incomplete"})
+    with pytest.raises(LocalV2AuthorityDenied):
+        load_local_v2_startup_config(raw, expected_config_sha256=hashlib.sha256(raw).hexdigest())
+    with pytest.raises(LocalV2AuthorityDenied, match="digest"):
+        load_local_v2_startup_config(raw, expected_config_sha256="0" * 64)
+def test_test_only_local_grant_proof_is_classified_and_never_production_qualified(monkeypatch, tmp_path):
+    import vip_fvs.local_v2_authority as authority
+    config, status = trust_documents()
+    monkeypatch.setattr(authority, "_build_signature_verifier", lambda helper_runtime: _TestVerifier())
+    authority, envelope, verified = _verified_test_grant(config, status)
+    assert verified.test_only is True
+    with pytest.raises(authority.LocalV2AuthorityDenied):
+        authority.require_production_local_v2_grant(verified)
+    with pytest.raises(authority.LocalV2AuthorityDenied):
+        authority.reserve_local_v2_construction(verified)
+    first = authority._reserve_local_v2_construction_at(tmp_path / "reservations", verified)
+    assert first.grant_sha256 == hashlib.sha256(envelope).hexdigest()
+    with pytest.raises(authority.LocalV2AuthorityDenied, match="already consumed"):
+        authority._reserve_local_v2_construction_at(tmp_path / "reservations", verified)
+
+
+def test_durable_reservation_is_single_use_after_spawned_process_reverifies_canonical_grant(tmp_path):
+    config, status = trust_documents()
+    root = tmp_path / "shared-reservations"
+    context = multiprocessing.get_context("spawn")
+    results = context.Queue()
+    workers = [context.Process(target=_reserve_in_spawned_child, args=(config, status, str(root), results)) for _ in range(2)]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join(10)
+        assert worker.exitcode == 0
+    assert sorted(results.get(timeout=2) for _ in workers) == ["ALREADY_CONSUMED", "RESERVED"]

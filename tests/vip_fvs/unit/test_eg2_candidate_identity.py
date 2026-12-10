@@ -939,6 +939,50 @@ def test_consumed_r223_attempt_007_remains_readable_but_is_not_executable():
         )
 
 
+def test_local_v2_serving_binding_is_distinct_closed_v2_and_externally_digest_pinned():
+    import hashlib
+    from vip_fvs.eg2_candidate_identity import (
+        LocalV2ServingPrecallBinding, _PINNED_MODEL,
+        validate_local_v2_serving_binding,
+    )
+
+    record = {
+        "schema_id": "vip07.eg2-local-v2-serving-binding.v1",
+        "task_id": "VIP07-R261-LOCAL-V2-PRODUCT-SERVING-IMPLEMENTATION",
+        "operational_scope": "LOCAL_V2_SERVING",
+        "application_commit": "a" * 40, "application_tree": "b" * 40,
+        "application_implementation_digests": {
+            name: hashlib.sha256(("model-free-fixture:" + name).encode()).hexdigest()
+            for name in ("local_semantic", "model_loader", "qualification", "observer")
+        },
+        "model_root": _PINNED_MODEL["model_root"],
+        "runtime_identity": _PINNED_MODEL["runtime_identity"],
+        "model_revision": _PINNED_MODEL["model_revision"],
+        "model_inventory_sha256": _PINNED_MODEL["model_inventory_sha256"],
+        "weights_sha256": _PINNED_MODEL["weights_sha256"],
+        "processor_digest": _PINNED_MODEL["processor_digest"],
+        "runtime_lock_sha256": _PINNED_MODEL["runtime_lock_sha256"],
+        "package_set_sha256": _PINNED_MODEL["package_set_sha256"],
+        "qualification_preflight_sha256": "1" * 64,
+        "qualification_receipt_sha256": "2" * 64,
+        "historical_binding_sha256": "3" * 64,
+        "representation_version": "direct-modality-v2",
+        "effective_modality_config_sha256": "4" * 64,
+        "point_profile_fingerprint": "5" * 64, "video_profile_fingerprint": "6" * 64,
+        "reservation_root": "/Users/test/LocalV2Reservations", "reservation_root_sha256": "7" * 64,
+    }
+    binding = LocalV2ServingPrecallBinding.from_mapping(record)
+    assert binding.canonical_record()["schema_id"] == "vip07.eg2-local-v2-serving-binding.v1"
+    assert binding.sha256 == hashlib.sha256(binding.sha256_bytes).hexdigest()
+    assert validate_local_v2_serving_binding(
+        binding, expected_digest=binding.sha256, expected_values=record
+    ) is binding
+    with pytest.raises(ValueError, match="PINNED_RUNTIME"):
+        LocalV2ServingPrecallBinding.from_mapping(dict(record, representation_version="p13-v1"))
+    with pytest.raises(ValueError, match="DIGEST"):
+        validate_local_v2_serving_binding(binding, expected_digest="0" * 64, expected_values=record)
+
+
 def test_execution_mode_is_bound_across_command_and_release():
     from vip_fvs.eg2_candidate_identity import (
         EG2CandidatePrecallBinding,
