@@ -394,7 +394,15 @@ def test_r243_supervised_child_observes_signed_execution_identity_before_fake_lo
     assert release_payload["build_authority_sha256"] == build_digest
     proof_status = verify_operational_release_snapshot(release_proof)
     expected_binding = _operational_expected(record)
-    binding = EG2CandidatePrecallBinding.from_mapping(record)
+    try:
+        binding = EG2CandidatePrecallBinding.from_mapping(record)
+    except ValueError as exc:
+        if contradiction not in {"interpreter", "python"}:
+            raise
+        assert "EG2_PRECALL_BINDING_INVALID:PINNED_MODEL_OR_RUNTIME" in str(exc)
+        assert list(reservation_dir.glob("operational-*.consumed.json")) == []
+        assert not result_path.exists()
+        return
 
     fixture_path.write_bytes(canonical_bytes({
         "record": record,
