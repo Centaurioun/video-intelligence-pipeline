@@ -13,6 +13,7 @@ R243 performed bounded, model-free remediation of the four findings from the exa
 - Frozen R243 evidence candidate: `4e2caba7257598e5993857868198b04ee3cb319a`, tree `67bd396cab52f2a1a11c47a181e191e807d0c353`
 - Branch: `codex/vip07-r193-runtime-readiness-20261209`
 - Canonical main observed: `8b726fdb38835b808deddf6a654b22575abb3889`
+- Initial origin tracking discrepancy: local `origin/codex/vip07-r193-runtime-readiness-20261209` was stale at `409fdfa5d5627cb4c612320c9c437cc25c86b678`; direct `git ls-remote origin` reported `3f8098f1f766dd02ca4799add2cf719e909a6d3b`, matching the R242 local branch tip. An explicit fetch reconciled the tracking ref to `3f8098f1f766dd02ca4799add2cf719e909a6d3b`. Live `origin/main` remained `8b726fdb38835b808deddf6a654b22575abb3889`.
 
 ## Finding dispositions
 
@@ -65,6 +66,9 @@ Runtime: existing persistent V2 Python 3.13 runtime with the already-existing R2
 - A first affected-selection invocation collected zero tests because the R242 supervised-child node name had been renamed. The original node name was restored to preserve the 184-node baseline identity; the corrected selection then passed.
 - Immutable R242 Git-object probe: suffix-only `_evidence_namespace_matches()` accepted `same-suffix` for `/synthetic/root/same-suffix`; the R243 exact operational matcher rejected that suffix and accepted only `/synthetic/root/same-suffix`.
 - R242 independent review findings are the source-level RED evidence for F01–F04. R243 adds the executable negative/positive regressions and independent output digest assertion described above.
+- Final workspace verifier: PASS at documentation checkpoint `fc7a3f5f10039ea2290bfbe0d9b0ce15ef4af8e5`, with one `SKIPPED / NOT_OBSERVED` reference-pack source/map integrity check because external reference sources are unavailable in the isolated worktree. Development source authorization reported `DISABLED_BY_OWNER`.
+- Protected R223 implementation hashes remained identical to `R233_LIVE_IDENTITY_PREFLIGHT.json`: `local_semantic=68e2d64b59531d231ae1b0ea5003577289449717181a3ee582bcaf7be6b2f095`, `model_loader=2f6f7be6243199f95d55f22181fa25cdcd58d4d4d060342e2f9241666a6c82b3`, `qualification=fe01145a2f52b92fb9a747e0b7ac89ca5f2a2cdd966bb0216406244e025d18c3`, `observer=117f2b0a60a74ddc032cf3d3ddfe1cf6a37ef404320cf3aa10383793e92f0995`. No diffs were found in those four files or `src/vip_fvs/pilot_runtime.py`.
+- Gitleaks 8.30.1 reported 14 historical generic-api-key-pattern findings in the 320-commit `origin/main..HEAD` scan, all in older December 6–7 evidence commits. Workspace high-confidence secret scan found no tracked-file matches. The R243 range from the R242 substantive candidate through the documentation checkpoint scanned 7 commits and had zero findings.
 
 The exact 184-node R242 affected selection is preserved below. The source collection file was 186 lines including the collection summary; its SHA-256 was `b5ac943c4dde0f7073c7e7fe9ee6be2e6aa4a2c243eae3b5f769675174618046`.
 
