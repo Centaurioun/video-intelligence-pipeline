@@ -10,6 +10,7 @@ R243 performed bounded, model-free remediation of the four findings from the exa
 - Exclusive writer: Lead Controller
 - R242 candidate: `a8b2736dcaa3b9113a61586178b7d071de60423f`, tree `fa84d77cc04e29cf537415626755f51d317d3a53`
 - R243 implementation candidate before evidence-only commits: `aa0969eaa3ccad23bf862bf763a4fe33139c8136`, tree `01ea84afc231f4c514fb0ca69a6adb2cb945264d`
+- Frozen R243 evidence candidate: `4e2caba7257598e5993857868198b04ee3cb319a`, tree `67bd396cab52f2a1a11c47a181e191e807d0c353`
 - Branch: `codex/vip07-r193-runtime-readiness-20261209`
 - Canonical main observed: `8b726fdb38835b808deddf6a654b22575abb3889`
 
@@ -45,9 +46,9 @@ No cryptographic dependency or trust root was introduced.
 
 Runtime: existing persistent V2 Python 3.13 runtime with the already-existing R215 test package path. Runtime bootstrap reported `READY_MODEL_FREE`; it reported `model_load=NOT_PERFORMED` and `inference=NOT_PERFORMED`. No environment was rebuilt and no model was loaded.
 
-- Exact affected selection: 184 R242 node IDs plus R243 regressions; `197 passed in 6.32s`.
+- Exact affected selection at frozen R243 evidence candidate: 184 R242 node IDs plus R243 regressions; `197 passed in 6.07s`.
 - Focused changed-area verification: R240 operational composition, candidate identity, pilot execution, pilot authority, and pilot index; `114 passed in 4.92s`.
-- Full `tests/vip_fvs/unit` + `tests/vip_fvs/integration`: `2660 passed, 10 failed in 45.30s`, exit 1. The ten failures are the previously established R242 baseline failures; the run did not establish a global suite pass.
+- Full `tests/vip_fvs/unit` + `tests/vip_fvs/integration` at frozen R243 evidence candidate: `2660 passed, 10 failed in 44.36s`, exit 1. The ten failures are the previously established R242 baseline failures; the run did not establish a global suite pass.
 - Baseline comparison evidence: immutable R241 baseline `409fdfa5d5627cb4c612320c9c437cc25c86b678`, tree `19eb71a198b157c9f7b21ed09abe734cca1a4e8e`; immutable R242 candidate `a8b2736dcaa3b9113a61586178b7d071de60423f`. Exact R241/R242 comparison logs had SHA-256 `fdb836a1753a4bda1f6a1d6befb59832ed4b29e21af40f633d083529c7ba35d2` and `1bfe086c4b492f058b306bf0e1d9f497c7d0e8af8b0cf2407eb05bd7e427bdcf` respectively. Local raw logs remain private under `/tmp`.
 - The ten unchanged full-suite failure IDs are:
   - `tests/vip_fvs/integration/test_cli_acceptance.py::test_cli_run_emits_success_summary_and_artifacts[cfr_4s_shape]`
