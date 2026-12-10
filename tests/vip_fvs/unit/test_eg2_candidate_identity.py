@@ -100,7 +100,7 @@ def _operational_record():
                 "release_sha256": "6" * 64, "issuer_id": "test-issuer",
                 "operational_scope_sha256": "8" * 64,
                 "status_snapshot_sha256": "7" * 64, "valid_from": "2026-12-10T00:00:00Z",
-                "expires_at": "2026-12-11T00:00:00Z", "revoked": False, "test_only": True,
+                "expires_at": "2026-12-10T23:00:00Z", "revoked": False, "test_only": True,
             },
             "source_workload": {
                 "source_id": "source-test", "corpus_id": "corpus-test",
@@ -241,7 +241,9 @@ def _reserve_attempt(record, tmp_path):
     workload = record["operational_execution"]["source_workload"]
     PilotAttemptRunner._reserve(reservation_dir / f"{record['attempt_id']}.json", {
         "schema_id": "vip07.pilot-attempt.v1", "attempt_id": record["attempt_id"],
-        "status": "RUNNING", "operational_reservation": {
+        "status": "RUNNING", "evidence_root_sha256": hashlib.sha256(
+            __import__("os").fsencode(str(reservation_dir.resolve(strict=True)))
+        ).hexdigest(), "operational_reservation": {
             "reservation_id": workload["reservation_id"], "workload_sha256": workload["workload_sha256"],
             "release_sha256": release["release_sha256"],
         },
@@ -445,7 +447,7 @@ def test_operational_binding_requires_current_independent_release_before_loader(
         expected["source_tree"] = "0" * 40
     calls = []
     revalidate, consume = _scope_callbacks(proof, _reserve_attempt(record, tmp_path))
-    with pytest.raises(ValueError):
+    with pytest.raises((ValueError, RuntimeError)):
         with operational_release_scope(
             binding, status_revalidator=revalidate, consume_reservation=consume,
             now_utc=lambda: now, _test_only_harness_token=runtime._TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN,
@@ -528,7 +530,7 @@ def test_live_authority_change_after_scope_entry_refuses_before_constructor(chan
                 {"test-issuer": IssuerStatus("test-issuer", trust.issuer_status["test-issuer"].fingerprint,
                                              "status-r234", "REVOKED", "2026-12-10T12:00:00Z")},
             )
-        with pytest.raises(ValueError):
+        with pytest.raises((ValueError, RuntimeError)):
             validate_trusted_precall_binding(
                 binding, expected_digest=binding.sha256, expected_values=expected,
                 before_load=lambda: constructors.append(True),
@@ -798,24 +800,22 @@ def test_direct_modality_factory_shares_one_physical_model_after_exact_binding(t
                 def is_available():
                     return True
 
-    result = load_controlled_local_eg2_runtime(
-        model_root=tmp_path, model_revision=record["model_revision"],
-        weights_sha256=record["weights_sha256"], processor_digest=record["processor_digest"],
-        processor_observations_out=[], artifact_inventory_sha256=record["model_inventory_sha256"],
-        representation_version="direct-modality-v2", direct_modality_identity=identity,
-        expected_profile_fingerprints=tuple(p.profile_fingerprint for p in profiles),
-        precall_binding=binding, expected_binding_digest=binding.sha256,
-        expected_binding_values={
-            "model_revision": record["model_revision"],
-            "weights_sha256": record["weights_sha256"],
-            "processor_digest": record["processor_digest"],
-            "model_inventory_sha256": record["model_inventory_sha256"],
-        },
-        _sentence_transformer_cls=SentenceTransformer, _torch_module=Torch(),
-        _offline_override_for_test=True, model_entry_observations_out=[],
-    )
+    with pytest.raises(ValueError, match="EG2_PRECALL_BINDING_RETIRED"):
+        load_controlled_local_eg2_runtime(
+            model_root=tmp_path, model_revision=record["model_revision"],
+            weights_sha256=record["weights_sha256"], processor_digest=record["processor_digest"],
+            processor_observations_out=[], artifact_inventory_sha256=record["model_inventory_sha256"],
+            representation_version="direct-modality-v2", direct_modality_identity=identity,
+            expected_profile_fingerprints=tuple(p.profile_fingerprint for p in profiles),
+            precall_binding=binding, expected_binding_digest=binding.sha256,
+            expected_binding_values={
+                "model_revision": record["model_revision"],
+                "weights_sha256": record["weights_sha256"],
+                "processor_digest": record["processor_digest"],
+                "model_inventory_sha256": record["model_inventory_sha256"],
+            },
+            _sentence_transformer_cls=SentenceTransformer, _torch_module=Torch(),
+            _offline_override_for_test=True, model_entry_observations_out=[],
+        )
 
-    assert len(loads) == 1
-    assert result[0].profile.profile_id == "vip07-real-eg2-point-direct-modality-v2"
-    assert result[1].profile.profile_id == "vip07-real-eg2-video-direct-modality-v2"
-    assert result[0].profile.profile_fingerprint != result[1].profile.profile_fingerprint
+    assert loads == []

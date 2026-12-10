@@ -8,6 +8,8 @@ production construction seam.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from functools import partial
 import hashlib
 import json
 from pathlib import Path
@@ -353,6 +355,76 @@ class PilotRuntime:
 _PILOT_RUNTIME_SEAL = object()
 
 
+@dataclass(frozen=True)
+class TestOnlyOperationalFakeResult:
+    """Explicitly nonqualifying result from the isolated R234 fake-constructor path."""
+
+    constructor_calls: int
+    qualifying: bool = False
+    provenance: str = "TEST_ONLY_FAKE_CONSTRUCTOR"
+
+
+_TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN = object()
+
+
+def run_test_only_operational_fake_constructor(
+    *, binding: EG2CandidatePrecallBinding, expected_values: Mapping[str, object],
+    operational_release: object, reservation_dir: str | Path,
+    now_utc: Callable[[], datetime] | None = None,
+) -> TestOnlyOperationalFakeResult:
+    """Exercise the delegated pre-call boundary with one fixed fake constructor.
+
+    This function accepts no constructor, model, loader, or callback injection.
+    It cannot load or infer with EG2 and always returns a nonqualifying result.
+    """
+    from . import eg2_candidate_identity, pilot_authority
+
+    if type(binding) is not EG2CandidatePrecallBinding:
+        raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_BINDING_REQUIRED")
+    if type(operational_release) is not pilot_authority.VerifiedPilotOperationalRelease:
+        raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_PROOF_REQUIRED")
+    proof_status = pilot_authority.verify_operational_release_snapshot(operational_release)
+    if proof_status.get("test_only") is not True:
+        raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_PROOF_REQUIRED")
+    if now_utc is None:
+        now_utc = lambda: datetime.now(timezone.utc)
+    if not callable(now_utc):
+        raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_CLOCK_INVALID")
+    constructor_calls = 0
+
+    def fixed_fake_constructor() -> object:
+        nonlocal constructor_calls
+        constructor_calls += 1
+        return object()
+
+    status_revalidator = partial(pilot_authority.revalidate_operational_release_status, operational_release)
+    consume_reservation = partial(
+        pilot_authority.consume_operational_reservation,
+        reservation_dir=str(reservation_dir),
+    )
+    try:
+        with eg2_candidate_identity.operational_release_scope(
+            binding,
+            status_revalidator=status_revalidator,
+            consume_reservation=consume_reservation,
+            now_utc=now_utc,
+            _test_only_harness_token=_TEST_ONLY_FAKE_CONSTRUCTOR_SCOPE_TOKEN,
+        ):
+            eg2_candidate_identity.validate_trusted_precall_binding(
+                binding,
+                expected_digest=binding.sha256,
+                expected_values=expected_values,
+                before_load=fixed_fake_constructor,
+            )
+    except Exception as exc:
+        if constructor_calls:
+            raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_CONSTRUCTOR_BOUNDARY_BROKEN") from exc
+        raise
+    if constructor_calls != 1:
+        raise PilotRuntimeError("PILOT_OPERATIONAL_TEST_CONSTRUCTOR_COUNT_INVALID")
+    return TestOnlyOperationalFakeResult(constructor_calls=constructor_calls)
+
+
 def _canonical(value: object) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
                       allow_nan=False).encode("ascii")
@@ -633,8 +705,9 @@ def load_receipt_first_pilot_runtime(
 
 __all__ = [
     "ModelFreeRuntimeFactory", "PilotRuntime", "PilotRuntimeError", "VerifiedEG2TechnicalIdentity",
-    "VerifiedPilotAuthority", "VerifiedPilotPreconstruction",
+    "TestOnlyOperationalFakeResult", "VerifiedPilotAuthority", "VerifiedPilotPreconstruction",
     "issue_model_free_runtime_factory", "load_receipt_first_pilot_runtime",
+    "run_test_only_operational_fake_constructor",
     "pilot_preconstruction_snapshot_digest", "verify_pilot_preconstruction",
     "verify_qualified_technical_identity",
 ]

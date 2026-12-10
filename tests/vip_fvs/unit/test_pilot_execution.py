@@ -8,7 +8,11 @@ import time
 
 import pytest
 
-from vip_fvs.pilot_execution import PilotAttemptError, PilotAttemptRunner
+from vip_fvs.pilot_execution import (
+    PilotAttemptError,
+    PilotAttemptRunner,
+    consume_operational_reservation,
+)
 
 
 def _run(runner, attempt_id, code, *, timeout=5.0):
@@ -156,3 +160,52 @@ def test_spawn_failure_is_terminal_and_does_not_release_reservation(tmp_path):
     assert record["failure_code"] == "SPAWN_FAILED"
     with pytest.raises(PilotAttemptError, match="ALREADY_RESERVED"):
         _run(runner, "attempt-spawn-failure", "print('retry')")
+
+
+def test_operational_reservation_is_atomically_consumed_once_without_refund(tmp_path):
+    root = tmp_path / "attempts"
+    root.mkdir()
+    operational = {
+        "reservation_id": "reservation-001", "workload_sha256": "4" * 64,
+        "release_sha256": "5" * 64,
+    }
+    record = {
+        "schema_id": "vip07.pilot-attempt.v1", "attempt_id": "attempt-001",
+        "status": "RUNNING", "evidence_root_sha256": hashlib.sha256(
+            os.fsencode(str(root.resolve()))
+        ).hexdigest(), "operational_reservation": operational,
+    }
+    PilotAttemptRunner._reserve(root / "attempt-001.json", record)
+    snapshot = {
+        **operational, "attempt_id": "attempt-001", "evidence_namespace": "r234/test-only",
+    }
+
+    assert consume_operational_reservation(snapshot, reservation_dir=root) is True
+    assert consume_operational_reservation(snapshot, reservation_dir=root) is False
+    marker = list(root.glob("operational-*.consumed.json"))
+    assert len(marker) == 1
+    consumed = json.loads(marker[0].read_text())
+    assert consumed["attempt_id"] == "attempt-001"
+    assert consumed["release_sha256"] == "5" * 64
+
+
+def test_operational_reservation_rejects_identity_substitution(tmp_path):
+    root = tmp_path / "attempts"
+    root.mkdir()
+    PilotAttemptRunner._reserve(root / "attempt-001.json", {
+        "schema_id": "vip07.pilot-attempt.v1", "attempt_id": "attempt-001",
+        "status": "RUNNING", "evidence_root_sha256": hashlib.sha256(
+            os.fsencode(str(root.resolve()))
+        ).hexdigest(), "operational_reservation": {
+            "reservation_id": "reservation-001", "workload_sha256": "4" * 64,
+            "release_sha256": "5" * 64,
+        },
+    })
+    substituted = {
+        "reservation_id": "reservation-001", "workload_sha256": "4" * 64,
+        "release_sha256": "0" * 64, "attempt_id": "attempt-001",
+        "evidence_namespace": "r234/test-only",
+    }
+    with pytest.raises(PilotAttemptError, match="MISMATCH"):
+        consume_operational_reservation(substituted, reservation_dir=root)
+    assert list(root.glob("operational-*.consumed.json")) == []

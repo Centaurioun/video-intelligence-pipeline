@@ -193,6 +193,14 @@ def test_actual_pilot_authority_verification_fails_closed(tmp_path):
     with pytest.raises(ValueError, match="ACTUAL_PILOT_TRUSTED_VERIFIER_REQUIRED"):
         _verify_actual_pilot_authority(object(), test_only_verifier)
 
+    def spoofed_verifier(_authorization):
+        return {"authorization_digest": "a" * 64}
+
+    spoofed_verifier.__module__ = "vip_fvs.pilot_authority"
+    spoofed_verifier.__name__ = "verify_actual_pilot_operational_authority"
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_TRUSTED_VERIFIER_REQUIRED"):
+        _verify_actual_pilot_authority(object(), spoofed_verifier)
+
 
 def test_actual_pilot_reader_requires_its_distinct_trust_type(tmp_path):
     *_prefix, build, _authenticated, _spec, _windows = _setup(tmp_path)

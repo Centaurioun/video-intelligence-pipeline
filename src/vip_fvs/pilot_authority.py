@@ -29,6 +29,8 @@ _RUN_BUDGETS: dict[str, "PilotRunBudget"] = {}
 _RUN_BUDGETS_LOCK = threading.Lock()
 PILOT_PHASE_SCHEMA_VERSION = "vip_fvs.pilot_phase_authority.v2"
 PILOT_PHASE_SIGNATURE_DOMAIN = b"VIP-FVS-PILOT-PHASE-AUTHORITY/v2\x00"
+PILOT_OPERATIONAL_RELEASE_SCHEMA = "vip_fvs.pilot_operational_release.v1"
+PILOT_OPERATIONAL_RELEASE_DOMAIN = b"VIP-FVS-PILOT-OPERATIONAL-RELEASE/v1\x00"
 _PAYLOAD_FIELDS = frozenset({
     "schema_version", "authority_id", "issuer_ref", "issuer_fingerprint",
     "issued_at", "expires_at", "status_ref", "operation", "denied_operations",
@@ -293,6 +295,292 @@ class PilotTrustSnapshot:
         object.__setattr__(self, "issuer_status", MappingProxyType(dict(self.issuer_status)))
 
 
+def _trust_is_test_only(trust: PilotTrustSnapshot) -> bool:
+    """Fail closed while operational issuer anchors remain caller-owned inputs."""
+    # R234 has no independently established operational issuer registry. A
+    # caller-supplied TrustStore cannot establish production provenance even
+    # when it carries the platform signature adapter, so all such proofs stay
+    # test-only until a root-owned trust configuration is introduced.
+    return True
+
+
+_OPERATIONAL_RELEASE_FIELDS = frozenset({
+    "schema_version", "release_id", "issuer_ref", "issuer_fingerprint", "issued_at",
+    "valid_from", "expires_at", "status_ref", "status_snapshot_sha256", "operational_scope_sha256",
+    "operation", "build_authority_sha256", "source_id", "corpus_id", "authorization_refs",
+    "workload_sha256", "attempt_id", "reservation_id", "evidence_namespace", "source_commit",
+    "source_tree", "source_implementation_digests", "operational_validator_sha256",
+    "execution_identity_sha256", "runtime_representation_identity_sha256",
+    "source_window_authorization_sha256", "resource_ceilings",
+})
+_OPERATIONAL_RELEASE_RESOURCE_FIELDS = frozenset({
+    "max_model_loads", "max_encoded_inputs", "max_wall_clock_seconds", "max_rss_bytes",
+    "max_mps_driver_bytes", "max_temp_bytes",
+})
+_VERIFIED_OPERATIONAL_RELEASE_SEAL = object()
+
+
+@dataclass(frozen=True)
+class VerifiedPilotOperationalRelease:
+    """Verifier-issued one-run release; no constructor or free-form ref grants authority."""
+
+    release_id: str
+    digest: str
+    envelope_bytes: bytes = field(repr=False, compare=False)
+    payload: Mapping[str, Any]
+    trust_snapshot: PilotTrustSnapshot = field(repr=False, compare=False)
+    status_revalidator: Any = field(repr=False, compare=False)
+    test_only: bool = False
+    _seal: object = field(default=None, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if self._seal is not _VERIFIED_OPERATIONAL_RELEASE_SEAL:
+            raise TypeError("VerifiedPilotOperationalRelease is verifier-issued")
+        if type(self.envelope_bytes) is not bytes:
+            raise TypeError("VerifiedPilotOperationalRelease must retain signed envelope bytes")
+        object.__setattr__(self, "payload", _deep_freeze(self.payload))
+
+
+def _operational_release_status_snapshot(payload: Mapping[str, Any], trust: PilotTrustSnapshot) -> dict[str, Any]:
+    return {
+        "issuer_ref": payload["issuer_ref"], "fingerprint": payload["issuer_fingerprint"],
+        "status_ref": payload["status_ref"], "status": "ACTIVE",
+        "checked_at": trust.issuer_status[payload["issuer_ref"]].checked_at,
+    }
+
+
+def _validate_operational_release_payload(payload: Mapping[str, Any], now: str | datetime) -> None:
+    if type(payload) is not dict or set(payload) != _OPERATIONAL_RELEASE_FIELDS:
+        raise PilotAuthorityError("operational release fields are not closed")
+    if payload["schema_version"] != PILOT_OPERATIONAL_RELEASE_SCHEMA:
+        raise PilotAuthorityError("unsupported operational release schema")
+    for key in ("release_id", "issuer_ref", "status_ref", "operation", "source_id", "corpus_id",
+                "attempt_id", "reservation_id", "evidence_namespace"):
+        _text(payload[key], key)
+    _digest(payload["issuer_fingerprint"], "issuer_fingerprint")
+    for key in ("status_snapshot_sha256", "operational_scope_sha256", "build_authority_sha256", "workload_sha256",
+                "operational_validator_sha256", "execution_identity_sha256",
+                "runtime_representation_identity_sha256", "source_window_authorization_sha256"):
+        _digest(payload[key], key)
+    for key in ("source_commit", "source_tree"):
+        if type(payload[key]) is not str or not re.fullmatch(r"[0-9a-f]{40}", payload[key]):
+            raise PilotAuthorityError(f"{key} must be lowercase SHA-1 hex")
+    implementations = payload["source_implementation_digests"]
+    if (type(implementations) is not dict
+            or set(implementations) != {"local_semantic", "model_loader", "qualification", "observer"}
+            or any(not _DIGEST.fullmatch(digest) for digest in implementations.values())):
+        raise PilotAuthorityError("operational release implementation commitments are invalid")
+    refs = payload["authorization_refs"]
+    if type(refs) is not list or not refs or any(type(ref) is not str or not ref for ref in refs):
+        raise PilotAuthorityError("operational release source authorization refs are invalid")
+    ceilings = payload["resource_ceilings"]
+    if (type(ceilings) is not dict or set(ceilings) != _OPERATIONAL_RELEASE_RESOURCE_FIELDS
+            or any(type(value) is not int or value <= 0 for value in ceilings.values())
+            or ceilings["max_model_loads"] != 1):
+        raise PilotAuthorityError("operational release resource ceilings are invalid")
+    if payload["operation"] != "BUILD":
+        raise PilotAuthorityError("operational release operation must be BUILD")
+    for key in ("issued_at", "valid_from", "expires_at"):
+        _text(payload[key], key)
+    try:
+        issued, start, end, current = (_parse_time(payload["issued_at"]), _parse_time(payload["valid_from"]),
+                                       _parse_time(payload["expires_at"]), _parse_time(now))
+    except VerificationDenied as exc:
+        raise PilotAuthorityError("operational release time is invalid") from exc
+    if issued > current or start > current or end <= current or end <= start:
+        raise PilotAuthorityError("operational release is not currently valid")
+
+
+def _verify_operational_release_signature(
+    envelope_bytes: bytes, *, expected_digest: str, trust_snapshot: PilotTrustSnapshot,
+    now: str | datetime, expected_payload: Mapping[str, Any],
+) -> tuple[dict[str, Any], str]:
+    if type(envelope_bytes) is not bytes or not _DIGEST.fullmatch(expected_digest or ""):
+        raise PilotAuthorityError("operational release bytes and independent digest are required")
+    if not isinstance(trust_snapshot, PilotTrustSnapshot) or trust_snapshot.trust_store.verifier is None:
+        raise PilotAuthorityUnavailable("operational release trust verifier is unavailable")
+    try:
+        document = json.loads(envelope_bytes.decode("utf-8", "strict"), object_pairs_hook=_object,
+                              parse_constant=_reject_constant)
+        if type(document) is not dict or set(document) != {"algorithm", "payload", "signature"}:
+            raise PilotAuthorityError("operational release envelope fields are invalid")
+        if document["algorithm"] != ALGORITHM or canonical_bytes(document) != envelope_bytes:
+            raise PilotAuthorityError("operational release envelope is not canonical")
+        payload = document["payload"]
+        _validate_operational_release_payload(payload, now)
+        digest = hashlib.sha256(canonical_bytes(payload)).hexdigest()
+        if digest != expected_digest or dict(expected_payload) != payload:
+            raise PilotAuthorityError("operational release digest or independent scope mismatch")
+        anchor = trust_snapshot.trust_store.anchors.get(payload["issuer_ref"])
+        status = trust_snapshot.issuer_status.get(payload["issuer_ref"])
+        if anchor is None:
+            raise PilotAuthorityError("unknown operational release issuer")
+        if (not isinstance(status, IssuerStatus) or status.issuer_ref != payload["issuer_ref"]
+                or status.fingerprint != payload["issuer_fingerprint"]
+                or status.status_ref != payload["status_ref"] or status.status != "ACTIVE"):
+            raise PilotAuthorityUnavailable("operational release issuer status is unavailable or inactive")
+        if _parse_time(status.checked_at) > _parse_time(now):
+            raise PilotAuthorityError("operational release issuer status is from the future")
+        signing_adapter = type("OperationalReleaseSigningAdapter", (), {
+            "issuer_ref": payload["issuer_ref"], "issuer_fingerprint": payload["issuer_fingerprint"],
+            "to_signing_bytes": lambda _self: PILOT_OPERATIONAL_RELEASE_DOMAIN + canonical_bytes(payload),
+        })()
+        anchor = resolve_anchor(signing_adapter, trust_snapshot.trust_store)
+        signature = __import__("base64").b64decode(document["signature"], validate=True)
+        verify_signature(trust_snapshot.trust_store.verifier, anchor, signing_adapter, signature)
+        if payload["status_snapshot_sha256"] != hashlib.sha256(canonical_bytes(
+                _operational_release_status_snapshot(payload, trust_snapshot))).hexdigest():
+            raise PilotAuthorityError("operational release status snapshot digest mismatch")
+        return payload, digest
+    except (PilotAuthorityUnavailable, PilotAuthorityError):
+        raise
+    except (VerificationDenied, KeyError, TypeError, ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise PilotAuthorityError("operational release verification failed closed") from exc
+
+
+def verify_pilot_operational_release(
+    envelope_bytes: bytes, *, expected_digest: str, trust_snapshot: PilotTrustSnapshot,
+    now: str | datetime, expected_payload: Mapping[str, Any],
+    current_trust_snapshot: Any,
+) -> VerifiedPilotOperationalRelease:
+    """Verify an exact one-run BUILD release using independent digest/scope/trust inputs."""
+    if not callable(current_trust_snapshot):
+        raise PilotAuthorityUnavailable("current operational issuer status provider is required")
+    payload, digest = _verify_operational_release_signature(
+        envelope_bytes, expected_digest=expected_digest, trust_snapshot=trust_snapshot,
+        now=now, expected_payload=expected_payload,
+    )
+    return VerifiedPilotOperationalRelease(
+        payload["release_id"], digest, envelope_bytes, payload, trust_snapshot, current_trust_snapshot,
+        _trust_is_test_only(trust_snapshot), _seal=_VERIFIED_OPERATIONAL_RELEASE_SEAL,
+    )
+
+
+def revalidate_pilot_operational_release(
+    release: VerifiedPilotOperationalRelease, *, now: str | datetime,
+) -> VerifiedPilotOperationalRelease:
+    """Revalidate expiry, revocation/status and immutable release identity at each use."""
+    if type(release) is not VerifiedPilotOperationalRelease:
+        raise PilotAuthorityError("verified operational release required")
+    fresh = release.status_revalidator()
+    if not isinstance(fresh, PilotTrustSnapshot):
+        raise PilotAuthorityUnavailable("current operational issuer status is unavailable")
+    payload = _deep_thaw(release.payload)
+    # Reverify the retained signed envelope with the fresh trust/status snapshot.
+    # A status refresh alone cannot turn stale or modified claims into a new proof.
+    status = fresh.issuer_status.get(payload["issuer_ref"])
+    old_status = release.trust_snapshot.issuer_status.get(payload["issuer_ref"])
+    current_anchor = fresh.trust_store.anchors.get(payload["issuer_ref"])
+    original_anchor = release.trust_snapshot.trust_store.anchors.get(payload["issuer_ref"])
+    if (not isinstance(status, IssuerStatus) or status.status != "ACTIVE"
+            or status.issuer_ref != payload["issuer_ref"]
+            or status.fingerprint != payload["issuer_fingerprint"]
+            or status.status_ref != payload["status_ref"]
+            or current_anchor is None or original_anchor is None
+            or current_anchor.fingerprint != original_anchor.fingerprint
+            or current_anchor.fingerprint != payload["issuer_fingerprint"]
+            or _parse_time(status.checked_at) > _parse_time(now)
+            or (isinstance(old_status, IssuerStatus) and old_status.status_ref != status.status_ref)):
+        raise PilotAuthorityUnavailable("operational issuer status is no longer active")
+    if _trust_is_test_only(fresh) and not release.test_only:
+        raise PilotAuthorityUnavailable("operational issuer trust was downgraded to a test verifier")
+    _fresh_payload, digest = _verify_operational_release_signature(
+        release.envelope_bytes, expected_digest=release.digest, trust_snapshot=release.trust_snapshot,
+        now=now, expected_payload=payload,
+    )
+    return VerifiedPilotOperationalRelease(
+        release.release_id, digest, release.envelope_bytes, _fresh_payload, release.trust_snapshot,
+        release.status_revalidator, release.test_only,
+        _seal=_VERIFIED_OPERATIONAL_RELEASE_SEAL,
+    )
+
+
+def revalidate_operational_release_status(
+    release: object,
+) -> VerifiedPilotOperationalRelease:
+    """Exact scope callback: return a fresh sealed proof after current status checks."""
+    return revalidate_pilot_operational_release(release, now=datetime.now().astimezone())
+
+
+_OPERATIONAL_RELEASE_STATUS_PROJECTION_FIELDS = frozenset({
+    "operational_scope_sha256", "release_sha256", "issuer_id", "status_snapshot_sha256", "issuer_status",
+    "valid_from", "expires_at", "revoked", "consumed", "test_only", "attempt_id",
+    "workload_sha256", "reservation_id", "evidence_namespace", "source_id", "corpus_id",
+    "authorization_refs", "source_commit", "source_tree", "source_implementation_digests",
+    "operational_validator_sha256",
+    "build_authority_sha256", "execution_identity_sha256",
+    "runtime_representation_identity_sha256", "source_window_authorization_sha256",
+    "resource_ceilings",
+})
+
+
+def verify_operational_release_snapshot(proof: object) -> Mapping[str, Any]:
+    """Return an immutable current-claims projection only from a signed proof object."""
+    if type(proof) is not VerifiedPilotOperationalRelease or proof._seal is not _VERIFIED_OPERATIONAL_RELEASE_SEAL:
+        raise PilotAuthorityError("verified operational release proof required")
+    proof = revalidate_pilot_operational_release(proof, now=datetime.now().astimezone())
+    payload = _deep_thaw(proof.payload)
+    status = proof.trust_snapshot.issuer_status.get(payload["issuer_ref"])
+    if not isinstance(status, IssuerStatus) or status.status != "ACTIVE":
+        raise PilotAuthorityUnavailable("operational release issuer status is not active")
+    projection = {
+        "operational_scope_sha256": payload["operational_scope_sha256"],
+        "release_sha256": proof.digest,
+        "issuer_id": payload["issuer_ref"],
+        "status_snapshot_sha256": payload["status_snapshot_sha256"],
+        "issuer_status": "ACTIVE_VERIFIED",
+        "valid_from": payload["valid_from"], "expires_at": payload["expires_at"],
+        "revoked": False, "consumed": False,
+        "test_only": proof.test_only,
+        "attempt_id": payload["attempt_id"], "workload_sha256": payload["workload_sha256"],
+        "reservation_id": payload["reservation_id"], "evidence_namespace": payload["evidence_namespace"],
+        "source_id": payload["source_id"], "corpus_id": payload["corpus_id"],
+        "authorization_refs": payload["authorization_refs"],
+        "source_commit": payload["source_commit"], "source_tree": payload["source_tree"],
+        "source_implementation_digests": payload["source_implementation_digests"],
+        "operational_validator_sha256": payload["operational_validator_sha256"],
+        "build_authority_sha256": payload["build_authority_sha256"],
+        "execution_identity_sha256": payload["execution_identity_sha256"],
+        "runtime_representation_identity_sha256": payload["runtime_representation_identity_sha256"],
+        "source_window_authorization_sha256": payload["source_window_authorization_sha256"],
+        "resource_ceilings": payload["resource_ceilings"],
+    }
+    if set(projection) != _OPERATIONAL_RELEASE_STATUS_PROJECTION_FIELDS:
+        raise PilotAuthorityError("operational release proof projection is incomplete")
+    return MappingProxyType(_deep_freeze(projection))
+
+
+def verify_actual_pilot_operational_authority(authorization: object) -> dict[str, object]:
+    """Fail closed until a non-test signed execution and output evidence proof exists."""
+    if type(authorization) is not VerifiedPilotOperationalRelease:
+        raise PilotAuthorityError("verified actual-pilot execution proof required")
+    projection = verify_operational_release_snapshot(authorization)
+    if projection["test_only"] is not False:
+        raise PilotAuthorityError("test-only operational proof cannot admit actual pilot output")
+    # R234 intentionally issues no actual execution or output evidence proof. A
+    # signed pre-run release alone cannot attest an output that does not yet exist.
+    raise PilotAuthorityUnavailable("actual-pilot output evidence proof is not available")
+
+
+def consume_operational_reservation(
+    proof: object, *, reservation_dir: str,
+) -> bool:
+    """Consume the proof's exact durable run reservation once; failures are not refunded."""
+    if type(proof) is not VerifiedPilotOperationalRelease:
+        raise PilotAuthorityError("verified operational release proof required")
+    projection = verify_operational_release_snapshot(proof)
+    from vip_fvs.pilot_execution import consume_operational_reservation as consume
+
+    try:
+        return consume(projection, reservation_dir=reservation_dir)
+    except Exception as exc:
+        from vip_fvs.pilot_execution import PilotAttemptError
+
+        if isinstance(exc, PilotAttemptError):
+            raise PilotAuthorityError(str(exc)) from exc
+        raise
+
+
 @dataclass(frozen=True)
 class PilotAuthority:
     """Validated immutable envelope; ``digest`` is of the canonical signed payload."""
@@ -358,6 +646,14 @@ def _deep_freeze(value: Any) -> Any:
         return MappingProxyType({key: _deep_freeze(item) for key, item in value.items()})
     if type(value) is list:
         return tuple(_deep_freeze(item) for item in value)
+    return value
+
+
+def _deep_thaw(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {key: _deep_thaw(item) for key, item in value.items()}
+    if type(value) in (tuple, list):
+        return [_deep_thaw(item) for item in value]
     return value
 
 

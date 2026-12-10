@@ -1674,16 +1674,17 @@ _ACTUAL_PILOT_AUTHORITY_FIELDS = frozenset({
 
 
 def _verify_actual_pilot_authority(authorization: object, verifier: object) -> dict[str, object]:
-    if not callable(verifier):
-        raise ValueError("ACTUAL_PILOT_AUTHORITY_VERIFIER_REQUIRED")
-    if (getattr(verifier, "__module__", None) != "vip_fvs.pilot_authority"
-            or getattr(verifier, "__name__", None) != "verify_actual_pilot_operational_authority"):
+    from vip_fvs import pilot_authority
+
+    if verifier is not pilot_authority.verify_actual_pilot_operational_authority:
         raise ValueError("ACTUAL_PILOT_TRUSTED_VERIFIER_REQUIRED")
+    if type(authorization) is not pilot_authority.VerifiedPilotOperationalRelease:
+        raise ValueError("ACTUAL_PILOT_AUTHORIZATION_PROOF_REQUIRED")
     try:
         verified = verifier(authorization)
     except Exception as exc:
         raise ValueError("ACTUAL_PILOT_AUTHORITY_NO_LONGER_VALID") from exc
-    if type(verified) is not dict or set(verified) != _ACTUAL_PILOT_AUTHORITY_FIELDS:
+    if not isinstance(verified, Mapping) or set(verified) != _ACTUAL_PILOT_AUTHORITY_FIELDS:
         raise ValueError("ACTUAL_PILOT_AUTHORITY_VERIFICATION_INVALID")
     for key in _ACTUAL_PILOT_AUTHORITY_FIELDS - {"authorization_ref"}:
         _require_digest(verified[key], "ACTUAL_PILOT_" + key.upper())

@@ -69,9 +69,19 @@ class PilotAttemptRunner:
 
     def run(self, *, attempt_id: str, command: Sequence[str], input_sha256: str,
             config_sha256: str, policy_sha256: str, timeout_seconds: float,
-            cwd: str | Path | None = None, env: Mapping[str, str] | None = None) -> PilotAttemptResult:
+            cwd: str | Path | None = None, env: Mapping[str, str] | None = None,
+            operational_reservation: Mapping[str, str] | None = None) -> PilotAttemptResult:
         self._validate(attempt_id, command, input_sha256, config_sha256,
                        policy_sha256, timeout_seconds, env)
+        if operational_reservation is not None and (
+            not isinstance(operational_reservation, Mapping)
+            or set(operational_reservation) != {"reservation_id", "workload_sha256", "release_sha256"}
+            or type(operational_reservation.get("reservation_id")) is not str
+            or not _ATTEMPT_ID.fullmatch(operational_reservation["reservation_id"])
+            or not all(_valid_digest(operational_reservation.get(key))
+                       for key in ("workload_sha256", "release_sha256"))
+        ):
+            raise PilotAttemptError("INVALID_OPERATIONAL_RESERVATION")
         self.reservation_dir.mkdir(parents=True, exist_ok=True)
         if self.reservation_dir.is_symlink() or not self.reservation_dir.is_dir():
             raise PilotAttemptError("INVALID_RESERVATION_DIRECTORY")
@@ -91,6 +101,8 @@ class PilotAttemptRunner:
             "status": "RUNNING",
             "started_at_unix_seconds": started_wall,
         }
+        if operational_reservation is not None:
+            record["operational_reservation"] = dict(operational_reservation)
         # The BUILD authority is the one-shot identity for its signed workload.
         # A caller cannot repeat it by choosing another attempt label or rebuilding
         # the launcher after the original process has exited.
@@ -281,3 +293,113 @@ class PilotAttemptRunner:
             os.killpg(process.pid, signum)
         except ProcessLookupError:
             pass
+
+
+def consume_operational_reservation(snapshot: Mapping[str, object], *, reservation_dir: str | Path) -> bool:
+    """Durably consume one signed operational reservation before model construction."""
+    required = {"release_sha256", "attempt_id", "workload_sha256", "reservation_id", "evidence_namespace"}
+    if (not isinstance(snapshot, Mapping) or not required.issubset(snapshot)
+            or not _valid_digest(snapshot.get("release_sha256"))
+            or not _valid_digest(snapshot.get("workload_sha256"))
+            or type(snapshot.get("attempt_id")) is not str
+            or not _ATTEMPT_ID.fullmatch(snapshot["attempt_id"])
+            or type(snapshot.get("reservation_id")) is not str
+            or not _ATTEMPT_ID.fullmatch(snapshot["reservation_id"])
+            or type(snapshot.get("evidence_namespace")) is not str
+            or not snapshot["evidence_namespace"]):
+        raise PilotAttemptError("INVALID_OPERATIONAL_PROOF")
+    directory = Path(reservation_dir)
+    if directory.is_symlink() or not directory.is_dir():
+        raise PilotAttemptError("INVALID_RESERVATION_DIRECTORY")
+    lock_path = directory / ".pilot-attempt-reservation.lock"
+    flags = os.O_CREAT | os.O_RDWR
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        lock_fd = os.open(lock_path, flags, 0o600)
+    except OSError as exc:
+        raise PilotAttemptError("RESERVATION_LOCK_FAILED") from exc
+    try:
+        lock_info = os.fstat(lock_fd)
+        if not stat.S_ISREG(lock_info.st_mode) or lock_info.st_nlink != 1:
+            raise PilotAttemptError("INVALID_RESERVATION_LOCK")
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        reservation = directory / f"{snapshot['attempt_id']}.json"
+        if reservation.is_symlink() or not reservation.is_file():
+            raise PilotAttemptError("OPERATIONAL_RESERVATION_NOT_FOUND")
+        read_flags = os.O_RDONLY
+        if hasattr(os, "O_NOFOLLOW"):
+            read_flags |= os.O_NOFOLLOW
+        try:
+            reservation_fd = os.open(reservation, read_flags)
+        except OSError as exc:
+            raise PilotAttemptError("INVALID_OPERATIONAL_RESERVATION") from exc
+        try:
+            info = os.fstat(reservation_fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise PilotAttemptError("INVALID_OPERATIONAL_RESERVATION")
+            with os.fdopen(reservation_fd, "r", encoding="utf-8") as stream:
+                reservation_fd = -1
+                def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+                    parsed: dict[str, object] = {}
+                    for key, value in pairs:
+                        if key in parsed:
+                            raise ValueError("duplicate reservation field")
+                        parsed[key] = value
+                    return parsed
+                record = json.load(
+                    stream, object_pairs_hook=unique_object,
+                    parse_constant=lambda _value: (_ for _ in ()).throw(ValueError("invalid number")),
+                )
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise PilotAttemptError("INVALID_OPERATIONAL_RESERVATION") from exc
+        except ValueError as exc:
+            raise PilotAttemptError("INVALID_OPERATIONAL_RESERVATION") from exc
+        finally:
+            if reservation_fd >= 0:
+                os.close(reservation_fd)
+        if type(record) is not dict:
+            raise PilotAttemptError("INVALID_OPERATIONAL_RESERVATION")
+        bound = record.get("operational_reservation")
+        if (record.get("schema_id") != "vip07.pilot-attempt.v1"
+                or record.get("attempt_id") != snapshot["attempt_id"]
+                or record.get("status") != "RUNNING"
+                or record.get("evidence_root_sha256") != hashlib.sha256(
+                    os.fsencode(str(directory.resolve(strict=True)))
+                ).hexdigest()
+                or not isinstance(bound, dict)
+                or bound.get("reservation_id") != snapshot["reservation_id"]
+                or bound.get("workload_sha256") != snapshot["workload_sha256"]
+                or bound.get("release_sha256") != snapshot["release_sha256"]):
+            raise PilotAttemptError("OPERATIONAL_RESERVATION_MISMATCH")
+        marker_id = hashlib.sha256(snapshot["reservation_id"].encode("utf-8")).hexdigest()
+        marker = directory / f"operational-{marker_id}.consumed.json"
+        payload = _canonical({
+            "schema_id": "vip07.operational-reservation-consumed.v1",
+            "attempt_id": snapshot["attempt_id"], "workload_sha256": snapshot["workload_sha256"],
+            "reservation_id": snapshot["reservation_id"], "release_sha256": snapshot["release_sha256"],
+            "evidence_namespace": snapshot["evidence_namespace"], "consumed_at_unix_seconds": time.time(),
+        }) + b"\n"
+        marker_flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
+        if hasattr(os, "O_NOFOLLOW"):
+            marker_flags |= os.O_NOFOLLOW
+        try:
+            fd = os.open(marker, marker_flags, 0o600)
+        except FileExistsError:
+            return False
+        except OSError as exc:
+            raise PilotAttemptError("OPERATIONAL_RESERVATION_CONSUMPTION_FAILED") from exc
+        try:
+            offset = 0
+            while offset < len(payload):
+                offset += os.write(fd, payload[offset:])
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        PilotAttemptRunner._fsync_directory(directory)
+        return True
+    finally:
+        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        finally:
+            os.close(lock_fd)

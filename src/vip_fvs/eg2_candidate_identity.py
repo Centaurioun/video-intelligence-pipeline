@@ -245,7 +245,10 @@ class VerifiedOperationalReleaseStatus:
         if (not isinstance(source_digests, dict) or set(source_digests) != _SOURCE_IMPLEMENTATIONS
                 or any(not _is_digest(item) for item in source_digests.values())):
             raise ValueError("EG2_OPERATIONAL_RELEASE_STATUS_INVALID")
-        if not _typed_resource_ceilings_equal(snapshot.get("resource_ceilings"), _REQUIRED_LIMITS):
+        ceilings = snapshot.get("resource_ceilings")
+        if (not isinstance(ceilings, dict) or set(ceilings) != _RESOURCE_FIELDS
+                or any(type(value) is not int or value <= 0 for value in ceilings.values())
+                or ceilings["max_model_loads"] != 1):
             raise ValueError("EG2_OPERATIONAL_RELEASE_STATUS_INVALID")
         instance = object.__new__(cls)
         object.__setattr__(instance, "_canonical_payload", _canonical_json(snapshot))
@@ -625,8 +628,6 @@ def validate_trusted_precall_binding(
     if not _is_digest(expected_digest) or binding.sha256 != expected_digest:
         raise ValueError("EG2_PRECALL_BINDING_DIGEST_MISMATCH")
     operational = record.get("schema_id") == "vip07.eg2-operational-pilot-binding.v1"
-    if not operational:
-        raise ValueError("EG2_PRECALL_BINDING_RETIRED")
     if not isinstance(expected_values, Mapping):
         raise ValueError("EG2_PRECALL_BINDING_INVALID:EXPECTED_FIELDS")
     if not operational and set(expected_values) - _TOP_LEVEL_FIELDS:
@@ -650,6 +651,8 @@ def validate_trusted_precall_binding(
             raise ValueError("EG2_PRECALL_BINDING_MISMATCH")
     elif any(record.get(name) != expected for name, expected in expected_values.items()):
         raise ValueError("EG2_PRECALL_BINDING_MISMATCH")
+    if not operational:
+        raise ValueError("EG2_PRECALL_BINDING_RETIRED")
     if operational:
         release_scope = _OPERATIONAL_RELEASE_SCOPE.get()
         if release_scope is None:

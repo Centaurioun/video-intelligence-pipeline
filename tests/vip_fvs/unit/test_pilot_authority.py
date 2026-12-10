@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import os
 
 import pytest
 
@@ -19,6 +20,13 @@ from vip_fvs.pilot_authority import (
     verify_pilot_authority,
     verify_pilot_build_authority,
     verify_pilot_retrieval_authority,
+    PILOT_OPERATIONAL_RELEASE_DOMAIN,
+    PILOT_OPERATIONAL_RELEASE_SCHEMA,
+    verify_pilot_operational_release,
+    revalidate_pilot_operational_release,
+    verify_operational_release_snapshot,
+    verify_actual_pilot_operational_authority,
+    consume_operational_reservation,
 )
 from vip_fvs.source_authority.contracts import TrustAnchor, fingerprint_public_key
 from vip_fvs.source_authority.signature_check import TrustStore
@@ -232,6 +240,152 @@ def test_asset_ceiling_counts_canonical_source_revision_pairs():
         ))
     assert authority.run_budget.snapshot().asset_count == 0
     assert authority.run_budget.snapshot().refusal_count == 1
+
+
+def _operational_release_fixture(*, active_status="ACTIVE"):
+    from vip_fvs.pilot_authority import _operational_release_status_snapshot
+
+    fingerprint = fingerprint_public_key(KEY)
+    status = IssuerStatus("test-issuer", fingerprint, "status-r234", active_status,
+                          "2026-12-10T00:00:00Z")
+    store = TrustStore({"test-issuer": TrustAnchor("test-issuer", fingerprint, KEY)},
+                       AcceptOperationalTestSignature())
+    trust = PilotTrustSnapshot(store, {"test-issuer": status})
+    payload = {
+        "schema_version": PILOT_OPERATIONAL_RELEASE_SCHEMA, "release_id": "r234-test-release",
+        "issuer_ref": "test-issuer", "issuer_fingerprint": fingerprint,
+        "issued_at": "2026-12-10T00:00:00Z", "valid_from": "2026-12-10T00:00:00Z",
+        "expires_at": "2026-12-10T23:00:00Z", "status_ref": "status-r234",
+        "status_snapshot_sha256": "0" * 64, "operational_scope_sha256": "1" * 64, "operation": "BUILD",
+        "build_authority_sha256": "2" * 64, "source_id": "asset-r234", "corpus_id": "corpus-r234",
+        "authorization_refs": ["source-prep-not-issued"], "workload_sha256": "3" * 64,
+        "attempt_id": "r234-attempt-test", "reservation_id": "r234-reservation-test",
+        "evidence_namespace": "r234/test-only", "source_commit": "a" * 40, "source_tree": "b" * 40,
+        "source_implementation_digests": {"local_semantic": "4" * 64,
+                                           "model_loader": "5" * 64,
+                                           "qualification": "a" * 64,
+                                           "observer": "b" * 64},
+        "operational_validator_sha256": "6" * 64, "execution_identity_sha256": "7" * 64,
+        "runtime_representation_identity_sha256": "8" * 64,
+        "source_window_authorization_sha256": "9" * 64,
+        "resource_ceilings": {"max_model_loads": 1, "max_encoded_inputs": 16,
+                              "max_wall_clock_seconds": 60, "max_rss_bytes": 6 * 1024**3,
+                              "max_mps_driver_bytes": 8 * 1024**3, "max_temp_bytes": 64 * 1024**2},
+    }
+    payload["status_snapshot_sha256"] = hashlib.sha256(canonical_bytes(
+        _operational_release_status_snapshot(payload, trust))).hexdigest()
+    envelope = canonical_bytes({"algorithm": "ECDSA_P256_SHA256", "payload": payload,
+                                "signature": base64.b64encode(b"operational-test-signature").decode()})
+    digest = hashlib.sha256(canonical_bytes(payload)).hexdigest()
+    def current_status():
+        return trust
+    return payload, envelope, digest, trust, current_status
+
+
+class AcceptOperationalTestSignature:
+    def verify(self, public_key: bytes, message: bytes, signature: bytes) -> bool:
+        assert public_key == KEY
+        assert message.startswith(PILOT_OPERATIONAL_RELEASE_DOMAIN)
+        assert signature == b"operational-test-signature"
+        return True
+
+
+def test_signed_operational_release_requires_exact_digest_scope_and_active_status():
+    payload, envelope, digest, trust, current_status = _operational_release_fixture()
+    verified = verify_pilot_operational_release(
+        envelope, expected_digest=digest, trust_snapshot=trust, now=NOW,
+        expected_payload=payload, current_trust_snapshot=current_status,
+    )
+    assert verified.digest == digest
+    assert verified.test_only is True  # Test provenance derives from the injected verifier type.
+    refreshed = revalidate_pilot_operational_release(verified, now=NOW)
+    assert refreshed is not verified
+    assert refreshed.digest == verified.digest
+    assert refreshed.test_only is verified.test_only
+    projection = verify_operational_release_snapshot(verified)
+    assert projection["release_sha256"] == digest
+    assert projection["test_only"] is True
+    assert projection["issuer_status"] == "ACTIVE_VERIFIED"
+    with pytest.raises(TypeError):
+        projection["test_only"] = False
+    with pytest.raises(PilotAuthorityError, match="verified operational release proof required"):
+        verify_operational_release_snapshot(payload)
+    with pytest.raises(PilotAuthorityError, match="test-only operational proof"):
+        verify_actual_pilot_operational_authority(verified)
+    with pytest.raises(PilotAuthorityError, match="digest or independent scope mismatch"):
+        verify_pilot_operational_release(
+            envelope, expected_digest="0" * 64, trust_snapshot=trust, now=NOW,
+            expected_payload=payload, current_trust_snapshot=current_status,
+        )
+
+
+def test_operational_release_refresh_reverifies_signature_and_uses_current_status():
+    payload, envelope, digest, trust, _current_status = _operational_release_fixture()
+    fresh = PilotTrustSnapshot(
+        trust.trust_store,
+        {"test-issuer": IssuerStatus(
+            "test-issuer", payload["issuer_fingerprint"], "status-r234", "ACTIVE",
+            "2026-12-10T11:00:00Z",
+        )},
+    )
+    verified = verify_pilot_operational_release(
+        envelope, expected_digest=digest, trust_snapshot=trust, now=NOW,
+        expected_payload=payload, current_trust_snapshot=lambda: fresh,
+    )
+
+    refreshed = revalidate_pilot_operational_release(verified, now=NOW)
+    assert refreshed is not verified
+    assert refreshed.digest == digest
+    assert refreshed.trust_snapshot is trust
+
+    revoked = PilotTrustSnapshot(
+        trust.trust_store,
+        {"test-issuer": IssuerStatus(
+            "test-issuer", payload["issuer_fingerprint"], "status-r234", "REVOKED",
+            "2026-12-10T11:00:00Z",
+        )},
+    )
+    stale = verify_pilot_operational_release(
+        envelope, expected_digest=digest, trust_snapshot=trust, now=NOW,
+        expected_payload=payload, current_trust_snapshot=lambda: revoked,
+    )
+    with pytest.raises(PilotAuthorityUnavailable, match="status is no longer active"):
+        revalidate_pilot_operational_release(stale, now=NOW)
+
+
+def test_verified_test_release_consumes_only_its_durable_attempt_reservation(tmp_path):
+    from vip_fvs.pilot_execution import PilotAttemptRunner
+
+    payload, envelope, digest, trust, current_status = _operational_release_fixture()
+    proof = verify_pilot_operational_release(
+        envelope, expected_digest=digest, trust_snapshot=trust, now=NOW,
+        expected_payload=payload, current_trust_snapshot=current_status,
+    )
+    PilotAttemptRunner._reserve(tmp_path / f"{payload['attempt_id']}.json", {
+        "schema_id": "vip07.pilot-attempt.v1", "attempt_id": payload["attempt_id"],
+        "status": "RUNNING", "evidence_root_sha256": hashlib.sha256(
+            os.fsencode(str(tmp_path.resolve()))
+        ).hexdigest(), "operational_reservation": {
+            "reservation_id": payload["reservation_id"],
+            "workload_sha256": payload["workload_sha256"], "release_sha256": digest,
+        },
+    })
+
+    assert consume_operational_reservation(proof, reservation_dir=str(tmp_path)) is True
+    assert consume_operational_reservation(proof, reservation_dir=str(tmp_path)) is False
+    assert verify_operational_release_snapshot(proof)["test_only"] is True
+
+
+def test_signed_operational_release_fails_when_issuer_is_not_active():
+    payload, envelope, digest, _trust, current_status = _operational_release_fixture(active_status="REVOKED")
+    fingerprint = fingerprint_public_key(KEY)
+    trust = PilotTrustSnapshot(
+        TrustStore({"test-issuer": TrustAnchor("test-issuer", fingerprint, KEY)}, AcceptOperationalTestSignature()),
+        {"test-issuer": IssuerStatus("test-issuer", fingerprint, "status-r234", "REVOKED", NOW)},
+    )
+    with pytest.raises(PilotAuthorityUnavailable, match="unavailable or inactive"):
+        verify_pilot_operational_release(envelope, expected_digest=digest, trust_snapshot=trust, now=NOW,
+                                         expected_payload=payload, current_trust_snapshot=lambda: trust)
 
 
 def test_verified_authority_owns_one_nonresettable_run_budget(monkeypatch):

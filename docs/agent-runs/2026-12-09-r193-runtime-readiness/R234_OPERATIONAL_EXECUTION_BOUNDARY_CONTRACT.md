@@ -15,6 +15,69 @@ The frozen `eg2_model_loader.py` calls `validate_trusted_precall_binding()` with
 
 The scope is synchronous and covers one loader invocation. A shared atomic consumption state is bound to the existing durable run reservation and remains shared across copied contexts. Consume the single-load allowance at the delegated validation boundary before constructor invocation; never refund it after constructor failure. Reject nested conflicting scopes and any repeated/copy-context invocation. Reset the ContextVar token in `finally` on every exit path. Do not use module-global release state, environment authorization, caller Booleans, or fallback behavior. The operational binding/context must carry and independently verify the current operational authorization-validator implementation commitment, separate from historical qualification implementation digests.
 
+## R236 proof-object amendment
+
+Architect disposition: `SECURITY_FINDING_ACCEPTED / ROOT_VERIFIED_PROOF_OBJECT_REQUIRED / R234_BOUNDED_REMEDIATION_AUTHORIZED`. A status projection must be derived only from the exact sealed `VerifiedPilotOperationalRelease` returned by the root signed-envelope verifier. Plain claims dictionaries, arbitrary callbacks, and callable `__module__`/`__name__` values do not establish trust. The root verifier supplies a recursively immutable claims projection. `test_only` is derived from verifier/trust-root classification, is monotonic through refresh and serialization, and can never be changed by a caller, binding adapter, ContextVar, or status refresh. A test-only proof may reach one fake constructor and return nonqualifying wrappers; it cannot authorize real model construction or actual-pilot admission. A private Python seal and exact type are software-contract mechanisms, not cryptographic isolation against arbitrary code execution in the trusted interpreter.
+
+## R237 non-circular digest amendment
+
+Architect disposition: `CIRCULAR_DIGEST_DEPENDENCY_CONFIRMED / DOMAIN_SEPARATED_OPERATIONAL_SCOPE_APPROVED / R234_IMPLEMENTATION_CONTINUES`. The signed release commits to a distinct `operational_scope_sha256`; the final operational binding separately retains its full canonical `binding_sha256`. The scope digest is:
+
+```python
+OPERATIONAL_SCOPE_DOMAIN = b"VIP07:EG2-OPERATIONAL-SCOPE:v1\x00"
+operational_scope_sha256 = hashlib.sha256(
+    OPERATIONAL_SCOPE_DOMAIN + canonical_bytes(operational_scope_projection)
+).hexdigest()
+```
+
+The v1 scope projection includes every field of the operational binding, including historical qualification receipt/technical-identity evidence, source and expected-coverage commitments, model/runtime/profile identities, resource ceilings, BUILD/source identity, workload/attempt/reservation/evidence namespace, command, and operational-validator commitment. The projection is a closed, versioned allowlist; fields are never excluded by name prefix or dynamic rule. Within `operational_execution.release`, retain exactly `issuer_id` and `status_snapshot_sha256` in the scope projection. Exclude exactly `release_sha256`, `operational_scope_sha256`, `valid_from`, `expires_at`, `revoked`, and `test_only`; each is release-derived and must match the root-verifier-issued proof at validation. The signed proof's `operational_scope_sha256` must match the recomputed projection, and the complete canonical binding SHA must independently match the verifier-established ContextVar commitment. A correct scope digest cannot authorize a different complete binding.
+
+Required regression evidence includes complete test-owned signed-envelope construction without circularity; immutable-scope and release-derived-field tampering; release substitution; wrong full-binding digest with correct scope digest; unknown binding/scope fields; test-only refusal for actual execution/admission; and historical R223 digest preservation. Check command, filenames, and reservation records for indirect self-reference before release construction.
+
+## R238 operational trust-root and fake-constructor ruling
+
+Architect disposition: `CALLER_SUPPLIED_TRUST_CLASSIFIED_TEST_ONLY / OPERATIONAL_TRUST_ROOT_NOT_ESTABLISHED / R234_MODEL_FREE_IMPLEMENTATION_CONTINUES`. The current `PilotTrustSnapshot` and `TrustStore` accept caller-supplied anchors; neither provides an independently established operational issuer registry. A cryptographic signature proves signing-key possession, not the key holder's operational authority. Therefore every proof issued through the current caller-supplied interface is permanently `test_only=True`, including a signature checked with the platform verifier. R234 must not add or fabricate an operational trust root.
+
+The frozen loader does not expose its fake-constructor injection state to the delegated validator. A generic ContextVar scope for a test-only proof would therefore be unsafe. The scope rejects test-only proofs unless reached through the root-owned `run_test_only_operational_fake_constructor()` harness, which accepts no constructor/model/loader callback and invokes one fixed fake constructor. The result is explicitly nonqualifying. Omission of the harness capability fails closed before construction. This software contract does not claim isolation against arbitrary code execution in the trusted interpreter.
+
+R234 can reach `READY_FOR_R234_OPERATIONAL_BOUNDARY_REVIEW` only with the disposition `MODEL_FREE_OPERATIONAL_CONTRACT_VERIFIED / OPERATIONAL_TRUST_ROOT_NOT_ESTABLISHED / ACTUAL_EXECUTION_HELD`. Actual model loading, inference, real-media access and operational admission remain unauthorized.
+
+## R239 complete signed-claim reconciliation
+
+Architect disposition: `PROOF_PROJECTION_INTEGRITY_FINDING_ACCEPTED / COMPLETE_SIGNED_CLAIM_RECONCILIATION_REQUIRED / R234_IMPLEMENTATION_CONTINUES`. The immutable proof projection preserves all signed claims, including `build_authority_sha256`, `execution_identity_sha256`, `runtime_representation_identity_sha256`, `source_window_authorization_sha256`, and the six `resource_ceilings`. The delegated validator compares or recomputes each claim from the exact binding before consuming the reservation. A correct scope digest does not make contradictory duplicate claims acceptable.
+
+Freeze these v1 identities using `canonical_bytes` and the listed domains:
+
+```python
+execution_identity_sha256 = sha256(
+    b"VIP07:EG2-EXECUTION-IDENTITY:v1\x00"
+    + canonical_bytes({
+        "command": execution.command,
+        "configuration_sha256": execution.configuration_sha256,
+        "operational_validator_sha256": execution.operational_validator_sha256,
+    })
+)
+
+runtime_representation_identity_sha256 = sha256(
+    b"VIP07:EG2-RUNTIME-REPRESENTATION-IDENTITY:v1\x00"
+    + canonical_bytes(runtime_representation_projection)
+)
+
+source_window_authorization_sha256 = sha256(
+    b"VIP07:EG2-SOURCE-WINDOW-AUTHORIZATION:v1\x00"
+    + canonical_bytes({
+        "source_id": source_workload.source_id,
+        "corpus_id": source_workload.corpus_id,
+        "authorization_refs": source_workload.authorization_refs,
+        "workload_sha256": source_workload.workload_sha256,
+    })
+)
+```
+
+The runtime/representation projection is exactly: `model_revision`, `model_inventory_sha256`, `weights_sha256`, `processor_digest`, `tokenizer_inventory_sha256`, `runtime_lock_sha256`, `package_set_sha256`, `lexical_interpreter`, `lexical_interpreter_sha256`, `runtime_identity`, `environment_prefix`, `model_root`, `python_version`, `platform`, `device`, `weight_dtype`, `effective_modality_config_sha256`, `point_profile_id`, `point_profile_fingerprint`, `video_profile_id`, `video_profile_fingerprint`, `point_space_id`, `point_generation_id`, `point_revision_id`, `point_config_sha256`, `video_space_id`, `video_generation_id`, `video_revision_id`, and `video_config_sha256`. Resource ceilings are excluded from that identity and compared separately with exact structural/type equality. `build_authority_sha256` must equal the binding's BUILD envelope digest. The source workload digest commits to its frozen ordered-window manifest; no PTS or window detail is inferred by this projection.
+
+The signed `resource_ceilings` mapping has exactly the six frozen names, each a positive integer with booleans rejected, and must equal the binding ceilings exactly. Never select the smaller of contradictory limits. Signed-envelope regressions must mutate each claim, correctly re-sign the envelope, preserve the scope digest where appropriate, and prove refusal before durable reservation consumption or fake construction. The status projection's nested ceiling mapping must remain immutable.
+
 Required model-free control tests cover direct loader invocation outside scope, release expiry/revocation/status change after scope establishment, mismatched binding, repeated validation/construction, copied-context replay, conflicting nesting, constructor exception with no refund, and context cleanup on normal and exceptional exits. All invalid or consumed paths must make zero additional fake-constructor calls.
 
 ## Purpose and selected approach
