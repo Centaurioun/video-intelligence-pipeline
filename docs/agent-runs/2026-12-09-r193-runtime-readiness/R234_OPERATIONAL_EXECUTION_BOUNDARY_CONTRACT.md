@@ -7,6 +7,16 @@
 **Architect disposition:** `R233_MODEL_FREE_INTEGRATION_ACCEPTED / LIVE_IDENTITY_RECONCILIATION_ACCEPTED / OPERATIONAL_LOADER_INTERFACE_BLOCKER_CONFIRMED / R234_BOUNDARY_IMPLEMENTATION_AUTHORIZED / ACTUAL_EXECUTION_HELD`  
 **Status:** implementation contract frozen for R234; no current operational release is issued.
 
+## R235 scoped-release amendment
+
+Architect disposition: `CONTEXT_LOCAL_VERIFIED_RELEASE_SCOPE_APPROVED / FROZEN_ENCODER_PRESERVED / R234_IMPLEMENTATION_CONTINUES`. This clarification amends R234 without changing its task identity, writable scope, acceptance gates, or lane ownership. It authorizes no actual model load, inference, or real-media access.
+
+The frozen `eg2_model_loader.py` calls `validate_trusted_precall_binding()` without operational-release arguments. `pilot_runtime` may establish a narrow `contextvars.ContextVar` scope only after independently verifying the signed operational release. The validator call inside the unchanged loader must obtain and revalidate that scope, including current issuer status, expiry, revocation, exact binding digest, run/attempt/workload/reservation/evidence namespace, and the current BUILD/source identity. Outside the scope, validation fails closed. Context transports verified authority; it cannot mint authority or act as a production trust root.
+
+The scope is synchronous and covers one loader invocation. A shared atomic consumption state is bound to the existing durable run reservation and remains shared across copied contexts. Consume the single-load allowance at the delegated validation boundary before constructor invocation; never refund it after constructor failure. Reject nested conflicting scopes and any repeated/copy-context invocation. Reset the ContextVar token in `finally` on every exit path. Do not use module-global release state, environment authorization, caller Booleans, or fallback behavior. The operational binding/context must carry and independently verify the current operational authorization-validator implementation commitment, separate from historical qualification implementation digests.
+
+Required model-free control tests cover direct loader invocation outside scope, release expiry/revocation/status change after scope establishment, mismatched binding, repeated validation/construction, copied-context replay, conflicting nesting, constructor exception with no refund, and context cleanup on normal and exceptional exits. All invalid or consumed paths must make zero additional fake-constructor calls.
+
 ## Purpose and selected approach
 
 R233 joins accepted historical R223 technical identity to the R232 pilot lifecycle in model-free synthetic execution. The remaining software boundary is the R223 loader's delegated pre-call validator: it currently recognizes only historical qualification bindings, and the shared pilot admission writer currently permits only `SYNTHETIC` mode.
