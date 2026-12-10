@@ -123,9 +123,9 @@ def _setup(tmp_path):
     build_authority = verify_pilot_build_authority(envelope,
         expected_digest=hashlib.sha256(canonical_bytes(base)).hexdigest(), trust_snapshot=trust,
         now=_NOW, expected_payload=base)
-    build = build_pilot_index(build_authority, spec,
-        (PilotWindowInput(window, receipt, tuple(expected["occurrence_bindings"]),
-                          np.asarray([1.0, 0.0], dtype=np.float32)),), tmp_path / "isolated-index",
+    windows = (PilotWindowInput(window, receipt, tuple(expected["occurrence_bindings"]),
+                                np.asarray([1.0, 0.0], dtype=np.float32)),)
+    build = build_pilot_index(build_authority, spec, windows, tmp_path / "isolated-index",
         authority_revalidator=_same_authority)
     retrieval_payload = dict(base, phase="RETRIEVAL", authority_id="r231-synthetic-retrieval",
         operation="PILOT_RETRIEVAL", build_authority_sha256=build_authority.digest,
@@ -140,11 +140,11 @@ def _setup(tmp_path):
         build_authority=build_authority)
     authenticated = authenticate_pilot_index(build, retrieval_authority,
                                               authority_revalidator=_same_authority)
-    return profile, build_authority, retrieval_authority, build, authenticated
+    return profile, build_authority, retrieval_authority, build, authenticated, spec, windows
 
 
 def test_pilot_only_receipt_is_not_ordinary_admission(tmp_path):
-    _profile, _build_authority, _retrieval_authority, build, authenticated = _setup(tmp_path)
+    _profile, _build_authority, _retrieval_authority, build, authenticated, *_ = _setup(tmp_path)
     assert authenticated.snapshot.generation_id == build.identity.video_generation_id
     with pytest.raises(ValueError, match="TRUST_EXPECTATION_REQUIRED"):
         read_admitted_video_revision(build.paths, PilotAdmissionTrustExpectation(
@@ -155,14 +155,14 @@ def test_pilot_only_receipt_is_not_ordinary_admission(tmp_path):
 
 
 def test_tampered_pilot_artifact_fails_authentication(tmp_path):
-    _profile, _build_authority, retrieval_authority, build, _authenticated = _setup(tmp_path)
+    _profile, _build_authority, retrieval_authority, build, _authenticated, *_ = _setup(tmp_path)
     build.paths.vectors.write_bytes(build.paths.vectors.read_bytes() + b"tamper")
     with pytest.raises(PilotIndexError, match="ARTIFACT_INVENTORY_MISMATCH|SEALED_PAYLOAD_DIGEST"):
         authenticate_pilot_index(build, retrieval_authority, authority_revalidator=_same_authority)
 
 
 def test_model_free_lifecycle_uses_shared_ranker_and_keeps_pts(tmp_path, monkeypatch):
-    profile, build_authority, retrieval_authority, build, authenticated = _setup(tmp_path)
+    profile, build_authority, retrieval_authority, build, authenticated, *_ = _setup(tmp_path)
     token = verify_index_preconstruction(build_authority, authenticated, "synthetic query",
                                          authority_revalidator=_same_authority)
     point_profile = replace(profile, profile_id="r231-pilot-point")
@@ -187,7 +187,7 @@ def test_model_free_lifecycle_uses_shared_ranker_and_keeps_pts(tmp_path, monkeyp
 
 
 def test_reconstructing_reader_does_not_reset_query_budget(tmp_path):
-    _profile, build_authority, retrieval_authority, build, authenticated = _setup(tmp_path)
+    _profile, build_authority, retrieval_authority, build, authenticated, *_ = _setup(tmp_path)
     token = verify_index_preconstruction(build_authority, authenticated, "synthetic query",
                                          authority_revalidator=_same_authority)
     point_profile = replace(_profile, profile_id="r231-pilot-point")
@@ -206,7 +206,7 @@ def test_reconstructing_reader_does_not_reset_query_budget(tmp_path):
 def test_new_retrieval_authority_digest_cannot_reset_build_run_budget(tmp_path):
     import json
 
-    profile, build_authority, first_retrieval, build, _authenticated = _setup(tmp_path)
+    profile, build_authority, first_retrieval, build, _authenticated, *_ = _setup(tmp_path)
     second_payload = json.loads(json.dumps({key: value for key, value in
         __import__("vip_fvs.pilot_authority", fromlist=["_plain_authority_value"])._plain_authority_value(
             first_retrieval.payload).items()}))
@@ -238,7 +238,7 @@ def test_build_refuses_if_authority_is_revoked_after_initial_verification(tmp_pa
     from vip_fvs import pilot_index
     # _setup has already prepared and admitted one build, so this check uses the authority
     # callback at the next build entry and verifies no new artifact path is created.
-    _profile, build_authority, _retrieval_authority, _build, _authenticated = _setup(tmp_path)
+    _profile, build_authority, _retrieval_authority, _build, _authenticated, *_ = _setup(tmp_path)
     with pytest.raises(PilotIndexError, match="PILOT_AUTHORITY_NO_LONGER_VALID"):
         pilot_index.build_pilot_index(
             build_authority, VideoBuildSpec.synthetic_fixture(), (object(),), tmp_path / "revoked",
@@ -248,8 +248,17 @@ def test_build_refuses_if_authority_is_revoked_after_initial_verification(tmp_pa
     assert build_authority.run_budget.snapshot().terminal
 
 
+def test_same_build_authority_cannot_repeat_signed_window_workload(tmp_path):
+    _profile, build_authority, _retrieval_authority, _build, _authenticated, spec, windows = _setup(tmp_path)
+    with pytest.raises(PilotIndexError, match="PILOT_RUN_BUDGET_BUILD_ALREADY_RESERVED"):
+        build_pilot_index(build_authority, spec, windows, tmp_path / "replayed-index",
+                          authority_revalidator=_same_authority)
+    assert not (tmp_path / "replayed-index").exists()
+    assert build_authority.run_budget.snapshot().window_count == 1
+
+
 def test_retrieval_refuses_when_authority_is_revoked_after_build(tmp_path):
-    _profile, _build_authority, retrieval_authority, _build, authenticated = _setup(tmp_path)
+    _profile, _build_authority, retrieval_authority, _build, authenticated, *_ = _setup(tmp_path)
     with pytest.raises(PilotIndexError, match="PILOT_AUTHORITY_NO_LONGER_VALID"):
         retrieve_pilot_index(
             authenticated, object(), "synthetic query", retrieval_authority,
@@ -264,7 +273,7 @@ def test_retrieval_refuses_when_authority_is_revoked_after_build(tmp_path):
 def test_retrieval_revalidates_current_status_after_index_seal(tmp_path, failure):
     from vip_fvs.pilot_authority import PilotAuthorityUnavailable
 
-    _profile, _build_authority, retrieval_authority, _build, authenticated = _setup(tmp_path)
+    _profile, _build_authority, retrieval_authority, _build, authenticated, *_ = _setup(tmp_path)
 
     def current_status(authority):
         if type(authority) is PilotRetrievalAuthority:
@@ -310,7 +319,7 @@ def test_run_clock_begins_at_build_authorization_and_stops_expired_bootstrap(tmp
 def test_runtime_expiring_during_shared_ranking_cannot_publish_result(tmp_path, monkeypatch):
     from vip_fvs import pilot_authority, video_retrieval
 
-    _profile, build_authority, retrieval_authority, _build, authenticated = _setup(tmp_path)
+    _profile, build_authority, retrieval_authority, _build, authenticated, *_ = _setup(tmp_path)
     budget = retrieval_authority.run_budget
     clock = [budget.started_monotonic_ns + 1]
     monkeypatch.setattr(pilot_authority.time, "monotonic_ns", lambda: clock[0])
@@ -334,7 +343,7 @@ def test_runtime_expiring_during_shared_ranking_cannot_publish_result(tmp_path, 
 
 
 def test_authenticated_snapshot_handle_rejects_ordinary_attribute_substitution(tmp_path):
-    _profile, _build_authority, _retrieval_authority, _build, authenticated = _setup(tmp_path)
+    _profile, _build_authority, _retrieval_authority, _build, authenticated, *_ = _setup(tmp_path)
     replacement = object()
     with pytest.raises(AttributeError, match="immutable"):
         authenticated.snapshot = replacement
@@ -343,7 +352,7 @@ def test_authenticated_snapshot_handle_rejects_ordinary_attribute_substitution(t
 def test_retrieval_rejects_runtime_with_matching_descriptive_attributes(tmp_path):
     from types import SimpleNamespace
 
-    profile, build_authority, retrieval_authority, _build, authenticated = _setup(tmp_path)
+    profile, build_authority, retrieval_authority, _build, authenticated, *_ = _setup(tmp_path)
     calls = []
     unchecked = SimpleNamespace(
         authority_sha256=build_authority.digest,

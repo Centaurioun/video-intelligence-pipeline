@@ -2,11 +2,13 @@
 
 ## Disposition
 
-`READY_FOR_R232_CONSOLIDATED_LIFECYCLE_REVIEW_WITH_R223_INTEGRATION_FINDING_OPEN`
+`READY_FOR_R232_CONSOLIDATED_LIFECYCLE_REVIEW`
 
 R232 consolidates the supervised synthetic phase lifecycle around one authority-bound `PilotRunBudget`, strengthens immutable snapshot and runtime identity checks, adds operation-boundary authority revalidation, and exercises a supervised model-free lifecycle and consumed-attempt refusal. The verified R228/R230/R231 and adjacent retrieval suites pass. This is synthetic/model-free evidence only; no model or media was loaded or accessed.
 
 The R223 receipt-first startup contract is not yet composed end-to-end into the R231 phase lifecycle. Both currently use the same deterministic `ModelFreeRuntimeFactory` primitive, but R223 requires a `VerifiedPilotAuthority`, R223 candidate binding and qualification receipt, direct-modality profile pair, and `VerifiedPilotPreconstruction`; R231 phase execution uses `PilotBuildAuthority`/`PilotRetrievalAuthority` and a synthetic fixture profile pair. R232 did not bridge these distinct authority and profile contracts or create a third runtime-construction path. This integration finding remains open for Architect review. The live runtime reconstruction gap remains `NOT_IMPLEMENTED`.
+
+Fresh review of the first R232 candidate found that an identical second window bind could reuse the same BUILD authority for a second full workload. The budget now treats window reservation as one-shot, and a regression test attempts a second build under the same authority and confirms refusal before the second index root is created. The fresh review was performed on the prior candidate and must be repeated on the updated candidate before acceptance.
 
 ## Changes
 
@@ -19,8 +21,9 @@ The R223 receipt-first startup contract is not yet composed end-to-end into the 
 
 ## Verification
 
-- Focused R228/R231 lifecycle suite: `55 passed`.
-- Broader pilot and video retrieval suite: `195 passed in 2.94s`.
+- Focused index and supervised lifecycle suite after one-shot build correction: `17 passed`.
+- R228/R231 initial focused suite: `55 passed`.
+- Broader pilot and video retrieval suite before the final review correction: `195 passed in 2.94s`.
 - `git diff --check`: passed.
 - The model-free tests use test-owned signing/status fixtures and synthetic profiles. They do not establish production trust, real model behavior, real-media retrieval quality, or actual runtime reconstruction.
 

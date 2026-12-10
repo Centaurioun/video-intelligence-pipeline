@@ -6,12 +6,23 @@ import json
 from pathlib import Path
 from dataclasses import replace
 import sys
+import pytest
 
+from vip_fvs.pilot_authority import _RUN_BUDGETS, _RUN_BUDGETS_LOCK
 from vip_fvs.pilot_index import (
     load_model_free_index_runtime, retrieve_pilot_index, verify_index_preconstruction,
 )
 from vip_fvs.pilot_execution import PilotAttemptError, PilotAttemptRunner
 from gate0.canonical_json import canonical_bytes
+
+
+@pytest.fixture(autouse=True)
+def _isolated_pilot_run_registry():
+    with _RUN_BUDGETS_LOCK:
+        _RUN_BUDGETS.clear()
+    yield
+    with _RUN_BUDGETS_LOCK:
+        _RUN_BUDGETS.clear()
 
 
 def test_r231_signed_model_free_pilot_index_lifecycle(tmp_path):
@@ -21,7 +32,7 @@ def test_r231_signed_model_free_pilot_index_lifecycle(tmp_path):
     assert spec.loader is not None
     spec.loader.exec_module(helper)
 
-    profile, build_authority, retrieval_authority, build, authenticated = helper._setup(tmp_path)
+    profile, build_authority, retrieval_authority, build, authenticated, *_ = helper._setup(tmp_path)
     query = "synthetic query"
     preconstruction = verify_index_preconstruction(
         build_authority, authenticated, query, authority_revalidator=lambda authority: authority)
@@ -49,7 +60,7 @@ from pathlib import Path
 from dataclasses import replace
 from test_pilot_index import _setup
 from vip_fvs.pilot_index import verify_index_preconstruction, load_model_free_index_runtime, retrieve_pilot_index
-profile, build_authority, retrieval_authority, build, authenticated = _setup(Path(sys.argv[1]))
+profile, build_authority, retrieval_authority, build, authenticated, *_ = _setup(Path(sys.argv[1]))
 print('INDEX_SEALED', flush=True)
 query = 'synthetic query'
 same = lambda authority: authority
@@ -68,7 +79,7 @@ print(json.dumps({{'scope': result.evidence_scope, 'qualifying': result.qualifyi
 def test_supervisor_runs_the_model_free_index_lifecycle_in_the_reserved_child(tmp_path):
     from test_pilot_index import _setup
 
-    _profile, build_authority, _retrieval_authority, _build, _authenticated = _setup(tmp_path / "parent")
+    _profile, build_authority, _retrieval_authority, _build, _authenticated, *_ = _setup(tmp_path / "parent")
     evidence_root = tmp_path / "attempt-evidence"
     runner = PilotAttemptRunner(evidence_root)
     command = [sys.executable, "-c", _child_lifecycle_script(), str(tmp_path / "child-index")]
@@ -108,7 +119,7 @@ def test_supervised_lifecycle_timeout_preserves_partial_evidence_without_result(
     import pytest
     from test_pilot_index import _setup
 
-    _profile, build_authority, _retrieval_authority, _build, _authenticated = _setup(tmp_path / "parent")
+    _profile, build_authority, _retrieval_authority, _build, _authenticated, *_ = _setup(tmp_path / "parent")
     evidence_root = tmp_path / "attempt-evidence"
     command = [sys.executable, "-c", _child_lifecycle_script(sleep_after_seal=True),
                str(tmp_path / "child-index")]

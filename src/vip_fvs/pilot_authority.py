@@ -226,9 +226,11 @@ class PilotRunBudget:
                 if len(self._refusal_reasons) < 128:
                     self._refusal_reasons.append("PILOT_RUN_BUDGET_WINDOW_SCOPE_EXCEEDED")
                 raise ValueError("PILOT_RUN_BUDGET_WINDOW_SCOPE_EXCEEDED")
-            if self._windows not in (0, count):
+            if self._windows != 0:
                 object.__setattr__(self, "_refusals", self._refusals + 1)
-                raise ValueError("PILOT_RUN_BUDGET_WINDOWS_ALREADY_BOUND")
+                if len(self._refusal_reasons) < 128:
+                    self._refusal_reasons.append("PILOT_RUN_BUDGET_BUILD_ALREADY_RESERVED")
+                raise ValueError("PILOT_RUN_BUDGET_BUILD_ALREADY_RESERVED")
             object.__setattr__(self, "_windows", count)
     def finish_query(self) -> None:
         """Complete a successful reserved query or fail terminally on deadline."""
