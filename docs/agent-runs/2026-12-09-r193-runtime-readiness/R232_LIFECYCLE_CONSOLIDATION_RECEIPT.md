@@ -7,6 +7,8 @@
 - Authorized starting commit: `45ef2289e10f8b3b96e35fd264e3d368bbdcdb53`
 - Starting tree: `c3e028ace2826f1ffeeddc20d99dfaf2c0326485`
 - Execution branch: `codex/vip07-r193-runtime-readiness-20261209`
+- Signed implementation candidate: `83df3a7190a570ba7f0e697ea2b26abc7c384a6c`
+- Candidate tree: `9aef3e0812c65ed55378b91b9058bf5637ee8d6b`
 - Outcome: `READY_FOR_R232_CONSOLIDATED_LIFECYCLE_REVIEW_WITH_R223_INTEGRATION_FINDING_OPEN`
 
 ## Verification
@@ -22,7 +24,7 @@ The phase lifecycle still constructs its own sealed wrappers from the common det
 
 ## Continuity documentation checkpoint
 
-The Owner's permanent delegation was recorded in `docs/project/LEAD_CONTROLLER_CONTINUITY_PROTOCOL.md` in separate signed checkpoint commit `7b593efc` (`7b593efc...`, signed and verified). The receipt points to that immutable documentation checkpoint.
+The Owner's permanent delegation was recorded in `docs/project/LEAD_CONTROLLER_CONTINUITY_PROTOCOL.md` in separate signed checkpoint commit `7b593efc30047d571a5a8254b1ffe6e1790592e4`, tree `0fc7941504414b1e12935f68a0e9f5c491e5d2df` (signature verified). The receipt points to that immutable documentation checkpoint.
 
 ## Scope limits
 
