@@ -610,11 +610,11 @@ def _phase_payload(envelope_bytes: bytes, expected_digest: str, trust_snapshot: 
         _mapping(payload["planned_index"].get("identity"), "planned_index.identity")
         if set(payload["planned_index"]["identity"]) != {
             "generation_id", "revision_id", "space_id", "policy_id", "declared_inventory_sha256",
-            "expected_coverage_sha256", "immutable_manifest_sha256",
+            "expected_coverage_sha256",
         }:
             raise PilotAuthorityError("planned index identity fields are not closed")
         for key in ("generation_id", "space_id", "policy_id", "declared_inventory_sha256",
-                    "expected_coverage_sha256", "immutable_manifest_sha256"):
+                    "expected_coverage_sha256"):
             _digest(payload["planned_index"]["identity"][key], f"planned_index.identity.{key}")
         _text(payload["planned_index"]["identity"]["revision_id"], "planned_index.identity.revision_id")
         _text(payload["handling"]["retention_until"], "handling.retention_until")
@@ -642,8 +642,12 @@ def _phase_payload(envelope_bytes: bytes, expected_digest: str, trust_snapshot: 
             for key, value in inventory.items():
                 _digest(value, f"artifact_inventory.{key}")
             sealed = _mapping(payload.get("sealed_index"), "sealed_index")
-            if canonical_bytes(_plain_authority_value(sealed)) != canonical_bytes(_plain_authority_value(payload["planned_index"]["identity"])):
-                raise PilotAuthorityError("sealed index differs from planned index identity")
+            if set(sealed) != set(payload["planned_index"]["identity"]) | {"immutable_manifest_sha256"}:
+                raise PilotAuthorityError("sealed index fields are not closed")
+            for key, value in payload["planned_index"]["identity"].items():
+                if sealed[key] != value:
+                    raise PilotAuthorityError("sealed index differs from planned index identity")
+            _digest(sealed["immutable_manifest_sha256"], "sealed_index.immutable_manifest_sha256")
         digest = hashlib.sha256(canonical_bytes(payload)).hexdigest()
         if digest != expected_digest:
             raise PilotAuthorityError("pilot phase digest differs from independent commitment")

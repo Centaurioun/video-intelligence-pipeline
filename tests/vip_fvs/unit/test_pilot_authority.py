@@ -133,8 +133,8 @@ def phase_fixture(phase, build_digest=None):
         "representation": {"profile_fingerprint": "2" * 64},
         "planned_index": {"identity": {"generation_id": "3" * 64, "revision_id": "r1",
             "space_id": "b" * 64, "policy_id": "c" * 64,
-            "declared_inventory_sha256": "9" * 64, "expected_coverage_sha256": "d" * 64,
-            "immutable_manifest_sha256": "e" * 64}, "window_fingerprints": ["4" * 64]},
+            "declared_inventory_sha256": "9" * 64, "expected_coverage_sha256": "d" * 64},
+            "window_fingerprints": ["4" * 64]},
         "queries": {"query_sha256": "5" * 64},
         "limits": {"max_assets": 1, "max_windows": 1, "max_queries": 1,
                    "max_runtime_seconds": 30},
@@ -145,7 +145,8 @@ def phase_fixture(phase, build_digest=None):
                         "pilot_admission_receipt_sha256": "7" * 64,
                         "artifact_inventory": {"manifest": "8" * 64, "database": "8" * 64,
                                                "vectors": "8" * 64, "seal": "8" * 64},
-                        "sealed_index": payload["planned_index"]["identity"]})
+                        "sealed_index": {**payload["planned_index"]["identity"],
+                                         "immutable_manifest_sha256": "e" * 64}})
     envelope = canonical_bytes({"algorithm": "ECDSA_P256_SHA256", "payload": payload,
                                 "signature": base64.b64encode(b"synthetic-signature").decode("ascii")})
     store = TrustStore({"test-issuer": TrustAnchor("test-issuer", fingerprint, KEY)}, AcceptPhaseTestSignature())

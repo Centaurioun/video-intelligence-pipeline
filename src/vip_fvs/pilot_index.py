@@ -185,6 +185,12 @@ def _identity_projection(identity: VideoIdentity) -> dict[str, object]:
     }
 
 
+def _planned_identity_projection(identity: VideoIdentity) -> dict[str, object]:
+    projection = _identity_projection(identity)
+    projection.pop("immutable_manifest_sha256")
+    return projection
+
+
 def build_pilot_index(
     authority: PilotBuildAuthority,
     spec: VideoBuildSpec,
@@ -199,7 +205,7 @@ def build_pilot_index(
     payload = authority.payload
     identity = build_video_identity(spec)
     planned = payload["planned_index"]
-    if planned.get("identity") != _identity_projection(identity):
+    if planned.get("identity") != _planned_identity_projection(identity):
         raise PilotIndexError("PILOT_BUILD_INDEX_IDENTITY_MISMATCH")
     authorized_assets = payload["corpus"].get("assets")
     actual_asset_map: dict[tuple[str, str], str] = {}

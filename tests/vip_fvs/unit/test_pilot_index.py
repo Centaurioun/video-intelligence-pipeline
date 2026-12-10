@@ -92,7 +92,6 @@ def _setup(tmp_path):
             "policy_id": identity.video_policy_id,
             "declared_inventory_sha256": identity.declared_inventory_sha256,
             "expected_coverage_sha256": identity.expected_coverage_sha256,
-            "immutable_manifest_sha256": identity.immutable_manifest_sha256,
         },
         "window_fingerprints": [fingerprint],
     }
@@ -128,7 +127,8 @@ def _setup(tmp_path):
         operation="PILOT_RETRIEVAL", build_authority_sha256=build_authority.digest,
         pilot_admission_receipt_sha256=build.admission_receipt_sha256,
         artifact_inventory=build.admission_receipt["artifact_inventory"],
-        sealed_index=planned["identity"])
+        sealed_index={**planned["identity"],
+                      "immutable_manifest_sha256": identity.immutable_manifest_sha256})
     retrieval_envelope, retrieval_trust = _sign(retrieval_payload)
     retrieval_authority = verify_pilot_retrieval_authority(retrieval_envelope,
         expected_digest=hashlib.sha256(canonical_bytes(retrieval_payload)).hexdigest(),
