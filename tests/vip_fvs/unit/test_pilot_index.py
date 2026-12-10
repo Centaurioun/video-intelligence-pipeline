@@ -7,8 +7,9 @@ import numpy as np
 import pytest
 
 from persistent_local_index.video_persistence import (
-    PilotAdmissionTrustExpectation, VideoBuildSpec, build_video_identity,
-    read_admitted_video_revision, video_revision_paths,
+    ActualPilotAdmissionTrustExpectation, PilotAdmissionTrustExpectation,
+    VideoBuildSpec, _verify_actual_pilot_authority, build_video_identity, publish_actual_pilot_video_admission,
+    read_admitted_video_revision, read_actual_pilot_video_revision, video_revision_paths,
 )
 from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt, ordered_video_window_fingerprint
 from vip_fvs.local_semantic import SyntheticEG2Profile, resolve_synthetic_eg2_runtime
@@ -156,6 +157,47 @@ def test_pilot_only_receipt_is_not_ordinary_admission(tmp_path):
             build.admission_receipt_sha256, "a" * 64,
         ))
     assert build.admission_receipt["schema_id"] == "vip07.pilot-video-admission-receipt.v1"
+
+
+def test_actual_pilot_admission_rejects_model_free_and_test_double_paths(tmp_path):
+    *_prefix, build, _authenticated, _spec, _windows = _setup(tmp_path)
+    calls = []
+
+    def test_double_verifier(_authorization):
+        calls.append("verified")
+        return {"authorization_digest": "a" * 64, "authorization_ref": "test-only",
+                "execution_identity_sha256": "b" * 64, "build_authority_sha256": "c" * 64,
+                "source_window_authorization_sha256": "d" * 64,
+                "runtime_representation_identity_sha256": "e" * 64}
+
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_REAL_EG2_MODE_REQUIRED"):
+        publish_actual_pilot_video_admission(
+            build.paths, build.seal, operational_authorization=object(),
+            operational_authority_verifier=test_double_verifier,
+            output_evidence_sha256="f" * 64,
+        )
+    assert calls == []
+
+
+def test_actual_pilot_authority_verification_fails_closed(tmp_path):
+    *_prefix, build, _authenticated, _spec, _windows = _setup(tmp_path)
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_REAL_EG2_MODE_REQUIRED"):
+        publish_actual_pilot_video_admission(
+            build.paths, build.seal, operational_authorization=object(),
+            operational_authority_verifier=None, output_evidence_sha256="f" * 64,
+        )
+
+    def test_only_verifier(_authorization):
+        return {}
+
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_TRUSTED_VERIFIER_REQUIRED"):
+        _verify_actual_pilot_authority(object(), test_only_verifier)
+
+
+def test_actual_pilot_reader_requires_its_distinct_trust_type(tmp_path):
+    *_prefix, build, _authenticated, _spec, _windows = _setup(tmp_path)
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_ADMISSION_TRUST_EXPECTATION_REQUIRED"):
+        read_actual_pilot_video_revision(build.paths, object())
 
 
 def test_tampered_pilot_artifact_fails_authentication(tmp_path):
