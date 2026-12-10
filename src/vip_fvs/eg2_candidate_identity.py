@@ -31,6 +31,17 @@ _TOP_LEVEL_FIELDS = frozenset({
     "attempt_id",
 })
 _OPERATIONAL_BINDING_FIELDS = _TOP_LEVEL_FIELDS | {"operational_execution"}
+_LOCAL_EXPLORATORY_BINDING_FIELDS = _TOP_LEVEL_FIELDS | {"exploratory_execution"}
+_LOCAL_EXPLORATORY_SECTIONS = frozenset({"source", "workload", "execution", "authorization", "handling"})
+_LOCAL_EXPLORATORY_SUBFIELDS = {
+    "source": frozenset({"source_id", "source_revision_id", "source_sha256", "authorization_ref"}),
+    "workload": frozenset({"manifest_sha256", "workload_sha256", "query", "query_sha256", "windows_sha256"}),
+    "execution": frozenset({
+        "command", "configuration_sha256", "runtime_identity", "attempt_id", "preflight_sha256",
+    }),
+    "authorization": frozenset({"owner_permission_ref", "architect_directive_id"}),
+    "handling": frozenset({"evidence_namespace", "retention_until", "network_access", "admission"}),
+}
 _OPERATIONAL_EXECUTION_FIELDS = frozenset({
     "qualification_evidence", "build_authority", "release", "source_workload", "execution",
 })
@@ -54,6 +65,8 @@ _VERIFIED_STATUS_FIELDS = frozenset({
     "source_window_authorization_sha256", "build_authority_sha256", "resource_ceilings",
 })
 _OPERATIONAL_SCOPE_DOMAIN = b"VIP07:EG2-OPERATIONAL-SCOPE:v1\x00"
+_LOCAL_EXPLORATORY_BINDING_DOMAIN = b"VIP07:EG2-LOCAL-EXPLORATORY-BINDING:v1\x00"
+_LOCAL_EXPLORATORY_CONFIGURATION_DOMAIN = b"VIP07:EG2-LOCAL-EXPLORATORY-CONFIG:v1\x00"
 _EXECUTION_IDENTITY_DOMAIN = b"VIP07:EG2-EXECUTION-IDENTITY:v1\x00"
 _RUNTIME_REPRESENTATION_IDENTITY_DOMAIN = b"VIP07:EG2-RUNTIME-REPRESENTATION-IDENTITY:v1\x00"
 _SOURCE_WINDOW_AUTHORIZATION_DOMAIN = b"VIP07:EG2-SOURCE-WINDOW-AUTHORIZATION:v1\x00"
@@ -125,6 +138,27 @@ def operational_scope_sha256(record: Mapping[str, object]) -> str:
 
 def _domain_digest(domain: bytes, projection: Mapping[str, object]) -> str:
     return hashlib.sha256(domain + canonical_bytes(dict(projection))).hexdigest()
+
+
+def local_exploratory_configuration_sha256(record: Mapping[str, object]) -> str:
+    """Hash the complete exploratory binding except its self-referential config digest."""
+    if (not isinstance(record, Mapping) or set(record) != _LOCAL_EXPLORATORY_BINDING_FIELDS
+            or record.get("schema_id") != "vip07.eg2-local-exploratory-binding.v1"):
+        raise ValueError("EG2_LOCAL_EXPLORATORY_CONFIGURATION_INVALID")
+    execution = record.get("exploratory_execution")
+    if (not isinstance(execution, Mapping) or set(execution) != _LOCAL_EXPLORATORY_SECTIONS
+            or not isinstance(execution.get("execution"), Mapping)
+            or set(execution["execution"]) != _LOCAL_EXPLORATORY_SUBFIELDS["execution"]):
+        raise ValueError("EG2_LOCAL_EXPLORATORY_CONFIGURATION_INVALID")
+    projection = dict(record)
+    projected_execution = dict(execution)
+    execution_fields = dict(execution["execution"])
+    execution_fields.pop("configuration_sha256", None)
+    projected_execution["execution"] = execution_fields
+    projection["exploratory_execution"] = projected_execution
+    return hashlib.sha256(
+        _LOCAL_EXPLORATORY_CONFIGURATION_DOMAIN + canonical_bytes(projection)
+    ).hexdigest()
 
 
 def operational_execution_identity_sha256(record: Mapping[str, object]) -> str:
@@ -306,6 +340,168 @@ _OPERATIONAL_RELEASE_SCOPE: ContextVar[_OperationalReleaseScopeState | None] = C
 )
 
 
+_LOCAL_EXPLORATORY_SCOPE: ContextVar["_LocalExploratoryScopeState | None"] = ContextVar(
+    "vip_fvs_local_exploratory_scope", default=None,
+)
+
+
+@dataclass(frozen=True, init=False)
+class VerifiedLocalExploratoryGrant:
+    """Closed, digest-pinned one-run grant; the expected digest is supplied out of band."""
+
+    _canonical_payload: str
+    _seal: object
+
+    def __init__(self, *_args, **_kwargs):
+        raise TypeError("VerifiedLocalExploratoryGrant is verifier-issued")
+
+    @classmethod
+    def _issue(cls, payload: Mapping[str, object]):
+        instance = object.__new__(cls)
+        object.__setattr__(instance, "_canonical_payload", _canonical_json(dict(payload)))
+        object.__setattr__(instance, "_seal", _LOCAL_EXPLORATORY_GRANT_SEAL)
+        return instance
+
+    def canonical_record(self) -> dict[str, object]:
+        if self._seal is not _LOCAL_EXPLORATORY_GRANT_SEAL:
+            raise ValueError("LOCAL_EXPLORATORY_GRANT_UNVERIFIED")
+        return json.loads(self._canonical_payload)
+
+
+_LOCAL_EXPLORATORY_GRANT_SEAL = object()
+_LOCAL_EXPLORATORY_GRANT_FIELDS = frozenset({
+    "schema_id", "grant_id", "directive_id", "owner_permission_ref", "classification",
+    "test_only", "binding_sha256", "source_sha256", "source_revision_id", "workload_sha256",
+    "manifest_sha256", "query_sha256", "attempt_id", "evidence_namespace", "command_sha256",
+    "configuration_sha256", "runtime_identity", "resource_ceilings", "valid_from", "expires_at",
+})
+
+
+def verify_local_exploratory_grant(
+    raw: bytes, *, expected_sha256: str, binding: "EG2CandidatePrecallBinding",
+) -> VerifiedLocalExploratoryGrant:
+    """Verify exact canonical claims against a separately supplied Architect grant digest.
+
+    This digest pin is not a signature or general trust service. The caller must obtain
+    ``expected_sha256`` separately from the binding and grant artifact under the exact
+    Architect execution directive; the execution design assumes a cooperative local host.
+    """
+    if (type(binding) is not EG2CandidatePrecallBinding
+            or binding.canonical_record().get("schema_id") != "vip07.eg2-local-exploratory-binding.v1"
+            or type(raw) is not bytes or not _is_digest(expected_sha256)):
+        raise ValueError("LOCAL_EXPLORATORY_GRANT_UNAVAILABLE")
+    if hashlib.sha256(raw).hexdigest() != expected_sha256:
+        raise ValueError("LOCAL_EXPLORATORY_GRANT_DIGEST_MISMATCH")
+    try:
+        payload = json.loads(raw.decode("utf-8", "strict"), object_pairs_hook=_reject_duplicate_pairs,
+                             parse_constant=lambda _value: (_ for _ in ()).throw(ValueError("invalid constant")))
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("LOCAL_EXPLORATORY_GRANT_INVALID") from exc
+    if (type(payload) is not dict or set(payload) != _LOCAL_EXPLORATORY_GRANT_FIELDS
+            or canonical_bytes(payload) != raw):
+        raise ValueError("LOCAL_EXPLORATORY_GRANT_INVALID")
+    record = binding.canonical_record()
+    scope = record["exploratory_execution"]
+    command = record["command"]
+    expected_claims = {
+        "schema_id": "vip07.local-exploratory-one-run-grant.v1",
+        "directive_id": scope["authorization"]["architect_directive_id"],
+        "owner_permission_ref": scope["authorization"]["owner_permission_ref"],
+        "classification": "LOCAL_EXPLORATORY",
+        "test_only": False,
+        "binding_sha256": binding.sha256,
+        "source_sha256": scope["source"]["source_sha256"],
+        "source_revision_id": scope["source"]["source_revision_id"],
+        "workload_sha256": scope["workload"]["workload_sha256"],
+        "manifest_sha256": scope["workload"]["manifest_sha256"],
+        "query_sha256": scope["workload"]["query_sha256"],
+        "attempt_id": record["attempt_id"],
+        "evidence_namespace": scope["handling"]["evidence_namespace"],
+        "command_sha256": hashlib.sha256(canonical_bytes(command)).hexdigest(),
+        "configuration_sha256": scope["execution"]["configuration_sha256"],
+        "runtime_identity": record["runtime_identity"],
+        "resource_ceilings": record["resource_ceilings"],
+    }
+    if payload.get("test_only") is not False:
+        raise ValueError("LOCAL_EXPLORATORY_GRANT_TEST_ONLY_REFUSED")
+    if (not isinstance(payload.get("grant_id"), str) or not payload["grant_id"].strip()
+            or any(payload.get(key) != value for key, value in expected_claims.items())
+            or not _aware_time(payload.get("valid_from"))
+            or not _aware_time(payload.get("expires_at"))
+            or _aware_time(payload["valid_from"]) >= _aware_time(payload["expires_at"])):
+        raise ValueError("LOCAL_EXPLORATORY_GRANT_SCOPE_MISMATCH")
+    limits = payload.get("resource_ceilings")
+    if (type(limits) is not dict or set(limits) != _RESOURCE_FIELDS
+            or any(type(value) is not int or value <= 0 for value in limits.values())):
+        raise ValueError("LOCAL_EXPLORATORY_GRANT_RESOURCE_LIMITS_INVALID")
+    return VerifiedLocalExploratoryGrant._issue(payload)
+
+
+def _aware_time(value: object) -> datetime | None:
+    if type(value) is not str:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed.astimezone(timezone.utc) if parsed.tzinfo is not None else None
+
+
+@dataclass
+class _LocalExploratoryScopeState:
+    binding_sha256: str
+    grant: VerifiedLocalExploratoryGrant
+    now_utc: Callable[[], datetime]
+    owner_thread: int
+    lock: Lock
+    consumed: bool = False
+
+    def consume(self, binding: "EG2CandidatePrecallBinding") -> None:
+        with self.lock:
+            if get_ident() != self.owner_thread:
+                raise ValueError("LOCAL_EXPLORATORY_SCOPE_THREAD_MISMATCH")
+            if self.consumed:
+                raise ValueError("LOCAL_EXPLORATORY_GRANT_CONSUMED")
+            _verify_local_exploratory_scope_state(self, binding)
+            self.consumed = True
+
+
+@contextmanager
+def local_exploratory_scope(
+    binding: "EG2CandidatePrecallBinding", grant: VerifiedLocalExploratoryGrant, *,
+    now_utc: Callable[[], datetime],
+):
+    """Carry a verified one-shot local grant to the frozen loader's delegated validator."""
+    if _LOCAL_EXPLORATORY_SCOPE.get() is not None:
+        raise ValueError("LOCAL_EXPLORATORY_SCOPE_NESTED")
+    if (type(binding) is not EG2CandidatePrecallBinding
+            or type(grant) is not VerifiedLocalExploratoryGrant
+            or grant._seal is not _LOCAL_EXPLORATORY_GRANT_SEAL or not callable(now_utc)):
+        raise ValueError("LOCAL_EXPLORATORY_AUTHORIZATION_UNAVAILABLE")
+    state = _LocalExploratoryScopeState(binding.sha256, grant, now_utc, get_ident(), Lock())
+    _verify_local_exploratory_scope_state(state, binding)
+    token = _LOCAL_EXPLORATORY_SCOPE.set(state)
+    try:
+        yield
+    finally:
+        _LOCAL_EXPLORATORY_SCOPE.reset(token)
+
+
+def _verify_local_exploratory_scope_state(
+    state: _LocalExploratoryScopeState, binding: "EG2CandidatePrecallBinding",
+) -> None:
+    if (type(binding) is not EG2CandidatePrecallBinding
+            or binding.sha256 != state.binding_sha256
+            or state.grant._seal is not _LOCAL_EXPLORATORY_GRANT_SEAL):
+        raise ValueError("LOCAL_EXPLORATORY_BINDING_MISMATCH")
+    payload = state.grant.canonical_record()
+    now = _aware_time(state.now_utc().isoformat())
+    start = _aware_time(payload.get("valid_from"))
+    end = _aware_time(payload.get("expires_at"))
+    if now is None or start is None or end is None or not start <= now < end:
+        raise ValueError("LOCAL_EXPLORATORY_GRANT_EXPIRED_OR_INACTIVE")
+
+
 def operational_release_scope(
     binding: "EG2CandidatePrecallBinding", *,
     status_revalidator: Callable[[], object],
@@ -446,9 +642,12 @@ class EG2CandidatePrecallBinding:
 
     @classmethod
     def from_mapping(cls, value: object) -> "EG2CandidatePrecallBinding":
-        if not isinstance(value, dict) or frozenset(value) not in {_TOP_LEVEL_FIELDS, _OPERATIONAL_BINDING_FIELDS}:
+        if not isinstance(value, dict) or frozenset(value) not in {
+            _TOP_LEVEL_FIELDS, _OPERATIONAL_BINDING_FIELDS, _LOCAL_EXPLORATORY_BINDING_FIELDS,
+        }:
             raise ValueError("EG2_PRECALL_BINDING_INVALID:SCHEMA_FIELDS")
         operational = set(value) == _OPERATIONAL_BINDING_FIELDS
+        exploratory = set(value) == _LOCAL_EXPLORATORY_BINDING_FIELDS
         legacy_identity = (
             value.get("task_id"), value.get("campaign_id"), value.get("attempt_id"),
             value.get("output_root"),
@@ -470,12 +669,19 @@ class EG2CandidatePrecallBinding:
             and value.get("task_id") == "VIP07-R234-OPERATIONAL-LOADER-AUTHORITY-AND-PILOT-EXECUTION-BOUNDARY"
             and value.get("operational_scope") == "REAL_EG2_PILOT"
         )
+        exploratory_identity = (
+            value.get("schema_id") == "vip07.eg2-local-exploratory-binding.v1"
+            and value.get("task_id") == "VIP07-R251-ISOLATED-LOCAL-EXPLORATORY-EXECUTION"
+            and value.get("operational_scope") == "LOCAL_EXPLORATORY"
+        )
         historical_identity = (
             value.get("schema_id") == "vip07.eg2-candidate-precall-binding.v3"
             and (legacy_identity or r223_identity)
             and value.get("operational_scope") == "SYNTHETIC_ONLY"
         )
-        if (operational and not operational_identity) or (not operational and not historical_identity):
+        if ((operational and not operational_identity)
+                or (exploratory and not exploratory_identity)
+                or (not operational and not exploratory and not historical_identity)):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:AUTHORITY")
         if operational:
             execution = value.get("operational_execution")
@@ -523,12 +729,57 @@ class EG2CandidatePrecallBinding:
                 raise ValueError("EG2_PRECALL_BINDING_INVALID:OPERATIONAL_AUTHORITY")
         if any(value.get(name) != pinned for name, pinned in _PINNED_MODEL.items()):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:PINNED_MODEL_OR_RUNTIME")
+        if exploratory:
+            execution = value.get("exploratory_execution")
+            if (not isinstance(execution, dict) or set(execution) != _LOCAL_EXPLORATORY_SECTIONS):
+                raise ValueError("EG2_PRECALL_BINDING_INVALID:EXPLORATORY_FIELDS")
+            sections = execution
+            for section, required in _LOCAL_EXPLORATORY_SUBFIELDS.items():
+                section_value = sections.get(section)
+                if not isinstance(section_value, dict) or set(section_value) != required:
+                    raise ValueError(f"EG2_PRECALL_BINDING_INVALID:EXPLORATORY_{section.upper()}")
+            source = sections["source"]
+            if (not all(type(source.get(key)) is str and source[key].strip()
+                        for key in ("source_id", "source_revision_id", "authorization_ref"))
+                    or not _is_digest(source.get("source_sha256"))):
+                raise ValueError("EG2_PRECALL_BINDING_INVALID:EXPLORATORY_SOURCE")
+            workload = sections["workload"]
+            query = workload.get("query")
+            if (not all(_is_digest(workload.get(key)) for key in (
+                    "manifest_sha256", "workload_sha256", "query_sha256", "windows_sha256"))
+                    or type(query) is not str or not query.strip()
+                    or hashlib.sha256(query.encode("utf-8")).hexdigest() != workload["query_sha256"]):
+                raise ValueError("EG2_PRECALL_BINDING_INVALID:EXPLORATORY_WORKLOAD")
+            local_execution = sections["execution"]
+            if (not isinstance(local_execution.get("command"), list)
+                    or local_execution["command"] != value.get("command")
+                    or not _is_digest(local_execution.get("configuration_sha256"))
+                    or local_execution.get("runtime_identity") != value.get("runtime_identity")
+                    or local_execution.get("attempt_id") != value.get("attempt_id")):
+                raise ValueError("EG2_PRECALL_BINDING_INVALID:EXPLORATORY_EXECUTION")
+            authorization = sections["authorization"]
+            if (not all(type(authorization.get(key)) is str and authorization[key].strip()
+                        for key in ("owner_permission_ref", "architect_directive_id"))):
+                raise ValueError("EG2_PRECALL_BINDING_INVALID:EXPLORATORY_AUTHORIZATION")
+            handling = sections["handling"]
+            namespace_value = handling.get("evidence_namespace")
+            namespace = Path(namespace_value) if type(namespace_value) is str else Path(".")
+            if (not namespace.is_absolute() or str(namespace) != namespace_value
+                    or namespace == namespace.parent
+                    or any(part in {".", ".."} for part in namespace.parts)
+                    or type(handling.get("network_access")) is not bool
+                    or handling.get("network_access") is not False
+                    or handling.get("admission") != "NONE"
+                    or _aware_time(handling.get("retention_until")) is None
+                    or namespace_value != value.get("output_root")):
+                raise ValueError("EG2_PRECALL_BINDING_INVALID:EXPLORATORY_HANDLING")
         limits = value.get("resource_ceilings")
         if (not isinstance(limits, dict) or set(limits) != _RESOURCE_FIELDS
-                or (not operational and limits != _REQUIRED_LIMITS)
-                or (operational and (
+                or (not (operational or exploratory) and limits != _REQUIRED_LIMITS)
+                or ((operational or exploratory) and (
                     any(type(limits[name]) is not int or limits[name] <= 0 for name in _RESOURCE_FIELDS)
                     or limits["max_model_loads"] != 1
+                    or (exploratory and limits["max_encoded_inputs"] != 4)
                 ))):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:RESOURCE_CEILINGS")
         if not _is_digest(value.get("source_commit"), length=40):
@@ -555,19 +806,34 @@ class EG2CandidatePrecallBinding:
             raise ValueError("EG2_PRECALL_BINDING_INVALID:COMMAND")
         mode_index = value["command"].index("--execution-mode") if "--execution-mode" in value["command"] else -1
         command_mode = value["command"][mode_index + 1] if 0 <= mode_index < len(value["command"]) - 1 else None
-        expected_evidence_parent = (
-            "/Users/yusuf/VIP-Workspace/evidence/vip07_r223_shared_retrieval/attempt-007"
-            if r223_identity else "/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006"
-        )
-        if (value["command"][0] != value["lexical_interpreter"]
-                or (not operational and value["output_root"] != expected_evidence_parent)
-                or value["command"][1:4] != ["-m", "vip_fvs.eg2_qualification", "--representation-version"]
-                or "direct-modality-v2" not in value["command"]
-                or value["command"].count("--execution-mode") != 1
-                or command_mode not in {"preflight-only", "actual-qualification"}
-                or "--precall-binding" not in value["command"]
-                or "--execution-release" not in value["command"]):
-            raise ValueError("EG2_PRECALL_BINDING_INVALID:EXECUTION")
+        if exploratory:
+            bound_args = value["command"][3:]
+            expected_flags = (
+                "--manifest", "--binding", "--grant", "--preflight", "--receipt", "--qualification-binding",
+            )
+            if (value["command"][0] != value["lexical_interpreter"]
+                    or value["command"][1:3] != ["-m", "vip_fvs.local_exploratory"]
+                    or len(bound_args) != 12
+                    or tuple(bound_args[::2]) != expected_flags
+                    or any(not Path(path).is_absolute() or str(Path(path)) != path
+                           for path in bound_args[1::2])):
+                raise ValueError("EG2_PRECALL_BINDING_INVALID:EXPLORATORY_COMMAND")
+            if value["exploratory_execution"]["execution"]["configuration_sha256"] != local_exploratory_configuration_sha256(value):
+                raise ValueError("EG2_PRECALL_BINDING_INVALID:EXPLORATORY_CONFIGURATION_DIGEST")
+        else:
+            expected_evidence_parent = (
+                "/Users/yusuf/VIP-Workspace/evidence/vip07_r223_shared_retrieval/attempt-007"
+                if r223_identity else "/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006"
+            )
+            if (value["command"][0] != value["lexical_interpreter"]
+                    or (not operational and value["output_root"] != expected_evidence_parent)
+                    or value["command"][1:4] != ["-m", "vip_fvs.eg2_qualification", "--representation-version"]
+                    or "direct-modality-v2" not in value["command"]
+                    or value["command"].count("--execution-mode") != 1
+                    or command_mode not in {"preflight-only", "actual-qualification"}
+                    or "--precall-binding" not in value["command"]
+                    or "--execution-release" not in value["command"]):
+                raise ValueError("EG2_PRECALL_BINDING_INVALID:EXECUTION")
         if operational and value["operational_execution"]["release"]["operational_scope_sha256"] != operational_scope_sha256(value):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:OPERATIONAL_SCOPE_DIGEST")
         return cls(_canonical_json(value))
@@ -587,8 +853,13 @@ class EG2CandidatePrecallBinding:
 
     @property
     def sha256(self) -> str:
-        if self.canonical_record().get("schema_id") == "vip07.eg2-operational-pilot-binding.v1":
+        schema_id = self.canonical_record().get("schema_id")
+        if schema_id == "vip07.eg2-operational-pilot-binding.v1":
             return hashlib.sha256(canonical_bytes(self.canonical_record())).hexdigest()
+        if schema_id == "vip07.eg2-local-exploratory-binding.v1":
+            return hashlib.sha256(
+                _LOCAL_EXPLORATORY_BINDING_DOMAIN + canonical_bytes(self.canonical_record())
+            ).hexdigest()
         return hashlib.sha256(self._canonical_payload.encode("ascii")).hexdigest()
 
     @property
@@ -637,16 +908,21 @@ def validate_trusted_precall_binding(
     if not _is_digest(expected_digest) or binding.sha256 != expected_digest:
         raise ValueError("EG2_PRECALL_BINDING_DIGEST_MISMATCH")
     operational = record.get("schema_id") == "vip07.eg2-operational-pilot-binding.v1"
+    exploratory = record.get("schema_id") == "vip07.eg2-local-exploratory-binding.v1"
     if not isinstance(expected_values, Mapping):
         raise ValueError("EG2_PRECALL_BINDING_INVALID:EXPECTED_FIELDS")
-    if not operational and set(expected_values) - _TOP_LEVEL_FIELDS:
+    if not operational and not exploratory and set(expected_values) - _TOP_LEVEL_FIELDS:
         raise ValueError("EG2_PRECALL_BINDING_INVALID:EXPECTED_FIELDS")
-    if operational:
+    if operational or exploratory:
         expected_paths = set(_TOP_LEVEL_FIELDS)
-        for section, fields in _OPERATIONAL_SUBFIELDS.items():
-            if section == "release":
-                continue  # Independently checked against the verifier-issued status below.
-            expected_paths.update(f"operational_execution.{section}.{field}" for field in fields)
+        if operational:
+            for section, fields in _OPERATIONAL_SUBFIELDS.items():
+                if section == "release":
+                    continue  # Independently checked against the verifier-issued status below.
+                expected_paths.update(f"operational_execution.{section}.{field}" for field in fields)
+        else:
+            for section, fields in _LOCAL_EXPLORATORY_SUBFIELDS.items():
+                expected_paths.update(f"exploratory_execution.{section}.{field}" for field in fields)
         if set(expected_values) != expected_paths:
             raise ValueError("EG2_PRECALL_BINDING_INVALID:EXPECTED_FIELDS")
         def observed(path: str) -> object:
@@ -661,7 +937,14 @@ def validate_trusted_precall_binding(
     elif any(record.get(name) != expected for name, expected in expected_values.items()):
         raise ValueError("EG2_PRECALL_BINDING_MISMATCH")
     if not operational:
-        raise ValueError("EG2_PRECALL_BINDING_RETIRED")
+        if not exploratory:
+            raise ValueError("EG2_PRECALL_BINDING_RETIRED")
+        local_scope = _LOCAL_EXPLORATORY_SCOPE.get()
+        if local_scope is None:
+            raise ValueError("LOCAL_EXPLORATORY_AUTHORIZATION_UNAVAILABLE")
+        _verify_local_exploratory_scope_state(local_scope, binding)
+        # One-shot authority is consumed before returning to the unchanged loader.
+        local_scope.consume(binding)
     if operational:
         release_scope = _OPERATIONAL_RELEASE_SCOPE.get()
         if release_scope is None:

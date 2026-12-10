@@ -60,6 +60,42 @@ class VideoWindowSearchResult:
     hits: tuple[VideoWindowSearchHit, ...]
 
 
+def score_video_window_vectors(
+    query_vector: np.ndarray, window_vectors: np.ndarray, profile: SyntheticEG2Profile | RealEG2Profile,
+) -> tuple[tuple[float, int], ...]:
+    """Shared deterministic cosine-by-normalized-inner-product kernel.
+
+    Returns ``(score, input_ordinal)`` pairs in input order. Callers apply the
+    stable tie key appropriate to their result domain; this helper accepts no
+    snapshot or admission evidence.
+    """
+    if not isinstance(profile, (SyntheticEG2Profile, RealEG2Profile)):
+        raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
+    dimension = profile.dimension
+    if (not isinstance(query_vector, np.ndarray) or query_vector.shape != (dimension,)
+            or query_vector.dtype != np.dtype("float32") or not np.isfinite(query_vector).all()):
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    if (not isinstance(window_vectors, np.ndarray) or window_vectors.ndim != 2
+            or window_vectors.shape[1] != dimension or window_vectors.dtype != np.dtype("float32")
+            or not np.isfinite(window_vectors).all() or len(window_vectors) == 0):
+        raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
+    query64 = query_vector.astype(np.float64, copy=False)
+    query_norm = float(np.linalg.norm(query64))
+    if not math.isfinite(query_norm) or query_norm == 0.0 or abs(query_norm - 1.0) > profile.normalization_tolerance:
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    scored: list[tuple[float, int]] = []
+    for ordinal, vector in enumerate(window_vectors):
+        vector64 = vector.astype(np.float64, copy=False)
+        norm = float(np.linalg.norm(vector64))
+        if not math.isfinite(norm) or norm == 0.0 or abs(norm - 1.0) > profile.normalization_tolerance:
+            raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
+        score = float(np.sum(query64 * vector64, dtype=np.float64))
+        if not math.isfinite(score):
+            raise ValueError("VIDEO_RETRIEVAL_SCORE_NONFINITE")
+        scored.append((score, ordinal))
+    return tuple(scored)
+
+
 def _require_compatible_snapshot(
     snapshot: AdmittedVideoRevisionSnapshot,
     generation_id: str,
@@ -116,8 +152,7 @@ def _score_video_window_snapshot(
     if len(snapshot.records) != len(snapshot.vectors):
         raise ValueError("VIDEO_RETRIEVAL_SNAPSHOT_ROW_COUNT_INVALID")
 
-    query64 = query_vector.astype(np.float64, copy=False)
-    scored: list[tuple[float, int, int, object]] = []
+    row_vectors: list[np.ndarray] = []
     for record, vector_bytes in zip(snapshot.records, snapshot.vectors, strict=True):
         vector = np.frombuffer(vector_bytes, dtype="<f4")
         if vector.shape != (dimension,) or not np.isfinite(vector).all():
@@ -127,14 +162,20 @@ def _score_video_window_snapshot(
         if (not math.isfinite(vector_norm) or vector_norm == 0.0
                 or abs(vector_norm - 1.0) > profile.normalization_tolerance):
             raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
-        score = float(np.sum(query64 * vector64, dtype=np.float64))
-        if not math.isfinite(score):
-            raise ValueError("VIDEO_RETRIEVAL_SCORE_NONFINITE")
-        scored.append((score, record.expected_ordinal, record.vector_row_id, record))
-    scored.sort(key=lambda item: (-item[0], item[1], item[2]))
+        row_vectors.append(vector)
+    if not row_vectors:
+        return ()
+    scored_rows = score_video_window_vectors(query_vector, np.stack(row_vectors), profile)
+    scored_rows = tuple(sorted(
+        scored_rows,
+        key=lambda item: (
+            -item[0], snapshot.records[item[1]].expected_ordinal, snapshot.records[item[1]].vector_row_id,
+        ),
+    ))
 
     hits: list[VideoWindowSearchHit] = []
-    for rank, (score, _, _, record) in enumerate(scored[:top_k], start=1):
+    for rank, (score, input_ordinal) in enumerate(scored_rows[:top_k], start=1):
+        record = snapshot.records[input_ordinal]
         metadata = record.metadata
         frames = tuple(
             MappingProxyType(dict(frame)) for frame in metadata["frames"]
