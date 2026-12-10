@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -31,7 +32,10 @@ def test_r223_technical_identity_reconciles_receipt_binding_and_frozen_preflight
 
     repo = Path(__file__).resolve().parents[3]
     run = repo / "docs/agent-runs/2026-12-09-r193-runtime-readiness"
-    evidence = Path("/Users/yusuf/VIP-Workspace/evidence/vip07_r223_shared_retrieval")
+    evidence = Path(os.environ.get(
+        "VIP07_R223_EVIDENCE_ROOT",
+        str(Path.home() / "VIP-Workspace/evidence/vip07_r223_shared_retrieval"),
+    ))
     technical = verify_qualified_technical_identity(
         preflight_path=run / "R233_LIVE_IDENTITY_PREFLIGHT.json",
         expected_preflight_sha256="147becc519797bc7f05e2f4003036de04beb891a199da681bb6ebc36c65768d7",

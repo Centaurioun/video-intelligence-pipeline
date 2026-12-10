@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import base64
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import json
 import math
@@ -16,6 +18,7 @@ import os
 from pathlib import Path
 import re
 import signal
+import stat
 import subprocess
 import time
 from typing import Mapping, Sequence
@@ -92,17 +95,20 @@ class PilotAttemptRunner:
         # A caller cannot repeat it by choosing another attempt label or rebuilding
         # the launcher after the original process has exited.
         workload_reservation = self.reservation_dir / f"workload-{input_sha256}.json"
-        self._reserve(workload_reservation, {
-            "schema_id": "vip07.pilot-workload-reservation.v1",
-            "input_sha256": input_sha256,
-            "config_sha256": config_sha256,
-            "policy_sha256": policy_sha256,
-            "command_sha256": record["command_sha256"],
-            "evidence_root_sha256": record["evidence_root_sha256"],
-            "attempt_id": attempt_id,
-            "reserved_at_unix_seconds": started_wall,
-        })
-        self._reserve(reservation, record)
+        with self._reservation_lock():
+            if os.path.lexists(reservation):
+                raise PilotAttemptError("ATTEMPT_ALREADY_RESERVED")
+            self._reserve(workload_reservation, {
+                "schema_id": "vip07.pilot-workload-reservation.v1",
+                "input_sha256": input_sha256,
+                "config_sha256": config_sha256,
+                "policy_sha256": policy_sha256,
+                "command_sha256": record["command_sha256"],
+                "evidence_root_sha256": record["evidence_root_sha256"],
+                "attempt_id": attempt_id,
+                "reserved_at_unix_seconds": started_wall,
+            })
+            self._reserve(reservation, record)
 
         process: subprocess.Popen[bytes] | None = None
         stdout = b""
@@ -220,6 +226,28 @@ class PilotAttemptRunner:
         finally:
             os.close(fd)
         PilotAttemptRunner._fsync_directory(path.parent)
+
+    @contextmanager
+    def _reservation_lock(self):
+        lock_path = self.reservation_dir / ".pilot-attempt-reservation.lock"
+        flags = os.O_CREAT | os.O_RDWR
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
+        try:
+            fd = os.open(lock_path, flags, 0o600)
+        except OSError as exc:
+            raise PilotAttemptError("RESERVATION_LOCK_FAILED") from exc
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise PilotAttemptError("INVALID_RESERVATION_LOCK")
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            finally:
+                os.close(fd)
 
     @staticmethod
     def _finish(path: Path, record: dict[str, object]) -> None:

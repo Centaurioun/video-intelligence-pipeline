@@ -21,7 +21,10 @@ from gate0.canonical_json import canonical_bytes
 
 REPO = Path(__file__).resolve().parents[3]
 RUN = REPO / "docs/agent-runs/2026-12-09-r193-runtime-readiness"
-EVIDENCE = Path("/Users/yusuf/VIP-Workspace/evidence/vip07_r223_shared_retrieval")
+EVIDENCE = Path(os.environ.get(
+    "VIP07_R223_EVIDENCE_ROOT",
+    str(Path.home() / "VIP-Workspace/evidence/vip07_r223_shared_retrieval"),
+))
 PREFLIGHT_SHA = "147becc519797bc7f05e2f4003036de04beb891a199da681bb6ebc36c65768d7"
 NOW = "2026-12-10T12:00:00Z"
 

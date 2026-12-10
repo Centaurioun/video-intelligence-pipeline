@@ -52,6 +52,22 @@ def test_same_authorized_workload_cannot_be_replayed_with_changed_attempt_id(tmp
     assert not (root / "attempt-002.json").exists()
 
 
+def test_reused_attempt_id_does_not_consume_a_different_workload(tmp_path):
+    root = tmp_path / "attempts"
+    _run(PilotAttemptRunner(root), "attempt-001", "print('first')")
+    kwargs = {
+        "attempt_id": "attempt-001",
+        "command": [sys.executable, "-c", "print('second')"],
+        "input_sha256": "4" * 64,
+        "config_sha256": "5" * 64,
+        "policy_sha256": "6" * 64,
+        "timeout_seconds": 5.0,
+    }
+    with pytest.raises(PilotAttemptError, match="ALREADY_RESERVED"):
+        PilotAttemptRunner(root).run(**kwargs)
+    assert not (root / f"workload-{'4' * 64}.json").exists()
+
+
 def test_nonzero_exit_preserves_partial_stdout_and_stderr(tmp_path):
     runner = PilotAttemptRunner(tmp_path / "attempts")
     result = _run(runner, "attempt-failed", "import sys; print('partial'); print('oops', file=sys.stderr); sys.exit(7)")
