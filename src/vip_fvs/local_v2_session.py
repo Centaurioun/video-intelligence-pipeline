@@ -76,6 +76,16 @@ def _serve_child(connection: Connection, startup: _ChildStartup) -> None:
         while True:
             if time.monotonic() - started >= min(_MAX_SESSION_SECONDS, limits["max_wall_clock_seconds"]):
                 raise LocalV2SessionError("LOCAL_V2_SESSION_EXPIRED")
+            # Use a bounded wait instead of a blocking recv so an idle session
+            # releases its child-owned model when the signed wall-clock budget
+            # expires. A deadline check before recv alone cannot interrupt an
+            # otherwise silent parent connection.
+            remaining = min(
+                _MAX_SESSION_SECONDS - (time.monotonic() - started),
+                limits["max_wall_clock_seconds"] - (time.monotonic() - started),
+            )
+            if remaining <= 0 or not connection.poll(remaining):
+                raise LocalV2SessionError("LOCAL_V2_SESSION_EXPIRED")
             message = connection.recv()
             if not isinstance(message, dict) or message.get("kind") not in {"search", "close"}:
                 raise LocalV2SessionError("LOCAL_V2_IPC_MESSAGE_INVALID")

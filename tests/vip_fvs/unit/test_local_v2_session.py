@@ -5,6 +5,47 @@ import hashlib
 import json
 
 
+def test_idle_child_exits_when_session_deadline_expires(monkeypatch, tmp_path):
+    import time
+    from types import SimpleNamespace
+    import pytest
+    from vip_fvs import local_v2_session
+
+    observed = []
+
+    class IdleConnection:
+        def __init__(self):
+            self.closed = False
+
+        def send(self, message):
+            observed.append(message)
+
+        def poll(self, timeout):
+            assert timeout > 0
+            time.sleep(timeout)
+            return False
+
+        def close(self):
+            self.closed = True
+
+    connection = IdleConnection()
+    monkeypatch.setattr(local_v2_session, "_MAX_SESSION_SECONDS", 0.02)
+    monkeypatch.setattr(local_v2_session, "_open_private_model_free_fixture_context", lambda: SimpleNamespace(
+        limits={"max_wall_clock_seconds": 1, "max_queries": 1, "max_encoded_inputs": 1}
+    ))
+
+    local_v2_session._serve_child(
+        connection,
+        local_v2_session._ChildStartup(b"", "0" * 64, True, test_fixture=True),
+    )
+
+    assert observed == [
+        {"kind": "ready"},
+        {"kind": "error", "code": "LOCAL_V2_SESSION_EXPIRED"},
+    ]
+    assert connection.closed
+
+
 def test_new_loader_constructs_direct_modality_v2_once_at_physical_boundary(tmp_path):
     from vip_fvs.eg2_candidate_identity import LocalV2ServingPrecallBinding, _PINNED_MODEL
     from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles, load_controlled_local_eg2_runtime
