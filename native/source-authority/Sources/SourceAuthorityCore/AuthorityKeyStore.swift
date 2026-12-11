@@ -114,7 +114,7 @@ struct AuthorityKeyStoreOperations {
             throw AuthorityRefusal.nativeCryptoFailure
         }
         try platform.confirm(
-            "Enroll Secure Enclave Owner key with fingerprint \(fingerprint)?\nType ENROLL \(fingerprint) to continue:",
+            "Enroll Secure Enclave Owner key?\nKey reference: \(keyReference)\nFingerprint: \(fingerprint)\nType ENROLL \(fingerprint) to continue:",
             expected: "ENROLL \(fingerprint)"
         )
         try platform.storeRepresentation(keyReference: keyReference, representation: key.dataRepresentation)

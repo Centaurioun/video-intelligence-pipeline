@@ -69,7 +69,7 @@ enum WrappedKeyPersistence {
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: identity.service,
             kSecAttrAccount: identity.account,
-            kSecUseKeychain: keychain,
+            kSecMatchSearchList: [keychain] as CFArray,
             kSecAttrSynchronizable: identity.synchronizable,
             kSecReturnData: true,
             kSecMatchLimit: kSecMatchLimitOne,

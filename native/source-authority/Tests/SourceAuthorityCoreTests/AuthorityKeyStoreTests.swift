@@ -32,6 +32,8 @@ private final class TestAuthorityPlatform: AuthorityKeyStorePlatform {
     var insertSucceeds = true
     var representation = Data([0x01, 0x02, 0x03])
     var contexts: [TestAuthenticationContext] = []
+    var confirmationPrompts: [String] = []
+    var storedKeyReferences: [String] = []
 
     func secureEnclaveAvailable() -> Bool { true }
     func makeAuthenticationContext(reason: String) -> any AuthorityAuthenticationContext {
@@ -61,10 +63,12 @@ private final class TestAuthorityPlatform: AuthorityKeyStorePlatform {
     func requireTerminal() throws { events.append("terminal") }
     func confirm(_ prompt: String, expected: String) throws {
         events.append("confirm:\(expected)")
+        confirmationPrompts.append(prompt)
         guard confirmationSucceeds else { throw AuthorityRefusal.cancelled }
     }
     func storeRepresentation(keyReference: String, representation: Data) throws {
         events.append("store:\(keyReference)")
+        storedKeyReferences.append(keyReference)
         guard insertSucceeds else { throw AuthorityRefusal.keychainFailure }
     }
 }
@@ -202,6 +206,22 @@ private func pinnedPlatform() throws -> TestAuthorityPlatform {
     #expect(platform.contexts[0].invalidated)
 }
 
+@Test func enrollmentDisplaysExactPendingReferenceAndFingerprintBeforeInsert() throws {
+    let platform = TestAuthorityPlatform()
+    let fingerprint = try AuthorityCrypto.fingerprint(publicKeyBytes: platform.key.publicKeyX963)
+    let operations = AuthorityKeyStoreOperations(platform: platform)
+    _ = try operations.enroll()
+
+    #expect(platform.storedKeyReferences.count == 1)
+    let keyReference = try #require(platform.storedKeyReferences.first)
+    let prompt = try #require(platform.confirmationPrompts.first)
+    #expect(keyReference.hasPrefix("vip.source-authority.owner."))
+    #expect(prompt.contains("Key reference: \(keyReference)"))
+    #expect(prompt.contains("Fingerprint: \(fingerprint)"))
+    #expect(prompt.contains("Type ENROLL \(fingerprint) to continue:"))
+    #expect(platform.events.firstIndex(where: { $0.hasPrefix("confirm:ENROLL ") })! < platform.events.firstIndex(where: { $0.hasPrefix("store:") })!)
+}
+
 @Test func wrappedKeyIdentityPinsLoginKeychainAndFixedACLTarget() {
     let keyReference = "vip.source-authority.owner.123e4567-e89b-12d3-a456-426614174000"
     let identity = WrappedKeyPersistence.itemIdentity(keyReference: keyReference)
@@ -225,13 +245,16 @@ private func pinnedPlatform() throws -> TestAuthorityPlatform {
     let context = LAContext()
     let readQuery = WrappedKeyPersistence.readQuery(identity: identity, keychain: keychainToken, context: context)
     #expect(Set(readQuery.keys) == [
-        kSecClass, kSecAttrService, kSecAttrAccount, kSecUseKeychain,
+        kSecClass, kSecAttrService, kSecAttrAccount, kSecMatchSearchList,
         kSecAttrSynchronizable, kSecReturnData, kSecMatchLimit, kSecUseAuthenticationContext,
     ])
     #expect((readQuery[kSecClass] as? String) == (kSecClassGenericPassword as String))
     #expect((readQuery[kSecAttrService] as? String) == identity.service)
     #expect((readQuery[kSecAttrAccount] as? String) == keyReference)
-    #expect((readQuery[kSecUseKeychain] as AnyObject?) === keychainToken)
+    #expect(readQuery[kSecUseKeychain] == nil)
+    let searchList = try #require(readQuery[kSecMatchSearchList] as? [AnyObject])
+    #expect(searchList.count == 1)
+    #expect(searchList[0] === keychainToken)
     #expect((readQuery[kSecAttrSynchronizable] as? Bool) == false)
     #expect((readQuery[kSecReturnData] as? Bool) == true)
     #expect((readQuery[kSecMatchLimit] as? String) == (kSecMatchLimitOne as String))
@@ -249,6 +272,7 @@ private func pinnedPlatform() throws -> TestAuthorityPlatform {
         kSecClass, kSecAttrService, kSecAttrAccount, kSecUseKeychain,
         kSecAttrSynchronizable, kSecAttrAccess, kSecValueData,
     ])
+    #expect(writeAttributes[kSecMatchSearchList] == nil)
     #expect((writeAttributes[kSecUseKeychain] as AnyObject?) === keychainToken)
     #expect((writeAttributes[kSecAttrAccess] as AnyObject?) === accessToken)
     #expect((writeAttributes[kSecValueData] as? Data) == representation)
