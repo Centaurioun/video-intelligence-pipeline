@@ -6,15 +6,20 @@ It does not issue grants, activate trust, construct a model, or admit an index.
 from __future__ import annotations
 
 import base64
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import fcntl
 import hashlib
 import json
+import math
 import os
 import re
 from pathlib import Path
 import stat
+import subprocess
+import time
 from typing import Mapping
 
 from gate0.canonical_json import canonical_bytes
@@ -25,6 +30,7 @@ from vip_fvs.source_authority.contracts import (
 from vip_fvs.source_authority.macos import MacOSSignatureVerifier
 from vip_fvs.source_authority.macos_identity import HelperIdentity
 from vip_fvs.source_authority.macos_runtime import HelperRuntime
+from vip_fvs.source_authority.macos_protocol import NativeAuthorityError, NativeErrorCode
 from vip_fvs.source_authority.signature_check import TrustStore
 from vip_fvs.source_authority.verify import VerificationDenied, verify_grant
 
@@ -62,10 +68,42 @@ _RETENTION_SCOPE = "LOCAL_SESSION_ONLY"
 _RESERVATION_ROOT = Path.home() / "Library" / "Application Support" / "Centaurioun" / "VIP" / "LocalV2Reservations"
 _RESERVATION_DOMAIN = b"VIP07:LOCAL-V2-CONSTRUCTION-RESERVATION:v1\x00"
 _RESERVATION_ROOT_DOMAIN = b"VIP07:LOCAL-V2-RESERVATION-ROOT:v1\x00"
+_ORDINARY_V2_BUILD_HELPER_DEADLINE: ContextVar[float | None] = ContextVar(
+    "ordinary_v2_build_helper_deadline", default=None,
+)
 
 
 class LocalV2AuthorityDenied(ValueError):
     """A local V2 grant, trust snapshot, or reservation is invalid."""
+
+
+@contextmanager
+def _ordinary_v2_build_helper_budget(deadline_monotonic: float):
+    """Privately bind native trust verification to the active BUILD deadline."""
+    if (type(deadline_monotonic) not in (float, int)
+            or not math.isfinite(float(deadline_monotonic))):
+        raise LocalV2AuthorityDenied("ordinary V2 BUILD helper deadline is invalid")
+    token = _ORDINARY_V2_BUILD_HELPER_DEADLINE.set(float(deadline_monotonic))
+    try:
+        yield
+    finally:
+        _ORDINARY_V2_BUILD_HELPER_DEADLINE.reset(token)
+
+
+def _run_build_budgeted_helper(args, **kwargs):
+    """Use the existing helper process boundary with BUILD-only remaining-time clipping."""
+    deadline = _ORDINARY_V2_BUILD_HELPER_DEADLINE.get()
+    if deadline is not None:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise NativeAuthorityError(
+                NativeErrorCode.NATIVE_FAILURE, "ordinary V2 BUILD helper budget exhausted",
+            )
+        configured_timeout = kwargs.get("timeout")
+        if type(configured_timeout) not in (float, int) or configured_timeout <= 0:
+            raise LocalV2AuthorityDenied("native helper timeout is invalid")
+        kwargs["timeout"] = min(float(configured_timeout), remaining)
+    return subprocess.run(args, **kwargs)
 
 
 @dataclass(frozen=True)
@@ -322,7 +360,7 @@ def load_local_v2_trust_snapshot(
         identity = HelperIdentity(config["helper_bundle_identifier"], config["helper_team_identifier"])
     except (ValueError, TypeError) as exc:
         raise LocalV2AuthorityDenied("trusted helper identity is invalid") from exc
-    runtime = HelperRuntime(Path(config["helper_path"]), identity)
+    runtime = HelperRuntime(Path(config["helper_path"]), identity, runner=_run_build_budgeted_helper)
     verifier = _build_signature_verifier(runtime)
     store = TrustStore({expected_issuer_ref: TrustAnchor(expected_issuer_ref, fingerprint, key)}, verifier)
     return LocalV2TrustSnapshot(

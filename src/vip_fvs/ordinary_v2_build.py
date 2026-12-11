@@ -343,6 +343,16 @@ def load_ordinary_v2_build_startup_config_file(
 
 
 def _reconstruct_ordinary_v2_build_authority_from_startup(
+    config: OrdinaryV2BuildStartupConfig, *, now_utc: datetime, operation_deadline: float,
+) -> tuple[object, object]:
+    """Rebuild BUILD authority while clipping native verification to its deadline."""
+    from . import local_v2_authority
+
+    with local_v2_authority._ordinary_v2_build_helper_budget(operation_deadline):
+        return _reconstruct_ordinary_v2_build_authority_with_budget(config, now_utc=now_utc)
+
+
+def _reconstruct_ordinary_v2_build_authority_with_budget(
     config: OrdinaryV2BuildStartupConfig, *, now_utc: datetime,
 ) -> tuple[object, object]:
     """Rebuild source-rights and BUILD proofs from pinned files inside the worker.
@@ -455,7 +465,9 @@ def _reconstruct_ordinary_v2_build_inputs(
     from .pilot_runtime import verify_qualified_technical_identity
 
     value = config.value
-    rights, release = _reconstruct_ordinary_v2_build_authority_from_startup(config, now_utc=now_utc)
+    rights, release = _reconstruct_ordinary_v2_build_authority_from_startup(
+        config, now_utc=now_utc, operation_deadline=operation_deadline,
+    )
     scope = release.payload.scope
     qualification = value["qualification"]
     # Verify the legacy technical qualification with its existing read-only verifier.
@@ -2041,7 +2053,9 @@ def _parent_reconcile_and_publish_build(
             or record["revision_id"] != provisional["revision_id"]):
         raise OrdinaryV2BuildDenied("BUILD_CHILD_RESULT_IDENTITY_MISMATCH")
     now = datetime.now(timezone.utc)
-    rights, release = _reconstruct_ordinary_v2_build_authority_from_startup(config, now_utc=now)
+    rights, release = _reconstruct_ordinary_v2_build_authority_from_startup(
+        config, now_utc=now, operation_deadline=operation_deadline,
+    )
     require_production_ordinary_v2_build_release(release)
     expiry = _build_authority_expiry(release, rights)
 
@@ -2159,7 +2173,7 @@ def build_ordinary_v2_video_index(
     try:
         authority_verification_now = datetime.now(timezone.utc)
         rights, release = _reconstruct_ordinary_v2_build_authority_from_startup(
-            startup_config, now_utc=authority_verification_now,
+            startup_config, now_utc=authority_verification_now, operation_deadline=entry_deadline,
         )
         from .ordinary_v2_build_authority import require_production_ordinary_v2_build_release
         require_production_ordinary_v2_build_release(release)

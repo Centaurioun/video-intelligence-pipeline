@@ -111,6 +111,73 @@ def test_pinned_trust_loader_rejects_changed_config_and_expired_status():
         )
 
 
+def _captured_trust_helper_runtime(monkeypatch):
+    import vip_fvs.local_v2_authority as authority
+
+    runtimes = []
+    monkeypatch.setattr(authority, "_build_signature_verifier", lambda runtime: (
+        runtimes.append(runtime) or _TestVerifier()
+    ))
+    config, status = trust_documents()
+    authority.load_local_v2_trust_snapshot(
+        config, status, expected_config_sha256=hashlib.sha256(config).hexdigest(),
+        expected_status_sha256=hashlib.sha256(status).hexdigest(), expected_issuer_ref="local-owner-1",
+        expected_fingerprint=FINGERPRINT, expected_purpose="LOCAL_V2_SERVING", now_utc=NOW,
+    )
+    return authority, runtimes[0]
+
+
+def test_build_authority_native_helper_clips_to_remaining_budget(monkeypatch):
+    import subprocess
+    from vip_fvs.source_authority.macos_protocol import NativeAuthorityError
+    from vip_fvs.source_authority.macos_runtime import invoke_helper
+
+    authority, runtime = _captured_trust_helper_runtime(monkeypatch)
+    observed = []
+    monkeypatch.setattr(authority.time, "monotonic", lambda: 20.0)
+
+    def runner(args, **kwargs):
+        observed.append((args, kwargs["timeout"]))
+        return subprocess.CompletedProcess(args, 0, b"", b"")
+
+    monkeypatch.setattr(authority.subprocess, "run", runner)
+    with authority._ordinary_v2_build_helper_budget(20.375):
+        invoke_helper(runtime, __import__("pathlib").Path("/test/helper"), b"request")
+
+    assert observed[0][0] == ["/test/helper"]
+    assert observed[0][1] == pytest.approx(0.375)
+
+
+def test_build_authority_native_helper_refuses_exhausted_budget_before_spawn(monkeypatch):
+    from vip_fvs.source_authority.macos_protocol import NativeAuthorityError
+    from vip_fvs.source_authority.macos_runtime import invoke_helper
+
+    authority, runtime = _captured_trust_helper_runtime(monkeypatch)
+    spawned = []
+    monkeypatch.setattr(authority.time, "monotonic", lambda: 30.0)
+    monkeypatch.setattr(authority.subprocess, "run", lambda *args, **kwargs: spawned.append(args))
+
+    with authority._ordinary_v2_build_helper_budget(29.0):
+        with pytest.raises(NativeAuthorityError, match="budget exhausted"):
+            invoke_helper(runtime, __import__("pathlib").Path("/test/helper"), b"request")
+
+    assert spawned == []
+
+
+def test_native_helper_default_timeout_is_unchanged_without_build_budget(monkeypatch):
+    import subprocess
+    from vip_fvs.source_authority.macos_runtime import invoke_helper
+
+    authority, runtime = _captured_trust_helper_runtime(monkeypatch)
+    observed = []
+    monkeypatch.setattr(authority.subprocess, "run", lambda args, **kwargs: (
+        observed.append(kwargs["timeout"]) or subprocess.CompletedProcess(args, 0, b"", b"")
+    ))
+    invoke_helper(runtime, __import__("pathlib").Path("/test/helper"), b"request")
+
+    assert observed == [10.0]
+
+
 def test_closed_startup_config_pins_every_product_path_and_expected_identity(tmp_path):
     import vip_fvs.local_v2_authority as authority
     load_local_v2_startup_config = authority.load_local_v2_startup_config

@@ -598,7 +598,7 @@ def test_public_build_uses_only_operator_selection_and_loader_issued_startup(mon
             "BUILD_CHILD_REJECTED:BUILD_TEST_ONLY_AUTHORITY_REFUSED",
         )
 
-    def reject_test_only(_config, *, now_utc):
+    def reject_test_only(_config, *, now_utc, operation_deadline):
         raise build_module.OrdinaryV2BuildDenied("BUILD_TEST_ONLY_AUTHORITY_REFUSED")
 
     monkeypatch.setattr(build_module, "_reconstruct_ordinary_v2_build_authority_from_startup", reject_test_only)
@@ -632,8 +632,9 @@ def test_public_build_pairs_expiry_with_post_reconstruction_monotonic_clock(monk
     monotonic = {"value": 100.0}
     monkeypatch.setattr(build_module, "datetime", ClockDateTime)
     monkeypatch.setattr(build_module.time, "monotonic", lambda: monotonic["value"])
-    def reconstruct(_config, *, now_utc):
+    def reconstruct(_config, *, now_utc, operation_deadline):
         monotonic["value"] = 104.0
+        assert operation_deadline == pytest.approx(160.0)
         return SimpleNamespace(test_only=False), SimpleNamespace(test_only=False)
 
     monkeypatch.setattr(build_module, "_reconstruct_ordinary_v2_build_authority_from_startup", reconstruct)
