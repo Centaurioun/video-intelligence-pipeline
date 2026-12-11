@@ -1,4 +1,5 @@
 import Foundation
+import LocalAuthentication
 import Security
 
 struct WrappedKeyItemIdentity: Equatable {
@@ -34,10 +35,7 @@ enum WrappedKeyPersistence {
         guard let context = context as? LocalAuthorityAuthenticationContext else { throw AuthorityRefusal.nativeCryptoFailure }
         let identity = itemIdentity(keyReference: keyReference)
         return try withLoginKeychain(identity.keychainPath) { keychain in
-            var query = baseQuery(identity: identity, keychain: keychain)
-            query[kSecReturnData] = true
-            query[kSecMatchLimit] = kSecMatchLimitOne
-            query[kSecUseAuthenticationContext] = context.context
+            let query = readQuery(identity: identity, keychain: keychain, context: context.context)
             var result: CFTypeRef?
             let status = SecItemCopyMatching(query as CFDictionary, &result)
             guard status == errSecSuccess else { throw refusal(status) }
@@ -55,21 +53,40 @@ enum WrappedKeyPersistence {
         let identity = itemIdentity(keyReference: keyReference)
         let access = try applicationAccess()
         try withLoginKeychain(identity.keychainPath) { keychain in
-            var attributes = baseQuery(identity: identity, keychain: keychain)
-            attributes[kSecAttrAccess] = access
-            attributes[kSecValueData] = representation
+            let attributes = insertAttributes(
+                identity: identity,
+                keychain: keychain,
+                access: access,
+                representation: representation
+            )
             let status = SecItemAdd(attributes as CFDictionary, nil)
             guard status == errSecSuccess else { throw refusal(status) }
         }
     }
 
-    private static func baseQuery(identity: WrappedKeyItemIdentity, keychain: SecKeychain) -> [CFString: Any] {
+    static func readQuery(identity: WrappedKeyItemIdentity, keychain: Any, context: LAContext) -> [CFString: Any] {
+        let query: [CFString: Any] = [
+            kSecClass: kSecClassGenericPassword,
+            kSecAttrService: identity.service,
+            kSecAttrAccount: identity.account,
+            kSecUseKeychain: keychain,
+            kSecAttrSynchronizable: identity.synchronizable,
+            kSecReturnData: true,
+            kSecMatchLimit: kSecMatchLimitOne,
+            kSecUseAuthenticationContext: context,
+        ]
+        return query
+    }
+
+    static func insertAttributes(identity: WrappedKeyItemIdentity, keychain: Any, access: Any, representation: Data) -> [CFString: Any] {
         [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: identity.service,
             kSecAttrAccount: identity.account,
             kSecUseKeychain: keychain,
             kSecAttrSynchronizable: identity.synchronizable,
+            kSecAttrAccess: access,
+            kSecValueData: representation,
         ]
     }
 
@@ -91,7 +108,7 @@ enum WrappedKeyPersistence {
         return try operation(keychain)
     }
 
-    private static func refusal(_ status: OSStatus) -> AuthorityRefusal {
+    static func refusal(_ status: OSStatus) -> AuthorityRefusal {
         switch status {
         case errSecItemNotFound: .missingKey
         case errSecUserCanceled, errSecAuthFailed: .cancelled

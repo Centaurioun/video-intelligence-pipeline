@@ -217,3 +217,40 @@ private func pinnedPlatform() throws -> TestAuthorityPlatform {
     #expect(WrappedKeyPersistence.accessControlFlags.contains(.userPresence))
     #expect(AuthorityKeyStoreOperations.authenticationReuseDuration == 0)
 }
+
+@Test func wrappedKeySecurityQueriesAreClosedAndExplicitlyScoped() throws {
+    let keyReference = "vip.source-authority.owner.123e4567-e89b-12d3-a456-426614174000"
+    let identity = WrappedKeyPersistence.itemIdentity(keyReference: keyReference)
+    let keychainToken = NSObject()
+    let context = LAContext()
+    let readQuery = WrappedKeyPersistence.readQuery(identity: identity, keychain: keychainToken, context: context)
+    #expect(Set(readQuery.keys) == [
+        kSecClass, kSecAttrService, kSecAttrAccount, kSecUseKeychain,
+        kSecAttrSynchronizable, kSecReturnData, kSecMatchLimit, kSecUseAuthenticationContext,
+    ])
+    #expect((readQuery[kSecClass] as? String) == (kSecClassGenericPassword as String))
+    #expect((readQuery[kSecAttrService] as? String) == identity.service)
+    #expect((readQuery[kSecAttrAccount] as? String) == keyReference)
+    #expect((readQuery[kSecUseKeychain] as AnyObject?) === keychainToken)
+    #expect((readQuery[kSecAttrSynchronizable] as? Bool) == false)
+    #expect((readQuery[kSecReturnData] as? Bool) == true)
+    #expect((readQuery[kSecMatchLimit] as? String) == (kSecMatchLimitOne as String))
+    #expect((readQuery[kSecUseAuthenticationContext] as AnyObject?) === context)
+
+    let accessToken = NSObject()
+    let representation = Data([0x10, 0x20])
+    let writeAttributes = WrappedKeyPersistence.insertAttributes(
+        identity: identity,
+        keychain: keychainToken,
+        access: accessToken,
+        representation: representation
+    )
+    #expect(Set(writeAttributes.keys) == [
+        kSecClass, kSecAttrService, kSecAttrAccount, kSecUseKeychain,
+        kSecAttrSynchronizable, kSecAttrAccess, kSecValueData,
+    ])
+    #expect((writeAttributes[kSecUseKeychain] as AnyObject?) === keychainToken)
+    #expect((writeAttributes[kSecAttrAccess] as AnyObject?) === accessToken)
+    #expect((writeAttributes[kSecValueData] as? Data) == representation)
+    #expect(WrappedKeyPersistence.refusal(errSecDuplicateItem) == .keychainFailure)
+}

@@ -56,6 +56,7 @@
 
 - [ ] Add internal effects for Security queries, CryptoKit key construction, LAContext, pin reading and terminal confirmation; public calls expose no injectable factories.
 - [ ] Implement exact generic-password service/account in the computed user `login.keychain-db`, explicit keychain targeting, synchronizable false, trusted-app ACL restricted to the fixed helper executable and bounded representation-only payload.
+- [ ] Exercise the exact production read/add attribute dictionaries through their shared builders, including explicit keychain/context, closed key sets, trusted-app ACL slot, synchronization policy and duplicate refusal.
 - [ ] Ensure duplicate insert fails and no broad search or unrelated cleanup is possible.
 - [ ] Run focused tests GREEN without invoking live Security/CryptoKit key-management effects.
 
