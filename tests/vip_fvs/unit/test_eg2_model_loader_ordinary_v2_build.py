@@ -92,6 +92,20 @@ def test_actual_shared_loader_constructs_once_with_verified_test_only_build_auth
     assert video_runtime.profile.representation_kind == "VIDEO_WINDOW"
     assert point_runtime.is_test_double is True
     assert video_runtime.is_test_double is True
+    with pytest.raises(ValueError, match="already claimed"):
+        with _ordinary_v2_build_test_scope(release, reservation):
+            eg2_model_loader.load_controlled_local_eg2_runtime(
+                model_root=model_root, model_revision=identity.model_revision,
+                weights_sha256=identity.weights_sha256, processor_digest=identity.processor_digest,
+                processor_observations_out=[], artifact_inventory_sha256=identity.model_inventory_sha256,
+                representation_version="direct-modality-v2", direct_modality_identity=identity,
+                expected_profile_fingerprints=tuple(profile.profile_fingerprint for profile in profiles),
+                precall_binding=binding, expected_binding_digest=binding.sha256,
+                expected_binding_values=scope.to_dict(), model_entry_observations_out=[],
+                _sentence_transformer_cls=SentenceTransformer, _torch_module=Torch(),
+                _offline_override_for_test=True,
+            )
+    assert calls == ["physical-constructor"]
 
 
 def test_shared_loader_refuses_test_only_build_authority_without_private_fixture_scope(monkeypatch, tmp_path):
@@ -126,3 +140,21 @@ def test_shared_loader_refuses_test_only_build_authority_without_private_fixture
             _sentence_transformer_cls=Constructor, _torch_module=Torch(), _offline_override_for_test=True,
         )
     assert calls == []
+
+
+def test_test_only_build_authority_cannot_select_real_default_constructor(monkeypatch, tmp_path):
+    from vip_fvs import eg2_model_loader
+    from vip_fvs.eg2_candidate_identity import _ordinary_v2_build_test_scope
+
+    model_root, identity, profiles, release, reservation, binding, scope = _build_loader_fixture(monkeypatch, tmp_path)
+    with _ordinary_v2_build_test_scope(release, reservation):
+        with pytest.raises(ValueError, match="EXPLICIT_CONSTRUCTOR_DOUBLES"):
+            eg2_model_loader.load_controlled_local_eg2_runtime(
+                model_root=model_root, model_revision=identity.model_revision,
+                weights_sha256=identity.weights_sha256, processor_digest=identity.processor_digest,
+                processor_observations_out=[], artifact_inventory_sha256=identity.model_inventory_sha256,
+                representation_version="direct-modality-v2", direct_modality_identity=identity,
+                expected_profile_fingerprints=tuple(profile.profile_fingerprint for profile in profiles),
+                precall_binding=binding, expected_binding_digest=binding.sha256,
+                expected_binding_values=scope.to_dict(), model_entry_observations_out=[],
+            )

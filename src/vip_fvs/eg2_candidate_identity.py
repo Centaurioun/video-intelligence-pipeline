@@ -1222,8 +1222,17 @@ def _validate_ordinary_v2_build_binding(
     if release.test_only and not allow_test_only:
         raise ValueError("EG2_ORDINARY_BUILD_TEST_ONLY_REFUSED")
     now = _as_aware_datetime(now_utc)
-    trust = release._trust_snapshot
     rights = release._source_rights
+    try:
+        scope_start = datetime.strptime(scope.valid_from, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        scope_expiry = datetime.strptime(scope.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        outer_expiry = datetime.strptime(release.payload.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        rights_expiry = datetime.strptime(rights.payload.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("EG2_ORDINARY_BUILD_AUTHORITY_VALIDITY_INVALID") from exc
+    if (now < scope_start or now >= scope_expiry or now >= outer_expiry or now >= rights_expiry):
+        raise ValueError("EG2_ORDINARY_BUILD_AUTHORITY_EXPIRED")
+    trust = release._trust_snapshot
     if (type(trust) is not LocalV2TrustSnapshot or trust._seal is not _TRUST_SEAL
             or trust.purpose != "ORDINARY_V2_BUILD" or trust.config_sha256 != release.trust_config_sha256
             or trust.status_sha256 != release.status_sha256 or now >= trust.valid_until

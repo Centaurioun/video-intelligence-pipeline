@@ -328,7 +328,7 @@ def test_precall_binding_revalidates_release_reservation_and_refuses_test_only_p
             binding, expected_digest=binding.sha256, expected_values={**scope.to_dict(), "attempt_id": "other"},
             release=release, reservation=reservation, now_utc=NOW,
         )
-    with pytest.raises(ValueError, match="TRUST_STATUS"):
+    with pytest.raises(ValueError, match="AUTHORITY_EXPIRED|TRUST_STATUS"):
         _validate_ordinary_v2_build_binding_for_test(
             binding, expected_digest=binding.sha256, expected_values=scope.to_dict(),
             release=release, reservation=reservation, now_utc=datetime(2026, 12, 31, 12, 30, tzinfo=timezone.utc),

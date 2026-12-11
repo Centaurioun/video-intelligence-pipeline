@@ -22,6 +22,7 @@ _RELEASE_SEAL = object()
 _RESERVATION_SEAL = object()
 _RESERVATION_DOMAIN = b"VIP07:ORDINARY-V2-BUILD-RESERVATION:v1\x00"
 _RESERVATION_SCHEMA = "vip07.ordinary_v2_build_reservation.v1"
+_CONSTRUCTOR_CLAIM_SCHEMA = "vip07.ordinary_v2_build_constructor_claim.v1"
 _RESERVATION_ROOT = (Path.home() / "Library" / "Application Support" / "Centaurioun" / "VIP"
                      / "ordinary-v2-build-reservations")
 
@@ -243,6 +244,131 @@ def reserve_ordinary_v2_build(release: VerifiedOrdinaryV2BuildRelease) -> Ordina
     return _reserve_at(_RESERVATION_ROOT, release, now_utc=datetime.now(timezone.utc), test_only_allowed=False)
 
 
+def claim_ordinary_v2_build_constructor(
+    release: VerifiedOrdinaryV2BuildRelease, reservation: OrdinaryV2BuildReservation,
+    *, binding_sha256: str, now_utc: datetime,
+) -> None:
+    """Durably claim the one physical constructor immediately before model construction."""
+    if (type(release) is not VerifiedOrdinaryV2BuildRelease or release._seal is not _RELEASE_SEAL
+            or type(reservation) is not OrdinaryV2BuildReservation or reservation._seal is not _RESERVATION_SEAL
+            or release.test_only or reservation.test_only):
+        raise OrdinaryV2BuildAuthorityDenied("BUILD constructor authority classification mismatch")
+    if (type(binding_sha256) is not str or len(binding_sha256) != 64
+            or any(char not in "0123456789abcdef" for char in binding_sha256)):
+        raise OrdinaryV2BuildAuthorityDenied("BUILD constructor binding digest is invalid")
+    if (reservation.release_sha256 != release.release_sha256
+            or reservation.attempt_id != release.payload.scope.attempt_id
+            or reservation.reservation_id != _reservation_identity(release)):
+        raise OrdinaryV2BuildAuthorityDenied("BUILD constructor reservation mismatch")
+    now = now_utc.astimezone(timezone.utc)
+    scope = release.payload.scope
+    valid_from = datetime.strptime(scope.valid_from, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    scope_expiry = datetime.strptime(scope.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    rights_expiry = datetime.strptime(release._source_rights.payload.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    if (now < valid_from or now >= scope_expiry or now >= rights_expiry
+            or now >= release._trust_snapshot.valid_until
+            or release.payload.grant_id in release._trust_snapshot.revoked_grant_ids
+            or now >= datetime.strptime(release.payload.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)):
+        raise OrdinaryV2BuildAuthorityDenied("BUILD authority expired or revoked before constructor")
+    root = Path(reservation.record_path).parent
+    if root != _RESERVATION_ROOT:
+        raise OrdinaryV2BuildAuthorityDenied("BUILD constructor reservation root mismatch")
+    root_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+    lock_fd = None
+    try:
+        lock_fd = os.open(".reservation.lock", os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), dir_fd=root_fd)
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        claim = {
+            "schema_id": _CONSTRUCTOR_CLAIM_SCHEMA, "purpose": "ORDINARY_V2_BUILD",
+            "reservation_id": reservation.reservation_id, "release_sha256": release.release_sha256,
+            "attempt_id": scope.attempt_id, "binding_sha256": binding_sha256,
+            "claimed_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "test_only": release.test_only,
+        }
+        encoded = canonical_bytes(claim)
+        try:
+            fd = os.open(reservation.reservation_id + ".constructor-claim.json",
+                         os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+                         0o600, dir_fd=root_fd)
+        except FileExistsError as exc:
+            raise OrdinaryV2BuildAuthorityDenied("BUILD physical constructor already claimed") from exc
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(encoded)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.fsync(root_fd)
+    finally:
+        if lock_fd is not None:
+            fcntl.flock(lock_fd, fcntl.LOCK_UN)
+            os.close(lock_fd)
+        os.close(root_fd)
+
+
+def _claim_ordinary_v2_build_constructor_for_test(
+    release: VerifiedOrdinaryV2BuildRelease, reservation: OrdinaryV2BuildReservation,
+    *, binding_sha256: str, now_utc: datetime,
+) -> None:
+    if (type(release) is not VerifiedOrdinaryV2BuildRelease or not release.test_only
+            or type(reservation) is not OrdinaryV2BuildReservation or not reservation.test_only):
+        raise OrdinaryV2BuildAuthorityDenied("private constructor fixture requires TEST_ONLY authority")
+    _claim_constructor(release, reservation, binding_sha256=binding_sha256, now_utc=now_utc, test_only=True)
+
+
+def _claim_constructor(release, reservation, *, binding_sha256, now_utc, test_only):
+    """Shared atomic claim core; classification is selected only by closed private callers."""
+    if (type(release) is not VerifiedOrdinaryV2BuildRelease or release._seal is not _RELEASE_SEAL
+            or type(reservation) is not OrdinaryV2BuildReservation or reservation._seal is not _RESERVATION_SEAL
+            or release.test_only is not test_only or reservation.test_only is not test_only):
+        raise OrdinaryV2BuildAuthorityDenied("BUILD constructor authority classification mismatch")
+    if (type(binding_sha256) is not str or len(binding_sha256) != 64
+            or any(char not in "0123456789abcdef" for char in binding_sha256)):
+        raise OrdinaryV2BuildAuthorityDenied("BUILD constructor binding digest is invalid")
+    if (reservation.release_sha256 != release.release_sha256
+            or reservation.attempt_id != release.payload.scope.attempt_id
+            or reservation.reservation_id != _reservation_identity(release)):
+        raise OrdinaryV2BuildAuthorityDenied("BUILD constructor reservation mismatch")
+    now = now_utc.astimezone(timezone.utc)
+    scope = release.payload.scope
+    valid_from = datetime.strptime(scope.valid_from, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    scope_expiry = datetime.strptime(scope.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    rights_expiry = datetime.strptime(release._source_rights.payload.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    if (now < valid_from or now >= scope_expiry or now >= rights_expiry
+            or now >= release._trust_snapshot.valid_until
+            or release.payload.grant_id in release._trust_snapshot.revoked_grant_ids
+            or now >= datetime.strptime(release.payload.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)):
+        raise OrdinaryV2BuildAuthorityDenied("BUILD authority expired or revoked before constructor")
+    root = Path(reservation.record_path).parent
+    if not test_only and root != _RESERVATION_ROOT:
+        raise OrdinaryV2BuildAuthorityDenied("BUILD constructor reservation root mismatch")
+    root_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+    lock_fd = None
+    try:
+        lock_fd = os.open(".reservation.lock", os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), dir_fd=root_fd)
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        claim = {
+            "schema_id": _CONSTRUCTOR_CLAIM_SCHEMA, "purpose": "ORDINARY_V2_BUILD",
+            "reservation_id": reservation.reservation_id, "release_sha256": release.release_sha256,
+            "attempt_id": scope.attempt_id, "binding_sha256": binding_sha256,
+            "claimed_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "test_only": test_only,
+        }
+        encoded = canonical_bytes(claim)
+        try:
+            fd = os.open(reservation.reservation_id + ".constructor-claim.json",
+                         os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+                         0o600, dir_fd=root_fd)
+        except FileExistsError as exc:
+            raise OrdinaryV2BuildAuthorityDenied("BUILD physical constructor already claimed") from exc
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(encoded)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.fsync(root_fd)
+    finally:
+        if lock_fd is not None:
+            fcntl.flock(lock_fd, fcntl.LOCK_UN)
+            os.close(lock_fd)
+        os.close(root_fd)
+
+
 def _reserve_ordinary_v2_build_for_test(
     release: VerifiedOrdinaryV2BuildRelease, *, reservation_root: Path, now_utc: datetime,
 ) -> OrdinaryV2BuildReservation:
@@ -255,5 +381,5 @@ def _reserve_ordinary_v2_build_for_test(
 __all__ = [
     "OrdinaryV2BuildAuthorityDenied", "VerifiedOrdinaryV2BuildRelease", "OrdinaryV2BuildReservation",
     "verify_ordinary_v2_build_release", "require_production_ordinary_v2_build_release",
-    "reserve_ordinary_v2_build",
+    "reserve_ordinary_v2_build", "claim_ordinary_v2_build_constructor",
 ]

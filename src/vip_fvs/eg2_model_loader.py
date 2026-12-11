@@ -310,6 +310,18 @@ def load_controlled_local_eg2_runtime(
     """Load ONE physical SentenceTransformer on MPS (bf16) and bind POINT + VIDEO_WINDOW runtimes."""
     if representation_version not in {"p13-v1", "direct-modality-v2"}:
         raise ValueError("REAL_EG2_REPRESENTATION_VERSION_INVALID")
+    if representation_version == "direct-modality-v2" and precall_binding is not None:
+        from .eg2_candidate_identity import (
+            OrdinaryV2BuildPrecallBinding, _current_ordinary_v2_build_loader_authority,
+        )
+        if type(precall_binding) is OrdinaryV2BuildPrecallBinding:
+            loader_authority = _current_ordinary_v2_build_loader_authority()
+            if loader_authority is None:
+                raise ValueError("EG2_ORDINARY_BUILD_AUTHORITY_UNAVAILABLE")
+            if loader_authority[2] and (
+                not _offline_override_for_test or _sentence_transformer_cls is None or _torch_module is None
+            ):
+                raise ValueError("EG2_TEST_ONLY_BUILD_REQUIRES_EXPLICIT_CONSTRUCTOR_DOUBLES")
     if representation_version == "direct-modality-v2" and model_entry_observations_out is None:
         raise ValueError("EG2_MODEL_ENTRY_OBSERVER_REQUIRED")
     if not _offline_override_for_test and (
@@ -437,6 +449,14 @@ def load_controlled_local_eg2_runtime(
 
             def validate_immediately_before_constructor() -> None:
                 validate_build_boundary()
+                from .ordinary_v2_build_authority import (
+                    _claim_ordinary_v2_build_constructor_for_test,
+                    claim_ordinary_v2_build_constructor,
+                )
+                claim = (_claim_ordinary_v2_build_constructor_for_test if test_fixture
+                         else claim_ordinary_v2_build_constructor)
+                claim(release, reservation, binding_sha256=precall_binding.sha256,
+                      now_utc=datetime.now(timezone.utc))
                 if before_physical_load_callback is not None:
                     before_physical_load_callback()
 
