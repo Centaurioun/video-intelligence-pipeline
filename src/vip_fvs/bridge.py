@@ -25,7 +25,7 @@ PROTOCOL_VERSION = 1
 MAX_LINE_BYTES = 65_536
 _REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{1,64}\Z", re.ASCII)
 _OPERATIONS = {
-    "search", "search_hybrid", "search_video", "inspect_visual_evidence",
+    "search", "search_hybrid", "search_video", "search_video_v2", "inspect_visual_evidence",
     "search_by_image",
     "candidate_detail", "source_playback", "cached_preview", "similarity",
     "library", "source_identity_playback", "cached_preview_identity", "collection_list", "collection_detail",
@@ -36,6 +36,7 @@ _OPERATIONS = {
 _SEARCH_FIELDS = {"query", "top_k", "metadata_filter"}
 _HYBRID_SEARCH_FIELDS = {"query", "top_k", "per_query_top_k"}
 _VIDEO_SEARCH_FIELDS = {"query", "top_k"}
+_LOCAL_V2_VIDEO_SEARCH_FIELDS = {"query", "top_k"}
 _SEARCH_BY_IMAGE_FIELDS = {"reference_id", "top_k"}
 _SEARCH_BY_VIDEO_FIELDS = {"reference_id", "top_k"}
 _VISUAL_EVIDENCE_FIELDS = {"candidates", "include_images", "request_source_context_preview"}
@@ -63,7 +64,8 @@ class BridgeServer:
                  hybrid_runtime: object | None = None,
                  visual_rag_config: str | Path | None = None,
                  image_reference_config: str | Path | None = None,
-                 video_reference_context: object | None = None) -> None:
+                 video_reference_context: object | None = None,
+                 local_v2_session: object | None = None) -> None:
         from dataclasses import replace
         from .mcp_tools import build_visual_evidence_tool
         from .visual_rag_evidence import load_server_visual_rag_context
@@ -73,6 +75,7 @@ class BridgeServer:
         self._video_config = dict(video_config) if video_config is not None else None
         self._session_history: dict[str, dict[str, Any]] = {}
         self._video_reference_context = video_reference_context
+        self._local_v2_session = local_v2_session
         self._video_reference_session_history = None
         self._search_by_video = None
         if visual_rag_config is not None:
@@ -159,11 +162,16 @@ class BridgeServer:
     def close(self) -> None:
         if self._workspace is not None:
             self._workspace.close()
+        if self._local_v2_session is not None:
+            self._local_v2_session.close()
 
     @property
     def operations(self) -> frozenset[str]:
         """Operations discoverable for this startup capability snapshot."""
-        return frozenset(_OPERATIONS | ({"search_by_video"} if self._search_by_video is not None else set()))
+        return frozenset(
+            (_OPERATIONS - ({"search_video_v2"} if self._local_v2_session is None else set()))
+            | ({"search_by_video"} if self._search_by_video is not None else set())
+        )
 
     def handle_line(self, line: bytes) -> bytes:
         request_id: str | None = None
@@ -247,6 +255,7 @@ class BridgeServer:
             "search": _SEARCH_FIELDS,
             "search_hybrid": _HYBRID_SEARCH_FIELDS,
             "search_video": _VIDEO_SEARCH_FIELDS,
+            "search_video_v2": _LOCAL_V2_VIDEO_SEARCH_FIELDS,
             "search_by_image": _SEARCH_BY_IMAGE_FIELDS,
             "search_by_video": _SEARCH_BY_VIDEO_FIELDS,
             "inspect_visual_evidence": _VISUAL_EVIDENCE_FIELDS,
@@ -272,6 +281,7 @@ class BridgeServer:
             "search": {"query"},
             "search_hybrid": {"query"},
             "search_video": {"query"},
+            "search_video_v2": {"query"},
             "search_by_image": {"reference_id"},
             "search_by_video": {"reference_id"},
             "inspect_visual_evidence": {"candidates"},
@@ -344,6 +354,15 @@ class BridgeServer:
                 point_semantic_space_id=getattr(pt_scope, "semantic_space_id", None),
             )
             return res
+        if operation == "search_video_v2":
+            if type(arguments.get("query")) is not str:
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            top_k = arguments.get("top_k", 10)
+            if type(top_k) is not int:
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            if self._local_v2_session is None:
+                return {"status": "UNAVAILABLE", "error_code": "LOCAL_V2_SEARCH_UNCONFIGURED", "hits": []}
+            return dict(self._local_v2_session.search(arguments["query"], top_k=top_k))
         if operation == "search_by_image":
             reference_id = arguments.get("reference_id")
             top_k = arguments.get("top_k", 10)
@@ -743,12 +762,17 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
                     return None
 
             policy_resolver = resolve_playback_policy
+    local_v2_selected = bool(getattr(args, "local_v2_selected", False))
+    if local_v2_selected and any(getattr(args, name, None) is not None for name in (
+        "real_eg2_model_root", "real_eg2_receipt_json", "expected_real_eg2_receipt_sha256",
+    )):
+        raise ValueError("LOCAL_V2_AND_LEGACY_REAL_EG2_ARE_AMBIGUOUS")
     real_eg2_cfg = validate_real_eg2_startup_flags(
         model_root=getattr(args, "real_eg2_model_root", None),
         receipt_path=getattr(args, "real_eg2_receipt_json", None),
         expected_receipt_sha256=getattr(args, "expected_real_eg2_receipt_sha256", None),
     )
-    fake_embedder = bool(args.fake_embedder) if hasattr(args, "fake_embedder") else (real_eg2_cfg is None)
+    fake_embedder = (bool(args.fake_embedder) or local_v2_selected) if hasattr(args, "fake_embedder") else (real_eg2_cfg is None)
     if fake_embedder and real_eg2_cfg is not None:
         raise ValueError("FAKE_AND_REAL_EG2_MODE_AMBIGUOUS")
     if not fake_embedder and real_eg2_cfg is None:
@@ -811,6 +835,8 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
     )
     if args.synthetic_recovery_config is not None and recovery_startup is None:
         raise ValueError("SYNTHETIC_RECOVERY_CONFIG_REJECTED")
+    from .local_v2_session import open_local_v2_from_transport_args
+    local_v2_session = open_local_v2_from_transport_args(args)
     return BridgeServer(
         context,
         collection_path,
@@ -819,6 +845,7 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
         hybrid_runtime=hybrid_runtime,
         visual_rag_config=getattr(args, "visual_rag_config_json", None),
         image_reference_config=getattr(args, "image_reference_config_json", None),
+        local_v2_session=local_v2_session,
     )
 
 
@@ -847,6 +874,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--video-config-json", help="explicit trusted synthetic ordered-video config")
     parser.add_argument("--visual-rag-config-json", help="explicit trusted visual RAG evidence config")
     parser.add_argument("--image-reference-config-json", help="explicit trusted synthetic image-reference registry config")
+    from .local_v2_session import add_local_v2_startup_arguments
+    add_local_v2_startup_arguments(parser)
     args = parser.parse_args(argv)
     server = None
     try:

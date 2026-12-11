@@ -304,6 +304,7 @@ def load_controlled_local_eg2_runtime(
     _sentence_transformer_cls: object | None = None,
     _torch_module: object | None = None,
     _offline_override_for_test: bool = False,
+    _before_physical_load: Callable[[], object] | None = None,
 ) -> tuple[CheckedRealEG2Runtime, CheckedRealEG2Runtime]:
     """Load ONE physical SentenceTransformer on MPS (bf16) and bind POINT + VIDEO_WINDOW runtimes."""
     if representation_version not in {"p13-v1", "direct-modality-v2"}:
@@ -375,11 +376,11 @@ def load_controlled_local_eg2_runtime(
             raise ValueError("EG2_DIRECT_MODALITY_PROFILE_BINDING_MISMATCH")
         from .eg2_candidate_identity import (
             EG2CandidatePrecallBinding,
+            LocalV2ServingPrecallBinding,
+            validate_local_v2_serving_binding,
             validate_trusted_precall_binding,
         )
 
-        if type(precall_binding) is not EG2CandidatePrecallBinding:
-            raise ValueError("EG2_PRECALL_BINDING_REQUIRED")
         required_expected = dict(expected_binding_values or {})
         required_expected.update({
             "model_revision": model_revision,
@@ -389,11 +390,29 @@ def load_controlled_local_eg2_runtime(
             "point_profile_fingerprint": profiles[0].profile_fingerprint,
             "video_profile_fingerprint": profiles[1].profile_fingerprint,
         })
-        validate_trusted_precall_binding(
-            precall_binding,
-            expected_digest=str(expected_binding_digest or ""),
-            expected_values=required_expected,
-        )
+        if type(precall_binding) is LocalV2ServingPrecallBinding:
+            # The product-serving binding is a distinct closed commitment; it
+            # cannot be reinterpreted as historical or pilot qualification.
+            local_expected = dict(precall_binding.canonical_record())
+            for name, value in required_expected.items():
+                if local_expected.get(name) != value:
+                    raise ValueError("EG2_LOCAL_V2_SERVING_BINDING_MISMATCH")
+            validate_local_v2_serving_binding(
+                precall_binding,
+                expected_digest=str(expected_binding_digest or ""),
+                expected_values=local_expected,
+            )
+            if _before_physical_load is not None:
+                _before_physical_load()
+        elif type(precall_binding) is EG2CandidatePrecallBinding:
+            validate_trusted_precall_binding(
+                precall_binding,
+                expected_digest=str(expected_binding_digest or ""),
+                expected_values=required_expected,
+                before_load=_before_physical_load,
+            )
+        else:
+            raise ValueError("EG2_PRECALL_BINDING_REQUIRED")
     elif direct_modality_identity is not None or expected_profile_fingerprints is not None:
         raise ValueError("EG2_LEGACY_PROFILE_OVERRIDE_REFUSED")
 
@@ -547,6 +566,163 @@ def load_controlled_local_eg2_runtime(
         is_test_double=is_test,
     )
     return point_rt, video_rt
+
+
+def load_controlled_local_eg2_v2_runtime(
+    *,
+    startup_config: object,
+    technical_identity: object,
+    grant: object,
+    precall_binding: object,
+    reservation: object,
+    _sentence_transformer_cls: object | None = None,
+    _torch_module: object | None = None,
+    _offline_override_for_test: bool = False,
+) -> tuple[CheckedRealEG2Runtime, CheckedRealEG2Runtime]:
+    """Construct the pinned direct-modality V2 runtime through serving authority."""
+    import json
+    import stat
+    from datetime import datetime, timezone
+    from . import local_v2_authority as authority
+    from .eg2_candidate_identity import LocalV2ServingPrecallBinding, _PINNED_MODEL, _canonical_json
+    from .pilot_runtime import VerifiedEG2TechnicalIdentity, _EG2_TECHNICAL_IDENTITY_SEAL
+
+    if type(startup_config) is not authority.LocalV2StartupConfig or startup_config._seal is not authority._TRUST_SEAL:
+        raise ValueError("EG2_LOCAL_V2_STARTUP_CONFIG_UNVERIFIED")
+    if (type(technical_identity) is not VerifiedEG2TechnicalIdentity
+            or technical_identity._seal is not _EG2_TECHNICAL_IDENTITY_SEAL):
+        raise ValueError("EG2_LOCAL_V2_TECHNICAL_IDENTITY_UNVERIFIED")
+    authority.require_production_local_v2_grant(grant)
+    if datetime.now(timezone.utc) >= grant.trust_valid_until:
+        raise ValueError("EG2_LOCAL_V2_TRUST_STATUS_EXPIRED")
+    if (type(precall_binding) is not LocalV2ServingPrecallBinding
+            or type(reservation) is not authority.LocalV2ConstructionReservation
+            or reservation._seal is not authority._GRANT_SEAL):
+        raise ValueError("EG2_LOCAL_V2_CONSTRUCTION_AUTHORITY_INVALID")
+
+    record = precall_binding.canonical_record()
+    scope = grant.payload.scope
+    profiles = technical_identity.profiles
+    if (len(profiles) != 2 or any(not isinstance(p, RealEG2Profile) for p in profiles)
+            or profiles[0].representation_kind != "POINT"
+            or profiles[1].representation_kind != "VIDEO_WINDOW"):
+        raise ValueError("EG2_LOCAL_V2_TECHNICAL_PROFILES_INVALID")
+    identity = profiles[0].representation_identity
+    if type(identity) is not DirectModalityEG2Identity or profiles[1].representation_identity != identity:
+        raise ValueError("EG2_LOCAL_V2_DIRECT_MODALITY_IDENTITY_REQUIRED")
+    point_profile, video_profile = _build_direct_modality_eg2_profiles(identity)
+    profile_fingerprints = (point_profile.profile_fingerprint, video_profile.profile_fingerprint)
+    if profile_fingerprints != (record["point_profile_fingerprint"], record["video_profile_fingerprint"]):
+        raise ValueError("EG2_LOCAL_V2_PROFILE_BINDING_MISMATCH")
+
+    runtime_values = {
+        "model_root": str(startup_config.model_root),
+        "runtime_identity": identity.runtime_identity,
+        "model_revision": identity.model_revision,
+        "model_inventory_sha256": startup_config.model_inventory_sha256,
+        "weights_sha256": identity.weights_sha256,
+        "processor_digest": identity.processor_digest,
+        "runtime_lock_sha256": identity.runtime_lock_sha256,
+        "package_set_sha256": identity.package_set_sha256,
+        "effective_modality_config_sha256": identity.effective_modality_config_sha256,
+    }
+    pinned_identity_fields = (
+        "model_root", "runtime_identity", "model_revision", "model_inventory_sha256",
+        "weights_sha256", "processor_digest", "runtime_lock_sha256", "package_set_sha256",
+    )
+    if (any(record.get(name) != value for name, value in runtime_values.items())
+            or any(name not in _PINNED_MODEL or runtime_values[name] != _PINNED_MODEL[name]
+                   for name in pinned_identity_fields)
+            or startup_config.runtime_identity_sha256 != identity.runtime_identity):
+        raise ValueError("EG2_LOCAL_V2_RUNTIME_COMMITMENT_MISMATCH")
+    if (record["application_commit"] != scope.application_commit
+            or record["application_tree"] != scope.application_tree
+            or record["application_implementation_digests"] != dict(scope.implementation_digests)
+            or record["model_revision"] != scope.model_revision
+            or record["model_inventory_sha256"] != scope.model_inventory_sha256
+            or record["weights_sha256"] != scope.weights_sha256
+            or record["processor_digest"] != scope.processor_digest
+            or record["runtime_lock_sha256"] != scope.runtime_lock_sha256
+            or record["package_set_sha256"] != scope.package_set_sha256
+            or record["effective_modality_config_sha256"] != scope.effective_modality_config_sha256
+            or record["point_profile_fingerprint"] != scope.point_profile_fingerprint
+            or record["video_profile_fingerprint"] != scope.video_profile_fingerprint
+            or str(startup_config.reservation_root) != record["reservation_root"]
+            or startup_config.reservation_root_sha256 != record["reservation_root_sha256"]):
+        raise ValueError("EG2_LOCAL_V2_GRANT_BINDING_MISMATCH")
+    if (reservation.grant_sha256 != grant.grant_sha256
+            or reservation.session_namespace != scope.session_namespace):
+        raise ValueError("EG2_LOCAL_V2_RESERVATION_MISMATCH")
+    if (startup_config.serving_binding_sha256 != precall_binding.sha256
+            or startup_config.grant_sha256 != grant.grant_sha256
+            or startup_config.trust_config_sha256 != grant.trust_config_sha256
+            or startup_config.trust_status_sha256 != grant.status_sha256
+            or startup_config.qualification_receipt_sha256 != record["qualification_receipt_sha256"]
+            or startup_config.historical_binding_sha256 != record["historical_binding_sha256"]):
+        raise ValueError("EG2_LOCAL_V2_STARTUP_BINDING_MISMATCH")
+
+    observed_inventory = verify_eg2_artifact_inventory(startup_config.model_root)
+    inventory_digest = hashlib.sha256(canonical_json(observed_inventory).encode("utf-8")).hexdigest()
+    if inventory_digest != startup_config.model_inventory_sha256:
+        raise ValueError("EG2_LOCAL_V2_MODEL_INVENTORY_MISMATCH")
+
+    reservation_path = startup_config.reservation_root / f"{reservation.reservation_id}.json"
+    try:
+        fd = os.open(reservation_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError as exc:
+        raise ValueError("EG2_LOCAL_V2_RESERVATION_RECORD_UNAVAILABLE") from exc
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError("EG2_LOCAL_V2_RESERVATION_RECORD_INVALID")
+        reservation_record = json.loads(stream.read().decode("utf-8", "strict"))
+    if (reservation_record.get("reservation_id") != reservation.reservation_id
+            or reservation_record.get("grant_sha256") != grant.grant_sha256
+            or reservation_record.get("session_namespace") != scope.session_namespace
+            or reservation_record.get("application_commit") != scope.application_commit
+            or reservation_record.get("application_tree") != scope.application_tree):
+        raise ValueError("EG2_LOCAL_V2_RESERVATION_RECORD_MISMATCH")
+
+    def claim_constructor_boundary() -> None:
+        payload = _canonical_json({
+            "schema_id": "vip07.local_v2_constructor_claim.v1",
+            "reservation_id": reservation.reservation_id,
+            "grant_sha256": grant.grant_sha256,
+            "binding_sha256": precall_binding.sha256,
+        }).encode("utf-8")
+        claim_path = startup_config.reservation_root / f"{reservation.reservation_id}.constructing"
+        try:
+            claim_fd = os.open(
+                claim_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600,
+            )
+        except FileExistsError as exc:
+            raise ValueError("EG2_LOCAL_V2_CONSTRUCTOR_ALREADY_CLAIMED") from exc
+        with os.fdopen(claim_fd, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+
+    processor_observations: list[dict[str, object]] = []
+    model_entry_observations: list[dict[str, object]] = []
+    return load_controlled_local_eg2_runtime(
+        model_root=startup_config.model_root,
+        model_revision=identity.model_revision,
+        weights_sha256=identity.weights_sha256,
+        processor_digest=identity.processor_digest,
+        processor_observations_out=processor_observations,
+        artifact_inventory_sha256=startup_config.model_inventory_sha256,
+        representation_version="direct-modality-v2",
+        direct_modality_identity=identity,
+        expected_profile_fingerprints=profile_fingerprints,
+        precall_binding=precall_binding,
+        expected_binding_digest=startup_config.serving_binding_sha256,
+        expected_binding_values=record,
+        model_entry_observations_out=model_entry_observations,
+        _sentence_transformer_cls=_sentence_transformer_cls,
+        _torch_module=_torch_module,
+        _offline_override_for_test=_offline_override_for_test,
+        _before_physical_load=claim_constructor_boundary,
+    )
 
 
 def _build_direct_modality_eg2_profiles(

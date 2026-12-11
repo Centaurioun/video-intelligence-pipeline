@@ -173,7 +173,7 @@ def test_admission_expectation_is_closed_and_does_not_commit_back_to_serving_gra
         "profile_fingerprint": "b" * 64, "model_revision": "eg2-revision-1",
         "model_inventory_sha256": "c" * 64, "weights_sha256": "d" * 64,
         "processor_digest": "e" * 64, "runtime_lock_sha256": "f" * 64,
-        "package_set_sha256": "0" * 64, "index_root_id": "root-1", "generation_id": "generation-1",
+        "package_set_sha256": "0" * 64, "index_root_id": "/tmp/vip-index", "generation_id": "generation-1",
         "revision_id": "revision-1", "vector_inventory_sha256": "a" * 64,
         "admission_receipt_sha256": "b" * 64,
     }
@@ -181,6 +181,8 @@ def test_admission_expectation_is_closed_and_does_not_commit_back_to_serving_gra
     assert expectation.to_dict() == fields
     with pytest.raises(OrdinaryV2AdmissionDenied, match="fields"):
         OrdinaryV2AdmissionCommitmentV1.from_mapping({**fields, "serving_grant_sha256": "c" * 64})
+    with pytest.raises(OrdinaryV2AdmissionDenied, match="absolute index root"):
+        OrdinaryV2AdmissionCommitmentV1.from_mapping({**fields, "index_root_id": "root-1"})
 
 
 def test_video_identity_can_opt_into_v2_admission_receipt_without_changing_v1_default():
@@ -239,7 +241,7 @@ def test_test_only_proofs_cannot_publish_or_read_production_ordinary_v2_admissio
         "profile_fingerprint": output_scope.profile_fingerprint, "model_revision": "eg2-revision-1",
         "model_inventory_sha256": output_scope.model_inventory_sha256, "weights_sha256": output_scope.weights_sha256,
         "processor_digest": output_scope.processor_digest, "runtime_lock_sha256": output_scope.runtime_lock_sha256,
-        "package_set_sha256": "a" * 64, "index_root_id": "root-1", "generation_id": output_scope.generation_id,
+        "package_set_sha256": "a" * 64, "index_root_id": "/tmp/vip-index", "generation_id": output_scope.generation_id,
         "revision_id": output_scope.revision_id, "vector_inventory_sha256": "b" * 64,
         "admission_receipt_sha256": "c" * 64,
     }

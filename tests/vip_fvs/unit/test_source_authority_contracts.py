@@ -110,7 +110,7 @@ def _local_v2_scope_values():
         "representation_version": "direct-modality-v2", "effective_modality_config_sha256": "7" * 64,
         "point_profile_fingerprint": "8" * 64, "video_profile_fingerprint": "9" * 64,
         "source_id": "source-1", "source_revision": "revision-1", "source_rights_grant_sha256": "a" * 64,
-        "index_root_id": "root-1", "generation_id": "generation-1", "revision_id": "revision-1",
+        "index_root_id": "/tmp/vip-index", "generation_id": "generation-1", "revision_id": "revision-1",
         "admission_receipt_sha256": "b" * 64, "max_model_loads": 1, "max_queries": 3,
         "max_encoded_inputs": 16, "max_wall_clock_seconds": 60, "max_rss_bytes": 6 * 1024**3,
         "max_mps_driver_bytes": 8 * 1024**3, "max_temp_bytes": 64 * 1024**2,

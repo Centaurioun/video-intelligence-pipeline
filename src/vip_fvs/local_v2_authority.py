@@ -43,7 +43,7 @@ _STATUS_FIELDS = frozenset({
 })
 _STARTUP_CONFIG_SCHEMA = "vip_fvs.local_v2_startup_config.v1"
 _STARTUP_CONFIG_FIELDS = frozenset({
-    "schema_id", "config_id", "model_root", "model_inventory_sha256", "runtime_identity_sha256",
+    "schema_id", "config_id", "model_root", "index_root_path", "model_inventory_sha256", "runtime_identity_sha256",
     "qualification_preflight_path", "qualification_preflight_sha256", "qualification_receipt_path",
     "qualification_receipt_sha256", "historical_binding_path",
     "historical_binding_sha256", "serving_binding_path", "serving_binding_sha256", "grant_path",
@@ -74,6 +74,7 @@ class LocalV2StartupConfig:
 
     config_id: str
     model_root: Path
+    index_root_path: Path
     model_inventory_sha256: str
     runtime_identity_sha256: str
     qualification_preflight_path: Path
@@ -111,11 +112,15 @@ class LocalV2StartupConfig:
     output_trust_status_path: Path
     output_trust_status_sha256: str
     config_sha256: str
+    canonical_bytes: bytes = field(repr=False, compare=False)
     _seal: object = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if self._seal is not _TRUST_SEAL:
             raise TypeError("local V2 startup configurations are loader-issued")
+        if (type(self.canonical_bytes) is not bytes
+                or hashlib.sha256(self.canonical_bytes).hexdigest() != self.config_sha256):
+            raise TypeError("local V2 startup configuration bytes do not match their verified digest")
 
 
 def load_local_v2_startup_config(raw_config: bytes, *, expected_config_sha256: str) -> LocalV2StartupConfig:
@@ -129,7 +134,7 @@ def load_local_v2_startup_config(raw_config: bytes, *, expected_config_sha256: s
     if type(doc["config_id"]) is not str or not doc["config_id"].strip():
         raise LocalV2AuthorityDenied("startup config id is invalid")
     paths: dict[str, Path] = {}
-    for name in ("model_root", "qualification_preflight_path", "qualification_receipt_path",
+    for name in ("model_root", "index_root_path", "qualification_preflight_path", "qualification_receipt_path",
                  "historical_binding_path", "serving_binding_path",
                  "grant_path", "trust_config_path", "trust_status_path", "reservation_root",
                  "admission_policy_path", "owner_manifest_path", "admission_expectation_path",
@@ -143,7 +148,8 @@ def load_local_v2_startup_config(raw_config: bytes, *, expected_config_sha256: s
             raise LocalV2AuthorityDenied(f"startup config {name} must be an absolute normalized path")
         paths[name] = path
     digests = {name: _check_digest(doc[name], f"startup config {name}") for name in _STARTUP_CONFIG_FIELDS if name.endswith("sha256")}
-    if paths["model_root"] == paths["reservation_root"] or paths["reservation_root"].is_relative_to(paths["model_root"]):
+    if (paths["model_root"] == paths["reservation_root"] or paths["reservation_root"].is_relative_to(paths["model_root"])
+            or paths["index_root_path"] in (paths["model_root"], paths["reservation_root"])):
         raise LocalV2AuthorityDenied("reservation root must be separate from the model root")
     expected_reservation_root_sha256 = hashlib.sha256(
         _RESERVATION_ROOT_DOMAIN + canonical_bytes(str(_RESERVATION_ROOT))
@@ -151,7 +157,10 @@ def load_local_v2_startup_config(raw_config: bytes, *, expected_config_sha256: s
     if (paths["reservation_root"] != _RESERVATION_ROOT
             or digests["reservation_root_sha256"] != expected_reservation_root_sha256):
         raise LocalV2AuthorityDenied("startup config does not bind the canonical reservation root")
-    values: dict[str, object] = {"config_id": doc["config_id"], **paths, **digests, "config_sha256": expected, "_seal": _TRUST_SEAL}
+    values: dict[str, object] = {
+        "config_id": doc["config_id"], **paths, **digests, "config_sha256": expected,
+        "canonical_bytes": raw_config, "_seal": _TRUST_SEAL,
+    }
     return LocalV2StartupConfig(**values)
 
 
@@ -420,7 +429,23 @@ def _reserve_local_v2_construction_at(root: Path, grant: VerifiedLocalV2ServingG
     root_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
     lock_fd = None
     try:
-        lock_fd = os.open(".reservation.lock", os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600, dir_fd=root_fd)
+        try:
+            lock_fd = os.open(
+                ".reservation.lock",
+                os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+                0o600,
+                dir_fd=root_fd,
+            )
+        except FileExistsError:
+            # A separate exclusive-create step avoids the observed Darwin
+            # race in concurrent dir_fd-relative O_CREAT openat calls.
+            # If the lock disappears here, fail closed rather than recreating
+            # it or retrying against a potentially changed directory.
+            lock_fd = os.open(
+                ".reservation.lock",
+                os.O_RDWR | getattr(os, "O_NOFOLLOW", 0),
+                dir_fd=root_fd,
+            )
         lock_info = os.fstat(lock_fd)
         if not stat.S_ISREG(lock_info.st_mode) or lock_info.st_uid != os.getuid() or lock_info.st_mode & 0o077:
             raise LocalV2AuthorityDenied("reservation lock file is unsafe")

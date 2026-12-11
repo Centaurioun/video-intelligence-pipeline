@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import hashlib
+from pathlib import Path
 from typing import Mapping
 
 from gate0.canonical_json import canonical_bytes
@@ -120,6 +121,11 @@ class OrdinaryV2AdmissionCommitmentV1:
             raise OrdinaryV2AdmissionDenied("ordinary V2 admission digest is invalid")
         if value["representation_version"] != "direct-modality-v2":
             raise OrdinaryV2AdmissionDenied("ordinary V2 admission requires direct-modality-v2")
+        index_root = value["index_root_id"]
+        if (type(index_root) is not str or not Path(index_root).is_absolute()
+                or str(Path(index_root)) != index_root
+                or any(part in {".", ".."} for part in Path(index_root).parts)):
+            raise OrdinaryV2AdmissionDenied("ordinary V2 commitment requires a canonical absolute index root")
         return cls(**dict(value))
 
     def to_dict(self) -> dict[str, str]:

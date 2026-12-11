@@ -20,6 +20,9 @@ struct BridgeStartupSettings: Equatable {
     var realEG2ModelRoot: String = ""
     var realEG2ReceiptPath: String = ""
     var expectedRealEG2ReceiptSHA256: String = ""
+    var localV2Selected: Bool = false
+    var localV2ConfigPath: String = ""
+    var expectedLocalV2ConfigSHA256: String = ""
 }
 
 struct BridgeLaunchConfiguration: Equatable {
@@ -48,6 +51,13 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
         if !settings.expectedRealEG2ReceiptSHA256.isEmpty {
             arguments += ["--expected-real-eg2-receipt-sha256", settings.expectedRealEG2ReceiptSHA256]
         }
+    if settings.localV2Selected { arguments.append("--local-v2-selected") }
+    if !settings.localV2ConfigPath.isEmpty {
+        arguments += ["--local-v2-config", settings.localV2ConfigPath]
+    }
+    if !settings.expectedLocalV2ConfigSHA256.isEmpty {
+        arguments += ["--expected-local-v2-config-sha256", settings.expectedLocalV2ConfigSHA256]
+    }
     } else {
         arguments += ["--fake-embedder"]
     }
@@ -316,6 +326,10 @@ final class PythonBridge: @unchecked Sendable {
         try exchange(operation: "search_video", arguments: ["query": query, "top_k": topK])
     }
 
+    func searchVideoV2(query: String, topK: Int = 10) throws -> Data {
+        try exchange(operation: "search_video_v2", arguments: ["query": query, "top_k": topK])
+    }
+
     func detail(candidateRef: String) throws -> Data {
         try exchange(operation: "candidate_detail", arguments: ["candidate_ref": candidateRef])
     }
@@ -473,6 +487,9 @@ final class DiscoveryModel: ObservableObject {
     @Published var expectedAttestationSHA256 = "" { didSet { if oldValue != expectedAttestationSHA256 { handleStartupSettingsChange() } } }
     @Published var allowedInventoryRoot = "" { didSet { if oldValue != allowedInventoryRoot { handleStartupSettingsChange() } } }
     @Published var attributeVerifiedOccurrences = true { didSet { if oldValue != attributeVerifiedOccurrences { handleStartupSettingsChange() } } }
+    @Published var localV2Selected = false { didSet { if oldValue != localV2Selected { handleStartupSettingsChange() } } }
+    @Published var localV2ConfigPath = "" { didSet { if oldValue != localV2ConfigPath { handleStartupSettingsChange() } } }
+    @Published var expectedLocalV2ConfigSHA256 = "" { didSet { if oldValue != expectedLocalV2ConfigSHA256 { handleStartupSettingsChange() } } }
     @Published var query = ""
     @Published var candidates: [BridgeCandidate] = []
     @Published var selectedCandidate: BridgeCandidate?
@@ -516,7 +533,10 @@ final class DiscoveryModel: ObservableObject {
             allowedInventoryRoot: allowedInventoryRoot,
             attributeVerifiedOccurrences: attributeVerifiedOccurrences,
             hybridConfigPath: hybridConfigPath,
-            videoConfigPath: videoConfigPath
+            videoConfigPath: videoConfigPath,
+            localV2Selected: localV2Selected,
+            localV2ConfigPath: localV2ConfigPath,
+            expectedLocalV2ConfigSHA256: expectedLocalV2ConfigSHA256
         )
     }
 
@@ -566,7 +586,7 @@ final class DiscoveryModel: ObservableObject {
         if mode == .video {
             candidates = []
             videoHits = response.result?.hits ?? []
-            status = "\(videoHits.count) VIDEO_WINDOW hits · local synthetic runtime"
+            status = "\(videoHits.count) VIDEO_WINDOW hits · \(settings.localV2Selected ? "local V2 session" : "local synthetic runtime")"
         } else {
             videoHits = []
             candidates = response.result?.candidates ?? []
@@ -605,6 +625,9 @@ final class DiscoveryModel: ObservableObject {
                     case .hybrid:
                         return try bridge.searchHybrid(query: text, topK: 20, perQueryTopK: 10)
                     case .video:
+                        if settings.localV2Selected {
+                            return try bridge.searchVideoV2(query: text, topK: 20)
+                        }
                         return try bridge.searchVideo(query: text, topK: 20)
                     }
                 }.value
@@ -1091,6 +1114,10 @@ struct DiscoveryView: View {
                 .font(.caption)
             TextField("Hybrid trust config (optional)", text: $model.hybridConfigPath).textFieldStyle(.roundedBorder)
             TextField("Video config (optional)", text: $model.videoConfigPath).textFieldStyle(.roundedBorder)
+            Toggle("Select supervised local V2 serving", isOn: $model.localV2Selected)
+                .font(.caption)
+            TextField("Local V2 startup config path", text: $model.localV2ConfigPath).textFieldStyle(.roundedBorder)
+            TextField("Expected local V2 config SHA-256", text: $model.expectedLocalV2ConfigSHA256).textFieldStyle(.roundedBorder)
             Text("Requests cannot replace these startup paths.")
                 .font(.caption2).foregroundStyle(.secondary)
         }

@@ -576,6 +576,11 @@ def _parser() -> argparse.ArgumentParser:
     _add_query_local_subparser(subparsers)
     _add_query_multi_subparser(subparsers)
     _add_query_video_subparser(subparsers)
+    query_v2 = subparsers.add_parser("query-video-v2", help="query the explicitly selected supervised local V2 session")
+    query_v2.add_argument("--query", required=True)
+    query_v2.add_argument("--top-k", type=_positive_int, default=10)
+    from .local_v2_session import add_local_v2_startup_arguments
+    add_local_v2_startup_arguments(query_v2)
     _add_search_by_image_subparser(subparsers)
     _add_search_by_video_subparser(subparsers)
     _add_inspect_visual_evidence_subparser(subparsers)
@@ -2497,6 +2502,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Parse ``argv``, dispatch one command, and emit its JSON summary."""
 
     args = _parser().parse_args(argv)
+    if args.command == "query-video-v2":
+        from .local_v2_session import open_local_v2_from_transport_args
+        session = None
+        try:
+            session = open_local_v2_from_transport_args(args)
+            if session is None:
+                raise ValueError("LOCAL_V2_OPERATOR_SELECTION_REQUIRED")
+            result = dict(session.search(args.query, top_k=args.top_k))
+            print(json.dumps(result, sort_keys=True, separators=(",", ":")))
+            return 0 if result.get("status") in {"OK", "NO_MATCH"} else 1
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            code = str(exc).partition(":")[0]
+            safe_code = code if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", code) else "LOCAL_V2_SEARCH_FAILED"
+            print(json.dumps({"command": args.command, "status": "ERROR", "error_code": safe_code},
+                             sort_keys=True, separators=(",", ":")))
+            return 1
+        finally:
+            if session is not None:
+                session.close()
     if args.command == "source-select":
         return _handle_source_select_command(args)
     if args.command == "inspect-visual-evidence":

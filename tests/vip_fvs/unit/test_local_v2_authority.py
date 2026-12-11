@@ -60,7 +60,7 @@ def _verified_test_grant(config: bytes, status: bytes):
         runtime_lock_sha256="d" * 64, package_set_sha256="e" * 64, representation_version="direct-modality-v2",
         effective_modality_config_sha256="f" * 64, point_profile_fingerprint="1" * 64,
         video_profile_fingerprint="2" * 64, source_id="source-1", source_revision="rev-1",
-        source_rights_grant_sha256="3" * 64, index_root_id="root-1", generation_id="gen-1",
+        source_rights_grant_sha256="3" * 64, index_root_id="/tmp/vip-index", generation_id="gen-1",
         revision_id="rev-1", admission_receipt_sha256="4" * 64, max_model_loads=1, max_queries=3,
         max_encoded_inputs=16, max_wall_clock_seconds=60, max_rss_bytes=1024, max_mps_driver_bytes=1024,
         max_temp_bytes=1024,
@@ -117,6 +117,7 @@ def test_closed_startup_config_pins_every_product_path_and_expected_identity(tmp
 
     paths = {
         "model_root": tmp_path / "model",
+        "index_root_path": tmp_path / "index-root",
         "qualification_preflight_path": tmp_path / "qualification.json",
         "qualification_receipt_path": tmp_path / "qualification-receipt.json",
         "historical_binding_path": tmp_path / "historical-binding.json",
@@ -185,15 +186,60 @@ def test_test_only_local_grant_proof_is_classified_and_never_production_qualifie
         authority._reserve_local_v2_construction_at(tmp_path / "reservations", verified)
 
 
+def test_local_v2_reservation_is_not_refunded_after_constructor_failure(monkeypatch, tmp_path):
+    import vip_fvs.local_v2_authority as authority
+    config, status = trust_documents()
+    monkeypatch.setattr(authority, "_build_signature_verifier", lambda helper_runtime: _TestVerifier())
+    _, _, grant = _verified_test_grant(config, status)
+    root = tmp_path / "constructor-failure-reservations"
+    reservation = authority._reserve_local_v2_construction_at(root, grant)
+    assert reservation.grant_sha256 == grant.grant_sha256
+    with pytest.raises(RuntimeError, match="constructor failed"):
+        raise RuntimeError("constructor failed")
+    with pytest.raises(authority.LocalV2AuthorityDenied, match="already consumed"):
+        authority._reserve_local_v2_construction_at(root, grant)
+
+
+def test_local_v2_reservation_refuses_symlink_lock_without_creating_reservation(monkeypatch, tmp_path):
+    import vip_fvs.local_v2_authority as authority
+    config, status = trust_documents()
+    monkeypatch.setattr(authority, "_build_signature_verifier", lambda helper_runtime: _TestVerifier())
+    _, _, grant = _verified_test_grant(config, status)
+    root = tmp_path / "symlink-lock-reservations"
+    root.mkdir(mode=0o700)
+    target = tmp_path / "external-lock-target"
+    target.write_bytes(b"preserve")
+    (root / ".reservation.lock").symlink_to(target)
+    with pytest.raises(OSError):
+        authority._reserve_local_v2_construction_at(root, grant)
+    assert target.read_bytes() == b"preserve"
+    assert list(root.glob("*.json")) == []
+
+
 def test_durable_reservation_is_single_use_after_spawned_process_reverifies_canonical_grant(tmp_path):
     config, status = trust_documents()
-    root = tmp_path / "shared-reservations"
     context = multiprocessing.get_context("spawn")
     results = context.Queue()
-    workers = [context.Process(target=_reserve_in_spawned_child, args=(config, status, str(root), results)) for _ in range(2)]
-    for worker in workers:
-        worker.start()
-    for worker in workers:
-        worker.join(10)
-        assert worker.exitcode == 0
-    assert sorted(results.get(timeout=2) for _ in workers) == ["ALREADY_CONSUMED", "RESERVED"]
+    # P01 race evidence: each trial gets an isolated reservation namespace so
+    # exactly two independently spawned verifiers contend on one grant identity.
+    for trial in range(100):
+        root = tmp_path / f"shared-reservations-{trial:03d}"
+        workers = [context.Process(target=_reserve_in_spawned_child,
+                                   args=(config, status, str(root), results)) for _ in range(2)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(10)
+        # Reap both peers before checking or reusing the queue.
+        for worker in workers:
+            assert worker.exitcode == 0
+        assert sorted(results.get(timeout=2) for _ in workers) == ["ALREADY_CONSUMED", "RESERVED"]
+        assert len(list(root.glob("*.json"))) == 1
+    # A fresh process after all 100 races still cannot replay the consumed grant.
+    root = tmp_path / "shared-reservations-000"
+    replay = context.Process(target=_reserve_in_spawned_child, args=(config, status, str(root), results))
+    replay.start()
+    replay.join(10)
+    assert replay.exitcode == 0
+    assert results.get(timeout=2) == "ALREADY_CONSUMED"
+    assert len(list(root.glob("*.json"))) == 1

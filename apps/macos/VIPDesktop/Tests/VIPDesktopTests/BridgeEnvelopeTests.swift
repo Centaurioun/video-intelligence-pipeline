@@ -90,6 +90,32 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertFalse(cfg.environment.keys.contains("VIP_FVS_VIDEO_CONFIG"))
     }
 
+    func testLaunchConfigurationUsesSharedLocalV2StartupContractOnlyWhenSelected() {
+        let selected = BridgeStartupSettings(
+            pythonPath: "/usr/bin/python3",
+            projectRoot: "/tmp/project",
+            manifestPath: "/tmp/manifest.json",
+            indexRoot: "/tmp/index",
+            localV2Selected: true,
+            localV2ConfigPath: "/trusted/local-v2.json",
+            expectedLocalV2ConfigSHA256: String(repeating: "a", count: 64)
+        )
+        let config = makeBridgeLaunchConfiguration(settings: selected, parentEnvironment: [:])
+        XCTAssertTrue(config.arguments.contains("--local-v2-selected"))
+        XCTAssertTrue(config.arguments.contains("--local-v2-config"))
+        XCTAssertTrue(config.arguments.contains("/trusted/local-v2.json"))
+        XCTAssertTrue(config.arguments.contains("--expected-local-v2-config-sha256"))
+        XCTAssertTrue(config.arguments.contains(String(repeating: "a", count: 64)))
+
+        let ordinary = makeBridgeLaunchConfiguration(
+            settings: BridgeStartupSettings(
+                pythonPath: "/usr/bin/python3", projectRoot: "/tmp/project",
+                manifestPath: "/tmp/manifest.json", indexRoot: "/tmp/index"
+            ), parentEnvironment: [:]
+        )
+        XCTAssertFalse(ordinary.arguments.contains("--local-v2-selected"))
+    }
+
     func testHybridPointAndOrderedVideoResponsesDecodeAsDistinctRepresentations() throws {
         let hybridJSON = #"{"protocol_version":1,"request_id":"vip-h1","status":"OK","result":{"status":"HYBRID","lexical_state":"AVAILABLE","representation_kind":"POINT","terminology":{"lookup_key":"arabesque","canonical_terms":["arabesque"],"status":"CANONICAL"},"candidates":[{"rank":1,"score":0.032,"point_key":"pk-1","has_dense_evidence":false,"has_lexical_evidence":true,"dense_score":null,"exact_term_matches":["arabesque"],"source_revision_id":"rev-1","occurrence_id":"occ-1","source_sample_pts":2000,"source_timebase_num":1,"source_timebase_den":1000,"selected_stream_index":0,"occurrence_identity_state":"VERIFIED","stream_attribution_state":"VERIFIED","evidence_class":"MATCHED","binding_eligible":false,"location_kind":"POINT"}]}}"#.data(using: .utf8)!
         let hybridEnv = try JSONDecoder().decode(BridgeEnvelope.self, from: hybridJSON)

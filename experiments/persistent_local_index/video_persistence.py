@@ -161,7 +161,10 @@ import fcntl
 from contextlib import contextmanager
 from contextlib import contextmanager
 from dataclasses import field
-from typing import Iterator, Sequence
+from typing import TYPE_CHECKING, Iterator, Sequence
+
+if TYPE_CHECKING:
+    from vip_fvs.ordinary_v2_admission import VerifiedOrdinaryV2AdmissionCapability
 
 
 _VIDEO_SPACE_DOMAIN = b"VIP07:VIDEO-SPACE:v1\x00"
@@ -2088,9 +2091,15 @@ def publish_ordinary_v2_video_admission(
         stored_seal_bytes = paths.seal_receipt.read_bytes()
         seal = parse_canonical_json(stored_seal_bytes)
         identity = _identity_from_persisted(paths, commitment.generation_id, commitment.revision_id)
+        index_root = paths.root.parents[2]
+        try:
+            canonical_index_root = index_root.resolve(strict=True)
+        except OSError as exc:
+            raise OrdinaryV2AdmissionDenied("ordinary V2 index root is unavailable") from exc
         if (identity.generation.get("qualification_mode") != "REAL_EG2"
                 or identity.generation.get("admission_receipt_schema_id") != "vip07.video-admission-receipt.v2"
-                or paths.root.parents[2].name != commitment.index_root_id):
+                or str(index_root) != str(canonical_index_root)
+                or str(canonical_index_root) != commitment.index_root_id):
             raise OrdinaryV2AdmissionDenied("candidate is not the exact ordinary V2 video revision")
         _validate_seal_payload(paths, identity, seal)
         artifact_inventory = {
@@ -2598,8 +2607,8 @@ def read_admitted_ordinary_v2_video_revision(
     source_rights_expected_scope: object,
     output_expected_scope: object,
     now_utc: object,
-) -> AdmittedVideoRevisionSnapshot:
-    """Reverify independent rights/output proofs and return only an authenticated V2 snapshot."""
+) -> tuple[AdmittedVideoRevisionSnapshot, VerifiedOrdinaryV2AdmissionCapability]:
+    """Reverify independent proofs and return the authenticated V2 snapshot with its capability."""
     from vip_fvs.ordinary_v2_admission import (
         OrdinaryV2AdmissionCommitmentV1, OrdinaryV2AdmissionDenied,
         VerifiedOrdinaryV2OutputEvidence, VerifiedSourceRights,
@@ -2626,6 +2635,13 @@ def read_admitted_ordinary_v2_video_revision(
     if rights.test_only or output.test_only:
         raise OrdinaryV2AdmissionDenied("test-only proofs cannot authorize ordinary V2 snapshot reading")
     require_ordinary_v2_commitment_matches_proofs(commitment, rights, output)
+    index_root = paths.root.parents[2]
+    try:
+        canonical_index_root = index_root.resolve(strict=True)
+    except OSError as exc:
+        raise OrdinaryV2AdmissionDenied("ordinary V2 index root is unavailable") from exc
+    if str(index_root) != str(canonical_index_root) or str(canonical_index_root) != commitment.index_root_id:
+        raise OrdinaryV2AdmissionDenied("ordinary V2 commitment does not bind the canonical index root")
     expected_trust = AdmissionTrustExpectation(
         commitment.generation_id, commitment.revision_id, commitment.admission_receipt_sha256,
         provisional_qualification=False, expected_qualification_mode="REAL_EG2",
@@ -2643,10 +2659,10 @@ def read_admitted_ordinary_v2_video_revision(
         if receipt.get(field_name) != expected_value:
             raise OrdinaryV2AdmissionDenied("ordinary V2 receipt differs from independent commitment")
     from vip_fvs.ordinary_v2_admission import issue_ordinary_v2_admission_capability
-    issue_ordinary_v2_admission_capability(
+    capability = issue_ordinary_v2_admission_capability(
         snapshot, commitment=commitment, source_rights=rights, output_evidence=output,
     )
-    return snapshot
+    return snapshot, capability
 
 
 def _read_verified_video_revision_snapshot(

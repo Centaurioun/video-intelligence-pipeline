@@ -479,6 +479,22 @@ def build_video_search_tool(
     return search_video
 
 
+def build_local_v2_video_search_tool(session: object) -> Callable[..., dict[str, object]]:
+    """Bind the explicit local V2 session to a read-only query handler."""
+    from .local_v2_session import LocalV2ServingSession
+
+    if type(session) is not LocalV2ServingSession:
+        raise TypeError("LOCAL_V2_SERVING_SESSION_REQUIRED")
+
+    def search_video_v2(query: str, top_k: int = 10) -> dict[str, object]:
+        try:
+            return dict(session.search(query, top_k=top_k))
+        except Exception as exc:
+            return _error_response(exc)
+
+    return search_video_v2
+
+
 def build_search_by_video_reference_tool(
     context: object,
     *,
@@ -747,6 +763,7 @@ def build_product_handlers(
     session_history: dict[str, dict[str, object]] | None = None,
     video_reference_context: object | None = None,
     video_reference_session_history: object | None = None,
+    local_v2_session: object | None = None,
     **context_options: object,
 ) -> dict[str, Callable[..., dict[str, object]]]:
     """Construct the existing read-only handlers from trusted process startup."""
@@ -785,6 +802,8 @@ def build_product_handlers(
         "search_intelligence": build_search_intelligence_tool(context),
         "search_hybrid": search_hybrid_tracked if session_history is not None else raw_hybrid,
     }
+    if local_v2_session is not None:
+        handlers["search_video_v2"] = build_local_v2_video_search_tool(local_v2_session)
 
     if image_reference_config is not None:
         from .trusted_discovery_context import load_image_reference_serving_context

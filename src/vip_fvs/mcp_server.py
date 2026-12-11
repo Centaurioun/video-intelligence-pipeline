@@ -57,6 +57,9 @@ _TOOLS = (
     types.Tool(name="search_video", description="Search admitted ordered-video windows.", inputSchema={
         "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
         "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="search_video_v2", description="Search through the selected supervised local V2 session.", inputSchema={
+        "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
+        "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
     types.Tool(name="search_by_image", description="Find POINT candidates for a registered image reference.", inputSchema={
         "type": "object", "properties": {"reference_id": {"type": "string"}, "top_k": _TOP_K},
         "required": ["reference_id"], "additionalProperties": False}, annotations=_READ_ONLY),
@@ -223,6 +226,7 @@ def _build_server(
     args: argparse.Namespace,
     *,
     video_reference_context: object | None = None,
+    local_v2_session: object | None = None,
 ) -> Server:
     from .cli import (
         _load_cli_video_reference_context,
@@ -251,12 +255,17 @@ def _build_server(
         validate_real_eg2_startup_flags,
     )
 
+    local_v2_selected = bool(getattr(args, "local_v2_selected", False))
+    if local_v2_selected and any(getattr(args, name, None) is not None for name in (
+        "real_eg2_model_root", "real_eg2_receipt_json", "expected_real_eg2_receipt_sha256",
+    )):
+        raise ValueError("LOCAL_V2_AND_LEGACY_REAL_EG2_ARE_AMBIGUOUS")
     real_eg2_cfg = validate_real_eg2_startup_flags(
         model_root=getattr(args, "real_eg2_model_root", None),
         receipt_path=getattr(args, "real_eg2_receipt_json", None),
         expected_receipt_sha256=getattr(args, "expected_real_eg2_receipt_sha256", None),
     )
-    fake_embedder = bool(args.fake_embedder) if hasattr(args, "fake_embedder") else (real_eg2_cfg is None)
+    fake_embedder = (bool(args.fake_embedder) or local_v2_selected) if hasattr(args, "fake_embedder") else (real_eg2_cfg is None)
     if fake_embedder and real_eg2_cfg is not None:
         raise ValueError("FAKE_AND_REAL_EG2_MODE_AMBIGUOUS")
     if not fake_embedder and real_eg2_cfg is None:
@@ -317,6 +326,7 @@ def _build_server(
         session_history={},
         video_reference_context=resolved_video_reference_context,
         video_reference_session_history=video_session_history,
+        local_v2_session=local_v2_session,
     )
     return _make_server(handlers, session_transport=_SUPPORTED_HISTORY_TRANSPORT)
 
@@ -344,14 +354,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--image-reference-config-json", default=None)
     parser.add_argument("--video-config-json", default=None)
     parser.add_argument("--visual-rag-config-json", default=None)
+    from .local_v2_session import add_local_v2_startup_arguments, open_local_v2_from_transport_args
+    add_local_v2_startup_arguments(parser)
     args = parser.parse_args(argv)
+    local_v2_session = None
     try:
-        asyncio.run(_serve(_build_server(args)))
+        local_v2_session = open_local_v2_from_transport_args(args)
+        asyncio.run(_serve(_build_server(args, local_v2_session=local_v2_session)))
         return 0
     except Exception:
         sys.stderr.write("MCP_SERVER_STARTUP_FAILED\n")
         sys.stderr.flush()
         return 2
+    finally:
+        if local_v2_session is not None:
+            local_v2_session.close()
 
 
 if __name__ == "__main__":

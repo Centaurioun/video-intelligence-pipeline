@@ -389,6 +389,79 @@ def search_admitted_video(
     }
 
 
+def search_admitted_ordinary_v2_video(
+    *,
+    paths: object,
+    commitment: object,
+    source_rights: object,
+    output_evidence: object,
+    source_rights_trust: object,
+    output_trust: object,
+    source_rights_expected_scope: object,
+    output_expected_scope: object,
+    runtime: CheckedRealEG2Runtime,
+    query: str,
+    top_k: int = 10,
+    now_utc: object,
+) -> Mapping[str, object]:
+    """Reverify ordinary-V2 proof inputs, then serve only its authenticated snapshot."""
+    from persistent_local_index.video_persistence import (
+        VideoRevisionPaths,
+        read_admitted_ordinary_v2_video_revision,
+    )
+    from .local_semantic import is_controlled_real_runtime
+    from .public_projection import json_safe_value
+    from .video_retrieval import search_admitted_ordinary_v2_video_snapshot
+
+    if type(paths) is not VideoRevisionPaths:
+        raise ValueError("ORDINARY_V2_VIDEO_REVISION_PATHS_REQUIRED")
+    if type(runtime) is not CheckedRealEG2Runtime or not is_controlled_real_runtime(runtime):
+        raise ValueError("REAL_EG2_CONTROLLED_RUNTIME_REQUIRED")
+    if runtime.profile.representation_kind != "VIDEO_WINDOW":
+        raise ValueError("REAL_EG2_VIDEO_WINDOW_PROFILE_REQUIRED")
+    if type(top_k) is not int or not 1 <= top_k <= 100:
+        raise ValueError("INVALID_TOP_K")
+    try:
+        snapshot, capability = read_admitted_ordinary_v2_video_revision(
+            paths, commitment=commitment, source_rights=source_rights,
+            output_evidence=output_evidence, source_rights_trust=source_rights_trust,
+            output_trust=output_trust, source_rights_expected_scope=source_rights_expected_scope,
+            output_expected_scope=output_expected_scope, now_utc=now_utc,
+        )
+        result = search_admitted_ordinary_v2_video_snapshot(
+            snapshot=snapshot, capability=capability, runtime=runtime, query=query, top_k=top_k,
+        )
+    except sqlite3.DatabaseError as exc:
+        raise ValueError("VIDEO_QUERY_STORAGE_UNAVAILABLE") from exc
+    return {
+        "operation": "query-video",
+        "status": "OK" if result.hits else "NO_MATCH",
+        "query": result.query,
+        "generation_id": result.generation_id,
+        "revision_id": result.revision_id,
+        "representation_kind": "VIDEO_WINDOW",
+        "video_space_id": result.video_space_id,
+        "profile_fingerprint": result.profile_fingerprint,
+        "hits": [
+            {
+                "rank": hit.rank, "score": hit.score,
+                "representation_kind": "VIDEO_WINDOW", "generation_id": hit.generation_id,
+                "revision_id": hit.revision_id, "video_space_id": hit.video_space_id,
+                "profile_fingerprint": hit.profile_fingerprint, "vector_row_id": hit.vector_row_id,
+                "expected_ordinal": hit.expected_ordinal, "window_fingerprint": hit.window_fingerprint,
+                "source_sha256": hit.source_sha256, "stream_index": hit.stream_index,
+                "start_pts": hit.start_pts, "end_pts_exclusive": hit.end_pts_exclusive,
+                "timebase_num": hit.timebase_num, "timebase_den": hit.timebase_den,
+                "occurrence_bindings": json_safe_value(hit.occurrence_bindings),
+                "frames": json_safe_value(hit.frames), "policy": json_safe_value(hit.policy),
+                "processor_receipt": json_safe_value(hit.processor_receipt),
+                "evidence_class": hit.evidence_class, "binding_eligible": hit.binding_eligible,
+            }
+            for hit in result.hits
+        ],
+    }
+
+
 def _validate_index_root(path: Path) -> None:
     """Enforce the shared boundary's existing no-follow root checks."""
     text = str(path)
@@ -406,4 +479,4 @@ def _validate_index_root(path: Path) -> None:
         raise ValueError("INDEX_ROOT_NOT_DIRECTORY")
 
 
-__all__ = ["search_admitted_video"]
+__all__ = ["search_admitted_video", "search_admitted_ordinary_v2_video"]

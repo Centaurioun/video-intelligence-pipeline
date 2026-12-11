@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import math
 from pathlib import Path
 from types import MappingProxyType
-from typing import Mapping
+from typing import TYPE_CHECKING, Mapping
 
 import numpy as np
 
@@ -23,6 +23,9 @@ from .local_semantic import (
     SyntheticEG2Profile,
     is_controlled_real_runtime,
 )
+
+if TYPE_CHECKING:
+    from .ordinary_v2_admission import VerifiedOrdinaryV2AdmissionCapability
 
 
 @dataclass(frozen=True)
@@ -202,6 +205,49 @@ def _score_video_window_snapshot(
             processor_receipt=record.processor_receipt,
         ))
     return tuple(hits)
+
+
+def search_admitted_ordinary_v2_video_snapshot(
+    *,
+    snapshot: AdmittedVideoRevisionSnapshot,
+    capability: VerifiedOrdinaryV2AdmissionCapability,
+    runtime: CheckedRealEG2Runtime,
+    query: str,
+    top_k: int = 10,
+) -> VideoWindowSearchResult:
+    """Search one authenticated ordinary-V2 snapshot after capability revalidation."""
+    from .ordinary_v2_admission import (
+        VerifiedOrdinaryV2AdmissionCapability,
+        require_ordinary_v2_admission_capability,
+    )
+
+    if type(query) is not str or not query.strip():
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_INVALID")
+    if type(top_k) is not int or top_k <= 0:
+        raise ValueError("VIDEO_RETRIEVAL_TOP_K_INVALID")
+    if type(runtime) is not CheckedRealEG2Runtime or not is_controlled_real_runtime(runtime):
+        raise ValueError("REAL_EG2_CONTROLLED_RUNTIME_REQUIRED")
+    if (runtime.profile.representation_kind != "VIDEO_WINDOW"
+            or runtime.profile.representation_identity is None
+            or runtime.profile.representation_identity.representation_version != 2):
+        raise ValueError("DIRECT_MODALITY_V2_VIDEO_PROFILE_REQUIRED")
+    if type(capability) is not VerifiedOrdinaryV2AdmissionCapability:
+        raise ValueError("ORDINARY_V2_ADMISSION_CAPABILITY_REQUIRED")
+    require_ordinary_v2_admission_capability(snapshot, capability)
+    _require_compatible_snapshot(snapshot, capability.generation_id, capability.revision_id, runtime)
+    query_batch = runtime.embed_texts((query,))
+    dimension = runtime.profile.dimension
+    if (not isinstance(query_batch, np.ndarray) or query_batch.shape != (1, dimension)
+            or query_batch.dtype != np.dtype("float32") or not np.isfinite(query_batch).all()):
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    # Recheck after the model call so no stale or substituted snapshot reaches scoring.
+    require_ordinary_v2_admission_capability(snapshot, capability)
+    hits = _score_video_window_snapshot(snapshot, query_batch[0], runtime.profile, top_k)
+    return VideoWindowSearchResult(
+        query=query, generation_id=snapshot.generation_id, revision_id=snapshot.revision_id,
+        video_space_id=snapshot.video_space_id, profile_fingerprint=runtime.profile.profile_fingerprint,
+        hits=hits,
+    )
 
 
 def rank_admitted_video_windows(

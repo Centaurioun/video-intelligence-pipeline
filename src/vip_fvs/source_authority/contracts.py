@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import base64
 import hashlib
 import json
+from pathlib import Path
 import re
 from types import MappingProxyType
 from typing import Any, Mapping
@@ -219,6 +220,10 @@ class LocalV2ServingScope:
             if type(getattr(self, name)) is not str or not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", getattr(self, name)):
                 raise GrantContractError(f"local_v2_scope.{name} must be a full lowercase Git object ID")
         _validate_digest_fields(self, _LOCAL_V2_DIGESTS, "local_v2_scope")
+        if (type(self.index_root_id) is not str or not Path(self.index_root_id).is_absolute()
+                or str(Path(self.index_root_id)) != self.index_root_id
+                or any(part in {".", ".."} for part in Path(self.index_root_id).parts)):
+            raise GrantContractError("local_v2_scope.index_root_id must be a canonical absolute index root")
         digests = self.implementation_digests
         if not isinstance(digests, Mapping) or not digests:
             raise GrantContractError("local_v2_scope.implementation_digests must be a non-empty mapping")
