@@ -317,6 +317,10 @@ def test_query_result_is_refused_when_any_signed_authority_expires_during_work(m
                                                "max_wall_clock_seconds": 10, "max_rss_bytes": 1,
                                                "max_mps_driver_bytes": 1, "max_temp_bytes": 1},
         reservation=None, authority_expires_at=now[0] + timedelta(seconds=1),
+            exact_query_commitment=SimpleNamespace(
+                schema_id="vip07.local-v2-exact-query.v1", algorithm="SHA-256",
+                digest=hashlib.sha256(b"VIP07:LOCAL-V2-EXACT-QUERY:v1\x00bounded").hexdigest(),
+            ),
     )
 
     class FakeConnection:
@@ -707,3 +711,21 @@ def test_shared_supervisor_serves_repeated_nonqualifying_spawned_fixture_queries
         session.close()
     with pytest.raises(LocalV2SessionError, match="LOCAL_V2_SESSION_CLOSED"):
         session.search("after close")
+
+
+def test_exact_query_commitment_uses_exact_utf8_bytes_and_rejects_mutations_before_use():
+    import pytest
+    from types import SimpleNamespace
+    from vip_fvs.local_v2_session import LocalV2SessionError, _require_exact_query_commitment
+
+    query = "Bale barında egzersiz yapan dansçıyı bul."
+    digest = hashlib.sha256(b"VIP07:LOCAL-V2-EXACT-QUERY:v1\x00" + query.encode("utf-8")).hexdigest()
+    context = SimpleNamespace(exact_query_commitment=SimpleNamespace(
+        schema_id="vip07.local-v2-exact-query.v1", algorithm="SHA-256", digest=digest,
+    ))
+    _require_exact_query_commitment(context, query)
+    for changed in (query + " ", query.lower(), query.replace("ı", "i")):
+        with pytest.raises(LocalV2SessionError, match="EXACT_QUERY_COMMITMENT_MISMATCH"):
+            _require_exact_query_commitment(context, changed)
+    with pytest.raises(LocalV2SessionError, match="EXACT_QUERY_ENCODING_INVALID"):
+        _require_exact_query_commitment(context, "bad surrogate \ud800")

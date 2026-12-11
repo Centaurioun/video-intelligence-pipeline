@@ -105,6 +105,8 @@ def _serve_child(connection: Connection, startup: _ChildStartup) -> None:
             if (type(query) is not str or not query.strip() or len(query) > _MAX_QUERY_CHARS
                     or type(top_k) is not int or not 1 <= top_k <= _MAX_TOP_K):
                 raise LocalV2SessionError("LOCAL_V2_QUERY_INVALID")
+            if type(context) is _ProductionContext:
+                _require_exact_query_commitment(context, query)
             if query_count >= limits["max_queries"] or encoded_inputs + 1 > limits["max_encoded_inputs"]:
                 raise LocalV2SessionError("LOCAL_V2_SESSION_BUDGET_EXCEEDED")
             # Reserve before encoder entry; failures never refund an attempted input.
@@ -179,8 +181,8 @@ def _open_production_context(config: object, *, started: float | None = None,
     grant_raw = _read_pinned_file(config.grant_path, config.grant_sha256)
     grant_envelope = _parse_grant(grant_raw)
     scope = grant_envelope.payload.scope
-    from .source_authority.contracts import LocalV2ServingScope
-    if type(scope) is not LocalV2ServingScope:
+    from .source_authority.contracts import LocalV2ServingExactQueryScope
+    if type(scope) is not LocalV2ServingExactQueryScope:
         raise LocalV2SessionError("LOCAL_V2_GRANT_SCOPE_INVALID")
     serving_trust = _load_trust_snapshot(
         config.trust_config_path, config.trust_config_sha256, config.trust_status_path,
@@ -255,6 +257,7 @@ def _open_production_context(config: object, *, started: float | None = None,
     _require_construction_deadline(construction_started, limits["max_wall_clock_seconds"], authority_expires_at)
     result = _ProductionContext(
         config, commitment, point_runtime, video_runtime, paths, limits, reservation, authority_expires_at,
+        scope.exact_query_commitment,
     )
     _enforce_sampled_resources(result, time.monotonic())
     return result
@@ -336,6 +339,20 @@ class _ProductionContext:
     limits: Mapping[str, int]
     reservation: object
     authority_expires_at: datetime
+    exact_query_commitment: object
+
+
+def _require_exact_query_commitment(context: _ProductionContext, query: str) -> None:
+    commitment = context.exact_query_commitment
+    try:
+        raw = query.encode("utf-8", errors="strict")
+    except UnicodeEncodeError as exc:
+        raise LocalV2SessionError("LOCAL_V2_EXACT_QUERY_ENCODING_INVALID") from exc
+    digest = hashlib.sha256(b"VIP07:LOCAL-V2-EXACT-QUERY:v1\x00" + raw).hexdigest()
+    if (getattr(commitment, "schema_id", None) != "vip07.local-v2-exact-query.v1"
+            or getattr(commitment, "algorithm", None) != "SHA-256"
+            or not __import__("hmac").compare_digest(digest, getattr(commitment, "digest", ""))):
+        raise LocalV2SessionError("LOCAL_V2_EXACT_QUERY_COMMITMENT_MISMATCH")
 
 
 def _grant_expiry(proof: object) -> datetime:

@@ -19,7 +19,7 @@ from typing import Mapping
 
 from gate0.canonical_json import canonical_bytes
 from vip_fvs.source_authority.contracts import (
-    ExpectedGrantScope, GrantPayload, LocalV2ServingScope, TrustAnchor, fingerprint_public_key,
+    ExpectedGrantScope, GrantPayload, LocalV2ServingScope, LocalV2ServingExactQueryScope, TrustAnchor, fingerprint_public_key,
     parse_envelope,
 )
 from vip_fvs.source_authority.macos import MacOSSignatureVerifier
@@ -201,7 +201,7 @@ class VerifiedLocalV2ServingGrant:
     def __post_init__(self) -> None:
         if self._seal is not _GRANT_SEAL:
             raise TypeError("verified local V2 grants are verifier-issued")
-        if type(self.payload.scope) is not LocalV2ServingScope:
+        if type(self.payload.scope) not in (LocalV2ServingScope, LocalV2ServingExactQueryScope):
             raise TypeError("verified local V2 grant has the wrong scope type")
 
 
@@ -357,7 +357,8 @@ def verify_local_v2_serving_grant(
         if envelope.to_bytes() != envelope_bytes:
             raise LocalV2AuthorityDenied("local V2 grant must be canonical")
         payload = envelope.payload
-        if type(payload.scope) is not LocalV2ServingScope or canonical_bytes(payload.scope.to_dict()) != canonical_bytes(dict(expected_commitments)):
+        if (type(payload.scope) not in (LocalV2ServingScope, LocalV2ServingExactQueryScope)
+                or canonical_bytes(payload.scope.to_dict()) != canonical_bytes(dict(expected_commitments))):
             raise LocalV2AuthorityDenied("local V2 serving commitments mismatch")
         if payload.grant_id in trust.revoked_grant_ids:
             raise LocalV2AuthorityDenied("local V2 grant is revoked")
