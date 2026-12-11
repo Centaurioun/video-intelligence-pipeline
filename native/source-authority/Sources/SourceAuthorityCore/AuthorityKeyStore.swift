@@ -12,6 +12,15 @@ public struct EnrolledPublicKey: Equatable {
 
 public enum AuthorityKeyStore {
     private static let tagPrefix = "vip.source-authority.owner.".data(using: .utf8)!
+    private static let supportedSigningPurposes: Set<String> = [
+        "DISCOVER", "PROCESS", "CACHE_READ", "PROJECTION_READ",
+        "ORDINARY_V2_SOURCE_RIGHTS", "ORDINARY_V2_BUILD",
+        "ORDINARY_V2_OUTPUT_ATTESTATION", "LOCAL_V2_SERVING",
+    ]
+
+    static func supportsSigningPurpose(_ purpose: String) -> Bool {
+        supportedSigningPurposes.contains(purpose)
+    }
 
     public static func secureEnclaveHostCandidate() -> Bool {
         #if arch(arm64)
@@ -36,7 +45,7 @@ public enum AuthorityKeyStore {
 
     public static func sign(message: Data, keyReference: String, purpose: String, grantID: String, scopeSummary: String) throws -> Data {
         guard !message.isEmpty, message.count <= AuthorityCrypto.maximumMessageBytes,
-              ["DISCOVER", "PROCESS", "CACHE_READ", "PROJECTION_READ"].contains(purpose),
+              supportsSigningPurpose(purpose),
               validDisplayText(grantID, limit: 128), validDisplayText(scopeSummary, limit: 512) else {
             throw AuthorityRefusal.invalidInput
         }

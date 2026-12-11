@@ -12,6 +12,17 @@ import Testing
     #expect(AuthorityRefusal.keychainFailure.rawValue == "KEYCHAIN_FAILURE")
 }
 
+@Test func signingPurposeAllowlistIncludesOrdinaryV2WithoutAcceptingUnknownPurposes() {
+    for purpose in ["DISCOVER", "PROCESS", "CACHE_READ", "PROJECTION_READ",
+                    "ORDINARY_V2_SOURCE_RIGHTS", "ORDINARY_V2_BUILD",
+                    "ORDINARY_V2_OUTPUT_ATTESTATION", "LOCAL_V2_SERVING"] {
+        #expect(AuthorityKeyStore.supportsSigningPurpose(purpose))
+    }
+    #expect(!AuthorityKeyStore.supportsSigningPurpose("TEST_ONLY"))
+    #expect(!AuthorityKeyStore.supportsSigningPurpose("ORDINARY_V2_BUILD "))
+    #expect(!AuthorityKeyStore.supportsSigningPurpose("DISCOVER\n"))
+}
+
 @Test func ephemeralSoftwareFixtureSignsAndVerifiesExactMessage() throws {
     let attributes: [CFString: Any] = [
         kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
