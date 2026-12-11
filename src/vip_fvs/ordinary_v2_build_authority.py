@@ -123,6 +123,35 @@ def require_production_ordinary_v2_build_release(release: VerifiedOrdinaryV2Buil
         raise OrdinaryV2BuildAuthorityDenied("TEST_ONLY or unverified authority cannot authorize production BUILD")
 
 
+def _revalidate_ordinary_v2_source_rights(rights: VerifiedSourceRights, *, now_utc: datetime) -> None:
+    """Recheck source-rights signature, trust-status freshness, revocation and interval."""
+    if type(now_utc) is not datetime or now_utc.tzinfo is None or now_utc.utcoffset() is None:
+        raise OrdinaryV2BuildAuthorityDenied("source-rights revalidation time must be timezone-aware")
+    if (type(rights) is not VerifiedSourceRights or rights._seal is not _PROOF_SEAL
+            or type(rights._trust_snapshot) is not LocalV2TrustSnapshot
+            or rights._trust_snapshot._seal is not _TRUST_SEAL
+            or rights._trust_snapshot.purpose != "ORDINARY_V2_SOURCE_RIGHTS"
+            or rights._trust_snapshot.config_sha256 != rights.trust_config_sha256
+            or rights._trust_snapshot.status_sha256 != rights.status_sha256):
+        raise OrdinaryV2BuildAuthorityDenied("source-rights trust/status snapshot is unavailable")
+    now = now_utc.astimezone(timezone.utc)
+    if (now >= rights._trust_snapshot.valid_until
+            or rights.payload.grant_id in rights._trust_snapshot.revoked_grant_ids
+            or now >= datetime.strptime(rights.payload.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)):
+        raise OrdinaryV2BuildAuthorityDenied("source-rights grant or trust status expired or revoked")
+    expected = ExpectedGrantScope(
+        rights.payload.purpose, rights.payload.operations, rights.payload.artifact_types,
+        rights.payload.retention_scope, rights.payload.scope,
+    )
+    try:
+        proof = verify_grant(rights.envelope_bytes, rights._trust_snapshot.trust_store, now, expected)
+    except Exception as exc:
+        raise OrdinaryV2BuildAuthorityDenied("source-rights trust/status revalidation failed") from exc
+    if (proof.payload != rights.payload or proof.payload.boundary != "LOCAL_ONLY"
+            or "READ_FOR_INDEX" not in proof.payload.scope.permitted_operations):
+        raise OrdinaryV2BuildAuthorityDenied("source-rights grant changed or lacks indexing permission")
+
+
 def _checked_reservation_root(root: Path, *, create: bool) -> Path:
     if not root.is_absolute():
         raise OrdinaryV2BuildAuthorityDenied("BUILD reservation root must be absolute")
@@ -181,9 +210,9 @@ def _reserve_at(
             or trust.purpose != "ORDINARY_V2_BUILD" or trust.config_sha256 != release.trust_config_sha256
             or trust.status_sha256 != release.status_sha256 or now >= trust.valid_until
             or release.payload.grant_id in trust.revoked_grant_ids
-            or type(rights) is not VerifiedSourceRights or rights._seal is not _PROOF_SEAL
-            or datetime.strptime(rights.payload.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) <= now):
+            or type(rights) is not VerifiedSourceRights or rights._seal is not _PROOF_SEAL):
         raise OrdinaryV2BuildAuthorityDenied("BUILD release, trust status or source-rights proof is no longer current")
+    _revalidate_ordinary_v2_source_rights(rights, now_utc=now)
     expected_scope = ExpectedGrantScope(
         release.payload.purpose, release.payload.operations, release.payload.artifact_types,
         release.payload.retention_scope, release.payload.scope,
@@ -270,6 +299,7 @@ def claim_ordinary_v2_build_constructor(
             or release.payload.grant_id in release._trust_snapshot.revoked_grant_ids
             or now >= datetime.strptime(release.payload.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)):
         raise OrdinaryV2BuildAuthorityDenied("BUILD authority expired or revoked before constructor")
+    _revalidate_ordinary_v2_source_rights(release._source_rights, now_utc=now)
     root = Path(reservation.record_path).parent
     if root != _RESERVATION_ROOT:
         raise OrdinaryV2BuildAuthorityDenied("BUILD constructor reservation root mismatch")
@@ -315,6 +345,8 @@ def _claim_ordinary_v2_build_constructor_for_test(
 
 def _claim_constructor(release, reservation, *, binding_sha256, now_utc, test_only):
     """Shared atomic claim core; classification is selected only by closed private callers."""
+    if (type(now_utc) is not datetime or now_utc.tzinfo is None or now_utc.utcoffset() is None):
+        raise OrdinaryV2BuildAuthorityDenied("BUILD constructor time must be timezone-aware")
     if (type(release) is not VerifiedOrdinaryV2BuildRelease or release._seal is not _RELEASE_SEAL
             or type(reservation) is not OrdinaryV2BuildReservation or reservation._seal is not _RESERVATION_SEAL
             or release.test_only is not test_only or reservation.test_only is not test_only):

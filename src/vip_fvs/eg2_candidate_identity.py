@@ -1187,7 +1187,7 @@ def _validate_ordinary_v2_build_binding(
     from .ordinary_v2_build_authority import (
         OrdinaryV2BuildReservation, VerifiedOrdinaryV2BuildRelease,
         _RELEASE_SEAL, _RESERVATION_SEAL, _RESERVATION_ROOT, _reservation_identity,
-        _checked_reservation_root,
+        _checked_reservation_root, _revalidate_ordinary_v2_source_rights,
     )
     from .source_authority.contracts import ExpectedGrantScope
     from .source_authority.verify import verify_grant
@@ -1243,6 +1243,10 @@ def _validate_ordinary_v2_build_binding(
             or rights.envelope_sha256 != scope.source_rights_grant_sha256
             or "READ_FOR_INDEX" not in rights.payload.scope.permitted_operations):
         raise ValueError("EG2_ORDINARY_BUILD_SOURCE_RIGHTS_INVALID")
+    try:
+        _revalidate_ordinary_v2_source_rights(rights, now_utc=now)
+    except Exception as exc:
+        raise ValueError("EG2_ORDINARY_BUILD_SOURCE_RIGHTS_STATUS_INVALID") from exc
     expected_scope = ExpectedGrantScope(
         release.payload.purpose, release.payload.operations, release.payload.artifact_types,
         release.payload.retention_scope, scope,

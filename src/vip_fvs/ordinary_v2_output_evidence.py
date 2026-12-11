@@ -95,6 +95,10 @@ def inspect_sealed_ordinary_v2_build_output(
     independently_pinned_workload: object,
     source_rights_proof: object,
     now_utc: object,
+    expected_build_evidence_sha256: str | None = None,
+    build_release: object | None = None,
+    reservation: object | None = None,
+    binding_sha256: str | None = None,
 ) -> ObservedOrdinaryV2BuildOutput:
     """Recompute stable artifact identity and validate an unadmitted seal.
 
@@ -106,6 +110,11 @@ def inspect_sealed_ordinary_v2_build_output(
     )
     from persistent_local_index.storage import WriterLock
     from .ordinary_v2_admission import VerifiedSourceRights, _PROOF_SEAL
+    from .ordinary_v2_build import OrdinaryV2BuildCompletionEvidence
+    from .ordinary_v2_build_authority import (
+        OrdinaryV2BuildReservation, VerifiedOrdinaryV2BuildRelease,
+        _RELEASE_SEAL, _RESERVATION_SEAL, _reservation_identity,
+    )
     from .source_authority.contracts import OrdinaryV2BuildScope, OrdinaryV2SourceRightsScope
 
     if (type(paths) is not VideoRevisionPaths or type(expected_scope) is not OrdinaryV2BuildScope
@@ -139,12 +148,30 @@ def inspect_sealed_ordinary_v2_build_output(
     if paths.admission_receipt.exists() or paths.admission_receipt.is_symlink():
         raise OrdinaryV2OutputInspectionDenied("OUTPUT_ALREADY_ADMITTED")
 
+    if expected_build_evidence_sha256 is not None:
+        if (type(expected_build_evidence_sha256) is not str or len(expected_build_evidence_sha256) != 64
+                or any(c not in "0123456789abcdef" for c in expected_build_evidence_sha256)
+                or type(build_release) is not VerifiedOrdinaryV2BuildRelease
+                or build_release._seal is not _RELEASE_SEAL
+                or type(reservation) is not OrdinaryV2BuildReservation
+                or reservation._seal is not _RESERVATION_SEAL
+                or type(binding_sha256) is not str or len(binding_sha256) != 64
+                or any(c not in "0123456789abcdef" for c in binding_sha256)):
+            raise OrdinaryV2OutputInspectionDenied("BUILD_EVIDENCE_EXPECTATIONS_UNVERIFIED")
+        if (build_release.payload.scope != expected_scope
+                or reservation.release_sha256 != build_release.release_sha256
+                or reservation.attempt_id != expected_scope.attempt_id
+                or reservation.reservation_id != _reservation_identity(build_release)):
+            raise OrdinaryV2OutputInspectionDenied("BUILD_EVIDENCE_AUTHORITY_EXPECTATION_MISMATCH")
+
     with WriterLock.existing_shared(paths.lock):
         try:
             children = {entry.name for entry in paths.root.iterdir()}
         except OSError as exc:
             raise OrdinaryV2OutputInspectionDenied("OUTPUT_INVENTORY_UNAVAILABLE") from exc
-        if children != _EXPECTED_FILES:
+        expected_files = (_EXPECTED_FILES if expected_build_evidence_sha256 is None else
+                          _EXPECTED_FILES | {"ordinary-build-evidence.json"})
+        if children != expected_files:
             raise OrdinaryV2OutputInspectionDenied("OUTPUT_INVENTORY_NOT_CLOSED")
         if any(path.exists() for suffix in ("-wal", "-shm", "-journal")
                for path in (Path(str(paths.database) + suffix),)):
@@ -182,6 +209,87 @@ def inspect_sealed_ordinary_v2_build_output(
                 seal_payload=payloads["seal-receipt.json"], database_payload=payloads["index.sqlite"],
                 vector_payload=payloads["vectors.f32"], database_fd=database_fd,
             )
+            if expected_build_evidence_sha256 is not None:
+                evidence_raw, _ = _read_stable(paths.root / "ordinary-build-evidence.json")
+                evidence = OrdinaryV2BuildCompletionEvidence.from_mapping(_parse_canonical(evidence_raw))
+                evidence_record = dict(evidence.to_mapping())
+                reservation_path = Path(reservation.record_path)
+                reservation_raw, _ = _read_stable(reservation_path)
+                claim_path = reservation_path.with_name(reservation.reservation_id + ".constructor-claim.json")
+                claim_raw, _ = _read_stable(claim_path)
+                reservation_record = _parse_canonical(reservation_raw)
+                claim_record = _parse_canonical(claim_raw)
+                expected_reservation_record = {
+                    "schema_id": "vip07.ordinary_v2_build_reservation.v1", "purpose": "ORDINARY_V2_BUILD",
+                    "reservation_id": reservation.reservation_id,
+                    "signed_reservation_id": expected_scope.reservation_id,
+                    "release_sha256": build_release.release_sha256,
+                    "trust_config_sha256": build_release.trust_config_sha256,
+                    "status_sha256": build_release.status_sha256,
+                    "attempt_id": expected_scope.attempt_id, "issuer_ref": build_release.payload.issuer_ref,
+                    "grant_id": build_release.payload.grant_id, "reserved_at": reservation.reserved_at,
+                    "test_only": build_release.test_only,
+                }
+                expected_claim_record = {
+                    "schema_id": "vip07.ordinary_v2_build_constructor_claim.v1",
+                    "purpose": "ORDINARY_V2_BUILD", "reservation_id": reservation.reservation_id,
+                    "release_sha256": build_release.release_sha256, "attempt_id": expected_scope.attempt_id,
+                    "binding_sha256": binding_sha256, "claimed_at": claim_record.get("claimed_at"),
+                    "test_only": build_release.test_only,
+                }
+                if (evidence.sha256 != expected_build_evidence_sha256
+                        or evidence_record["classification"] != ("TEST_ONLY_NONQUALIFYING" if build_release.test_only else "OPERATIONAL")
+                        or evidence_record["terminal_disposition"] != "SUCCEEDED"
+                        or evidence_record["release_sha256"] != build_release.release_sha256
+                        or evidence_record["source_rights_sha256"] != source_rights_proof.envelope_sha256
+                        or evidence_record["source_rights_trust_config_sha256"] != source_rights_proof.trust_config_sha256
+                        or evidence_record["source_rights_trust_status_sha256"] != source_rights_proof.status_sha256
+                        or (evidence_record["source_id"], evidence_record["source_revision"])
+                        != (expected_scope.source_id, expected_scope.source_revision)
+                        or evidence_record["build_trust_config_sha256"] != build_release.trust_config_sha256
+                        or evidence_record["build_trust_status_sha256"] != build_release.status_sha256
+                        or evidence_record["attempt_id"] != expected_scope.attempt_id
+                        or evidence_record["derived_reservation_id"] != reservation.reservation_id
+                        or evidence_record["signed_reservation_id"] != expected_scope.reservation_id
+                        or evidence_record["reservation_record_sha256"] != hashlib.sha256(reservation_raw).hexdigest()
+                        or evidence_record["reservation_record_sha256"] != reservation.record_sha256
+                        or evidence_record["constructor_claim_sha256"] != hashlib.sha256(claim_raw).hexdigest()
+                        or evidence_record["precall_binding_sha256"] != binding_sha256
+                        or evidence_record["workload_sha256"] != expected_scope.workload_sha256
+                        or tuple(evidence_record["window_fingerprints"]) != expected_scope.window_fingerprints
+                        or tuple(evidence_record["prepared_frame_ids"]) != expected_scope.prepared_frame_ids
+                        or evidence_record["pts_timebase_evidence_sha256"] != expected_scope.pts_timebase_evidence_sha256
+                        or (evidence_record["application_commit"], evidence_record["application_tree"])
+                        != (expected_scope.application_commit, expected_scope.application_tree)
+                        or evidence_record["implementation_digests"] != dict(expected_scope.implementation_digests)
+                        or (evidence_record["model_revision"], evidence_record["model_inventory_sha256"],
+                            evidence_record["weights_sha256"], evidence_record["processor_digest"],
+                            evidence_record["runtime_lock_sha256"], evidence_record["package_set_sha256"],
+                            evidence_record["effective_modality_config_sha256"],
+                            evidence_record["point_profile_fingerprint"], evidence_record["video_profile_fingerprint"])
+                        != (expected_scope.model_revision, expected_scope.model_inventory_sha256,
+                            expected_scope.weights_sha256, expected_scope.processor_digest,
+                            expected_scope.runtime_lock_sha256, expected_scope.package_set_sha256,
+                            expected_scope.effective_modality_config_sha256,
+                            expected_scope.point_profile_fingerprint, expected_scope.video_profile_fingerprint)
+                        or evidence_record["resource_ceilings"] != {name: getattr(expected_scope, name)
+                            for name in ("max_model_loads", "max_encoded_inputs", "max_wall_clock_seconds",
+                                         "max_rss_bytes", "max_mps_driver_bytes", "max_temp_bytes")}
+                        or (evidence_record["generation_id"], evidence_record["revision_id"])
+                        != (identity.video_generation_id, identity.video_revision_id)
+                        or evidence_record["output_root"] != expected_scope.output_root
+                        or evidence_record["output_inventory_sha256"] != hashlib.sha256(
+                            canonical_bytes({
+                                "manifest": hashlib.sha256(payloads["manifest.json"]).hexdigest(),
+                                "database": hashlib.sha256(payloads["index.sqlite"]).hexdigest(),
+                                "vectors": hashlib.sha256(payloads["vectors.f32"]).hexdigest(),
+                                "seal": hashlib.sha256(payloads["seal-receipt.json"]).hexdigest(),
+                            })
+                        ).hexdigest()
+                        or evidence_record["seal_raw_sha256"] != hashlib.sha256(payloads["seal-receipt.json"]).hexdigest()
+                        or reservation_record != expected_reservation_record
+                        or claim_record != expected_claim_record):
+                    raise OrdinaryV2OutputInspectionDenied("BUILD_EVIDENCE_RECONCILIATION_FAILED")
         except OrdinaryV2OutputInspectionDenied:
             raise
         except Exception as exc:
@@ -202,7 +310,10 @@ def inspect_sealed_ordinary_v2_build_output(
         artifact_inventory, hashlib.sha256(canonical_bytes(artifact_inventory)).hexdigest(),
         seal_domain_sha, identity.immutable_manifest_sha256,
         str(_parse_canonical(payloads["seal-receipt.json"])["logical_records_sha256"]),
-        "COMPLETE", source_rights_proof.test_only, _seal=_OBSERVATION_SEAL,
+        "COMPLETE", source_rights_proof.test_only,
+        provenance_disposition=("RECONCILED" if expected_build_evidence_sha256 is not None
+                                else "NOT_RECONCILED_WITH_PERSISTED_OUTPUT"),
+        _seal=_OBSERVATION_SEAL,
     )
 
 

@@ -441,6 +441,26 @@ class OrdinaryV2OutputAttestationScope:
         return {field: getattr(self, field) for field in _OUTPUT_ATTESTATION_FIELDS}
 
 
+@dataclass(frozen=True)
+class OrdinaryV2OutputAttestationScopeV2(OrdinaryV2OutputAttestationScope):
+    """Versioned BUILD provenance binding; v1 canonical signing bytes remain unchanged."""
+
+    scope_schema_id: str
+    build_evidence_sha256: str
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if self.scope_schema_id != "vip07.ordinary-v2-output-attestation.v2":
+            raise GrantContractError("unsupported ordinary V2 output attestation scope schema")
+        _validate_sha256(self.build_evidence_sha256, "output_attestation.build_evidence_sha256")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            **super().to_dict(), "scope_schema_id": self.scope_schema_id,
+            "build_evidence_sha256": self.build_evidence_sha256,
+        }
+
+
 _PURPOSE_OPS = {
     "DISCOVER": ("DISCOVER", "HASH", "PROBE"), "PROCESS": ("PROCESS",), "CACHE_READ": ("CACHE_READ",),
     "PROJECTION_READ": ("PROJECTION_READ",), "LOCAL_V2_SERVING": ("LOCAL_V2_SERVING",),
@@ -516,8 +536,12 @@ def _require_unique_occurrences(members: tuple[DiscoverMember, ...]) -> None:
 def _validate_payload_permissions(payload: GrantPayload) -> None:
     if not isinstance(payload.purpose, str) or payload.purpose not in _PURPOSE_OPS:
         raise GrantContractError("unsupported grant purpose")
-    allowed_scope_types = ((_PURPOSE_SCOPE[payload.purpose], LocalV2ServingExactQueryScope)
-                           if payload.purpose == "LOCAL_V2_SERVING" else (_PURPOSE_SCOPE[payload.purpose],))
+    if payload.purpose == "LOCAL_V2_SERVING":
+        allowed_scope_types = (_PURPOSE_SCOPE[payload.purpose], LocalV2ServingExactQueryScope)
+    elif payload.purpose == "ORDINARY_V2_OUTPUT_ATTESTATION":
+        allowed_scope_types = (_PURPOSE_SCOPE[payload.purpose], OrdinaryV2OutputAttestationScopeV2)
+    else:
+        allowed_scope_types = (_PURPOSE_SCOPE[payload.purpose],)
     if type(payload.scope) not in allowed_scope_types:
         raise GrantContractError("purpose and typed scope do not match")
     if payload.operations != _PURPOSE_OPS[payload.purpose]:
@@ -647,6 +671,9 @@ def _scope_from_dict(purpose: str, obj: Any) -> Any:
     if purpose == "LOCAL_V2_SERVING" and isinstance(obj.get("implementation_digests"), dict):
         exact_query = "exact_query_commitment" in obj
         scope_fields = _LOCAL_V2_FIELDS | ({"exact_query_commitment"} if exact_query else set())
+    elif (purpose == "ORDINARY_V2_OUTPUT_ATTESTATION"
+          and obj.get("scope_schema_id") == "vip07.ordinary-v2-output-attestation.v2"):
+        scope_fields = _OUTPUT_ATTESTATION_FIELDS | {"scope_schema_id", "build_evidence_sha256"}
     else:
         scope_fields = _SCOPE_FIELDS[purpose]
     if set(obj) != scope_fields:
@@ -658,6 +685,8 @@ def _scope_from_dict(purpose: str, obj: Any) -> Any:
             raise GrantContractError("invalid exact-query commitment fields")
         values["exact_query_commitment"] = ExactQueryCommitment(**commitment)
         return LocalV2ServingExactQueryScope(**values)
+    if purpose == "ORDINARY_V2_OUTPUT_ATTESTATION" and "scope_schema_id" in values:
+        return OrdinaryV2OutputAttestationScopeV2(**values)
     return _PURPOSE_SCOPE[purpose](**values)
 
 

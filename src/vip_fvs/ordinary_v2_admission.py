@@ -14,7 +14,7 @@ from typing import Mapping
 from gate0.canonical_json import canonical_bytes
 from vip_fvs.local_v2_authority import LocalV2TrustSnapshot, _TRUST_SEAL
 from vip_fvs.source_authority.contracts import (
-    ExpectedGrantScope, GrantPayload, OrdinaryV2OutputAttestationScope,
+    ExpectedGrantScope, GrantPayload, OrdinaryV2OutputAttestationScope, OrdinaryV2OutputAttestationScopeV2,
     OrdinaryV2SourceRightsScope,
 )
 from vip_fvs.source_authority.verification_policy import VerificationDenied, parse_grant
@@ -52,11 +52,17 @@ class VerifiedSourceRights:
     test_only: bool
     _seal: object = field(default=None, repr=False, compare=False)
     envelope_bytes: bytes = field(default=b"", repr=False, compare=False)
+    _trust_snapshot: LocalV2TrustSnapshot = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if (self._seal is not _PROOF_SEAL or type(self.payload.scope) is not OrdinaryV2SourceRightsScope
                 or type(self.envelope_bytes) is not bytes
-                or hashlib.sha256(self.envelope_bytes).hexdigest() != self.envelope_sha256):
+                or hashlib.sha256(self.envelope_bytes).hexdigest() != self.envelope_sha256
+                or type(self._trust_snapshot) is not LocalV2TrustSnapshot
+                or self._trust_snapshot._seal is not _TRUST_SEAL
+                or self._trust_snapshot.purpose != "ORDINARY_V2_SOURCE_RIGHTS"
+                or self._trust_snapshot.config_sha256 != self.trust_config_sha256
+                or self._trust_snapshot.status_sha256 != self.status_sha256):
             raise TypeError("source-rights proof is not verifier-issued")
 
 
@@ -71,7 +77,9 @@ class VerifiedOrdinaryV2OutputEvidence:
     envelope_bytes: bytes = field(default=b"", repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        if (self._seal is not _PROOF_SEAL or type(self.payload.scope) is not OrdinaryV2OutputAttestationScope
+        if (self._seal is not _PROOF_SEAL or type(self.payload.scope) not in (
+                    OrdinaryV2OutputAttestationScope, OrdinaryV2OutputAttestationScopeV2,
+                )
                 or type(self.envelope_bytes) is not bytes
                 or hashlib.sha256(self.envelope_bytes).hexdigest() != self.envelope_sha256):
             raise TypeError("ordinary V2 output evidence is not verifier-issued")
@@ -174,7 +182,9 @@ def _verify_external_proof(
         raise OrdinaryV2AdmissionDenied("proof envelope digest mismatch")
     if type(expected_scope) is not ExpectedGrantScope or expected_scope.purpose != purpose:
         raise OrdinaryV2AdmissionDenied("external expected scope is not purpose-pinned")
-    if (expected_scope.operations != (purpose,) or type(expected_scope.scope) is not scope_type):
+    allowed_scope_types = ((OrdinaryV2OutputAttestationScope, OrdinaryV2OutputAttestationScopeV2)
+                           if purpose == "ORDINARY_V2_OUTPUT_ATTESTATION" else (scope_type,))
+    if (expected_scope.operations != (purpose,) or type(expected_scope.scope) not in allowed_scope_types):
         raise OrdinaryV2AdmissionDenied("external expected scope has an incompatible closed type")
     try:
         envelope = parse_grant(envelope_bytes)
@@ -209,7 +219,7 @@ def verify_ordinary_v2_source_rights(
         scope_type=OrdinaryV2SourceRightsScope,
     )
     return VerifiedSourceRights(
-        payload, digest, trust.config_sha256, trust.status_sha256, trust.test_only, _PROOF_SEAL, envelope_bytes,
+        payload, digest, trust.config_sha256, trust.status_sha256, trust.test_only, _PROOF_SEAL, envelope_bytes, trust,
     )
 
 
@@ -222,12 +232,17 @@ def verify_ordinary_v2_output_attestation(
     trust: LocalV2TrustSnapshot,
     now_utc: datetime,
 ) -> VerifiedOrdinaryV2OutputEvidence:
+    if (type(expected_scope) is not ExpectedGrantScope
+            or type(expected_scope.scope) not in (
+                OrdinaryV2OutputAttestationScope, OrdinaryV2OutputAttestationScopeV2,
+            )):
+        raise OrdinaryV2AdmissionDenied("output attestation expected scope is not a supported closed version")
     payload, digest = _verify_external_proof(
         envelope_bytes, expected_sha256=expected_sha256,
         expected_trust_config_sha256=expected_trust_config_sha256,
         expected_status_sha256=expected_status_sha256, expected_scope=expected_scope,
         trust=trust, now_utc=now_utc, purpose="ORDINARY_V2_OUTPUT_ATTESTATION",
-        scope_type=OrdinaryV2OutputAttestationScope,
+        scope_type=type(expected_scope.scope),
     )
     return VerifiedOrdinaryV2OutputEvidence(
         payload, digest, trust.config_sha256, trust.status_sha256, trust.test_only, _PROOF_SEAL, envelope_bytes,

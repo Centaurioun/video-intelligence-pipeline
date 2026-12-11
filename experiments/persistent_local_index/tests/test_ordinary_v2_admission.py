@@ -128,6 +128,42 @@ def test_external_source_rights_and_output_attestation_are_separately_verified_a
                      output.status_sha256, False)
 
 
+def test_versioned_output_attestation_verifies_build_evidence_digest(monkeypatch):
+    from vip_fvs.ordinary_v2_admission import verify_ordinary_v2_output_attestation
+    from vip_fvs.source_authority.contracts import OrdinaryV2OutputAttestationScopeV2
+
+    legacy = _output_scope("b" * 64)
+    scope = OrdinaryV2OutputAttestationScopeV2(
+        **legacy.to_dict(), scope_schema_id="vip07.ordinary-v2-output-attestation.v2",
+        build_evidence_sha256="c" * 64,
+    )
+    raw = _signed_grant(
+        "ORDINARY_V2_OUTPUT_ATTESTATION", scope, "ordinary_v2_output_attestation",
+    )
+    trust = _trust("ORDINARY_V2_OUTPUT_ATTESTATION", monkeypatch)
+    verified = verify_ordinary_v2_output_attestation(
+        raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
+        expected_trust_config_sha256=trust.config_sha256,
+        expected_status_sha256=trust.status_sha256,
+        expected_scope=_expected("ORDINARY_V2_OUTPUT_ATTESTATION", scope, "ordinary_v2_output_attestation"),
+        trust=trust, now_utc=NOW,
+    )
+    assert verified.payload.scope is not None
+    assert verified.payload.scope.build_evidence_sha256 == "c" * 64
+    assert verified.test_only is True
+
+
+def test_legacy_output_attestation_cannot_substitute_for_build_provenance(tmp_path):
+    from types import SimpleNamespace
+    from persistent_local_index.video_persistence import _verify_persisted_ordinary_build_evidence
+
+    legacy = _output_scope("b" * 64)
+    with pytest.raises(ValueError, match="REQUIRES_VERSIONED_ATTESTATION"):
+        _verify_persisted_ordinary_build_evidence(
+            SimpleNamespace(root=tmp_path), legacy, {}, b"", None,
+        )
+
+
 @pytest.mark.parametrize("alteration", ["digest", "scope", "purpose_trust", "expired"])
 def test_source_rights_proof_rejects_pin_scope_purpose_and_expiry_substitution(alteration, monkeypatch):
     from vip_fvs.ordinary_v2_admission import OrdinaryV2AdmissionDenied, verify_ordinary_v2_source_rights

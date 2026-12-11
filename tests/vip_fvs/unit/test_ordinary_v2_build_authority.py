@@ -4,6 +4,7 @@ import base64
 from datetime import datetime, timezone
 import hashlib
 import inspect
+import json
 import multiprocessing
 from pathlib import Path
 
@@ -71,7 +72,8 @@ def _trust_bytes(purpose: str) -> tuple[bytes, bytes]:
     return canonical_bytes(config), canonical_bytes(status)
 
 
-def _source_rights(monkeypatch, *, source_id="source-1", source_revision="rev-1", source_sha256="2" * 64):
+def _source_rights(monkeypatch, *, source_id="source-1", source_revision="rev-1", source_sha256="2" * 64,
+                   trust=None):
     from vip_fvs.ordinary_v2_admission import verify_ordinary_v2_source_rights
 
     scope = OrdinaryV2SourceRightsScope(
@@ -86,7 +88,7 @@ def _source_rights(monkeypatch, *, source_id="source-1", source_revision="rev-1"
         artifact_types=("ordinary_v2_source_rights",), boundary="LOCAL_ONLY", retention_scope="LOCAL_INDEX_ONLY", scope=scope,
     )
     raw = GrantEnvelope(ALGORITHM, payload, b"test-signature").to_bytes()
-    trust = _trust("ORDINARY_V2_SOURCE_RIGHTS", monkeypatch)
+    trust = trust or _trust("ORDINARY_V2_SOURCE_RIGHTS", monkeypatch)
     verified = verify_ordinary_v2_source_rights(
         raw, expected_sha256=hashlib.sha256(raw).hexdigest(), expected_trust_config_sha256=trust.config_sha256,
         expected_status_sha256=trust.status_sha256,
@@ -95,6 +97,31 @@ def _source_rights(monkeypatch, *, source_id="source-1", source_revision="rev-1"
         trust=trust, now_utc=NOW,
     )
     return verified
+
+
+def test_source_rights_status_expiry_is_rechecked_during_build(monkeypatch):
+    from vip_fvs.local_v2_authority import load_local_v2_trust_snapshot
+    from vip_fvs.ordinary_v2_build_authority import (
+        OrdinaryV2BuildAuthorityDenied, _revalidate_ordinary_v2_source_rights,
+    )
+
+    import vip_fvs.local_v2_authority as authority
+    monkeypatch.setattr(authority, "_build_signature_verifier", lambda _runtime: _TestVerifier())
+    config_raw, status_raw = _trust_bytes("ORDINARY_V2_SOURCE_RIGHTS")
+    status = json.loads(status_raw)
+    status["valid_until"] = "2026-12-11T12:10:00Z"
+    status_raw = canonical_bytes(status)
+    trust = load_local_v2_trust_snapshot(
+        config_raw, status_raw, expected_config_sha256=hashlib.sha256(config_raw).hexdigest(),
+        expected_status_sha256=hashlib.sha256(status_raw).hexdigest(), expected_issuer_ref="local-owner-1",
+        expected_fingerprint=FINGERPRINT, expected_purpose="ORDINARY_V2_SOURCE_RIGHTS", now_utc=NOW,
+    )
+    rights = _source_rights(monkeypatch, trust=trust)
+    _revalidate_ordinary_v2_source_rights(rights, now_utc=NOW)
+    with pytest.raises(OrdinaryV2BuildAuthorityDenied, match="expired or revoked"):
+        _revalidate_ordinary_v2_source_rights(
+            rights, now_utc=datetime(2026, 12, 11, 12, 11, tzinfo=timezone.utc),
+        )
 
 
 def _reserve_process(args, result_queue):

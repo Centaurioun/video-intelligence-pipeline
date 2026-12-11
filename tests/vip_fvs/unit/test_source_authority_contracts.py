@@ -157,6 +157,35 @@ def test_local_and_ordinary_v2_purposes_round_trip_as_closed_scopes(purpose, sco
     assert parsed.payload.to_dict() == document
 
 
+def test_output_attestation_v2_binds_build_completion_without_changing_v1_bytes():
+    from vip_fvs.source_authority.contracts import (
+        OrdinaryV2OutputAttestationScope, OrdinaryV2OutputAttestationScopeV2,
+    )
+
+    values = {
+        "owner_manifest_sha256": "a" * 64, "source_id": "source-1", "source_revision": "rev-1",
+        "source_rights_grant_sha256": "b" * 64, "build_attempt_id": "attempt-1",
+        "generation_id": "generation-1", "revision_id": "revision-1", "output_inventory_sha256": "c" * 64,
+        "seal_sha256": "d" * 64, "representation_version": "direct-modality-v2",
+        "effective_modality_config_sha256": "e" * 64, "profile_fingerprint": "f" * 64,
+        "model_inventory_sha256": "1" * 64, "weights_sha256": "2" * 64,
+        "processor_digest": "3" * 64, "runtime_lock_sha256": "4" * 64,
+    }
+    legacy = OrdinaryV2OutputAttestationScope(**values)
+    legacy_document = discover_payload(purpose="ORDINARY_V2_OUTPUT_ATTESTATION", scope=legacy,
+                                       operations=("ORDINARY_V2_OUTPUT_ATTESTATION",)).to_dict()
+    extended = OrdinaryV2OutputAttestationScopeV2(
+        **values, scope_schema_id="vip07.ordinary-v2-output-attestation.v2",
+        build_evidence_sha256="5" * 64,
+    )
+    payload = discover_payload(purpose="ORDINARY_V2_OUTPUT_ATTESTATION", scope=extended,
+                               operations=("ORDINARY_V2_OUTPUT_ATTESTATION",))
+    parsed = parse_envelope(GrantEnvelope(ALGORITHM, payload, b"test-signature").to_bytes())
+    assert parsed.payload.scope == extended
+    assert set(parsed.payload.scope.to_dict()) == set(values) | {"scope_schema_id", "build_evidence_sha256"}
+    assert "scope_schema_id" not in legacy_document["scope"]
+
+
 def test_local_serving_scope_rejects_bool_or_nonpositive_resource_ceiling():
     from vip_fvs.source_authority.contracts import GrantContractError, LocalV2ServingScope
 

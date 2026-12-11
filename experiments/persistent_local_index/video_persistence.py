@@ -1519,6 +1519,97 @@ _ORDINARY_V2_ADMISSION_RECEIPT_FIELDS = frozenset({
 })
 
 
+def _read_build_evidence_file(path: Path) -> bytes:
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError("ORDINARY_BUILD_EVIDENCE_NOT_REGULAR")
+        chunks: list[bytes] = []
+        while chunk := os.read(fd, 1024 * 1024):
+            chunks.append(chunk)
+        after = os.fstat(fd)
+        if ((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
+                != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns)):
+            raise ValueError("ORDINARY_BUILD_EVIDENCE_CHANGED_DURING_READ")
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+
+def _verify_persisted_ordinary_build_evidence(
+    paths: VideoRevisionPaths, output_scope: object, artifact_inventory: Mapping[str, str], seal_bytes: bytes,
+    source_rights: object,
+) -> None:
+    """Reconcile versioned signed evidence to its exact persisted BUILD chain."""
+    from vip_fvs.ordinary_v2_build import OrdinaryV2BuildCompletionEvidence
+    from vip_fvs.ordinary_v2_admission import VerifiedSourceRights, _PROOF_SEAL
+    from vip_fvs.ordinary_v2_build_authority import _checked_reservation_root, _RESERVATION_ROOT
+    from vip_fvs.source_authority.contracts import OrdinaryV2OutputAttestationScopeV2
+
+    evidence_path = paths.root / "ordinary-build-evidence.json"
+    if type(output_scope) is not OrdinaryV2OutputAttestationScopeV2:
+        raise ValueError("ORDINARY_BUILD_OUTPUT_REQUIRES_VERSIONED_ATTESTATION")
+    if (type(source_rights) is not VerifiedSourceRights or source_rights._seal is not _PROOF_SEAL
+            or source_rights.test_only):
+        raise ValueError("ORDINARY_BUILD_SOURCE_RIGHTS_PROOF_INVALID")
+    raw = _read_build_evidence_file(evidence_path)
+    evidence = OrdinaryV2BuildCompletionEvidence.from_mapping(parse_canonical_json(raw))
+    record = dict(evidence.to_mapping())
+    expected_inventory_sha = hashlib.sha256(canonical_json_bytes(dict(artifact_inventory))).hexdigest()
+    if (evidence.sha256 != output_scope.build_evidence_sha256
+            or record["classification"] != "OPERATIONAL"
+            or record["terminal_disposition"] != "SUCCEEDED"
+            or record["constructor_count"] != 1
+            or record["source_id"] != output_scope.source_id
+            or record["source_revision"] != output_scope.source_revision
+            or record["source_rights_sha256"] != output_scope.source_rights_grant_sha256
+            or record["source_rights_trust_config_sha256"] != source_rights.trust_config_sha256
+            or record["source_rights_trust_status_sha256"] != source_rights.status_sha256
+            or record["attempt_id"] != output_scope.build_attempt_id
+            or record["generation_id"] != output_scope.generation_id
+            or record["revision_id"] != output_scope.revision_id
+            or record["output_inventory_sha256"] != output_scope.output_inventory_sha256
+            or record["output_inventory_sha256"] != expected_inventory_sha
+            or record["seal_raw_sha256"] != output_scope.seal_sha256
+            or record["seal_raw_sha256"] != hashlib.sha256(seal_bytes).hexdigest()
+            or record["model_inventory_sha256"] != output_scope.model_inventory_sha256
+            or record["weights_sha256"] != output_scope.weights_sha256
+            or record["processor_digest"] != output_scope.processor_digest
+            or record["runtime_lock_sha256"] != output_scope.runtime_lock_sha256
+            or record["effective_modality_config_sha256"] != output_scope.effective_modality_config_sha256
+            or record["video_profile_fingerprint"] != output_scope.profile_fingerprint):
+        raise ValueError("ORDINARY_BUILD_EVIDENCE_SCOPE_OR_OUTPUT_MISMATCH")
+
+    reservation_root = _checked_reservation_root(_RESERVATION_ROOT, create=False)
+    reservation_id = record["derived_reservation_id"]
+    reservation_path = reservation_root / f"{reservation_id}.json"
+    claim_path = reservation_root / f"{reservation_id}.constructor-claim.json"
+    reservation_raw = _read_build_evidence_file(reservation_path)
+    claim_raw = _read_build_evidence_file(claim_path)
+    reservation_record = parse_canonical_json(reservation_raw)
+    claim_record = parse_canonical_json(claim_raw)
+    expected_reservation = {
+        "schema_id": "vip07.ordinary_v2_build_reservation.v1", "purpose": "ORDINARY_V2_BUILD",
+        "reservation_id": reservation_id, "signed_reservation_id": record["signed_reservation_id"],
+        "release_sha256": record["release_sha256"],
+        "trust_config_sha256": record["build_trust_config_sha256"],
+        "status_sha256": record["build_trust_status_sha256"], "attempt_id": record["attempt_id"],
+        "issuer_ref": reservation_record.get("issuer_ref"), "grant_id": reservation_record.get("grant_id"),
+        "reserved_at": reservation_record.get("reserved_at"), "test_only": False,
+    }
+    expected_claim = {
+        "schema_id": "vip07.ordinary_v2_build_constructor_claim.v1", "purpose": "ORDINARY_V2_BUILD",
+        "reservation_id": reservation_id, "release_sha256": record["release_sha256"],
+        "attempt_id": record["attempt_id"], "binding_sha256": record["precall_binding_sha256"],
+        "claimed_at": claim_record.get("claimed_at"), "test_only": False,
+    }
+    if (record["reservation_record_sha256"] != hashlib.sha256(reservation_raw).hexdigest()
+            or record["constructor_claim_sha256"] != hashlib.sha256(claim_raw).hexdigest()
+            or reservation_record != expected_reservation or claim_record != expected_claim):
+        raise ValueError("ORDINARY_BUILD_RESERVATION_OR_CONSTRUCTOR_CLAIM_MISMATCH")
+
+
 def _open_video_database_snapshot(fd: int) -> sqlite3.Connection:
     # /dev/fd keeps SQLite on the already-opened, hashed file object while the
     # reader holds its cooperative shared lock; no second path lookup is used.
@@ -2115,6 +2206,12 @@ def publish_ordinary_v2_video_admission(
                 or (identity.video_generation_id, identity.video_revision_id)
                 != (commitment.generation_id, commitment.revision_id)):
             raise OrdinaryV2AdmissionDenied("sealed ordinary V2 artifacts differ from signed output evidence")
+        try:
+            _verify_persisted_ordinary_build_evidence(
+                paths, output_scope, artifact_inventory, stored_seal_bytes, verified_rights,
+            )
+        except (OSError, TypeError, ValueError) as exc:
+            raise OrdinaryV2AdmissionDenied("ordinary V2 BUILD completion evidence is missing or mismatched") from exc
         receipt = {
             **{key: value for key, value in commitment.to_dict().items() if key != "admission_receipt_sha256"},
             "schema_id": "vip07.video-admission-receipt.v2",
@@ -2658,6 +2755,15 @@ def read_admitted_ordinary_v2_video_revision(
             continue
         if receipt.get(field_name) != expected_value:
             raise OrdinaryV2AdmissionDenied("ordinary V2 receipt differs from independent commitment")
+    try:
+        from persistent_local_index.storage import WriterLock
+
+        with WriterLock.existing_shared(paths.lock):
+            _verify_persisted_ordinary_build_evidence(
+                paths, output.payload.scope, receipt["artifact_inventory"], paths.seal_receipt.read_bytes(), rights,
+            )
+    except (KeyError, OSError, TypeError, ValueError) as exc:
+        raise OrdinaryV2AdmissionDenied("ordinary V2 BUILD completion evidence changed after admission") from exc
     from vip_fvs.ordinary_v2_admission import issue_ordinary_v2_admission_capability
     capability = issue_ordinary_v2_admission_capability(
         snapshot, commitment=commitment, source_rights=rights, output_evidence=output,
