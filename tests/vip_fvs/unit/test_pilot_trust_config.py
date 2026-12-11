@@ -36,6 +36,56 @@ def _parse(config=None):
     return parse_operational_trust_config(encoded, approved_sha256=hashlib.sha256(encoded).hexdigest())
 
 
+def _v3_config():
+    config = _config()
+    config["schema_id"] = "vip_fvs.operational_trust_config.v3"
+    config["scope_id"] = "VIP07-R193-STAGE2"
+    config["permitted_roles"] = ["BUILD", "OUTPUT_ATTESTATION", "RETRIEVAL"]
+    config["helper"] = {
+        **config["helper"],
+        "signer_profile": "APPLE_DEVELOPMENT_LOCAL_V1",
+        "leaf_certificate_sha256": "a" * 64,
+        "executable_sha256": "b" * 64,
+        "entitlements": {},
+        "code_signing_options": ["CS_REQUIRE_LV", "CS_RUNTIME"],
+    }
+    return config
+
+
+def test_v3_parser_carries_closed_owner_approved_helper_and_issuer_identity():
+    from vip_fvs.pilot_trust_config import ParsedOperationalTrustConfig
+
+    parsed = _parse(_v3_config())
+
+    assert type(parsed) is ParsedOperationalTrustConfig
+    assert parsed.test_only is True
+    assert parsed.schema_id == "vip_fvs.operational_trust_config.v3"
+    assert parsed.issuer_ref == "vip07-independent-issuer"
+    assert parsed.public_key == b"\x04" + bytes(range(1, 65))
+    assert parsed.fingerprint_sha256 == _config()["fingerprint_sha256"]
+    assert parsed.helper_identity.signer_profile == "APPLE_DEVELOPMENT_LOCAL_V1"
+    assert parsed.helper_identity.leaf_certificate_sha256 == "a" * 64
+    assert parsed.helper_identity.executable_sha256 == "b" * 64
+    assert parsed.helper_identity.entitlements == {}
+    assert parsed.helper_identity.code_signing_options == ("CS_REQUIRE_LV", "CS_RUNTIME")
+    assert parsed.helper_identity.path == "/Library/Application Support/Centaurioun/VIP/SourceAuthorityHelper"
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda config: config["helper"].update(extra="value"),
+    lambda config: config["helper"].update(signer_profile="DEVELOPER_ID_FALLBACK"),
+    lambda config: config["helper"].update(leaf_certificate_sha256="A" * 64),
+    lambda config: config["helper"].update(entitlements={"com.apple.security.network.client": True}),
+    lambda config: config["helper"].update(code_signing_options=["CS_RUNTIME"]),
+    lambda config: config.update(scope_id="VIP07-R193-STAGE2-BUILD"),
+])
+def test_v3_parser_rejects_helper_identity_substitution_or_weakened_profile(mutate):
+    config = _v3_config()
+    mutate(config)
+    with pytest.raises(ValueError):
+        _parse(config)
+
+
 def test_closed_config_parser_returns_non_authorizing_immutable_configuration():
     from vip_fvs.pilot_trust_config import ParsedOperationalTrustConfig
 
@@ -147,6 +197,64 @@ def test_unavailable_deployment_root_fails_closed_without_issuer_activation():
 
     with pytest.raises(PilotAuthorityUnavailable, match="deployment root"):
         load_pinned_operational_trust_config()
+
+
+def test_legacy_rooted_profile_is_rejected_before_helper_runtime_construction(tmp_path, monkeypatch):
+    import vip_fvs.pilot_trust_config as module
+    from vip_fvs.pilot_authority import PilotAuthorityUnavailable
+
+    config_path = tmp_path / "operational-trust.json"
+    digest_path = tmp_path / "operational-trust.sha256"
+    helper_path = tmp_path / "SourceAuthorityHelper"
+    helper_path.write_bytes(b"synthetic helper")
+    helper_path.chmod(0o755)
+    legacy = _config()
+    legacy["helper"]["path"] = str(helper_path)
+    encoded = canonical_bytes(legacy)
+    config_path.write_bytes(encoded)
+    digest_path.write_text(hashlib.sha256(encoded).hexdigest(), encoding="ascii")
+    monkeypatch.setattr(module, "CONFIG_PATH", config_path)
+    monkeypatch.setattr(module, "APPROVED_DIGEST_PATH", digest_path)
+    monkeypatch.setattr(module, "HELPER_PATH", helper_path)
+    monkeypatch.setattr(module, "root_protected_deployment_path", lambda _path: True)
+    helper_constructions = []
+    monkeypatch.setattr(module, "MacOSSignatureVerifier", lambda runtime: helper_constructions.append(runtime))
+
+    with pytest.raises(PilotAuthorityUnavailable, match="unavailable or invalid"):
+        module.load_pinned_operational_trust_config()
+    assert helper_constructions == []
+
+
+def test_rooted_v3_loader_issues_full_pinned_helper_identity(tmp_path, monkeypatch):
+    import vip_fvs.pilot_trust_config as module
+
+    config_path = tmp_path / "operational-trust.json"
+    digest_path = tmp_path / "operational-trust.sha256"
+    helper_path = tmp_path / "SourceAuthorityHelper"
+    helper_path.write_bytes(b"synthetic helper")
+    helper_path.chmod(0o755)
+    config = _v3_config()
+    config["helper"]["path"] = str(helper_path)
+    encoded = canonical_bytes(config)
+    digest = hashlib.sha256(encoded).hexdigest()
+    config_path.write_bytes(encoded)
+    digest_path.write_text(digest, encoding="ascii")
+    monkeypatch.setattr(module, "CONFIG_PATH", config_path)
+    monkeypatch.setattr(module, "APPROVED_DIGEST_PATH", digest_path)
+    monkeypatch.setattr(module, "HELPER_PATH", helper_path)
+    monkeypatch.setattr(module, "root_protected_deployment_path", lambda _path: True)
+    verifier = object()
+    runtimes = []
+    monkeypatch.setattr(module, "MacOSSignatureVerifier", lambda runtime: runtimes.append(runtime) or verifier)
+
+    result = module.load_pinned_operational_trust_config()
+
+    assert result.parsed.schema_id == "vip_fvs.operational_trust_config.v3"
+    assert result.parsed.test_only is True
+    assert result.parsed.helper_identity.path == str(helper_path)
+    assert result.parsed.helper_identity.executable_sha256 == "b" * 64
+    assert runtimes[0].executable == helper_path
+    assert runtimes[0].identity is result.parsed.helper_identity
 
 
 def test_pinned_release_verifier_has_no_caller_trust_or_status_seam():

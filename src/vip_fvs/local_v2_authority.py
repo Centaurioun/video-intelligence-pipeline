@@ -346,6 +346,12 @@ def load_local_v2_trust_snapshot(
     config_end = _parse_time(config["expires_at"], "trust expires_at")
     if not config_start <= now < config_end:
         raise LocalV2AuthorityDenied("trust config is not currently valid")
+    owner_local_profile = None
+    if config["classification"] == "OWNER_CONTROLLED_LOCAL":
+        owner_local_profile = _load_owner_local_deployment_profile()
+        approved = owner_local_profile.parsed
+        if not _owner_local_profile_matches(config, approved, config_start=config_start, config_end=config_end):
+            raise LocalV2AuthorityDenied("ordinary trust config does not match the independently pinned owner deployment")
     if status["issuer_ref"] != expected_issuer_ref or status["fingerprint_sha256"] != fingerprint or status["status"] != "ACTIVE":
         raise LocalV2AuthorityDenied("trust status issuer, fingerprint, or status is invalid")
     checked = _parse_time(status["checked_at"], "trust status checked_at")
@@ -356,16 +362,56 @@ def load_local_v2_trust_snapshot(
         raise LocalV2AuthorityDenied("trust status is stale or invalid")
     if type(revoked) is not list or any(type(item) is not str or not item for item in revoked) or revoked != sorted(set(revoked)):
         raise LocalV2AuthorityDenied("revoked grant list is not canonical")
-    try:
-        identity = HelperIdentity(config["helper_bundle_identifier"], config["helper_team_identifier"])
-    except (ValueError, TypeError) as exc:
-        raise LocalV2AuthorityDenied("trusted helper identity is invalid") from exc
-    runtime = HelperRuntime(Path(config["helper_path"]), identity, runner=_run_build_budgeted_helper)
+    if owner_local_profile is not None:
+        identity = owner_local_profile.parsed.helper_identity
+        helper_path = Path(identity.path)
+    else:
+        try:
+            identity = HelperIdentity(config["helper_bundle_identifier"], config["helper_team_identifier"])
+        except (ValueError, TypeError) as exc:
+            raise LocalV2AuthorityDenied("trusted helper identity is invalid") from exc
+        helper_path = Path(config["helper_path"])
+    runtime = HelperRuntime(helper_path, identity, runner=_run_build_budgeted_helper)
     verifier = _build_signature_verifier(runtime)
     store = TrustStore({expected_issuer_ref: TrustAnchor(expected_issuer_ref, fingerprint, key)}, verifier)
     return LocalV2TrustSnapshot(
         expected_issuer_ref, fingerprint, config_digest, status_digest, expected_purpose, config["classification"],
         valid_until, tuple(revoked), store, _TRUST_SEAL,
+    )
+
+
+def _load_owner_local_deployment_profile():
+    """Load the independently root-pinned full deployment identity for production trust."""
+    from vip_fvs.pilot_trust_config import (
+        VerifiedOperationalTrustConfig, _VERIFIED_CONFIG_SEAL, load_pinned_operational_trust_config,
+    )
+    from vip_fvs.pilot_authority import PilotAuthorityUnavailable
+
+    try:
+        profile = load_pinned_operational_trust_config()
+    except PilotAuthorityUnavailable as exc:
+        raise LocalV2AuthorityDenied("owner-controlled local trust requires the pinned v3 deployment profile") from exc
+    if (type(profile) is not VerifiedOperationalTrustConfig or profile._seal is not _VERIFIED_CONFIG_SEAL
+            or profile.parsed.schema_id != "vip_fvs.operational_trust_config.v3"
+            or profile.parsed.helper_identity.signer_profile != "APPLE_DEVELOPMENT_LOCAL_V1"):
+        raise LocalV2AuthorityDenied("owner-controlled local trust requires the full pinned v3 deployment identity")
+    return profile
+
+
+def _owner_local_profile_matches(config: Mapping[str, object], approved, *, config_start: datetime, config_end: datetime) -> bool:
+    """Compare ordinary issuer/helper claims to a sealed root-loaded deployment profile."""
+    identity = approved.helper_identity
+    return bool(
+        approved.schema_id == "vip_fvs.operational_trust_config.v3"
+        and config["issuer_ref"] == approved.issuer_ref
+        and config["algorithm"] == approved.algorithm
+        and config["public_key_x963"] == base64.b64encode(approved.public_key).decode("ascii")
+        and config["fingerprint_sha256"] == approved.fingerprint_sha256
+        and config_start >= _parse_time(approved.effective_at, "owner deployment effective_at")
+        and config_end <= _parse_time(approved.expires_at, "owner deployment expires_at")
+        and config["helper_path"] == str(identity.path)
+        and config["helper_bundle_identifier"] == identity.bundle_identifier
+        and config["helper_team_identifier"] == identity.team_identifier
     )
 
 

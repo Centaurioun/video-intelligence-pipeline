@@ -152,6 +152,79 @@ def test_auth2_non_macos_host_refuses_without_fallback(helper_runtime: HelperRun
     assert runtime.runner.calls == []
 
 
+def test_apple_development_identity_requires_all_pinned_security_facts():
+    from vip_fvs.source_authority.macos_identity import validate_apple_development_facts
+
+    identity = HelperIdentity(
+        bundle_identifier="org.centaurioun.vip.SourceAuthorityHelper",
+        team_identifier="ABCDE12345", signer_profile="APPLE_DEVELOPMENT_LOCAL_V1",
+        leaf_certificate_sha256="a" * 64, executable_sha256="b" * 64,
+        entitlements={}, code_signing_options=("CS_REQUIRE_LV", "CS_RUNTIME"),
+        path="/Library/Application Support/Centaurioun/VIP/SourceAuthorityHelper",
+    )
+    facts = {
+        "executable_sha256": "b" * 64, "leaf_certificate_sha256": "a" * 64,
+        "bundle_identifier": identity.bundle_identifier, "team_identifier": identity.team_identifier,
+        "entitlements": {}, "code_flags": 0x00002000 | 0x00010000,
+    }
+    assert validate_apple_development_facts(identity, **facts)
+    for key, value in (
+        ("executable_sha256", "c" * 64), ("leaf_certificate_sha256", "c" * 64),
+        ("bundle_identifier", "org.attacker.Helper"), ("team_identifier", "ZZZZZ99999"),
+        ("entitlements", {"network": True}), ("entitlements", {"<nonstandard>": True}),
+        ("code_flags", 0x00010000),
+    ):
+        changed = dict(facts)
+        changed[key] = value
+        assert not validate_apple_development_facts(identity, **changed)
+
+
+def test_apple_development_requirement_pins_certificate_class_explicitly():
+    from types import SimpleNamespace
+    from vip_fvs.source_authority.macos_identity import _create_requirement
+
+    observed = []
+    cf = SimpleNamespace(
+        CFStringCreateWithCString=lambda _allocator, value, _encoding: observed.append(value.decode()) or 1,
+        CFRelease=lambda _ref: None,
+    )
+
+    class Security:
+        @staticmethod
+        def SecRequirementCreateWithString(_text, _flags, out):
+            out._obj.value = 2
+            return 0
+
+    identity = SimpleNamespace(
+        bundle_identifier="org.centaurioun.vip.SourceAuthorityHelper", team_identifier="ABCDE12345",
+        signer_profile="APPLE_DEVELOPMENT_LOCAL_V1",
+    )
+    requirement = _create_requirement(Security, cf, identity)
+
+    assert requirement.value == 2
+    assert 'certificate 1[field.1.2.840.113635.100.6.2.1] exists' in observed[0]
+
+
+def test_pinned_apple_development_helper_path_is_not_resolved_through_symlink(tmp_path):
+    from types import SimpleNamespace
+
+    real = tmp_path / "real-helper"
+    real.write_bytes(b"synthetic")
+    real.chmod(0o755)
+    link = tmp_path / "helper-link"
+    link.symlink_to(real)
+    identity = SimpleNamespace(
+        bundle_identifier="org.centaurioun.vip.SourceAuthorityHelper", team_identifier="ABCDE12345",
+        signer_profile="APPLE_DEVELOPMENT_LOCAL_V1", path=str(link.absolute()),
+    )
+    runtime = HelperRuntime(
+        link, identity, identity_checker=lambda _path, _identity: True,
+        deployment_path_checker=lambda _path: True, platform="darwin",
+    )
+    with pytest.raises(NativeAuthorityError, match="pinned deployment path"):
+        macos_runtime_module.resolve_helper(runtime)
+
+
 @pytest.fixture(scope="module")
 def native_helper(tmp_path_factory: pytest.TempPathFactory) -> Path:
     if sys.platform != "darwin" or shutil.which("xcrun") is None:

@@ -111,6 +111,76 @@ def test_pinned_trust_loader_rejects_changed_config_and_expired_status():
         )
 
 
+def _owner_profile_fixture():
+    from types import SimpleNamespace
+    import vip_fvs.local_v2_authority as authority
+
+    config = json.loads(trust_documents()[0])
+    config["helper_path"] = "/Library/Application Support/Centaurioun/VIP/SourceAuthorityHelper"
+    helper_identity = SimpleNamespace(
+        bundle_identifier=config["helper_bundle_identifier"], team_identifier=config["helper_team_identifier"],
+        signer_profile="APPLE_DEVELOPMENT_LOCAL_V1", leaf_certificate_sha256="a" * 64,
+        executable_sha256="b" * 64, entitlements={}, code_signing_options=("CS_REQUIRE_LV", "CS_RUNTIME"),
+        path=config["helper_path"],
+    )
+    parsed = SimpleNamespace(
+        schema_id="vip_fvs.operational_trust_config.v3", issuer_ref=config["issuer_ref"],
+        algorithm=config["algorithm"], public_key=PUBLIC_KEY, fingerprint_sha256=FINGERPRINT,
+        effective_at="2026-12-11T00:00:00Z", expires_at="2026-12-11T13:00:00Z",
+        helper_identity=helper_identity,
+    )
+    config_start = datetime(2026, 12, 11, tzinfo=timezone.utc)
+    config_end = datetime(2026, 12, 11, 13, tzinfo=timezone.utc)
+    return authority, config, parsed, config_start, config_end
+
+
+def test_owner_local_trust_profile_binding_accepts_exact_independent_issuer_and_helper_identity():
+    authority, config, approved, config_start, config_end = _owner_profile_fixture()
+    assert authority._owner_local_profile_matches(config, approved, config_start=config_start, config_end=config_end)
+
+
+def test_owner_local_trust_without_rooted_deployment_profile_fails_before_helper(monkeypatch):
+    import vip_fvs.local_v2_authority as authority
+
+    config_bytes, status_bytes = trust_documents()
+    config = json.loads(config_bytes)
+    config.update(classification="OWNER_CONTROLLED_LOCAL", helper_path="/Library/Application Support/Centaurioun/VIP/SourceAuthorityHelper")
+    config_bytes = canonical_bytes(config)
+    helper_calls = []
+    monkeypatch.setattr(authority, "_build_signature_verifier", lambda runtime: helper_calls.append(runtime))
+    with pytest.raises(authority.LocalV2AuthorityDenied, match="pinned v3 deployment profile"):
+        authority.load_local_v2_trust_snapshot(
+            config_bytes, status_bytes, expected_config_sha256=hashlib.sha256(config_bytes).hexdigest(),
+            expected_status_sha256=hashlib.sha256(status_bytes).hexdigest(), expected_issuer_ref="local-owner-1",
+            expected_fingerprint=FINGERPRINT, expected_purpose="LOCAL_V2_SERVING", now_utc=NOW,
+        )
+    assert helper_calls == []
+
+
+@pytest.mark.parametrize("target,field,value", [
+    ("ordinary", "issuer_ref", "substituted-issuer"),
+    ("ordinary", "algorithm", "RSA_SHA256"),
+    ("ordinary", "public_key_x963", base64.b64encode(bytes([4]) + b"z" * 64).decode()),
+    ("ordinary", "fingerprint_sha256", "0" * 64),
+    ("ordinary", "helper_path", "/tmp/substitute-helper"),
+    ("ordinary", "helper_bundle_identifier", "org.attacker.Helper"),
+    ("ordinary", "helper_team_identifier", "ZZZZZ99999"),
+    ("approved", "schema_id", "vip_fvs.operational_trust_config.v2"),
+    ("approved", "issuer_ref", "substituted-issuer"),
+    ("approved", "algorithm", "RSA_SHA256"),
+    ("approved", "fingerprint_sha256", "0" * 64),
+    ("approved", "expires_at", "2026-12-11T12:30:00Z"),
+    ("approved", "effective_at", "2026-12-11T00:30:00Z"),
+])
+def test_owner_local_trust_profile_binding_rejects_issuer_key_validity_or_helper_substitution(target, field, value):
+    authority, config, approved, config_start, config_end = _owner_profile_fixture()
+    if target == "ordinary":
+        config[field] = value
+    else:
+        setattr(approved, field, value)
+    assert not authority._owner_local_profile_matches(config, approved, config_start=config_start, config_end=config_end)
+
+
 def _captured_trust_helper_runtime(monkeypatch):
     import vip_fvs.local_v2_authority as authority
 

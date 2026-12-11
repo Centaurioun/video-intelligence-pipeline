@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import os
 from pathlib import Path
+import stat
 import subprocess
 import sys
 from typing import Callable
@@ -26,17 +27,28 @@ class HelperRuntime:
 def resolve_helper(runtime: HelperRuntime) -> Path:
     if runtime.platform != "darwin":
         raise NativeAuthorityError(NativeErrorCode.UNSUPPORTED_HOST, "macOS Security.framework is unavailable")
-    resolved = _resolve_executable(runtime.executable)
+    resolved = _resolve_executable(runtime.executable, runtime.identity)
     if runtime.identity is None:
         raise NativeAuthorityError(NativeErrorCode.HELPER_IDENTITY_UNCONFIGURED, "native helper identity is not pinned")
     _validate_deployment(runtime, resolved)
     return resolved
 
 
-def _resolve_executable(value: str | os.PathLike[str] | None) -> Path:
+def _resolve_executable(value: str | os.PathLike[str] | None, identity: HelperIdentity | None = None) -> Path:
     if value is None:
         raise NativeAuthorityError(NativeErrorCode.HELPER_UNAVAILABLE, "native helper is unavailable")
     executable = Path(value).expanduser().absolute()
+    if identity is not None and identity.signer_profile is not None:
+        if (identity.path != str(executable) or executable.is_symlink()
+                or not executable.is_absolute() or ".." in executable.parts):
+            raise NativeAuthorityError(NativeErrorCode.HELPER_IDENTITY_INVALID, "native helper path is not the pinned deployment path")
+        try:
+            metadata = executable.lstat()
+        except OSError as exc:
+            raise NativeAuthorityError(NativeErrorCode.HELPER_UNAVAILABLE, "native helper is unavailable") from exc
+        if not stat.S_ISREG(metadata.st_mode) or not os.access(executable, os.X_OK):
+            raise NativeAuthorityError(NativeErrorCode.HELPER_UNAVAILABLE, "native helper is unavailable")
+        return executable
     if not executable.is_file() or not os.access(executable, os.X_OK):
         raise NativeAuthorityError(NativeErrorCode.HELPER_UNAVAILABLE, "native helper is unavailable")
     try:

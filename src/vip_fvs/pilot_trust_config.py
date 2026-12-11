@@ -32,6 +32,7 @@ HELPER_PATH = Path("/Library/Application Support/Centaurioun/VIP/SourceAuthority
 CONFIG_SCHEMA = "vip_fvs.operational_trust_config.v1"
 CONFIG_SCOPE = "VIP07-R193-STAGE2-BUILD"
 ROLE_CONFIG_SCHEMA = "vip_fvs.operational_trust_config.v2"
+OWNER_LOCAL_CONFIG_SCHEMA = "vip_fvs.operational_trust_config.v3"
 ROLE_CONFIG_SCOPE = "VIP07-R193-STAGE2"
 OPERATIONAL_ROLES = frozenset({"BUILD", "OUTPUT_ATTESTATION", "RETRIEVAL"})
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
@@ -42,6 +43,9 @@ _CONFIG_FIELDS = frozenset({
 })
 _ROLE_CONFIG_FIELDS = _CONFIG_FIELDS | {"permitted_roles"}
 _HELPER_FIELDS = frozenset({"path", "bundle_identifier", "team_identifier"})
+_OWNER_LOCAL_HELPER_FIELDS = _HELPER_FIELDS | {
+    "signer_profile", "leaf_certificate_sha256", "executable_sha256", "entitlements", "code_signing_options",
+}
 _VERIFIED_CONFIG_SEAL = object()
 
 
@@ -59,6 +63,7 @@ class ParsedOperationalTrustConfig:
     expires_at: str
     helper_identity: HelperIdentity
     config_sha256: str
+    schema_id: str
     permitted_roles: tuple[str, ...] = ("BUILD",)
     test_only: bool = field(default=True, init=False)
 
@@ -98,12 +103,14 @@ def parse_operational_trust_config(raw: bytes, *, approved_sha256: str) -> Parse
         if type(value) is not str or not value or "\x00" in value:
             raise ValueError(f"operational trust config {key} is invalid")
     schema_id = document["schema_id"]
-    if schema_id not in {CONFIG_SCHEMA, ROLE_CONFIG_SCHEMA}:
+    if schema_id not in {CONFIG_SCHEMA, ROLE_CONFIG_SCHEMA, OWNER_LOCAL_CONFIG_SCHEMA}:
         raise ValueError("unsupported operational trust config schema")
     if schema_id == CONFIG_SCHEMA and set(document) != _CONFIG_FIELDS:
         raise ValueError("v1 operational trust config must retain its frozen BUILD-only fields")
     if schema_id == ROLE_CONFIG_SCHEMA and set(document) != _ROLE_CONFIG_FIELDS:
         raise ValueError("v2 operational trust config requires an explicit closed role policy")
+    if schema_id == OWNER_LOCAL_CONFIG_SCHEMA and set(document) != _ROLE_CONFIG_FIELDS:
+        raise ValueError("v3 owner-local operational trust config requires an explicit closed role policy")
     if document["algorithm"] != "ECDSA_P256_SHA256":
         raise ValueError("unsupported operational trust signature algorithm")
     roles = ("BUILD",)
@@ -130,14 +137,27 @@ def parse_operational_trust_config(raw: bytes, *, approved_sha256: str) -> Parse
     if document["effective_at"] >= document["expires_at"]:
         raise ValueError("operational trust config validity interval is invalid")
     helper = document["helper"]
-    if type(helper) is not dict or set(helper) != _HELPER_FIELDS:
+    helper_fields = _OWNER_LOCAL_HELPER_FIELDS if schema_id == OWNER_LOCAL_CONFIG_SCHEMA else _HELPER_FIELDS
+    if type(helper) is not dict or set(helper) != helper_fields:
         raise ValueError("operational trust helper identity fields are not closed")
     if helper["path"] != str(HELPER_PATH):
         raise ValueError("operational trust helper path is not the fixed deployment path")
     if type(helper["bundle_identifier"]) is not str or type(helper["team_identifier"]) is not str:
         raise ValueError("operational trust helper identity is invalid")
     try:
-        helper_identity = HelperIdentity(helper["bundle_identifier"], helper["team_identifier"])
+        if schema_id == OWNER_LOCAL_CONFIG_SCHEMA:
+            if (helper["signer_profile"] != "APPLE_DEVELOPMENT_LOCAL_V1"
+                    or type(helper["entitlements"]) is not dict or helper["entitlements"] != {}
+                    or type(helper["code_signing_options"]) is not list
+                    or helper["code_signing_options"] != ["CS_REQUIRE_LV", "CS_RUNTIME"]):
+                raise ValueError("owner-local helper profile is invalid")
+            helper_identity = HelperIdentity(
+                helper["bundle_identifier"], helper["team_identifier"], helper["signer_profile"],
+                helper["leaf_certificate_sha256"], helper["executable_sha256"], MappingProxyType({}),
+                tuple(helper["code_signing_options"]), helper["path"],
+            )
+        else:
+            helper_identity = HelperIdentity(helper["bundle_identifier"], helper["team_identifier"])
     except ValueError as exc:
         raise ValueError("operational trust helper identity is invalid") from exc
     encoded_key = document["public_key_x963"]
@@ -157,7 +177,7 @@ def parse_operational_trust_config(raw: bytes, *, approved_sha256: str) -> Parse
         document["config_id"], document["issuer_ref"], document["algorithm"], public_key,
         fingerprint, document["provenance_ref"], document["effective_at"], document["expires_at"],
         helper_identity, observed,
-        roles,
+        schema_id, roles,
     )
 
 
@@ -189,6 +209,8 @@ def load_pinned_operational_trust_config() -> VerifiedOperationalTrustConfig:
         if not _DIGEST.fullmatch(approved_sha256):
             raise ValueError("approved digest record is malformed")
         parsed = parse_operational_trust_config(CONFIG_PATH.read_bytes(), approved_sha256=approved_sha256)
+        if parsed.schema_id != OWNER_LOCAL_CONFIG_SCHEMA:
+            raise ValueError("operational deployment requires the full v3 helper identity profile")
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         raise PilotAuthorityUnavailable("operational trust deployment root is unavailable or invalid") from exc
     trust_store = TrustStore({parsed.issuer_ref: TrustAnchor(
