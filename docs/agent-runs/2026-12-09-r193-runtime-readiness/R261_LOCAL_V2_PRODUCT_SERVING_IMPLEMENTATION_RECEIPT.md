@@ -35,6 +35,13 @@ was left untouched and excluded from the commit.
   pinned persistent V2 runtime; existing R215 test packages were added through
   `PYTHONPATH` for MCP SDK availability. No dependency install or download
   occurred.
+- Reproduction environment: Python
+  `/Users/yusuf/VIP-Workspace/runtime/environments/eg2-mps-py313-macos-arm64-v2-f2cc0cf598d2f9c27d193a6f8717612687e3d5b2a7990da1e554475254628b8b-recovered-1796841074342524000/bin/python`, with the existing R215 site-packages at
+  `/Users/yusuf/VIP-Workspace/runtime/environments/vip07-r215-test-py313/lib/python3.13/site-packages` on `PYTHONPATH`. All three W5 invocations used `uv run --offline --no-project --python <pinned-python> --with-requirements requirements/gate0.lock python -m pytest -q -ra`; no network or package mutation was performed. The selected paths were:
+
+  1. `tests/vip_fvs/unit/test_local_v2_session.py tests/vip_fvs/unit/test_local_v2_authority.py tests/vip_fvs/unit/test_eg2_candidate_identity.py tests/vip_fvs/unit/test_pilot_runtime.py tests/vip_fvs/unit/test_source_authority_contracts.py tests/vip_fvs/unit/test_bridge.py tests/vip_fvs/unit/test_video_serving.py tests/vip_fvs/integration/test_local_v2_product_serving.py tests/vip_fvs/integration/test_mcp_server.py experiments/persistent_local_index/tests/test_ordinary_v2_admission.py experiments/persistent_local_index/tests/test_video_persistence.py experiments/persistent_local_index/tests/test_cli_e2e.py` — 232 passed, exit 0.
+  2. `tests/vip_fvs/integration/test_video_serving.py tests/vip_fvs/integration/test_bridge_discovery.py tests/vip_fvs/integration/test_video_reference_bridge.py` — 24 passed, exit 0.
+  3. `tests/vip_fvs/integration/test_cli_acceptance.py` — 12 passed, exit 0.
 - Direct affected subset after the expiry fix: **59 passed**, exit 0, including
   the updated local V2 session tests, authority, serving transport and MCP
   server tests.
