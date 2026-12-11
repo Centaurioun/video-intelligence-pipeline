@@ -214,7 +214,7 @@ def test_private_build_composes_shared_loader_one_constructor_and_sealed_unadmit
         torch_module=Torch(), index_root=tmp_path / "index",
     )
     assert calls == ["constructor"]
-    assert evidence_seen == [False, True]
+    assert evidence_seen == [False, False, True]
     assert receipt.generation_id == identity.video_generation_id
     assert receipt.revision_id == identity.video_revision_id
     assert receipt.window_fingerprints == (scope.window_fingerprints[0],)
@@ -258,6 +258,102 @@ def test_private_build_composes_shared_loader_one_constructor_and_sealed_unadmit
         assert not evidence_path.exists()
     finally:
         absent_evidence_path.rename(evidence_path)
+
+
+@pytest.mark.parametrize("failure", ["authority-expiry", "deadline", "lock-contention", "cancellation", "tampering"])
+def test_shared_parent_publisher_refuses_invalid_terminal_state_before_completion_publication(
+    monkeypatch, tmp_path, failure,
+):
+    from datetime import datetime, timedelta, timezone
+    import fcntl
+    import time
+    from vip_fvs.ordinary_v2_build import (
+        OrdinaryV2BuildCompletionEvidence, OrdinaryV2BuildDenied, _build_prepared_video_revision,
+        _publish_parent_owned_build_completion,
+    )
+
+    spec, _identity, window, fixture = _prepared_fixture(monkeypatch, tmp_path)
+    model_root, direct_identity, profiles, release, reservation, binding, scope = fixture
+
+    class Module:
+        def __init__(self):
+            self.modality_config = {"text": {"enabled": True}, "message": {"enabled": True}}
+            self.processor = object()
+            self.auto_model = object()
+
+    class Model:
+        def __init__(self):
+            self.module = Module()
+
+        def __getitem__(self, index):
+            assert index == 0
+            return self.module
+
+    class Constructor:
+        def __new__(cls, *_args, **_kwargs):
+            return Model()
+
+    class Torch:
+        bfloat16 = object()
+
+        class backends:
+            class mps:
+                @staticmethod
+                def is_available():
+                    return True
+
+    result = _build_prepared_video_revision(
+        model_root=model_root, direct_identity=direct_identity, profiles=profiles,
+        release=release, reservation=reservation, binding=binding, expected_scope=scope,
+        video_spec=spec, windows=(window,), sentence_transformer_cls=Constructor,
+        torch_module=Torch(), index_root=tmp_path / "index", test_fixture=True,
+    )
+    evidence = result.completion_evidence
+    authority_expiry = datetime.now(timezone.utc) + timedelta(seconds=60)
+    operation_deadline = time.monotonic() + 10
+    expected_error = ""
+    lock_fd = None
+    final_validator = lambda: None
+    if failure == "authority-expiry":
+        authority_expiry = datetime.now(timezone.utc) - timedelta(seconds=1)
+        expected_error = "DEADLINE_OR_AUTHORITY_EXPIRED"
+    elif failure == "deadline":
+        operation_deadline = time.monotonic() - 1
+        expected_error = "DEADLINE_OR_AUTHORITY_EXPIRED|OUTPUT_LOCK_DEADLINE_EXCEEDED"
+    elif failure == "lock-contention":
+        lock_fd = __import__("os").open(result.paths.lock, __import__("os").O_RDWR)
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        operation_deadline = time.monotonic() + 0.05
+        expected_error = "OUTPUT_LOCK_DEADLINE_EXCEEDED"
+    elif failure == "cancellation":
+        def cancel():
+            raise KeyboardInterrupt("fixture cancellation")
+
+        final_validator = cancel
+        expected_error = "fixture cancellation"
+    else:
+        evidence = OrdinaryV2BuildCompletionEvidence.from_mapping({
+            **evidence.to_mapping(), "application_commit": "f" * 40,
+        })
+        expected_error = "BUILD_PARENT_OUTPUT_INVENTORY_MISMATCH|BUILD_EVIDENCE_RECONCILIATION_FAILED"
+
+    context = pytest.raises(Exception if failure == "tampering" else (KeyboardInterrupt, OrdinaryV2BuildDenied),
+                             match=expected_error)
+    with context:
+        try:
+            _publish_parent_owned_build_completion(
+                paths=result.paths, evidence=evidence, scope=scope,
+                workload_identity=result.workload_identity, source_rights=release._source_rights,
+                release=release, reservation=reservation, binding_sha256=binding.sha256,
+                operation_deadline=operation_deadline, authority_expiry=authority_expiry,
+                validate_final_authority=final_validator,
+            )
+        finally:
+            if lock_fd is not None:
+                fcntl.flock(lock_fd, fcntl.LOCK_UN)
+                __import__("os").close(lock_fd)
+    assert not (result.paths.root / "ordinary-build-evidence.json").exists()
+    assert not list(result.paths.root.parent.glob(f".{result.paths.root.name}.*.ordinary-build-evidence.pending"))
 
 
 def test_private_build_rejects_window_substitution_before_model_construction(monkeypatch, tmp_path):
@@ -314,10 +410,14 @@ def test_public_build_uses_only_operator_selection_and_loader_issued_startup(mon
             "BUILD_CHILD_REJECTED:BUILD_TEST_ONLY_AUTHORITY_REFUSED",
         )
 
+    def reject_test_only(_config, *, now_utc):
+        raise build_module.OrdinaryV2BuildDenied("BUILD_TEST_ONLY_AUTHORITY_REFUSED")
+
+    monkeypatch.setattr(build_module, "_reconstruct_ordinary_v2_build_authority_from_startup", reject_test_only)
     monkeypatch.setattr(build_module._OrdinaryV2BuildSupervisor, "_run_child", child_reject)
     with pytest.raises(build_module.OrdinaryV2BuildDenied, match="BUILD_TEST_ONLY_AUTHORITY_REFUSED"):
         build_module.build_ordinary_v2_video_index(selection=True, startup_config=startup)
-    assert len(seen) == 1 and 0 < seen[0][2] <= 60
+    assert seen == []
 
 
 def test_public_build_refuses_missing_selection_or_unissued_startup():
@@ -723,6 +823,55 @@ def test_current_runtime_identity_refuses_historical_record_without_live_interpr
         )
 
 
+def test_pinned_model_free_runtime_identity_matches_r233_qualification_digests(tmp_path):
+    import json
+    import os
+    import subprocess
+    from pathlib import Path
+
+    repository = Path(__file__).resolve().parents[3]
+    preflight = json.loads((repository / "docs/agent-runs/2026-12-09-r193-runtime-readiness/R233_LIVE_IDENTITY_PREFLIGHT.json").read_text())
+    identity = preflight["live_identity"]
+    from vip_fvs.eg2_candidate_identity import _PINNED_MODEL
+
+    interpreter = Path(_PINNED_MODEL["lexical_interpreter"])
+    if not interpreter.is_file():
+        pytest.skip("pinned local runtime is unavailable on this host")
+    environment_prefix = str(interpreter.parent.parent)
+    record = {
+        "lexical_interpreter": str(interpreter), "lexical_interpreter_sha256": identity["interpreter_sha256"],
+        "environment_prefix": environment_prefix, "python_version": identity["python_version"],
+        "platform": identity["platform"],
+    }
+    runtime_identity = {
+        "runtime_identity": identity["runtime_id"], "runtime_lock_sha256": identity["runtime_lock_sha256"],
+        "package_set_sha256": identity["package_set_sha256"],
+        "lexical_interpreter_sha256": identity["interpreter_sha256"],
+    }
+    code = r'''
+import json, sys
+from pathlib import Path
+from types import SimpleNamespace
+from vip_fvs.ordinary_v2_build import _verify_current_build_runtime_identity, OrdinaryV2BuildDenied
+record=json.loads(sys.argv[1]); identity=SimpleNamespace(**json.loads(sys.argv[2]))
+root=Path(sys.argv[3])
+_verify_current_build_runtime_identity(record, identity, root)
+identity.package_set_sha256="0"*64
+try:
+    _verify_current_build_runtime_identity(record, identity, root)
+except OrdinaryV2BuildDenied as exc:
+    assert "IDENTITY_MISMATCH" in str(exc)
+else:
+    raise AssertionError("substituted current package digest was accepted")
+'''
+    environment = dict(os.environ, PYTHONPATH=os.pathsep.join((str(repository / "src"), str(repository / "experiments"))))
+    completed = subprocess.run(
+        [str(interpreter), "-c", code, json.dumps(record), json.dumps(runtime_identity), str(repository)],
+        cwd=repository, env=environment, capture_output=True, text=True, timeout=20,
+    )
+    assert completed.returncode == 0, completed.stderr or completed.stdout
+
+
 def test_model_inventory_commitment_is_recomputed_before_build(monkeypatch):
     import json
     import vip_fvs.eg2_model_loader as loader
@@ -736,6 +885,33 @@ def test_model_inventory_commitment_is_recomputed_before_build(monkeypatch):
     _verify_build_model_inventory("synthetic-model-root", expected)
     with pytest.raises(OrdinaryV2BuildDenied, match="MODEL_INVENTORY_COMMITMENT_MISMATCH"):
         _verify_build_model_inventory("synthetic-model-root", "0" * 64)
+
+
+def test_acceptance_implementation_bytes_must_match_the_pinned_git_tree(tmp_path):
+    import subprocess
+    from vip_fvs.ordinary_v2_build import OrdinaryV2BuildDenied, _verify_build_implementation_git_blob
+
+    repository = tmp_path / "repo"
+    path = repository / "src/vip_fvs/runtime_dependency.py"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"pinned implementation\n")
+    subprocess.run(["git", "init", "-q", str(repository)], check=True)
+    subprocess.run(["git", "-C", str(repository), "config", "user.name", "R264 test"], check=True)
+    subprocess.run(["git", "-C", str(repository), "config", "user.email", "r264-test@example.invalid"], check=True)
+    subprocess.run(["git", "-C", str(repository), "add", "src/vip_fvs/runtime_dependency.py"], check=True)
+    subprocess.run(["git", "-C", str(repository), "commit", "-q", "-m", "fixture"], check=True)
+    commit = subprocess.run(
+        ["git", "-C", str(repository), "rev-parse", "HEAD"], capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    _verify_build_implementation_git_blob(
+        commit=commit, repository_root=repository, locator="src/vip_fvs/runtime_dependency.py",
+        implementation_raw=b"pinned implementation\n",
+    )
+    with pytest.raises(OrdinaryV2BuildDenied, match="IMPLEMENTATION_TREE_IDENTITY_MISMATCH"):
+        _verify_build_implementation_git_blob(
+            commit=commit, repository_root=repository, locator="src/vip_fvs/runtime_dependency.py",
+            implementation_raw=b"substituted implementation\n",
+        )
 
 
 def test_workload_occurrences_must_use_the_independently_verified_rights_reference():
@@ -874,7 +1050,7 @@ def _prepared_workload_mapping(*, window_start_pts=0, frame_artifact_bytes=None)
     coverage = dict(spec.expected_coverage[0])
     source_sha256 = coverage["source_sha256"]
     decoded_sha256 = "b" * 64
-    artifact = {"artifact_sha256": "d" * 64, "media_type": "image/png", "width": 1, "height": 1, "byte_length": 8}
+    artifact = {"artifact_sha256": "b" * 64, "media_type": "image/png", "width": 1, "height": 1, "byte_length": 8}
     if frame_artifact_bytes is not None:
         with Image.open(io.BytesIO(frame_artifact_bytes)) as image:
             rgb = image.convert("RGB")
@@ -953,7 +1129,7 @@ def test_prepared_workload_uses_exact_canonical_bytes_and_separate_pts_timebase_
     )
     assert workload.sha256 == hashlib.sha256(raw).hexdigest()
     assert workload.pts_timebase_evidence_sha256 == pts_sha256
-    assert workload.manifest["windows"][0]["frames"][0]["artifact_sha256"] == "d" * 64
+    assert workload.manifest["windows"][0]["frames"][0]["artifact_sha256"] == "b" * 64
     assert workload.manifest["windows"][0]["frames"][0]["decoded_input_sha256"] == "b" * 64
 
 
@@ -977,6 +1153,30 @@ def test_prepared_workload_rejects_reordered_pts_and_artifact_escape():
                 raw, expected_workload_sha256=hashlib.sha256(raw).hexdigest(),
                 expected_pts_timebase_evidence_sha256=pts_sha256,
             )
+
+
+def test_prepared_workload_rejects_valid_artifact_bytes_with_substituted_decoded_identity():
+    import hashlib
+    import io
+    from PIL import Image
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.ordinary_v2_build import (
+        OrdinaryV2BuildDenied, load_ordinary_v2_prepared_workload, ordinary_v2_pts_timebase_sha256,
+    )
+
+    image = Image.new("RGB", (2, 2), color=(20, 30, 40))
+    encoded = io.BytesIO()
+    image.save(encoded, format="PNG")
+    value = _prepared_workload_mapping(frame_artifact_bytes=encoded.getvalue())
+    frame = value["windows"][0]["frames"][0]
+    assert frame["artifact_sha256"] == hashlib.sha256(encoded.getvalue()).hexdigest()
+    frame["decoded_input_sha256"] = "f" * 64
+    raw = canonical_bytes(value)
+    with pytest.raises(OrdinaryV2BuildDenied, match="FRAME_IDENTITY_MISMATCH"):
+        load_ordinary_v2_prepared_workload(
+            raw, expected_workload_sha256=hashlib.sha256(raw).hexdigest(),
+            expected_pts_timebase_evidence_sha256=ordinary_v2_pts_timebase_sha256(value),
+        )
 
 
 def test_prepared_workload_rejects_changed_pts_against_independent_commitment():
