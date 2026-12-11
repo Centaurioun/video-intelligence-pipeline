@@ -1,6 +1,6 @@
 # R261 Local V2 Product Serving Implementation Receipt
 
-**Disposition:** `PARTIAL_IMPLEMENTATION_PUBLISHED / T1_DECOMPOSED_MODEL_FREE_QUALIFICATION / INDEPENDENT_REVIEW_NO_MATERIAL_FINDINGS`
+**Disposition:** `R2_LIFECYCLE_REMEDIATION_REVIEWED / MODEL_FREE_REGRESSION_VERIFIED / OPERATIONAL_QUALIFICATION_HELD`
 
 **Goal:** `VIP07-R193-REAL-WORLD-QUALIFICATION`
 **Campaign:** `VIP07-R261-LOCAL-V2-PRODUCT-SERVING-IMPLEMENTATION`
@@ -8,6 +8,11 @@
 **Initial implementation candidate:** `6b6803a60274c76f390924ce4ac82aa299ca6800`
 **R1 remediation candidate:** `5cca459e56d2cb68e9593a5904bc81bc37de97dd`
 **R1 candidate tree:** `641621f59e6a8c75a037c5da77021663bab3f4c8`
+
+**R2 candidate:** `ff0bbbb87ad79583aa082e82f3b4124e11163d36`
+**R2 tree:** `cca7a89a423e423d5256193ba78bc0922d9e5741`
+**R2 code diff:** `src/vip_fvs/local_v2_session.py` and
+`tests/vip_fvs/unit/test_local_v2_session.py`.
 
 ## Published implementation
 
@@ -139,3 +144,122 @@ authority and admission prerequisites have separate authorization.
 Operational holds remain active: no model loading/inference, media processing,
 trust activation, real admission, GUI activation, production activation,
 canonical-main integration or Gate promotion occurred.
+
+## R261-R2 bounded lifecycle closure
+
+R261-A17 accepted the decomposed model-free T1 evidence, retained the original
+combined T1 as held, and authorized a narrowly bounded R2 lifecycle correction.
+No historical finding outside P08-R1, P09, and P10 was reopened.
+
+- **P08-R1 — signed deadline starts before construction:** the child computes the
+  earliest validity deadline across the serving grant, serving trust status,
+  source-rights proof/status, and output-evidence proof/status. It checks the
+  wall-clock ceiling and earliest authority expiry before construction and
+  immediately after the shared loader returns. A `constructing` handshake sends
+  the signed wall-clock ceiling, elapsed time and remaining authority validity;
+  the parent tightens its absolute monotonic deadline before awaiting `ready`.
+  Non-finite or invalid deadline values fail closed.
+- **P09 — concurrent request and shutdown behavior:** a concurrent search now
+  fails immediately with `LOCAL_V2_SESSION_BUSY`. `close()` does not wait on the
+  active search lock; it requests shutdown and performs bounded process/IPC
+  termination. A late child result after shutdown is refused.
+- **P10 — authority expiry through result publication:** after search and
+  resource sampling, the child rechecks the earliest applicable signed proof or
+  trust-status expiry. Expired authority produces
+  `LOCAL_V2_AUTHORITY_EXPIRED_DURING_OPERATION` and no result response.
+
+Four focused regressions establish each behavior: immediate busy refusal,
+bounded shutdown/late-result refusal, parent deadline tightening before the
+ready wait, and no result after any signed authority expires during work. The
+expiry aggregation test also confirms the minimum across grant, proof and
+status expiries. The tests use model-free doubles and do not load model weights.
+Prior accepted R1 evidence remains: the private fixed harness reaches genuine
+shared V2 loader construction once using verifier-issued TEST_ONLY authority,
+authenticated admission, durable reservation and repeated bounded queries;
+production continues to refuse TEST_ONLY authority. This harness is explicitly
+nonqualifying and does not establish real admission or operational trust.
+
+### Fresh W5 verification on the R2 source candidate
+
+The complete planned 13-file W5 selection was rerun after the R2 changes with
+the pinned persistent Python 3.13 runtime and existing R215 MCP test packages
+on `PYTHONPATH`, using offline `uv` execution and the frozen `requirements/gate0.lock`:
+
+- The exact R2 selection across `test_local_v2_authority.py`,
+  `test_source_authority_contracts.py`, `test_local_v2_session.py`,
+  `test_eg2_candidate_identity.py`, `test_representation_admission.py`,
+  `test_trusted_discovery_context.py`, `test_video_serving.py`,
+  `test_local_v2_product_serving.py`, `test_product_index_query.py`,
+  `test_mcp_server.py`, `test_bridge.py`, `test_video_persistence.py`, and
+  `test_ordinary_v2_admission.py`: **284 passed, 0 skipped**, exit 0.
+- Supplemental bridge/transport selection (`integration/test_video_serving.py`,
+  `integration/test_bridge_discovery.py`,
+  `integration/test_video_reference_bridge.py`, and
+  `integration/test_cli_acceptance.py`): **36 passed**, exit 0.
+- The first supplemental invocation named a non-existent stale path and pytest
+  exited 4 before collection; the paths were checked against `rg --files`, and
+  the corrected current paths above then passed. This is a command-selection
+  correction, not a product test failure.
+- The R2 session unit suite was separately observed at **22 passed**, exit 0,
+  before the complete W5 run. No model/media operation, dependency download,
+  or environment mutation occurred.
+- Both successful invocations used the same command form:
+  `PYTHONPATH="$PWD/src:$PWD/experiments:$PWD/experiments/persistent_local_index/tests:$PWD/tests/vip_fvs/unit:/Users/yusuf/VIP-Workspace/runtime/environments/vip07-r215-test-py313/lib/python3.13/site-packages" uv run --offline --no-project --python /Users/yusuf/VIP-Workspace/runtime/environments/eg2-mps-py313-macos-arm64-v2-f2cc0cf598d2f9c27d193a6f8717612687e3d5b2a7990da1e554475254628b8b-recovered-1796841074342524000/bin/python --with-requirements requirements/gate0.lock python -m pytest -q -ra <the exact file lists above>`. The first supplemental command attempt (exit 4 before collection) and corrected invocation are both retained in the controller's local command log; only the corrected 36-test result is part of the successful selection.
+
+The earlier R1 W5 summary contained an arithmetic mismatch between its headline
+and its detailed subgroup total. This R2 receipt records the fresh exact
+selection counts independently rather than carrying that aggregate forward.
+The prior 267-pass/zero-skip result remains the baseline; the R2 284-pass result
+is reported as a distinct exact selection and is not a synthetic equivalence
+claim. `P01 = CLOSED`, `P03 = CLOSED`, and the sanitized R256 Owner result remains
+all three groups relevant under `OWNER_UNBLINDED_EDITORIAL` classification.
+
+### Operational readiness reconciliation (read-only)
+
+This matrix is repository and fixed-path metadata inspection only. No model,
+media, protected source, credential, private rights record or trust secret was
+opened; no runtime bootstrap or activation was performed.
+
+| Prerequisite | Reconciled evidence | Disposition |
+|---|---|---|
+| Historical qualification vs current serving candidate | R223 remains an accepted historical synthetic qualification record. R233's pinned historical model/runtime/profile/artifact and most implementation digests remain evidence; current application must be rebound to the final serving commit/tree. `eg2_model_loader.py` now has serving-loader control flow added since the R233 digest, so that one current file digest intentionally differs from the historical implementation digest. This does not say the model artifact changed. | Historical result preserved; current application identity requires exact rebind before any operational grant. |
+| Issuer/verifier/status artifacts and deployment | Repository verification primitives and test-only separation exist. Fixed deployment locations for trust config/status/helper/high-water material were absent (`NOT_PRESENT`) at inspection. No independently governed issuer, anchor provenance, current-status authority or custody evidence was established. | Engineering interfaces exist; operational trust activation remains held. No general PKI or synthetic trust infrastructure proposed. |
+| Source rights and lineage | R246 records the Owner's limited Stage 1 rights attestation for eight prepared files, with third-party rights/consent/lineage not independently verified. R249/R250 later selected S07 and recorded Owner source-rights attestation and scoped source crosswalk. These are bounded attestations, not independent rights evidence for broader use. | Do not infer broader rights. Preserve source-specific scope and separate rights evidence from cryptographic issuer authority. |
+| Ordinary V2 indexing and admission | The repository supports a model-free ordinary V2 flow from a rights-bound build through sealed index, authenticated output/rights evidence, admission commitment/receipt, authenticated snapshot/capability read, and local serving session. No ordinary V2 real index or admission was created or claimed in this campaign. | Technical path exists; real build/admission remains held pending exact source, rights, release and post-run evidence. |
+| Minimum Stage 2 serving request | Narrow proposal: one selected source/corpus, one BUILD, one attempt/reservation/evidence namespace, one model load, at most four encoded inputs for the prepared 3-window × 8-frame workload, exact application/runtime/config identity, local-only handling, stop/expiry/revocation semantics and all six positive ceilings. Wall-clock, RSS, MPS-driver and temporary-storage ceilings remain unmeasured/unapproved; no synthetic ceilings are carried forward. | Decision-ready outline only. A new exact one-run release and operational trust proof are absent; no execution authorization follows from this receipt. |
+
+Native Swift qualification remains held on the baseline-reproduced host failure
+`unknown argument '-target-arch-variant'`; no toolchain or dependency install
+was attempted. All operational holds remain in force.
+
+## R2 review and publication
+
+The R2 code commit is signed; `git verify-commit` reported a valid GitHub
+identity signature. `bash scripts/verify-workspace.sh --feature-worktree
+--expected-head ff0bbbb87ad79583aa082e82f3b4124e11163d36` passed; its only skipped
+check was reference-pack source/map integrity (`SKIPPED / NOT_OBSERVED`, external
+reference sources absent). The tracked-file high-confidence secret scan passed;
+development source authorization remains `DISABLED_BY_OWNER`. A first verifier
+invocation supplied an abbreviated SHA and failed the exact-40-character input
+check; the rerun with the complete candidate SHA passed. The fresh remote push
+was fast-forward and `git ls-remote` read back exactly
+`ff0bbbb87ad79583aa082e82f3b4124e11163d36` on
+`codex/vip07-r193-runtime-readiness-20261209`.
+
+Independent reviewer (Codex `gpt-6-luna`, Medium) verified exact commit
+`ff0bbbb87ad79583aa082e82f3b4124e11163d36`, tree
+`cca7a89a423e423d5256193ba78bc0922d9e5741`, and parent
+`3a9edae332251620ecde067b4421b4998f5135f6`, then reviewed the exact two-file
+diff. Disposition: **no material code findings**. The reviewer confirmed the
+P08-R1/P09/P10 behavior and noted a low-priority coverage gap: tests do not
+currently drive malformed/non-finite `constructing` handshakes or every
+individual proof/status expiry through the entire lifecycle. The corresponding
+finite/type validation and minimum-expiry implementation are present; this
+coverage gap is recorded for later work and did not justify expanding this
+bounded remediation. The reviewer did not modify files or run tests. R2 test
+evidence is separately recorded above.
+
+The signed consolidated receipt commit/tree and its remote readback are the
+publication identity for this receipt and will be reported to the Architect in
+the direct handoff. This publication does not promote to canonical `main` or
+Gate.
