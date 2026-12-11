@@ -134,6 +134,46 @@ def test_parent_refuses_result_received_after_signed_deadline(monkeypatch):
     assert terminated == [True]
 
 
+def test_timeout_marks_closed_and_closes_ipc_even_when_child_cannot_be_reaped():
+    import time
+    from types import SimpleNamespace
+    import pytest
+    from vip_fvs import local_v2_session
+
+    class StuckProcess:
+        def is_alive(self):
+            return True
+
+        def join(self, _timeout):
+            pass
+
+        def terminate(self):
+            pass
+
+        def kill(self):
+            pass
+
+    class Connection:
+        closed = False
+
+        def poll(self, _timeout):
+            return False
+
+        def close(self):
+            self.closed = True
+
+    supervisor = object.__new__(local_v2_session.LocalV2ServingSupervisor)
+    supervisor._started = time.monotonic() - 61
+    supervisor._signed_session_seconds = 60
+    supervisor._closed = False
+    supervisor._process = StuckProcess()
+    supervisor._connection = Connection()
+    with pytest.raises(local_v2_session.LocalV2SessionError, match="CHILD_REAP_FAILED"):
+        supervisor._receive()
+    assert supervisor._closed
+    assert supervisor._connection.closed
+
+
 def test_supervisor_query_error_closes_and_reaps_without_reentrant_locking():
     import threading
     import time

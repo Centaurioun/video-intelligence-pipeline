@@ -534,8 +534,8 @@ class LocalV2ServingSupervisor:
             self._terminate()
             raise LocalV2SessionError("LOCAL_V2_CHILD_TERMINATED") from exc
         if not available:
-            self._terminate()
             self._closed = True
+            self._terminate()
             raise LocalV2SessionError("LOCAL_V2_SESSION_DEADLINE_EXCEEDED")
         try:
             response = self._connection.recv()
@@ -580,20 +580,22 @@ class LocalV2ServingSupervisor:
 
     def _terminate(self) -> None:
         process = self._process
-        if process.is_alive():
-            process.join(_TERMINATION_GRACE_SECONDS)
-        if process.is_alive():
-            process.terminate()
-            process.join(_TERMINATION_GRACE_SECONDS)
-        if process.is_alive() and hasattr(process, "kill"):
-            process.kill()
-            process.join(_TERMINATION_GRACE_SECONDS)
-        if process.is_alive():
-            raise LocalV2SessionError("LOCAL_V2_CHILD_REAP_FAILED")
         try:
-            self._connection.close()
-        except OSError:
-            pass
+            if process.is_alive():
+                process.join(_TERMINATION_GRACE_SECONDS)
+            if process.is_alive():
+                process.terminate()
+                process.join(_TERMINATION_GRACE_SECONDS)
+            if process.is_alive() and hasattr(process, "kill"):
+                process.kill()
+                process.join(_TERMINATION_GRACE_SECONDS)
+            if process.is_alive():
+                raise LocalV2SessionError("LOCAL_V2_CHILD_REAP_FAILED")
+        finally:
+            try:
+                self._connection.close()
+            except OSError:
+                pass
 
     def close(self) -> None:
         with self._lock:
