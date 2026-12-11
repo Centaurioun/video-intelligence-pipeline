@@ -110,6 +110,15 @@ def test_auth2_malformed_helper_responses_refuse(helper_runtime: HelperRuntime, 
         MacOSSignatureVerifier(replace(helper_runtime, runner=Runner(response))).verify(PUBLIC_KEY, MESSAGE, SIGNATURE)
 
 
+def test_owner_key_pin_refusal_remains_typed_across_native_protocol():
+    response = b'{"code":"OWNER_KEY_PIN_INVALID","ok":false,"version":1}'
+    completed = subprocess.CompletedProcess(["source-authority"], 1, response, b"")
+    with pytest.raises(NativeAuthorityError) as error:
+        from vip_fvs.source_authority.macos_protocol import decode_response
+        decode_response(completed, {"version", "ok"})
+    assert error.value.code is NativeErrorCode.OWNER_KEY_PIN_INVALID
+
+
 def test_auth2_invalid_signature_is_false_not_success(helper_runtime: HelperRuntime):
     runtime = replace(helper_runtime, runner=Runner(b'{"version":1,"ok":true,"valid":false}'))
     assert MacOSSignatureVerifier(runtime).verify(PUBLIC_KEY, MESSAGE, SIGNATURE) is False

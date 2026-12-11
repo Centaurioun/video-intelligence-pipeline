@@ -13,6 +13,7 @@ public enum AuthorityRefusal: String, Error, Equatable {
     case cancelled = "CANCELLED"
     case interactionRequired = "INTERACTION_REQUIRED"
     case keychainFailure = "KEYCHAIN_FAILURE"
+    case ownerKeyPinInvalid = "OWNER_KEY_PIN_INVALID"
 }
 
 public enum AuthorityCrypto {
@@ -28,6 +29,7 @@ public enum AuthorityCrypto {
     public struct SigningDisplay: Equatable {
         public let grantID: String
         public let purpose: String
+        public let issuerFingerprint: String
         public let exactPayloadText: String
     }
 
@@ -39,12 +41,14 @@ public enum AuthorityCrypto {
         guard let payload = try JSONSerialization.jsonObject(with: payloadBytes) as? [String: Any],
               let grantID = payload["grant_id"] as? String,
               let purpose = payload["purpose"] as? String,
+              let issuerFingerprint = payload["issuer_fingerprint"] as? String,
+              isLowercaseSHA256(issuerFingerprint),
               payload["scope"] != nil,
               let payloadText = String(data: payloadBytes, encoding: .utf8),
               try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys, .withoutEscapingSlashes]) == payloadBytes else {
             throw AuthorityRefusal.invalidInput
         }
-        return SigningDisplay(grantID: grantID, purpose: purpose, exactPayloadText: payloadText)
+        return SigningDisplay(grantID: grantID, purpose: purpose, issuerFingerprint: issuerFingerprint, exactPayloadText: payloadText)
     }
 
     public static func verify(publicKeyBytes: Data, message: Data, signature: Data) throws -> Bool {
@@ -92,6 +96,10 @@ public enum AuthorityCrypto {
             throw AuthorityRefusal.invalidPublicKey
         }
         return SHA256.hash(data: fingerprintDomain + publicKeyBytes).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func isLowercaseSHA256(_ value: String) -> Bool {
+        value.utf8.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
     }
 
     static func isCanonicalDERP256Signature(_ data: Data) -> Bool {
