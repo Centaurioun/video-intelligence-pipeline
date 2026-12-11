@@ -20,7 +20,17 @@ from tests.vip_fvs.fixtures.multi_source_indexing import (
     canonical_manifest,
     synthetic_siglip2_base_profile,
 )
-from vip_fvs.source_adapter import build_multi_source_manifest, inventory_source, save_multi_source_manifest
+from tests.vip_fvs.fixtures.synthetic_corpus_separation import (
+    evidence as synthetic_corpus_evidence,
+    reference as synthetic_corpus_reference,
+    trust_policy as synthetic_corpus_trust_policy,
+)
+from vip_fvs.source_adapter import (
+    MULTI_SOURCE_MANIFEST_V1_1_SCHEMA,
+    build_multi_source_manifest,
+    inventory_source,
+    save_multi_source_manifest,
+)
 from vip_fvs.source_selection import build_selection_proposal, load_selection_proposal
 
 
@@ -35,21 +45,15 @@ class _GenerationEvidence:
 
 
 def _synthetic_admission_args(manifest, *, tmp_path: Path, repo_root: Path) -> list[str]:
-    unit_dir = repo_root / "tests" / "vip_fvs" / "unit"
-    sys.path.insert(0, str(unit_dir))
-    try:
-        import test_corpus_separation as p1
-    finally:
-        sys.path.remove(str(unit_dir))
     from vip_fvs import corpus_separation as cs
 
     args: list[str] = []
     for item in manifest.entries:
-        evidence = p1._fixture()
+        evidence = synthetic_corpus_evidence()
         evidence["candidate"]["revision_id"] = item.revision_id
         evidence["candidate"]["source_sha256"] = item.source_sha256
         evidence["candidate_relation"]["nodes"][-1] = item.revision_id
-        reference = p1._ref()
+        reference = synthetic_corpus_reference()
         authorization = {
             "schema_version": "vip_fvs.pilot_authorization.v2",
             "source_revision_id": item.revision_id,
@@ -66,7 +70,7 @@ def _synthetic_admission_args(manifest, *, tmp_path: Path, repo_root: Path) -> l
         authorization["corpus_separation_ref"] = reference
         attestation = cs.verify_synthetic(
             evidence, reference, authorization=authorization,
-            checked_at="2026-01-01T00:00:00Z", trust_policy=p1._synthetic_trust_policy,
+            checked_at="2026-01-01T00:00:00Z", trust_policy=synthetic_corpus_trust_policy,
         )
         attestation_path = tmp_path / f"{item.revision_id}-attestation.json"
         binding_path = tmp_path / f"{item.revision_id}-binding.json"
@@ -90,7 +94,7 @@ def _generate_videos(ffmpeg: str, tmp_path: Path) -> list[Path]:
         source.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run([
             ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i",
-            f"color=c={colour}:s=64x48:d=1:r=4", "-c:v", "libx264",
+            f"color=c={colour}:s={'32x24' if name == 'jade' else '64x48'}:d=1:r=4", "-c:v", "libx264",
             "-pix_fmt", "yuv420p", str(source),
         ], check=True, capture_output=True)
         sources.append(source)
@@ -228,7 +232,9 @@ def test_three_generated_videos_index_and_query_in_fresh_processes(tmp_path: Pat
             occurrence_id=f"synthetic_occurrence_{index:03d}", revision_id=revision_id,
             content_id=f"synthetic_content_{index:03d}", now="2026-11-16T00:00:00Z",
         ))
-    manifest = build_multi_source_manifest(tuple(bindings))
+    manifest = build_multi_source_manifest(
+        tuple(bindings), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA,
+    )
     manifest_path = tmp_path / "sources.json"
     save_multi_source_manifest(manifest, manifest_path)
     assert tuple(item.revision_id for item in manifest.entries) == tuple(
@@ -251,6 +257,64 @@ def test_three_generated_videos_index_and_query_in_fresh_processes(tmp_path: Pat
     evidence = _read_generation_geometry(index_root, profile_path, indexed["generation_id"])
     outputs = _query_in_fresh_processes(repo_root, manifest_path, index_root, profile_path)
     _assert_query_evidence(outputs, manifest, evidence, source_digests)
+
+    filtered_query = subprocess.run([
+        sys.executable, "-m", "vip_fvs.cli", "query-multi",
+        "--manifest", str(manifest_path), "--index-root", str(index_root),
+        "--query", "controlled synthetic query", "--top-k", "100", "--min-width", "64",
+        "--response-version", "discovery-v1", "--fake-embedder",
+        "--model-profile-json", str(profile_path),
+    ], cwd=repo_root, env=env, capture_output=True, text=True, check=False)
+    assert filtered_query.returncode == 0, filtered_query.stderr
+    filtered_payload = json.loads(filtered_query.stdout)
+    assert filtered_payload["metadata_filter_state"] == "COMPLETE"
+    assert len(filtered_payload["candidates"]) == 2
+    assert "synthetic_revision_003" not in filtered_query.stdout
+
+    similar_query = subprocess.run([
+        sys.executable, "-m", "vip_fvs.cli", "similar-multi",
+        "--manifest", str(manifest_path), "--index-root", str(index_root),
+        "--query", "controlled synthetic query", "--seed-rank", "1", "--mode", "moment",
+        "--top-k", "2", "--fake-embedder", "--model-profile-json", str(profile_path),
+    ], cwd=repo_root, env=env, capture_output=True, text=True, check=False)
+    assert similar_query.returncode == 0, similar_query.stderr
+    similar_payload = json.loads(similar_query.stdout)
+    assert similar_payload["operation"] == "similar-multi"
+    assert similar_payload["similarity_mode"] == "MOMENT"
+    assert similar_payload["seed_candidate_ref"]
+    assert similar_payload["similarity_candidates"]
+    assert all(candidate["candidate_ref"] for candidate in similar_payload["similarity_candidates"])
+
+    seed_query = subprocess.run([
+        sys.executable, "-m", "vip_fvs.cli", "query-multi",
+        "--manifest", str(manifest_path), "--index-root", str(index_root),
+        "--query", "controlled synthetic query", "--top-k", "1",
+        "--response-version", "discovery-v1", "--fake-embedder",
+        "--model-profile-json", str(profile_path),
+    ], cwd=repo_root, env=env, capture_output=True, text=True, check=False)
+    assert seed_query.returncode == 0, seed_query.stderr
+    seed_candidate = json.loads(seed_query.stdout)["candidates"][0]
+    assert seed_candidate["rank"] == 1
+
+    video_query = subprocess.run([
+        sys.executable, "-m", "vip_fvs.cli", "similar-multi",
+        "--manifest", str(manifest_path), "--index-root", str(index_root),
+        "--query", "controlled synthetic query", "--seed-rank", "1", "--mode", "video",
+        "--top-k", "2", "--attribute-verified-occurrences", "--fake-embedder",
+        "--model-profile-json", str(profile_path),
+    ], cwd=repo_root, env=env, capture_output=True, text=True, check=False)
+    assert video_query.returncode == 0, video_query.stderr
+    video_payload = json.loads(video_query.stdout)
+    assert video_payload["operation"] == "similar-multi"
+    assert video_payload["similarity_mode"] == "VIDEO"
+    assert video_payload["seed_candidate_ref"]
+    assert video_payload["status"] == "OK", video_payload
+    assert len(video_payload["similarity_candidates"]) == 2
+    assert all(candidate["candidate_ref"] for candidate in video_payload["similarity_candidates"])
+    assert all(candidate["source_occurrence_ref"] != seed_candidate["source_occurrence_ref"]
+               for candidate in video_payload["similarity_candidates"])
+    assert all(candidate["source_timebase_num"] > 0 and candidate["source_timebase_den"] > 0
+               for candidate in video_payload["similarity_candidates"])
 
     stale_manifest = canonical_manifest(tuple(
         replace(entry, revision_id=f"stale_{entry.revision_id}") for entry in manifest.entries

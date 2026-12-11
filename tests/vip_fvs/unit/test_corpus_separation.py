@@ -10,6 +10,12 @@ from jsonschema import Draft202012Validator
 
 from vip_fvs import corpus_separation as cs
 from gate0.identity import opaque_id
+from tests.vip_fvs.fixtures.synthetic_corpus_separation import (
+    digest as _digest,
+    evidence as _fixture,
+    reference as _ref,
+    trust_policy as _synthetic_trust_policy,
+)
 
 
 P1_CASE_TO_TESTS = {
@@ -67,77 +73,6 @@ def test_p1_case_and_refusal_maps_resolve_to_executable_tests() -> None:
     assert P1_OUT_OF_SCOPE_CASES == (24, 26, 27, 28)
     assert all(name in globals() and callable(globals()[name]) for names in P1_CASE_TO_TESTS.values() for name in names)
     assert all(name in globals() and callable(globals()[name]) for names in P1_REFUSAL_TO_TESTS.values() for name in names)
-
-
-def _digest(value: object) -> str:
-    return hashlib.sha256(cs.canonical_bytes(value)).hexdigest()
-
-
-def _ref() -> dict:
-    return {
-        "schema_version": "vip_fvs.corpus_separation_ref.v1",
-        "artifact_id": "synthetic:evidence-1",
-        "artifact_schema_version": "vip_fvs.corpus_separation_evidence.v1",
-        "canonical_content_sha256": "0" * 64,
-        "authorized_root_id": "synthetic-root",
-        "issuer_policy_ref": "synthetic-policy:v1",
-    }
-
-
-def _fixture() -> dict:
-    inventory = [
-        {"revision_id": "eval-a", "source_sha256": "a" * 64, "status": "INCLUDED"},
-        {"revision_id": "dev-b", "source_sha256": "b" * 64, "status": "INCLUDED"},
-    ]
-    nodes = ["eval-a", "dev-b"]
-    edges: list[list[str]] = []
-    return {
-        "schema_version": "vip_fvs.corpus_separation_evidence.v1",
-        "artifact_id": "synthetic:evidence-1",
-        "evidence_state": "SYNTHETIC_ONLY",
-        "issuer_policy_ref": "synthetic-policy:v1",
-        "run_id": "synthetic:run-1",
-        "corpus_id": "synthetic:candidate-corpus",
-        "inventory": {"records": inventory, "digest": _digest(inventory), "run_id": "synthetic:run-1", "producer_id": "synthetic:gate0"},
-        "relation_inventory": {"nodes": nodes, "edges": edges, "digest": _digest({"nodes": nodes, "edges": edges}), "run_id": "synthetic:run-1", "producer_id": "synthetic:gate0"},
-        "split": {"allocations": {opaque_id("component", ("eval-a",)): "EVALUATION",
-                                   opaque_id("component", ("dev-b",)): "DEVELOPMENT"},
-                  "relation_inventory_digest": _digest({"nodes": nodes, "edges": edges}), "run_id": "synthetic:run-1", "producer_id": "synthetic:gate0"},
-        "evaluation_membership": {"revision_ids": ["eval-a"], "count": 1, "run_id": "synthetic:run-1", "producer_id": "synthetic:gate0"},
-        "development_membership": {"revision_ids": ["dev-b"], "count": 1, "run_id": "synthetic:run-1", "producer_id": "synthetic:gate0"},
-        "label_version_refs": [{"artifact_id": "synthetic:labels", "digest": "c" * 64, "run_id": "synthetic:run-1", "producer_id": "synthetic:gate0"}],
-        "policy_rights_refs": [{"artifact_id": "synthetic:rights", "status": "ALLOW", "run_id": "synthetic:run-1", "producer_id": "synthetic:gate0"}],
-        "candidate": {"revision_id": "candidate-c", "source_sha256": "d" * 64},
-        "candidate_relation": {"nodes": ["eval-a", "dev-b", "candidate-c"], "edges": [], "claimed_complete": True,
-                               "method_ref": "synthetic:method:v1", "authorization_scope_digest": "0" * 64,
-                               "run_id": "synthetic:run-1", "producer_id": "synthetic:relations",
-                               "inventory_digest": "0" * 64, "split_digest": "0" * 64, "gate0_relation_digest": "0" * 64},
-        "trust": {"issuer_ref": "synthetic:issuer", "acceptance_ref": "synthetic:acceptance:v1", "revocation_ref": "synthetic:revocation:v1", "accepted": True, "revoked": False,
-                  "accepted_producer_ids": ["synthetic:gate0", "synthetic:relations"]},
-    }
-
-
-def _synthetic_trust_policy(evidence: dict, reference: dict) -> dict | None:
-    """Explicit test-only allowlist bound to exact evidence bytes and provenance."""
-    trust = evidence.get("trust", {})
-    accepted = (
-        trust.get("issuer_ref") == "synthetic:issuer"
-        and trust.get("acceptance_ref") == "synthetic:acceptance:v1"
-        and reference.get("issuer_policy_ref") == "synthetic-policy:v1"
-        and reference.get("artifact_id") == "synthetic:evidence-1"
-        and reference.get("canonical_content_sha256") == _digest(evidence)
-        and evidence.get("run_id") == "synthetic:run-1"
-        and trust.get("accepted_producer_ids") == ["synthetic:gate0", "synthetic:relations"]
-        and trust.get("accepted") is True
-        and trust.get("revoked") is False
-    )
-    if not accepted:
-        return None
-    return {"issuer_ref": "synthetic:issuer", "issuer_policy_ref": "synthetic-policy:v1",
-            "artifact_id": "synthetic:evidence-1", "canonical_content_sha256": _digest(evidence),
-            "run_id": "synthetic:run-1", "accepted_producer_ids": ["synthetic:gate0", "synthetic:relations"],
-            "acceptance_ref": "synthetic:acceptance:v1", "revocation_ref": "synthetic:revocation:v1",
-            "accepted": True, "revoked": False, "evidence_state": "SYNTHETIC_ONLY"}
 
 
 def _verify(evidence: dict, authorization: dict, checked_at: str = "2026-01-01T00:00:00Z", trust_policy=None) -> dict:

@@ -9,7 +9,8 @@ import numpy as np
 from persistent_local_index import indexer, model_space, search
 from persistent_local_index.indexer import IndexSummary
 from persistent_local_index.model_space import GenerationSpec, SemanticSpace
-from persistent_local_index.search import LocatedSearchHit, SearchHit
+from persistent_local_index.search import (LocatedSearchHit, MetadataFilter,
+                                           MetadataFilterCoverage, SearchHit)
 
 
 ImageEmbedder = Callable[[Sequence[Path]], np.ndarray]
@@ -31,6 +32,28 @@ class SemanticIndexEngine(Protocol):
         self, index_root: Path, spec: GenerationSpec, texts: Sequence[str],
         text_embedder: TextEmbedder, *, top_k: int,
     ) -> dict[str, tuple[SearchHit, ...]]: ...
+
+
+@runtime_checkable
+class MultiLocationSemanticIndexEngine(SemanticIndexEngine, Protocol):
+    def query_multi_locations(
+        self, index_root: Path, spec: GenerationSpec, texts: Sequence[str],
+        text_embedder: TextEmbedder, *, top_k: int,
+        expected_attestation_sha256: str | None = None,
+        metadata_filter: MetadataFilter | None = None,
+        coverage_out: list[MetadataFilterCoverage] | None = None,
+    ) -> dict[str, tuple[LocatedSearchHit, ...]]: ...
+
+
+@runtime_checkable
+class SimilaritySemanticIndexEngine(SemanticIndexEngine, Protocol):
+    def query_similar(
+        self, index_root: Path, spec: GenerationSpec, seed_row_id: int, *,
+        mode: str, top_k: int, expected_attestation_sha256: str | None = None,
+        expected_source_sha256: str | None = None, expected_pts: int | None = None,
+        expected_timebase_num: int | None = None, expected_timebase_den: int | None = None,
+        expected_stream_index: int | None = None,
+    ) -> tuple[LocatedSearchHit, ...]: ...
 
 
 class PersistentLocalSemanticIndexEngine:
@@ -55,14 +78,34 @@ class PersistentLocalSemanticIndexEngine:
         self, index_root: Path, spec: GenerationSpec, texts: Sequence[str],
         text_embedder: TextEmbedder, *, top_k: int,
         expected_attestation_sha256: str | None = None,
+        metadata_filter: MetadataFilter | None = None,
+        coverage_out: list[MetadataFilterCoverage] | None = None,
     ) -> dict[str, tuple[LocatedSearchHit, ...]]:
         return search.query_generation_with_locations(
             index_root, spec, texts, text_embedder, top_k=top_k,
             expected_attestation_sha256=expected_attestation_sha256,
+            metadata_filter=metadata_filter,
+            coverage_out=coverage_out,
+        )
+
+    def query_similar(
+        self, index_root: Path, spec: GenerationSpec, seed_row_id: int, *,
+        mode: str, top_k: int, expected_attestation_sha256: str | None = None,
+        expected_source_sha256: str | None = None, expected_pts: int | None = None,
+        expected_timebase_num: int | None = None, expected_timebase_den: int | None = None,
+        expected_stream_index: int | None = None,
+    ) -> tuple[LocatedSearchHit, ...]:
+        return search.query_generation_similar(
+            index_root, spec, seed_row_id, mode=mode, top_k=top_k,
+            expected_attestation_sha256=expected_attestation_sha256,
+            expected_source_sha256=expected_source_sha256, expected_pts=expected_pts,
+            expected_timebase_num=expected_timebase_num, expected_timebase_den=expected_timebase_den,
+            expected_stream_index=expected_stream_index,
         )
 
 
 __all__ = [
-    "GenerationSpec", "IndexSummary", "LocatedSearchHit", "SearchHit", "SemanticIndexEngine",
+    "GenerationSpec", "IndexSummary", "LocatedSearchHit", "SearchHit",
+    "SemanticIndexEngine", "MultiLocationSemanticIndexEngine", "SimilaritySemanticIndexEngine",
     "SemanticSpace", "PersistentLocalSemanticIndexEngine",
 ]
