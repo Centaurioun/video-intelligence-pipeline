@@ -445,7 +445,9 @@ def _reconstruct_ordinary_v2_build_authority_from_startup(
     return rights, release
 
 
-def _reconstruct_ordinary_v2_build_inputs(config: OrdinaryV2BuildStartupConfig, *, now_utc: datetime):
+def _reconstruct_ordinary_v2_build_inputs(
+    config: OrdinaryV2BuildStartupConfig, *, now_utc: datetime, operation_deadline: float,
+):
     """Verify qualification/application identity and reconstruct only pinned prepared inputs."""
     from .eg2_candidate_identity import load_trusted_precall_binding
     from .eg2_model_loader import _build_direct_modality_eg2_profiles
@@ -525,10 +527,12 @@ def _reconstruct_ordinary_v2_build_inputs(config: OrdinaryV2BuildStartupConfig, 
         raise OrdinaryV2BuildDenied("BUILD_APPLICATION_EXPECTATION_MISMATCH")
     try:
         head = subprocess.run(
-            ["git", "rev-parse", "HEAD"], cwd=repository_root, capture_output=True, check=True, timeout=5,
+            ["git", "rev-parse", "HEAD"], cwd=repository_root, capture_output=True, check=True,
+            timeout=_remaining_build_helper_timeout(operation_deadline),
         ).stdout.decode("ascii").strip()
         tree = subprocess.run(
-            ["git", "rev-parse", "HEAD^{tree}"], cwd=repository_root, capture_output=True, check=True, timeout=5,
+            ["git", "rev-parse", "HEAD^{tree}"], cwd=repository_root, capture_output=True, check=True,
+            timeout=_remaining_build_helper_timeout(operation_deadline),
         ).stdout.decode("ascii").strip()
     except (OSError, subprocess.SubprocessError, UnicodeDecodeError) as exc:
         raise OrdinaryV2BuildDenied("BUILD_CURRENT_APPLICATION_IDENTITY_UNAVAILABLE") from exc
@@ -541,7 +545,7 @@ def _reconstruct_ordinary_v2_build_inputs(config: OrdinaryV2BuildStartupConfig, 
         )
         _verify_build_implementation_git_blob(
             commit=application["commit"], repository_root=repository_root,
-            locator=locator, implementation_raw=implementation_raw,
+            locator=locator, implementation_raw=implementation_raw, operation_deadline=operation_deadline,
         )
     _require_build_implementation_identities(application["implementation_digests"])
     _verify_current_build_runtime_identity(record, direct_identity, repository_root)
@@ -668,17 +672,25 @@ def _require_video_spec_profile_matches(spec: object, video_profile: object) -> 
         raise OrdinaryV2BuildDenied("BUILD_PERSISTENCE_PROFILE_RECONCILIATION_FAILED")
 
 
+def _remaining_build_helper_timeout(operation_deadline: float | None) -> float:
+    remaining = 5.0 if operation_deadline is None else min(5.0, operation_deadline - time.monotonic())
+    if remaining <= 0:
+        raise OrdinaryV2BuildDenied("BUILD_VERIFICATION_BUDGET_EXHAUSTED")
+    return remaining
+
+
 def _verify_build_implementation_git_blob(*, commit: str, repository_root: Path,
-                                          locator: str, implementation_raw: bytes) -> None:
+                                          locator: str, implementation_raw: bytes,
+                                          operation_deadline: float | None = None) -> None:
     """Bind each acceptance-bearing current file to the already pinned Git tree."""
     try:
         pinned = subprocess.run(
             ["git", "rev-parse", f"{commit}:{locator}"], cwd=repository_root,
-            capture_output=True, check=True, timeout=5,
+            capture_output=True, check=True, timeout=_remaining_build_helper_timeout(operation_deadline),
         ).stdout.decode("ascii").strip()
         observed = subprocess.run(
             ["git", "hash-object", "--stdin"], cwd=repository_root, input=implementation_raw,
-            capture_output=True, check=True, timeout=5,
+            capture_output=True, check=True, timeout=_remaining_build_helper_timeout(operation_deadline),
         ).stdout.decode("ascii").strip()
     except (OSError, subprocess.SubprocessError, UnicodeDecodeError) as exc:
         raise OrdinaryV2BuildDenied("BUILD_IMPLEMENTATION_TREE_IDENTITY_UNAVAILABLE") from exc
@@ -1677,7 +1689,9 @@ def _ordinary_v2_build_child(connection, startup_raw: bytes, startup_sha256: str
             startup_raw, expected_config_sha256=startup_sha256,
         )
         rights, release, _technical, direct_identity, profiles, workload, windows, _identity = (
-            _reconstruct_ordinary_v2_build_inputs(startup, now_utc=datetime.now(timezone.utc))
+        _reconstruct_ordinary_v2_build_inputs(
+            startup, now_utc=datetime.now(timezone.utc), operation_deadline=deadline_monotonic,
+        )
         )
         if rights.test_only or release.test_only:
             raise OrdinaryV2BuildDenied("BUILD_TEST_ONLY_AUTHORITY_REFUSED")
@@ -1776,7 +1790,7 @@ def _validate_operational_completion_evidence(
 
 
 @contextmanager
-def _bounded_build_output_lock(lock_path: Path, *, operation_deadline: float):
+def _bounded_build_output_lock(lock_path: Path, *, operation_deadline: float, on_precommit_failure=None):
     """Acquire the existing BUILD output lock without allowing an unbounded wait."""
     try:
         descriptor = os.open(
@@ -1800,7 +1814,12 @@ def _bounded_build_output_lock(lock_path: Path, *, operation_deadline: float):
                 time.sleep(min(0.01, max(0.0, operation_deadline - time.monotonic())))
             except OSError as exc:
                 raise OrdinaryV2BuildDenied("BUILD_OUTPUT_LOCK_FAILED") from exc
-        yield
+        try:
+            yield
+        except BaseException:
+            if on_precommit_failure is not None:
+                on_precommit_failure()
+            raise
     finally:
         if acquired:
             fcntl.flock(descriptor, fcntl.LOCK_UN)
@@ -1845,11 +1864,36 @@ def _publish_parent_owned_build_completion(
         f".{paths.root.name}.{reservation.reservation_id}.ordinary-build-evidence.pending"
     )
     fd = -1
-    linked_by_parent = False
+    publication_link_attempted = False
     committed = False
     staged_info = None
+
+    def rollback_completion_while_locked() -> None:
+        if not publication_link_attempted or committed:
+            return
+        try:
+            try:
+                current = evidence_path.lstat()
+            except FileNotFoundError:
+                return
+            if (staged_info is None or (current.st_dev, current.st_ino)
+                    != (staged_info.st_dev, staged_info.st_ino) or not stat.S_ISREG(current.st_mode)):
+                raise OSError("published completion inode cannot be proven to belong to this attempt")
+            evidence_path.unlink()
+            directory_fd = os.open(paths.root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                                   | getattr(os, "O_NOFOLLOW", 0))
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+        except OSError as rollback_exc:
+            raise OrdinaryV2BuildDenied("BUILD_PUBLICATION_TERMINAL_UNCERTAIN") from rollback_exc
+
     try:
-        with _bounded_build_output_lock(paths.lock, operation_deadline=operation_deadline):
+        with _bounded_build_output_lock(
+            paths.lock, operation_deadline=operation_deadline,
+            on_precommit_failure=rollback_completion_while_locked,
+        ):
             _require_build_publication_window(
                 operation_deadline=operation_deadline, authority_expiry=authority_expiry,
                 now_utc=datetime.now(timezone.utc),
@@ -1904,6 +1948,7 @@ def _publish_parent_owned_build_completion(
                 operation_deadline=operation_deadline, authority_expiry=authority_expiry,
                 now_utc=datetime.now(timezone.utc),
             )
+            publication_link_attempted = True
             try:
                 os.link(pending_path, evidence_path, follow_symlinks=False)
             except OSError as exc:
@@ -1950,23 +1995,6 @@ def _publish_parent_owned_build_completion(
             )
             committed = True
             return persisted
-    except BaseException as exc:
-        if linked_by_parent and not committed:
-            try:
-                current = evidence_path.lstat()
-                if (staged_info is None or (current.st_dev, current.st_ino)
-                        != (staged_info.st_dev, staged_info.st_ino) or not stat.S_ISREG(current.st_mode)):
-                    raise OSError("published completion inode cannot be proven to belong to this attempt")
-                evidence_path.unlink()
-                directory_fd = os.open(paths.root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
-                                       | getattr(os, "O_NOFOLLOW", 0))
-                try:
-                    os.fsync(directory_fd)
-                finally:
-                    os.close(directory_fd)
-            except OSError as rollback_exc:
-                raise OrdinaryV2BuildDenied("BUILD_PUBLICATION_TERMINAL_UNCERTAIN") from rollback_exc
-        raise
     finally:
         if fd >= 0 and not committed:
             try:
@@ -1998,7 +2026,6 @@ def _parent_reconcile_and_publish_build(
     from persistent_local_index.video_persistence import build_video_identity, video_revision_paths
     from .eg2_candidate_identity import OrdinaryV2BuildPrecallBinding, validate_ordinary_v2_build_binding
     from .ordinary_v2_build_authority import require_production_ordinary_v2_build_release
-    from .ordinary_v2_output_evidence import inspect_sealed_ordinary_v2_build_output
 
     try:
         encoded = provisional["completion_evidence_b64"]
@@ -2059,16 +2086,10 @@ def _parent_reconcile_and_publish_build(
         raise OrdinaryV2BuildDenied("BUILD_PARENT_BINDING_RECONCILIATION_FAILED")
     paths = video_revision_paths(Path(config.value["output"]["index_root"]), identity.video_generation_id,
                                  identity.video_revision_id)
-    observed = inspect_sealed_ordinary_v2_build_output(
-        paths, expected_scope=scope, independently_pinned_workload=identity,
-        source_rights_proof=rights, now_utc=datetime.now(timezone.utc),
-        expected_build_evidence_sha256=evidence.sha256, build_release=release,
-        reservation=reservation, binding_sha256=binding.sha256,
-        provisional_build_evidence=evidence,
-    )
+    # The shared completion publisher performs the complete provisional and
+    # persisted inspection under its bounded exclusive output ownership. Avoid
+    # the former blocking shared-lock inspection before that bounded boundary.
     check_parent_window()
-    if observed.output_inventory_sha256 != record["output_inventory_sha256"]:
-        raise OrdinaryV2BuildDenied("BUILD_PARENT_OUTPUT_INVENTORY_MISMATCH")
     seal_raw = _read_pinned_build_file(
         paths.seal_receipt, expected_sha256=record["seal_raw_sha256"], max_bytes=4 * 1024 * 1024,
     )
@@ -2134,21 +2155,27 @@ def build_ordinary_v2_video_index(
     pinned_wall_seconds = startup_config.expected_authority.get("max_wall_clock_seconds")
     if type(pinned_wall_seconds) is not int or pinned_wall_seconds <= 0:
         raise OrdinaryV2BuildDenied("BUILD_STARTUP_DEADLINE_INVALID")
+    entry_deadline = operation_started + min(300.0, float(pinned_wall_seconds))
     try:
-        now = datetime.now(timezone.utc)
+        authority_verification_now = datetime.now(timezone.utc)
         rights, release = _reconstruct_ordinary_v2_build_authority_from_startup(
-            startup_config, now_utc=now,
+            startup_config, now_utc=authority_verification_now,
         )
         from .ordinary_v2_build_authority import require_production_ordinary_v2_build_release
         require_production_ordinary_v2_build_release(release)
         if rights.test_only or release.test_only:
             raise OrdinaryV2BuildDenied("BUILD_TEST_ONLY_AUTHORITY_REFUSED")
         expected_expiry = _build_authority_expiry(release, rights)
+        # Sample monotonic first and UTC immediately afterward. Mapping that
+        # earlier monotonic value to the later UTC observation is conservative:
+        # any clock-sampling gap shortens, never extends, the expiry cutoff.
+        verified_monotonic = time.monotonic()
+        verified_utc = datetime.now(timezone.utc)
         operation_deadline = _tighten_build_operation_deadline(
             operation_started=operation_started,
-            current_deadline=operation_started + min(300.0, float(pinned_wall_seconds)),
-            monotonic_now=time.monotonic(), max_wall_clock_seconds=pinned_wall_seconds,
-            authority_expiry=expected_expiry, now_utc=now,
+            current_deadline=entry_deadline, monotonic_now=verified_monotonic,
+            max_wall_clock_seconds=pinned_wall_seconds,
+            authority_expiry=expected_expiry, now_utc=verified_utc,
         )
         if operation_deadline <= time.monotonic():
             raise OrdinaryV2BuildDenied("BUILD_AUTHORITY_OUTSIDE_VALIDITY_WINDOW")

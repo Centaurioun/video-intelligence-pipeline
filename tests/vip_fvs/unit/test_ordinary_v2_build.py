@@ -260,13 +260,18 @@ def test_private_build_composes_shared_loader_one_constructor_and_sealed_unadmit
         absent_evidence_path.rename(evidence_path)
 
 
-@pytest.mark.parametrize("failure", ["authority-expiry", "deadline", "lock-contention", "cancellation", "tampering"])
+@pytest.mark.parametrize("failure", [
+    "authority-expiry", "deadline", "lock-contention", "cancellation", "tampering", "rollback-uncertain",
+])
 def test_shared_parent_publisher_refuses_invalid_terminal_state_before_completion_publication(
     monkeypatch, tmp_path, failure,
 ):
     from datetime import datetime, timedelta, timezone
     import fcntl
+    import os
+    import threading
     import time
+    from pathlib import Path
     from vip_fvs.ordinary_v2_build import (
         OrdinaryV2BuildCompletionEvidence, OrdinaryV2BuildDenied, _build_prepared_video_revision,
         _publish_parent_owned_build_completion,
@@ -314,6 +319,7 @@ def test_shared_parent_publisher_refuses_invalid_terminal_state_before_completio
     expected_error = ""
     lock_fd = None
     final_validator = lambda: None
+    competing_inspector_acquired = None
     if failure == "authority-expiry":
         authority_expiry = datetime.now(timezone.utc) - timedelta(seconds=1)
         expected_error = "DEADLINE_OR_AUTHORITY_EXPIRED"
@@ -326,11 +332,58 @@ def test_shared_parent_publisher_refuses_invalid_terminal_state_before_completio
         operation_deadline = time.monotonic() + 0.05
         expected_error = "OUTPUT_LOCK_DEADLINE_EXCEEDED"
     elif failure == "cancellation":
+        validation_count = {"value": 0}
+
         def cancel():
-            raise KeyboardInterrupt("fixture cancellation")
+            validation_count["value"] += 1
+            if validation_count["value"] == 2:
+                raise KeyboardInterrupt("fixture cancellation after publication link")
 
         final_validator = cancel
-        expected_error = "fixture cancellation"
+        expected_error = "fixture cancellation after publication link"
+        evidence_path = result.paths.root / "ordinary-build-evidence.json"
+        attempted = threading.Event()
+        competing_inspector_acquired = threading.Event()
+        original_unlink = Path.unlink
+
+        def cooperating_inspector():
+            descriptor = os.open(result.paths.lock, os.O_RDWR)
+            attempted.set()
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_SH)
+                competing_inspector_acquired.set()
+            finally:
+                os.close(descriptor)
+
+        contender = threading.Thread(target=cooperating_inspector, daemon=True)
+
+        def observe_rollback_lock(path, *args, **kwargs):
+            if path == evidence_path:
+                contender.start()
+                assert attempted.wait(1)
+                assert not competing_inspector_acquired.wait(0.05), "inspector entered before rollback"
+            return original_unlink(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "unlink", observe_rollback_lock)
+    elif failure == "rollback-uncertain":
+        validation_count = {"value": 0}
+
+        def cancel_after_link():
+            validation_count["value"] += 1
+            if validation_count["value"] == 2:
+                raise KeyboardInterrupt("fixture cancellation after publication link")
+
+        final_validator = cancel_after_link
+        expected_error = "BUILD_PUBLICATION_TERMINAL_UNCERTAIN"
+        evidence_path = result.paths.root / "ordinary-build-evidence.json"
+        original_unlink = Path.unlink
+
+        def fail_owned_rollback(path, *args, **kwargs):
+            if path == evidence_path:
+                raise OSError("fixture refuses completion rollback")
+            return original_unlink(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "unlink", fail_owned_rollback)
     else:
         evidence = OrdinaryV2BuildCompletionEvidence.from_mapping({
             **evidence.to_mapping(), "application_commit": "f" * 40,
@@ -352,8 +405,143 @@ def test_shared_parent_publisher_refuses_invalid_terminal_state_before_completio
             if lock_fd is not None:
                 fcntl.flock(lock_fd, fcntl.LOCK_UN)
                 __import__("os").close(lock_fd)
-    assert not (result.paths.root / "ordinary-build-evidence.json").exists()
     assert not list(result.paths.root.parent.glob(f".{result.paths.root.name}.*.ordinary-build-evidence.pending"))
+    if failure == "cancellation":
+        contender.join(timeout=1)
+        assert competing_inspector_acquired.is_set(), "inspector remained blocked after durable rollback"
+        assert not (result.paths.root / "ordinary-build-evidence.json").exists()
+    elif failure == "rollback-uncertain":
+        assert (result.paths.root / "ordinary-build-evidence.json").exists()
+        assert not result.paths.admission_receipt.exists()
+    else:
+        assert not (result.paths.root / "ordinary-build-evidence.json").exists()
+
+
+def test_parent_reconciliation_reaches_bounded_lock_before_any_inspector(monkeypatch, tmp_path):
+    import base64
+    import fcntl
+    import hashlib
+    import json
+    import os
+    import time
+    from datetime import datetime, timedelta, timezone
+    from pathlib import Path
+    from types import SimpleNamespace
+    from gate0.canonical_json import canonical_bytes
+    import persistent_local_index.video_persistence as persistence
+    import vip_fvs.ordinary_v2_build as build_module
+    import vip_fvs.ordinary_v2_build_authority as authority
+    import vip_fvs.eg2_candidate_identity as identity_module
+    import vip_fvs.ordinary_v2_output_evidence as output_module
+
+    spec, identity, window, fixture = _prepared_fixture(monkeypatch, tmp_path)
+    model_root, direct_identity, profiles, release, reservation, binding, scope = fixture
+
+    class Module:
+        def __init__(self):
+            self.modality_config = {"text": {"enabled": True}, "message": {"enabled": True}}
+            self.processor = object()
+            self.auto_model = object()
+
+    class Model:
+        def __init__(self):
+            self.module = Module()
+
+        def __getitem__(self, index):
+            assert index == 0
+            return self.module
+
+    class Constructor:
+        def __new__(cls, *_args, **_kwargs):
+            return Model()
+
+    class Torch:
+        bfloat16 = object()
+
+        class backends:
+            class mps:
+                @staticmethod
+                def is_available():
+                    return True
+
+    result = build_module._build_prepared_video_revision(
+        model_root=model_root, direct_identity=direct_identity, profiles=profiles,
+        release=release, reservation=reservation, binding=binding, expected_scope=scope,
+        video_spec=spec, windows=(window,), sentence_transformer_cls=Constructor,
+        torch_module=Torch(), index_root=tmp_path / "index", test_fixture=True,
+    )
+    record = dict(result.completion_evidence.to_mapping())
+    record["classification"] = "OPERATIONAL"
+    record["precall_binding_sha256"] = binding.sha256
+    claim_path = Path(reservation.record_path).with_name(reservation.reservation_id + ".constructor-claim.json")
+    actual_claim = json.loads(claim_path.read_bytes())
+    claim = {**actual_claim, "test_only": False}
+    claim_raw = canonical_bytes(claim)
+    record["constructor_claim_sha256"] = hashlib.sha256(claim_raw).hexdigest()
+    evidence = build_module.OrdinaryV2BuildCompletionEvidence.from_mapping(record)
+    provisional = {
+        "attempt_id": scope.attempt_id, "generation_id": scope.generation_id,
+        "revision_id": scope.revision_id,
+        "completion_evidence_b64": base64.b64encode(evidence.to_bytes()).decode("ascii"),
+    }
+    rights = SimpleNamespace(test_only=False, envelope_sha256=release._source_rights.envelope_sha256)
+    production_release = SimpleNamespace(
+        test_only=False, release_sha256=release.release_sha256,
+        payload=SimpleNamespace(scope=scope),
+    )
+    monkeypatch.setattr(build_module, "_reconstruct_ordinary_v2_build_authority_from_startup",
+                        lambda *_args, **_kwargs: (rights, production_release))
+    monkeypatch.setattr(authority, "require_production_ordinary_v2_build_release", lambda _release: None)
+    monkeypatch.setattr(build_module, "_validate_operational_completion_evidence", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(build_module, "_validated_persisted_reservation", lambda **_kwargs: reservation)
+    monkeypatch.setattr(identity_module.OrdinaryV2BuildPrecallBinding, "from_verified_authority",
+                        classmethod(lambda _cls, *_args: binding))
+    monkeypatch.setattr(identity_module, "validate_ordinary_v2_build_binding", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(build_module, "_build_authority_expiry",
+                        lambda *_args: datetime.now(timezone.utc) + timedelta(minutes=5))
+    monkeypatch.setattr(build_module, "load_ordinary_v2_prepared_workload",
+                        lambda *_args, **_kwargs: SimpleNamespace(video_build_spec=spec))
+    monkeypatch.setattr(persistence, "build_video_identity", lambda _spec: identity)
+    monkeypatch.setattr(persistence, "video_revision_paths", lambda *_args, **_kwargs: result.paths)
+    original_read = build_module._read_pinned_build_file
+
+    def read_fixture(path, **kwargs):
+        path = Path(path)
+        if path == Path("/tmp/workload.json"):
+            return b"prepared-workload-fixture"
+        if path == result.paths.seal_receipt:
+            return original_read(path, **kwargs)
+        if path == claim_path:
+            return claim_raw
+        return original_read(path, **kwargs)
+
+    monkeypatch.setattr(build_module, "_read_pinned_build_file", read_fixture)
+    original_parse = build_module._parse_canonical_mapping
+
+    def parse_fixture(raw, *, max_bytes, label):
+        if label == "BUILD_CONSTRUCTOR_CLAIM":
+            return claim
+        return original_parse(raw, max_bytes=max_bytes, label=label)
+
+    monkeypatch.setattr(build_module, "_parse_canonical_mapping", parse_fixture)
+    inspected = []
+    monkeypatch.setattr(output_module, "inspect_sealed_ordinary_v2_build_output",
+                        lambda *_args, **_kwargs: inspected.append(True))
+    config_raw = canonical_bytes(_build_startup_mapping())
+    config = build_module.load_ordinary_v2_build_startup_config(
+        config_raw, expected_config_sha256=hashlib.sha256(config_raw).hexdigest(),
+    )
+    lock_fd = os.open(result.paths.lock, os.O_RDWR)
+    fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    try:
+        with pytest.raises(build_module.OrdinaryV2BuildDenied, match="OUTPUT_LOCK_DEADLINE_EXCEEDED"):
+            build_module._parent_reconcile_and_publish_build(
+                config=config, provisional=provisional, operation_deadline=time.monotonic() + 0.1,
+            )
+    finally:
+        fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        os.close(lock_fd)
+    assert inspected == []
 
 
 def test_private_build_rejects_window_substitution_before_model_construction(monkeypatch, tmp_path):
@@ -418,6 +606,56 @@ def test_public_build_uses_only_operator_selection_and_loader_issued_startup(mon
     with pytest.raises(build_module.OrdinaryV2BuildDenied, match="BUILD_TEST_ONLY_AUTHORITY_REFUSED"):
         build_module.build_ordinary_v2_video_index(selection=True, startup_config=startup)
     assert seen == []
+
+
+@pytest.mark.parametrize(("expiry_second", "expected"), [(10, 6.0), (3, "expired")])
+def test_public_build_pairs_expiry_with_post_reconstruction_monotonic_clock(monkeypatch, expiry_second, expected):
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+    from gate0.canonical_json import canonical_bytes
+    import vip_fvs.ordinary_v2_build as build_module
+
+    raw = canonical_bytes(_build_startup_mapping())
+    startup = build_module.load_ordinary_v2_build_startup_config(
+        raw, expected_config_sha256=hashlib.sha256(raw).hexdigest(),
+    )
+    class ClockDateTime(datetime):
+        values = iter((datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc),
+                       datetime(2026, 12, 11, 12, 0, 4, tzinfo=timezone.utc)))
+
+        @classmethod
+        def now(cls, _tz):
+            value = next(cls.values)
+            return cls(value.year, value.month, value.day, value.hour, value.minute,
+                       value.second, value.microsecond, tzinfo=value.tzinfo)
+
+    monotonic = {"value": 100.0}
+    monkeypatch.setattr(build_module, "datetime", ClockDateTime)
+    monkeypatch.setattr(build_module.time, "monotonic", lambda: monotonic["value"])
+    def reconstruct(_config, *, now_utc):
+        monotonic["value"] = 104.0
+        return SimpleNamespace(test_only=False), SimpleNamespace(test_only=False)
+
+    monkeypatch.setattr(build_module, "_reconstruct_ordinary_v2_build_authority_from_startup", reconstruct)
+    expiry = ClockDateTime(2026, 12, 11, 12, 0, expiry_second, tzinfo=timezone.utc)
+    monkeypatch.setattr(build_module, "_build_authority_expiry", lambda _release, _rights: expiry)
+    import vip_fvs.ordinary_v2_build_authority as build_authority
+    monkeypatch.setattr(build_authority, "require_production_ordinary_v2_build_release", lambda _release: None)
+    observed = []
+
+    def child(_target, _args, *, deadline_seconds):
+        observed.append(deadline_seconds)
+        raise build_module.OrdinaryV2BuildDenied("fixture child stop")
+
+    monkeypatch.setattr(build_module._OrdinaryV2BuildSupervisor, "_run_child", child)
+    if expected == "expired":
+        with pytest.raises(build_module.OrdinaryV2BuildDenied, match="AUTHORITY_OUTSIDE_VALIDITY_WINDOW"):
+            build_module.build_ordinary_v2_video_index(selection=True, startup_config=startup)
+        assert observed == []
+    else:
+        with pytest.raises(build_module.OrdinaryV2BuildDenied, match="fixture child stop"):
+            build_module.build_ordinary_v2_video_index(selection=True, startup_config=startup)
+        assert observed == [pytest.approx(expected)]
 
 
 def test_public_build_refuses_missing_selection_or_unissued_startup():
@@ -911,6 +1149,38 @@ def test_acceptance_implementation_bytes_must_match_the_pinned_git_tree(tmp_path
         _verify_build_implementation_git_blob(
             commit=commit, repository_root=repository, locator="src/vip_fvs/runtime_dependency.py",
             implementation_raw=b"substituted implementation\n",
+        )
+
+
+def test_build_git_verification_helpers_respect_remaining_deadline(monkeypatch, tmp_path):
+    import subprocess
+    from types import SimpleNamespace
+    from vip_fvs.ordinary_v2_build import (
+        OrdinaryV2BuildDenied, _verify_build_implementation_git_blob,
+    )
+
+    clock = {"value": 10.0}
+    timeouts = []
+
+    def fake_run(_args, *, timeout, **_kwargs):
+        timeouts.append(timeout)
+        clock["value"] += 0.05
+        return SimpleNamespace(stdout=b"abc123\n")
+
+    monkeypatch.setattr("vip_fvs.ordinary_v2_build.time.monotonic", lambda: clock["value"])
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    _verify_build_implementation_git_blob(
+        commit="1" * 40, repository_root=tmp_path,
+        locator="src/vip_fvs/ordinary_v2_build.py", implementation_raw=b"pinned",
+        operation_deadline=10.25,
+    )
+    assert timeouts == [pytest.approx(0.25), pytest.approx(0.20)]
+    clock["value"] = 10.26
+    with pytest.raises(OrdinaryV2BuildDenied, match="VERIFICATION_BUDGET_EXHAUSTED"):
+        _verify_build_implementation_git_blob(
+            commit="1" * 40, repository_root=tmp_path,
+            locator="src/vip_fvs/ordinary_v2_build.py", implementation_raw=b"pinned",
+            operation_deadline=10.25,
         )
 
 
