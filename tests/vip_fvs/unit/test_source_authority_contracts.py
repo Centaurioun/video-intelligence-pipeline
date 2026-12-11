@@ -177,6 +177,101 @@ def test_local_serving_scope_requires_v2_representation_and_single_construction(
             LocalV2ServingScope(**values)
 
 
+def test_ordinary_v2_build_scope_is_closed_and_requires_exactly_one_constructor():
+    from vip_fvs.source_authority.contracts import OrdinaryV2BuildScope, GrantContractError
+
+    digest = "a" * 64
+    fields = {
+        "schema_id": "vip07.ordinary-v2-build.v1", "source_id": "source-1", "source_revision": "rev-1",
+        "source_sha256": "b" * 64, "source_rights_grant_sha256": "c" * 64,
+        "workload_sha256": "d" * 64, "window_fingerprints": ("e" * 64,),
+        "prepared_frame_ids": ("frame-1",), "pts_timebase_evidence_sha256": "f" * 64,
+        "application_commit": "1" * 40, "application_tree": "2" * 40,
+        "implementation_digests": {"src/vip_fvs/eg2_model_loader.py": digest},
+        "model_revision": "eg2-revision-1", "model_inventory_sha256": "3" * 64,
+        "weights_sha256": "4" * 64, "processor_digest": "5" * 64,
+        "runtime_lock_sha256": "6" * 64, "package_set_sha256": "7" * 64,
+        "representation_version": "direct-modality-v2", "effective_modality_config_sha256": "8" * 64,
+        "point_profile_fingerprint": "9" * 64, "video_profile_fingerprint": "a" * 64,
+        "attempt_id": "attempt-1", "reservation_id": "reservation-1", "output_root": "/tmp/vip-build",
+        "generation_id": "generation-1", "revision_id": "revision-1",
+        "valid_from": "2026-12-11T11:00:00Z", "expires_at": "2026-12-11T12:00:00Z",
+        "status_snapshot_sha256": "b" * 64, "max_model_loads": 1, "max_encoded_inputs": 1,
+        "max_wall_clock_seconds": 60, "max_rss_bytes": 6 * 1024**3,
+        "max_mps_driver_bytes": 8 * 1024**3, "max_temp_bytes": 64 * 1024**2,
+    }
+    scope = OrdinaryV2BuildScope(**fields)
+    assert scope.to_dict() == fields
+    payload = discover_payload(
+        purpose="ORDINARY_V2_BUILD", operations=("ORDINARY_V2_BUILD",), scope=scope,
+    )
+    parsed = parse_envelope(GrantEnvelope(ALGORITHM, payload, b"test-signature").to_bytes())
+    assert type(parsed.payload.scope) is OrdinaryV2BuildScope
+    assert parsed.payload.scope.to_dict() == fields
+    with pytest.raises(GrantContractError):
+        OrdinaryV2BuildScope(**{**fields, "max_model_loads": True})
+    with pytest.raises((GrantContractError, TypeError)):
+        OrdinaryV2BuildScope(**{**fields, "surprise": "open-field"})
+
+
+def test_local_v2_exact_query_scope_is_versioned_without_changing_legacy_bytes():
+    from vip_fvs.source_authority.contracts import (
+        ExactQueryCommitment, LocalV2ServingExactQueryScope, LocalV2ServingScope,
+    )
+
+    legacy = LocalV2ServingScope(**_local_v2_scope_values())
+    legacy_payload = discover_payload(
+        purpose="LOCAL_V2_SERVING", operations=("LOCAL_V2_SERVING",), scope=legacy,
+    )
+    legacy_bytes = legacy_payload.to_signing_bytes()
+    assert parse_envelope(GrantEnvelope(ALGORITHM, legacy_payload, b"test-signature").to_bytes()).payload.to_signing_bytes() == legacy_bytes
+
+    exact = LocalV2ServingExactQueryScope(
+        **_local_v2_scope_values(),
+        exact_query_commitment=ExactQueryCommitment(
+            schema_id="vip07.local-v2-exact-query.v1", algorithm="SHA-256", digest="c" * 64,
+        ),
+    )
+    exact_payload = discover_payload(
+        purpose="LOCAL_V2_SERVING", operations=("LOCAL_V2_SERVING",), scope=exact,
+    )
+    parsed = parse_envelope(GrantEnvelope(ALGORITHM, exact_payload, b"test-signature").to_bytes())
+    assert type(parsed.payload.scope) is LocalV2ServingExactQueryScope
+    assert parsed.payload.scope.to_dict() == exact.to_dict()
+
+
+@pytest.mark.parametrize("commitment", [
+    {"schema_id": "vip07.local-v2-exact-query.v2", "algorithm": "SHA-256", "digest": "c" * 64},
+    {"schema_id": "vip07.local-v2-exact-query.v1", "algorithm": "SHA-512", "digest": "c" * 64},
+    {"schema_id": "vip07.local-v2-exact-query.v1", "algorithm": "SHA-256", "digest": "C" * 64},
+    {"schema_id": "vip07.local-v2-exact-query.v1", "algorithm": "SHA-256", "digest": "c" * 64, "extra": "x"},
+])
+def test_exact_query_commitment_rejects_wrong_or_open_schema(commitment):
+    from vip_fvs.source_authority.contracts import ExactQueryCommitment, GrantContractError
+
+    with pytest.raises((GrantContractError, TypeError)):
+        ExactQueryCommitment(**commitment)
+
+
+def test_exact_query_scope_parser_rejects_open_nested_commitment_fields():
+    from vip_fvs.source_authority.contracts import ExactQueryCommitment, LocalV2ServingExactQueryScope
+
+    scope = LocalV2ServingExactQueryScope(
+        **_local_v2_scope_values(),
+        exact_query_commitment=ExactQueryCommitment(
+            schema_id="vip07.local-v2-exact-query.v1", algorithm="SHA-256", digest="c" * 64,
+        ),
+    )
+    document = discover_payload(
+        purpose="LOCAL_V2_SERVING", operations=("LOCAL_V2_SERVING",), scope=scope,
+    ).to_dict()
+    document["scope"]["exact_query_commitment"]["unexpected"] = "open"
+    raw = json.dumps({"algorithm": ALGORITHM, "payload": document, "signature": "dGVzdC1zaWduYXR1cmU="},
+                     sort_keys=True, separators=(",", ":")).encode()
+    with pytest.raises(GrantContractError, match="exact-query|fields"):
+        parse_envelope(raw)
+
+
 def test_discover_scope_contains_no_pre_discovery_content_digest():
     encoded = discover_payload().to_signing_bytes()
     assert b"content_digest" not in encoded

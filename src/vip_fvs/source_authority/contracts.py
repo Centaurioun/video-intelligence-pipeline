@@ -247,6 +247,148 @@ class LocalV2ServingScope:
 
 
 @dataclass(frozen=True)
+class ExactQueryCommitment:
+    schema_id: str
+    algorithm: str
+    digest: str
+
+    def __post_init__(self) -> None:
+        if self.schema_id != "vip07.local-v2-exact-query.v1" or self.algorithm != "SHA-256":
+            raise GrantContractError("unsupported exact-query commitment schema")
+        _validate_sha256(self.digest, "exact_query_commitment.digest")
+
+    def to_dict(self) -> dict[str, str]:
+        return {"schema_id": self.schema_id, "algorithm": self.algorithm, "digest": self.digest}
+
+
+@dataclass(frozen=True)
+class LocalV2ServingExactQueryScope(LocalV2ServingScope):
+    exact_query_commitment: ExactQueryCommitment
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if type(self.exact_query_commitment) is not ExactQueryCommitment:
+            raise GrantContractError("exact query commitment must use the closed typed contract")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {**super().to_dict(), "exact_query_commitment": self.exact_query_commitment.to_dict()}
+
+
+_ORDINARY_V2_BUILD_FIELDS = frozenset({
+    "schema_id", "source_id", "source_revision", "source_sha256", "source_rights_grant_sha256",
+    "workload_sha256", "window_fingerprints", "prepared_frame_ids", "pts_timebase_evidence_sha256",
+    "application_commit", "application_tree", "implementation_digests", "model_revision",
+    "model_inventory_sha256", "weights_sha256", "processor_digest", "runtime_lock_sha256",
+    "package_set_sha256", "representation_version", "effective_modality_config_sha256",
+    "point_profile_fingerprint", "video_profile_fingerprint", "attempt_id", "reservation_id",
+    "output_root", "generation_id", "revision_id", "valid_from", "expires_at",
+    "status_snapshot_sha256", "max_model_loads", "max_encoded_inputs", "max_wall_clock_seconds",
+    "max_rss_bytes", "max_mps_driver_bytes", "max_temp_bytes",
+})
+_BUILD_DIGEST_FIELDS = frozenset({
+    "source_sha256", "source_rights_grant_sha256", "workload_sha256", "pts_timebase_evidence_sha256",
+    "effective_modality_config_sha256", "point_profile_fingerprint", "video_profile_fingerprint",
+    "status_snapshot_sha256", "model_inventory_sha256", "weights_sha256", "processor_digest",
+    "runtime_lock_sha256", "package_set_sha256",
+})
+_BUILD_CEILINGS = (
+    "max_model_loads", "max_encoded_inputs", "max_wall_clock_seconds", "max_rss_bytes",
+    "max_mps_driver_bytes", "max_temp_bytes",
+)
+
+
+@dataclass(frozen=True)
+class OrdinaryV2BuildScope:
+    schema_id: str
+    source_id: str
+    source_revision: str
+    source_sha256: str
+    source_rights_grant_sha256: str
+    workload_sha256: str
+    window_fingerprints: tuple[str, ...]
+    prepared_frame_ids: tuple[str, ...]
+    pts_timebase_evidence_sha256: str
+    application_commit: str
+    application_tree: str
+    implementation_digests: Mapping[str, str]
+    model_revision: str
+    model_inventory_sha256: str
+    weights_sha256: str
+    processor_digest: str
+    runtime_lock_sha256: str
+    package_set_sha256: str
+    representation_version: str
+    effective_modality_config_sha256: str
+    point_profile_fingerprint: str
+    video_profile_fingerprint: str
+    attempt_id: str
+    reservation_id: str
+    output_root: str
+    generation_id: str
+    revision_id: str
+    valid_from: str
+    expires_at: str
+    status_snapshot_sha256: str
+    max_model_loads: int
+    max_encoded_inputs: int
+    max_wall_clock_seconds: int
+    max_rss_bytes: int
+    max_mps_driver_bytes: int
+    max_temp_bytes: int
+
+    def __post_init__(self) -> None:
+        if self.schema_id != "vip07.ordinary-v2-build.v1":
+            raise GrantContractError("unsupported ordinary V2 BUILD schema")
+        for name in ("source_id", "source_revision", "model_revision", "attempt_id", "reservation_id", "generation_id", "revision_id"):
+            _text(getattr(self, name), f"ordinary_v2_build.{name}")
+        for name in _BUILD_DIGEST_FIELDS:
+            _validate_sha256(getattr(self, name), f"ordinary_v2_build.{name}")
+        for name in ("application_commit", "application_tree"):
+            if type(getattr(self, name)) is not str or not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", getattr(self, name)):
+                raise GrantContractError(f"ordinary_v2_build.{name} must be a full lowercase Git object ID")
+        if self.representation_version != "direct-modality-v2":
+            raise GrantContractError("ordinary V2 BUILD requires direct-modality-v2")
+        _timestamp(self.valid_from, "ordinary_v2_build.valid_from")
+        _timestamp(self.expires_at, "ordinary_v2_build.expires_at")
+        if self.expires_at <= self.valid_from:
+            raise GrantContractError("ordinary V2 BUILD expires_at must follow valid_from")
+        root = self.output_root
+        if (type(root) is not str or not Path(root).is_absolute() or str(Path(root)) != root
+                or any(part in {".", ".."} for part in Path(root).parts)):
+            raise GrantContractError("ordinary V2 BUILD output_root must be a canonical absolute path")
+        if not isinstance(self.implementation_digests, Mapping) or not self.implementation_digests:
+            raise GrantContractError("ordinary V2 BUILD implementation_digests must be non-empty")
+        digests: dict[str, str] = {}
+        for path, digest in self.implementation_digests.items():
+            _text(path, "ordinary_v2_build.implementation_digests.path")
+            if not _valid_relative_locator(path):
+                raise GrantContractError("ordinary V2 BUILD implementation digest path is unsafe")
+            _validate_sha256(digest, f"ordinary_v2_build.implementation_digests.{path}")
+            digests[path] = digest
+        object.__setattr__(self, "implementation_digests", MappingProxyType(digests))
+        if (not isinstance(self.window_fingerprints, tuple) or not self.window_fingerprints
+                or not isinstance(self.prepared_frame_ids, tuple) or not self.prepared_frame_ids
+                or len(self.window_fingerprints) != len(self.prepared_frame_ids)):
+            raise GrantContractError("ordinary V2 BUILD windows and prepared frames must be non-empty and aligned")
+        for digest in self.window_fingerprints:
+            _validate_sha256(digest, "ordinary_v2_build.window_fingerprints")
+        for frame_id in self.prepared_frame_ids:
+            _text(frame_id, "ordinary_v2_build.prepared_frame_ids")
+        if len(set(self.window_fingerprints)) != len(self.window_fingerprints) or len(set(self.prepared_frame_ids)) != len(self.prepared_frame_ids):
+            raise GrantContractError("ordinary V2 BUILD window identities must be unique")
+        for name in _BUILD_CEILINGS:
+            value = getattr(self, name)
+            if type(value) is not int or value <= 0:
+                raise GrantContractError(f"{name} must be a positive integer")
+        if self.max_model_loads != 1 or self.max_encoded_inputs < len(self.window_fingerprints):
+            raise GrantContractError("ordinary V2 BUILD constructor or input ceiling is insufficient")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {name: (dict(self.implementation_digests) if name == "implementation_digests" else getattr(self, name))
+                for name in _ORDINARY_V2_BUILD_FIELDS}
+
+
+@dataclass(frozen=True)
 class OrdinaryV2SourceRightsScope:
     owner_manifest_sha256: str
     source_id: str
@@ -305,11 +447,13 @@ _PURPOSE_OPS = {
     "PROJECTION_READ": ("PROJECTION_READ",), "LOCAL_V2_SERVING": ("LOCAL_V2_SERVING",),
     "ORDINARY_V2_SOURCE_RIGHTS": ("ORDINARY_V2_SOURCE_RIGHTS",),
     "ORDINARY_V2_OUTPUT_ATTESTATION": ("ORDINARY_V2_OUTPUT_ATTESTATION",),
+    "ORDINARY_V2_BUILD": ("ORDINARY_V2_BUILD",),
 }
 _PURPOSE_SCOPE = {
     "DISCOVER": DiscoverScope, "PROCESS": ProcessScope, "CACHE_READ": CacheReadScope, "PROJECTION_READ": ProjectionReadScope,
     "LOCAL_V2_SERVING": LocalV2ServingScope, "ORDINARY_V2_SOURCE_RIGHTS": OrdinaryV2SourceRightsScope,
     "ORDINARY_V2_OUTPUT_ATTESTATION": OrdinaryV2OutputAttestationScope,
+    "ORDINARY_V2_BUILD": OrdinaryV2BuildScope,
 }
 
 
@@ -373,7 +517,9 @@ def _require_unique_occurrences(members: tuple[DiscoverMember, ...]) -> None:
 def _validate_payload_permissions(payload: GrantPayload) -> None:
     if not isinstance(payload.purpose, str) or payload.purpose not in _PURPOSE_OPS:
         raise GrantContractError("unsupported grant purpose")
-    if type(payload.scope) is not _PURPOSE_SCOPE[payload.purpose]:
+    allowed_scope_types = ((_PURPOSE_SCOPE[payload.purpose], LocalV2ServingExactQueryScope)
+                           if payload.purpose == "LOCAL_V2_SERVING" else (_PURPOSE_SCOPE[payload.purpose],))
+    if type(payload.scope) not in allowed_scope_types:
         raise GrantContractError("purpose and typed scope do not match")
     if payload.operations != _PURPOSE_OPS[payload.purpose]:
         raise GrantContractError("operations do not match exact purpose permissions")
@@ -393,7 +539,9 @@ class GrantPayload:
     artifact_types: tuple[str, ...]
     boundary: str
     retention_scope: str
-    scope: DiscoverScope | ProcessScope | CacheReadScope | ProjectionReadScope | LocalV2ServingScope | OrdinaryV2SourceRightsScope | OrdinaryV2OutputAttestationScope
+    scope: (DiscoverScope | ProcessScope | CacheReadScope | ProjectionReadScope | LocalV2ServingScope
+            | LocalV2ServingExactQueryScope | OrdinaryV2SourceRightsScope | OrdinaryV2OutputAttestationScope
+            | OrdinaryV2BuildScope)
 
     def __post_init__(self) -> None:
         _validate_payload_identity(self)
@@ -432,7 +580,8 @@ class ExpectedGrantScope:
     artifact_types: tuple[str, ...]
     retention_scope: str
     scope: (DiscoverScope | ProcessScope | CacheReadScope | ProjectionReadScope | LocalV2ServingScope
-            | OrdinaryV2SourceRightsScope | OrdinaryV2OutputAttestationScope)
+            | LocalV2ServingExactQueryScope | OrdinaryV2SourceRightsScope
+            | OrdinaryV2OutputAttestationScope | OrdinaryV2BuildScope)
 
 
 @dataclass(frozen=True)
@@ -476,11 +625,13 @@ _SCOPE_FIELDS = {
     "LOCAL_V2_SERVING": _LOCAL_V2_FIELDS,
     "ORDINARY_V2_SOURCE_RIGHTS": _SOURCE_RIGHTS_FIELDS,
     "ORDINARY_V2_OUTPUT_ATTESTATION": _OUTPUT_ATTESTATION_FIELDS,
+    "ORDINARY_V2_BUILD": _ORDINARY_V2_BUILD_FIELDS,
 }
 
 
 def _tuple_scope_fields(values: dict[str, Any]) -> dict[str, Any]:
-    for field in ("revision_scope", "output_scope", "projection_scope", "permitted_operations"):
+    for field in ("revision_scope", "output_scope", "projection_scope", "permitted_operations",
+                  "window_fingerprints", "prepared_frame_ids"):
         if field in values:
             if not isinstance(values[field], list):
                 raise GrantContractError(f"{field} must be an array")
@@ -493,13 +644,22 @@ def _scope_from_dict(purpose: str, obj: Any) -> Any:
         raise GrantContractError("scope must be an object")
     if purpose == "DISCOVER":
         return _discover_scope(obj)
+    exact_query = False
     if purpose == "LOCAL_V2_SERVING" and isinstance(obj.get("implementation_digests"), dict):
-        scope_fields = _LOCAL_V2_FIELDS
+        exact_query = "exact_query_commitment" in obj
+        scope_fields = _LOCAL_V2_FIELDS | ({"exact_query_commitment"} if exact_query else set())
     else:
         scope_fields = _SCOPE_FIELDS[purpose]
     if set(obj) != scope_fields:
         raise GrantContractError(f"invalid {purpose} scope fields")
-    return _PURPOSE_SCOPE[purpose](**_tuple_scope_fields(dict(obj)))
+    values = _tuple_scope_fields(dict(obj))
+    if purpose == "LOCAL_V2_SERVING" and exact_query:
+        commitment = values["exact_query_commitment"]
+        if not isinstance(commitment, dict) or set(commitment) != {"schema_id", "algorithm", "digest"}:
+            raise GrantContractError("invalid exact-query commitment fields")
+        values["exact_query_commitment"] = ExactQueryCommitment(**commitment)
+        return LocalV2ServingExactQueryScope(**values)
+    return _PURPOSE_SCOPE[purpose](**values)
 
 
 def _payload_from_dict(obj: Any) -> GrantPayload:
