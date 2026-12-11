@@ -1684,6 +1684,18 @@ def _build_prepared_video_revision_for_test(
 
 
 def _ordinary_v2_build_child(connection, startup_raw: bytes, startup_sha256: str, deadline_monotonic: float) -> None:
+    """Keep retained trust-helper calls clipped for the full supervised child lifecycle."""
+    from . import local_v2_authority
+
+    with local_v2_authority._ordinary_v2_build_helper_budget(deadline_monotonic):
+        _ordinary_v2_build_child_with_helper_budget(
+            connection, startup_raw, startup_sha256, deadline_monotonic,
+        )
+
+
+def _ordinary_v2_build_child_with_helper_budget(
+    connection, startup_raw: bytes, startup_sha256: str, deadline_monotonic: float,
+) -> None:
     """Fresh production child: independently verifies, consumes one reservation, and reports provisional evidence."""
     import base64
     from .eg2_candidate_identity import OrdinaryV2BuildPrecallBinding
@@ -2030,6 +2042,19 @@ def _publish_parent_owned_build_completion(
 
 
 def _parent_reconcile_and_publish_build(
+    *, config: OrdinaryV2BuildStartupConfig, provisional: MappingProxyType,
+    operation_deadline: float,
+) -> OrdinaryV2BuildReceipt:
+    """Keep retained trust-helper calls clipped through reconciliation and publication."""
+    from . import local_v2_authority
+
+    with local_v2_authority._ordinary_v2_build_helper_budget(operation_deadline):
+        return _parent_reconcile_and_publish_build_with_helper_budget(
+            config=config, provisional=provisional, operation_deadline=operation_deadline,
+        )
+
+
+def _parent_reconcile_and_publish_build_with_helper_budget(
     *, config: OrdinaryV2BuildStartupConfig, provisional: MappingProxyType,
     operation_deadline: float,
 ) -> OrdinaryV2BuildReceipt:

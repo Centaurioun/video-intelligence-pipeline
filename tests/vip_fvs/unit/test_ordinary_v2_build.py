@@ -433,6 +433,9 @@ def test_parent_reconciliation_reaches_bounded_lock_before_any_inspector(monkeyp
     import vip_fvs.ordinary_v2_build_authority as authority
     import vip_fvs.eg2_candidate_identity as identity_module
     import vip_fvs.ordinary_v2_output_evidence as output_module
+    from test_local_v2_authority import _captured_trust_helper_runtime
+    from vip_fvs.source_authority.macos_runtime import invoke_helper
+    from vip_fvs.source_authority.macos_protocol import NativeAuthorityError
 
     spec, identity, window, fixture = _prepared_fixture(monkeypatch, tmp_path)
     model_root, direct_identity, profiles, release, reservation, binding, scope = fixture
@@ -496,7 +499,21 @@ def test_parent_reconciliation_reaches_bounded_lock_before_any_inspector(monkeyp
     monkeypatch.setattr(build_module, "_validated_persisted_reservation", lambda **_kwargs: reservation)
     monkeypatch.setattr(identity_module.OrdinaryV2BuildPrecallBinding, "from_verified_authority",
                         classmethod(lambda _cls, *_args: binding))
-    monkeypatch.setattr(identity_module, "validate_ordinary_v2_build_binding", lambda *_args, **_kwargs: None)
+    helper_authority, helper_runtime = _captured_trust_helper_runtime(monkeypatch)
+    helper_timeouts = []
+
+    def observe_parent_validation(*_args, **_kwargs):
+        def runner(args, **run_kwargs):
+            helper_timeouts.append(run_kwargs["timeout"])
+            raise __import__("subprocess").TimeoutExpired(args, run_kwargs["timeout"])
+
+        monkeypatch.setattr(helper_authority.subprocess, "run", runner)
+        try:
+            invoke_helper(helper_runtime, Path("/test/helper"), b"request")
+        except NativeAuthorityError:
+            pass
+
+    monkeypatch.setattr(identity_module, "validate_ordinary_v2_build_binding", observe_parent_validation)
     monkeypatch.setattr(build_module, "_build_authority_expiry",
                         lambda *_args: datetime.now(timezone.utc) + timedelta(minutes=5))
     monkeypatch.setattr(build_module, "load_ordinary_v2_prepared_workload",
@@ -538,6 +555,8 @@ def test_parent_reconciliation_reaches_bounded_lock_before_any_inspector(monkeyp
             build_module._parent_reconcile_and_publish_build(
                 config=config, provisional=provisional, operation_deadline=time.monotonic() + 0.1,
             )
+        assert helper_timeouts and helper_timeouts[0] < 10.0
+        assert helper_authority._ORDINARY_V2_BUILD_HELPER_DEADLINE.get() is None
     finally:
         fcntl.flock(lock_fd, fcntl.LOCK_UN)
         os.close(lock_fd)
