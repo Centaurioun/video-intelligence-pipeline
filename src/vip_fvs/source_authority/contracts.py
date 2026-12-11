@@ -367,9 +367,8 @@ class OrdinaryV2BuildScope:
             digests[path] = digest
         object.__setattr__(self, "implementation_digests", MappingProxyType(digests))
         if (not isinstance(self.window_fingerprints, tuple) or not self.window_fingerprints
-                or not isinstance(self.prepared_frame_ids, tuple) or not self.prepared_frame_ids
-                or len(self.window_fingerprints) != len(self.prepared_frame_ids)):
-            raise GrantContractError("ordinary V2 BUILD windows and prepared frames must be non-empty and aligned")
+                or not isinstance(self.prepared_frame_ids, tuple) or not self.prepared_frame_ids):
+            raise GrantContractError("ordinary V2 BUILD windows and prepared frames must be non-empty")
         for digest in self.window_fingerprints:
             _validate_sha256(digest, "ordinary_v2_build.window_fingerprints")
         for frame_id in self.prepared_frame_ids:

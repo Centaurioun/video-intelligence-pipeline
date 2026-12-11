@@ -5,6 +5,7 @@ Never imported or invoked for weight loading during Stage A preparation.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -377,7 +378,11 @@ def load_controlled_local_eg2_runtime(
         from .eg2_candidate_identity import (
             EG2CandidatePrecallBinding,
             LocalV2ServingPrecallBinding,
+            OrdinaryV2BuildPrecallBinding,
+            _current_ordinary_v2_build_loader_authority,
+            _validate_ordinary_v2_build_binding_for_test,
             validate_local_v2_serving_binding,
+            validate_ordinary_v2_build_binding,
             validate_trusted_precall_binding,
         )
 
@@ -402,20 +407,47 @@ def load_controlled_local_eg2_runtime(
                 expected_digest=str(expected_binding_digest or ""),
                 expected_values=local_expected,
             )
-            if _before_physical_load is not None:
-                _before_physical_load()
         elif type(precall_binding) is EG2CandidatePrecallBinding:
             validate_trusted_precall_binding(
                 precall_binding,
                 expected_digest=str(expected_binding_digest or ""),
                 expected_values=required_expected,
-                before_load=_before_physical_load,
+                before_load=None,
             )
+        elif type(precall_binding) is OrdinaryV2BuildPrecallBinding:
+            authority = _current_ordinary_v2_build_loader_authority()
+            if authority is None:
+                raise ValueError("EG2_ORDINARY_BUILD_AUTHORITY_UNAVAILABLE")
+            release, reservation, test_fixture = authority
+
+            def validate_build_boundary() -> None:
+                validate = (_validate_ordinary_v2_build_binding_for_test if test_fixture
+                            else validate_ordinary_v2_build_binding)
+                validate(
+                    precall_binding,
+                    expected_digest=str(expected_binding_digest or ""),
+                    expected_values=required_expected,
+                    release=release,
+                    reservation=reservation,
+                    now_utc=datetime.now(timezone.utc),
+                )
+
+            validate_build_boundary()
+            before_physical_load_callback = _before_physical_load
+
+            def validate_immediately_before_constructor() -> None:
+                validate_build_boundary()
+                if before_physical_load_callback is not None:
+                    before_physical_load_callback()
+
+            _before_physical_load = validate_immediately_before_constructor
         else:
             raise ValueError("EG2_PRECALL_BINDING_REQUIRED")
     elif direct_modality_identity is not None or expected_profile_fingerprints is not None:
         raise ValueError("EG2_LEGACY_PROFILE_OVERRIDE_REFUSED")
 
+    if representation_version == "direct-modality-v2" and _before_physical_load is not None:
+        _before_physical_load()
     model = SentenceTransformer(
         str(Path(model_root)),
         device="mps",

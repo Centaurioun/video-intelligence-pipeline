@@ -1085,3 +1085,264 @@ def validate_trusted_precall_binding(
     if before_load is not None:
         before_load()
     return binding
+
+
+_ORDINARY_V2_BUILD_BINDING_DOMAIN = b"VIP07:ORDINARY-V2-BUILD-PRECALL:v1\x00"
+_ORDINARY_V2_BUILD_BINDING_FIELDS = frozenset({
+    "schema_id", "build_scope", "issuer_ref", "grant_id", "release_sha256",
+    "trust_config_sha256", "status_snapshot_sha256", "reservation_id",
+    "reservation_record_sha256", "test_only",
+})
+
+
+@dataclass(frozen=True)
+class OrdinaryV2BuildPrecallBinding:
+    """Closed identity commitment checked against signed authority at construction time."""
+
+    _canonical_payload: str
+
+    @classmethod
+    def from_mapping(cls, value: object) -> "OrdinaryV2BuildPrecallBinding":
+        from .source_authority.contracts import OrdinaryV2BuildScope
+
+        if not isinstance(value, dict) or set(value) != _ORDINARY_V2_BUILD_BINDING_FIELDS:
+            raise ValueError("EG2_ORDINARY_BUILD_BINDING_INVALID:FIELDS")
+        if value.get("schema_id") != "vip07.ordinary-v2-build-precall.v1":
+            raise ValueError("EG2_ORDINARY_BUILD_BINDING_INVALID:AUTHORITY")
+        if not isinstance(value.get("build_scope"), dict):
+            raise ValueError("EG2_ORDINARY_BUILD_BINDING_INVALID:BUILD_SCOPE")
+        scope_values = dict(value["build_scope"])
+        for sequence_field in ("window_fingerprints", "prepared_frame_ids"):
+            if isinstance(scope_values.get(sequence_field), list):
+                scope_values[sequence_field] = tuple(scope_values[sequence_field])
+        try:
+            scope = OrdinaryV2BuildScope(**scope_values)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("EG2_ORDINARY_BUILD_BINDING_INVALID:BUILD_SCOPE") from exc
+        if (not isinstance(value["build_scope"], dict)
+                or canonical_bytes(scope.to_dict()) != canonical_bytes(value["build_scope"])
+                or type(value["test_only"]) is not bool):
+            raise ValueError("EG2_ORDINARY_BUILD_BINDING_INVALID:BUILD_SCOPE")
+        for field in ("release_sha256", "trust_config_sha256", "status_snapshot_sha256", "reservation_id",
+                      "reservation_record_sha256"):
+            if not _is_digest(value[field]):
+                raise ValueError(f"EG2_ORDINARY_BUILD_BINDING_INVALID:{field.upper()}")
+        for field in ("issuer_ref", "grant_id"):
+            if type(value[field]) is not str or not value[field] or "\x00" in value[field]:
+                raise ValueError(f"EG2_ORDINARY_BUILD_BINDING_INVALID:{field.upper()}")
+        return cls(_canonical_json(value))
+
+    @classmethod
+    def from_json(cls, raw: str | bytes) -> "OrdinaryV2BuildPrecallBinding":
+        try:
+            value = json.loads(
+                raw, object_pairs_hook=_reject_duplicate_pairs,
+                parse_constant=lambda _value: (_ for _ in ()).throw(ValueError("NONFINITE")),
+            )
+        except (json.JSONDecodeError, UnicodeDecodeError, TypeError, ValueError) as exc:
+            raise ValueError("EG2_ORDINARY_BUILD_BINDING_INVALID:JSON") from exc
+        return cls.from_mapping(value)
+
+    @classmethod
+    def from_verified_authority(cls, release: object, reservation: object) -> "OrdinaryV2BuildPrecallBinding":
+        from .ordinary_v2_build_authority import (
+            OrdinaryV2BuildReservation, VerifiedOrdinaryV2BuildRelease,
+            _RELEASE_SEAL, _RESERVATION_SEAL,
+        )
+
+        if (type(release) is not VerifiedOrdinaryV2BuildRelease or release._seal is not _RELEASE_SEAL
+                or type(reservation) is not OrdinaryV2BuildReservation or reservation._seal is not _RESERVATION_SEAL
+                or reservation.release_sha256 != release.release_sha256):
+            raise ValueError("EG2_ORDINARY_BUILD_BINDING_INVALID:AUTHORITY")
+        return cls.from_mapping({
+            "schema_id": "vip07.ordinary-v2-build-precall.v1",
+            "build_scope": release.payload.scope.to_dict(),
+            "issuer_ref": release.payload.issuer_ref,
+            "grant_id": release.payload.grant_id,
+            "release_sha256": release.release_sha256,
+            "trust_config_sha256": release.trust_config_sha256,
+            "status_snapshot_sha256": release.status_sha256,
+            "reservation_id": reservation.reservation_id,
+            "reservation_record_sha256": reservation.record_sha256,
+            "test_only": release.test_only,
+        })
+
+    def canonical_record(self) -> dict[str, object]:
+        return json.loads(self._canonical_payload)
+
+    @property
+    def sha256(self) -> str:
+        return hashlib.sha256(
+            _ORDINARY_V2_BUILD_BINDING_DOMAIN + canonical_bytes(self.canonical_record())
+        ).hexdigest()
+
+
+def _validate_ordinary_v2_build_binding(
+    binding: OrdinaryV2BuildPrecallBinding,
+    *, expected_digest: str, expected_values: Mapping[str, object], release: object,
+    reservation: object, now_utc: datetime, allow_test_only: bool,
+) -> OrdinaryV2BuildPrecallBinding:
+    from .local_v2_authority import LocalV2TrustSnapshot, _TRUST_SEAL
+    from .ordinary_v2_admission import VerifiedSourceRights, _PROOF_SEAL
+    from .ordinary_v2_build_authority import (
+        OrdinaryV2BuildReservation, VerifiedOrdinaryV2BuildRelease,
+        _RELEASE_SEAL, _RESERVATION_SEAL, _RESERVATION_ROOT, _reservation_identity,
+        _checked_reservation_root,
+    )
+    from .source_authority.contracts import ExpectedGrantScope
+    from .source_authority.verify import verify_grant
+
+    if type(binding) is not OrdinaryV2BuildPrecallBinding:
+        raise ValueError("EG2_ORDINARY_BUILD_BINDING_INVALID:TYPE")
+    record = binding.canonical_record()
+    if not _is_digest(expected_digest) or binding.sha256 != expected_digest:
+        raise ValueError("EG2_ORDINARY_BUILD_BINDING_DIGEST_MISMATCH")
+    if not isinstance(expected_values, Mapping):
+        raise ValueError("EG2_ORDINARY_BUILD_BINDING_INVALID:EXPECTED_VALUES")
+    if (type(release) is not VerifiedOrdinaryV2BuildRelease or release._seal is not _RELEASE_SEAL
+            or type(reservation) is not OrdinaryV2BuildReservation or reservation._seal is not _RESERVATION_SEAL):
+        raise ValueError("EG2_ORDINARY_BUILD_AUTHORITY_UNAVAILABLE")
+    scope = release.payload.scope
+    if dict(expected_values) != scope.to_dict():
+        raise ValueError("EG2_ORDINARY_BUILD_BINDING_INVALID:EXPECTED_VALUES")
+    expected_record = {
+        "schema_id": "vip07.ordinary-v2-build-precall.v1", "build_scope": scope.to_dict(),
+        "issuer_ref": release.payload.issuer_ref, "grant_id": release.payload.grant_id,
+        "release_sha256": release.release_sha256, "trust_config_sha256": release.trust_config_sha256,
+        "status_snapshot_sha256": release.status_sha256, "reservation_id": reservation.reservation_id,
+        "reservation_record_sha256": reservation.record_sha256, "test_only": release.test_only,
+    }
+    if canonical_bytes(record) != canonical_bytes(expected_record):
+        raise ValueError("EG2_ORDINARY_BUILD_BINDING_MISMATCH")
+    if (reservation.release_sha256 != release.release_sha256
+            or reservation.attempt_id != scope.attempt_id
+            or reservation.test_only != release.test_only
+            or reservation.reservation_id != _reservation_identity(release)):
+        raise ValueError("EG2_ORDINARY_BUILD_RESERVATION_MISMATCH")
+    if release.test_only and not allow_test_only:
+        raise ValueError("EG2_ORDINARY_BUILD_TEST_ONLY_REFUSED")
+    now = _as_aware_datetime(now_utc)
+    trust = release._trust_snapshot
+    rights = release._source_rights
+    if (type(trust) is not LocalV2TrustSnapshot or trust._seal is not _TRUST_SEAL
+            or trust.purpose != "ORDINARY_V2_BUILD" or trust.config_sha256 != release.trust_config_sha256
+            or trust.status_sha256 != release.status_sha256 or now >= trust.valid_until
+            or release.payload.grant_id in trust.revoked_grant_ids):
+        raise ValueError("EG2_ORDINARY_BUILD_TRUST_STATUS_INVALID")
+    if (type(rights) is not VerifiedSourceRights or rights._seal is not _PROOF_SEAL
+            or rights.payload.expires_at <= now.strftime("%Y-%m-%dT%H:%M:%SZ")
+            or rights.envelope_sha256 != scope.source_rights_grant_sha256
+            or "READ_FOR_INDEX" not in rights.payload.scope.permitted_operations):
+        raise ValueError("EG2_ORDINARY_BUILD_SOURCE_RIGHTS_INVALID")
+    expected_scope = ExpectedGrantScope(
+        release.payload.purpose, release.payload.operations, release.payload.artifact_types,
+        release.payload.retention_scope, scope,
+    )
+    try:
+        verified = verify_grant(release.envelope_bytes, trust.trust_store, now, expected_scope)
+    except Exception as exc:
+        raise ValueError("EG2_ORDINARY_BUILD_RELEASE_REVALIDATION_FAILED") from exc
+    if verified.payload != release.payload:
+        raise ValueError("EG2_ORDINARY_BUILD_RELEASE_CHANGED")
+    root = Path(reservation.record_path).parent
+    if (not reservation.record_path or Path(reservation.record_path) != root / (reservation.reservation_id + ".json")
+            or (not release.test_only and root != _RESERVATION_ROOT)):
+        raise ValueError("EG2_ORDINARY_BUILD_RESERVATION_ROOT_MISMATCH")
+    _checked_reservation_root(root, create=False)
+    root_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        fd = os.open(reservation.reservation_id + ".json", os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=root_fd)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+                raise ValueError("EG2_ORDINARY_BUILD_RESERVATION_RECORD_INVALID")
+            reservation_raw = stream.read()
+    finally:
+        os.close(root_fd)
+    if hashlib.sha256(reservation_raw).hexdigest() != reservation.record_sha256:
+        raise ValueError("EG2_ORDINARY_BUILD_RESERVATION_RECORD_CHANGED")
+    try:
+        reservation_record = json.loads(reservation_raw.decode("utf-8", "strict"), object_pairs_hook=_reject_duplicate_pairs)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("EG2_ORDINARY_BUILD_RESERVATION_RECORD_INVALID") from exc
+    expected_reservation = {
+        "schema_id": "vip07.ordinary_v2_build_reservation.v1", "purpose": "ORDINARY_V2_BUILD",
+        "reservation_id": reservation.reservation_id, "signed_reservation_id": scope.reservation_id,
+        "release_sha256": release.release_sha256, "trust_config_sha256": release.trust_config_sha256,
+        "status_sha256": release.status_sha256, "attempt_id": scope.attempt_id,
+        "issuer_ref": release.payload.issuer_ref, "grant_id": release.payload.grant_id,
+        "reserved_at": reservation.reserved_at, "test_only": release.test_only,
+    }
+    if reservation_record != expected_reservation or canonical_bytes(reservation_record) != reservation_raw:
+        raise ValueError("EG2_ORDINARY_BUILD_RESERVATION_RECORD_MISMATCH")
+    return binding
+
+
+def validate_ordinary_v2_build_binding(
+    binding: OrdinaryV2BuildPrecallBinding,
+    *, expected_digest: str, expected_values: Mapping[str, object], release: object,
+    reservation: object, now_utc: datetime,
+) -> OrdinaryV2BuildPrecallBinding:
+    return _validate_ordinary_v2_build_binding(
+        binding, expected_digest=expected_digest, expected_values=expected_values, release=release,
+        reservation=reservation, now_utc=now_utc, allow_test_only=False,
+    )
+
+
+def _validate_ordinary_v2_build_binding_for_test(
+    binding: OrdinaryV2BuildPrecallBinding,
+    *, expected_digest: str, expected_values: Mapping[str, object], release: object,
+    reservation: object, now_utc: datetime,
+) -> OrdinaryV2BuildPrecallBinding:
+    return _validate_ordinary_v2_build_binding(
+        binding, expected_digest=expected_digest, expected_values=expected_values, release=release,
+        reservation=reservation, now_utc=now_utc, allow_test_only=True,
+    )
+
+
+_ORDINARY_V2_BUILD_LOADER_AUTHORITY: ContextVar[tuple[object, object, bool] | None] = ContextVar(
+    "vip_ordinary_v2_build_loader_authority", default=None,
+)
+
+
+def _current_ordinary_v2_build_loader_authority() -> tuple[object, object, bool] | None:
+    return _ORDINARY_V2_BUILD_LOADER_AUTHORITY.get()
+
+
+@contextmanager
+def ordinary_v2_build_loader_scope(release: object, reservation: object):
+    """Internal scope for already verified production authority in the BUILD child."""
+    from .ordinary_v2_build_authority import (
+        OrdinaryV2BuildReservation, VerifiedOrdinaryV2BuildRelease,
+        _RELEASE_SEAL, _RESERVATION_SEAL, require_production_ordinary_v2_build_release,
+    )
+
+    if (type(release) is not VerifiedOrdinaryV2BuildRelease or release._seal is not _RELEASE_SEAL
+            or type(reservation) is not OrdinaryV2BuildReservation or reservation._seal is not _RESERVATION_SEAL):
+        raise ValueError("EG2_ORDINARY_BUILD_AUTHORITY_UNAVAILABLE")
+    require_production_ordinary_v2_build_release(release)
+    token = _ORDINARY_V2_BUILD_LOADER_AUTHORITY.set((release, reservation, False))
+    try:
+        yield
+    finally:
+        _ORDINARY_V2_BUILD_LOADER_AUTHORITY.reset(token)
+
+
+@contextmanager
+def _ordinary_v2_build_test_scope(release: object, reservation: object):
+    """Private fixture-only route; TEST_ONLY authority remains unqualifying."""
+    from .ordinary_v2_build_authority import (
+        OrdinaryV2BuildReservation, VerifiedOrdinaryV2BuildRelease,
+        _RELEASE_SEAL, _RESERVATION_SEAL,
+    )
+
+    if (type(release) is not VerifiedOrdinaryV2BuildRelease or release._seal is not _RELEASE_SEAL
+            or not release.test_only or type(reservation) is not OrdinaryV2BuildReservation
+            or reservation._seal is not _RESERVATION_SEAL or not reservation.test_only
+            or reservation.release_sha256 != release.release_sha256):
+        raise ValueError("EG2_ORDINARY_BUILD_TEST_FIXTURE_INVALID")
+    token = _ORDINARY_V2_BUILD_LOADER_AUTHORITY.set((release, reservation, True))
+    try:
+        yield
+    finally:
+        _ORDINARY_V2_BUILD_LOADER_AUTHORITY.reset(token)

@@ -13,7 +13,7 @@ from gate0.canonical_json import canonical_bytes
 from .local_v2_authority import LocalV2TrustSnapshot, _TRUST_SEAL
 from .ordinary_v2_admission import VerifiedSourceRights, _PROOF_SEAL
 from .source_authority.contracts import (
-    ExpectedGrantScope, GrantPayload, OrdinaryV2BuildScope, OrdinaryV2SourceRightsScope,
+    ExpectedGrantScope, OrdinaryV2BuildScope, OrdinaryV2SourceRightsScope,
 )
 from .source_authority.verify import verify_grant
 
@@ -39,6 +39,8 @@ class VerifiedOrdinaryV2BuildRelease:
     test_only: bool
     envelope_bytes: bytes = field(repr=False, compare=False)
     _seal: object = field(default=None, repr=False, compare=False)
+    _trust_snapshot: LocalV2TrustSnapshot = field(default=None, repr=False, compare=False)
+    _source_rights: VerifiedSourceRights = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if (self._seal is not _RELEASE_SEAL or type(self.payload.scope) is not OrdinaryV2BuildScope
@@ -55,9 +57,13 @@ class OrdinaryV2BuildReservation:
     reserved_at: str
     test_only: bool
     _seal: object = field(default=None, repr=False, compare=False)
+    record_path: str = ""
+    record_sha256: str = ""
 
     def __post_init__(self) -> None:
-        if self._seal is not _RESERVATION_SEAL:
+        if (self._seal is not _RESERVATION_SEAL or not self.record_path
+                or len(self.record_sha256) != 64
+                or any(char not in "0123456789abcdef" for char in self.record_sha256)):
             raise TypeError("ordinary V2 BUILD reservation is not verifier-issued")
 
 
@@ -106,6 +112,7 @@ def verify_ordinary_v2_build_release(
     return VerifiedOrdinaryV2BuildRelease(
         verified.payload, digest, trust.config_sha256, trust.status_sha256,
         bool(trust.classification == "TEST_ONLY" or source_rights.test_only), envelope_bytes, _RELEASE_SEAL,
+        trust, source_rights,
     )
 
 
@@ -167,6 +174,26 @@ def _reserve_at(
     expires_at = datetime.strptime(release.payload.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
     if now >= expires_at:
         raise OrdinaryV2BuildAuthorityDenied("BUILD release has expired before reservation")
+    trust = release._trust_snapshot
+    rights = release._source_rights
+    if (type(trust) is not LocalV2TrustSnapshot or trust._seal is not _TRUST_SEAL
+            or trust.purpose != "ORDINARY_V2_BUILD" or trust.config_sha256 != release.trust_config_sha256
+            or trust.status_sha256 != release.status_sha256 or now >= trust.valid_until
+            or release.payload.grant_id in trust.revoked_grant_ids
+            or type(rights) is not VerifiedSourceRights or rights._seal is not _PROOF_SEAL
+            or datetime.strptime(rights.payload.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) <= now):
+        raise OrdinaryV2BuildAuthorityDenied("BUILD release, trust status or source-rights proof is no longer current")
+    expected_scope = ExpectedGrantScope(
+        release.payload.purpose, release.payload.operations, release.payload.artifact_types,
+        release.payload.retention_scope, release.payload.scope,
+    )
+    try:
+        if verify_grant(release.envelope_bytes, trust.trust_store, now, expected_scope).payload != release.payload:
+            raise OrdinaryV2BuildAuthorityDenied("BUILD release changed before reservation")
+    except OrdinaryV2BuildAuthorityDenied:
+        raise
+    except Exception as exc:
+        raise OrdinaryV2BuildAuthorityDenied("BUILD release revalidation failed before reservation") from exc
     root = _checked_reservation_root(Path(root), create=True)
     root_fd = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
     lock_fd = None
@@ -194,13 +221,15 @@ def _reserve_at(
         except FileExistsError as exc:
             raise OrdinaryV2BuildAuthorityDenied("ordinary V2 BUILD release already consumed") from exc
         with os.fdopen(fd, "wb") as stream:
-            stream.write(canonical_bytes(record))
+            encoded = canonical_bytes(record)
+            stream.write(encoded)
             stream.flush()
             os.fsync(stream.fileno())
         os.fsync(root_fd)
         return OrdinaryV2BuildReservation(reservation_id, release.release_sha256,
                                           release.payload.scope.attempt_id, reserved_at,
-                                          release.test_only, _RESERVATION_SEAL)
+                                          release.test_only, _RESERVATION_SEAL,
+                                          str(root / (reservation_id + ".json")), hashlib.sha256(encoded).hexdigest())
     finally:
         if lock_fd is not None:
             fcntl.flock(lock_fd, fcntl.LOCK_UN)

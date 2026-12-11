@@ -37,12 +37,12 @@ def _trust(purpose: str, monkeypatch):
         "provenance_ref": "test-fixture", "classification": "TEST_ONLY", "permitted_purposes": [purpose],
         "helper_path": "/test/SourceAuthorityHelper", "helper_bundle_identifier": "org.example.SourceAuthorityHelper",
         "helper_team_identifier": "ABCDE12345", "effective_at": "2026-12-11T00:00:00Z",
-        "expires_at": "2026-12-11T13:00:00Z",
+        "expires_at": "2026-12-31T13:00:00Z",
     }
     status = {
         "schema_id": "vip_fvs.local_v2_trust_status.v1", "issuer_ref": "local-owner-1",
         "fingerprint_sha256": FINGERPRINT, "status": "ACTIVE", "checked_at": "2026-12-11T11:00:00Z",
-        "valid_until": "2026-12-11T12:30:00Z", "sequence": 1, "revoked_grant_ids": [],
+        "valid_until": "2026-12-31T12:30:00Z", "sequence": 1, "revoked_grant_ids": [],
     }
     config_raw, status_raw = canonical_bytes(config), canonical_bytes(status)
     monkeypatch.setattr(authority, "_build_signature_verifier", lambda _runtime: _TestVerifier())
@@ -61,12 +61,12 @@ def _trust_bytes(purpose: str) -> tuple[bytes, bytes]:
         "provenance_ref": "test-fixture", "classification": "TEST_ONLY", "permitted_purposes": [purpose],
         "helper_path": "/test/SourceAuthorityHelper", "helper_bundle_identifier": "org.example.SourceAuthorityHelper",
         "helper_team_identifier": "ABCDE12345", "effective_at": "2026-12-11T00:00:00Z",
-        "expires_at": "2026-12-11T13:00:00Z",
+        "expires_at": "2026-12-31T13:00:00Z",
     }
     status = {
         "schema_id": "vip_fvs.local_v2_trust_status.v1", "issuer_ref": "local-owner-1",
         "fingerprint_sha256": FINGERPRINT, "status": "ACTIVE", "checked_at": "2026-12-11T11:00:00Z",
-        "valid_until": "2026-12-11T12:30:00Z", "sequence": 1, "revoked_grant_ids": [],
+        "valid_until": "2026-12-31T12:30:00Z", "sequence": 1, "revoked_grant_ids": [],
     }
     return canonical_bytes(config), canonical_bytes(status)
 
@@ -81,7 +81,7 @@ def _source_rights(monkeypatch):
     payload = GrantPayload(
         schema_version="vip_fvs.source_authority.grant.v1", signature_domain="vip-source-authority/grant/v1",
         grant_id="rights-grant-1", issuer_ref="local-owner-1", issuer_fingerprint=FINGERPRINT,
-        issued_at="2026-12-11T11:00:00Z", expires_at="2026-12-11T12:20:00Z",
+        issued_at="2026-12-11T11:00:00Z", expires_at="2026-12-31T12:20:00Z",
         purpose="ORDINARY_V2_SOURCE_RIGHTS", operations=("ORDINARY_V2_SOURCE_RIGHTS",),
         artifact_types=("ordinary_v2_source_rights",), boundary="LOCAL_ONLY", retention_scope="LOCAL_INDEX_ONLY", scope=scope,
     )
@@ -159,7 +159,7 @@ def _build_scope(rights_digest: str, status_digest: str) -> OrdinaryV2BuildScope
         effective_modality_config_sha256="b" * 64, point_profile_fingerprint="c" * 64,
         video_profile_fingerprint="d" * 64, attempt_id="attempt-1", reservation_id="signed-reservation-1",
         output_root="/tmp/vip-ordinary-build", generation_id="generation-1", revision_id="revision-1",
-        valid_from="2026-12-11T11:00:00Z", expires_at="2026-12-11T12:20:00Z",
+        valid_from="2026-12-11T11:00:00Z", expires_at="2026-12-31T12:20:00Z",
         status_snapshot_sha256=status_digest, max_model_loads=1, max_encoded_inputs=1, max_wall_clock_seconds=60,
         max_rss_bytes=6 * 1024**3, max_mps_driver_bytes=8 * 1024**3, max_temp_bytes=64 * 1024**2,
     )
@@ -174,7 +174,7 @@ def _release(monkeypatch, *, rights=None, scope=None):
     payload = GrantPayload(
         schema_version="vip_fvs.source_authority.grant.v1", signature_domain="vip-source-authority/grant/v1",
         grant_id="build-release-1", issuer_ref="local-owner-1", issuer_fingerprint=FINGERPRINT,
-        issued_at="2026-12-11T11:00:00Z", expires_at="2026-12-11T12:20:00Z", purpose="ORDINARY_V2_BUILD",
+        issued_at="2026-12-11T11:00:00Z", expires_at="2026-12-31T12:20:00Z", purpose="ORDINARY_V2_BUILD",
         operations=("ORDINARY_V2_BUILD",), artifact_types=("ordinary_v2_build_release",), boundary="LOCAL_ONLY",
         retention_scope="LOCAL_INDEX_ONLY", scope=scope,
     )
@@ -211,7 +211,7 @@ def test_build_release_verification_rejects_source_rights_and_trust_substitution
     payload = GrantPayload(
         schema_version="vip_fvs.source_authority.grant.v1", signature_domain="vip-source-authority/grant/v1",
         grant_id="build-release-wrong-rights", issuer_ref="local-owner-1", issuer_fingerprint=FINGERPRINT,
-        issued_at="2026-12-11T11:00:00Z", expires_at="2026-12-11T12:20:00Z", purpose="ORDINARY_V2_BUILD",
+        issued_at="2026-12-11T11:00:00Z", expires_at="2026-12-31T12:20:00Z", purpose="ORDINARY_V2_BUILD",
         operations=("ORDINARY_V2_BUILD",), artifact_types=("ordinary_v2_build_release",), boundary="LOCAL_ONLY",
         retention_scope="LOCAL_INDEX_ONLY", scope=wrong_scope,
     )
@@ -258,7 +258,7 @@ def test_build_reservation_is_single_winner_under_two_process_contention(monkeyp
     build_payload = GrantPayload(
         schema_version="vip_fvs.source_authority.grant.v1", signature_domain="vip-source-authority/grant/v1",
         grant_id="contended-build-release", issuer_ref="local-owner-1", issuer_fingerprint=FINGERPRINT,
-        issued_at="2026-12-11T11:00:00Z", expires_at="2026-12-11T12:20:00Z", purpose="ORDINARY_V2_BUILD",
+        issued_at="2026-12-11T11:00:00Z", expires_at="2026-12-31T12:20:00Z", purpose="ORDINARY_V2_BUILD",
         operations=("ORDINARY_V2_BUILD",), artifact_types=("ordinary_v2_build_release",), boundary="LOCAL_ONLY",
         retention_scope="LOCAL_INDEX_ONLY", scope=scope,
     )
@@ -267,7 +267,7 @@ def test_build_reservation_is_single_winner_under_two_process_contention(monkeyp
     rights_payload = GrantPayload(
         schema_version="vip_fvs.source_authority.grant.v1", signature_domain="vip-source-authority/grant/v1",
         grant_id="rights-grant-1", issuer_ref="local-owner-1", issuer_fingerprint=FINGERPRINT,
-        issued_at="2026-12-11T11:00:00Z", expires_at="2026-12-11T12:20:00Z",
+        issued_at="2026-12-11T11:00:00Z", expires_at="2026-12-31T12:20:00Z",
         purpose="ORDINARY_V2_SOURCE_RIGHTS", operations=("ORDINARY_V2_SOURCE_RIGHTS",),
         artifact_types=("ordinary_v2_source_rights",), boundary="LOCAL_ONLY", retention_scope="LOCAL_INDEX_ONLY",
         scope=rights_scope,
@@ -290,3 +290,70 @@ def test_build_reservation_is_single_winner_under_two_process_contention(monkeyp
     assert all(not worker.is_alive() and worker.exitcode == 0 for worker in workers)
     outcomes = sorted((result_queue.get(timeout=5), result_queue.get(timeout=5)))
     assert outcomes == ["denied", "reserved"]
+
+
+def test_precall_binding_revalidates_release_reservation_and_refuses_test_only_production(monkeypatch, tmp_path):
+    from vip_fvs.eg2_candidate_identity import (
+        OrdinaryV2BuildPrecallBinding, _validate_ordinary_v2_build_binding_for_test,
+        validate_ordinary_v2_build_binding,
+    )
+    from vip_fvs.ordinary_v2_build_authority import _reserve_ordinary_v2_build_for_test
+
+    release, _, _, scope = _release(monkeypatch)
+    reservation = _reserve_ordinary_v2_build_for_test(
+        release, reservation_root=tmp_path / "binding-reservations", now_utc=NOW,
+    )
+    binding = OrdinaryV2BuildPrecallBinding.from_verified_authority(release, reservation)
+    assert canonical_bytes(binding.canonical_record()) == canonical_bytes({
+        "schema_id": "vip07.ordinary-v2-build-precall.v1", "build_scope": scope.to_dict(),
+        "issuer_ref": release.payload.issuer_ref, "grant_id": release.payload.grant_id,
+        "release_sha256": release.release_sha256, "trust_config_sha256": release.trust_config_sha256,
+        "status_snapshot_sha256": release.status_sha256, "reservation_id": reservation.reservation_id,
+        "reservation_record_sha256": reservation.record_sha256, "test_only": release.test_only,
+    })
+    assert OrdinaryV2BuildPrecallBinding.from_json(
+        canonical_bytes(binding.canonical_record())
+    ) == binding
+    assert _validate_ordinary_v2_build_binding_for_test(
+        binding, expected_digest=binding.sha256, expected_values=scope.to_dict(),
+        release=release, reservation=reservation, now_utc=NOW,
+    ) == binding
+    with pytest.raises(ValueError, match="TEST_ONLY"):
+        validate_ordinary_v2_build_binding(
+            binding, expected_digest=binding.sha256, expected_values=scope.to_dict(),
+            release=release, reservation=reservation, now_utc=NOW,
+        )
+    with pytest.raises(ValueError, match="EXPECTED_VALUES"):
+        _validate_ordinary_v2_build_binding_for_test(
+            binding, expected_digest=binding.sha256, expected_values={**scope.to_dict(), "attempt_id": "other"},
+            release=release, reservation=reservation, now_utc=NOW,
+        )
+    with pytest.raises(ValueError, match="TRUST_STATUS"):
+        _validate_ordinary_v2_build_binding_for_test(
+            binding, expected_digest=binding.sha256, expected_values=scope.to_dict(),
+            release=release, reservation=reservation, now_utc=datetime(2026, 12, 31, 12, 30, tzinfo=timezone.utc),
+        )
+
+
+def test_precall_binding_refuses_reservation_record_mutation_and_digest_substitution(monkeypatch, tmp_path):
+    from dataclasses import replace
+    from vip_fvs.eg2_candidate_identity import OrdinaryV2BuildPrecallBinding, _validate_ordinary_v2_build_binding_for_test
+    from vip_fvs.ordinary_v2_build_authority import _reserve_ordinary_v2_build_for_test
+
+    release, _, _, scope = _release(monkeypatch)
+    reservation = _reserve_ordinary_v2_build_for_test(
+        release, reservation_root=tmp_path / "binding-tamper-reservations", now_utc=NOW,
+    )
+    binding = OrdinaryV2BuildPrecallBinding.from_verified_authority(release, reservation)
+    Path(reservation.record_path).write_bytes(b"{}"); Path(reservation.record_path).chmod(0o600)
+    with pytest.raises(ValueError, match="RECORD_CHANGED"):
+        _validate_ordinary_v2_build_binding_for_test(
+            binding, expected_digest=binding.sha256, expected_values=scope.to_dict(),
+            release=release, reservation=reservation, now_utc=NOW,
+        )
+    other = replace(reservation, record_sha256="f" * 64)
+    with pytest.raises(ValueError, match="MISMATCH"):
+        _validate_ordinary_v2_build_binding_for_test(
+            binding, expected_digest=binding.sha256, expected_values=scope.to_dict(),
+            release=release, reservation=other, now_utc=NOW,
+        )

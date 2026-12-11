@@ -1166,3 +1166,17 @@ def test_direct_modality_factory_shares_one_physical_model_after_exact_binding(t
         )
 
     assert loads == []
+
+
+def test_ordinary_build_binding_parser_is_closed_and_rejects_other_authority_schemas():
+    from vip_fvs.eg2_candidate_identity import OrdinaryV2BuildPrecallBinding
+
+    with pytest.raises(ValueError, match="FIELDS"):
+        OrdinaryV2BuildPrecallBinding.from_mapping({"schema_id": "vip07.ordinary-v2-build-precall.v1"})
+    with pytest.raises(ValueError, match="AUTHORITY|SCHEMA|FIELDS"):
+        OrdinaryV2BuildPrecallBinding.from_mapping({"schema_id": "vip07.eg2-candidate-precall-binding.v3"})
+    with pytest.raises(ValueError, match="duplicate|JSON|FIELDS"):
+        OrdinaryV2BuildPrecallBinding.from_json(
+            '{"schema_id":"vip07.ordinary-v2-build-precall.v1",'
+            '"schema_id":"vip07.ordinary-v2-build-precall.v1"}'
+        )
