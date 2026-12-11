@@ -70,7 +70,7 @@ def _serve_child(connection: Connection, startup: _ChildStartup) -> None:
             config = load_local_v2_startup_config(raw, expected_config_sha256=startup.expected_config_sha256)
             context = _open_production_context(config)
         limits = context.limits
-        connection.send({"kind": "ready"})
+        connection.send({"kind": "ready", "max_wall_clock_seconds": limits["max_wall_clock_seconds"]})
         query_count = 0
         encoded_inputs = 0
         while True:
@@ -184,7 +184,7 @@ def _open_production_context(config: object) -> object:
     )
     authority.require_production_local_v2_grant(grant)
     paths = video_revision_paths(config.index_root_path, commitment.generation_id, commitment.revision_id)
-    snapshot, capability = _read_ordinary_snapshot(config, commitment, now)
+    snapshot, capability = _ordinary_admission_snapshot(config, commitment, now)
     # Admission and all six static commitments are checked before the one-shot reservation.
     if (scope.index_root_id != str(config.index_root_path)
             or scope.generation_id != commitment.generation_id
@@ -246,6 +246,14 @@ def _search_production_context(context: object, *, query: str, top_k: int) -> Ma
         runtime=context.video_runtime, query=query, top_k=top_k,
         now_utc=datetime.now(timezone.utc),
     )
+
+
+def _ordinary_admission_snapshot(config: object, commitment: object, now: datetime) -> tuple[object, object]:
+    """Validate the complete ordinary-admission tuple and return its authenticated pair."""
+    admission = _read_ordinary_snapshot(config, commitment, now)
+    if type(admission) is not tuple or len(admission) != 8:
+        raise LocalV2SessionError("LOCAL_V2_ADMISSION_SNAPSHOT_CONTRACT_INVALID")
+    return admission[0], admission[1]
 
 
 @dataclass(frozen=True)
@@ -371,7 +379,13 @@ def _enforce_sampled_resources(context: object, started: float) -> None:
         snapshot = SimpleNamespace(peak_rss_bytes=0, mps_driver_bytes=0, temp_bytes=0)
     else:
         from .eg2_model_loader import sample_local_mps_resources
-        snapshot = sample_local_mps_resources(started, context.config.reservation_root)
+        if type(context) is _ResourceContext:
+            temp_root = context.temp_root
+        elif type(context) is _ProductionContext:
+            temp_root = context.config.reservation_root
+        else:
+            raise LocalV2SessionError("LOCAL_V2_RESOURCE_CONTEXT_INVALID")
+        snapshot = sample_local_mps_resources(started, temp_root)
     limits = context.limits
     if (snapshot.peak_rss_bytes > limits["max_rss_bytes"]
             or (snapshot.mps_driver_bytes is not None
@@ -383,7 +397,7 @@ def _enforce_sampled_resources(context: object, started: float) -> None:
 def _read_pinned_file(path: object, expected_sha256: str) -> bytes:
     import stat
 
-    if type(path) is not Path or not path.is_absolute():
+    if not isinstance(path, Path) or not path.is_absolute():
         raise LocalV2SessionError("LOCAL_V2_PINNED_PATH_INVALID")
     try:
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
@@ -480,16 +494,31 @@ class LocalV2ServingSupervisor:
         self._lock = threading.Lock()
         self._closed = False
         self._started = time.monotonic()
+        self._signed_session_seconds = _MAX_SESSION_SECONDS
         context = multiprocessing.get_context("spawn")
         parent, child = context.Pipe(duplex=True)
         self._connection = parent
         self._process = context.Process(target=_serve_child, args=(child, startup), daemon=False)
-        self._process.start()
+        try:
+            self._process.start()
+        except BaseException:
+            self._closed = True
+            for endpoint in (child, self._connection):
+                try:
+                    endpoint.close()
+                except OSError:
+                    pass
+            raise
         child.close()
         response = self._receive()
         if response.get("kind") != "ready":
             self.close()
             raise LocalV2SessionError(response.get("code", "LOCAL_V2_CHILD_START_FAILED"))
+        signed_seconds = response.get("max_wall_clock_seconds")
+        if type(signed_seconds) is not int or not 1 <= signed_seconds <= _MAX_SESSION_SECONDS:
+            self.close()
+            raise LocalV2SessionError("LOCAL_V2_SIGNED_SESSION_DEADLINE_INVALID")
+        self._signed_session_seconds = signed_seconds
 
     @classmethod
     def _for_model_free_fixture_test(cls) -> "LocalV2ServingSupervisor":
@@ -497,8 +526,14 @@ class LocalV2ServingSupervisor:
         return cls(_ChildStartup(b"", "0" * 64, True, test_fixture=True))
 
     def _receive(self) -> dict[str, object]:
-        remaining = _MAX_SESSION_SECONDS - (time.monotonic() - self._started)
-        if remaining <= 0 or not self._connection.poll(remaining):
+        remaining = min(_MAX_SESSION_SECONDS, self._signed_session_seconds) - (time.monotonic() - self._started)
+        try:
+            available = remaining > 0 and self._connection.poll(remaining)
+        except (EOFError, OSError) as exc:
+            self._closed = True
+            self._terminate()
+            raise LocalV2SessionError("LOCAL_V2_CHILD_TERMINATED") from exc
+        if not available:
             self._terminate()
             self._closed = True
             raise LocalV2SessionError("LOCAL_V2_SESSION_DEADLINE_EXCEEDED")
@@ -506,9 +541,15 @@ class LocalV2ServingSupervisor:
             response = self._connection.recv()
         except (EOFError, OSError) as exc:
             self._closed = True
+            self._terminate()
             raise LocalV2SessionError("LOCAL_V2_CHILD_TERMINATED") from exc
+        if time.monotonic() - self._started >= min(_MAX_SESSION_SECONDS, self._signed_session_seconds):
+            self._closed = True
+            self._terminate()
+            raise LocalV2SessionError("LOCAL_V2_SESSION_DEADLINE_EXCEEDED")
         if not isinstance(response, dict):
-            self.close()
+            self._closed = True
+            self._terminate()
             raise LocalV2SessionError("LOCAL_V2_CHILD_RESPONSE_INVALID")
         return response
 
@@ -520,16 +561,20 @@ class LocalV2ServingSupervisor:
         with self._lock:
             if self._closed:
                 raise LocalV2SessionError("LOCAL_V2_SESSION_CLOSED")
-            if time.monotonic() - self._started >= _MAX_SESSION_SECONDS:
-                self.close()
+            if time.monotonic() - self._started >= min(_MAX_SESSION_SECONDS, self._signed_session_seconds):
+                self._close_locked()
                 raise LocalV2SessionError("LOCAL_V2_SESSION_EXPIRED")
-            self._connection.send({"kind": "search", "query": query, "top_k": top_k})
+            try:
+                self._connection.send({"kind": "search", "query": query, "top_k": top_k})
+            except (BrokenPipeError, EOFError, OSError) as exc:
+                self._close_locked()
+                raise LocalV2SessionError("LOCAL_V2_CHILD_TERMINATED") from exc
             response = self._receive()
             if response.get("kind") == "error":
-                self.close()
+                self._close_locked()
                 raise LocalV2SessionError(str(response.get("code", "LOCAL_V2_QUERY_FAILED")))
             if response.get("kind") != "result" or not isinstance(response.get("result"), dict):
-                self.close()
+                self._close_locked()
                 raise LocalV2SessionError("LOCAL_V2_CHILD_RESPONSE_INVALID")
             return response["result"]
 
@@ -552,17 +597,21 @@ class LocalV2ServingSupervisor:
 
     def close(self) -> None:
         with self._lock:
-            if self._closed:
-                return
-            self._closed = True
-            try:
-                if self._process.is_alive() and self._connection.writable:
-                    self._connection.send({"kind": "close"})
-                    if self._connection.poll(_TERMINATION_GRACE_SECONDS):
-                        self._connection.recv()
-            except (BrokenPipeError, EOFError, OSError):
-                pass
-            self._terminate()
+            self._close_locked()
+
+    def _close_locked(self) -> None:
+        """Close and reap while the caller owns the supervisor lock."""
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            if self._process.is_alive() and self._connection.writable:
+                self._connection.send({"kind": "close"})
+                if self._connection.poll(_TERMINATION_GRACE_SECONDS):
+                    self._connection.recv()
+        except (BrokenPipeError, EOFError, OSError):
+            pass
+        self._terminate()
 
 
 class LocalV2ServingSession:

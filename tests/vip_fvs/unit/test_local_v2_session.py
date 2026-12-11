@@ -40,10 +40,234 @@ def test_idle_child_exits_when_session_deadline_expires(monkeypatch, tmp_path):
     )
 
     assert observed == [
-        {"kind": "ready"},
+        {"kind": "ready", "max_wall_clock_seconds": 1},
         {"kind": "error", "code": "LOCAL_V2_SESSION_EXPIRED"},
     ]
     assert connection.closed
+
+
+def test_read_pinned_file_accepts_concrete_posix_path(tmp_path):
+    from vip_fvs.local_v2_session import _read_pinned_file
+    raw = b"verified fixture"
+    path = tmp_path / "pinned.json"
+    path.write_bytes(raw)
+    assert type(path) is not __import__("pathlib").Path
+    assert _read_pinned_file(path, hashlib.sha256(raw).hexdigest()) == raw
+
+
+def test_resource_sampling_uses_resource_context_temp_root(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from vip_fvs import local_v2_session
+    observed = []
+    import vip_fvs.eg2_model_loader as loader
+    monkeypatch.setattr(loader, "sample_local_mps_resources", lambda started, root: observed.append(root) or
+                        SimpleNamespace(peak_rss_bytes=0, mps_driver_bytes=0, temp_bytes=0))
+    local_v2_session._enforce_sampled_resources(
+        local_v2_session._ResourceContext(tmp_path, {"max_rss_bytes": 1, "max_mps_driver_bytes": 1,
+                                                    "max_temp_bytes": 1}), 0.0,
+    )
+    assert observed == [tmp_path]
+
+
+def test_expired_search_closes_supervisor_without_reentrant_lock_deadlock():
+    import threading
+    import time
+    from types import SimpleNamespace
+    import pytest
+    from vip_fvs import local_v2_session
+
+    supervisor = object.__new__(local_v2_session.LocalV2ServingSupervisor)
+    supervisor._lock = threading.Lock()
+    supervisor._closed = False
+    supervisor._started = time.monotonic() - 61
+    supervisor._signed_session_seconds = 60
+    supervisor._process = SimpleNamespace(is_alive=lambda: False)
+    supervisor._connection = SimpleNamespace(writable=False, close=lambda: None)
+    closed = []
+    supervisor._terminate = lambda: closed.append(True)
+    failures = []
+    worker = threading.Thread(target=lambda: _capture_error(
+        failures, lambda: supervisor.search("late query"), local_v2_session.LocalV2SessionError,
+    ), daemon=True)
+    worker.start()
+    worker.join(0.2)
+    assert not worker.is_alive(), "search deadlocked while closing after expiry"
+    assert failures and "SESSION_EXPIRED" in str(failures[0])
+    assert closed == [True]
+
+
+def test_parent_receive_uses_shorter_signed_session_deadline():
+    import time
+    from types import SimpleNamespace
+    from vip_fvs import local_v2_session
+
+    seen = []
+    supervisor = object.__new__(local_v2_session.LocalV2ServingSupervisor)
+    supervisor._signed_session_seconds = 0.02
+    supervisor._started = time.monotonic()
+    supervisor._connection = SimpleNamespace(
+        poll=lambda timeout: seen.append(timeout) or True,
+        recv=lambda: {"kind": "result"},
+    )
+    assert supervisor._receive()["kind"] == "result"
+    assert len(seen) == 1 and 0 < seen[0] <= 0.02
+
+
+def test_parent_refuses_result_received_after_signed_deadline(monkeypatch):
+    from types import SimpleNamespace
+    import pytest
+    from vip_fvs import local_v2_session
+
+    supervisor = object.__new__(local_v2_session.LocalV2ServingSupervisor)
+    supervisor._signed_session_seconds = 0.02
+    supervisor._started = 10.0
+    ticks = iter((10.0, 10.03))
+    monkeypatch.setattr(local_v2_session.time, "monotonic", lambda: next(ticks))
+    terminated = []
+    supervisor._terminate = lambda: terminated.append(True)
+    supervisor._connection = SimpleNamespace(
+        poll=lambda _timeout: True,
+        recv=lambda: {"kind": "result", "result": {"hits": []}},
+    )
+    with pytest.raises(local_v2_session.LocalV2SessionError, match="SESSION_DEADLINE"):
+        supervisor._receive()
+    assert terminated == [True]
+
+
+def test_supervisor_query_error_closes_and_reaps_without_reentrant_locking():
+    import threading
+    import time
+    from types import SimpleNamespace
+    import pytest
+    from vip_fvs import local_v2_session
+
+    supervisor = object.__new__(local_v2_session.LocalV2ServingSupervisor)
+    supervisor._lock = threading.Lock()
+    supervisor._closed = False
+    supervisor._started = time.monotonic()
+    supervisor._signed_session_seconds = 60
+    sent = []
+    supervisor._connection = SimpleNamespace(
+        writable=False, send=lambda message: sent.append(message), close=lambda: None,
+    )
+    terminated = []
+    supervisor._terminate = lambda: terminated.append(True)
+    supervisor._process = SimpleNamespace(is_alive=lambda: False)
+    supervisor._receive = lambda: {"kind": "error", "code": "FIXTURE_ERROR"}
+    failures = []
+    worker = threading.Thread(target=lambda: _capture_error(
+        failures, lambda: supervisor.search("query"), local_v2_session.LocalV2SessionError,
+    ), daemon=True)
+    worker.start()
+    worker.join(0.2)
+    assert not worker.is_alive(), "query error cleanup deadlocked"
+    assert failures and "FIXTURE_ERROR" in str(failures[0])
+    assert terminated == [True]
+    assert supervisor._closed
+
+
+def test_supervisor_send_failure_closes_and_reaps_child():
+    import threading
+    import time
+    from types import SimpleNamespace
+    import pytest
+    from vip_fvs import local_v2_session
+
+    supervisor = object.__new__(local_v2_session.LocalV2ServingSupervisor)
+    supervisor._lock = threading.Lock()
+    supervisor._closed = False
+    supervisor._started = time.monotonic()
+    supervisor._signed_session_seconds = 60
+    supervisor._connection = SimpleNamespace(send=lambda _message: (_ for _ in ()).throw(BrokenPipeError()))
+    terminated = []
+    supervisor._terminate = lambda: terminated.append(True)
+    supervisor._process = SimpleNamespace(is_alive=lambda: False)
+    with pytest.raises(local_v2_session.LocalV2SessionError, match="CHILD_TERMINATED"):
+        supervisor.search("query")
+    assert terminated == [True]
+    assert supervisor._closed
+
+
+def test_receive_reaps_child_after_eof_invalid_response_or_poll_failure():
+    import time
+    from types import SimpleNamespace
+    import pytest
+    from vip_fvs import local_v2_session
+
+    for response, expected in ((EOFError(), "CHILD_TERMINATED"), ([], "RESPONSE_INVALID")):
+        supervisor = object.__new__(local_v2_session.LocalV2ServingSupervisor)
+        supervisor._started = time.monotonic()
+        supervisor._signed_session_seconds = 60
+        terminated = []
+        supervisor._terminate = lambda: terminated.append(True)
+
+        def receive(response=response):
+            if isinstance(response, BaseException):
+                raise response
+            return response
+
+        supervisor._connection = SimpleNamespace(poll=lambda _timeout: True, recv=receive)
+        with pytest.raises(local_v2_session.LocalV2SessionError, match=expected):
+            supervisor._receive()
+        assert terminated == [True]
+        assert supervisor._closed
+
+    supervisor = object.__new__(local_v2_session.LocalV2ServingSupervisor)
+    supervisor._started = time.monotonic()
+    supervisor._signed_session_seconds = 60
+    terminated = []
+    supervisor._terminate = lambda: terminated.append(True)
+    supervisor._connection = SimpleNamespace(
+        poll=lambda _timeout: (_ for _ in ()).throw(OSError("IPC poll failed")),
+    )
+    with pytest.raises(local_v2_session.LocalV2SessionError, match="CHILD_TERMINATED"):
+        supervisor._receive()
+    assert terminated == [True]
+    assert supervisor._closed
+
+
+def test_supervisor_start_failure_closes_both_pipe_endpoints(monkeypatch):
+    from types import SimpleNamespace
+    import pytest
+    from vip_fvs import local_v2_session
+
+    endpoints = [SimpleNamespace(closed=False, close=lambda: None) for _ in range(2)]
+    for endpoint in endpoints:
+        endpoint.close = lambda endpoint=endpoint: setattr(endpoint, "closed", True)
+
+    class Process:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def start(self):
+            raise RuntimeError("spawn unavailable")
+
+    context = SimpleNamespace(Pipe=lambda **_kwargs: tuple(endpoints),
+                              Process=Process)
+    monkeypatch.setattr(local_v2_session.multiprocessing, "get_context", lambda _name: context)
+    with pytest.raises(RuntimeError, match="spawn unavailable"):
+        local_v2_session.LocalV2ServingSupervisor(
+            local_v2_session._ChildStartup(b"", "0" * 64, True),
+        )
+    assert all(endpoint.closed for endpoint in endpoints)
+
+
+def test_ordinary_admission_reader_preserves_the_verified_eight_part_contract(monkeypatch):
+    from datetime import datetime, timezone
+    from vip_fvs import local_v2_session
+    values = tuple(object() for _ in range(8))
+    monkeypatch.setattr(local_v2_session, "_read_ordinary_snapshot", lambda *_args: values, raising=False)
+    snapshot, capability = local_v2_session._ordinary_admission_snapshot(
+        object(), object(), datetime.now(timezone.utc),
+    )
+    assert (snapshot, capability) == values[:2]
+
+
+def _capture_error(destination, call, error_type):
+    try:
+        call()
+    except error_type as exc:
+        destination.append(exc)
 
 
 def test_new_loader_constructs_direct_modality_v2_once_at_physical_boundary(tmp_path):
