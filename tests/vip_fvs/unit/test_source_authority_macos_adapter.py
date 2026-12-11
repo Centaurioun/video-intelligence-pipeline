@@ -202,7 +202,137 @@ def test_apple_development_requirement_pins_certificate_class_explicitly():
     requirement = _create_requirement(Security, cf, identity)
 
     assert requirement.value == 2
+    assert 'certificate leaf[subject.CN] = "Apple Development: "*' in observed[0]
     assert 'certificate 1[field.1.2.840.113635.100.6.2.1] exists' in observed[0]
+
+
+@pytest.mark.parametrize(
+    "dictionary_present,dictionary_count,blob_present,expected",
+    [
+        (False, None, False, {}),
+        (True, 0, True, {}),
+        (True, 1, True, {"<present>": True}),
+    ],
+)
+def test_native_entitlement_interpreter_requires_complete_consistent_observation(
+    dictionary_present, dictionary_count, blob_present, expected
+):
+    from vip_fvs.source_authority.macos_identity import _interpret_entitlement_observation
+
+    assert _interpret_entitlement_observation(
+        dictionary_present=dictionary_present,
+        dictionary_count=dictionary_count,
+        blob_present=blob_present,
+    ) == expected
+
+
+@pytest.mark.parametrize(
+    "dictionary_present,dictionary_count,blob_present",
+    [
+        (False, None, True),
+        (True, 0, False),
+        (True, -1, True),
+        (True, "0", True),
+    ],
+)
+def test_native_entitlement_interpreter_rejects_unavailable_or_malformed_observation(
+    dictionary_present, dictionary_count, blob_present
+):
+    from vip_fvs.source_authority.macos_identity import _interpret_entitlement_observation
+
+    with pytest.raises(ValueError):
+        _interpret_entitlement_observation(
+            dictionary_present=dictionary_present,
+            dictionary_count=dictionary_count,
+            blob_present=blob_present,
+        )
+
+
+def test_security_framework_requests_signing_and_requirement_information():
+    from vip_fvs.source_authority.macos_identity import _copy_signing_information
+
+    observed = []
+    security = type("Security", (), {
+        "SecCodeCopySigningInformation": staticmethod(
+            lambda _code, flags, _output: observed.append(flags) or 0
+        ),
+    })
+    assert _copy_signing_information(security, 1, 2) == 0
+    assert observed == [(1 << 1) | (1 << 2)]
+
+
+@pytest.mark.parametrize(
+    "native_values,dictionary_count,expected,raises",
+    [
+        ({"kSecCodeInfoEntitlementsDict": None, "kSecCodeInfoEntitlements": None}, 0, {}, False),
+        ({"kSecCodeInfoEntitlementsDict": 10, "kSecCodeInfoEntitlements": 20}, 0, {}, False),
+        ({"kSecCodeInfoEntitlementsDict": None, "kSecCodeInfoEntitlements": 20}, 0, None, True),
+        ({"kSecCodeInfoEntitlementsDict": 10, "kSecCodeInfoEntitlements": None}, 0, None, True),
+        ({"kSecCodeInfoEntitlementsDict": 11, "kSecCodeInfoEntitlements": 20}, 0, None, True),
+        ({"kSecCodeInfoEntitlementsDict": 10, "kSecCodeInfoEntitlements": 20}, 1, {"<present>": True}, False),
+    ],
+)
+def test_native_signing_information_adapter_interprets_entitlements_fail_closed(
+    monkeypatch, native_values, dictionary_count, expected, raises
+):
+    from types import SimpleNamespace
+    from vip_fvs.source_authority import macos_identity
+
+    monkeypatch.setattr(
+        macos_identity, "_signing_value", lambda _security, _cf, _info, key: native_values[key]
+    )
+    cf = SimpleNamespace(
+        CFGetTypeID=lambda value: 7 if value == 10 else 9,
+        CFDictionaryGetTypeID=lambda: 7,
+        CFDataGetTypeID=lambda: 9,
+        CFDictionaryGetCount=lambda _value: dictionary_count,
+    )
+    if raises:
+        with pytest.raises(ValueError):
+            macos_identity._native_entitlements(object(), cf, object())
+    else:
+        observed = macos_identity._native_entitlements(object(), cf, object())
+        assert observed == expected
+
+
+@pytest.mark.parametrize("validity_status,signing_status,expect_signing", [(1, 0, False), (0, 7, True)])
+def test_native_adapter_refuses_validity_or_signing_information_failure(
+    monkeypatch, tmp_path, validity_status, signing_status, expect_signing
+):
+    import ctypes
+    from vip_fvs.source_authority import macos_identity
+
+    helper = tmp_path / "synthetic-helper"
+    helper.write_bytes(b"synthetic bytes")
+    helper.chmod(0o755)
+    identity = HelperIdentity(
+        bundle_identifier="org.centaurioun.vip.SourceAuthorityHelper", team_identifier="ABCDE12345",
+        signer_profile="APPLE_DEVELOPMENT_LOCAL_V1", leaf_certificate_sha256="a" * 64,
+        executable_sha256=hashlib.sha256(b"synthetic bytes").hexdigest(), entitlements={},
+        code_signing_options=("CS_REQUIRE_LV", "CS_RUNTIME"), path=str(helper.absolute()),
+    )
+    calls = []
+    security = type("Security", (), {
+        "SecStaticCodeCreateWithPath": staticmethod(
+            lambda _url, _flags, output: setattr(output._obj, "value", 2) or 0
+        ),
+        "SecStaticCodeCheckValidity": staticmethod(
+            lambda _code, flags, _requirement: calls.append(("validity", flags)) or validity_status
+        ),
+        "SecCodeCopySigningInformation": staticmethod(
+            lambda _code, flags, _output: calls.append(("signing", flags)) or signing_status
+        ),
+    })
+    cf = type("CF", (), {
+        "CFURLCreateFromFileSystemRepresentation": staticmethod(lambda *_: ctypes.c_void_p(1)),
+        "CFRelease": staticmethod(lambda _ref: None),
+    })
+    monkeypatch.setattr(macos_identity, "_create_requirement", lambda *_: ctypes.c_void_p(3))
+    assert not macos_identity._check_apple_development_code(security, cf, helper, identity)
+    signing_calls = [entry for entry in calls if entry[0] == "signing"]
+    assert bool(signing_calls) is expect_signing
+    if signing_calls:
+        assert signing_calls == [("signing", (1 << 1) | (1 << 2))]
 
 
 def test_pinned_apple_development_helper_path_is_not_resolved_through_symlink(tmp_path):
@@ -223,6 +353,27 @@ def test_pinned_apple_development_helper_path_is_not_resolved_through_symlink(tm
     )
     with pytest.raises(NativeAuthorityError, match="pinned deployment path"):
         macos_runtime_module.resolve_helper(runtime)
+
+
+def test_operational_identity_ignores_injected_deployment_and_identity_checkers(monkeypatch, tmp_path):
+    helper = tmp_path / "owner-helper"
+    helper.write_bytes(b"synthetic executable")
+    helper.chmod(0o755)
+    invoked = []
+    identity = HelperIdentity(
+        bundle_identifier="org.centaurioun.vip.SourceAuthorityHelper", team_identifier="ABCDE12345",
+        signer_profile="APPLE_DEVELOPMENT_LOCAL_V1", leaf_certificate_sha256="a" * 64,
+        executable_sha256="b" * 64, entitlements={}, code_signing_options=("CS_REQUIRE_LV", "CS_RUNTIME"),
+        path=str(helper.absolute()),
+    )
+    runtime = HelperRuntime(
+        helper, identity, identity_checker=lambda *_: invoked.append("identity") or True,
+        deployment_path_checker=lambda *_: invoked.append("path") or True, platform="darwin",
+    )
+    monkeypatch.setattr(macos_runtime_module, "root_protected_deployment_path", lambda _path: False)
+    with pytest.raises(NativeAuthorityError, match="writable by an untrusted user"):
+        macos_runtime_module.resolve_helper(runtime)
+    assert invoked == []
 
 
 @pytest.fixture(scope="module")

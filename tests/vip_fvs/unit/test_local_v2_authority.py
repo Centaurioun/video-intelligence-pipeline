@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import multiprocessing
+from pathlib import Path
 
 import pytest
 
@@ -137,6 +138,103 @@ def _owner_profile_fixture():
 def test_owner_local_trust_profile_binding_accepts_exact_independent_issuer_and_helper_identity():
     authority, config, approved, config_start, config_end = _owner_profile_fixture()
     assert authority._owner_local_profile_matches(config, approved, config_start=config_start, config_end=config_end)
+
+
+def _pinned_owner_local_documents(monkeypatch, config_changes=None):
+    import vip_fvs.local_v2_authority as authority
+    import vip_fvs.pilot_trust_config as deployment
+
+    helper_path = "/Library/Application Support/Centaurioun/VIP/SourceAuthorityHelper"
+    monkeypatch.setattr(deployment, "HELPER_PATH", Path(helper_path))
+    monkeypatch.setattr(deployment, "root_protected_deployment_path", lambda _path: True)
+    owner_config = {
+        "schema_id": "vip_fvs.operational_trust_config.v3", "config_id": "owner-local-v3",
+        "issuer_ref": "local-owner-1", "algorithm": "ECDSA_P256_SHA256",
+        "public_key_x963": base64.b64encode(PUBLIC_KEY).decode("ascii"), "fingerprint_sha256": FINGERPRINT,
+        "provenance_ref": "synthetic-deployment-fixture", "effective_at": "2026-12-11T00:00:00Z",
+        "expires_at": "2026-12-11T13:00:00Z", "scope_id": "VIP07-R193-STAGE2",
+        "permitted_roles": ["BUILD"], "helper": {
+            "path": helper_path, "bundle_identifier": "org.example.SourceAuthorityHelper",
+            "team_identifier": "ABCDE12345", "signer_profile": "APPLE_DEVELOPMENT_LOCAL_V1",
+            "leaf_certificate_sha256": "a" * 64, "executable_sha256": "b" * 64,
+            "entitlements": {}, "code_signing_options": ["CS_REQUIRE_LV", "CS_RUNTIME"],
+        },
+    }
+    owner_bytes = canonical_bytes(owner_config)
+    monkeypatch.setattr(deployment, "CONFIG_PATH", Path("/synthetic/config"))
+    monkeypatch.setattr(deployment, "APPROVED_DIGEST_PATH", Path("/synthetic/digest"))
+    # Path.read_bytes is a method descriptor; patch the class by exact fixture path.
+    original_read_bytes = Path.read_bytes
+    monkeypatch.setattr(
+        Path, "read_bytes",
+        lambda path: owner_bytes if str(path) == "/synthetic/config" else (
+            hashlib.sha256(owner_bytes).hexdigest().encode("ascii")
+            if str(path) == "/synthetic/digest" else original_read_bytes(path)
+        ),
+    )
+    ordinary = json.loads(trust_documents()[0])
+    ordinary.update(
+        classification="OWNER_CONTROLLED_LOCAL", helper_path=helper_path,
+        helper_bundle_identifier=owner_config["helper"]["bundle_identifier"],
+        helper_team_identifier=owner_config["helper"]["team_identifier"],
+    )
+    if config_changes:
+        ordinary.update(config_changes)
+    raw_config = canonical_bytes(ordinary)
+    status = json.loads(trust_documents()[1])
+    status.update(issuer_ref=ordinary["issuer_ref"], fingerprint_sha256=ordinary["fingerprint_sha256"])
+    raw_status = canonical_bytes(status)
+    return authority, raw_config, raw_status
+
+
+def test_owner_local_snapshot_loads_through_pinned_v3_loader_and_keeps_build_runner(monkeypatch):
+    import vip_fvs.local_v2_authority as authority
+
+    authority, raw_config, raw_status = _pinned_owner_local_documents(monkeypatch)
+    runtimes = []
+    monkeypatch.setattr(authority, "_build_signature_verifier", lambda runtime: runtimes.append(runtime) or _TestVerifier())
+    snapshot = authority.load_local_v2_trust_snapshot(
+        raw_config, raw_status, expected_config_sha256=hashlib.sha256(raw_config).hexdigest(),
+        expected_status_sha256=hashlib.sha256(raw_status).hexdigest(), expected_issuer_ref="local-owner-1",
+        expected_fingerprint=FINGERPRINT, expected_purpose="LOCAL_V2_SERVING", now_utc=NOW,
+    )
+    assert snapshot.classification == "OWNER_CONTROLLED_LOCAL"
+    assert runtimes[0].identity.signer_profile == "APPLE_DEVELOPMENT_LOCAL_V1"
+    assert runtimes[0].identity.path == "/Library/Application Support/Centaurioun/VIP/SourceAuthorityHelper"
+    assert runtimes[0].identity.leaf_certificate_sha256 == "a" * 64
+    assert runtimes[0].identity.executable_sha256 == "b" * 64
+    assert runtimes[0].runner is authority._run_build_budgeted_helper
+
+
+@pytest.mark.parametrize(
+    "changes,expected_issuer,expected_fingerprint",
+    [
+        ({"issuer_ref": "substituted-issuer"}, "substituted-issuer", FINGERPRINT),
+        ({"public_key_x963": base64.b64encode(bytes([4]) + b"z" * 64).decode(),
+          "fingerprint_sha256": fingerprint_public_key(bytes([4]) + b"z" * 64)},
+         "local-owner-1", fingerprint_public_key(bytes([4]) + b"z" * 64)),
+        ({"fingerprint_sha256": "0" * 64}, "local-owner-1", "0" * 64),
+        ({"expires_at": "2026-12-11T13:30:00Z"}, "local-owner-1", FINGERPRINT),
+        ({"helper_path": "/tmp/substitute-helper"}, "local-owner-1", FINGERPRINT),
+        ({"helper_bundle_identifier": "org.attacker.Helper"}, "local-owner-1", FINGERPRINT),
+        ({"helper_team_identifier": "ZZZZZ99999"}, "local-owner-1", FINGERPRINT),
+    ],
+)
+def test_owner_local_snapshot_loader_refuses_substitutions_before_helper_construction(
+    monkeypatch, changes, expected_issuer, expected_fingerprint
+):
+    import vip_fvs.local_v2_authority as authority
+
+    authority, raw_config, raw_status = _pinned_owner_local_documents(monkeypatch, changes)
+    runtimes = []
+    monkeypatch.setattr(authority, "_build_signature_verifier", lambda runtime: runtimes.append(runtime) or _TestVerifier())
+    with pytest.raises(authority.LocalV2AuthorityDenied):
+        authority.load_local_v2_trust_snapshot(
+            raw_config, raw_status, expected_config_sha256=hashlib.sha256(raw_config).hexdigest(),
+            expected_status_sha256=hashlib.sha256(raw_status).hexdigest(), expected_issuer_ref=expected_issuer,
+            expected_fingerprint=expected_fingerprint, expected_purpose="LOCAL_V2_SERVING", now_utc=NOW,
+        )
+    assert runtimes == []
 
 
 def test_owner_local_trust_without_rooted_deployment_profile_fails_before_helper(monkeypatch):

@@ -13,6 +13,11 @@ from types import MappingProxyType
 from typing import Mapping
 
 
+# Values are the documented uint32_t Security.framework SecCSFlags from SecCode.h.
+_SEC_CS_SIGNING_INFORMATION = 1 << 1
+_SEC_CS_REQUIREMENT_INFORMATION = 1 << 2
+
+
 @dataclass(frozen=True)
 class HelperIdentity:
     bundle_identifier: str
@@ -107,6 +112,10 @@ def _security_framework():
     security.SecCertificateCopyData.restype = c_void_p
     cf.CFDictionaryGetValue.argtypes = [c_void_p, c_void_p]
     cf.CFDictionaryGetValue.restype = c_void_p
+    cf.CFGetTypeID.argtypes = [c_void_p]
+    cf.CFGetTypeID.restype = ctypes.c_ulong
+    cf.CFDictionaryGetTypeID.restype = ctypes.c_ulong
+    cf.CFDataGetTypeID.restype = ctypes.c_ulong
     cf.CFDictionaryGetCount.argtypes = [c_void_p]
     cf.CFDictionaryGetCount.restype = ctypes.c_long
     cf.CFArrayGetCount.argtypes = [c_void_p]
@@ -149,8 +158,11 @@ def _create_requirement(security, cf, identity: HelperIdentity) -> ctypes.c_void
         f'and certificate leaf[subject.OU] = "{identity.team_identifier}"'
     )
     if identity.signer_profile == "APPLE_DEVELOPMENT_LOCAL_V1":
-        # Apple TN3127 identifies the Apple Development issuing certificate by this WWDR OID.
-        requirement_text += ' and certificate 1[field.1.2.840.113635.100.6.2.1] exists'
+        # Apple TN3127 requires both the Apple Development leaf CN and WWDR issuer OID.
+        requirement_text += (
+            ' and certificate leaf[subject.CN] = "Apple Development: "*'
+            ' and certificate 1[field.1.2.840.113635.100.6.2.1] exists'
+        )
     requirement_text_ref = cf.CFStringCreateWithCString(None, requirement_text.encode("ascii"), 0x08000100)
     if not requirement_text_ref:
         return None
@@ -183,7 +195,7 @@ def _check_apple_development_code(security, cf, path: Path, identity: HelperIden
             return False
         if security.SecStaticCodeCheckValidity(code, 0x80000000, requirement) != 0:  # kSecCSConsiderExpiration
             return False
-        if security.SecCodeCopySigningInformation(code, 1 << 1, ctypes.byref(information)) != 0 or not information:
+        if _copy_signing_information(security, code, ctypes.byref(information)) != 0 or not information:
             return False
         certs = _signing_value(security, cf, information, "kSecCodeInfoCertificates")
         if not certs or cf.CFArrayGetCount(certs) < 1:
@@ -195,13 +207,7 @@ def _check_apple_development_code(security, cf, path: Path, identity: HelperIden
         leaf_digest = hashlib.sha256(_cf_data_bytes(cf, certificate_data)).hexdigest()
         identifier = _cf_string(cf, _signing_value(security, cf, information, "kSecCodeInfoIdentifier"))
         team = _cf_string(cf, _signing_value(security, cf, information, "kSecCodeInfoTeamIdentifier"))
-        entitlement_value = _signing_value(security, cf, information, "kSecCodeInfoEntitlementsDict")
-        entitlement_blob = _signing_value(security, cf, information, "kSecCodeInfoEntitlements")
-        if entitlement_value:
-            entitlements = {} if cf.CFDictionaryGetCount(entitlement_value) == 0 else {"<present>": True}
-        else:
-            # SecCodeInfoEntitlements may be present when the dictionary is absent or nonstandard.
-            entitlements = {"<nonstandard>": True} if entitlement_blob else {}
+        entitlements = _native_entitlements(security, cf, information)
         flags_value = _signing_value(security, cf, information, "kSecCodeInfoFlags")
         flags = ctypes.c_longlong()
         if not flags_value or not cf.CFNumberGetValue(flags_value, 4, ctypes.byref(flags)):
@@ -218,6 +224,57 @@ def _check_apple_development_code(security, cf, path: Path, identity: HelperIden
                 cf.CFRelease(ref)
 
 
+def _copy_signing_information(security, code, output) -> int:
+    """Request both documented signing and embedded requirement information."""
+    flags = _SEC_CS_SIGNING_INFORMATION | _SEC_CS_REQUIREMENT_INFORMATION
+    return security.SecCodeCopySigningInformation(code, flags, output)
+
+
+def _native_entitlements(security, cf, information) -> Mapping[str, object]:
+    """Interpret Security.framework entitlement observations without guessing empty."""
+    entitlement_dict = _signing_value(security, cf, information, "kSecCodeInfoEntitlementsDict")
+    entitlement_blob = _signing_value(security, cf, information, "kSecCodeInfoEntitlements")
+    if entitlement_dict:
+        if cf.CFGetTypeID(entitlement_dict) != cf.CFDictionaryGetTypeID():
+            raise ValueError("entitlement dictionary has an unexpected native type")
+        count = cf.CFDictionaryGetCount(entitlement_dict)
+        return _interpret_entitlement_observation(
+            dictionary_present=True,
+            dictionary_count=count,
+            blob_present=_validated_entitlement_blob(cf, entitlement_blob),
+        )
+    return _interpret_entitlement_observation(
+        dictionary_present=False,
+        dictionary_count=None,
+        blob_present=_validated_entitlement_blob(cf, entitlement_blob),
+    )
+
+
+def _validated_entitlement_blob(cf, value) -> bool:
+    if not value:
+        return False
+    if cf.CFGetTypeID(value) != cf.CFDataGetTypeID():
+        raise ValueError("entitlement blob has an unexpected native type")
+    return True
+
+
+def _interpret_entitlement_observation(
+    *, dictionary_present: bool, dictionary_count: int | None, blob_present: bool,
+) -> Mapping[str, object]:
+    """Map successful native observations to the approved empty-entitlements policy."""
+    if type(dictionary_present) is not bool or type(blob_present) is not bool:
+        raise ValueError("entitlement observation flags are malformed")
+    if not dictionary_present:
+        if dictionary_count is not None:
+            raise ValueError("missing entitlement dictionary has a contradictory count")
+        if blob_present:
+            raise ValueError("nonstandard entitlement blob cannot establish the approved policy")
+        return {}
+    if type(dictionary_count) is not int or dictionary_count < 0 or not blob_present:
+        raise ValueError("entitlement dictionary observation is incomplete")
+    if dictionary_count == 0:
+        return {}
+    return {"<present>": True}
 def _signing_value(security, cf, information, symbol: str):
     key = ctypes.c_void_p.in_dll(security, symbol).value
     return None if not key else cf.CFDictionaryGetValue(information, key)

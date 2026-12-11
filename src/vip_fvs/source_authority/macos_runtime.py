@@ -58,8 +58,17 @@ def _resolve_executable(value: str | os.PathLike[str] | None, identity: HelperId
 
 
 def _validate_deployment(runtime: HelperRuntime, resolved: Path) -> None:
-    path_checker = runtime.deployment_path_checker or root_protected_deployment_path
-    identity_checker = runtime.identity_checker or check_code_identity
+    operational_owner_profile = (
+        runtime.identity is not None
+        and runtime.identity.signer_profile == "APPLE_DEVELOPMENT_LOCAL_V1"
+    )
+    if operational_owner_profile:
+        # Injected seams are reserved for explicit nonproduction legacy fixtures.
+        path_checker = root_protected_deployment_path
+        identity_checker = check_code_identity
+    else:
+        path_checker = runtime.deployment_path_checker or root_protected_deployment_path
+        identity_checker = runtime.identity_checker or check_code_identity
     if not path_checker(resolved):
         raise NativeAuthorityError(NativeErrorCode.HELPER_IDENTITY_INVALID, "native helper deployment path is writable by an untrusted user")
     if not identity_checker(resolved, runtime.identity):
