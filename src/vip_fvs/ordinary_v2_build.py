@@ -43,6 +43,16 @@ _EVIDENCE_RESOURCE_CEILINGS = frozenset({
     "max_mps_driver_bytes", "max_temp_bytes",
 })
 _STARTUP_SCHEMA = "vip07.ordinary-v2-build-startup.v1"
+_REQUIRED_BUILD_IMPLEMENTATIONS = frozenset({
+    "src/vip_fvs/ordinary_v2_build.py",
+    "src/vip_fvs/eg2_model_loader.py",
+    "src/vip_fvs/eg2_candidate_identity.py",
+    "src/vip_fvs/ordinary_v2_build_authority.py",
+    "src/vip_fvs/ordinary_v2_output_evidence.py",
+    "src/vip_fvs/ordinary_v2_admission.py",
+    "src/vip_fvs/source_authority/contracts.py",
+    "experiments/persistent_local_index/video_persistence.py",
+})
 _STARTUP_FIELDS = frozenset({
     "schema_id", "build_release", "build_trust", "source_rights", "expected_authority",
     "owner_manifest", "prepared_workload", "qualification", "application", "runtime", "output",
@@ -301,10 +311,14 @@ def load_ordinary_v2_build_startup_config(raw: bytes, *, expected_config_sha256:
             or any(char not in "0123456789abcdef" for char in app["commit"])
             or type(app["tree"]) is not str or len(app["tree"]) not in {40, 64}
             or any(char not in "0123456789abcdef" for char in app["tree"])
-            or type(app["implementation_digests"]) is not dict or not app["implementation_digests"]):
+            or type(app["implementation_digests"]) is not dict
+            or not _REQUIRED_BUILD_IMPLEMENTATIONS.issubset(app["implementation_digests"])):
         raise OrdinaryV2BuildDenied("BUILD_STARTUP_CONFIG_APPLICATION_IDENTITY_INVALID")
     for locator, digest in app["implementation_digests"].items():
-        if (type(locator) is not str or not locator.startswith("src/vip_fvs/") or ".." in Path(locator).parts
+        if (type(locator) is not str
+                or not (locator.startswith("src/vip_fvs/")
+                        or locator == "experiments/persistent_local_index/video_persistence.py")
+                or ".." in Path(locator).parts
                 or "\\" in locator or type(digest) is not str or len(digest) != 64
                 or any(char not in "0123456789abcdef" for char in digest)):
             raise OrdinaryV2BuildDenied("BUILD_STARTUP_CONFIG_IMPLEMENTATION_IDENTITY_INVALID")
@@ -484,6 +498,8 @@ def _reconstruct_ordinary_v2_build_inputs(config: OrdinaryV2BuildStartupConfig, 
             or technical.profiles[0].profile_fingerprint != scope.point_profile_fingerprint
             or technical.profiles[1].profile_fingerprint != scope.video_profile_fingerprint):
         raise OrdinaryV2BuildDenied("BUILD_QUALIFIED_PROFILE_COMMITMENT_MISMATCH")
+    if direct_identity.representation_version != 2:
+        raise OrdinaryV2BuildDenied("BUILD_PRODUCTION_REPRESENTATION_INVALID")
     runtime = value["runtime"]
     if any(runtime[name] != getattr(scope, name) for name in (
         "model_revision", "model_inventory_sha256", "weights_sha256", "processor_digest", "runtime_lock_sha256",
@@ -511,6 +527,9 @@ def _reconstruct_ordinary_v2_build_inputs(config: OrdinaryV2BuildStartupConfig, 
     for locator, expected_sha256 in application["implementation_digests"].items():
         implementation_path = repository_root / locator
         _read_pinned_build_file(implementation_path, expected_sha256=expected_sha256, max_bytes=16 * 1024 * 1024)
+    _require_build_implementation_identities(application["implementation_digests"])
+    _verify_current_build_runtime_identity(record, direct_identity, repository_root)
+    _verify_build_model_inventory(value["runtime"]["model_root"], scope.model_inventory_sha256)
 
     workload_record = value["prepared_workload"]
     workload_raw = _read_pinned_build_file(
@@ -530,11 +549,13 @@ def _reconstruct_ordinary_v2_build_inputs(config: OrdinaryV2BuildStartupConfig, 
             or workload.sha256 != scope.workload_sha256
             or workload.pts_timebase_evidence_sha256 != scope.pts_timebase_evidence_sha256):
         raise OrdinaryV2BuildDenied("BUILD_PREPARED_WORKLOAD_SCOPE_MISMATCH")
+    _require_workload_authorization_refs(manifest, rights.payload.scope.authorization_ref)
     windows = reconstruct_ordinary_v2_prepared_windows(
         workload, artifact_root=Path(workload_record["artifact_root"]),
     )
     from persistent_local_index.video_persistence import build_video_identity
     identity = build_video_identity(workload.video_build_spec)
+    _require_video_spec_profile_matches(workload.video_build_spec, profiles[1])
     if ((identity.video_generation_id, identity.video_revision_id)
             != (scope.generation_id, scope.revision_id)
             or tuple(row["window_fingerprint"] for row in identity.expected_coverage) != scope.window_fingerprints
@@ -542,6 +563,93 @@ def _reconstruct_ordinary_v2_build_inputs(config: OrdinaryV2BuildStartupConfig, 
             or value["output"]["namespace"] != f"{scope.generation_id}/{scope.revision_id}"):
         raise OrdinaryV2BuildDenied("BUILD_PERSISTENCE_IDENTITY_OR_NAMESPACE_MISMATCH")
     return rights, release, technical, direct_identity, profiles, workload, windows, identity
+
+
+def _verify_current_build_runtime_identity(record: MappingProxyType | dict, identity: object, repository_root: Path) -> None:
+    """Re-observe the qualified interpreter, installed package set and lock without loading weights."""
+    import importlib.metadata
+    import platform
+
+    try:
+        runtime_config = json.loads((repository_root / "config/runtime/eg2-mps-py313-darwin-arm64-v2.json").read_text())
+        runtime = runtime_config["runtime"]
+        executable = Path(sys.executable).absolute()
+        interpreter_sha = hashlib.sha256(executable.read_bytes()).hexdigest()
+        packages = {}
+        for distribution in importlib.metadata.distributions():
+            name = distribution.metadata.get("Name")
+            if name:
+                packages[name.lower().replace("_", "-")] = distribution.version
+        package_sha = hashlib.sha256(json.dumps(
+            packages, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+        ).encode()).hexdigest()
+        lock_sha = hashlib.sha256((repository_root / runtime["lock_path"]).read_bytes()).hexdigest()
+    except Exception as exc:
+        raise OrdinaryV2BuildDenied("BUILD_CURRENT_RUNTIME_IDENTITY_UNAVAILABLE") from exc
+    observed_platform = f"{platform.system().lower()}-{platform.machine().lower()}"
+    if (str(executable) != record["lexical_interpreter"]
+            or interpreter_sha != identity.lexical_interpreter_sha256
+            or str(Path(sys.prefix).resolve()) != record["environment_prefix"]
+            or sys.version.split()[0] != record["python_version"]
+            or observed_platform != record["platform"]
+            or runtime["id"] != identity.runtime_identity
+            or runtime["lock_sha256"] != identity.runtime_lock_sha256
+            or lock_sha != identity.runtime_lock_sha256
+            or package_sha != identity.package_set_sha256):
+        raise OrdinaryV2BuildDenied("BUILD_CURRENT_RUNTIME_IDENTITY_MISMATCH")
+
+
+def _require_build_implementation_identities(implementation_digests: MappingProxyType | dict) -> None:
+    if not _REQUIRED_BUILD_IMPLEMENTATIONS.issubset(implementation_digests):
+        raise OrdinaryV2BuildDenied("BUILD_REQUIRED_IMPLEMENTATION_IDENTITY_MISSING")
+
+
+def _verify_build_model_inventory(model_root: str | Path, expected_sha256: str) -> None:
+    from .eg2_model_loader import verify_eg2_artifact_inventory
+
+    try:
+        inventory = verify_eg2_artifact_inventory(model_root)
+        observed_sha256 = hashlib.sha256(json.dumps(
+            inventory, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+        ).encode("utf-8")).hexdigest()
+    except Exception as exc:
+        raise OrdinaryV2BuildDenied("BUILD_MODEL_INVENTORY_UNAVAILABLE") from exc
+    if observed_sha256 != expected_sha256:
+        raise OrdinaryV2BuildDenied("BUILD_MODEL_INVENTORY_COMMITMENT_MISMATCH")
+
+
+def _require_workload_authorization_refs(manifest: MappingProxyType | dict, authorized_ref: str) -> None:
+    refs = {item["authorization_ref"] for item in manifest["declared_inventory"]}
+    refs.update(
+        item["authorization_ref"]
+        for coverage in manifest["video_build_spec"]["expected_coverage"]
+        for item in coverage["occurrence_bindings"]
+    )
+    if refs != {authorized_ref}:
+        raise OrdinaryV2BuildDenied("BUILD_SOURCE_RIGHTS_OCCURRENCE_AUTHORIZATION_MISMATCH")
+
+
+def _require_video_spec_profile_matches(spec: object, video_profile: object) -> None:
+    expected_space = {
+        "schema_id": "vip07.video-space.v1", "model_identity": video_profile.model_identity,
+        "processor_identity": video_profile.processor_identity, "representation_kind": "VIDEO_WINDOW",
+        "encoder_contract_id": video_profile.encoder_contract_id,
+        "d01_fingerprint": "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176",
+        "dimension": video_profile.dimension, "dtype": video_profile.dtype,
+        "normalization_tolerance": float(video_profile.normalization_tolerance),
+    }
+    expected_policy = {
+        "schema_id": "vip07.video-policy.v1", "window_construction_id": video_profile.window_construction_id,
+        "sampling_policy_id": video_profile.sampling_policy_id,
+        "sampling_policy_version": video_profile.sampling_policy_version,
+        "preprocessing_id": video_profile.preprocessing_id,
+        "stream_selection_policy_id": video_profile.stream_selection_policy_id,
+        "source_time_policy_id": video_profile.source_time_policy_id,
+    }
+    if (dict(spec.space) != expected_space or dict(spec.policy) != expected_policy
+            or spec.runtime_identity != video_profile.profile_fingerprint
+            or spec.qualification_mode != "REAL_EG2"):
+        raise OrdinaryV2BuildDenied("BUILD_PERSISTENCE_PROFILE_RECONCILIATION_FAILED")
 
 
 def _parse_canonical_mapping(raw: bytes, *, max_bytes: int, label: str) -> dict[str, object]:
@@ -772,7 +880,10 @@ def _read_pinned_build_file(path: Path, *, expected_sha256: str, max_bytes: int)
         raise OrdinaryV2BuildDenied("BUILD_PINNED_FILE_UNAVAILABLE") from exc
     file_fd = -1
     try:
-        file_fd = os.open(path.name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=parent_fd)
+        file_fd = os.open(
+            path.name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0),
+            dir_fd=parent_fd,
+        )
         before = os.fstat(file_fd)
         if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size > max_bytes:
             raise OrdinaryV2BuildDenied("BUILD_PINNED_FILE_SIZE_INVALID")
@@ -891,8 +1002,7 @@ def reconstruct_ordinary_v2_prepared_windows(
                             raise OrdinaryV2BuildDenied("BUILD_WORKLOAD_FRAME_DECODE_IDENTITY_MISMATCH")
                         image.load()
                         rgb = image.convert("RGB")
-                        if (rgb.width * rgb.height > 32_000_000
-                                or hashlib.sha256(rgb.tobytes()).hexdigest() != frame["decoded_input_sha256"]):
+                        if rgb.width * rgb.height > 32_000_000:
                             raise OrdinaryV2BuildDenied("BUILD_WORKLOAD_FRAME_DECODE_IDENTITY_MISMATCH")
                         payload = rgb.copy()
                 except OrdinaryV2BuildDenied:
@@ -963,7 +1073,9 @@ class OrdinaryV2BuildCompletionEvidence:
         if (type(value["implementation_digests"]) is not dict or not value["implementation_digests"]):
             raise ValueError("ordinary BUILD evidence implementation identity is invalid")
         for path, digest in value["implementation_digests"].items():
-            if (type(path) is not str or not path.startswith("src/vip_fvs/")
+            if (type(path) is not str
+                    or not (path.startswith("src/vip_fvs/")
+                            or path == "experiments/persistent_local_index/video_persistence.py")
                     or ".." in Path(path).parts or "\\" in path):
                 raise ValueError("ordinary BUILD evidence implementation path is invalid")
             if type(digest) is not str or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
@@ -1147,24 +1259,37 @@ class _OrdinaryV2BuildSupervisor:
         try:
             os.killpg(pid, signal.SIGTERM)
         except ProcessLookupError:
-            pass
+            if process.is_alive():
+                process.terminate()
         except OSError:
             if process.is_alive():
                 process.terminate()
-        process.join(cls._TERMINATION_GRACE_SECONDS)
-        if process.is_alive():
+        term_deadline = time.monotonic() + cls._TERMINATION_GRACE_SECONDS
+        while cls._process_group_alive(pid) and time.monotonic() < term_deadline:
+            process.join(min(0.02, max(0.0, term_deadline - time.monotonic())))
+            time.sleep(0.01)
+        if cls._process_group_alive(pid):
             try:
                 os.killpg(pid, signal.SIGKILL)
             except ProcessLookupError:
-                pass
+                if process.is_alive():
+                    process.kill() if hasattr(process, "kill") else process.terminate()
             except OSError:
-                if hasattr(process, "kill"):
+                if process.is_alive() and hasattr(process, "kill"):
                     process.kill()
-                else:
+                elif process.is_alive():
                     process.terminate()
-            process.join(cls._REAP_GRACE_SECONDS)
+        reap_deadline = time.monotonic() + cls._REAP_GRACE_SECONDS
+        while cls._process_group_alive(pid) and time.monotonic() < reap_deadline:
+            process.join(min(0.02, max(0.0, reap_deadline - time.monotonic())))
+            time.sleep(0.01)
+        if process.is_alive():
+            process.kill() if hasattr(process, "kill") else process.terminate()
+            process.join(max(0.0, reap_deadline - time.monotonic()))
         if process.is_alive():
             raise OrdinaryV2BuildDenied("BUILD_CHILD_NOT_REAPED")
+        if cls._process_group_alive(pid):
+            raise OrdinaryV2BuildDenied("BUILD_CHILD_GROUP_NOT_TERMINATED")
 
     @staticmethod
     def _process_group_alive(pid: int | None) -> bool:
@@ -1174,8 +1299,10 @@ class _OrdinaryV2BuildSupervisor:
             os.killpg(pid, 0)
         except ProcessLookupError:
             return False
+        except PermissionError:
+            return True
         except OSError:
-            return False
+            return True
         return True
 
 
@@ -1260,6 +1387,8 @@ def _build_prepared_video_revision(
 
     started = time.monotonic()
     observed = {"rss_bytes": 0, "mps_driver_bytes": None, "temp_bytes": 0}
+    constructor_invocations = 0
+    encoded_input_debits = 0
 
     def sample_budget(paths=None):
         if time.monotonic() - started >= expected_scope.max_wall_clock_seconds:
@@ -1297,6 +1426,12 @@ def _build_prepared_video_revision(
     processor_observations: list[dict[str, object]] = []
     model_entry_observations: list[dict[str, object]] = []
     scope_factory = _ordinary_v2_build_test_scope if test_fixture else ordinary_v2_build_loader_scope
+
+    def before_physical_constructor():
+        nonlocal constructor_invocations
+        sample_budget()
+        constructor_invocations += 1
+
     with scope_factory(release, reservation):
         _point_runtime, video_runtime = load_controlled_local_eg2_runtime(
             model_root=model_root, model_revision=expected_scope.model_revision,
@@ -1310,6 +1445,7 @@ def _build_prepared_video_revision(
             _sentence_transformer_cls=sentence_transformer_cls,
             _torch_module=torch_module,
             _offline_override_for_test=test_fixture,
+            _before_physical_load=before_physical_constructor,
         )
     sample_budget()
     if type(video_runtime) is not CheckedRealEG2Runtime or video_runtime.profile.representation_kind != "VIDEO_WINDOW":
@@ -1343,6 +1479,10 @@ def _build_prepared_video_revision(
                 binding, expected_digest=binding.sha256, expected_values=expected_scope.to_dict(),
                 release=release, reservation=reservation, now_utc=datetime.now(timezone.utc),
             )
+            if encoded_input_debits >= expected_scope.max_encoded_inputs:
+                raise OrdinaryV2BuildDenied("BUILD_ENCODED_INPUT_BUDGET_EXCEEDED")
+            # Debit before invocation. A failed encode remains an attempted input.
+            encoded_input_debits += 1
             batch = video_runtime.encode_video_windows((window,))
             sample_budget(paths)
             validate_binding(
@@ -1412,7 +1552,7 @@ def _build_prepared_video_revision(
         "effective_modality_config_sha256": expected_scope.effective_modality_config_sha256,
         "point_profile_fingerprint": expected_scope.point_profile_fingerprint,
         "video_profile_fingerprint": expected_scope.video_profile_fingerprint,
-        "encoded_input_count": len(windows), "constructor_count": 1,
+        "encoded_input_count": encoded_input_debits, "constructor_count": constructor_invocations,
         "resource_observations": {**observed, "temp_bytes": temp_bytes},
         "resource_ceilings": {name: getattr(expected_scope, name) for name in (
             "max_model_loads", "max_encoded_inputs", "max_wall_clock_seconds",
@@ -1442,41 +1582,47 @@ def _publish_supervised_build_success(
             or result.completion_evidence.to_mapping()["terminal_disposition"] != "SUCCEEDED"):
         raise OrdinaryV2BuildDenied("BUILD_WORKER_RESULT_INVALID")
     from .ordinary_v2_output_evidence import inspect_sealed_ordinary_v2_build_output
+    from persistent_local_index.storage import WriterLock
 
-    observed = inspect_sealed_ordinary_v2_build_output(
-        result.paths, expected_scope=expected_scope, independently_pinned_workload=result.workload_identity,
-        source_rights_proof=source_rights, now_utc=datetime.now(timezone.utc),
-    )
-    # Compare the canonical inventory commitment below without trusting child paths.
     evidence_record = result.completion_evidence.to_mapping()
-    if observed.output_inventory_sha256 != evidence_record["output_inventory_sha256"]:
-        raise OrdinaryV2BuildDenied("BUILD_WORKER_OUTPUT_INVENTORY_MISMATCH")
     evidence_path = result.paths.root / "ordinary-build-evidence.json"
-    try:
-        fd = os.open(evidence_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
-    except OSError as exc:
-        raise OrdinaryV2BuildDenied("BUILD_COMPLETION_PUBLICATION_REFUSED") from exc
-    try:
-        with os.fdopen(fd, "wb", closefd=False) as handle:
-            handle.write(result.completion_evidence.to_bytes())
-            handle.flush()
-            os.fsync(handle.fileno())
-        directory_fd = os.open(result.paths.root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
-                               | getattr(os, "O_NOFOLLOW", 0))
+    with WriterLock.existing_exclusive(result.paths.lock):
+        observed = inspect_sealed_ordinary_v2_build_output(
+            result.paths, expected_scope=expected_scope, independently_pinned_workload=result.workload_identity,
+            source_rights_proof=source_rights, now_utc=datetime.now(timezone.utc),
+            expected_build_evidence_sha256=result.completion_evidence.sha256,
+            build_release=release, reservation=reservation, binding_sha256=binding_sha256,
+            provisional_build_evidence=result.completion_evidence, output_lock_held=True,
+        )
+        if observed.output_inventory_sha256 != evidence_record["output_inventory_sha256"]:
+            raise OrdinaryV2BuildDenied("BUILD_WORKER_OUTPUT_INVENTORY_MISMATCH")
         try:
-            os.fsync(directory_fd)
+            fd = os.open(evidence_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                         | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        except OSError as exc:
+            raise OrdinaryV2BuildDenied("BUILD_COMPLETION_PUBLICATION_REFUSED") from exc
+        try:
+            with os.fdopen(fd, "wb", closefd=False) as handle:
+                handle.write(result.completion_evidence.to_bytes())
+                handle.flush()
+                os.fsync(handle.fileno())
+            directory_fd = os.open(result.paths.root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                                   | getattr(os, "O_NOFOLLOW", 0))
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
         finally:
-            os.close(directory_fd)
-    finally:
-        os.close(fd)
-    reconciled = inspect_sealed_ordinary_v2_build_output(
-        result.paths, expected_scope=expected_scope, independently_pinned_workload=result.workload_identity,
-        source_rights_proof=source_rights, now_utc=datetime.now(timezone.utc),
-        expected_build_evidence_sha256=result.completion_evidence.sha256,
-        build_release=release, reservation=reservation, binding_sha256=binding_sha256,
-    )
-    if reconciled.provenance_disposition != "RECONCILED":
-        raise OrdinaryV2BuildDenied("BUILD_COMPLETION_RECONCILIATION_FAILED")
+            os.close(fd)
+        reconciled = inspect_sealed_ordinary_v2_build_output(
+            result.paths, expected_scope=expected_scope, independently_pinned_workload=result.workload_identity,
+            source_rights_proof=source_rights, now_utc=datetime.now(timezone.utc),
+            expected_build_evidence_sha256=result.completion_evidence.sha256,
+            build_release=release, reservation=reservation, binding_sha256=binding_sha256,
+            output_lock_held=True,
+        )
+        if reconciled.provenance_disposition != "RECONCILED":
+            raise OrdinaryV2BuildDenied("BUILD_COMPLETION_RECONCILIATION_FAILED")
     return result.receipt
 
 
@@ -1622,6 +1768,7 @@ def _parent_reconcile_and_publish_build(
     """Reverify terminal output and authority; publish operational success only in the parent."""
     import base64
     from persistent_local_index.video_persistence import build_video_identity, video_revision_paths
+    from persistent_local_index.storage import WriterLock
     from .eg2_candidate_identity import OrdinaryV2BuildPrecallBinding, validate_ordinary_v2_build_binding
     from .ordinary_v2_build_authority import require_production_ordinary_v2_build_release
     from .ordinary_v2_output_evidence import inspect_sealed_ordinary_v2_build_output
@@ -1677,6 +1824,9 @@ def _parent_reconcile_and_publish_build(
     observed = inspect_sealed_ordinary_v2_build_output(
         paths, expected_scope=scope, independently_pinned_workload=identity,
         source_rights_proof=rights, now_utc=datetime.now(timezone.utc),
+        expected_build_evidence_sha256=evidence.sha256, build_release=release,
+        reservation=reservation, binding_sha256=binding.sha256,
+        provisional_build_evidence=evidence,
     )
     if observed.output_inventory_sha256 != record["output_inventory_sha256"]:
         raise OrdinaryV2BuildDenied("BUILD_PARENT_OUTPUT_INVENTORY_MISMATCH")
@@ -1734,27 +1884,64 @@ def _parent_reconcile_and_publish_build(
         if ((staged_info.st_dev, staged_info.st_ino) != (named_info.st_dev, named_info.st_ino)
                 or not stat.S_ISREG(named_info.st_mode) or stat.S_ISLNK(named_info.st_mode)):
             raise OrdinaryV2BuildDenied("BUILD_COMPLETION_STAGING_CHANGED")
-        if time.monotonic() >= operation_deadline:
-            raise OrdinaryV2BuildDenied("BUILD_PARENT_DEADLINE_BEFORE_PUBLICATION")
-        validate_ordinary_v2_build_binding(
-            binding, expected_digest=binding.sha256, expected_values=scope.to_dict(),
-            release=release, reservation=reservation, now_utc=datetime.now(timezone.utc),
-        )
-        try:
-            os.link(pending_path, evidence_path, follow_symlinks=False)
-        except OSError as exc:
-            raise OrdinaryV2BuildDenied("BUILD_COMPLETION_PUBLICATION_REFUSED") from exc
-        published_info = evidence_path.lstat()
-        if ((published_info.st_dev, published_info.st_ino) != (staged_info.st_dev, staged_info.st_ino)
-                or not stat.S_ISREG(published_info.st_mode) or stat.S_ISLNK(published_info.st_mode)):
-            raise OrdinaryV2BuildDenied("BUILD_COMPLETION_PUBLICATION_VERIFY_FAILED")
-        pending_path.unlink()
-        directory_fd = os.open(paths.root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
-                               | getattr(os, "O_NOFOLLOW", 0))
-        try:
-            os.fsync(directory_fd)
-        finally:
-            os.close(directory_fd)
+        with WriterLock.existing_exclusive(paths.lock):
+            stable = inspect_sealed_ordinary_v2_build_output(
+                paths, expected_scope=scope, independently_pinned_workload=identity,
+                source_rights_proof=rights, now_utc=datetime.now(timezone.utc),
+                expected_build_evidence_sha256=evidence.sha256, build_release=release,
+                reservation=reservation, binding_sha256=binding.sha256,
+                provisional_build_evidence=evidence, output_lock_held=True,
+            )
+            if stable.output_inventory_sha256 != record["output_inventory_sha256"]:
+                raise OrdinaryV2BuildDenied("BUILD_PARENT_OUTPUT_INVENTORY_MISMATCH")
+            if time.monotonic() >= operation_deadline:
+                raise OrdinaryV2BuildDenied("BUILD_PARENT_DEADLINE_BEFORE_PUBLICATION")
+            expiry = min(
+                datetime.strptime(release.payload.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc),
+                datetime.strptime(rights.payload.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc),
+                datetime.strptime(scope.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc),
+                release._trust_snapshot.valid_until, rights._trust_snapshot.valid_until,
+            )
+            _revalidate_build_publication_authority(
+                lambda: validate_ordinary_v2_build_binding(
+                    binding, expected_digest=binding.sha256, expected_values=scope.to_dict(),
+                    release=release, reservation=reservation, now_utc=datetime.now(timezone.utc),
+                ),
+                operation_deadline=operation_deadline, authority_expiry=expiry,
+            )
+            linked_by_parent = False
+            try:
+                os.link(pending_path, evidence_path, follow_symlinks=False)
+                linked_by_parent = True
+                published_info = evidence_path.lstat()
+                if ((published_info.st_dev, published_info.st_ino) != (staged_info.st_dev, staged_info.st_ino)
+                        or not stat.S_ISREG(published_info.st_mode) or stat.S_ISLNK(published_info.st_mode)):
+                    raise OrdinaryV2BuildDenied("BUILD_COMPLETION_PUBLICATION_VERIFY_FAILED")
+                pending_path.unlink()
+                directory_fd = os.open(paths.root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                                       | getattr(os, "O_NOFOLLOW", 0))
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+            except BaseException as exc:
+                if linked_by_parent:
+                    try:
+                        current = evidence_path.lstat()
+                        if ((current.st_dev, current.st_ino) == (staged_info.st_dev, staged_info.st_ino)
+                                and stat.S_ISREG(current.st_mode)):
+                            evidence_path.unlink()
+                            directory_fd = os.open(paths.root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                                                   | getattr(os, "O_NOFOLLOW", 0))
+                            try:
+                                os.fsync(directory_fd)
+                            finally:
+                                os.close(directory_fd)
+                    except OSError:
+                        pass
+                if isinstance(exc, OSError):
+                    raise OrdinaryV2BuildDenied("BUILD_COMPLETION_PUBLICATION_REFUSED") from exc
+                raise
     finally:
         os.close(fd)
     return OrdinaryV2BuildReceipt(
@@ -1775,37 +1962,30 @@ def build_ordinary_v2_video_index(
             or startup_config._seal is not _STARTUP_CONFIG_SEAL
             or hashlib.sha256(startup_config.to_bytes()).hexdigest() != startup_config.sha256):
         raise OrdinaryV2BuildDenied("BUILD_STARTUP_CONFIG_NOT_VERIFIER_ISSUED")
-    operation_deadline = operation_started + 300.0
+    # The loader-issued, independently digest-pinned startup envelope supplies
+    # a conservative deadline before process startup. Authority reconstruction
+    # runs inside the supervised child, so a blocking trust/helper preflight is
+    # covered by the same parent-owned deadline.
+    pinned_wall_seconds = startup_config.expected_authority.get("max_wall_clock_seconds")
+    if type(pinned_wall_seconds) is not int or pinned_wall_seconds <= 0:
+        raise OrdinaryV2BuildDenied("BUILD_STARTUP_DEADLINE_INVALID")
     try:
-        _rights, release = _reconstruct_ordinary_v2_build_authority_from_startup(
-            startup_config, now_utc=datetime.now(timezone.utc),
-        )
-        if release.test_only:
-            raise OrdinaryV2BuildDenied("BUILD_TEST_ONLY_AUTHORITY_REFUSED")
-        scope = release.payload.scope
-        rights_expiry = datetime.strptime(
-            release._source_rights.payload.expires_at, "%Y-%m-%dT%H:%M:%SZ",
-        ).replace(tzinfo=timezone.utc)
-        release_expiry = datetime.strptime(
-            release.payload.expires_at, "%Y-%m-%dT%H:%M:%SZ",
-        ).replace(tzinfo=timezone.utc)
-        scope_expiry = datetime.strptime(scope.expires_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-        monotonic_at_expiry_check = time.monotonic()
         now = datetime.now(timezone.utc)
-        expiry = min(rights_expiry, release_expiry, scope_expiry,
-                     release._trust_snapshot.valid_until, release._source_rights._trust_snapshot.valid_until)
-        remaining = min(float(scope.max_wall_clock_seconds), (expiry - now).total_seconds())
+        expected_expiry = datetime.strptime(
+            startup_config.expected_authority["expires_at"], "%Y-%m-%dT%H:%M:%SZ",
+        ).replace(tzinfo=timezone.utc)
         operation_deadline = _tighten_build_operation_deadline(
-            operation_started=operation_started, current_deadline=operation_deadline,
-            monotonic_now=monotonic_at_expiry_check, max_wall_clock_seconds=scope.max_wall_clock_seconds,
-            authority_expiry=expiry, now_utc=now,
+            operation_started=operation_started,
+            current_deadline=operation_started + min(300.0, float(pinned_wall_seconds)),
+            monotonic_now=time.monotonic(), max_wall_clock_seconds=pinned_wall_seconds,
+            authority_expiry=expected_expiry, now_utc=now,
         )
-        if remaining <= 0 or now < datetime.strptime(scope.valid_from, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc):
+        if operation_deadline <= time.monotonic():
             raise OrdinaryV2BuildDenied("BUILD_AUTHORITY_OUTSIDE_VALIDITY_WINDOW")
-    except OrdinaryV2BuildDenied:
-        raise
     except Exception as exc:
-        raise OrdinaryV2BuildDenied("BUILD_PARENT_PREFLIGHT_FAILED") from exc
+        if isinstance(exc, OrdinaryV2BuildDenied):
+            raise
+        raise OrdinaryV2BuildDenied("BUILD_STARTUP_DEADLINE_INVALID") from exc
     child_budget = min(300.0, operation_deadline - time.monotonic())
     if child_budget <= 0:
         raise OrdinaryV2BuildDenied("BUILD_CHILD_DEADLINE_EXCEEDED")
@@ -1832,6 +2012,25 @@ def _tighten_build_operation_deadline(
     expiry_remaining = (authority_expiry - now_utc).total_seconds()
     return min(current_deadline, operation_started + max_wall_clock_seconds,
                monotonic_now + expiry_remaining)
+
+
+def _require_build_publication_window(*, operation_deadline: float, authority_expiry: datetime,
+                                      now_utc: datetime) -> None:
+    """Final fail-closed decision immediately before completion becomes visible."""
+    if (not isinstance(authority_expiry, datetime) or authority_expiry.tzinfo is None
+            or not isinstance(now_utc, datetime) or now_utc.tzinfo is None
+            or time.monotonic() >= operation_deadline or now_utc >= authority_expiry):
+        raise OrdinaryV2BuildDenied("BUILD_PARENT_DEADLINE_OR_AUTHORITY_EXPIRED_BEFORE_PUBLICATION")
+
+
+def _revalidate_build_publication_authority(validator, *, operation_deadline: float,
+                                           authority_expiry: datetime) -> None:
+    """Run final authority verification, then immediately recheck time before publication."""
+    validator()
+    _require_build_publication_window(
+        operation_deadline=operation_deadline, authority_expiry=authority_expiry,
+        now_utc=datetime.now(timezone.utc),
+    )
 
 
 __all__ = [

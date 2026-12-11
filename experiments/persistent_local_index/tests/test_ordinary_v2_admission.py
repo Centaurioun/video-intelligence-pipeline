@@ -164,6 +164,24 @@ def test_legacy_output_attestation_cannot_substitute_for_build_provenance(tmp_pa
         )
 
 
+@pytest.mark.parametrize("reservation_id", ["../escape", "", "g" * 64, None])
+def test_ordinary_build_reservation_locator_rejects_invalid_id_before_path_derivation(
+    tmp_path, reservation_id,
+):
+    from persistent_local_index.video_persistence import _ordinary_build_reservation_locators
+
+    with pytest.raises(ValueError, match="ORDINARY_BUILD_RESERVATION_ID_INVALID"):
+        _ordinary_build_reservation_locators(tmp_path, reservation_id)
+
+
+def test_ordinary_build_reservation_locator_accepts_digest_shaped_id(tmp_path):
+    from persistent_local_index.video_persistence import _ordinary_build_reservation_locators
+
+    reservation_path, claim_path = _ordinary_build_reservation_locators(tmp_path, "a" * 64)
+    assert reservation_path == tmp_path / ("a" * 64 + ".json")
+    assert claim_path == tmp_path / ("a" * 64 + ".constructor-claim.json")
+
+
 @pytest.mark.parametrize("alteration", ["digest", "scope", "purpose_trust", "expired"])
 def test_source_rights_proof_rejects_pin_scope_purpose_and_expiry_substitution(alteration, monkeypatch):
     from vip_fvs.ordinary_v2_admission import OrdinaryV2AdmissionDenied, verify_ordinary_v2_source_rights

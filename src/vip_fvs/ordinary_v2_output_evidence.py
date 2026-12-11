@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import stat
+from contextlib import nullcontext
 from typing import Mapping
 
 from gate0.canonical_json import canonical_bytes
@@ -122,6 +123,8 @@ def inspect_sealed_ordinary_v2_build_output(
     build_release: object | None = None,
     reservation: object | None = None,
     binding_sha256: str | None = None,
+    provisional_build_evidence: object | None = None,
+    output_lock_held: bool = False,
 ) -> ObservedOrdinaryV2BuildOutput:
     """Recompute stable artifact identity and validate an unadmitted seal.
 
@@ -186,13 +189,20 @@ def inspect_sealed_ordinary_v2_build_output(
                 or reservation.attempt_id != expected_scope.attempt_id
                 or reservation.reservation_id != _reservation_identity(build_release)):
             raise OrdinaryV2OutputInspectionDenied("BUILD_EVIDENCE_AUTHORITY_EXPECTATION_MISMATCH")
+    if provisional_build_evidence is not None and (
+        expected_build_evidence_sha256 is None
+        or type(provisional_build_evidence) is not OrdinaryV2BuildCompletionEvidence
+        or provisional_build_evidence.sha256 != expected_build_evidence_sha256
+    ):
+        raise OrdinaryV2OutputInspectionDenied("PROVISIONAL_BUILD_EVIDENCE_INVALID")
 
-    with WriterLock.existing_shared(paths.lock):
+    lock_context = nullcontext() if output_lock_held else WriterLock.existing_shared(paths.lock)
+    with lock_context:
         try:
             children = {entry.name for entry in paths.root.iterdir()}
         except OSError as exc:
             raise OrdinaryV2OutputInspectionDenied("OUTPUT_INVENTORY_UNAVAILABLE") from exc
-        expected_files = (_EXPECTED_FILES if expected_build_evidence_sha256 is None else
+        expected_files = (_EXPECTED_FILES if expected_build_evidence_sha256 is None or provisional_build_evidence is not None else
                           _EXPECTED_FILES | {"ordinary-build-evidence.json"})
         if children != expected_files:
             raise OrdinaryV2OutputInspectionDenied("OUTPUT_INVENTORY_NOT_CLOSED")
@@ -233,8 +243,11 @@ def inspect_sealed_ordinary_v2_build_output(
                 vector_payload=payloads["vectors.f32"], database_fd=database_fd,
             )
             if expected_build_evidence_sha256 is not None:
-                evidence_raw, _ = _read_stable(paths.root / "ordinary-build-evidence.json")
-                evidence = OrdinaryV2BuildCompletionEvidence.from_mapping(_parse_canonical(evidence_raw))
+                if provisional_build_evidence is not None:
+                    evidence = provisional_build_evidence
+                else:
+                    evidence_raw, _ = _read_stable(paths.root / "ordinary-build-evidence.json")
+                    evidence = OrdinaryV2BuildCompletionEvidence.from_mapping(_parse_canonical(evidence_raw))
                 evidence_record = dict(evidence.to_mapping())
                 _reconcile_build_execution_accounting(evidence_record, expected_scope)
                 reservation_path = Path(reservation.record_path)

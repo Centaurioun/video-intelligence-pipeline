@@ -347,6 +347,12 @@ def _require_digest(value: object, label: str) -> str:
     return value
 
 
+def _ordinary_build_reservation_locators(root: Path, reservation_id: object) -> tuple[Path, Path]:
+    """Validate the persisted identifier before deriving reservation paths."""
+    checked_id = _require_digest(reservation_id, "ORDINARY_BUILD_RESERVATION_ID")
+    return root / f"{checked_id}.json", root / f"{checked_id}.constructor-claim.json"
+
+
 def _require_i64(value: object, label: str, *, minimum: int = _I64_MIN) -> int:
     if type(value) is not int or value < minimum or value > _I64_MAX:
         raise ValueError(f"{label}_OUT_OF_SQLITE_RANGE")
@@ -1582,9 +1588,12 @@ def _verify_persisted_ordinary_build_evidence(
         raise ValueError("ORDINARY_BUILD_EVIDENCE_SCOPE_OR_OUTPUT_MISMATCH")
 
     reservation_root = _checked_reservation_root(_RESERVATION_ROOT, create=False)
+    # This value becomes part of two filesystem paths. Validate its complete
+    # identifier shape before either locator is constructed.
+    reservation_path, claim_path = _ordinary_build_reservation_locators(
+        reservation_root, record["derived_reservation_id"],
+    )
     reservation_id = record["derived_reservation_id"]
-    reservation_path = reservation_root / f"{reservation_id}.json"
-    claim_path = reservation_root / f"{reservation_id}.constructor-claim.json"
     reservation_raw = _read_build_evidence_file(reservation_path)
     claim_raw = _read_build_evidence_file(claim_path)
     reservation_record = parse_canonical_json(reservation_raw)

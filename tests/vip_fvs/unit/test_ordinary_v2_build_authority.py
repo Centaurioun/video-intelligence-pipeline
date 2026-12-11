@@ -175,12 +175,14 @@ def _reserve_process(args, result_queue):
 
 def _build_scope(rights_digest: str, status_digest: str) -> OrdinaryV2BuildScope:
     digest = "a" * 64
+    from vip_fvs.ordinary_v2_build import _REQUIRED_BUILD_IMPLEMENTATIONS
     return OrdinaryV2BuildScope(
         schema_id="vip07.ordinary-v2-build.v1", source_id="source-1", source_revision="rev-1",
         source_sha256="2" * 64, source_rights_grant_sha256=rights_digest, workload_sha256="3" * 64,
         window_fingerprints=("4" * 64,), prepared_frame_ids=("frame-1",), pts_timebase_evidence_sha256="5" * 64,
         application_commit="1" * 40, application_tree="2" * 40,
-        implementation_digests={"src/vip_fvs/eg2_model_loader.py": digest}, model_revision="eg2-revision-1",
+        implementation_digests={path: (digest if path == "src/vip_fvs/eg2_model_loader.py" else "b" * 64)
+                                 for path in _REQUIRED_BUILD_IMPLEMENTATIONS}, model_revision="eg2-revision-1",
         model_inventory_sha256="6" * 64, weights_sha256="7" * 64, processor_digest="8" * 64,
         runtime_lock_sha256="9" * 64, package_set_sha256="a" * 64, representation_version="direct-modality-v2",
         effective_modality_config_sha256="b" * 64, point_profile_fingerprint="c" * 64,
