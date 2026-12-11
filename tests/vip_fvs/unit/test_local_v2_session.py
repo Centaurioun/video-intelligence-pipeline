@@ -79,6 +79,7 @@ def test_expired_search_closes_supervisor_without_reentrant_lock_deadlock():
     supervisor = object.__new__(local_v2_session.LocalV2ServingSupervisor)
     supervisor._lock = threading.Lock()
     supervisor._closed = False
+    supervisor._shutdown_requested = threading.Event()
     supervisor._started = time.monotonic() - 61
     supervisor._signed_session_seconds = 60
     supervisor._process = SimpleNamespace(is_alive=lambda: False)
@@ -174,6 +175,212 @@ def test_timeout_marks_closed_and_closes_ipc_even_when_child_cannot_be_reaped():
     assert supervisor._connection.closed
 
 
+def test_concurrent_query_returns_busy_without_waiting_for_active_query():
+    import threading
+    import time
+    from types import SimpleNamespace
+    import pytest
+    from vip_fvs import local_v2_session
+
+    entered = threading.Event()
+    release = threading.Event()
+    supervisor = object.__new__(local_v2_session.LocalV2ServingSupervisor)
+    supervisor._lock = threading.Lock()
+    supervisor._closed = False
+    supervisor._shutdown_requested = threading.Event()
+    supervisor._started = time.monotonic()
+    supervisor._signed_session_seconds = 60
+    supervisor._connection = SimpleNamespace(send=lambda _message: None)
+    supervisor._receive = lambda: (entered.set(), release.wait(2), {"kind": "result", "result": {}})[2]
+    failures = []
+    first = threading.Thread(target=lambda: _capture_error(
+        failures, lambda: supervisor.search("first"), RuntimeError,
+    ), daemon=True)
+    first.start()
+    assert entered.wait(0.2)
+    start = time.monotonic()
+    with pytest.raises(local_v2_session.LocalV2SessionError, match="SESSION_BUSY"):
+        supervisor.search("second")
+    assert time.monotonic() - start < 0.2
+    release.set()
+    first.join(0.5)
+    assert not first.is_alive()
+
+
+def test_close_terminates_active_query_without_waiting_for_session_lock():
+    import threading
+    import time
+    from types import SimpleNamespace
+    import pytest
+    from vip_fvs import local_v2_session
+
+    entered = threading.Event()
+    terminate_called = threading.Event()
+    connection_closed = threading.Event()
+    supervisor = object.__new__(local_v2_session.LocalV2ServingSupervisor)
+    supervisor._lock = threading.Lock()
+    supervisor._closed = False
+    supervisor._shutdown_requested = threading.Event()
+    supervisor._started = time.monotonic()
+    supervisor._signed_session_seconds = 60
+    supervisor._connection = SimpleNamespace(send=lambda _message: None, close=connection_closed.set)
+    supervisor._process = SimpleNamespace(is_alive=lambda: False)
+
+    def blocked_receive():
+        entered.set()
+        assert connection_closed.wait(1)
+        return {"kind": "result", "result": {"must_not_publish": True}}
+
+    def terminate():
+        terminate_called.set()
+        connection_closed.set()
+
+    supervisor._receive = blocked_receive
+    supervisor._terminate = terminate
+    failures = []
+    request = threading.Thread(target=lambda: _capture_error(
+        failures, lambda: supervisor.search("active"), local_v2_session.LocalV2SessionError,
+    ), daemon=True)
+    request.start()
+    assert entered.wait(0.2)
+    shutdown = threading.Thread(target=supervisor.close, daemon=True)
+    shutdown.start()
+    shutdown.join(0.2)
+    assert not shutdown.is_alive(), "shutdown waited for the query lock"
+    request.join(0.5)
+    assert not request.is_alive()
+    assert terminate_called.is_set()
+    assert supervisor._closed
+    assert failures and "SESSION_CLOSED" in str(failures[0])
+
+
+def test_supervisor_applies_signed_deadline_before_waiting_for_construction_ready(monkeypatch):
+    import time
+    from types import SimpleNamespace
+    import pytest
+    from vip_fvs import local_v2_session
+
+    polls = []
+
+    class Connection:
+        def __init__(self, responses):
+            self.responses = iter(responses)
+            self.writable = False
+
+        def poll(self, timeout):
+            polls.append(timeout)
+            return True
+
+        def recv(self):
+            return next(self.responses)
+
+        def close(self):
+            pass
+
+    connection = Connection([
+        {"kind": "constructing", "max_wall_clock_seconds": 4, "elapsed_seconds": 1,
+         "authority_remaining_seconds": 2},
+        {"kind": "ready", "max_wall_clock_seconds": 4},
+    ])
+
+    class Process:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def start(self):
+            pass
+
+        def is_alive(self):
+            return False
+
+    context = SimpleNamespace(Pipe=lambda **_kwargs: (connection, SimpleNamespace(close=lambda: None)),
+                              Process=Process)
+    monkeypatch.setattr(local_v2_session.multiprocessing, "get_context", lambda _kind: context)
+    before = time.monotonic()
+    supervisor = local_v2_session.LocalV2ServingSupervisor(
+        local_v2_session._ChildStartup(b"{}", "0" * 64, True),
+    )
+    assert supervisor._deadline_monotonic <= before + 2.05
+    assert len(polls) == 2
+    assert polls[1] <= 2.05
+
+
+def test_query_result_is_refused_when_any_signed_authority_expires_during_work(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+    from vip_fvs import local_v2_session
+
+    now = [datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)]
+    context = local_v2_session._ProductionContext(
+        config=SimpleNamespace(reservation_root="unused"), commitment=None, point_runtime=None,
+        video_runtime=None, paths=None, limits={"max_queries": 1, "max_encoded_inputs": 1,
+                                               "max_wall_clock_seconds": 10, "max_rss_bytes": 1,
+                                               "max_mps_driver_bytes": 1, "max_temp_bytes": 1},
+        reservation=None, authority_expires_at=now[0] + timedelta(seconds=1),
+    )
+
+    class FakeConnection:
+        def __init__(self):
+            self.messages = []
+            self.polled = False
+
+        def send(self, message):
+            self.messages.append(message)
+
+        def poll(self, _timeout):
+            if not self.polled:
+                self.polled = True
+                return True
+            return False
+
+        def recv(self):
+            return {"kind": "search", "query": "bounded", "top_k": 1}
+
+        def close(self):
+            pass
+
+    connection = FakeConnection()
+    from vip_fvs import local_v2_authority
+    monkeypatch.setattr(local_v2_session, "datetime", SimpleNamespace(now=lambda *_a, **_k: now[0]))
+    monkeypatch.setattr(local_v2_session, "_read_config", lambda *_a, **_k: b"{}")
+    monkeypatch.setattr(local_v2_authority, "load_local_v2_startup_config", lambda *_a, **_k: object())
+    monkeypatch.setattr(local_v2_session, "_open_production_context", lambda *_a, **_k: context)
+    monkeypatch.setattr(local_v2_session, "_search_context", lambda *_a, **_k: (
+        now.__setitem__(0, now[0] + timedelta(seconds=2)) or {"hits": ["synthetic"]}
+    ))
+    monkeypatch.setattr(local_v2_session, "_enforce_sampled_resources", lambda *_a, **_k: None)
+    local_v2_session._serve_child(
+        connection, local_v2_session._ChildStartup(b"{}", "0" * 64, True),
+    )
+    assert {"kind": "ready", "max_wall_clock_seconds": 10} in connection.messages
+    assert not any(message.get("kind") == "result" for message in connection.messages)
+    assert any(message.get("kind") == "error"
+               and message.get("code") == "LOCAL_V2_AUTHORITY_EXPIRED_DURING_OPERATION"
+               for message in connection.messages)
+
+
+def test_minimum_authority_deadline_includes_every_proof_and_status_expiry():
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+    from vip_fvs.local_v2_session import _minimum_authority_expiry
+
+    def expiry(day):
+        return datetime(2026, 12, day, tzinfo=timezone.utc)
+
+    grant = SimpleNamespace(
+        payload=SimpleNamespace(expires_at="2026-12-19T00:00:00Z"),
+        trust_valid_until=expiry(18),
+    )
+    serving_status = SimpleNamespace(valid_until=expiry(17))
+    rights = SimpleNamespace(payload=SimpleNamespace(expires_at="2026-12-16T00:00:00Z"))
+    output = SimpleNamespace(payload=SimpleNamespace(expires_at="2026-12-15T00:00:00Z"))
+    rights_status = SimpleNamespace(valid_until=expiry(14))
+    output_status = SimpleNamespace(valid_until=expiry(13))
+    assert _minimum_authority_expiry(
+        grant, serving_status, rights, output, rights_status, output_status,
+    ) == expiry(13)
+
+
 def test_supervisor_query_error_closes_and_reaps_without_reentrant_locking():
     import threading
     import time
@@ -184,6 +391,7 @@ def test_supervisor_query_error_closes_and_reaps_without_reentrant_locking():
     supervisor = object.__new__(local_v2_session.LocalV2ServingSupervisor)
     supervisor._lock = threading.Lock()
     supervisor._closed = False
+    supervisor._shutdown_requested = threading.Event()
     supervisor._started = time.monotonic()
     supervisor._signed_session_seconds = 60
     sent = []
@@ -216,6 +424,7 @@ def test_supervisor_send_failure_closes_and_reaps_child():
     supervisor = object.__new__(local_v2_session.LocalV2ServingSupervisor)
     supervisor._lock = threading.Lock()
     supervisor._closed = False
+    supervisor._shutdown_requested = threading.Event()
     supervisor._started = time.monotonic()
     supervisor._signed_session_seconds = 60
     supervisor._connection = SimpleNamespace(send=lambda _message: (_ for _ in ()).throw(BrokenPipeError()))

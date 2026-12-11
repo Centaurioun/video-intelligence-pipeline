@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 import hashlib
 import multiprocessing
 from multiprocessing.connection import Connection
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -68,7 +69,14 @@ def _serve_child(connection: Connection, startup: _ChildStartup) -> None:
             from .local_v2_authority import load_local_v2_startup_config
 
             config = load_local_v2_startup_config(raw, expected_config_sha256=startup.expected_config_sha256)
-            context = _open_production_context(config)
+            context = _open_production_context(
+                config, started=started,
+                before_construct=lambda max_seconds, elapsed, authority_remaining: connection.send({
+                    "kind": "constructing", "max_wall_clock_seconds": max_seconds,
+                    "elapsed_seconds": elapsed,
+                    "authority_remaining_seconds": authority_remaining,
+                }),
+            )
         limits = context.limits
         connection.send({"kind": "ready", "max_wall_clock_seconds": limits["max_wall_clock_seconds"]})
         query_count = 0
@@ -104,6 +112,8 @@ def _serve_child(connection: Connection, startup: _ChildStartup) -> None:
             encoded_inputs += 1
             result = _search_context(context, query=query, top_k=top_k)
             _enforce_sampled_resources(context, started)
+            if type(context) is _ProductionContext:
+                _require_production_authority_unexpired(context, datetime.now(timezone.utc))
             if time.monotonic() - started >= min(_MAX_SESSION_SECONDS, limits["max_wall_clock_seconds"]):
                 raise LocalV2SessionError("LOCAL_V2_RESULT_AFTER_EXPIRY")
             connection.send({"kind": "result", "result": dict(result)})
@@ -124,7 +134,8 @@ def _serve_child(connection: Connection, startup: _ChildStartup) -> None:
             context = None
 
 
-def _open_production_context(config: object) -> object:
+def _open_production_context(config: object, *, started: float | None = None,
+                             before_construct: object = None) -> object:
     """Independently verify startup authority and construct one child-owned runtime."""
     from persistent_local_index.video_persistence import video_revision_paths
     from . import local_v2_authority as authority
@@ -184,7 +195,10 @@ def _open_production_context(config: object) -> object:
     )
     authority.require_production_local_v2_grant(grant)
     paths = video_revision_paths(config.index_root_path, commitment.generation_id, commitment.revision_id)
-    snapshot, capability = _ordinary_admission_snapshot(config, commitment, now)
+    admission = _read_ordinary_snapshot(config, commitment, now)
+    if type(admission) is not tuple or len(admission) != 8:
+        raise LocalV2SessionError("LOCAL_V2_ADMISSION_SNAPSHOT_CONTRACT_INVALID")
+    snapshot, capability, rights, output, rights_trust, output_trust = admission[:6]
     # Admission and all six static commitments are checked before the one-shot reservation.
     if (scope.index_root_id != str(config.index_root_path)
             or scope.generation_id != commitment.generation_id
@@ -222,11 +236,26 @@ def _open_production_context(config: object) -> object:
             or limits["max_queries"] > _MAX_QUERIES or limits["max_encoded_inputs"] > _MAX_ENCODED_INPUTS):
         raise LocalV2SessionError("LOCAL_V2_SIGNED_RESOURCE_CEILINGS_INVALID")
     _enforce_sampled_resources(_ResourceContext(config.reservation_root, limits), time.monotonic())
+    authority_expires_at = _minimum_authority_expiry(
+        grant, serving_trust, rights, output, rights_trust, output_trust,
+    )
+    construction_started = time.monotonic() if started is None else started
+    _require_construction_deadline(construction_started, limits["max_wall_clock_seconds"], authority_expires_at)
+    if before_construct is not None:
+        now_before_construct = datetime.now(timezone.utc)
+        before_construct(
+            limits["max_wall_clock_seconds"], time.monotonic() - construction_started,
+            (authority_expires_at - now_before_construct).total_seconds(),
+        )
+    _require_construction_deadline(construction_started, limits["max_wall_clock_seconds"], authority_expires_at)
     point_runtime, video_runtime = load_controlled_local_eg2_v2_runtime(
         startup_config=config, technical_identity=technical, grant=grant,
         precall_binding=binding, reservation=reservation,
     )
-    result = _ProductionContext(config, commitment, point_runtime, video_runtime, paths, limits, reservation)
+    _require_construction_deadline(construction_started, limits["max_wall_clock_seconds"], authority_expires_at)
+    result = _ProductionContext(
+        config, commitment, point_runtime, video_runtime, paths, limits, reservation, authority_expires_at,
+    )
     _enforce_sampled_resources(result, time.monotonic())
     return result
 
@@ -306,6 +335,43 @@ class _ProductionContext:
     paths: object
     limits: Mapping[str, int]
     reservation: object
+    authority_expires_at: datetime
+
+
+def _grant_expiry(proof: object) -> datetime:
+    try:
+        value = proof.payload.expires_at
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise LocalV2SessionError("LOCAL_V2_AUTHORITY_EXPIRY_INVALID") from exc
+
+
+def _minimum_authority_expiry(*proofs: object) -> datetime:
+    expiries: list[datetime] = []
+    for proof in proofs:
+        if hasattr(proof, "valid_until"):
+            expiries.append(proof.valid_until)
+        if hasattr(proof, "trust_valid_until"):
+            expiries.append(proof.trust_valid_until)
+        if hasattr(proof, "payload"):
+            expiries.append(_grant_expiry(proof))
+    if not expiries or any(
+        not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None
+        for value in expiries
+    ):
+        raise LocalV2SessionError("LOCAL_V2_AUTHORITY_EXPIRY_INVALID")
+    return min(value.astimezone(timezone.utc) for value in expiries)
+
+
+def _require_production_authority_unexpired(context: _ProductionContext, now: datetime) -> None:
+    if now.tzinfo is None or now.utcoffset() is None or now.astimezone(timezone.utc) >= context.authority_expires_at:
+        raise LocalV2SessionError("LOCAL_V2_AUTHORITY_EXPIRED_DURING_OPERATION")
+
+
+def _require_construction_deadline(started: float, max_seconds: int, authority_expires_at: datetime) -> None:
+    if (time.monotonic() - started >= min(_MAX_SESSION_SECONDS, max_seconds)
+            or datetime.now(timezone.utc) >= authority_expires_at):
+        raise LocalV2SessionError("LOCAL_V2_CONSTRUCTION_DEADLINE_EXCEEDED")
 
 
 def _verify_application_identity(binding_record: Mapping[str, object]) -> None:
@@ -493,8 +559,10 @@ class LocalV2ServingSupervisor:
     def __init__(self, startup: _ChildStartup) -> None:
         self._lock = threading.Lock()
         self._closed = False
+        self._shutdown_requested = threading.Event()
         self._started = time.monotonic()
         self._signed_session_seconds = _MAX_SESSION_SECONDS
+        self._deadline_monotonic = self._started + _MAX_SESSION_SECONDS
         context = multiprocessing.get_context("spawn")
         parent, child = context.Pipe(duplex=True)
         self._connection = parent
@@ -511,6 +579,24 @@ class LocalV2ServingSupervisor:
             raise
         child.close()
         response = self._receive()
+        while response.get("kind") == "constructing":
+            max_seconds = response.get("max_wall_clock_seconds")
+            elapsed = response.get("elapsed_seconds")
+            authority_remaining = response.get("authority_remaining_seconds")
+            if (type(max_seconds) is not int or not 1 <= max_seconds <= _MAX_SESSION_SECONDS
+                    or type(elapsed) not in (int, float) or not math.isfinite(elapsed)
+                    or not 0 <= elapsed < max_seconds
+                    or type(authority_remaining) not in (int, float) or not math.isfinite(authority_remaining)
+                    or authority_remaining <= 0):
+                self._close_locked()
+                raise LocalV2SessionError("LOCAL_V2_CONSTRUCTION_DEADLINE_INVALID")
+            self._signed_session_seconds = min(self._signed_session_seconds, max_seconds)
+            self._deadline_monotonic = min(
+                self._deadline_monotonic,
+                self._started + max_seconds - elapsed,
+                time.monotonic() + authority_remaining,
+            )
+            response = self._receive()
         if response.get("kind") != "ready":
             self.close()
             raise LocalV2SessionError(response.get("code", "LOCAL_V2_CHILD_START_FAILED"))
@@ -519,6 +605,7 @@ class LocalV2ServingSupervisor:
             self.close()
             raise LocalV2SessionError("LOCAL_V2_SIGNED_SESSION_DEADLINE_INVALID")
         self._signed_session_seconds = signed_seconds
+        self._deadline_monotonic = min(self._deadline_monotonic, self._started + signed_seconds)
 
     @classmethod
     def _for_model_free_fixture_test(cls) -> "LocalV2ServingSupervisor":
@@ -526,7 +613,11 @@ class LocalV2ServingSupervisor:
         return cls(_ChildStartup(b"", "0" * 64, True, test_fixture=True))
 
     def _receive(self) -> dict[str, object]:
-        remaining = min(_MAX_SESSION_SECONDS, self._signed_session_seconds) - (time.monotonic() - self._started)
+        deadline = getattr(
+            self, "_deadline_monotonic",
+            self._started + min(_MAX_SESSION_SECONDS, self._signed_session_seconds),
+        )
+        remaining = deadline - time.monotonic()
         try:
             available = remaining > 0 and self._connection.poll(remaining)
         except (EOFError, OSError) as exc:
@@ -543,7 +634,7 @@ class LocalV2ServingSupervisor:
             self._closed = True
             self._terminate()
             raise LocalV2SessionError("LOCAL_V2_CHILD_TERMINATED") from exc
-        if time.monotonic() - self._started >= min(_MAX_SESSION_SECONDS, self._signed_session_seconds):
+        if time.monotonic() >= deadline:
             self._closed = True
             self._terminate()
             raise LocalV2SessionError("LOCAL_V2_SESSION_DEADLINE_EXCEEDED")
@@ -558,10 +649,17 @@ class LocalV2ServingSupervisor:
             raise LocalV2SessionError("LOCAL_V2_QUERY_INVALID")
         if type(top_k) is not int or not 1 <= top_k <= _MAX_TOP_K:
             raise LocalV2SessionError("INVALID_TOP_K")
-        with self._lock:
+        if not self._lock.acquire(blocking=False):
+            raise LocalV2SessionError("LOCAL_V2_SESSION_BUSY")
+        try:
             if self._closed:
                 raise LocalV2SessionError("LOCAL_V2_SESSION_CLOSED")
-            if time.monotonic() - self._started >= min(_MAX_SESSION_SECONDS, self._signed_session_seconds):
+            if self._shutdown_requested.is_set():
+                raise LocalV2SessionError("LOCAL_V2_SESSION_CLOSED")
+            if time.monotonic() >= getattr(
+                self, "_deadline_monotonic",
+                self._started + min(_MAX_SESSION_SECONDS, self._signed_session_seconds),
+            ):
                 self._close_locked()
                 raise LocalV2SessionError("LOCAL_V2_SESSION_EXPIRED")
             try:
@@ -570,6 +668,8 @@ class LocalV2ServingSupervisor:
                 self._close_locked()
                 raise LocalV2SessionError("LOCAL_V2_CHILD_TERMINATED") from exc
             response = self._receive()
+            if self._shutdown_requested.is_set() or self._closed:
+                raise LocalV2SessionError("LOCAL_V2_SESSION_CLOSED")
             if response.get("kind") == "error":
                 self._close_locked()
                 raise LocalV2SessionError(str(response.get("code", "LOCAL_V2_QUERY_FAILED")))
@@ -577,6 +677,8 @@ class LocalV2ServingSupervisor:
                 self._close_locked()
                 raise LocalV2SessionError("LOCAL_V2_CHILD_RESPONSE_INVALID")
             return response["result"]
+        finally:
+            self._lock.release()
 
     def _terminate(self) -> None:
         process = self._process
@@ -598,14 +700,22 @@ class LocalV2ServingSupervisor:
                 pass
 
     def close(self) -> None:
-        with self._lock:
+        self._shutdown_requested.set()
+        if not self._lock.acquire(blocking=False):
+            self._closed = True
+            self._terminate()
+            return
+        try:
             self._close_locked()
+        finally:
+            self._lock.release()
 
     def _close_locked(self) -> None:
         """Close and reap while the caller owns the supervisor lock."""
         if self._closed:
             return
         self._closed = True
+        self._shutdown_requested.set()
         try:
             if self._process.is_alive() and self._connection.writable:
                 self._connection.send({"kind": "close"})
