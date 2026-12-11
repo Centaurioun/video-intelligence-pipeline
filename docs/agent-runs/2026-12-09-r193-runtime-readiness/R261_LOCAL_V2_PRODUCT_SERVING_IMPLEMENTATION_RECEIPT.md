@@ -173,11 +173,19 @@ bounded shutdown/late-result refusal, parent deadline tightening before the
 ready wait, and no result after any signed authority expires during work. The
 expiry aggregation test also confirms the minimum across grant, proof and
 status expiries. The tests use model-free doubles and do not load model weights.
-Prior accepted R1 evidence remains: the private fixed harness reaches genuine
-shared V2 loader construction once using verifier-issued TEST_ONLY authority,
-authenticated admission, durable reservation and repeated bounded queries;
-production continues to refuse TEST_ONLY authority. This harness is explicitly
-nonqualifying and does not establish real admission or operational trust.
+Prior accepted R1 evidence remains **decomposed**, not one uninterrupted
+authority-to-constructor run: (1) genuine verifier-issued TEST_ONLY proofs are
+produced and rejected by production entrypoints; (2) synthetic snapshot
+integrity and proof commitments are independently verified without issuing
+operational admission capabilities; (3) the shared direct-modality loader
+reaches one injected physical-constructor double through an isolated,
+nonqualifying fixture; (4) shared session lifecycle/query code reuses one
+fixture runtime across repeated bounded queries; and (5) production admission
+continues to refuse TEST_ONLY trust. The production loader still requires a
+production grant, while the session fixture separately instantiates its
+nonqualifying constructor double. The combined operational authority-to-loader
+path remains `HELD`; these model-free slices establish neither real admission
+nor operational trust.
 
 ### Fresh W5 verification on the R2 source candidate
 
