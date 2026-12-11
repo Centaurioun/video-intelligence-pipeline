@@ -71,12 +71,12 @@ def _trust_bytes(purpose: str) -> tuple[bytes, bytes]:
     return canonical_bytes(config), canonical_bytes(status)
 
 
-def _source_rights(monkeypatch):
+def _source_rights(monkeypatch, *, source_id="source-1", source_revision="rev-1", source_sha256="2" * 64):
     from vip_fvs.ordinary_v2_admission import verify_ordinary_v2_source_rights
 
     scope = OrdinaryV2SourceRightsScope(
-        owner_manifest_sha256="1" * 64, source_id="source-1", source_revision="rev-1",
-        source_sha256="2" * 64, authorization_ref="rights-1", permitted_operations=("READ_FOR_INDEX",),
+        owner_manifest_sha256="1" * 64, source_id=source_id, source_revision=source_revision,
+        source_sha256=source_sha256, authorization_ref="rights-1", permitted_operations=("READ_FOR_INDEX",),
     )
     payload = GrantPayload(
         schema_version="vip_fvs.source_authority.grant.v1", signature_domain="vip-source-authority/grant/v1",

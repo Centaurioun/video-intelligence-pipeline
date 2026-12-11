@@ -10,17 +10,27 @@ from test_eg2_candidate_identity import _fixed_fake_runtime_inputs
 from test_ordinary_v2_build_authority import _build_scope, _release, _source_rights, _trust
 
 
-def _build_loader_fixture(monkeypatch, tmp_path):
+def _build_loader_fixture(
+    monkeypatch, tmp_path, *, source_rights=None, window_fingerprints=None,
+    prepared_frame_ids=None, generation_id=None, revision_id=None, output_root=None,
+):
     from vip_fvs.eg2_runtime import ordered_video_window_fingerprint
     from vip_fvs.ordinary_v2_build_authority import _reserve_ordinary_v2_build_for_test
 
     record, model_root, identity, profiles, window, _video_identity = _fixed_fake_runtime_inputs(tmp_path)
-    rights = _source_rights(monkeypatch)
+    rights = source_rights or _source_rights(monkeypatch)
     trust = _trust("ORDINARY_V2_BUILD", monkeypatch)
+    base_scope = _build_scope(rights.envelope_sha256, trust.status_sha256)
     scope = replace(
-        _build_scope(rights.envelope_sha256, trust.status_sha256),
-        window_fingerprints=(ordered_video_window_fingerprint(window),),
-        prepared_frame_ids=tuple(frame.frame_id for frame in window.frames),
+        base_scope,
+        source_id=rights.payload.scope.source_id,
+        source_revision=rights.payload.scope.source_revision,
+        source_sha256=rights.payload.scope.source_sha256,
+        window_fingerprints=window_fingerprints or (ordered_video_window_fingerprint(window),),
+        prepared_frame_ids=prepared_frame_ids or tuple(frame.frame_id for frame in window.frames),
+        generation_id=generation_id or base_scope.generation_id,
+        revision_id=revision_id or base_scope.revision_id,
+        output_root=output_root or base_scope.output_root,
         model_revision=identity.model_revision, model_inventory_sha256=identity.model_inventory_sha256,
         weights_sha256=identity.weights_sha256, processor_digest=identity.processor_digest,
         runtime_lock_sha256=identity.runtime_lock_sha256, package_set_sha256=identity.package_set_sha256,
