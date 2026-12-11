@@ -35,6 +35,29 @@ class OrdinaryV2OutputInspectionDenied(ValueError):
     """The sealed output could not be reconciled to independent expectations."""
 
 
+def _reconcile_build_execution_accounting(record: Mapping[str, object], expected_scope: object) -> None:
+    """Reconcile successful BUILD counts and sampled resource observations to signed ceilings."""
+    ceilings = {name: getattr(expected_scope, name) for name in (
+        "max_model_loads", "max_encoded_inputs", "max_wall_clock_seconds",
+        "max_rss_bytes", "max_mps_driver_bytes", "max_temp_bytes",
+    )}
+    observations = record.get("resource_observations")
+    if (record.get("terminal_disposition") != "SUCCEEDED"
+            or record.get("encoded_input_count") != len(expected_scope.window_fingerprints)
+            or record.get("constructor_count") != 1
+            or record.get("resource_ceilings") != ceilings
+            or not isinstance(observations, dict)
+            or set(observations) != {"rss_bytes", "mps_driver_bytes", "temp_bytes"}):
+        raise OrdinaryV2OutputInspectionDenied("BUILD_EVIDENCE_EXECUTION_ACCOUNTING_INVALID")
+    if record.get("classification") == "OPERATIONAL":
+        for name, ceiling_name in (("rss_bytes", "max_rss_bytes"),
+                                   ("mps_driver_bytes", "max_mps_driver_bytes"),
+                                   ("temp_bytes", "max_temp_bytes")):
+            value = observations[name]
+            if type(value) is not int or value < 0 or value > ceilings[ceiling_name]:
+                raise OrdinaryV2OutputInspectionDenied("BUILD_EVIDENCE_EXECUTION_ACCOUNTING_INVALID")
+
+
 @dataclass(frozen=True)
 class ObservedOrdinaryV2BuildOutput:
     generation_id: str
@@ -213,6 +236,7 @@ def inspect_sealed_ordinary_v2_build_output(
                 evidence_raw, _ = _read_stable(paths.root / "ordinary-build-evidence.json")
                 evidence = OrdinaryV2BuildCompletionEvidence.from_mapping(_parse_canonical(evidence_raw))
                 evidence_record = dict(evidence.to_mapping())
+                _reconcile_build_execution_accounting(evidence_record, expected_scope)
                 reservation_path = Path(reservation.record_path)
                 reservation_raw, _ = _read_stable(reservation_path)
                 claim_path = reservation_path.with_name(reservation.reservation_id + ".constructor-claim.json")

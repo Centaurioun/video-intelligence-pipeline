@@ -111,6 +111,32 @@ def test_inspector_refuses_source_or_workload_substitution(monkeypatch, tmp_path
         )
 
 
+def test_operational_build_evidence_reconciles_execution_accounting_and_samples():
+    from dataclasses import replace
+    from vip_fvs.ordinary_v2_output_evidence import (
+        OrdinaryV2OutputInspectionDenied, _reconcile_build_execution_accounting,
+    )
+
+    scope = replace(_build_scope("a" * 64, "b" * 64),
+                    window_fingerprints=("c" * 64,), prepared_frame_ids=("frame-0",))
+    record = {
+        "classification": "OPERATIONAL", "terminal_disposition": "SUCCEEDED",
+        "encoded_input_count": 1, "constructor_count": 1,
+        "resource_ceilings": {name: getattr(scope, name) for name in (
+            "max_model_loads", "max_encoded_inputs", "max_wall_clock_seconds",
+            "max_rss_bytes", "max_mps_driver_bytes", "max_temp_bytes",
+        )},
+        "resource_observations": {"rss_bytes": 10, "mps_driver_bytes": 20, "temp_bytes": 30},
+    }
+    _reconcile_build_execution_accounting(record, scope)
+    with pytest.raises(OrdinaryV2OutputInspectionDenied, match="BUILD_EVIDENCE_EXECUTION_ACCOUNTING_INVALID"):
+        _reconcile_build_execution_accounting({**record, "encoded_input_count": 0}, scope)
+    with pytest.raises(OrdinaryV2OutputInspectionDenied, match="BUILD_EVIDENCE_EXECUTION_ACCOUNTING_INVALID"):
+        _reconcile_build_execution_accounting({
+            **record, "resource_observations": {"rss_bytes": 10, "mps_driver_bytes": 20, "temp_bytes": 10**30}
+        }, scope)
+
+
 def test_observation_cannot_be_caller_constructed():
     from vip_fvs.ordinary_v2_output_evidence import ObservedOrdinaryV2BuildOutput
 

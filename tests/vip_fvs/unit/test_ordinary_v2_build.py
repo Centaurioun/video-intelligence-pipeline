@@ -1,12 +1,136 @@
 from __future__ import annotations
 
 import uuid
+import hashlib
+import json
 
 import numpy as np
 import pytest
 
 from test_eg2_model_loader_ordinary_v2_build import _build_loader_fixture
 from test_ordinary_v2_build_authority import NOW, _source_rights
+
+
+class _SpawnTestSignatureVerifier:
+    def verify(self, public_key, message, signature):
+        return signature == b"test-signature"
+
+
+def _reconstruct_test_only_build_authority_in_child(connection, raw, digest):
+    import vip_fvs.local_v2_authority as local_authority
+    from vip_fvs.ordinary_v2_build import _ordinary_v2_build_child
+
+    local_authority._build_signature_verifier = lambda _runtime: _SpawnTestSignatureVerifier()
+    import time
+    _ordinary_v2_build_child(connection, raw, digest, time.monotonic() + 15)
+
+
+def _supervisor_test_child(connection, mode):
+    import base64
+    import subprocess
+    import sys
+    import time
+    from gate0.canonical_json import canonical_bytes
+
+    message = {"schema_id": "vip07.ordinary-v2-build-child-result.v1", "kind": "provisional",
+               "attempt_id": "attempt-test", "generation_id": "generation-test",
+               "revision_id": "revision-test", "completion_evidence_b64": "e30="}
+    if mode == "blocking":
+        time.sleep(30)
+    if mode == "partial-message":
+        import os
+        import struct
+        os.write(connection.fileno(), struct.pack("!i", 64) + b"{")
+        time.sleep(2)
+        return
+    if mode == "malformed":
+        connection.send_bytes(b"not-json")
+        return
+    if mode == "oversized":
+        connection.send_bytes(b"x" * (64 * 1024 + 1))
+        return
+    if mode == "orphan-helper":
+        helper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        message["completion_evidence_b64"] = base64.b64encode(str(helper.pid).encode("ascii")).decode("ascii")
+    connection.send_bytes(canonical_bytes(message))
+    if mode == "abnormal-after-result":
+        raise RuntimeError("fixture crash after provisional success")
+
+
+def _spawned_test_only_build_child(connection, workdir):
+    import traceback
+    from pathlib import Path
+
+    try:
+        _spawned_test_only_build_child_impl(connection, workdir)
+    except BaseException:
+        (Path(workdir) / "child-error.txt").write_text(traceback.format_exc())
+        raise
+
+
+def _spawned_test_only_build_child_impl(connection, workdir):
+    """Build a fixed synthetic TEST_ONLY revision entirely inside a fresh child."""
+    import base64
+    from pathlib import Path
+    from gate0.canonical_json import canonical_bytes
+    from persistent_local_index.video_persistence import video_revision_paths
+    from vip_fvs.ordinary_v2_build import _build_prepared_video_revision_for_test
+
+    class ChildPatch:
+        @staticmethod
+        def setattr(target, name, value):
+            setattr(target, name, value)
+
+    root = Path(workdir)
+    spec, identity, window, fixture = _prepared_fixture(ChildPatch(), root)
+    model_root, direct_identity, profiles, release, reservation, binding, scope = fixture
+
+    class Module:
+        def __init__(self):
+            self.modality_config = {"text": {"enabled": True}, "message": {"enabled": True}}
+            self.processor = object()
+            self.auto_model = object()
+
+    class Model:
+        def __init__(self):
+            self.module = Module()
+
+        def __getitem__(self, index):
+            assert index == 0
+            return self.module
+
+    class Constructor:
+        def __new__(cls, *_args, **_kwargs):
+            return Model()
+
+    class Torch:
+        bfloat16 = object()
+
+        class backends:
+            class mps:
+                @staticmethod
+                def is_available():
+                    return True
+
+    receipt = _build_prepared_video_revision_for_test(
+        model_root=model_root, direct_identity=direct_identity, profiles=profiles,
+        release=release, reservation=reservation, binding=binding, expected_scope=scope,
+        video_spec=spec, windows=(window,), sentence_transformer_cls=Constructor,
+        torch_module=Torch(), index_root=root / "index",
+    )
+    evidence_path = video_revision_paths(
+        root / "index", receipt.generation_id, receipt.revision_id,
+    ).root / "ordinary-build-evidence.json"
+    evidence_raw = evidence_path.read_bytes()
+    evidence = json.loads(evidence_raw)
+    if evidence.get("classification") != "TEST_ONLY_NONQUALIFYING" or evidence.get("terminal_disposition") != "SUCCEEDED":
+        raise AssertionError("private spawned build did not remain explicitly TEST_ONLY")
+    connection.send_bytes(canonical_bytes({
+        "schema_id": "vip07.ordinary-v2-build-child-result.v1", "kind": "provisional",
+        "attempt_id": receipt.attempt_id, "generation_id": receipt.generation_id,
+        "revision_id": receipt.revision_id,
+        "completion_evidence_b64": base64.b64encode(evidence_raw).decode("ascii"),
+    }))
 
 
 def _prepared_fixture(monkeypatch, tmp_path):
@@ -70,6 +194,16 @@ def test_private_build_composes_shared_loader_one_constructor_and_sealed_unadmit
                 def is_available():
                     return True
 
+    import vip_fvs.ordinary_v2_output_evidence as output_inspector
+    original_inspect = output_inspector.inspect_sealed_ordinary_v2_build_output
+    evidence_seen = []
+
+    def observe_before_publication(paths, **kwargs):
+        evidence_seen.append((paths.root / "ordinary-build-evidence.json").exists())
+        return original_inspect(paths, **kwargs)
+
+    monkeypatch.setattr(output_inspector, "inspect_sealed_ordinary_v2_build_output", observe_before_publication)
+
     receipt = _build_prepared_video_revision_for_test(
         model_root=model_root, direct_identity=direct_identity, profiles=profiles,
         release=release, reservation=reservation, binding=binding, expected_scope=scope,
@@ -77,6 +211,7 @@ def test_private_build_composes_shared_loader_one_constructor_and_sealed_unadmit
         torch_module=Torch(), index_root=tmp_path / "index",
     )
     assert calls == ["constructor"]
+    assert evidence_seen == [False, True]
     assert receipt.generation_id == identity.video_generation_id
     assert receipt.revision_id == identity.video_revision_id
     assert receipt.window_fingerprints == (scope.window_fingerprints[0],)
@@ -131,19 +266,38 @@ def test_private_build_rejects_window_substitution_before_model_construction(mon
     assert calls == []
 
 
-def test_public_production_build_boundary_unconditionally_rejects_test_only_authority(monkeypatch, tmp_path):
+def test_public_build_uses_only_operator_selection_and_loader_issued_startup(monkeypatch):
+    import inspect
+    from gate0.canonical_json import canonical_bytes
+    import vip_fvs.ordinary_v2_build as build_module
+
+    parameters = inspect.signature(build_module.build_ordinary_v2_video_index).parameters
+    assert tuple(parameters) == ("selection", "startup_config")
+    assert all(parameter.kind is inspect.Parameter.KEYWORD_ONLY for parameter in parameters.values())
+    raw = canonical_bytes(_build_startup_mapping())
+    startup = build_module.load_ordinary_v2_build_startup_config(
+        raw, expected_config_sha256=hashlib.sha256(raw).hexdigest(),
+    )
+
+    def refuse_test_authority(_startup, *, now_utc):
+        raise build_module.OrdinaryV2BuildDenied("BUILD_TEST_ONLY_AUTHORITY_REFUSED")
+
+    def must_not_spawn(*_args, **_kwargs):
+        raise AssertionError("test-only startup must be refused before child startup")
+
+    monkeypatch.setattr(build_module, "_reconstruct_ordinary_v2_build_authority_from_startup", refuse_test_authority)
+    monkeypatch.setattr(build_module._OrdinaryV2BuildSupervisor, "_run_child", must_not_spawn)
+    with pytest.raises(build_module.OrdinaryV2BuildDenied, match="BUILD_TEST_ONLY_AUTHORITY_REFUSED"):
+        build_module.build_ordinary_v2_video_index(selection=True, startup_config=startup)
+
+
+def test_public_build_refuses_missing_selection_or_unissued_startup():
     from vip_fvs.ordinary_v2_build import OrdinaryV2BuildDenied, build_ordinary_v2_video_index
 
-    spec, _identity, window, fixture = _prepared_fixture(monkeypatch, tmp_path)
-    model_root, direct_identity, profiles, release, reservation, binding, scope = fixture
-    with pytest.raises(OrdinaryV2BuildDenied, match="PRODUCTION_BUILD_AUTHORITY_INVALID"):
-        build_ordinary_v2_video_index(
-            model_root=model_root, direct_identity=direct_identity, profiles=profiles,
-            source_rights=release._source_rights, release=release, reservation=reservation,
-            binding=binding, expected_scope=scope, video_spec=spec, windows=(window,),
-            index_root=tmp_path / "index",
-        )
-    assert not (tmp_path / "index").exists()
+    with pytest.raises(OrdinaryV2BuildDenied, match="SELECTION_REQUIRED"):
+        build_ordinary_v2_video_index(selection=False, startup_config=object())
+    with pytest.raises(OrdinaryV2BuildDenied, match="STARTUP_CONFIG_NOT_VERIFIER_ISSUED"):
+        build_ordinary_v2_video_index(selection=True, startup_config=object())
 
 
 def test_build_completion_evidence_has_closed_canonical_schema_and_digest():
@@ -213,3 +367,553 @@ def test_build_completion_evidence_has_closed_canonical_schema_and_digest():
         })
     with pytest.raises(ValueError, match="output root"):
         OrdinaryV2BuildCompletionEvidence.from_mapping({**record, "output_root": "/tmp/../index"})
+
+
+def test_operational_completion_requires_exact_counts_and_in_ceiling_sampled_resources():
+    from types import SimpleNamespace
+    from vip_fvs.ordinary_v2_build import (
+        OrdinaryV2BuildCompletionEvidence, OrdinaryV2BuildDenied, _validate_operational_completion_evidence,
+    )
+
+    record = {
+        "schema_id": "vip07.ordinary-v2-build-evidence.v1", "classification": "OPERATIONAL",
+        "release_sha256": "a" * 64, "source_rights_sha256": "b" * 64,
+        "source_rights_trust_config_sha256": "c" * 64, "source_rights_trust_status_sha256": "d" * 64,
+        "source_id": "source-1", "source_revision": "revision-1",
+        "build_trust_config_sha256": "e" * 64, "build_trust_status_sha256": "f" * 64,
+        "attempt_id": "attempt-1", "derived_reservation_id": "1" * 64,
+        "signed_reservation_id": "signed-reservation-1", "reservation_record_sha256": "2" * 64,
+        "constructor_claim_sha256": "3" * 64, "precall_binding_sha256": "4" * 64,
+        "workload_sha256": "5" * 64, "window_fingerprints": ["6" * 64],
+        "prepared_frame_ids": ["frame-1"], "pts_timebase_evidence_sha256": "7" * 64,
+        "application_commit": "8" * 40, "application_tree": "9" * 40,
+        "implementation_digests": {"src/vip_fvs/ordinary_v2_build.py": "a" * 64},
+        "model_revision": "model-1", "model_inventory_sha256": "b" * 64,
+        "weights_sha256": "c" * 64, "processor_digest": "d" * 64,
+        "runtime_lock_sha256": "e" * 64, "package_set_sha256": "f" * 64,
+        "effective_modality_config_sha256": "0" * 64, "point_profile_fingerprint": "1" * 64,
+        "video_profile_fingerprint": "2" * 64, "encoded_input_count": 1, "constructor_count": 1,
+        "resource_observations": {"rss_bytes": 100, "mps_driver_bytes": 200, "temp_bytes": 300},
+        "resource_ceilings": {"max_model_loads": 1, "max_encoded_inputs": 1, "max_wall_clock_seconds": 60,
+                              "max_rss_bytes": 1000, "max_mps_driver_bytes": 2000, "max_temp_bytes": 4000},
+        "terminal_disposition": "SUCCEEDED", "output_root": "/tmp/index", "generation_id": "generation-1",
+        "revision_id": "revision-1", "output_inventory_sha256": "3" * 64, "seal_raw_sha256": "4" * 64,
+    }
+    scope = SimpleNamespace(
+        window_fingerprints=("6" * 64,), prepared_frame_ids=("frame-1",), max_model_loads=1,
+        max_encoded_inputs=1, max_wall_clock_seconds=60, max_rss_bytes=1000,
+        max_mps_driver_bytes=2000, max_temp_bytes=4000,
+    )
+    evidence = OrdinaryV2BuildCompletionEvidence.from_mapping(record)
+    _validate_operational_completion_evidence(evidence, scope=scope)
+    with pytest.raises(OrdinaryV2BuildDenied, match="RESOURCE_OBSERVATION_INVALID"):
+        _validate_operational_completion_evidence(
+            OrdinaryV2BuildCompletionEvidence.from_mapping({
+                **record, "resource_observations": {"rss_bytes": 100, "mps_driver_bytes": None, "temp_bytes": 300},
+            }),
+            scope=scope,
+        )
+    with pytest.raises(OrdinaryV2BuildDenied, match="ACCOUNTING_MISMATCH"):
+        _validate_operational_completion_evidence(
+            OrdinaryV2BuildCompletionEvidence.from_mapping({**record, "encoded_input_count": 0}), scope=scope,
+        )
+
+
+def _build_startup_mapping():
+    from test_ordinary_v2_build_authority import _build_scope
+    from vip_fvs.ordinary_v2_build_authority import _RESERVATION_ROOT
+
+    scope = _build_scope("e" * 64, "c" * 64)
+    scope_values = scope.to_dict()
+    scope_values.update(workload_sha256="2" * 64, pts_timebase_evidence_sha256="3" * 64,
+                        output_root="/tmp/index", revision_id="revision-1")
+    return {
+        "schema_id": "vip07.ordinary-v2-build-startup.v1",
+        "build_release": {"path": "/tmp/build-release.json", "sha256": "a" * 64},
+        "build_trust": {
+            "config_path": "/tmp/build-trust-config.json", "config_sha256": "b" * 64,
+            "status_path": "/tmp/build-trust-status.json", "status_sha256": "c" * 64,
+            "issuer_id": "build-issuer", "fingerprint": "d" * 64,
+        },
+        "source_rights": {
+            "path": "/tmp/source-rights.json", "sha256": "e" * 64,
+            "trust": {
+                "config_path": "/tmp/rights-trust-config.json", "config_sha256": "f" * 64,
+                "status_path": "/tmp/rights-trust-status.json", "status_sha256": "0" * 64,
+                "issuer_id": "rights-issuer", "fingerprint": "1" * 64,
+            },
+        },
+        "expected_authority": scope_values,
+        "owner_manifest": {"path": "/tmp/owner-manifest.json", "sha256": "5" * 64,
+                            "authorization_ref": "rights-1"},
+        "prepared_workload": {"path": "/tmp/workload.json", "sha256": "2" * 64,
+                              "artifact_root": "/tmp/prepared"},
+        "qualification": {"preflight_path": "/tmp/preflight.json", "preflight_sha256": "7" * 64,
+                           "receipt_path": "/tmp/qualification.json", "receipt_sha256": "8" * 64,
+                           "binding_path": "/tmp/precall-binding.json", "binding_sha256": "9" * 64,
+                           "binding_file_sha256": "0" * 64},
+        "application": {"commit": scope_values["application_commit"], "tree": scope_values["application_tree"],
+                        "implementation_digests": scope_values["implementation_digests"]},
+        "runtime": {"model_root": "/tmp/model", **{key: scope_values[key] for key in (
+            "model_revision", "model_inventory_sha256", "weights_sha256", "processor_digest", "runtime_lock_sha256",
+            "package_set_sha256", "effective_modality_config_sha256", "point_profile_fingerprint", "video_profile_fingerprint",
+        )}},
+        "output": {"namespace": f"{scope_values['generation_id']}/{scope_values['revision_id']}",
+                   "index_root": "/tmp/index", "reservation_root": str(_RESERVATION_ROOT)},
+    }
+
+
+def test_build_startup_config_is_loader_issued_from_canonical_independently_pinned_bytes():
+    import hashlib
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.ordinary_v2_build import load_ordinary_v2_build_startup_config
+
+    raw = canonical_bytes(_build_startup_mapping())
+    config = load_ordinary_v2_build_startup_config(raw, expected_config_sha256=hashlib.sha256(raw).hexdigest())
+    assert config.to_bytes() == raw
+    assert config.sha256 == hashlib.sha256(raw).hexdigest()
+    assert config.expected_authority["attempt_id"] == "attempt-1"
+
+
+def test_historical_qualification_receipt_must_match_independent_startup_pin(tmp_path):
+    import hashlib
+    from types import SimpleNamespace
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.ordinary_v2_build import (
+        OrdinaryV2BuildDenied, _verify_pinned_qualification_receipt,
+        load_ordinary_v2_build_startup_config,
+    )
+
+    receipt_path = tmp_path / "qualification.json"
+    receipt_raw = canonical_bytes({"schema_id": "fixture.receipt.v1"})
+    receipt_path.write_bytes(receipt_raw)
+    mapping = _build_startup_mapping()
+    mapping["qualification"] = dict(mapping["qualification"],
+        receipt_path=str(receipt_path), receipt_sha256=hashlib.sha256(receipt_raw).hexdigest())
+    startup_raw = canonical_bytes(mapping)
+    config = load_ordinary_v2_build_startup_config(
+        startup_raw, expected_config_sha256=hashlib.sha256(startup_raw).hexdigest())
+
+    _verify_pinned_qualification_receipt(
+        config, SimpleNamespace(receipt_raw_sha256=hashlib.sha256(receipt_raw).hexdigest()))
+    with pytest.raises(OrdinaryV2BuildDenied, match="RECEIPT_IDENTITY_MISMATCH"):
+        _verify_pinned_qualification_receipt(config, SimpleNamespace(receipt_raw_sha256="0" * 64))
+
+
+def test_spawn_supervisor_accepts_only_bounded_provisional_result_after_clean_reap():
+    from vip_fvs.ordinary_v2_build import _OrdinaryV2BuildSupervisor
+
+    result = _OrdinaryV2BuildSupervisor._run_child_for_test(
+        _supervisor_test_child, ("success",), deadline_seconds=5.0,
+    )
+    assert result["kind"] == "provisional"
+    assert result["attempt_id"] == "attempt-test"
+
+
+def test_spawned_private_build_fixture_completes_only_as_test_only_unadmitted(monkeypatch, tmp_path):
+    from persistent_local_index.video_persistence import video_revision_paths
+    from vip_fvs.ordinary_v2_build import _OrdinaryV2BuildSupervisor
+
+    result = _OrdinaryV2BuildSupervisor._run_child_for_test(
+        _spawned_test_only_build_child, (str(tmp_path),), deadline_seconds=20.0,
+    )
+    raw = result["completion_evidence_bytes"]
+    evidence = json.loads(raw)
+    paths = video_revision_paths(
+        tmp_path / "index", result["generation_id"], result["revision_id"],
+    )
+    assert evidence["classification"] == "TEST_ONLY_NONQUALIFYING"
+    assert evidence["terminal_disposition"] == "SUCCEEDED"
+    assert hashlib.sha256(paths.root.joinpath("ordinary-build-evidence.json").read_bytes()).digest() == hashlib.sha256(raw).digest()
+    assert not paths.admission_receipt.exists()
+
+
+@pytest.mark.parametrize("mode", ["malformed", "oversized", "abnormal-after-result", "orphan-helper"])
+def test_spawn_supervisor_suppresses_malformed_oversized_or_abnormal_child_result(mode):
+    from vip_fvs.ordinary_v2_build import OrdinaryV2BuildDenied, _OrdinaryV2BuildSupervisor
+
+    with pytest.raises(OrdinaryV2BuildDenied):
+        _OrdinaryV2BuildSupervisor._run_child_for_test(
+            _supervisor_test_child, (mode,), deadline_seconds=5.0,
+        )
+
+
+def test_spawn_supervisor_terminates_and_reaps_blocking_child_without_late_success():
+    import time
+    from vip_fvs.ordinary_v2_build import OrdinaryV2BuildDenied, _OrdinaryV2BuildSupervisor
+
+    started = time.monotonic()
+    with pytest.raises(OrdinaryV2BuildDenied, match="DEADLINE"):
+        _OrdinaryV2BuildSupervisor._run_child_for_test(
+            _supervisor_test_child, ("blocking",), deadline_seconds=2.0,
+        )
+    assert time.monotonic() - started < 7.0
+
+
+def test_spawn_supervisor_deadline_bounds_partial_ipc_message_reads():
+    import time
+    from vip_fvs.ordinary_v2_build import OrdinaryV2BuildDenied, _OrdinaryV2BuildSupervisor
+
+    started = time.monotonic()
+    with pytest.raises(OrdinaryV2BuildDenied, match="IPC|DEADLINE"):
+        _OrdinaryV2BuildSupervisor._run_child_for_test(
+            _supervisor_test_child, ("partial-message",), deadline_seconds=0.5,
+        )
+    assert time.monotonic() - started < 1.5
+
+
+def test_signed_wall_clock_budget_includes_parent_preflight_time():
+    from datetime import datetime, timedelta, timezone
+    from vip_fvs.ordinary_v2_build import _tighten_build_operation_deadline
+
+    start = 100.0
+    expiry = datetime(2030, 1, 1, tzinfo=timezone.utc)
+    now = expiry - timedelta(seconds=100)
+    assert _tighten_build_operation_deadline(
+        operation_started=start, current_deadline=start + 300, monotonic_now=start + 8,
+        max_wall_clock_seconds=10, authority_expiry=expiry, now_utc=now,
+    ) == start + 10
+
+
+def test_spawned_worker_reconstructs_test_only_proofs_and_refuses_before_production_reservation(monkeypatch, tmp_path):
+    from pathlib import Path
+    from gate0.canonical_json import canonical_bytes
+    from test_ordinary_v2_build_authority import _trust_bytes
+
+    _spec, _identity, _window, fixture = _prepared_fixture(monkeypatch, tmp_path)
+    _model_root, _direct_identity, _profiles, release, reservation, _binding, scope = fixture
+    mapping = _build_startup_mapping()
+    scope_values = scope.to_dict()
+    mapping["expected_authority"] = scope_values
+    mapping["source_rights"] = dict(mapping["source_rights"])
+    mapping["source_rights"]["sha256"] = scope.source_rights_grant_sha256
+    mapping["owner_manifest"] = {
+        "path": str(tmp_path / "owner-manifest.json"), "sha256": "5" * 64,
+        "authorization_ref": release._source_rights.payload.scope.authorization_ref,
+    }
+    mapping["prepared_workload"] = dict(mapping["prepared_workload"], sha256=scope.workload_sha256)
+    mapping["application"] = {
+        "commit": scope.application_commit, "tree": scope.application_tree,
+        "implementation_digests": dict(scope.implementation_digests),
+    }
+    mapping["runtime"] = {"model_root": str(_model_root), **{name: getattr(scope, name) for name in (
+        "model_revision", "model_inventory_sha256", "weights_sha256", "processor_digest", "runtime_lock_sha256",
+        "package_set_sha256", "effective_modality_config_sha256", "point_profile_fingerprint",
+        "video_profile_fingerprint",
+    )}}
+    mapping["output"] = {
+        "namespace": f"{scope.generation_id}/{scope.revision_id}", "index_root": scope.output_root,
+        "reservation_root": mapping["output"]["reservation_root"],
+    }
+    build_trust_config, build_trust_status = _trust_bytes("ORDINARY_V2_BUILD")
+    rights_trust_config, rights_trust_status = _trust_bytes("ORDINARY_V2_SOURCE_RIGHTS")
+    build_trust_doc = json.loads(build_trust_config)
+    rights_trust_doc = json.loads(rights_trust_config)
+
+    def write(name, raw):
+        path = tmp_path / name
+        path.write_bytes(raw)
+        return str(path), hashlib.sha256(raw).hexdigest()
+
+    build_release_path, build_release_sha = write("build-release.json", release.envelope_bytes)
+    build_config_path, build_config_sha = write("build-trust-config.json", build_trust_config)
+    build_status_path, build_status_sha = write("build-trust-status.json", build_trust_status)
+    rights_path, rights_sha = write("source-rights.json", release._source_rights.envelope_bytes)
+    rights_config_path, rights_config_sha = write("rights-trust-config.json", rights_trust_config)
+    rights_status_path, rights_status_sha = write("rights-trust-status.json", rights_trust_status)
+    mapping["build_release"] = {"path": build_release_path, "sha256": build_release_sha}
+    mapping["build_trust"] = {
+        "config_path": build_config_path, "config_sha256": build_config_sha,
+        "status_path": build_status_path, "status_sha256": build_status_sha,
+        "issuer_id": build_trust_doc["issuer_ref"], "fingerprint": build_trust_doc["fingerprint_sha256"],
+    }
+    mapping["source_rights"] = {
+        "path": rights_path, "sha256": rights_sha,
+        "trust": {
+            "config_path": rights_config_path, "config_sha256": rights_config_sha,
+            "status_path": rights_status_path, "status_sha256": rights_status_sha,
+            "issuer_id": rights_trust_doc["issuer_ref"], "fingerprint": rights_trust_doc["fingerprint_sha256"],
+        },
+    }
+    raw = canonical_bytes(mapping)
+    digest = hashlib.sha256(raw).hexdigest()
+    from vip_fvs.ordinary_v2_build import OrdinaryV2BuildDenied, _OrdinaryV2BuildSupervisor
+    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_CHILD_REJECTED:BUILD_TEST_ONLY_AUTHORITY_REFUSED"):
+        _OrdinaryV2BuildSupervisor._run_child_for_test(
+            _reconstruct_test_only_build_authority_in_child, (raw, digest), deadline_seconds=15,
+        )
+    assert reservation.test_only is True
+    assert not (Path(reservation.record_path).parent / f"{reservation.reservation_id}.constructor-claim.json").exists()
+
+
+@pytest.mark.parametrize("mutation, message", [
+    (lambda value: value.update(extra=True), "FIELDS_ARE_NOT_CLOSED"),
+    (lambda value: value["build_trust"].update(extra=True), "FIELDS_ARE_NOT_CLOSED"),
+    (lambda value: value["build_release"].update(path="relative.json"), "PATH_IS_UNSAFE"),
+    (lambda value: value["application"].update(implementation_digests={"../code.py": "c" * 64}), "CROSS_BINDING_MISMATCH"),
+])
+def test_build_startup_config_rejects_open_or_unsafe_contract(mutation, message):
+    import hashlib
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.ordinary_v2_build import OrdinaryV2BuildDenied, load_ordinary_v2_build_startup_config
+
+    value = _build_startup_mapping()
+    mutation(value)
+    raw = canonical_bytes(value)
+    with pytest.raises(OrdinaryV2BuildDenied, match=message):
+        load_ordinary_v2_build_startup_config(raw, expected_config_sha256=hashlib.sha256(raw).hexdigest())
+
+
+def test_build_startup_config_rejects_unpinned_or_noncanonical_bytes():
+    import hashlib
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.ordinary_v2_build import OrdinaryV2BuildDenied, load_ordinary_v2_build_startup_config
+
+    raw = canonical_bytes(_build_startup_mapping())
+    with pytest.raises(OrdinaryV2BuildDenied, match="DIGEST_MISMATCH"):
+        load_ordinary_v2_build_startup_config(raw, expected_config_sha256="0" * 64)
+    with pytest.raises(OrdinaryV2BuildDenied, match="NONCANONICAL"):
+        load_ordinary_v2_build_startup_config(b"{ }", expected_config_sha256=hashlib.sha256(b"{ }").hexdigest())
+
+
+def _prepared_workload_mapping(*, window_start_pts=0, frame_artifact_bytes=None):
+    import hashlib
+    import io
+    from persistent_local_index.video_persistence import VideoBuildSpec
+    from PIL import Image
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ordered_video_window_fingerprint
+
+    spec = VideoBuildSpec.synthetic_fixture(window_start_pts=window_start_pts)
+    coverage = dict(spec.expected_coverage[0])
+    source_sha256 = coverage["source_sha256"]
+    decoded_sha256 = "b" * 64
+    artifact = {"artifact_sha256": "d" * 64, "media_type": "image/png", "width": 1, "height": 1, "byte_length": 8}
+    if frame_artifact_bytes is not None:
+        with Image.open(io.BytesIO(frame_artifact_bytes)) as image:
+            rgb = image.convert("RGB")
+            decoded_sha256 = hashlib.sha256(rgb.tobytes()).hexdigest()
+            artifact = {"artifact_sha256": hashlib.sha256(frame_artifact_bytes).hexdigest(),
+                        "media_type": "image/png", "width": rgb.width, "height": rgb.height,
+                        "byte_length": len(frame_artifact_bytes)}
+    window = OrderedVideoWindow(
+        source_sha256=source_sha256, stream_index=coverage["stream_index"],
+        start_pts=coverage["start_pts"], end_pts_exclusive=coverage["end_pts_exclusive"],
+        timebase_num=coverage["timebase_num"], timebase_den=coverage["timebase_den"],
+        construction_id=coverage["construction_id"], sampling_policy_id=coverage["sampling_policy_id"],
+        sampling_policy_version=coverage["sampling_policy_version"],
+        frames=(OrderedVideoFrame("frame-0", coverage["start_pts"], decoded_sha256, None),),
+    )
+    fingerprint = ordered_video_window_fingerprint(window)
+    expected = {**coverage, "window_fingerprint": fingerprint}
+    if frame_artifact_bytes is not None:
+        from persistent_local_index.video_persistence import VideoBuildSpec, temporal_binding_sha256
+        binding = dict(expected["occurrence_bindings"][0])
+        binding["temporal_binding_sha256"] = temporal_binding_sha256(
+            window_fingerprint=fingerprint, occurrence_id=binding["occurrence_id"],
+            source_revision_id=binding["source_revision_id"], source_sha256=source_sha256,
+            authorization_ref=binding["authorization_ref"], stream_index=window.stream_index,
+            start_pts=window.start_pts, end_pts_exclusive=window.end_pts_exclusive,
+            timebase_num=window.timebase_num, timebase_den=window.timebase_den,
+        )
+        expected["occurrence_bindings"] = [binding]
+        spec = VideoBuildSpec(
+            space=spec.space, policy=spec.policy, runtime_identity=spec.runtime_identity,
+            declared_inventory=spec.declared_inventory, expected_coverage=(expected,), revision_id=spec.revision_id,
+            qualification_mode=spec.qualification_mode,
+            video_storage_schema_version=spec.video_storage_schema_version,
+            processor_receipt_schema_id=spec.processor_receipt_schema_id,
+            seal_receipt_schema_id=spec.seal_receipt_schema_id,
+            admission_receipt_schema_id=spec.admission_receipt_schema_id,
+        )
+    binding = dict(expected["occurrence_bindings"][0])
+    inventory = dict(spec.declared_inventory[0])
+    manifest = {
+        "schema_id": "vip07.ordinary-v2-prepared-workload.v1",
+        "source_identity": {"source_id": "source-1", "source_revision_id": inventory["source_revision_id"], "source_sha256": source_sha256},
+        "declared_inventory": [inventory],
+        "video_build_spec": {
+            "space": dict(spec.space), "policy": dict(spec.policy), "runtime_identity": spec.runtime_identity,
+            "declared_inventory": [inventory], "expected_coverage": [expected], "revision_id": spec.revision_id,
+            "qualification_mode": spec.qualification_mode, "video_storage_schema_version": spec.video_storage_schema_version,
+            "processor_receipt_schema_id": spec.processor_receipt_schema_id,
+            "seal_receipt_schema_id": spec.seal_receipt_schema_id,
+            "admission_receipt_schema_id": spec.admission_receipt_schema_id,
+        },
+        "occurrence_bindings": [binding],
+        "windows": [{
+            "window": {key: expected[key] for key in ("source_sha256", "stream_index", "start_pts", "end_pts_exclusive",
+                       "timebase_num", "timebase_den", "construction_id", "sampling_policy_id", "sampling_policy_version")},
+            "window_fingerprint": fingerprint,
+            "frames": [{"frame_id": "frame-0", "pts": coverage["start_pts"], "decoded_input_sha256": decoded_sha256,
+                        "artifact_locator": "frames/frame-0.png", **artifact}],
+        }],
+    }
+    return manifest
+
+
+def test_prepared_workload_uses_exact_canonical_bytes_and_separate_pts_timebase_commitment():
+    import hashlib
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.ordinary_v2_build import load_ordinary_v2_prepared_workload, ordinary_v2_pts_timebase_sha256
+
+    value = _prepared_workload_mapping()
+    raw = canonical_bytes(value)
+    pts_sha256 = ordinary_v2_pts_timebase_sha256(value)
+    workload = load_ordinary_v2_prepared_workload(
+        raw, expected_workload_sha256=hashlib.sha256(raw).hexdigest(),
+        expected_pts_timebase_evidence_sha256=pts_sha256,
+    )
+    assert workload.sha256 == hashlib.sha256(raw).hexdigest()
+    assert workload.pts_timebase_evidence_sha256 == pts_sha256
+    assert workload.manifest["windows"][0]["frames"][0]["artifact_sha256"] == "d" * 64
+    assert workload.manifest["windows"][0]["frames"][0]["decoded_input_sha256"] == "b" * 64
+
+
+def test_prepared_workload_rejects_reordered_pts_and_artifact_escape():
+    import hashlib
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.ordinary_v2_build import (
+        OrdinaryV2BuildDenied, load_ordinary_v2_prepared_workload, ordinary_v2_pts_timebase_sha256,
+    )
+
+    for mutation, error in (
+        (lambda value: value["windows"][0]["frames"][0].update(pts=True), "FRAME_INVALID"),
+        (lambda value: value["windows"][0]["frames"][0].update(artifact_locator="../outside.png"), "FRAME_LOCATOR_INVALID"),
+    ):
+        value = _prepared_workload_mapping()
+        mutation(value)
+        raw = canonical_bytes(value)
+        pts_sha256 = ordinary_v2_pts_timebase_sha256(value)
+        with pytest.raises(OrdinaryV2BuildDenied, match=error):
+            load_ordinary_v2_prepared_workload(
+                raw, expected_workload_sha256=hashlib.sha256(raw).hexdigest(),
+                expected_pts_timebase_evidence_sha256=pts_sha256,
+            )
+
+
+def test_prepared_workload_rejects_changed_pts_against_independent_commitment():
+    import hashlib
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.ordinary_v2_build import (
+        OrdinaryV2BuildDenied, load_ordinary_v2_prepared_workload, ordinary_v2_pts_timebase_sha256,
+    )
+
+    original = _prepared_workload_mapping()
+    expected_pts_sha256 = ordinary_v2_pts_timebase_sha256(original)
+    changed = _prepared_workload_mapping(window_start_pts=1)
+    raw = canonical_bytes(changed)
+    with pytest.raises(OrdinaryV2BuildDenied, match="PTS_TIMEBASE_COMMITMENT_MISMATCH"):
+        load_ordinary_v2_prepared_workload(
+            raw, expected_workload_sha256=hashlib.sha256(raw).hexdigest(),
+            expected_pts_timebase_evidence_sha256=expected_pts_sha256,
+        )
+
+
+def test_build_startup_config_is_immutable_and_direct_construction_is_refused():
+    import hashlib
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.ordinary_v2_build import (
+        OrdinaryV2BuildStartupConfig, load_ordinary_v2_build_startup_config,
+    )
+
+    raw = canonical_bytes(_build_startup_mapping())
+    config = load_ordinary_v2_build_startup_config(raw, expected_config_sha256=hashlib.sha256(raw).hexdigest())
+    with pytest.raises(TypeError, match="loader-issued"):
+        OrdinaryV2BuildStartupConfig(raw, config.sha256, config.value, object())
+    with pytest.raises(TypeError):
+        config.value["expected_authority"]["attempt_id"] = "substituted"
+
+
+def test_build_startup_config_file_requires_independent_digest_pin(tmp_path):
+    import hashlib
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.ordinary_v2_build import (
+        load_ordinary_v2_build_startup_config_file, OrdinaryV2BuildDenied,
+    )
+
+    raw = canonical_bytes(_build_startup_mapping())
+    config_path = tmp_path / "startup.json"
+    config_path.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    config = load_ordinary_v2_build_startup_config_file(config_path, expected_config_sha256=digest)
+    assert config.to_bytes() == raw
+    with pytest.raises(OrdinaryV2BuildDenied, match="DIGEST_MISMATCH"):
+        load_ordinary_v2_build_startup_config_file(config_path, expected_config_sha256="0" * 64)
+
+
+def test_prepared_workload_reconstructs_verified_png_bytes_with_distinct_decoded_identity(tmp_path):
+    import hashlib
+    import io
+    from PIL import Image
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.ordinary_v2_build import (
+        load_ordinary_v2_prepared_workload, ordinary_v2_pts_timebase_sha256,
+        reconstruct_ordinary_v2_prepared_windows,
+    )
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (2, 3), color=(20, 40, 60)).save(buffer, format="PNG")
+    artifact = buffer.getvalue()
+    manifest = _prepared_workload_mapping(frame_artifact_bytes=artifact)
+    raw = canonical_bytes(manifest)
+    workload = load_ordinary_v2_prepared_workload(
+        raw, expected_workload_sha256=hashlib.sha256(raw).hexdigest(),
+        expected_pts_timebase_evidence_sha256=ordinary_v2_pts_timebase_sha256(manifest),
+    )
+    artifact_root = tmp_path / "prepared"
+    (artifact_root / "frames").mkdir(parents=True)
+    (artifact_root / "frames/frame-0.png").write_bytes(artifact)
+    windows = reconstruct_ordinary_v2_prepared_windows(workload, artifact_root=artifact_root)
+    frame = windows[0].frames[0]
+    assert frame.decoded_input_sha256 == manifest["windows"][0]["frames"][0]["decoded_input_sha256"]
+    assert frame.decoded_input_sha256 != manifest["windows"][0]["frames"][0]["artifact_sha256"]
+    assert frame.payload.size == (2, 3)
+    assert hashlib.sha256(frame.payload.tobytes()).hexdigest() == frame.decoded_input_sha256
+
+
+def test_prepared_workload_reconstruction_rejects_artifact_substitution(tmp_path):
+    import hashlib
+    import io
+    from PIL import Image
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.ordinary_v2_build import (
+        OrdinaryV2BuildDenied, load_ordinary_v2_prepared_workload, ordinary_v2_pts_timebase_sha256,
+        reconstruct_ordinary_v2_prepared_windows,
+    )
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (2, 2), color=(1, 2, 3)).save(buffer, format="PNG")
+    artifact = buffer.getvalue()
+    manifest = _prepared_workload_mapping(frame_artifact_bytes=artifact)
+    raw = canonical_bytes(manifest)
+    workload = load_ordinary_v2_prepared_workload(
+        raw, expected_workload_sha256=hashlib.sha256(raw).hexdigest(),
+        expected_pts_timebase_evidence_sha256=ordinary_v2_pts_timebase_sha256(manifest),
+    )
+    root = tmp_path / "prepared"
+    (root / "frames").mkdir(parents=True)
+    changed_artifact = bytearray(artifact)
+    changed_artifact[-1] ^= 1
+    (root / "frames/frame-0.png").write_bytes(changed_artifact)
+    with pytest.raises(OrdinaryV2BuildDenied, match="ARTIFACT_DIGEST_MISMATCH"):
+        reconstruct_ordinary_v2_prepared_windows(workload, artifact_root=root)
+
+
+def test_build_pinned_file_reader_rejects_symlink_substitution_and_digest_change(tmp_path):
+    import hashlib
+    from vip_fvs.ordinary_v2_build import OrdinaryV2BuildDenied, _read_pinned_build_file
+
+    target = tmp_path / "target.json"
+    target.write_bytes(b"canonical")
+    digest = hashlib.sha256(b"canonical").hexdigest()
+    assert _read_pinned_build_file(target, expected_sha256=digest, max_bytes=64) == b"canonical"
+    changed = tmp_path / "changed.json"
+    changed.write_bytes(b"tamperedd")
+    with pytest.raises(OrdinaryV2BuildDenied, match="DIGEST_MISMATCH"):
+        _read_pinned_build_file(changed, expected_sha256=digest, max_bytes=64)
+    symlink = tmp_path / "alias.json"
+    symlink.symlink_to(target)
+    with pytest.raises(OrdinaryV2BuildDenied, match="UNAVAILABLE"):
+        _read_pinned_build_file(symlink, expected_sha256=digest, max_bytes=64)
+    with pytest.raises(OrdinaryV2BuildDenied, match="SIZE_INVALID"):
+        _read_pinned_build_file(target, expected_sha256=digest, max_bytes=2)
