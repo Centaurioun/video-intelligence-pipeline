@@ -1,4 +1,5 @@
 import XCTest
+import AppKit
 @testable import VIPDesktop
 
 @MainActor
@@ -122,6 +123,31 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertEqual(model.libraryPage, priorPage)
         XCTAssertEqual(model.sources.map(\.id), priorSourceIDs)
         XCTAssertEqual(model.selectedSource?.id, "occurrence-1")
+        XCTAssertFalse(model.isWorking)
+    }
+
+    func testChangingSelectedSourceClearsPreviousCachedPreviewWithoutFetching() throws {
+        let model = DiscoveryModel()
+        let firstSource = try JSONDecoder().decode(BridgeSource.self, from: #"{"occurrence_id":"occurrence-a","occurrence_identity_state":"VERIFIED","revision_id":"revision-a","source_sha256":"abc","stream_index":0,"source_availability":"AVAILABLE","index_evidence_state":"INDEXED","generation_id":"generation-a","semantic_space_id":"space-a","preview_availability":"AVAILABLE","playback_state":"AVAILABLE"}"#.data(using: .utf8)!)
+        let secondSource = try JSONDecoder().decode(BridgeSource.self, from: #"{"occurrence_id":"occurrence-b","occurrence_identity_state":"VERIFIED","revision_id":"revision-b","source_sha256":"def","stream_index":0,"source_availability":"AVAILABLE","index_evidence_state":"INDEXED","generation_id":"generation-b","semantic_space_id":"space-b","preview_availability":"AVAILABLE","playback_state":"AVAILABLE"}"#.data(using: .utf8)!)
+        let preview = NSImage(size: NSSize(width: 1, height: 1))
+        model.selectedSource = firstSource
+        model.libraryPreviewImage = preview
+        model.libraryPreviewStatus = "Cached preview for revision-a."
+
+        model.selectLibrarySource(firstSource)
+
+        XCTAssertTrue(model.libraryPreviewImage === preview)
+        XCTAssertEqual(model.libraryPreviewStatus, "Cached preview for revision-a.")
+
+        model.selectLibrarySource(secondSource)
+
+        XCTAssertEqual(model.selectedSource?.id, "occurrence-b")
+        XCTAssertNil(model.libraryPreviewImage)
+        XCTAssertEqual(
+            model.libraryPreviewStatus,
+            LibraryPagePresentation<BridgeSource, NSImage>.initialPreviewStatus
+        )
         XCTAssertFalse(model.isWorking)
     }
 

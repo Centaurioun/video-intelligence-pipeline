@@ -62,7 +62,7 @@ struct LibraryWorkspaceView: View {
             source: source,
             isSelected: model.selectedSource?.id == source.id,
             display: model.workspacePresentation.display,
-            onSelect: { model.selectedSource = source },
+            onSelect: { model.selectLibrarySource(source) },
             onPreview: { model.loadLibraryPreview(source) },
             onPlay: { model.playLibrarySource(source) }
         )

@@ -1017,13 +1017,20 @@ final class DiscoveryModel: ObservableObject {
         }
     }
 
+    func selectLibrarySource(_ source: BridgeSource) {
+        guard selectedSource?.id != source.id else { return }
+        selectedSource = source
+        libraryPreviewImage = nil
+        libraryPreviewStatus = LibraryPagePresentation<BridgeSource, NSImage>.initialPreviewStatus
+    }
+
     func loadLibraryPreview(_ source: BridgeSource, kind: String = "CONTACT_SHEET") {
         guard let occurrenceID = source.occurrence_id, source.occurrence_identity_state == "VERIFIED", !isWorking else {
             libraryPreviewImage = nil
             libraryPreviewStatus = "A verified occurrence identity is required for this preview."
             return
         }
-        selectedSource = source
+        selectLibrarySource(source)
         isWorking = true
         let settings = startupSettings
         Task {
