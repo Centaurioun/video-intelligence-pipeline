@@ -409,5 +409,28 @@ def test_personal_local_workflow_constructs_once_persists_reopens_queries_and_pu
     assert all(hit["source_sha256"] == source_sha256 for hit in cli_output["hits"])
     assert {(hit["start_pts"], hit["end_pts_exclusive"], hit["timebase_num"], hit["timebase_den"])
             for hit in cli_output["hits"]} == {(90, 120, 1, 30), (120, 150, 1, 30)}
+    from vip_fvs.video_serving import build_personal_local_playback_link
+    first_hit = cli_output["hits"][0]
+    first_binding = first_hit["occurrence_bindings"][0]
+    expected_binding = manifest["occurrence_bindings"][0]
+    assert first_binding["occurrence_id"] == source["occurrence_id"]
+    assert first_binding["source_revision_id"] == source["source_revision_id"]
+    assert first_binding["source_sha256"] == source_sha256
+    assert first_binding["temporal_binding_sha256"] == expected_binding["temporal_binding_sha256"]
+    assert "authorization_ref" not in first_binding
+    assert first_hit["stream_index"] == 0
+    assert (first_hit["start_pts"], first_hit["end_pts_exclusive"],
+            first_hit["timebase_num"], first_hit["timebase_den"]) == (90, 120, 1, 30)
+    assert first_hit["frames"] and first_hit["policy"]
+    assert first_hit["processor_receipt"]["frame_ids"]
+    playback_link = build_personal_local_playback_link(first_hit)
+    assert playback_link["source_identity"] == source["occurrence_id"]
+    assert playback_link["source_revision_id"] == source["source_revision_id"]
+    assert playback_link["source_sha256"] == source_sha256
+    assert {key: playback_link[key] for key in (
+        "stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den",
+    )} == {key: first_hit[key] for key in (
+        "stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den",
+    )}
     assert constructor_calls == ["constructed", "constructed"]
     assert strict_attempts == []

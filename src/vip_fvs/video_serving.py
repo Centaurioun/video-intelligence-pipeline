@@ -439,9 +439,28 @@ def search_admitted_ordinary_v2_video(
 def project_video_window_search_result(result: object) -> Mapping[str, object]:
     """Shared public projection for a profile-verified ordered-video search result."""
     from .video_retrieval import VideoWindowSearchResult
+    from .public_projection import json_safe_value
 
     if type(result) is not VideoWindowSearchResult:
         raise ValueError("VIDEO_SEARCH_RESULT_REQUIRED")
+
+    def project_occurrence_binding(binding: object, source_sha256: str) -> Mapping[str, object]:
+        projected = json_safe_value({
+            "occurrence_id": binding.occurrence_id,
+            "source_revision_id": binding.source_revision_id,
+            "temporal_binding_sha256": binding.temporal_binding_sha256,
+            "source_sha256": source_sha256,
+        })
+        try:
+            projected["authorization_ref"] = json_safe_value(
+                binding.authorization_ref, field_name="authorization_ref",
+            )
+        except ValueError:
+            # Personal Local source bindings may contain private authorization
+            # references. They remain available only in the authenticated index.
+            pass
+        return projected
+
     return {
         "operation": "query-video",
         "status": "OK" if result.hits else "NO_MATCH",
@@ -461,6 +480,12 @@ def project_video_window_search_result(result: object) -> Mapping[str, object]:
                 "source_sha256": hit.source_sha256, "stream_index": hit.stream_index,
                 "start_pts": hit.start_pts, "end_pts_exclusive": hit.end_pts_exclusive,
                 "timebase_num": hit.timebase_num, "timebase_den": hit.timebase_den,
+                "occurrence_bindings": [
+                    project_occurrence_binding(binding, hit.source_sha256)
+                    for binding in hit.occurrence_bindings
+                ],
+                "frames": json_safe_value(hit.frames), "policy": json_safe_value(hit.policy),
+                "processor_receipt": json_safe_value(hit.processor_receipt),
                 "evidence_class": hit.evidence_class, "binding_eligible": hit.binding_eligible,
             }
             for hit in result.hits
