@@ -478,6 +478,7 @@ enum BridgeError: LocalizedError {
 @MainActor
 final class DiscoveryModel: ObservableObject {
     @Published var section: WorkspaceSection = .search
+    @Published var workspacePresentation = WorkspacePresentation()
     @Published var projectRoot = "" { didSet { if oldValue != projectRoot { handleStartupSettingsChange() } } }
     @Published var pythonPath = "" { didSet { if oldValue != pythonPath { handleStartupSettingsChange() } } }
     @Published var manifestPath = "" { didSet { if oldValue != manifestPath { handleStartupSettingsChange() } } }
@@ -575,6 +576,7 @@ final class DiscoveryModel: ObservableObject {
         activeLibraryRequestID = nil
         libraryPresentation.invalidateForContextChange()
         clearPresentationAndSelection()
+        status = "Startup configuration changed. Current library presentation cleared."
     }
 
     func applySearchResponse(_ response: BridgeEnvelope, forMode mode: RetrievalMode, settings: BridgeStartupSettings) {
