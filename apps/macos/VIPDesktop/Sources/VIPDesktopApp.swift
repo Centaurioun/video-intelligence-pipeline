@@ -499,18 +499,28 @@ final class DiscoveryModel: ObservableObject {
     @Published var cachedPreviewStatus = "Cached contact sheet not requested."
     @Published var status = "Configure a synthetic manifest and index to begin."
     @Published var isWorking = false
-    @Published var sources: [BridgeSource] = []
-    @Published var selectedSource: BridgeSource?
-    @Published var libraryPreviewImage: NSImage?
-    @Published var libraryPreviewStatus = "Select a source to inspect its cached preview."
+    @Published private(set) var libraryPresentation = LibraryPagePresentation<BridgeSource, NSImage>()
+    var librarySnapshot: LibraryPageSnapshot<BridgeSource> { libraryPresentation.snapshot }
+    var sources: [BridgeSource] { librarySnapshot.items }
+    var libraryPage: LibraryPageState { librarySnapshot.page }
+    var selectedSource: BridgeSource? {
+        get { libraryPresentation.selectedItem }
+        set { libraryPresentation.select(newValue) }
+    }
+    var libraryPreviewImage: NSImage? {
+        get { libraryPresentation.preview }
+        set { libraryPresentation.setPreview(newValue, status: libraryPresentation.previewStatus) }
+    }
+    var libraryPreviewStatus: String {
+        get { libraryPresentation.previewStatus }
+        set { libraryPresentation.setPreview(libraryPresentation.preview, status: newValue) }
+    }
     @Published var collections: [BridgeCollection] = []
     @Published var selectedCollection: BridgeCollection?
     @Published var savedSelections: [BridgeSavedSelection] = []
     @Published var collectionTitle = ""
     @Published var indexSummary = "Index status not checked."
     @Published var indexMutationCapability = "UNAVAILABLE_WITHOUT_TRUSTED_SYNTHETIC_AUTHORIZATION"
-    @Published var libraryOffset = 0
-    @Published var libraryTotal = 0
     @Published var retrievalMode: RetrievalMode = .dense { didSet { if oldValue != retrievalMode { handleRetrievalModeChange() } } }
     @Published var hybridConfigPath = "" { didSet { if oldValue != hybridConfigPath { handleStartupSettingsChange() } } }
     @Published var videoConfigPath = "" { didSet { if oldValue != videoConfigPath { handleStartupSettingsChange() } } }
@@ -520,6 +530,7 @@ final class DiscoveryModel: ObservableObject {
     @Published var hybridLexicalState: String?
     @Published var activeRepresentationKind = "POINT"
     private let bridge = PythonBridge()
+    private var activeLibraryRequestID: UUID?
 
     var startupSettings: BridgeStartupSettings {
         BridgeStartupSettings(
@@ -561,6 +572,8 @@ final class DiscoveryModel: ObservableObject {
     }
 
     func handleStartupSettingsChange() {
+        activeLibraryRequestID = nil
+        libraryPresentation.invalidateForContextChange()
         clearPresentationAndSelection()
     }
 
@@ -782,25 +795,49 @@ final class DiscoveryModel: ObservableObject {
         }
     }
 
-    func loadLibrary(next: Bool = false) {
+    func loadLibrary(direction: LibraryPageDirection = .first) {
         guard !isWorking else { return }
-        if next { libraryOffset = min(libraryOffset + 50, max(0, libraryTotal - 1)) }
-        else { libraryOffset = 0 }
-        let offset = libraryOffset
+        guard let offset = libraryPage.requestedOffset(direction) else {
+            status = "No additional library page is available."
+            return
+        }
+        let requestID = UUID()
+        activeLibraryRequestID = requestID
         isWorking = true
         let settings = startupSettings
         Task {
+            defer {
+                if activeLibraryRequestID == requestID { activeLibraryRequestID = nil }
+                isWorking = false
+            }
             do {
                 let data = try await Task.detached { [bridge] in
                     try bridge.start(settings: settings)
                     return try bridge.library(offset: offset)
                 }.value
-                let result = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result
-                sources = result?.sources ?? []
-                libraryTotal = result?.total ?? 0
-                status = result?.status == "OK" ? "\(libraryTotal) manifest sources · browse does not run semantic search" : (result?.error_code ?? "Library unavailable.")
-            } catch { status = error.localizedDescription }
-            isWorking = false
+                let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                guard activeLibraryRequestID == requestID else { return }
+                guard let result = envelope.result, let responseSources = result.sources else {
+                    status = envelope.error_code ?? "Library response was incomplete; previous page retained."
+                    return
+                }
+                guard libraryPresentation.applyResponse(
+                    requestID: requestID.uuidString,
+                    activeRequestID: activeLibraryRequestID?.uuidString ?? "",
+                    envelopeStatus: envelope.status,
+                    resultStatus: result.status ?? "",
+                    requestedOffset: offset,
+                    returnedOffset: result.offset,
+                    total: result.total,
+                    items: responseSources
+                ) else {
+                    status = result.error_code ?? "Library page response rejected; previous page retained."
+                    return
+                }
+                status = "\(libraryPage.total.map(String.init) ?? "Unknown") manifest sources · browse does not run semantic search"
+            } catch {
+                if activeLibraryRequestID == requestID { status = error.localizedDescription }
+            }
         }
     }
 

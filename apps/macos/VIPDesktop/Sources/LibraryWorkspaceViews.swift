@@ -31,11 +31,11 @@ struct LibraryWorkspaceView: View {
                     .padding(.vertical, 5)
                 }
                 HStack {
-                    Button("Previous") { model.libraryOffset = max(0, model.libraryOffset - 50); model.loadLibrary() }
-                        .disabled(model.libraryOffset == 0 || model.isWorking)
-                    Button("Next") { model.loadLibrary(next: true) }
-                        .disabled(model.libraryOffset + 50 >= model.libraryTotal || model.isWorking)
-                    Text("\(model.libraryOffset + 1)–\(min(model.libraryOffset + model.sources.count, model.libraryTotal)) of \(model.libraryTotal)")
+                    Button("Previous") { model.loadLibrary(direction: .previous) }
+                        .disabled(model.libraryPage.requestedOffset(.previous) == nil || model.isWorking)
+                    Button("Next") { model.loadLibrary(direction: .next) }
+                        .disabled(model.libraryPage.requestedOffset(.next) == nil || model.isWorking)
+                    Text(model.libraryPage.rangeLabel)
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
