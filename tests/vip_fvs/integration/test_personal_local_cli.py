@@ -128,3 +128,57 @@ def test_personal_local_cli_cancellation_precedes_attempt_and_constructor(tmp_pa
     assert result["status"] == "CANCELLED"
     assert result["constructor_entries"] == 0
     assert not (fixture["output_root"] / "attempts").exists()
+
+
+def test_personal_local_cli_success_returns_source_attributed_native_temporal_hits(
+    tmp_path, monkeypatch, capsys,
+):
+    from types import SimpleNamespace
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.cli import main
+    from vip_fvs import personal_local_video
+    from vip_fvs.video_retrieval import VideoWindowSearchHit, VideoWindowSearchResult
+
+    fixture = _cli_fixture(tmp_path)
+    workload_path = tmp_path / "workload.json"
+    workload_path.write_bytes(fixture["workload"])
+    startup_path = tmp_path / "startup.json"
+    startup_path.write_bytes(fixture["startup"].to_canonical_bytes())
+    preview_path = tmp_path / "preview.json"
+    preview_path.write_bytes(fixture["preview"].to_canonical_bytes())
+    identity_path = tmp_path / "direct-modality.json"
+    identity_path.write_bytes(canonical_bytes(fixture["direct_identity"].canonical_record()))
+    monkeypatch.setattr("builtins.input", lambda _prompt: "yes")
+
+    hit = VideoWindowSearchHit(
+        rank=1, score=0.9, generation_id="generation-1", revision_id="revision-1",
+        video_space_id="space-1", profile_fingerprint="f" * 64, vector_row_id=0,
+        expected_ordinal=0, window_fingerprint="a" * 64, source_sha256="b" * 64,
+        stream_index=3, start_pts=90000, end_pts_exclusive=99000,
+        timebase_num=1, timebase_den=90000, occurrence_bindings=(), frames=(),
+        policy={}, processor_receipt={},
+    )
+    result = VideoWindowSearchResult(
+        query="find the blue door", generation_id="generation-1", revision_id="revision-1",
+        video_space_id="space-1", profile_fingerprint="f" * 64, hits=(hit,),
+    )
+    monkeypatch.setattr(
+        personal_local_video, "run_personal_local_video_workflow",
+        lambda **_kwargs: (result, SimpleNamespace(sha256="c" * 64, attempt_id="cli-success")),
+    )
+
+    status = main([
+        "personal-local-run", "--workload", str(workload_path),
+        "--artifact-root", str(fixture["artifact_root"]),
+        "--pts-timebase-sha256", fixture["pts_sha"],
+        "--startup", str(startup_path), "--startup-sha256", fixture["startup"].sha256,
+        "--preview", str(preview_path), "--preview-sha256", fixture["preview"].sha256,
+        "--direct-modality-identity", str(identity_path), "--attempt-id", "cli-success",
+    ])
+    response = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert status == 0
+    assert response["status"] == "SUCCEEDED"
+    assert response["hits"][0]["source_sha256"] == "b" * 64
+    assert (response["hits"][0]["stream_index"], response["hits"][0]["start_pts"],
+            response["hits"][0]["end_pts_exclusive"], response["hits"][0]["timebase_num"],
+            response["hits"][0]["timebase_den"]) == (3, 90000, 99000, 1, 90000)

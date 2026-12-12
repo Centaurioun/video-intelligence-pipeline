@@ -38,6 +38,29 @@ _RESOURCE_KEYS = {"max_rss_bytes", "max_mps_driver_bytes", "max_temp_bytes",
                   "max_encoded_inputs", "max_constructors"}
 _RETENTION_KEYS = {"retain_source_media", "retain_prepared_inputs", "retain_vectors",
                    "retain_debug_artifacts", "expires_after_days"}
+PERSONAL_LOCAL_APPLICATION_IDENTITY = "video-intelligence-pipeline"
+PERSONAL_LOCAL_APPLICATION_VERSION = "1"
+_PERSONAL_LOCAL_IMPLEMENTATION_PATHS = (
+    "src/vip_fvs/personal_local_video.py",
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/eg2_model_loader.py",
+    "src/vip_fvs/eg2_candidate_identity.py",
+    "src/vip_fvs/ordinary_v2_build_authority.py",
+    "src/vip_fvs/local_semantic.py",
+    "src/vip_fvs/ordinary_v2_admission.py",
+    "src/vip_fvs/source_authority/contracts.py",
+    "src/vip_fvs/local_v2_authority.py",
+    "src/vip_fvs/eg2_qualification.py",
+    "src/vip_fvs/ordinary_v2_build.py",
+    "src/vip_fvs/ordinary_v2_output_evidence.py",
+    "src/vip_fvs/pilot_runtime.py",
+    "src/vip_fvs/eg2_runtime.py",
+    "src/vip_fvs/video_retrieval.py",
+    "src/vip_fvs/video_serving.py",
+    "src/gate0/canonical_json.py",
+    "experiments/persistent_local_index/storage.py",
+    "experiments/persistent_local_index/video_persistence.py",
+)
 
 
 class PersonalLocalContractError(ValueError):
@@ -399,6 +422,93 @@ def _parse_timestamp(value: str, code: str) -> None:
         raise PersonalLocalContractError(code) from exc
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise PersonalLocalContractError(code)
+
+
+def current_personal_local_application_implementation_sha256(
+    repository_root: Path | None = None,
+) -> str:
+    """Digest the source modules that implement the consented Personal Local app."""
+    root = repository_root or Path(__file__).resolve().parents[2]
+    observed: dict[str, str] = {}
+    try:
+        for relative in _PERSONAL_LOCAL_IMPLEMENTATION_PATHS:
+            path = root / relative
+            if path.is_symlink() or not path.is_file():
+                raise OSError("Personal Local implementation source is unavailable")
+            observed[relative] = hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError as exc:
+        raise PersonalLocalContractError("PERSONAL_LOCAL_APPLICATION_IDENTITY_UNAVAILABLE") from exc
+    return hashlib.sha256(canonical_bytes(observed)).hexdigest()
+
+
+def verify_personal_local_technical_identity(
+    *, technical_commitments: object, direct_modality_identity: object,
+    application_identity: str, model_root: str | Path, repository_root: Path | None = None,
+) -> None:
+    """Independently verify the consented app, runtime, model, and processor pins.
+
+    This composes only profile-neutral technical checks. It does not load model
+    weights, resolve helpers, inspect Strict trust, or consume authority proofs.
+    """
+    import platform
+    import sys
+
+    from .local_semantic import DirectModalityEG2Identity
+    from .ordinary_v2_build import (
+        OrdinaryV2BuildDenied, _require_build_implementation_identities, _verify_build_model_inventory,
+        _verify_current_build_runtime_identity,
+    )
+
+    if type(direct_modality_identity) is not DirectModalityEG2Identity or not isinstance(
+        technical_commitments, Mapping,
+    ):
+        raise PersonalLocalContractError("PERSONAL_LOCAL_TECHNICAL_IDENTITY_INVALID")
+    try:
+        technical = technical_commitments
+        app = technical["application"]
+        model = technical["model"]
+        processor = technical["processor"]
+        runtime = technical["runtime"]
+        if (application_identity != PERSONAL_LOCAL_APPLICATION_IDENTITY
+                or app["identity"] != application_identity
+                or app["version"] != PERSONAL_LOCAL_APPLICATION_VERSION
+                or app["implementation_sha256"]
+                   != current_personal_local_application_implementation_sha256(repository_root)):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_APPLICATION_IDENTITY_MISMATCH")
+        root = repository_root or Path(__file__).resolve().parents[2]
+        implementation_digests = {
+            relative: hashlib.sha256((root / relative).read_bytes()).hexdigest()
+            for relative in _PERSONAL_LOCAL_IMPLEMENTATION_PATHS
+        }
+        _require_build_implementation_identities(implementation_digests)
+        loader_path = root / "src/vip_fvs/eg2_model_loader.py"
+        if loader_path.is_symlink() or not loader_path.is_file():
+            raise OSError("controlled loader implementation source is unavailable")
+        loader_implementation_sha256 = hashlib.sha256(loader_path.read_bytes()).hexdigest()
+        if (runtime["version"] != sys.version.split()[0]
+                or runtime["identity"] != direct_modality_identity.runtime_identity
+                or runtime["runtime_lock_sha256"] != direct_modality_identity.runtime_lock_sha256
+                or runtime["package_set_sha256"] != direct_modality_identity.package_set_sha256
+                or runtime["implementation_sha256"] != loader_implementation_sha256
+                or model["identity"] != direct_modality_identity.representation_id
+                or model["revision"] != direct_modality_identity.model_revision
+                or model["weights_sha256"] != direct_modality_identity.weights_sha256
+                or model["artifact_inventory_sha256"] != direct_modality_identity.model_inventory_sha256
+                or processor["identity"] != direct_modality_identity.processor_identity
+                or processor["artifact_inventory_sha256"] != direct_modality_identity.processor_digest):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_TECHNICAL_COMMITMENT_MISMATCH")
+        record = {
+            "lexical_interpreter": str(Path(sys.executable).absolute()),
+            "environment_prefix": str(Path(sys.prefix).resolve()),
+            "python_version": sys.version.split()[0],
+            "platform": f"{platform.system().lower()}-{platform.machine().lower()}",
+        }
+        _verify_current_build_runtime_identity(record, direct_modality_identity, root)
+        _verify_build_model_inventory(model_root, model["artifact_inventory_sha256"])
+    except PersonalLocalContractError:
+        raise
+    except (KeyError, TypeError, ValueError, OSError, OrdinaryV2BuildDenied) as exc:
+        raise PersonalLocalContractError("PERSONAL_LOCAL_TECHNICAL_IDENTITY_MISMATCH") from exc
 
 
 def _open_personal_local_directory(path: Path, *, create: bool) -> int:
@@ -1409,6 +1519,15 @@ def run_personal_local_video_workflow(
     require_personal_local_startup_matches_preview(
         startup, preview, expected_startup_sha256=expected_startup_sha256,
         expected_preview_sha256=expected_preview_sha256,
+    )
+    if (expected_workload_sha256 != preview.workload_manifest_sha256
+            or expected_workload_sha256 != startup.workload_manifest_sha256):
+        raise PersonalLocalContractError("PERSONAL_LOCAL_WORKLOAD_EXPECTATION_MISMATCH")
+    verify_personal_local_technical_identity(
+        technical_commitments=preview.technical_commitments,
+        direct_modality_identity=direct_modality_identity,
+        application_identity=startup.application_identity,
+        model_root=preview.model_root,
     )
     accounting = PersonalLocalExecutionAccounting()
     gate, reservation = open_personal_local_construction_gate(

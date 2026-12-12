@@ -439,7 +439,6 @@ def search_admitted_ordinary_v2_video(
 def project_video_window_search_result(result: object) -> Mapping[str, object]:
     """Shared public projection for a profile-verified ordered-video search result."""
     from .video_retrieval import VideoWindowSearchResult
-    from .public_projection import json_safe_value
 
     if type(result) is not VideoWindowSearchResult:
         raise ValueError("VIDEO_SEARCH_RESULT_REQUIRED")
@@ -462,9 +461,6 @@ def project_video_window_search_result(result: object) -> Mapping[str, object]:
                 "source_sha256": hit.source_sha256, "stream_index": hit.stream_index,
                 "start_pts": hit.start_pts, "end_pts_exclusive": hit.end_pts_exclusive,
                 "timebase_num": hit.timebase_num, "timebase_den": hit.timebase_den,
-                "occurrence_bindings": json_safe_value(hit.occurrence_bindings),
-                "frames": json_safe_value(hit.frames), "policy": json_safe_value(hit.policy),
-                "processor_receipt": json_safe_value(hit.processor_receipt),
                 "evidence_class": hit.evidence_class, "binding_eligible": hit.binding_eligible,
             }
             for hit in result.hits
