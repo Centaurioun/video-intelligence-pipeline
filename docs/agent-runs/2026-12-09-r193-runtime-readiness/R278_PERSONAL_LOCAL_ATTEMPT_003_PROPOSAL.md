@@ -1,0 +1,9 @@
+# R278 Personal Local Attempt 003 Proposal
+
+**Status:** `PROPOSAL_ONLY / NOT_AUTHORIZED / NOT_INITIATED`
+
+The restricted proposal record is stored outside Git at `VIP-Workspace/evidence/vip07_r278_personal_local_real_source/attempt-003-proposal-private.json` with mode `0600`. It contains the prepared-input and proposed output paths. The approved prepared-input directory was identified unambiguously from both attempt-001 workload manifests: all 24 unique listed artifact locators are present in exactly one candidate directory. Only directory entries and metadata were checked; no frame payload, source media, or vector was opened. The production no-follow directory opener accepted the input root. The proposed output root is absent and has not been created.
+
+The proposed workload is unchanged R246-S07 prepared input, with the approved query `Bale barında egzersiz yapan dansçıyı bul.` and `top_k=3`. No source reread or additional preparation is proposed. Retain the approved limits: one launch, one constructor, four encoded inputs total, no retry, 180 seconds, RSS 8,589,934,592 bytes, MPS driver 12,884,901,888 bytes, and temporary storage 33,554,432 bytes. Retain new outputs for 14 days from terminal completion with no automatic deletion. Preserve all prior deadlines; attempt 001’s recorded deadline is 2026-12-26 22:00:12.894 Europe/Istanbul.
+
+Any separately authorized attempt must bind the existing prepared-input root and a newly confirmed unused output root as independent expectations. It must freeze one effective CLI argument vector and use that exact vector for operational preflight and any later authorized invocation. Before consent, regenerate the production preview from that vector’s effective workload, input root, startup, query, `top_k`, and preview ID, and require its canonical digest to match. This proposal grants no execution, model-construction, inference, media-access, or retry authority.

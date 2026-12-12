@@ -3,7 +3,9 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+from pathlib import Path
 
+import pytest
 from PIL import Image
 
 
@@ -15,7 +17,6 @@ def _cli_fixture(tmp_path):
     from vip_fvs.personal_local_video import (
         PersonalLocalStartupConfig, preview_personal_local_video_workload,
     )
-    from test_eg2_candidate_identity import _fixed_fake_runtime_inputs
     from test_ordinary_v2_build import _prepared_workload_mapping
     from test_personal_local_video import _pinned, _preview_payload
 
@@ -35,8 +36,32 @@ def _cli_fixture(tmp_path):
         expected_pts_timebase_evidence_sha256=pts_sha,
     )
 
-    _record, model_root, direct_identity, _profiles, _window, _video_identity = (
-        _fixed_fake_runtime_inputs(tmp_path)
+    from vip_fvs.local_semantic import DirectModalityEG2Identity
+
+    model_root = tmp_path / "fixture-model"
+    model_root.mkdir()
+    direct_identity = DirectModalityEG2Identity(
+        representation_id="vip07-real-eg2-point-direct-modality-v2",
+        representation_version=2,
+        model_revision="synthetic-revision",
+        model_inventory_sha256="a" * 64,
+        weights_sha256="b" * 64,
+        processor_identity="SyntheticProcessor",
+        processor_digest="c" * 64,
+        tokenizer_inventory_sha256="d" * 64,
+        effective_modality_config_sha256="e" * 64,
+        runtime_lock_sha256="f" * 64,
+        runtime_identity="synthetic-runtime",
+        package_set_sha256="1" * 64,
+        lexical_interpreter_sha256="2" * 64,
+        encoder_contract_id="synthetic-encoder",
+        encoder_implementation_sha256="3" * 64,
+        prompt_name="Retrieval-query",
+        prompt_task="search result",
+        prompt_text="task: search result | query: ",
+        route_contract_id="route-v2",
+        preprocessing_policy_id="preprocess-v2",
+        capability_kind="POINT",
     )
     startup_payload = _preview_payload()
     output_root = tmp_path / "local-output"
@@ -72,6 +97,62 @@ def _cli_fixture(tmp_path):
         "artifact_root": artifact_root, "startup": startup, "preview": preview,
         "direct_identity": direct_identity, "output_root": output_root,
         "canonical_bytes": canonical_bytes,
+    }
+
+
+def _frozen_r278_preflight_record(tmp_path, fixture):
+    import sys
+    from scripts.r278_personal_local_preflight import (
+        SCHEMA_ID, effective_launch_sha256,
+    )
+
+    workload_path = tmp_path / "workload.json"
+    workload_path.write_bytes(fixture["workload"])
+    startup_path = tmp_path / "startup.json"
+    startup_path.write_bytes(fixture["startup"].to_canonical_bytes())
+    preview_path = tmp_path / "preview.json"
+    preview_path.write_bytes(fixture["preview"].to_canonical_bytes())
+    identity_path = tmp_path / "direct-modality.json"
+    identity_raw = fixture["canonical_bytes"](
+        fixture["direct_identity"].canonical_record(),
+    )
+    identity_path.write_bytes(identity_raw)
+    preview = fixture["preview"]
+    expected = {
+        "artifact_root": str(fixture["artifact_root"]),
+        "output_root": str(fixture["output_root"]),
+        "workload_path": str(workload_path),
+        "workload_sha256": fixture["workload_sha"],
+        "pts_timebase_sha256": fixture["pts_sha"],
+        "startup_path": str(startup_path),
+        "startup_sha256": fixture["startup"].sha256,
+        "preview_path": str(preview_path),
+        "preview_sha256": preview.sha256,
+        "direct_modality_identity_path": str(identity_path),
+        "direct_modality_identity_sha256": hashlib.sha256(identity_raw).hexdigest(),
+        "query": preview.query,
+        "top_k": preview.top_k,
+        "preview_id": preview.preview_id,
+        "attempt_id": "synthetic-preflight-cancel",
+    }
+    argv = [
+        sys.executable, "-m", "vip_fvs.cli", "personal-local-run",
+        "--workload", str(workload_path),
+        "--artifact-root", str(fixture["artifact_root"]),
+        "--pts-timebase-sha256", fixture["pts_sha"],
+        "--startup", str(startup_path), "--startup-sha256", fixture["startup"].sha256,
+        "--preview", str(preview_path), "--preview-sha256", preview.sha256,
+        "--direct-modality-identity", str(identity_path),
+        "--attempt-id", "synthetic-preflight-cancel",
+    ]
+    cwd = str(Path(__file__).resolve().parents[3])
+    return {
+        "schema_id": SCHEMA_ID,
+        "expected": expected,
+        "expected_sha256": hashlib.sha256(fixture["canonical_bytes"](expected)).hexdigest(),
+        "effective_argv": argv,
+        "working_directory": cwd,
+        "effective_launch_sha256": effective_launch_sha256(argv, cwd),
     }
 
 
@@ -128,6 +209,69 @@ def test_personal_local_cli_cancellation_precedes_attempt_and_constructor(tmp_pa
     assert result["status"] == "CANCELLED"
     assert result["constructor_entries"] == 0
     assert not (fixture["output_root"] / "attempts").exists()
+
+
+def test_r278_operational_preflight_uses_frozen_vector_preview_and_cli_consent_boundary(tmp_path):
+    from scripts.r278_personal_local_preflight import run_operational_preflight
+
+    fixture = _cli_fixture(tmp_path)
+    record = _frozen_r278_preflight_record(tmp_path, fixture)
+    result = run_operational_preflight(record)
+
+    assert result["status"] == "MODEL_FREE_PREFLIGHT_PASS"
+    assert result["preview_sha256"] == fixture["preview"].sha256
+    assert result["production_preview_digest_match"] is True
+    assert result["cli_reached_consent"] is True
+    assert result["synthetic_consent_cancelled"] is True
+    assert result["constructor_entries"] == 0
+    assert result["output_root_still_absent"] is True
+    assert not fixture["output_root"].exists()
+
+
+def test_r278_operational_preflight_refuses_absent_output_bound_as_input_before_cli(
+    tmp_path, monkeypatch,
+):
+    from scripts import r278_personal_local_preflight as preflight
+
+    fixture = _cli_fixture(tmp_path)
+    record = _frozen_r278_preflight_record(tmp_path, fixture)
+    argv = list(record["effective_argv"])
+    argv[argv.index("--artifact-root") + 1] = str(fixture["output_root"])
+    record["effective_argv"] = argv
+    record["effective_launch_sha256"] = preflight.effective_launch_sha256(
+        argv, record["working_directory"],
+    )
+    invoked = []
+    monkeypatch.setattr(preflight.subprocess, "run", lambda *a, **k: invoked.append((a, k)))
+
+    with pytest.raises(preflight.PreflightRejected, match="EFFECTIVE_LAUNCH_BINDING_MISMATCH"):
+        preflight.run_operational_preflight(record)
+    assert invoked == []
+    assert not fixture["output_root"].exists()
+
+
+def test_r278_operational_preflight_refuses_other_existing_input_binding_before_cli(
+    tmp_path, monkeypatch,
+):
+    from scripts import r278_personal_local_preflight as preflight
+
+    fixture = _cli_fixture(tmp_path)
+    record = _frozen_r278_preflight_record(tmp_path, fixture)
+    incorrect_root = tmp_path / "other-existing-input"
+    incorrect_root.mkdir()
+    argv = list(record["effective_argv"])
+    argv[argv.index("--artifact-root") + 1] = str(incorrect_root)
+    record["effective_argv"] = argv
+    record["effective_launch_sha256"] = preflight.effective_launch_sha256(
+        argv, record["working_directory"],
+    )
+    invoked = []
+    monkeypatch.setattr(preflight.subprocess, "run", lambda *a, **k: invoked.append((a, k)))
+
+    with pytest.raises(preflight.PreflightRejected, match="EFFECTIVE_LAUNCH_BINDING_MISMATCH"):
+        preflight.run_operational_preflight(record)
+    assert invoked == []
+    assert fixture["output_root"].exists() is False
 
 
 def test_personal_local_cli_success_returns_source_attributed_native_temporal_hits(
