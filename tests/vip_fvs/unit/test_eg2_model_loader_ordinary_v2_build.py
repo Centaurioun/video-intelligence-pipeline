@@ -257,7 +257,23 @@ def test_personal_local_gate_checks_consent_and_identity_before_one_fake_constru
             **{**args, "representation_version": "p13-v1"},
         )
     assert calls == []
-    runtimes = eg2_model_loader.load_controlled_local_eg2_runtime(**args)
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    start_together = Barrier(2)
+
+    def concurrent_load():
+        start_together.wait()
+        try:
+            return eg2_model_loader.load_controlled_local_eg2_runtime(**args)
+        except ValueError as exc:
+            return exc
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = tuple(pool.map(lambda _index: concurrent_load(), range(2)))
+    runtimes = next(result for result in results if isinstance(result, tuple))
+    refusals = [result for result in results if isinstance(result, ValueError)]
+    assert len(refusals) == 1 and "CONSTRUCTOR_ALREADY_CLAIMED" in str(refusals[0])
     assert calls == [1]
     def captured_model(encoder):
         return next(cell.cell_contents for cell in encoder.__closure__

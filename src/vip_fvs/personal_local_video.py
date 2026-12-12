@@ -12,6 +12,7 @@ import math
 import os
 import re
 import stat
+import threading
 from pathlib import PurePath
 from pathlib import Path
 from types import MappingProxyType
@@ -634,7 +635,8 @@ _PERSONAL_LOCAL_GATE_SEAL = object()
 class PersonalLocalConstructionGate:
     """Internal one-shot loader gate issued only after local consent and reservation."""
 
-    __slots__ = ("_seal", "_startup", "_preview", "_consent", "_reservation", "_pins", "_claimed")
+    __slots__ = ("_seal", "_startup", "_preview", "_consent", "_reservation", "_pins",
+                 "_claimed", "_claim_lock")
 
     def __init__(self, seal: object, startup: PersonalLocalStartupConfig,
                  preview: PersonalLocalWorkloadPreview, consent: PersonalLocalConsentRecord,
@@ -648,6 +650,7 @@ class PersonalLocalConstructionGate:
         object.__setattr__(self, "_reservation", reservation)
         object.__setattr__(self, "_pins", pins)
         object.__setattr__(self, "_claimed", False)
+        object.__setattr__(self, "_claim_lock", threading.Lock())
 
     def __setattr__(self, name: str, value: object) -> None:
         del name, value
@@ -699,16 +702,17 @@ class PersonalLocalConstructionGate:
             raise PersonalLocalContractError("PERSONAL_LOCAL_LOADER_IDENTITY_MISMATCH")
 
     def claim_constructor(self) -> None:
-        if self._seal is not _PERSONAL_LOCAL_GATE_SEAL or self._claimed:
-            raise PersonalLocalContractError("PERSONAL_LOCAL_CONSTRUCTOR_ALREADY_CLAIMED")
-        state = get_personal_local_attempt_state(
-            startup=self._startup, attempt_id=self._reservation.attempt_id,
-            expected_startup_sha256=self._pins[0],
-            expected_attempt_sha256=self._reservation.sha256,
-        )
-        if state != "RESERVED":
-            raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_NOT_CONSTRUCTIBLE")
-        object.__setattr__(self, "_claimed", True)
+        with self._claim_lock:
+            if self._seal is not _PERSONAL_LOCAL_GATE_SEAL or self._claimed:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_CONSTRUCTOR_ALREADY_CLAIMED")
+            state = get_personal_local_attempt_state(
+                startup=self._startup, attempt_id=self._reservation.attempt_id,
+                expected_startup_sha256=self._pins[0],
+                expected_attempt_sha256=self._reservation.sha256,
+            )
+            if state != "RESERVED":
+                raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_NOT_CONSTRUCTIBLE")
+            object.__setattr__(self, "_claimed", True)
 
 
 def open_personal_local_construction_gate(
