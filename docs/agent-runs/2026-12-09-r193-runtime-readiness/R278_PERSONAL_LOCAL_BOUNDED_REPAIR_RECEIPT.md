@@ -32,4 +32,9 @@ The R278-A04 execution receipt and all six earlier R277/R278 receipts retain the
 
 No second model construction, inference, real-source reexecution, real-media access, new dependencies, provider, trust activation, production operation, Gate promotion, main integration, or destructive cleanup occurred. The user's separate authorization will be required for any future real-source/model attempt.
 
-Publication requires the workspace verifier and secret audit, signed receipt commit, fast-forward-only update of the existing execution branch, direct remote readback, and final confirmation that `main` and the attempt-001 artifacts remain preserved.
+## Final publication checks
+
+- `scripts/verify-workspace.sh --feature-worktree --expected-head 26935401c692ddd02254b4928b633dba6c697793`: passed; `reference-pack` source/map integrity was `SKIPPED / NOT_OBSERVED` because the isolated worktree lacks external source checkouts. The separate default `canonical-main` mode was not applicable to this execution worktree.
+- `gitleaks git` over `1e2ca00bd3c93893a63c37e823260cd54115d6fe..26935401c692ddd02254b4928b633dba6c697793`: no leaks found; 2 commits scanned.
+- Both the substantive candidate and this signed receipt commit pass `git verify-commit`.
+- At receipt creation, the local execution branch was clean at `26935401c692ddd02254b4928b633dba6c697793`, directly descended from `1e2ca00bd3c93893a63c37e823260cd54115d6fe`; canonical `main` remained unchanged. Direct remote recheck, fast-forward-only push, and readback are performed after this receipt commit.
