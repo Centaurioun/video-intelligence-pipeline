@@ -3,60 +3,69 @@ import SwiftUI
 struct LibraryWorkspaceView: View {
     @ObservedObject var model: DiscoveryModel
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("Video Library").font(.title2.weight(.semibold))
-                    Spacer()
-                    Button("Refresh", systemImage: "arrow.clockwise") { model.loadLibrary() }
-                        .disabled(model.isWorking)
-                }
-                Text("Manifest-backed browsing works independently of AI search.")
-                    .font(.caption).foregroundStyle(.secondary)
-                List(model.sources) { source in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Revision \(source.revision_id)").font(.subheadline.weight(.medium))
-                        HStack {
-                            Label(source.source_availability, systemImage: source.source_availability == "AVAILABLE" ? "checkmark.circle" : "externaldrive.badge.minus")
-                            Label("Index \(source.index_evidence_state)", systemImage: "square.stack.3d.up")
-                        }
-                        .font(.caption).foregroundStyle(.secondary)
-                        HStack {
-                            Button("Preview", systemImage: "rectangle.grid.2x2") { model.loadLibraryPreview(source) }
-                            Button("Play", systemImage: "play.fill") { model.playLibrarySource(source) }
-                                .disabled(source.source_availability != "AVAILABLE" || source.occurrence_identity_state != "VERIFIED")
-                        }
-                        .buttonStyle(.borderless)
+        VStack(spacing: 0) {
+            WorkspacePresentationControls(presentation: $model.workspacePresentation)
+            AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Video Library").font(.title2.weight(.semibold))
+                        Spacer()
+                        Button("Refresh", systemImage: "arrow.clockwise") { model.loadLibrary() }
+                            .disabled(model.isWorking)
                     }
-                    .padding(.vertical, 5)
-                }
-                HStack {
-                    Button("Previous") { model.loadLibrary(direction: .previous) }
-                        .disabled(model.libraryPage.requestedOffset(.previous) == nil || model.isWorking)
-                    Button("Next") { model.loadLibrary(direction: .next) }
-                        .disabled(model.libraryPage.requestedOffset(.next) == nil || model.isWorking)
-                    Text(model.libraryPage.rangeLabel)
+                    Text("Manifest-backed browsing works independently of AI search.")
                         .font(.caption).foregroundStyle(.secondary)
+                    WorkspaceItems(
+                        items: model.sources,
+                        display: model.workspacePresentation.display,
+                        card: { sourcePresentation($0) },
+                        row: { sourcePresentation($0) }
+                    )
+                    HStack {
+                        Button("Previous") { model.loadLibrary(direction: .previous) }
+                            .disabled(model.libraryPage.requestedOffset(.previous) == nil || model.isWorking)
+                        Button("Next") { model.loadLibrary(direction: .next) }
+                            .disabled(model.libraryPage.requestedOffset(.next) == nil || model.isWorking)
+                        Text(model.libraryPage.rangeLabel)
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
-            }
-            .padding(20).frame(minWidth: 430)
-            Divider()
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Visual preview").font(.title3.weight(.semibold))
-                if let image = model.libraryPreviewImage {
-                    Image(nsImage: image).resizable().scaledToFit()
-                        .accessibilityLabel("Cached visual preview; requested offsets are not native PTS")
-                } else {
-                    ContentUnavailableView("No cached preview", systemImage: "photo", description: Text("A preview appears only when the selected source revision has an admitted cache."))
+                .padding(14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } inspection: {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Inspector").font(.title3.weight(.semibold))
+                    Text("Visual preview").font(.headline)
+                    if let source = model.selectedSource {
+                        Text("Revision \(source.revision_id)").font(.caption).textSelection(.enabled)
+                        Text("Source \(source.source_availability) · index \(source.index_evidence_state)")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let image = model.libraryPreviewImage {
+                        Image(nsImage: image).resizable().scaledToFit()
+                            .accessibilityLabel("Cached visual preview; requested offsets are not native PTS")
+                    } else {
+                        ContentUnavailableView("No cached preview", systemImage: "photo", description: Text("A preview appears only when the selected source revision has an admitted cache."))
+                    }
+                    Text(model.libraryPreviewStatus).font(.caption).foregroundStyle(.secondary)
+                    if let player = model.player { NativePlayerView(player: player).frame(minHeight: 220) }
+                    Text(model.previewStatus).font(.caption).foregroundStyle(.secondary)
+                    Spacer()
                 }
-                Text(model.libraryPreviewStatus).font(.caption).foregroundStyle(.secondary)
-                if let player = model.player { NativePlayerView(player: player).frame(minHeight: 220) }
-                Text(model.previewStatus).font(.caption).foregroundStyle(.secondary)
-                Spacer()
+                .padding(16)
             }
-            .padding(20).frame(minWidth: 320)
         }
-        .task { model.loadLibrary() }
+    }
+
+    private func sourcePresentation(_ source: BridgeSource) -> LibrarySourcePresentation {
+        LibrarySourcePresentation(
+            source: source,
+            isSelected: model.selectedSource?.id == source.id,
+            display: model.workspacePresentation.display,
+            onSelect: { model.selectedSource = source },
+            onPreview: { model.loadLibraryPreview(source) },
+            onPlay: { model.playLibrarySource(source) }
+        )
     }
 }
 
@@ -113,7 +122,6 @@ struct CollectionsWorkspaceView: View {
             }
             .padding(20).frame(maxWidth: .infinity)
         }
-        .task { model.loadCollections() }
     }
 }
 
@@ -146,6 +154,5 @@ struct IndexManagerWorkspaceView: View {
             Spacer()
         }
         .padding(24)
-        .task { model.loadIndexManager() }
     }
 }

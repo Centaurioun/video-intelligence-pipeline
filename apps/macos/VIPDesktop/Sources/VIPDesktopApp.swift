@@ -1067,44 +1067,48 @@ struct VIPDesktopApp: App {
 struct DiscoveryView: View {
     @ObservedObject var model: DiscoveryModel
     var body: some View {
-        NavigationSplitView {
-            VStack(spacing: 12) {
-                Label("VIP Local Discovery", systemImage: "film.stack")
-                    .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Label("VIP", systemImage: "film.stack")
+                    .font(.headline)
+                    .padding(.trailing, 8)
                 ForEach(WorkspaceSection.allCases) { section in
                     Button {
-                        model.section = section
-                        switch section {
-                        case .search: break
-                        case .library: model.loadLibrary()
-                        case .collections: model.loadCollections()
-                        case .indexManager: model.loadIndexManager()
-                        case .settings: break
-                        }
+                        if model.section != section { model.section = section }
                     } label: {
-                        Label(section.rawValue, systemImage: section.symbol)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 5)
-                            .contentShape(Rectangle())
+                        Text(section.navigationTitle)
+                            .font(.subheadline.weight(model.section == section ? .semibold : .regular))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(
+                                model.section == section ? Color.accentColor.opacity(0.15) : Color.clear,
+                                in: Capsule()
+                            )
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(section.navigationTitle)
                     .accessibilityAddTraits(model.section == section ? .isSelected : [])
                 }
-                if model.section == .settings { settingsForm }
                 Spacer()
             }
-            .padding(18)
-            .navigationSplitViewColumnWidth(min: 220, ideal: 260)
-        } detail: {
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            Divider()
             Group {
                 switch model.section {
                 case .search: searchWorkspace
                 case .library: LibraryWorkspaceView(model: model)
                 case .collections: CollectionsWorkspaceView(model: model)
                 case .indexManager: IndexManagerWorkspaceView(model: model)
-                case .settings: ContentUnavailableView("Settings", systemImage: "gearshape", description: Text("Configure the trusted local Python project, manifest and index."))
+                case .settings:
+                    ScrollView {
+                        settingsForm
+                            .frame(maxWidth: 760, alignment: .leading)
+                            .padding(24)
+                    }
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .safeAreaInset(edge: .bottom) {
                 HStack {
                     if model.isWorking { ProgressView().controlSize(.small) }
@@ -1117,12 +1121,16 @@ struct DiscoveryView: View {
             }
         }
         .onChange(of: model.section) { _, section in
-            switch section {
-            case .search, .settings: break
-            case .library: model.loadLibrary()
-            case .collections: model.loadCollections()
-            case .indexManager: model.loadIndexManager()
-            }
+            enter(section)
+        }
+    }
+
+    private func enter(_ section: WorkspaceSection) {
+        switch section.entryAction {
+        case .none: break
+        case .loadLibrary: model.loadLibrary()
+        case .loadCollections: model.loadCollections()
+        case .loadIndexStatus: model.loadIndexManager()
         }
     }
 
@@ -1185,40 +1193,53 @@ struct DiscoveryView: View {
                 lexicalState: model.retrievalMode == .hybrid ? model.hybridLexicalState : nil,
                 terminology: model.retrievalMode == .hybrid ? model.hybridTerminology : nil
             )
+            WorkspacePresentationControls(presentation: $model.workspacePresentation)
             Divider()
-            HStack(spacing: 0) {
+            AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
                 if model.retrievalMode == .video {
-                    List(selection: Binding(
-                        get: { model.selectedVideoHit?.id },
-                        set: { id in model.selectedVideoHit = model.videoHits.first(where: { $0.id == id }) }
-                    )) {
-                        ForEach(model.videoHits) { hit in
-                            VideoHitRow(hit: hit).tag(hit.id)
-                        }
-                    }
-                    .listStyle(.plain).frame(minWidth: 380)
-                    Divider()
+                    WorkspaceItems(
+                        items: model.videoHits,
+                        display: model.workspacePresentation.display,
+                        card: { hitPresentation($0) },
+                        row: { hitPresentation($0) }
+                    )
+                } else {
+                    WorkspaceItems(
+                        items: model.candidates,
+                        display: model.workspacePresentation.display,
+                        card: { candidatePresentation($0) },
+                        row: { candidatePresentation($0) }
+                    )
+                }
+            } inspection: {
+                if model.retrievalMode == .video {
                     if let hit = model.selectedVideoHit {
-                        VideoHitDetailPanel(hit: hit).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        VideoHitDetailPanel(hit: hit)
                     } else {
                         ContentUnavailableView("Select a VIDEO_WINDOW hit", systemImage: "film", description: Text("Ordered-video hits are matched candidate windows."))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 } else {
-                    List(selection: Binding(
-                        get: { model.selectedCandidate?.id },
-                        set: { id in if let item = model.candidates.first(where: { $0.id == id }) { model.select(item) } }
-                    )) {
-                        ForEach(model.candidates) { item in
-                            CandidateRow(candidate: item).tag(item.id)
-                        }
-                    }
-                    .listStyle(.plain).frame(minWidth: 380)
-                    Divider()
-                    detailPanel.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    detailPanel
                 }
             }
         }
+    }
+
+    private func candidatePresentation(_ item: BridgeCandidate) -> CandidatePresentation {
+        CandidatePresentation(
+            candidate: item,
+            isSelected: model.selectedCandidate?.id == item.id,
+            display: model.workspacePresentation.display,
+            onSelect: { model.select(item) }
+        )
+    }
+
+    private func hitPresentation(_ hit: BridgeVideoHit) -> VideoHitPresentation {
+        VideoHitPresentation(
+            hit: hit,
+            isSelected: model.selectedVideoHit?.id == hit.id,
+            onSelect: { model.selectedVideoHit = hit }
+        )
     }
 
     @ViewBuilder private var detailPanel: some View {

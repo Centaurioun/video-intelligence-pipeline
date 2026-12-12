@@ -1,0 +1,227 @@
+import SwiftUI
+
+struct WorkspacePresentationControls: View {
+    @Binding var presentation: WorkspacePresentation
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Picker("Layout", selection: $presentation.layout) {
+                ForEach(WorkspaceLayout.allCases) { layout in
+                    Text(layout.rawValue).tag(layout)
+                }
+            }
+            .pickerStyle(.menu)
+
+            Picker("Display", selection: $presentation.display) {
+                ForEach(WorkspaceDisplay.allCases) { display in
+                    Text(display.rawValue).tag(display)
+                }
+            }
+            .pickerStyle(.segmented)
+            .frame(maxWidth: 180)
+
+            Toggle(isOn: $presentation.inspectorOpen) {
+                Label("Inspector", systemImage: "sidebar.right")
+            }
+            .toggleStyle(.button)
+            .accessibilityValue(presentation.inspectorOpen ? "Shown" : "Hidden")
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+    }
+}
+
+struct AdaptiveWorkspaceSplit<Leading: View, Inspection: View>: View {
+    let presentation: WorkspacePresentation
+    private let leading: Leading
+    private let inspection: Inspection
+
+    init(
+        presentation: WorkspacePresentation,
+        @ViewBuilder leading: () -> Leading,
+        @ViewBuilder inspection: () -> Inspection
+    ) {
+        self.presentation = presentation
+        self.leading = leading()
+        self.inspection = inspection()
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let dividerWidth: CGFloat = presentation.inspectorOpen ? 1 : 0
+            let availableWidth = max(0, geometry.size.width - dividerWidth)
+            HStack(spacing: 0) {
+                leading
+                    .frame(
+                        width: CGFloat(presentation.leadingPaneWidth(availableWidth: Double(availableWidth))),
+                        alignment: .topLeading
+                    )
+                    .frame(maxHeight: .infinity, alignment: .topLeading)
+                    .clipped()
+
+                if presentation.inspectorOpen {
+                    Divider().frame(width: dividerWidth)
+                    inspection
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .frame(minWidth: 0)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        }
+    }
+}
+
+struct WorkspaceItems<Item: Identifiable, Card: View, Row: View>: View {
+    let items: [Item]
+    let display: WorkspaceDisplay
+    private let card: (Item) -> Card
+    private let row: (Item) -> Row
+
+    init(
+        items: [Item],
+        display: WorkspaceDisplay,
+        @ViewBuilder card: @escaping (Item) -> Card,
+        @ViewBuilder row: @escaping (Item) -> Row
+    ) {
+        self.items = items
+        self.display = display
+        self.card = card
+        self.row = row
+    }
+
+    var body: some View {
+        if display == .cards {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], alignment: .leading, spacing: 12) {
+                    ForEach(items) { item in card(item) }
+                }
+                .padding(12)
+            }
+        } else {
+            List(items) { item in row(item) }
+                .listStyle(.plain)
+        }
+    }
+}
+
+struct LibrarySourcePresentation: View {
+    let source: BridgeSource
+    let isSelected: Bool
+    let display: WorkspaceDisplay
+    let onSelect: () -> Void
+    let onPreview: () -> Void
+    let onPlay: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Button(action: onSelect) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if display == .cards {
+                        Label("No source thumbnail loaded", systemImage: "photo")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, minHeight: 72)
+                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                    }
+                    Text("Revision \(source.revision_id)")
+                        .font(.subheadline.weight(.medium))
+                        .textSelection(.enabled)
+                    Label("Source \(source.source_availability)", systemImage: source.source_availability == "AVAILABLE" ? "checkmark.circle" : "externaldrive.badge.minus")
+                    Label("Index \(source.index_evidence_state)", systemImage: "square.stack.3d.up")
+                    Label("Preview \(source.preview_availability)", systemImage: "photo")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(display == .cards ? 10 : 4)
+                .overlay {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(Color.accentColor, lineWidth: 2)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+
+            HStack {
+                Button("Preview", systemImage: "rectangle.grid.2x2", action: onPreview)
+                Button("Play", systemImage: "play.fill", action: onPlay)
+                    .disabled(source.source_availability != "AVAILABLE" || source.occurrence_identity_state != "VERIFIED")
+            }
+            .buttonStyle(.borderless)
+        }
+        .padding(display == .cards ? 10 : 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if display == .cards {
+                RoundedRectangle(cornerRadius: 12).fill(.quaternary)
+            }
+        }
+    }
+}
+
+struct CandidatePresentation: View {
+    let candidate: BridgeCandidate
+    let isSelected: Bool
+    let display: WorkspaceDisplay
+    let onSelect: () -> Void
+
+    var body: some View {
+        Button(action: onSelect) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(candidate.rank.map { "#\($0) · \(candidate.candidate_type ?? "POINT")" } ?? "POINT · rank not observed")
+                    .font(.headline)
+                CandidateRow(candidate: candidate)
+                if display == .cards {
+                    Label("Preview \(candidate.preview_availability ?? "NOT_OBSERVED") · not loaded", systemImage: "photo")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .overlay {
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+struct VideoHitPresentation: View {
+    let hit: BridgeVideoHit
+    let isSelected: Bool
+    let onSelect: () -> Void
+
+    var body: some View {
+        Button(action: onSelect) {
+            VStack(alignment: .leading, spacing: 8) {
+                VideoHitRow(hit: hit)
+                Label("VIDEO_WINDOW preview unavailable", systemImage: "lock.slash")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 64)
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .overlay {
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
