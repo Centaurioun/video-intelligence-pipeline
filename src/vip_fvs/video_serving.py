@@ -437,7 +437,44 @@ def search_admitted_ordinary_v2_video(
 
 
 def project_video_window_search_result(result: object) -> Mapping[str, object]:
-    """Shared public projection for a profile-verified ordered-video search result."""
+    """Project the original Strict ordered-video response contract."""
+    from .video_retrieval import VideoWindowSearchResult
+    from .public_projection import json_safe_value
+
+    if type(result) is not VideoWindowSearchResult:
+        raise ValueError("VIDEO_SEARCH_RESULT_REQUIRED")
+
+    return {
+        "operation": "query-video",
+        "status": "OK" if result.hits else "NO_MATCH",
+        "query": result.query,
+        "generation_id": result.generation_id,
+        "revision_id": result.revision_id,
+        "representation_kind": "VIDEO_WINDOW",
+        "video_space_id": result.video_space_id,
+        "profile_fingerprint": result.profile_fingerprint,
+        "hits": [
+            {
+                "rank": hit.rank, "score": hit.score,
+                "representation_kind": "VIDEO_WINDOW", "generation_id": hit.generation_id,
+                "revision_id": hit.revision_id, "video_space_id": hit.video_space_id,
+                "profile_fingerprint": hit.profile_fingerprint, "vector_row_id": hit.vector_row_id,
+                "expected_ordinal": hit.expected_ordinal, "window_fingerprint": hit.window_fingerprint,
+                "source_sha256": hit.source_sha256, "stream_index": hit.stream_index,
+                "start_pts": hit.start_pts, "end_pts_exclusive": hit.end_pts_exclusive,
+                "timebase_num": hit.timebase_num, "timebase_den": hit.timebase_den,
+                "occurrence_bindings": json_safe_value(hit.occurrence_bindings),
+                "frames": json_safe_value(hit.frames), "policy": json_safe_value(hit.policy),
+                "processor_receipt": json_safe_value(hit.processor_receipt),
+                "evidence_class": hit.evidence_class, "binding_eligible": hit.binding_eligible,
+            }
+            for hit in result.hits
+        ],
+    }
+
+
+def project_personal_local_video_window_search_result(result: object) -> Mapping[str, object]:
+    """Project Personal Local provenance without exposing unsafe authorization references."""
     from .video_retrieval import VideoWindowSearchResult
     from .public_projection import json_safe_value
 
@@ -456,8 +493,7 @@ def project_video_window_search_result(result: object) -> Mapping[str, object]:
                 binding.authorization_ref, field_name="authorization_ref",
             )
         except ValueError:
-            # Personal Local source bindings may contain private authorization
-            # references. They remain available only in the authenticated index.
+            # Personal Local authorization references stay in the authenticated index.
             pass
         return projected
 
@@ -520,4 +556,5 @@ def _validate_index_root(path: Path) -> None:
 
 
 __all__ = ["search_admitted_video", "search_admitted_ordinary_v2_video",
-           "project_video_window_search_result", "build_personal_local_playback_link"]
+           "project_video_window_search_result", "project_personal_local_video_window_search_result",
+           "build_personal_local_playback_link"]

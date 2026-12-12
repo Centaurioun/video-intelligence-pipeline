@@ -740,9 +740,9 @@ def _handle_personal_local_run(args: Any) -> int:
         expected_startup_sha256=args.startup_sha256, expected_preview_sha256=args.preview_sha256,
         expected_consent_sha256=consent.sha256,
     )
-    from .video_serving import project_video_window_search_result
+    from .video_serving import project_personal_local_video_window_search_result
 
-    projected_result = project_video_window_search_result(result)
+    projected_result = project_personal_local_video_window_search_result(result)
     print(json.dumps({"command": args.command, "status": "SUCCEEDED",
                       "generation_id": result.generation_id, "hit_count": len(result.hits),
                       "completion_sha256": completion.sha256,
