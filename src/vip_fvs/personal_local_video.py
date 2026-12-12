@@ -20,7 +20,7 @@ import time
 from pathlib import PurePath
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Mapping
 
 from gate0.canonical_json import canonical_bytes
 
@@ -889,6 +889,18 @@ class PersonalLocalExecutionAccounting:
                 "elapsed_wall_clock_ms": max(0, int((time.monotonic() - self._started) * 1000)),
             }
 
+    def require_encoding_budget(self, *, additional_encodings: int, budget: int) -> None:
+        if (type(additional_encodings) is not int or additional_encodings <= 0
+                or type(budget) is not int or budget <= 0):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_ENCODING_BUDGET_INVALID")
+        with self._lock:
+            if self._build_attempts + self._query_attempts + additional_encodings > budget:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_ENCODING_BUDGET_EXCEEDED")
+
+    @property
+    def started_monotonic(self) -> float:
+        return self._started
+
 
 class PersonalLocalConstructionGate:
     """Internal one-shot loader gate issued only after local consent and reservation."""
@@ -1016,13 +1028,21 @@ class PersonalLocalQueryEvidence:
     runtime_object_id: int
     top_k: int
     hit_count: int
+    attempt_id: str
+    reservation_sha256: str
+    generation_id: str
+    revision_id: str
+    artifact_inventory_sha256: str
     _payload_sha256: str = field(default="", repr=False, compare=False)
     _seal: object = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         raw = canonical_bytes({"query_sha256": self.query_sha256, "runtime_identity": self.runtime_identity,
                                "runtime_object_id": self.runtime_object_id, "top_k": self.top_k,
-                               "hit_count": self.hit_count})
+                               "hit_count": self.hit_count, "attempt_id": self.attempt_id,
+                               "reservation_sha256": self.reservation_sha256,
+                               "generation_id": self.generation_id, "revision_id": self.revision_id,
+                               "artifact_inventory_sha256": self.artifact_inventory_sha256})
         if (self._seal is not _PERSONAL_LOCAL_QUERY_SEAL
                 or hashlib.sha256(raw).hexdigest() != self._payload_sha256):
             raise TypeError("Personal Local query evidence is session-issued")
@@ -1032,7 +1052,8 @@ class PersonalLocalSession:
     """One-runtime BUILD/query facade over shared technical and ranking operations."""
 
     __slots__ = ("_preview", "_startup", "_runtime", "_accounting", "_deadline", "_query_issued",
-                 "_query_evidence", "_snapshot", "_output_revalidator")
+                 "_query_evidence", "_snapshot", "_output_revalidator", "_completion_accounting",
+                 "_construction_gate", "_verified_output")
 
     def __init__(
         self, *, startup: PersonalLocalStartupConfig, preview: PersonalLocalWorkloadPreview,
@@ -1040,9 +1061,16 @@ class PersonalLocalSession:
         accounting: PersonalLocalExecutionAccounting, construction_gate: PersonalLocalConstructionGate,
         expected_startup_sha256: str,
         expected_preview_sha256: str, snapshot: object = None,
-        output_revalidator: object = None,
+        output_revalidator: object = None, verified_output: object = None,
     ):
         from .local_semantic import CheckedRealEG2Runtime, CheckedSyntheticEG2Runtime
+        if verified_output is not None:
+            from .ordinary_v2_output_evidence import (
+                ObservedPersonalLocalOutput, _PERSONAL_LOCAL_OBSERVATION_SEAL,
+            )
+            if (type(verified_output) is not ObservedPersonalLocalOutput
+                    or verified_output._seal is not _PERSONAL_LOCAL_OBSERVATION_SEAL):
+                raise PersonalLocalContractError("PERSONAL_LOCAL_OUTPUT_NOT_INDEPENDENTLY_VERIFIED")
 
         startup.validate_independently(expected_sha256=expected_startup_sha256)
         preview.validate_independently(expected_sha256=expected_preview_sha256)
@@ -1069,13 +1097,16 @@ class PersonalLocalSession:
         object.__setattr__(self, "_startup", startup)
         object.__setattr__(self, "_runtime", runtime)
         object.__setattr__(self, "_accounting", accounting)
-        object.__setattr__(self, "_deadline", time.monotonic() + preview.max_wall_clock_seconds)
+        object.__setattr__(self, "_deadline", accounting.started_monotonic + preview.max_wall_clock_seconds)
         object.__setattr__(self, "_query_issued", False)
         object.__setattr__(self, "_query_evidence", None)
         if output_revalidator is not None and not callable(output_revalidator):
             raise PersonalLocalContractError("PERSONAL_LOCAL_OUTPUT_REVALIDATOR_INVALID")
         object.__setattr__(self, "_snapshot", snapshot)
         object.__setattr__(self, "_output_revalidator", output_revalidator)
+        object.__setattr__(self, "_completion_accounting", None)
+        object.__setattr__(self, "_construction_gate", construction_gate)
+        object.__setattr__(self, "_verified_output", verified_output)
 
     def __setattr__(self, name: str, value: object) -> None:
         del name, value
@@ -1083,6 +1114,7 @@ class PersonalLocalSession:
 
     def encode_build_window(self, window: object) -> object:
         self._require_before_deadline()
+        self._accounting.require_encoding_budget(additional_encodings=1, budget=self._preview.encoding_budget)
         self._accounting.build_attempt()
         batch = self._runtime.encode_video_windows((window,))
         self._require_before_deadline()
@@ -1107,6 +1139,7 @@ class PersonalLocalSession:
         if (type(value) is not str or value != self._preview.query
                 or type(limit) is not int or limit <= 0 or limit > self._preview.top_k):
             raise PersonalLocalContractError("PERSONAL_LOCAL_QUERY_PREVIEW_MISMATCH")
+        self._accounting.require_encoding_budget(additional_encodings=1, budget=self._preview.encoding_budget)
         self._require_before_deadline()
         result = search_video_window_snapshot(
             snapshot=snapshot, runtime=self._runtime, query=value, top_k=limit,
@@ -1120,6 +1153,10 @@ class PersonalLocalSession:
             "query_sha256": hashlib.sha256(value.encode("utf-8")).hexdigest(),
             "runtime_identity": self._runtime.profile.profile_fingerprint,
             "runtime_object_id": id(self._runtime), "top_k": limit, "hit_count": len(result.hits),
+            "attempt_id": self._construction_gate._reservation.attempt_id,
+            "reservation_sha256": self._construction_gate._reservation.sha256,
+            "generation_id": snapshot.generation_id, "revision_id": snapshot.revision_id,
+            "artifact_inventory_sha256": getattr(self._verified_output, "artifact_inventory_sha256", ""),
         }
         evidence = PersonalLocalQueryEvidence(
             **record, _payload_sha256=hashlib.sha256(canonical_bytes(record)).hexdigest(),
@@ -1128,8 +1165,20 @@ class PersonalLocalSession:
         object.__setattr__(self, "_query_evidence", evidence)
         return result, evidence
 
-    def execution_accounting(self, *, persisted_window_count: int) -> dict[str, int]:
-        return self._accounting.completion_snapshot(persisted_window_count=persisted_window_count)
+    def execution_accounting(self, *, persisted_window_count: int) -> Mapping[str, int]:
+        """Issue one immutable completion snapshot after the bounded query."""
+        if not self._query_issued:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_QUERY_NOT_ACCEPTED")
+        previous = self._completion_accounting
+        if previous is not None:
+            if previous["persisted_window_count"] != persisted_window_count:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_EXECUTION_ACCOUNTING_MISMATCH")
+            return previous
+        current = self._accounting.completion_snapshot(persisted_window_count=persisted_window_count)
+        self._require_before_deadline()
+        immutable = MappingProxyType(current)
+        object.__setattr__(self, "_completion_accounting", immutable)
+        return immutable
 
     def require_publication_evidence(
         self, *, query_evidence: object, execution_accounting: object,
@@ -1144,15 +1193,28 @@ class PersonalLocalSession:
             "runtime_identity": self._runtime.profile.profile_fingerprint,
             "runtime_object_id": id(self._runtime), "top_k": query_evidence.top_k,
             "hit_count": query_evidence.hit_count,
+            "attempt_id": self._construction_gate._reservation.attempt_id,
+            "reservation_sha256": self._construction_gate._reservation.sha256,
+            "generation_id": self._snapshot.generation_id if self._snapshot is not None else "",
+            "revision_id": self._snapshot.revision_id if self._snapshot is not None else "",
+            "artifact_inventory_sha256": getattr(self._verified_output, "artifact_inventory_sha256", ""),
         }
         if (query_evidence._payload_sha256 != hashlib.sha256(canonical_bytes(record)).hexdigest()
                 or query_evidence.runtime_identity != self._runtime.profile.profile_fingerprint
                 or query_evidence.runtime_object_id != id(self._runtime)
-                or type(execution_accounting) is not dict):
+                or self._verified_output is None
+                or self._verified_output.attempt_id != self._construction_gate._reservation.attempt_id
+                or query_evidence.artifact_inventory_sha256 != self._verified_output.artifact_inventory_sha256
+                or self._snapshot is None
+                or query_evidence.generation_id != self._snapshot.generation_id
+                or query_evidence.revision_id != self._snapshot.revision_id
+                or not isinstance(execution_accounting, Mapping)):
             raise PersonalLocalContractError("PERSONAL_LOCAL_QUERY_EVIDENCE_INVALID")
         persisted = execution_accounting.get("persisted_window_count")
         current = self._accounting.completion_snapshot(persisted_window_count=persisted)
+        issued = self._completion_accounting
         if (set(execution_accounting) != set(current)
+                or issued is None or dict(execution_accounting) != dict(issued)
                 or any(execution_accounting[key] != current[key] for key in current if key != "elapsed_wall_clock_ms")
                 or type(execution_accounting.get("elapsed_wall_clock_ms")) is not int
                 or execution_accounting["elapsed_wall_clock_ms"] < 0
@@ -1212,7 +1274,7 @@ def open_personal_local_video_session(
         startup=startup, preview=preview, consent=consent, runtime=runtime, accounting=accounting,
         construction_gate=construction_gate,
         expected_startup_sha256=expected_startup_sha256, expected_preview_sha256=expected_preview_sha256,
-        snapshot=snapshot, output_revalidator=revalidate_output,
+        snapshot=snapshot, output_revalidator=revalidate_output, verified_output=observed,
     )
 
 
