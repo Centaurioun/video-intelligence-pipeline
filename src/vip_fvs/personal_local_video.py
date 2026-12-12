@@ -576,6 +576,13 @@ def reserve_personal_local_attempt(
     record = PersonalLocalAttemptRecord.from_canonical_bytes(raw, expected_sha256=hashlib.sha256(raw).hexdigest())
     try:
         _write_once_at(attempt_fd, "reservation.json", raw, duplicate_code="PERSONAL_LOCAL_ATTEMPT_ALREADY_RESERVED")
+        lock_fd = os.open(".state.lock", os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+                          0o600, dir_fd=attempt_fd)
+        try:
+            os.fsync(lock_fd)
+            os.fsync(attempt_fd)
+        finally:
+            os.close(lock_fd)
     finally:
         os.close(attempt_fd)
     return record
@@ -613,14 +620,26 @@ def get_personal_local_attempt_state(
             terminal = json.loads(terminal_raw.decode("utf-8"), object_pairs_hook=_object_without_duplicate_keys)
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_TERMINAL_INVALID") from exc
-        if (type(terminal) is not dict or set(terminal) != {"schema_id", "attempt_id", "disposition", "reservation_sha256", "finished_at"}
+        fields = {"schema_id", "attempt_id", "disposition", "reservation_sha256", "finished_at"}
+        disposition = terminal.get("disposition") if type(terminal) is dict else None
+        if disposition == "SUCCEEDED":
+            fields.add("completion_sha256")
+        if (type(terminal) is not dict or set(terminal) != fields
                 or canonical_bytes(terminal) != terminal_raw
                 or terminal["schema_id"] != "vip.personal-local.attempt-terminal.v1"
                 or terminal["attempt_id"] != attempt_id
                 or terminal["reservation_sha256"] != expected_attempt_sha256
-                or terminal["disposition"] not in ("FAILED", "INTERRUPTED")):
+                or terminal["disposition"] not in ("FAILED", "INTERRUPTED", "SUCCEEDED")):
             raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_TERMINAL_INVALID")
         _parse_timestamp(terminal["finished_at"], "PERSONAL_LOCAL_ATTEMPT_TERMINAL_TIME_INVALID")
+        if disposition == "SUCCEEDED":
+            completion_raw = _read_regular_file_at(directory_fd, "completion.json")
+            completion = PersonalLocalCompletionReceipt.from_canonical_bytes(
+                completion_raw, expected_sha256=terminal["completion_sha256"],
+            )
+            if (completion.attempt_id != attempt_id
+                    or completion.consent_sha256 != record.consent_sha256):
+                raise PersonalLocalContractError("PERSONAL_LOCAL_COMPLETION_ATTEMPT_MISMATCH")
         return terminal["disposition"]
     finally:
         os.close(directory_fd)
@@ -651,6 +670,80 @@ def finish_personal_local_attempt(
             "disposition": disposition, "reservation_sha256": expected_attempt_sha256,
             "finished_at": finished_at,
         }
+        _write_once_at(directory_fd, "terminal.json", canonical_bytes(terminal),
+                       duplicate_code="PERSONAL_LOCAL_ATTEMPT_TERMINAL")
+
+
+def publish_personal_local_completion(
+    *, startup: PersonalLocalStartupConfig, preview: PersonalLocalWorkloadPreview,
+    consent: PersonalLocalConsentRecord, attempt_id: str,
+    completion: PersonalLocalCompletionReceipt, observed_output: object,
+    finished_at: str, expected_startup_sha256: str, expected_preview_sha256: str,
+    expected_consent_sha256: str, expected_attempt_sha256: str,
+) -> None:
+    """Publish success only after the independent sealed-output verifier has reopened artifacts."""
+    from .ordinary_v2_output_evidence import ObservedPersonalLocalOutput, _PERSONAL_LOCAL_OBSERVATION_SEAL
+
+    if (type(observed_output) is not ObservedPersonalLocalOutput
+            or observed_output._seal is not _PERSONAL_LOCAL_OBSERVATION_SEAL):
+        raise PersonalLocalContractError("PERSONAL_LOCAL_OUTPUT_NOT_INDEPENDENTLY_VERIFIED")
+    if (type(preview) is not PersonalLocalWorkloadPreview
+            or type(consent) is not PersonalLocalConsentRecord
+            or type(completion) is not PersonalLocalCompletionReceipt):
+        raise PersonalLocalContractError("PERSONAL_LOCAL_COMPLETION_INPUT_TYPE_INVALID")
+    startup.validate_independently(expected_sha256=expected_startup_sha256)
+    preview.validate_independently(expected_sha256=expected_preview_sha256)
+    consent.validate_independently(expected_sha256=expected_consent_sha256)
+    completion.validate_independently(expected_sha256=completion.sha256)
+    consent.require_preview(preview)
+    _parse_timestamp(finished_at, "PERSONAL_LOCAL_ATTEMPT_TERMINAL_TIME_INVALID")
+    if (completion.attempt_id != attempt_id or observed_output.attempt_id != attempt_id
+            or completion.consent_sha256 != consent.sha256
+            or completion.source_identity != preview.source_identity
+            or observed_output.source_identity != preview.source_identity
+            or completion.source_revision_id != preview.source_revision_id
+            or observed_output.source_revision_id != preview.source_revision_id
+            or completion.source_sha256 != preview.source_sha256
+            or observed_output.source_sha256 != preview.source_sha256
+            or completion.workload_manifest_sha256 != preview.workload_manifest_sha256
+            or observed_output.workload_manifest_sha256 != preview.workload_manifest_sha256
+            or completion.artifact_inventory_sha256 != observed_output.artifact_inventory_sha256
+            or completion.temporal_binding_sha256 != observed_output.temporal_binding_sha256
+            or completion.encoded_input_count != observed_output.encoded_input_count
+            or completion.encoded_input_count > preview.encoding_budget
+            or completion.technical_commitments != preview.technical_commitments):
+        raise PersonalLocalContractError("PERSONAL_LOCAL_COMPLETION_OUTPUT_MISMATCH")
+    ceilings = preview.resource_ceilings
+    observations = completion.resource_observations
+    if observations["classification"] == "SAMPLED" and any(
+        observations[name] is not None and observations[name] > ceilings[f"max_{name}"]
+        for name in ("rss_bytes", "mps_driver_bytes", "temp_bytes")
+    ):
+        raise PersonalLocalContractError("PERSONAL_LOCAL_COMPLETION_RESOURCE_CEILING_EXCEEDED")
+    with _locked_attempt_directory(startup, attempt_id) as directory_fd:
+        state = get_personal_local_attempt_state(
+            startup=startup, attempt_id=attempt_id, expected_startup_sha256=expected_startup_sha256,
+            expected_attempt_sha256=expected_attempt_sha256,
+        )
+        if state != "RESERVED":
+            raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_TERMINAL")
+        reservation_raw = _read_regular_file_at(directory_fd, "reservation.json")
+        reservation = PersonalLocalAttemptRecord.from_canonical_bytes(
+            reservation_raw, expected_sha256=expected_attempt_sha256,
+        )
+        if reservation.consent_sha256 != consent.sha256 or reservation.preview_sha256 != preview.sha256:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_COMPLETION_ATTEMPT_MISMATCH")
+        claim = json.loads(_read_regular_file_at(directory_fd, "constructor-claim.json").decode("utf-8"))
+        if (claim != {"schema_id": "vip.personal-local.constructor-claim.v1", "attempt_id": attempt_id,
+                     "reservation_sha256": expected_attempt_sha256}
+                or canonical_bytes(claim) != _read_regular_file_at(directory_fd, "constructor-claim.json")):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_CONSTRUCTOR_CLAIM_INVALID")
+        raw = completion.to_canonical_bytes()
+        _write_once_at(directory_fd, "completion.json", raw,
+                       duplicate_code="PERSONAL_LOCAL_COMPLETION_ALREADY_PUBLISHED")
+        terminal = {"schema_id": "vip.personal-local.attempt-terminal.v1", "attempt_id": attempt_id,
+                    "disposition": "SUCCEEDED", "reservation_sha256": expected_attempt_sha256,
+                    "finished_at": finished_at, "completion_sha256": completion.sha256}
         _write_once_at(directory_fd, "terminal.json", canonical_bytes(terminal),
                        duplicate_code="PERSONAL_LOCAL_ATTEMPT_TERMINAL")
 

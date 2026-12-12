@@ -153,6 +153,38 @@ def test_unfinished_reservation_is_interrupted_and_never_queryable(tmp_path):
                                            expected_attempt_sha256=reservation.sha256) == "INTERRUPTED"
 
 
+def test_success_publication_requires_inspector_issued_output(tmp_path):
+    from vip_fvs.personal_local_video import (
+        PersonalLocalCompletionReceipt, publish_personal_local_completion,
+    )
+
+    preview, startup, consent = _records(tmp_path / "output")
+    reservation = _reserve(startup, preview, consent, "attempt-004", "2026-12-12T12:01:00Z")
+    receipt = _pinned(PersonalLocalCompletionReceipt, {
+        "schema_id": "vip.personal-local.completion.v1", "completion_id": "completion-4",
+        "consent_sha256": consent.sha256, "attempt_id": "attempt-004",
+        "terminal_disposition": "SUCCEEDED", "source_identity": preview.source_identity,
+        "source_revision_id": preview.source_revision_id, "source_sha256": preview.source_sha256,
+        "workload_manifest_sha256": preview.workload_manifest_sha256,
+        "artifact_inventory_sha256": "f" * 64, "encoded_input_count": 1,
+        "temporal_binding_sha256": preview.temporal_binding_sha256,
+        "technical_commitments": preview.technical_commitments,
+        "resource_observations": {"rss_bytes": None, "mps_driver_bytes": None,
+                                   "temp_bytes": None, "classification": "UNAVAILABLE"},
+    })
+    with pytest.raises(PersonalLocalContractError, match="OUTPUT_NOT_INDEPENDENTLY_VERIFIED"):
+        publish_personal_local_completion(
+            startup=startup, preview=preview, consent=consent, attempt_id="attempt-004",
+            completion=receipt, observed_output=object(), finished_at="2026-12-12T12:02:00Z",
+            expected_startup_sha256=startup.sha256, expected_preview_sha256=preview.sha256,
+            expected_consent_sha256=consent.sha256, expected_attempt_sha256=reservation.sha256,
+        )
+    assert get_personal_local_attempt_state(
+        startup=startup, attempt_id="attempt-004", expected_startup_sha256=startup.sha256,
+        expected_attempt_sha256=reservation.sha256,
+    ) == "RESERVED"
+
+
 def test_attempt_paths_and_acceptance_commitments_are_checked_before_reservation(tmp_path):
     preview, startup, consent = _records(tmp_path / "output")
     with pytest.raises(PersonalLocalContractError, match="ATTEMPT_ID_INVALID"):

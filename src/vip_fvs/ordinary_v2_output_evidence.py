@@ -82,6 +82,163 @@ class ObservedOrdinaryV2BuildOutput:
             raise TypeError("ordinary V2 output observations are inspector-issued")
 
 
+_PERSONAL_LOCAL_OBSERVATION_SEAL = object()
+
+
+@dataclass(frozen=True)
+class ObservedPersonalLocalOutput:
+    attempt_id: str
+    workload_manifest_sha256: str
+    source_identity: str
+    source_revision_id: str
+    source_sha256: str
+    generation_id: str
+    revision_id: str
+    artifact_inventory: Mapping[str, str]
+    artifact_inventory_sha256: str
+    seal_sha256: str
+    temporal_binding_sha256: str
+    encoded_input_count: int
+    _payload_sha256: str = field(default="", repr=False, compare=False)
+    _seal: object = field(default=None, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        payload = {
+            "attempt_id": self.attempt_id,
+            "workload_manifest_sha256": self.workload_manifest_sha256,
+            "source_identity": self.source_identity,
+            "source_revision_id": self.source_revision_id,
+            "source_sha256": self.source_sha256,
+            "generation_id": self.generation_id,
+            "revision_id": self.revision_id,
+            "artifact_inventory": dict(self.artifact_inventory),
+            "artifact_inventory_sha256": self.artifact_inventory_sha256,
+            "seal_sha256": self.seal_sha256,
+            "temporal_binding_sha256": self.temporal_binding_sha256,
+            "encoded_input_count": self.encoded_input_count,
+        }
+        from persistent_local_index.video_persistence import canonical_json_bytes
+        expected = hashlib.sha256(canonical_json_bytes(payload)).hexdigest()
+        if (self._seal is not _PERSONAL_LOCAL_OBSERVATION_SEAL
+                or self._payload_sha256 != expected):
+            raise TypeError("Personal Local output observations are inspector-issued")
+
+
+def inspect_sealed_personal_local_output(
+    paths: object, *, independently_pinned_identity: object, expected_attempt_id: str,
+    expected_attempt_root: str | os.PathLike[str], expected_workload_manifest_sha256: str,
+) -> ObservedPersonalLocalOutput:
+    """Reopen an unadmitted Personal Local revision and verify its closed artifact set."""
+    from persistent_local_index.video_persistence import (
+        VideoIdentity, VideoRevisionPaths, _validate_seal_payload,
+    )
+    from persistent_local_index.storage import WriterLock
+
+    if type(paths) is not VideoRevisionPaths or type(independently_pinned_identity) is not VideoIdentity:
+        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_INSPECTION_INPUT_INVALID")
+    identity = independently_pinned_identity
+    if identity.generation.get("qualification_mode") != "PERSONAL_LOCAL":
+        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_PROFILE_REQUIRED")
+    if ((paths.root.parent.name, paths.root.name) !=
+            (identity.video_generation_id, identity.video_revision_id)):
+        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_IDENTITY_MISMATCH")
+    if (type(expected_workload_manifest_sha256) is not str or len(expected_workload_manifest_sha256) != 64
+            or any(char not in "0123456789abcdef" for char in expected_workload_manifest_sha256)
+            or len(identity.declared_inventory) != 1):
+        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_WORKLOAD_EXPECTATION_INVALID")
+    try:
+        attempt_root = Path(expected_attempt_root).resolve(strict=True)
+        output_root = paths.root.resolve(strict=True)
+        root_info = paths.root.lstat()
+    except OSError as exc:
+        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_ATTEMPT_ROOT_UNAVAILABLE") from exc
+    if (type(expected_attempt_id) is not str or not expected_attempt_id
+            or stat.S_ISLNK(root_info.st_mode) or not stat.S_ISDIR(root_info.st_mode)
+            or not output_root.is_relative_to(attempt_root)):
+        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_ATTEMPT_NAMESPACE_MISMATCH")
+    with WriterLock.existing_shared(paths.lock):
+        try:
+            if {entry.name for entry in paths.root.iterdir()} != _EXPECTED_FILES:
+                raise OrdinaryV2OutputInspectionDenied("OUTPUT_INVENTORY_NOT_CLOSED")
+            if paths.admission_receipt.exists() or paths.admission_receipt.is_symlink():
+                raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_MUST_REMAIN_UNADMITTED")
+            payloads = {}
+            for name in ("manifest.json", "index.sqlite", "vectors.f32", "committed-mirror.json",
+                         "finalization-intent.json", "seal-receipt.json"):
+                payloads[name], _ = _read_stable(paths.root / name)
+            manifest = _parse_canonical(payloads["manifest.json"])
+            seal = _parse_canonical(payloads["seal-receipt.json"])
+            if manifest != identity.manifest or seal.get("qualification_mode") != "PERSONAL_LOCAL":
+                raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_PROFILE_MISMATCH")
+            intent = _parse_canonical(payloads["finalization-intent.json"])
+            expected_intent = {
+                "schema_id": "vip07.video-finalization-intent.v1",
+                "video_generation_id": identity.video_generation_id,
+                "video_revision_id": identity.video_revision_id,
+                "immutable_manifest_sha256": identity.immutable_manifest_sha256,
+            }
+            mirror = _parse_canonical(payloads["committed-mirror.json"])
+            if (intent != expected_intent or mirror != {
+                    "video_generation_id": identity.video_generation_id,
+                    "video_revision_id": identity.video_revision_id,
+                    "committed_window_count": seal.get("committed_window_count"),
+                    "committed_vector_bytes": seal.get("committed_vector_bytes"),
+            }):
+                raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_FINALIZATION_MISMATCH")
+            staging_info = paths.staging.lstat()
+            if (not stat.S_ISDIR(staging_info.st_mode) or paths.staging.is_symlink()
+                    or any(paths.staging.iterdir())):
+                raise OrdinaryV2OutputInspectionDenied("STAGING_DIRECTORY_NOT_EMPTY_OR_SAFE")
+            database_fd, _ = _open_regular_nofollow(paths.database)
+            try:
+                _validate_seal_payload(
+                    paths, identity, seal, manifest_payload=payloads["manifest.json"],
+                    seal_payload=payloads["seal-receipt.json"], database_payload=payloads["index.sqlite"],
+                    vector_payload=payloads["vectors.f32"], database_fd=database_fd,
+                )
+            finally:
+                os.close(database_fd)
+            inventory = {name: hashlib.sha256(payload).hexdigest() for name, payload in (
+                ("manifest", payloads["manifest.json"]), ("database", payloads["index.sqlite"]),
+                ("vectors", payloads["vectors.f32"]), ("committed_mirror", payloads["committed-mirror.json"]),
+                ("finalization_intent", payloads["finalization-intent.json"]),
+                ("seal", payloads["seal-receipt.json"]),
+            )}
+            from persistent_local_index.video_persistence import canonical_json_bytes
+            inventory_sha = hashlib.sha256(canonical_json_bytes(inventory)).hexdigest()
+            bindings = [binding["temporal_binding_sha256"] for window in identity.expected_coverage
+                        for binding in window["occurrence_bindings"]]
+            temporal_sha = hashlib.sha256(canonical_json_bytes(bindings)).hexdigest()
+            count = seal.get("committed_window_count")
+            if type(count) is not int or count != len(identity.expected_coverage):
+                raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_ENCODING_ACCOUNTING_INVALID")
+            observed_values = {
+                "attempt_id": expected_attempt_id,
+                "workload_manifest_sha256": expected_workload_manifest_sha256,
+                "source_identity": identity.declared_inventory[0]["occurrence_id"],
+                "source_revision_id": identity.declared_inventory[0]["source_revision_id"],
+                "source_sha256": identity.declared_inventory[0]["source_sha256"],
+                "generation_id": identity.video_generation_id,
+                "revision_id": identity.video_revision_id,
+                "artifact_inventory": inventory,
+                "artifact_inventory_sha256": inventory_sha,
+                "seal_sha256": hashlib.sha256(
+                    b"VIP07:VIDEO-SEAL-RECEIPT:v1\x00" + payloads["seal-receipt.json"]
+                ).hexdigest(),
+                "temporal_binding_sha256": temporal_sha,
+                "encoded_input_count": count,
+            }
+            payload_sha = hashlib.sha256(canonical_json_bytes(observed_values)).hexdigest()
+            return ObservedPersonalLocalOutput(
+                **observed_values, _payload_sha256=payload_sha,
+                _seal=_PERSONAL_LOCAL_OBSERVATION_SEAL,
+            )
+        except OrdinaryV2OutputInspectionDenied:
+            raise
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_OUTPUT_INVALID") from exc
+
+
 def _open_regular_nofollow(path: Path) -> tuple[int, os.stat_result]:
     try:
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))

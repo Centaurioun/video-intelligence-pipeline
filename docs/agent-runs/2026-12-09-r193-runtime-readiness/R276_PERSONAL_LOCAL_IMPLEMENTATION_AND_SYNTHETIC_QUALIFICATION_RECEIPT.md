@@ -65,3 +65,31 @@ The following source selections must be reconciled, path-deduplicated and execut
 ### P0 disposition
 
 P0 reconciliation is complete. The authorized first implementation node is P1: frozen Personal Local closed contracts and consent checks. P2–P6 remain dependency-gated by the accepted plan. No product source/test code or new dependencies have been changed or acquired at this P0 checkpoint. The next checkpoint must record P1’s exact base/head, exclusive paths, TDD evidence and handoff/integration disposition before P2 is unlocked.
+
+## P3 Persistence and Output Integrity Checkpoint — 2026-12-12
+
+**Disposition:** `P3_IMPLEMENTED_SYNTHETIC_UNIT_EVIDENCE / P4_READY`
+**Base:** `828a4f01020982f776256098c8acfcfb6f88beb4` / `e0d1e6e11855526081f590110f65ffc88cec22f3`
+**Scope:** accepted-plan Task 4 paths only, plus this durable receipt.
+
+### Six-cycle refinement
+
+| Cycle | Question and evidence | Decision or correction |
+|---|---|---|
+| 1 — authority | Architect’s P3 directive requires distinct Personal Local identity, independent reopen, terminal reconciliation and Strict refusal. | Keep P3 on the existing persistence engine; preserve Strict admission behavior and leave capability creation to Strict. |
+| 2 — contract | Existing generation mode was restricted to `SYNTHETIC` and `REAL_EG2`; admission readers separately validate their allowed modes. | Add only `PERSONAL_LOCAL` to build identity and the persisted SQLite profile constraint; retain the Strict mode allowlist. |
+| 3 — test-first seam | New profile identity test failed at `QUALIFICATION_MODE_INVALID`; new inspector test required a real sealed output. | Add the profile discriminator and a Personal Local-only inspector using independently pinned `VideoIdentity`, stable no-follow reads, seal validation, closed inventory and exact attempt-root binding. |
+| 4 — publication ordering | A valid constructor claim alone is insufficient for retrieval eligibility; P2 journal already serializes claim and terminal transitions. | Require inspector-issued output evidence, matching consent/reservation, constructor claim, source/workload/temporal digests, encoding count and resource ceilings; write completion before a durable `SUCCEEDED` terminal that binds its digest. |
+| 5 — adversarial repair | Repeated thread race exposed a first-use `.state.lock` creation race (`ENOENT` in 1 of 5 repetitions). Output checks also needed explicit finalization-mirror/staging reconciliation and observation integrity against replacement. | Create/fsync the lock file during reservation; validate finalization intent, mirror, empty staging, artifact digests and inspector observation payload digest. The race test passed 15 consecutive local thread repetitions after the repair. |
+| 6 — verification | Focused R276 tests, Strict refusal, tampered artifact refusal, successful synthetic completion and P2/P3 regressions were rerun. | Mark P3 implementation candidate complete and unlock P4. This is unit/synthetic evidence only; independent Architect acceptance and cross-process journal behavior remain `NOT_OBSERVED`. |
+
+### P3 implementation and verification evidence
+
+- `VideoBuildSpec`/generation identity now records `PERSONAL_LOCAL`; default Strict readers still accept only `SYNTHETIC` or `REAL_EG2`. A focused test asserts `VIDEO_ADMISSION_MODE_INVALID` for Personal Local admission.
+- Personal Local output inspection requires a separately constructed `VideoIdentity`, exact attempt-root containment, a complete artifact inventory with no admission receipt, canonical manifest/seal/finalization records, a matching committed mirror, empty safe staging, sealed database/vector digest validation, ordered complete record validation and stable regular-file reads.
+- Success publication requires that inspector-issued observation to match the durable reservation and constructor claim, consent, preview source and workload pins, ordered temporal-binding digest, encoded-input budget and sampled-resource ceilings. Completion is written before the terminal journal; terminal-state reads require and revalidate the completion digest and attempt/consent identity. Failed and interrupted outcomes remain ineligible.
+- Tests added for Personal Local profile identity, Strict refusal, successful synthetic persistence and completion, mutation refusal, caller-replacement refusal, and success refusal without inspector-issued output. Removed the duplicate `attempt_namespace` fixture key noted in P2 adjudication.
+- Focused R276/P2 suite: **89 passed**. Persistence regression module excluding one subprocess environment failure: **147 passed, 1 deselected**. The excluded test launches a subprocess with a replaced `PYTHONPATH` that omits the provisioned pytest site-packages, so it fails at child import (`ModuleNotFoundError: pytest`) before persistence behavior is exercised. `git diff --check` and `compileall` passed.
+- `scripts/verify-workspace.sh --mode feature-worktree` passed with one `reference-pack source/map integrity` item `SKIPPED / NOT_OBSERVED` because reference sources are absent from the isolated worktree; development source authorization remains `DISABLED_BY_OWNER`. Default canonical-main mode is inapplicable to this authorized feature branch and reported that branch mismatch.
+- Whole-repository `gitleaks detect --no-git` reports 27 pre-existing generic-api-key-pattern matches in historical fixtures/docs. Staged-diff gitleaks remains required before publication. No file outside the accepted P3 source/test paths and this receipt is included in this checkpoint.
+- The latest Architect status is P2 accepted and P3 authorized. The Architect has not yet independently reviewed this P3 implementation candidate. No cross-process journal test, actual model load, real media, external provider, operational trust, canonical-main integration or Gate promotion was performed.

@@ -128,7 +128,6 @@ def test_startup_consent_and_completion_are_separate_closed_schemas():
         "model_root": "/tmp/vip-model",
         "output_root": "/tmp/vip-personal-local",
         "attempt_namespace": "attempts-v1",
-        "attempt_namespace": "attempts-v1",
         "max_wall_clock_seconds": 60,
         "resource_ceilings": _preview_payload()["resource_ceilings"],
         "retention_policy": _preview_payload()["retention_policy"],
