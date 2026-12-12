@@ -11,6 +11,7 @@ from vip_fvs.personal_local_video import (
     PersonalLocalContractError,
     PersonalLocalStartupConfig,
     PersonalLocalWorkloadPreview,
+    claim_personal_local_attempt_constructor,
     finish_personal_local_attempt,
     get_personal_local_attempt_state,
     reserve_personal_local_attempt,
@@ -208,6 +209,54 @@ def test_attempt_journal_rejects_substituted_reservation_and_incomplete_director
     with pytest.raises(PersonalLocalContractError):
         get_personal_local_attempt_state(
             startup=startup, attempt_id="attempt-substitution",
+            expected_startup_sha256=startup.sha256,
+            expected_attempt_sha256=reservation.sha256,
+        )
+
+
+def test_constructor_claim_and_terminal_transition_are_serialized(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    preview, startup, consent = _records(tmp_path / "output")
+    reservation = _reserve(startup, preview, consent, "attempt-state-race", "2026-12-12T12:01:00Z")
+    barrier = Barrier(2)
+
+    def claim():
+        barrier.wait()
+        try:
+            claim_personal_local_attempt_constructor(
+                startup=startup, attempt_id="attempt-state-race",
+                expected_startup_sha256=startup.sha256,
+                expected_attempt_sha256=reservation.sha256,
+            )
+            return True
+        except PersonalLocalContractError:
+            return False
+
+    def interrupt():
+        barrier.wait()
+        finish_personal_local_attempt(
+            startup=startup, attempt_id="attempt-state-race", disposition="INTERRUPTED",
+            finished_at="2026-12-12T12:02:00Z",
+            expected_startup_sha256=startup.sha256,
+            expected_attempt_sha256=reservation.sha256,
+        )
+        return True
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        claim_result, terminal_result = tuple(pool.map(lambda fn: fn(), (claim, interrupt)))
+    assert terminal_result is True
+    assert get_personal_local_attempt_state(
+        startup=startup, attempt_id="attempt-state-race",
+        expected_startup_sha256=startup.sha256,
+        expected_attempt_sha256=reservation.sha256,
+    ) == "INTERRUPTED"
+    claim_path = tmp_path / "output" / "attempts-v1" / "attempt-state-race" / "constructor-claim.json"
+    assert claim_path.exists() is claim_result
+    with pytest.raises(PersonalLocalContractError):
+        claim_personal_local_attempt_constructor(
+            startup=startup, attempt_id="attempt-state-race",
             expected_startup_sha256=startup.sha256,
             expected_attempt_sha256=reservation.sha256,
         )
