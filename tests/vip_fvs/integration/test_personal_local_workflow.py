@@ -231,6 +231,7 @@ def test_personal_local_workflow_constructs_once_persists_reopens_queries_and_pu
         lambda _root, digest: inventory_checks.append(digest),
     )
     constructor_calls = []
+    query_calls = []
 
     class FakeModelModule:
         def __init__(self):
@@ -268,6 +269,7 @@ def test_personal_local_workflow_constructs_once_persists_reopens_queries_and_pu
             return self.module.auto_model.forward(**encoded)
 
         def encode_query(self, _texts, **_kwargs):
+            query_calls.append("queried")
             return np.eye(1, 768, dtype=np.float32)
 
     class FakeConstructor:
@@ -334,6 +336,40 @@ def test_personal_local_workflow_constructs_once_persists_reopens_queries_and_pu
             expected_consent_sha256=consent.sha256,
         )
     assert not (output_root / "attempts" / mismatch_attempt_id).exists()
+
+    # Reconcile the exact namespace field rather than trusting only its record
+    # digest; this mirrors the A04 release/startup discrepancy and must stop
+    # before the constructor claim or model runtime is entered.
+    mismatched_preview_payload = json.loads(preview.to_canonical_bytes())
+    mismatched_preview_payload["attempt_namespace"] = "attempt-001"
+    mismatched_preview_raw = canonical_bytes(mismatched_preview_payload)
+    mismatched_preview = PersonalLocalWorkloadPreview.from_canonical_bytes(
+        mismatched_preview_raw, expected_sha256=hashlib.sha256(mismatched_preview_raw).hexdigest(),
+    )
+    mismatch_consent_raw = canonical_bytes({
+        "schema_id": PersonalLocalConsentRecord.SCHEMA_ID,
+        "consent_id": "namespace-mismatch-consent", "preview_sha256": mismatched_preview.sha256,
+        "accepted_at": "2026-12-12T12:01:30Z", "active_session_id": "namespace-mismatch-session",
+        "accepted": True,
+    })
+    mismatch_consent = PersonalLocalConsentRecord.from_canonical_bytes(
+        mismatch_consent_raw, expected_sha256=hashlib.sha256(mismatch_consent_raw).hexdigest(),
+    )
+    namespace_mismatch_attempt_id = "namespace-binding-mismatch"
+    with pytest.raises(PersonalLocalContractError, match="STARTUP_PREVIEW_MISMATCH"):
+        run_personal_local_video_workflow(
+            workload=workload, artifact_root=artifact_root, startup=startup,
+            preview=mismatched_preview, consent=mismatch_consent,
+            attempt_id=namespace_mismatch_attempt_id, created_at="2026-12-12T12:01:30Z",
+            direct_modality_identity=direct_identity,
+            expected_workload_sha256=preview.workload_manifest_sha256,
+            expected_pts_timebase_evidence_sha256=pts_sha256,
+            expected_startup_sha256=startup.sha256,
+            expected_preview_sha256=mismatched_preview.sha256,
+            expected_consent_sha256=mismatch_consent.sha256,
+        )
+    assert constructor_calls == []
+    assert not (output_root / "attempts" / namespace_mismatch_attempt_id).exists()
 
     result, completion = run_personal_local_video_workflow(
         workload=workload, artifact_root=artifact_root, startup=startup, preview=preview,
@@ -433,4 +469,53 @@ def test_personal_local_workflow_constructs_once_persists_reopens_queries_and_pu
         "stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den",
     )}
     assert constructor_calls == ["constructed", "constructed"]
+    assert query_calls == ["queried", "queried"]
+    assert strict_attempts == []
+
+    # A deterministic public projection failure must happen before a new
+    # successful completion or terminal is published.
+    from vip_fvs import video_serving
+    monkeypatch.setattr(
+        video_serving, "project_personal_local_video_window_search_result",
+        lambda _result: (_ for _ in ()).throw(ValueError("synthetic projection rejection")),
+    )
+    failed_attempt_id = "workflow-projection-rejected"
+    failed_consent_raw = canonical_bytes({
+        "schema_id": PersonalLocalConsentRecord.SCHEMA_ID,
+        "consent_id": "projection-rejected-consent", "preview_sha256": preview.sha256,
+        "accepted_at": "2026-12-12T12:02:00Z", "active_session_id": "projection-rejected-session",
+        "accepted": True,
+    })
+    failed_consent = PersonalLocalConsentRecord.from_canonical_bytes(
+        failed_consent_raw, expected_sha256=hashlib.sha256(failed_consent_raw).hexdigest(),
+    )
+    with pytest.raises(ValueError, match="synthetic projection rejection"):
+        run_personal_local_video_workflow(
+            workload=workload, artifact_root=artifact_root, startup=startup, preview=preview,
+            consent=failed_consent, attempt_id=failed_attempt_id, created_at="2026-12-12T12:02:00Z",
+            direct_modality_identity=direct_identity,
+            expected_workload_sha256=preview.workload_manifest_sha256,
+            expected_pts_timebase_evidence_sha256=pts_sha256,
+            expected_startup_sha256=startup.sha256, expected_preview_sha256=preview.sha256,
+            expected_consent_sha256=failed_consent.sha256,
+        )
+    failed_attempt_root = output_root / "attempts" / failed_attempt_id
+    failed_reservation_sha256 = hashlib.sha256((failed_attempt_root / "reservation.json").read_bytes()).hexdigest()
+    assert get_personal_local_attempt_state(
+        startup=startup, attempt_id=failed_attempt_id, expected_startup_sha256=startup.sha256,
+        expected_attempt_sha256=failed_reservation_sha256,
+    ) == "FAILED"
+    assert not (failed_attempt_root / "completion.json").exists()
+    failure = json.loads((failed_attempt_root / "failure.json").read_bytes())
+    assert failure["failure_phase"] == "PUBLIC_RESULT_PROJECTION"
+    assert {key: failure["execution_accounting"][key] for key in (
+        "physical_constructor_entries", "build_encoding_attempts", "build_encoding_successes",
+        "query_encoding_attempts", "query_encoding_successes", "persisted_window_count",
+    )} == {
+        "physical_constructor_entries": 1, "build_encoding_attempts": 2,
+        "build_encoding_successes": 2, "query_encoding_attempts": 1,
+        "query_encoding_successes": 1, "persisted_window_count": 2,
+    }
+    assert constructor_calls == ["constructed", "constructed", "constructed"]
+    assert query_calls == ["queried", "queried", "queried"]
     assert strict_attempts == []

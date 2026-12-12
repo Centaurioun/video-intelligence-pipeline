@@ -804,3 +804,58 @@ def test_personal_local_playback_link_preserves_native_temporal_coordinates():
     assert mapped["start_pts"] == 90000
     changed = {**mapping, "source_revision_id": "different-revision"}
     assert build_personal_local_playback_link(hit, player_mapping=changed)["seek_available"] is False
+
+
+def test_personal_local_projection_preserves_digest_source_revision_without_changing_strict():
+    from persistent_local_index.video_persistence import VideoWindowOccurrence
+    from vip_fvs.video_retrieval import VideoWindowSearchHit, VideoWindowSearchResult
+    from vip_fvs.video_serving import (
+        build_personal_local_playback_link,
+        project_personal_local_video_window_search_result,
+        project_video_window_search_result,
+    )
+
+    source_revision_id = "sha256:" + "c" * 64
+    binding = VideoWindowOccurrence(
+        occurrence_id="occ-1", source_revision_id=source_revision_id,
+        authorization_ref="private-local-auth-ref",
+        temporal_binding_sha256="d" * 64,
+    )
+    hit = VideoWindowSearchHit(
+        rank=1, score=0.9, generation_id="generation-1", revision_id="revision-1",
+        video_space_id="space-1", profile_fingerprint="f" * 64, vector_row_id=0,
+        expected_ordinal=0, window_fingerprint="a" * 64, source_sha256="b" * 64,
+        stream_index=2, start_pts=90000, end_pts_exclusive=99000,
+        timebase_num=1, timebase_den=90000, occurrence_bindings=(binding,), frames=(),
+        policy={}, processor_receipt={},
+    )
+    result = VideoWindowSearchResult(
+        query="find source moment", generation_id="generation-1", revision_id="revision-1",
+        video_space_id="space-1", profile_fingerprint="f" * 64, hits=(hit,),
+    )
+
+    personal = project_personal_local_video_window_search_result(result)
+    projected_hit = personal["hits"][0]
+    assert projected_hit["occurrence_bindings"][0]["source_revision_id"] == source_revision_id
+    assert "authorization_ref" not in projected_hit["occurrence_bindings"][0]
+    playback = build_personal_local_playback_link(projected_hit)
+    assert playback["source_revision_id"] == source_revision_id
+    assert (playback["stream_index"], playback["start_pts"], playback["end_pts_exclusive"],
+            playback["timebase_num"], playback["timebase_den"]) == (2, 90000, 99000, 1, 90000)
+    assert playback["seek_available"] is False
+
+    with pytest.raises(ValueError, match="VIDEO_QUERY_PUBLIC_RESPONSE_UNSAFE_IDENTIFIER"):
+        project_video_window_search_result(result)
+
+    from dataclasses import replace
+    for unsafe_revision in (
+        "sha256:" + "C" * 64,
+        "sha256:" + "c" * 63,
+        "https://example.test/revision",
+        "../revision",
+        "revision\nforged",
+    ):
+        unsafe_hit = replace(hit, occurrence_bindings=(replace(binding, source_revision_id=unsafe_revision),))
+        unsafe_result = replace(result, hits=(unsafe_hit,))
+        with pytest.raises(ValueError, match="VIDEO_QUERY_PUBLIC_RESPONSE_UNSAFE_IDENTIFIER"):
+            project_personal_local_video_window_search_result(unsafe_result)

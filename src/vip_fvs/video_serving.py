@@ -22,6 +22,10 @@ from .local_semantic import (
     is_controlled_real_runtime,
 )
 
+_PERSONAL_LOCAL_SOURCE_REVISION = re.compile(
+    r"(?:sha256:[0-9a-f]{64}|[A-Za-z0-9][A-Za-z0-9._-]{0,127})\Z"
+)
+
 
 @dataclass(frozen=True)
 class VideoReferenceServingContext:
@@ -482,12 +486,16 @@ def project_personal_local_video_window_search_result(result: object) -> Mapping
         raise ValueError("VIDEO_SEARCH_RESULT_REQUIRED")
 
     def project_occurrence_binding(binding: object, source_sha256: str) -> Mapping[str, object]:
+        source_revision_id = binding.source_revision_id
+        if (type(source_revision_id) is not str
+                or _PERSONAL_LOCAL_SOURCE_REVISION.fullmatch(source_revision_id) is None):
+            raise ValueError("VIDEO_QUERY_PUBLIC_RESPONSE_UNSAFE_IDENTIFIER")
         projected = json_safe_value({
             "occurrence_id": binding.occurrence_id,
-            "source_revision_id": binding.source_revision_id,
             "temporal_binding_sha256": binding.temporal_binding_sha256,
             "source_sha256": source_sha256,
         })
+        projected["source_revision_id"] = source_revision_id
         try:
             projected["authorization_ref"] = json_safe_value(
                 binding.authorization_ref, field_name="authorization_ref",

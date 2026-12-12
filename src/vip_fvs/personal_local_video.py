@@ -800,6 +800,40 @@ def finish_personal_local_attempt(
                        duplicate_code="PERSONAL_LOCAL_ATTEMPT_TERMINAL")
 
 
+def publish_personal_local_failure_evidence(
+    *, startup: PersonalLocalStartupConfig, attempt_id: str, failure_phase: str,
+    failure_code: str, execution_accounting: Mapping[str, int],
+    expected_startup_sha256: str, expected_attempt_sha256: str,
+) -> None:
+    """Persist bounded failure context and consumed counters before FAILED terminal state."""
+    if failure_phase != "PUBLIC_RESULT_PROJECTION" or failure_code != "PUBLIC_RESULT_PROJECTION_REJECTED":
+        raise PersonalLocalContractError("PERSONAL_LOCAL_FAILURE_EVIDENCE_CLASSIFICATION_INVALID")
+    required_accounting = {
+        "physical_constructor_entries", "build_encoding_attempts", "build_encoding_successes",
+        "query_encoding_attempts", "query_encoding_successes", "persisted_window_count",
+        "elapsed_wall_clock_ms",
+    }
+    if (not isinstance(execution_accounting, Mapping)
+            or set(execution_accounting) != required_accounting
+            or any(type(value) is not int or value < 0 for value in execution_accounting.values())):
+        raise PersonalLocalContractError("PERSONAL_LOCAL_FAILURE_ACCOUNTING_INVALID")
+    record = {
+        "schema_id": "vip.personal-local.failure.v1", "attempt_id": attempt_id,
+        "reservation_sha256": expected_attempt_sha256, "failure_phase": failure_phase,
+        "failure_code": failure_code, "execution_accounting": dict(execution_accounting),
+    }
+    with _locked_attempt_directory(startup, attempt_id) as directory_fd:
+        if get_personal_local_attempt_state(
+            startup=startup, attempt_id=attempt_id, expected_startup_sha256=expected_startup_sha256,
+            expected_attempt_sha256=expected_attempt_sha256,
+        ) != "RESERVED":
+            raise PersonalLocalContractError("PERSONAL_LOCAL_FAILURE_ATTEMPT_NOT_RESERVED")
+        _write_once_at(
+            directory_fd, "failure.json", canonical_bytes(record),
+            duplicate_code="PERSONAL_LOCAL_FAILURE_ALREADY_PUBLISHED",
+        )
+
+
 def publish_personal_local_completion(
     *, startup: PersonalLocalStartupConfig, preview: PersonalLocalWorkloadPreview,
     consent: PersonalLocalConsentRecord, attempt_id: str,
@@ -1607,6 +1641,23 @@ def run_personal_local_video_workflow(
             expected_attempt_sha256=reservation.sha256,
         )
         result, query_evidence = session.query()
+        from .video_serving import project_personal_local_video_window_search_result
+        try:
+            projected_result = project_personal_local_video_window_search_result(result)
+            json.dumps(projected_result, allow_nan=False, sort_keys=True, separators=(",", ":"))
+        except Exception:
+            execution = accounting.completion_snapshot(
+                persisted_window_count=session._verified_output.persisted_window_count,
+            )
+            publish_personal_local_failure_evidence(
+                startup=startup, attempt_id=attempt_id,
+                failure_phase="PUBLIC_RESULT_PROJECTION",
+                failure_code="PUBLIC_RESULT_PROJECTION_REJECTED",
+                execution_accounting=execution,
+                expected_startup_sha256=expected_startup_sha256,
+                expected_attempt_sha256=reservation.sha256,
+            )
+            raise
         observed = session._verified_output
         from .eg2_model_loader import sample_local_mps_resources
         resource_sample = sample_local_mps_resources(accounting.started_monotonic, root)
