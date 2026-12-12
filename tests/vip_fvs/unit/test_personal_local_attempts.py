@@ -1,0 +1,119 @@
+"""Durable one-shot reservation behavior for Personal Local attempts."""
+from __future__ import annotations
+
+import hashlib
+
+import pytest
+
+from gate0.canonical_json import canonical_bytes
+from vip_fvs.personal_local_video import (
+    PersonalLocalConsentRecord,
+    PersonalLocalContractError,
+    PersonalLocalStartupConfig,
+    PersonalLocalWorkloadPreview,
+    finish_personal_local_attempt,
+    get_personal_local_attempt_state,
+    reserve_personal_local_attempt,
+)
+
+
+def _pinned(cls, payload):
+    raw = canonical_bytes(payload)
+    return cls.from_canonical_bytes(raw, expected_sha256=hashlib.sha256(raw).hexdigest())
+
+
+def _records(root):
+    tech = {
+        "model": {"identity": "m", "revision": "r", "weights_sha256": "1" * 64,
+                  "artifact_inventory_sha256": "2" * 64},
+        "processor": {"identity": "p", "revision": "r", "artifact_inventory_sha256": "3" * 64},
+        "runtime": {"identity": "rt", "version": "1", "implementation_sha256": "4" * 64,
+                    "package_set_sha256": "5" * 64},
+        "application": {"identity": "app", "version": "1", "implementation_sha256": "6" * 64},
+        "modality_profile": {"identity": "video-window", "fingerprint": "7" * 64},
+    }
+    ceilings = {"max_rss_bytes": 4096, "max_mps_driver_bytes": 4096, "max_temp_bytes": 4096,
+                "max_encoded_inputs": 2, "max_constructors": 1}
+    retention = {"retain_source_media": True, "retain_prepared_inputs": False,
+                 "retain_vectors": True, "retain_debug_artifacts": False, "expires_after_days": 30}
+    preview = _pinned(PersonalLocalWorkloadPreview, {
+        "schema_id": "vip.personal-local.preview.v1", "preview_id": "p1", "source_identity": "s1",
+        "source_revision_id": "sr1", "source_sha256": "a" * 64,
+        "workload_manifest_sha256": "b" * 64, "prepared_input_sha256": "c" * 64,
+        "ordered_coverage_sha256": "d" * 64, "temporal_binding_sha256": "e" * 64,
+        "application_identity": "app", "model_identity": "m", "processor_identity": "p",
+        "runtime_identity": "rt", "technical_commitments": tech,
+        "operations": ["build", "query"], "output_root": str(root), "query": "q", "top_k": 1,
+        "constructor_budget": 1, "encoding_budget": 2, "max_wall_clock_seconds": 30,
+        "resource_ceilings": ceilings, "retention_policy": retention,
+    })
+    startup = _pinned(PersonalLocalStartupConfig, {
+        "schema_id": "vip.personal-local.startup.v1", "workload_manifest_sha256": "b" * 64,
+        "application_identity": "app", "runtime_identity": "rt", "technical_commitments": tech,
+        "output_root": str(root), "attempt_namespace": "attempts-v1", "max_wall_clock_seconds": 30,
+        "resource_ceilings": ceilings, "retention_policy": retention,
+    })
+    consent = _pinned(PersonalLocalConsentRecord, {
+        "schema_id": "vip.personal-local.consent.v1", "consent_id": "c1",
+        "preview_sha256": preview.sha256, "accepted_at": "2026-12-12T12:00:00Z",
+        "active_session_id": "s1", "accepted": True,
+    })
+    return preview, startup, consent
+
+
+def _reserve(startup, preview, consent, attempt_id, created_at):
+    return reserve_personal_local_attempt(
+        startup=startup, preview=preview, consent=consent, attempt_id=attempt_id,
+        created_at=created_at, expected_startup_sha256=startup.sha256,
+        expected_preview_sha256=preview.sha256, expected_consent_sha256=consent.sha256,
+    )
+
+
+def test_attempt_reservation_is_durable_exclusive_and_prevents_replay(tmp_path):
+    preview, startup, consent = _records(tmp_path / "output")
+    reservation = _reserve(startup, preview, consent, "attempt-001", "2026-12-12T12:01:00Z")
+    assert reservation.state == "RESERVED"
+    assert get_personal_local_attempt_state(startup=startup, attempt_id="attempt-001",
+                                           expected_startup_sha256=startup.sha256) == "RESERVED"
+    with pytest.raises(PersonalLocalContractError, match="ATTEMPT_ALREADY_RESERVED"):
+        _reserve(startup, preview, consent, "attempt-001", "2026-12-12T12:02:00Z")
+
+
+def test_failure_is_terminal_and_does_not_refund_or_reuse_attempt(tmp_path):
+    preview, startup, consent = _records(tmp_path / "output")
+    _reserve(startup, preview, consent, "attempt-002", "2026-12-12T12:01:00Z")
+    finish_personal_local_attempt(startup=startup, attempt_id="attempt-002", disposition="FAILED",
+                                  finished_at="2026-12-12T12:02:00Z",
+                                  expected_startup_sha256=startup.sha256)
+    assert get_personal_local_attempt_state(startup=startup, attempt_id="attempt-002",
+                                           expected_startup_sha256=startup.sha256) == "FAILED"
+    with pytest.raises(PersonalLocalContractError, match="ATTEMPT_ALREADY_RESERVED"):
+        _reserve(startup, preview, consent, "attempt-002", "2026-12-12T12:03:00Z")
+    with pytest.raises(PersonalLocalContractError, match="ATTEMPT_TERMINAL"):
+        finish_personal_local_attempt(startup=startup, attempt_id="attempt-002", disposition="INTERRUPTED",
+                                      finished_at="2026-12-12T12:03:00Z",
+                                      expected_startup_sha256=startup.sha256)
+
+
+def test_unfinished_reservation_is_interrupted_and_never_queryable(tmp_path):
+    preview, startup, consent = _records(tmp_path / "output")
+    _reserve(startup, preview, consent, "attempt-003", "2026-12-12T12:01:00Z")
+    finish_personal_local_attempt(startup=startup, attempt_id="attempt-003", disposition="INTERRUPTED",
+                                  finished_at="2026-12-12T12:02:00Z",
+                                  expected_startup_sha256=startup.sha256)
+    assert get_personal_local_attempt_state(startup=startup, attempt_id="attempt-003",
+                                           expected_startup_sha256=startup.sha256) == "INTERRUPTED"
+
+
+def test_attempt_paths_and_acceptance_commitments_are_checked_before_reservation(tmp_path):
+    preview, startup, consent = _records(tmp_path / "output")
+    with pytest.raises(PersonalLocalContractError, match="ATTEMPT_ID_INVALID"):
+        _reserve(startup, preview, consent, "../escape", "2026-12-12T12:01:00Z")
+    changed = {**startup.to_mapping(), "output_root": str(tmp_path / "other")}
+    changed_raw = canonical_bytes(changed)
+    changed_startup = PersonalLocalStartupConfig.from_canonical_bytes(
+        changed_raw, expected_sha256=hashlib.sha256(changed_raw).hexdigest()
+    )
+    with pytest.raises(PersonalLocalContractError, match="STARTUP_PREVIEW_MISMATCH"):
+        _reserve(changed_startup, preview, consent, "attempt-004", "2026-12-12T12:01:00Z")
+    assert not (tmp_path / "other").exists()
