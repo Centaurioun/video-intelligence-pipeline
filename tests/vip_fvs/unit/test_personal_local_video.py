@@ -367,6 +367,82 @@ def test_session_enforces_combined_encoding_budget_before_query_encoder(tmp_path
     assert encoder_calls == [("build", 1)]
 
 
+def test_personal_local_deadline_starts_before_session_open(tmp_path, monkeypatch):
+    import numpy as np
+    import vip_fvs.personal_local_video as personal_local_video
+    from test_video_retrieval import _profile, _snapshot
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt, VideoEmbeddingBatch
+    from vip_fvs.local_semantic import resolve_synthetic_eg2_runtime
+    from vip_fvs.personal_local_video import (
+        PersonalLocalExecutionAccounting, PersonalLocalSession, open_personal_local_construction_gate,
+    )
+
+    clock = {"now": 100.0}
+    monkeypatch.setattr(personal_local_video.time, "monotonic", lambda: clock["now"])
+    profile = _profile()
+    calls = []
+
+    def video_encoder(windows):
+        calls.append("build")
+        return VideoEmbeddingBatch(np.asarray([[1.0, 0.0]], dtype=np.float32), tuple(ProcessorReceipt(
+            __import__("vip_fvs.eg2_runtime", fromlist=["ordered_video_window_fingerprint"])
+                .ordered_video_window_fingerprint(window),
+            tuple(frame.frame_id for frame in window.frames),
+            tuple(frame.decoded_input_sha256 for frame in window.frames), len(window.frames), None,
+            "preflight", None, None,
+        ) for window in windows))
+
+    def text_encoder(texts):
+        calls.append("query")
+        return np.tile(np.asarray([[1.0, 0.0]], dtype=np.float32), (len(texts), 1))
+
+    runtime = resolve_synthetic_eg2_runtime(profile=profile, text_encoder=text_encoder,
+                                             video_encoder=video_encoder)
+    payload = _preview_payload()
+    payload["technical_commitments"]["modality_profile"]["video_fingerprint"] = profile.profile_fingerprint
+    payload["output_root"] = str(tmp_path / "deadline-index")
+    preview = _pinned(PersonalLocalWorkloadPreview, payload)
+    startup = _pinned(PersonalLocalStartupConfig, {
+        "schema_id": "vip.personal-local.startup.v1", "workload_manifest_sha256": preview.workload_manifest_sha256,
+        "application_identity": preview.application_identity, "runtime_identity": preview.runtime_identity,
+        "technical_commitments": preview.technical_commitments, "model_root": preview.model_root,
+        "output_root": preview.output_root, "attempt_namespace": preview.attempt_namespace,
+        "max_wall_clock_seconds": 1, "resource_ceilings": preview.resource_ceilings,
+        "retention_policy": preview.retention_policy,
+    })
+    payload["max_wall_clock_seconds"] = 1
+    preview = _pinned(PersonalLocalWorkloadPreview, payload)
+    consent = _pinned(PersonalLocalConsentRecord, {
+        "schema_id": "vip.personal-local.consent.v1", "consent_id": "deadline-consent",
+        "preview_sha256": preview.sha256, "accepted_at": "2026-12-12T12:00:00Z",
+        "active_session_id": "deadline-session", "accepted": True,
+    })
+    startup_payload = __import__("json").loads(startup.to_canonical_bytes())
+    startup_payload["max_wall_clock_seconds"] = 1
+    startup = _pinned(PersonalLocalStartupConfig, startup_payload)
+    accounting = PersonalLocalExecutionAccounting()
+    gate, _ = open_personal_local_construction_gate(
+        startup=startup, preview=preview, consent=consent, attempt_id="deadline-run",
+        created_at="2026-12-12T12:01:00Z", expected_startup_sha256=startup.sha256,
+        expected_preview_sha256=preview.sha256, expected_consent_sha256=consent.sha256,
+        accounting=accounting,
+    )
+    gate.claim_constructor()
+    clock["now"] = 100.5
+    session = PersonalLocalSession(
+        startup=startup, preview=preview, consent=consent, runtime=runtime, accounting=accounting,
+        construction_gate=gate, expected_startup_sha256=startup.sha256,
+        expected_preview_sha256=preview.sha256, snapshot=_snapshot(profile),
+    )
+    window = OrderedVideoWindow("a" * 64, 0, 0, 2, 1, 30, "synthetic-window-v1", "synthetic-sampling-v1", 1,
+                                (OrderedVideoFrame("f0", 0, "b" * 64, None),))
+    session.encode_build_window(window)
+    clock["now"] = 101.1
+    with pytest.raises(PersonalLocalContractError, match="WORKFLOW_DEADLINE_EXCEEDED"):
+        session.query()
+    assert calls == ["build"]
+
+
 def test_accepted_records_are_immutable_and_cancelled_consent_is_not_a_record():
     preview = _pinned(PersonalLocalWorkloadPreview, _preview_payload())
     with pytest.raises(AttributeError, match="immutable"):

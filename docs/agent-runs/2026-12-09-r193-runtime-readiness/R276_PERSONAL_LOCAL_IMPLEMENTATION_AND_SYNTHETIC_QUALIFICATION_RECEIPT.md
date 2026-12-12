@@ -130,3 +130,26 @@ P0 reconciliation is complete. The authorized first implementation node is P1: f
 - Query evidence now binds the durable attempt and reservation digest, exact snapshot generation/revision and (only when opened through the independent output reader) the verified artifact-inventory digest. A directly assembled session without independently verified output cannot satisfy publication evidence. `open_personal_local_video_session()` supplies the inspector-issued observation.
 - TDD evidence: the immutable mapping test first failed with `PERSONAL_LOCAL_QUERY_EVIDENCE_INVALID` at the prior dict-only boundary. Focused Personal Local, output-inspection, attempt-journal and serving suite: **58 passed**. `compileall` and `git diff --check` passed.
 - This remains a focused component checkpoint. No positive BUILD → persisted encoder vector → independently opened snapshot → query → immutable completion → durable `SUCCEEDED` workflow test has yet been executed on this continuation. CLI, complete P6/A02/A03 qualification and V1 review remain unfinished. No model loader, real media, provider, trust activation, main integration or Gate promotion was invoked.
+
+## P4 Positive Synthetic Publication and Deadline Checkpoint — 2026-12-12
+
+**Disposition:** `POSITIVE_SYNTHETIC_BUILD_QUERY_PUBLICATION_PASS / P4_ADJUDICATION_PENDING / P5_READY_NOT_STARTED`
+**Base:** `a95c17ed43a9318a1ffa543048a42ce0f5834eb7` / `f1ca48d8841f6891518f400a44c49fb75d1f21e1`
+
+### Six-cycle refinement
+
+| Cycle | Evidence and question | Result |
+|---|---|---|
+| 1 — observation | P4-F01 reports immutable accounting rejected as plain `dict`; P4-F02 says query evidence omits attempt/snapshot/inventory; P4-F03 requires pre-encoder budget debit and one deadline. | Reproduced the immutable mapping rejection with a focused test. Source inspection confirmed the session could be opened only through the integrity reader to receive an inspector observation. |
+| 2 — cause | Was this a record contract defect or a missing end-to-end boundary? | Both: publication compared a `MappingProxyType` to a concrete dict, and session evidence needed the durable reservation and opened snapshot/inventory identity. |
+| 3 — authority | Existing R276-A02 explicitly authorizes synthetic workflow, persistence, query, receipt, and terminal evidence while prohibiting actual model loads and real media. | Kept changes within Personal Local session and tests; no new authority abstraction or dependency. |
+| 4 — repair | Could the existing session issue a stable completion snapshot and bind evidence to verified artifacts? | It now issues one immutable accounting snapshot after query, enforces the combined encoding budget before each encoder, uses the accounting start for its deadline, and binds query evidence to attempt/reservation plus snapshot generation/revision and inspector inventory when opened via `open_personal_local_video_session()`. |
+| 5 — adversarial checks | Can over-budget or late query work reach its encoder, and can a direct session publish without independent output evidence? | Regressions verify refusal before the query encoder at budget exhaustion and after the workflow-wide deadline, and reject publication when the session has no inspector-issued output observation. |
+| 6 — verification | Does a positive path persist an encoder-produced vector, reopen it, query through the same runtime, and publish the immutable receipt and terminal? | A model-free checked-synthetic integration path now persists the runtime’s encoded vector, independently opens the Personal Local snapshot, performs a bounded query with the same runtime object, publishes immutable completion, and reads durable `SUCCEEDED`. This does not demonstrate composition with an actual controlled loader fake in the same vertical test; controlled loader behavior remains covered separately. |
+
+### Evidence
+
+- Focused Personal Local contract and output-evidence tests: **29 passed**. Combined provisioned-offline persistence, Personal Local, retrieval, serving and representation-admission suite: **171 passed**. `compileall` and `git diff --check` passed.
+- The positive workflow test records one constructor-gate claim, one encoder-produced persisted window vector, the same checked synthetic runtime object in BUILD and query, exact attempt/reservation/snapshot/inventory bindings, immutable completion accounting, and successful terminal readback. It is deterministic synthetic evidence only.
+- P4-F01–F03 implementation findings have new source/test evidence, but the Architect has not adjudicated this candidate. Resource observations were `UNAVAILABLE` in the positive path; live RSS/MPS/temp sampling remains `NOT_OBSERVED`. A controlled fake-model constructor was not invoked in this test, and actual model loading remains prohibited.
+- CLI, complete A02/A03 qualification, P6 failure matrix, and V1 review remain unfinished. No real media, provider, trust activation, canonical-main integration or Gate promotion occurred.
