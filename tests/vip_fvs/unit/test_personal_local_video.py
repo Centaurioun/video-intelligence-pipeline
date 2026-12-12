@@ -443,6 +443,30 @@ def test_personal_local_deadline_starts_before_session_open(tmp_path, monkeypatc
     assert calls == ["build"]
 
 
+def test_encoding_budget_reservation_is_atomic_across_concurrent_operations():
+    from concurrent.futures import ThreadPoolExecutor
+    from vip_fvs.personal_local_video import PersonalLocalExecutionAccounting
+
+    accounting = PersonalLocalExecutionAccounting()
+
+    def reserve(index):
+        try:
+            if index % 2:
+                accounting.reserve_query_encoding(budget=1)
+            else:
+                accounting.reserve_build_encoding(budget=1)
+            return True
+        except PersonalLocalContractError as exc:
+            assert "ENCODING_BUDGET_EXCEEDED" in str(exc)
+            return False
+
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        outcomes = list(pool.map(reserve, range(40)))
+    assert sum(outcomes) == 1
+    snapshot = accounting.completion_snapshot(persisted_window_count=0)
+    assert snapshot["build_encoding_attempts"] + snapshot["query_encoding_attempts"] == 1
+
+
 def test_accepted_records_are_immutable_and_cancelled_consent_is_not_a_record():
     preview = _pinned(PersonalLocalWorkloadPreview, _preview_payload())
     with pytest.raises(AttributeError, match="immutable"):

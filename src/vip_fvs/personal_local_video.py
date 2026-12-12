@@ -770,6 +770,13 @@ def publish_personal_local_completion(
                 raise PersonalLocalContractError("PERSONAL_LOCAL_OUTPUT_CHANGED_AFTER_INSPECTION")
             if type(execution_session) is not PersonalLocalSession:
                 raise PersonalLocalContractError("PERSONAL_LOCAL_QUERY_NOT_ACCEPTED")
+            if (type(query_evidence) is not PersonalLocalQueryEvidence
+                    or query_evidence.attempt_id != attempt_id
+                    or query_evidence.reservation_sha256 != expected_attempt_sha256
+                    or query_evidence.generation_id != independently_pinned_identity.video_generation_id
+                    or query_evidence.revision_id != independently_pinned_identity.video_revision_id
+                    or query_evidence.artifact_inventory_sha256 != fresh_output.artifact_inventory_sha256):
+                raise PersonalLocalContractError("PERSONAL_LOCAL_QUERY_OUTPUT_BINDING_MISMATCH")
             execution_session.require_publication_evidence(
                 query_evidence=query_evidence, execution_accounting=completion.execution_accounting,
             )
@@ -785,9 +792,11 @@ def publish_personal_local_completion(
                          "reservation_sha256": expected_attempt_sha256}
                     or canonical_bytes(claim) != claim_raw):
                 raise PersonalLocalContractError("PERSONAL_LOCAL_CONSTRUCTOR_CLAIM_INVALID")
+            execution_session._require_before_deadline()
             raw = completion.to_canonical_bytes()
             _write_once_at(directory_fd, "completion.json", raw,
                            duplicate_code="PERSONAL_LOCAL_COMPLETION_ALREADY_PUBLISHED")
+            execution_session._require_before_deadline()
             terminal = {"schema_id": "vip.personal-local.attempt-terminal.v1", "attempt_id": attempt_id,
                         "disposition": "SUCCEEDED", "reservation_sha256": expected_attempt_sha256,
                         "finished_at": finished_at, "completion_sha256": completion.sha256}
@@ -867,6 +876,24 @@ class PersonalLocalExecutionAccounting:
         with self._lock:
             self._query_attempts += count
 
+    def reserve_build_encoding(self, *, budget: int) -> None:
+        """Atomically debit one combined BUILD/query encoding slot before encoder entry."""
+        with self._lock:
+            if type(budget) is not int or budget <= 0:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_ENCODING_BUDGET_INVALID")
+            if self._build_attempts + self._query_attempts + 1 > budget:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_ENCODING_BUDGET_EXCEEDED")
+            self._build_attempts += 1
+
+    def reserve_query_encoding(self, *, budget: int) -> None:
+        """Reserve the one bounded query atomically before retrieval can invoke its encoder."""
+        with self._lock:
+            if type(budget) is not int or budget <= 0:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_ENCODING_BUDGET_INVALID")
+            if self._build_attempts + self._query_attempts + 1 > budget:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_ENCODING_BUDGET_EXCEEDED")
+            self._query_attempts += 1
+
     def query_success(self, count: int = 1) -> None:
         if type(count) is not int or count <= 0:
             raise PersonalLocalContractError("PERSONAL_LOCAL_QUERY_ACCOUNTING_INVALID")
@@ -886,7 +913,9 @@ class PersonalLocalExecutionAccounting:
                 "query_encoding_attempts": self._query_attempts,
                 "query_encoding_successes": self._query_successes,
                 "persisted_window_count": persisted_window_count,
-                "elapsed_wall_clock_ms": max(0, int((time.monotonic() - self._started) * 1000)),
+                # Round upward so the durable receipt cannot understate the
+                # measured monotonic duration at the snapshot boundary.
+                "elapsed_wall_clock_ms": max(0, math.ceil((time.monotonic() - self._started) * 1000)),
             }
 
     def require_encoding_budget(self, *, additional_encodings: int, budget: int) -> None:
@@ -1114,8 +1143,8 @@ class PersonalLocalSession:
 
     def encode_build_window(self, window: object) -> object:
         self._require_before_deadline()
-        self._accounting.require_encoding_budget(additional_encodings=1, budget=self._preview.encoding_budget)
-        self._accounting.build_attempt()
+        self._accounting.reserve_build_encoding(budget=self._preview.encoding_budget)
+        self._require_before_deadline()
         batch = self._runtime.encode_video_windows((window,))
         self._require_before_deadline()
         if (len(batch.receipts) != 1 or batch.vectors.shape[0] != 1):
@@ -1139,12 +1168,12 @@ class PersonalLocalSession:
         if (type(value) is not str or value != self._preview.query
                 or type(limit) is not int or limit <= 0 or limit > self._preview.top_k):
             raise PersonalLocalContractError("PERSONAL_LOCAL_QUERY_PREVIEW_MISMATCH")
-        self._accounting.require_encoding_budget(additional_encodings=1, budget=self._preview.encoding_budget)
+        self._require_before_deadline()
+        self._accounting.reserve_query_encoding(budget=self._preview.encoding_budget)
         self._require_before_deadline()
         result = search_video_window_snapshot(
             snapshot=snapshot, runtime=self._runtime, query=value, top_k=limit,
             revalidate=self._revalidate,
-            on_query_attempt=self._accounting.query_attempt,
             on_query_success=self._query_success_before_deadline,
         )
         self._require_before_deadline()
@@ -1218,6 +1247,9 @@ class PersonalLocalSession:
                 or any(execution_accounting[key] != current[key] for key in current if key != "elapsed_wall_clock_ms")
                 or type(execution_accounting.get("elapsed_wall_clock_ms")) is not int
                 or execution_accounting["elapsed_wall_clock_ms"] < 0
+                # This is the immutable session-issued duration snapshot. The
+                # publication path separately enforces the live workflow
+                # deadline immediately before writing completion/terminal.
                 or execution_accounting["elapsed_wall_clock_ms"] > current["elapsed_wall_clock_ms"]
                 or current["physical_constructor_entries"] != 1
                 or current["query_encoding_attempts"] != 1 or current["query_encoding_successes"] != 1
@@ -1276,6 +1308,247 @@ def open_personal_local_video_session(
         expected_startup_sha256=expected_startup_sha256, expected_preview_sha256=expected_preview_sha256,
         snapshot=snapshot, output_revalidator=revalidate_output, verified_output=observed,
     )
+
+
+def preview_personal_local_video_workload(
+    *, workload: object, artifact_root: Path, startup: PersonalLocalStartupConfig,
+    expected_workload_sha256: str, expected_pts_timebase_evidence_sha256: str,
+    query: str, top_k: int, preview_id: str, expected_startup_sha256: str,
+) -> PersonalLocalWorkloadPreview:
+    """Create a closed preview from independently validated workload inputs and startup pins."""
+    from dataclasses import replace
+    from persistent_local_index.video_persistence import build_video_identity
+    from .ordinary_v2_build import prepare_personal_local_video_inputs
+    from .ordinary_v2_output_evidence import personal_local_prepared_input_commitments
+
+    startup.validate_independently(expected_sha256=expected_startup_sha256)
+    if startup.workload_manifest_sha256 != expected_workload_sha256:
+        raise PersonalLocalContractError("PERSONAL_LOCAL_PREVIEW_WORKLOAD_PIN_MISMATCH")
+    if type(query) is not str or not query.strip() or type(top_k) is not int or top_k <= 0:
+        raise PersonalLocalContractError("PERSONAL_LOCAL_PREVIEW_QUERY_INVALID")
+    if type(preview_id) is not str or not preview_id:
+        raise PersonalLocalContractError("PERSONAL_LOCAL_PREVIEW_ID_INVALID")
+    spec, windows = prepare_personal_local_video_inputs(
+        workload, expected_workload_sha256=expected_workload_sha256,
+        expected_pts_timebase_evidence_sha256=expected_pts_timebase_evidence_sha256,
+        artifact_root=artifact_root,
+    )
+    if not windows:
+        raise PersonalLocalContractError("PERSONAL_LOCAL_PREVIEW_PREPARED_INPUTS_EMPTY")
+    modality = startup.technical_commitments["modality_profile"]
+    spec = replace(spec, qualification_mode="PERSONAL_LOCAL",
+                   runtime_identity=modality["video_fingerprint"])
+    identity = build_video_identity(spec)
+    prepared_sha, coverage_sha, temporal_sha = personal_local_prepared_input_commitments(identity, windows)
+    source = identity.declared_inventory[0]
+    payload = {
+        "schema_id": PersonalLocalWorkloadPreview.SCHEMA_ID,
+        "preview_id": preview_id,
+        "source_identity": source["occurrence_id"],
+        "source_revision_id": source["source_revision_id"],
+        "source_sha256": source["source_sha256"],
+        "workload_manifest_sha256": expected_workload_sha256,
+        "prepared_input_sha256": prepared_sha,
+        "ordered_coverage_sha256": coverage_sha,
+        "temporal_binding_sha256": temporal_sha,
+        "application_identity": startup.application_identity,
+        "model_identity": startup.technical_commitments["model"]["identity"],
+        "processor_identity": startup.technical_commitments["processor"]["identity"],
+        "runtime_identity": startup.runtime_identity,
+        "operations": ["build", "query"], "model_root": startup.model_root,
+        "output_root": startup.output_root, "attempt_namespace": startup.attempt_namespace,
+        "query": query, "top_k": top_k, "constructor_budget": 1,
+        "encoding_budget": startup.resource_ceilings["max_encoded_inputs"],
+        "max_wall_clock_seconds": startup.max_wall_clock_seconds,
+        "technical_commitments": startup.technical_commitments,
+        "resource_ceilings": startup.resource_ceilings,
+        "retention_policy": startup.retention_policy,
+    }
+    raw = canonical_bytes(payload)
+    return PersonalLocalWorkloadPreview.from_canonical_bytes(
+        raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
+    )
+
+
+def run_personal_local_video_workflow(
+    *, workload: object, artifact_root: Path, startup: PersonalLocalStartupConfig,
+    preview: PersonalLocalWorkloadPreview, consent: PersonalLocalConsentRecord,
+    attempt_id: str, created_at: str, direct_modality_identity: object,
+    expected_workload_sha256: str, expected_pts_timebase_evidence_sha256: str,
+    expected_startup_sha256: str, expected_preview_sha256: str,
+    expected_consent_sha256: str,
+) -> tuple[object, PersonalLocalCompletionReceipt]:
+    """Run one consented local BUILD, persist, reopen, query and publish workflow.
+
+    The controlled EG2 loader is the only constructor path. Callers provide
+    pinned records and verified prepared-input provenance, never a model factory.
+    """
+    import uuid
+    from dataclasses import replace
+    from datetime import datetime, timezone
+
+    from persistent_local_index.video_persistence import (
+        VideoBuildSpec, append_video_window, begin_video_finalization,
+        build_video_identity, open_video_revision, resume_video_finalization,
+        video_revision_paths,
+    )
+    from .eg2_model_loader import load_controlled_local_eg2_runtime
+    from .ordinary_v2_build import prepare_personal_local_video_inputs
+    from .ordinary_v2_output_evidence import (
+        personal_local_prepared_input_commitments, require_personal_local_preview_identity,
+    )
+
+    if (type(startup) is not PersonalLocalStartupConfig
+            or type(preview) is not PersonalLocalWorkloadPreview
+            or type(consent) is not PersonalLocalConsentRecord):
+        raise PersonalLocalContractError("PERSONAL_LOCAL_WORKFLOW_INPUT_TYPE_INVALID")
+    startup.validate_independently(expected_sha256=expected_startup_sha256)
+    preview.validate_independently(expected_sha256=expected_preview_sha256)
+    consent.validate_independently(expected_sha256=expected_consent_sha256)
+    consent.require_preview(preview)
+    require_personal_local_startup_matches_preview(
+        startup, preview, expected_startup_sha256=expected_startup_sha256,
+        expected_preview_sha256=expected_preview_sha256,
+    )
+    accounting = PersonalLocalExecutionAccounting()
+    gate, reservation = open_personal_local_construction_gate(
+        startup=startup, preview=preview, consent=consent, attempt_id=attempt_id,
+        created_at=created_at, expected_startup_sha256=expected_startup_sha256,
+        expected_preview_sha256=expected_preview_sha256, expected_consent_sha256=expected_consent_sha256,
+        accounting=accounting,
+    )
+    try:
+        spec, windows = prepare_personal_local_video_inputs(
+            workload, expected_workload_sha256=expected_workload_sha256,
+            expected_pts_timebase_evidence_sha256=expected_pts_timebase_evidence_sha256,
+            artifact_root=artifact_root,
+        )
+        if type(spec) is not VideoBuildSpec or not windows:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_PREPARED_INPUTS_INVALID")
+        tech = preview.technical_commitments
+        modality = tech["modality_profile"]
+        # Persistence carries the exact checked video profile fingerprint used
+        # by the shared compatibility/ranking seam.
+        spec = replace(spec, qualification_mode="PERSONAL_LOCAL",
+                       runtime_identity=modality["video_fingerprint"])
+        identity = build_video_identity(spec)
+        require_personal_local_preview_identity(preview, identity, windows)
+        prepared_sha, coverage_sha, temporal_sha = personal_local_prepared_input_commitments(identity, windows)
+        if (prepared_sha != preview.prepared_input_sha256
+                or coverage_sha != preview.ordered_coverage_sha256
+                or temporal_sha != preview.temporal_binding_sha256):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_PREVIEW_COMMITMENT_MISMATCH")
+        constructor_observations: list[dict[str, object]] = []
+        processor_observations: list[dict[str, object]] = []
+        _, runtime = load_controlled_local_eg2_runtime(
+            model_root=preview.model_root, model_revision=tech["model"]["revision"],
+            weights_sha256=tech["model"]["weights_sha256"],
+            processor_digest=tech["processor"]["artifact_inventory_sha256"],
+            artifact_inventory_sha256=tech["model"]["artifact_inventory_sha256"],
+            representation_version="direct-modality-v2", direct_modality_identity=direct_modality_identity,
+            expected_profile_fingerprints=(modality["point_fingerprint"], modality["video_fingerprint"]),
+            personal_local_gate=gate,
+            personal_local_application_identity=tech["application"]["identity"],
+            personal_local_application_version=tech["application"]["version"],
+            personal_local_application_implementation_sha256=tech["application"]["implementation_sha256"],
+            processor_observations_out=processor_observations,
+            model_entry_observations_out=constructor_observations,
+        )
+        if (type(runtime.profile).__name__ not in ("RealEG2Profile",)
+                or runtime.profile.profile_fingerprint != modality["video_fingerprint"]):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_CONTROLLED_RUNTIME_MISMATCH")
+        root = _attempt_directory(startup, attempt_id)
+        paths = video_revision_paths(root, identity.video_generation_id, identity.video_revision_id)
+        with open_video_revision(paths, identity, create=True) as store:
+            for window in windows:
+                if time.monotonic() - accounting.started_monotonic > preview.max_wall_clock_seconds:
+                    raise PersonalLocalContractError("PERSONAL_LOCAL_WORKFLOW_DEADLINE_EXCEEDED")
+                accounting.reserve_build_encoding(budget=preview.encoding_budget)
+                if time.monotonic() - accounting.started_monotonic > preview.max_wall_clock_seconds:
+                    raise PersonalLocalContractError("PERSONAL_LOCAL_WORKFLOW_DEADLINE_EXCEEDED")
+                batch = runtime.encode_video_windows((window,))
+                if time.monotonic() - accounting.started_monotonic > preview.max_wall_clock_seconds:
+                    raise PersonalLocalContractError("PERSONAL_LOCAL_WORKFLOW_DEADLINE_EXCEEDED")
+                if len(batch.receipts) != 1 or batch.vectors.shape[0] != 1:
+                    raise PersonalLocalContractError("PERSONAL_LOCAL_BUILD_ENCODING_RESULT_INVALID")
+                accounting.build_success()
+                expected = next(item for item in identity.expected_coverage
+                                if item["window_fingerprint"] == batch.receipts[0].window_fingerprint)
+                append_video_window(store, window, batch.receipts[0], expected["occurrence_bindings"],
+                                    batch.vectors[0])
+            begin_video_finalization(store)
+        resume_video_finalization(paths, identity)
+        session = open_personal_local_video_session(
+            paths=paths, independently_pinned_identity=identity, prepared_windows=windows,
+            startup=startup, preview=preview, consent=consent, attempt_id=attempt_id,
+            runtime=runtime, accounting=accounting, construction_gate=gate,
+            expected_startup_sha256=expected_startup_sha256,
+            expected_preview_sha256=expected_preview_sha256,
+            expected_consent_sha256=expected_consent_sha256,
+            expected_attempt_sha256=reservation.sha256,
+        )
+        result, query_evidence = session.query()
+        observed = session._verified_output
+        from .eg2_model_loader import sample_local_mps_resources
+        resource_sample = sample_local_mps_resources(accounting.started_monotonic, root)
+        session._require_before_deadline()
+        execution = session.execution_accounting(persisted_window_count=observed.persisted_window_count)
+        completion_record = {
+            "schema_id": PersonalLocalCompletionReceipt.SCHEMA_ID,
+            "completion_id": str(uuid.uuid4()), "consent_sha256": consent.sha256,
+            "attempt_id": attempt_id, "terminal_disposition": "SUCCEEDED",
+            "source_identity": preview.source_identity, "source_revision_id": preview.source_revision_id,
+            "source_sha256": preview.source_sha256,
+            "workload_manifest_sha256": preview.workload_manifest_sha256,
+            "artifact_inventory_sha256": observed.artifact_inventory_sha256,
+            "encoded_input_count": execution["build_encoding_successes"] + execution["query_encoding_successes"],
+            "temporal_binding_sha256": preview.temporal_binding_sha256,
+            "technical_commitments": preview.technical_commitments,
+            "resource_observations": {
+                "rss_bytes": resource_sample.peak_rss_bytes,
+                "mps_driver_bytes": resource_sample.mps_driver_bytes,
+                "temp_bytes": resource_sample.temp_bytes,
+                "classification": "SAMPLED",
+            },
+            "execution_accounting": dict(execution),
+        }
+        completion_raw = canonical_bytes(completion_record)
+        completion = PersonalLocalCompletionReceipt.from_canonical_bytes(
+            completion_raw, expected_sha256=hashlib.sha256(completion_raw).hexdigest(),
+        )
+        publish_personal_local_completion(
+            startup=startup, preview=preview, consent=consent, attempt_id=attempt_id,
+            completion=completion, observed_output=observed, paths=paths,
+            independently_pinned_identity=identity, prepared_windows=windows,
+            execution_session=session, query_evidence=query_evidence,
+            finished_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            expected_startup_sha256=expected_startup_sha256,
+            expected_preview_sha256=expected_preview_sha256,
+            expected_consent_sha256=expected_consent_sha256,
+            expected_attempt_sha256=reservation.sha256,
+        )
+        if get_personal_local_attempt_state(
+            startup=startup, attempt_id=attempt_id, expected_startup_sha256=expected_startup_sha256,
+            expected_attempt_sha256=reservation.sha256,
+        ) != "SUCCEEDED":
+            raise PersonalLocalContractError("PERSONAL_LOCAL_SUCCESS_TERMINAL_READBACK_FAILED")
+        return result, completion
+    except BaseException as exc:
+        try:
+            if get_personal_local_attempt_state(
+                startup=startup, attempt_id=attempt_id, expected_startup_sha256=expected_startup_sha256,
+                expected_attempt_sha256=reservation.sha256,
+            ) == "RESERVED":
+                finish_personal_local_attempt(
+                    startup=startup, attempt_id=attempt_id,
+                    disposition="INTERRUPTED" if isinstance(exc, KeyboardInterrupt) else "FAILED",
+                    finished_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                    expected_startup_sha256=expected_startup_sha256,
+                    expected_attempt_sha256=reservation.sha256,
+                )
+        except Exception:
+            pass
+        raise
 
 
 def build_personal_local_playback_link(

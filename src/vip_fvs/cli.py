@@ -588,7 +588,163 @@ def _parser() -> argparse.ArgumentParser:
     _add_resume_real_subparser(subparsers)
     _add_preview_real_subparser(subparsers)
     _add_preview_fixture_subparser(subparsers)
+    _add_personal_local_subparsers(subparsers)
     return parser
+
+
+def _add_personal_local_subparsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    preview = subparsers.add_parser(
+        "personal-local-preview", help="preview an independently pinned prepared workload without model construction",
+    )
+    preview.add_argument("--workload", required=True)
+    preview.add_argument("--workload-sha256", required=True)
+    preview.add_argument("--pts-timebase-sha256", required=True)
+    preview.add_argument("--artifact-root", required=True)
+    preview.add_argument("--startup", required=True)
+    preview.add_argument("--startup-sha256", required=True)
+    preview.add_argument("--query", required=True)
+    preview.add_argument("--top-k", type=_positive_int, default=5)
+    preview.add_argument("--preview-id", required=True)
+    preview.add_argument("--output", required=True, help="new preview record path; existing files are preserved")
+
+    for name, help_text in (
+        ("personal-local-run", "confirm and execute one bounded BUILD then its preview-pinned query"),
+        ("personal-local-query", "start a new bounded BUILD then execute its preview-pinned query"),
+    ):
+        command = subparsers.add_parser(name, help=help_text)
+        command.add_argument("--workload", required=True)
+        command.add_argument("--artifact-root", required=True)
+        command.add_argument("--pts-timebase-sha256", required=True)
+        command.add_argument("--startup", required=True)
+        command.add_argument("--startup-sha256", required=True)
+        command.add_argument("--preview", required=True)
+        command.add_argument("--preview-sha256", required=True)
+        command.add_argument("--direct-modality-identity", required=True)
+        command.add_argument("--attempt-id", default=None)
+
+
+def _handle_personal_local_preview(args: Any) -> int:
+    from .ordinary_v2_build import load_ordinary_v2_prepared_workload
+    from .personal_local_video import (
+        PersonalLocalStartupConfig, preview_personal_local_video_workload,
+    )
+
+    workload_raw = Path(args.workload).read_bytes()
+    workload = load_ordinary_v2_prepared_workload(
+        workload_raw, expected_workload_sha256=args.workload_sha256,
+        expected_pts_timebase_evidence_sha256=args.pts_timebase_sha256,
+    )
+    startup_raw = Path(args.startup).read_bytes()
+    startup = PersonalLocalStartupConfig.from_canonical_bytes(
+        startup_raw, expected_sha256=args.startup_sha256,
+    )
+    preview = preview_personal_local_video_workload(
+        workload=workload, artifact_root=Path(args.artifact_root), startup=startup,
+        expected_workload_sha256=args.workload_sha256,
+        expected_pts_timebase_evidence_sha256=args.pts_timebase_sha256,
+        query=args.query, top_k=args.top_k, preview_id=args.preview_id,
+        expected_startup_sha256=args.startup_sha256,
+    )
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        with os.fdopen(fd, "wb", closefd=False) as stream:
+            stream.write(preview.to_canonical_bytes())
+            stream.flush()
+            os.fsync(stream.fileno())
+    finally:
+        os.close(fd)
+    print(json.dumps({
+        "command": args.command, "status": "PREVIEW_READY", "preview_sha256": preview.sha256,
+        "preview": json.loads(preview.to_canonical_bytes()),
+    }, sort_keys=True, separators=(",", ":")))
+    return 0
+
+
+def _handle_personal_local_run(args: Any) -> int:
+    import uuid
+    from datetime import datetime, timezone
+
+    from .local_semantic import DirectModalityEG2Identity
+    from .ordinary_v2_build import load_ordinary_v2_prepared_workload
+    from .personal_local_video import (
+        PersonalLocalConsentRecord, PersonalLocalStartupConfig, PersonalLocalWorkloadPreview,
+        preview_personal_local_video_workload, run_personal_local_video_workflow,
+    )
+    from gate0.canonical_json import canonical_bytes
+
+    workload_raw = Path(args.workload).read_bytes()
+    startup_raw = Path(args.startup).read_bytes()
+    preview_raw = Path(args.preview).read_bytes()
+    identity_raw = Path(args.direct_modality_identity).read_bytes()
+    startup = PersonalLocalStartupConfig.from_canonical_bytes(
+        startup_raw, expected_sha256=args.startup_sha256,
+    )
+    preview = PersonalLocalWorkloadPreview.from_canonical_bytes(
+        preview_raw, expected_sha256=args.preview_sha256,
+    )
+    workload = load_ordinary_v2_prepared_workload(
+        workload_raw, expected_workload_sha256=preview.workload_manifest_sha256,
+        expected_pts_timebase_evidence_sha256=args.pts_timebase_sha256,
+    )
+    current_preview = preview_personal_local_video_workload(
+        workload=workload, artifact_root=Path(args.artifact_root), startup=startup,
+        expected_workload_sha256=preview.workload_manifest_sha256,
+        expected_pts_timebase_evidence_sha256=args.pts_timebase_sha256,
+        query=preview.query, top_k=preview.top_k, preview_id=preview.preview_id,
+        expected_startup_sha256=args.startup_sha256,
+    )
+    if current_preview.sha256 != preview.sha256:
+        raise ValueError("PERSONAL_LOCAL_PREVIEW_STALE_OR_MISMATCHED")
+    identity_mapping = json.loads(identity_raw.decode("utf-8"))
+    if canonical_bytes(identity_mapping) != identity_raw:
+        raise ValueError("PERSONAL_LOCAL_DIRECT_MODALITY_IDENTITY_NONCANONICAL")
+    identity = DirectModalityEG2Identity(**identity_mapping)
+    print(json.dumps({
+        "command": args.command, "status": "AWAITING_ONE_TIME_CONFIRMATION",
+        "source_identity": preview.source_identity,
+        "source_revision_id": preview.source_revision_id, "source_sha256": preview.source_sha256,
+        "workload_manifest_sha256": preview.workload_manifest_sha256,
+        "operations": list(preview.operations), "query": preview.query, "top_k": preview.top_k,
+        "destination": preview.output_root, "model_identity": preview.model_identity,
+        "processor_identity": preview.processor_identity, "runtime_identity": preview.runtime_identity,
+        "resource_ceilings": dict(preview.resource_ceilings),
+        "retention_policy": dict(preview.retention_policy),
+    }, sort_keys=True, separators=(",", ":")))
+    try:
+        accepted = input("Confirm this Personal Local BUILD + query workflow? [y/N] ").strip().lower()
+    except EOFError:
+        accepted = ""
+    if accepted not in {"y", "yes"}:
+        print(json.dumps({"command": args.command, "status": "CANCELLED",
+                          "constructor_entries": 0}, sort_keys=True, separators=(",", ":")))
+        return 0
+    accepted_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    consent_payload = {
+        "schema_id": PersonalLocalConsentRecord.SCHEMA_ID,
+        "consent_id": str(uuid.uuid4()), "preview_sha256": preview.sha256,
+        "accepted_at": accepted_at, "active_session_id": str(uuid.uuid4()), "accepted": True,
+    }
+    consent_raw = canonical_bytes(consent_payload)
+    consent = PersonalLocalConsentRecord.from_canonical_bytes(
+        consent_raw, expected_sha256=hashlib.sha256(consent_raw).hexdigest(),
+    )
+    attempt_id = args.attempt_id or str(uuid.uuid4())
+    result, completion = run_personal_local_video_workflow(
+        workload=workload, artifact_root=Path(args.artifact_root), startup=startup,
+        preview=preview, consent=consent, attempt_id=attempt_id, created_at=accepted_at,
+        direct_modality_identity=identity,
+        expected_workload_sha256=preview.workload_manifest_sha256,
+        expected_pts_timebase_evidence_sha256=args.pts_timebase_sha256,
+        expected_startup_sha256=args.startup_sha256, expected_preview_sha256=args.preview_sha256,
+        expected_consent_sha256=consent.sha256,
+    )
+    print(json.dumps({"command": args.command, "status": "SUCCEEDED",
+                      "generation_id": result.generation_id, "hit_count": len(result.hits),
+                      "completion_sha256": completion.sha256,
+                      "attempt_id": completion.attempt_id}, sort_keys=True, separators=(",", ":")))
+    return 0
 
 
 def _add_run_subparser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -2502,6 +2658,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Parse ``argv``, dispatch one command, and emit its JSON summary."""
 
     args = _parser().parse_args(argv)
+    if args.command == "personal-local-preview":
+        try:
+            return _handle_personal_local_preview(args)
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            code = str(exc).partition(":")[0]
+            safe_code = code if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", code) else "PERSONAL_LOCAL_PREVIEW_FAILED"
+            print(json.dumps({"command": args.command, "status": "ERROR", "error_code": safe_code},
+                             sort_keys=True, separators=(",", ":")))
+            return 1
+    if args.command in {"personal-local-run", "personal-local-query"}:
+        try:
+            return _handle_personal_local_run(args)
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            code = str(exc).partition(":")[0]
+            safe_code = code if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", code) else "PERSONAL_LOCAL_WORKFLOW_FAILED"
+            print(json.dumps({"command": args.command, "status": "ERROR", "error_code": safe_code},
+                             sort_keys=True, separators=(",", ":")))
+            return 1
     if args.command == "query-video-v2":
         from .local_v2_session import open_local_v2_from_transport_args
         session = None
