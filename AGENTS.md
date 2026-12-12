@@ -1,5 +1,20 @@
 # Workspace Guidance
 
+## Fresh-context incident recovery (FCIR) — Owner-approved 2026-12-13
+
+Effective upon canonical adoption. Follow these eight rules:
+
+1. Handle a clear first failure with ordinary systematic debugging.
+2. Escalate to the Architect after two substantive non-progress cycles, or earlier for material contradictory evidence or unsafe further repair.
+3. The Architect directs the Controller to hold affected work, preserve evidence, and launch a fresh native read-only Codex investigation thread.
+4. The fresh Investigator dispatches distinct independent diagnostic subagents concurrently when supported and useful.
+5. The Investigator returns evidence and alternatives through the original Controller, who verifies them and reports to the Architect.
+6. The Architect selects the smallest evidence-supported correction; verify the actual failing boundary before resuming.
+7. Preserve single-writer ownership, existing authority, repair/launch budgets, and unrelated READY work; no automatic retries or external-provider fallback.
+8. Close the incident after verified recovery, or park it at a real blocker; reconsider architecture after three failed repair generations, not a guessed fourth fix.
+
+Read the [FCIR procedure](docs/architecture/FRESH_CONTEXT_INCIDENT_RECOVERY_PROTOCOL.md) **when triggered**, not on every task. Existing narrower task, evidence, safety, resource and native-thread rules remain controlling. The historical example and rationale are optional references.
+
 ## 2026-12-08 Owner completion-first priority — R164
 
 Read [R164 Post-Integration Architecture & Next-Phase Planning](docs/superpowers/specs/2026-12-08-vip-post-integration-completion-design.md) and [current state](docs/project/01_CURRENT_STATE_AND_HANDOFF.md) first. **Finish the existing approved product before optional feature expansion.** New features are deferred by default; only a demonstrated necessary existing acceptance gap, reproduced correctness/security/custody issue, or smallest missing approved dependency may justify a bounded change, with evidence and explicit scope/authority. Do not manufacture work, repeat accepted certification without invalidating evidence, reopen parked capabilities, redesign the system or add models/infrastructure speculatively. Preserve deferred work.
