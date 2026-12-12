@@ -326,3 +326,81 @@ def test_personal_local_cli_success_returns_source_attributed_native_temporal_hi
     assert (response["hits"][0]["stream_index"], response["hits"][0]["start_pts"],
             response["hits"][0]["end_pts_exclusive"], response["hits"][0]["timebase_num"],
             response["hits"][0]["timebase_den"]) == (3, 90000, 99000, 1, 90000)
+
+
+def test_personal_local_cli_delegated_authorization_skips_prompt_and_records_scope(
+    tmp_path, monkeypatch, capsys,
+):
+    from types import SimpleNamespace
+
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs import personal_local_video
+    from vip_fvs.cli import main
+    from vip_fvs.video_retrieval import VideoWindowSearchResult
+
+    fixture = _cli_fixture(tmp_path)
+    workload_path = tmp_path / "workload.json"
+    workload_path.write_bytes(fixture["workload"])
+    startup_path = tmp_path / "startup.json"
+    startup_path.write_bytes(fixture["startup"].to_canonical_bytes())
+    preview_path = tmp_path / "preview.json"
+    preview_path.write_bytes(fixture["preview"].to_canonical_bytes())
+    identity_path = tmp_path / "direct-modality.json"
+    identity_path.write_bytes(canonical_bytes(fixture["direct_identity"].canonical_record()))
+    captured = {}
+    monkeypatch.setattr("builtins.input", lambda _prompt: pytest.fail("delegated mode must not prompt"))
+
+    def stop_before_model(**kwargs):
+        captured.update(kwargs)
+        return (
+            VideoWindowSearchResult(
+                query="find the blue door", generation_id="generation-1", revision_id="revision-1",
+                video_space_id="space-1", profile_fingerprint="f" * 64, hits=(),
+            ),
+            SimpleNamespace(sha256="c" * 64, attempt_id="cli-delegated"),
+        )
+
+    monkeypatch.setattr(personal_local_video, "run_personal_local_video_workflow", stop_before_model)
+    reference = "R278-SYNTHETIC-AUTHORIZATION-TEST"
+    status = main([
+        "personal-local-run", "--workload", str(workload_path),
+        "--artifact-root", str(fixture["artifact_root"]),
+        "--pts-timebase-sha256", fixture["pts_sha"],
+        "--startup", str(startup_path), "--startup-sha256", fixture["startup"].sha256,
+        "--preview", str(preview_path), "--preview-sha256", fixture["preview"].sha256,
+        "--direct-modality-identity", str(identity_path), "--attempt-id", "cli-delegated",
+        "--delegated-authorization-reference", reference,
+    ])
+    responses = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+
+    assert status == 0
+    assert responses[0]["status"] == "DELEGATED_AUTHORIZATION_RECORDED"
+    assert responses[0]["authorization_reference"] == reference
+    assert responses[1]["status"] == "SUCCEEDED"
+    assert responses[1]["authorization_mode"] == "DELEGATED_OWNER_AUTHORIZED"
+    assert responses[1]["authorization_reference"] == reference
+    consent = captured["consent"]
+    assert consent.schema_id == personal_local_video.PersonalLocalConsentRecord.DELEGATED_SCHEMA_ID
+    assert consent.authorization_mode == "DELEGATED_OWNER_AUTHORIZED"
+    assert consent.authorization_reference == reference
+    assert consent.preview_sha256 == fixture["preview"].sha256
+    assert "accepted" not in consent.to_mapping()
+
+    personal_local_video.reserve_personal_local_attempt(
+        startup=fixture["startup"], preview=fixture["preview"], consent=consent,
+        attempt_id="cli-delegated", created_at=captured["created_at"],
+        expected_startup_sha256=fixture["startup"].sha256,
+        expected_preview_sha256=fixture["preview"].sha256,
+        expected_consent_sha256=consent.sha256,
+    )
+    use_marker = json.loads(
+        (fixture["output_root"] / "attempts" / "consumed-consents" / f"{consent.sha256}.json").read_bytes()
+    )
+    assert use_marker["authorization_mode"] == "DELEGATED_OWNER_AUTHORIZED"
+    assert use_marker["authorization_reference"] == reference
+    assert use_marker["preview_sha256"] == fixture["preview"].sha256
+    with pytest.raises(ValueError, match="PERSONAL_LOCAL_DELEGATED_AUTHORIZATION_INVALID"):
+        personal_local_video.PersonalLocalConsentRecord.create_delegated(
+            authorization_reference=" ", preview_sha256=fixture["preview"].sha256,
+            authorized_at="2026-12-12T12:00:00Z",
+        )

@@ -133,12 +133,17 @@ class _PinnedRecord(metaclass=_RecordMeta):
             raise PersonalLocalContractError("PERSONAL_LOCAL_CANONICAL_VALUE_INVALID") from exc
         if type(document) is not dict or canonical != raw:
             raise PersonalLocalContractError("PERSONAL_LOCAL_CANONICAL_BYTES_NONCANONICAL")
-        if set(document) != cls.FIELDS:
-            raise PersonalLocalContractError("PERSONAL_LOCAL_FIELD_SET_INVALID")
-        if document.get("schema_id") != cls.SCHEMA_ID:
+        expected_fields = cls._fields_for_schema(document.get("schema_id"))
+        if expected_fields is None:
             raise PersonalLocalContractError("PERSONAL_LOCAL_SCHEMA_ID_INVALID")
+        if set(document) != expected_fields:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_FIELD_SET_INVALID")
         cls._validate(document)
         return cls._construct_validated(raw)
+
+    @classmethod
+    def _fields_for_schema(cls, schema_id: object) -> frozenset[str] | None:
+        return cls.FIELDS if schema_id == cls.SCHEMA_ID else None
 
     def validate_independently(self, *, expected_sha256: str):
         return type(self).from_canonical_bytes(self._raw, expected_sha256=expected_sha256)
@@ -294,22 +299,57 @@ class PersonalLocalConsentRecord(_PinnedRecord):
     SCHEMA_ID = "vip.personal-local.consent.v1"
     FIELDS = frozenset({"schema_id", "consent_id", "preview_sha256", "accepted_at",
                         "active_session_id", "accepted"})
+    DELEGATED_SCHEMA_ID = "vip.personal-local.delegated-authorization.v1"
+    DELEGATED_FIELDS = frozenset({"schema_id", "authorization_id", "authorization_mode",
+                                  "authorization_reference", "preview_sha256", "authorized_at"})
+
+    @classmethod
+    def _fields_for_schema(cls, schema_id: object) -> frozenset[str] | None:
+        if schema_id == cls.DELEGATED_SCHEMA_ID:
+            return cls.DELEGATED_FIELDS
+        return super()._fields_for_schema(schema_id)
 
     @classmethod
     def _validate(cls, d: dict[str, Any]) -> None:
-        for key in ("consent_id", "accepted_at", "active_session_id"):
-            if type(d[key]) is not str or not d[key]:
-                raise PersonalLocalContractError(f"PERSONAL_LOCAL_CONSENT_{key.upper()}_INVALID")
+        if d["schema_id"] == cls.DELEGATED_SCHEMA_ID:
+            if (type(d["authorization_id"]) is not str or not d["authorization_id"]
+                    or d["authorization_mode"] != "DELEGATED_OWNER_AUTHORIZED"
+                    or type(d["authorization_reference"]) is not str
+                    or not d["authorization_reference"].strip()
+                    or d["authorization_reference"] != d["authorization_reference"].strip()
+                    or len(d["authorization_reference"]) > 256):
+                raise PersonalLocalContractError("PERSONAL_LOCAL_DELEGATED_AUTHORIZATION_INVALID")
+            timestamp_field = "authorized_at"
+        else:
+            for key in ("consent_id", "accepted_at", "active_session_id"):
+                if type(d[key]) is not str or not d[key]:
+                    raise PersonalLocalContractError(f"PERSONAL_LOCAL_CONSENT_{key.upper()}_INVALID")
+            if d["accepted"] is not True:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_CONSENT_NOT_ACCEPTED")
+            timestamp_field = "accepted_at"
         if type(d["preview_sha256"]) is not str or _SHA256.fullmatch(d["preview_sha256"]) is None:
             raise PersonalLocalContractError("PERSONAL_LOCAL_CONSENT_PREVIEW_DIGEST_INVALID")
-        if d["accepted"] is not True:
-            raise PersonalLocalContractError("PERSONAL_LOCAL_CONSENT_NOT_ACCEPTED")
         try:
-            accepted_at = datetime.fromisoformat(d["accepted_at"].replace("Z", "+00:00"))
-        except ValueError as exc:
+            accepted_at = datetime.fromisoformat(d[timestamp_field].replace("Z", "+00:00"))
+        except (AttributeError, ValueError) as exc:
             raise PersonalLocalContractError("PERSONAL_LOCAL_CONSENT_TIME_INVALID") from exc
         if accepted_at.tzinfo is None or accepted_at.utcoffset() is None:
             raise PersonalLocalContractError("PERSONAL_LOCAL_CONSENT_TIME_INVALID")
+
+    @classmethod
+    def create_delegated(
+        cls, *, authorization_reference: str, preview_sha256: str, authorized_at: str,
+    ) -> "PersonalLocalConsentRecord":
+        import uuid
+
+        payload = {
+            "schema_id": cls.DELEGATED_SCHEMA_ID, "authorization_id": str(uuid.uuid4()),
+            "authorization_mode": "DELEGATED_OWNER_AUTHORIZED",
+            "authorization_reference": authorization_reference,
+            "preview_sha256": preview_sha256, "authorized_at": authorized_at,
+        }
+        raw = canonical_bytes(payload)
+        return cls.from_canonical_bytes(raw, expected_sha256=hashlib.sha256(raw).hexdigest())
 
     def require_preview(self, preview: PersonalLocalWorkloadPreview) -> None:
         if type(preview) is not PersonalLocalWorkloadPreview:
@@ -673,9 +713,19 @@ def reserve_personal_local_attempt(
         consent_dir_fd = os.open("consumed-consents", os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
                                  | getattr(os, "O_NOFOLLOW", 0), dir_fd=namespace_fd)
         try:
-            marker = canonical_bytes({"schema_id": "vip.personal-local.consent-use.v1",
-                                      "consent_sha256": expected_consent_sha256,
-                                      "attempt_id": attempt_id, "preview_sha256": expected_preview_sha256})
+            if consent.schema_id == PersonalLocalConsentRecord.DELEGATED_SCHEMA_ID:
+                marker_payload = {
+                    "schema_id": "vip.personal-local.delegated-authorization-use.v1",
+                    "consent_sha256": expected_consent_sha256, "attempt_id": attempt_id,
+                    "preview_sha256": expected_preview_sha256,
+                    "authorization_mode": consent.authorization_mode,
+                    "authorization_reference": consent.authorization_reference,
+                }
+            else:
+                marker_payload = {"schema_id": "vip.personal-local.consent-use.v1",
+                                  "consent_sha256": expected_consent_sha256,
+                                  "attempt_id": attempt_id, "preview_sha256": expected_preview_sha256}
+            marker = canonical_bytes(marker_payload)
             _write_once_at(consent_dir_fd, expected_consent_sha256 + ".json", marker,
                            duplicate_code="PERSONAL_LOCAL_CONSENT_ALREADY_CONSUMED")
         finally:

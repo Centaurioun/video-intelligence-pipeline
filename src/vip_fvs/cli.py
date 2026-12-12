@@ -621,6 +621,10 @@ def _add_personal_local_subparsers(subparsers: argparse._SubParsersAction[argpar
         command.add_argument("--preview-sha256", required=True)
         command.add_argument("--direct-modality-identity", required=True)
         command.add_argument("--attempt-id", default=None)
+        command.add_argument(
+            "--delegated-authorization-reference", default=None,
+            help="run without an interactive prompt and record the explicit delegated Owner authorization reference",
+        )
 
 
 def _handle_personal_local_preview(args: Any) -> int:
@@ -701,39 +705,56 @@ def _handle_personal_local_run(args: Any) -> int:
     if canonical_bytes(identity_mapping) != identity_raw:
         raise ValueError("PERSONAL_LOCAL_DIRECT_MODALITY_IDENTITY_NONCANONICAL")
     identity = DirectModalityEG2Identity(**identity_mapping)
-    print(json.dumps({
-        "command": args.command, "status": "AWAITING_ONE_TIME_CONFIRMATION",
-        "source_identity": preview.source_identity,
-        "source_revision_id": preview.source_revision_id, "source_sha256": preview.source_sha256,
-        "workload_manifest_sha256": preview.workload_manifest_sha256,
-        "operations": list(preview.operations), "query": preview.query, "top_k": preview.top_k,
-        "destination": preview.output_root, "model_identity": preview.model_identity,
-        "processor_identity": preview.processor_identity, "runtime_identity": preview.runtime_identity,
-        "resource_ceilings": dict(preview.resource_ceilings),
-        "retention_policy": dict(preview.retention_policy),
-    }, sort_keys=True, separators=(",", ":")))
-    try:
-        accepted = input("Confirm this Personal Local BUILD + query workflow? [y/N] ").strip().lower()
-    except EOFError:
-        accepted = ""
-    if accepted not in {"y", "yes"}:
-        print(json.dumps({"command": args.command, "status": "CANCELLED",
-                          "constructor_entries": 0}, sort_keys=True, separators=(",", ":")))
-        return 0
-    accepted_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    consent_payload = {
-        "schema_id": PersonalLocalConsentRecord.SCHEMA_ID,
-        "consent_id": str(uuid.uuid4()), "preview_sha256": preview.sha256,
-        "accepted_at": accepted_at, "active_session_id": str(uuid.uuid4()), "accepted": True,
-    }
-    consent_raw = canonical_bytes(consent_payload)
-    consent = PersonalLocalConsentRecord.from_canonical_bytes(
-        consent_raw, expected_sha256=hashlib.sha256(consent_raw).hexdigest(),
-    )
+    delegated_reference = args.delegated_authorization_reference
+    if delegated_reference is not None:
+        if not delegated_reference.strip() or delegated_reference != delegated_reference.strip():
+            raise ValueError("PERSONAL_LOCAL_DELEGATED_AUTHORIZATION_REFERENCE_INVALID")
+        authorized_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        consent = PersonalLocalConsentRecord.create_delegated(
+            authorization_reference=delegated_reference,
+            preview_sha256=preview.sha256, authorized_at=authorized_at,
+        )
+        created_at = authorized_at
+        authorization_mode = "DELEGATED_OWNER_AUTHORIZED"
+        print(json.dumps({"command": args.command, "status": "DELEGATED_AUTHORIZATION_RECORDED",
+                          "authorization_mode": authorization_mode,
+                          "authorization_reference": delegated_reference,
+                          "preview_sha256": preview.sha256}, sort_keys=True, separators=(",", ":")))
+    else:
+        print(json.dumps({
+            "command": args.command, "status": "AWAITING_ONE_TIME_CONFIRMATION",
+            "source_identity": preview.source_identity,
+            "source_revision_id": preview.source_revision_id, "source_sha256": preview.source_sha256,
+            "workload_manifest_sha256": preview.workload_manifest_sha256,
+            "operations": list(preview.operations), "query": preview.query, "top_k": preview.top_k,
+            "destination": preview.output_root, "model_identity": preview.model_identity,
+            "processor_identity": preview.processor_identity, "runtime_identity": preview.runtime_identity,
+            "resource_ceilings": dict(preview.resource_ceilings),
+            "retention_policy": dict(preview.retention_policy),
+        }, sort_keys=True, separators=(",", ":")))
+        try:
+            accepted = input("Confirm this Personal Local BUILD + query workflow? [y/N] ").strip().lower()
+        except EOFError:
+            accepted = ""
+        if accepted not in {"y", "yes"}:
+            print(json.dumps({"command": args.command, "status": "CANCELLED",
+                              "constructor_entries": 0}, sort_keys=True, separators=(",", ":")))
+            return 0
+        created_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        consent_payload = {
+            "schema_id": PersonalLocalConsentRecord.SCHEMA_ID,
+            "consent_id": str(uuid.uuid4()), "preview_sha256": preview.sha256,
+            "accepted_at": created_at, "active_session_id": str(uuid.uuid4()), "accepted": True,
+        }
+        consent_raw = canonical_bytes(consent_payload)
+        consent = PersonalLocalConsentRecord.from_canonical_bytes(
+            consent_raw, expected_sha256=hashlib.sha256(consent_raw).hexdigest(),
+        )
+        authorization_mode = "INTERACTIVE_OWNER_CONFIRMED"
     attempt_id = args.attempt_id or str(uuid.uuid4())
     result, completion = run_personal_local_video_workflow(
         workload=workload, artifact_root=Path(args.artifact_root), startup=startup,
-        preview=preview, consent=consent, attempt_id=attempt_id, created_at=accepted_at,
+        preview=preview, consent=consent, attempt_id=attempt_id, created_at=created_at,
         direct_modality_identity=identity,
         expected_workload_sha256=preview.workload_manifest_sha256,
         expected_pts_timebase_evidence_sha256=args.pts_timebase_sha256,
@@ -744,6 +765,8 @@ def _handle_personal_local_run(args: Any) -> int:
 
     projected_result = project_personal_local_video_window_search_result(result)
     print(json.dumps({"command": args.command, "status": "SUCCEEDED",
+                      "authorization_mode": authorization_mode,
+                      "authorization_reference": delegated_reference,
                       "generation_id": result.generation_id, "hit_count": len(result.hits),
                       "completion_sha256": completion.sha256,
                       "attempt_id": completion.attempt_id,
