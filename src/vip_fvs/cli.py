@@ -607,6 +607,17 @@ def _add_personal_local_subparsers(subparsers: argparse._SubParsersAction[argpar
     preview.add_argument("--preview-id", required=True)
     preview.add_argument("--output", required=True, help="new preview record path; existing files are preserved")
 
+    prepare_authorization = subparsers.add_parser(
+        "personal-local-prepare-authorization",
+        help="prepare one stable delegated authorization record for an exact preview and attempt",
+    )
+    prepare_authorization.add_argument("--preview", required=True)
+    prepare_authorization.add_argument("--preview-sha256", required=True)
+    prepare_authorization.add_argument("--attempt-id", required=True)
+    prepare_authorization.add_argument("--authorization-reference", required=True)
+    prepare_authorization.add_argument("--output", required=True,
+                                       help="new authorization record path; existing files are preserved")
+
     for name, help_text in (
         ("personal-local-run", "confirm and execute one bounded BUILD then its preview-pinned query"),
         ("personal-local-query", "start a new bounded BUILD then execute its preview-pinned query"),
@@ -621,10 +632,43 @@ def _add_personal_local_subparsers(subparsers: argparse._SubParsersAction[argpar
         command.add_argument("--preview-sha256", required=True)
         command.add_argument("--direct-modality-identity", required=True)
         command.add_argument("--attempt-id", default=None)
-        command.add_argument(
-            "--delegated-authorization-reference", default=None,
-            help="run without an interactive prompt and record the explicit delegated Owner authorization reference",
-        )
+        command.add_argument("--delegated-authorization-record", default=None,
+                             help="independently prepared, one-attempt delegated authorization record")
+        command.add_argument("--delegated-authorization-sha256", default=None,
+                             help="expected digest of the prepared delegated authorization record")
+
+
+def _handle_personal_local_prepare_authorization(args: Any) -> int:
+    import uuid
+    from datetime import datetime, timezone
+
+    from .personal_local_video import PersonalLocalConsentRecord, PersonalLocalWorkloadPreview
+
+    preview = PersonalLocalWorkloadPreview.from_canonical_bytes(
+        Path(args.preview).read_bytes(), expected_sha256=args.preview_sha256,
+    )
+    authorization = PersonalLocalConsentRecord.create_delegated(
+        authorization_id=str(uuid.uuid4()), authorization_reference=args.authorization_reference,
+        preview_sha256=preview.sha256, attempt_id=args.attempt_id,
+        authorized_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+    )
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        with os.fdopen(fd, "wb", closefd=False) as stream:
+            stream.write(authorization.to_canonical_bytes())
+            stream.flush()
+            os.fsync(stream.fileno())
+    finally:
+        os.close(fd)
+    print(json.dumps({"command": args.command, "status": "DELEGATED_AUTHORIZATION_PREPARED",
+                      "authorization_id": authorization.authorization_id,
+                      "authorization_reference": authorization.authorization_reference,
+                      "authorization_sha256": authorization.sha256,
+                      "preview_sha256": authorization.preview_sha256,
+                      "attempt_id": authorization.attempt_id}, sort_keys=True, separators=(",", ":")))
+    return 0
 
 
 def _handle_personal_local_preview(args: Any) -> int:
@@ -705,20 +749,25 @@ def _handle_personal_local_run(args: Any) -> int:
     if canonical_bytes(identity_mapping) != identity_raw:
         raise ValueError("PERSONAL_LOCAL_DIRECT_MODALITY_IDENTITY_NONCANONICAL")
     identity = DirectModalityEG2Identity(**identity_mapping)
-    delegated_reference = args.delegated_authorization_reference
-    if delegated_reference is not None:
-        if not delegated_reference.strip() or delegated_reference != delegated_reference.strip():
-            raise ValueError("PERSONAL_LOCAL_DELEGATED_AUTHORIZATION_REFERENCE_INVALID")
-        authorized_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-        consent = PersonalLocalConsentRecord.create_delegated(
-            authorization_reference=delegated_reference,
-            preview_sha256=preview.sha256, authorized_at=authorized_at,
+    delegated_record = args.delegated_authorization_record
+    delegated_digest = args.delegated_authorization_sha256
+    if bool(delegated_record) != bool(delegated_digest):
+        raise ValueError("PERSONAL_LOCAL_DELEGATED_AUTHORIZATION_PIN_REQUIRED")
+    if delegated_record:
+        consent = PersonalLocalConsentRecord.from_canonical_bytes(
+            Path(delegated_record).read_bytes(), expected_sha256=delegated_digest,
         )
-        created_at = authorized_at
+        consent.require_preview(preview)
+        attempt_id = args.attempt_id
+        if not attempt_id:
+            raise ValueError("PERSONAL_LOCAL_DELEGATED_AUTHORIZATION_ATTEMPT_REQUIRED")
+        consent.require_attempt(attempt_id)
+        created_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         authorization_mode = "DELEGATED_OWNER_AUTHORIZED"
         print(json.dumps({"command": args.command, "status": "DELEGATED_AUTHORIZATION_RECORDED",
                           "authorization_mode": authorization_mode,
-                          "authorization_reference": delegated_reference,
+                          "authorization_reference": consent.authorization_reference,
+                          "authorization_id": consent.authorization_id,
                           "preview_sha256": preview.sha256}, sort_keys=True, separators=(",", ":")))
     else:
         print(json.dumps({
@@ -766,7 +815,9 @@ def _handle_personal_local_run(args: Any) -> int:
     projected_result = project_personal_local_video_window_search_result(result)
     print(json.dumps({"command": args.command, "status": "SUCCEEDED",
                       "authorization_mode": authorization_mode,
-                      "authorization_reference": delegated_reference,
+                      "authorization_reference": (consent.authorization_reference
+                                                   if consent.schema_id == PersonalLocalConsentRecord.DELEGATED_SCHEMA_ID
+                                                   else None),
                       "generation_id": result.generation_id, "hit_count": len(result.hits),
                       "completion_sha256": completion.sha256,
                       "attempt_id": completion.attempt_id,
@@ -2686,6 +2737,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Parse ``argv``, dispatch one command, and emit its JSON summary."""
 
     args = _parser().parse_args(argv)
+    if args.command == "personal-local-prepare-authorization":
+        try:
+            return _handle_personal_local_prepare_authorization(args)
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            code = str(exc).partition(":")[0]
+            safe_code = code if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", code) else "PERSONAL_LOCAL_AUTHORIZATION_PREPARATION_FAILED"
+            print(json.dumps({"command": args.command, "status": "ERROR", "error_code": safe_code},
+                             sort_keys=True, separators=(",", ":")))
+            return 1
     if args.command == "personal-local-preview":
         try:
             return _handle_personal_local_preview(args)

@@ -301,7 +301,8 @@ class PersonalLocalConsentRecord(_PinnedRecord):
                         "active_session_id", "accepted"})
     DELEGATED_SCHEMA_ID = "vip.personal-local.delegated-authorization.v1"
     DELEGATED_FIELDS = frozenset({"schema_id", "authorization_id", "authorization_mode",
-                                  "authorization_reference", "preview_sha256", "authorized_at"})
+                                  "authorization_reference", "preview_sha256", "attempt_id",
+                                  "authorized_at"})
 
     @classmethod
     def _fields_for_schema(cls, schema_id: object) -> frozenset[str] | None:
@@ -317,7 +318,9 @@ class PersonalLocalConsentRecord(_PinnedRecord):
                     or type(d["authorization_reference"]) is not str
                     or not d["authorization_reference"].strip()
                     or d["authorization_reference"] != d["authorization_reference"].strip()
-                    or len(d["authorization_reference"]) > 256):
+                    or len(d["authorization_reference"]) > 256
+                    or type(d["attempt_id"]) is not str
+                    or _ATTEMPT_ID.fullmatch(d["attempt_id"]) is None):
                 raise PersonalLocalContractError("PERSONAL_LOCAL_DELEGATED_AUTHORIZATION_INVALID")
             timestamp_field = "authorized_at"
         else:
@@ -338,15 +341,15 @@ class PersonalLocalConsentRecord(_PinnedRecord):
 
     @classmethod
     def create_delegated(
-        cls, *, authorization_reference: str, preview_sha256: str, authorized_at: str,
+        cls, *, authorization_id: str, authorization_reference: str, preview_sha256: str,
+        attempt_id: str, authorized_at: str,
     ) -> "PersonalLocalConsentRecord":
-        import uuid
-
         payload = {
-            "schema_id": cls.DELEGATED_SCHEMA_ID, "authorization_id": str(uuid.uuid4()),
+            "schema_id": cls.DELEGATED_SCHEMA_ID, "authorization_id": authorization_id,
             "authorization_mode": "DELEGATED_OWNER_AUTHORIZED",
             "authorization_reference": authorization_reference,
-            "preview_sha256": preview_sha256, "authorized_at": authorized_at,
+            "preview_sha256": preview_sha256, "attempt_id": attempt_id,
+            "authorized_at": authorized_at,
         }
         raw = canonical_bytes(payload)
         return cls.from_canonical_bytes(raw, expected_sha256=hashlib.sha256(raw).hexdigest())
@@ -357,6 +360,11 @@ class PersonalLocalConsentRecord(_PinnedRecord):
         if preview.sha256 != self.preview_sha256:
             raise PersonalLocalContractError("PERSONAL_LOCAL_CONSENT_STALE")
         preview.validate_independently(expected_sha256=self.preview_sha256)
+
+    def require_attempt(self, attempt_id: str) -> None:
+        if (self.schema_id == self.DELEGATED_SCHEMA_ID
+                and self.attempt_id != attempt_id):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_DELEGATED_AUTHORIZATION_ATTEMPT_MISMATCH")
 
 
 class PersonalLocalAttemptRecord(_PinnedRecord):
@@ -701,6 +709,7 @@ def reserve_personal_local_attempt(
         expected_preview_sha256=expected_preview_sha256,
     )
     consent.require_preview(preview)
+    consent.require_attempt(attempt_id)
     _parse_timestamp(created_at, "PERSONAL_LOCAL_ATTEMPT_TIME_INVALID")
     directory = _attempt_directory(startup, attempt_id)
     namespace_fd = _open_personal_local_directory(directory.parent, create=True)
@@ -719,6 +728,7 @@ def reserve_personal_local_attempt(
                     "consent_sha256": expected_consent_sha256, "attempt_id": attempt_id,
                     "preview_sha256": expected_preview_sha256,
                     "authorization_mode": consent.authorization_mode,
+                    "authorization_id": consent.authorization_id,
                     "authorization_reference": consent.authorization_reference,
                 }
             else:

@@ -362,6 +362,17 @@ def test_personal_local_cli_delegated_authorization_skips_prompt_and_records_sco
 
     monkeypatch.setattr(personal_local_video, "run_personal_local_video_workflow", stop_before_model)
     reference = "R278-SYNTHETIC-AUTHORIZATION-TEST"
+    prepared_path = tmp_path / "delegated-authorization.json"
+    prepare_status = main([
+        "personal-local-prepare-authorization",
+        "--preview", str(preview_path), "--preview-sha256", fixture["preview"].sha256,
+        "--attempt-id", "cli-delegated", "--authorization-reference", reference,
+        "--output", str(prepared_path),
+    ])
+    prepare_response = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert prepare_status == 0
+    assert prepare_response["status"] == "DELEGATED_AUTHORIZATION_PREPARED"
+    authorization_sha256 = prepare_response["authorization_sha256"]
     status = main([
         "personal-local-run", "--workload", str(workload_path),
         "--artifact-root", str(fixture["artifact_root"]),
@@ -369,7 +380,8 @@ def test_personal_local_cli_delegated_authorization_skips_prompt_and_records_sco
         "--startup", str(startup_path), "--startup-sha256", fixture["startup"].sha256,
         "--preview", str(preview_path), "--preview-sha256", fixture["preview"].sha256,
         "--direct-modality-identity", str(identity_path), "--attempt-id", "cli-delegated",
-        "--delegated-authorization-reference", reference,
+        "--delegated-authorization-record", str(prepared_path),
+        "--delegated-authorization-sha256", authorization_sha256,
     ])
     responses = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
 
@@ -384,7 +396,14 @@ def test_personal_local_cli_delegated_authorization_skips_prompt_and_records_sco
     assert consent.authorization_mode == "DELEGATED_OWNER_AUTHORIZED"
     assert consent.authorization_reference == reference
     assert consent.preview_sha256 == fixture["preview"].sha256
+    assert consent.attempt_id == "cli-delegated"
     assert "accepted" not in consent.to_mapping()
+    stable_copy = personal_local_video.PersonalLocalConsentRecord.create_delegated(
+        authorization_id=consent.authorization_id, authorization_reference=reference,
+        preview_sha256=fixture["preview"].sha256, attempt_id="cli-delegated",
+        authorized_at=consent.authorized_at,
+    )
+    assert stable_copy.sha256 == consent.sha256
 
     personal_local_video.reserve_personal_local_attempt(
         startup=fixture["startup"], preview=fixture["preview"], consent=consent,
@@ -393,6 +412,23 @@ def test_personal_local_cli_delegated_authorization_skips_prompt_and_records_sco
         expected_preview_sha256=fixture["preview"].sha256,
         expected_consent_sha256=consent.sha256,
     )
+    with pytest.raises(ValueError, match="PERSONAL_LOCAL_CONSENT_ALREADY_CONSUMED"):
+        personal_local_video.reserve_personal_local_attempt(
+            startup=fixture["startup"], preview=fixture["preview"], consent=consent,
+            attempt_id="cli-delegated", created_at=captured["created_at"],
+            expected_startup_sha256=fixture["startup"].sha256,
+            expected_preview_sha256=fixture["preview"].sha256,
+            expected_consent_sha256=consent.sha256,
+        )
+    altered_preview_mapping = dict(fixture["preview"].to_mapping())
+    altered_preview_mapping["preview_id"] = "changed-preview"
+    altered_preview_raw = canonical_bytes(altered_preview_mapping)
+    altered_preview = personal_local_video.PersonalLocalWorkloadPreview.from_canonical_bytes(
+        altered_preview_raw,
+        expected_sha256=hashlib.sha256(altered_preview_raw).hexdigest(),
+    )
+    with pytest.raises(ValueError, match="PERSONAL_LOCAL_CONSENT_STALE"):
+        consent.require_preview(altered_preview)
     use_marker = json.loads(
         (fixture["output_root"] / "attempts" / "consumed-consents" / f"{consent.sha256}.json").read_bytes()
     )
@@ -402,5 +438,44 @@ def test_personal_local_cli_delegated_authorization_skips_prompt_and_records_sco
     with pytest.raises(ValueError, match="PERSONAL_LOCAL_DELEGATED_AUTHORIZATION_INVALID"):
         personal_local_video.PersonalLocalConsentRecord.create_delegated(
             authorization_reference=" ", preview_sha256=fixture["preview"].sha256,
+            authorization_id="authorization-1", attempt_id="cli-delegated",
             authorized_at="2026-12-12T12:00:00Z",
         )
+
+
+def test_delegated_authorization_rejects_attempt_mismatch_before_workflow(tmp_path, monkeypatch, capsys):
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.cli import main
+    from vip_fvs import personal_local_video
+
+    fixture = _cli_fixture(tmp_path)
+    authorization = personal_local_video.PersonalLocalConsentRecord.create_delegated(
+        authorization_id="stable-authorization-1", authorization_reference="R278-TEST",
+        preview_sha256=fixture["preview"].sha256, attempt_id="bound-attempt",
+        authorized_at="2026-12-12T12:00:00Z",
+    )
+    authorization_path = tmp_path / "authorization.json"
+    authorization_path.write_bytes(authorization.to_canonical_bytes())
+    workload_path = tmp_path / "workload.json"
+    workload_path.write_bytes(fixture["workload"])
+    startup_path = tmp_path / "startup.json"
+    startup_path.write_bytes(fixture["startup"].to_canonical_bytes())
+    preview_path = tmp_path / "preview.json"
+    preview_path.write_bytes(fixture["preview"].to_canonical_bytes())
+    identity_path = tmp_path / "identity.json"
+    identity_path.write_bytes(canonical_bytes(fixture["direct_identity"].canonical_record()))
+    monkeypatch.setattr(personal_local_video, "run_personal_local_video_workflow",
+                        lambda **_kwargs: pytest.fail("attempt mismatch reached workflow"))
+
+    status = main([
+        "personal-local-run", "--workload", str(workload_path),
+        "--artifact-root", str(fixture["artifact_root"]),
+        "--pts-timebase-sha256", fixture["pts_sha"], "--startup", str(startup_path),
+        "--startup-sha256", fixture["startup"].sha256, "--preview", str(preview_path),
+        "--preview-sha256", fixture["preview"].sha256,
+        "--direct-modality-identity", str(identity_path), "--attempt-id", "different-attempt",
+        "--delegated-authorization-record", str(authorization_path),
+        "--delegated-authorization-sha256", authorization.sha256,
+    ])
+    assert status == 1
+    assert "PERSONAL_LOCAL_DELEGATED_AUTHORIZATION_ATTEMPT_MISMATCH" in capsys.readouterr().out
