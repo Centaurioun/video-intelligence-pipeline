@@ -1,96 +1,61 @@
 # Fresh-Context Incident Recovery Protocol (FCIR)
 
-**Status:** Proposed project-wide governance amendment; operative after explicit Owner approval and canonical adoption.  
-**Purpose:** Break non-progressing debugging loops without restarting accepted work, widening execution authority, or manufacturing additional engineering bureaucracy.  
-**Scope:** Repository engineering, qualification, integration, tooling, and operational-readiness incidents.  
-**Decision basis:** Owner direction following the R278 recovery investigation (2026-12-12/13).
+**Status:** Owner-approved documentation amendment; effective upon canonical adoption.  
+**Read only when triggered:** The eight binding core rules are in [AGENTS.md](../../AGENTS.md). Sections 1–5 explain their application; appendices are optional reference, not additional mandatory reading or workflow steps.
 
-This protocol supplements [Throughput-first development, sections 20–23](THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md), the [native-thread runbook](CODEX_NATIVE_THREAD_OPERATIONS_RUNBOOK.md), [subagent lanes](SUBAGENT_LANE_PROTOCOL.md), [main-agent sync](MAIN_AGENT_SYNC_PROTOCOL.md), [resource-policy v5](../portfolio/portfolio-v1/resource-policy-v5.yaml), and the current task/Goal grant. It introduces no new product/runtime subsystem, tool API, or scheduler. It adds no source access, model/provider, destructive, production, Gate, or main-integration authority. Explicit narrower authorization always wins. Preserve existing Problem budgets and ownership rules.
+FCIR supplements [Throughput-first development §§20–23](THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md), the [native-thread runbook](CODEX_NATIVE_THREAD_OPERATIONS_RUNBOOK.md), [subagent lanes](SUBAGENT_LANE_PROTOCOL.md), [main-agent sync](MAIN_AGENT_SYNC_PROTOCOL.md) and [resource policy v5](../portfolio/portfolio-v1/resource-policy-v5.yaml). It uses existing Goal/Problem/lane records and live tools, not a new product subsystem, ledger schema, scheduler, or authorization mechanism. Narrower task grants and safety rules control.
 
-## 1. Activation: detect non-progress, not agent count
+## 1. Recognize the trigger
 
-The Principal Architect SHALL initiate this procedure when evidence indicates any of the following:
+Escalate when two consecutive substantive investigation/repair cycles at the same load-bearing Problem or blocked acceptance frontier yield no discriminating evidence, verified correction, or meaningful reduction of uncertainty. Escalate earlier when an actual execution contradicts readiness and a small deterministic check cannot establish why, or when conflicting evidence or integrity/authority risk makes continued same-context repair unproductive. Repeated distinct errors at one boundary can justify investigating that boundary.
 
-- Two consecutive substantive investigation/repair cycles on a load-bearing Problem or the same blocked acceptance frontier produce no new discriminating evidence, no verified correction, and no meaningful reduction of uncertainty.
-- A readiness/repair claim is contradicted by actual execution and the cause is not immediately established by a small deterministic check; repeated distinct symptoms at the same execution boundary are a reason to inspect the boundary rather than patch each symptom.
-- Material contradictory evidence, repeated incorrect hypotheses, or significant integrity/authority risk makes further same-context repair unsafe or unproductive. Escalate earlier than two cycles when justified.
+The Controller proactively reports and holds affected work; unrelated authorized READY work continues. A clear first defect and routine prerequisites use existing procedures; a permission denial is not a defect to bypass.
 
-The Lead Controller SHALL flag these triggers proactively, report the Problem and evidence to the Architect, and hold the affected execution/repair lane rather than wait for repeated Owner intervention. The Architect issues the bounded fresh investigation directive as soon as a trigger is established. A first straightforward reproducible defect with a clear correction remains ordinary systematic debugging. A genuine permission denial or absent separately authorized capability is not a defect to bypass. A simple environmental prerequisite follows the existing authorized recovery ladder.
+A diagnostic cycle is not necessarily a behavior-changing remediation generation. Malformed commands and harness errors do not count as behavioral RED. Do not reset budgets by renaming a problem or changing agents. A genuinely new root-cause family requires new evidence in the existing Problem record; after three failed repair generations in a load-bearing family, reconsider architecture before another repair.
 
-A cycle here is an evidence/diagnostic loop, not automatically a remediation generation. The existing definition and default maximum of three evidence-supported failed behavior-changing repair generations still apply. Malformed commands or harness failures may demonstrate non-progress but do not count as behavioral RED or automatically consume a repair generation. Fresh context, a new error string, a new agent, or a new branch never resets either budget or a consumed operational launch. A materially different root-cause family must be documented in the existing Problem record before any new repair budget is considered. After three failed generations in a load-bearing family, stop and reconsider architecture; no guessed fourth fix.
+## 2. Launch an independent investigation
 
-## 2. Chain of command and isolation
+Architect → existing Lead Controller → fresh native Codex Investigator → scoped diagnostic workers → Investigator → Controller → Architect.
 
-Normal routing:
+The Controller preserves the affected state and sole integration/writer ownership. The Investigator is read-only with isolated synthetic scratch, not a replacement Controller. Use a genuinely fresh native thread, not a fork or an in-process substitute for the native root. Follow the native-thread runbook for current tool discovery, verified project/base/worktree/thread identity, pending-client-key resolution, model binding (approved concrete Luna-family model, Medium reasoning) and lifecycle. Do not duplicate ambiguous creation.
 
-```text
-Principal Architect
-  -> existing Lead Controller (retains ownership and integration authority)
-     -> fresh native Codex Incident Investigation Lead (READ_ONLY)
-        -> independent diagnostic subagents (READ_ONLY + isolated synthetic scratch)
-        <- evidence / compact handoffs
-     <- reconciled investigation and minimum recovery recommendation
-  <- independently checked Controller report
-  -> bounded correction / hold / further evidence decision
-```
+Dispatch two or more independent READY questions concurrently when supported and useful, with separate scratch ownership. An indivisible question can remain one task. If nesting is unavailable, the verified fresh Investigator may investigate directly or the Controller may arrange independent native peers within policy; disclose the adaptation. If fresh native creation/binding is unavailable, record the blocker and use an explicitly requested manual fresh session if needed. No automatic external provider, competing writer or unattended execution. Actual Controller succession uses the separate continuity procedure.
 
-The original Controller remains the sole execution coordinator and canonical integrator. Suspend only affected writes, launches and dependent work; preserve their state. Other independently authorized READY work may continue. The Investigator is not a second Lead Controller, a competing writer, or an automatic successor. If actual Controller succession is necessary, the existing continuity and lease-release procedure applies separately; an idle thread alone is insufficient.
+## 3. Give a compact incident packet
 
-The Controller SHALL request a genuinely fresh native Codex thread with a self-contained first-turn packet, not fork the stuck conversation or substitute an in-process agent for the required native investigation root. Use the current supported native tools and exact project/immutable candidate/worktree binding, following the native-thread runbook. Resolve pending/native identity correctly, verify actual thread and worktree/base, and record observed lifecycle. Do not duplicate an ambiguously created thread. Freeze the currently approved concrete Codex Luna-family model and Medium reasoning in accordance with the repository executor policy; verify effective settings where supported. Do not invent tool arguments or assume the capability exists.
+Reuse the existing Problem and Goal state. Include:
 
-The Investigator starts read-only, verifies the candidate and authority, and uses nested subagents where positively supported. Dispatch two or more genuinely independent READY diagnostic tasks concurrently before waiting for peers; choose the number by distinct questions, capacity and resource policy. One coherent indivisible question may need only one investigator. Do not split work artificially or commission redundant consensus. Each worker gets exact scope, a falsifiable question and separate scratch/evidence ownership; shared immutable source is allowed for distinct questions. No tracked product writes, historical evidence mutations, or shared-environment changes are implied. Only the Controller may integrate a later authorized repair.
+- Stable Problem/Goal ID, blocked outcome, severity/dependencies, exact candidate SHA/tree and relevant contracts.
+- Expected/observed behavior, error and effective commands, environment, prior attempts, accepted evidence, remaining budgets, confirmed facts versus hypotheses.
+- Distinct falsifiable questions, permitted reads, scratch/write mode, resources, verification, data-handling limits, stop conditions and parent recipient.
 
-If native fresh creation/binding or compliant nested delegation is unavailable, report the exact blocker and preserve state. Where nested delegation alone is unavailable, the verified fresh Investigator may perform the focused work itself or the Controller may arrange independently scoped native diagnostic peers under existing policy and disclose the change. If no fresh native root can be established, the Architect may request a manually launched fresh Codex session with the same packet; do not silently substitute the stuck context, an external provider, or a competing writer. No unattended scheduler or continued work after the live host stops is implied. Google Antigravity or another external investigator is optional only under separate explicit authorization, not a required dependency or default fallback.
+Keep private records restricted and share only authorized necessary evidence. No new private-media access, actual model/provider operations, downloads, product writes, destructive actions or integration follow from this investigation. Do not paste the entire prior conversation or instruct investigators to confirm a favored diagnosis.
 
-## 3. Mandatory incident packet
+## 4. Investigate and return evidence
 
-The Architect supplies, and the Controller binds, a compact packet using the existing Goal/Problem/lane state rather than creating a parallel tracking system:
+Use Superpowers by trigger: systematic-debugging for causality, dispatching-parallel-agents for independent questions, brainstorming for recovery alternatives, and relevant review/verification skills. Useful domains include execution forensics (actual arguments/state), production-path reproduction with synthetic fixtures, independent contract/counter-hypothesis analysis, and relevant Git/history evidence. Choose only distinct questions.
 
-- Goal and stable Problem ID, blocked acceptance outcome, severity and affected dependencies; current authority and stop conditions.
-- Exact immutable base SHA/tree, repository, governing specifications, relevant receipts, current ownership and known environment/runtime; distinguish historical from current evidence.
-- Expected versus observed behavior, reproduction/error, actual commands/arguments where authorized, what was already attempted, failed approaches, prior accepted results, and remaining budgets.
-- Confirmed observations versus hypotheses, including previous diagnosis as a hypothesis if not established. Provide primary evidence, not the entire stuck conversation or a directive to prove a favored conclusion.
-- Independent diagnostic questions, read scope, scratch/write mode, resource limits, required verification, allowed data handling, expected handoff and parent recipient.
-- Explicit prohibitions: no new real/protected media access, model inference/downloads, provider/cloud processing, credentials disclosure, destructive operations, product-code mutation or integration unless separately authorized. Private records remain restricted; pass only locally necessary authorized evidence and publish redacted findings/digests, not raw paths, media, frames, vectors, secrets, or other private payloads.
+Prefer a discriminating positive and negative test of the actual failing boundary over more record checks. A hash establishes identity, not correctness; CLI help and mocked success do not establish operational readiness. Report exact commands/results, candidate, causal evidence and contradictions, smallest correction, rejected alternatives, acceptance checks, remaining blockers and limits. Distinguish executed observations from static inspection; use existing evidence classes and Problem root-cause states, with NOT_OBSERVED for missing evidence.
 
-Record the packet and incident state through existing durable Problem/lane surfaces. Do not add schema fields to established machine-readable ledgers without a separate justified change.
+Investigator reconciles worker results; Controller verifies evidence, base, ownership and staleness, then sends one compact report to the current Architect conversation. Recover durable handoffs after messaging failures; never infer acknowledgement or completion. No routine Owner relay or separate mandatory report per child.
 
-## 4. Diagnostic execution and return
+## 5. Decide, verify and resume
 
-Use Superpowers by trigger: systematic-debugging for causality; dispatching-parallel-agents for distinct questions; brainstorming for recovery alternatives or architecture reconsideration; using-git-worktrees for isolated execution; receiving-code-review for competing findings; TDD for any later behavior-changing fix; requesting-code-review and verification-before-completion at the applicable existing boundaries. Do not run every skill as a ritual.
+Prefer a configuration/argument correction, then an existing operational-preflight/test correction, then a narrow product repair with TDD if justified. Reconsider architecture only when evidence or exhausted repair budgets warrant it. Apply proportionate review and verification before claiming success. Preserve previous artifacts and receipts, retention limits, immutable sources and native temporal evidence.
 
-Choose useful independent domains from the actual incident, for example:
+For a future authorized operational launch, validate the actual effective arguments and production prerequisites, using one independently bound argument vector rather than two manually reconstructed commands. Prefer synthetic/model-free tests before consuming real execution authority. A real private-input preview still requires source authority; separately required execution release and genuine consent remain mandatory.
 
-| Domain | Distinct question | Expected evidence |
-| --- | --- | --- |
-| Execution forensics | What exact argument, state, environment or dependency actually failed? | Restricted existing records, exact call chain, filesystem/runtime metadata, contradictory facts. |
-| Reproduction / operational boundary | Can the symptom be reproduced or falsified without the expensive or protected operation? | Actual production entrypoint/validator with synthetic fixtures; positive and relevant negative cases. |
-| Independent contract / counter-hypothesis | Is the proposed cause sufficient, are accepted invariants intact, and is there a smaller correction? | Source references, counterexamples, test limitations, minimum alternatives. |
-| Evidence / history (only when distinct) | What prior accepted result or historical Problem changes this diagnosis? | Exact candidate/receipt/blob references and missing evidence. |
+One investigation round is the default; further rounds require a concrete unresolved decision and new discriminating evidence. Close children after durable handoff, release ownership and resume only authorized work. If blocked, park the affected frontier rather than manufacture work. A verified correction is not proof of wider product, real-source or Gate readiness.
 
-Investigators SHOULD prefer actual discriminating observations over more documentation. Freeze successful/failed commands and observed exit codes, distinguish static inspection from executed tests, and separate a fixture demonstration from production-path evidence. Hash agreement is identity evidence, not semantic validity. Test a real application boundary with synthetic data when feasible; a help command, mock success, matching digests or a passing unrelated suite is insufficient for actual readiness. No synthetic result grants consent or proves real-media quality.
+Existing pinned execution branches should read the adopted canonical policy when triggered without merging/rebasing product code merely to obtain this document. Record the policy ref; resolve conflicts with narrower current authority. Current task and Architect conversation are mutable bindings, not permanent protocol values.
 
-The Investigator reconciles its subagents' findings, checks causal claims against the source and observations, and reports compactly to the original Controller using verified native messaging or durable handoff pointers. The Controller independently verifies the material evidence, checks base/ownership/staleness, and forwards one consolidated report to the Architect in the current approved Architect conversation (using the In-App Browser when supported). Workers do not bypass the Controller or require the Owner as routine message relay. If delivery fails, recover the durable handoff with the current native tools, do not equate silence with completion, and never claim a message was acknowledged when it was not.
+---
 
-Required report: exact candidate; symptom and call chain; root-cause state; supporting and contradicting evidence; actual commands/results or NOT_OBSERVED; smallest correction and rejected alternatives; positive/negative acceptance checks; remaining blockers, downstream impact, and authority required. Use existing Problem root-cause states and severity/frontier fields; optional finding labels CONFIRMED_BLOCKER, CONFIRMED_DEFECT, POTENTIAL_RISK, NOT_ESTABLISHED, NON_BLOCKING are report labels, not new evidence classes. Preserve the canonical assertion-level evidence classes and NOT_OBSERVED status.
+# Optional reference — historical precedent and design rationale
 
-## 5. Architect disposition and exit
+The appendices explain why FCIR exists and illustrate its application. They are not prerequisites to routine debugging or additional certification gates.
 
-The Architect SHALL choose the smallest sufficient recovery based on the verified report, not majority vote or the number of agents:
-
-1. Configuration/argument correction only, when sufficient.
-2. Existing operational-preflight or test boundary correction.
-3. Narrow product-code correction with TDD when a confirmed product defect warrants it.
-4. Bounded further investigation only for a material unresolved distinction, or park affected work if evidence/authority is unavailable.
-5. Architecture reconsideration when required by exhausted remediation or evidence of a wrong design; preserve accepted components.
-
-Do not authorize a real/protected workload merely to prove readiness when a model-free synthetic/production-path check can first falsify it. After applicable source authority is granted, any actual preview of private derivatives counts as private input access even if model-free. Use one independently bound effective argument vector for validation and later dispatch, not two manually reconstructed commands. Revalidate operational prerequisites immediately before any separately authorized launch. An exact execution release and genuine app consent, if required, remain mandatory.
-
-One incident investigation is sufficient by default; further fresh rounds require a concrete unresolved decision and new discriminating evidence. Do not create a review-of-review loop. A speculative/non-blocking improvement is not automatically a task. An exhausted or unauthorized operation stays closed/held. Preserve all prior artifacts, retention deadlines and accepted evidence; never rewrite historical receipts to erase mistakes. Close or mark incident children terminal after durable handoff, release their ownership, and resume the original Controller only for the Architect-authorized correction. No repeated approval is needed for ordinary already delegated technical decisions; Owner-only decisions remain Owner-only.
-
-Completion means the identified defect/operational condition has been verified by proportionate tests on the exact relevant candidate, no material blocker remains for the declared next step, and remaining unobserved facts are explicit. It does not mean the broader product, Gate, real-source qualification or production operation is complete.
-
-## 6. Worked precedent: R278 Personal Local (historical, not a new grant)
+## Appendix A — Worked precedent: R278 Personal Local (historical, not a new grant)
 
 The following example motivates the protocol. It is not the current live project state and does not authorize a retry.
 
@@ -102,7 +67,7 @@ The following example motivates the protocol. It is not the current live project
 
 **Transferable rule:** distinguish identity/record verification, operational validation, and actual product acceptance. Do not rearchitect a functioning model/index pipeline to fix a mistaken CLI argument. Do not weaken safety to make a bad argument pass. Do not require an external model or a new Owner-mediated session to obtain a fresh perspective in future incidents.
 
-## 7. Six-cycle refinement and decision rationale
+## Appendix B — Six-cycle refinement and decision rationale
 
 | Cycle | Decision and improvement |
 | --- | --- |
@@ -115,9 +80,9 @@ The following example motivates the protocol. It is not the current live project
 
 Rejected alternatives remain reconsiderable: use full Controller succession when continuity/ownership is itself the blocker; seek an external authorized independent review when native capabilities cannot answer a genuinely material question; reopen design only when evidence warrants it. Do not adopt a persistent automated scheduler without a separate design and approval.
 
-## 8. Scenario review (normative examples, not claims of executed tests)
+## Appendix C — Scenario examples (illustrative, not executed tests)
 
-| Scenario | Required decision |
+| Scenario | Example application |
 | --- | --- |
 | First clear missing local input path | Ordinary systematic debugging; correct only with scope and verified intended path. |
 | Two non-progress cycles on one blocked user outcome, including differing error strings | Trigger one fresh incident root; hold affected actions, continue independent READY work. |
@@ -130,8 +95,3 @@ Rejected alternatives remain reconsiderable: use full Controller succession when
 | Missing source authority or consumed one-shot grant | Diagnosis only within existing read scope; obtain separate applicable authorization before any new real operation. |
 | Results from old base or lost return message | Reconcile exact base and durable handoff, report stale/unknown status; no automatic acceptance. |
 
-## 9. Adoption and operational use
-
-After Owner-approved canonical adoption, fresh sessions MUST read the protocol through AGENTS.md and docs/INDEX.md. Existing pinned execution branches should read the adopted canonical policy without rebasing or merging product code merely to obtain the document; record the policy ref and reconcile any conflict with narrower current task authority. The current Architect conversation and current branch/task are mutable bindings, not hard-coded into this durable protocol.
-
-This is a documentation/process rule implemented through live Architect and Controller decisions, not a new product service or a claim that native thread creation is always available. No existing branch or protected ref is modified by adoption except through its separately approved integration route.

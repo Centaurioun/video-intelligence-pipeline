@@ -1,6 +1,6 @@
 # Project Reading Order
 
-> **Fresh-context incident recovery — Owner-directed governance proposal, 2026-12-13.** Upon Owner-approved canonical adoption, read the [Fresh-Context Incident Recovery Protocol](architecture/FRESH_CONTEXT_INCIDENT_RECOVERY_PROTOCOL.md) for stalled debugging/qualification frontiers. It defines Architect-triggered independent native Codex investigation, read-only parallel diagnostic workers, evidence return through the existing Controller, and minimum verified remediation. The R278 case is historical precedent; no new operational authority follows.
+> **Fresh-context incident recovery (FCIR).** The eight core rules are in [AGENTS.md](../AGENTS.md). Read the [incident procedure](architecture/FRESH_CONTEXT_INCIDENT_RECOVERY_PROTOCOL.md) only when triggered; its historical case and rationale are optional. Effective upon canonical adoption; no new operational authority.
 
 > **CURRENT EMBEDDINGGEMMA 2 RESEARCH REFERENCE — 2026-12-01.** Read the [Cookbook capability and fine-tuning research pack](research/embeddinggemma2-cookbook-2026-12-01/README.md) before the next EG2 + MediaPipe spike or AI-first retrieval planning. Includes 18 source-only pinned notebooks, source/Colab catalogue, six-cycle refinement, bounded FT experiment protocol and prioritized reuse opportunities. Existing AI clients replace generative Gemma 4 demo role. Documentation only; no operational or Gate authority.
 

@@ -1,8 +1,19 @@
 # Workspace Guidance
 
-## 2026-12-13 Owner-directed fresh-context incident recovery
+## Fresh-context incident recovery (FCIR) — Owner-approved 2026-12-13
 
-Follow the [Fresh-Context Incident Recovery Protocol](docs/architecture/FRESH_CONTEXT_INCIDENT_RECOVERY_PROTOCOL.md) after Owner-approved canonical adoption. When a load-bearing debugging/qualification frontier repeatedly fails to advance (two substantive non-progress cycles, or earlier contradictory/unsafe evidence), the Principal Architect directs the existing Lead Controller to hold the affected lane and create a fresh native Codex read-only investigation root. That root dispatches genuinely independent diagnostic subagents concurrently when supported and useful, then returns verified findings through the original Controller to the Architect for the minimum correction. No competing Controller/writer, mandatory external provider, or background scheduler. This supplements systematic-debugging, native-thread operations, the Problem Catalog and existing three-generation remediation cap; it does not reset launch/repair budgets, widen authority, or require routine Owner reapproval. Preserve unrelated READY work and all prior evidence.
+Effective upon canonical adoption. Follow these eight rules:
+
+1. Handle a clear first failure with ordinary systematic debugging.
+2. Escalate to the Architect after two substantive non-progress cycles, or earlier for material contradictory evidence or unsafe further repair.
+3. The Architect directs the Controller to hold affected work, preserve evidence, and launch a fresh native read-only Codex investigation thread.
+4. The fresh Investigator dispatches distinct independent diagnostic subagents concurrently when supported and useful.
+5. The Investigator returns evidence and alternatives through the original Controller, who verifies them and reports to the Architect.
+6. The Architect selects the smallest evidence-supported correction; verify the actual failing boundary before resuming.
+7. Preserve single-writer ownership, existing authority, repair/launch budgets, and unrelated READY work; no automatic retries or external-provider fallback.
+8. Close the incident after verified recovery, or park it at a real blocker; reconsider architecture after three failed repair generations, not a guessed fourth fix.
+
+Read the [FCIR procedure](docs/architecture/FRESH_CONTEXT_INCIDENT_RECOVERY_PROTOCOL.md) **when triggered**, not on every task. Existing narrower task, evidence, safety, resource and native-thread rules remain controlling. The historical example and rationale are optional references.
 
 ## 2026-12-08 Owner completion-first priority — R164
 
