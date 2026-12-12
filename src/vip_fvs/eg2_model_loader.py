@@ -302,6 +302,9 @@ def load_controlled_local_eg2_runtime(
     expected_binding_digest: str | None = None,
     expected_binding_values: Mapping[str, object] | None = None,
     personal_local_gate: object | None = None,
+    personal_local_application_identity: str | None = None,
+    personal_local_application_version: str | None = None,
+    personal_local_application_implementation_sha256: str | None = None,
     model_entry_observations_out: list[dict[str, object]] | None = None,
     _sentence_transformer_cls: object | None = None,
     _torch_module: object | None = None,
@@ -401,6 +404,10 @@ def load_controlled_local_eg2_runtime(
                 processor_digest=processor_digest, artifact_inventory_sha256=artifact_inventory_sha256,
                 direct_modality_identity=direct_modality_identity,
                 expected_profile_fingerprints=expected_profile_fingerprints,
+                application_identity=personal_local_application_identity,
+                application_version=personal_local_application_version,
+                application_implementation_sha256=personal_local_application_implementation_sha256,
+                runtime_implementation_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                 precall_binding=precall_binding,
             )
             previous_before_load = _before_physical_load

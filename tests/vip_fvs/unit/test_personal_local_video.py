@@ -42,14 +42,17 @@ def _preview_payload():
                       "artifact_inventory_sha256": "2" * 64},
             "processor": {"identity": "processor-r1", "revision": "rev-2",
                            "artifact_inventory_sha256": "3" * 64},
-            "runtime": {"identity": "runtime-r1", "version": "2.15", "implementation_sha256": "4" * 64,
+            "runtime": {"identity": "runtime-r1", "version": "2.15", "runtime_lock_sha256": "8" * 64,
+                         "implementation_sha256": "4" * 64,
                          "package_set_sha256": "5" * 64},
             "application": {"identity": "vip-local", "version": "1.0", "implementation_sha256": "6" * 64},
-            "modality_profile": {"identity": "video-window-v1", "fingerprint": "7" * 64},
+            "modality_profile": {"identity": "video-window-v1", "point_fingerprint": "7" * 64,
+                                 "video_fingerprint": "9" * 64},
         },
         "operations": ["build", "query"],
         "model_root": "/tmp/vip-model",
         "output_root": "/tmp/vip-personal-local",
+        "attempt_namespace": "attempts-v1",
         "query": "find the blue door",
         "top_k": 3,
         "constructor_budget": 1,
@@ -124,6 +127,7 @@ def test_startup_consent_and_completion_are_separate_closed_schemas():
         "technical_commitments": _preview_payload()["technical_commitments"],
         "model_root": "/tmp/vip-model",
         "output_root": "/tmp/vip-personal-local",
+        "attempt_namespace": "attempts-v1",
         "attempt_namespace": "attempts-v1",
         "max_wall_clock_seconds": 60,
         "resource_ceilings": _preview_payload()["resource_ceilings"],
@@ -275,3 +279,8 @@ def test_startup_must_reconcile_to_preview_acceptance_commitments():
     changed_startup = _pinned(PersonalLocalStartupConfig, changed)
     with pytest.raises(PersonalLocalContractError, match="STARTUP_PREVIEW_MISMATCH"):
         require_personal_local_startup_matches_preview(changed_startup, preview)
+
+    namespace_changed = {**startup_payload, "attempt_namespace": "different-attempts"}
+    namespace_startup = _pinned(PersonalLocalStartupConfig, namespace_changed)
+    with pytest.raises(PersonalLocalContractError, match="STARTUP_PREVIEW_MISMATCH"):
+        require_personal_local_startup_matches_preview(namespace_startup, preview)

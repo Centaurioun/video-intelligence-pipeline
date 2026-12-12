@@ -27,10 +27,12 @@ def _records(root):
         "model": {"identity": "m", "revision": "r", "weights_sha256": "1" * 64,
                   "artifact_inventory_sha256": "2" * 64},
         "processor": {"identity": "p", "revision": "r", "artifact_inventory_sha256": "3" * 64},
-        "runtime": {"identity": "rt", "version": "1", "implementation_sha256": "4" * 64,
+        "runtime": {"identity": "rt", "version": "1", "runtime_lock_sha256": "8" * 64,
+                    "implementation_sha256": "4" * 64,
                     "package_set_sha256": "5" * 64},
         "application": {"identity": "app", "version": "1", "implementation_sha256": "6" * 64},
-        "modality_profile": {"identity": "video-window", "fingerprint": "7" * 64},
+        "modality_profile": {"identity": "video-window", "point_fingerprint": "7" * 64,
+                              "video_fingerprint": "9" * 64},
     }
     ceilings = {"max_rss_bytes": 4096, "max_mps_driver_bytes": 4096, "max_temp_bytes": 4096,
                 "max_encoded_inputs": 2, "max_constructors": 1}
@@ -45,6 +47,7 @@ def _records(root):
         "runtime_identity": "rt", "technical_commitments": tech,
         "operations": ["build", "query"], "model_root": str(root / "model"),
         "output_root": str(root), "query": "q", "top_k": 1,
+        "attempt_namespace": "attempts-v1",
         "constructor_budget": 1, "encoding_budget": 2, "max_wall_clock_seconds": 30,
         "resource_ceilings": ceilings, "retention_policy": retention,
     })
@@ -161,6 +164,14 @@ def test_attempt_paths_and_acceptance_commitments_are_checked_before_reservation
     with pytest.raises(PersonalLocalContractError, match="STARTUP_PREVIEW_MISMATCH"):
         _reserve(changed_startup, preview, consent, "attempt-004", "2026-12-12T12:01:00Z")
     assert not (tmp_path / "other").exists()
+    namespace_changed = {**startup.to_mapping(), "attempt_namespace": "attacker-namespace"}
+    namespace_raw = canonical_bytes(namespace_changed)
+    namespace_startup = PersonalLocalStartupConfig.from_canonical_bytes(
+        namespace_raw, expected_sha256=hashlib.sha256(namespace_raw).hexdigest(),
+    )
+    with pytest.raises(PersonalLocalContractError, match="STARTUP_PREVIEW_MISMATCH"):
+        _reserve(namespace_startup, preview, consent, "attempt-005", "2026-12-12T12:01:00Z")
+    assert not (tmp_path / "output" / "attacker-namespace").exists()
 
 
 def test_attempt_journal_rejects_symlinked_output_ancestor(tmp_path):

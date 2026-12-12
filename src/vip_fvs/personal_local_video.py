@@ -5,7 +5,9 @@ separate from Strict Authority proof, grant, capability and trust contracts.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import datetime
+import fcntl
 import hashlib
 import json
 import math
@@ -22,12 +24,13 @@ from gate0.canonical_json import canonical_bytes
 
 
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
+_ATTEMPT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z")
 _TECHNICAL_KEYS = {
     "model": {"identity", "revision", "weights_sha256", "artifact_inventory_sha256"},
     "processor": {"identity", "revision", "artifact_inventory_sha256"},
-    "runtime": {"identity", "version", "implementation_sha256", "package_set_sha256"},
+    "runtime": {"identity", "version", "runtime_lock_sha256", "implementation_sha256", "package_set_sha256"},
     "application": {"identity", "version", "implementation_sha256"},
-    "modality_profile": {"identity", "fingerprint"},
+    "modality_profile": {"identity", "point_fingerprint", "video_fingerprint"},
 }
 _RESOURCE_KEYS = {"max_rss_bytes", "max_mps_driver_bytes", "max_temp_bytes",
                   "max_encoded_inputs", "max_constructors"}
@@ -145,9 +148,9 @@ def _validate_technical_commitments(value: Any) -> None:
     digest_fields = {
         "model": {"weights_sha256", "artifact_inventory_sha256"},
         "processor": {"artifact_inventory_sha256"},
-        "runtime": {"implementation_sha256", "package_set_sha256"},
+        "runtime": {"runtime_lock_sha256", "implementation_sha256", "package_set_sha256"},
         "application": {"implementation_sha256"},
-        "modality_profile": {"fingerprint"},
+        "modality_profile": {"point_fingerprint", "video_fingerprint"},
     }
     for section, keys in _TECHNICAL_KEYS.items():
         record = value[section]
@@ -186,7 +189,7 @@ class PersonalLocalWorkloadPreview(_PinnedRecord):
         "schema_id", "preview_id", "source_identity", "source_revision_id", "source_sha256",
         "workload_manifest_sha256", "prepared_input_sha256", "ordered_coverage_sha256",
         "temporal_binding_sha256", "application_identity", "model_identity", "processor_identity", "runtime_identity",
-        "operations", "model_root", "output_root", "query", "top_k", "constructor_budget", "encoding_budget",
+        "operations", "model_root", "output_root", "attempt_namespace", "query", "top_k", "constructor_budget", "encoding_budget",
         "max_wall_clock_seconds", "technical_commitments", "resource_ceilings", "retention_policy",
     })
     HASH_FIELDS = frozenset({"source_sha256", "workload_manifest_sha256", "prepared_input_sha256",
@@ -213,6 +216,8 @@ class PersonalLocalWorkloadPreview(_PinnedRecord):
             root = PurePath(d[path_key])
             if not root.is_absolute() or ".." in root.parts or "\x00" in d[path_key]:
                 raise PersonalLocalContractError("PERSONAL_LOCAL_PREVIEW_PATH_INVALID")
+        if _ATTEMPT_ID.fullmatch(d["attempt_namespace"]) is None:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_PREVIEW_ATTEMPT_NAMESPACE_INVALID")
         _validate_technical_commitments(d["technical_commitments"])
         _validate_resource_ceilings(d["resource_ceilings"])
         _validate_retention_policy(d["retention_policy"])
@@ -241,6 +246,8 @@ class PersonalLocalStartupConfig(_PinnedRecord):
         for key in ("application_identity", "runtime_identity", "model_root", "output_root", "attempt_namespace"):
             if type(d[key]) is not str or not d[key]:
                 raise PersonalLocalContractError(f"PERSONAL_LOCAL_STARTUP_{key.upper()}_INVALID")
+        if _ATTEMPT_ID.fullmatch(d["attempt_namespace"]) is None:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_STARTUP_ATTEMPT_NAMESPACE_INVALID")
         for path_key in ("model_root", "output_root"):
             root = PurePath(d[path_key])
             if not root.is_absolute() or ".." in root.parts or "\x00" in d[path_key]:
@@ -356,6 +363,7 @@ def require_personal_local_startup_matches_preview(
         "runtime_identity": preview.runtime_identity,
         "technical_commitments": preview.technical_commitments,
         "output_root": preview.output_root,
+        "attempt_namespace": preview.attempt_namespace,
         "model_root": preview.model_root,
         "max_wall_clock_seconds": preview.max_wall_clock_seconds,
         "resource_ceilings": preview.resource_ceilings,
@@ -364,9 +372,6 @@ def require_personal_local_startup_matches_preview(
     actual = {key: getattr(startup, key) for key in expected}
     if actual != expected:
         raise PersonalLocalContractError("PERSONAL_LOCAL_STARTUP_PREVIEW_MISMATCH")
-
-
-_ATTEMPT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z")
 
 
 def _parse_timestamp(value: str, code: str) -> None:
@@ -417,6 +422,31 @@ def _attempt_directory(startup: PersonalLocalStartupConfig, attempt_id: str) -> 
     if _ATTEMPT_ID.fullmatch(namespace) is None:
         raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_NAMESPACE_INVALID")
     return Path(startup.output_root) / namespace / attempt_id
+
+
+@contextmanager
+def _locked_attempt_directory(startup: PersonalLocalStartupConfig, attempt_id: str):
+    """Serialize constructor-claim and terminal journal transitions across processes."""
+    directory_fd = _open_personal_local_directory(_attempt_directory(startup, attempt_id), create=False)
+    lock_fd = -1
+    try:
+        flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+        lock_fd = os.open(".state.lock", flags, 0o600, dir_fd=directory_fd)
+        info = os.fstat(lock_fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_LOCK_INVALID")
+        os.fsync(directory_fd)
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        yield directory_fd
+    except OSError as exc:
+        raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_LOCK_FAILED") from exc
+    finally:
+        if lock_fd >= 0:
+            try:
+                fcntl.flock(lock_fd, fcntl.LOCK_UN)
+            finally:
+                os.close(lock_fd)
+        os.close(directory_fd)
 
 
 def _write_once(path: Path, raw: bytes, *, duplicate_code: str) -> None:
@@ -602,16 +632,14 @@ def finish_personal_local_attempt(
 ) -> None:
     if disposition not in ("FAILED", "INTERRUPTED"):
         raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_TERMINAL_DISPOSITION_INVALID")
-    state = get_personal_local_attempt_state(
-        startup=startup, attempt_id=attempt_id, expected_startup_sha256=expected_startup_sha256,
-        expected_attempt_sha256=expected_attempt_sha256,
-    )
-    if state != "RESERVED":
-        raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_TERMINAL")
-    directory = _attempt_directory(startup, attempt_id)
     _parse_timestamp(finished_at, "PERSONAL_LOCAL_ATTEMPT_TERMINAL_TIME_INVALID")
-    directory_fd = _open_personal_local_directory(directory, create=False)
-    try:
+    with _locked_attempt_directory(startup, attempt_id) as directory_fd:
+        state = get_personal_local_attempt_state(
+            startup=startup, attempt_id=attempt_id, expected_startup_sha256=expected_startup_sha256,
+            expected_attempt_sha256=expected_attempt_sha256,
+        )
+        if state != "RESERVED":
+            raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_TERMINAL")
         reservation_raw = _read_regular_file_at(directory_fd, "reservation.json")
         reservation = PersonalLocalAttemptRecord.from_canonical_bytes(
             reservation_raw, expected_sha256=expected_attempt_sha256,
@@ -625,8 +653,34 @@ def finish_personal_local_attempt(
         }
         _write_once_at(directory_fd, "terminal.json", canonical_bytes(terminal),
                        duplicate_code="PERSONAL_LOCAL_ATTEMPT_TERMINAL")
-    finally:
-        os.close(directory_fd)
+
+
+def claim_personal_local_attempt_constructor(
+    *, startup: PersonalLocalStartupConfig, attempt_id: str,
+    expected_startup_sha256: str, expected_attempt_sha256: str,
+) -> None:
+    """Durably and exclusively claim the only physical constructor entry."""
+    with _locked_attempt_directory(startup, attempt_id) as directory_fd:
+        state = get_personal_local_attempt_state(
+            startup=startup, attempt_id=attempt_id,
+            expected_startup_sha256=expected_startup_sha256,
+            expected_attempt_sha256=expected_attempt_sha256,
+        )
+        if state != "RESERVED":
+            raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_NOT_CONSTRUCTIBLE")
+        reservation_raw = _read_regular_file_at(directory_fd, "reservation.json")
+        reservation = PersonalLocalAttemptRecord.from_canonical_bytes(
+            reservation_raw, expected_sha256=expected_attempt_sha256,
+        )
+        if reservation.attempt_id != attempt_id:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_IDENTITY_MISMATCH")
+        claim = canonical_bytes({
+            "schema_id": "vip.personal-local.constructor-claim.v1",
+            "attempt_id": attempt_id,
+            "reservation_sha256": expected_attempt_sha256,
+        })
+        _write_once_at(directory_fd, "constructor-claim.json", claim,
+                       duplicate_code="PERSONAL_LOCAL_CONSTRUCTOR_ALREADY_CLAIMED")
 
 
 _PERSONAL_LOCAL_GATE_SEAL = object()
@@ -660,6 +714,8 @@ class PersonalLocalConstructionGate:
         self, *, model_root: str | Path, model_revision: str, weights_sha256: str,
         processor_digest: str, artifact_inventory_sha256: str | None,
         direct_modality_identity: object, expected_profile_fingerprints: tuple[str, str] | None,
+        application_identity: str | None, application_version: str | None,
+        application_implementation_sha256: str | None, runtime_implementation_sha256: str,
         precall_binding: object | None,
     ) -> None:
         from .local_semantic import DirectModalityEG2Identity
@@ -678,6 +734,9 @@ class PersonalLocalConstructionGate:
         tech = self._startup.technical_commitments
         model = tech["model"]
         processor = tech["processor"]
+        runtime = tech["runtime"]
+        application = tech["application"]
+        profiles = tech["modality_profile"]
         if (str(Path(model_root)) != self._startup.model_root
                 or model_revision != model["revision"] or weights_sha256 != model["weights_sha256"]
                 or artifact_inventory_sha256 != model["artifact_inventory_sha256"]
@@ -685,7 +744,11 @@ class PersonalLocalConstructionGate:
                 or type(direct_modality_identity) is not DirectModalityEG2Identity
                 or expected_profile_fingerprints is None
                 or len(expected_profile_fingerprints) != 2
-                or expected_profile_fingerprints[1] != tech["modality_profile"]["fingerprint"]
+                or expected_profile_fingerprints != (profiles["point_fingerprint"], profiles["video_fingerprint"])
+                or application_identity != application["identity"]
+                or application_version != application["version"]
+                or application_implementation_sha256 != application["implementation_sha256"]
+                or runtime_implementation_sha256 != runtime["implementation_sha256"]
                 or get_personal_local_attempt_state(
                     startup=self._startup, attempt_id=self._reservation.attempt_id,
                     expected_startup_sha256=startup_pin,
@@ -697,21 +760,20 @@ class PersonalLocalConstructionGate:
                 or direct_modality_identity.model_inventory_sha256 != model["artifact_inventory_sha256"]
                 or direct_modality_identity.processor_identity != processor["identity"]
                 or direct_modality_identity.processor_digest != processor_digest
-                or direct_modality_identity.runtime_identity != tech["runtime"]["identity"]
-                or direct_modality_identity.package_set_sha256 != tech["runtime"]["package_set_sha256"]):
+                or direct_modality_identity.runtime_identity != runtime["identity"]
+                or direct_modality_identity.runtime_lock_sha256 != runtime["runtime_lock_sha256"]
+                or direct_modality_identity.package_set_sha256 != runtime["package_set_sha256"]):
             raise PersonalLocalContractError("PERSONAL_LOCAL_LOADER_IDENTITY_MISMATCH")
 
     def claim_constructor(self) -> None:
         with self._claim_lock:
             if self._seal is not _PERSONAL_LOCAL_GATE_SEAL or self._claimed:
                 raise PersonalLocalContractError("PERSONAL_LOCAL_CONSTRUCTOR_ALREADY_CLAIMED")
-            state = get_personal_local_attempt_state(
+            claim_personal_local_attempt_constructor(
                 startup=self._startup, attempt_id=self._reservation.attempt_id,
                 expected_startup_sha256=self._pins[0],
                 expected_attempt_sha256=self._reservation.sha256,
             )
-            if state != "RESERVED":
-                raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_NOT_CONSTRUCTIBLE")
             object.__setattr__(self, "_claimed", True)
 
 

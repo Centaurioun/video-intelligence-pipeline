@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 
@@ -155,9 +156,14 @@ def test_personal_local_gate_checks_consent_and_identity_before_one_fake_constru
         "processor": {"identity": identity.processor_identity, "revision": "processor-r1",
                       "artifact_inventory_sha256": identity.processor_digest},
         "runtime": {"identity": identity.runtime_identity, "version": "test-runtime",
-                    "implementation_sha256": "4" * 64, "package_set_sha256": identity.package_set_sha256},
+                    "runtime_lock_sha256": identity.runtime_lock_sha256,
+                    "implementation_sha256": hashlib.sha256(
+                        Path(eg2_model_loader.__file__).read_bytes()
+                    ).hexdigest(), "package_set_sha256": identity.package_set_sha256},
         "application": {"identity": "vip-test", "version": "1", "implementation_sha256": "5" * 64},
-        "modality_profile": {"identity": identity.representation_id, "fingerprint": profiles[1].profile_fingerprint},
+        "modality_profile": {"identity": identity.representation_id,
+                              "point_fingerprint": profiles[0].profile_fingerprint,
+                              "video_fingerprint": profiles[1].profile_fingerprint},
     }
     ceilings = {"max_rss_bytes": 10000, "max_mps_driver_bytes": 10000, "max_temp_bytes": 10000,
                 "max_encoded_inputs": 2, "max_constructors": 1}
@@ -171,6 +177,7 @@ def test_personal_local_gate_checks_consent_and_identity_before_one_fake_constru
         "model_identity": identity.representation_id, "processor_identity": identity.processor_identity,
         "runtime_identity": identity.runtime_identity, "technical_commitments": technical,
         "operations": ["build", "query"], "model_root": str(model_root), "output_root": str(tmp_path / "out"),
+        "attempt_namespace": "attempts",
         "query": "query", "top_k": 1, "constructor_budget": 1, "encoding_budget": 2,
         "max_wall_clock_seconds": 10, "resource_ceilings": ceilings, "retention_policy": retention,
     }
@@ -245,12 +252,27 @@ def test_personal_local_gate_checks_consent_and_identity_before_one_fake_constru
         representation_version="direct-modality-v2", direct_modality_identity=identity,
         expected_profile_fingerprints=tuple(profile.profile_fingerprint for profile in profiles),
         personal_local_gate=gate, model_entry_observations_out=[], _sentence_transformer_cls=Constructor,
+        personal_local_application_identity="vip-test", personal_local_application_version="1",
+        personal_local_application_implementation_sha256="5" * 64,
         _torch_module=Torch(), _offline_override_for_test=True,
     )
     assert calls == []
-    bad_args = {**args, "model_revision": "wrong"}
-    with pytest.raises(ValueError, match="COMMITMENT_MISMATCH"):
-        eg2_model_loader.load_controlled_local_eg2_runtime(**bad_args)
+    from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
+    changed_runtime_identity = replace(identity, runtime_lock_sha256="f" * 64)
+    changed_runtime_profiles = _build_direct_modality_eg2_profiles(changed_runtime_identity)
+    invalid_requests = (
+        ({**args, "model_revision": "wrong"}, "COMMITMENT_MISMATCH"),
+        ({**args, "personal_local_application_identity": "other-app"}, "COMMITMENT_MISMATCH"),
+        ({**args, "personal_local_application_version": "other-version"}, "COMMITMENT_MISMATCH"),
+        ({**args, "personal_local_application_implementation_sha256": "f" * 64}, "COMMITMENT_MISMATCH"),
+        ({**args, "direct_modality_identity": changed_runtime_identity,
+          "expected_profile_fingerprints": tuple(p.profile_fingerprint for p in changed_runtime_profiles)},
+         "COMMITMENT_MISMATCH"),
+        ({**args, "expected_profile_fingerprints": ("f" * 64, "e" * 64)}, "PROFILE_BINDING_MISMATCH"),
+    )
+    for request, error in invalid_requests:
+        with pytest.raises(ValueError, match=error):
+            eg2_model_loader.load_controlled_local_eg2_runtime(**request)
     assert calls == []
     with pytest.raises(ValueError, match="REQUIRES_DIRECT_MODALITY_V2"):
         eg2_model_loader.load_controlled_local_eg2_runtime(
@@ -275,6 +297,11 @@ def test_personal_local_gate_checks_consent_and_identity_before_one_fake_constru
     refusals = [result for result in results if isinstance(result, ValueError)]
     assert len(refusals) == 1 and "CONSTRUCTOR_ALREADY_CLAIMED" in str(refusals[0])
     assert calls == [1]
+    first_claim = tmp_path / "out" / "attempts" / "attempt-1" / "constructor-claim.json"
+    assert json.loads(first_claim.read_text()) == {
+        "schema_id": "vip.personal-local.constructor-claim.v1",
+        "attempt_id": "attempt-1", "reservation_sha256": _reservation.sha256,
+    }
     def captured_model(encoder):
         return next(cell.cell_contents for cell in encoder.__closure__
                     if type(cell.cell_contents) is Model)
@@ -298,9 +325,26 @@ def test_personal_local_gate_checks_consent_and_identity_before_one_fake_constru
     with pytest.raises(RuntimeError, match="synthetic constructor failure"):
         eg2_model_loader.load_controlled_local_eg2_runtime(**retry_args)
     assert calls == [1, 1]
+    failed_claim = tmp_path / "out" / "attempts" / "attempt-failing-constructor" / "constructor-claim.json"
+    assert failed_claim.is_file()
     with pytest.raises(ValueError, match="CONSTRUCTOR_ALREADY_CLAIMED"):
         eg2_model_loader.load_controlled_local_eg2_runtime(**retry_args)
     assert calls == [1, 1]
+    restarted_preview = PersonalLocalWorkloadPreview.from_canonical_bytes(
+        preview.to_canonical_bytes(), expected_sha256=preview.sha256,
+    )
+    restarted_startup = PersonalLocalStartupConfig.from_canonical_bytes(
+        startup.to_canonical_bytes(), expected_sha256=startup.sha256,
+    )
+    restarted_consent = PersonalLocalConsentRecord.from_canonical_bytes(
+        retry_consent.to_canonical_bytes(), expected_sha256=retry_consent.sha256,
+    )
+    with pytest.raises(ValueError, match="CONSENT_ALREADY_CONSUMED"):
+        open_personal_local_construction_gate(
+            startup=restarted_startup, preview=restarted_preview, consent=restarted_consent,
+            attempt_id="attempt-after-restart", created_at="2026-12-12T12:03:00Z",
+            **{**pins, "expected_consent_sha256": restarted_consent.sha256},
+        )
 
 
 def test_shared_loader_refuses_test_only_build_authority_without_private_fixture_scope(monkeypatch, tmp_path):
