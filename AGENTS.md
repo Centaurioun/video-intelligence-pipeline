@@ -1,5 +1,9 @@
 # Workspace Guidance
 
+## 2026-12-13 Owner-directed fresh-context incident recovery
+
+Follow the [Fresh-Context Incident Recovery Protocol](docs/architecture/FRESH_CONTEXT_INCIDENT_RECOVERY_PROTOCOL.md) after Owner-approved canonical adoption. When a load-bearing debugging/qualification frontier repeatedly fails to advance (two substantive non-progress cycles, or earlier contradictory/unsafe evidence), the Principal Architect directs the existing Lead Controller to hold the affected lane and create a fresh native Codex read-only investigation root. That root dispatches genuinely independent diagnostic subagents concurrently when supported and useful, then returns verified findings through the original Controller to the Architect for the minimum correction. No competing Controller/writer, mandatory external provider, or background scheduler. This supplements systematic-debugging, native-thread operations, the Problem Catalog and existing three-generation remediation cap; it does not reset launch/repair budgets, widen authority, or require routine Owner reapproval. Preserve unrelated READY work and all prior evidence.
+
 ## 2026-12-08 Owner completion-first priority — R164
 
 Read [R164 Post-Integration Architecture & Next-Phase Planning](docs/superpowers/specs/2026-12-08-vip-post-integration-completion-design.md) and [current state](docs/project/01_CURRENT_STATE_AND_HANDOFF.md) first. **Finish the existing approved product before optional feature expansion.** New features are deferred by default; only a demonstrated necessary existing acceptance gap, reproduced correctness/security/custody issue, or smallest missing approved dependency may justify a bounded change, with evidence and explicit scope/authority. Do not manufacture work, repeat accepted certification without invalidating evidence, reopen parked capabilities, redesign the system or add models/infrastructure speculatively. Preserve deferred work.
