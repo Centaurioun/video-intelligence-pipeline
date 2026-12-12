@@ -118,6 +118,175 @@ def test_actual_shared_loader_constructs_once_with_verified_test_only_build_auth
     assert calls == ["physical-constructor"]
 
 
+def test_personal_local_gate_checks_consent_and_identity_before_one_fake_construction(tmp_path):
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs import eg2_model_loader
+    from vip_fvs.personal_local_video import (
+        PersonalLocalConsentRecord, PersonalLocalStartupConfig, PersonalLocalWorkloadPreview,
+        open_personal_local_construction_gate,
+    )
+
+    model_root = tmp_path / "model"
+    model_root.mkdir()
+    (model_root / "sentence_bert_config.json").write_text(json.dumps(
+        {"modality_config": {"text": {"enabled": True}, "message": {"enabled": True}}}
+    ))
+    (model_root / "config_sentence_transformers.json").write_text(json.dumps(
+        {"prompts": {"Retrieval-query": "task: search result | query: "}}
+    ))
+    tokenizer = model_root / "tokenizer.json"
+    tokenizer.write_bytes(b"test-only loader tokenizer")
+    tokenizer_rows = [{"path": "tokenizer.json", "sha256": hashlib.sha256(tokenizer.read_bytes()).hexdigest()}]
+    tokenizer_sha = hashlib.sha256(json.dumps(
+        tokenizer_rows, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+    ).encode()).hexdigest()
+    effective_sha = hashlib.sha256(json.dumps(
+        {"text": {"enabled": True}}, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+    ).encode()).hexdigest()
+    record, _model_root, identity, profiles, _window, _video_identity = _fixed_fake_runtime_inputs(tmp_path)
+    identity = replace(identity, tokenizer_inventory_sha256=tokenizer_sha,
+                       effective_modality_config_sha256=effective_sha)
+    from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
+    profiles = _build_direct_modality_eg2_profiles(identity)
+    technical = {
+        "model": {"identity": identity.representation_id, "revision": identity.model_revision,
+                  "weights_sha256": identity.weights_sha256,
+                  "artifact_inventory_sha256": identity.model_inventory_sha256},
+        "processor": {"identity": identity.processor_identity, "revision": "processor-r1",
+                      "artifact_inventory_sha256": identity.processor_digest},
+        "runtime": {"identity": identity.runtime_identity, "version": "test-runtime",
+                    "implementation_sha256": "4" * 64, "package_set_sha256": identity.package_set_sha256},
+        "application": {"identity": "vip-test", "version": "1", "implementation_sha256": "5" * 64},
+        "modality_profile": {"identity": identity.representation_id, "fingerprint": profiles[1].profile_fingerprint},
+    }
+    ceilings = {"max_rss_bytes": 10000, "max_mps_driver_bytes": 10000, "max_temp_bytes": 10000,
+                "max_encoded_inputs": 2, "max_constructors": 1}
+    retention = {"retain_source_media": True, "retain_prepared_inputs": False,
+                 "retain_vectors": True, "retain_debug_artifacts": False, "expires_after_days": 1}
+    preview_payload = {
+        "schema_id": "vip.personal-local.preview.v1", "preview_id": "p1", "source_identity": "s1",
+        "source_revision_id": "sr1", "source_sha256": "a" * 64, "workload_manifest_sha256": "b" * 64,
+        "prepared_input_sha256": "c" * 64, "ordered_coverage_sha256": "d" * 64,
+        "temporal_binding_sha256": "e" * 64, "application_identity": "vip-test",
+        "model_identity": identity.representation_id, "processor_identity": identity.processor_identity,
+        "runtime_identity": identity.runtime_identity, "technical_commitments": technical,
+        "operations": ["build", "query"], "model_root": str(model_root), "output_root": str(tmp_path / "out"),
+        "query": "query", "top_k": 1, "constructor_budget": 1, "encoding_budget": 2,
+        "max_wall_clock_seconds": 10, "resource_ceilings": ceilings, "retention_policy": retention,
+    }
+    preview_raw = canonical_bytes(preview_payload)
+    preview = PersonalLocalWorkloadPreview.from_canonical_bytes(
+        preview_raw, expected_sha256=hashlib.sha256(preview_raw).hexdigest(),
+    )
+    startup_payload = {
+        "schema_id": "vip.personal-local.startup.v1", "workload_manifest_sha256": "b" * 64,
+        "application_identity": "vip-test", "runtime_identity": identity.runtime_identity,
+        "technical_commitments": technical, "model_root": str(model_root),
+        "output_root": str(tmp_path / "out"), "attempt_namespace": "attempts",
+        "max_wall_clock_seconds": 10, "resource_ceilings": ceilings, "retention_policy": retention,
+    }
+    startup_raw = canonical_bytes(startup_payload)
+    startup = PersonalLocalStartupConfig.from_canonical_bytes(
+        startup_raw, expected_sha256=hashlib.sha256(startup_raw).hexdigest(),
+    )
+    consent_payload = {"schema_id": "vip.personal-local.consent.v1", "consent_id": "c1",
+                       "preview_sha256": preview.sha256, "accepted_at": "2026-12-12T12:00:00Z",
+                       "active_session_id": "session-1", "accepted": True}
+    consent_raw = canonical_bytes(consent_payload)
+    consent = PersonalLocalConsentRecord.from_canonical_bytes(
+        consent_raw, expected_sha256=hashlib.sha256(consent_raw).hexdigest(),
+    )
+    calls = []
+    fail_constructor = {"enabled": False}
+    pins = dict(expected_startup_sha256=startup.sha256, expected_preview_sha256=preview.sha256,
+                expected_consent_sha256=consent.sha256)
+    with pytest.raises(ValueError, match="EXTERNAL_DIGEST_MISMATCH"):
+        open_personal_local_construction_gate(
+            startup=startup, preview=preview, consent=consent, attempt_id="invalid-consent",
+            created_at="2026-12-12T12:01:00Z",
+            **{**pins, "expected_consent_sha256": "0" * 64},
+        )
+    gate, _reservation = open_personal_local_construction_gate(
+        startup=startup, preview=preview, consent=consent, attempt_id="attempt-1",
+        created_at="2026-12-12T12:01:00Z", **pins,
+    )
+    class Module:
+        def __init__(self):
+            self.modality_config = {"text": {"enabled": True}, "message": {"enabled": True}}
+            self.processor = object()
+
+    class Model:
+        def __init__(self):
+            self.module = Module()
+
+        def __getitem__(self, index):
+            return self.module
+
+    class Constructor:
+        def __new__(cls, *_args, **_kwargs):
+            calls.append(1)
+            if fail_constructor["enabled"]:
+                raise RuntimeError("synthetic constructor failure")
+            return Model()
+
+    class Torch:
+        bfloat16 = object()
+
+        class backends:
+            class mps:
+                @staticmethod
+                def is_available():
+                    return True
+
+    args = dict(
+        model_root=model_root, model_revision=identity.model_revision,
+        weights_sha256=identity.weights_sha256, processor_digest=identity.processor_digest,
+        processor_observations_out=[], artifact_inventory_sha256=identity.model_inventory_sha256,
+        representation_version="direct-modality-v2", direct_modality_identity=identity,
+        expected_profile_fingerprints=tuple(profile.profile_fingerprint for profile in profiles),
+        personal_local_gate=gate, model_entry_observations_out=[], _sentence_transformer_cls=Constructor,
+        _torch_module=Torch(), _offline_override_for_test=True,
+    )
+    assert calls == []
+    bad_args = {**args, "model_revision": "wrong"}
+    with pytest.raises(ValueError, match="COMMITMENT_MISMATCH"):
+        eg2_model_loader.load_controlled_local_eg2_runtime(**bad_args)
+    assert calls == []
+    with pytest.raises(ValueError, match="REQUIRES_DIRECT_MODALITY_V2"):
+        eg2_model_loader.load_controlled_local_eg2_runtime(
+            **{**args, "representation_version": "p13-v1"},
+        )
+    assert calls == []
+    runtimes = eg2_model_loader.load_controlled_local_eg2_runtime(**args)
+    assert calls == [1]
+    def captured_model(encoder):
+        return next(cell.cell_contents for cell in encoder.__closure__
+                    if type(cell.cell_contents) is Model)
+    assert captured_model(runtimes[0].text_encoder) is captured_model(runtimes[1].text_encoder)
+    with pytest.raises(ValueError, match="CONSTRUCTOR_ALREADY_CLAIMED"):
+        eg2_model_loader.load_controlled_local_eg2_runtime(**args)
+    assert calls == [1]
+
+    retry_consent_payload = {**consent_payload, "consent_id": "c2"}
+    retry_consent_raw = canonical_bytes(retry_consent_payload)
+    retry_consent = PersonalLocalConsentRecord.from_canonical_bytes(
+        retry_consent_raw, expected_sha256=hashlib.sha256(retry_consent_raw).hexdigest(),
+    )
+    retry_gate, _retry_reservation = open_personal_local_construction_gate(
+        startup=startup, preview=preview, consent=retry_consent, attempt_id="attempt-failing-constructor",
+        created_at="2026-12-12T12:02:00Z",
+        **{**pins, "expected_consent_sha256": retry_consent.sha256},
+    )
+    fail_constructor["enabled"] = True
+    retry_args = {**args, "personal_local_gate": retry_gate}
+    with pytest.raises(RuntimeError, match="synthetic constructor failure"):
+        eg2_model_loader.load_controlled_local_eg2_runtime(**retry_args)
+    assert calls == [1, 1]
+    with pytest.raises(ValueError, match="CONSTRUCTOR_ALREADY_CLAIMED"):
+        eg2_model_loader.load_controlled_local_eg2_runtime(**retry_args)
+    assert calls == [1, 1]
+
+
 def test_shared_loader_refuses_test_only_build_authority_without_private_fixture_scope(monkeypatch, tmp_path):
     from vip_fvs import eg2_model_loader
 

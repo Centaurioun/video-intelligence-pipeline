@@ -1089,6 +1089,26 @@ def reconstruct_ordinary_v2_prepared_windows(
     return tuple(reconstructed)
 
 
+def prepare_personal_local_video_inputs(
+    workload: OrdinaryV2PreparedWorkload, *, expected_workload_sha256: str,
+    expected_pts_timebase_evidence_sha256: str, artifact_root: Path,
+) -> tuple[object, tuple[object, ...]]:
+    """Reuse the verified technical workload and frame reconstruction seams locally.
+
+    This profile-neutral helper carries no Strict release, reservation, proof,
+    or admission authority. Callers must provide independent pins for both
+    workload commitments on every invocation.
+    """
+    if type(workload) is not OrdinaryV2PreparedWorkload or workload._seal is not _PREPARED_WORKLOAD_SEAL:
+        raise OrdinaryV2BuildDenied("BUILD_WORKLOAD_NOT_VERIFIER_ISSUED")
+    verified = load_ordinary_v2_prepared_workload(
+        workload._raw, expected_workload_sha256=expected_workload_sha256,
+        expected_pts_timebase_evidence_sha256=expected_pts_timebase_evidence_sha256,
+    )
+    windows = reconstruct_ordinary_v2_prepared_windows(verified, artifact_root=artifact_root)
+    return verified.video_build_spec, windows
+
+
 @dataclass(frozen=True)
 class OrdinaryV2BuildCompletionEvidence:
     """Closed canonical BUILD completion record, still non-authorizing by itself."""

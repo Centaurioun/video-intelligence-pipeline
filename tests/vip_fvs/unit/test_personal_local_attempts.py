@@ -43,14 +43,16 @@ def _records(root):
         "ordered_coverage_sha256": "d" * 64, "temporal_binding_sha256": "e" * 64,
         "application_identity": "app", "model_identity": "m", "processor_identity": "p",
         "runtime_identity": "rt", "technical_commitments": tech,
-        "operations": ["build", "query"], "output_root": str(root), "query": "q", "top_k": 1,
+        "operations": ["build", "query"], "model_root": str(root / "model"),
+        "output_root": str(root), "query": "q", "top_k": 1,
         "constructor_budget": 1, "encoding_budget": 2, "max_wall_clock_seconds": 30,
         "resource_ceilings": ceilings, "retention_policy": retention,
     })
     startup = _pinned(PersonalLocalStartupConfig, {
         "schema_id": "vip.personal-local.startup.v1", "workload_manifest_sha256": "b" * 64,
         "application_identity": "app", "runtime_identity": "rt", "technical_commitments": tech,
-        "output_root": str(root), "attempt_namespace": "attempts-v1", "max_wall_clock_seconds": 30,
+        "model_root": str(root / "model"), "output_root": str(root),
+        "attempt_namespace": "attempts-v1", "max_wall_clock_seconds": 30,
         "resource_ceilings": ceilings, "retention_policy": retention,
     })
     consent = _pinned(PersonalLocalConsentRecord, {
@@ -74,35 +76,77 @@ def test_attempt_reservation_is_durable_exclusive_and_prevents_replay(tmp_path):
     reservation = _reserve(startup, preview, consent, "attempt-001", "2026-12-12T12:01:00Z")
     assert reservation.state == "RESERVED"
     assert get_personal_local_attempt_state(startup=startup, attempt_id="attempt-001",
-                                           expected_startup_sha256=startup.sha256) == "RESERVED"
-    with pytest.raises(PersonalLocalContractError, match="ATTEMPT_ALREADY_RESERVED"):
+                                           expected_startup_sha256=startup.sha256,
+                                           expected_attempt_sha256=reservation.sha256) == "RESERVED"
+    with pytest.raises(PersonalLocalContractError, match="CONSENT_ALREADY_CONSUMED"):
         _reserve(startup, preview, consent, "attempt-001", "2026-12-12T12:02:00Z")
+    with pytest.raises(PersonalLocalContractError, match="CONSENT_ALREADY_CONSUMED"):
+        _reserve(startup, preview, consent, "attempt-001-replay", "2026-12-12T12:02:00Z")
+
+    # Reparse the durable canonical records as a fresh-process restart would.
+    restarted = (
+        PersonalLocalWorkloadPreview.from_canonical_bytes(
+            preview.to_canonical_bytes(), expected_sha256=preview.sha256,
+        ),
+        PersonalLocalStartupConfig.from_canonical_bytes(
+            startup.to_canonical_bytes(), expected_sha256=startup.sha256,
+        ),
+        PersonalLocalConsentRecord.from_canonical_bytes(
+            consent.to_canonical_bytes(), expected_sha256=consent.sha256,
+        ),
+    )
+    with pytest.raises(PersonalLocalContractError, match="CONSENT_ALREADY_CONSUMED"):
+        _reserve(restarted[1], restarted[0], restarted[2], "attempt-after-restart", "2026-12-12T12:03:00Z")
+
+
+def test_concurrent_distinct_attempt_ids_cannot_reuse_one_consent(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    preview, startup, consent = _records(tmp_path / "output")
+
+    def reserve(attempt_id):
+        try:
+            return _reserve(startup, preview, consent, attempt_id, "2026-12-12T12:01:00Z")
+        except PersonalLocalContractError as exc:
+            return exc
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, second = pool.map(reserve, ("attempt-race-a", "attempt-race-b"))
+    successes = [item for item in (first, second) if not isinstance(item, Exception)]
+    failures = [item for item in (first, second) if isinstance(item, PersonalLocalContractError)]
+    assert len(successes) == 1
+    assert len(failures) == 1 and "CONSENT_ALREADY_CONSUMED" in str(failures[0])
 
 
 def test_failure_is_terminal_and_does_not_refund_or_reuse_attempt(tmp_path):
     preview, startup, consent = _records(tmp_path / "output")
-    _reserve(startup, preview, consent, "attempt-002", "2026-12-12T12:01:00Z")
+    reservation = _reserve(startup, preview, consent, "attempt-002", "2026-12-12T12:01:00Z")
     finish_personal_local_attempt(startup=startup, attempt_id="attempt-002", disposition="FAILED",
                                   finished_at="2026-12-12T12:02:00Z",
-                                  expected_startup_sha256=startup.sha256)
+                                  expected_startup_sha256=startup.sha256,
+                                  expected_attempt_sha256=reservation.sha256)
     assert get_personal_local_attempt_state(startup=startup, attempt_id="attempt-002",
-                                           expected_startup_sha256=startup.sha256) == "FAILED"
-    with pytest.raises(PersonalLocalContractError, match="ATTEMPT_ALREADY_RESERVED"):
+                                           expected_startup_sha256=startup.sha256,
+                                           expected_attempt_sha256=reservation.sha256) == "FAILED"
+    with pytest.raises(PersonalLocalContractError, match="CONSENT_ALREADY_CONSUMED"):
         _reserve(startup, preview, consent, "attempt-002", "2026-12-12T12:03:00Z")
     with pytest.raises(PersonalLocalContractError, match="ATTEMPT_TERMINAL"):
         finish_personal_local_attempt(startup=startup, attempt_id="attempt-002", disposition="INTERRUPTED",
                                       finished_at="2026-12-12T12:03:00Z",
-                                      expected_startup_sha256=startup.sha256)
+                                      expected_startup_sha256=startup.sha256,
+                                      expected_attempt_sha256=reservation.sha256)
 
 
 def test_unfinished_reservation_is_interrupted_and_never_queryable(tmp_path):
     preview, startup, consent = _records(tmp_path / "output")
-    _reserve(startup, preview, consent, "attempt-003", "2026-12-12T12:01:00Z")
+    reservation = _reserve(startup, preview, consent, "attempt-003", "2026-12-12T12:01:00Z")
     finish_personal_local_attempt(startup=startup, attempt_id="attempt-003", disposition="INTERRUPTED",
                                   finished_at="2026-12-12T12:02:00Z",
-                                  expected_startup_sha256=startup.sha256)
+                                  expected_startup_sha256=startup.sha256,
+                                  expected_attempt_sha256=reservation.sha256)
     assert get_personal_local_attempt_state(startup=startup, attempt_id="attempt-003",
-                                           expected_startup_sha256=startup.sha256) == "INTERRUPTED"
+                                           expected_startup_sha256=startup.sha256,
+                                           expected_attempt_sha256=reservation.sha256) == "INTERRUPTED"
 
 
 def test_attempt_paths_and_acceptance_commitments_are_checked_before_reservation(tmp_path):
@@ -117,3 +161,51 @@ def test_attempt_paths_and_acceptance_commitments_are_checked_before_reservation
     with pytest.raises(PersonalLocalContractError, match="STARTUP_PREVIEW_MISMATCH"):
         _reserve(changed_startup, preview, consent, "attempt-004", "2026-12-12T12:01:00Z")
     assert not (tmp_path / "other").exists()
+
+
+def test_attempt_journal_rejects_symlinked_output_ancestor(tmp_path):
+    target = tmp_path / "target"
+    target.mkdir()
+    linked = tmp_path / "linked"
+    linked.symlink_to(target, target_is_directory=True)
+    preview, startup, consent = _records(linked / "output")
+    with pytest.raises(PersonalLocalContractError, match="ATTEMPT_DIRECTORY_INVALID"):
+        _reserve(startup, preview, consent, "attempt-symlink", "2026-12-12T12:01:00Z")
+    assert list(target.iterdir()) == []
+
+
+def test_attempt_journal_rejects_symlinked_terminal_file(tmp_path):
+    preview, startup, consent = _records(tmp_path / "output")
+    reservation = _reserve(startup, preview, consent, "attempt-terminal-link", "2026-12-12T12:01:00Z")
+    directory = tmp_path / "output" / "attempts-v1" / "attempt-terminal-link"
+    external = tmp_path / "external-terminal.json"
+    external.write_text("{}")
+    (directory / "terminal.json").symlink_to(external)
+    with pytest.raises(PersonalLocalContractError, match="ATTEMPT_FILE_INVALID"):
+        get_personal_local_attempt_state(
+            startup=startup, attempt_id="attempt-terminal-link",
+            expected_startup_sha256=startup.sha256,
+            expected_attempt_sha256=reservation.sha256,
+        )
+
+
+def test_attempt_journal_rejects_substituted_reservation_and_incomplete_directory(tmp_path):
+    preview, startup, consent = _records(tmp_path / "output")
+    reservation = _reserve(startup, preview, consent, "attempt-substitution", "2026-12-12T12:01:00Z")
+    reservation_path = tmp_path / "output" / "attempts-v1" / "attempt-substitution" / "reservation.json"
+    reservation_path.write_text("{}")
+    with pytest.raises(PersonalLocalContractError):
+        get_personal_local_attempt_state(
+            startup=startup, attempt_id="attempt-substitution",
+            expected_startup_sha256=startup.sha256,
+            expected_attempt_sha256=reservation.sha256,
+        )
+
+    incomplete = tmp_path / "output" / "attempts-v1" / "attempt-incomplete"
+    incomplete.mkdir()
+    with pytest.raises(PersonalLocalContractError, match="ATTEMPT_NOT_RESERVED"):
+        get_personal_local_attempt_state(
+            startup=startup, attempt_id="attempt-incomplete",
+            expected_startup_sha256=startup.sha256,
+            expected_attempt_sha256="0" * 64,
+        )

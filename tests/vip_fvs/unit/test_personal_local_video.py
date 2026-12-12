@@ -48,6 +48,7 @@ def _preview_payload():
             "modality_profile": {"identity": "video-window-v1", "fingerprint": "7" * 64},
         },
         "operations": ["build", "query"],
+        "model_root": "/tmp/vip-model",
         "output_root": "/tmp/vip-personal-local",
         "query": "find the blue door",
         "top_k": 3,
@@ -84,7 +85,6 @@ def test_preview_rejects_type_confusion_noncanonical_bytes_and_wrong_external_pi
         PersonalLocalWorkloadPreview.from_canonical_bytes(
             raw, expected_sha256=hashlib.sha256(raw).hexdigest()
         )
-
     valid = canonical_bytes(_preview_payload())
     with pytest.raises(PersonalLocalContractError, match="DIGEST"):
         PersonalLocalWorkloadPreview.from_canonical_bytes(valid, expected_sha256="0" * 64)
@@ -93,7 +93,6 @@ def test_preview_rejects_type_confusion_noncanonical_bytes_and_wrong_external_pi
             json.dumps(_preview_payload(), indent=2).encode(),
             expected_sha256=hashlib.sha256(json.dumps(_preview_payload(), indent=2).encode()).hexdigest(),
         )
-
     duplicate = b'{"schema_id":"x","schema_id":"y"}'
     with pytest.raises(PersonalLocalContractError, match="DUPLICATE_KEY"):
         PersonalLocalWorkloadPreview.from_canonical_bytes(
@@ -106,6 +105,16 @@ def test_preview_rejects_type_confusion_noncanonical_bytes_and_wrong_external_pi
         )
 
 
+def test_preview_constructor_ceiling_cannot_exceed_one():
+    payload = _preview_payload()
+    payload["constructor_budget"] = 2
+    payload["resource_ceilings"]["max_constructors"] = 2
+    raw = canonical_bytes(payload)
+    with pytest.raises(PersonalLocalContractError, match="CONSTRUCTOR_BUDGET_MISMATCH"):
+        PersonalLocalWorkloadPreview.from_canonical_bytes(
+            raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
+        )
+
 def test_startup_consent_and_completion_are_separate_closed_schemas():
     startup_payload = {
         "schema_id": "vip.personal-local.startup.v1",
@@ -113,6 +122,7 @@ def test_startup_consent_and_completion_are_separate_closed_schemas():
         "application_identity": "vip-local",
         "runtime_identity": "runtime-r1",
         "technical_commitments": _preview_payload()["technical_commitments"],
+        "model_root": "/tmp/vip-model",
         "output_root": "/tmp/vip-personal-local",
         "attempt_namespace": "attempts-v1",
         "max_wall_clock_seconds": 60,
@@ -250,6 +260,7 @@ def test_startup_must_reconcile_to_preview_acceptance_commitments():
         "application_identity": "vip-local",
         "runtime_identity": "runtime-r1",
         "technical_commitments": preview_payload["technical_commitments"],
+        "model_root": preview_payload["model_root"],
         "output_root": preview_payload["output_root"],
         "attempt_namespace": "attempts-v1",
         "max_wall_clock_seconds": preview_payload["max_wall_clock_seconds"],

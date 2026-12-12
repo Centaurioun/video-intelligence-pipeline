@@ -301,6 +301,7 @@ def load_controlled_local_eg2_runtime(
     precall_binding: object | None = None,
     expected_binding_digest: str | None = None,
     expected_binding_values: Mapping[str, object] | None = None,
+    personal_local_gate: object | None = None,
     model_entry_observations_out: list[dict[str, object]] | None = None,
     _sentence_transformer_cls: object | None = None,
     _torch_module: object | None = None,
@@ -310,6 +311,8 @@ def load_controlled_local_eg2_runtime(
     """Load ONE physical SentenceTransformer on MPS (bf16) and bind POINT + VIDEO_WINDOW runtimes."""
     if representation_version not in {"p13-v1", "direct-modality-v2"}:
         raise ValueError("REAL_EG2_REPRESENTATION_VERSION_INVALID")
+    if personal_local_gate is not None and representation_version != "direct-modality-v2":
+        raise ValueError("EG2_PERSONAL_LOCAL_REQUIRES_DIRECT_MODALITY_V2")
     if representation_version == "direct-modality-v2" and precall_binding is not None:
         from .eg2_candidate_identity import (
             OrdinaryV2BuildPrecallBinding, _current_ordinary_v2_build_loader_authority,
@@ -324,6 +327,8 @@ def load_controlled_local_eg2_runtime(
                 raise ValueError("EG2_TEST_ONLY_BUILD_REQUIRES_EXPLICIT_CONSTRUCTOR_DOUBLES")
     if representation_version == "direct-modality-v2" and model_entry_observations_out is None:
         raise ValueError("EG2_MODEL_ENTRY_OBSERVER_REQUIRED")
+    if personal_local_gate is not None and precall_binding is not None:
+        raise ValueError("EG2_PERSONAL_LOCAL_STRICT_BINDING_COMBINATION_REFUSED")
     if not _offline_override_for_test and (
         os.environ.get("HF_HUB_OFFLINE") != "1" or os.environ.get("TRANSFORMERS_OFFLINE") != "1"
     ):
@@ -387,6 +392,25 @@ def load_controlled_local_eg2_runtime(
         profiles = _build_direct_modality_eg2_profiles(direct_modality_identity)
         if expected_profile_fingerprints != tuple(p.profile_fingerprint for p in profiles):
             raise ValueError("EG2_DIRECT_MODALITY_PROFILE_BINDING_MISMATCH")
+        if personal_local_gate is not None:
+            from .personal_local_video import PersonalLocalConstructionGate
+            if type(personal_local_gate) is not PersonalLocalConstructionGate:
+                raise ValueError("EG2_PERSONAL_LOCAL_GATE_INVALID")
+            personal_local_gate.validate_loader_request(
+                model_root=model_root, model_revision=model_revision, weights_sha256=weights_sha256,
+                processor_digest=processor_digest, artifact_inventory_sha256=artifact_inventory_sha256,
+                direct_modality_identity=direct_modality_identity,
+                expected_profile_fingerprints=expected_profile_fingerprints,
+                precall_binding=precall_binding,
+            )
+            previous_before_load = _before_physical_load
+
+            def claim_personal_local_constructor() -> None:
+                personal_local_gate.claim_constructor()
+                if previous_before_load is not None:
+                    previous_before_load()
+
+            _before_physical_load = claim_personal_local_constructor
         from .eg2_candidate_identity import (
             EG2CandidatePrecallBinding,
             LocalV2ServingPrecallBinding,
@@ -461,7 +485,7 @@ def load_controlled_local_eg2_runtime(
                     before_physical_load_callback()
 
             _before_physical_load = validate_immediately_before_constructor
-        else:
+        elif personal_local_gate is None:
             raise ValueError("EG2_PRECALL_BINDING_REQUIRED")
     elif direct_modality_identity is not None or expected_profile_fingerprints is not None:
         raise ValueError("EG2_LEGACY_PROFILE_OVERRIDE_REFUSED")

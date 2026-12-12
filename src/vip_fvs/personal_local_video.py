@@ -11,6 +11,7 @@ import json
 import math
 import os
 import re
+import stat
 from pathlib import PurePath
 from pathlib import Path
 from types import MappingProxyType
@@ -184,7 +185,7 @@ class PersonalLocalWorkloadPreview(_PinnedRecord):
         "schema_id", "preview_id", "source_identity", "source_revision_id", "source_sha256",
         "workload_manifest_sha256", "prepared_input_sha256", "ordered_coverage_sha256",
         "temporal_binding_sha256", "application_identity", "model_identity", "processor_identity", "runtime_identity",
-        "operations", "output_root", "query", "top_k", "constructor_budget", "encoding_budget",
+        "operations", "model_root", "output_root", "query", "top_k", "constructor_budget", "encoding_budget",
         "max_wall_clock_seconds", "technical_commitments", "resource_ceilings", "retention_policy",
     })
     HASH_FIELDS = frozenset({"source_sha256", "workload_manifest_sha256", "prepared_input_sha256",
@@ -207,9 +208,10 @@ class PersonalLocalWorkloadPreview(_PinnedRecord):
         wall = d["max_wall_clock_seconds"]
         if type(wall) not in (int, float) or type(wall) is bool or not math.isfinite(wall) or wall <= 0:
             raise PersonalLocalContractError("PERSONAL_LOCAL_TYPE_PREVIEW_WALL_CLOCK")
-        root = PurePath(d["output_root"])
-        if not root.is_absolute() or ".." in root.parts or "\x00" in d["output_root"]:
-            raise PersonalLocalContractError("PERSONAL_LOCAL_PREVIEW_OUTPUT_ROOT_INVALID")
+        for path_key in ("model_root", "output_root"):
+            root = PurePath(d[path_key])
+            if not root.is_absolute() or ".." in root.parts or "\x00" in d[path_key]:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_PREVIEW_PATH_INVALID")
         _validate_technical_commitments(d["technical_commitments"])
         _validate_resource_ceilings(d["resource_ceilings"])
         _validate_retention_policy(d["retention_policy"])
@@ -219,7 +221,7 @@ class PersonalLocalWorkloadPreview(_PinnedRecord):
                                    ("runtime_identity", "runtime")):
             if d[public_key] != d["technical_commitments"][nested]["identity"]:
                 raise PersonalLocalContractError(f"PERSONAL_LOCAL_PREVIEW_{public_key.upper()}_MISMATCH")
-        if d["constructor_budget"] != d["resource_ceilings"]["max_constructors"]:
+        if d["constructor_budget"] != 1 or d["resource_ceilings"]["max_constructors"] != 1:
             raise PersonalLocalContractError("PERSONAL_LOCAL_PREVIEW_CONSTRUCTOR_BUDGET_MISMATCH")
         if d["encoding_budget"] != d["resource_ceilings"]["max_encoded_inputs"]:
             raise PersonalLocalContractError("PERSONAL_LOCAL_PREVIEW_ENCODING_BUDGET_MISMATCH")
@@ -228,19 +230,20 @@ class PersonalLocalWorkloadPreview(_PinnedRecord):
 class PersonalLocalStartupConfig(_PinnedRecord):
     SCHEMA_ID = "vip.personal-local.startup.v1"
     FIELDS = frozenset({"schema_id", "workload_manifest_sha256", "application_identity",
-                        "runtime_identity", "technical_commitments", "output_root", "attempt_namespace",
+                        "runtime_identity", "technical_commitments", "model_root", "output_root", "attempt_namespace",
                         "max_wall_clock_seconds", "resource_ceilings", "retention_policy"})
 
     @classmethod
     def _validate(cls, d: dict[str, Any]) -> None:
         if type(d["workload_manifest_sha256"]) is not str or _SHA256.fullmatch(d["workload_manifest_sha256"]) is None:
             raise PersonalLocalContractError("PERSONAL_LOCAL_STARTUP_DIGEST_INVALID")
-        for key in ("application_identity", "runtime_identity", "output_root", "attempt_namespace"):
+        for key in ("application_identity", "runtime_identity", "model_root", "output_root", "attempt_namespace"):
             if type(d[key]) is not str or not d[key]:
                 raise PersonalLocalContractError(f"PERSONAL_LOCAL_STARTUP_{key.upper()}_INVALID")
-        root = PurePath(d["output_root"])
-        if not root.is_absolute() or ".." in root.parts or "\x00" in d["output_root"]:
-            raise PersonalLocalContractError("PERSONAL_LOCAL_STARTUP_OUTPUT_ROOT_INVALID")
+        for path_key in ("model_root", "output_root"):
+            root = PurePath(d[path_key])
+            if not root.is_absolute() or ".." in root.parts or "\x00" in d[path_key]:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_STARTUP_PATH_INVALID")
         if type(d["max_wall_clock_seconds"]) not in (int, float) or type(d["max_wall_clock_seconds"]) is bool:
             raise PersonalLocalContractError("PERSONAL_LOCAL_STARTUP_WALL_CLOCK_INVALID")
         if not math.isfinite(d["max_wall_clock_seconds"]) or d["max_wall_clock_seconds"] <= 0:
@@ -352,6 +355,7 @@ def require_personal_local_startup_matches_preview(
         "runtime_identity": preview.runtime_identity,
         "technical_commitments": preview.technical_commitments,
         "output_root": preview.output_root,
+        "model_root": preview.model_root,
         "max_wall_clock_seconds": preview.max_wall_clock_seconds,
         "resource_ceilings": preview.resource_ceilings,
         "retention_policy": preview.retention_policy,
@@ -375,23 +379,43 @@ def _parse_timestamp(value: str, code: str) -> None:
         raise PersonalLocalContractError(code)
 
 
-def _attempt_directory(startup: PersonalLocalStartupConfig, attempt_id: str, *, create: bool = True) -> Path:
+def _open_personal_local_directory(path: Path, *, create: bool) -> int:
+    if not path.is_absolute() or ".." in path.parts:
+        raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_DIRECTORY_INVALID")
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(os.sep, flags)
+    try:
+        for part in path.parts[1:]:
+            try:
+                next_fd = os.open(part, flags, dir_fd=fd)
+            except FileNotFoundError:
+                if not create:
+                    raise
+                try:
+                    os.mkdir(part, mode=0o700, dir_fd=fd)
+                    os.fsync(fd)
+                except FileExistsError:
+                    pass
+                next_fd = os.open(part, flags, dir_fd=fd)
+            except OSError as exc:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_DIRECTORY_INVALID") from exc
+            os.close(fd)
+            fd = next_fd
+        if not stat.S_ISDIR(os.fstat(fd).st_mode):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_DIRECTORY_INVALID")
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _attempt_directory(startup: PersonalLocalStartupConfig, attempt_id: str) -> Path:
     if type(attempt_id) is not str or _ATTEMPT_ID.fullmatch(attempt_id) is None:
         raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_ID_INVALID")
     namespace = startup.attempt_namespace
     if _ATTEMPT_ID.fullmatch(namespace) is None:
         raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_NAMESPACE_INVALID")
-    root = Path(startup.output_root)
-    if create:
-        root.mkdir(parents=True, exist_ok=True)
-    if root.is_symlink() or not root.is_dir():
-        raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_OUTPUT_ROOT_INVALID")
-    namespace_path = root / namespace
-    if create:
-        namespace_path.mkdir(mode=0o700, exist_ok=True)
-    if namespace_path.is_symlink() or not namespace_path.is_dir():
-        raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_NAMESPACE_PATH_INVALID")
-    return namespace_path / attempt_id
+    return Path(startup.output_root) / namespace / attempt_id
 
 
 def _write_once(path: Path, raw: bytes, *, duplicate_code: str) -> None:
@@ -418,6 +442,50 @@ def _write_once(path: Path, raw: bytes, *, duplicate_code: str) -> None:
         raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_DURABILITY_FAILED") from exc
 
 
+def _write_once_at(directory_fd: int, name: str, raw: bytes, *, duplicate_code: str) -> None:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(name, flags, 0o600, dir_fd=directory_fd)
+    except FileExistsError as exc:
+        raise PersonalLocalContractError(duplicate_code) from exc
+    try:
+        with os.fdopen(fd, "wb", closefd=True) as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.fsync(directory_fd)
+    except OSError as exc:
+        raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_DURABILITY_FAILED") from exc
+
+
+def _read_regular_file_at(directory_fd: int, name: str, *, max_bytes: int = 1_048_576) -> bytes:
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        fd = os.open(name, flags, dir_fd=directory_fd)
+    except FileNotFoundError as exc:
+        raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_FILE_UNAVAILABLE") from exc
+    except OSError as exc:
+        raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_FILE_INVALID") from exc
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > max_bytes:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_FILE_INVALID")
+        chunks = bytearray()
+        while len(chunks) <= max_bytes:
+            part = os.read(fd, min(65536, max_bytes + 1 - len(chunks)))
+            if not part:
+                break
+            chunks.extend(part)
+        final = os.fstat(fd)
+        before = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        after = (final.st_dev, final.st_ino, final.st_size, final.st_mtime_ns, final.st_ctime_ns)
+        if len(chunks) > max_bytes or before != after:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_FILE_UNSTABLE")
+        return bytes(chunks)
+    finally:
+        os.close(fd)
+
+
 def reserve_personal_local_attempt(
     *, startup: PersonalLocalStartupConfig, preview: PersonalLocalWorkloadPreview,
     consent: PersonalLocalConsentRecord, attempt_id: str, created_at: str,
@@ -438,17 +506,32 @@ def reserve_personal_local_attempt(
     consent.require_preview(preview)
     _parse_timestamp(created_at, "PERSONAL_LOCAL_ATTEMPT_TIME_INVALID")
     directory = _attempt_directory(startup, attempt_id)
+    namespace_fd = _open_personal_local_directory(directory.parent, create=True)
     try:
-        directory.mkdir(mode=0o700)
-    except FileExistsError as exc:
-        raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_ALREADY_RESERVED") from exc
-    except OSError as exc:
-        raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_DIRECTORY_CREATE_FAILED") from exc
-    parent_fd = os.open(directory.parent, os.O_RDONLY)
-    try:
-        os.fsync(parent_fd)
+        try:
+            os.mkdir("consumed-consents", mode=0o700, dir_fd=namespace_fd)
+            os.fsync(namespace_fd)
+        except FileExistsError:
+            pass
+        consent_dir_fd = os.open("consumed-consents", os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                                 | getattr(os, "O_NOFOLLOW", 0), dir_fd=namespace_fd)
+        try:
+            marker = canonical_bytes({"schema_id": "vip.personal-local.consent-use.v1",
+                                      "consent_sha256": expected_consent_sha256,
+                                      "attempt_id": attempt_id, "preview_sha256": expected_preview_sha256})
+            _write_once_at(consent_dir_fd, expected_consent_sha256 + ".json", marker,
+                           duplicate_code="PERSONAL_LOCAL_CONSENT_ALREADY_CONSUMED")
+        finally:
+            os.close(consent_dir_fd)
+        try:
+            os.mkdir(attempt_id, mode=0o700, dir_fd=namespace_fd)
+        except FileExistsError as exc:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_ALREADY_RESERVED") from exc
+        os.fsync(namespace_fd)
+        attempt_fd = os.open(attempt_id, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                             | getattr(os, "O_NOFOLLOW", 0), dir_fd=namespace_fd)
     finally:
-        os.close(parent_fd)
+        os.close(namespace_fd)
     payload = {
         "schema_id": PersonalLocalAttemptRecord.SCHEMA_ID,
         "attempt_id": attempt_id,
@@ -460,62 +543,187 @@ def reserve_personal_local_attempt(
     }
     raw = canonical_bytes(payload)
     record = PersonalLocalAttemptRecord.from_canonical_bytes(raw, expected_sha256=hashlib.sha256(raw).hexdigest())
-    _write_once(directory / "reservation.json", raw, duplicate_code="PERSONAL_LOCAL_ATTEMPT_ALREADY_RESERVED")
+    try:
+        _write_once_at(attempt_fd, "reservation.json", raw, duplicate_code="PERSONAL_LOCAL_ATTEMPT_ALREADY_RESERVED")
+    finally:
+        os.close(attempt_fd)
     return record
 
 
 def get_personal_local_attempt_state(
     *, startup: PersonalLocalStartupConfig, attempt_id: str, expected_startup_sha256: str,
+    expected_attempt_sha256: str,
 ) -> str:
     if type(startup) is not PersonalLocalStartupConfig:
         raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_STARTUP_TYPE_INVALID")
     startup.validate_independently(expected_sha256=expected_startup_sha256)
-    directory = _attempt_directory(startup, attempt_id, create=False)
-    reservation_path = directory / "reservation.json"
+    directory = _attempt_directory(startup, attempt_id)
     try:
-        raw = reservation_path.read_bytes()
+        directory_fd = _open_personal_local_directory(directory, create=False)
     except OSError as exc:
         raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_NOT_RESERVED") from exc
-    record = PersonalLocalAttemptRecord.from_canonical_bytes(raw, expected_sha256=hashlib.sha256(raw).hexdigest())
-    if record.attempt_id != attempt_id:
-        raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_IDENTITY_MISMATCH")
-    terminal_path = directory / "terminal.json"
-    if not terminal_path.exists():
-        return "RESERVED"
     try:
-        terminal_raw = terminal_path.read_bytes()
-        terminal = json.loads(terminal_raw.decode("utf-8"), object_pairs_hook=_object_without_duplicate_keys)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_TERMINAL_INVALID") from exc
-    if (type(terminal) is not dict or set(terminal) != {"schema_id", "attempt_id", "disposition", "reservation_sha256", "finished_at"}
-            or canonical_bytes(terminal) != terminal_raw
-            or terminal["schema_id"] != "vip.personal-local.attempt-terminal.v1"
-            or terminal["attempt_id"] != attempt_id
-            or terminal["reservation_sha256"] != hashlib.sha256(raw).hexdigest()
-            or terminal["disposition"] not in ("FAILED", "INTERRUPTED")):
-        raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_TERMINAL_INVALID")
-    _parse_timestamp(terminal["finished_at"], "PERSONAL_LOCAL_ATTEMPT_TERMINAL_TIME_INVALID")
-    return terminal["disposition"]
+        try:
+            raw = _read_regular_file_at(directory_fd, "reservation.json")
+        except PersonalLocalContractError as exc:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_NOT_RESERVED") from exc
+        record = PersonalLocalAttemptRecord.from_canonical_bytes(
+            raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
+        )
+        if record.sha256 != expected_attempt_sha256 or record.attempt_id != attempt_id:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_IDENTITY_MISMATCH")
+        try:
+            terminal_raw = _read_regular_file_at(directory_fd, "terminal.json")
+        except PersonalLocalContractError as exc:
+            if "UNAVAILABLE" in str(exc):
+                return "RESERVED"
+            raise
+        try:
+            terminal = json.loads(terminal_raw.decode("utf-8"), object_pairs_hook=_object_without_duplicate_keys)
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_TERMINAL_INVALID") from exc
+        if (type(terminal) is not dict or set(terminal) != {"schema_id", "attempt_id", "disposition", "reservation_sha256", "finished_at"}
+                or canonical_bytes(terminal) != terminal_raw
+                or terminal["schema_id"] != "vip.personal-local.attempt-terminal.v1"
+                or terminal["attempt_id"] != attempt_id
+                or terminal["reservation_sha256"] != expected_attempt_sha256
+                or terminal["disposition"] not in ("FAILED", "INTERRUPTED")):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_TERMINAL_INVALID")
+        _parse_timestamp(terminal["finished_at"], "PERSONAL_LOCAL_ATTEMPT_TERMINAL_TIME_INVALID")
+        return terminal["disposition"]
+    finally:
+        os.close(directory_fd)
 
 
 def finish_personal_local_attempt(
     *, startup: PersonalLocalStartupConfig, attempt_id: str, disposition: str,
-    finished_at: str, expected_startup_sha256: str,
+    finished_at: str, expected_startup_sha256: str, expected_attempt_sha256: str,
 ) -> None:
     if disposition not in ("FAILED", "INTERRUPTED"):
         raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_TERMINAL_DISPOSITION_INVALID")
     state = get_personal_local_attempt_state(
         startup=startup, attempt_id=attempt_id, expected_startup_sha256=expected_startup_sha256,
+        expected_attempt_sha256=expected_attempt_sha256,
     )
     if state != "RESERVED":
         raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_TERMINAL")
     directory = _attempt_directory(startup, attempt_id)
-    reservation_raw = (directory / "reservation.json").read_bytes()
     _parse_timestamp(finished_at, "PERSONAL_LOCAL_ATTEMPT_TERMINAL_TIME_INVALID")
-    terminal = {
-        "schema_id": "vip.personal-local.attempt-terminal.v1", "attempt_id": attempt_id,
-        "disposition": disposition, "reservation_sha256": hashlib.sha256(reservation_raw).hexdigest(),
-        "finished_at": finished_at,
-    }
-    _write_once(directory / "terminal.json", canonical_bytes(terminal),
-                duplicate_code="PERSONAL_LOCAL_ATTEMPT_TERMINAL")
+    directory_fd = _open_personal_local_directory(directory, create=False)
+    try:
+        reservation_raw = _read_regular_file_at(directory_fd, "reservation.json")
+        reservation = PersonalLocalAttemptRecord.from_canonical_bytes(
+            reservation_raw, expected_sha256=expected_attempt_sha256,
+        )
+        if reservation.attempt_id != attempt_id:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_IDENTITY_MISMATCH")
+        terminal = {
+            "schema_id": "vip.personal-local.attempt-terminal.v1", "attempt_id": attempt_id,
+            "disposition": disposition, "reservation_sha256": expected_attempt_sha256,
+            "finished_at": finished_at,
+        }
+        _write_once_at(directory_fd, "terminal.json", canonical_bytes(terminal),
+                       duplicate_code="PERSONAL_LOCAL_ATTEMPT_TERMINAL")
+    finally:
+        os.close(directory_fd)
+
+
+_PERSONAL_LOCAL_GATE_SEAL = object()
+
+
+class PersonalLocalConstructionGate:
+    """Internal one-shot loader gate issued only after local consent and reservation."""
+
+    __slots__ = ("_seal", "_startup", "_preview", "_consent", "_reservation", "_pins", "_claimed")
+
+    def __init__(self, seal: object, startup: PersonalLocalStartupConfig,
+                 preview: PersonalLocalWorkloadPreview, consent: PersonalLocalConsentRecord,
+                 reservation: PersonalLocalAttemptRecord, pins: tuple[str, str, str]):
+        if seal is not _PERSONAL_LOCAL_GATE_SEAL:
+            raise TypeError("Personal Local construction gates are issued by the consent workflow")
+        object.__setattr__(self, "_seal", seal)
+        object.__setattr__(self, "_startup", startup)
+        object.__setattr__(self, "_preview", preview)
+        object.__setattr__(self, "_consent", consent)
+        object.__setattr__(self, "_reservation", reservation)
+        object.__setattr__(self, "_pins", pins)
+        object.__setattr__(self, "_claimed", False)
+
+    def __setattr__(self, name: str, value: object) -> None:
+        del name, value
+        raise AttributeError("Personal Local construction gates are immutable")
+
+    def validate_loader_request(
+        self, *, model_root: str | Path, model_revision: str, weights_sha256: str,
+        processor_digest: str, artifact_inventory_sha256: str | None,
+        direct_modality_identity: object, expected_profile_fingerprints: tuple[str, str] | None,
+        precall_binding: object | None,
+    ) -> None:
+        from .local_semantic import DirectModalityEG2Identity
+
+        if self._seal is not _PERSONAL_LOCAL_GATE_SEAL or precall_binding is not None:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_LOADER_GATE_INVALID")
+        startup_pin, preview_pin, consent_pin = self._pins
+        self._startup.validate_independently(expected_sha256=startup_pin)
+        self._preview.validate_independently(expected_sha256=preview_pin)
+        self._consent.validate_independently(expected_sha256=consent_pin)
+        require_personal_local_startup_matches_preview(
+            self._startup, self._preview, expected_startup_sha256=startup_pin,
+            expected_preview_sha256=preview_pin,
+        )
+        self._consent.require_preview(self._preview)
+        tech = self._startup.technical_commitments
+        model = tech["model"]
+        processor = tech["processor"]
+        if (str(Path(model_root)) != self._startup.model_root
+                or model_revision != model["revision"] or weights_sha256 != model["weights_sha256"]
+                or artifact_inventory_sha256 != model["artifact_inventory_sha256"]
+                or processor_digest != processor["artifact_inventory_sha256"]
+                or type(direct_modality_identity) is not DirectModalityEG2Identity
+                or expected_profile_fingerprints is None
+                or len(expected_profile_fingerprints) != 2
+                or expected_profile_fingerprints[1] != tech["modality_profile"]["fingerprint"]
+                or get_personal_local_attempt_state(
+                    startup=self._startup, attempt_id=self._reservation.attempt_id,
+                    expected_startup_sha256=startup_pin,
+                    expected_attempt_sha256=self._reservation.sha256,
+                ) != "RESERVED"):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_LOADER_COMMITMENT_MISMATCH")
+        if (direct_modality_identity.model_revision != model["revision"]
+                or direct_modality_identity.weights_sha256 != model["weights_sha256"]
+                or direct_modality_identity.model_inventory_sha256 != model["artifact_inventory_sha256"]
+                or direct_modality_identity.processor_identity != processor["identity"]
+                or direct_modality_identity.processor_digest != processor_digest
+                or direct_modality_identity.runtime_identity != tech["runtime"]["identity"]
+                or direct_modality_identity.package_set_sha256 != tech["runtime"]["package_set_sha256"]):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_LOADER_IDENTITY_MISMATCH")
+
+    def claim_constructor(self) -> None:
+        if self._seal is not _PERSONAL_LOCAL_GATE_SEAL or self._claimed:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_CONSTRUCTOR_ALREADY_CLAIMED")
+        state = get_personal_local_attempt_state(
+            startup=self._startup, attempt_id=self._reservation.attempt_id,
+            expected_startup_sha256=self._pins[0],
+            expected_attempt_sha256=self._reservation.sha256,
+        )
+        if state != "RESERVED":
+            raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_NOT_CONSTRUCTIBLE")
+        object.__setattr__(self, "_claimed", True)
+
+
+def open_personal_local_construction_gate(
+    *, startup: PersonalLocalStartupConfig, preview: PersonalLocalWorkloadPreview,
+    consent: PersonalLocalConsentRecord, attempt_id: str, created_at: str,
+    expected_startup_sha256: str, expected_preview_sha256: str, expected_consent_sha256: str,
+) -> tuple[PersonalLocalConstructionGate, PersonalLocalAttemptRecord]:
+    """Validate consent and durably reserve before issuing the one-constructor gate."""
+    reservation = reserve_personal_local_attempt(
+        startup=startup, preview=preview, consent=consent, attempt_id=attempt_id,
+        created_at=created_at, expected_startup_sha256=expected_startup_sha256,
+        expected_preview_sha256=expected_preview_sha256,
+        expected_consent_sha256=expected_consent_sha256,
+    )
+    pins = (expected_startup_sha256, expected_preview_sha256, expected_consent_sha256)
+    return PersonalLocalConstructionGate(
+        _PERSONAL_LOCAL_GATE_SEAL, startup, preview, consent, reservation, pins,
+    ), reservation

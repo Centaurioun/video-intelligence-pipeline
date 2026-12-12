@@ -1423,6 +1423,37 @@ def test_prepared_workload_uses_exact_canonical_bytes_and_separate_pts_timebase_
     assert workload.manifest["windows"][0]["frames"][0]["decoded_input_sha256"] == "b" * 64
 
 
+def test_personal_local_preparation_reuses_verified_prepared_workload_seams(tmp_path):
+    import hashlib
+    import io
+    from PIL import Image
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.ordinary_v2_build import (
+        load_ordinary_v2_prepared_workload, ordinary_v2_pts_timebase_sha256,
+        prepare_personal_local_video_inputs,
+    )
+
+    image = Image.new("RGB", (1, 1), (20, 40, 60))
+    encoded = io.BytesIO()
+    image.save(encoded, format="PNG")
+    artifact_root = tmp_path / "artifacts"
+    (artifact_root / "frames").mkdir(parents=True)
+    (artifact_root / "frames" / "frame-0.png").write_bytes(encoded.getvalue())
+    value = _prepared_workload_mapping(frame_artifact_bytes=encoded.getvalue())
+    raw = canonical_bytes(value)
+    workload = load_ordinary_v2_prepared_workload(
+        raw, expected_workload_sha256=hashlib.sha256(raw).hexdigest(),
+        expected_pts_timebase_evidence_sha256=ordinary_v2_pts_timebase_sha256(value),
+    )
+    spec, windows = prepare_personal_local_video_inputs(
+        workload, expected_workload_sha256=workload.sha256,
+        expected_pts_timebase_evidence_sha256=workload.pts_timebase_evidence_sha256,
+        artifact_root=artifact_root,
+    )
+    assert spec.revision_id == workload.video_build_spec.revision_id
+    assert len(windows) == 1 and windows[0].frames[0].payload.size == (1, 1)
+
+
 def test_prepared_workload_rejects_reordered_pts_and_artifact_escape():
     import hashlib
     from gate0.canonical_json import canonical_bytes
