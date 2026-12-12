@@ -158,7 +158,11 @@ def test_startup_consent_and_completion_are_separate_closed_schemas():
         "source_sha256": "a" * 64,
         "workload_manifest_sha256": "b" * 64,
         "artifact_inventory_sha256": "f" * 64,
-        "encoded_input_count": 2,
+        "encoded_input_count": 3,
+        "execution_accounting": {"physical_constructor_entries": 1, "build_encoding_attempts": 2,
+                                 "build_encoding_successes": 2, "query_encoding_attempts": 1,
+                                 "query_encoding_successes": 1, "persisted_window_count": 2,
+                                 "elapsed_wall_clock_ms": 1000},
         "temporal_binding_sha256": "e" * 64,
         "technical_commitments": _preview_payload()["technical_commitments"],
         "resource_observations": {"rss_bytes": 900, "mps_driver_bytes": None,
@@ -205,6 +209,84 @@ def test_consent_is_bound_to_complete_preview_commitment():
     changed_preview = _pinned(PersonalLocalWorkloadPreview, changed_payload)
     with pytest.raises(PersonalLocalContractError, match="CONSENT_STALE"):
         consent.require_preview(changed_preview)
+
+
+def test_personal_local_session_reuses_one_runtime_and_reconciles_query_accounting(tmp_path):
+    import numpy as np
+    from test_video_retrieval import _profile, _snapshot
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ProcessorReceipt, VideoEmbeddingBatch
+    from vip_fvs.local_semantic import resolve_synthetic_eg2_runtime
+    from vip_fvs.personal_local_video import (
+        PersonalLocalExecutionAccounting, PersonalLocalSession, open_personal_local_construction_gate,
+    )
+
+    profile = _profile()
+    calls = []
+
+    def text_encoder(texts):
+        calls.append(("query", tuple(texts)))
+        return np.tile(np.asarray([[1.0, 0.0]], dtype=np.float32), (len(texts), 1))
+
+    def video_encoder(windows):
+        calls.append(("build", len(windows)))
+        receipts = tuple(ProcessorReceipt(
+            __import__("vip_fvs.eg2_runtime", fromlist=["ordered_video_window_fingerprint"]).ordered_video_window_fingerprint(window),
+            tuple(frame.frame_id for frame in window.frames),
+            tuple(frame.decoded_input_sha256 for frame in window.frames), len(window.frames), None,
+            "preflight", None, None,
+        ) for window in windows)
+        return VideoEmbeddingBatch(np.tile(np.asarray([[1.0, 0.0]], dtype=np.float32), (len(windows), 1)), receipts)
+
+    runtime = resolve_synthetic_eg2_runtime(profile=profile, text_encoder=text_encoder,
+                                             video_encoder=video_encoder)
+    preview_payload = _preview_payload()
+    preview_payload["technical_commitments"]["modality_profile"]["video_fingerprint"] = profile.profile_fingerprint
+    preview_payload["output_root"] = str(tmp_path / "personal-local")
+    preview = _pinned(PersonalLocalWorkloadPreview, preview_payload)
+    startup = _pinned(PersonalLocalStartupConfig, {
+        "schema_id": "vip.personal-local.startup.v1",
+        "workload_manifest_sha256": preview.workload_manifest_sha256,
+        "application_identity": preview.application_identity, "runtime_identity": preview.runtime_identity,
+        "technical_commitments": preview.technical_commitments, "model_root": preview.model_root,
+        "output_root": preview.output_root, "attempt_namespace": preview.attempt_namespace,
+        "max_wall_clock_seconds": preview.max_wall_clock_seconds,
+        "resource_ceilings": preview.resource_ceilings, "retention_policy": preview.retention_policy,
+    })
+    consent = _pinned(PersonalLocalConsentRecord, {
+        "schema_id": "vip.personal-local.consent.v1", "consent_id": "session-consent",
+        "preview_sha256": preview.sha256, "accepted_at": "2026-12-12T12:00:00Z",
+        "active_session_id": "session-1", "accepted": True,
+    })
+    accounting = PersonalLocalExecutionAccounting()
+    gate, reservation = open_personal_local_construction_gate(
+        startup=startup, preview=preview, consent=consent, attempt_id="session-run",
+        created_at="2026-12-12T12:01:00Z", expected_startup_sha256=startup.sha256,
+        expected_preview_sha256=preview.sha256, expected_consent_sha256=consent.sha256,
+        accounting=accounting,
+    )
+    gate.claim_constructor()
+    freshness_checks = []
+    session = PersonalLocalSession(
+        startup=startup, preview=preview, consent=consent, runtime=runtime, accounting=accounting,
+        construction_gate=gate,
+        expected_startup_sha256=startup.sha256, expected_preview_sha256=preview.sha256,
+        output_revalidator=lambda: freshness_checks.append("checked"),
+    )
+    window = OrderedVideoWindow("a" * 64, 0, 0, 2, 1, 30, "synthetic-window-v1", "synthetic-sampling-v1", 1,
+                                (OrderedVideoFrame("f0", 0, "b" * 64, None),))
+    session.encode_build_window(window)
+    result, evidence = session.query(_snapshot(profile))
+    assert len(result.hits) == 3
+    assert calls == [("build", 1), ("query", (preview.query,))]
+    assert freshness_checks == ["checked", "checked"]
+    assert evidence.runtime_object_id == id(runtime)
+    accounting_record = session.execution_accounting(persisted_window_count=1)
+    assert accounting_record["physical_constructor_entries"] == 1
+    assert accounting_record["build_encoding_attempts"] == accounting_record["build_encoding_successes"] == 1
+    assert accounting_record["query_encoding_attempts"] == accounting_record["query_encoding_successes"] == 1
+    session.require_publication_evidence(query_evidence=evidence, execution_accounting=accounting_record)
+    with pytest.raises(PersonalLocalContractError, match="QUERY_ALREADY_EXECUTED"):
+        session.query(_snapshot(profile))
     consent.require_preview(preview)
 
 

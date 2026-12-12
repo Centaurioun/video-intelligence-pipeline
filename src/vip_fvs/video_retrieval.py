@@ -63,6 +63,20 @@ class VideoWindowSearchResult:
     hits: tuple[VideoWindowSearchHit, ...]
 
 
+@dataclass(frozen=True)
+class ProfileNeutralVideoSnapshot:
+    """Structurally verified window rows passed to the shared local ranking seam."""
+
+    generation_id: str
+    revision_id: str
+    video_space_id: str
+    runtime_identity: str
+    space: Mapping[str, object]
+    policy: Mapping[str, object]
+    records: tuple[object, ...]
+    vectors: tuple[bytes, ...]
+
+
 def score_video_window_vectors(
     query_vector: np.ndarray, window_vectors: np.ndarray, profile: SyntheticEG2Profile | RealEG2Profile,
 ) -> tuple[tuple[float, int], ...]:
@@ -234,15 +248,48 @@ def search_admitted_ordinary_v2_video_snapshot(
     if type(capability) is not VerifiedOrdinaryV2AdmissionCapability:
         raise ValueError("ORDINARY_V2_ADMISSION_CAPABILITY_REQUIRED")
     require_ordinary_v2_admission_capability(snapshot, capability)
-    _require_compatible_snapshot(snapshot, capability.generation_id, capability.revision_id, runtime)
+    return search_video_window_snapshot(
+        snapshot=snapshot, runtime=runtime, query=query, top_k=top_k,
+        revalidate=lambda: require_ordinary_v2_admission_capability(snapshot, capability),
+    )
+
+
+def search_video_window_snapshot(
+    *, snapshot: object, runtime: CheckedSyntheticEG2Runtime | CheckedRealEG2Runtime,
+    query: str, top_k: int, revalidate: object | None = None,
+    on_query_attempt: object | None = None, on_query_success: object | None = None,
+) -> VideoWindowSearchResult:
+    """Shared compatibility, query-encoding, ranking and hit projection for local profiles."""
+    if type(query) is not str or not query.strip():
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_INVALID")
+    if type(top_k) is not int or top_k <= 0:
+        raise ValueError("VIDEO_RETRIEVAL_TOP_K_INVALID")
+    if type(runtime) not in (CheckedSyntheticEG2Runtime, CheckedRealEG2Runtime):
+        raise ValueError("VIDEO_RETRIEVAL_CHECKED_RUNTIME_REQUIRED")
+    if type(runtime) is CheckedRealEG2Runtime and not is_controlled_real_runtime(runtime):
+        raise ValueError("REAL_EG2_CONTROLLED_RUNTIME_REQUIRED")
+    if revalidate is not None and not callable(revalidate):
+        raise ValueError("VIDEO_RETRIEVAL_REVALIDATION_INVALID")
+    if ((on_query_attempt is not None and not callable(on_query_attempt))
+            or (on_query_success is not None and not callable(on_query_success))):
+        raise ValueError("VIDEO_RETRIEVAL_ACCOUNTING_HOOK_INVALID")
+    if not hasattr(snapshot, "generation_id") or not hasattr(snapshot, "revision_id"):
+        raise ValueError("VIDEO_RETRIEVAL_SNAPSHOT_INVALID")
+    _require_compatible_snapshot(snapshot, snapshot.generation_id, snapshot.revision_id, runtime)
+    if revalidate is not None:
+        revalidate()
+    if on_query_attempt is not None:
+        on_query_attempt(1)
     query_batch = runtime.embed_texts((query,))
     dimension = runtime.profile.dimension
     if (not isinstance(query_batch, np.ndarray) or query_batch.shape != (1, dimension)
             or query_batch.dtype != np.dtype("float32") or not np.isfinite(query_batch).all()):
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
-    # Recheck after the model call so no stale or substituted snapshot reaches scoring.
-    require_ordinary_v2_admission_capability(snapshot, capability)
+    if revalidate is not None:
+        revalidate()
     hits = _score_video_window_snapshot(snapshot, query_batch[0], runtime.profile, top_k)
+    if on_query_success is not None:
+        on_query_success(1)
     return VideoWindowSearchResult(
         query=query, generation_id=snapshot.generation_id, revision_id=snapshot.revision_id,
         video_space_id=snapshot.video_space_id, profile_fingerprint=runtime.profile.profile_fingerprint,

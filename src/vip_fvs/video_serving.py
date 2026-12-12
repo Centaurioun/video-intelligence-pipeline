@@ -433,6 +433,16 @@ def search_admitted_ordinary_v2_video(
         )
     except sqlite3.DatabaseError as exc:
         raise ValueError("VIDEO_QUERY_STORAGE_UNAVAILABLE") from exc
+    return project_video_window_search_result(result)
+
+
+def project_video_window_search_result(result: object) -> Mapping[str, object]:
+    """Shared public projection for a profile-verified ordered-video search result."""
+    from .video_retrieval import VideoWindowSearchResult
+    from .public_projection import json_safe_value
+
+    if type(result) is not VideoWindowSearchResult:
+        raise ValueError("VIDEO_SEARCH_RESULT_REQUIRED")
     return {
         "operation": "query-video",
         "status": "OK" if result.hits else "NO_MATCH",
@@ -462,6 +472,15 @@ def search_admitted_ordinary_v2_video(
     }
 
 
+def build_personal_local_playback_link(
+    projected_hit: object, *, player_mapping: object = None,
+) -> Mapping[str, object]:
+    """Compatibility export for the Personal Local source-native playback projection."""
+    from .personal_local_video import build_personal_local_playback_link as build_link
+
+    return build_link(projected_hit, player_mapping=player_mapping)
+
+
 def _validate_index_root(path: Path) -> None:
     """Enforce the shared boundary's existing no-follow root checks."""
     text = str(path)
@@ -479,4 +498,5 @@ def _validate_index_root(path: Path) -> None:
         raise ValueError("INDEX_ROOT_NOT_DIRECTORY")
 
 
-__all__ = ["search_admitted_video", "search_admitted_ordinary_v2_video"]
+__all__ = ["search_admitted_video", "search_admitted_ordinary_v2_video",
+           "project_video_window_search_result", "build_personal_local_playback_link"]

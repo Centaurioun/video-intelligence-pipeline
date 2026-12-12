@@ -6,6 +6,7 @@ separate from Strict Authority proof, grant, capability and trust contracts.
 from __future__ import annotations
 
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from datetime import datetime
 import fcntl
 import hashlib
@@ -15,6 +16,7 @@ import os
 import re
 import stat
 import threading
+import time
 from pathlib import PurePath
 from pathlib import Path
 from types import MappingProxyType
@@ -316,7 +318,8 @@ class PersonalLocalCompletionReceipt(_PinnedRecord):
     FIELDS = frozenset({"schema_id", "completion_id", "consent_sha256", "attempt_id",
                         "terminal_disposition", "source_identity", "source_revision_id", "source_sha256",
                         "workload_manifest_sha256", "artifact_inventory_sha256", "encoded_input_count",
-                        "temporal_binding_sha256", "technical_commitments", "resource_observations"})
+                        "temporal_binding_sha256", "technical_commitments", "resource_observations",
+                        "execution_accounting"})
 
     @classmethod
     def _validate(cls, d: dict[str, Any]) -> None:
@@ -331,6 +334,19 @@ class PersonalLocalCompletionReceipt(_PinnedRecord):
             raise PersonalLocalContractError("PERSONAL_LOCAL_COMPLETION_NOT_SUCCESSFUL")
         if type(d["encoded_input_count"]) is not int or d["encoded_input_count"] < 0:
             raise PersonalLocalContractError("PERSONAL_LOCAL_COMPLETION_ENCODING_COUNT_INVALID")
+        accounting = d["execution_accounting"]
+        fields = {"physical_constructor_entries", "build_encoding_attempts", "build_encoding_successes",
+                  "query_encoding_attempts", "query_encoding_successes", "persisted_window_count",
+                  "elapsed_wall_clock_ms"}
+        if (type(accounting) is not dict or set(accounting) != fields
+                or any(type(accounting[key]) is not int or accounting[key] < 0 for key in fields)
+                or accounting["physical_constructor_entries"] != 1
+                or accounting["build_encoding_successes"] > accounting["build_encoding_attempts"]
+                or accounting["query_encoding_attempts"] != 1
+                or accounting["query_encoding_successes"] != 1
+                or accounting["build_encoding_successes"] != accounting["persisted_window_count"]
+                or d["encoded_input_count"] != accounting["build_encoding_successes"] + accounting["query_encoding_successes"]):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_COMPLETION_EXECUTION_ACCOUNTING_INVALID")
         _validate_technical_commitments(d["technical_commitments"])
         observations = d["resource_observations"]
         if type(observations) is not dict or set(observations) != {"rss_bytes", "mps_driver_bytes", "temp_bytes", "classification"}:
@@ -677,12 +693,17 @@ def finish_personal_local_attempt(
 def publish_personal_local_completion(
     *, startup: PersonalLocalStartupConfig, preview: PersonalLocalWorkloadPreview,
     consent: PersonalLocalConsentRecord, attempt_id: str,
-    completion: PersonalLocalCompletionReceipt, observed_output: object,
+    completion: PersonalLocalCompletionReceipt, observed_output: object, paths: object = None,
+    independently_pinned_identity: object = None, prepared_windows: object = None,
+    execution_session: object = None, query_evidence: object = None,
     finished_at: str, expected_startup_sha256: str, expected_preview_sha256: str,
     expected_consent_sha256: str, expected_attempt_sha256: str,
 ) -> None:
     """Publish success only after the independent sealed-output verifier has reopened artifacts."""
-    from .ordinary_v2_output_evidence import ObservedPersonalLocalOutput, _PERSONAL_LOCAL_OBSERVATION_SEAL
+    from .ordinary_v2_output_evidence import (
+        ObservedPersonalLocalOutput, _PERSONAL_LOCAL_OBSERVATION_SEAL,
+        inspect_sealed_personal_local_output,
+    )
 
     if (type(observed_output) is not ObservedPersonalLocalOutput
             or observed_output._seal is not _PERSONAL_LOCAL_OBSERVATION_SEAL):
@@ -696,6 +717,10 @@ def publish_personal_local_completion(
     consent.validate_independently(expected_sha256=expected_consent_sha256)
     completion.validate_independently(expected_sha256=completion.sha256)
     consent.require_preview(preview)
+    require_personal_local_startup_matches_preview(
+        startup, preview, expected_startup_sha256=expected_startup_sha256,
+        expected_preview_sha256=expected_preview_sha256,
+    )
     _parse_timestamp(finished_at, "PERSONAL_LOCAL_ATTEMPT_TERMINAL_TIME_INVALID")
     if (completion.attempt_id != attempt_id or observed_output.attempt_id != attempt_id
             or completion.consent_sha256 != consent.sha256
@@ -708,8 +733,10 @@ def publish_personal_local_completion(
             or completion.workload_manifest_sha256 != preview.workload_manifest_sha256
             or observed_output.workload_manifest_sha256 != preview.workload_manifest_sha256
             or completion.artifact_inventory_sha256 != observed_output.artifact_inventory_sha256
-            or completion.temporal_binding_sha256 != observed_output.temporal_binding_sha256
-            or completion.encoded_input_count != observed_output.encoded_input_count
+            or completion.temporal_binding_sha256 != preview.temporal_binding_sha256
+            or completion.execution_accounting["persisted_window_count"] != observed_output.persisted_window_count
+            or completion.execution_accounting["build_encoding_attempts"]
+               + completion.execution_accounting["query_encoding_attempts"] > preview.encoding_budget
             or completion.encoded_input_count > preview.encoding_budget
             or completion.technical_commitments != preview.technical_commitments):
         raise PersonalLocalContractError("PERSONAL_LOCAL_COMPLETION_OUTPUT_MISMATCH")
@@ -720,32 +747,52 @@ def publish_personal_local_completion(
         for name in ("rss_bytes", "mps_driver_bytes", "temp_bytes")
     ):
         raise PersonalLocalContractError("PERSONAL_LOCAL_COMPLETION_RESOURCE_CEILING_EXCEEDED")
+    accounting = completion.execution_accounting
+    if accounting["elapsed_wall_clock_ms"] > preview.max_wall_clock_seconds * 1000:
+        raise PersonalLocalContractError("PERSONAL_LOCAL_COMPLETION_EXECUTION_ACCOUNTING_INVALID")
+    from persistent_local_index.storage import WriterLock
     with _locked_attempt_directory(startup, attempt_id) as directory_fd:
-        state = get_personal_local_attempt_state(
-            startup=startup, attempt_id=attempt_id, expected_startup_sha256=expected_startup_sha256,
-            expected_attempt_sha256=expected_attempt_sha256,
-        )
-        if state != "RESERVED":
-            raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_TERMINAL")
-        reservation_raw = _read_regular_file_at(directory_fd, "reservation.json")
-        reservation = PersonalLocalAttemptRecord.from_canonical_bytes(
-            reservation_raw, expected_sha256=expected_attempt_sha256,
-        )
-        if reservation.consent_sha256 != consent.sha256 or reservation.preview_sha256 != preview.sha256:
-            raise PersonalLocalContractError("PERSONAL_LOCAL_COMPLETION_ATTEMPT_MISMATCH")
-        claim = json.loads(_read_regular_file_at(directory_fd, "constructor-claim.json").decode("utf-8"))
-        if (claim != {"schema_id": "vip.personal-local.constructor-claim.v1", "attempt_id": attempt_id,
-                     "reservation_sha256": expected_attempt_sha256}
-                or canonical_bytes(claim) != _read_regular_file_at(directory_fd, "constructor-claim.json")):
-            raise PersonalLocalContractError("PERSONAL_LOCAL_CONSTRUCTOR_CLAIM_INVALID")
-        raw = completion.to_canonical_bytes()
-        _write_once_at(directory_fd, "completion.json", raw,
-                       duplicate_code="PERSONAL_LOCAL_COMPLETION_ALREADY_PUBLISHED")
-        terminal = {"schema_id": "vip.personal-local.attempt-terminal.v1", "attempt_id": attempt_id,
-                    "disposition": "SUCCEEDED", "reservation_sha256": expected_attempt_sha256,
-                    "finished_at": finished_at, "completion_sha256": completion.sha256}
-        _write_once_at(directory_fd, "terminal.json", canonical_bytes(terminal),
-                       duplicate_code="PERSONAL_LOCAL_ATTEMPT_TERMINAL")
+        with WriterLock.existing_shared(paths.lock):
+            state = get_personal_local_attempt_state(
+                startup=startup, attempt_id=attempt_id, expected_startup_sha256=expected_startup_sha256,
+                expected_attempt_sha256=expected_attempt_sha256,
+            )
+            if state != "RESERVED":
+                raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_TERMINAL")
+            fresh_output = inspect_sealed_personal_local_output(
+                paths, independently_pinned_identity=independently_pinned_identity,
+                prepared_windows=prepared_windows, startup=startup, preview=preview, consent=consent,
+                attempt_id=attempt_id, expected_startup_sha256=expected_startup_sha256,
+                expected_preview_sha256=expected_preview_sha256, expected_consent_sha256=expected_consent_sha256,
+                expected_attempt_sha256=expected_attempt_sha256, output_lock_held=True,
+            )
+            if fresh_output._payload_sha256 != observed_output._payload_sha256:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_OUTPUT_CHANGED_AFTER_INSPECTION")
+            if type(execution_session) is not PersonalLocalSession:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_QUERY_NOT_ACCEPTED")
+            execution_session.require_publication_evidence(
+                query_evidence=query_evidence, execution_accounting=completion.execution_accounting,
+            )
+            reservation_raw = _read_regular_file_at(directory_fd, "reservation.json")
+            reservation = PersonalLocalAttemptRecord.from_canonical_bytes(
+                reservation_raw, expected_sha256=expected_attempt_sha256,
+            )
+            if reservation.consent_sha256 != consent.sha256 or reservation.preview_sha256 != preview.sha256:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_COMPLETION_ATTEMPT_MISMATCH")
+            claim_raw = _read_regular_file_at(directory_fd, "constructor-claim.json")
+            claim = json.loads(claim_raw.decode("utf-8"))
+            if (claim != {"schema_id": "vip.personal-local.constructor-claim.v1", "attempt_id": attempt_id,
+                         "reservation_sha256": expected_attempt_sha256}
+                    or canonical_bytes(claim) != claim_raw):
+                raise PersonalLocalContractError("PERSONAL_LOCAL_CONSTRUCTOR_CLAIM_INVALID")
+            raw = completion.to_canonical_bytes()
+            _write_once_at(directory_fd, "completion.json", raw,
+                           duplicate_code="PERSONAL_LOCAL_COMPLETION_ALREADY_PUBLISHED")
+            terminal = {"schema_id": "vip.personal-local.attempt-terminal.v1", "attempt_id": attempt_id,
+                        "disposition": "SUCCEEDED", "reservation_sha256": expected_attempt_sha256,
+                        "finished_at": finished_at, "completion_sha256": completion.sha256}
+            _write_once_at(directory_fd, "terminal.json", canonical_bytes(terminal),
+                           duplicate_code="PERSONAL_LOCAL_ATTEMPT_TERMINAL")
 
 
 def claim_personal_local_attempt_constructor(
@@ -779,15 +826,80 @@ def claim_personal_local_attempt_constructor(
 _PERSONAL_LOCAL_GATE_SEAL = object()
 
 
+class PersonalLocalExecutionAccounting:
+    """Thread-safe run-local counters for constructor and successful/attempted encodings."""
+
+    __slots__ = ("_lock", "_started", "_constructor_entries", "_build_attempts", "_build_successes",
+                 "_query_attempts", "_query_successes")
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._started = time.monotonic()
+        self._constructor_entries = 0
+        self._build_attempts = 0
+        self._build_successes = 0
+        self._query_attempts = 0
+        self._query_successes = 0
+
+    def physical_constructor_entry(self) -> None:
+        with self._lock:
+            self._constructor_entries += 1
+            if self._constructor_entries > 1:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_CONSTRUCTOR_BUDGET_EXCEEDED")
+
+    def build_attempt(self, count: int = 1) -> None:
+        if type(count) is not int or count <= 0:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_BUILD_ACCOUNTING_INVALID")
+        with self._lock:
+            self._build_attempts += count
+
+    def build_success(self, count: int = 1) -> None:
+        if type(count) is not int or count <= 0:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_BUILD_ACCOUNTING_INVALID")
+        with self._lock:
+            self._build_successes += count
+            if self._build_successes > self._build_attempts:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_BUILD_ACCOUNTING_INVALID")
+
+    def query_attempt(self, count: int = 1) -> None:
+        if type(count) is not int or count <= 0:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_QUERY_ACCOUNTING_INVALID")
+        with self._lock:
+            self._query_attempts += count
+
+    def query_success(self, count: int = 1) -> None:
+        if type(count) is not int or count <= 0:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_QUERY_ACCOUNTING_INVALID")
+        with self._lock:
+            self._query_successes += count
+            if self._query_successes > self._query_attempts:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_QUERY_ACCOUNTING_INVALID")
+
+    def completion_snapshot(self, *, persisted_window_count: int) -> dict[str, int]:
+        if type(persisted_window_count) is not int or persisted_window_count < 0:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_PERSISTED_WINDOW_COUNT_INVALID")
+        with self._lock:
+            return {
+                "physical_constructor_entries": self._constructor_entries,
+                "build_encoding_attempts": self._build_attempts,
+                "build_encoding_successes": self._build_successes,
+                "query_encoding_attempts": self._query_attempts,
+                "query_encoding_successes": self._query_successes,
+                "persisted_window_count": persisted_window_count,
+                "elapsed_wall_clock_ms": max(0, int((time.monotonic() - self._started) * 1000)),
+            }
+
+
 class PersonalLocalConstructionGate:
     """Internal one-shot loader gate issued only after local consent and reservation."""
 
-    __slots__ = ("_seal", "_startup", "_preview", "_consent", "_reservation", "_pins",
+    __slots__ = ("_seal", "_startup", "_preview", "_consent", "_reservation", "_pins", "_accounting",
                  "_claimed", "_claim_lock")
 
     def __init__(self, seal: object, startup: PersonalLocalStartupConfig,
                  preview: PersonalLocalWorkloadPreview, consent: PersonalLocalConsentRecord,
-                 reservation: PersonalLocalAttemptRecord, pins: tuple[str, str, str]):
+                 reservation: PersonalLocalAttemptRecord, pins: tuple[str, str, str],
+                 accounting: PersonalLocalExecutionAccounting | None = None):
         if seal is not _PERSONAL_LOCAL_GATE_SEAL:
             raise TypeError("Personal Local construction gates are issued by the consent workflow")
         object.__setattr__(self, "_seal", seal)
@@ -796,6 +908,7 @@ class PersonalLocalConstructionGate:
         object.__setattr__(self, "_consent", consent)
         object.__setattr__(self, "_reservation", reservation)
         object.__setattr__(self, "_pins", pins)
+        object.__setattr__(self, "_accounting", accounting)
         object.__setattr__(self, "_claimed", False)
         object.__setattr__(self, "_claim_lock", threading.Lock())
 
@@ -868,14 +981,19 @@ class PersonalLocalConstructionGate:
                 expected_attempt_sha256=self._reservation.sha256,
             )
             object.__setattr__(self, "_claimed", True)
+            if self._accounting is not None:
+                self._accounting.physical_constructor_entry()
 
 
 def open_personal_local_construction_gate(
     *, startup: PersonalLocalStartupConfig, preview: PersonalLocalWorkloadPreview,
     consent: PersonalLocalConsentRecord, attempt_id: str, created_at: str,
     expected_startup_sha256: str, expected_preview_sha256: str, expected_consent_sha256: str,
+    accounting: PersonalLocalExecutionAccounting | None = None,
 ) -> tuple[PersonalLocalConstructionGate, PersonalLocalAttemptRecord]:
     """Validate consent and durably reserve before issuing the one-constructor gate."""
+    if accounting is not None and type(accounting) is not PersonalLocalExecutionAccounting:
+        raise PersonalLocalContractError("PERSONAL_LOCAL_EXECUTION_ACCOUNTING_INVALID")
     reservation = reserve_personal_local_attempt(
         startup=startup, preview=preview, consent=consent, attempt_id=attempt_id,
         created_at=created_at, expected_startup_sha256=expected_startup_sha256,
@@ -884,5 +1002,259 @@ def open_personal_local_construction_gate(
     )
     pins = (expected_startup_sha256, expected_preview_sha256, expected_consent_sha256)
     return PersonalLocalConstructionGate(
-        _PERSONAL_LOCAL_GATE_SEAL, startup, preview, consent, reservation, pins,
+        _PERSONAL_LOCAL_GATE_SEAL, startup, preview, consent, reservation, pins, accounting,
     ), reservation
+
+
+_PERSONAL_LOCAL_QUERY_SEAL = object()
+
+
+@dataclass(frozen=True)
+class PersonalLocalQueryEvidence:
+    query_sha256: str
+    runtime_identity: str
+    runtime_object_id: int
+    top_k: int
+    hit_count: int
+    _payload_sha256: str = field(default="", repr=False, compare=False)
+    _seal: object = field(default=None, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        raw = canonical_bytes({"query_sha256": self.query_sha256, "runtime_identity": self.runtime_identity,
+                               "runtime_object_id": self.runtime_object_id, "top_k": self.top_k,
+                               "hit_count": self.hit_count})
+        if (self._seal is not _PERSONAL_LOCAL_QUERY_SEAL
+                or hashlib.sha256(raw).hexdigest() != self._payload_sha256):
+            raise TypeError("Personal Local query evidence is session-issued")
+
+
+class PersonalLocalSession:
+    """One-runtime BUILD/query facade over shared technical and ranking operations."""
+
+    __slots__ = ("_preview", "_startup", "_runtime", "_accounting", "_deadline", "_query_issued",
+                 "_query_evidence", "_snapshot", "_output_revalidator")
+
+    def __init__(
+        self, *, startup: PersonalLocalStartupConfig, preview: PersonalLocalWorkloadPreview,
+        consent: PersonalLocalConsentRecord, runtime: object,
+        accounting: PersonalLocalExecutionAccounting, construction_gate: PersonalLocalConstructionGate,
+        expected_startup_sha256: str,
+        expected_preview_sha256: str, snapshot: object = None,
+        output_revalidator: object = None,
+    ):
+        from .local_semantic import CheckedRealEG2Runtime, CheckedSyntheticEG2Runtime
+
+        startup.validate_independently(expected_sha256=expected_startup_sha256)
+        preview.validate_independently(expected_sha256=expected_preview_sha256)
+        require_personal_local_startup_matches_preview(
+            startup, preview, expected_startup_sha256=expected_startup_sha256,
+            expected_preview_sha256=expected_preview_sha256,
+        )
+        consent.validate_independently(expected_sha256=consent.sha256)
+        consent.require_preview(preview)
+        if type(runtime) not in (CheckedRealEG2Runtime, CheckedSyntheticEG2Runtime):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_CHECKED_RUNTIME_REQUIRED")
+        if (type(accounting) is not PersonalLocalExecutionAccounting
+                or type(construction_gate) is not PersonalLocalConstructionGate
+                or construction_gate._seal is not _PERSONAL_LOCAL_GATE_SEAL
+                or construction_gate._claimed is not True
+                or construction_gate._accounting is not accounting
+                or construction_gate._preview.sha256 != preview.sha256
+                or construction_gate._consent.sha256 != consent.sha256
+                or construction_gate._startup.sha256 != startup.sha256
+                or getattr(runtime.profile, "representation_kind", "VIDEO_WINDOW") != "VIDEO_WINDOW"
+                or runtime.profile.profile_fingerprint != preview.technical_commitments["modality_profile"]["video_fingerprint"]):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_RUNTIME_PREVIEW_MISMATCH")
+        object.__setattr__(self, "_preview", preview)
+        object.__setattr__(self, "_startup", startup)
+        object.__setattr__(self, "_runtime", runtime)
+        object.__setattr__(self, "_accounting", accounting)
+        object.__setattr__(self, "_deadline", time.monotonic() + preview.max_wall_clock_seconds)
+        object.__setattr__(self, "_query_issued", False)
+        object.__setattr__(self, "_query_evidence", None)
+        if output_revalidator is not None and not callable(output_revalidator):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_OUTPUT_REVALIDATOR_INVALID")
+        object.__setattr__(self, "_snapshot", snapshot)
+        object.__setattr__(self, "_output_revalidator", output_revalidator)
+
+    def __setattr__(self, name: str, value: object) -> None:
+        del name, value
+        raise AttributeError("Personal Local sessions are immutable")
+
+    def encode_build_window(self, window: object) -> object:
+        self._require_before_deadline()
+        self._accounting.build_attempt()
+        batch = self._runtime.encode_video_windows((window,))
+        self._require_before_deadline()
+        if (len(batch.receipts) != 1 or batch.vectors.shape[0] != 1):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_BUILD_ENCODING_RESULT_INVALID")
+        self._accounting.build_success()
+        return batch
+
+    def query(self, snapshot: object = None, *, query: str | None = None, top_k: int | None = None) -> tuple[object, PersonalLocalQueryEvidence]:
+        from .video_retrieval import search_video_window_snapshot
+
+        if self._query_issued:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_QUERY_ALREADY_EXECUTED")
+        if self._snapshot is not None:
+            if snapshot is not None and snapshot is not self._snapshot:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_SESSION_SNAPSHOT_MISMATCH")
+            snapshot = self._snapshot
+        if snapshot is None:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_SESSION_SNAPSHOT_REQUIRED")
+        value = self._preview.query if query is None else query
+        limit = self._preview.top_k if top_k is None else top_k
+        if (type(value) is not str or value != self._preview.query
+                or type(limit) is not int or limit <= 0 or limit > self._preview.top_k):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_QUERY_PREVIEW_MISMATCH")
+        self._require_before_deadline()
+        result = search_video_window_snapshot(
+            snapshot=snapshot, runtime=self._runtime, query=value, top_k=limit,
+            revalidate=self._revalidate,
+            on_query_attempt=self._accounting.query_attempt,
+            on_query_success=self._query_success_before_deadline,
+        )
+        self._require_before_deadline()
+        object.__setattr__(self, "_query_issued", True)
+        record = {
+            "query_sha256": hashlib.sha256(value.encode("utf-8")).hexdigest(),
+            "runtime_identity": self._runtime.profile.profile_fingerprint,
+            "runtime_object_id": id(self._runtime), "top_k": limit, "hit_count": len(result.hits),
+        }
+        evidence = PersonalLocalQueryEvidence(
+            **record, _payload_sha256=hashlib.sha256(canonical_bytes(record)).hexdigest(),
+            _seal=_PERSONAL_LOCAL_QUERY_SEAL,
+        )
+        object.__setattr__(self, "_query_evidence", evidence)
+        return result, evidence
+
+    def execution_accounting(self, *, persisted_window_count: int) -> dict[str, int]:
+        return self._accounting.completion_snapshot(persisted_window_count=persisted_window_count)
+
+    def require_publication_evidence(
+        self, *, query_evidence: object, execution_accounting: object,
+    ) -> None:
+        """Bind successful publication to this session's completed query and live counters."""
+        if (type(query_evidence) is not PersonalLocalQueryEvidence
+                or query_evidence is not self._query_evidence or not self._query_issued
+                or query_evidence._seal is not _PERSONAL_LOCAL_QUERY_SEAL):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_QUERY_NOT_ACCEPTED")
+        record = {
+            "query_sha256": hashlib.sha256(self._preview.query.encode("utf-8")).hexdigest(),
+            "runtime_identity": self._runtime.profile.profile_fingerprint,
+            "runtime_object_id": id(self._runtime), "top_k": query_evidence.top_k,
+            "hit_count": query_evidence.hit_count,
+        }
+        if (query_evidence._payload_sha256 != hashlib.sha256(canonical_bytes(record)).hexdigest()
+                or query_evidence.runtime_identity != self._runtime.profile.profile_fingerprint
+                or query_evidence.runtime_object_id != id(self._runtime)
+                or type(execution_accounting) is not dict):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_QUERY_EVIDENCE_INVALID")
+        persisted = execution_accounting.get("persisted_window_count")
+        current = self._accounting.completion_snapshot(persisted_window_count=persisted)
+        if (set(execution_accounting) != set(current)
+                or any(execution_accounting[key] != current[key] for key in current if key != "elapsed_wall_clock_ms")
+                or type(execution_accounting.get("elapsed_wall_clock_ms")) is not int
+                or execution_accounting["elapsed_wall_clock_ms"] < 0
+                or execution_accounting["elapsed_wall_clock_ms"] > current["elapsed_wall_clock_ms"]
+                or current["physical_constructor_entries"] != 1
+                or current["query_encoding_attempts"] != 1 or current["query_encoding_successes"] != 1
+                or current["build_encoding_successes"] != persisted):
+            raise PersonalLocalContractError("PERSONAL_LOCAL_EXECUTION_ACCOUNTING_MISMATCH")
+
+    def _query_success_before_deadline(self, count: int) -> None:
+        self._require_before_deadline()
+        self._accounting.query_success(count)
+
+    def _require_before_deadline(self) -> None:
+        if time.monotonic() > self._deadline:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_WORKFLOW_DEADLINE_EXCEEDED")
+
+    def _revalidate(self) -> None:
+        self._require_before_deadline()
+        if self._output_revalidator is not None:
+            self._output_revalidator()
+
+
+def open_personal_local_video_session(
+    *, paths: object, independently_pinned_identity: object, prepared_windows: object,
+    startup: PersonalLocalStartupConfig, preview: PersonalLocalWorkloadPreview,
+    consent: PersonalLocalConsentRecord, attempt_id: str, runtime: object,
+    accounting: PersonalLocalExecutionAccounting, construction_gate: PersonalLocalConstructionGate,
+    expected_startup_sha256: str,
+    expected_preview_sha256: str, expected_consent_sha256: str, expected_attempt_sha256: str,
+) -> PersonalLocalSession:
+    """Open a query-scoped session only after freshly reopening its reserved Personal Local artifacts."""
+    from .ordinary_v2_output_evidence import (
+        inspect_sealed_personal_local_output, read_personal_local_video_snapshot,
+    )
+
+    snapshot, observed = read_personal_local_video_snapshot(
+        paths, independently_pinned_identity=independently_pinned_identity,
+        prepared_windows=prepared_windows, startup=startup, preview=preview, consent=consent,
+        attempt_id=attempt_id, expected_startup_sha256=expected_startup_sha256,
+        expected_preview_sha256=expected_preview_sha256, expected_consent_sha256=expected_consent_sha256,
+        expected_attempt_sha256=expected_attempt_sha256,
+    )
+
+    def revalidate_output() -> None:
+        current = inspect_sealed_personal_local_output(
+            paths, independently_pinned_identity=independently_pinned_identity,
+            prepared_windows=prepared_windows, startup=startup, preview=preview, consent=consent,
+            attempt_id=attempt_id, expected_startup_sha256=expected_startup_sha256,
+            expected_preview_sha256=expected_preview_sha256, expected_consent_sha256=expected_consent_sha256,
+            expected_attempt_sha256=expected_attempt_sha256,
+        )
+        if current._payload_sha256 != observed._payload_sha256:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_OUTPUT_CHANGED_AFTER_SESSION_OPEN")
+
+    return PersonalLocalSession(
+        startup=startup, preview=preview, consent=consent, runtime=runtime, accounting=accounting,
+        construction_gate=construction_gate,
+        expected_startup_sha256=expected_startup_sha256, expected_preview_sha256=expected_preview_sha256,
+        snapshot=snapshot, output_revalidator=revalidate_output,
+    )
+
+
+def build_personal_local_playback_link(
+    projected_hit: object, *, player_mapping: object = None,
+) -> dict[str, object]:
+    """Preserve source-native coordinates; accept player seek coordinates only from exact mapping."""
+    import math
+
+    if type(projected_hit) is not dict or projected_hit.get("representation_kind") != "VIDEO_WINDOW":
+        raise PersonalLocalContractError("PERSONAL_LOCAL_PLAYBACK_HIT_INVALID")
+    bindings = projected_hit.get("occurrence_bindings")
+    if type(bindings) is not list or len(bindings) != 1 or type(bindings[0]) is not dict:
+        raise PersonalLocalContractError("PERSONAL_LOCAL_PLAYBACK_SOURCE_BINDING_INVALID")
+    binding = bindings[0]
+    source = {
+        "source_identity": binding.get("occurrence_id"),
+        "source_revision_id": binding.get("source_revision_id"),
+        "source_sha256": projected_hit.get("source_sha256"),
+    }
+    coords = {key: projected_hit.get(key) for key in (
+        "stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den",
+    )}
+    if (any(type(value) is not int for value in coords.values())
+            or coords["stream_index"] < 0 or coords["start_pts"] < 0
+            or coords["end_pts_exclusive"] <= coords["start_pts"]
+            or coords["timebase_num"] <= 0 or coords["timebase_den"] <= 0
+            or any(type(source[key]) is not str or not source[key] for key in source)
+            or binding.get("source_sha256") != source["source_sha256"]):
+        raise PersonalLocalContractError("PERSONAL_LOCAL_PLAYBACK_TEMPORAL_IDENTITY_INVALID")
+    link: dict[str, object] = {
+        **source, **coords, "seek_available": False,
+        "player_seek_start_seconds": None, "player_seek_end_seconds": None,
+    }
+    fields = set(source) | set(coords) | {"player_seek_start_seconds", "player_seek_end_seconds"}
+    if type(player_mapping) is dict and set(player_mapping) == fields:
+        start, end = (player_mapping["player_seek_start_seconds"],
+                      player_mapping["player_seek_end_seconds"])
+        if (all(player_mapping[key] == value for key, value in {**source, **coords}.items())
+                and type(start) in (int, float) and type(start) is not bool
+                and type(end) in (int, float) and type(end) is not bool
+                and math.isfinite(start) and math.isfinite(end) and 0 <= start < end):
+            link.update({"seek_available": True, "player_seek_start_seconds": float(start),
+                         "player_seek_end_seconds": float(end)})
+    return link

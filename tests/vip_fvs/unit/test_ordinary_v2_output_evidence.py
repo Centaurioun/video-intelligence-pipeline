@@ -54,13 +54,87 @@ def _sealed_fixture(monkeypatch, tmp_path, *, qualification_mode="SYNTHETIC"):
         append_video_window(store, window, receipt, expected["occurrence_bindings"], np.asarray([1.0, 0.0], dtype=np.float32))
         begin_video_finalization(store)
     seal = resume_video_finalization(paths, identity)
-    return paths, identity, rights, scope, reservation, seal
+    return paths, identity, rights, scope, reservation, seal, window, spec
+
+
+def _personal_local_attempt(monkeypatch, tmp_path, attempt_id="attempt-success"):
+    import test_personal_local_video as contracts
+    from gate0.canonical_json import canonical_bytes
+    from persistent_local_index.video_persistence import VideoBuildSpec, build_video_identity
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
+    from vip_fvs.ordinary_v2_output_evidence import (
+        inspect_sealed_personal_local_output, personal_local_prepared_input_commitments,
+    )
+    from vip_fvs.personal_local_video import (
+        PersonalLocalConsentRecord, PersonalLocalStartupConfig, PersonalLocalWorkloadPreview,
+        claim_personal_local_attempt_constructor, reserve_personal_local_attempt,
+    )
+
+    output_root = tmp_path / "output"
+    attempt_root = output_root / "attempts-v1" / attempt_id
+    spec = replace(VideoBuildSpec.synthetic_fixture(), qualification_mode="PERSONAL_LOCAL")
+    identity = build_video_identity(spec)
+    expected = spec.expected_coverage[0]
+    window = OrderedVideoWindow(
+        expected["source_sha256"], expected["stream_index"], expected["start_pts"],
+        expected["end_pts_exclusive"], expected["timebase_num"], expected["timebase_den"],
+        expected["construction_id"], expected["sampling_policy_id"], expected["sampling_policy_version"],
+        (OrderedVideoFrame("frame-0", expected["start_pts"], "b" * 64, None),),
+    )
+    prepared_sha, coverage_sha, temporal_sha = personal_local_prepared_input_commitments(identity, (window,))
+    inventory_entry = identity.declared_inventory[0]
+    preview_payload = contracts._preview_payload()
+    preview_payload.update({
+        "source_identity": inventory_entry["occurrence_id"],
+        "source_revision_id": inventory_entry["source_revision_id"],
+        "source_sha256": inventory_entry["source_sha256"],
+        "prepared_input_sha256": prepared_sha,
+        "ordered_coverage_sha256": coverage_sha,
+        "temporal_binding_sha256": temporal_sha,
+        "output_root": str(output_root), "attempt_namespace": "attempts-v1",
+        "model_root": str(output_root / "model"),
+    })
+    preview = contracts._pinned(PersonalLocalWorkloadPreview, preview_payload)
+    startup = contracts._pinned(PersonalLocalStartupConfig, {
+        "schema_id": "vip.personal-local.startup.v1",
+        "workload_manifest_sha256": preview.workload_manifest_sha256,
+        "application_identity": preview.application_identity, "runtime_identity": preview.runtime_identity,
+        "technical_commitments": preview.technical_commitments, "model_root": preview.model_root,
+        "output_root": preview.output_root, "attempt_namespace": preview.attempt_namespace,
+        "max_wall_clock_seconds": preview.max_wall_clock_seconds,
+        "resource_ceilings": preview.resource_ceilings, "retention_policy": preview.retention_policy,
+    })
+    consent = contracts._pinned(PersonalLocalConsentRecord, {
+        "schema_id": "vip.personal-local.consent.v1", "consent_id": "consent-" + attempt_id,
+        "preview_sha256": preview.sha256, "accepted_at": "2026-12-12T12:00:00Z",
+        "active_session_id": "session-" + attempt_id, "accepted": True,
+    })
+    reservation = reserve_personal_local_attempt(
+        startup=startup, preview=preview, consent=consent, attempt_id=attempt_id,
+        created_at="2026-12-12T12:01:00Z", expected_startup_sha256=startup.sha256,
+        expected_preview_sha256=preview.sha256, expected_consent_sha256=consent.sha256,
+    )
+    claim_personal_local_attempt_constructor(
+        startup=startup, attempt_id=attempt_id, expected_startup_sha256=startup.sha256,
+        expected_attempt_sha256=reservation.sha256,
+    )
+    paths, persisted_identity, _, _, _, _, _, _ = _sealed_fixture(
+        monkeypatch, attempt_root, qualification_mode="PERSONAL_LOCAL",
+    )
+    observed = inspect_sealed_personal_local_output(
+        paths, independently_pinned_identity=persisted_identity, prepared_windows=(window,),
+        startup=startup, preview=preview, consent=consent, attempt_id=attempt_id,
+        expected_startup_sha256=startup.sha256, expected_preview_sha256=preview.sha256,
+        expected_consent_sha256=consent.sha256, expected_attempt_sha256=reservation.sha256,
+    )
+    return (paths, persisted_identity, (window,), startup, preview, consent, reservation,
+            observed, attempt_root, contracts)
 
 
 def test_inspector_reconciles_sealed_unadmitted_synthetic_output(monkeypatch, tmp_path):
     from vip_fvs.ordinary_v2_output_evidence import inspect_sealed_ordinary_v2_build_output
 
-    paths, identity, rights, scope, reservation, seal = _sealed_fixture(monkeypatch, tmp_path)
+    paths, identity, rights, scope, reservation, seal, _, _ = _sealed_fixture(monkeypatch, tmp_path)
     observed = inspect_sealed_ordinary_v2_build_output(
         paths, expected_scope=scope, independently_pinned_workload=identity,
         source_rights_proof=rights, now_utc=NOW,
@@ -97,121 +171,185 @@ def test_video_identity_carries_personal_local_profile_without_strict_admission(
 
 
 def test_personal_local_output_is_reopened_and_bound_to_profile(monkeypatch, tmp_path):
-    from vip_fvs.ordinary_v2_output_evidence import inspect_sealed_personal_local_output
-
-    paths, identity, _, _, _, _ = _sealed_fixture(
-        monkeypatch, tmp_path, qualification_mode="PERSONAL_LOCAL",
-    )
-    observed = inspect_sealed_personal_local_output(
-        paths, independently_pinned_identity=identity, expected_attempt_id="attempt-001",
-        expected_attempt_root=tmp_path, expected_workload_manifest_sha256="b" * 64,
+    paths, identity, _, _, _, _, _, observed, _, _ = _personal_local_attempt(
+        monkeypatch, tmp_path, "attempt-001",
     )
     assert observed.generation_id == identity.video_generation_id
     assert observed.revision_id == identity.video_revision_id
-    assert observed.encoded_input_count == 1
+    assert observed.persisted_window_count == 1
     assert observed.artifact_inventory_sha256
     assert not paths.admission_receipt.exists()
     with pytest.raises(TypeError, match="inspector-issued"):
         replace(observed, artifact_inventory_sha256="0" * 64)
 
 
-def test_personal_local_output_inspection_refuses_tampered_artifact(monkeypatch, tmp_path):
-    from vip_fvs.ordinary_v2_output_evidence import (
-        OrdinaryV2OutputInspectionDenied, inspect_sealed_personal_local_output,
+def test_personal_local_snapshot_open_reconciles_all_artifacts(monkeypatch, tmp_path):
+    from vip_fvs.ordinary_v2_output_evidence import read_personal_local_video_snapshot
+    (paths, identity, prepared_windows, startup, preview, consent, reservation,
+     observed, _, _) = _personal_local_attempt(monkeypatch, tmp_path, "attempt-snapshot-open")
+    snapshot, reopened = read_personal_local_video_snapshot(
+        paths, independently_pinned_identity=identity, prepared_windows=prepared_windows,
+        startup=startup, preview=preview, consent=consent, attempt_id="attempt-snapshot-open",
+        expected_startup_sha256=startup.sha256, expected_preview_sha256=preview.sha256,
+        expected_consent_sha256=consent.sha256, expected_attempt_sha256=reservation.sha256,
     )
+    assert reopened._payload_sha256 == observed._payload_sha256
+    assert len(snapshot.records) == len(snapshot.vectors) == 1
+    metadata = snapshot.records[0].metadata
+    assert (metadata["start_pts"], metadata["end_pts_exclusive"],
+            metadata["timebase_num"], metadata["timebase_den"]) == (0, 2, 1, 30)
 
-    paths, identity, _, _, _, _ = _sealed_fixture(
-        monkeypatch, tmp_path, qualification_mode="PERSONAL_LOCAL",
+
+def test_personal_local_output_inspection_refuses_tampered_artifact(monkeypatch, tmp_path):
+    from vip_fvs.ordinary_v2_output_evidence import OrdinaryV2OutputInspectionDenied
+    paths, identity, prepared_windows, startup, preview, consent, reservation, _, _, _ = _personal_local_attempt(
+        monkeypatch, tmp_path, "attempt-tamper",
     )
     paths.vectors.write_bytes(paths.vectors.read_bytes() + b"tamper")
     with pytest.raises(OrdinaryV2OutputInspectionDenied, match="PERSONAL_LOCAL_OUTPUT_INVALID"):
-        inspect_sealed_personal_local_output(
-            paths, independently_pinned_identity=identity, expected_attempt_id="attempt-001",
-            expected_attempt_root=tmp_path, expected_workload_manifest_sha256="b" * 64,
+        __import__("vip_fvs.ordinary_v2_output_evidence", fromlist=["inspect_sealed_personal_local_output"]).inspect_sealed_personal_local_output(
+            paths, independently_pinned_identity=identity, prepared_windows=prepared_windows,
+            startup=startup, preview=preview, consent=consent, attempt_id="attempt-tamper",
+            expected_startup_sha256=startup.sha256, expected_preview_sha256=preview.sha256,
+            expected_consent_sha256=consent.sha256, expected_attempt_sha256=reservation.sha256,
         )
 
 
-def test_verified_personal_local_output_publishes_success_terminal(monkeypatch, tmp_path):
+@pytest.mark.parametrize("field", ["temporal_binding_sha256", "ordered_coverage_sha256"])
+def test_personal_local_preview_temporal_or_coverage_change_is_refused(monkeypatch, tmp_path, field):
     import test_personal_local_video as contracts
     from gate0.canonical_json import canonical_bytes
-    from persistent_local_index.video_persistence import VideoBuildSpec, build_video_identity
-    from vip_fvs.personal_local_video import (
-        PersonalLocalConsentRecord, PersonalLocalStartupConfig, PersonalLocalWorkloadPreview,
-        claim_personal_local_attempt_constructor, get_personal_local_attempt_state,
-        publish_personal_local_completion, reserve_personal_local_attempt,
+    from vip_fvs.ordinary_v2_output_evidence import (
+        OrdinaryV2OutputInspectionDenied, require_personal_local_preview_identity,
     )
-    from vip_fvs.ordinary_v2_output_evidence import inspect_sealed_personal_local_output
+    _, identity, prepared_windows, _, preview, _, _, _, _, _ = _personal_local_attempt(
+        monkeypatch, tmp_path, "attempt-preview-" + field,
+    )
+    payload = __import__("json").loads(preview.to_canonical_bytes())
+    payload[field] = "0" * 64
+    changed = contracts._pinned(type(preview), payload)
+    with pytest.raises(OrdinaryV2OutputInspectionDenied, match="PREVIEW_COMMITMENT_MISMATCH"):
+        require_personal_local_preview_identity(changed, identity, prepared_windows)
 
-    output_root = tmp_path / "output"
+
+def test_personal_local_output_cannot_be_substituted_across_attempts(monkeypatch, tmp_path):
+    from vip_fvs.ordinary_v2_output_evidence import (
+        OrdinaryV2OutputInspectionDenied, inspect_sealed_personal_local_output,
+    )
+    (paths, identity, prepared_windows, startup, preview, consent, reservation,
+     _, _, _) = _personal_local_attempt(monkeypatch, tmp_path, "attempt-bound-a")
+    with pytest.raises(OrdinaryV2OutputInspectionDenied, match="RESERVATION_UNVERIFIED"):
+        inspect_sealed_personal_local_output(
+            paths, independently_pinned_identity=identity, prepared_windows=prepared_windows,
+            startup=startup, preview=preview, consent=consent, attempt_id="attempt-bound-b",
+            expected_startup_sha256=startup.sha256, expected_preview_sha256=preview.sha256,
+            expected_consent_sha256=consent.sha256, expected_attempt_sha256=reservation.sha256,
+        )
+
+
+def test_personal_local_output_rejects_unapproved_root(monkeypatch, tmp_path):
+    from persistent_local_index.video_persistence import video_revision_paths
+    from vip_fvs.ordinary_v2_output_evidence import OrdinaryV2OutputInspectionDenied, inspect_sealed_personal_local_output
+    (_, identity, prepared_windows, startup, preview, consent, reservation,
+     _, _, _) = _personal_local_attempt(monkeypatch, tmp_path, "attempt-alternative-root")
+    alternative = video_revision_paths(tmp_path / "unapproved-root", identity.video_generation_id,
+                                       identity.video_revision_id)
+    alternative.root.mkdir(parents=True)
+    with pytest.raises(OrdinaryV2OutputInspectionDenied, match="ATTEMPT_NAMESPACE_MISMATCH"):
+        inspect_sealed_personal_local_output(
+            alternative, independently_pinned_identity=identity, prepared_windows=prepared_windows,
+            startup=startup, preview=preview, consent=consent, attempt_id="attempt-alternative-root",
+            expected_startup_sha256=startup.sha256, expected_preview_sha256=preview.sha256,
+            expected_consent_sha256=consent.sha256, expected_attempt_sha256=reservation.sha256,
+        )
+
+
+def test_personal_local_output_rejects_symlinked_attempt_ancestor(monkeypatch, tmp_path):
+    from vip_fvs.ordinary_v2_output_evidence import OrdinaryV2OutputInspectionDenied, inspect_sealed_personal_local_output
+    (paths, identity, prepared_windows, startup, preview, consent, reservation,
+     _, attempt_root, _) = _personal_local_attempt(monkeypatch, tmp_path, "attempt-symlink-ancestor")
+    namespace = attempt_root.parent
+    parked = namespace.with_name(namespace.name + "-parked")
+    namespace.rename(parked)
+    namespace.symlink_to(parked, target_is_directory=True)
+    with pytest.raises(OrdinaryV2OutputInspectionDenied, match="RESERVATION_UNVERIFIED"):
+        inspect_sealed_personal_local_output(
+            paths, independently_pinned_identity=identity, prepared_windows=prepared_windows,
+            startup=startup, preview=preview, consent=consent, attempt_id="attempt-symlink-ancestor",
+            expected_startup_sha256=startup.sha256, expected_preview_sha256=preview.sha256,
+            expected_consent_sha256=consent.sha256, expected_attempt_sha256=reservation.sha256,
+        )
+
+
+def test_completion_refuses_artifact_mutated_after_inspection(monkeypatch, tmp_path):
+    from vip_fvs.ordinary_v2_output_evidence import OrdinaryV2OutputInspectionDenied
+    from vip_fvs.personal_local_video import PersonalLocalCompletionReceipt, publish_personal_local_completion
+    (paths, identity, prepared_windows, startup, preview, consent, reservation,
+     observed, _, contracts) = _personal_local_attempt(monkeypatch, tmp_path)
+    completion = contracts._pinned(PersonalLocalCompletionReceipt, {
+        "schema_id": "vip.personal-local.completion.v1", "completion_id": "completion-mutated",
+        "consent_sha256": consent.sha256, "attempt_id": "attempt-success", "terminal_disposition": "SUCCEEDED",
+        "source_identity": preview.source_identity, "source_revision_id": preview.source_revision_id,
+        "source_sha256": preview.source_sha256, "workload_manifest_sha256": preview.workload_manifest_sha256,
+        "artifact_inventory_sha256": observed.artifact_inventory_sha256,
+        "encoded_input_count": 2, "temporal_binding_sha256": preview.temporal_binding_sha256,
+        "execution_accounting": {"physical_constructor_entries": 1, "build_encoding_attempts": 1,
+                                 "build_encoding_successes": 1, "query_encoding_attempts": 1,
+                                 "query_encoding_successes": 1, "persisted_window_count": 1,
+                                 "elapsed_wall_clock_ms": 1000},
+        "technical_commitments": preview.technical_commitments,
+        "resource_observations": {"rss_bytes": None, "mps_driver_bytes": None,
+                                   "temp_bytes": None, "classification": "UNAVAILABLE"},
+    })
+    paths.vectors.write_bytes(paths.vectors.read_bytes() + b"late-mutation")
+    with pytest.raises(OrdinaryV2OutputInspectionDenied, match="PERSONAL_LOCAL_OUTPUT_INVALID"):
+        publish_personal_local_completion(
+            startup=startup, preview=preview, consent=consent, attempt_id="attempt-success",
+            completion=completion, observed_output=observed, paths=paths,
+            independently_pinned_identity=identity, prepared_windows=prepared_windows,
+            finished_at="2026-12-12T12:02:00Z", expected_startup_sha256=startup.sha256,
+            expected_preview_sha256=preview.sha256, expected_consent_sha256=consent.sha256,
+            expected_attempt_sha256=reservation.sha256,
+        )
+
+
+def test_verified_output_cannot_publish_without_session_issued_query(monkeypatch, tmp_path):
+    from vip_fvs.personal_local_video import (
+        PersonalLocalCompletionReceipt, PersonalLocalContractError, get_personal_local_attempt_state,
+        publish_personal_local_completion,
+    )
+    (paths, identity, prepared_windows, startup, preview, consent, reservation,
+     observed, _, contracts) = _personal_local_attempt(monkeypatch, tmp_path)
     attempt_id = "attempt-success"
-    attempt_root = output_root / "attempts-v1" / attempt_id
-    spec = replace(VideoBuildSpec.synthetic_fixture(), qualification_mode="PERSONAL_LOCAL")
-    identity = build_video_identity(spec)
-    inventory_entry = identity.declared_inventory[0]
-    temporal = [binding["temporal_binding_sha256"] for window in identity.expected_coverage
-                for binding in window["occurrence_bindings"]]
-    preview_payload = contracts._preview_payload()
-    preview_payload.update({
-        "source_identity": inventory_entry["occurrence_id"],
-        "source_revision_id": inventory_entry["source_revision_id"],
-        "source_sha256": inventory_entry["source_sha256"],
-        "temporal_binding_sha256": hashlib.sha256(canonical_bytes(temporal)).hexdigest(),
-        "output_root": str(output_root), "attempt_namespace": "attempts-v1",
-        "model_root": str(output_root / "model"),
-    })
-    preview = contracts._pinned(PersonalLocalWorkloadPreview, preview_payload)
-    startup = contracts._pinned(PersonalLocalStartupConfig, {
-        "schema_id": "vip.personal-local.startup.v1",
-        "workload_manifest_sha256": preview.workload_manifest_sha256,
-        "application_identity": preview.application_identity, "runtime_identity": preview.runtime_identity,
-        "technical_commitments": preview.technical_commitments, "model_root": preview.model_root,
-        "output_root": preview.output_root, "attempt_namespace": preview.attempt_namespace,
-        "max_wall_clock_seconds": preview.max_wall_clock_seconds,
-        "resource_ceilings": preview.resource_ceilings, "retention_policy": preview.retention_policy,
-    })
-    consent = contracts._pinned(PersonalLocalConsentRecord, {
-        "schema_id": "vip.personal-local.consent.v1", "consent_id": "consent-success",
-        "preview_sha256": preview.sha256, "accepted_at": "2026-12-12T12:00:00Z",
-        "active_session_id": "session-success", "accepted": True,
-    })
-    reservation = reserve_personal_local_attempt(
-        startup=startup, preview=preview, consent=consent, attempt_id=attempt_id,
-        created_at="2026-12-12T12:01:00Z", expected_startup_sha256=startup.sha256,
-        expected_preview_sha256=preview.sha256, expected_consent_sha256=consent.sha256,
-    )
-    claim_personal_local_attempt_constructor(
-        startup=startup, attempt_id=attempt_id, expected_startup_sha256=startup.sha256,
-        expected_attempt_sha256=reservation.sha256,
-    )
-    paths, identity, _, _, _, _ = _sealed_fixture(
-        monkeypatch, attempt_root, qualification_mode="PERSONAL_LOCAL",
-    )
-    observed = inspect_sealed_personal_local_output(
-        paths, independently_pinned_identity=identity, expected_attempt_id=attempt_id,
-        expected_attempt_root=attempt_root, expected_workload_manifest_sha256=preview.workload_manifest_sha256,
-    )
     completion = contracts._pinned(contracts.PersonalLocalCompletionReceipt, {
         "schema_id": "vip.personal-local.completion.v1", "completion_id": "completion-success",
         "consent_sha256": consent.sha256, "attempt_id": attempt_id, "terminal_disposition": "SUCCEEDED",
         "source_identity": preview.source_identity, "source_revision_id": preview.source_revision_id,
         "source_sha256": preview.source_sha256, "workload_manifest_sha256": preview.workload_manifest_sha256,
         "artifact_inventory_sha256": observed.artifact_inventory_sha256,
-        "encoded_input_count": observed.encoded_input_count,
+        "encoded_input_count": 2,
+        "execution_accounting": {"physical_constructor_entries": 1, "build_encoding_attempts": 1,
+                                 "build_encoding_successes": 1, "query_encoding_attempts": 1,
+                                 "query_encoding_successes": 1, "persisted_window_count": 1,
+                                 "elapsed_wall_clock_ms": 1000},
         "temporal_binding_sha256": observed.temporal_binding_sha256,
         "technical_commitments": preview.technical_commitments,
         "resource_observations": {"rss_bytes": None, "mps_driver_bytes": None,
                                    "temp_bytes": None, "classification": "UNAVAILABLE"},
     })
-    publish_personal_local_completion(
-        startup=startup, preview=preview, consent=consent, attempt_id=attempt_id,
-        completion=completion, observed_output=observed, finished_at="2026-12-12T12:02:00Z",
-        expected_startup_sha256=startup.sha256, expected_preview_sha256=preview.sha256,
-        expected_consent_sha256=consent.sha256, expected_attempt_sha256=reservation.sha256,
-    )
+    with pytest.raises(PersonalLocalContractError, match="QUERY_NOT_ACCEPTED"):
+        publish_personal_local_completion(
+            startup=startup, preview=preview, consent=consent, attempt_id=attempt_id,
+            completion=completion, observed_output=observed, paths=paths,
+            independently_pinned_identity=identity, prepared_windows=prepared_windows,
+            finished_at="2026-12-12T12:02:00Z",
+            expected_startup_sha256=startup.sha256, expected_preview_sha256=preview.sha256,
+            expected_consent_sha256=consent.sha256, expected_attempt_sha256=reservation.sha256,
+        )
     assert get_personal_local_attempt_state(
         startup=startup, attempt_id=attempt_id, expected_startup_sha256=startup.sha256,
         expected_attempt_sha256=reservation.sha256,
-    ) == "SUCCEEDED"
+    ) == "RESERVED"
 
 
 def test_inspector_refuses_preexisting_admission_and_extra_files(monkeypatch, tmp_path):
@@ -219,7 +357,7 @@ def test_inspector_refuses_preexisting_admission_and_extra_files(monkeypatch, tm
         OrdinaryV2OutputInspectionDenied, inspect_sealed_ordinary_v2_build_output,
     )
 
-    paths, identity, rights, scope, _, _ = _sealed_fixture(monkeypatch, tmp_path)
+    paths, identity, rights, scope, _, _, _, _ = _sealed_fixture(monkeypatch, tmp_path)
     (paths.root / "unexpected.bin").write_bytes(b"unexpected")
     with pytest.raises(OrdinaryV2OutputInspectionDenied, match="INVENTORY_NOT_CLOSED"):
         inspect_sealed_ordinary_v2_build_output(
@@ -233,7 +371,7 @@ def test_inspector_refuses_source_or_workload_substitution(monkeypatch, tmp_path
         OrdinaryV2OutputInspectionDenied, inspect_sealed_ordinary_v2_build_output,
     )
 
-    paths, identity, rights, scope, _, _ = _sealed_fixture(monkeypatch, tmp_path)
+    paths, identity, rights, scope, _, _, _, _ = _sealed_fixture(monkeypatch, tmp_path)
     with pytest.raises(OrdinaryV2OutputInspectionDenied, match="SOURCE_RIGHTS_EXPECTATION_MISMATCH"):
         inspect_sealed_ordinary_v2_build_output(
             paths, expected_scope=replace(scope, source_id="other-source"),

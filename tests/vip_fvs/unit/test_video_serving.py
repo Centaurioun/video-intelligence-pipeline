@@ -773,3 +773,34 @@ def test_real_eg2_video_admission_and_serving_separates_qualification_and_provis
             runtime=_make_runtime(),
             query="a dancer turns",
         )
+
+
+def test_personal_local_playback_link_preserves_native_temporal_coordinates():
+    from vip_fvs.video_serving import build_personal_local_playback_link
+
+    hit = {
+        "representation_kind": "VIDEO_WINDOW", "source_sha256": "a" * 64,
+        "stream_index": 2, "start_pts": 90000, "end_pts_exclusive": 99000,
+        "timebase_num": 1, "timebase_den": 90000,
+        "occurrence_bindings": [{"occurrence_id": "occ-1", "source_revision_id": "rev-1",
+                                 "source_sha256": "a" * 64}],
+    }
+    link = build_personal_local_playback_link(hit)
+    assert link["source_revision_id"] == "rev-1"
+    assert (link["stream_index"], link["start_pts"], link["end_pts_exclusive"],
+            link["timebase_num"], link["timebase_den"]) == (2, 90000, 99000, 1, 90000)
+    assert link["seek_available"] is False
+    assert link["player_seek_start_seconds"] is None
+
+    mapping = {
+        "source_identity": "occ-1", "source_revision_id": "rev-1", "source_sha256": "a" * 64,
+        "stream_index": 2, "start_pts": 90000, "end_pts_exclusive": 99000,
+        "timebase_num": 1, "timebase_den": 90000,
+        "player_seek_start_seconds": 4.0, "player_seek_end_seconds": 4.1,
+    }
+    mapped = build_personal_local_playback_link(hit, player_mapping=mapping)
+    assert mapped["seek_available"] is True
+    assert mapped["player_seek_start_seconds"] == 4.0
+    assert mapped["start_pts"] == 90000
+    changed = {**mapping, "source_revision_id": "different-revision"}
+    assert build_personal_local_playback_link(hit, player_mapping=changed)["seek_available"] is False
