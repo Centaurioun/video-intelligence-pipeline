@@ -2,10 +2,16 @@ import SwiftUI
 import AVKit
 import AppKit
 import Foundation
+import CryptoKit
 
-private let maximumBridgeLineBytes = 65_536
+let maximumBridgeLineBytes = 65_536
 
-struct BridgeStartupSettings: Equatable {
+private final class BridgeIOWorkBox<Value>: @unchecked Sendable {
+    let work: () throws -> Value
+    init(_ work: @escaping () throws -> Value) { self.work = work }
+}
+
+struct BridgeStartupSettings: Equatable, Sendable {
     var pythonPath: String = ""
     var projectRoot: String = ""
     var manifestPath: String = ""
@@ -23,9 +29,94 @@ struct BridgeStartupSettings: Equatable {
     var localV2Selected: Bool = false
     var localV2ConfigPath: String = ""
     var expectedLocalV2ConfigSHA256: String = ""
+    var personalLocalLibrarySearchConfiguration: PersonalLocalLibrarySearchStartupConfiguration?
 }
 
-struct BridgeLaunchConfiguration: Equatable {
+struct PersonalLocalLibrarySearchStartupConfiguration: Equatable, Sendable {
+    let authorizationRecord: String
+    let authorizationSHA256: String
+    let modelRoot: String
+    let modelRevision: String
+    let weightsSHA256: String
+    let processorDigest: String
+
+    fileprivate var arguments: [(String, String)] {
+        [
+            ("--personal-local-library-search-authorization-record", authorizationRecord),
+            ("--expected-personal-local-library-search-authorization-sha256", authorizationSHA256),
+            ("--personal-local-library-model-root", modelRoot),
+            ("--personal-local-library-model-revision", modelRevision),
+            ("--personal-local-library-weights-sha256", weightsSHA256),
+            ("--personal-local-library-processor-digest", processorDigest),
+        ]
+    }
+
+    static func parse(arguments: [String]) -> PersonalLocalLibrarySearchCapability {
+        let recognized: Set<String> = [
+            "--personal-local-library-search-authorization-record",
+            "--expected-personal-local-library-search-authorization-sha256",
+            "--personal-local-library-model-root",
+            "--personal-local-library-model-revision",
+            "--personal-local-library-weights-sha256",
+            "--personal-local-library-processor-digest",
+        ]
+        var values: [String: String] = [:]
+        var index = 0
+        while index < arguments.count {
+            let name = arguments[index]
+            guard recognized.contains(name) else { index += 1; continue }
+            guard index + 1 < arguments.count, !arguments[index + 1].hasPrefix("--"),
+                  values[name] == nil else { return .invalid }
+            values[name] = arguments[index + 1]
+            index += 2
+        }
+        guard !values.isEmpty else { return .unconfigured }
+        guard values.count == recognized.count,
+              let authorizationRecord = values["--personal-local-library-search-authorization-record"],
+              let authorizationSHA256 = values["--expected-personal-local-library-search-authorization-sha256"],
+              let modelRoot = values["--personal-local-library-model-root"],
+              let modelRevision = values["--personal-local-library-model-revision"],
+              let weightsSHA256 = values["--personal-local-library-weights-sha256"],
+              let processorDigest = values["--personal-local-library-processor-digest"],
+              !authorizationRecord.isEmpty, !modelRoot.isEmpty, !modelRevision.isEmpty, !processorDigest.isEmpty,
+              isSHA256(authorizationSHA256), isSHA256(weightsSHA256) else { return .invalid }
+        return .configured(PersonalLocalLibrarySearchStartupConfiguration(
+            authorizationRecord: authorizationRecord,
+            authorizationSHA256: authorizationSHA256,
+            modelRoot: modelRoot,
+            modelRevision: modelRevision,
+            weightsSHA256: weightsSHA256,
+            processorDigest: processorDigest
+        ))
+    }
+
+    private static func isSHA256(_ value: String) -> Bool {
+        value.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+    }
+}
+
+enum PersonalLocalLibrarySearchCapability: Equatable, Sendable {
+    case unconfigured
+    case invalid
+    case configured(PersonalLocalLibrarySearchStartupConfiguration)
+    case operationallyAccepted(
+        PersonalLocalLibrarySearchStartupConfiguration,
+        requestID: String,
+        startupContextID: UUID,
+        querySHA256: String
+    )
+    case unavailableOrError(String, PersonalLocalLibrarySearchStartupConfiguration?)
+
+    var startupConfiguration: PersonalLocalLibrarySearchStartupConfiguration? {
+        switch self {
+        case .configured(let configuration), .operationallyAccepted(let configuration, _, _, _): configuration
+        case .unavailableOrError(_, let configuration): configuration
+        case .unconfigured, .invalid: nil
+        }
+    }
+}
+
+struct BridgeLaunchConfiguration: Equatable, Sendable {
     let executable: String
     let arguments: [String]
     let environment: [String: String]
@@ -51,6 +142,9 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
         if !settings.expectedRealEG2ReceiptSHA256.isEmpty {
             arguments += ["--expected-real-eg2-receipt-sha256", settings.expectedRealEG2ReceiptSHA256]
         }
+    } else {
+        arguments += ["--fake-embedder"]
+    }
     if settings.localV2Selected { arguments.append("--local-v2-selected") }
     if !settings.localV2ConfigPath.isEmpty {
         arguments += ["--local-v2-config", settings.localV2ConfigPath]
@@ -58,8 +152,8 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
     if !settings.expectedLocalV2ConfigSHA256.isEmpty {
         arguments += ["--expected-local-v2-config-sha256", settings.expectedLocalV2ConfigSHA256]
     }
-    } else {
-        arguments += ["--fake-embedder"]
+    if let personalLocalLibrarySearch = settings.personalLocalLibrarySearchConfiguration {
+        for (name, value) in personalLocalLibrarySearch.arguments { arguments += [name, value] }
     }
     arguments += ["--collections-db", collections,
                   "--source-playback-policy", playbackPolicy,
@@ -120,6 +214,283 @@ struct BridgeEnvelope: Decodable {
     let status: String
     let error_code: String?
     let result: BridgeResult?
+}
+
+struct RawBridgeTransportEnvelope: Decodable {
+    let protocol_version: Int
+    let request_id: String?
+    let status: String
+    let error_code: String?
+    let result: PersonalLocalJSONValue?
+}
+
+private enum BridgeJSONValidationError: Error {
+    case duplicateKey
+    case malformed
+}
+
+private struct BridgeJSONSpanScanner {
+    private static let maximumNestingDepth = 64
+    private let bytes: [UInt8]
+    private var index = 0
+
+    init(_ data: Data) { bytes = Array(data) }
+
+    mutating func resultSpan(required: Bool = true) throws -> Range<Int>? {
+        skipWhitespace()
+        guard peek == 0x7b else { throw BridgeJSONValidationError.malformed }
+        let span = try object(capturingResult: true, depth: 0).result
+        skipWhitespace()
+        guard index == bytes.count else { throw BridgeJSONValidationError.malformed }
+        if required && span == nil { throw BridgeJSONValidationError.malformed }
+        return span
+    }
+
+    private var peek: UInt8? { index < bytes.count ? bytes[index] : nil }
+
+    private mutating func skipWhitespace() {
+        while let byte = peek, byte == 0x20 || byte == 0x09 || byte == 0x0a || byte == 0x0d { index += 1 }
+    }
+
+    private mutating func object(capturingResult: Bool = false, depth: Int) throws -> (end: Int, result: Range<Int>?) {
+        guard depth <= Self.maximumNestingDepth else { throw BridgeJSONValidationError.malformed }
+        guard consume(0x7b) else { throw BridgeJSONValidationError.malformed }
+        skipWhitespace()
+        var keys = Set<String>()
+        var resultSpan: Range<Int>?
+        if consume(0x7d) { return (index, nil) }
+        while true {
+            skipWhitespace()
+            let keyBytes = try stringToken()
+            let key = try JSONDecoder().decode(String.self, from: Data(keyBytes))
+            guard keys.insert(key).inserted else { throw BridgeJSONValidationError.duplicateKey }
+            skipWhitespace()
+            guard consume(0x3a) else { throw BridgeJSONValidationError.malformed }
+            skipWhitespace()
+            let start = index
+            let end = try value(depth: depth + 1)
+            if capturingResult && key == "result" { resultSpan = start..<end }
+            skipWhitespace()
+            if consume(0x7d) { return (index, resultSpan) }
+            guard consume(0x2c) else { throw BridgeJSONValidationError.malformed }
+        }
+    }
+
+    private mutating func array(depth: Int) throws -> Int {
+        guard depth <= Self.maximumNestingDepth else { throw BridgeJSONValidationError.malformed }
+        guard consume(0x5b) else { throw BridgeJSONValidationError.malformed }
+        skipWhitespace()
+        if consume(0x5d) { return index }
+        while true {
+            _ = try value(depth: depth + 1)
+            skipWhitespace()
+            if consume(0x5d) { return index }
+            guard consume(0x2c) else { throw BridgeJSONValidationError.malformed }
+        }
+    }
+
+    private mutating func value(depth: Int) throws -> Int {
+        skipWhitespace()
+        switch peek {
+        case 0x7b: return try object(depth: depth).end
+        case 0x5b: return try array(depth: depth)
+        case 0x22: _ = try stringToken(); return index
+        case nil: throw BridgeJSONValidationError.malformed
+        default:
+            let start = index
+            while let byte = peek,
+                  byte != 0x20 && byte != 0x09 && byte != 0x0a && byte != 0x0d
+                    && byte != 0x2c && byte != 0x5d && byte != 0x7d { index += 1 }
+            guard index > start,
+                  (try? JSONDecoder().decode(PersonalLocalJSONValue.self, from: Data(bytes[start..<index]))) != nil else {
+                throw BridgeJSONValidationError.malformed
+            }
+            return index
+        }
+    }
+
+    private mutating func stringToken() throws -> [UInt8] {
+        let start = index
+        guard consume(0x22) else { throw BridgeJSONValidationError.malformed }
+        while let byte = peek {
+            index += 1
+            if byte == 0x5c {
+                guard peek != nil else { throw BridgeJSONValidationError.malformed }
+                index += 1
+            } else if byte == 0x22 {
+                return Array(bytes[start..<index])
+            } else if byte < 0x20 {
+                throw BridgeJSONValidationError.malformed
+            }
+        }
+        throw BridgeJSONValidationError.malformed
+    }
+
+    private mutating func consume(_ byte: UInt8) -> Bool {
+        guard peek == byte else { return false }
+        index += 1
+        return true
+    }
+}
+
+func decodePersonalLocalSearchResponse(
+    from data: Data, expectedRequestID: String, submittedQuery: String
+) throws -> PersonalLocalSearchResponse {
+    guard data.count <= maximumBridgeLineBytes else { throw BridgeError.responseTooLarge }
+    var scanner = BridgeJSONSpanScanner(data)
+    let resultSpan = try scanner.resultSpan(required: false)
+    let envelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: data)
+    guard envelope.protocol_version == 1, envelope.request_id == expectedRequestID else {
+        throw BridgeError.responseMismatch
+    }
+    guard ["OK", "NO_MATCH", "ERROR", "UNAVAILABLE"].contains(envelope.status) else {
+        throw BridgeError.invalidEnvelope
+    }
+    if let errorCode = envelope.error_code { throw BridgeError.transportFailure(errorCode) }
+    if envelope.status == "ERROR" || envelope.status == "UNAVAILABLE" {
+        if case let .object(resultObject)? = envelope.result,
+           case let .string(operationStatus)? = resultObject["status"],
+           operationStatus == envelope.status {
+            if case let .string(code)? = resultObject["error_code"] { throw BridgeError.operationFailure(code) }
+            throw BridgeError.operationFailure(operationStatus)
+        }
+        throw BridgeError.transportFailure(envelope.status)
+    }
+    guard let resultSpan else { throw BridgeError.invalidPayload }
+    guard let resultValue = envelope.result,
+          case let .object(resultObject) = resultValue,
+          case let .string(operation)? = resultObject["operation"],
+          operation == "personal-local-library-search" else {
+        throw BridgeError.invalidPayload
+    }
+    let rawResult = Data(Array(data)[resultSpan])
+    let response = try JSONDecoder().decode(PersonalLocalSearchResponse.self, from: rawResult)
+    let submittedDigest = SHA256.hash(data: Data(submittedQuery.utf8))
+        .map { String(format: "%02x", $0) }.joined()
+    guard response.status == envelope.status,
+          response.status == "OK" || response.status == "NO_MATCH",
+          response.error_code == nil,
+          response.status != "OK" || !response.hits.isEmpty,
+          let queryID = response.query_id, !queryID.isEmpty,
+          let snapshot = response.snapshot_sha256, !snapshot.isEmpty,
+          let compatibility = response.compatibility_sha256, !compatibility.isEmpty,
+          response.query_sha256 == submittedDigest,
+          response.status != "NO_MATCH" || response.hits.isEmpty else {
+        throw BridgeError.invalidPayload
+    }
+    return response
+}
+
+func decodePersonalLocalPlaybackResponse(
+    from data: Data, expectedRequestID: String, occurrenceID: String, sourceRevisionID: String? = nil
+) throws -> PersonalLocalPlaybackResponse {
+    guard data.count <= maximumBridgeLineBytes else { throw BridgeError.responseTooLarge }
+    var scanner = BridgeJSONSpanScanner(data)
+    let resultSpan = try scanner.resultSpan(required: false)
+    let envelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: data)
+    guard envelope.protocol_version == 1, envelope.request_id == expectedRequestID,
+          ["OK", "UNAVAILABLE", "ERROR"].contains(envelope.status) else {
+        throw BridgeError.responseMismatch
+    }
+    if let errorCode = envelope.error_code { throw BridgeError.transportFailure(errorCode) }
+    guard let resultSpan else { throw BridgeError.transportFailure(envelope.status) }
+    let response = try JSONDecoder().decode(
+        PersonalLocalPlaybackResponse.self, from: Data(Array(data)[resultSpan])
+    )
+    guard response.status == envelope.status else { throw BridgeError.invalidPayload }
+    if response.status == "ERROR" || response.status == "UNAVAILABLE" {
+        throw BridgeError.operationFailure(response.error_code ?? response.status)
+    }
+    guard response.status == "OK", response.availability == "AVAILABLE",
+          response.error_code == nil,
+          response.occurrence_id == occurrenceID,
+          response.occurrence_identity_state == "VERIFIED",
+          response.custody_state == "PRESERVED",
+          sourceRevisionID == nil || response.source_revision_id == sourceRevisionID,
+          let locator = response.source_locator, locator.hasPrefix("/") else {
+        throw BridgeError.invalidPayload
+    }
+    return response
+}
+
+func sourceIdentityPlaybackArguments(occurrenceID: String, sourceRevisionID: String) -> [String: String] {
+    ["occurrence_id": occurrenceID, "source_revision_id": sourceRevisionID]
+}
+
+@MainActor
+final class PythonBridgePersonalLocalDiscoveryClient: PersonalLocalDiscoveryClient {
+    private let bridge: PythonBridge
+    private let settings: BridgeStartupSettings
+    private let startupContextID: UUID
+    private let onSearchStarted: (@MainActor (UUID, UUID, PersonalLocalLibrarySearchStartupConfiguration) -> Void)?
+    private let onSearchAccepted: (@MainActor (UUID, UUID, PersonalLocalLibrarySearchStartupConfiguration, String, String) -> Void)?
+    private let onSearchUnavailable: (@MainActor (UUID, UUID, PersonalLocalLibrarySearchStartupConfiguration, String) -> Void)?
+
+    init(
+        bridge: PythonBridge,
+        settings: BridgeStartupSettings,
+        startupContextID: UUID = UUID(),
+        onSearchStarted: (@MainActor (UUID, UUID, PersonalLocalLibrarySearchStartupConfiguration) -> Void)? = nil,
+        onSearchAccepted: (@MainActor (UUID, UUID, PersonalLocalLibrarySearchStartupConfiguration, String, String) -> Void)? = nil,
+        onSearchUnavailable: (@MainActor (UUID, UUID, PersonalLocalLibrarySearchStartupConfiguration, String) -> Void)? = nil
+    ) {
+        self.bridge = bridge
+        self.settings = settings
+        self.startupContextID = startupContextID
+        self.onSearchStarted = onSearchStarted
+        self.onSearchAccepted = onSearchAccepted
+        self.onSearchUnavailable = onSearchUnavailable
+    }
+
+    func searchPersonalLocalLibrary(query: String, topK: Int) async throws -> PersonalLocalSearchResponse {
+        guard let configuration = settings.personalLocalLibrarySearchConfiguration else { throw BridgeError.invalidPayload }
+        let operationID = UUID()
+        onSearchStarted?(operationID, startupContextID, configuration)
+        let bridge = self.bridge
+        let settings = self.settings
+        do {
+            let (requestID, data) = try await Task.detached {
+                return try await bridge.performOnIOWorker {
+                    try bridge.searchPersonalLocalLibrary(query: query, topK: topK, settings: settings)
+                }
+            }.value
+            let response = try decodePersonalLocalSearchResponse(
+                from: data, expectedRequestID: requestID, submittedQuery: query
+            )
+            let queryDigest = querySHA256(query)
+            guard response.query_sha256 == queryDigest else { throw BridgeError.invalidPayload }
+            onSearchAccepted?(operationID, startupContextID, configuration, requestID, queryDigest)
+            return response
+        } catch {
+            onSearchUnavailable?(operationID, startupContextID, configuration, String(describing: error))
+            throw error
+        }
+    }
+
+    func playOriginalSource(occurrenceID: String, sourceRevisionID: String) async throws -> PersonalLocalPlaybackResponse {
+        guard settings.personalLocalLibrarySearchConfiguration != nil else { throw BridgeError.invalidPayload }
+        let bridge = self.bridge
+        let settings = self.settings
+        let (requestID, data) = try await Task.detached {
+            return try await bridge.performOnIOWorker {
+                try bridge.sourceIdentityPlayback(
+                    occurrenceID: occurrenceID, sourceRevisionID: sourceRevisionID, settings: settings
+                )
+            }
+        }.value
+        return try decodePersonalLocalPlaybackResponse(
+            from: data, expectedRequestID: requestID, occurrenceID: occurrenceID,
+            sourceRevisionID: sourceRevisionID
+        )
+    }
+}
+
+private func querySHA256(_ query: String) -> String {
+    SHA256.hash(data: Data(query.utf8)).map { String(format: "%02x", $0) }.joined()
+}
+
+private func isValidSHA256(_ value: String) -> Bool {
+    value.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
 }
 
 enum DiscoveryResultOrigin: Equatable {
@@ -295,14 +666,31 @@ struct BridgeCandidate: Decodable, Identifiable {
 
 /// Serializes all IO so a live reference context cannot be used concurrently or out of order.
 final class PythonBridge: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "vip.local-bridge.serial")
-    private var process: Process?
-    private var input: FileHandle?
-    private var output: FileHandle?
-    private var stderrPipe: Pipe?
-    private var launchConfiguration: BridgeLaunchConfiguration?
-    private var responseBuffer = Data()
-    private var requestCounter: UInt64 = 0
+    private let controller: BridgeChildController
+    private let ioWorker = DispatchQueue(label: "vip.bridge.io.\(UUID().uuidString)", qos: .userInitiated)
+    private let operationOwnership = BridgeOperationOwnership()
+    private let operationTimeout: TimeInterval
+    private let childExitTimeout: TimeInterval
+
+    init(
+        controller: BridgeChildController = ProcessBridgeChildController(),
+        operationTimeout: TimeInterval = 5,
+        childExitTimeout: TimeInterval = 5
+    ) {
+        self.controller = controller
+        self.operationTimeout = operationTimeout
+        self.childExitTimeout = childExitTimeout
+    }
+
+    func performOnIOWorker<Value>(_ work: @escaping () throws -> Value) async throws -> Value {
+        let box = BridgeIOWorkBox(work)
+        return try await withCheckedThrowingContinuation { continuation in
+            ioWorker.async {
+                do { continuation.resume(returning: try box.work()) }
+                catch { continuation.resume(throwing: error) }
+            }
+        }
+    }
 
     func start(settings: BridgeStartupSettings) throws {
         let configuration = makeBridgeLaunchConfiguration(
@@ -313,34 +701,26 @@ final class PythonBridge: @unchecked Sendable {
     }
 
     func start(configuration: BridgeLaunchConfiguration) throws {
-        try queue.sync {
-            if process?.isRunning == true, launchConfiguration == configuration { return }
-            if process?.isRunning == true { process?.terminate(); process?.waitUntilExit() }
-            try? input?.close()
-            try? output?.close()
-            try? stderrPipe?.fileHandleForReading.close()
-            let child = Process()
-            child.executableURL = URL(fileURLWithPath: configuration.executable)
-            child.arguments = configuration.arguments
-            child.environment = configuration.environment
-            let stdin = Pipe()
-            let stdout = Pipe()
-            let stderr = Pipe()
-            child.standardInput = stdin
-            child.standardOutput = stdout
-            child.standardError = stderr
-            try child.run()
-            process = child
-            input = stdin.fileHandleForWriting
-            output = stdout.fileHandleForReading
-            stderrPipe = stderr
-            launchConfiguration = configuration
-            responseBuffer.removeAll(keepingCapacity: true)
-            let stderrReader = stderr.fileHandleForReading
-            DispatchQueue.global(qos: .utility).async {
-                while !stderrReader.availableData.isEmpty { }
+        let transition = try beginTransition()
+        do {
+            let generation = try controller.start(configuration: configuration)
+            operationOwnership.installChild(generation: generation, configuration: configuration)
+            guard operationOwnership.finishTransition(
+                transition, configuration: configuration, childRunning: controller.isRunning, success: true
+            ) else { throw BridgeError.notRunning }
+        } catch {
+            if case BridgeError.childExitTimedOut = error {
+                operationOwnership.markTransitionUnresolved(.childExitTimedOut)
             }
+            _ = operationOwnership.finishTransition(
+                transition, configuration: nil, childRunning: controller.isRunning, success: false
+            )
+            throw error
         }
+    }
+
+    func run(settings: BridgeStartupSettings, operation: String, arguments: [String: Any]) throws -> Data {
+        try withConfigurationBoundExchange(settings: settings, operation: operation, arguments: arguments).data
     }
 
     func search(query: String, topK: Int) throws -> Data {
@@ -421,8 +801,20 @@ final class PythonBridge: @unchecked Sendable {
         try exchange(operation: "index_manager_reconcile", arguments: [:])
     }
 
+    func searchPersonalLocalLibrary(query: String, topK: Int, settings: BridgeStartupSettings) throws -> (requestID: String, data: Data) {
+        try withConfigurationBoundExchange(settings: settings, operation: "search_personal_local_library", arguments: [
+            "query": query, "top_k": topK,
+        ])
+    }
+
     func sourceIdentityPlayback(occurrenceID: String) throws -> Data {
         try exchange(operation: "source_identity_playback", arguments: ["occurrence_id": occurrenceID])
+    }
+
+    func sourceIdentityPlayback(occurrenceID: String, sourceRevisionID: String, settings: BridgeStartupSettings) throws -> (requestID: String, data: Data) {
+        try withConfigurationBoundExchange(settings: settings, operation: "source_identity_playback", arguments: sourceIdentityPlaybackArguments(
+            occurrenceID: occurrenceID, sourceRevisionID: sourceRevisionID
+        ))
     }
 
     func cachedPreviewIdentity(occurrenceID: String, kind: String) throws -> Data {
@@ -431,70 +823,227 @@ final class PythonBridge: @unchecked Sendable {
         ])
     }
 
-    func stop() {
-        queue.sync {
-            if process?.isRunning == true { process?.terminate(); process?.waitUntilExit() }
-            try? input?.close()
-            try? output?.close()
-            try? stderrPipe?.fileHandleForReading.close()
-            process = nil
-            input = nil
-            output = nil
-            stderrPipe = nil
-            launchConfiguration = nil
-            responseBuffer.removeAll(keepingCapacity: false)
+    func invalidatePresentation() { operationOwnership.invalidatePresentation() }
+
+    func stop() -> BridgeShutdownDisposition {
+        guard let transition = operationOwnership.beginStop(seconds: operationTimeout) else {
+            if operationOwnership.hasActiveExchange || operationOwnership.blockedDisposition != nil {
+                return recoverAfterDrainTimeout()
+            }
+            return .drainTimedOut
         }
+        let generation = currentChildGeneration()
+        let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
+        guard exited else {
+            operationOwnership.markTransitionUnresolved(.childExitTimedOut)
+            _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: true, success: false)
+            return .childExitTimedOut
+        }
+        controller.cleanupAfterExit(generation: generation)
+        clearActiveConfiguration(generation: generation)
+        _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: false, success: true)
+        return .stopped
     }
 
     private func exchange(operation: String, arguments: [String: Any]) throws -> Data {
-        try queue.sync {
-            guard process?.isRunning == true, let input, let output else {
-                throw BridgeError.notRunning
-            }
-            requestCounter &+= 1
-            let requestID = "vip-\(requestCounter)"
-            let request: [String: Any] = [
-                "protocol_version": 1, "request_id": requestID,
-                "operation": operation, "arguments": arguments,
-            ]
-            var bytes = try JSONSerialization.data(withJSONObject: request, options: [.sortedKeys])
-            guard bytes.count <= maximumBridgeLineBytes else { throw BridgeError.requestTooLarge }
-            bytes.append(0x0a)
-            try input.write(contentsOf: bytes)
-            let response = try readResponse(from: output)
-            let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: response)
-            guard envelope.protocol_version == 1, envelope.request_id == requestID else {
-                throw BridgeError.responseMismatch
-            }
+        try exchangeWithRequestID(operation: operation, arguments: arguments).data
+    }
+
+    private func exchangeWithRequestID(operation: String, arguments: [String: Any]) throws -> (requestID: String, data: Data) {
+        guard let ownershipToken = operationOwnership.beginExchange(seconds: operationTimeout) else { throw BridgeError.notRunning }
+        let generation = currentChildGeneration()
+        do {
+            let response = try exchangeOnController(operation: operation, arguments: arguments, generation: generation)
+            guard operationOwnership.finishExchange(ownershipToken) else { throw BridgeError.staleOperation }
             return response
+        } catch {
+            let corrupt = isBridgeCorruption(error)
+            let current = operationOwnership.finishExchange(ownershipToken, terminal: corrupt)
+            if current && corrupt { quarantineIfCorrupt(error, generation: generation, alreadyTerminal: true) }
+            throw error
         }
     }
 
-    private func readResponse(from handle: FileHandle) throws -> Data {
-        while let newline = responseBuffer.firstIndex(of: 0x0a) {
-            let line = responseBuffer[..<newline]
-            responseBuffer.removeSubrange(...newline)
-            if line.isEmpty { continue }
-            return Data(line)
+    private func withConfigurationBoundExchange(
+        settings: BridgeStartupSettings,
+        operation: String,
+        arguments: [String: Any]
+    ) throws -> (requestID: String, data: Data) {
+        let configuration = makeBridgeLaunchConfiguration(
+            settings: settings, parentEnvironment: ProcessInfo.processInfo.environment
+        )
+        let transition = try beginTransition()
+        var operationToken: BridgeOperationOwnership.ExchangeToken?
+        do {
+            let generation = try controller.start(configuration: configuration)
+            operationOwnership.installChild(generation: generation, configuration: configuration)
+            guard operationOwnership.bindTransition(transition, configuration: configuration, childRunning: controller.isRunning),
+                  let token = operationOwnership.beginTransitionExchange(transition, configuration: configuration) else {
+                throw BridgeError.notRunning
+            }
+            operationToken = token
+            let outcome = try exchangeOnController(operation: operation, arguments: arguments, generation: generation)
+            guard operationOwnership.finishExchange(token) else { throw BridgeError.staleOperation }
+            operationToken = nil
+            guard operationOwnership.finishTransition(
+                transition, configuration: configuration, childRunning: controller.isRunning, success: true
+            ) else { throw BridgeError.notRunning }
+            return outcome
+        } catch {
+            if let operationToken {
+                let corrupt = isBridgeCorruption(error)
+                _ = operationOwnership.finishExchange(operationToken, terminal: corrupt)
+                if corrupt { quarantineIfCorrupt(error, generation: currentChildGeneration(), alreadyTerminal: true) }
+            }
+            if case BridgeError.childExitTimedOut = error { operationOwnership.markTransitionUnresolved(.childExitTimedOut) }
+            if isNonCorruptOperationError(error), controller.isRunning {
+                _ = operationOwnership.finishTransition(
+                    transition, configuration: configuration, childRunning: true, success: true
+                )
+            } else {
+                _ = operationOwnership.finishTransition(
+                    transition, configuration: nil, childRunning: controller.isRunning, success: false
+                )
+            }
+            throw error
         }
+    }
+
+    private func exchangeOnController(
+        operation: String, arguments: [String: Any], generation: UUID?
+    ) throws -> (requestID: String, data: Data) {
+        guard controller.isRunning else { throw BridgeError.notRunning }
+        guard let generation else { throw BridgeError.notRunning }
+        let requestID = operationOwnership.nextRequestID(generation: generation)
+        let bytes = try BridgeRequestContract.encode(requestID: requestID, operation: operation, arguments: arguments)
+        try controller.writeRequest(bytes, generation: generation)
+        let response = try readResponse(generation: generation)
+        guard response.count <= maximumBridgeLineBytes else { throw BridgeError.responseTooLarge }
+        var scanner = BridgeJSONSpanScanner(response)
+        _ = try scanner.resultSpan(required: false)
+        let envelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: response)
+        guard envelope.protocol_version == 1, envelope.request_id == requestID,
+              ["OK", "NO_MATCH", "ERROR", "UNAVAILABLE"].contains(envelope.status) else {
+            throw BridgeError.responseMismatch
+        }
+        try BridgeResponseContract.validate(envelope)
+        if operation == "search_personal_local_library" {
+            guard let query = arguments["query"] as? String else { throw BridgeError.invalidPayload }
+            _ = try decodePersonalLocalSearchResponse(from: response, expectedRequestID: requestID, submittedQuery: query)
+        }
+        if operation == "source_identity_playback" {
+            guard let occurrenceID = arguments["occurrence_id"] as? String else { throw BridgeError.invalidPayload }
+            let sourceRevisionID = arguments["source_revision_id"] as? String
+            _ = try decodePersonalLocalPlaybackResponse(
+                from: response, expectedRequestID: requestID, occurrenceID: occurrenceID,
+                sourceRevisionID: sourceRevisionID
+            )
+        }
+        return (requestID, response)
+    }
+
+    private func recoverAfterDrainTimeout() -> BridgeShutdownDisposition {
+        guard let recoveryOwner = operationOwnership.beginRecovery() else { return .unresolved }
+        defer { _ = operationOwnership.finishRecovery(recoveryOwner) }
+        let generation = currentChildGeneration()
+        let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
+        guard exited else {
+            operationOwnership.markTransitionUnresolved(.childExitTimedOut)
+            return .childExitTimedOut
+        }
+        controller.cleanupAfterExit(generation: generation)
+        clearActiveConfiguration(generation: generation)
+        operationOwnership.reconcileChildExit()
+        return .drainTimedOut
+    }
+
+    private func beginTransition() throws -> UUID {
+        if let transition = operationOwnership.beginTransition(seconds: operationTimeout) { return transition }
+        guard operationOwnership.hasActiveExchange || operationOwnership.blockedDisposition != nil else {
+            throw BridgeError.drainTimedOut
+        }
+        let recovery = recoverAfterDrainTimeout()
+        guard recovery == .drainTimedOut,
+              let retry = operationOwnership.beginTransition(seconds: 0) else { throw recovery.bridgeError }
+        return retry
+    }
+
+    private func quarantineIfCorrupt(_ error: Error, generation: UUID?, alreadyTerminal: Bool = false) {
+        if case BridgeError.requestTooLarge = error { return }
+        if case BridgeError.staleOperation = error { return }
+        if case BridgeError.notRunning = error { return }
+        let currentGeneration = currentChildGeneration()
+        guard generation == currentGeneration else { return }
+        guard !(error is BridgeError && {
+            if case BridgeError.operationFailure = error { return true }
+            if case BridgeError.transportFailure = error { return true }
+            return false
+        }()) else { return }
+        if !alreadyTerminal { operationOwnership.markTransitionUnresolved() }
+        let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
+        if exited {
+            controller.cleanupAfterExit(generation: generation)
+            clearActiveConfiguration(generation: generation)
+            operationOwnership.reconcileChildExit()
+        } else {
+            operationOwnership.markTransitionUnresolved(.childExitTimedOut)
+        }
+    }
+
+    private func isBridgeCorruption(_ error: Error) -> Bool {
+        guard let bridgeError = error as? BridgeError else { return true }
+        switch bridgeError {
+        case .requestTooLarge, .unsupportedOperation, .invalidArguments,
+             .transportFailure, .operationFailure, .staleOperation:
+            return false
+        default:
+            return true
+        }
+    }
+
+    private func isNonCorruptOperationError(_ error: Error) -> Bool {
+        guard let bridgeError = error as? BridgeError else { return false }
+        switch bridgeError {
+        case .requestTooLarge, .transportFailure, .operationFailure:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func clearActiveConfiguration(generation: UUID?) {
+        operationOwnership.clearChild(generation: generation)
+    }
+
+    private func currentChildGeneration() -> UUID? {
+        operationOwnership.currentChildGeneration()
+    }
+
+    private func readResponse(generation: UUID) throws -> Data {
         while true {
-            let chunk = handle.availableData
+            if let line = try operationOwnership.takeResponseLine(generation: generation) { return line }
+            let chunk = try controller.readChunk(generation: generation)
             guard !chunk.isEmpty else { throw BridgeError.processExited }
-            responseBuffer.append(chunk)
-            guard responseBuffer.count <= maximumBridgeLineBytes + 1 else {
-                throw BridgeError.responseTooLarge
-            }
-            if let newline = responseBuffer.firstIndex(of: 0x0a) {
-                let line = responseBuffer[..<newline]
-                responseBuffer.removeSubrange(...newline)
-                return Data(line)
-            }
+            try operationOwnership.appendResponseChunk(chunk, generation: generation)
         }
     }
 }
 
+func encodeBridgeRequest(requestID: String, operation: String, arguments: [String: Any]) throws -> Data {
+    let request: [String: Any] = [
+        "protocol_version": 1, "request_id": requestID, "operation": operation, "arguments": arguments,
+    ]
+    var bytes = try JSONSerialization.data(withJSONObject: request, options: [.sortedKeys])
+    guard bytes.count + 1 <= maximumBridgeLineBytes else { throw BridgeError.requestTooLarge }
+    bytes.append(0x0a)
+    return bytes
+}
+
 enum BridgeError: LocalizedError {
     case notRunning, requestTooLarge, responseTooLarge, responseMismatch, processExited
+    case invalidEnvelope, invalidPayload, transportFailure(String), operationFailure(String)
+    case unsupportedOperation, invalidArguments
+    case drainTimedOut, childExitTimedOut, staleOperation, lifecycleUnresolved
     var errorDescription: String? {
         switch self {
         case .notRunning: "The local search bridge is not running."
@@ -502,6 +1051,35 @@ enum BridgeError: LocalizedError {
         case .responseTooLarge: "The bridge response exceeded the limit."
         case .responseMismatch: "The bridge response did not match this request."
         case .processExited: "The local search bridge stopped. Start it again to search."
+        case .invalidEnvelope: "The bridge returned an invalid transport envelope."
+        case .invalidPayload: "The Personal Local bridge returned an invalid result."
+        case .unsupportedOperation: "The bridge operation is not supported by this client."
+        case .invalidArguments: "The bridge request arguments do not match this operation."
+        case .transportFailure(let code): "The bridge transport failed: \(code)."
+        case .operationFailure(let code): "The Personal Local operation failed: \(code)."
+        case .drainTimedOut: "The current bridge operation did not drain within five seconds."
+        case .childExitTimedOut: "The bridge process did not exit within five seconds."
+        case .staleOperation: "The bridge operation completed after its presentation was invalidated."
+        case .lifecycleUnresolved: "The bridge lifecycle is unresolved and remains closed to new operations."
+        }
+    }
+}
+
+enum BridgeShutdownDisposition: Equatable {
+    case running
+    case stopped
+    case drainTimedOut
+    case childExitTimedOut
+    case unresolved
+}
+
+private extension BridgeShutdownDisposition {
+    var bridgeError: BridgeError {
+        switch self {
+        case .drainTimedOut: .drainTimedOut
+        case .childExitTimedOut: .childExitTimedOut
+        case .unresolved: .lifecycleUnresolved
+        case .running, .stopped: .notRunning
         }
     }
 }
@@ -563,19 +1141,88 @@ final class DiscoveryModel: ObservableObject {
     @Published var videoConfigPath = "" { didSet { if oldValue != videoConfigPath { handleStartupSettingsChange() } } }
     @Published var videoHits: [BridgeVideoHit] = []
     @Published var selectedVideoHit: BridgeVideoHit?
+    @Published private(set) var personalLocalLibrarySearchCapability: PersonalLocalLibrarySearchCapability = .unconfigured
     @Published var hybridTerminology: BridgeTerminology?
     @Published var hybridLexicalState: String?
     @Published var activeRepresentationKind = "POINT"
     @Published private(set) var discoveryQueryPresentation = DiscoveryQueryPresentation()
     @Published private(set) var resultOrigin: DiscoveryResultOrigin?
-    private let bridge = PythonBridge()
+    private let bridge: PythonBridge
+    private var personalLocalLibrarySearchStartupConfiguration: PersonalLocalLibrarySearchStartupConfiguration?
     private var activeLibraryRequestID: UUID?
     private var startupContextID = UUID()
+    private(set) var activePersonalLocalSearchID: UUID?
     private var activeSearchSubmissionID: UUID?
     private var activeSimilarityRequestID: UUID?
     private var activeDiscoveryOperationID: UUID?
 
+    init(launcherArguments: [String] = [], bridge: PythonBridge = PythonBridge()) {
+        self.bridge = bridge
+        personalLocalLibrarySearchCapability = PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: launcherArguments)
+        personalLocalLibrarySearchStartupConfiguration = personalLocalLibrarySearchCapability.startupConfiguration
+    }
+
     var discoveryOperationContextID: UUID { startupContextID }
+
+    var personalLocalDiscoveryClient: PersonalLocalDiscoveryClient {
+        PythonBridgePersonalLocalDiscoveryClient(
+            bridge: bridge,
+            settings: startupSettings,
+            startupContextID: startupContextID,
+            onSearchStarted: { [weak self] operationID, contextID, configuration in
+                self?.recordPersonalLocalLibrarySearchStarted(operationID, configuration: configuration, contextID: contextID)
+            },
+            onSearchAccepted: { [weak self] operationID, contextID, configuration, requestID, querySHA256 in
+                self?.recordPersonalLocalLibrarySearchAccepted(
+                    configuration, contextID: contextID, operationID: operationID,
+                    requestID: requestID, querySHA256: querySHA256
+                )
+            },
+            onSearchUnavailable: { [weak self] operationID, contextID, configuration, reason in
+                self?.recordPersonalLocalLibrarySearchUnavailable(
+                    reason, configuration: configuration, contextID: contextID, operationID: operationID
+                )
+            }
+        )
+    }
+
+    private func recordPersonalLocalLibrarySearchStarted(
+        _ operationID: UUID, configuration: PersonalLocalLibrarySearchStartupConfiguration, contextID: UUID
+    ) {
+        guard contextID == startupContextID,
+              configuration == personalLocalLibrarySearchStartupConfiguration else { return }
+        activePersonalLocalSearchID = operationID
+    }
+
+    private func recordPersonalLocalLibrarySearchAccepted(
+        _ configuration: PersonalLocalLibrarySearchStartupConfiguration, contextID: UUID,
+        operationID: UUID, requestID: String, querySHA256: String
+    ) {
+        guard contextID == startupContextID,
+              activePersonalLocalSearchID == operationID,
+              !requestID.isEmpty,
+              isValidSHA256(querySHA256),
+              configuration == personalLocalLibrarySearchStartupConfiguration else { return }
+        activePersonalLocalSearchID = nil
+        personalLocalLibrarySearchCapability = .operationallyAccepted(
+            configuration, requestID: requestID, startupContextID: contextID, querySHA256: querySHA256
+        )
+    }
+
+    private func recordPersonalLocalLibrarySearchUnavailable(
+        _ reason: String,
+        configuration: PersonalLocalLibrarySearchStartupConfiguration,
+        contextID: UUID,
+        operationID: UUID
+    ) {
+        guard contextID == startupContextID,
+              activePersonalLocalSearchID == operationID,
+              configuration == personalLocalLibrarySearchStartupConfiguration else { return }
+        activePersonalLocalSearchID = nil
+        personalLocalLibrarySearchCapability = .unavailableOrError(
+            reason, configuration
+        )
+    }
 
     var startupSettings: BridgeStartupSettings {
         BridgeStartupSettings(
@@ -592,7 +1239,8 @@ final class DiscoveryModel: ObservableObject {
             videoConfigPath: videoConfigPath,
             localV2Selected: localV2Selected,
             localV2ConfigPath: localV2ConfigPath,
-            expectedLocalV2ConfigSHA256: expectedLocalV2ConfigSHA256
+            expectedLocalV2ConfigSHA256: expectedLocalV2ConfigSHA256,
+            personalLocalLibrarySearchConfiguration: personalLocalLibrarySearchStartupConfiguration
         )
     }
 
@@ -627,13 +1275,19 @@ final class DiscoveryModel: ObservableObject {
     }
 
     func handleRetrievalModeChange() {
+        bridge.invalidatePresentation()
         invalidateDiscoveryRequestState()
         clearPresentationAndSelection()
         status = "Mode changed to \(retrievalMode.rawValue). Run search to query."
     }
 
     func handleStartupSettingsChange() {
+        bridge.invalidatePresentation()
         startupContextID = UUID()
+        activePersonalLocalSearchID = nil
+        if let configuration = personalLocalLibrarySearchStartupConfiguration {
+            personalLocalLibrarySearchCapability = .configured(configuration)
+        }
         invalidateDiscoveryRequestState()
         activeLibraryRequestID = nil
         libraryPresentation.invalidateForContextChange()
@@ -681,7 +1335,9 @@ final class DiscoveryModel: ObservableObject {
 
     func applySearchResponse(_ response: BridgeEnvelope, forMode mode: RetrievalMode, settings: BridgeStartupSettings) {
         guard retrievalMode == mode, startupSettings == settings else { return }
-        if response.status != "OK" {
+        let completedEmptyOutcome = response.status == "NO_MATCH"
+            && (response.result?.status == "NO_MATCH" || response.result?.status == "ABSTAIN")
+        if response.status != "OK" && !completedEmptyOutcome {
             applySearchFailure(
                 message: response.result?.error_code ?? response.error_code ?? response.status,
                 forMode: mode
@@ -730,7 +1386,9 @@ final class DiscoveryModel: ObservableObject {
             return false
         }
 
-        guard response.status == "OK" else {
+        let completedEmptyOutcome = response.status == "NO_MATCH"
+            && (response.result?.status == "NO_MATCH" || response.result?.status == "ABSTAIN")
+        guard response.status == "OK" || completedEmptyOutcome else {
             return applySearchFailure(
                 message: response.result?.error_code ?? response.error_code ?? response.status,
                 submission: submission
@@ -890,17 +1548,20 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                    try bridge.start(settings: settings)
-                    switch submission.mode {
-                    case .dense:
-                        return try bridge.search(query: submission.query, topK: 20)
-                    case .hybrid:
-                        return try bridge.searchHybrid(query: submission.query, topK: 20, perQueryTopK: 10)
-                    case .video:
-                        if settings.localV2Selected {
-                            return try bridge.searchVideoV2(query: submission.query, topK: 20)
+                    return try await bridge.performOnIOWorker {
+                        switch submission.mode {
+                        case .dense:
+                            return try bridge.run(settings: settings, operation: "search", arguments: ["query": submission.query, "top_k": 20])
+                        case .hybrid:
+                            return try bridge.run(settings: settings, operation: "search_hybrid", arguments: [
+                                "query": submission.query, "top_k": 20, "per_query_top_k": 10,
+                            ])
+                        case .video:
+                            if settings.localV2Selected {
+                                return try bridge.run(settings: settings, operation: "search_video_v2", arguments: ["query": submission.query, "top_k": 20])
+                            }
+                            return try bridge.run(settings: settings, operation: "search_video", arguments: ["query": submission.query, "top_k": 20])
                         }
-                        return try bridge.searchVideo(query: submission.query, topK: 20)
                     }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
@@ -930,8 +1591,9 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                    try bridge.start(settings: settings)
-                    return try bridge.detail(candidateRef: ref)
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "candidate_detail", arguments: ["candidate_ref": ref])
+                    }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 clearPlayer()
@@ -955,8 +1617,9 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                    try bridge.start(settings: settings)
-                    return try bridge.sourcePlayback(candidateRef: ref)
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "source_playback", arguments: ["candidate_ref": ref])
+                    }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 guard startupContextID == requestContextID, selectedCandidate?.candidate_ref == ref else {
@@ -996,8 +1659,11 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                    try bridge.start(settings: settings)
-                    return try bridge.cachedPreview(candidateRef: ref, kind: kind)
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "cached_preview", arguments: [
+                            "candidate_ref": ref, "preview_kind": kind,
+                        ])
+                    }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 if let image = CachedPreviewByteAdmission.decodedImage(response.result?.preview_bytes_base64),
@@ -1030,8 +1696,11 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                    try bridge.start(settings: settings)
-                    return try bridge.similarity(candidateRef: ref, mode: mode, topK: 20)
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "similarity", arguments: [
+                            "candidate_ref": ref, "mode": mode, "top_k": 20,
+                        ])
+                    }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 _ = applySimilarityResponse(
@@ -1064,8 +1733,9 @@ final class DiscoveryModel: ObservableObject {
             }
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.start(settings: settings)
-                    return try bridge.library(offset: offset)
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "library", arguments: ["limit": 50, "offset": offset])
+                    }
                 }.value
                 let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 guard activeLibraryRequestID == requestID else { return }
@@ -1101,8 +1771,9 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.start(settings: settings)
-                    return try bridge.collectionList()
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "collection_list", arguments: ["limit": 100, "offset": 0])
+                    }
                 }.value
                 collections = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result?.collections ?? []
                 status = "\(collections.count) saved collections"
@@ -1120,8 +1791,9 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.start(settings: settings)
-                    return try bridge.collectionDetail(id: collection.collection_id)
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "collection_detail", arguments: ["collection_id": collection.collection_id])
+                    }
                 }.value
                 savedSelections = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result?.selections ?? []
                 status = "Saved evidence reopened; current source and index states are shown separately."
@@ -1138,8 +1810,9 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.start(settings: settings)
-                    return try bridge.collectionCreate(title: title)
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "collection_create", arguments: ["title": title])
+                    }
                 }.value
                 let item = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result?.collection
                 if let item { selectedCollection = item; collectionTitle = item.title }
@@ -1158,8 +1831,11 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.start(settings: settings)
-                    return try bridge.collectionRename(id: selectedCollection.collection_id, title: title)
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "collection_rename", arguments: [
+                            "collection_id": selectedCollection.collection_id, "title": title,
+                        ])
+                    }
                 }.value
                 self.selectedCollection = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result?.collection
                 status = "Collection renamed."
@@ -1176,8 +1852,11 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.start(settings: settings)
-                    return try bridge.collectionAddCandidate(collectionID: collection.collection_id, candidateRef: ref)
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "collection_add_candidate", arguments: [
+                            "collection_id": collection.collection_id, "candidate_ref": ref,
+                        ])
+                    }
                 }.value
                 status = try JSONDecoder().decode(BridgeEnvelope.self, from: data).status == "OK" ? "Native source timing saved to collection." : "Selection could not be saved."
             } catch { status = error.localizedDescription }
@@ -1193,8 +1872,11 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let _ = try await Task.detached { [bridge] in
-                    try bridge.start(settings: settings)
-                    return try bridge.collectionRemoveSelection(collectionID: collection.collection_id, selectionID: selection.selection_id)
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "collection_remove_selection", arguments: [
+                            "collection_id": collection.collection_id, "selection_id": selection.selection_id,
+                        ])
+                    }
                 }.value
             } catch { status = error.localizedDescription }
             isWorking = false
@@ -1209,8 +1891,9 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.start(settings: settings)
-                    return try bridge.indexManager()
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "index_manager", arguments: [:])
+                    }
                 }.value
                 let result = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result
                 indexMutationCapability = result?.mutation_capability ?? "UNAVAILABLE_WITHOUT_TRUSTED_SYNTHETIC_AUTHORIZATION"
@@ -1229,8 +1912,9 @@ final class DiscoveryModel: ObservableObject {
             var shouldRefresh = false
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.start(settings: settings)
-                    return try bridge.indexManagerReconcile()
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "index_manager_reconcile", arguments: [:])
+                    }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 status = response.status == "OK" ? "Authorized synthetic reconciliation completed." : (response.result?.error_code ?? response.error_code ?? "Synthetic reconciliation unavailable.")
@@ -1257,8 +1941,11 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.start(settings: settings)
-                    return try bridge.sourceIdentityPlayback(occurrenceID: occurrenceID)
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "source_identity_playback", arguments: [
+                            "occurrence_id": occurrenceID,
+                        ])
+                    }
                 }.value
                 let result = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result
                 guard startupContextID == requestContextID,
@@ -1327,8 +2014,11 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.start(settings: settings)
-                    return try bridge.cachedPreviewIdentity(occurrenceID: occurrenceID, kind: kind)
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "cached_preview_identity", arguments: [
+                            "occurrence_id": occurrenceID, "preview_kind": kind,
+                        ])
+                    }
                 }.value
                 let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 let result = envelope.result
@@ -1364,12 +2054,17 @@ final class DiscoveryModel: ObservableObject {
         }
     }
 
-    deinit { bridge.stop() }
+    deinit { _ = bridge.stop() }
 }
 
 @main
 struct VIPDesktopApp: App {
-    @StateObject private var model = DiscoveryModel()
+    @StateObject private var model: DiscoveryModel
+
+    init() {
+        _model = StateObject(wrappedValue: DiscoveryModel(launcherArguments: CommandLine.arguments))
+    }
+
     var body: some Scene {
         WindowGroup {
             DiscoveryView(model: model)
