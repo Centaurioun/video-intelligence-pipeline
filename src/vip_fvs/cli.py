@@ -769,14 +769,17 @@ def _handle_personal_local_persistent_search(args: Any) -> int:
         expected_completion_sha256=args.completion_sha256, startup_raw=startup_raw,
         expected_startup_sha256=args.startup_sha256, query=args.query,
     )
+    resource_sampler = lambda: _sample_personal_local_search_resources(preparation)
+    preparation.construction_gate.configure_execution_budget(
+        started_monotonic=preparation.started_monotonic, resource_sampler=resource_sampler,
+    )
     runtime = _load_personal_local_search_runtime(
         startup=startup, authorization=authorization,
         construction_gate=preparation.construction_gate,
         direct_modality_identity_path=args.direct_modality_identity,
     )
     result, evidence = execute_prepared_personal_local_search(
-        preparation, runtime,
-        resource_sampler=lambda: _sample_personal_local_search_resources(preparation),
+        preparation, runtime, resource_sampler=resource_sampler,
     )
     print(json.dumps({
         "command": args.command, "status": "SUCCEEDED", "generation_id": result.generation_id,
@@ -788,6 +791,7 @@ def _handle_personal_local_persistent_search(args: Any) -> int:
             "query_attempt_id": evidence.query_attempt_id,
             "completion_sha256": evidence.completion_sha256,
             "query_sha256": evidence.query_sha256, "artifact_inventory_sha256": evidence.artifact_inventory_sha256,
+            "query_implementation_sha256": evidence.query_implementation_sha256,
         },
         "execution": {
             "constructor_entries": evidence.execution.constructor_entries,

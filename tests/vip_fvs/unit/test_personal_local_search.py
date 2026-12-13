@@ -10,8 +10,10 @@ def _canonical(value):
 
 
 def _authorization(**overrides):
+    from vip_fvs.personal_local_search import current_personal_local_search_implementation_sha256
+
     value = {
-        "schema_id": "vip.personal-local.search-authorization.v1",
+        "schema_id": "vip.personal-local.search-authorization.v2",
         "authorization_mode": "DELEGATED_OWNER_AUTHORIZED",
         "authorization_reference": "codex-thread:01a26c87-7a22-7c81-90af-86d718f7cc36#R279_P1_AUTHORIZATION_DECISION",
         "authorization_id": "search-1",
@@ -25,6 +27,7 @@ def _authorization(**overrides):
         "artifact_inventory_sha256": "c" * 64,
         "runtime_identity": "video-profile-v1",
         "model_identity": "model-v1",
+        "query_implementation_sha256": current_personal_local_search_implementation_sha256(),
         "query_sha256": hashlib.sha256(b"find the blue door").hexdigest(),
         "top_k": 3,
         "query_budget": 1,
@@ -162,6 +165,230 @@ def test_search_constructor_gate_is_distinct_from_build_construction_gate(tmp_pa
     gate.claim_constructor()
     with pytest.raises(ValueError, match="ALREADY_CLAIMED"):
         gate.claim_constructor()
+
+
+def test_query_authorization_binds_current_query_implementation_and_changed_scope(tmp_path):
+    from vip_fvs.personal_local_search import (
+        PersonalLocalSearchAuthorization, PersonalLocalSearchDenied,
+        _create_personal_local_search_construction_gate, consume_search_authorization,
+        current_personal_local_search_implementation_sha256,
+    )
+
+    value, _, _ = _authorization(query_implementation_sha256="0" * 64)
+    raw = _canonical(value)
+    grant = PersonalLocalSearchAuthorization.from_canonical_bytes(
+        raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
+    )
+    consumed = consume_search_authorization(tmp_path, grant)
+    gate = _create_personal_local_search_construction_gate(grant, consumed)
+    with pytest.raises(PersonalLocalSearchDenied, match="IMPLEMENTATION_MISMATCH"):
+        gate.validate_loader_request(
+            direct_modality_identity=type("Identity", (), {"model_identity": grant.model_identity})(),
+            expected_profile_fingerprints=("point", grant.runtime_identity),
+        )
+    assert len(current_personal_local_search_implementation_sha256()) == 64
+
+    changed, _, _ = _authorization(query_implementation_sha256=current_personal_local_search_implementation_sha256(),
+                                   generation_id="9" * 64)
+    changed_raw = _canonical(changed)
+    changed_grant = PersonalLocalSearchAuthorization.from_canonical_bytes(
+        changed_raw, expected_sha256=hashlib.sha256(changed_raw).hexdigest(),
+    )
+    with pytest.raises(TypeError, match="NOT_ISSUED"):
+        _create_personal_local_search_construction_gate(changed_grant, consumed)
+
+
+def test_query_execution_gate_checks_constructor_boundaries_and_limits(tmp_path):
+    from vip_fvs.personal_local_search import (
+        PersonalLocalSearchAuthorization, PersonalLocalSearchDenied,
+        _create_personal_local_search_construction_gate, consume_search_authorization,
+    )
+
+    _, raw, digest = _authorization(max_rss_bytes=100)
+    authorization = PersonalLocalSearchAuthorization.from_canonical_bytes(raw, expected_sha256=digest)
+    gate = _create_personal_local_search_construction_gate(
+        authorization, consume_search_authorization(tmp_path, authorization),
+    )
+    samples = iter((900,))
+    gate.configure_execution_budget(
+        started_monotonic=0.0, clock=lambda: 0.0,
+        resource_sampler=lambda: type("Sample", (), {
+            "peak_rss_bytes": next(samples), "mps_driver_bytes": 1, "temp_bytes": 1,
+        })(),
+    )
+    with pytest.raises(PersonalLocalSearchDenied, match="RESOURCE_LIMIT_EXCEEDED"):
+        gate.claim_constructor()
+    assert not gate._claimed
+
+
+def test_query_execution_gate_refuses_post_constructor_limit_before_query(tmp_path):
+    from vip_fvs.personal_local_search import (
+        PersonalLocalSearchAuthorization, PersonalLocalSearchDenied,
+        _create_personal_local_search_construction_gate, consume_search_authorization,
+    )
+
+    _, raw, digest = _authorization(max_rss_bytes=100)
+    authorization = PersonalLocalSearchAuthorization.from_canonical_bytes(raw, expected_sha256=digest)
+    gate = _create_personal_local_search_construction_gate(
+        authorization, consume_search_authorization(tmp_path, authorization),
+    )
+    samples = iter((1, 900))
+    gate.configure_execution_budget(
+        started_monotonic=0.0, clock=lambda: 0.0,
+        resource_sampler=lambda: type("Sample", (), {
+            "peak_rss_bytes": next(samples), "mps_driver_bytes": 1, "temp_bytes": 1,
+        })(),
+    )
+    gate.claim_constructor()
+    with pytest.raises(PersonalLocalSearchDenied, match="RESOURCE_LIMIT_EXCEEDED"):
+        gate.constructor_completed()
+
+
+def test_query_execution_gate_refuses_after_query_before_success(tmp_path):
+    from vip_fvs.personal_local_search import (
+        PersonalLocalSearchAuthorization, PersonalLocalSearchDenied,
+        _create_personal_local_search_construction_gate, consume_search_authorization,
+    )
+
+    _, raw, digest = _authorization(max_rss_bytes=100)
+    authorization = PersonalLocalSearchAuthorization.from_canonical_bytes(raw, expected_sha256=digest)
+    gate = _create_personal_local_search_construction_gate(
+        authorization, consume_search_authorization(tmp_path, authorization),
+    )
+    samples = iter((1, 1, 1, 900))
+    gate.configure_execution_budget(
+        started_monotonic=0.0, clock=lambda: 0.0,
+        resource_sampler=lambda: type("Sample", (), {
+            "peak_rss_bytes": next(samples), "mps_driver_bytes": 1, "temp_bytes": 1,
+        })(),
+    )
+    gate.claim_constructor()
+    gate.constructor_completed()
+    gate.check_boundary("before_query_encoding")
+    with pytest.raises(PersonalLocalSearchDenied, match="RESOURCE_LIMIT_EXCEEDED"):
+        gate.check_boundary("after_query_encoding")
+
+
+def test_query_resource_report_marks_unavailable_metrics_not_observed(tmp_path):
+    from vip_fvs.personal_local_search import (
+        PersonalLocalSearchAuthorization, _create_personal_local_search_construction_gate,
+        consume_search_authorization,
+    )
+
+    _, raw, digest = _authorization()
+    authorization = PersonalLocalSearchAuthorization.from_canonical_bytes(raw, expected_sha256=digest)
+    gate = _create_personal_local_search_construction_gate(
+        authorization, consume_search_authorization(tmp_path, authorization),
+    )
+    gate.configure_execution_budget(
+        started_monotonic=0.0, clock=lambda: 0.0,
+        resource_sampler=lambda: type("Sample", (), {
+            "peak_rss_bytes": 20, "mps_driver_bytes": None, "temp_bytes": 30,
+        })(),
+    )
+    gate.check_boundary("preconstruction")
+    report = gate.resource_report()
+    assert report["classification"] == "PARTIAL"
+    assert report["rss_bytes_status"] == report["temp_bytes_status"] == "SAMPLED"
+    assert report["mps_driver_bytes_status"] == "NOT_OBSERVED"
+    assert report["semantics"]["continuous_constructor_interruption"] == "NOT_OBSERVED"
+
+
+def test_query_deadline_is_checked_before_constructor(tmp_path):
+    from vip_fvs.personal_local_search import (
+        PersonalLocalSearchAuthorization, PersonalLocalSearchDenied,
+        _create_personal_local_search_construction_gate, consume_search_authorization,
+    )
+
+    _, raw, digest = _authorization()
+    authorization = PersonalLocalSearchAuthorization.from_canonical_bytes(raw, expected_sha256=digest)
+    gate = _create_personal_local_search_construction_gate(
+        authorization, consume_search_authorization(tmp_path, authorization),
+    )
+    gate.configure_execution_budget(
+        started_monotonic=0.0, clock=lambda: authorization.max_wall_clock_seconds + 1,
+        resource_sampler=None,
+    )
+    with pytest.raises(PersonalLocalSearchDenied, match="DEADLINE_EXCEEDED"):
+        gate.claim_constructor()
+    assert not gate._claimed
+
+
+def test_query_constructor_rechecks_consumed_scope_immediately_before_entry(tmp_path):
+    from vip_fvs.personal_local_search import (
+        PersonalLocalSearchAuthorization, PersonalLocalSearchDenied,
+        _create_personal_local_search_construction_gate, consume_search_authorization,
+    )
+
+    _, raw, digest = _authorization()
+    authorization = PersonalLocalSearchAuthorization.from_canonical_bytes(raw, expected_sha256=digest)
+    consumed = consume_search_authorization(tmp_path, authorization)
+    gate = _create_personal_local_search_construction_gate(authorization, consumed)
+    gate.validate_loader_request(
+        direct_modality_identity=type("Identity", (), {"model_identity": authorization.model_identity})(),
+        expected_profile_fingerprints=("point", authorization.runtime_identity),
+    )
+    consumed.path.write_bytes(b"changed scope")
+    with pytest.raises(PersonalLocalSearchDenied, match="MARKER_INVALID"):
+        gate.claim_constructor()
+    assert not gate._claimed
+
+
+def test_controlled_loader_rejects_incompatible_query_gate_combinations_and_has_valid_control(monkeypatch, tmp_path):
+    from test_eg2_candidate_identity import _fixed_fake_runtime_inputs
+    from vip_fvs import eg2_model_loader
+    from vip_fvs.personal_local_search import (
+        PersonalLocalSearchAuthorization, _create_personal_local_search_construction_gate,
+        consume_search_authorization, current_personal_local_search_implementation_sha256,
+    )
+
+    _, model_root, identity, profiles, _, _ = _fixed_fake_runtime_inputs(tmp_path)
+    value, _, _ = _authorization(
+        query_implementation_sha256=current_personal_local_search_implementation_sha256(),
+        runtime_identity=profiles[1].profile_fingerprint, model_identity="google/embeddinggemma-2",
+    )
+    raw = _canonical(value)
+    authorization = PersonalLocalSearchAuthorization.from_canonical_bytes(
+        raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
+    )
+    gate = _create_personal_local_search_construction_gate(
+        authorization, consume_search_authorization(tmp_path, authorization),
+    )
+    physical_entries = []
+
+    class Torch:
+        bfloat16 = object()
+
+        class backends:
+            class mps:
+                @staticmethod
+                def is_available():
+                    return True
+
+    class Constructor:
+        def __new__(cls, *_args, **_kwargs):
+            physical_entries.append("constructor")
+            raise RuntimeError("physical-entry-observed")
+
+    request = {
+        "model_root": model_root, "model_revision": identity.model_revision,
+        "weights_sha256": identity.weights_sha256, "processor_digest": identity.processor_digest,
+        "artifact_inventory_sha256": identity.model_inventory_sha256,
+        "representation_version": "direct-modality-v2", "direct_modality_identity": identity,
+        "expected_profile_fingerprints": tuple(profile.profile_fingerprint for profile in profiles),
+        "personal_local_search_gate": gate, "processor_observations_out": [],
+        "model_entry_observations_out": [], "_sentence_transformer_cls": Constructor,
+        "_torch_module": Torch(), "_offline_override_for_test": True,
+    }
+    for forbidden in ("personal_local_gate", "precall_binding"):
+        bad_request = {**request, forbidden: object()}
+        with pytest.raises(ValueError, match="COMBINATION_REFUSED"):
+            eg2_model_loader.load_controlled_local_eg2_runtime(**bad_request)
+        assert physical_entries == []
+
+    with pytest.raises(RuntimeError, match="physical-entry-observed"):
+        eg2_model_loader.load_controlled_local_eg2_runtime(**request)
+    assert physical_entries == ["constructor"]
 
 
 def _completed_receipt(contracts, preview, consent, reservation, observed):

@@ -19,6 +19,7 @@ _FIELDS = frozenset({
     "query_attempt_id", "generation_id", "revision_id", "attempt_id",
     "startup_sha256", "reservation_sha256", "build_evidence_sha256",
     "artifact_inventory_sha256", "runtime_identity", "model_identity", "query_sha256", "top_k",
+    "query_implementation_sha256",
     "query_budget", "issued_at", "expires_at", "max_wall_clock_seconds", "max_rss_bytes",
     "max_mps_driver_bytes", "max_temp_bytes",
 })
@@ -29,6 +30,21 @@ _CONSTRUCTION_GATE_SEAL = object()
 _REQUIRED_AUTHORIZATION_REFERENCE = (
     "codex-thread:01a26c87-7a22-7c81-90af-86d718f7cc36#R279_P1_AUTHORIZATION_DECISION"
 )
+_QUERY_IMPLEMENTATION_MODULES = (
+    "src/vip_fvs/cli.py", "src/vip_fvs/eg2_model_loader.py", "src/vip_fvs/local_semantic.py",
+    "src/vip_fvs/ordinary_v2_output_evidence.py", "src/vip_fvs/personal_local_search.py",
+    "src/vip_fvs/video_retrieval.py",
+)
+
+
+def current_personal_local_search_implementation_sha256() -> str:
+    """Digest the current query path, verifier, runtime adapters and controlled loader."""
+    root = Path(__file__).resolve().parents[2]
+    rows = []
+    for name in _QUERY_IMPLEMENTATION_MODULES:
+        path = root / name
+        rows.append({"path": name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+    return hashlib.sha256(canonical_bytes(rows)).hexdigest()
 
 
 class PersonalLocalSearchDenied(ValueError):
@@ -38,7 +54,8 @@ class PersonalLocalSearchDenied(ValueError):
 class PersonalLocalSearchConstructionGate:
     """Purpose-specific model-constructor gate for query encoding only."""
 
-    __slots__ = ("_authorization", "_consumed", "_claimed", "_seal")
+    __slots__ = ("_authorization", "_consumed", "_claimed", "_seal", "_started", "_clock",
+                 "_resource_sampler", "_samples")
 
     def __init__(self, authorization: object, consumed: object, *, _seal: object = None):
         if (type(authorization) is not PersonalLocalSearchAuthorization
@@ -50,21 +67,99 @@ class PersonalLocalSearchConstructionGate:
         self._consumed = consumed
         self._claimed = False
         self._seal = _seal
+        self._started = None
+        self._clock = time.monotonic
+        self._resource_sampler = None
+        self._samples = []
 
     def validate_loader_request(
         self, *, direct_modality_identity: object, expected_profile_fingerprints: object,
     ) -> None:
+        self.verify_current_implementation()
+        try:
+            from .local_semantic import DirectModalityEG2Identity
+            if type(direct_modality_identity) is DirectModalityEG2Identity:
+                from .eg2_model_loader import _build_direct_modality_eg2_profiles
+                model_identity = _build_direct_modality_eg2_profiles(direct_modality_identity)[1].model_identity
+            else:
+                model_identity = getattr(direct_modality_identity, "model_identity", None)
+        except (TypeError, ValueError, AttributeError) as exc:
+            raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_LOADER_BINDING_MISMATCH") from exc
         if (type(self._authorization) is not PersonalLocalSearchAuthorization
                 or type(expected_profile_fingerprints) is not tuple
                 or len(expected_profile_fingerprints) != 2
                 or expected_profile_fingerprints[1] != self._authorization.runtime_identity
-                or getattr(direct_modality_identity, "model_identity", None) != self._authorization.model_identity):
+                or model_identity != self._authorization.model_identity):
             raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_LOADER_BINDING_MISMATCH")
         self._consumed.verify()
+
+    def verify_current_implementation(self) -> None:
+        if current_personal_local_search_implementation_sha256() != self._authorization.query_implementation_sha256:
+            raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_IMPLEMENTATION_MISMATCH")
+
+    def configure_execution_budget(self, *, started_monotonic: float, resource_sampler: object,
+                                   clock: object = time.monotonic) -> None:
+        if self._started is not None or not callable(clock):
+            raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_EXECUTION_BUDGET_INVALID")
+        if resource_sampler is not None and not callable(resource_sampler):
+            raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_RESOURCE_SAMPLER_INVALID")
+        self._started = started_monotonic
+        self._clock = clock
+        self._resource_sampler = resource_sampler
+
+    def check_boundary(self, boundary: str) -> dict[str, object]:
+        self.verify_current_implementation()
+        if self._started is not None and self._clock() - self._started > self._authorization.max_wall_clock_seconds:
+            raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_DEADLINE_EXCEEDED")
+        values = {"rss_bytes": None, "mps_driver_bytes": None, "temp_bytes": None}
+        if self._resource_sampler is not None:
+            sample = self._resource_sampler()
+            values = {"rss_bytes": getattr(sample, "peak_rss_bytes", None),
+                      "mps_driver_bytes": getattr(sample, "mps_driver_bytes", None),
+                      "temp_bytes": getattr(sample, "temp_bytes", None)}
+            limits = {"rss_bytes": self._authorization.max_rss_bytes,
+                      "mps_driver_bytes": self._authorization.max_mps_driver_bytes,
+                      "temp_bytes": self._authorization.max_temp_bytes}
+            for name, value in values.items():
+                if value is not None and (type(value) is not int or value < 0 or value > limits[name]):
+                    raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_RESOURCE_LIMIT_EXCEEDED")
+        result = {"boundary": boundary, **values,
+                  **{f"{name}_status": "SAMPLED" if value is not None else "NOT_OBSERVED"
+                     for name, value in values.items()},
+                  "classification": "SAMPLED" if any(v is not None for v in values.values())
+                  else "NOT_OBSERVED"}
+        self._samples.append(result)
+        return result
+
+    def constructor_completed(self) -> None:
+        self.check_boundary("after_constructor")
+
+    def resource_report(self) -> dict[str, object]:
+        keys = ("rss_bytes", "mps_driver_bytes", "temp_bytes")
+        values = {key: max((sample[key] for sample in self._samples if sample[key] is not None), default=None)
+                  for key in keys}
+        for key in keys:
+            values[f"{key}_status"] = "SAMPLED" if values[key] is not None else "NOT_OBSERVED"
+        observed_count = sum(values[key] is not None for key in keys)
+        values["classification"] = (
+            "SAMPLED" if observed_count == len(keys) else "PARTIAL" if observed_count else "NOT_OBSERVED"
+        )
+        values["boundary_samples"] = tuple(dict(sample) for sample in self._samples)
+        values["semantics"] = {
+            "rss_bytes": "PROCESS_LIFETIME_HIGH_WATER",
+            "mps_driver_bytes": "SAMPLED_ALLOCATION_NOT_CONTINUOUS_PEAK",
+            "temp_bytes": "SAMPLED_USAGE",
+            "deadline": "CHECKED_AT_BOUNDARIES_ONLY",
+            "continuous_constructor_interruption": "NOT_OBSERVED",
+            "unsampled_peaks": "NOT_OBSERVED",
+        }
+        return values
 
     def claim_constructor(self) -> None:
         if self._claimed:
             raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_CONSTRUCTOR_ALREADY_CLAIMED")
+        self._consumed.verify()
+        self.check_boundary("before_constructor")
         self._claimed = True
 
 
@@ -181,7 +276,7 @@ class PersonalLocalSearchAuthorization:
             raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_AUTHORIZATION_FIELDS_INVALID")
         if canonical_bytes(value) != raw:
             raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_AUTHORIZATION_NONCANONICAL")
-        if value["schema_id"] != "vip.personal-local.search-authorization.v1":
+        if value["schema_id"] != "vip.personal-local.search-authorization.v2":
             raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_AUTHORIZATION_SCHEMA_INVALID")
         if value["authorization_mode"] != "DELEGATED_OWNER_AUTHORIZED":
             raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_AUTHORIZATION_MODE_INVALID")
@@ -192,6 +287,9 @@ class PersonalLocalSearchAuthorization:
             if type(value[name]) is not str or _DIGEST.fullmatch(value[name]) is None:
                 label = "QUERY_DIGEST" if name == "query_sha256" else name.upper()
                 raise PersonalLocalSearchDenied(f"PERSONAL_LOCAL_SEARCH_{label}_INVALID")
+        if (type(value["query_implementation_sha256"]) is not str
+                or _DIGEST.fullmatch(value["query_implementation_sha256"]) is None):
+            raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_IMPLEMENTATION_DIGEST_INVALID")
         for name in ("revision_id", "attempt_id", "query_attempt_id", "runtime_identity", "model_identity"):
             if type(value[name]) is not str or not value[name]:
                 raise PersonalLocalSearchDenied(f"PERSONAL_LOCAL_SEARCH_{name.upper()}_INVALID")
@@ -247,7 +345,7 @@ def prepare_personal_local_search_authorization(
         raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_QUERY_INVALID")
     issued_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     value = {
-        "schema_id": "vip.personal-local.search-authorization.v1",
+        "schema_id": "vip.personal-local.search-authorization.v2",
         "authorization_mode": authorization_mode,
         "authorization_reference": authorization_reference,
         "authorization_id": authorization_id, "query_attempt_id": query_attempt_id,
@@ -257,6 +355,7 @@ def prepare_personal_local_search_authorization(
         "artifact_inventory_sha256": artifact_inventory_sha256,
         "runtime_identity": runtime_identity, "model_identity": model_identity,
         "query_sha256": hashlib.sha256(query.encode("utf-8")).hexdigest(), "top_k": top_k,
+        "query_implementation_sha256": current_personal_local_search_implementation_sha256(),
         "query_budget": 1, "issued_at": issued_at, "expires_at": expires_at,
         "max_wall_clock_seconds": max_wall_clock_seconds, "max_rss_bytes": max_rss_bytes,
         "max_mps_driver_bytes": max_mps_driver_bytes, "max_temp_bytes": max_temp_bytes,
@@ -308,6 +407,7 @@ class PersonalLocalSearchEvidence:
     top_k: int
     hit_count: int
     artifact_inventory_sha256: str
+    query_implementation_sha256: str
     execution: PersonalLocalSearchExecutionEvidence
 
 
@@ -334,11 +434,15 @@ class ConsumedSearchAuthorization:
                 raw = stream.read(65537)
         except OSError as exc:
             raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_CONSUMPTION_MARKER_UNAVAILABLE") from exc
+        try:
+            marker = json.loads(raw)
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_CONSUMPTION_MARKER_INVALID") from exc
         expected = canonical_bytes({
             "authorization_sha256": self.authorization_sha256,
             "authorization_reference": self.authorization_reference,
             "query_attempt_id": self.query_attempt_id,
-            "consumed_at": json.loads(raw).get("consumed_at") if raw else None,
+            "consumed_at": marker.get("consumed_at") if type(marker) is dict else None,
         })
         if raw != expected:
             raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_CONSUMPTION_MARKER_INVALID")
@@ -432,32 +536,20 @@ def execute_prepared_personal_local_search(
     if (runtime.profile.profile_fingerprint != snapshot.runtime_identity
             or runtime.profile.model_identity != authorization.model_identity):
         raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_SNAPSHOT_PROFILE_MISMATCH")
-    if resource_sampler is not None and not callable(resource_sampler):
-        raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_RESOURCE_SAMPLER_INVALID")
+    gate = preparation.construction_gate
+    if gate._started is None:
+        gate.configure_execution_budget(started_monotonic=started, resource_sampler=resource_sampler)
+    elif resource_sampler is not None and resource_sampler is not gate._resource_sampler:
+        raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_RESOURCE_SAMPLER_MISMATCH")
 
-    def sample_and_enforce() -> dict[str, object]:
-        if resource_sampler is None:
-            return {"classification": "NOT_OBSERVED", "rss_bytes": None,
-                    "mps_driver_bytes": None, "temp_bytes": None}
-        sample = resource_sampler()
-        values = {
-            "rss_bytes": getattr(sample, "peak_rss_bytes", None),
-            "mps_driver_bytes": getattr(sample, "mps_driver_bytes", None),
-            "temp_bytes": getattr(sample, "temp_bytes", None),
-        }
-        limits = {"rss_bytes": authorization.max_rss_bytes,
-                  "mps_driver_bytes": authorization.max_mps_driver_bytes,
-                  "temp_bytes": authorization.max_temp_bytes}
-        for name, value in values.items():
-            if value is not None and (type(value) is not int or value < 0 or value > limits[name]):
-                raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_RESOURCE_LIMIT_EXCEEDED")
-        return {"classification": "SAMPLED", **values}
-
-    resource_before = sample_and_enforce()
-
+    validation_calls = 0
     def revalidate() -> None:
+        nonlocal validation_calls
+        validation_calls += 1
         if time.monotonic() - started > authorization.max_wall_clock_seconds:
             raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_DEADLINE_EXCEEDED")
+        if validation_calls == 2:
+            gate.check_boundary("after_query_encoding")
         _, current = read_persistent_personal_local_video_snapshot(
             paths, generation_id=authorization.generation_id, revision_id=authorization.revision_id,
             completion_raw=preparation.completion_raw, expected_completion_sha256=preparation.completion_sha256,
@@ -470,23 +562,15 @@ def execute_prepared_personal_local_search(
 
     counts = {"attempts": 0, "successes": 0}
     def query_attempt(count: int) -> None:
+        gate.check_boundary("before_query_encoding")
         counts["attempts"] += count
-        revalidate()
     def query_success(count: int) -> None:
-        revalidate()
         counts["successes"] += count
     result = search_video_window_snapshot(
         snapshot=snapshot, runtime=runtime, query=preparation.query, top_k=authorization.top_k,
         revalidate=revalidate, on_query_attempt=query_attempt, on_query_success=query_success,
     )
-    resource_after = sample_and_enforce()
-    resource_observations = {
-        key: resource_after[key] if resource_after[key] is not None else resource_before[key]
-        for key in ("rss_bytes", "mps_driver_bytes", "temp_bytes")
-    }
-    resource_observations["classification"] = (
-        "SAMPLED" if any(value is not None for value in resource_observations.values()) else "NOT_OBSERVED"
-    )
+    resource_observations = gate.resource_report()
     evidence = PersonalLocalSearchEvidence(
         authorization_sha256=authorization.sha256, completion_sha256=preparation.completion_sha256,
         authorization_mode=authorization.authorization_mode,
@@ -496,6 +580,7 @@ def execute_prepared_personal_local_search(
         query_sha256=authorization.query_sha256, runtime_identity=runtime.profile.profile_fingerprint,
         top_k=authorization.top_k, hit_count=len(result.hits),
         artifact_inventory_sha256=observed.artifact_inventory_sha256,
+        query_implementation_sha256=authorization.query_implementation_sha256,
         execution=PersonalLocalSearchExecutionEvidence(
             constructor_entries=int(preparation.construction_gate._claimed),
             query_encoding_attempts=counts["attempts"],

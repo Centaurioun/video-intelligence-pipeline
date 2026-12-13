@@ -44,10 +44,11 @@ def _completion(contracts, preview, consent, reservation, observed):
 
 
 def _authorization(*, authorization_id, query, paths, identity, startup, reservation, completion,
-                    inventory_sha256, runtime):
+                    inventory_sha256, runtime, **overrides):
+    from vip_fvs.personal_local_search import current_personal_local_search_implementation_sha256
     now = datetime.now(timezone.utc)
-    raw = _canonical({
-        "schema_id": "vip.personal-local.search-authorization.v1",
+    value = {
+        "schema_id": "vip.personal-local.search-authorization.v2",
         "authorization_mode": "DELEGATED_OWNER_AUTHORIZED",
         "authorization_reference": "codex-thread:01a26c87-7a22-7c81-90af-86d718f7cc36#R279_P1_AUTHORIZATION_DECISION",
         "authorization_id": authorization_id, "generation_id": identity.video_generation_id,
@@ -57,13 +58,16 @@ def _authorization(*, authorization_id, query, paths, identity, startup, reserva
         "build_evidence_sha256": completion.sha256, "artifact_inventory_sha256": inventory_sha256,
         "runtime_identity": runtime.profile.profile_fingerprint,
         "model_identity": runtime.profile.model_identity,
+        "query_implementation_sha256": current_personal_local_search_implementation_sha256(),
         "query_sha256": hashlib.sha256(query.encode()).hexdigest(), "top_k": 1,
         "query_budget": 1, "issued_at": now.isoformat().replace("+00:00", "Z"),
         "expires_at": (now + timedelta(minutes=5)).isoformat().replace("+00:00", "Z"),
         "max_wall_clock_seconds": 10,
         "max_rss_bytes": 900, "max_mps_driver_bytes": 900,
         "max_temp_bytes": 900,
-    })
+    }
+    value.update(overrides)
+    raw = _canonical(value)
     from vip_fvs.personal_local_search import PersonalLocalSearchAuthorization
     return PersonalLocalSearchAuthorization.from_canonical_bytes(
         raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
@@ -75,7 +79,10 @@ def test_sealed_generation_supports_repeated_query_only_search_without_frames(mo
     from gate0.canonical_json import canonical_bytes
     from test_ordinary_v2_output_evidence import _personal_local_attempt
     from vip_fvs.local_semantic import CheckedSyntheticEG2Runtime
-    from vip_fvs.personal_local_search import search_persistent_personal_local_generation
+    from vip_fvs.personal_local_search import (
+        PersonalLocalSearchDenied, execute_prepared_personal_local_search,
+        prepare_persistent_personal_local_search, search_persistent_personal_local_generation,
+    )
 
     profile = _profile()
     calls = {"query": 0, "video": 0}
@@ -131,6 +138,27 @@ def test_sealed_generation_supports_repeated_query_only_search_without_frames(mo
         assert evidence.execution.constructor_entries == 0
         assert evidence.execution.query_encoding_attempts == evidence.execution.query_encoding_successes == 1
         assert evidence.execution.resource_observations["classification"] == "NOT_OBSERVED"
+
+    query = "fail after query encoding"
+    authorization = _authorization(
+        authorization_id="post-query-limit", query=query, paths=paths, identity=identity,
+        startup=startup, reservation=reservation, completion=completion,
+        inventory_sha256=observed.artifact_inventory_sha256, runtime=runtime, max_rss_bytes=100,
+    )
+    preparation = prepare_persistent_personal_local_search(
+        paths=paths, authorization=authorization, completion_raw=completion_raw,
+        expected_completion_sha256=completion.sha256, startup_raw=startup.to_canonical_bytes(),
+        expected_startup_sha256=startup.sha256, query=query,
+    )
+    samples = iter((10, 101))
+    with pytest.raises(PersonalLocalSearchDenied, match="RESOURCE_LIMIT_EXCEEDED"):
+        execute_prepared_personal_local_search(
+            preparation, runtime,
+            resource_sampler=lambda: type("Sample", (), {
+                "peak_rss_bytes": next(samples), "mps_driver_bytes": 1, "temp_bytes": 1,
+            })(),
+        )
+    assert calls == {"query": 3, "video": 0}
 
 
 def test_service_rejects_expired_generation_retention_before_consuming_query(monkeypatch, tmp_path):
@@ -193,7 +221,7 @@ def test_cli_search_preflights_terminal_and_consumes_distinct_grants(monkeypatch
     from vip_fvs.local_semantic import CheckedSyntheticEG2Runtime
 
     profile = _profile()
-    calls = {"query": 0, "loader": 0}
+    calls = {"query": 0, "loader": 0, "physical": 0}
     runtime = CheckedSyntheticEG2Runtime(
         profile=profile,
         text_encoder=lambda queries: (calls.__setitem__("query", calls["query"] + len(queries))
@@ -220,6 +248,8 @@ def test_cli_search_preflights_terminal_and_consumes_distinct_grants(monkeypatch
             expected_profile_fingerprints=("unused-point", authorization.runtime_identity),
         )
         construction_gate.claim_constructor()
+        calls["physical"] += 1
+        construction_gate.constructor_completed()
         return runtime
 
     monkeypatch.setattr(cli, "_load_personal_local_search_runtime", fake_loader, raising=False)
@@ -257,7 +287,7 @@ def test_cli_search_preflights_terminal_and_consumes_distinct_grants(monkeypatch
         assert result["execution"]["constructor_entries"] == 1
         assert result["execution"]["query_encoding_attempts"] == result["execution"]["query_encoding_successes"] == 1
 
-    assert calls == {"query": 2, "loader": 2}
+    assert calls == {"query": 2, "loader": 2, "physical": 2}
     assert inv_before == {path.name: path.read_bytes() for path in paths.root.iterdir() if path.is_file()}
 
     replay_auth, replay_path, replay_query = granted[0]
@@ -342,6 +372,49 @@ def test_cli_search_preflights_terminal_and_consumes_distinct_grants(monkeypatch
     error = json.loads(capsys.readouterr().out)
     assert error["error_code"] == "PERSONAL_LOCAL_SEARCH_AUTHORIZATION_EXPIRED"
     assert calls["loader"] == before_loader
+
+    pre_auth = _authorization(
+        authorization_id="preconstructor-over-limit", query="check before construction",
+        paths=paths, identity=identity, startup=startup, reservation=reservation, completion=completion,
+        inventory_sha256=observed.artifact_inventory_sha256, runtime=runtime, max_rss_bytes=100,
+    )
+    pre_path = tmp_path / "preconstructor-over-limit.json"
+    pre_path.write_bytes(pre_auth._raw)
+    monkeypatch.setattr(cli, "_sample_personal_local_search_resources", lambda _preparation: SimpleNamespace(
+        peak_rss_bytes=101, mps_driver_bytes=1, temp_bytes=1,
+    ))
+    physical_before = calls["physical"]
+    query_before = calls["query"]
+    assert cli.main([
+        "personal-local-search", "--startup", str(startup_path), "--startup-sha256", startup.sha256,
+        "--completion", str(completion_path), "--completion-sha256", completion.sha256,
+        "--authorization", str(pre_path), "--authorization-sha256", pre_auth.sha256,
+        "--direct-modality-identity", str(identity_path), "--query", "check before construction",
+    ]) == 1
+    assert json.loads(capsys.readouterr().out)["error_code"] == "PERSONAL_LOCAL_SEARCH_RESOURCE_LIMIT_EXCEEDED"
+    assert calls["physical"] == physical_before and calls["query"] == query_before
+
+    post_auth = _authorization(
+        authorization_id="postconstructor-over-limit", query="check after construction",
+        paths=paths, identity=identity, startup=startup, reservation=reservation, completion=completion,
+        inventory_sha256=observed.artifact_inventory_sha256, runtime=runtime, max_rss_bytes=100,
+    )
+    post_path = tmp_path / "postconstructor-over-limit.json"
+    post_path.write_bytes(post_auth._raw)
+    samples = iter((10, 101))
+    monkeypatch.setattr(cli, "_sample_personal_local_search_resources", lambda _preparation: SimpleNamespace(
+        peak_rss_bytes=next(samples), mps_driver_bytes=1, temp_bytes=1,
+    ))
+    physical_before = calls["physical"]
+    query_before = calls["query"]
+    assert cli.main([
+        "personal-local-search", "--startup", str(startup_path), "--startup-sha256", startup.sha256,
+        "--completion", str(completion_path), "--completion-sha256", completion.sha256,
+        "--authorization", str(post_path), "--authorization-sha256", post_auth.sha256,
+        "--direct-modality-identity", str(identity_path), "--query", "check after construction",
+    ]) == 1
+    assert json.loads(capsys.readouterr().out)["error_code"] == "PERSONAL_LOCAL_SEARCH_RESOURCE_LIMIT_EXCEEDED"
+    assert calls["physical"] == physical_before + 1 and calls["query"] == query_before
 
 
 def test_existing_personal_local_cli_dispatch_arguments_remain_compatible():

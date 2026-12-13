@@ -311,6 +311,7 @@ def load_controlled_local_eg2_runtime(
     _torch_module: object | None = None,
     _offline_override_for_test: bool = False,
     _before_physical_load: Callable[[], object] | None = None,
+    _after_physical_load: Callable[[], object] | None = None,
 ) -> tuple[CheckedRealEG2Runtime, CheckedRealEG2Runtime]:
     """Load ONE physical SentenceTransformer on MPS (bf16) and bind POINT + VIDEO_WINDOW runtimes."""
     if representation_version not in {"p13-v1", "direct-modality-v2"}:
@@ -430,13 +431,20 @@ def load_controlled_local_eg2_runtime(
                 expected_profile_fingerprints=expected_profile_fingerprints,
             )
             previous_before_load = _before_physical_load
+            previous_after_load = _after_physical_load
 
             def claim_personal_local_search_constructor() -> None:
                 personal_local_search_gate.claim_constructor()
                 if previous_before_load is not None:
                     previous_before_load()
 
+            def observe_personal_local_search_constructor() -> None:
+                personal_local_search_gate.constructor_completed()
+                if previous_after_load is not None:
+                    previous_after_load()
+
             _before_physical_load = claim_personal_local_search_constructor
+            _after_physical_load = observe_personal_local_search_constructor
         from .eg2_candidate_identity import (
             EG2CandidatePrecallBinding,
             LocalV2ServingPrecallBinding,
@@ -524,6 +532,8 @@ def load_controlled_local_eg2_runtime(
         local_files_only=True,
         model_kwargs={"torch_dtype": torch.bfloat16},
     )
+    if representation_version == "direct-modality-v2" and _after_physical_load is not None:
+        _after_physical_load()
     if representation_version == "direct-modality-v2":
         import copy
 
