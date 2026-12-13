@@ -43,24 +43,52 @@ final class DiscoveryQueryPresentationTests: XCTestCase {
         XCTAssertNil(presentation.pending)
     }
 
-    func testWrongModeOrContextRejectedIncludingChangeAndReturn() {
+    func testMismatchedCallbacksPreserveStateAndMatchingCallbackCanSucceed() {
         let contextID = UUID()
         let otherContextID = UUID()
         var presentation = DiscoveryQueryPresentation()
+        let prior = presentation.begin(query: "prior", mode: .hybrid, contextID: contextID)!
+        XCTAssertTrue(presentation.accept(token: prior.id, mode: .hybrid, contextID: contextID))
         let submission = presentation.begin(query: "query", mode: .hybrid, contextID: contextID)!
+        let beforeMismatch = presentation
 
         XCTAssertFalse(presentation.accept(token: submission.id, mode: .dense, contextID: contextID))
         XCTAssertFalse(presentation.accept(token: submission.id, mode: .hybrid, contextID: otherContextID))
         XCTAssertFalse(presentation.fail(token: submission.id, mode: .dense, contextID: contextID))
         XCTAssertFalse(presentation.fail(token: submission.id, mode: .hybrid, contextID: otherContextID))
-        XCTAssertTrue(presentation.accept(token: submission.id, mode: .hybrid, contextID: contextID))
+        XCTAssertEqual(presentation, beforeMismatch)
 
-        let invalidated = presentation.begin(query: "pending", mode: .hybrid, contextID: contextID)!
+        XCTAssertTrue(presentation.accept(token: submission.id, mode: .hybrid, contextID: contextID))
+        XCTAssertEqual(presentation.accepted, submission)
+        XCTAssertNil(presentation.pending)
+    }
+
+    func testInvalidationPreventsOldSubmissionReturningAndLateCallbacksCannotAlterNewerState() {
+        let contextID = UUID()
+        var presentation = DiscoveryQueryPresentation()
+        let prior = presentation.begin(query: "prior", mode: .hybrid, contextID: contextID)!
+        XCTAssertTrue(presentation.accept(token: prior.id, mode: .hybrid, contextID: contextID))
+        let invalidated = presentation.begin(query: "in flight", mode: .hybrid, contextID: contextID)!
+
         presentation.invalidate()
+        XCTAssertNil(presentation.pending)
+        XCTAssertNil(presentation.accepted)
         XCTAssertFalse(presentation.accept(token: invalidated.id, mode: .hybrid, contextID: contextID))
         XCTAssertFalse(presentation.fail(token: invalidated.id, mode: .hybrid, contextID: contextID))
         XCTAssertNil(presentation.pending)
         XCTAssertNil(presentation.accepted)
+
+        let fresh = presentation.begin(query: "fresh in restored context", mode: .hybrid, contextID: contextID)!
+        XCTAssertNotEqual(fresh.id, invalidated.id)
+        XCTAssertTrue(presentation.accept(token: fresh.id, mode: .hybrid, contextID: contextID))
+
+        let newerPending = presentation.begin(query: "newer pending", mode: .hybrid, contextID: contextID)!
+        let beforeLateCallbacks = presentation
+        XCTAssertFalse(presentation.accept(token: invalidated.id, mode: .hybrid, contextID: contextID))
+        XCTAssertFalse(presentation.fail(token: invalidated.id, mode: .hybrid, contextID: contextID))
+        XCTAssertEqual(presentation, beforeLateCallbacks)
+        XCTAssertEqual(presentation.pending, newerPending)
+        XCTAssertEqual(presentation.accepted, fresh)
     }
 
     func testCurrentFailureClearsAcceptedReceipt() {
