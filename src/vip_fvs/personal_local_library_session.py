@@ -36,12 +36,6 @@ _AUTH_FIELDS = frozenset({
     "max_top_k", "query_budget", "constructor_budget", "max_rss_bytes",
     "max_mps_driver_bytes", "max_temp_bytes",
 })
-_MEMBER_FIELDS = frozenset({
-    "attempt_id", "video_generation_id", "video_revision_id", "startup_sha256", "startup_config",
-    "workload_manifest_sha256", "reservation_sha256", "completion_sha256", "completion_record",
-    "terminal_sha256", "finished_at", "artifact_inventory", "artifact_sizes", "occurrence_id",
-    "source_revision_id", "source_sha256", "temporal_binding_sha256", "persisted_window_count",
-})
 _ARTIFACTS = frozenset({
     "manifest.json", "index.sqlite", "vectors.f32", "committed-mirror.json",
     "finalization-intent.json", "seal-receipt.json",
@@ -176,10 +170,18 @@ class PersonalLocalLibrarySearchSessionAuthorization:
         total_rows = total_vector_bytes = total_artifact_bytes = 0
         retention_deadlines: list[datetime] = []
         for member in members:
-            if type(member) is not dict or frozenset(member) != _MEMBER_FIELDS:
-                raise PersonalLocalLibrarySearchDenied("LIBRARY_MEMBER_FIELDS_INVALID")
-            if type(member["startup_config"]) is not dict or type(member["completion_record"]) is not dict:
-                raise PersonalLocalLibrarySearchDenied("LIBRARY_MEMBER_EVIDENCE_INVALID")
+            from .personal_local_library_snapshot import LibraryMemberRef
+            from .personal_local_video import PersonalLocalCompletionReceipt, PersonalLocalStartupConfig
+            try:
+                member = LibraryMemberRef.from_dict(member).to_dict()
+                startup_raw = canonical_bytes(member["startup_config"])
+                startup_record = PersonalLocalStartupConfig.from_canonical_bytes(
+                    startup_raw, expected_sha256=member["startup_sha256"])
+                completion_raw = canonical_bytes(member["completion_record"])
+                completion_record = PersonalLocalCompletionReceipt.from_canonical_bytes(
+                    completion_raw, expected_sha256=member["completion_sha256"])
+            except (TypeError, ValueError, KeyError) as exc:
+                raise PersonalLocalLibrarySearchDenied("LIBRARY_MEMBER_CANONICAL_CONTRACT_INVALID") from exc
             identity = (member["attempt_id"], member["video_generation_id"], member["video_revision_id"])
             occurrence = member["occurrence_id"]
             if identity in seen_ids or occurrence in seen_occurrences:
@@ -220,10 +222,17 @@ class PersonalLocalLibrarySearchSessionAuthorization:
             }
             if completion.get("artifact_inventory_sha256") != hashlib.sha256(canonical_bytes(logical_inventory)).hexdigest():
                 raise PersonalLocalLibrarySearchDenied("LIBRARY_MEMBER_INVENTORY_BINDING_INVALID")
+            member_artifact_sum = 0
             for size in sizes.values():
                 _safe_int(size, "LIBRARY_MEMBER_ARTIFACT_SIZE")
                 if size > value["max_member_artifact_bytes"]:
                     raise PersonalLocalLibrarySearchDenied("LIBRARY_MEMBER_ARTIFACT_BOUND_EXCEEDED")
+                member_artifact_sum += size
+            if member_artifact_sum > value["max_member_artifact_bytes"]:
+                raise PersonalLocalLibrarySearchDenied("LIBRARY_MEMBER_ARTIFACT_BOUND_EXCEEDED")
+            if (startup_record.output_root != value["state_root_path"]
+                    or completion_record.attempt_id != member["attempt_id"]):
+                raise PersonalLocalLibrarySearchDenied("LIBRARY_MEMBER_RECORD_BINDING_INVALID")
             rows = member["persisted_window_count"]
             _safe_int(rows, "LIBRARY_MEMBER_WINDOW_COUNT")
             vector_sum = sizes["vectors.f32"]
@@ -607,8 +616,9 @@ class PersonalLocalLibrarySearchSession:
                 raise PersonalLocalLibrarySearchDenied("LIBRARY_OUTCOME_CONSTRUCTOR_STATE_MISMATCH")
             if disposition == "COMPLETED" and (not claimed or not constructor_completed):
                 raise PersonalLocalLibrarySearchDenied("LIBRARY_OUTCOME_CONSTRUCTOR_INCOMPLETE")
-            if disposition == "COMPLETED" and constructor_entries not in (None, 1):
-                raise PersonalLocalLibrarySearchDenied("LIBRARY_OUTCOME_CONSTRUCTOR_OBSERVATION_INVALID")
+            if disposition == "COMPLETED" and (constructor_entries != 1
+                    or query_encoding_attempts != 1 or query_encoding_successes != 1):
+                raise PersonalLocalLibrarySearchDenied("LIBRARY_OUTCOME_COMPLETION_OBSERVATIONS_INVALID")
             if constructor_entries == 1 and not claimed:
                 raise PersonalLocalLibrarySearchDenied("LIBRARY_OUTCOME_CONSTRUCTOR_STATE_MISMATCH")
             if any(entry["event"] == "OUTCOME" and entry["payload"]["debit_id"] == debit_id for entry in entries):
@@ -676,19 +686,20 @@ class PersonalLocalLibrarySearchSession:
             except PersonalLocalLibrarySearchDenied:
                 pass
             raise
-        if not any(entry["event"] == "OUTCOME" and entry["payload"]["debit_id"] == debit_id
-                   for entry in self._read_ledger()):
+        entries = self._read_ledger()
+        outcome = next((entry["payload"] for entry in entries
+                        if entry["event"] == "OUTCOME" and entry["payload"]["debit_id"] == debit_id), None)
+        if outcome is None:
             entries = self._read_ledger()
             claimed = any(entry["event"] == "CONSTRUCTOR_CLAIMED" and entry["payload"]["debit_id"] == debit_id
                           for entry in entries)
-            completed = any(entry["event"] == "CONSTRUCTOR_COMPLETED" and entry["payload"]["debit_id"] == debit_id
-                            for entry in entries)
-            disposition = "COMPLETED" if completed else (
-                "FAILED_AFTER_CONSTRUCTOR" if claimed else "REFUSED_BEFORE_CONSTRUCTOR")
-            self._record_outcome(debit_id, disposition, constructor_entries=(1 if completed else 0 if not claimed else None),
+            self._record_outcome(debit_id, "FAILED_AFTER_CONSTRUCTOR" if claimed else "REFUSED_BEFORE_CONSTRUCTOR",
+                                 constructor_entries=None if claimed else 0,
                                  query_encoding_attempts=None, query_encoding_successes=None)
-            if claimed and not completed:
-                raise PersonalLocalLibrarySearchDenied("LIBRARY_EXECUTOR_CONSTRUCTOR_COMPLETION_MISSING")
+            raise PersonalLocalLibrarySearchDenied("LIBRARY_EXECUTOR_OUTCOME_MISSING")
+        if (outcome["disposition"] != "COMPLETED" or outcome["constructor_entries"] != 1
+                or outcome["query_encoding_attempts"] != 1 or outcome["query_encoding_successes"] != 1):
+            raise PersonalLocalLibrarySearchDenied("LIBRARY_EXECUTOR_COMPLETION_NOT_VALIDATED")
         return result
 
     def close(self) -> None:

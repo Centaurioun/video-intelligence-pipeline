@@ -28,18 +28,33 @@ def _authorization(**changes):
     artifact_inventory = {name: _digest(name) for name in (
         "manifest.json", "index.sqlite", "vectors.f32", "committed-mirror.json",
         "finalization-intent.json", "seal-receipt.json")}
-    startup_config = {"output_root": state_root_path,
-                      "workload_manifest_sha256": _digest("workload"),
+    technical = {
+        "model": {"identity": "model", "revision": "r1", "weights_sha256": _digest("mw"), "artifact_inventory_sha256": _digest("mi")},
+        "processor": {"identity": "processor", "revision": "r1", "artifact_inventory_sha256": _digest("pi")},
+        "runtime": {"identity": "runtime", "version": "1", "runtime_lock_sha256": _digest("rl"), "implementation_sha256": _digest("ri"), "package_set_sha256": _digest("rp")},
+        "application": {"identity": "app", "version": "1", "implementation_sha256": _digest("ai")},
+        "modality_profile": {"identity": "profile", "point_fingerprint": _digest("pf"), "video_fingerprint": _digest("vf")},
+    }
+    startup_config = {"schema_id": "vip.personal-local.startup.v1", "workload_manifest_sha256": _digest("workload"),
+                      "application_identity": "app", "runtime_identity": "runtime", "technical_commitments": technical,
+                      "model_root": "/private/models", "output_root": state_root_path, "attempt_namespace": "attempts",
                       "max_wall_clock_seconds": 30.0,
-                      "resource_ceilings": {"max_rss_bytes": 2_000_000,
-                                            "max_mps_driver_bytes": 2_000_000,
-                                            "max_temp_bytes": 2_000_000},
-                      "retention_policy": {"retain_vectors": True, "expires_after_days": 365}}
+                      "resource_ceilings": {"max_rss_bytes": 2_000_000, "max_mps_driver_bytes": 2_000_000,
+                                            "max_temp_bytes": 2_000_000, "max_encoded_inputs": 10, "max_constructors": 2},
+                      "retention_policy": {"retain_source_media": False, "retain_prepared_inputs": False,
+                                           "retain_vectors": True, "retain_debug_artifacts": False, "expires_after_days": 365}}
     completion_record = {
         "schema_id": "vip.personal-local.completion.v1", "attempt_id": "attempt-001",
+        "completion_id": "completion-001", "consent_sha256": _digest("consent"),
         "terminal_disposition": "SUCCEEDED", "source_identity": "occurrence-001",
         "source_revision_id": "source-revision-001", "source_sha256": _digest("source"),
         "temporal_binding_sha256": _digest("temporal"),
+        "workload_manifest_sha256": _digest("workload"), "encoded_input_count": 2,
+        "technical_commitments": technical,
+        "resource_observations": {"rss_bytes": None, "mps_driver_bytes": None, "temp_bytes": None, "classification": "UNAVAILABLE"},
+        "execution_accounting": {"physical_constructor_entries": 1, "build_encoding_attempts": 1,
+                                 "build_encoding_successes": 1, "query_encoding_attempts": 1,
+                                 "query_encoding_successes": 1, "persisted_window_count": 1, "elapsed_wall_clock_ms": 1},
         "artifact_inventory_sha256": hashlib.sha256(canonical_bytes({
             "manifest": artifact_inventory["manifest.json"], "database": artifact_inventory["index.sqlite"],
             "vectors": artifact_inventory["vectors.f32"], "committed_mirror": artifact_inventory["committed-mirror.json"],
@@ -106,6 +121,135 @@ def test_library_session_authorization_is_closed_canonical_and_digest_bound():
             extra_raw, expected_sha256=hashlib.sha256(extra_raw).hexdigest())
 
 
+@pytest.mark.parametrize("mutation", ["revision", "identifier", "timestamp", "startup_extra",
+                                      "startup_missing", "completion_extra", "completion_missing",
+                                      "member_aggregate"])
+def test_member_authorization_uses_m1_closed_canonical_contract(mutation):
+    from vip_fvs.personal_local_library_session import PersonalLocalLibrarySearchSessionAuthorization
+
+    value = _authorization()
+    member = value["members"][0]
+    if mutation == "revision":
+        member["video_revision_id"] = "6b843f6e-e3c4-1a8e-89e1-31a1bb4c7079"
+    elif mutation == "identifier":
+        member["attempt_id"] = "bad identifier"
+    elif mutation == "timestamp":
+        member["finished_at"] = "2026-12-13T00:00:00+00:00"
+    elif mutation.startswith("startup_"):
+        if mutation.endswith("extra"):
+            member["startup_config"]["unexpected"] = True
+        else:
+            del member["startup_config"]["model_root"]
+        member["startup_sha256"] = hashlib.sha256(canonical_bytes(member["startup_config"])).hexdigest()
+    elif mutation.startswith("completion_"):
+        if mutation.endswith("extra"):
+            member["completion_record"]["unexpected"] = True
+        else:
+            del member["completion_record"]["completion_id"]
+        member["completion_sha256"] = hashlib.sha256(canonical_bytes(member["completion_record"])).hexdigest()
+    elif mutation == "member_aggregate":
+        value["max_member_artifact_bytes"] = 10
+        member["artifact_sizes"] = {name: 2 for name in member["artifact_sizes"]}
+    terminal = {"schema_id": "vip.personal-local.attempt-terminal.v1", "attempt_id": member["attempt_id"],
+                "disposition": "SUCCEEDED", "reservation_sha256": member["reservation_sha256"],
+                "finished_at": member["finished_at"], "completion_sha256": member["completion_sha256"]}
+    member["terminal_sha256"] = hashlib.sha256(canonical_bytes(terminal)).hexdigest()
+    raw = canonical_bytes(value)
+    with pytest.raises(ValueError):
+        PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(
+            raw, expected_sha256=hashlib.sha256(raw).hexdigest())
+
+
+def test_invalid_member_refuses_before_session_initialization(tmp_path):
+    from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
+
+    direct = tmp_path / "direct-modality.json"
+    direct.write_bytes(b"trusted identity")
+    value = _authorization(_root=tmp_path, _direct_path=direct)
+    value["members"][0]["video_revision_id"] = "6b843f6e-e3c4-1a8e-89e1-31a1bb4c7079"
+    raw = canonical_bytes(value)
+    preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path", "direct_modality_identity_sha256")}
+    with pytest.raises(ValueError, match="CANONICAL_CONTRACT"):
+        initialize_new_authorized_library_session(trusted_local_preview=preview, stable_authorization_record=raw)
+    assert not (tmp_path / "library-search-sessions-v1").exists()
+
+
+def test_constructor_completion_without_query_success_cannot_return_result(tmp_path):
+    from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
+
+    direct = tmp_path / "direct-modality.json"
+    direct.write_bytes(b"trusted identity")
+    value = _authorization(_root=tmp_path, _direct_path=direct, query_budget=1, constructor_budget=1)
+    raw = canonical_bytes(value)
+    preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path", "direct_modality_identity_sha256")}
+    session = initialize_new_authorized_library_session(trusted_local_preview=preview, stable_authorization_record=raw)
+
+    class Executor:
+        def execute(self, lease):
+            lease.construction_gate.claim_constructor()
+            lease.construction_gate.record_constructor_completion()
+            return "must not escape"
+
+    with pytest.raises(ValueError, match="OUTCOME_MISSING"):
+        session.execute_authorized_query("query", top_k=1, executor=Executor())
+    assert session.read_ledger_for_test()[-1]["payload"]["disposition"] == "FAILED_AFTER_CONSTRUCTOR"
+
+
+def test_explicit_failed_outcome_cannot_return_executor_result(tmp_path):
+    from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
+
+    direct = tmp_path / "direct-modality.json"
+    direct.write_bytes(b"trusted identity")
+    value = _authorization(_root=tmp_path, _direct_path=direct, query_budget=1, constructor_budget=1)
+    raw = canonical_bytes(value)
+    preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path", "direct_modality_identity_sha256")}
+    session = initialize_new_authorized_library_session(trusted_local_preview=preview, stable_authorization_record=raw)
+
+    class Executor:
+        def execute(self, lease):
+            lease.construction_gate.claim_constructor()
+            lease.construction_gate.record_constructor_completion()
+            lease.record_outcome("FAILED_AFTER_CONSTRUCTOR", constructor_entries=1,
+                                 query_encoding_attempts=None, query_encoding_successes=None)
+            return "must not escape"
+
+    with pytest.raises(ValueError, match="COMPLETION_NOT_VALIDATED"):
+        session.execute_authorized_query("query", top_k=1, executor=Executor())
+
+
+def test_completed_outcome_rejects_contradictory_query_observations(tmp_path):
+    from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
+
+    direct = tmp_path / "direct-modality.json"
+    direct.write_bytes(b"trusted identity")
+    value = _authorization(_root=tmp_path, _direct_path=direct, query_budget=1, constructor_budget=1)
+    raw = canonical_bytes(value)
+    preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path", "direct_modality_identity_sha256")}
+    session = initialize_new_authorized_library_session(trusted_local_preview=preview, stable_authorization_record=raw)
+
+    class Executor:
+        def execute(self, lease):
+            lease.construction_gate.claim_constructor()
+            lease.construction_gate.record_constructor_completion()
+            lease.record_outcome("COMPLETED", constructor_entries=1,
+                                 query_encoding_attempts=1, query_encoding_successes=0)
+
+    with pytest.raises(ValueError, match="COMPLETION_OBSERVATIONS_INVALID"):
+        session.execute_authorized_query("query", top_k=1, executor=Executor())
+    outcome = session.read_ledger_for_test()[-1]["payload"]
+    assert outcome["disposition"] == "FAILED_AFTER_CONSTRUCTOR"
+    assert outcome["query_encoding_attempts"] is None
+    assert outcome["query_encoding_successes"] is None
+
+
 def test_library_session_reserves_query_and_constructor_atomically_and_never_redebits_claim(tmp_path):
     from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
 
@@ -129,6 +273,8 @@ def test_library_session_reserves_query_and_constructor_atomically_and_never_red
         def execute(self, lease):
             lease.construction_gate.claim_constructor()
             lease.construction_gate.record_constructor_completion()
+            lease.record_outcome("COMPLETED", constructor_entries=1,
+                                 query_encoding_attempts=1, query_encoding_successes=1)
             return "result"
 
     assert session.execute_authorized_query("find the moment", top_k=1, executor=Executor()) == "result"
@@ -163,6 +309,8 @@ def test_concurrent_queries_cannot_overspend_either_budget(tmp_path):
         def execute(self, lease):
             lease.construction_gate.claim_constructor()
             lease.construction_gate.record_constructor_completion()
+            lease.record_outcome("COMPLETED", constructor_entries=1,
+                                 query_encoding_attempts=1, query_encoding_successes=1)
             return lease.query_id
 
     def run(index):
@@ -246,6 +394,8 @@ def test_lease_carries_exact_snapshot_and_both_implementation_pins_and_claim_is_
             assert lease.construction_gate.library_implementation_sha256 == value["library_implementation_sha256"]
             lease.construction_gate.claim_constructor()
             lease.construction_gate.record_constructor_completion()
+            lease.record_outcome("COMPLETED", constructor_entries=1,
+                                 query_encoding_attempts=1, query_encoding_successes=1)
             with pytest.raises(ValueError, match="ALREADY_CLAIMED"):
                 lease.construction_gate.claim_constructor()
             return "ok"
@@ -346,6 +496,8 @@ def test_reopen_rejects_tampered_ledger_chain(tmp_path):
         def execute(self, lease):
             lease.construction_gate.claim_constructor()
             lease.construction_gate.record_constructor_completion()
+            lease.record_outcome("COMPLETED", constructor_entries=1,
+                                 query_encoding_attempts=1, query_encoding_successes=1)
 
     session.execute_authorized_query("query", top_k=1, executor=Executor())
     directory = tmp_path / "library-search-sessions-v1" / value["session_id"]
@@ -381,6 +533,8 @@ def test_reopen_rejects_canonical_ledger_record_with_broken_hash_chain(tmp_path)
         def execute(self, lease):
             lease.construction_gate.claim_constructor()
             lease.construction_gate.record_constructor_completion()
+            lease.record_outcome("COMPLETED", constructor_entries=1,
+                                 query_encoding_attempts=1, query_encoding_successes=1)
 
     session.execute_authorized_query("query", top_k=1, executor=Executor())
     ledger = tmp_path / "library-search-sessions-v1" / value["session_id"] / "debits.jsonl"
