@@ -74,6 +74,8 @@ def current_personal_local_library_implementation_sha256() -> str:
         Path(__file__), root / "src" / "vip_fvs" / "eg2_model_loader.py",
         root / "src" / "vip_fvs" / "ordinary_v2_output_evidence.py",
         root / "src" / "vip_fvs" / "personal_local_library_artifacts.py",
+        root / "src" / "vip_fvs" / "personal_local_library_session.py",
+        root / "src" / "vip_fvs" / "personal_local_library_snapshot.py",
     )
     records = [
         {"path": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}

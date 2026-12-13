@@ -10,6 +10,9 @@ import pytest
 
 
 def test_library_search_implementation_digest_is_stable_sha256():
+    from pathlib import Path
+
+    from gate0.canonical_json import canonical_bytes
     from vip_fvs.personal_local_library_search import (
         current_personal_local_library_implementation_sha256,
         current_personal_local_library_search_implementation_sha256,
@@ -19,6 +22,23 @@ def test_library_search_implementation_digest_is_stable_sha256():
                    current_personal_local_library_implementation_sha256()):
         assert len(digest) == 64
         assert set(digest) <= set("0123456789abcdef")
+
+    root = Path(__file__).resolve().parents[3]
+    paths = (
+        root / "src" / "vip_fvs" / "personal_local_library_search.py",
+        root / "src" / "vip_fvs" / "eg2_model_loader.py",
+        root / "src" / "vip_fvs" / "ordinary_v2_output_evidence.py",
+        root / "src" / "vip_fvs" / "personal_local_library_artifacts.py",
+        root / "src" / "vip_fvs" / "personal_local_library_session.py",
+        root / "src" / "vip_fvs" / "personal_local_library_snapshot.py",
+    )
+    expected_records = [
+        {"path": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+        for path in paths
+    ]
+    assert current_personal_local_library_implementation_sha256() == hashlib.sha256(
+        canonical_bytes(expected_records)
+    ).hexdigest()
 
 
 def test_global_tie_key_uses_occurrence_then_exact_source_native_coordinates():
