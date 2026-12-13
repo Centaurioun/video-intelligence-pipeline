@@ -2,61 +2,118 @@ import SwiftUI
 
 struct LibraryWorkspaceView: View {
     @ObservedObject var model: DiscoveryModel
+    @State private var filter = LibraryPageFilter()
+    private var filteredSources: [BridgeSource] { model.sources.filter(filter.matches) }
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("Video Library").font(.title2.weight(.semibold))
-                    Spacer()
-                    Button("Refresh", systemImage: "arrow.clockwise") { model.loadLibrary() }
-                        .disabled(model.isWorking)
-                }
-                Text("Manifest-backed browsing works independently of AI search.")
-                    .font(.caption).foregroundStyle(.secondary)
-                List(model.sources) { source in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Revision \(source.revision_id)").font(.subheadline.weight(.medium))
-                        HStack {
-                            Label(source.source_availability, systemImage: source.source_availability == "AVAILABLE" ? "checkmark.circle" : "externaldrive.badge.minus")
-                            Label("Index \(source.index_evidence_state)", systemImage: "square.stack.3d.up")
-                        }
-                        .font(.caption).foregroundStyle(.secondary)
-                        HStack {
-                            Button("Preview", systemImage: "rectangle.grid.2x2") { model.loadLibraryPreview(source) }
-                            Button("Play", systemImage: "play.fill") { model.playLibrarySource(source) }
-                                .disabled(source.source_availability != "AVAILABLE" || source.occurrence_identity_state != "VERIFIED")
-                        }
-                        .buttonStyle(.borderless)
+        VStack(spacing: 0) {
+            WorkspacePresentationControls(presentation: $model.workspacePresentation)
+            AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Video Library").font(.title2.weight(.semibold))
+                        Spacer()
+                        Button("Refresh", systemImage: "arrow.clockwise") { model.loadLibrary() }
+                            .disabled(model.isWorking)
                     }
-                    .padding(.vertical, 5)
-                }
-                HStack {
-                    Button("Previous") { model.libraryOffset = max(0, model.libraryOffset - 50); model.loadLibrary() }
-                        .disabled(model.libraryOffset == 0 || model.isWorking)
-                    Button("Next") { model.loadLibrary(next: true) }
-                        .disabled(model.libraryOffset + 50 >= model.libraryTotal || model.isWorking)
-                    Text("\(model.libraryOffset + 1)–\(min(model.libraryOffset + model.sources.count, model.libraryTotal)) of \(model.libraryTotal)")
+                    Text("Manifest-backed browsing works independently of AI search.")
                         .font(.caption).foregroundStyle(.secondary)
+                    TextField("Filter current page by occurrence or revision", text: $filter.text)
+                        .textFieldStyle(.roundedBorder)
+                    HStack {
+                        availabilityMenu("Source", selection: $filter.sourceAvailability, values: Array(Set(model.sources.map(\.source_availability))).sorted())
+                        availabilityMenu("Index", selection: $filter.indexEvidenceState, values: Array(Set(model.sources.map(\.index_evidence_state))).sorted())
+                        availabilityMenu("Cached contact sheet", selection: $filter.contactSheetAvailability, values: Array(Set(model.sources.map(\.preview_availability))).sorted())
+                        Button("Clear filters") { filter = LibraryPageFilter() }.disabled(filter.isEmpty)
+                        Spacer()
+                        Text("\(filteredSources.count) of \(model.sources.count) rows on this page")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if filteredSources.isEmpty {
+                        ContentUnavailableView(
+                            filter.isEmpty ? "No sources on this page" : "No sources match current page filters",
+                            systemImage: "line.3.horizontal.decrease.circle",
+                            description: Text("Filters apply only to the currently loaded page.")
+                        )
+                    } else {
+                        WorkspaceItems(
+                            items: filteredSources,
+                            display: model.workspacePresentation.display,
+                            card: { sourcePresentation($0) },
+                            row: { sourcePresentation($0) }
+                        )
+                    }
+                    HStack {
+                        Button("Previous") { model.loadLibrary(direction: .previous) }
+                            .disabled(model.libraryPage.requestedOffset(.previous) == nil || model.isWorking)
+                        Button("Next") { model.loadLibrary(direction: .next) }
+                            .disabled(model.libraryPage.requestedOffset(.next) == nil || model.isWorking)
+                        Text(model.libraryPage.rangeLabel)
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
-            }
-            .padding(20).frame(minWidth: 430)
-            Divider()
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Visual preview").font(.title3.weight(.semibold))
-                if let image = model.libraryPreviewImage {
-                    Image(nsImage: image).resizable().scaledToFit()
-                        .accessibilityLabel("Cached visual preview; requested offsets are not native PTS")
-                } else {
-                    ContentUnavailableView("No cached preview", systemImage: "photo", description: Text("A preview appears only when the selected source revision has an admitted cache."))
+                .padding(14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } inspection: {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Inspector").font(.title3.weight(.semibold))
+                    Text("Visual preview").font(.headline)
+                    if model.selectedSource.map({ !filter.matches($0) }) == true {
+                        Text("Selected source is outside current page filter")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let source = model.selectedSource {
+                        Text("Revision \(source.revision_id)").font(.caption).textSelection(.enabled)
+                        Text("Source \(source.source_availability) · index \(source.index_evidence_state)")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let image = model.libraryPreviewImage {
+                        Image(nsImage: image).resizable().scaledToFit()
+                            .accessibilityLabel("Cached visual preview; requested offsets are not native PTS")
+                    } else {
+                        ContentUnavailableView("No cached preview", systemImage: "photo", description: Text("A preview appears only when the selected source revision has an admitted cache."))
+                    }
+                    if let metadata = model.libraryPreviewPresentation.metadata {
+                        Text("\(metadata.kind == "FILMSTRIP" ? "Filmstrip" : "Contact sheet") · requested offsets: \(metadata.requestedOffsets.map { String(format: "%.2f", $0) }.joined(separator: ", ")) s · not native PTS")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Text(model.libraryPreviewStatus).font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        Button("Contact sheet") { if let source = model.selectedSource { model.loadLibraryPreview(source, kind: "CONTACT_SHEET") } }
+                            .disabled(model.isWorking || model.selectedSource?.occurrence_id == nil || model.selectedSource?.occurrence_identity_state != "VERIFIED")
+                        Button("Filmstrip") { if let source = model.selectedSource { model.loadLibraryPreview(source, kind: "FILMSTRIP") } }
+                            .disabled(model.isWorking || model.selectedSource?.occurrence_id == nil || model.selectedSource?.occurrence_identity_state != "VERIFIED")
+                    }
+                    if let source = model.selectedSource,
+                       model.ownsPlayer(for: .library(source.presentationIdentity)) {
+                        if let player = model.player { NativePlayerView(player: player).frame(minHeight: 220) }
+                        Text(model.previewStatus).font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("Playback not requested for this source.").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
                 }
-                Text(model.libraryPreviewStatus).font(.caption).foregroundStyle(.secondary)
-                if let player = model.player { NativePlayerView(player: player).frame(minHeight: 220) }
-                Text(model.previewStatus).font(.caption).foregroundStyle(.secondary)
-                Spacer()
+                .padding(16)
             }
-            .padding(20).frame(minWidth: 320)
         }
-        .task { model.loadLibrary() }
+    }
+
+    private func sourcePresentation(_ source: BridgeSource) -> LibrarySourcePresentation {
+        LibrarySourcePresentation(
+            source: source,
+            isSelected: model.selectedSource?.presentationIdentity == source.presentationIdentity,
+            isWorking: model.isWorking,
+            display: model.workspacePresentation.display,
+            onSelect: { model.selectLibrarySource(source) },
+            onPreview: { model.loadLibraryPreview(source) },
+            onPlay: { model.playLibrarySource(source) }
+        )
+    }
+
+    private func availabilityMenu(_ title: String, selection: Binding<String?>, values: [String]) -> some View {
+        Menu("\(title) \(selection.wrappedValue ?? "All")") {
+            Button("All") { selection.wrappedValue = nil }
+            ForEach(values, id: \.self) { value in Button(value) { selection.wrappedValue = value } }
+        }
     }
 }
 
@@ -113,7 +170,6 @@ struct CollectionsWorkspaceView: View {
             }
             .padding(20).frame(maxWidth: .infinity)
         }
-        .task { model.loadCollections() }
     }
 }
 
@@ -146,6 +202,5 @@ struct IndexManagerWorkspaceView: View {
             Spacer()
         }
         .padding(24)
-        .task { model.loadIndexManager() }
     }
 }

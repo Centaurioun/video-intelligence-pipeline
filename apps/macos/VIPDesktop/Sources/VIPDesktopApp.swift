@@ -122,6 +122,27 @@ struct BridgeEnvelope: Decodable {
     let result: BridgeResult?
 }
 
+enum DiscoveryResultOrigin: Equatable {
+    case submittedQuery(DiscoverySubmission)
+    case similarity(mode: String)
+}
+
+enum CachedPreviewByteAdmission {
+    static let maximumBytes = 40 * 1024
+
+    static func admittedData(_ encoded: String?) -> Data? {
+        guard let encoded,
+              let bytes = Data(base64Encoded: encoded),
+              bytes.count <= maximumBytes else { return nil }
+        return bytes
+    }
+
+    static func decodedImage(_ encoded: String?) -> NSImage? {
+        guard let bytes = admittedData(encoded) else { return nil }
+        return NSImage(data: bytes)
+    }
+}
+
 struct BridgeResult: Decodable {
     let status: String?
     let index_availability: String?
@@ -150,6 +171,7 @@ struct BridgeResult: Decodable {
     let mutation_capability: String?
     let activation_state: String?
     let frame_count: Int?
+    let stream_index: Int?
     let layout: String?
     let representation_kind: String?
     let lexical_state: String?
@@ -188,6 +210,15 @@ struct BridgeSource: Decodable, Identifiable {
     let preview_availability: String
     let playback_state: String
     var id: String { occurrence_id ?? revision_id }
+    var presentationIdentity: LibrarySourcePresentationIdentity {
+        LibrarySourcePresentationIdentity(
+            occurrenceID: occurrence_id,
+            occurrenceIdentityState: occurrence_identity_state,
+            revisionID: revision_id,
+            sourceSHA256: source_sha256,
+            streamIndex: stream_index
+        )
+    }
 }
 
 struct BridgeCollection: Decodable, Identifiable {
@@ -478,6 +509,7 @@ enum BridgeError: LocalizedError {
 @MainActor
 final class DiscoveryModel: ObservableObject {
     @Published var section: WorkspaceSection = .search
+    @Published var workspacePresentation = WorkspacePresentation()
     @Published var projectRoot = "" { didSet { if oldValue != projectRoot { handleStartupSettingsChange() } } }
     @Published var pythonPath = "" { didSet { if oldValue != pythonPath { handleStartupSettingsChange() } } }
     @Published var manifestPath = "" { didSet { if oldValue != manifestPath { handleStartupSettingsChange() } } }
@@ -494,23 +526,38 @@ final class DiscoveryModel: ObservableObject {
     @Published var candidates: [BridgeCandidate] = []
     @Published var selectedCandidate: BridgeCandidate?
     @Published var player: AVPlayer?
+    @Published private(set) var playerPresentationOwner: PlaybackPresentationOwner?
     @Published var previewStatus = "Preview not requested."
     @Published var cachedPreviewImage: NSImage?
     @Published var cachedPreviewStatus = "Cached contact sheet not requested."
     @Published var status = "Configure a synthetic manifest and index to begin."
     @Published var isWorking = false
-    @Published var sources: [BridgeSource] = []
-    @Published var selectedSource: BridgeSource?
-    @Published var libraryPreviewImage: NSImage?
-    @Published var libraryPreviewStatus = "Select a source to inspect its cached preview."
+    @Published private(set) var libraryPresentation = LibraryPagePresentation<BridgeSource, NSImage>()
+    @Published private(set) var libraryPreviewPresentation = LibraryPreviewPresentation<NSImage>()
+    var librarySnapshot: LibraryPageSnapshot<BridgeSource> { libraryPresentation.snapshot }
+    var sources: [BridgeSource] { librarySnapshot.items }
+    var libraryPage: LibraryPageState { librarySnapshot.page }
+    var selectedSource: BridgeSource? {
+        get { libraryPresentation.selectedItem }
+        set {
+            libraryPresentation.select(newValue)
+            libraryPreviewPresentation.select(newValue?.presentationIdentity)
+        }
+    }
+    var libraryPreviewImage: NSImage? {
+        get { libraryPreviewPresentation.preview }
+        set { libraryPreviewPresentation.setPreview(newValue, status: libraryPreviewPresentation.previewStatus) }
+    }
+    var libraryPreviewStatus: String {
+        get { libraryPreviewPresentation.previewStatus }
+        set { libraryPreviewPresentation.setPreview(libraryPreviewPresentation.preview, status: newValue) }
+    }
     @Published var collections: [BridgeCollection] = []
     @Published var selectedCollection: BridgeCollection?
     @Published var savedSelections: [BridgeSavedSelection] = []
     @Published var collectionTitle = ""
     @Published var indexSummary = "Index status not checked."
     @Published var indexMutationCapability = "UNAVAILABLE_WITHOUT_TRUSTED_SYNTHETIC_AUTHORIZATION"
-    @Published var libraryOffset = 0
-    @Published var libraryTotal = 0
     @Published var retrievalMode: RetrievalMode = .dense { didSet { if oldValue != retrievalMode { handleRetrievalModeChange() } } }
     @Published var hybridConfigPath = "" { didSet { if oldValue != hybridConfigPath { handleStartupSettingsChange() } } }
     @Published var videoConfigPath = "" { didSet { if oldValue != videoConfigPath { handleStartupSettingsChange() } } }
@@ -519,7 +566,16 @@ final class DiscoveryModel: ObservableObject {
     @Published var hybridTerminology: BridgeTerminology?
     @Published var hybridLexicalState: String?
     @Published var activeRepresentationKind = "POINT"
+    @Published private(set) var discoveryQueryPresentation = DiscoveryQueryPresentation()
+    @Published private(set) var resultOrigin: DiscoveryResultOrigin?
     private let bridge = PythonBridge()
+    private var activeLibraryRequestID: UUID?
+    private var startupContextID = UUID()
+    private var activeSearchSubmissionID: UUID?
+    private var activeSimilarityRequestID: UUID?
+    private var activeDiscoveryOperationID: UUID?
+
+    var discoveryOperationContextID: UUID { startupContextID }
 
     var startupSettings: BridgeStartupSettings {
         BridgeStartupSettings(
@@ -548,20 +604,79 @@ final class DiscoveryModel: ObservableObject {
         hybridTerminology = nil
         hybridLexicalState = nil
         activeRepresentationKind = retrievalMode == .video ? "VIDEO_WINDOW" : "POINT"
-        player?.pause()
-        player = nil
+        clearPlayer()
         previewStatus = "Preview not requested."
         cachedPreviewImage = nil
         cachedPreviewStatus = "Cached contact sheet not requested."
+        resultOrigin = nil
+    }
+
+    private func invalidateDiscoveryRequestState() {
+        discoveryQueryPresentation.invalidate()
+        activeSearchSubmissionID = nil
+        activeSimilarityRequestID = nil
+        resultOrigin = nil
+    }
+
+    private func completeDiscoveryOperation(_ operationID: UUID) {
+        guard activeDiscoveryOperationID == operationID else { return }
+        activeDiscoveryOperationID = nil
+        if activeSearchSubmissionID == operationID { activeSearchSubmissionID = nil }
+        if activeSimilarityRequestID == operationID { activeSimilarityRequestID = nil }
+        isWorking = false
     }
 
     func handleRetrievalModeChange() {
+        invalidateDiscoveryRequestState()
         clearPresentationAndSelection()
         status = "Mode changed to \(retrievalMode.rawValue). Run search to query."
     }
 
     func handleStartupSettingsChange() {
+        startupContextID = UUID()
+        invalidateDiscoveryRequestState()
+        activeLibraryRequestID = nil
+        libraryPresentation.invalidateForContextChange()
+        libraryPreviewPresentation.invalidateForStartupContextChange()
         clearPresentationAndSelection()
+        status = "Startup configuration changed. Current library presentation cleared."
+    }
+
+    private func clearPlayer() {
+        player?.pause()
+        player = nil
+        playerPresentationOwner = nil
+    }
+
+    private func bindPlayer(_ player: AVPlayer, to owner: PlaybackPresentationOwner) {
+        self.player?.pause()
+        self.player = player
+        playerPresentationOwner = owner
+    }
+
+    private func preparePlayback(for owner: PlaybackPresentationOwner) {
+        clearPlayer()
+        playerPresentationOwner = owner
+    }
+
+    private func setPlaybackFailure(_ message: String, for owner: PlaybackPresentationOwner) {
+        clearPlayer()
+        playerPresentationOwner = owner
+        previewStatus = message
+    }
+
+    func navigate(to destination: WorkspaceSection) {
+        guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) else { return }
+        if section != destination { section = destination }
+    }
+
+    func selectVideoHit(_ hit: BridgeVideoHit) {
+        guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) else { return }
+        selectedVideoHit = hit
+    }
+
+    func ownsPlayer(for owner: PlaybackPresentationOwner) -> Bool {
+        owner.owns(playerPresentationOwner)
     }
 
     func applySearchResponse(_ response: BridgeEnvelope, forMode mode: RetrievalMode, settings: BridgeStartupSettings) {
@@ -573,10 +688,17 @@ final class DiscoveryModel: ObservableObject {
             )
             return
         }
+        applySuccessfulSearchResponse(response, forMode: mode, settings: settings)
+    }
+
+    private func applySuccessfulSearchResponse(
+        _ response: BridgeEnvelope,
+        forMode mode: RetrievalMode,
+        settings: BridgeStartupSettings
+    ) {
         selectedCandidate = nil
         selectedVideoHit = nil
-        player?.pause()
-        player = nil
+        clearPlayer()
         previewStatus = "Preview not requested."
         cachedPreviewImage = nil
         cachedPreviewStatus = "Cached contact sheet not requested."
@@ -594,64 +716,212 @@ final class DiscoveryModel: ObservableObject {
         }
     }
 
+    @discardableResult
+    func applySearchResponse(
+        _ response: BridgeEnvelope,
+        submission: DiscoverySubmission,
+        settings: BridgeStartupSettings
+    ) -> Bool {
+        guard activeSearchSubmissionID == submission.id,
+              retrievalMode == submission.mode,
+              startupContextID == submission.contextID,
+              startupSettings == settings else {
+            completeDiscoveryOperation(submission.id)
+            return false
+        }
+
+        guard response.status == "OK" else {
+            return applySearchFailure(
+                message: response.result?.error_code ?? response.error_code ?? response.status,
+                submission: submission
+            )
+        }
+        guard discoveryQueryPresentation.accept(
+            token: submission.id,
+            mode: retrievalMode,
+            contextID: startupContextID
+        ) else {
+            completeDiscoveryOperation(submission.id)
+            return false
+        }
+
+        applySuccessfulSearchResponse(response, forMode: submission.mode, settings: settings)
+        resultOrigin = .submittedQuery(submission)
+        completeDiscoveryOperation(submission.id)
+        return true
+    }
+
     func applySearchFailure(message: String, forMode mode: RetrievalMode) {
         guard retrievalMode == mode else { return }
         clearPresentationAndSelection()
         status = message
     }
 
+    @discardableResult
+    func applySearchFailure(message: String, submission: DiscoverySubmission) -> Bool {
+        guard activeSearchSubmissionID == submission.id,
+              retrievalMode == submission.mode,
+              startupContextID == submission.contextID,
+              discoveryQueryPresentation.fail(
+                token: submission.id,
+                mode: retrievalMode,
+                contextID: startupContextID
+              ) else {
+            completeDiscoveryOperation(submission.id)
+            return false
+        }
+        clearPresentationAndSelection()
+        status = message
+        completeDiscoveryOperation(submission.id)
+        return true
+    }
+
+    func beginSimilarityOperation() -> UUID? {
+        guard !isWorking, selectedCandidate?.candidate_ref != nil else { return nil }
+        let requestID = UUID()
+        activeDiscoveryOperationID = requestID
+        activeSimilarityRequestID = requestID
+        isWorking = true
+        return requestID
+    }
+
+    @discardableResult
+    func applySimilarityResponse(
+        _ response: BridgeEnvelope,
+        mode: String,
+        requestID: UUID,
+        contextID: UUID,
+        settings: BridgeStartupSettings,
+        retrievalMode: RetrievalMode
+    ) -> Bool {
+        guard activeSimilarityRequestID == requestID,
+              startupContextID == contextID,
+              startupSettings == settings,
+              self.retrievalMode == retrievalMode else {
+            completeDiscoveryOperation(requestID)
+            return false
+        }
+
+        discoveryQueryPresentation.invalidate()
+        candidates = response.status == "OK" ? response.result?.candidates ?? [] : []
+        videoHits = []
+        selectedCandidate = nil
+        selectedVideoHit = nil
+        hybridTerminology = nil
+        hybridLexicalState = nil
+        clearPlayer()
+        previewStatus = "Preview not requested."
+        cachedPreviewImage = nil
+        cachedPreviewStatus = "Cached contact sheet not requested."
+        status = response.status == "OK"
+            ? "\(candidates.count) similar results · \(mode.lowercased())"
+            : response.result?.error_code ?? response.error_code ?? response.status
+        resultOrigin = response.status == "OK" ? .similarity(mode: mode) : nil
+        completeDiscoveryOperation(requestID)
+        return true
+    }
+
+    @discardableResult
+    func applySimilarityFailure(
+        message: String,
+        requestID: UUID,
+        contextID: UUID,
+        settings: BridgeStartupSettings,
+        retrievalMode: RetrievalMode
+    ) -> Bool {
+        guard activeSimilarityRequestID == requestID,
+              startupContextID == contextID,
+              startupSettings == settings,
+              self.retrievalMode == retrievalMode else {
+            completeDiscoveryOperation(requestID)
+            return false
+        }
+
+        discoveryQueryPresentation.invalidate()
+        candidates = []
+        videoHits = []
+        selectedCandidate = nil
+        selectedVideoHit = nil
+        resultOrigin = nil
+        clearPlayer()
+        previewStatus = "Preview not requested."
+        cachedPreviewImage = nil
+        cachedPreviewStatus = "Cached contact sheet not requested."
+        status = message
+        completeDiscoveryOperation(requestID)
+        return true
+    }
+
+    var resultOriginLabel: String? {
+        guard !candidates.isEmpty || !videoHits.isEmpty else { return nil }
+        return switch resultOrigin {
+        case .submittedQuery(let submission): "Submitted query: \(submission.query)"
+        case .similarity(let mode): "Result origin: similar \(mode)"
+        case nil: "Result origin: Not observed"
+        }
+    }
+
+    func beginSearchSubmission() -> DiscoverySubmission? {
+        guard !isWorking else { return nil }
+        guard let submission = discoveryQueryPresentation.begin(
+            query: query,
+            mode: retrievalMode,
+            contextID: startupContextID
+        ) else { return nil }
+        activeDiscoveryOperationID = submission.id
+        activeSearchSubmissionID = submission.id
+        activeSimilarityRequestID = nil
+        isWorking = true
+        status = "Searching the local index…"
+        return submission
+    }
+
     func search() {
         guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !manifestPath.isEmpty, !indexRoot.isEmpty, !isWorking else { return }
-        player?.pause()
-        player = nil
+        let settings = startupSettings
+        guard let submission = beginSearchSubmission() else { return }
+        clearPlayer()
         previewStatus = "Preview not requested."
         cachedPreviewImage = nil
         cachedPreviewStatus = "Cached contact sheet not requested."
         selectedCandidate = nil
         selectedVideoHit = nil
-        isWorking = true
-        status = "Searching the local index…"
-        let settings = startupSettings
-        let mode = retrievalMode
-        let text = query
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
                     try bridge.start(settings: settings)
-                    switch mode {
+                    switch submission.mode {
                     case .dense:
-                        return try bridge.search(query: text, topK: 20)
+                        return try bridge.search(query: submission.query, topK: 20)
                     case .hybrid:
-                        return try bridge.searchHybrid(query: text, topK: 20, perQueryTopK: 10)
+                        return try bridge.searchHybrid(query: submission.query, topK: 20, perQueryTopK: 10)
                     case .video:
                         if settings.localV2Selected {
-                            return try bridge.searchVideoV2(query: text, topK: 20)
+                            return try bridge.searchVideoV2(query: submission.query, topK: 20)
                         }
-                        return try bridge.searchVideo(query: text, topK: 20)
+                        return try bridge.searchVideo(query: submission.query, topK: 20)
                     }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
-                applySearchResponse(response, forMode: mode, settings: settings)
+                _ = applySearchResponse(response, submission: submission, settings: settings)
             } catch {
-                applySearchFailure(message: error.localizedDescription, forMode: mode)
+                _ = applySearchFailure(message: error.localizedDescription, submission: submission)
             }
-            isWorking = false
         }
     }
 
     func select(_ candidate: BridgeCandidate) {
+        guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) else { return }
         guard let ref = candidate.candidate_ref else {
-            player?.pause()
-            player = nil
+            clearPlayer()
             previewStatus = "Unavailable without session candidate reference."
             cachedPreviewImage = nil
             cachedPreviewStatus = "Cached contact sheet unavailable for hybrid point results."
             selectedCandidate = candidate
             return
         }
-        guard !isWorking,
-              !pythonPath.isEmpty, !projectRoot.isEmpty,
+        guard !pythonPath.isEmpty, !projectRoot.isEmpty,
               !manifestPath.isEmpty, !indexRoot.isEmpty else { return }
         isWorking = true
         cachedPreviewImage = nil
@@ -664,8 +934,7 @@ final class DiscoveryModel: ObservableObject {
                     return try bridge.detail(candidateRef: ref)
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
-                player?.pause()
-                player = nil
+                clearPlayer()
                 previewStatus = "Preview not requested."
                 selectedCandidate = response.result?.candidate
                 if selectedCandidate == nil { status = response.result?.error_code ?? "Candidate detail unavailable." }
@@ -676,10 +945,13 @@ final class DiscoveryModel: ObservableObject {
 
     func playPreview() {
         guard let ref = selectedCandidate?.candidate_ref, !isWorking else { return }
+        let owner = PlaybackPresentationOwner.candidate(ref)
+        preparePlayback(for: owner)
         isWorking = true
         cachedPreviewImage = nil
         previewStatus = "Checking the local source…"
         let settings = startupSettings
+        let requestContextID = startupContextID
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
@@ -687,6 +959,10 @@ final class DiscoveryModel: ObservableObject {
                     return try bridge.sourcePlayback(candidateRef: ref)
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                guard startupContextID == requestContextID, selectedCandidate?.candidate_ref == ref else {
+                    isWorking = false
+                    return
+                }
                 if let locator = response.result?.source_locator,
                    response.result?.availability == "AVAILABLE",
                    response.result?.source_verification_state == "VERIFIED_AT_ADMISSION",
@@ -694,24 +970,19 @@ final class DiscoveryModel: ObservableObject {
                     let url = URL(fileURLWithPath: locator)
                     let asset = AVURLAsset(url: url)
                     guard try await asset.load(.isPlayable) else {
-                        player?.pause()
-                        player = nil
-                        previewStatus = "Source is verified at admission, but AVKit cannot play this format."
+                        setPlaybackFailure("Source is verified at admission, but AVKit cannot play this format.", for: owner)
                         isWorking = false
                         return
                     }
-                    player?.pause()
-                    player = AVPlayer(url: url)
+                    bindPlayer(AVPlayer(url: url), to: .candidate(ref))
                     previewStatus = "Original source playback requested. Verified at admission only; player byte identity is not established. Playback time is inspection-only, with no PTS mapping."
                 } else {
-                    player?.pause()
-                    player = nil
-                    previewStatus = response.result?.error_code ?? "Original source playback unavailable."
+                    setPlaybackFailure(response.result?.error_code ?? "Original source playback unavailable.", for: owner)
                 }
             } catch {
-                player?.pause()
-                player = nil
-                previewStatus = "Original source playback unavailable."
+                if startupContextID == requestContextID, selectedCandidate?.candidate_ref == ref {
+                    setPlaybackFailure("Original source playback unavailable.", for: owner)
+                }
             }
             isWorking = false
         }
@@ -729,12 +1000,10 @@ final class DiscoveryModel: ObservableObject {
                     return try bridge.cachedPreview(candidateRef: ref, kind: kind)
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
-                if let encoded = response.result?.preview_bytes_base64,
+                if let image = CachedPreviewByteAdmission.decodedImage(response.result?.preview_bytes_base64),
                    response.result?.availability == "AVAILABLE",
                    response.result?.preview_kind == kind,
-                   response.result?.timing_basis == "REQUESTED_OFFSETS_NOT_NATIVE_PTS",
-                   let imageData = Data(base64Encoded: encoded),
-                   let image = NSImage(data: imageData) {
+                   response.result?.timing_basis == "REQUESTED_OFFSETS_NOT_NATIVE_PTS" {
                     cachedPreviewImage = image
                     let offsets = response.result?.requested_sample_offsets_seconds ?? []
                     cachedPreviewStatus = "Cached \(kind.lowercased().replacingOccurrences(of: "_", with: " ")) · requested offsets: \(offsets.map { String($0) }.joined(separator: ", ")) s · not native PTS."
@@ -751,13 +1020,13 @@ final class DiscoveryModel: ObservableObject {
     }
 
     func similar(mode: String) {
-        guard let ref = selectedCandidate?.candidate_ref, !isWorking,
+        guard let ref = selectedCandidate?.candidate_ref,
               !pythonPath.isEmpty, !projectRoot.isEmpty,
-              !manifestPath.isEmpty, !indexRoot.isEmpty else { return }
-        isWorking = true
-        cachedPreviewImage = nil
-        cachedPreviewStatus = "Cached contact sheet not requested."
+              !manifestPath.isEmpty, !indexRoot.isEmpty,
+              let requestID = beginSimilarityOperation() else { return }
         let settings = startupSettings
+        let contextID = startupContextID
+        let retrievalMode = self.retrievalMode
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
@@ -765,42 +1034,63 @@ final class DiscoveryModel: ObservableObject {
                     return try bridge.similarity(candidateRef: ref, mode: mode, topK: 20)
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
-                candidates = response.result?.candidates ?? []
-                selectedCandidate = nil
-                player?.pause()
-                player = nil
-                previewStatus = "Preview not requested."
-                status = response.status == "OK"
-                    ? "\(candidates.count) similar results · \(mode.lowercased())"
-                    : response.result?.error_code ?? response.error_code ?? response.status
+                _ = applySimilarityResponse(
+                    response, mode: mode, requestID: requestID, contextID: contextID,
+                    settings: settings, retrievalMode: retrievalMode
+                )
             } catch {
-                candidates = []
-                selectedCandidate = nil
-                status = error.localizedDescription
+                _ = applySimilarityFailure(
+                    message: error.localizedDescription, requestID: requestID,
+                    contextID: contextID, settings: settings, retrievalMode: retrievalMode
+                )
             }
-            isWorking = false
         }
     }
 
-    func loadLibrary(next: Bool = false) {
+    func loadLibrary(direction: LibraryPageDirection = .first) {
         guard !isWorking else { return }
-        if next { libraryOffset = min(libraryOffset + 50, max(0, libraryTotal - 1)) }
-        else { libraryOffset = 0 }
-        let offset = libraryOffset
+        guard let offset = libraryPage.requestedOffset(direction) else {
+            status = "No additional library page is available."
+            return
+        }
+        let requestID = UUID()
+        activeLibraryRequestID = requestID
         isWorking = true
         let settings = startupSettings
         Task {
+            defer {
+                if activeLibraryRequestID == requestID { activeLibraryRequestID = nil }
+                isWorking = false
+            }
             do {
                 let data = try await Task.detached { [bridge] in
                     try bridge.start(settings: settings)
                     return try bridge.library(offset: offset)
                 }.value
-                let result = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result
-                sources = result?.sources ?? []
-                libraryTotal = result?.total ?? 0
-                status = result?.status == "OK" ? "\(libraryTotal) manifest sources · browse does not run semantic search" : (result?.error_code ?? "Library unavailable.")
-            } catch { status = error.localizedDescription }
-            isWorking = false
+                let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                guard activeLibraryRequestID == requestID else { return }
+                guard let result = envelope.result, let responseSources = result.sources else {
+                    status = envelope.error_code ?? "Library response was incomplete; previous page retained."
+                    return
+                }
+                guard libraryPresentation.applyResponse(
+                    requestID: requestID.uuidString,
+                    activeRequestID: activeLibraryRequestID?.uuidString ?? "",
+                    envelopeStatus: envelope.status,
+                    resultStatus: result.status ?? "",
+                    requestedOffset: offset,
+                    returnedOffset: result.offset,
+                    total: result.total,
+                    items: responseSources
+                ) else {
+                    status = result.error_code ?? "Library page response rejected; previous page retained."
+                    return
+                }
+                libraryPreviewPresentation.select(nil)
+                status = "\(libraryPage.total.map(String.init) ?? "Unknown") manifest sources · browse does not run semantic search"
+            } catch {
+                if activeLibraryRequestID == requestID { status = error.localizedDescription }
+            }
         }
     }
 
@@ -952,12 +1242,18 @@ final class DiscoveryModel: ObservableObject {
     }
 
     func playLibrarySource(_ source: BridgeSource) {
-        guard let occurrenceID = source.occurrence_id, source.occurrence_identity_state == "VERIFIED", !isWorking else {
-            previewStatus = "A verified occurrence identity is required for source playback."
+        guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) else { return }
+        selectLibrarySource(source)
+        let identity = source.presentationIdentity
+        let owner = PlaybackPresentationOwner.library(identity)
+        guard let occurrenceID = source.occurrence_id, source.occurrence_identity_state == "VERIFIED" else {
+            setPlaybackFailure("A verified occurrence identity is required for source playback.", for: owner)
             return
         }
+        preparePlayback(for: owner)
         isWorking = true
         let settings = startupSettings
+        let requestContextID = startupContextID
         Task {
             do {
                 let data = try await Task.detached { [bridge] in
@@ -965,26 +1261,67 @@ final class DiscoveryModel: ObservableObject {
                     return try bridge.sourceIdentityPlayback(occurrenceID: occurrenceID)
                 }.value
                 let result = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result
-                guard let locator = result?.source_locator, result?.availability == "AVAILABLE" else {
-                    previewStatus = "Source unavailable or playback policy refused."
+                guard startupContextID == requestContextID,
+                      selectedSource?.presentationIdentity == identity else {
                     isWorking = false
                     return
                 }
-                player?.pause()
-                player = AVPlayer(url: URL(fileURLWithPath: locator))
+                guard let locator = result?.source_locator, result?.availability == "AVAILABLE" else {
+                    setPlaybackFailure("Source unavailable or playback policy refused.", for: owner)
+                    isWorking = false
+                    return
+                }
+                bindPlayer(AVPlayer(url: URL(fileURLWithPath: locator)), to: owner)
                 previewStatus = "Source playback is inspection-only; no exact PTS seek is asserted."
-            } catch { previewStatus = "Source unavailable or playback policy refused." }
+            } catch {
+                if startupContextID == requestContextID, selectedSource?.presentationIdentity == identity {
+                    setPlaybackFailure("Source unavailable or playback policy refused.", for: owner)
+                }
+            }
             isWorking = false
         }
     }
 
+    func selectLibrarySource(_ source: BridgeSource) {
+        guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) else { return }
+        selectedSource = source
+    }
+
+    func beginLibraryPreviewRequest(for source: BridgeSource, kind: String = "CONTACT_SHEET") -> LibraryPreviewRequest? {
+        guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) else { return nil }
+        selectLibrarySource(source)
+        return libraryPreviewPresentation.beginRequest(
+            for: source.presentationIdentity, startupContextID: startupContextID, kind: kind
+        )
+    }
+
+    @discardableResult
+    func applyLibraryPreviewResponse(
+        _ request: LibraryPreviewRequest,
+        responseKind: String? = nil,
+        responseStreamIndex: Int?,
+        metadata: LibraryPreviewMetadata? = nil,
+        preview: NSImage?,
+        status: String
+    ) -> Bool {
+        libraryPreviewPresentation.applyResponse(
+            request, selectedIdentity: selectedSource?.presentationIdentity,
+            startupContextID: startupContextID, responseKind: responseKind,
+            responseStreamIndex: responseStreamIndex,
+            metadata: metadata, preview: preview, status: status
+        )
+    }
+
     func loadLibraryPreview(_ source: BridgeSource, kind: String = "CONTACT_SHEET") {
-        guard let occurrenceID = source.occurrence_id, source.occurrence_identity_state == "VERIFIED", !isWorking else {
+        guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) else { return }
+        guard let occurrenceID = source.occurrence_id, source.occurrence_identity_state == "VERIFIED" else {
+            selectLibrarySource(source)
             libraryPreviewImage = nil
             libraryPreviewStatus = "A verified occurrence identity is required for this preview."
             return
         }
-        selectedSource = source
+        guard let request = beginLibraryPreviewRequest(for: source, kind: kind) else { return }
+        libraryPreviewPresentation.markLoading(kind: kind)
         isWorking = true
         let settings = startupSettings
         Task {
@@ -993,19 +1330,35 @@ final class DiscoveryModel: ObservableObject {
                     try bridge.start(settings: settings)
                     return try bridge.cachedPreviewIdentity(occurrenceID: occurrenceID, kind: kind)
                 }.value
-                let result = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result
-                if let encoded = result?.preview_bytes_base64, result?.availability == "AVAILABLE",
-                   result?.preview_kind == kind, let bytes = Data(base64Encoded: encoded),
-                   let image = NSImage(data: bytes) {
-                    libraryPreviewImage = image
-                    libraryPreviewStatus = "Cached preview · \(result?.requested_sample_offsets_seconds?.count ?? 0) requested offsets · not native PTS."
+                let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                let result = envelope.result
+                let previewStatus: String
+                let metadata = LibraryPreviewMetadata.accepted(
+                    envelopeStatus: envelope.status, resultStatus: result?.status,
+                    availability: result?.availability, requestedKind: kind,
+                    responseKind: result?.preview_kind, streamIndex: result?.stream_index, layout: result?.layout,
+                    frameCount: result?.frame_count, offsets: result?.requested_sample_offsets_seconds,
+                    timingBasis: result?.timing_basis
+                )
+                if let metadata,
+                   let decodedImage = CachedPreviewByteAdmission.decodedImage(result?.preview_bytes_base64) {
+                    previewStatus = "Cached \(kind == "FILMSTRIP" ? "filmstrip" : "contact sheet") · six requested offsets · not native PTS."
+                    applyLibraryPreviewResponse(
+                        request, responseKind: result?.preview_kind, responseStreamIndex: result?.stream_index,
+                        metadata: metadata, preview: decodedImage, status: previewStatus
+                    )
                 } else {
-                    libraryPreviewImage = nil
-                    libraryPreviewStatus = "Cached preview unavailable for this revision."
+                    previewStatus = "Cached preview unavailable for this revision."
+                    applyLibraryPreviewResponse(
+                        request, responseKind: result?.preview_kind, responseStreamIndex: result?.stream_index,
+                        metadata: nil, preview: nil, status: previewStatus
+                    )
                 }
             } catch {
-                libraryPreviewImage = nil
-                libraryPreviewStatus = "Cached preview unavailable for this revision."
+                applyLibraryPreviewResponse(
+                    request, responseKind: nil, responseStreamIndex: nil,
+                    metadata: nil, preview: nil, status: "Cached preview unavailable for this revision."
+                )
             }
             isWorking = false
         }
@@ -1027,45 +1380,51 @@ struct VIPDesktopApp: App {
 
 struct DiscoveryView: View {
     @ObservedObject var model: DiscoveryModel
+    @State private var researchFocusPresentation = ResearchFocusPresentation()
     var body: some View {
-        NavigationSplitView {
-            VStack(spacing: 12) {
-                Label("VIP Local Discovery", systemImage: "film.stack")
-                    .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Label("VIP", systemImage: "film.stack")
+                    .font(.headline)
+                    .padding(.trailing, 8)
                 ForEach(WorkspaceSection.allCases) { section in
                     Button {
-                        model.section = section
-                        switch section {
-                        case .search: break
-                        case .library: model.loadLibrary()
-                        case .collections: model.loadCollections()
-                        case .indexManager: model.loadIndexManager()
-                        case .settings: break
-                        }
+                        model.navigate(to: section)
                     } label: {
-                        Label(section.rawValue, systemImage: section.symbol)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 5)
-                            .contentShape(Rectangle())
+                        Text(section.navigationTitle)
+                            .font(.subheadline.weight(model.section == section ? .semibold : .regular))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(
+                                model.section == section ? Color.accentColor.opacity(0.15) : Color.clear,
+                                in: Capsule()
+                            )
                     }
                     .buttonStyle(.plain)
+                    .disabled(!WorkspaceInteractionPolicy.canChangeIdentity(isWorking: model.isWorking))
+                    .accessibilityLabel(section.navigationTitle)
                     .accessibilityAddTraits(model.section == section ? .isSelected : [])
                 }
-                if model.section == .settings { settingsForm }
                 Spacer()
             }
-            .padding(18)
-            .navigationSplitViewColumnWidth(min: 220, ideal: 260)
-        } detail: {
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            Divider()
             Group {
                 switch model.section {
                 case .search: searchWorkspace
                 case .library: LibraryWorkspaceView(model: model)
                 case .collections: CollectionsWorkspaceView(model: model)
                 case .indexManager: IndexManagerWorkspaceView(model: model)
-                case .settings: ContentUnavailableView("Settings", systemImage: "gearshape", description: Text("Configure the trusted local Python project, manifest and index."))
+                case .settings:
+                    ScrollView {
+                        settingsForm
+                            .frame(maxWidth: 760, alignment: .leading)
+                            .padding(24)
+                    }
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .safeAreaInset(edge: .bottom) {
                 HStack {
                     if model.isWorking { ProgressView().controlSize(.small) }
@@ -1078,12 +1437,17 @@ struct DiscoveryView: View {
             }
         }
         .onChange(of: model.section) { _, section in
-            switch section {
-            case .search, .settings: break
-            case .library: model.loadLibrary()
-            case .collections: model.loadCollections()
-            case .indexManager: model.loadIndexManager()
-            }
+            enter(section)
+        }
+    }
+
+    private func enter(_ section: WorkspaceSection) {
+        guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: model.isWorking) else { return }
+        switch section.entryAction {
+        case .none: break
+        case .loadLibrary: model.loadLibrary()
+        case .loadCollections: model.loadCollections()
+        case .loadIndexStatus: model.loadIndexManager()
         }
     }
 
@@ -1146,40 +1510,91 @@ struct DiscoveryView: View {
                 lexicalState: model.retrievalMode == .hybrid ? model.hybridLexicalState : nil,
                 terminology: model.retrievalMode == .hybrid ? model.hybridTerminology : nil
             )
-            Divider()
-            HStack(spacing: 0) {
-                if model.retrievalMode == .video {
-                    List(selection: Binding(
-                        get: { model.selectedVideoHit?.id },
-                        set: { id in model.selectedVideoHit = model.videoHits.first(where: { $0.id == id }) }
-                    )) {
-                        ForEach(model.videoHits) { hit in
-                            VideoHitRow(hit: hit).tag(hit.id)
-                        }
-                    }
-                    .listStyle(.plain).frame(minWidth: 380)
-                    Divider()
-                    if let hit = model.selectedVideoHit {
-                        VideoHitDetailPanel(hit: hit).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    } else {
-                        ContentUnavailableView("Select a VIDEO_WINDOW hit", systemImage: "film", description: Text("Ordered-video hits are matched candidate windows."))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    }
-                } else {
-                    List(selection: Binding(
-                        get: { model.selectedCandidate?.id },
-                        set: { id in if let item = model.candidates.first(where: { $0.id == id }) { model.select(item) } }
-                    )) {
-                        ForEach(model.candidates) { item in
-                            CandidateRow(candidate: item).tag(item.id)
-                        }
-                    }
-                    .listStyle(.plain).frame(minWidth: 380)
-                    Divider()
-                    detailPanel.frame(maxWidth: .infinity, maxHeight: .infinity)
+            if let resultOriginLabel = model.resultOriginLabel {
+                Text(resultOriginLabel)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 18)
+                    .accessibilityLabel(resultOriginLabel)
+            }
+            HStack {
+                WorkspacePresentationControls(presentation: $model.workspacePresentation)
+                if model.workspacePresentation.layout == .research {
+                    ResearchFocusControl(isRequested: $researchFocusPresentation.isRequested)
+                        .padding(.trailing, 18)
                 }
             }
+            Divider()
+            ResearchFocusContainer(
+                content: researchFocusPresentation.content(
+                    section: model.section,
+                    layout: model.workspacePresentation.layout,
+                    hasSelection: model.retrievalMode == .video
+                        ? model.selectedVideoHit != nil
+                        : model.selectedCandidate != nil
+                ),
+                standard: {
+                    AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
+                if model.retrievalMode == .video {
+                    WorkspaceItems(
+                        items: model.videoHits,
+                        display: model.workspacePresentation.display,
+                        card: { hitPresentation($0) },
+                        row: { hitPresentation($0) }
+                    )
+                } else {
+                    WorkspaceItems(
+                        items: model.candidates,
+                        display: model.workspacePresentation.display,
+                        card: { candidatePresentation($0) },
+                        row: { candidatePresentation($0) }
+                    )
+                }
+            } inspection: {
+                if model.retrievalMode == .video {
+                    if let hit = model.selectedVideoHit {
+                        VideoHitDetailPanel(hit: hit)
+                    } else {
+                        ContentUnavailableView("Select a VIDEO_WINDOW hit", systemImage: "film", description: Text("Ordered-video hits are matched candidate windows."))
+                    }
+                } else {
+                    detailPanel
+                }
+                    }
+                },
+                detail: {
+                    if model.retrievalMode == .video {
+                        if let hit = model.selectedVideoHit {
+                            VideoHitDetailPanel(hit: hit)
+                        } else {
+                            ContentUnavailableView("No selection", systemImage: "scope", description: Text("Select a VIDEO_WINDOW hit to focus its details."))
+                        }
+                    } else {
+                        detailPanel
+                    }
+                }
+            )
         }
+    }
+
+    private func candidatePresentation(_ item: BridgeCandidate) -> CandidatePresentation {
+        CandidatePresentation(
+            candidate: item,
+            isSelected: model.selectedCandidate?.id == item.id,
+            display: model.workspacePresentation.display,
+            isWorking: model.isWorking,
+            onSelect: { model.select(item) }
+        )
+    }
+
+    private func hitPresentation(_ hit: BridgeVideoHit) -> VideoHitPresentation {
+        VideoHitPresentation(
+            hit: hit,
+            isSelected: model.selectedVideoHit?.id == hit.id,
+            isWorking: model.isWorking,
+            onSelect: { model.selectVideoHit(hit) }
+        )
     }
 
     @ViewBuilder private var detailPanel: some View {
@@ -1206,7 +1621,6 @@ struct DiscoveryView: View {
                     LabeledContent("Stream", value: item.selected_stream_index.map(String.init) ?? "Unverified")
                     LabeledContent("Occurrence", value: item.occurrence_identity_state ?? "Not observed")
                     LabeledContent("Indexed thumbnail", value: item.preview_availability ?? "Not observed")
-                    LabeledContent("Original playback", value: model.previewStatus)
                     if item.interval_availability == "AVAILABLE" {
                         LabeledContent("Interval", value: interval(item))
                         LabeledContent("Interval evidence", value: item.interval_provenance ?? "Not observed")
@@ -1228,11 +1642,16 @@ struct DiscoveryView: View {
                         .disabled(model.isWorking || item.candidate_ref == nil)
                     Text(model.cachedPreviewStatus)
                         .font(.caption).foregroundStyle(.secondary)
-                    if let player = model.player {
-                        NativePlayerView(player: player).frame(minHeight: 220)
+                    if let ref = item.candidate_ref,
+                       model.ownsPlayer(for: .candidate(ref)) {
+                        if let player = model.player {
+                            NativePlayerView(player: player).frame(minHeight: 220)
+                        }
+                        Text(model.previewStatus).font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("Playback not requested for this result.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
-                    Text(model.previewStatus)
-                        .font(.caption).foregroundStyle(.secondary)
                     HStack {
                         Button("Similar moments") { model.similar(mode: "moment") }
                         Button("Similar videos") { model.similar(mode: "video") }
