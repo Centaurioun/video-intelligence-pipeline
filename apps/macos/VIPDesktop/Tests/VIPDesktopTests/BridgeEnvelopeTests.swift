@@ -543,6 +543,16 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(child.interruptionCount, 1)
     }
 
+    func testBridgeRequestPreflightRejectsUnknownOperationsAndMissingRequiredArguments() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        let settings = BridgeStartupSettings(pythonPath: "/fake/python")
+        XCTAssertThrowsError(try bridge.run(settings: settings, operation: "unknown_operation", arguments: [:]))
+        XCTAssertThrowsError(try bridge.run(settings: settings, operation: "search", arguments: ["top_k": 5]))
+        XCTAssertTrue(child.requests.isEmpty, "Invalid local requests must be rejected before the first pipe write.")
+        XCTAssertEqual(child.interruptionCount, 0)
+    }
+
     func testMismatchedEnvelopeQuarantinesItsGenerationAndTypedDenialDoesNot() throws {
         let child = ControlledBridgeChild()
         let bridge = PythonBridge(controller: child)
