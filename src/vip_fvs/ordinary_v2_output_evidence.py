@@ -6,7 +6,7 @@ attestation, publish admission, load a model, or assert semantic quality.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import os
@@ -31,6 +31,28 @@ def _parse_canonical(raw: bytes) -> object:
     if canonical_bytes(value) != raw:
         raise ValueError("noncanonical JSON")
     return value
+
+
+def _require_persistent_search_retention(
+    retention_policy: object, attempt_created_at: object, *, now_utc: datetime | None = None,
+) -> None:
+    """Require retained vectors and an unexpired Personal Local generation."""
+    if not isinstance(retention_policy, Mapping) or retention_policy.get("retain_vectors") is not True:
+        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_VECTOR_RETENTION_DISALLOWED")
+    if type(attempt_created_at) is not str:
+        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_RETENTION_TIMESTAMP_INVALID")
+    try:
+        created = datetime.fromisoformat(attempt_created_at.replace("Z", "+00:00"))
+        if created.tzinfo is None or created.utcoffset() is None:
+            raise ValueError("timezone required")
+        expires = created.astimezone(timezone.utc) + timedelta(days=retention_policy["expires_after_days"])
+    except (ValueError, TypeError, KeyError, OverflowError) as exc:
+        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_RETENTION_TIMESTAMP_INVALID") from exc
+    now = now_utc or datetime.now(timezone.utc)
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_RETENTION_CLOCK_INVALID")
+    if now.astimezone(timezone.utc) >= expires:
+        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_RETENTION_EXPIRED")
 
 
 class OrdinaryV2OutputInspectionDenied(ValueError):
@@ -418,6 +440,199 @@ def read_personal_local_video_snapshot(
             records=tuple(records), vectors=vectors,
         )
         return snapshot, observed
+
+
+def read_persistent_personal_local_video_snapshot(
+    paths: object, *, generation_id: str, revision_id: str,
+    completion_raw: bytes, expected_completion_sha256: str,
+    expected_artifact_inventory_sha256: str, startup_raw: bytes, expected_startup_sha256: str,
+    attempt_id: str, expected_reservation_sha256: str,
+) -> tuple[object, ObservedPersonalLocalOutput]:
+    """Reopen a sealed Personal Local generation using historical completion evidence only.
+
+    Prepared workload/frame artifacts and BUILD authorization are intentionally
+    absent from this read-only query path.
+    """
+    from persistent_local_index.video_persistence import (
+        AdmittedVideoWindowRecord, VideoRevisionPaths, VideoWindowOccurrence,
+        _freeze_json_value, _identity_from_persisted, _open_video_database_snapshot,
+        _validate_seal_payload, canonical_json_bytes, video_revision_paths,
+    )
+    from persistent_local_index.storage import WriterLock
+    from .personal_local_video import (
+        PersonalLocalAttemptRecord, PersonalLocalCompletionReceipt, PersonalLocalStartupConfig,
+        _attempt_directory, _open_personal_local_directory, _read_regular_file_at,
+        get_personal_local_attempt_state,
+    )
+    from .video_retrieval import ProfileNeutralVideoSnapshot
+
+    if type(paths) is not VideoRevisionPaths:
+        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_INSPECTION_INPUT_INVALID")
+    try:
+        startup = PersonalLocalStartupConfig.from_canonical_bytes(
+            startup_raw, expected_sha256=expected_startup_sha256,
+        )
+        attempt_root = _attempt_directory(startup, attempt_id)
+        if (video_revision_paths(attempt_root, generation_id, revision_id) != paths
+                or not attempt_id or hashlib.sha256(completion_raw).hexdigest() != expected_completion_sha256):
+            raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_PATH_OR_ATTEMPT_BINDING_INVALID")
+        for directory in (Path(startup.output_root), attempt_root.parent, attempt_root,
+                          attempt_root / "video_generations", paths.root.parent, paths.root):
+            info = directory.lstat()
+            if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+                raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_OUTPUT_PATH_UNSAFE")
+        if get_personal_local_attempt_state(
+            startup=startup, attempt_id=attempt_id, expected_startup_sha256=expected_startup_sha256,
+            expected_attempt_sha256=expected_reservation_sha256,
+        ) != "SUCCEEDED":
+            raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_BUILD_ATTEMPT_NOT_SUCCEEDED")
+        completion = PersonalLocalCompletionReceipt.from_canonical_bytes(
+            completion_raw, expected_sha256=expected_completion_sha256,
+        )
+        attempt_fd = _open_personal_local_directory(attempt_root, create=False)
+        try:
+            reservation_raw = _read_regular_file_at(attempt_fd, "reservation.json")
+            reservation = PersonalLocalAttemptRecord.from_canonical_bytes(
+                reservation_raw, expected_sha256=expected_reservation_sha256,
+            )
+            _require_persistent_search_retention(startup.retention_policy, reservation.created_at)
+            terminal_raw = _read_regular_file_at(attempt_fd, "terminal.json")
+            terminal = _parse_canonical(terminal_raw)
+            persisted_completion = _read_regular_file_at(attempt_fd, "completion.json")
+            if (type(terminal) is not dict or terminal.get("disposition") != "SUCCEEDED"
+                    or terminal.get("attempt_id") != attempt_id
+                    or terminal.get("reservation_sha256") != expected_reservation_sha256
+                    or terminal.get("completion_sha256") != expected_completion_sha256
+                    or hashlib.sha256(persisted_completion).hexdigest() != expected_completion_sha256
+                    or persisted_completion != completion_raw
+                    or reservation.attempt_id != attempt_id or completion.attempt_id != attempt_id
+                    or completion.consent_sha256 != reservation.consent_sha256
+                    or completion.workload_manifest_sha256 != startup.workload_manifest_sha256
+                    or completion.technical_commitments != startup.technical_commitments):
+                raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_ATTEMPT_TERMINAL_BINDING_INVALID")
+        finally:
+            os.close(attempt_fd)
+        with WriterLock.existing_shared(paths.lock):
+            if {entry.name for entry in paths.root.iterdir()} != _EXPECTED_FILES:
+                raise OrdinaryV2OutputInspectionDenied("OUTPUT_INVENTORY_NOT_CLOSED")
+            if paths.admission_receipt.exists() or paths.admission_receipt.is_symlink():
+                raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_MUST_REMAIN_UNADMITTED")
+            payloads: dict[str, bytes] = {}
+            database_fd, _ = _open_regular_nofollow(paths.database)
+            try:
+                for name in ("manifest.json", "vectors.f32", "committed-mirror.json",
+                             "finalization-intent.json", "seal-receipt.json"):
+                    payloads[name], _ = _read_stable(paths.root / name)
+                database_before = os.fstat(database_fd)
+                os.lseek(database_fd, 0, os.SEEK_SET)
+                database_bytes = bytearray()
+                while chunk := os.read(database_fd, 1024 * 1024):
+                    database_bytes.extend(chunk)
+                database_after = os.fstat(database_fd)
+                if ((database_before.st_dev, database_before.st_ino, database_before.st_size,
+                     database_before.st_mtime_ns) !=
+                        (database_after.st_dev, database_after.st_ino, database_after.st_size,
+                         database_after.st_mtime_ns)):
+                    raise OrdinaryV2OutputInspectionDenied("OUTPUT_FILE_CHANGED_DURING_READ")
+                payloads["index.sqlite"] = bytes(database_bytes)
+                identity = _identity_from_persisted(
+                    paths, generation_id, revision_id, manifest_payload=payloads["manifest.json"],
+                    database_payload=payloads["index.sqlite"], database_fd=database_fd,
+                )
+                if identity.generation.get("qualification_mode") != "PERSONAL_LOCAL":
+                    raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_PROFILE_REQUIRED")
+                seal = _parse_canonical(payloads["seal-receipt.json"])
+                if type(seal) is not dict:
+                    raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_SEAL_INVALID")
+                staging_info = paths.staging.lstat()
+                if (stat.S_ISLNK(staging_info.st_mode) or not stat.S_ISDIR(staging_info.st_mode)
+                        or any(paths.staging.iterdir())):
+                    raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_STAGING_DIRECTORY_INVALID")
+                _validate_seal_payload(
+                    paths, identity, seal, manifest_payload=payloads["manifest.json"],
+                    seal_payload=payloads["seal-receipt.json"], database_payload=payloads["index.sqlite"],
+                    vector_payload=payloads["vectors.f32"], database_fd=database_fd,
+                )
+                database = _open_video_database_snapshot(database_fd)
+                try:
+                    records = []
+                    for row in database.execute(
+                        "SELECT w.vector_row_id,w.window_fingerprint,w.metadata_json,r.canonical_json "
+                        "FROM video_windows w JOIN video_processor_receipts r USING(vector_row_id) "
+                        "ORDER BY w.vector_row_id"
+                    ):
+                        metadata = json.loads(bytes(row["metadata_json"]).decode("utf-8"))
+                        bindings = tuple(VideoWindowOccurrence(*binding) for binding in database.execute(
+                            "SELECT occurrence_id,source_revision_id,authorization_ref,temporal_binding_sha256 "
+                            "FROM video_window_occurrences WHERE vector_row_id=? ORDER BY occurrence_id",
+                            (row["vector_row_id"],),
+                        ))
+                        ordinal = next(i for i, expected in enumerate(identity.expected_coverage)
+                                       if expected["window_fingerprint"] == row["window_fingerprint"])
+                        records.append(AdmittedVideoWindowRecord(
+                            vector_row_id=row["vector_row_id"], expected_ordinal=ordinal,
+                            metadata=_freeze_json_value(metadata), occurrence_bindings=bindings,
+                            processor_receipt=_freeze_json_value(
+                                json.loads(bytes(row["canonical_json"]).decode("utf-8"))
+                            ),
+                        ))
+                finally:
+                    database.close()
+            finally:
+                os.close(database_fd)
+
+            inventory = {name: hashlib.sha256(raw).hexdigest() for name, raw in (
+                ("manifest", payloads["manifest.json"]), ("database", payloads["index.sqlite"]),
+                ("vectors", payloads["vectors.f32"]), ("committed_mirror", payloads["committed-mirror.json"]),
+                ("finalization_intent", payloads["finalization-intent.json"]),
+                ("seal", payloads["seal-receipt.json"]),
+            )}
+            inventory_sha = hashlib.sha256(canonical_json_bytes(inventory)).hexdigest()
+            temporal_sha = hashlib.sha256(canonical_json_bytes([
+                binding["temporal_binding_sha256"] for item in identity.expected_coverage
+                for binding in item["occurrence_bindings"]
+            ])).hexdigest()
+            source = identity.declared_inventory[0]
+            if (inventory_sha != expected_artifact_inventory_sha256
+                    or completion.artifact_inventory_sha256 != inventory_sha
+                    or completion.source_identity != source["occurrence_id"]
+                    or completion.source_revision_id != source["source_revision_id"]
+                    or completion.source_sha256 != source["source_sha256"]
+                    or completion.temporal_binding_sha256 != temporal_sha
+                    or completion.execution_accounting["persisted_window_count"] != len(identity.expected_coverage)):
+                raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_HISTORICAL_BUILD_EVIDENCE_MISMATCH")
+            vectors_payload = payloads["vectors.f32"]
+            dimension = identity.space["dimension"]
+            vectors = tuple(vectors_payload[offset:offset + dimension * 4]
+                            for offset in range(0, len(vectors_payload), dimension * 4))
+            if len(records) != len(vectors) or len(records) != len(identity.expected_coverage):
+                raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_SNAPSHOT_ROW_COUNT_MISMATCH")
+            snapshot = ProfileNeutralVideoSnapshot(
+                generation_id=generation_id, revision_id=revision_id, video_space_id=identity.video_space_id,
+                runtime_identity=identity.runtime_identity, space=_freeze_json_value(dict(identity.space)),
+                policy=_freeze_json_value(dict(identity.policy)), records=tuple(records), vectors=vectors,
+            )
+            values = {
+                "attempt_id": completion.attempt_id,
+                "workload_manifest_sha256": completion.workload_manifest_sha256,
+                "source_identity": completion.source_identity,
+                "source_revision_id": completion.source_revision_id,
+                "source_sha256": completion.source_sha256,
+                "generation_id": generation_id, "revision_id": revision_id,
+                "artifact_inventory": inventory, "artifact_inventory_sha256": inventory_sha,
+                "seal_sha256": hashlib.sha256(b"VIP07:VIDEO-SEAL-RECEIPT:v1\x00" + payloads["seal-receipt.json"]).hexdigest(),
+                "temporal_binding_sha256": temporal_sha,
+                "persisted_window_count": len(records),
+            }
+            observed = ObservedPersonalLocalOutput(
+                **values, _payload_sha256=hashlib.sha256(canonical_json_bytes(values)).hexdigest(),
+                _seal=_PERSONAL_LOCAL_OBSERVATION_SEAL,
+            )
+            return snapshot, observed
+    except OrdinaryV2OutputInspectionDenied:
+        raise
+    except (OSError, ValueError, KeyError, TypeError, StopIteration) as exc:
+        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_PERSISTENT_SEARCH_OUTPUT_INVALID") from exc
 
 
 def _open_regular_nofollow(path: Path) -> tuple[int, os.stat_result]:

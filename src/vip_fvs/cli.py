@@ -637,6 +637,177 @@ def _add_personal_local_subparsers(subparsers: argparse._SubParsersAction[argpar
         command.add_argument("--delegated-authorization-sha256", default=None,
                              help="expected digest of the prepared delegated authorization record")
 
+    persistent = subparsers.add_parser(
+        "personal-local-search", help="query one completed sealed Personal Local generation without rebuilding it",
+    )
+    persistent.add_argument("--startup", required=True)
+    persistent.add_argument("--startup-sha256", required=True)
+    persistent.add_argument("--completion", required=True)
+    persistent.add_argument("--completion-sha256", required=True)
+    persistent.add_argument("--authorization", required=True)
+    persistent.add_argument("--authorization-sha256", required=True)
+    persistent.add_argument("--direct-modality-identity", required=True)
+    persistent.add_argument("--query", required=True)
+
+    prepare_search = subparsers.add_parser(
+        "personal-local-search-prepare-authorization",
+        help="prepare one write-once delegated query authorization record",
+    )
+    for name in ("authorization-reference", "authorization-id", "query-attempt-id", "generation-id",
+                 "revision-id", "attempt-id", "startup-sha256", "reservation-sha256", "completion-sha256",
+                 "artifact-inventory-sha256", "runtime-identity", "model-identity", "query", "expires-at", "output"):
+        prepare_search.add_argument(f"--{name}", required=True)
+    prepare_search.add_argument("--top-k", type=_positive_int, required=True)
+    prepare_search.add_argument("--max-wall-clock-seconds", type=float, required=True)
+    prepare_search.add_argument("--max-rss-bytes", type=_positive_int, required=True)
+    prepare_search.add_argument("--max-mps-driver-bytes", type=_positive_int, required=True)
+    prepare_search.add_argument("--max-temp-bytes", type=_positive_int, required=True)
+
+
+def _handle_personal_local_search_prepare_authorization(args: Any) -> int:
+    from .personal_local_search import prepare_personal_local_search_authorization
+
+    authorization = prepare_personal_local_search_authorization(
+        authorization_mode="DELEGATED_OWNER_AUTHORIZED",
+        authorization_reference=args.authorization_reference,
+        authorization_id=args.authorization_id, query_attempt_id=args.query_attempt_id,
+        generation_id=args.generation_id, revision_id=args.revision_id, attempt_id=args.attempt_id,
+        startup_sha256=args.startup_sha256, reservation_sha256=args.reservation_sha256,
+        build_evidence_sha256=args.completion_sha256,
+        artifact_inventory_sha256=args.artifact_inventory_sha256,
+        runtime_identity=args.runtime_identity, model_identity=args.model_identity,
+        query=args.query, top_k=args.top_k, max_wall_clock_seconds=args.max_wall_clock_seconds,
+        max_rss_bytes=args.max_rss_bytes, max_mps_driver_bytes=args.max_mps_driver_bytes,
+        max_temp_bytes=args.max_temp_bytes, expires_at=args.expires_at,
+    )
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        with os.fdopen(fd, "wb", closefd=False) as stream:
+            stream.write(authorization._raw)
+            stream.flush()
+            os.fsync(fd)
+    finally:
+        os.close(fd)
+    print(json.dumps({
+        "command": args.command, "status": "DELEGATED_QUERY_AUTHORIZATION_PREPARED",
+        "authorization_id": authorization.authorization_id,
+        "authorization_reference": authorization.authorization_reference,
+        "query_attempt_id": authorization.query_attempt_id,
+        "authorization_sha256": authorization.sha256,
+    }, sort_keys=True, separators=(",", ":")))
+    return 0
+
+
+def _load_personal_local_search_runtime(
+    *, startup: Any, authorization: Any, construction_gate: Any,
+    direct_modality_identity_path: str,
+) -> Any:
+    from .eg2_model_loader import _build_direct_modality_eg2_profiles, load_controlled_local_eg2_runtime
+    from .local_semantic import DirectModalityEG2Identity
+    from gate0.canonical_json import canonical_bytes
+
+    identity_raw = Path(direct_modality_identity_path).read_bytes()
+    identity_value = json.loads(identity_raw.decode("utf-8"))
+    if canonical_bytes(identity_value) != identity_raw:
+        raise ValueError("PERSONAL_LOCAL_SEARCH_MODEL_IDENTITY_NONCANONICAL")
+    identity = DirectModalityEG2Identity(**identity_value)
+    profiles = _build_direct_modality_eg2_profiles(identity)
+    tech = startup.technical_commitments
+    modality = tech["modality_profile"]
+    if ((profiles[1].profile_fingerprint, identity.model_identity)
+            != (authorization.runtime_identity, authorization.model_identity)
+            or tuple(profile.profile_fingerprint for profile in profiles)
+            != (modality["point_fingerprint"], modality["video_fingerprint"])):
+        raise ValueError("PERSONAL_LOCAL_SEARCH_MODEL_PROFILE_MISMATCH")
+    processor_observations: list[dict[str, object]] = []
+    entry_observations: list[dict[str, object]] = []
+    _, video_runtime = load_controlled_local_eg2_runtime(
+        model_root=startup.model_root, model_revision=tech["model"]["revision"],
+        weights_sha256=tech["model"]["weights_sha256"],
+        processor_digest=tech["processor"]["artifact_inventory_sha256"],
+        artifact_inventory_sha256=tech["model"]["artifact_inventory_sha256"],
+        representation_version="direct-modality-v2", direct_modality_identity=identity,
+        expected_profile_fingerprints=(modality["point_fingerprint"], modality["video_fingerprint"]),
+        personal_local_search_gate=construction_gate,
+        processor_observations_out=processor_observations,
+        model_entry_observations_out=entry_observations,
+    )
+    return video_runtime
+
+
+def _sample_personal_local_search_resources(preparation: Any) -> Any:
+    from .eg2_model_loader import sample_local_mps_resources
+    return sample_local_mps_resources(preparation.started_monotonic, preparation.paths.root.parents[2])
+
+
+def _handle_personal_local_persistent_search(args: Any) -> int:
+    from persistent_local_index.video_persistence import video_revision_paths
+    from .personal_local_search import (
+        PersonalLocalSearchAuthorization, execute_prepared_personal_local_search,
+        prepare_persistent_personal_local_search,
+    )
+    from .personal_local_video import PersonalLocalStartupConfig, _attempt_directory
+
+    for path, code in ((Path(args.startup), "PERSONAL_LOCAL_STARTUP"),
+                       (Path(args.completion), "PERSONAL_LOCAL_COMPLETION"),
+                       (Path(args.authorization), "PERSONAL_LOCAL_SEARCH_AUTHORIZATION"),
+                       (Path(args.direct_modality_identity), "PERSONAL_LOCAL_MODEL_IDENTITY")):
+        _validate_cli_input_file_nofollow(path, code)
+    authorization_raw = Path(args.authorization).read_bytes()
+    authorization = PersonalLocalSearchAuthorization.from_canonical_bytes(
+        authorization_raw, expected_sha256=args.authorization_sha256,
+    )
+    startup_raw = Path(args.startup).read_bytes()
+    startup = PersonalLocalStartupConfig.from_canonical_bytes(startup_raw, expected_sha256=args.startup_sha256)
+    completion_raw = Path(args.completion).read_bytes()
+    attempt_root = _attempt_directory(startup, authorization.attempt_id)
+    paths = video_revision_paths(attempt_root, authorization.generation_id, authorization.revision_id)
+    preparation = prepare_persistent_personal_local_search(
+        paths=paths, authorization=authorization, completion_raw=completion_raw,
+        expected_completion_sha256=args.completion_sha256, startup_raw=startup_raw,
+        expected_startup_sha256=args.startup_sha256, query=args.query,
+    )
+    runtime = _load_personal_local_search_runtime(
+        startup=startup, authorization=authorization,
+        construction_gate=preparation.construction_gate,
+        direct_modality_identity_path=args.direct_modality_identity,
+    )
+    result, evidence = execute_prepared_personal_local_search(
+        preparation, runtime,
+        resource_sampler=lambda: _sample_personal_local_search_resources(preparation),
+    )
+    print(json.dumps({
+        "command": args.command, "status": "SUCCEEDED", "generation_id": result.generation_id,
+        "revision_id": result.revision_id, "hit_count": len(result.hits),
+        "query_evidence": {
+            "authorization_sha256": evidence.authorization_sha256,
+            "authorization_mode": evidence.authorization_mode,
+            "authorization_reference": evidence.authorization_reference,
+            "query_attempt_id": evidence.query_attempt_id,
+            "completion_sha256": evidence.completion_sha256,
+            "query_sha256": evidence.query_sha256, "artifact_inventory_sha256": evidence.artifact_inventory_sha256,
+        },
+        "execution": {
+            "constructor_entries": evidence.execution.constructor_entries,
+            "query_encoding_attempts": evidence.execution.query_encoding_attempts,
+            "query_encoding_successes": evidence.execution.query_encoding_successes,
+            "elapsed_wall_clock_ms": evidence.execution.elapsed_wall_clock_ms,
+            "resource_observations": evidence.execution.resource_observations,
+        },
+        "hits": [{
+            "rank": hit.rank, "score": hit.score, "source_sha256": hit.source_sha256,
+            "start_pts": hit.start_pts, "end_pts_exclusive": hit.end_pts_exclusive,
+            "timebase_num": hit.timebase_num, "timebase_den": hit.timebase_den,
+            "occurrences": [{"occurrence_id": binding.occurrence_id,
+                             "source_revision_id": binding.source_revision_id,
+                             "temporal_binding_sha256": binding.temporal_binding_sha256}
+                            for binding in hit.occurrence_bindings],
+        } for hit in result.hits],
+    }, sort_keys=True, separators=(",", ":")))
+    return 0
+
 
 def _handle_personal_local_prepare_authorization(args: Any) -> int:
     import uuid
@@ -2761,6 +2932,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         except (OSError, TypeError, ValueError, RuntimeError) as exc:
             code = str(exc).partition(":")[0]
             safe_code = code if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", code) else "PERSONAL_LOCAL_WORKFLOW_FAILED"
+            print(json.dumps({"command": args.command, "status": "ERROR", "error_code": safe_code},
+                             sort_keys=True, separators=(",", ":")))
+            return 1
+    if args.command == "personal-local-search":
+        try:
+            return _handle_personal_local_persistent_search(args)
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            code = str(exc).partition(":")[0]
+            safe_code = code if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", code) else "PERSONAL_LOCAL_SEARCH_FAILED"
+            print(json.dumps({"command": args.command, "status": "ERROR", "error_code": safe_code},
+                             sort_keys=True, separators=(",", ":")))
+            return 1
+    if args.command == "personal-local-search-prepare-authorization":
+        try:
+            return _handle_personal_local_search_prepare_authorization(args)
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            code = str(exc).partition(":")[0]
+            safe_code = code if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", code) else "PERSONAL_LOCAL_SEARCH_AUTHORIZATION_PREPARATION_FAILED"
             print(json.dumps({"command": args.command, "status": "ERROR", "error_code": safe_code},
                              sort_keys=True, separators=(",", ":")))
             return 1

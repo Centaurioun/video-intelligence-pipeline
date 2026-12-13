@@ -1,0 +1,252 @@
+import hashlib
+
+import pytest
+
+
+def _canonical(value):
+    import json
+
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
+
+
+def _authorization(**overrides):
+    value = {
+        "schema_id": "vip.personal-local.search-authorization.v1",
+        "authorization_mode": "DELEGATED_OWNER_AUTHORIZED",
+        "authorization_reference": "codex-thread:01a26c87-7a22-7c81-90af-86d718f7cc36#R279_P1_AUTHORIZATION_DECISION",
+        "authorization_id": "search-1",
+        "query_attempt_id": "search-attempt-1",
+        "attempt_id": "attempt-1",
+        "startup_sha256": "d" * 64,
+        "reservation_sha256": "e" * 64,
+        "generation_id": "a" * 64,
+        "revision_id": "11111111-1111-4111-8111-111111111111",
+        "build_evidence_sha256": "b" * 64,
+        "artifact_inventory_sha256": "c" * 64,
+        "runtime_identity": "video-profile-v1",
+        "model_identity": "model-v1",
+        "query_sha256": hashlib.sha256(b"find the blue door").hexdigest(),
+        "top_k": 3,
+        "query_budget": 1,
+        "issued_at": "2026-12-13T10:00:00Z",
+        "expires_at": "2026-12-13T10:05:00Z",
+        "max_wall_clock_seconds": 30,
+        "max_rss_bytes": 536870912,
+        "max_mps_driver_bytes": 536870912,
+        "max_temp_bytes": 1073741824,
+    }
+    value.update(overrides)
+    raw = _canonical(value)
+    return value, raw, hashlib.sha256(raw).hexdigest()
+
+
+def test_query_authorization_requires_independent_digest_and_closed_fields():
+    from vip_fvs.personal_local_search import PersonalLocalSearchAuthorization
+
+    _, raw, digest = _authorization()
+    authorization = PersonalLocalSearchAuthorization.from_canonical_bytes(raw, expected_sha256=digest)
+    assert authorization.authorization_id == "search-1"
+    assert authorization.query_budget == 1
+    with pytest.raises(ValueError, match="DIGEST"):
+        PersonalLocalSearchAuthorization.from_canonical_bytes(raw, expected_sha256="0" * 64)
+
+    value, _, _ = _authorization(unexpected="field")
+    raw = _canonical(value)
+    with pytest.raises(ValueError, match="FIELDS"):
+        PersonalLocalSearchAuthorization.from_canonical_bytes(
+            raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
+        )
+
+
+def test_query_authorization_preparation_returns_independently_pinned_stable_record():
+    from datetime import datetime, timedelta, timezone
+    from vip_fvs.personal_local_search import prepare_personal_local_search_authorization
+
+    authorization = prepare_personal_local_search_authorization(
+        authorization_mode="DELEGATED_OWNER_AUTHORIZED",
+        authorization_reference="codex-thread:01a26c87-7a22-7c81-90af-86d718f7cc36#R279_P1_AUTHORIZATION_DECISION",
+        authorization_id="prepared-query", query_attempt_id="prepared-attempt",
+        generation_id="a" * 64, revision_id="11111111-1111-4111-8111-111111111111",
+        attempt_id="build-attempt", startup_sha256="d" * 64, reservation_sha256="e" * 64,
+        build_evidence_sha256="b" * 64, artifact_inventory_sha256="c" * 64,
+        runtime_identity="video-profile-v1", model_identity="model-v1", query="a blue door",
+        top_k=2, max_wall_clock_seconds=10, max_rss_bytes=100, max_mps_driver_bytes=100,
+        max_temp_bytes=100,
+        expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat().replace("+00:00", "Z"),
+    )
+    assert authorization.authorization_reference.endswith("R279_P1_AUTHORIZATION_DECISION")
+    assert authorization.query_sha256 == hashlib.sha256(b"a blue door").hexdigest()
+    assert authorization.query_budget == 1
+    assert len(authorization.sha256) == 64
+
+
+@pytest.mark.parametrize("changes,reason", [
+    ({"query_budget": 2}, "BUDGET"),
+    ({"top_k": 0}, "TOP_K"),
+    ({"query_sha256": "not-a-digest"}, "QUERY_DIGEST"),
+    ({"expires_at": "2026-12-13T09:59:00Z"}, "EXPIRY"),
+    ({"authorization_mode": "INTERACTIVE_OWNER_CONFIRMED"}, "AUTHORIZATION_MODE"),
+    ({"authorization_reference": " "}, "AUTHORIZATION_REFERENCE"),
+    ({"authorization_reference": "codex-thread:other#R279_P1_AUTHORIZATION_DECISION"}, "AUTHORIZATION_REFERENCE"),
+    ({"query_attempt_id": "../escape"}, "QUERY_ATTEMPT_ID"),
+    ({"max_rss_bytes": 0}, "RESOURCE_LIMIT"),
+])
+def test_query_authorization_rejects_unbounded_or_invalid_claims(changes, reason):
+    from vip_fvs.personal_local_search import PersonalLocalSearchAuthorization
+
+    _, raw, _ = _authorization(**changes)
+    with pytest.raises(ValueError, match=reason):
+        PersonalLocalSearchAuthorization.from_canonical_bytes(
+            raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
+        )
+
+
+def test_query_authorization_is_not_a_personal_local_build_consent():
+    from vip_fvs.personal_local_search import PersonalLocalSearchAuthorization
+    from vip_fvs.personal_local_video import PersonalLocalConsentRecord
+
+    _, raw, digest = _authorization()
+    authorization = PersonalLocalSearchAuthorization.from_canonical_bytes(raw, expected_sha256=digest)
+    assert type(authorization) is not PersonalLocalConsentRecord
+    with pytest.raises(ValueError):
+        PersonalLocalConsentRecord.from_canonical_bytes(raw, expected_sha256=digest)
+
+
+def test_query_authorization_consumption_is_one_shot_and_outside_generation(tmp_path):
+    from vip_fvs.personal_local_search import (
+        PersonalLocalSearchDenied, PersonalLocalSearchAuthorization, consume_search_authorization,
+    )
+
+    _, raw, digest = _authorization()
+    authorization = PersonalLocalSearchAuthorization.from_canonical_bytes(raw, expected_sha256=digest)
+    generation_root = tmp_path / "video_generations" / authorization.generation_id / authorization.revision_id
+    generation_root.mkdir(parents=True)
+    first = consume_search_authorization(tmp_path, authorization)
+    assert first.path.parent == tmp_path / "personal-local-search-attempts"
+    assert not any(generation_root.iterdir())
+    with pytest.raises(PersonalLocalSearchDenied, match="REPLAY"):
+        consume_search_authorization(tmp_path, authorization)
+
+
+def test_query_evidence_reports_query_accounting_separate_from_build():
+    from vip_fvs.personal_local_search import PersonalLocalSearchExecutionEvidence
+
+    evidence = PersonalLocalSearchExecutionEvidence(
+        constructor_entries=0, query_encoding_attempts=1, query_encoding_successes=1,
+    )
+    assert evidence.constructor_entries == 0
+    assert evidence.query_encoding_attempts == evidence.query_encoding_successes == 1
+
+
+def test_search_constructor_gate_is_distinct_from_build_construction_gate(tmp_path):
+    from vip_fvs.personal_local_search import (
+        PersonalLocalSearchAuthorization, PersonalLocalSearchConstructionGate,
+        _create_personal_local_search_construction_gate, consume_search_authorization,
+    )
+    from vip_fvs.personal_local_video import PersonalLocalConstructionGate
+
+    assert PersonalLocalSearchConstructionGate is not PersonalLocalConstructionGate
+    _, raw, digest = _authorization()
+    authorization = PersonalLocalSearchAuthorization.from_canonical_bytes(raw, expected_sha256=digest)
+    consumed = consume_search_authorization(tmp_path, authorization)
+    gate = _create_personal_local_search_construction_gate(authorization, consumed)
+    gate.validate_loader_request(
+        direct_modality_identity=type("Identity", (), {"model_identity": authorization.model_identity})(),
+        expected_profile_fingerprints=("point", authorization.runtime_identity),
+    )
+    with pytest.raises(ValueError, match="BINDING_MISMATCH"):
+        gate.validate_loader_request(
+            direct_modality_identity=type("Identity", (), {"model_identity": "other"})(),
+            expected_profile_fingerprints=("point", "other-runtime"),
+        )
+    gate.claim_constructor()
+    with pytest.raises(ValueError, match="ALREADY_CLAIMED"):
+        gate.claim_constructor()
+
+
+def _completed_receipt(contracts, preview, consent, reservation, observed):
+    from vip_fvs.personal_local_video import PersonalLocalCompletionReceipt
+
+    return contracts._pinned(PersonalLocalCompletionReceipt, {
+        "schema_id": "vip.personal-local.completion.v1", "completion_id": "completion-search",
+        "consent_sha256": consent.sha256, "attempt_id": reservation.attempt_id,
+        "terminal_disposition": "SUCCEEDED", "source_identity": preview.source_identity,
+        "source_revision_id": preview.source_revision_id, "source_sha256": preview.source_sha256,
+        "workload_manifest_sha256": preview.workload_manifest_sha256,
+        "artifact_inventory_sha256": observed.artifact_inventory_sha256, "encoded_input_count": 2,
+        "temporal_binding_sha256": preview.temporal_binding_sha256,
+        "technical_commitments": preview.technical_commitments,
+        "resource_observations": {"rss_bytes": None, "mps_driver_bytes": None,
+                                  "temp_bytes": None, "classification": "UNAVAILABLE"},
+        "execution_accounting": {"physical_constructor_entries": 1, "build_encoding_attempts": 1,
+                                 "build_encoding_successes": 1, "query_encoding_attempts": 1,
+                                 "query_encoding_successes": 1, "persisted_window_count": 1,
+                                 "elapsed_wall_clock_ms": 1000},
+    })
+
+
+def test_persistent_reopen_requires_successful_historical_attempt_terminal(monkeypatch, tmp_path):
+    from vip_fvs.ordinary_v2_output_evidence import (
+        OrdinaryV2OutputInspectionDenied, read_persistent_personal_local_video_snapshot,
+    )
+    import test_personal_local_video as contracts
+    from test_ordinary_v2_output_evidence import _personal_local_attempt
+
+    paths, identity, _, startup, preview, consent, reservation, observed, _, _, _, _ = (
+        _personal_local_attempt(monkeypatch, tmp_path, "persistent-search-reserved")
+    )
+    completion = _completed_receipt(contracts, preview, consent, reservation, observed)
+    with pytest.raises(OrdinaryV2OutputInspectionDenied, match="ATTEMPT_NOT_SUCCEEDED"):
+        read_persistent_personal_local_video_snapshot(
+            paths, generation_id=identity.video_generation_id, revision_id=identity.video_revision_id,
+            completion_raw=completion.to_canonical_bytes(), expected_completion_sha256=completion.sha256,
+            expected_artifact_inventory_sha256=observed.artifact_inventory_sha256,
+            startup_raw=startup.to_canonical_bytes(), expected_startup_sha256=startup.sha256,
+            attempt_id=reservation.attempt_id, expected_reservation_sha256=reservation.sha256,
+        )
+
+
+def test_persistent_reopen_rejects_symlinked_revision_root(monkeypatch, tmp_path):
+    from vip_fvs.ordinary_v2_output_evidence import (
+        OrdinaryV2OutputInspectionDenied, read_persistent_personal_local_video_snapshot,
+    )
+    import test_personal_local_video as contracts
+    from test_ordinary_v2_output_evidence import _personal_local_attempt
+
+    paths, identity, _, startup, preview, consent, reservation, observed, _, _, _, _ = (
+        _personal_local_attempt(monkeypatch, tmp_path, "persistent-search-symlink")
+    )
+    completion = _completed_receipt(contracts, preview, consent, reservation, observed)
+    parked = paths.root.with_name(paths.root.name + "-parked")
+    paths.root.rename(parked)
+    paths.root.symlink_to(parked, target_is_directory=True)
+    with pytest.raises(OrdinaryV2OutputInspectionDenied, match="PATH"):
+        read_persistent_personal_local_video_snapshot(
+            paths, generation_id=identity.video_generation_id, revision_id=identity.video_revision_id,
+            completion_raw=completion.to_canonical_bytes(), expected_completion_sha256=completion.sha256,
+            expected_artifact_inventory_sha256=observed.artifact_inventory_sha256,
+            startup_raw=startup.to_canonical_bytes(), expected_startup_sha256=startup.sha256,
+            attempt_id=reservation.attempt_id, expected_reservation_sha256=reservation.sha256,
+        )
+
+
+def test_persistent_search_requires_retained_unexpired_vectors():
+    from datetime import datetime, timedelta, timezone
+    from vip_fvs.ordinary_v2_output_evidence import (
+        OrdinaryV2OutputInspectionDenied, _require_persistent_search_retention,
+    )
+
+    now = datetime.now(timezone.utc)
+    policy = {
+        "retain_source_media": True, "retain_prepared_inputs": False,
+        "retain_vectors": True, "retain_debug_artifacts": False, "expires_after_days": 30,
+    }
+    _require_persistent_search_retention(policy, (now - timedelta(days=2)).isoformat(), now_utc=now)
+    with pytest.raises(OrdinaryV2OutputInspectionDenied, match="RETENTION_EXPIRED"):
+        _require_persistent_search_retention(
+            {**policy, "expires_after_days": 1}, (now - timedelta(days=2)).isoformat(), now_utc=now,
+        )
+    with pytest.raises(OrdinaryV2OutputInspectionDenied, match="VECTOR_RETENTION_DISALLOWED"):
+        _require_persistent_search_retention(
+            {**policy, "retain_vectors": False}, (now - timedelta(hours=1)).isoformat(), now_utc=now,
+        )
