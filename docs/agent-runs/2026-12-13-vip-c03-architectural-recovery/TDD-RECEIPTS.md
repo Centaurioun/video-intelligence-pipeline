@@ -11,3 +11,9 @@
 - New test surface: `BridgeEnvelopeTests.swift` and the three shared JSONL fixtures in `tests/contracts/bridge_wire/`.
 
 The generated Swift `.build` directory is local build output and is not part of the candidate change.
+
+## Blank-record framing RED
+
+- Test-only commit: `63080c3f8ea63633cd9cce868f1dcece79477e0e`, parent `7a21ea0c`.
+- Command: `xcrun swift test --package-path apps/macos/VIPDesktop --filter BridgeEnvelopeTests/testPythonBridgeRejectsBlankNDJSONRecordInsteadOfSkippingIt`
+- Result: exit 1; one test executed. It demonstrated the blank LF record was skipped and the following response accepted, with no child interruption. Product framing code had not yet changed for this case.
