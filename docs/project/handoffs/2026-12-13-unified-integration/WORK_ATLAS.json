@@ -1,8 +1,8 @@
 {
-  "schema": "VIP_UNIFIED_PLANNING_ATLAS_V1",
-  "status": "DRAFT_PLANNING_ONLY_GLOBAL_PAUSE",
+  "schema": "VIP_UNIFIED_PLANNING_ATLAS_V2",
+  "status": "FINAL_PLANNING_BASELINE_OWNER_DELEGATION_RECORDED_AWAITING_ORCHESTRATOR_START",
   "scope": "Proposed remaining discovery engineering; operational and conditional lanes explicitly marked",
-  "authority": "Owner authorized documentation and planning, not product execution; no task READY until activation and grant",
+  "authority": "Owner's 2026-12-13 standing technical delegation: Principal Architect acts on Owner's behalf within active product scope; routine execution/recovery preauthorized; exact N4 publication and bounded local qualification decided by Architect under documented conditions after activation. No repeated Owner approval. No actor activated by this record. Actual third-party rights, nondelegable host controls, integrity and scope constraints remain.",
   "base": {
     "main": "8b726fdb38835b808deddf6a654b22575abb3889",
     "common_ancestor": "adc769806f22d392e6102294bb94045053cd5e95",
@@ -25,7 +25,7 @@
   "chapters": [
     {
       "id": "UNI-H1-A",
-      "title": "Continuity, safe N4 durability and lease transfer"
+      "title": "Continuity, runtime enablement, safe N4 durability and lease transfer"
     },
     {
       "id": "UNI-H1-B",
@@ -69,14 +69,24 @@
     "source_handoffs_accepted": 3,
     "source_handoffs_total": 3,
     "execution_tasks_integrated": 0,
-    "engineering_weight_baseline": "NOT_FROZEN_UNTIL_ACTIVATION_AND_SCOPE_RECONCILIATION",
+    "engineering_weight_baseline": "FREEZE_ON_ACTIVATION_AFTER_NECESSARY_SCOPE_RECONCILIATION",
     "owner_only_backlog": [
+      "UNI-H3-H03"
+    ],
+    "delegated_operational_backlog": [
       "UNI-H3-D03",
       "UNI-H3-F03",
       "UNI-H3-G03",
-      "UNI-H3-H02",
-      "UNI-H3-H03"
-    ]
+      "UNI-H3-H02"
+    ],
+    "owner_actions": [],
+    "open_problems": [],
+    "owner_action_states": [
+      "OPEN",
+      "ACKNOWLEDGED_NOT_RESOLVED",
+      "RESOLVED_VERIFIED"
+    ],
+    "blocking_policy": "Only affected descendants park; architect context exhaustion stops new dispatch and safely checkpoints current work."
   },
   "nodes": [
     {
@@ -92,19 +102,20 @@
         "AGENTS.md and continuity/runbook"
       ],
       "write_ceiling": [],
-      "deliverable": "Exact R/U/B, all affected worktrees and actual stopped/suspended writer evidence; 5-path lease + 6 frozen-path inventory; one new custodian proposal. Report any mismatch without repair.",
-      "verification": "Read-only git status, rev-parse, merge-base, worktree list, verify-commit; compare origin refs and native registry. No dirty checkout adoption, no thread status inference.",
+      "deliverable": "Exact R/U/B, clean or attributed local states, old writer closeout and stopped/suspended evidence, five-path retained lease + six frozen-path inventory, named successor custodian and verified communication. Verify final planning bundle scope and local verifier/secret-audit limitations; no reopening old Controllers or accepted tests.",
+      "verification": "Read-only Git status, rev-parse, merge-base, worktree list, verify-commit; compare origin refs/native registry. Read and verify current planning PR and owner policy; required local documentation checks may run automatically. No dirty checkout adoption, no thread status inference; no need for retroactive signing of connector docs as product checkpoint.",
       "h4": [
         "Git identity/ancestry check",
         "independent local ownership and stopped-writer evidence",
         "native tool/model/dispatch preflight"
       ],
-      "authority": "Owner releases read-only handoff phase and names Orchestrator; no source writes.",
+      "authority": "On Orchestrator startup: standing Owner-approved read-only succession/preflight; no new personal approval. Architect binds actual role, current grant and exact base once. No product source writes.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": []
     },
     {
       "id": "UNI-H3-A02",
@@ -120,18 +131,57 @@
       ],
       "write_ceiling": [],
       "deliverable": "Redacted newly reachable object/commit/path inventory; scoped Gitleaks or equivalent audit, historical two unresolved findings disposition/reachability, PASS or precise BLOCKED. No sensitive value or patch export.",
-      "verification": "Compare advertised origin refs, enumerate newly reachable objects from U; verify scan scope includes all newly reachable commits, not just tip; preserve restricted evidence. Unknown material risk blocks publication.",
+      "verification": "Compare advertised origin refs, enumerate newly reachable objects from U and scan that scope, not just tip. Classify earlier findings by relevance/reachability, resolve using permitted local records; missing unrelated historical evidence is not a publication blocker. Hold only a concrete or unresolved material disclosure risk in newly published objects. Escalate to Architect for minimal safe disposition, not repeated full-history scans.",
       "h4": [
         "Reachability and history scope",
         "redacted historical finding/custodian reconciliation",
         "publication destination and data-minimization review"
       ],
-      "authority": "Explicit read-only metadata/security audit scope; no broad historical secret disclosure or source publication.",
+      "authority": "Standing local metadata/security-audit authority; no Owner question. Orchestrator checks exact newly reachable U objects/history, local secret evidence, destination private repo, and relevant historical findings. No source publication yet or sensitive value export.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": []
+    },
+    {
+      "id": "UNI-H3-A05",
+      "h1": "UNI-H1-A",
+      "h2": "UNI-H2-A4",
+      "title": "Shared development environment and automatic prerequisite recovery",
+      "phase": "ENABLE",
+      "dependencies": [],
+      "read_scope": [
+        "canonical checkout .venv (Owner-reported; inspect actual existence)",
+        "registered R215 test and EG2 v1/v2 runtime identities",
+        "requirements/gate0.lock, requirements/vip04-mcp.lock and exact EG2 locks",
+        "scripts/vip-runtime-bootstrap.py, PERSISTENT_RUNTIME_FOUNDATION.md, resource-policy-v5.yaml",
+        "installed Xcode/Swift and task-specific FFmpeg/tool paths"
+      ],
+      "write_ceiling": [],
+      "deliverable": "Capability-specific environment readiness register and verified executable bindings. Reuse compatible canonical root .venv for normal development/tests; provision or repair needed routine dependencies automatically, using serialized ENV_ADMIN for shared state. Keep pinned EG2 profiles immutable; create isolated project-local venv only for incompatible/missing profile. Record actual interpreter/tool versions, dependency pins, source origin, smoke and available capability receipts; no product source or environment artifacts in Git.",
+      "verification": "Discover actual canonical repository and each isolated source worktree; verify .venv/bin/python (or actual platform path), Python version/architecture, python -m pytest --version (pytest==8.3.3 where gate0.lock applies), python -m pip check or equivalent, task import smoke and vip_fvs import from assigned worktree. Use registered exact R215/EG2 v2 when required, model-free bootstrap read-only then --recover --offline then allowed exact public package/artifact recovery if needed. Check xcrun swift --version / tool path for Swift tasks and task-specific FFmpeg binary identity if needed. No model load, media access or global system install. Recover missing pytest/deps instead of skipping tests; run original blocked command after recovery. Issue independent READY/BLOCKED profile receipts so one missing Python profile does not stall Swift or unrelated read-only work.",
+      "h4": [
+        "discover root .venv and registered test runtimes, read-only",
+        "inspect compatible locked profiles and actual task requirements, read-only",
+        "verify installed Xcode/Swift and needed FFmpeg tool identity, read-only",
+        "serialized ENV_ADMIN repair of only required missing compatible packages; isolated environment for incompatible versions",
+        "verify source origin and rerun blocked command; publish capability receipts"
+      ],
+      "authority": "Owner expressly authorizes routine project-local script execution, virtualenv creation/repair, necessary public package installation and existing pinned approved artifact recovery under resource-policy v5 and persistent-runtime foundation. Orchestrator auto-recovers; no Owner or Architect query for routine missing package. Material profile/lock changes or real nondelegable blocker to Architect only. No sudo, system-wide changes, arbitrary new models or protected data.",
+      "condition": "REQUIRED",
+      "initial_state": "HELD_GLOBAL_PAUSE",
+      "core_version": 2,
+      "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": [
+        "DEV_PYTHON",
+        "MCP_PYTHON",
+        "EG2_PINNED_MODEL_FREE",
+        "SWIFT_XCODE",
+        "FFMPEG_WHEN_REQUIRED"
+      ]
     },
     {
       "id": "UNI-H3-A03",
@@ -154,18 +204,19 @@
         "destination ref"
       ],
       "write_ceiling": [],
-      "deliverable": "Publish exact U only to refs/heads/codex/vip-ui-03-native-presentation by explicitly designated successor custodian; signed source objects unchanged; independently observed remote SHA/tree/ancestry.",
-      "verification": "Fresh preflight, signature and scope, normal non-force push only if destination absent or already exact; verify remote parity. Unexpected destination or history blocks; no alternate publication.",
+      "deliverable": "Publish exact U only to refs/heads/codex/vip-ui-03-native-presentation through explicitly designated successor custodian after verification. No alternative publication, modification or history rewrite. Independent remote SHA/tree/ancestry evidence.",
+      "verification": "Fresh actual repository/privacy, custody, signature, scope and destination checks; normal non-force push only if absent or already exact; verify remote parity. A material secret or unexpected ref is real technical blocker; resolve or park affected lane through Architect.",
       "h4": [
         "Publication is a single serial custody action",
         "independent read-only remote readback"
       ],
-      "authority": "New explicit Owner authorization for exact U/tree/ref and named publisher after global pause, plus A02 PASS; never infer from handoff or a draft.",
+      "authority": "Standing Owner delegation authorizes Architect to release this exact frozen U/tree/ref to the existing private VIP repository after A01/A02 verified and successor publication custody recorded. No further Owner approval. The present planning update is not itself the push instruction. Named Orchestrator/custodian publishes only after actual release; do not reactivate old UI Controller.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": []
     },
     {
       "id": "UNI-H3-B01",
@@ -194,9 +245,10 @@
       "authority": "Read-only review of remotely published U; separate adoption approval required.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": []
     },
     {
       "id": "UNI-H3-B02",
@@ -233,12 +285,13 @@
         "Serial adoption writer",
         "read-only complete-tree reconciliation and review"
       ],
-      "authority": "Architect exact adoption release on verified R/U, exclusive adoption lease; preserve five-path UI protection; does not grant convergence edits.",
+      "authority": "Architect releases exact adoption from verified R/U under Owner standing delegation; distinct bounded copying lease, no competing old writer; no renewed Owner approval. Preserve frozen originals. Does not grant convergence edits.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": []
     },
     {
       "id": "UNI-H3-C01",
@@ -262,9 +315,10 @@
       "authority": "Read-only contract analysis; no runtime or source change.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": []
     },
     {
       "id": "UNI-H3-C02",
@@ -295,12 +349,13 @@
         "Transport and lifecycle protocol",
         "adversarial test/ownership review"
       ],
-      "authority": "Design only; actual implementation needs explicit Architect task release under Owner-approved scope.",
+      "authority": "Owner has delegated technical design approval to Architect. Freeze exact source-bound interfaces, test assertions and finite scope against verified U/R; approval by Architect suffices, no Owner approval cycle. No writes by this packet.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": []
     },
     {
       "id": "UNI-H3-A04",
@@ -328,17 +383,18 @@
       ],
       "write_ceiling": [],
       "deliverable": "Durable signed succession record: old actor, exact retained lease, stopped-writer evidence, accepted R/U/adoption identities, new writer/path list, effective base, no competing writer. Release only necessary shell path and corresponding exact test/support leases.",
-      "verification": "Verify old retained lease explicitly superseded/released by competent authority; preserve six other frozen paths and all history. No old Controller impersonation. If required acknowledgment missing, hold.",
+      "verification": "Verify old five-path lease is expressly superseded/released by competent Architect succession ruling and no competing writer; preserve originals and six frozen paths; record actual successor, base/tree, limited exact granted paths and effective status. No old Controller impersonation; do not claim an acknowledgment not observed.",
       "h4": [
         "Serial authority record",
         "read-only lease collision review"
       ],
-      "authority": "Owner-approved succession and Architect exact lease decision; prefer documented successor appointment and old freeze evidence. Obtain specific prior-custodian acknowledgment only if governing lease requires it. No implicit transfer from handoff acceptance.",
+      "authority": "Architect appoints verified successor and records exact ownership transfer under standing Owner delegation, after accepted B02 and C02. Prior Controller closeout + verified stopped writers and governing lease record establish safe transfer; no reopening closed instance or additional Owner question merely for ceremony. A genuinely required nondelegable acknowledgment cannot be fabricated.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": []
     },
     {
       "id": "UNI-H3-C03",
@@ -370,12 +426,15 @@
         "independent focused envelope tests with exclusive test path",
         "read-only transport boundary review"
       ],
-      "authority": "C02 approved, A04 exact lease and targeted model-free Swift tests; no Python source changes or process launch.",
+      "authority": "Architect-approved C02, A04 exact lease and model-free Swift tests; preauthorized routine environment recovery. No Python source changes or child/app launch inside this packet unless separate Architect runtime sub-scope.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": [
+        "SWIFT_XCODE"
+      ]
     },
     {
       "id": "UNI-H3-C04",
@@ -400,19 +459,22 @@
         "apps/macos/VIPDesktop/Sources/PersonalLocalDiscoveryViews.swift",
         "apps/macos/VIPDesktop/Tests/VIPDesktopTests/PersonalLocalDiscoveryTests.swift"
       ],
-      "deliverable": "Preserve accepted typed hit/evidence fields and exact source-resolution intent; make native presentation consume common state/intents, eliminate standalone duplicate admission/player authority when integrated. Preserve compile-compatible C03 interface.",
+      "deliverable": "Preserve accepted typed hit/evidence fields and exact source-resolution intents. Prepare passive presentation/DTO seam without breaking standalone accepted tests or requiring unavailable peer source; remove duplicate permanent authority in integrated path by C05. Freeze shared interfaces in C02; do not prematurely delete necessary working adapter behavior.",
       "verification": "TDD exact integer/rational fields, query context/digest/identity, nonbinding result presentation, unsupported actions unavailable; no local reranking or generated authorization. Prove no second permanent operation/player owner. Review and integrate.",
       "h4": [
         "DTO/presentation model and intent seam",
         "Swift views and honest availability",
         "focused PersonalLocal tests"
       ],
-      "authority": "C02 approved frozen interface, A04 finite lease; disjoint C03 shell path. If actual compile dependency requires peer candidate, serialize that seam; no invented stubs or false BUILD_GREEN.",
+      "authority": "Architect-approved C02 frozen interface and finite A04 lease; disjoint shell owner. Parallel with C03 only if compile/test dependencies permit independent candidates; otherwise serialize smallest shared seam, never temporary false stubs. Routine test/environment recovery preauthorized.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": [
+        "SWIFT_XCODE"
+      ]
     },
     {
       "id": "UNI-H3-C05",
@@ -449,12 +511,15 @@
         "exclusive focused test-path workers where independent",
         "read-only legacy and aggregate behavior review"
       ],
-      "authority": "Separate serial shell lease after both candidate reviews and integration; changes limited to demonstrated subset of five paths. SharedRetrievalViews/Tests only explicit amendment.",
+      "authority": "Architect releases serial shell lease after accepted C03/C04 integrated outputs. Changes limited to demonstrated subset of five paths; additional SharedRetrieval views/tests only specific Architect amendment. No personal Owner approval.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": [
+        "SWIFT_XCODE"
+      ]
     },
     {
       "id": "UNI-H3-D01",
@@ -475,18 +540,22 @@
       ],
       "write_ceiling": [],
       "deliverable": "Exact integrated tree test/compile receipt and feature-level independent review; preserve previous qualification and identify actual invalidated coverage.",
-      "verification": "Use registered Xcode Swift 6.4.2 and isolated scratch; select WorkspacePresentation, DiscoveryQueryPresentation, ResearchFocusPresentation, LibraryPageState, SharedRetrieval and safe BridgeEnvelope/PersonalLocal cases as affected. Use pinned Python tests if contracts changed. Exclude actual Python child launch and full blind Swift suite. Verify no duplicate source owner.",
+      "verification": "Use registered Xcode Swift 6.4.2 and isolated scratch; select WorkspacePresentation, DiscoveryQueryPresentation, ResearchFocusPresentation, LibraryPageState, SharedRetrieval and safe BridgeEnvelope/PersonalLocal cases as affected. Use pinned Python tests if contracts changed. Exclude actual Python child launch and full blind Swift suite. Verify no duplicate source owner. Early focused qualification may overlap independent gap work. H01 revalidates affected coverage only if later E/F/G contract/source deltas actually invalidate it.",
       "h4": [
         "Focused Swift state/DTO and regression selection",
         "affected Python adapter contract verification if justified",
         "independent exact-tree review"
       ],
-      "authority": "Explicit focused synthetic test release; no app launch, actual bridge child, model or media.",
+      "authority": "Standing model-free focused synthetic test release within task scope, exact runtime profile readiness; no app/actual child/model/media by inference.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": [
+        "SWIFT_XCODE",
+        "DEV_PYTHON_IF_AFFECTED"
+      ]
     },
     {
       "id": "UNI-H3-D02",
@@ -501,19 +570,20 @@
         "existing containment alternatives and intended synthetic runtime route"
       ],
       "write_ceiling": [],
-      "deliverable": "Proportionate risk assessment and new containment/attachment alternative only if supported; exact proposed synthetic process scope and positive/negative controls, or PARKED.",
+      "deliverable": "Accepted assessment receipt of W06/B3 evidence and either justified safe containment/attachment plan or documented operational blocker. The assessment can close even if D03 remains parked; do not mislabel actual containment qualified.",
       "verification": "No repeated sandbox-exec probes. Distinguish prior canary evidence from actual GUI isolation. Show process-bound read/write/child inheritance and source-custody prerequisites.",
       "h4": [
         "Historical containment evidence review",
         "alternative containment/attachment analysis",
         "test/abort and data boundary design"
       ],
-      "authority": "Read-only. No system security mutation, launch, process inspection outside authorized project facts, or operational probe.",
+      "authority": "Standing local read-only assessment; Architect may approve a narrowly safe synthetic containment preflight under the delegated operational scope, not a new system security mutation. No arbitrary retry, no Owner prompt for an ordinary technical choice.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": []
     },
     {
       "id": "UNI-H3-D03",
@@ -529,6 +599,10 @@
         {
           "task": "UNI-H3-D02",
           "type": "HARD_VERIFY_DEPENDENCY"
+        },
+        {
+          "task": "UNI-H3-E03",
+          "type": "HARD_VERIFY_DEPENDENCY"
         }
       ],
       "read_scope": [
@@ -537,18 +611,23 @@
       ],
       "write_ceiling": [],
       "deliverable": "Measured native launch/child lifecycle, keyboard/VoiceOver, narrow/wide layout, correct actual route and honest player/preview capability on approved synthetic fixture; exact receipt or BLOCKED.",
-      "verification": "Require separate W06/B3 disposition and explicit operational release; validate actual argv/environment and positive/negative controls; verify drain/start/close and safe containment. No real media/model by inference.",
+      "verification": "Require separate W06/B3 disposition and explicit operational release; validate actual argv/environment and positive/negative controls; verify drain/start/close and safe containment. No real media/model by inference. Bind the E03 accepted UI generation (or evidenced NOT_REQUIRED) and actual integrated native candidate; any later consumed-contract change invalidates only affected runtime evidence.",
       "h4": [
         "Native interaction and accessibility under exact scope",
         "bridge lifecycle and resource measurements",
         "read-only evidence adjudication"
       ],
-      "authority": "Separate explicit runtime/containment/fixture release; no speculative reruns.",
-      "condition": "AUTHORITY_BACKLOG",
+      "authority": "Architect may issue bounded synthetic mounted GUI/child operation release on Owner's behalf after D02 actual isolation/attachment prerequisites and D01/E03 relevant candidate checks. Use authorized local scripts automatically; no personal Owner approval unless host requires physical interaction. No real archive/model inferred.",
+      "condition": "DELEGATED_OPERATIONAL",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": [
+        "SWIFT_XCODE",
+        "DEV_PYTHON_AS_BOUND",
+        "CONTAINMENT_APPROVED"
+      ]
     },
     {
       "id": "UNI-H3-E01",
@@ -573,9 +652,10 @@
       "authority": "Read-only gap assessment; any optional feature stays deferred.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": []
     },
     {
       "id": "UNI-H3-E02",
@@ -600,12 +680,15 @@
         "Potential disjoint catalog, derivative, collection shards only when justified",
         "shared contract owner and negative evidence checks"
       ],
-      "authority": "No standing write paths. New exact scoped release after E01; avoid C03/C05 consumed-contract overlap.",
+      "authority": "If E01 proves an approved necessary gap, Architect releases exact path/test/contract packet under standing delegation; no Owner consultation for technical choice. Use routine environment recovery automatically. No optional new product or shared-contract drift.",
       "condition": "EVIDENCE_CONDITIONAL",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": [
+        "DEV_PYTHON_IF_REQUIRED"
+      ]
     },
     {
       "id": "UNI-H3-E03",
@@ -634,12 +717,15 @@
         "Disjoint pure presentation/test work if needed",
         "one shared shell writer if change needed"
       ],
-      "authority": "New exact scope/path lease. No overlap with C05 or active shell writer.",
+      "authority": "Architect scoped packet/lease only; no overlap with C05. No separate personal approval. NOT_REQUIRED accepted if existing behavior meets approved finish line.",
       "condition": "EVIDENCE_CONDITIONAL",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": [
+        "SWIFT_XCODE_IF_REQUIRED"
+      ]
     },
     {
       "id": "UNI-H3-F01",
@@ -663,9 +749,10 @@
       "authority": "Read-only; no stdio child or provider launch.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": []
     },
     {
       "id": "UNI-H3-F02",
@@ -690,12 +777,15 @@
         "Independent MCP adapter seam or query intent seam if genuinely disjoint",
         "synthetic contract tests"
       ],
-      "authority": "New scoped release only; no generic MCP refactor or provider integration.",
+      "authority": "Architect scoped release if verified necessary; routine dependency install/recovery preauthorized. No generic refactor/provider integration; no Owner question for ordinary technical choice.",
       "condition": "EVIDENCE_CONDITIONAL",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": [
+        "MCP_PYTHON_IF_REQUIRED"
+      ]
     },
     {
       "id": "UNI-H3-F03",
@@ -715,17 +805,20 @@
       ],
       "write_ceiling": [],
       "deliverable": "Actual independent stdio/tool discovery, typed success/denial and lifecycle on authorized synthetic model-free fixture; exact receipt.",
-      "verification": "Prove real protocol route using same effective argv and bounded process. No GUI required; no actual model/provider or archive; distinguish earlier in-memory protocol tests.",
+      "verification": "Prove real protocol route using same effective argv and bounded process. No GUI required; no actual model/provider or archive; distinguish earlier in-memory protocol tests. Pin final applicable MCP/core generation; reconcile affected later contract changes before H02.",
       "h4": [
         "Independent protocol startup/lifecycle",
         "negative authorization case and exact DTO checks"
       ],
-      "authority": "Separate explicit process/runtime release; only approved model-free fixture.",
-      "condition": "AUTHORITY_BACKLOG",
+      "authority": "Architect may release actual bounded local independent MCP stdio/model-free synthetic startup on Owner's behalf. No repeated personal approval, no provider/model/archive activity inferred.",
+      "condition": "DELEGATED_OPERATIONAL",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": [
+        "MCP_PYTHON"
+      ]
     },
     {
       "id": "UNI-H3-G01",
@@ -750,9 +843,10 @@
       "authority": "Read-only; no media, model, downloads or provider.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": []
     },
     {
       "id": "UNI-H3-G02",
@@ -776,12 +870,16 @@
       "h4": [
         "Independent persistence/recovery and test shards only if source proves separable"
       ],
-      "authority": "New scoped grant; no actual model or media.",
+      "authority": "Architect scoped release if required by verified G01 gap. Model-free ordinary recovery/install preauthorized, no actual model or source-media activity inferred.",
       "condition": "EVIDENCE_CONDITIONAL",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": [
+        "DEV_PYTHON_IF_REQUIRED",
+        "EG2_PINNED_MODEL_FREE_IF_REQUIRED"
+      ]
     },
     {
       "id": "UNI-H3-G03",
@@ -801,17 +899,23 @@
       ],
       "write_ceiling": [],
       "deliverable": "Measured real usefulness/quality, resource costs and recovery, source-native provenance with human judgments and limitations; fail closed on missing rights or incomplete evidence.",
-      "verification": "Before run: exact rights, lineage/split, queries/judgments, model/runtime hashes, argument vectors, budgets and abort; no inference from R278 or synthetic counts. No actual run under this plan.",
+      "verification": "Before run: exact rights, lineage/split, queries/judgments, model/runtime hashes, argument vectors, budgets and abort; no inference from R278 or synthetic counts. Execute only after activation and Architect's bounded actual attempt release; planning text alone is not an execution grant. Do not require an Owner signature for ordinary delegated local qualification; retain actual rights/custody evidence, no invented consent or broadened corpus. Bind exact final index/runtime/contract generation.",
       "h4": [
         "Separate protocol and evaluation evidence review",
         "authorized workload execution only under bounded lease"
       ],
-      "authority": "Separate source-specific rights and actual model/run approval. No automatic downloads, cloud or protected data.",
-      "condition": "AUTHORITY_BACKLOG",
+      "authority": "Architect may authorize pinned existing local model synthetic/non-protected rights-cleared bounded attempts and justified repair on Owner's behalf, including exact runtime/model/argv/budget/retention and evidence. Use established approved inputs and no repeated Owner approval. Real/private archive expansion, unestablished rights or external disclosure remain genuine boundary, not assumed by this grant.",
+      "condition": "DELEGATED_OPERATIONAL_WITH_RIGHTS",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": [
+        "EG2_PINNED_MODEL_FREE",
+        "ACTUAL_ATTEMPT_RELEASE",
+        "RIGHTS_CLEARED",
+        "FFMPEG_WHEN_REQUIRED"
+      ]
     },
     {
       "id": "UNI-H3-H01",
@@ -843,18 +947,21 @@
       ],
       "write_ceiling": [],
       "deliverable": "One reviewed engineering candidate, all required engineering tasks verified/integrated or evidence-based NOT_REQUIRED, reproducible receipts, clear limitations and operational backlog.",
-      "verification": "Complete tree/lease/contract parity, no stale artifacts, focused invalidated coverage only, exact review dispositions. Preserve 26 R279 and 11 adopted blobs except explicit accepted successors. No canonical-main/Gate promotion.",
+      "verification": "Complete tree/lease/contract parity, no stale artifacts, focused invalidated coverage only, exact review dispositions. Preserve 26 R279 and 11 adopted blobs except explicit accepted successors. No canonical-main/Gate promotion. Verify A05 readiness receipts for actually used profiles, no unnecessary unrelated profile barrier. Run only invalidated regressions on final accepted integration tree; reuse unchanged exact generation evidence.",
       "h4": [
         "Independent integration and provenance audit",
         "targeted affected regression evidence audit",
         "handoff and problem/ledger consistency"
       ],
-      "authority": "Architect engineering acceptance; no real/runtime or production claims.",
+      "authority": "Architect engineering acceptance under standing delegation, no personal Owner approval. No operational/product success claimed from source/tests.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": [
+        "PROFILE_RECEIPTS_FOR_ACTUAL_TESTS"
+      ]
     },
     {
       "id": "UNI-H3-H02",
@@ -885,25 +992,28 @@
         "native/MCP/runtime and representative workload receipts"
       ],
       "write_ceiling": [],
-      "deliverable": "Owner performs actual approved tasks: natural-language useful-moment discovery via GUI and MCP, source inspection/preview and original playback where eligible, saved selection and offline availability, reusable indexing; record usefulness and limits.",
-      "verification": "Define success criteria and rights before execution; no fake relevance or seek precision; actual human feedback. If capability unavailable, report rather than claim completion.",
+      "deliverable": "Orchestrator executes or delegates actual authorized product journeys: natural-language useful-moment discovery via GUI and MCP, source inspection/preview and original playback where eligible, saved selection and offline availability, reusable indexing; record observed usefulness and limitations. Obtain genuine Owner subjective evaluation or physical interaction only if necessary; never fabricate it or require the Owner to run engineering scripts.",
+      "verification": "Define success criteria and rights before execution; no fake relevance or seek precision; actual human feedback. If capability unavailable, report rather than claim completion. Check D03/F03/G03 receipts against final accepted relevant code/contracts: exact generation or independently justified unaffected scope; targeted requalification only for actual invalidation. Do not sum overlapping runs or claim Owner personally evaluated if absent.",
       "h4": [
         "Task-based usability and relevance",
         "source attribution and playback continuity",
         "resource and recovery evidence"
       ],
-      "authority": "Explicit rights/operational and Owner acceptance release; no product-completion claim before it.",
-      "condition": "AUTHORITY_BACKLOG",
+      "authority": "Architect leads practical qualification on behalf of Owner using actual authorized operations, task-based acceptance and observed evidence. Do not require Owner to manually run scripts or answer routine choices; actual subjective Owner evaluation/physical interaction, if genuinely necessary, is a sticky Owner action, never fabricated. Final practical acceptance distinct from engineering.",
+      "condition": "PRODUCT_ACCEPTANCE",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": [
+        "ACTUAL_RELEVANT_OPERATIONAL_RECEIPTS"
+      ]
     },
     {
       "id": "UNI-H3-H03",
       "h1": "UNI-H1-H",
       "h2": "UNI-H2-H3",
-      "title": "Release / canonical integration decision",
+      "title": "Optional release / canonical integration decision",
       "phase": "OWNER_GATE",
       "dependencies": [
         {
@@ -921,12 +1031,32 @@
         "Release readiness review",
         "Owner decision and exact signed receipt"
       ],
-      "authority": "Explicit Owner decision; no automatic merge, export, deployment or Gate promotion.",
-      "condition": "AUTHORITY_BACKLOG",
+      "authority": "Canonical main, production, Gate promotion, destructive Git and new product/rights scope require an actual separately established applicable decision, not presumed from standing technical delegation. No automatic merge. Keep independent engineering and operational qualification going if this optional decision is not requested.",
+      "condition": "SEPARATE_RELEASE_DECISION",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 1,
+      "core_version": 2,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
-      "launch_overlay": "NOT_CREATED"
+      "launch_overlay": "NOT_CREATED",
+      "runtime_profiles": []
     }
-  ]
+  ],
+  "authority_policy": "docs/project/OWNER_DELEGATION_AND_EXECUTION_CONTINUITY.md",
+  "activation": {
+    "state": "AWAITING_SINGLE_ORCHESTRATOR_START",
+    "owner_approved_direction": true,
+    "owner_technical_delegation_recorded": true,
+    "repeat_owner_approval_for_routine": false,
+    "architect_url": "https://chatgpt.com/g/g-p-6b1696ef34648191a92d6d9d757bfbfc-video-intelligence-pipeline/c/6b1e4920-edf8-83eb-bc4c-3f56bb7d3b17",
+    "old_controllers": "CLOSED_SUSPENDED",
+    "owner_action_register": "PROGRESS.md",
+    "context_limit_state": "BLOCKED_ARCHITECT_CONTEXT_LIMIT"
+  },
+  "initial_dependency_free_enable": [
+    "UNI-H3-A05"
+  ],
+  "dynamic_admission": {
+    "profile_readiness": "A05 publishes per-profile readiness independently. Actual required capability must be verified before its consumer runs; do not wait for unrelated profiles or A05's aggregate closure. Local routine repair is ENABLE work, not behavior failure/RED.",
+    "lease": "Exact paths/contracts and resources; Architect delegated release; no Owner approval for routine tasks.",
+    "stale": "Each result binds actual candidate/consumed contracts. A new relevant change marks affected evidence stale, unaffected evidence reusable with explicit disposition."
+  }
 }
