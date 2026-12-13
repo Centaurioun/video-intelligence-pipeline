@@ -38,6 +38,7 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
     private var responseChunks: [Data] = []
     private var nextResponseChunks: [Data]?
     private var nextQueryDigestOverride: String?
+    private var failNextWriteAfterAccepting = false
 
     var isRunning: Bool { lock.lock(); defer { lock.unlock() }; return running }
     var launchConfigurations: [BridgeLaunchConfiguration] { lock.lock(); defer { lock.unlock() }; return launches }
@@ -77,6 +78,10 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
         lock.lock(); nextQueryDigestOverride = digest; lock.unlock()
     }
 
+    func failNextWriteAfterAcceptingRequest() {
+        lock.lock(); failNextWriteAfterAccepting = true; lock.unlock()
+    }
+
     func leaveChildRunningOnInterrupt() { lock.lock(); exitOnInterrupt = false; lock.unlock() }
 
     func confirmExternalExit() {
@@ -92,6 +97,8 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
         guard running, let config, generation == expectedGeneration else { lock.unlock(); throw BridgeError.notRunning }
         exchangedConfigurations.append(config)
         exchangedRequests.append(value)
+        let failAfterAccepting = failNextWriteAfterAccepting
+        failNextWriteAfterAccepting = false
         let blocks = shouldBlockNextExchange
         shouldBlockNextExchange = false
         blockCurrentRead = blocks
@@ -130,6 +137,7 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
             responseChunks = [frame]
         }
         lock.unlock()
+        if failAfterAccepting { throw BridgeError.processExited }
     }
 
     func readChunk(generation expectedGeneration: UUID) throws -> Data {
@@ -564,6 +572,18 @@ final class BridgeEnvelopeTests: XCTestCase {
             }
         }
         XCTAssertEqual(child.interruptionCount, 1)
+    }
+
+    func testPostWriteEOFQuarantinesExactGenerationAndPreventsAnotherWrite() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        try bridge.start(configuration: configuration("A"))
+        child.failNextWriteAfterAcceptingRequest()
+        XCTAssertThrowsError(try bridge.search(query: "uncertain-write", topK: 1))
+        let writesAfterFailure = child.requests.count
+        XCTAssertEqual(child.interruptionCount, 1, "Post-write EOF makes this generation's stream uncertain.")
+        XCTAssertThrowsError(try bridge.search(query: "must-not-write", topK: 1))
+        XCTAssertEqual(child.requests.count, writesAfterFailure, "The uncertain generation must not receive another request.")
     }
 
     func testMismatchedEnvelopeQuarantinesItsGenerationAndTypedDenialDoesNot() throws {
