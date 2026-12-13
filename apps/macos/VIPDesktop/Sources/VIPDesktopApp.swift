@@ -15,6 +15,11 @@ protocol BridgeChildController: AnyObject {
     func cleanupAfterExit(generation: UUID?)
 }
 
+private final class BridgeIOWorkBox<Value>: @unchecked Sendable {
+    let work: () throws -> Value
+    init(_ work: @escaping () throws -> Value) { self.work = work }
+}
+
 private final class ProcessBridgeChildController: BridgeChildController {
     private let lock = NSLock()
     private var process: Process?
@@ -543,7 +548,9 @@ final class PythonBridgePersonalLocalDiscoveryClient: PersonalLocalDiscoveryClie
         let settings = self.settings
         do {
             let (requestID, data) = try await Task.detached {
-                try bridge.searchPersonalLocalLibrary(query: query, topK: topK, settings: settings)
+                return try await bridge.performOnIOWorker {
+                    try bridge.searchPersonalLocalLibrary(query: query, topK: topK, settings: settings)
+                }
             }.value
             let response = try decodePersonalLocalSearchResponse(
                 from: data, expectedRequestID: requestID, submittedQuery: query
@@ -563,9 +570,11 @@ final class PythonBridgePersonalLocalDiscoveryClient: PersonalLocalDiscoveryClie
         let bridge = self.bridge
         let settings = self.settings
         let (requestID, data) = try await Task.detached {
-            try bridge.sourceIdentityPlayback(
-                occurrenceID: occurrenceID, sourceRevisionID: sourceRevisionID, settings: settings
-            )
+            return try await bridge.performOnIOWorker {
+                try bridge.sourceIdentityPlayback(
+                    occurrenceID: occurrenceID, sourceRevisionID: sourceRevisionID, settings: settings
+                )
+            }
         }.value
         return try decodePersonalLocalPlaybackResponse(
             from: data, expectedRequestID: requestID, occurrenceID: occurrenceID,
@@ -756,6 +765,7 @@ struct BridgeCandidate: Decodable, Identifiable {
 /// Serializes all IO so a live reference context cannot be used concurrently or out of order.
 final class PythonBridge: @unchecked Sendable {
     private let controller: BridgeChildController
+    private let ioWorker = DispatchQueue(label: "vip.bridge.io.\(UUID().uuidString)", qos: .userInitiated)
     private let operationOwnership = BridgeOperationOwnership()
     private let operationTimeout: TimeInterval
     private let childExitTimeout: TimeInterval
@@ -768,6 +778,16 @@ final class PythonBridge: @unchecked Sendable {
         self.controller = controller
         self.operationTimeout = operationTimeout
         self.childExitTimeout = childExitTimeout
+    }
+
+    func performOnIOWorker<Value>(_ work: @escaping () throws -> Value) async throws -> Value {
+        let box = BridgeIOWorkBox(work)
+        return try await withCheckedThrowingContinuation { continuation in
+            ioWorker.async {
+                do { continuation.resume(returning: try box.work()) }
+                catch { continuation.resume(throwing: error) }
+            }
+        }
     }
 
     func start(settings: BridgeStartupSettings) throws {
@@ -1626,18 +1646,20 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                    switch submission.mode {
-                    case .dense:
-                        return try bridge.run(settings: settings, operation: "search", arguments: ["query": submission.query, "top_k": 20])
-                    case .hybrid:
-                        return try bridge.run(settings: settings, operation: "search_hybrid", arguments: [
-                            "query": submission.query, "top_k": 20, "per_query_top_k": 10,
-                        ])
-                    case .video:
-                        if settings.localV2Selected {
-                            return try bridge.run(settings: settings, operation: "search_video_v2", arguments: ["query": submission.query, "top_k": 20])
+                    return try await bridge.performOnIOWorker {
+                        switch submission.mode {
+                        case .dense:
+                            return try bridge.run(settings: settings, operation: "search", arguments: ["query": submission.query, "top_k": 20])
+                        case .hybrid:
+                            return try bridge.run(settings: settings, operation: "search_hybrid", arguments: [
+                                "query": submission.query, "top_k": 20, "per_query_top_k": 10,
+                            ])
+                        case .video:
+                            if settings.localV2Selected {
+                                return try bridge.run(settings: settings, operation: "search_video_v2", arguments: ["query": submission.query, "top_k": 20])
+                            }
+                            return try bridge.run(settings: settings, operation: "search_video", arguments: ["query": submission.query, "top_k": 20])
                         }
-                        return try bridge.run(settings: settings, operation: "search_video", arguments: ["query": submission.query, "top_k": 20])
                     }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
@@ -1667,7 +1689,9 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                    try bridge.run(settings: settings, operation: "candidate_detail", arguments: ["candidate_ref": ref])
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "candidate_detail", arguments: ["candidate_ref": ref])
+                    }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 clearPlayer()
@@ -1691,7 +1715,9 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                    try bridge.run(settings: settings, operation: "source_playback", arguments: ["candidate_ref": ref])
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "source_playback", arguments: ["candidate_ref": ref])
+                    }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 guard startupContextID == requestContextID, selectedCandidate?.candidate_ref == ref else {
@@ -1731,9 +1757,11 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                    try bridge.run(settings: settings, operation: "cached_preview", arguments: [
-                        "candidate_ref": ref, "preview_kind": kind,
-                    ])
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "cached_preview", arguments: [
+                            "candidate_ref": ref, "preview_kind": kind,
+                        ])
+                    }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 if let image = CachedPreviewByteAdmission.decodedImage(response.result?.preview_bytes_base64),
@@ -1766,9 +1794,11 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                    try bridge.run(settings: settings, operation: "similarity", arguments: [
-                        "candidate_ref": ref, "mode": mode, "top_k": 20,
-                    ])
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "similarity", arguments: [
+                            "candidate_ref": ref, "mode": mode, "top_k": 20,
+                        ])
+                    }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 _ = applySimilarityResponse(
@@ -1801,7 +1831,9 @@ final class DiscoveryModel: ObservableObject {
             }
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.run(settings: settings, operation: "library", arguments: ["limit": 50, "offset": offset])
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "library", arguments: ["limit": 50, "offset": offset])
+                    }
                 }.value
                 let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 guard activeLibraryRequestID == requestID else { return }
@@ -1837,7 +1869,9 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.run(settings: settings, operation: "collection_list", arguments: ["limit": 100, "offset": 0])
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "collection_list", arguments: ["limit": 100, "offset": 0])
+                    }
                 }.value
                 collections = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result?.collections ?? []
                 status = "\(collections.count) saved collections"
@@ -1855,7 +1889,9 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.run(settings: settings, operation: "collection_detail", arguments: ["collection_id": collection.collection_id])
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "collection_detail", arguments: ["collection_id": collection.collection_id])
+                    }
                 }.value
                 savedSelections = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result?.selections ?? []
                 status = "Saved evidence reopened; current source and index states are shown separately."
@@ -1872,7 +1908,9 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.run(settings: settings, operation: "collection_create", arguments: ["title": title])
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "collection_create", arguments: ["title": title])
+                    }
                 }.value
                 let item = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result?.collection
                 if let item { selectedCollection = item; collectionTitle = item.title }
@@ -1891,9 +1929,11 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.run(settings: settings, operation: "collection_rename", arguments: [
-                        "collection_id": selectedCollection.collection_id, "title": title,
-                    ])
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "collection_rename", arguments: [
+                            "collection_id": selectedCollection.collection_id, "title": title,
+                        ])
+                    }
                 }.value
                 self.selectedCollection = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result?.collection
                 status = "Collection renamed."
@@ -1910,9 +1950,11 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.run(settings: settings, operation: "collection_add_candidate", arguments: [
-                        "collection_id": collection.collection_id, "candidate_ref": ref,
-                    ])
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "collection_add_candidate", arguments: [
+                            "collection_id": collection.collection_id, "candidate_ref": ref,
+                        ])
+                    }
                 }.value
                 status = try JSONDecoder().decode(BridgeEnvelope.self, from: data).status == "OK" ? "Native source timing saved to collection." : "Selection could not be saved."
             } catch { status = error.localizedDescription }
@@ -1928,9 +1970,11 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let _ = try await Task.detached { [bridge] in
-                    try bridge.run(settings: settings, operation: "collection_remove_selection", arguments: [
-                        "collection_id": collection.collection_id, "selection_id": selection.selection_id,
-                    ])
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "collection_remove_selection", arguments: [
+                            "collection_id": collection.collection_id, "selection_id": selection.selection_id,
+                        ])
+                    }
                 }.value
             } catch { status = error.localizedDescription }
             isWorking = false
@@ -1945,7 +1989,9 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.run(settings: settings, operation: "index_manager", arguments: [:])
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "index_manager", arguments: [:])
+                    }
                 }.value
                 let result = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result
                 indexMutationCapability = result?.mutation_capability ?? "UNAVAILABLE_WITHOUT_TRUSTED_SYNTHETIC_AUTHORIZATION"
@@ -1964,7 +2010,9 @@ final class DiscoveryModel: ObservableObject {
             var shouldRefresh = false
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.run(settings: settings, operation: "index_manager_reconcile", arguments: [:])
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "index_manager_reconcile", arguments: [:])
+                    }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 status = response.status == "OK" ? "Authorized synthetic reconciliation completed." : (response.result?.error_code ?? response.error_code ?? "Synthetic reconciliation unavailable.")
@@ -1991,9 +2039,11 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.run(settings: settings, operation: "source_identity_playback", arguments: [
-                        "occurrence_id": occurrenceID,
-                    ])
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "source_identity_playback", arguments: [
+                            "occurrence_id": occurrenceID,
+                        ])
+                    }
                 }.value
                 let result = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result
                 guard startupContextID == requestContextID,
@@ -2062,9 +2112,11 @@ final class DiscoveryModel: ObservableObject {
         Task {
             do {
                 let data = try await Task.detached { [bridge] in
-                    try bridge.run(settings: settings, operation: "cached_preview_identity", arguments: [
-                        "occurrence_id": occurrenceID, "preview_kind": kind,
-                    ])
+                    return try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "cached_preview_identity", arguments: [
+                            "occurrence_id": occurrenceID, "preview_kind": kind,
+                        ])
+                    }
                 }.value
                 let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 let result = envelope.result
