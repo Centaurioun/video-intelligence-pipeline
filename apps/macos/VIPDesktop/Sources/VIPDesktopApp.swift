@@ -136,6 +136,11 @@ enum CachedPreviewByteAdmission {
               bytes.count <= maximumBytes else { return nil }
         return bytes
     }
+
+    static func decodedImage(_ encoded: String?) -> NSImage? {
+        guard let bytes = admittedData(encoded) else { return nil }
+        return NSImage(data: bytes)
+    }
 }
 
 struct BridgeResult: Decodable {
@@ -568,6 +573,9 @@ final class DiscoveryModel: ObservableObject {
     private var startupContextID = UUID()
     private var activeSearchSubmissionID: UUID?
     private var activeSimilarityRequestID: UUID?
+    private var activeDiscoveryOperationID: UUID?
+
+    var discoveryOperationContextID: UUID { startupContextID }
 
     var startupSettings: BridgeStartupSettings {
         BridgeStartupSettings(
@@ -604,13 +612,18 @@ final class DiscoveryModel: ObservableObject {
     }
 
     private func invalidateDiscoveryRequestState() {
-        let hadSearch = activeSearchSubmissionID != nil
-        let hadSimilarity = activeSimilarityRequestID != nil
         discoveryQueryPresentation.invalidate()
         activeSearchSubmissionID = nil
         activeSimilarityRequestID = nil
         resultOrigin = nil
-        if hadSearch || hadSimilarity { isWorking = false }
+    }
+
+    private func completeDiscoveryOperation(_ operationID: UUID) {
+        guard activeDiscoveryOperationID == operationID else { return }
+        activeDiscoveryOperationID = nil
+        if activeSearchSubmissionID == operationID { activeSearchSubmissionID = nil }
+        if activeSimilarityRequestID == operationID { activeSimilarityRequestID = nil }
+        isWorking = false
     }
 
     func handleRetrievalModeChange() {
@@ -712,7 +725,10 @@ final class DiscoveryModel: ObservableObject {
         guard activeSearchSubmissionID == submission.id,
               retrievalMode == submission.mode,
               startupContextID == submission.contextID,
-              startupSettings == settings else { return false }
+              startupSettings == settings else {
+            completeDiscoveryOperation(submission.id)
+            return false
+        }
 
         guard response.status == "OK" else {
             return applySearchFailure(
@@ -724,11 +740,14 @@ final class DiscoveryModel: ObservableObject {
             token: submission.id,
             mode: retrievalMode,
             contextID: startupContextID
-        ) else { return false }
+        ) else {
+            completeDiscoveryOperation(submission.id)
+            return false
+        }
 
         applySuccessfulSearchResponse(response, forMode: submission.mode, settings: settings)
         resultOrigin = .submittedQuery(submission)
-        finishSearchSubmission(submission.id)
+        completeDiscoveryOperation(submission.id)
         return true
     }
 
@@ -747,38 +766,109 @@ final class DiscoveryModel: ObservableObject {
                 token: submission.id,
                 mode: retrievalMode,
                 contextID: startupContextID
-              ) else { return false }
+              ) else {
+            completeDiscoveryOperation(submission.id)
+            return false
+        }
         clearPresentationAndSelection()
         status = message
-        finishSearchSubmission(submission.id)
+        completeDiscoveryOperation(submission.id)
         return true
     }
 
-    private func finishSearchSubmission(_ submissionID: UUID) {
-        guard activeSearchSubmissionID == submissionID else { return }
-        activeSearchSubmissionID = nil
-        isWorking = false
+    func beginSimilarityOperation() -> UUID? {
+        guard !isWorking, selectedCandidate?.candidate_ref != nil else { return nil }
+        let requestID = UUID()
+        activeDiscoveryOperationID = requestID
+        activeSimilarityRequestID = requestID
+        isWorking = true
+        return requestID
     }
 
-    func applySimilarityResponse(_ response: BridgeEnvelope, mode: String) {
+    @discardableResult
+    func applySimilarityResponse(
+        _ response: BridgeEnvelope,
+        mode: String,
+        requestID: UUID,
+        contextID: UUID,
+        settings: BridgeStartupSettings,
+        retrievalMode: RetrievalMode
+    ) -> Bool {
+        guard activeSimilarityRequestID == requestID,
+              startupContextID == contextID,
+              startupSettings == settings,
+              self.retrievalMode == retrievalMode else {
+            completeDiscoveryOperation(requestID)
+            return false
+        }
+
         discoveryQueryPresentation.invalidate()
-        activeSearchSubmissionID = nil
-        candidates = response.result?.candidates ?? []
+        candidates = response.status == "OK" ? response.result?.candidates ?? [] : []
+        videoHits = []
         selectedCandidate = nil
+        selectedVideoHit = nil
+        hybridTerminology = nil
+        hybridLexicalState = nil
         clearPlayer()
         previewStatus = "Preview not requested."
+        cachedPreviewImage = nil
+        cachedPreviewStatus = "Cached contact sheet not requested."
         status = response.status == "OK"
             ? "\(candidates.count) similar results · \(mode.lowercased())"
             : response.result?.error_code ?? response.error_code ?? response.status
         resultOrigin = response.status == "OK" ? .similarity(mode: mode) : nil
+        completeDiscoveryOperation(requestID)
+        return true
+    }
+
+    @discardableResult
+    func applySimilarityFailure(
+        message: String,
+        requestID: UUID,
+        contextID: UUID,
+        settings: BridgeStartupSettings,
+        retrievalMode: RetrievalMode
+    ) -> Bool {
+        guard activeSimilarityRequestID == requestID,
+              startupContextID == contextID,
+              startupSettings == settings,
+              self.retrievalMode == retrievalMode else {
+            completeDiscoveryOperation(requestID)
+            return false
+        }
+
+        discoveryQueryPresentation.invalidate()
+        candidates = []
+        videoHits = []
+        selectedCandidate = nil
+        selectedVideoHit = nil
+        resultOrigin = nil
+        clearPlayer()
+        previewStatus = "Preview not requested."
+        cachedPreviewImage = nil
+        cachedPreviewStatus = "Cached contact sheet not requested."
+        status = message
+        completeDiscoveryOperation(requestID)
+        return true
+    }
+
+    var resultOriginLabel: String? {
+        guard !candidates.isEmpty || !videoHits.isEmpty else { return nil }
+        return switch resultOrigin {
+        case .submittedQuery(let submission): "Submitted query: \(submission.query)"
+        case .similarity(let mode): "Result origin: similar \(mode)"
+        case nil: "Result origin: Not observed"
+        }
     }
 
     func beginSearchSubmission() -> DiscoverySubmission? {
+        guard !isWorking else { return nil }
         guard let submission = discoveryQueryPresentation.begin(
             query: query,
             mode: retrievalMode,
             contextID: startupContextID
         ) else { return nil }
+        activeDiscoveryOperationID = submission.id
         activeSearchSubmissionID = submission.id
         activeSimilarityRequestID = nil
         isWorking = true
@@ -910,11 +1000,10 @@ final class DiscoveryModel: ObservableObject {
                     return try bridge.cachedPreview(candidateRef: ref, kind: kind)
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
-                if let imageData = CachedPreviewByteAdmission.admittedData(response.result?.preview_bytes_base64),
+                if let image = CachedPreviewByteAdmission.decodedImage(response.result?.preview_bytes_base64),
                    response.result?.availability == "AVAILABLE",
                    response.result?.preview_kind == kind,
-                   response.result?.timing_basis == "REQUESTED_OFFSETS_NOT_NATIVE_PTS",
-                   let image = NSImage(data: imageData) {
+                   response.result?.timing_basis == "REQUESTED_OFFSETS_NOT_NATIVE_PTS" {
                     cachedPreviewImage = image
                     let offsets = response.result?.requested_sample_offsets_seconds ?? []
                     cachedPreviewStatus = "Cached \(kind.lowercased().replacingOccurrences(of: "_", with: " ")) · requested offsets: \(offsets.map { String($0) }.joined(separator: ", ")) s · not native PTS."
@@ -931,17 +1020,10 @@ final class DiscoveryModel: ObservableObject {
     }
 
     func similar(mode: String) {
-        guard let ref = selectedCandidate?.candidate_ref, !isWorking,
+        guard let ref = selectedCandidate?.candidate_ref,
               !pythonPath.isEmpty, !projectRoot.isEmpty,
-              !manifestPath.isEmpty, !indexRoot.isEmpty else { return }
-        isWorking = true
-        discoveryQueryPresentation.invalidate()
-        activeSearchSubmissionID = nil
-        resultOrigin = nil
-        let requestID = UUID()
-        activeSimilarityRequestID = requestID
-        cachedPreviewImage = nil
-        cachedPreviewStatus = "Cached contact sheet not requested."
+              !manifestPath.isEmpty, !indexRoot.isEmpty,
+              let requestID = beginSimilarityOperation() else { return }
         let settings = startupSettings
         let contextID = startupContextID
         let retrievalMode = self.retrievalMode
@@ -952,22 +1034,16 @@ final class DiscoveryModel: ObservableObject {
                     return try bridge.similarity(candidateRef: ref, mode: mode, topK: 20)
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
-                guard activeSimilarityRequestID == requestID,
-                      startupContextID == contextID,
-                      startupSettings == settings,
-                      self.retrievalMode == retrievalMode else { return }
-                applySimilarityResponse(response, mode: mode)
+                _ = applySimilarityResponse(
+                    response, mode: mode, requestID: requestID, contextID: contextID,
+                    settings: settings, retrievalMode: retrievalMode
+                )
             } catch {
-                guard activeSimilarityRequestID == requestID,
-                      startupContextID == contextID,
-                      startupSettings == settings,
-                      self.retrievalMode == retrievalMode else { return }
-                candidates = []
-                selectedCandidate = nil
-                status = error.localizedDescription
+                _ = applySimilarityFailure(
+                    message: error.localizedDescription, requestID: requestID,
+                    contextID: contextID, settings: settings, retrievalMode: retrievalMode
+                )
             }
-            activeSimilarityRequestID = nil
-            isWorking = false
         }
     }
 
@@ -1265,8 +1341,7 @@ final class DiscoveryModel: ObservableObject {
                     timingBasis: result?.timing_basis
                 )
                 if let metadata,
-                   let bytes = CachedPreviewByteAdmission.admittedData(result?.preview_bytes_base64),
-                   let decodedImage = NSImage(data: bytes) {
+                   let decodedImage = CachedPreviewByteAdmission.decodedImage(result?.preview_bytes_base64) {
                     previewStatus = "Cached \(kind == "FILMSTRIP" ? "filmstrip" : "contact sheet") · six requested offsets · not native PTS."
                     applyLibraryPreviewResponse(
                         request, responseKind: result?.preview_kind, responseStreamIndex: result?.stream_index,
@@ -1435,6 +1510,14 @@ struct DiscoveryView: View {
                 lexicalState: model.retrievalMode == .hybrid ? model.hybridLexicalState : nil,
                 terminology: model.retrievalMode == .hybrid ? model.hybridTerminology : nil
             )
+            if let resultOriginLabel = model.resultOriginLabel {
+                Text(resultOriginLabel)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 18)
+                    .accessibilityLabel(resultOriginLabel)
+            }
             HStack {
                 WorkspacePresentationControls(presentation: $model.workspacePresentation)
                 if model.workspacePresentation.layout == .research {
@@ -1528,14 +1611,6 @@ struct DiscoveryView: View {
                         .accessibilityLabel("Cached visual preview; requested visual offsets are not native media timing")
                 }
                     LabeledContent("Match score", value: item.score.map { String(format: "%.3f", $0) } ?? "Not observed")
-                    switch model.resultOrigin {
-                    case .submittedQuery(let submission):
-                        LabeledContent("Submitted query", value: submission.query)
-                    case .similarity(let mode):
-                        LabeledContent("Result origin", value: "Similar \(mode)")
-                    case nil:
-                        LabeledContent("Result origin", value: "Not observed")
-                    }
                     if let channel = item.channelSummary {
                         LabeledContent("Channel evidence", value: channel)
                     }

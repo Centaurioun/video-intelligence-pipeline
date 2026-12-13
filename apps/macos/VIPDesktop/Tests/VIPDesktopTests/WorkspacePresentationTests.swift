@@ -299,6 +299,46 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertFalse(model.isWorking)
     }
 
+    func testVideoWindowSearchUsesCapturedQueryForSharedOrigin() throws {
+        let model = DiscoveryModel()
+        model.retrievalMode = .video
+        model.query = "  window query  "
+        let submission = try XCTUnwrap(model.beginSearchSubmission())
+        model.query = "editable draft"
+        let response = try JSONDecoder().decode(BridgeEnvelope.self, from: #"{"protocol_version":1,"request_id":"synthetic-video","status":"OK","result":{"status":"VIDEO","hits":[{"rank":1,"score":0.8,"representation_kind":"VIDEO_WINDOW","generation_id":"g","revision_id":"r","video_space_id":"v","vector_row_id":1,"expected_ordinal":2,"window_fingerprint":"w","source_sha256":"sha","stream_index":0,"start_pts":100,"end_pts_exclusive":200,"timebase_num":1,"timebase_den":25,"evidence_class":"MEASURED","binding_eligible":false}]}}"#.data(using: .utf8)!)
+
+        XCTAssertTrue(model.applySearchResponse(response, submission: submission, settings: model.startupSettings))
+        XCTAssertEqual(model.videoHits.count, 1)
+        XCTAssertEqual(model.resultOriginLabel, "Submitted query:   window query  ")
+        model.workspacePresentation.layout = .research
+        XCTAssertEqual(model.resultOriginLabel, "Submitted query:   window query  ")
+    }
+
+    func testModeInvalidationKeepsSearchBusyUntilItsOwnCompletion() throws {
+        let model = DiscoveryModel()
+        model.query = "in-flight query"
+        let oldSubmission = try XCTUnwrap(model.beginSearchSubmission())
+
+        model.retrievalMode = .hybrid
+
+        XCTAssertTrue(model.isWorking, "Invalidating presentation must not complete the dispatched bridge operation.")
+        XCTAssertNil(model.beginSearchSubmission(), "A second search must remain inadmissible while the old operation drains.")
+
+        let staleResponse = try JSONDecoder().decode(BridgeEnvelope.self, from: #"{"protocol_version":1,"request_id":"stale","status":"OK","result":{"status":"DENSE","candidates":[]}}"#.data(using: .utf8)!)
+        XCTAssertFalse(model.applySearchResponse(staleResponse, submission: oldSubmission, settings: model.startupSettings))
+        XCTAssertFalse(model.isWorking, "The matching stale completion should release only its own operation lease.")
+
+        model.retrievalMode = .dense
+        model.query = "fresh query"
+        let freshSubmission = try XCTUnwrap(model.beginSearchSubmission())
+        XCTAssertTrue(model.isWorking)
+        XCTAssertFalse(model.applySearchFailure(message: "duplicate old completion", submission: oldSubmission))
+        XCTAssertTrue(model.isWorking, "A duplicate old completion must not release a newer operation's busy state.")
+
+        XCTAssertTrue(model.applySearchFailure(message: "fresh failure", submission: freshSubmission))
+        XCTAssertFalse(model.isWorking)
+    }
+
     func testStaleSuccessAndFailureAfterModeChangeAndReturnPreserveNewerState() throws {
         let model = DiscoveryModel()
         model.query = "old submission"
@@ -307,7 +347,7 @@ final class WorkspacePresentationTests: XCTestCase {
         model.retrievalMode = .dense
 
         model.query = "new submission"
-        let currentSubmission = try XCTUnwrap(model.beginSearchSubmission())
+        XCTAssertNil(model.beginSearchSubmission(), "Returning to the original mode does not complete the outstanding operation.")
         let response = try JSONDecoder().decode(BridgeEnvelope.self, from: #"{"protocol_version":1,"request_id":"synthetic-stale","status":"OK","result":{"status":"DENSE","candidates":[{"candidate_ref":"new-point","rank":2,"score":0.8,"point_key":"new","source_revision_id":"r2","occurrence_id":"o2","location_kind":"POINT","evidence_class":"MATCHED"}]}}"#.data(using: .utf8)!)
         let pendingStatus = model.status
         XCTAssertTrue(model.isWorking)
@@ -315,6 +355,9 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertFalse(model.applySearchFailure(message: "stale failure", submission: oldSubmission))
         XCTAssertTrue(model.candidates.isEmpty)
         XCTAssertEqual(model.status, pendingStatus)
+        XCTAssertFalse(model.isWorking)
+
+        let currentSubmission = try XCTUnwrap(model.beginSearchSubmission())
         XCTAssertTrue(model.isWorking)
 
         XCTAssertTrue(model.applySearchResponse(response, submission: currentSubmission, settings: model.startupSettings))
@@ -340,10 +383,13 @@ final class WorkspacePresentationTests: XCTestCase {
         model.manifestPath = "/tmp/synthetic-context.json"
         model.manifestPath = ""
         model.query = "new context query"
+        XCTAssertNil(model.beginSearchSubmission(), "A context change does not release the old operation's lease.")
+        XCTAssertTrue(model.isWorking)
+        XCTAssertFalse(model.applySearchResponse(response, submission: oldSubmission, settings: model.startupSettings))
+        XCTAssertFalse(model.isWorking)
         let currentSubmission = try XCTUnwrap(model.beginSearchSubmission())
         let pendingStatus = model.status
 
-        XCTAssertFalse(model.applySearchResponse(response, submission: oldSubmission, settings: model.startupSettings))
         XCTAssertFalse(model.applySearchFailure(message: "stale context failure", submission: oldSubmission))
         XCTAssertEqual(model.status, pendingStatus)
         XCTAssertTrue(model.candidates.isEmpty)
@@ -363,6 +409,55 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertEqual(CachedPreviewByteAdmission.admittedData(boundary.base64EncodedString()), boundary)
     }
 
+    func testMalformedImageDecodeTerminatesCurrentLibraryPreviewAndLateKindIsIgnored() throws {
+        let source = try JSONDecoder().decode(BridgeSource.self, from: #"{"occurrence_id":"occurrence-1","occurrence_identity_state":"VERIFIED","revision_id":"revision-1","source_sha256":"abc","stream_index":0,"source_availability":"AVAILABLE","index_evidence_state":"INDEXED","generation_id":"generation-1","semantic_space_id":"space-1","preview_availability":"AVAILABLE","playback_state":"AVAILABLE"}"#.data(using: .utf8)!)
+        let model = DiscoveryModel()
+        let malformedImageBytes = Data("valid base64, invalid image".utf8).base64EncodedString()
+        let malformedResponse = try JSONDecoder().decode(BridgeEnvelope.self, from: #"{"protocol_version":1,"request_id":"preview-malformed-image","status":"OK","result":{"status":"OK","availability":"AVAILABLE","preview_kind":"CONTACT_SHEET","preview_bytes_base64":"\#(malformedImageBytes)","stream_index":0,"layout":"3x2","frame_count":6,"requested_sample_offsets_seconds":[0,1,2,3,4,5],"timing_basis":"REQUESTED_OFFSETS_NOT_NATIVE_PTS"}}"#.data(using: .utf8)!)
+        let malformedResult = try XCTUnwrap(malformedResponse.result)
+        XCTAssertNotNil(CachedPreviewByteAdmission.admittedData(malformedResult.preview_bytes_base64))
+        let malformedImage = CachedPreviewByteAdmission.decodedImage(malformedResult.preview_bytes_base64)
+        XCTAssertNil(malformedImage)
+        let malformedMetadata = LibraryPreviewMetadata.accepted(
+            envelopeStatus: malformedResponse.status, resultStatus: malformedResult.status,
+            availability: malformedResult.availability, requestedKind: "CONTACT_SHEET",
+            responseKind: malformedResult.preview_kind, streamIndex: malformedResult.stream_index,
+            layout: malformedResult.layout, frameCount: malformedResult.frame_count,
+            offsets: malformedResult.requested_sample_offsets_seconds,
+            timingBasis: malformedResult.timing_basis
+        )
+
+        let malformedRequest = try XCTUnwrap(model.beginLibraryPreviewRequest(for: source))
+        model.libraryPreviewStatus = "Loading cached contact sheet…"
+        XCTAssertTrue(model.applyLibraryPreviewResponse(
+            malformedRequest, responseKind: malformedResult.preview_kind,
+            responseStreamIndex: malformedResult.stream_index, metadata: malformedMetadata,
+            preview: malformedImage,
+            status: "Cached preview unavailable for this revision."
+        ))
+        XCTAssertNil(model.libraryPreviewPresentation.activeRequest)
+        XCTAssertNil(model.libraryPreviewImage)
+        XCTAssertEqual(model.libraryPreviewStatus, "Cached preview unavailable for this revision.")
+
+        let oldKindRequest = try XCTUnwrap(model.beginLibraryPreviewRequest(for: source, kind: "CONTACT_SHEET"))
+        let currentRequest = try XCTUnwrap(model.beginLibraryPreviewRequest(for: source, kind: "FILMSTRIP"))
+        model.libraryPreviewStatus = "Loading cached filmstrip…"
+        let validImageBytes = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII="))
+        let currentImage = try XCTUnwrap(NSImage(data: validImageBytes))
+        let currentMetadata = LibraryPreviewMetadata(kind: "FILMSTRIP", streamIndex: 0, layout: "6x1", requestedOffsets: [0, 1, 2, 3, 4, 5], timingBasis: "REQUESTED_OFFSETS_NOT_NATIVE_PTS")
+        XCTAssertFalse(model.applyLibraryPreviewResponse(
+            oldKindRequest, responseKind: "CONTACT_SHEET", responseStreamIndex: 0,
+            preview: currentImage, status: "late different kind"
+        ))
+        XCTAssertEqual(model.libraryPreviewStatus, "Loading cached filmstrip…")
+        XCTAssertTrue(model.applyLibraryPreviewResponse(
+            currentRequest, responseKind: "FILMSTRIP", responseStreamIndex: 0,
+            metadata: currentMetadata, preview: currentImage, status: "Accepted filmstrip"
+        ))
+        XCTAssertEqual(model.libraryPreviewImage?.size, currentImage.size)
+        XCTAssertEqual(model.libraryPreviewStatus, "Accepted filmstrip")
+    }
+
     func testCurrentSearchFailureClearsReceiptAndSimilarityOriginIsDistinct() throws {
         let model = DiscoveryModel()
         model.query = "first query"
@@ -377,10 +472,101 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertNil(model.discoveryQueryPresentation.accepted)
         XCTAssertNil(model.resultOrigin)
 
-        model.applySimilarityResponse(success, mode: "moment")
+        model.query = "similarity seed"
+        let seedSubmission = try XCTUnwrap(model.beginSearchSubmission())
+        XCTAssertTrue(model.applySearchResponse(success, submission: seedSubmission, settings: model.startupSettings))
+        model.selectedCandidate = try XCTUnwrap(model.candidates.first)
+        let similarityRequest = try XCTUnwrap(model.beginSimilarityOperation())
+        let similarityContext = model.discoveryOperationContextID
+        let similaritySettings = model.startupSettings
+        let similarityMode = model.retrievalMode
+        XCTAssertEqual(model.resultOriginLabel, "Submitted query: similarity seed")
+        XCTAssertTrue(model.applySimilarityResponse(
+            success, mode: "moment", requestID: similarityRequest,
+            contextID: similarityContext, settings: similaritySettings,
+            retrievalMode: similarityMode
+        ))
         XCTAssertNil(model.discoveryQueryPresentation.accepted)
         XCTAssertEqual(model.resultOrigin, .similarity(mode: "moment"))
         XCTAssertEqual(model.candidates.first?.rank, 1)
+    }
+
+    func testSimilarityKeepsAcceptedOriginAndRejectsStaleSuccessAndFailure() throws {
+        let model = DiscoveryModel()
+        let response = try JSONDecoder().decode(BridgeEnvelope.self, from: #"{"protocol_version":1,"request_id":"synthetic","status":"OK","result":{"status":"DENSE","candidates":[{"candidate_ref":"point","rank":1,"score":0.9,"point_key":"p","source_revision_id":"r","occurrence_id":"o","location_kind":"POINT","evidence_class":"MATCHED"}]}}"#.data(using: .utf8)!)
+        model.query = "first similarity query"
+        let search = try XCTUnwrap(model.beginSearchSubmission())
+        XCTAssertTrue(model.applySearchResponse(response, submission: search, settings: model.startupSettings))
+        model.selectedCandidate = try XCTUnwrap(model.candidates.first)
+        let oldRequest = try XCTUnwrap(model.beginSimilarityOperation())
+        let oldContext = model.discoveryOperationContextID
+        let oldSettings = model.startupSettings
+        let oldMode = model.retrievalMode
+        XCTAssertEqual(model.resultOriginLabel, "Submitted query: \(search.query)")
+
+        model.manifestPath = "/tmp/changed-context.json"
+        XCTAssertTrue(model.isWorking, "Context invalidation must preserve the in-flight similarity lease.")
+        XCTAssertNil(model.beginSearchSubmission())
+        let invalidatedStatus = model.status
+        XCTAssertFalse(model.applySimilarityResponse(
+            response, mode: "moment", requestID: oldRequest, contextID: oldContext,
+            settings: oldSettings, retrievalMode: oldMode
+        ))
+        XCTAssertFalse(model.isWorking)
+        XCTAssertTrue(model.candidates.isEmpty)
+        XCTAssertNil(model.resultOrigin)
+        XCTAssertEqual(model.status, invalidatedStatus)
+
+        model.manifestPath = ""
+        model.query = "current similarity query"
+        let currentSearch = try XCTUnwrap(model.beginSearchSubmission())
+        XCTAssertTrue(model.applySearchResponse(response, submission: currentSearch, settings: model.startupSettings))
+        model.selectedCandidate = try XCTUnwrap(model.candidates.first)
+        let currentRequest = try XCTUnwrap(model.beginSimilarityOperation())
+        let currentContext = model.discoveryOperationContextID
+        let currentSettings = model.startupSettings
+        let currentMode = model.retrievalMode
+        let originWhilePending = model.resultOrigin
+        let candidatesWhilePending = model.candidates.map(\.candidate_ref)
+        let statusWhilePending = model.status
+        XCTAssertEqual(model.resultOriginLabel, "Submitted query: \(currentSearch.query)")
+
+        XCTAssertFalse(model.applySimilarityResponse(
+            response, mode: "stale", requestID: oldRequest, contextID: oldContext,
+            settings: oldSettings, retrievalMode: oldMode
+        ))
+        XCTAssertFalse(model.applySimilarityFailure(
+            message: "stale similarity failure", requestID: oldRequest, contextID: oldContext,
+            settings: oldSettings, retrievalMode: oldMode
+        ))
+        XCTAssertTrue(model.isWorking)
+        XCTAssertEqual(model.candidates.map(\.candidate_ref), candidatesWhilePending)
+        XCTAssertEqual(model.resultOrigin, originWhilePending)
+        XCTAssertEqual(model.status, statusWhilePending)
+
+        XCTAssertTrue(model.applySimilarityResponse(
+            response, mode: "moment", requestID: currentRequest, contextID: currentContext,
+            settings: currentSettings, retrievalMode: currentMode
+        ))
+        XCTAssertEqual(model.resultOrigin, .similarity(mode: "moment"))
+        XCTAssertFalse(model.isWorking)
+
+        model.query = "failure path query"
+        let failureSearch = try XCTUnwrap(model.beginSearchSubmission())
+        XCTAssertTrue(model.applySearchResponse(response, submission: failureSearch, settings: model.startupSettings))
+        model.selectedCandidate = try XCTUnwrap(model.candidates.first)
+        let failureRequest = try XCTUnwrap(model.beginSimilarityOperation())
+        let failureContext = model.discoveryOperationContextID
+        let failureSettings = model.startupSettings
+        let failureMode = model.retrievalMode
+        XCTAssertTrue(model.applySimilarityFailure(
+            message: "similarity unavailable", requestID: failureRequest,
+            contextID: failureContext, settings: failureSettings, retrievalMode: failureMode
+        ))
+        XCTAssertFalse(model.isWorking)
+        XCTAssertTrue(model.candidates.isEmpty)
+        XCTAssertNil(model.resultOrigin)
+        XCTAssertEqual(model.status, "similarity unavailable")
     }
 
     func testStartupSettingsChangeClearsStaleLibraryStatus() throws {
