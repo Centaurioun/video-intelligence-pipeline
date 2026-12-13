@@ -4,6 +4,49 @@ import AppKit
 
 @MainActor
 final class WorkspacePresentationTests: XCTestCase {
+    func testLibraryPageFilterMatchesOnlyIdentityAndAvailabilityAndCanClear() {
+        let first = BridgeSource(occurrence_id: "Occurrence-A", occurrence_identity_state: "VERIFIED", revision_id: "revision-A", source_sha256: "digest-A", stream_index: 0, source_availability: "AVAILABLE", index_evidence_state: "READY", generation_id: nil, semantic_space_id: nil, preview_availability: "AVAILABLE", playback_state: "NOT_REQUESTED")
+        let second = BridgeSource(occurrence_id: "Occurrence-B", occurrence_identity_state: "UNKNOWN", revision_id: "revision-B", source_sha256: "digest-B", stream_index: 1, source_availability: "MISSING", index_evidence_state: "NOT_OBSERVED", generation_id: nil, semantic_space_id: nil, preview_availability: "NOT_OBSERVED", playback_state: "NOT_REQUESTED")
+        let filter = LibraryPageFilter(text: "  REVISION-a ", sourceAvailability: "AVAILABLE", indexEvidenceState: "READY", contactSheetAvailability: "AVAILABLE")
+
+        XCTAssertTrue(filter.matches(first))
+        XCTAssertFalse(filter.matches(second))
+        XCTAssertFalse(LibraryPageFilter(text: "semantic title").matches(first))
+        XCTAssertTrue(LibraryPageFilter().isEmpty)
+    }
+
+    func testLibraryPreviewMetadataRequiresCompleteHonestContract() {
+        func metadata(_ requestedKind: String = "CONTACT_SHEET", _ responseKind: String? = "CONTACT_SHEET", envelope: String? = "OK", result: String? = "OK", availability: String? = "AVAILABLE", layout: String? = "3x2", frames: Int? = 6, offsets: [Double]? = [0, 1, 2, 3, 4, 5], timing: String? = "REQUESTED_OFFSETS_NOT_NATIVE_PTS") -> LibraryPreviewMetadata? {
+            LibraryPreviewMetadata.accepted(envelopeStatus: envelope, resultStatus: result, availability: availability, requestedKind: requestedKind, responseKind: responseKind, streamIndex: 0, layout: layout, frameCount: frames, offsets: offsets, timingBasis: timing)
+        }
+        XCTAssertNotNil(metadata())
+        XCTAssertNil(metadata(envelope: "ERROR"))
+        XCTAssertNil(metadata(result: nil))
+        XCTAssertNil(metadata(availability: "UNAVAILABLE"))
+        XCTAssertNil(metadata("FILMSTRIP", "CONTACT_SHEET", layout: "6x1"))
+        XCTAssertNil(metadata("FILMSTRIP", "FILMSTRIP", layout: "3x2"))
+        XCTAssertNotNil(metadata("FILMSTRIP", "FILMSTRIP", layout: "6x1"))
+        XCTAssertNil(metadata(frames: 5))
+        XCTAssertNil(metadata(offsets: [0, 1]))
+        XCTAssertNil(metadata(offsets: [0, 1, 2, 3, 4, .infinity]))
+        XCTAssertNil(metadata(timing: "NATIVE_PTS"))
+    }
+
+    func testAcceptedPreviewRetainsMetadataWithImageAndClearsBothOnSelectionChange() {
+        let source = LibrarySourcePresentationIdentity(occurrenceID: "occurrence", occurrenceIdentityState: "VERIFIED", revisionID: "revision", sourceSHA256: "digest", streamIndex: 0)
+        let metadata = LibraryPreviewMetadata(kind: "CONTACT_SHEET", streamIndex: 0, layout: "3x2", requestedOffsets: [0, 1, 2, 3, 4, 5], timingBasis: "REQUESTED_OFFSETS_NOT_NATIVE_PTS")
+        var presentation = LibraryPreviewPresentation<String>()
+        let context = UUID()
+        let request = presentation.beginRequest(for: source, startupContextID: context)
+
+        XCTAssertTrue(presentation.applyResponse(request, selectedIdentity: source, startupContextID: context, responseStreamIndex: 0, metadata: metadata, preview: "image", status: "Admitted"))
+        XCTAssertEqual(presentation.preview, "image")
+        XCTAssertEqual(presentation.metadata, metadata)
+        presentation.select(LibrarySourcePresentationIdentity(occurrenceID: "other", occurrenceIdentityState: "VERIFIED", revisionID: "revision", sourceSHA256: "digest", streamIndex: 0))
+        XCTAssertNil(presentation.preview)
+        XCTAssertNil(presentation.metadata)
+    }
+
     func testLibraryPreviewRetainsSameIdentityAndInvalidatesEveryIdentityComponent() {
         let source = LibrarySourcePresentationIdentity(
             occurrenceID: "occurrence-1", occurrenceIdentityState: "VERIFIED",

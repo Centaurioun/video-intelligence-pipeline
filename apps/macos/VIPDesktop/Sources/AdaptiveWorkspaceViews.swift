@@ -150,6 +150,7 @@ struct LibrarySourcePresentation: View {
 
             HStack {
                 Button("Preview", systemImage: "rectangle.grid.2x2", action: onPreview)
+                    .disabled(source.occurrence_id == nil || source.occurrence_identity_state != "VERIFIED")
                 Button("Play", systemImage: "play.fill", action: onPlay)
                     .disabled(source.source_availability != "AVAILABLE" || source.occurrence_identity_state != "VERIFIED")
             }

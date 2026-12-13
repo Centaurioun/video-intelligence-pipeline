@@ -1,5 +1,45 @@
 import Foundation
 
+struct LibraryPageFilter: Equatable {
+    var text = ""
+    var sourceAvailability: String?
+    var indexEvidenceState: String?
+    var contactSheetAvailability: String?
+
+    func matches(_ source: BridgeSource) -> Bool {
+        let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let textMatches = query.isEmpty || [source.occurrence_id, Optional(source.revision_id)]
+            .compactMap { $0 }.contains { $0.localizedCaseInsensitiveContains(query) }
+        return textMatches
+            && (sourceAvailability == nil || source.source_availability == sourceAvailability)
+            && (indexEvidenceState == nil || source.index_evidence_state == indexEvidenceState)
+            && (contactSheetAvailability == nil || source.preview_availability == contactSheetAvailability)
+    }
+
+    var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && sourceAvailability == nil && indexEvidenceState == nil && contactSheetAvailability == nil }
+}
+
+struct LibraryPreviewMetadata: Equatable {
+    let kind: String
+    let streamIndex: Int
+    let layout: String
+    let requestedOffsets: [Double]
+    let timingBasis: String
+
+    static func accepted(envelopeStatus: String?, resultStatus: String?, availability: String?, requestedKind: String, responseKind: String?, streamIndex: Int?, layout: String?, frameCount: Int?, offsets: [Double]?, timingBasis: String?) -> LibraryPreviewMetadata? {
+        guard let streamIndex, let layout, let frameCount, let offsets, let timingBasis,
+              envelopeStatus == "OK", resultStatus == "OK", availability == "AVAILABLE",
+              responseKind == requestedKind,
+              (requestedKind == "CONTACT_SHEET" || requestedKind == "FILMSTRIP"),
+              (layout == "3x2" || layout == "6x1"), frameCount == 6, offsets.count == 6,
+              (requestedKind != "CONTACT_SHEET" || layout == "3x2"),
+              (requestedKind != "FILMSTRIP" || layout == "6x1"),
+              offsets.allSatisfy({ $0.isFinite && $0 >= 0 }),
+              timingBasis == "REQUESTED_OFFSETS_NOT_NATIVE_PTS" else { return nil }
+        return LibraryPreviewMetadata(kind: requestedKind, streamIndex: streamIndex, layout: layout, requestedOffsets: offsets, timingBasis: timingBasis)
+    }
+}
+
 struct LibrarySourcePresentationIdentity: Equatable {
     let occurrenceID: String?
     let occurrenceIdentityState: String?
@@ -21,12 +61,14 @@ struct LibraryPreviewPresentation<Preview> {
     private(set) var activeRequest: LibraryPreviewRequest?
     private(set) var preview: Preview?
     private(set) var previewStatus = LibraryPreviewPresentation<Preview>.initialStatus
+    private(set) var metadata: LibraryPreviewMetadata?
 
     mutating func select(_ identity: LibrarySourcePresentationIdentity?) {
         guard selectedIdentity != identity else { return }
         selectedIdentity = identity
         activeRequest = nil
         preview = nil
+        metadata = nil
         previewStatus = Self.initialStatus
     }
 
@@ -46,6 +88,7 @@ struct LibraryPreviewPresentation<Preview> {
         selectedIdentity = nil
         activeRequest = nil
         preview = nil
+        metadata = nil
         previewStatus = Self.initialStatus
     }
 
@@ -54,6 +97,7 @@ struct LibraryPreviewPresentation<Preview> {
         selectedIdentity: LibrarySourcePresentationIdentity?,
         startupContextID: UUID,
         responseStreamIndex: Int?,
+        metadata: LibraryPreviewMetadata? = nil,
         preview: Preview?,
         status: String
     ) -> Bool {
@@ -64,13 +108,27 @@ struct LibraryPreviewPresentation<Preview> {
               (preview == nil || responseStreamIndex == request.sourceIdentity.streamIndex) else { return false }
         activeRequest = nil
         self.preview = preview
+        self.metadata = preview == nil ? nil : metadata
         previewStatus = status
         return true
     }
 
     mutating func setPreview(_ preview: Preview?, status: String) {
         self.preview = preview
+        if preview == nil { metadata = nil }
         previewStatus = status
+    }
+
+    mutating func setPreview(_ preview: Preview?, metadata: LibraryPreviewMetadata?, status: String) {
+        self.preview = preview
+        self.metadata = preview == nil ? nil : metadata
+        previewStatus = status
+    }
+
+    mutating func markLoading(kind: String) {
+        preview = nil
+        metadata = nil
+        previewStatus = "Loading cached \(kind == "FILMSTRIP" ? "filmstrip" : "contact sheet")…"
     }
 }
 

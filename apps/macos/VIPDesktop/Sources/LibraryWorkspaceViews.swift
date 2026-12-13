@@ -2,6 +2,8 @@ import SwiftUI
 
 struct LibraryWorkspaceView: View {
     @ObservedObject var model: DiscoveryModel
+    @State private var filter = LibraryPageFilter()
+    private var filteredSources: [BridgeSource] { model.sources.filter(filter.matches) }
     var body: some View {
         VStack(spacing: 0) {
             WorkspacePresentationControls(presentation: $model.workspacePresentation)
@@ -15,12 +17,31 @@ struct LibraryWorkspaceView: View {
                     }
                     Text("Manifest-backed browsing works independently of AI search.")
                         .font(.caption).foregroundStyle(.secondary)
-                    WorkspaceItems(
-                        items: model.sources,
-                        display: model.workspacePresentation.display,
-                        card: { sourcePresentation($0) },
-                        row: { sourcePresentation($0) }
-                    )
+                    TextField("Filter current page by occurrence or revision", text: $filter.text)
+                        .textFieldStyle(.roundedBorder)
+                    HStack {
+                        availabilityMenu("Source", selection: $filter.sourceAvailability, values: Array(Set(model.sources.map(\.source_availability))).sorted())
+                        availabilityMenu("Index", selection: $filter.indexEvidenceState, values: Array(Set(model.sources.map(\.index_evidence_state))).sorted())
+                        availabilityMenu("Cached contact sheet", selection: $filter.contactSheetAvailability, values: Array(Set(model.sources.map(\.preview_availability))).sorted())
+                        Button("Clear filters") { filter = LibraryPageFilter() }.disabled(filter.isEmpty)
+                        Spacer()
+                        Text("\(filteredSources.count) of \(model.sources.count) rows on this page")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if filteredSources.isEmpty {
+                        ContentUnavailableView(
+                            filter.isEmpty ? "No sources on this page" : "No sources match current page filters",
+                            systemImage: "line.3.horizontal.decrease.circle",
+                            description: Text("Filters apply only to the currently loaded page.")
+                        )
+                    } else {
+                        WorkspaceItems(
+                            items: filteredSources,
+                            display: model.workspacePresentation.display,
+                            card: { sourcePresentation($0) },
+                            row: { sourcePresentation($0) }
+                        )
+                    }
                     HStack {
                         Button("Previous") { model.loadLibrary(direction: .previous) }
                             .disabled(model.libraryPage.requestedOffset(.previous) == nil || model.isWorking)
@@ -36,6 +57,10 @@ struct LibraryWorkspaceView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Inspector").font(.title3.weight(.semibold))
                     Text("Visual preview").font(.headline)
+                    if model.selectedSource.map({ !filter.matches($0) }) == true {
+                        Text("Selected source is outside current page filter")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     if let source = model.selectedSource {
                         Text("Revision \(source.revision_id)").font(.caption).textSelection(.enabled)
                         Text("Source \(source.source_availability) · index \(source.index_evidence_state)")
@@ -47,7 +72,17 @@ struct LibraryWorkspaceView: View {
                     } else {
                         ContentUnavailableView("No cached preview", systemImage: "photo", description: Text("A preview appears only when the selected source revision has an admitted cache."))
                     }
+                    if let metadata = model.libraryPreviewPresentation.metadata {
+                        Text("\(metadata.kind == "FILMSTRIP" ? "Filmstrip" : "Contact sheet") · requested offsets: \(metadata.requestedOffsets.map { String(format: "%.2f", $0) }.joined(separator: ", ")) s · not native PTS")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     Text(model.libraryPreviewStatus).font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        Button("Contact sheet") { if let source = model.selectedSource { model.loadLibraryPreview(source, kind: "CONTACT_SHEET") } }
+                            .disabled(model.isWorking || model.selectedSource?.occurrence_id == nil || model.selectedSource?.occurrence_identity_state != "VERIFIED")
+                        Button("Filmstrip") { if let source = model.selectedSource { model.loadLibraryPreview(source, kind: "FILMSTRIP") } }
+                            .disabled(model.isWorking || model.selectedSource?.occurrence_id == nil || model.selectedSource?.occurrence_identity_state != "VERIFIED")
+                    }
                     if let source = model.selectedSource,
                        model.ownsPlayer(for: .library(source.presentationIdentity)) {
                         if let player = model.player { NativePlayerView(player: player).frame(minHeight: 220) }
@@ -65,13 +100,20 @@ struct LibraryWorkspaceView: View {
     private func sourcePresentation(_ source: BridgeSource) -> LibrarySourcePresentation {
         LibrarySourcePresentation(
             source: source,
-            isSelected: model.selectedSource?.id == source.id,
+            isSelected: model.selectedSource?.presentationIdentity == source.presentationIdentity,
             isWorking: model.isWorking,
             display: model.workspacePresentation.display,
             onSelect: { model.selectLibrarySource(source) },
             onPreview: { model.loadLibraryPreview(source) },
             onPlay: { model.playLibrarySource(source) }
         )
+    }
+
+    private func availabilityMenu(_ title: String, selection: Binding<String?>, values: [String]) -> some View {
+        Menu("\(title) \(selection.wrappedValue ?? "All")") {
+            Button("All") { selection.wrappedValue = nil }
+            ForEach(values, id: \.self) { value in Button(value) { selection.wrappedValue = value } }
+        }
     }
 }
 

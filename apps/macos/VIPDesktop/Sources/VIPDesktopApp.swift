@@ -1100,13 +1100,14 @@ final class DiscoveryModel: ObservableObject {
     func applyLibraryPreviewResponse(
         _ request: LibraryPreviewRequest,
         responseStreamIndex: Int?,
+        metadata: LibraryPreviewMetadata? = nil,
         preview: NSImage?,
         status: String
     ) -> Bool {
         libraryPreviewPresentation.applyResponse(
             request, selectedIdentity: selectedSource?.presentationIdentity,
             startupContextID: startupContextID, responseStreamIndex: responseStreamIndex,
-            preview: preview, status: status
+            metadata: metadata, preview: preview, status: status
         )
     }
 
@@ -1119,6 +1120,7 @@ final class DiscoveryModel: ObservableObject {
             return
         }
         guard let request = beginLibraryPreviewRequest(for: source) else { return }
+        libraryPreviewPresentation.markLoading(kind: kind)
         isWorking = true
         let settings = startupSettings
         Task {
@@ -1127,27 +1129,35 @@ final class DiscoveryModel: ObservableObject {
                     try bridge.start(settings: settings)
                     return try bridge.cachedPreviewIdentity(occurrenceID: occurrenceID, kind: kind)
                 }.value
-                let result = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result
+                let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                let result = envelope.result
                 let previewStatus: String
-                if let encoded = result?.preview_bytes_base64, result?.availability == "AVAILABLE",
-                   result?.preview_kind == kind, let bytes = Data(base64Encoded: encoded),
+                let metadata = LibraryPreviewMetadata.accepted(
+                    envelopeStatus: envelope.status, resultStatus: result?.status,
+                    availability: result?.availability, requestedKind: kind,
+                    responseKind: result?.preview_kind, streamIndex: result?.stream_index, layout: result?.layout,
+                    frameCount: result?.frame_count, offsets: result?.requested_sample_offsets_seconds,
+                    timingBasis: result?.timing_basis
+                )
+                if let metadata, let encoded = result?.preview_bytes_base64,
+                   let bytes = Data(base64Encoded: encoded), bytes.count <= 40 * 1024,
                    let decodedImage = NSImage(data: bytes) {
-                    previewStatus = "Cached preview · \(result?.requested_sample_offsets_seconds?.count ?? 0) requested offsets · not native PTS."
+                    previewStatus = "Cached \(kind == "FILMSTRIP" ? "filmstrip" : "contact sheet") · six requested offsets · not native PTS."
                     applyLibraryPreviewResponse(
                         request, responseStreamIndex: result?.stream_index,
-                        preview: decodedImage, status: previewStatus
+                        metadata: metadata, preview: decodedImage, status: previewStatus
                     )
                 } else {
                     previewStatus = "Cached preview unavailable for this revision."
                     applyLibraryPreviewResponse(
                         request, responseStreamIndex: result?.stream_index,
-                        preview: nil, status: previewStatus
+                        metadata: nil, preview: nil, status: previewStatus
                     )
                 }
             } catch {
                 applyLibraryPreviewResponse(
                     request, responseStreamIndex: nil,
-                    preview: nil, status: "Cached preview unavailable for this revision."
+                    metadata: nil, preview: nil, status: "Cached preview unavailable for this revision."
                 )
             }
             isWorking = false
@@ -1374,7 +1384,6 @@ struct DiscoveryView: View {
                     LabeledContent("Stream", value: item.selected_stream_index.map(String.init) ?? "Unverified")
                     LabeledContent("Occurrence", value: item.occurrence_identity_state ?? "Not observed")
                     LabeledContent("Indexed thumbnail", value: item.preview_availability ?? "Not observed")
-                    LabeledContent("Original playback", value: model.previewStatus)
                     if item.interval_availability == "AVAILABLE" {
                         LabeledContent("Interval", value: interval(item))
                         LabeledContent("Interval evidence", value: item.interval_provenance ?? "Not observed")
