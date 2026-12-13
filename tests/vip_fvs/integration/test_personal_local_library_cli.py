@@ -51,6 +51,7 @@ def test_cli_preview_reopens_exact_snapshot_and_displays_identity_and_retention(
     output = json.loads(capsys.readouterr().out)
     assert output["snapshot_sha256"] == snapshot.sha256
     assert "members" not in output
+    assert output["display_members"][0]["attempt_id"] == member.attempt_id
     assert output["display_members"][0]["occurrence_id"] == member.occurrence_id
     assert output["display_members"][0]["source_revision_id"] == member.source_revision_id
     assert output["display_members"][0]["retention_expires_at"].endswith("Z")
@@ -100,6 +101,7 @@ def test_cli_publish_verifies_member_artifact_before_write_once_publication(monk
     ]) == 0
     output = json.loads(capsys.readouterr().out)
     assert output["member_count"] == 1
+    assert "state_root" not in output
     assert output["snapshot_sha256"]
     assert (state_root / "library-snapshots-v1" / f"{output['snapshot_sha256']}.json").is_file()
 

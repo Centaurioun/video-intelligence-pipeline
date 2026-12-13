@@ -88,6 +88,63 @@ def _make_member(monkeypatch, tmp_path, *, attempt_id, occurrence_id, profile, v
 
     monkeypatch.setattr(VideoBuildSpec, "synthetic_fixture", classmethod(fixture))
 
+    # Build a canonical prepared-workload record from the exact synthetic spec
+    # consumed by this member fixture, then bind the startup to its digest.
+    spec = fixture(VideoBuildSpec)
+    inventory = json.loads(canonical_bytes(spec.declared_inventory))
+    coverage = json.loads(canonical_bytes((
+        {**dict(spec.expected_coverage[0]), "expected_ordinal": 0},
+    )))
+    frames = [{
+        "frame_id": "frame-0", "pts": coverage[0]["start_pts"],
+        "decoded_input_sha256": "b" * 64, "artifact_locator": "frames/frame-0.png",
+        "artifact_sha256": "b" * 64, "media_type": "image/png", "width": 1,
+        "height": 1, "byte_length": 4,
+    }]
+    manifest = {
+        "schema_id": "vip07.ordinary-v2-prepared-workload.v1",
+        "source_identity": {
+            "source_id": occurrence_id, "source_revision_id": source_revision,
+            "source_sha256": inventory[0]["source_sha256"],
+        },
+        "declared_inventory": inventory,
+        "video_build_spec": {
+            "space": json.loads(canonical_bytes(spec.space)),
+            "policy": json.loads(canonical_bytes(spec.policy)),
+            "runtime_identity": spec.runtime_identity,
+            "declared_inventory": inventory, "expected_coverage": coverage,
+            "revision_id": spec.revision_id, "qualification_mode": spec.qualification_mode,
+            "video_storage_schema_version": spec.video_storage_schema_version,
+            "processor_receipt_schema_id": spec.processor_receipt_schema_id,
+            "seal_receipt_schema_id": spec.seal_receipt_schema_id,
+            "admission_receipt_schema_id": spec.admission_receipt_schema_id,
+        },
+        "occurrence_bindings": [binding for row in coverage
+                                for binding in row["occurrence_bindings"]],
+        "windows": [{
+            "window": {key: row[key] for key in (
+                "source_sha256", "stream_index", "start_pts", "end_pts_exclusive",
+                "timebase_num", "timebase_den", "construction_id", "sampling_policy_id",
+                "sampling_policy_version",
+            )},
+            "window_fingerprint": row["window_fingerprint"], "frames": frames,
+        } for row in coverage],
+    }
+    import test_personal_local_video as contracts
+    from vip_fvs.ordinary_v2_build import (
+        load_ordinary_v2_prepared_workload, ordinary_v2_pts_timebase_sha256,
+    )
+    workload_raw = canonical_bytes(manifest)
+    workload_digest = hashlib.sha256(workload_raw).hexdigest()
+    load_ordinary_v2_prepared_workload(
+        workload_raw, expected_workload_sha256=workload_digest,
+        expected_pts_timebase_evidence_sha256=ordinary_v2_pts_timebase_sha256(manifest),
+    )
+    base_preview_payload = contracts._preview_payload()
+    monkeypatch.setattr(contracts, "_preview_payload", lambda: {
+        **base_preview_payload, "workload_manifest_sha256": workload_digest,
+    })
+
     class VideoDouble:
         def encode_video_windows(self, _windows):
             return SimpleNamespace(vectors=(vector,))
@@ -152,23 +209,49 @@ def test_cli_composes_two_sealed_members_and_reopens_one_durable_search_session(
     vector[0] = 1.0
     root = tmp_path / "output"
     members = []
+    startups = []
     compatibility = None
     for attempt, occurrence in (("m4-member-a", "occurrence-m4-a"),
                                 ("m4-member-b", "occurrence-m4-b")):
-        member, found_compatibility, _startup, _completion, _terminal = _make_member(
+        member, found_compatibility, startup, _completion, _terminal = _make_member(
             monkeypatch, tmp_path, attempt_id=attempt, occurrence_id=occurrence,
             profile=profile, vector=vector,
         )
         members.append(member)
+        startups.append(startup)
+        if compatibility is not None:
+            assert found_compatibility == compatibility
         compatibility = found_compatibility
     assert members[0].source_sha256 == members[1].source_sha256
+    assert members[0].attempt_id != members[1].attempt_id
     assert members[0].occurrence_id != members[1].occurrence_id
+    assert members[0].source_revision_id != members[1].source_revision_id
+    assert members[0].workload_manifest_sha256 != members[1].workload_manifest_sha256
+    assert startups[0].sha256 != startups[1].sha256
+    assert members[0].video_generation_id != members[1].video_generation_id
     assert members[0].finished_at.endswith("Z")
     assert type(members[0].to_dict()["startup_config"]["retention_policy"]["expires_after_days"]) is int
     snapshot = publish_library_snapshot(
         state_root=root, members=tuple(members), compatibility=compatibility,
         preparation_bounds=_bounds(),
     )
+    assert snapshot.compatibility == compatibility
+
+    assert cli.main([
+        "preview", "--state-root", str(root), "--snapshot-sha256", snapshot.sha256,
+        "--max-members", "2", "--max-manifest-bytes", "1000000",
+        "--max-member-artifact-bytes", "2000000", "--max-total-artifact-bytes", "4000000",
+        "--max-window-rows", "10", "--max-result-candidates", "10", "--max-vector-bytes", "20000",
+    ]) == 0
+    preview_output = json.loads(capsys.readouterr().out)
+    assert [row["attempt_id"] for row in preview_output["display_members"]] == [
+        member.attempt_id for member in members
+    ]
+    assert [row["occurrence_id"] for row in preview_output["display_members"]] == [
+        member.occurrence_id for member in members
+    ]
+    assert all(row["retention_expires_at"].endswith("Z")
+               for row in preview_output["display_members"])
 
     direct_path = tmp_path / "direct-modality.json"
     direct_path.write_bytes(canonical_bytes(identity.canonical_record()))

@@ -78,6 +78,7 @@ def _preview(snapshot, state_root: Path) -> dict[str, object]:
         finished = datetime.fromisoformat(item["finished_at"].replace("Z", "+00:00"))
         expires = finished + timedelta(days=startup["retention_policy"]["expires_after_days"])
         retention.append({
+            "attempt_id": item["attempt_id"],
             "occurrence_id": item["occurrence_id"],
             "source_revision_id": item["source_revision_id"],
             "source_sha256": item["source_sha256"],
@@ -204,8 +205,7 @@ def _publish(args: argparse.Namespace) -> int:
         state_root=args.state_root, members=tuple(members), compatibility=compatibility,
         preparation_bounds=bounds,
     )
-    _emit({"snapshot_sha256": snapshot.sha256, "member_count": len(snapshot.members),
-           "state_root": str(args.state_root)})
+    _emit({"snapshot_sha256": snapshot.sha256, "member_count": len(snapshot.members)})
     return 0
 
 
