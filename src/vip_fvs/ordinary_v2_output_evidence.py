@@ -581,10 +581,14 @@ def read_persistent_personal_local_video_snapshot(
                     if database_limit is not None and len(database_bytes) > database_limit:
                         raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_AGGREGATE_ARTIFACT_BYTES_EXCEEDED")
                 database_after = os.fstat(database_fd)
-                if ((database_before.st_dev, database_before.st_ino, database_before.st_size,
-                     database_before.st_mtime_ns, database_before.st_ctime_ns) !=
-                        (database_after.st_dev, database_after.st_ino, database_after.st_size,
-                         database_after.st_mtime_ns, database_after.st_ctime_ns)):
+                database_identity_before = (database_before.st_dev, database_before.st_ino,
+                                            database_before.st_size, database_before.st_mtime_ns)
+                database_identity_after = (database_after.st_dev, database_after.st_ino,
+                                           database_after.st_size, database_after.st_mtime_ns)
+                if aggregate_read_bounds is not None:
+                    database_identity_before += (database_before.st_ctime_ns,)
+                    database_identity_after += (database_after.st_ctime_ns,)
+                if database_identity_before != database_identity_after:
                     raise OrdinaryV2OutputInspectionDenied("OUTPUT_FILE_CHANGED_DURING_READ")
                 payloads["index.sqlite"] = bytes(database_bytes)
                 if aggregate_read_bounds is not None:
@@ -740,8 +744,8 @@ def _read_stable(path: Path) -> tuple[bytes, os.stat_result]:
                 break
             chunks.append(chunk)
         after = os.fstat(fd)
-        if ((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
-                != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)):
+        if ((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
+                != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns)):
             raise OrdinaryV2OutputInspectionDenied("OUTPUT_FILE_CHANGED_DURING_READ")
         return b"".join(chunks), after
     finally:
