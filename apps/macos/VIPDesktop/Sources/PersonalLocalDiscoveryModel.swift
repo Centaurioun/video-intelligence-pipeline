@@ -141,7 +141,7 @@ final class PersonalLocalDiscoveryModel: ObservableObject {
             }
             player = AVPlayer(url: url)
             player?.play()
-            playbackStatus = "Original source playing from the beginning. PTS is shown as a source locator; playback identity continuity is \(response.playback_identity_continuity ?? "NOT_OBSERVED")."
+            playbackStatus = "Original source playback requested from the beginning; awaiting player readiness. PTS is shown as a source locator; playback identity continuity is \(response.playback_identity_continuity ?? "NOT_OBSERVED")."
         } catch {
             player = nil
             playbackStatus = "Original source playback unavailable: \(error.localizedDescription)"

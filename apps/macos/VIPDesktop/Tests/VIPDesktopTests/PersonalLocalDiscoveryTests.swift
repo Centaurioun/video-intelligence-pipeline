@@ -104,6 +104,29 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
         XCTAssertNil(model.player)
     }
 
+    func testSyntheticVerifiedMappingThroughPlayMethodInstallsAvailablePlayer() async {
+        // This synthetic eligible hit exercises the successful UI branch only; it does not promote search evidence.
+        let syntheticEligibleHit = hit(bindingEligible: true)
+        let client = StubClient(response: PersonalLocalSearchResponse(
+            status: "OK", error_code: nil, query: "synthetic turn", hits: [syntheticEligibleHit]
+        ))
+        client.playbackResponse = PersonalLocalPlaybackResponse(
+            status: "OK", availability: "AVAILABLE", occurrence_id: "occurrence-1",
+            occurrence_identity_state: "VERIFIED", custody_state: "PRESERVED",
+            source_revision_id: "source-revision-1", source_locator: "/tmp/synthetic-source.mp4",
+            playback_identity_continuity: "NOT_ESTABLISHED", error_code: nil
+        )
+        let model = PersonalLocalDiscoveryModel()
+
+        await model.playOriginalSource(for: syntheticEligibleHit, using: client)
+
+        XCTAssertEqual(client.playbackCalls, ["occurrence-1:source-revision-1"])
+        XCTAssertNotNil(model.player)
+        XCTAssertNotNil(model.player?.currentItem)
+        XCTAssertTrue(model.playbackStatus.hasPrefix("Original source playback requested from the beginning"))
+        XCTAssertTrue(model.playbackStatus.contains("continuity is NOT_ESTABLISHED"))
+    }
+
     func testAmbiguousOccurrenceIdentityNeverReachesPlaybackResolver() async {
         let ambiguousHit = hit(bindingEligible: true, occurrences: [
             PersonalLocalOccurrenceBinding(occurrence_id: "occurrence-1", source_revision_id: "source-revision-1"),
