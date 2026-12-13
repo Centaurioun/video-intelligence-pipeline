@@ -586,6 +586,18 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(child.requests.count, writesAfterFailure, "The uncertain generation must not receive another request.")
     }
 
+    func testCommonResponseContractRejectsMissingAndContradictorySuccessResults() throws {
+        for result in ["", #",\"result\":{\"status\":\"ERROR\"}"#] {
+            let child = ControlledBridgeChild()
+            let bridge = PythonBridge(controller: child)
+            try bridge.start(configuration: configuration("A"))
+            let response = #"{"protocol_version":1,"request_id":"vip-1","status":"OK""# + result + "}\n"
+            child.setNextResponseChunks([Data(response.utf8)])
+            XCTAssertThrowsError(try bridge.search(query: "bad-success", topK: 1))
+            XCTAssertEqual(child.interruptionCount, 1)
+        }
+    }
+
     func testMismatchedEnvelopeQuarantinesItsGenerationAndTypedDenialDoesNot() throws {
         let child = ControlledBridgeChild()
         let bridge = PythonBridge(controller: child)
