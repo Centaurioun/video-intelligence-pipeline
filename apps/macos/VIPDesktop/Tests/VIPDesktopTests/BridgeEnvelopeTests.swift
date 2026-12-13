@@ -105,7 +105,23 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
         let queryDigestOverride = nextQueryDigestOverride
         nextQueryDigestOverride = nil
         if let nextResponseChunks {
-            responseChunks = nextResponseChunks
+            responseChunks = nextResponseChunks.map { chunk in
+                var text = String(decoding: chunk, as: UTF8.self)
+                let originalCount = text.utf8.count
+                for index in 0...99 {
+                    text = text.replacingOccurrences(of: "\"vip-\(index)\"", with: "\"\(requestID)\"")
+                }
+                if text.utf8.count > originalCount, text.last == "\n" {
+                    let excess = text.utf8.count - originalCount
+                    let paddingStart = text.dropLast().reversed().prefix { $0 == " " }.count
+                    if paddingStart >= excess {
+                        let newline = text.removeLast()
+                        text.removeLast(excess)
+                        text.append(newline)
+                    }
+                }
+                return Data(text.utf8)
+            }
             self.nextResponseChunks = nil
         } else {
             var payload: [String: Any] = ["status": "OK", "operation": operation, "configuration": config.executable]

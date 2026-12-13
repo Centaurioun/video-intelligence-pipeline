@@ -6,107 +6,9 @@ import CryptoKit
 
 let maximumBridgeLineBytes = 65_536
 
-protocol BridgeChildController: AnyObject {
-    var isRunning: Bool { get }
-    func start(configuration: BridgeLaunchConfiguration) throws -> UUID
-    func writeRequest(_ request: Data, generation: UUID) throws
-    func readChunk(generation: UUID) throws -> Data
-    func interruptAndWait(timeout: TimeInterval, generation: UUID?) -> Bool
-    func cleanupAfterExit(generation: UUID?)
-}
-
 private final class BridgeIOWorkBox<Value>: @unchecked Sendable {
     let work: () throws -> Value
     init(_ work: @escaping () throws -> Value) { self.work = work }
-}
-
-private final class ProcessBridgeChildController: BridgeChildController {
-    private let lock = NSLock()
-    private var process: Process?
-    private var input: FileHandle?
-    private var output: FileHandle?
-    private var stderrPipe: Pipe?
-    private var launchConfiguration: BridgeLaunchConfiguration?
-    private var generation: UUID?
-
-    var isRunning: Bool {
-        lock.lock(); defer { lock.unlock() }
-        return process?.isRunning == true
-    }
-
-    func start(configuration: BridgeLaunchConfiguration) throws -> UUID {
-        lock.lock()
-        let existing = process
-        let reusable = existing?.isRunning == true && launchConfiguration == configuration
-        let existingGeneration = generation
-        lock.unlock()
-        if reusable, let existingGeneration { return existingGeneration }
-        if existing?.isRunning == true, !interruptAndWait(timeout: 5, generation: existingGeneration) { throw BridgeError.childExitTimedOut }
-        cleanupAfterExit(generation: existingGeneration)
-
-        let child = Process()
-        child.executableURL = URL(fileURLWithPath: configuration.executable)
-        child.arguments = configuration.arguments
-        child.environment = configuration.environment
-        let stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
-        child.standardInput = stdin
-        child.standardOutput = stdout
-        child.standardError = stderr
-        try child.run()
-        lock.lock()
-        process = child
-        input = stdin.fileHandleForWriting
-        output = stdout.fileHandleForReading
-        stderrPipe = stderr
-        launchConfiguration = configuration
-        generation = UUID()
-        let startedGeneration = generation!
-        lock.unlock()
-        let stderrReader = stderr.fileHandleForReading
-        DispatchQueue.global(qos: .utility).async { while !stderrReader.availableData.isEmpty { } }
-        return startedGeneration
-    }
-
-    func writeRequest(_ request: Data, generation expectedGeneration: UUID) throws {
-        lock.lock()
-        let child = process, writer = input, currentGeneration = generation
-        lock.unlock()
-        guard currentGeneration == expectedGeneration else { throw BridgeError.staleOperation }
-        guard child?.isRunning == true, let writer else { throw BridgeError.notRunning }
-        try writer.write(contentsOf: request)
-    }
-
-    func readChunk(generation expectedGeneration: UUID) throws -> Data {
-        lock.lock(); let child = process, reader = output, currentGeneration = generation; lock.unlock()
-        guard currentGeneration == expectedGeneration else { throw BridgeError.staleOperation }
-        guard child?.isRunning == true, let reader else { throw BridgeError.notRunning }
-        return reader.availableData
-    }
-
-    func interruptAndWait(timeout: TimeInterval, generation expectedGeneration: UUID? = nil) -> Bool {
-        lock.lock()
-        let child = process, currentGeneration = generation
-        lock.unlock()
-        if let expectedGeneration, expectedGeneration != currentGeneration { return true }
-        guard let child else { return true }
-        guard child.isRunning else { cleanupAfterExit(generation: currentGeneration); return true }
-        let exited = DispatchSemaphore(value: 0)
-        child.terminationHandler = { _ in exited.signal() }
-        if child.isRunning { child.terminate() }
-        guard exited.wait(timeout: .now() + timeout) == .success || !child.isRunning else { return false }
-        guard !child.isRunning else { return false }
-        cleanupAfterExit(generation: currentGeneration)
-        return true
-    }
-
-    func cleanupAfterExit(generation expectedGeneration: UUID? = nil) {
-        lock.lock()
-        if let expectedGeneration, expectedGeneration != generation { lock.unlock(); return }
-        let oldInput = input, oldOutput = output, oldStderr = stderrPipe
-        process = nil; input = nil; output = nil; stderrPipe = nil; launchConfiguration = nil; generation = nil
-        lock.unlock()
-        try? oldInput?.close(); try? oldOutput?.close(); try? oldStderr?.fileHandleForReading.close()
-    }
 }
 
 struct BridgeStartupSettings: Equatable, Sendable {
@@ -924,7 +826,7 @@ final class PythonBridge: @unchecked Sendable {
     func invalidatePresentation() { operationOwnership.invalidatePresentation() }
 
     func stop() -> BridgeShutdownDisposition {
-        guard let transition = operationOwnership.beginTransition(seconds: operationTimeout) else {
+        guard let transition = operationOwnership.beginStop(seconds: operationTimeout) else {
             if operationOwnership.hasActiveExchange || operationOwnership.blockedDisposition != nil {
                 return recoverAfterDrainTimeout()
             }
@@ -1012,7 +914,7 @@ final class PythonBridge: @unchecked Sendable {
     ) throws -> (requestID: String, data: Data) {
         guard controller.isRunning else { throw BridgeError.notRunning }
         guard let generation else { throw BridgeError.notRunning }
-        let requestID = operationOwnership.nextRequestID()
+        let requestID = operationOwnership.nextRequestID(generation: generation)
         let bytes = try BridgeRequestContract.encode(requestID: requestID, operation: operation, arguments: arguments)
         try controller.writeRequest(bytes, generation: generation)
         let response = try readResponse(generation: generation)
@@ -1041,6 +943,8 @@ final class PythonBridge: @unchecked Sendable {
     }
 
     private func recoverAfterDrainTimeout() -> BridgeShutdownDisposition {
+        guard let recoveryOwner = operationOwnership.beginRecovery() else { return .unresolved }
+        defer { _ = operationOwnership.finishRecovery(recoveryOwner) }
         let generation = currentChildGeneration()
         let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
         guard exited else {
