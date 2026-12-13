@@ -8,6 +8,7 @@
 - C0 contract freeze: `d3a0e02c83a66914d086a8cc26079c8efc704af2`, tree `4a951186bd495c0c1ae17503a5d15227a0abeafd`.
 - Canonical local/origin main observation: `8b726fdb38835b808deddf6a654b22575abb3889`.
 - The C0 amendment in `docs/superpowers/plans/2026-12-13-vip-r279-multi-source-library-search-implementation-plan.md` freezes M1–M4 ownership, the M2-issued `AuthorizedLibraryQuery` lease and exact construction gate handoff, typed completion and unknown-crash outcomes, and mandatory finite preparation/read bounds before parsing or materialization.
+- Later binding clarification: each authorized query atomically reserves exactly one query-budget unit and one constructor-budget unit under one query identity before executor entry. The exact gate claims that existing constructor reservation before physical entry and cannot reserve/debit a second time. Both units remain charged on failure or unknown outcome; no refund or lease retry.
 
 ## Native dispatch evidence
 
@@ -38,6 +39,15 @@ M2 is separately leased to the isolated M2 worktree after M1 BUILD_GREEN and imm
 - No implementation worktree has yet been created; no product source edits or tests have begun.
 - Before each first source write, verify the dedicated worktree path, shared Git directory, branch, exact HEAD/tree, clean state, exclusive lease, registered runtime, preserved worktree-specific `PYTHONPATH`, and imported project module origins.
 - Requested executor/model settings are GPT-6 Luna / Medium; effective metadata is `NOT_OBSERVED` in this Controller-owned mode.
+
+## M1 worktree readiness
+
+- Dedicated M1 worktree: `/Users/yusuf/.codex/worktrees/vip-r279-m1-library-snapshot-20261213/video-intelligence-pipeline`.
+- Common Git directory: `/Users/yusuf/Repos/video-intelligence-pipeline/.git`.
+- Branch: `codex/vip-r279-m1-library-snapshot-20261213`.
+- Initial HEAD: `d3a0e02c83a66914d086a8cc26079c8efc704af2`; initial tree: `4a951186bd495c0c1ae17503a5d15227a0abeafd`; initial state clean.
+- The registered `eg2_runtime_v2` interpreter was validated with the project bootstrap: `READY_MODEL_FREE`, CPython 3.13.18 / macOS arm64 runtime, pinned lock `f2cc0cf...`. It lacks `pytest`, so it is not selected as the test runtime.
+- Selected existing test interpreter is the project regression-instruction path `/Users/yusuf/VIP-Workspace/runtime/environments/vip07-r215-test-py313/bin/python`, validated as CPython 3.13.18 / arm64 with `pytest`, NumPy and Pillow importable. `PYTHONPATH=src:experiments:tests/vip_fvs/unit` was applied for the probe. `vip_fvs` and `vip_fvs.ordinary_v2_output_evidence` both resolved from this M1 worktree. No tests were run during this readiness check.
 
 ## Boundaries
 
