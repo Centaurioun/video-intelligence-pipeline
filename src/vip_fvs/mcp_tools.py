@@ -611,6 +611,8 @@ def build_personal_local_library_search_tool(
                     "generation_id": hit.generation_id,
                     "revision_id": hit.revision_id,
                     "row_id": hit.row_id,
+                    "expected_ordinal": hit.expected_ordinal,
+                    "window_fingerprint": hit.window_fingerprint,
                     "occurrence_id": hit.occurrence_id,
                     "source_revision_id": hit.source_revision_id,
                     "source_sha256": hit.source_sha256,
@@ -619,6 +621,8 @@ def build_personal_local_library_search_tool(
                     "end_pts_exclusive": hit.end_pts_exclusive,
                     "timebase_num": hit.timebase_num,
                     "timebase_den": hit.timebase_den,
+                    "processor_receipt": dict(hit.processor_receipt),
+                    "policy": dict(hit.policy),
                     "evidence_class": hit.evidence_class,
                     "binding_eligible": hit.binding_eligible,
                 }

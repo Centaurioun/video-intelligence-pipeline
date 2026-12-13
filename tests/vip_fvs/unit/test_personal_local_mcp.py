@@ -284,7 +284,8 @@ def test_personal_local_library_tool_consumes_shared_lease_and_projects_full_ide
                     source_revision_id="source-revision-a", source_sha256="a" * 64,
                     stream_index=0, start_pts=90000, end_pts_exclusive=180000,
                     timebase_num=1, timebase_den=90000,
-                    processor_receipt={}, policy={},
+                    processor_receipt={"processor_id": "synthetic-processor", "version": 1},
+                    policy={"sampling_policy_id": "fixture-policy", "version": 2},
                 ),),
             )
 
@@ -297,12 +298,17 @@ def test_personal_local_library_tool_consumes_shared_lease_and_projects_full_ide
         assert result["hits"][0] == {
             "rank": 1, "score": 0.875, "generation_id": "generation-a",
             "revision_id": "revision-a", "row_id": 3,
+            "expected_ordinal": 0, "window_fingerprint": "window-fingerprint",
             "occurrence_id": "occurrence-a", "source_revision_id": "source-revision-a",
             "source_sha256": "a" * 64, "stream_index": 0,
             "start_pts": 90000, "end_pts_exclusive": 180000,
             "timebase_num": 1, "timebase_den": 90000,
+            "processor_receipt": {"processor_id": "synthetic-processor", "version": 1},
+            "policy": {"sampling_policy_id": "fixture-policy", "version": 2},
             "evidence_class": "MATCHED", "binding_eligible": False,
         }
+        import json
+        assert json.loads(json.dumps(result))["hits"][0] == result["hits"][0]
         assert [entry["event"] for entry in session.read_ledger_for_test()] == [
             "RESERVED", "CONSTRUCTOR_CLAIMED", "CONSTRUCTOR_COMPLETED", "OUTCOME",
         ]

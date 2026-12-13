@@ -216,7 +216,9 @@ def test_aggregate_library_search_crosses_mcp_boundary_and_closes_shared_session
                     window_fingerprint="window-a", occurrence_id="occurrence-a",
                     source_revision_id="source-revision-a", source_sha256="a" * 64,
                     stream_index=0, start_pts=45, end_pts_exclusive=90,
-                    timebase_num=1, timebase_den=30, processor_receipt={}, policy={},
+                    timebase_num=1, timebase_den=30,
+                    processor_receipt={"processor_id": "synthetic-processor"},
+                    policy={"sampling_policy_id": "fixture-policy"},
                 ),),
             )
 
@@ -253,6 +255,11 @@ def test_aggregate_library_search_crosses_mcp_boundary_and_closes_shared_session
                 assert (result["hits"][0]["start_pts"], result["hits"][0]["end_pts_exclusive"]) == (45, 90)
                 assert result["hits"][0]["evidence_class"] == "MATCHED"
                 assert result["hits"][0]["binding_eligible"] is False
+                assert result["hits"][0]["expected_ordinal"] == 0
+                assert result["hits"][0]["window_fingerprint"] == "window-a"
+                assert result["hits"][0]["processor_receipt"] == {"processor_id": "synthetic-processor"}
+                assert result["hits"][0]["policy"] == {"sampling_policy_id": "fixture-policy"}
+                json.dumps(result, allow_nan=False)
                 assert str(tmp_path) not in json.dumps(result)
                 await client_send.aclose()
                 await client_receive.aclose()
