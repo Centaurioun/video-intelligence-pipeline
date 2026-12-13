@@ -37,3 +37,16 @@ The generated Swift `.build` directory is local build output and is not part of 
 
 - Extracted lifecycle state into `BridgeLifecycleCoordinator` in `BridgeLifecycle.swift` and moved child generation, response buffering, request ID sequence and existing transition/exchange ownership behind its `NSCondition`. The bridge no longer has a second state lock for those values. Buffer methods release the lifecycle lock before controller I/O; cleanup is fenced by the exact active generation.
 - `xcrun swift test --package-path apps/macos/VIPDesktop --filter BridgeEnvelopeTests` passed after the extraction (53 tests, 0 failures). Full package results are recorded in the verification receipt.
+
+## Request-contract preflight RED
+
+- Test-only commit: `555c0b59` (signed).
+- Command: `xcrun swift test --package-path apps/macos/VIPDesktop --filter BridgeEnvelopeTests/testBridgeRequestPreflightRejectsUnknownOperationsAndMissingRequiredArguments`
+- Result: exit 1; one test executed with three assertions showing unknown operation and missing required `query` were written to the child.
+- Corrective change: added `BridgeOperation` cases for the Python bridge operation registry and a `BridgeRequestContract` preflight for allowed/required keys, JSON representation and string/integer fields before encoding/writing. The focused test passed (1 test, 0 failures).
+
+## Aggregate verification after lifecycle and contract changes
+
+- `xcrun swift test --package-path apps/macos/VIPDesktop --skip testPythonBridgeRetainsProcessOnUnchangedSettingsAndRestartsOnChange`: 113 tests passed, 0 failures. This excludes the one actual-process case, run separately under the task's child-process budget.
+- `PYTHONPATH=src:experiments /tmp/vip-c03-test-venv/bin/pytest -q tests/vip_fvs/unit/test_bridge.py tests/vip_fvs/unit/test_bridge_personal_local_search.py tests/vip_fvs/unit/test_bridge_wire_contract_fixtures.py`: 28 passed.
+- The Python test environment is task-local at `/tmp/vip-c03-test-venv`. It used Python 3.14 and public package retrieval for `pytest==8.3.3`, `Pillow==13.0.0`, and `numpy==2.5.5`; this did not modify the shared environment. Initial collection failures for missing `Pillow` and `numpy` were environment setup failures, not behavioral RED.

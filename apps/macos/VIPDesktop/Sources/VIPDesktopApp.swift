@@ -993,7 +993,7 @@ final class PythonBridge: @unchecked Sendable {
         guard controller.isRunning else { throw BridgeError.notRunning }
         guard let generation else { throw BridgeError.notRunning }
         let requestID = operationOwnership.nextRequestID()
-        let bytes = try encodeBridgeRequest(requestID: requestID, operation: operation, arguments: arguments)
+        let bytes = try BridgeRequestContract.encode(requestID: requestID, operation: operation, arguments: arguments)
         try controller.writeRequest(bytes, generation: generation)
         let response = try readResponse(generation: generation)
         guard response.count <= maximumBridgeLineBytes else { throw BridgeError.responseTooLarge }
@@ -1120,6 +1120,7 @@ func encodeBridgeRequest(requestID: String, operation: String, arguments: [Strin
 enum BridgeError: LocalizedError {
     case notRunning, requestTooLarge, responseTooLarge, responseMismatch, processExited
     case invalidEnvelope, invalidPayload, transportFailure(String), operationFailure(String)
+    case unsupportedOperation, invalidArguments
     case drainTimedOut, childExitTimedOut, staleOperation, lifecycleUnresolved
     var errorDescription: String? {
         switch self {
@@ -1130,6 +1131,8 @@ enum BridgeError: LocalizedError {
         case .processExited: "The local search bridge stopped. Start it again to search."
         case .invalidEnvelope: "The bridge returned an invalid transport envelope."
         case .invalidPayload: "The Personal Local bridge returned an invalid result."
+        case .unsupportedOperation: "The bridge operation is not supported by this client."
+        case .invalidArguments: "The bridge request arguments do not match this operation."
         case .transportFailure(let code): "The bridge transport failed: \(code)."
         case .operationFailure(let code): "The Personal Local operation failed: \(code)."
         case .drainTimedOut: "The current bridge operation did not drain within five seconds."
