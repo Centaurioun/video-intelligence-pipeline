@@ -986,6 +986,12 @@ final class BridgeEnvelopeTests: XCTestCase {
         let child = ControlledBridgeChild()
         let bridge = PythonBridge(controller: child)
         try bridge.start(configuration: ownershipConfiguration)
+        let request = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: wireFixture("legacy-playback-request.jsonl")) as? [String: Any]
+        )
+        XCTAssertEqual(request["operation"] as? String, "source_identity_playback")
+        XCTAssertEqual(request["request_id"] as? String, "vip-1")
+        XCTAssertEqual((request["arguments"] as? [String: String])?["occurrence_id"], "occ-1")
         child.setNextResponseChunks([try wireFixture("legacy-playback-response.jsonl")])
 
         let result = try bridge.sourceIdentityPlayback(occurrenceID: "occ-1")
