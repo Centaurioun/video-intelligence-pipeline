@@ -17,3 +17,10 @@ The generated Swift `.build` directory is local build output and is not part of 
 - Test-only commit: `63080c3f8ea63633cd9cce868f1dcece79477e0e`, parent `7a21ea0c`.
 - Command: `xcrun swift test --package-path apps/macos/VIPDesktop --filter BridgeEnvelopeTests/testPythonBridgeRejectsBlankNDJSONRecordInsteadOfSkippingIt`
 - Result: exit 1; one test executed. It demonstrated the blank LF record was skipped and the following response accepted, with no child interruption. Product framing code had not yet changed for this case.
+- Corrective change: `readResponse` now rejects an empty LF-delimited record as `invalidEnvelope`. The same focused command passed after the change (1 test, 0 failures).
+
+## Coalesced trailing-record RED
+
+- Test-only commit: `d2f6811b6f14276d485d9372372b1cfd0b1db73d`.
+- Command: `xcrun swift test --package-path apps/macos/VIPDesktop --filter BridgeEnvelopeTests/testPythonBridgeRejectsAlreadyObservedTrailingRecordBytes`
+- Result: exit 1; one test executed. The first valid response was accepted although bytes for a second unsolicited frame were already in the same read buffer. No child interruption occurred.

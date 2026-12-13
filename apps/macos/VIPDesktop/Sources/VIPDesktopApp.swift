@@ -475,7 +475,7 @@ func decodePersonalLocalSearchResponse(
 }
 
 func decodePersonalLocalPlaybackResponse(
-    from data: Data, expectedRequestID: String, occurrenceID: String, sourceRevisionID: String
+    from data: Data, expectedRequestID: String, occurrenceID: String, sourceRevisionID: String? = nil
 ) throws -> PersonalLocalPlaybackResponse {
     guard data.count <= maximumBridgeLineBytes else { throw BridgeError.responseTooLarge }
     var scanner = BridgeJSONSpanScanner(data)
@@ -499,7 +499,7 @@ func decodePersonalLocalPlaybackResponse(
           response.occurrence_id == occurrenceID,
           response.occurrence_identity_state == "VERIFIED",
           response.custody_state == "PRESERVED",
-          response.source_revision_id == sourceRevisionID,
+          sourceRevisionID == nil || response.source_revision_id == sourceRevisionID,
           let locator = response.source_locator, locator.hasPrefix("/") else {
         throw BridgeError.invalidPayload
     }
@@ -1019,13 +1019,16 @@ final class PythonBridge: @unchecked Sendable {
               ["OK", "NO_MATCH", "ERROR", "UNAVAILABLE"].contains(envelope.status) else {
             throw BridgeError.responseMismatch
         }
+        guard envelope.error_code == nil || envelope.status == "ERROR" || envelope.status == "UNAVAILABLE" else {
+            throw BridgeError.invalidEnvelope
+        }
         if operation == "search_personal_local_library" {
             guard let query = arguments["query"] as? String else { throw BridgeError.invalidPayload }
             _ = try decodePersonalLocalSearchResponse(from: response, expectedRequestID: requestID, submittedQuery: query)
         }
         if operation == "source_identity_playback" {
-            guard let occurrenceID = arguments["occurrence_id"] as? String,
-                  let sourceRevisionID = arguments["source_revision_id"] as? String else { throw BridgeError.invalidPayload }
+            guard let occurrenceID = arguments["occurrence_id"] as? String else { throw BridgeError.invalidPayload }
+            let sourceRevisionID = arguments["source_revision_id"] as? String
             _ = try decodePersonalLocalPlaybackResponse(
                 from: response, expectedRequestID: requestID, occurrenceID: occurrenceID,
                 sourceRevisionID: sourceRevisionID
@@ -1122,9 +1125,11 @@ final class PythonBridge: @unchecked Sendable {
             if let newline = responseBuffer.firstIndex(of: 0x0a) {
                 let line = responseBuffer[..<newline]
                 responseBuffer.removeSubrange(...newline)
+                let hasObservedTrailingBytes = !responseBuffer.isEmpty
                 stateLock.unlock()
-                if !line.isEmpty { return Data(line) }
-                continue
+                guard !line.isEmpty else { throw BridgeError.invalidEnvelope }
+                guard !hasObservedTrailingBytes else { throw BridgeError.invalidEnvelope }
+                return Data(line)
             }
             stateLock.unlock()
             let chunk = try controller.readChunk(generation: generation)
