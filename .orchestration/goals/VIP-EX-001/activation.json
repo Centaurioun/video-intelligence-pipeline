@@ -1,0 +1,61 @@
+{
+  "schema_version": "vip-execution-activation.v1",
+  "goal_id": "VIP-EX-001",
+  "architect_thread": "https://chatgpt.com/g/g-p-6b1696ef34648191a92d6d9d757bfbfc-video-intelligence-pipeline/c/6b1ea65b-0f60-83eb-baf7-6e7d0a90b263",
+  "orchestrator_thread_id": "01a26fc7-e070-73a3-a239-5f67180544c6",
+  "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+  "governance": {
+    "ref": "472444bde0b5a266c1caebe038afa0696b5a265b",
+    "tree": "80a0b61b2b100cdf931b8115ffae2acba98efecc",
+    "owner_delegation_blob": "0a89e458cd41b361a2bdb4b0841342f057b59648",
+    "pr": 348,
+    "pr_state_observed": "OPEN_DRAFT_UNMERGED"
+  },
+  "source": {
+    "base_sha": "de6a106b973b222d9911b9036b748c42c5fd8a98",
+    "tree": "bfc6883d5a401b0da1c5435b81438a48b59e7b36",
+    "execution_branch": "codex/vip-unified-integration-20261213",
+    "execution_worktree": "/Users/yusuf/.codex/worktrees/vip-unified-integration-20261213/video-intelligence-pipeline",
+    "execution_worktree_state": "CLEAN_VERIFIED"
+  },
+  "model_policy": {
+    "family": "LUNA",
+    "model": "gpt-6-luna",
+    "reasoning": "medium",
+    "goal_resolution_frozen": true
+  },
+  "architect_directives": [
+    "VIP-EX-001 INITIAL_FRONTIER_AUTHORIZED",
+    "VIP-EX-002 BOUNDED_RECOVERY_AUTHORIZED",
+    "VIP-EX-003 NATIVE_RECOVERY_ROUTES_RECONCILED",
+    "VIP-EX-004 MANUAL_FRESH_NATIVE_INVESTIGATOR_AUTHORIZED",
+    "VIP-EX-005 SINGLE_UNSIGNED_DOCUMENTATION_CHECKPOINT_AUTHORIZED"
+  ],
+  "initial_frontier": [
+    {"task_id":"UNI-H3-A01","thread_id":"01a26fd0-367b-7991-868e-88b98dc30b1d","worktree":"/Users/yusuf/.codex/worktrees/afc7/video-intelligence-pipeline","branch":"codex/vip-uni-a01-20261213","state":"RECEIPT_REPORTED_CUSTODY_VERIFICATION_CONTINUES"},
+    {"task_id":"UNI-H3-A02","thread_id":"01a26fd1-e7c9-7382-abec-519ddbf56a52","worktree":"/Users/yusuf/.codex/worktrees/6d70/video-intelligence-pipeline","branch":"codex/vip-uni-a02-20261213","state":"BLOCKED_RECEIPT_RETRIEVAL"},
+    {"task_id":"UNI-H3-C01","thread_id":"01a26fd1-e7ba-7352-a0a3-b06a82039011","worktree":"/Users/yusuf/.codex/worktrees/b714/video-intelligence-pipeline","branch":"codex/vip-uni-c01-20261213","state":"RECEIPT_REPORTED_DISPOSITION_PENDING"},
+    {"task_id":"UNI-H3-D02","thread_id":"01a26fd1-e9a6-76a3-9b0c-7af062eeb5d1","worktree":"/Users/yusuf/.codex/worktrees/1020/video-intelligence-pipeline","branch":"codex/vip-uni-d02-20261213","state":"RECEIPT_REPORTED_DISPOSITION_PENDING"},
+    {"task_id":"UNI-H3-E01","thread_id":"01a26fd1-e94f-7503-b1cc-e4d0e9d045e3","worktree":"/Users/yusuf/.codex/worktrees/d79d/video-intelligence-pipeline","branch":"codex/vip-uni-e01-20261213","state":"RECEIPT_REPORTED_DISPOSITION_PENDING"},
+    {"task_id":"UNI-H3-F01","thread_id":"01a26fd1-f264-7040-a0d6-10d3a5dfc4ab","worktree":"/Users/yusuf/.codex/worktrees/2c26/video-intelligence-pipeline","branch":"codex/vip-uni-f01-20261213","state":"RECEIPT_REPORTED_DISPOSITION_PENDING"},
+    {"task_id":"UNI-H3-G01","thread_id":"01a26fd1-f1c8-7df3-ad52-952663351481","worktree":"/Users/yusuf/.codex/worktrees/f67c/video-intelligence-pipeline","branch":"codex/vip-uni-g01-20261213","state":"RECEIPT_REPORTED_DISPOSITION_PENDING"},
+    {"task_id":"UNI-H3-A05","thread_id":"01a26fd1-f21d-7351-8c27-c9f36174192d","worktree":"/Users/yusuf/.codex/worktrees/61b9/video-intelligence-pipeline","branch":"codex/vip-uni-a05-20261213","state":"ACTIVE_ENABLE_CAPABILITY_RECEIPTS_PENDING"}
+  ],
+  "open_problems": ["VIP-PROB-A02-001"],
+  "owner_actions_required": [
+    {
+      "owner_action_id": "OA-VIP-A02-NATIVE-001",
+      "status": "REQUIRED",
+      "action": "Manually launch exactly one fresh native Codex Investigator in the same VIP project, with an isolated worktree at the specified R baseline and the complete VIP-EX-004 prompt; keep the current Orchestrator open.",
+      "reason": "Three direct native creation attempts and the single authorized broker attempt were rejected; Codex application interaction was denied by the platform safety boundary.",
+      "prompt_source": "Designated Principal Architect conversation, VIP-EX-004 response"
+    }
+  ],
+  "release_boundaries": {
+    "A03_publication": "HELD",
+    "N4_adoption_or_modification": "NOT_AUTHORIZED",
+    "product_source_writes": "NOT_RELEASED",
+    "canonical_main_integration": "NOT_AUTHORIZED",
+    "unreleased_H3": "HELD"
+  }
+}

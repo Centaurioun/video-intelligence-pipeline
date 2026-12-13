@@ -1,0 +1,45 @@
+{
+  "schema_version": "goal-problem.v1",
+  "goal_id": "VIP-EX-001",
+  "problem_id": "VIP-PROB-A02-001",
+  "status": "BLOCKED_OWNER_ACTION_MANUAL_INVESTIGATOR",
+  "classification": "NATIVE_RECEIPT_RETRIEVAL_BLOCKED",
+  "observed_at": "2026-12-13",
+  "exact_candidate_frozen": true,
+  "summary": "The native thread registry exposes released A02 as idle with its expected project, worktree, model and branch, but supported receipt retrieval fails at the durable-host boundary. No audit result can be inferred.",
+  "evidence": {
+    "thread_id": "01a26fd1-e7c9-7382-abec-519ddbf56a52",
+    "worktree": "/Users/yusuf/.codex/worktrees/6d70/video-intelligence-pipeline",
+    "branch": "codex/vip-uni-a02-20261213",
+    "model": "gpt-6-luna",
+    "reasoning": "medium",
+    "base_sha": "de6a106b973b222d9911b9036b748c42c5fd8a98",
+    "base_tree": "bfc6883d5a401b0da1c5435b81438a48b59e7b36",
+    "worktree_status": "clean at exact R",
+    "registry_status": "idle",
+    "read_thread_errors": [
+      "Could not determine whether Codex thread 01a26fd1-e7c9-7382-abec-519ddbf56a52 exists. Unavailable or failed hosts: durable"
+    ],
+    "wait_threads_error": "Could not determine whether Codex thread 01a26fd1-e7c9-7382-abec-519ddbf56a52 exists. Unavailable or failed hosts: durable",
+    "authorized_one_time_receipt_request": "send_message_to_thread returned no rollout found for thread id 01a26fd1-e7c9-7382-abec-519ddbf56a52",
+    "existing_worktree_search": "No A02-specific receipt file found in authorized lane/worktree search; checkout remains clean at R",
+    "direct_create_thread_attempts": "Three direct attempts rejected with create_thread received invalid arguments; no further retries authorized",
+    "broker_attempt": "Exactly one A01 broker call after verification of exact-R branch and clean detached admin worktree; rejected with create_thread received invalid arguments; no thread ID returned",
+    "app_interaction": "Codex app access denied by explicit safety restriction; no retry or workaround",
+    "manual_session_disposition": "VIP-EX-004 authorizes exactly one manual fresh native read-only Investigator; Owner action OA-VIP-A02-NATIVE-001 required to launch it",
+    "manual_investigator_prompt": "VIP-EX-004 Architect response in designated conversation; task packet summarized in durable receipt register",
+    "signing_incident": "A control-plane commit attempt failed with configured op-ssh-sign: failed to fill whole buffer. VIP-EX-005 authorizes a single unsigned documentation checkpoint only after scope/security verification; no signing policy is changed. This is a separate durability issue, not the A02 audit result."
+  },
+  "disposition": "A03 publication remains held. Automated recovery routes are exhausted and common root cause is NOT_ESTABLISHED. Architect VIP-EX-004 authorizes exactly one manual fresh native read-only Investigator, subordinate to the Orchestrator, to verify identity and request the incident-specific FCIR packet. Preserve original A02 thread/worktree and unknown audit outcome. A bounded successor audit is allowed only after evidence recovery fails and original assignment is positively established as quiescent and retired.",
+  "attempts": [
+    {"step":"R1","status":"PARTIAL","result":"Registry evidence and original worktree identity inspected; no receipt artifact found in scoped search."},
+    {"step":"R2","status":"FAILED_TOOL_BOUNDARY","result":"One authorized request for the existing redacted receipt returned no rollout found for thread id."},
+    {"step":"R3-A","status":"FAILED_TOOL_BOUNDARY","result":"Direct native create_thread rejected three times; no further speculative retry permitted."},
+    {"step":"R3-B","status":"FAILED_TOOL_BOUNDARY","result":"One authorized native worker broker attempt returned create_thread received invalid arguments; no thread ID or worker returned."},
+    {"step":"R3-C","status":"DENIED_PLATFORM_BOUNDARY","result":"Codex application access explicitly denied for safety; no autonomous UI workaround permitted."},
+    {"step":"R3-D","status":"AUTHORIZED_MANUAL_OWNER_ACTION","result":"VIP-EX-004 authorizes one manual fresh native read-only Investigator. Owner launch action is OA-VIP-A02-NATIVE-001; do not request a second Investigator."}
+  ],
+  "affected_tasks": ["UNI-H3-A02", "UNI-H3-A03", "UNI-H3-B01", "UNI-H3-B02"],
+  "current_owner": "VIP Orchestrator",
+  "next_trigger": "Owner manually launches the single Architect-authorized fresh native Investigator in the same VIP project using the complete VIP-EX-004 prompt. Preserve original A02 thread/worktree; do not infer its audit result or start a successor audit before the Orchestrator issues the bounded FCIR packet."
+}

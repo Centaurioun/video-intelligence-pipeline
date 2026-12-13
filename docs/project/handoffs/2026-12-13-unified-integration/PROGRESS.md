@@ -1,8 +1,10 @@
 # VIP unified integration — final planning progress and control board
 
-> **2026-12-13 Owner-authorized successor bootstrap:** The Owner explicitly designated [current Principal Architect](https://chatgpt.com/g/g-p-6b1696ef34648191a92d6d9d757bfbfc-video-intelligence-pipeline/c/6b1ea65b-0f60-83eb-baf7-6e7d0a90b263) and authorized starting exactly one new VIP Orchestrator. The URL is Owner-supplied and recorded as the sole designated destination; live Codex In-App Browser delivery/readback remains NOT_OBSERVED. First stage is read-only role/governance/source identity onboarding and direct communication handshake only. All 27 H3 tasks remain HELD_GLOBAL_PAUSE until the Principal Architect receives that handshake and issues a separate binding execution directive. No worker dispatch, product writing, source publication, lease transfer, installation, runtime/model/media activity or implementation from the onboarding prompt. The outgoing Architect URL remains historical. This is a one-time technical startup handshake, not a further personal Owner approval or a new planning campaign.
+> **2026-12-13 VIP-EX-001 activation:** The designated [Principal Architect](https://chatgpt.com/g/g-p-6b1696ef34648191a92d6d9d757bfbfc-video-intelligence-pipeline/c/6b1ea65b-0f60-83eb-baf7-6e7d0a90b263) accepted the direct handshake and issued VIP-EX-001, releasing A01, A02, C01, D02, E01, F01, G01 (read-only) and A05 (ENABLE). Exact native thread/worktree bindings and observed task states are in [activation record](../../../agent-runs/2026-12-13-vip-unified-integration/VIP-EX-001_ACTIVATION.json). VIP-EX-002 opened VIP-PROB-A02-001 after A02 receipt retrieval failed. VIP-EX-003 documented exhausted automated creation routes; VIP-EX-004 authorizes exactly one manual fresh native Investigator, tracked as OA-VIP-A02-NATIVE-001. A02 outcome remains NOT_OBSERVED; A03 publication remains held. No product-source write, N4 publication/adoption, lease transfer, tests, model/provider/media operation or canonical-main operation has occurred.
 
-**State:** 2026-12-13; final planning baseline, Owner standing technical delegation recorded, Owner-authorized single Orchestrator onboarding pending; H3 execution held. No new tasks executed, N4 still held until exact delegated Architect release after safety/custody checks, no ownership transfer or product run. Source handoffs accepted 3/3. H0 engineering denominator/weights not yet frozen. [Controlling Owner policy](../../OWNER_DELEGATION_AND_EXECUTION_CONTINUITY.md). One Orchestrator writes the live board and PR after startup.
+**State:** 2026-12-13; VIP-EX-001 execution active under the Principal Architect's binding release; A01, C01, D02, E01, F01, G01 and A05 accepted with their recorded scopes. A02 receipt outcome remains NOT_OBSERVED and task is BLOCKED_OWNER_ACTION pending the single Architect-authorized manual fresh native Investigator. H0 engineering denominator/weights are not frozen. A03 publication and all unreleased H3 tasks remain held. [Controlling Owner policy](../../OWNER_DELEGATION_AND_EXECUTION_CONTINUITY.md). Sole control-plane writer: VIP Orchestrator.
+
+**VIP-EX-005 signing disposition:** The configured 1Password signer failed with `failed to fill whole buffer`. A bounded check found `/usr/bin/ssh-keygen` available but the existing `SSH_AUTH_SOCK` returned no identities; no identity substitution or authorization bypass is permitted. The Architect verified no applicable mandatory signature rule and authorized one unsigned documentation-only checkpoint on this governance branch, contingent on exact parent/tree, four-path scope, no protected-signature artifact, successful workspace/secret checks, unchanged persistent signing configuration, explicit disclosure and remote readback. This single-use exception does not apply to later commits, product candidates, N4 publication or other signed records.
 
 ## Handoff — completed
 
@@ -13,8 +15,8 @@
 - [x] ~~Owner standing technical delegation and final review recorded~~ — no routine Owner approvals
 - [x] ~~Owner opened the designated successor Architect conversation with the pinned handoff; successor performed bounded documentary readiness review~~ — historical review at `707b043ce5dc7c8f2805f44a42a62c091d36aac3`
 - [x] ~~Owner explicitly authorized single-Orchestrator onboarding and supplied the exact successor Architect URL~~ — [current Principal Architect](https://chatgpt.com/g/g-p-6b1696ef34648191a92d6d9d757bfbfc-video-intelligence-pipeline/c/6b1ea65b-0f60-83eb-baf7-6e7d0a90b263); direct delivery/readback NOT_OBSERVED
-- [ ] One new Orchestrator completes read-only onboarding; verify actual role/thread, refs and two-way In-App Browser communication
-- [ ] Architect issues explicit H3 execution directive after handshake (no additional personal Owner approval)
+- [x] ~~One new Orchestrator completes onboarding and direct two-way Architect handshake~~ — exact conversation readback recorded; native thread `01a26fc7-e070-73a3-a239-5f67180544c6`
+- [x] ~~Architect issues initial execution directive~~ — VIP-EX-001 accepted; VIP-EX-002 adds bounded recovery and custody rulings
 
 
 ## H1/H3 checklist
@@ -22,11 +24,11 @@
 ### UNI-H1-A — Continuity, runtime enablement, safe N4 durability and lease transfer
 
 - [ ] **Engineering closure** — only required engineering descendants accepted/integrated or evidenced NOT_REQUIRED; delegated operations and separate product/release states tracked independently.
-  - [ ] UNI-H3-A01 — Freeze and succession preflight — HELD_GLOBAL_PAUSE
-  - [ ] UNI-H3-A02 — Publication-object safety audit — HELD_GLOBAL_PAUSE
+  - [x] ~~UNI-H3-A01 — Freeze and succession preflight~~ — ACCEPTED_READ_ONLY under VIP-RULING-002; publication custody accepted for exact frozen U preparation only; old Controllers' completed/suspended status and preserved worktrees verified; no editing lease transfer
+  - [ ] UNI-H3-A02 — Publication-object safety audit — BLOCKED_RECEIPT_RETRIEVAL; VIP-PROB-A02-001; do not infer audit outcome
   - [ ] UNI-H3-A03 — Exact N4 publication and independent remote parity — HELD_GLOBAL_PAUSE
   - [ ] UNI-H3-A04 — Durable exclusive convergence lease — HELD_GLOBAL_PAUSE
-  - [ ] UNI-H3-A05 — Shared development environment and automatic prerequisite recovery — HELD_GLOBAL_PAUSE
+  - [x] ~~UNI-H3-A05 — Shared development environment and automatic prerequisite recovery~~ — ACCEPTED_ENABLE_CAPABILITY_READINESS; R215/MCP lock, EG2 v1/v2, Xcode/Swift and FFmpeg receipts verified; canonical `.venv` absent and R215 registry entry NOT_OBSERVED, neither fabricated nor repaired
 
 ### UNI-H1-B — Exact accepted native source adoption
 
@@ -37,7 +39,7 @@
 ### UNI-H1-C — One native Discover and transport lifecycle
 
 - [ ] **Engineering closure** — only required engineering descendants accepted/integrated or evidenced NOT_REQUIRED; delegated operations and separate product/release states tracked independently.
-  - [ ] UNI-H3-C01 — Transport, DTO and result-capability mapping — HELD_GLOBAL_PAUSE
+  - [x] ~~UNI-H3-C01 — Transport, DTO and result-capability mapping~~ — ACCEPTED_READ_ONLY; source contracts reconciled at R; UI/U integration conclusion remains pending B01
   - [ ] UNI-H3-C02 — Freeze unified native design and implementation packets — HELD_GLOBAL_PAUSE
   - [ ] UNI-H3-C03 — Typed Swift bridge and trusted aggregate startup seam — HELD_GLOBAL_PAUSE
   - [ ] UNI-H3-C04 — Passive Personal Local presentation and result contracts — HELD_GLOBAL_PAUSE
@@ -47,27 +49,27 @@
 
 - [ ] **Engineering closure** — only required engineering descendants accepted/integrated or evidenced NOT_REQUIRED; delegated operations and separate product/release states tracked independently.
   - [ ] UNI-H3-D01 — Combined focused synthetic qualification — HELD_GLOBAL_PAUSE
-  - [ ] UNI-H3-D02 — W06/B3 runtime-readiness design assessment — HELD_GLOBAL_PAUSE
+  - [x] ~~UNI-H3-D02 — W06/B3 runtime-readiness design assessment~~ — ACCEPTED_READ_ONLY; W06/B3 remain held; R185/R186 receipts not located and NOT_OBSERVED
   - [ ] UNI-H3-D03 — Bounded synthetic mounted native/bridge qualification — HELD_GLOBAL_PAUSE / DELEGATED_OPERATIONAL
 
 ### UNI-H1-E — Visual archive, preview and saved-selection completion gaps
 
 - [ ] **Engineering closure** — only required engineering descendants accepted/integrated or evidenced NOT_REQUIRED; delegated operations and separate product/release states tracked independently.
-  - [ ] UNI-H3-E01 — Library, preview and collections gap audit — HELD_GLOBAL_PAUSE
+  - [x] ~~UNI-H3-E01 — Library, preview and collections gap audit~~ — ACCEPTED_READ_ONLY; source gaps and evidence limits reconciled; no archive-wide coverage inferred
   - [ ] UNI-H3-E02 — Minimal missing catalog/preview/collection service contract — HELD_GLOBAL_PAUSE / EVIDENCE_CONDITIONAL
   - [ ] UNI-H3-E03 — Minimal native library and saved-selection completion — HELD_GLOBAL_PAUSE / EVIDENCE_CONDITIONAL
 
 ### UNI-H1-F — Independent MCP and AI/local query access
 
 - [ ] **Engineering closure** — only required engineering descendants accepted/integrated or evidenced NOT_REQUIRED; delegated operations and separate product/release states tracked independently.
-  - [ ] UNI-H3-F01 — Independent MCP and AI/local access gap audit — HELD_GLOBAL_PAUSE
+  - [x] ~~UNI-H3-F01 — Independent MCP and AI/local access gap audit~~ — ACCEPTED_READ_ONLY; implementation in source verified; actual Codex registration/use NOT_OBSERVED; AI-assisted Personal Local multi-query gap recorded
   - [ ] UNI-H3-F02 — Bounded MCP/query-access engineering closure — HELD_GLOBAL_PAUSE / EVIDENCE_CONDITIONAL
   - [ ] UNI-H3-F03 — Independent MCP operational smoke — HELD_GLOBAL_PAUSE / DELEGATED_OPERATIONAL
 
 ### UNI-H1-G — Reusable indexing, recovery and useful-retrieval evidence
 
 - [ ] **Engineering closure** — only required engineering descendants accepted/integrated or evidenced NOT_REQUIRED; delegated operations and separate product/release states tracked independently.
-  - [ ] UNI-H3-G01 — Indexing, quality and recovery gap audit — HELD_GLOBAL_PAUSE
+  - [x] ~~UNI-H3-G01 — Indexing, quality and recovery gap audit~~ — ACCEPTED_READ_ONLY; persistent/recovery contracts and quality evidence reconciled; usefulness remains NOT_ESTABLISHED by human judgments
   - [ ] UNI-H3-G02 — Necessary model-free indexing/recovery engineering closure — HELD_GLOBAL_PAUSE / EVIDENCE_CONDITIONAL
   - [ ] UNI-H3-G03 — Representative authorized indexing/retrieval evaluation — HELD_GLOBAL_PAUSE / DELEGATED_OPERATIONAL_WITH_RIGHTS
 
@@ -88,18 +90,19 @@ Owner directly supplied the new Architect URL and authorized the sole new Orches
 
 ## Rolling frontier
 
-- H3 READY = 0; H3 ACTIVE = 0 until the binding post-handshake execution directive. Native Orchestrator instance/thread and communication are not yet observed.
-- Potential independent read-only after startup: UNI-H3-A01, UNI-H3-A02, UNI-H3-C01, UNI-H3-D02, UNI-H3-E01, UNI-H3-F01, UNI-H3-G01.
-- Independent ENABLE: UNI-H3-A05 — root .venv and relevant registered profile recovery; no routine approval, no global profile barrier.
+- VIP-EX-001 released eight packets; all other 19 H3 packets remain held. Native dispatch and isolated worktree bindings are recorded in `VIP-EX-001_ACTIVATION.json`.
+- A01, C01, D02, E01, F01, G01 and A05 are accepted with scoped evidence. A02 receipt remains NOT_OBSERVED; automated routes exhausted and VIP-EX-004 authorizes exactly one manual fresh native Investigator. A03 and dependent B01/B02 remain held.
+- A05's exact-profile delta verifies R215, EG2 v1/v2, Xcode/Swift and FFmpeg capabilities. Canonical `.venv` absent, R215 registry entry not observed, EG2 pytest not installed; no installation needed or performed. See A05 native receipt.
+- Continue authorized control-plane synchronization. Await OA-VIP-A02-NATIVE-001, then verify the Investigator binding and provide the bounded FCIR packet. Do not infer A02 outcome, publication, lease transfer, product-source release, or operational qualification.
 - Critical route: A01 + A02 → A03 → B01 → B02 and C01 → C02 → A04 → C03 ∥ C04 → C05 → D01. Actual compile dependencies and exact ownership decide overlap. E/F/G and D02 can overlap. D03 also depends on E03. Actual DAG in WORK_ATLAS.json.
 - Delegated operations: D03, F03, G03; H02 practical product qualification. H03 separate optional release decision. No personal Owner approvals for ordinary exact technical releases.
-- Outstanding conditions: local Mac environment/profile readiness, native thread/tool binding, A01/A02 custody/publication audit, exact U remote parity, B02/A04/C02, W06/B3 actual containment, applicable real-input rights and operational evidence. External reference-pack integrity NOT_OBSERVED. These are task prerequisites, not automatic Owner-action requests.
+- Outstanding conditions include A02 manual Investigator activation, A01/A02 custody/publication audit, exact U remote parity, B02/A04/C02, W06/B3 actual containment, applicable real-input rights and operational evidence. External reference-pack integrity NOT_OBSERVED.
 
 ## OPEN PROBLEMS
 
 | Problem ID | State | Exact evidence / affected tasks | Current owner / next trigger |
 |---|---|---|---|
-| No new execution Problem opened | PLANNING | Historical W06/B3, source publication audit and readiness conditions carried in handoff; do not infer resolution | Orchestrator upon activation |
+| VIP-PROB-A02-001 | BLOCKED_OWNER_ACTION_MANUAL_INVESTIGATOR | A02 receipt retrieval failed; three direct `create_thread` attempts and the single authorized worker-broker attempt returned `create_thread received invalid arguments`; Codex app access was explicitly denied. Audit outcome remains NOT_OBSERVED. Full evidence: `.orchestration/goals/VIP-EX-001/problems/VIP-PROB-A02-001.json` | Owner performs OA-VIP-A02-NATIVE-001 once by manually launching the Architect-authorized fresh native Investigator using the VIP-EX-004 prompt; Orchestrator verifies binding and issues bounded FCIR packet. Original A02 thread/worktree preserved. |
 
 ## INSTRUCTION CONFLICTS — compact durable register
 
@@ -114,23 +117,38 @@ Current known procedural conflicts are reconciled prospectively by [Owner delega
 | Owner action ID | Status | Exact action / why user required | Affected tasks / evidence | Next trigger |
 |---|---|---|---|---|
 | OA-ARCH-SUCCESSION-01 | RESOLVED_VERIFIED | Owner opened the successor chat, explicitly authorized onboarding, and supplied the exact conversation URL directly. Owner inputs are complete; live browser delivery/readback is a technical handshake prerequisite, not an unresolved user-only action. | See Owner-designated binding above; all H3 dispatch remains held | Orchestrator handshake and separate Architect execution directive |
+| OA-VIP-A02-NATIVE-001 | REQUIRED | Manually launch exactly one fresh native Codex Investigator in the same VIP project with an isolated worktree and the complete prompt shown in the designated Principal Architect conversation under VIP-EX-004 (“Yeni Codex Investigator promptu”); keep the current Orchestrator open. This one-time manual launch is required because three direct native creation attempts and the single authorized broker attempt were rejected, while Codex app interaction was explicitly denied by the platform safety boundary. | `VIP-PROB-A02-001`; A02 audit outcome remains NOT_OBSERVED; A03 and dependent B01/B02 remain held. | Owner launches once; Investigator reports identity to Orchestrator; Orchestrator verifies binding and sends the bounded FCIR packet. Do not request a second Investigator. |
 
-The Owner-side succession action is resolved by the current explicit designation and startup instruction. No additional Owner-only technical intervention is currently established. The one-time technical handshake is pending; do not fabricate live binding, dispatch, or completion. No routine Owner approval or manual message relay. Keep any new genuine user-only blockers sticky until verified resolved.
+## Signing recovery — VIP-PROB-SIGN-001
 
-## Runtime profile readiness (Owner-reported root .venv, not verified here)
+- Configured `op-ssh-sign` returned `1Password: failed to fill whole buffer`; the failed signing attempt preserved the staged index.
+- Observed config: `gpg.format=ssh`; configured key fingerprint `SHA256:krasL3b0r/WLfZR85fBc7b8d3yMEs9qScDYfS5wN0+A`; configured program `/Applications/1Password.app/Contents/MacOS/op-ssh-sign`; `/usr/bin/ssh-keygen` exists; existing `SSH_AUTH_SOCK` is a socket but `ssh-add -l -E sha256` reported no identities. No key substitution, persistent configuration change or authorization bypass.
+- Staged candidate before signature-disposition notes: parent `472444bde0b5a266c1caebe038afa0696b5a265b`, tree `7d24d63096147037821ed32b7a3e26435ecf7cd1`, four authorized docs/control-plane paths.
+- VIP-EX-005 authorizes one unsigned documentation checkpoint only after the Architect verified that no mandatory signing rule applies and PR #348 remains draft/unmerged, with R279 and main unchanged. Exact final tree, explicit unsigned disclosure, workspace verifier, staged secret scan, normal push and remote readback are required; this exception expires after that push.
+
+The Owner-side succession action is resolved by the current explicit designation and startup instruction. The direct technical handshake and initial execution directive are recorded above. No routine Owner approval or manual message relay. Keep any new genuine user-only blockers sticky until verified resolved.
+
+## Runtime profile readiness (A05 model-free receipt)
 
 | Profile | State | Actual interpreter/tool, lock & origin | Recovery/next check |
 |---|---|---|---|
-| DEV_PYTHON | NOT_OBSERVED | canonical .venv or compatible registered test environment | A05 automatic check/repair |
-| MCP_PYTHON | NOT_OBSERVED | applicable MCP lock/profile | A05 automatic check/repair |
-| EG2_PINNED_MODEL_FREE | NOT_OBSERVED for new Goal | exact registered v1/v2 and active source worktree | A05 on demand, model-free only |
-| SWIFT_XCODE | NOT_OBSERVED for new Goal | actual Xcode Swift toolchain | A05 check |
-| FFMPEG_WHEN_REQUIRED | NOT_OBSERVED for new Goal | actual approved executable | A05 on demand |
+| DEV_PYTHON / R215 | READY_MODEL_FREE for task profile; canonical `.venv` NOT_PRESENT; R215 registry entry NOT_OBSERVED | CPython 3.13.18; pytest 8.3.3, NumPy 2.3.5, Pillow 12.0.0; `uv pip check` 34 packages compatible; `vip_fvs` imports from assigned worktree | No recovery performed; use pinned R215 interpreter as needed |
+| MCP_PYTHON | READY_MODEL_FREE | R215 interpreter; 28/28 `requirements/vip04-mcp.lock` pins verified, MCP imports succeeded from existing site-packages, `uv pip check` compatible; no server launch | Use only the verified R215 profile; registry entry for R215 remains NOT_OBSERVED |
+| EG2_PINNED_MODEL_FREE v1/v2 | READY_MODEL_FREE metadata/import checks | Python 3.13.18; exact tracked profile package versions/import origin verified; `uv pip check` 48/49 packages compatible; no pytest in these profiles | No model loaded; keep profiles immutable |
+| SWIFT_XCODE | VERIFIED_AVAILABLE | Swift 6.3.3 arm64; Xcode 27.2 build 27B52; macOS SDK 27.2 | No build/test run |
+| FFMPEG_WHEN_REQUIRED | VERIFIED_AVAILABLE | FFmpeg/ffprobe 9.0.2; `/opt/homebrew/bin/ffmpeg`; required listed filters and encoder present | No media accessed |
 
 ## Mutable receipt register
 
 | H3 / generation | State | Owner / thread | Base, candidate, tree | Consumed contracts | Test / review / acceptance receipt | Resource lease / Problem | Next trigger |
 |---|---|---|---|---|---|---|---|
-| None | HELD | Not activated | R de6a106b, U d4cc470c | see atlas | none | global pause | start single Orchestrator |
+| UNI-H3-A01 | ACCEPTED_READ_ONLY | `01a26fd0-367b-7991-868e-88b98dc30b1d` | R `de6a106b`; exact U `d4cc470c` / tree `02cbe87c` | R/U/B signatures, ancestry, prior Controller closeouts, frozen paths | A01 receipt independently reconciled; old R279/UI03 Controllers' final states read natively and their candidate worktrees verified clean/preserved | publication custody accepted for exact U prep only; no editing lease transferred | A03 still needs A02 audit and final destination verification |
+| UNI-H3-A02 | BLOCKED_OWNER_ACTION_MANUAL_INVESTIGATOR | `01a26fd1-e7c9-7382-abec-519ddbf56a52` | R `de6a106b`; exact U `d4cc470c` | newly reachable U objects/history and historical findings | no accessible final receipt; R1/R2 and automated R3 routes exhausted; VIP-EX-004 authorizes one manual Investigator | VIP-PROB-A02-001 | Owner launches once under OA-VIP-A02-NATIVE-001; Orchestrator verifies identity and provides bounded FCIR packet |
+| UNI-H3-C01 | ACCEPTED_READ_ONLY | `01a26fd1-e7ba-7352-a0a3-b06a82039011` | R `de6a106b`; U integration pending | bridge/DTO/transport/playback contracts | source claims checked against R; aggregate UI adapter remains a seam | read-only | B01 supplies exact U reconciliation |
+| UNI-H3-D02 | ACCEPTED_READ_ONLY | `01a26fd1-e9a6-76a3-9b0c-7af062eeb5d1` | R `de6a106b` | W06/B3 and R185/R186 evidence | R164/R165 evidence checked; R185/R186 paths not found in scope and remain NOT_OBSERVED | D03 remains parked | identify receipts only if later authorized reconciliation needs them |
+| UNI-H3-E01 | ACCEPTED_READ_ONLY | `01a26fd1-e94f-7503-b1cc-e4d0e9d045e3` | R `de6a106b`; U not required | library/preview/collections | source-backed capability gaps checked; no current over-limit collection inferred | read-only | conditional E02 scope follows gap decisions |
+| UNI-H3-F01 | ACCEPTED_READ_ONLY | `01a26fd1-f264-7040-a0d6-10d3a5dfc4ab` | R `de6a106b` | MCP and AI/local access | source-backed MCP capabilities/gap checked; actual registration/use not observed | no process/provider activity | bounded F02 design/implementation requires its own release |
+| UNI-H3-G01 | ACCEPTED_READ_ONLY | `01a26fd1-f1c8-7df3-ad52-952663351481` | R `de6a106b` | indexing/recovery/quality | source and existing quality receipt checked; human relevance remains unaccepted | no media/model activity | evaluation remains separately rights-gated |
+| UNI-H3-A05 | ACCEPTED_ENABLE_CAPABILITY_READINESS | `01a26fd1-f21d-7351-8c27-c9f36174192d` | isolated worktree at R `de6a106b` | R215/MCP, EG2 v1/v2, Swift/Xcode and FFmpeg capability predicates | exact pins/import origins and MCP lock 28/28 checked; no builds/tests or server launch | `ENV_ADMIN=1` held; no mutation needed | use only verified profiles/tools; keep registry absence explicit |
 
 Only Orchestrator updates shared board/PR; worker writes unique lane receipt. Check + strike actual accepted/integrated/verified; label NOT_REQUIRED without claiming implementation. Keep affected blocked tasks and unrelated READY visible. If confirmed maximum Architect conversation length, record BLOCKED_ARCHITECT_CONTEXT_LIMIT, safely quiesce/checkpoint, stop new dispatch and ask Owner only for successor conversation binding. No repeated attempts or silent reroute. No automatic main merge.
