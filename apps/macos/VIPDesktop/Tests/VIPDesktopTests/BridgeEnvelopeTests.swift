@@ -1,6 +1,23 @@
 import XCTest
 @testable import VIPDesktop
 
+private final class LockedExchangeToken: @unchecked Sendable {
+    private let lock = NSLock()
+    private var token: BridgeOperationOwnership.ExchangeToken?
+
+    func set(_ token: BridgeOperationOwnership.ExchangeToken?) {
+        lock.lock()
+        self.token = token
+        lock.unlock()
+    }
+
+    func get() -> BridgeOperationOwnership.ExchangeToken? {
+        lock.lock()
+        defer { lock.unlock() }
+        return token
+    }
+}
+
 final class BridgeEnvelopeTests: XCTestCase {
     func testLaunchConfigurationBindsStoreRecoveryAndExcludesAmbientAuthority() {
         let parent = [
@@ -216,6 +233,36 @@ final class BridgeEnvelopeTests: XCTestCase {
         ))
     }
 
+    func testAggregateResponseRejectsZeroHitSuccessAndEmbeddedErrorCode() {
+        let zeroHitSuccess = #"{"protocol_version":1,"request_id":"vip-24","status":"OK","result":{"status":"OK","operation":"personal-local-library-search","query_id":"q","snapshot_sha256":"b","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","compatibility_sha256":"c","hits":[]}}"#.data(using: .utf8)!
+        XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
+            from: zeroHitSuccess, expectedRequestID: "vip-24", submittedQuery: "q"
+        ))
+        let embeddedError = #"{"protocol_version":1,"request_id":"vip-24","status":"OK","result":{"status":"OK","operation":"personal-local-library-search","query_id":"q","snapshot_sha256":"b","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","compatibility_sha256":"c","error_code":"SHOULD_NOT_BE_HERE","hits":[{"rank":1,"score":0.9,"generation_id":"g","revision_id":"r","row_id":0,"expected_ordinal":0,"window_fingerprint":"w","occurrence_id":"o","source_revision_id":"s","source_sha256":"a","stream_index":0,"start_pts":1,"end_pts_exclusive":2,"timebase_num":1,"timebase_den":1,"processor_receipt":{},"policy":{},"evidence_class":"MATCHED","binding_eligible":false}]}}"#.data(using: .utf8)!
+        XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
+            from: embeddedError, expectedRequestID: "vip-24", submittedQuery: "q"
+        ))
+    }
+
+    func testPlaybackTransportFailureDoesNotRequireNestedResult() {
+        let transport = #"{"protocol_version":1,"request_id":"vip-25","status":"ERROR","error_code":"BRIDGE_REQUEST_INVALID"}"#.data(using: .utf8)!
+        XCTAssertThrowsError(try decodePersonalLocalPlaybackResponse(
+            from: transport, expectedRequestID: "vip-25", occurrenceID: "o", sourceRevisionID: "s"
+        )) { error in
+            guard case BridgeError.transportFailure("BRIDGE_REQUEST_INVALID") = error else {
+                return XCTFail("Expected transport failure, received \(error)")
+            }
+        }
+    }
+
+    func testAggregateJSONScannerRejectsExcessiveNesting() {
+        let nested = String(repeating: "[", count: 65) + "0" + String(repeating: "]", count: 65)
+        let data = "{\"protocol_version\":1,\"request_id\":\"vip-26\",\"status\":\"OK\",\"result\":\(nested)}".data(using: .utf8)!
+        XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
+            from: data, expectedRequestID: "vip-26", submittedQuery: "q"
+        ))
+    }
+
     func testAggregateTransportAndNestedOperationFailuresStayDistinct() {
         let transport = #"{"protocol_version":1,"request_id":"vip-21","status":"ERROR","error_code":"BRIDGE_REQUEST_INVALID"}"#.data(using: .utf8)!
         XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
@@ -279,7 +326,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             settings: BridgeStartupSettings(
                 pythonPath: "/usr/bin/python3", projectRoot: "/project",
                 manifestPath: "/manifest.json", indexRoot: "/index",
-                personalLocalLibrarySearch: .configured(aggregate)
+                personalLocalLibrarySearchConfiguration: aggregate
             ),
             parentEnvironment: ["PATH": "/usr/bin", "VIP_FVS_PERSONAL_LOCAL_LIBRARY_SEARCH_AUTHORIZATION_RECORD": "/ambient/record"]
         )
@@ -333,7 +380,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             settings: BridgeStartupSettings(
                 pythonPath: "/usr/bin/python3", projectRoot: "/project",
                 manifestPath: "/manifest.json", indexRoot: "/index",
-                personalLocalLibrarySearch: .invalid
+                personalLocalLibrarySearchConfiguration: nil
             ), parentEnvironment: [:]
         )
         XCTAssertFalse(invalidLaunch.arguments.contains("--personal-local-library-search-authorization-record"))
@@ -356,53 +403,92 @@ final class BridgeEnvelopeTests: XCTestCase {
         ]
         let model = DiscoveryModel(launcherArguments: arguments)
         XCTAssertEqual(model.personalLocalLibrarySearchCapability, .configured(configuration))
-        XCTAssertEqual(model.startupSettings.personalLocalLibrarySearch.startupConfiguration, configuration)
-        model.recordPersonalLocalLibrarySearchAccepted()
-        XCTAssertEqual(model.personalLocalLibrarySearchCapability, .operationallyAccepted(configuration))
-        model.recordPersonalLocalLibrarySearchUnavailable("BACKEND_UNAVAILABLE")
-        XCTAssertEqual(model.personalLocalLibrarySearchCapability, .unavailableOrError("BACKEND_UNAVAILABLE", configuration))
-        XCTAssertEqual(model.startupSettings.personalLocalLibrarySearch.startupConfiguration, configuration)
+        XCTAssertEqual(model.startupSettings.personalLocalLibrarySearchConfiguration, configuration)
+        XCTAssertEqual(model.personalLocalLibrarySearchCapability, .configured(configuration),
+                       "Configuration alone cannot be reported as operational acceptance.")
+        model.projectRoot = "/changed/startup/context"
+        XCTAssertEqual(model.personalLocalLibrarySearchCapability, .configured(configuration),
+                       "A startup-context change must clear any prior acceptance.")
     }
 
     func testOperationOwnershipSurvivesPresentationInvalidationAndIgnoresStaleCompletion() {
         let ownership = BridgeOperationOwnership()
-        ownership.markChildStarted()
-        ownership.openAdmission()
+        let transition = ownership.beginTransition(seconds: 0)
+        XCTAssertNotNil(transition)
+        XCTAssertTrue(ownership.finishTransition(transition!, configuration: nil, childRunning: true, success: true))
         let first = ownership.beginExchange()
         XCTAssertNotNil(first)
         ownership.invalidatePresentation()
-        XCTAssertFalse(ownership.canBeginExchange)
-        XCTAssertTrue(ownership.finishExchange(first))
+        XCTAssertFalse(ownership.finishExchange(first))
 
         let second = ownership.beginExchange()
         XCTAssertNotNil(second)
         XCTAssertFalse(ownership.finishExchange(first))
         XCTAssertFalse(ownership.canBeginExchange)
-        ownership.markDrainUnresolved()
-        XCTAssertFalse(ownership.finishExchange(second))
-        XCTAssertFalse(ownership.canBeginExchange)
+        XCTAssertTrue(ownership.finishExchange(second))
+        XCTAssertTrue(ownership.canBeginExchange)
     }
 
     func testOperationOwnershipTimeoutAndConfirmedChildExitKeepAdmissionClosed() {
         let timedOut = BridgeOperationOwnership()
-        timedOut.markChildStarted()
-        timedOut.openAdmission()
+        let initialTransition = timedOut.beginTransition(seconds: 0)
+        XCTAssertNotNil(initialTransition)
+        XCTAssertTrue(timedOut.finishTransition(initialTransition!, configuration: nil, childRunning: true, success: true))
         let active = timedOut.beginExchange()
         XCTAssertNotNil(active)
-        XCTAssertFalse(timedOut.closeAdmissionAndWait(seconds: 0))
+        XCTAssertNil(timedOut.beginTransition(seconds: 0))
+        timedOut.markTransitionUnresolved(.drainTimedOut)
         XCTAssertFalse(timedOut.canBeginExchange)
-        XCTAssertTrue(timedOut.finishExchange(active))
+        XCTAssertFalse(timedOut.finishExchange(active))
         XCTAssertFalse(timedOut.canBeginExchange)
+        XCTAssertEqual(timedOut.shutdownDisposition, .drainTimedOut)
 
         let exited = BridgeOperationOwnership()
-        exited.markChildStarted()
-        exited.openAdmission()
-        let exchange = exited.beginExchange()
-        XCTAssertNotNil(exchange)
-        exited.markChildExitConfirmed()
+        let exitTransition = exited.beginTransition(seconds: 0)
+        XCTAssertNotNil(exitTransition)
+        XCTAssertTrue(exited.finishTransition(exitTransition!, configuration: nil, childRunning: false, success: true))
         XCTAssertFalse(exited.canBeginExchange)
-        XCTAssertTrue(exited.finishExchange(exchange))
-        XCTAssertFalse(exited.canBeginExchange)
+        XCTAssertEqual(exited.shutdownDisposition, .stopped)
+    }
+
+    func testLifecycleTransitionExcludesCompetingExchangeUntilConfigurationIsBound() throws {
+        let ownership = BridgeOperationOwnership()
+        let transition = try XCTUnwrap(ownership.beginTransition(seconds: 0))
+        let acquiredExchange = expectation(description: "exchange waits for transition")
+        let releaseExchange = DispatchSemaphore(value: 0)
+        let group = DispatchGroup()
+        group.enter()
+        let tokenBox = LockedExchangeToken()
+        DispatchQueue.global().async {
+            let token = ownership.beginExchange()
+            tokenBox.set(token)
+            acquiredExchange.fulfill()
+            _ = releaseExchange.wait(timeout: .now() + 1)
+            group.leave()
+        }
+        XCTAssertTrue(ownership.finishTransition(transition, configuration: nil, childRunning: true, success: true))
+        wait(for: [acquiredExchange], timeout: 1)
+        releaseExchange.signal()
+        XCTAssertEqual(group.wait(timeout: .now() + 1), .success)
+        let token = tokenBox.get()
+        XCTAssertNotNil(token)
+        XCTAssertTrue(ownership.finishExchange(token))
+        XCTAssertTrue(ownership.canBeginExchange)
+    }
+
+    func testStaleExchangeCannotReopenAdmissionAndUnresolvedTransitionIsObservable() throws {
+        let ownership = BridgeOperationOwnership()
+        let transition = try XCTUnwrap(ownership.beginTransition(seconds: 0))
+        XCTAssertTrue(ownership.finishTransition(transition, configuration: nil, childRunning: true, success: true))
+        let exchange = try XCTUnwrap(ownership.beginExchange())
+        ownership.invalidatePresentation()
+        XCTAssertFalse(ownership.finishExchange(exchange))
+        XCTAssertTrue(ownership.canBeginExchange)
+        let unresolvedTransition = try XCTUnwrap(ownership.beginTransition(seconds: 0.001))
+        ownership.markTransitionUnresolved()
+        XCTAssertFalse(ownership.finishTransition(unresolvedTransition, configuration: nil, childRunning: true, success: true))
+        XCTAssertFalse(ownership.canBeginExchange)
+        XCTAssertEqual(ownership.shutdownDisposition, .unresolved)
     }
 
     func testPythonBridgeRetainsProcessOnUnchangedSettingsAndRestartsOnChange() throws {
