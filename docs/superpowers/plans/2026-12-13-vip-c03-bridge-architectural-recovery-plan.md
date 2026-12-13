@@ -16,7 +16,7 @@ Only these paths may be added or changed for this task:
 6. `apps/macos/VIPDesktop/Sources/BridgeContracts.swift` (new typed operation requests, envelopes, validators and failure disposition)
 7. `apps/macos/VIPDesktop/Tests/VIPDesktopTests/BridgeEnvelopeTests.swift`
 8. `apps/macos/VIPDesktop/Tests/VIPDesktopTests/BridgeRecoveryTests.swift` (new deterministic production-owner regressions)
-9. `apps/macos/VIPDesktop/Tests/VIPDesktopTests/Fixtures/bridge_wire/*.jsonl` (shared golden protocol fixtures)
+9. `tests/contracts/bridge_wire/*.jsonl` (shared golden protocol fixtures consumed directly from both test suites)
 10. `tests/vip_fvs/unit/test_bridge_wire_contract_fixtures.py` (new model-free fixture consumer)
 11. `docs/agent-runs/2026-12-13-vip-c03-architectural-recovery/TDD-RECEIPTS.md`
 12. `docs/agent-runs/2026-12-13-vip-c03-architectural-recovery/VERIFICATION.md`
