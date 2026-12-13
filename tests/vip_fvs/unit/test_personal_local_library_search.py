@@ -156,7 +156,7 @@ def test_obsolete_aggregate_library_commitment_fails_before_model_loader(tmp_pat
     value = _authorization(_root=tmp_path, _direct_path=direct_path)
     value["query_implementation_sha256"] = current_personal_local_library_search_implementation_sha256()
     value["library_implementation_sha256"] = (
-        "753d588a9179b43d7a031e7700d8510607e0a17d1dff4f19fb309232c7c44209"
+        "3eddf8bc0a0930d43c6d2c59b727aeecad310ad7e1b9871658e716c8cdb3eccb"
     )  # Accepted predecessor's four-module commitment.
     raw = canonical_bytes(value)
     preview = {name: value[name] for name in (
