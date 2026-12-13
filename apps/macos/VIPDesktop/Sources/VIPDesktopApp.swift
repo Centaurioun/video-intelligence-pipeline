@@ -1088,17 +1088,18 @@ final class DiscoveryModel: ObservableObject {
         selectedSource = source
     }
 
-    func beginLibraryPreviewRequest(for source: BridgeSource) -> LibraryPreviewRequest? {
+    func beginLibraryPreviewRequest(for source: BridgeSource, kind: String = "CONTACT_SHEET") -> LibraryPreviewRequest? {
         guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) else { return nil }
         selectLibrarySource(source)
         return libraryPreviewPresentation.beginRequest(
-            for: source.presentationIdentity, startupContextID: startupContextID
+            for: source.presentationIdentity, startupContextID: startupContextID, kind: kind
         )
     }
 
     @discardableResult
     func applyLibraryPreviewResponse(
         _ request: LibraryPreviewRequest,
+        responseKind: String? = nil,
         responseStreamIndex: Int?,
         metadata: LibraryPreviewMetadata? = nil,
         preview: NSImage?,
@@ -1106,7 +1107,8 @@ final class DiscoveryModel: ObservableObject {
     ) -> Bool {
         libraryPreviewPresentation.applyResponse(
             request, selectedIdentity: selectedSource?.presentationIdentity,
-            startupContextID: startupContextID, responseStreamIndex: responseStreamIndex,
+            startupContextID: startupContextID, responseKind: responseKind,
+            responseStreamIndex: responseStreamIndex,
             metadata: metadata, preview: preview, status: status
         )
     }
@@ -1119,7 +1121,7 @@ final class DiscoveryModel: ObservableObject {
             libraryPreviewStatus = "A verified occurrence identity is required for this preview."
             return
         }
-        guard let request = beginLibraryPreviewRequest(for: source) else { return }
+        guard let request = beginLibraryPreviewRequest(for: source, kind: kind) else { return }
         libraryPreviewPresentation.markLoading(kind: kind)
         isWorking = true
         let settings = startupSettings
@@ -1144,19 +1146,19 @@ final class DiscoveryModel: ObservableObject {
                    let decodedImage = NSImage(data: bytes) {
                     previewStatus = "Cached \(kind == "FILMSTRIP" ? "filmstrip" : "contact sheet") · six requested offsets · not native PTS."
                     applyLibraryPreviewResponse(
-                        request, responseStreamIndex: result?.stream_index,
+                        request, responseKind: result?.preview_kind, responseStreamIndex: result?.stream_index,
                         metadata: metadata, preview: decodedImage, status: previewStatus
                     )
                 } else {
                     previewStatus = "Cached preview unavailable for this revision."
                     applyLibraryPreviewResponse(
-                        request, responseStreamIndex: result?.stream_index,
+                        request, responseKind: result?.preview_kind, responseStreamIndex: result?.stream_index,
                         metadata: nil, preview: nil, status: previewStatus
                     )
                 }
             } catch {
                 applyLibraryPreviewResponse(
-                    request, responseStreamIndex: nil,
+                    request, responseKind: nil, responseStreamIndex: nil,
                     metadata: nil, preview: nil, status: "Cached preview unavailable for this revision."
                 )
             }

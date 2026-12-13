@@ -37,9 +37,9 @@ final class WorkspacePresentationTests: XCTestCase {
         let metadata = LibraryPreviewMetadata(kind: "CONTACT_SHEET", streamIndex: 0, layout: "3x2", requestedOffsets: [0, 1, 2, 3, 4, 5], timingBasis: "REQUESTED_OFFSETS_NOT_NATIVE_PTS")
         var presentation = LibraryPreviewPresentation<String>()
         let context = UUID()
-        let request = presentation.beginRequest(for: source, startupContextID: context)
+        let request = presentation.beginRequest(for: source, startupContextID: context, kind: "CONTACT_SHEET")
 
-        XCTAssertTrue(presentation.applyResponse(request, selectedIdentity: source, startupContextID: context, responseStreamIndex: 0, metadata: metadata, preview: "image", status: "Admitted"))
+        XCTAssertTrue(presentation.applyResponse(request, selectedIdentity: source, startupContextID: context, responseKind: "CONTACT_SHEET", responseStreamIndex: 0, metadata: metadata, preview: "image", status: "Admitted"))
         XCTAssertEqual(presentation.preview, "image")
         XCTAssertEqual(presentation.metadata, metadata)
         presentation.select(LibrarySourcePresentationIdentity(occurrenceID: "other", occurrenceIdentityState: "VERIFIED", revisionID: "revision", sourceSHA256: "digest", streamIndex: 0))
@@ -82,54 +82,97 @@ final class WorkspacePresentationTests: XCTestCase {
         let sourceB = LibrarySourcePresentationIdentity(occurrenceID: "b", occurrenceIdentityState: "VERIFIED", revisionID: "r2", sourceSHA256: "d2", streamIndex: 1)
         let contextA = UUID()
         let contextB = UUID()
+        let metadata = LibraryPreviewMetadata(kind: "CONTACT_SHEET", streamIndex: 0, layout: "3x2", requestedOffsets: [0, 1, 2, 3, 4, 5], timingBasis: "REQUESTED_OFFSETS_NOT_NATIVE_PTS")
         var presentation = LibraryPreviewPresentation<String>()
-        let request = presentation.beginRequest(for: sourceA, startupContextID: contextA)
+        let request = presentation.beginRequest(for: sourceA, startupContextID: contextA, kind: "CONTACT_SHEET")
 
         XCTAssertTrue(presentation.applyResponse(
-            request, selectedIdentity: sourceA, startupContextID: contextA,
-            responseStreamIndex: 0, preview: "accepted", status: "Admitted"
+            request, selectedIdentity: sourceA, startupContextID: contextA, responseKind: "CONTACT_SHEET",
+            responseStreamIndex: 0, metadata: metadata, preview: "accepted", status: "Admitted"
         ))
-        let staleRequest = presentation.beginRequest(for: sourceA, startupContextID: contextA)
+        let staleRequest = presentation.beginRequest(for: sourceA, startupContextID: contextA, kind: "CONTACT_SHEET")
         presentation.select(sourceB)
         presentation.select(sourceA) // Returning to A does not revive its old request.
-        let currentRequest = presentation.beginRequest(for: sourceA, startupContextID: contextA)
+        let currentRequest = presentation.beginRequest(for: sourceA, startupContextID: contextA, kind: "CONTACT_SHEET")
         XCTAssertTrue(presentation.applyResponse(
-            currentRequest, selectedIdentity: sourceA, startupContextID: contextA,
-            responseStreamIndex: 0, preview: "current", status: "current"
+            currentRequest, selectedIdentity: sourceA, startupContextID: contextA, responseKind: "CONTACT_SHEET",
+            responseStreamIndex: 0, metadata: metadata, preview: "current", status: "current"
         ))
         XCTAssertFalse(presentation.applyResponse(
-            staleRequest, selectedIdentity: sourceA, startupContextID: contextA,
+            staleRequest, selectedIdentity: sourceA, startupContextID: contextA, responseKind: "CONTACT_SHEET",
             responseStreamIndex: 0, preview: "stale", status: "stale"
         ))
         XCTAssertEqual(presentation.preview, "current")
+        XCTAssertEqual(presentation.previewStatus, "current")
+        XCTAssertEqual(presentation.metadata, metadata)
 
-        let changedContextRequest = presentation.beginRequest(for: sourceA, startupContextID: contextA)
+        let changedContextRequest = presentation.beginRequest(for: sourceA, startupContextID: contextA, kind: "CONTACT_SHEET")
         XCTAssertFalse(presentation.applyResponse(
-            changedContextRequest, selectedIdentity: sourceA, startupContextID: contextB,
+            changedContextRequest, selectedIdentity: sourceA, startupContextID: contextB, responseKind: "CONTACT_SHEET",
             responseStreamIndex: 0, preview: "old-context", status: "stale"
         ))
         XCTAssertFalse(presentation.applyResponse(
-            changedContextRequest, selectedIdentity: sourceB, startupContextID: contextA,
+            changedContextRequest, selectedIdentity: sourceB, startupContextID: contextA, responseKind: "CONTACT_SHEET",
             responseStreamIndex: 0, preview: "wrong-source", status: "stale"
         ))
         presentation.invalidateForStartupContextChange()
         presentation.select(sourceA) // Returning to A and its old settings still cannot revive the request.
-        let newContextRequest = presentation.beginRequest(for: sourceA, startupContextID: contextB)
+        let newContextRequest = presentation.beginRequest(for: sourceA, startupContextID: contextB, kind: "CONTACT_SHEET")
         XCTAssertTrue(presentation.applyResponse(
-            newContextRequest, selectedIdentity: sourceA, startupContextID: contextB,
-            responseStreamIndex: 0, preview: "new-context-preview", status: "new context"
+            newContextRequest, selectedIdentity: sourceA, startupContextID: contextB, responseKind: "CONTACT_SHEET",
+            responseStreamIndex: 0, metadata: metadata, preview: "new-context-preview", status: "new context"
         ))
         XCTAssertFalse(presentation.applyResponse(
-            changedContextRequest, selectedIdentity: sourceA, startupContextID: contextA,
+            changedContextRequest, selectedIdentity: sourceA, startupContextID: contextA, responseKind: "CONTACT_SHEET",
             responseStreamIndex: 0, preview: "context-returned", status: "stale"
         ))
         XCTAssertEqual(presentation.preview, "new-context-preview")
 
-        let streamMismatch = presentation.beginRequest(for: sourceA, startupContextID: contextB)
-        XCTAssertFalse(presentation.applyResponse(
-            streamMismatch, selectedIdentity: sourceA, startupContextID: contextB,
+        let streamMismatch = presentation.beginRequest(for: sourceA, startupContextID: contextB, kind: "CONTACT_SHEET")
+        XCTAssertTrue(presentation.applyResponse(
+            streamMismatch, selectedIdentity: sourceA, startupContextID: contextB, responseKind: "CONTACT_SHEET",
             responseStreamIndex: 9, preview: "wrong-stream", status: "stale"
         ))
+        XCTAssertNil(presentation.preview)
+        XCTAssertNil(presentation.activeRequest)
+        XCTAssertEqual(presentation.previewStatus, "Cached preview unavailable for this revision.")
+    }
+
+    func testCurrentPreviewResponseMustMatchKindStreamImageAndMetadata() {
+        let source = LibrarySourcePresentationIdentity(occurrenceID: "a", occurrenceIdentityState: "VERIFIED", revisionID: "r1", sourceSHA256: "d1", streamIndex: 2)
+        let context = UUID()
+        let metadata = LibraryPreviewMetadata(kind: "FILMSTRIP", streamIndex: 2, layout: "6x1", requestedOffsets: [0, 1, 2, 3, 4, 5], timingBasis: "REQUESTED_OFFSETS_NOT_NATIVE_PTS")
+        var presentation = LibraryPreviewPresentation<String>()
+
+        let accepted = presentation.beginRequest(for: source, startupContextID: context, kind: "FILMSTRIP")
+        presentation.markLoading(kind: accepted.kind)
+        XCTAssertTrue(presentation.applyResponse(
+            accepted, selectedIdentity: source, startupContextID: context,
+            responseKind: "FILMSTRIP", responseStreamIndex: 2, metadata: metadata,
+            preview: "image", status: "Admitted"
+        ))
+        XCTAssertEqual(presentation.preview, "image")
+        XCTAssertEqual(presentation.metadata, metadata)
+
+        let mismatches: [(String?, Int?, LibraryPreviewMetadata?, String?)] = [
+            ("CONTACT_SHEET", 2, metadata, "wrong kind"),
+            ("FILMSTRIP", 3, metadata, "wrong stream"),
+            ("FILMSTRIP", 2, nil, nil),
+            ("FILMSTRIP", 2, LibraryPreviewMetadata(kind: "CONTACT_SHEET", streamIndex: 2, layout: "3x2", requestedOffsets: [0, 1, 2, 3, 4, 5], timingBasis: "REQUESTED_OFFSETS_NOT_NATIVE_PTS"), "wrong metadata")
+        ]
+        for (kind, stream, responseMetadata, image) in mismatches {
+            let request = presentation.beginRequest(for: source, startupContextID: context, kind: "FILMSTRIP")
+            presentation.markLoading(kind: request.kind)
+            XCTAssertTrue(presentation.applyResponse(
+                request, selectedIdentity: source, startupContextID: context,
+                responseKind: kind, responseStreamIndex: stream, metadata: responseMetadata,
+                preview: image, status: "must not be presented"
+            ))
+            XCTAssertNil(presentation.preview)
+            XCTAssertNil(presentation.metadata)
+            XCTAssertNil(presentation.activeRequest)
+            XCTAssertEqual(presentation.previewStatus, "Cached preview unavailable for this revision.")
+        }
     }
 
     func testPlaybackPresentationIsBoundToSourceAndWorkspace() {

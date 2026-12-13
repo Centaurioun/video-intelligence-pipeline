@@ -52,6 +52,7 @@ struct LibraryPreviewRequest: Equatable {
     let requestID: UUID
     let sourceIdentity: LibrarySourcePresentationIdentity
     let startupContextID: UUID
+    let kind: String
 }
 
 struct LibraryPreviewPresentation<Preview> {
@@ -74,11 +75,12 @@ struct LibraryPreviewPresentation<Preview> {
 
     mutating func beginRequest(
         for identity: LibrarySourcePresentationIdentity,
-        startupContextID: UUID
+        startupContextID: UUID,
+        kind: String = "CONTACT_SHEET"
     ) -> LibraryPreviewRequest {
         select(identity)
         let request = LibraryPreviewRequest(
-            requestID: UUID(), sourceIdentity: identity, startupContextID: startupContextID
+            requestID: UUID(), sourceIdentity: identity, startupContextID: startupContextID, kind: kind
         )
         activeRequest = request
         return request
@@ -96,6 +98,7 @@ struct LibraryPreviewPresentation<Preview> {
         _ request: LibraryPreviewRequest,
         selectedIdentity: LibrarySourcePresentationIdentity?,
         startupContextID: UUID,
+        responseKind: String?,
         responseStreamIndex: Int?,
         metadata: LibraryPreviewMetadata? = nil,
         preview: Preview?,
@@ -104,12 +107,16 @@ struct LibraryPreviewPresentation<Preview> {
         guard activeRequest == request,
               selectedIdentity == request.sourceIdentity,
               self.selectedIdentity == request.sourceIdentity,
-              startupContextID == request.startupContextID,
-              (preview == nil || responseStreamIndex == request.sourceIdentity.streamIndex) else { return false }
+              startupContextID == request.startupContextID else { return false }
         activeRequest = nil
-        self.preview = preview
-        self.metadata = preview == nil ? nil : metadata
-        previewStatus = status
+        let isAdmissible = responseKind == request.kind
+            && responseStreamIndex == request.sourceIdentity.streamIndex
+            && preview != nil
+            && metadata?.kind == request.kind
+            && metadata?.streamIndex == request.sourceIdentity.streamIndex
+        self.preview = isAdmissible ? preview : nil
+        self.metadata = isAdmissible ? metadata : nil
+        previewStatus = isAdmissible ? status : "Cached preview unavailable for this revision."
         return true
     }
 
