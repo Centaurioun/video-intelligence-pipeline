@@ -562,6 +562,89 @@ def build_personal_local_search_tool(session: object) -> Callable[..., dict[str,
     return search_personal_local
 
 
+def build_personal_local_library_search_tool(
+    session: object, executor: object,
+) -> Callable[..., dict[str, object]]:
+    """Bind an already-open aggregate session to query-only MCP search."""
+    from .personal_local_library_search import PersonalLocalLibrarySearchResult
+    from .personal_local_library_session import (
+        PersonalLocalLibrarySearchDenied,
+        PersonalLocalLibrarySearchSession,
+    )
+
+    if type(session) is not PersonalLocalLibrarySearchSession:
+        raise TypeError("LIBRARY_SEARCH_SESSION_REQUIRED")
+    if not callable(getattr(executor, "execute", None)):
+        raise TypeError("LIBRARY_SEARCH_EXECUTOR_REQUIRED")
+
+    def search_personal_local_library(query: str, top_k: int = 5) -> dict[str, object]:
+        try:
+            class SubmittedLeaseExecutor:
+                lease = None
+
+                def execute(self, lease):
+                    self.lease = lease
+                    return executor.execute(lease)
+
+            submitted = SubmittedLeaseExecutor()
+            result = session.execute_authorized_query(query, top_k=top_k, executor=submitted)
+            if type(result) is not PersonalLocalLibrarySearchResult:
+                raise ValueError("LIBRARY_SEARCH_RESULT_INVALID")
+            lease = submitted.lease
+            if lease is None:
+                raise ValueError("LIBRARY_SEARCH_LEASE_MISSING")
+            authorization = session.authorization.to_dict()
+            import hashlib
+
+            if (
+                result.query_id != lease.query_id
+                or result.snapshot_sha256 != authorization["snapshot_sha256"]
+                or result.compatibility_sha256 != authorization["compatibility_sha256"]
+                or result.query_sha256 != hashlib.sha256(query.encode("utf-8")).hexdigest()
+                or len(result.hits) > top_k
+            ):
+                raise ValueError("LIBRARY_SEARCH_RESULT_BINDING_INVALID")
+            hits = [
+                {
+                    "rank": hit.rank,
+                    "score": float(hit.score),
+                    "generation_id": hit.generation_id,
+                    "revision_id": hit.revision_id,
+                    "row_id": hit.row_id,
+                    "expected_ordinal": hit.expected_ordinal,
+                    "window_fingerprint": hit.window_fingerprint,
+                    "occurrence_id": hit.occurrence_id,
+                    "source_revision_id": hit.source_revision_id,
+                    "source_sha256": hit.source_sha256,
+                    "stream_index": hit.stream_index,
+                    "start_pts": hit.start_pts,
+                    "end_pts_exclusive": hit.end_pts_exclusive,
+                    "timebase_num": hit.timebase_num,
+                    "timebase_den": hit.timebase_den,
+                    "processor_receipt": dict(hit.processor_receipt),
+                    "policy": dict(hit.policy),
+                    "evidence_class": hit.evidence_class,
+                    "binding_eligible": hit.binding_eligible,
+                }
+                for hit in result.hits
+            ]
+            return {
+                "status": "OK" if hits else "NO_MATCH",
+                "operation": "personal-local-library-search",
+                "query_id": result.query_id,
+                "snapshot_sha256": result.snapshot_sha256,
+                "query_sha256": result.query_sha256,
+                "compatibility_sha256": result.compatibility_sha256,
+                "hits": hits,
+            }
+        except PersonalLocalLibrarySearchDenied:
+            return {"status": "ERROR", "error_code": "PERSONAL_LOCAL_LIBRARY_SEARCH_DENIED", "hits": []}
+        except Exception:
+            return {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "hits": []}
+
+    return search_personal_local_library
+
+
 def build_search_by_video_reference_tool(
     context: object,
     *,
@@ -832,6 +915,8 @@ def build_product_handlers(
     video_reference_session_history: object | None = None,
     local_v2_session: object | None = None,
     personal_local_search_session: object | None = None,
+    personal_local_library_search_session: object | None = None,
+    personal_local_library_search_executor: object | None = None,
     **context_options: object,
 ) -> dict[str, Callable[..., dict[str, object]]]:
     """Construct the existing read-only handlers from trusted process startup."""
@@ -874,6 +959,10 @@ def build_product_handlers(
         handlers["search_video_v2"] = build_local_v2_video_search_tool(local_v2_session)
     if personal_local_search_session is not None:
         handlers["search_personal_local"] = build_personal_local_search_tool(personal_local_search_session)
+    if personal_local_library_search_session is not None:
+        handlers["search_personal_local_library"] = build_personal_local_library_search_tool(
+            personal_local_library_search_session, personal_local_library_search_executor,
+        )
 
     if image_reference_config is not None:
         from .trusted_discovery_context import load_image_reference_serving_context

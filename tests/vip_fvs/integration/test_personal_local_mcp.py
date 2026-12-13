@@ -166,3 +166,107 @@ def test_personal_local_mcp_refusals_are_safe_and_spend_no_extra_authority(
         }
     finally:
         session.close()
+
+
+def test_aggregate_library_search_crosses_mcp_boundary_and_closes_shared_session(tmp_path):
+    from gate0.canonical_json import canonical_bytes
+    from test_personal_local_library_session import _authorization
+    from mcp.client.session import ClientSession
+    from mcp.server import Server
+    from vip_fvs.mcp_server import _make_server
+    from vip_fvs.mcp_tools import build_personal_local_library_search_tool
+    from vip_fvs.personal_local_library_search import (
+        PersonalLocalLibrarySearchHit, PersonalLocalLibrarySearchResult,
+    )
+    from vip_fvs.personal_local_library_session import (
+        PersonalLocalLibrarySearchSession,
+        PersonalLocalLibrarySearchSessionAuthorization,
+    )
+
+    state_root = tmp_path / "state"
+    state_root.mkdir()
+    identity_path = tmp_path / "direct-modality.json"
+    identity_path.write_bytes(b"synthetic direct modality identity")
+    authorization_value = _authorization(_root=state_root, _direct_path=identity_path)
+    authorization_raw = canonical_bytes(authorization_value)
+    authorization = PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(
+        authorization_raw, expected_sha256=hashlib.sha256(authorization_raw).hexdigest(),
+    )
+    session = PersonalLocalLibrarySearchSession(
+        authorization=authorization,
+        directory=tmp_path / "sessions" / "library",
+        initialize=True,
+    )
+
+    class SyntheticExecutor:
+        def execute(self, lease):
+            lease.construction_gate.claim_constructor()
+            lease.construction_gate.record_constructor_completion()
+            lease.record_outcome(
+                "COMPLETED", constructor_entries=1,
+                query_encoding_attempts=1, query_encoding_successes=1,
+            )
+            return PersonalLocalLibrarySearchResult(
+                query_id=lease.query_id, snapshot_sha256=lease.snapshot_sha256,
+                query_sha256=hashlib.sha256(lease.query.encode()).hexdigest(),
+                compatibility_sha256=authorization_value["compatibility_sha256"],
+                hits=(PersonalLocalLibrarySearchHit(
+                    rank=1, score=0.75, generation_id="generation-a",
+                    revision_id="revision-a", row_id=1, expected_ordinal=0,
+                    window_fingerprint="window-a", occurrence_id="occurrence-a",
+                    source_revision_id="source-revision-a", source_sha256="a" * 64,
+                    stream_index=0, start_pts=45, end_pts_exclusive=90,
+                    timebase_num=1, timebase_den=30,
+                    processor_receipt={"processor_id": "synthetic-processor"},
+                    policy={"sampling_policy_id": "fixture-policy"},
+                ),),
+            )
+
+    server = _make_server(
+        {"search_personal_local_library": build_personal_local_library_search_tool(
+            session, SyntheticExecutor(),
+        )},
+        personal_local_library_search_session=session,
+    )
+    assert isinstance(server, Server)
+
+    async def exercise():
+        from mcp.shared.message import SessionMessage
+
+        client_send, server_receive = anyio.create_memory_object_stream[SessionMessage](0)
+        server_send, client_receive = anyio.create_memory_object_stream[SessionMessage](0)
+        async with anyio.create_task_group() as group:
+            group.start_soon(
+                server.run, server_receive, server_send,
+                server.create_initialization_options(),
+            )
+            async with ClientSession(client_receive, client_send) as client:
+                await client.initialize()
+                listed = await client.list_tools()
+                assert [item.name for item in listed.tools] == ["search_personal_local_library"]
+                result = _read_json_result(await client.call_tool(
+                    "search_personal_local_library", {"query": "find it", "top_k": 1},
+                ))
+                assert result["status"] == "OK"
+                assert result["query_id"]
+                assert result["snapshot_sha256"] == authorization_value["snapshot_sha256"]
+                assert result["hits"][0]["occurrence_id"] == "occurrence-a"
+                assert result["hits"][0]["source_revision_id"] == "source-revision-a"
+                assert (result["hits"][0]["start_pts"], result["hits"][0]["end_pts_exclusive"]) == (45, 90)
+                assert result["hits"][0]["evidence_class"] == "MATCHED"
+                assert result["hits"][0]["binding_eligible"] is False
+                assert result["hits"][0]["expected_ordinal"] == 0
+                assert result["hits"][0]["window_fingerprint"] == "window-a"
+                assert result["hits"][0]["processor_receipt"] == {"processor_id": "synthetic-processor"}
+                assert result["hits"][0]["policy"] == {"sampling_policy_id": "fixture-policy"}
+                json.dumps(result, allow_nan=False)
+                assert str(tmp_path) not in json.dumps(result)
+                await client_send.aclose()
+                await client_receive.aclose()
+            group.cancel_scope.cancel()
+
+    try:
+        anyio.run(exercise)
+        assert session._closed is True
+    finally:
+        session.close()

@@ -37,6 +37,10 @@ def test_personal_local_mcp_capability_is_absent_without_open_session():
     assert "search_personal_local" not in {
         tool.name for tool in _enabled_tool_specs(handlers)
     }
+    assert "search_personal_local_library" in names
+    assert "search_personal_local_library" not in {
+        tool.name for tool in _enabled_tool_specs(handlers)
+    }
     assert _valid_arguments("search_personal_local", {"query": "door", "top_k": 2})
     assert not _valid_arguments("search_personal_local", {"query": "door", "top_k": 2, "session_id": "x"})
 
@@ -228,3 +232,174 @@ def test_mcp_main_opens_only_pinned_existing_session_and_passes_it_to_server(
         assert opened._closed is True
     finally:
         initialized_session.close()
+
+
+def test_personal_local_library_tool_consumes_shared_lease_and_projects_full_identity(tmp_path):
+    import hashlib
+
+    from gate0.canonical_json import canonical_bytes
+    from test_personal_local_library_session import _authorization
+    from vip_fvs.mcp_tools import build_personal_local_library_search_tool
+    from vip_fvs.personal_local_library_search import (
+        PersonalLocalLibrarySearchHit, PersonalLocalLibrarySearchResult,
+    )
+    from vip_fvs.personal_local_library_session import (
+        PersonalLocalLibrarySearchSession,
+        PersonalLocalLibrarySearchSessionAuthorization,
+    )
+
+    state_root = tmp_path / "state"
+    state_root.mkdir()
+    direct_identity = tmp_path / "direct-modality.json"
+    direct_identity.write_bytes(b"synthetic direct modality identity")
+    authorization_value = _authorization(_root=state_root, _direct_path=direct_identity)
+    authorization_raw = canonical_bytes(authorization_value)
+    authorization = PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(
+        authorization_raw,
+        expected_sha256=hashlib.sha256(authorization_raw).hexdigest(),
+    )
+    session = PersonalLocalLibrarySearchSession(
+        authorization=authorization,
+        directory=tmp_path / "sessions" / "library",
+        initialize=True,
+    )
+
+    class SyntheticExecutor:
+        def execute(self, lease):
+            lease.construction_gate.claim_constructor()
+            lease.construction_gate.record_constructor_completion()
+            lease.record_outcome(
+                "COMPLETED", constructor_entries=1,
+                query_encoding_attempts=1, query_encoding_successes=1,
+            )
+            return PersonalLocalLibrarySearchResult(
+                query_id=lease.query_id,
+                snapshot_sha256=lease.snapshot_sha256,
+                query_sha256=hashlib.sha256(lease.query.encode()).hexdigest(),
+                compatibility_sha256=authorization_value["compatibility_sha256"],
+                hits=(PersonalLocalLibrarySearchHit(
+                    rank=1, score=0.875, generation_id="generation-a",
+                    revision_id="revision-a", row_id=3, expected_ordinal=0,
+                    window_fingerprint="window-fingerprint", occurrence_id="occurrence-a",
+                    source_revision_id="source-revision-a", source_sha256="a" * 64,
+                    stream_index=0, start_pts=90000, end_pts_exclusive=180000,
+                    timebase_num=1, timebase_den=90000,
+                    processor_receipt={"processor_id": "synthetic-processor", "version": 1},
+                    policy={"sampling_policy_id": "fixture-policy", "version": 2},
+                ),),
+            )
+
+    try:
+        result = build_personal_local_library_search_tool(session, SyntheticExecutor())(
+            query="find the moment", top_k=1,
+        )
+        assert result["status"] == "OK"
+        assert result["snapshot_sha256"] == authorization_value["snapshot_sha256"]
+        assert result["hits"][0] == {
+            "rank": 1, "score": 0.875, "generation_id": "generation-a",
+            "revision_id": "revision-a", "row_id": 3,
+            "expected_ordinal": 0, "window_fingerprint": "window-fingerprint",
+            "occurrence_id": "occurrence-a", "source_revision_id": "source-revision-a",
+            "source_sha256": "a" * 64, "stream_index": 0,
+            "start_pts": 90000, "end_pts_exclusive": 180000,
+            "timebase_num": 1, "timebase_den": 90000,
+            "processor_receipt": {"processor_id": "synthetic-processor", "version": 1},
+            "policy": {"sampling_policy_id": "fixture-policy", "version": 2},
+            "evidence_class": "MATCHED", "binding_eligible": False,
+        }
+        import json
+        assert json.loads(json.dumps(result))["hits"][0] == result["hits"][0]
+        assert [entry["event"] for entry in session.read_ledger_for_test()] == [
+            "RESERVED", "CONSTRUCTOR_CLAIMED", "CONSTRUCTOR_COMPLETED", "OUTCOME",
+        ]
+        assert str(tmp_path) not in repr(result)
+    finally:
+        session.close()
+
+
+def test_personal_local_library_tool_requires_exact_aggregate_session():
+    from vip_fvs.mcp_tools import build_personal_local_library_search_tool
+
+    with pytest.raises(TypeError, match="LIBRARY_SEARCH_SESSION_REQUIRED"):
+        build_personal_local_library_search_tool(object(), object())
+
+
+def test_personal_local_library_tool_mcp_schema_has_query_and_bounded_top_k_only():
+    from vip_fvs.mcp_server import _TOOLS, _valid_arguments
+
+    tool = next(tool for tool in _TOOLS if tool.name == "search_personal_local_library")
+    assert set(tool.inputSchema["properties"]) == {"query", "top_k"}
+    assert tool.inputSchema["required"] == ["query"]
+    assert tool.inputSchema["additionalProperties"] is False
+    assert tool.inputSchema["properties"]["top_k"]["minimum"] == 1
+    assert tool.inputSchema["properties"]["top_k"]["maximum"] <= 100
+    assert _valid_arguments("search_personal_local_library", {"query": "door", "top_k": 2})
+    assert not _valid_arguments("search_personal_local_library", {"query": "door", "session": "x"})
+
+
+def test_mcp_aggregate_startup_reopens_only_pinned_authorization(monkeypatch, tmp_path):
+    import hashlib
+    from types import SimpleNamespace
+
+    from gate0.canonical_json import canonical_bytes
+    from test_personal_local_library_session import _authorization
+    from vip_fvs.local_semantic import DirectModalityEG2Identity
+    from vip_fvs import mcp_server
+    from vip_fvs.personal_local_library_session import PersonalLocalLibrarySearchSessionAuthorization
+
+    identity = DirectModalityEG2Identity(
+        representation_id="vip07-real-eg2-point-direct-modality-v2",
+        representation_version=2, model_revision="synthetic-revision",
+        model_inventory_sha256="a" * 64, weights_sha256="b" * 64,
+        processor_identity="SyntheticProcessor", processor_digest="c" * 64,
+        tokenizer_inventory_sha256="d" * 64,
+        effective_modality_config_sha256="e" * 64, runtime_lock_sha256="f" * 64,
+        runtime_identity="synthetic-runtime", package_set_sha256="1" * 64,
+        lexical_interpreter_sha256="2" * 64, encoder_contract_id="synthetic-encoder",
+        encoder_implementation_sha256="3" * 64, prompt_name="Retrieval-query",
+        prompt_task="search result", prompt_text="task: search result | query: ",
+        route_contract_id="route-v2", preprocessing_policy_id="preprocess-v2",
+        capability_kind="POINT",
+    )
+    identity_path = tmp_path / "direct-modality.json"
+    identity_raw = canonical_bytes(identity.canonical_record())
+    identity_path.write_bytes(identity_raw)
+    state_root = tmp_path / "state"
+    state_root.mkdir()
+    authorization_value = _authorization(_root=state_root, _direct_path=identity_path)
+    authorization_raw = canonical_bytes(authorization_value)
+    authorization_sha256 = hashlib.sha256(authorization_raw).hexdigest()
+    authorization_path = tmp_path / "library-authorization.json"
+    authorization_path.write_bytes(authorization_raw)
+    captured = {}
+    session = SimpleNamespace(close=lambda: None)
+
+    monkeypatch.setattr(
+        PersonalLocalLibrarySearchSessionAuthorization, "from_canonical_bytes",
+        lambda raw, *, expected_sha256: (captured.update(auth=(raw, expected_sha256)) or SimpleNamespace(
+            to_dict=lambda: authorization_value,
+        )),
+    )
+    monkeypatch.setattr(
+        "vip_fvs.personal_local_library_session.open_existing_authorized_library_session",
+        lambda *, stable_authorization_record, expected_authorization_sha256:
+            captured.update(open=(stable_authorization_record, expected_authorization_sha256)) or session,
+    )
+    monkeypatch.setattr(
+        "vip_fvs.personal_local_library_search.PersonalLocalLibrarySearchExecutor",
+        lambda **kwargs: captured.update(executor=kwargs) or object(),
+    )
+    args = SimpleNamespace(
+        personal_local_library_search_authorization_record=str(authorization_path),
+        expected_personal_local_library_search_authorization_sha256=authorization_sha256,
+        personal_local_library_model_root=str(tmp_path / "models"),
+        personal_local_library_model_revision="synthetic-revision",
+        personal_local_library_weights_sha256="b" * 64,
+        personal_local_library_processor_digest="c" * 64,
+    )
+
+    opened, executor = mcp_server._open_personal_local_library_search_from_transport_args(args)
+    assert opened is session and executor is not None
+    assert captured["open"] == (authorization_raw, authorization_sha256)
+    assert captured["executor"]["state_root"] == state_root
+    assert captured["executor"]["loader_request"]["direct_modality_identity"] == identity

@@ -64,6 +64,9 @@ _TOOLS = (
     types.Tool(name="search_personal_local", description="Search the already authorized Personal Local generation.", inputSchema={
         "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
         "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="search_personal_local_library", description="Search the already authorized Personal Local library snapshot.", inputSchema={
+        "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
+        "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
     types.Tool(name="search_by_image", description="Find POINT candidates for a registered image reference.", inputSchema={
         "type": "object", "properties": {"reference_id": {"type": "string"}, "top_k": _TOP_K},
         "required": ["reference_id"], "additionalProperties": False}, annotations=_READ_ONLY),
@@ -135,6 +138,7 @@ def _make_server(
     *,
     session_transport: str | None = None,
     personal_local_search_session: object | None = None,
+    personal_local_library_search_session: object | None = None,
 ) -> Server:
     """Construct MCP dispatch, disabling shared history outside one-peer stdio."""
     active_handlers = dict(handlers)
@@ -185,6 +189,9 @@ def _make_server(
             close = getattr(personal_local_search_session, "close", None)
             if callable(close):
                 close()
+            close_library = getattr(personal_local_library_search_session, "close", None)
+            if callable(close_library):
+                close_library()
 
     return Server(
         "vip-fvs", version="1", on_list_tools=list_tools, on_call_tool=call_tool,
@@ -243,6 +250,8 @@ def _build_server(
     video_reference_context: object | None = None,
     local_v2_session: object | None = None,
     personal_local_search_session: object | None = None,
+    personal_local_library_search_session: object | None = None,
+    personal_local_library_search_executor: object | None = None,
 ) -> Server:
     from .cli import (
         _load_cli_video_reference_context,
@@ -344,11 +353,78 @@ def _build_server(
         video_reference_session_history=video_session_history,
         local_v2_session=local_v2_session,
         personal_local_search_session=personal_local_search_session,
+        personal_local_library_search_session=personal_local_library_search_session,
+        personal_local_library_search_executor=personal_local_library_search_executor,
     )
     return _make_server(
         handlers, session_transport=_SUPPORTED_HISTORY_TRANSPORT,
         personal_local_search_session=personal_local_search_session,
+        personal_local_library_search_session=personal_local_library_search_session,
     )
+
+
+def _open_personal_local_library_search_from_transport_args(args: object):
+    """Reopen only the existing aggregate authorization and its pinned runtime identity."""
+    names = (
+        "personal_local_library_search_authorization_record",
+        "expected_personal_local_library_search_authorization_sha256",
+        "personal_local_library_model_root",
+        "personal_local_library_model_revision",
+        "personal_local_library_weights_sha256",
+        "personal_local_library_processor_digest",
+    )
+    values = tuple(getattr(args, name, None) for name in names)
+    if all(value is None for value in values):
+        return None, None
+    if any(type(value) is not str or not value for value in values):
+        raise ValueError("PERSONAL_LOCAL_LIBRARY_STARTUP_ARGUMENTS_INCOMPLETE")
+    (authorization_path, authorization_sha256, model_root, model_revision,
+     weights_sha256, processor_digest) = values
+    from .personal_local_search_transport import _read_pinned_file
+    from .personal_local_library_search import PersonalLocalLibrarySearchExecutor
+    from .personal_local_library_session import (
+        PersonalLocalLibrarySearchSessionAuthorization,
+        open_existing_authorized_library_session,
+    )
+    from .local_semantic import DirectModalityEG2Identity
+    from gate0.canonical_json import canonical_bytes
+    import hashlib
+
+    raw = _read_pinned_file(
+        authorization_path, max_bytes=1_048_576, code="PERSONAL_LOCAL_LIBRARY_AUTHORIZATION",
+    )
+    authorization = PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(
+        raw, expected_sha256=authorization_sha256,
+    )
+    value = authorization.to_dict()
+    identity_raw = _read_pinned_file(
+        value["direct_modality_identity_path"], max_bytes=1_048_576,
+        code="PERSONAL_LOCAL_LIBRARY_DIRECT_MODALITY_IDENTITY",
+    )
+    if hashlib.sha256(identity_raw).hexdigest() != value["direct_modality_identity_sha256"]:
+        raise ValueError("PERSONAL_LOCAL_LIBRARY_DIRECT_MODALITY_IDENTITY_MISMATCH")
+    identity_value = json.loads(identity_raw.decode("utf-8"))
+    if type(identity_value) is not dict:
+        raise ValueError("EG2_DIRECT_MODALITY_IDENTITY_REQUIRED")
+    identity = DirectModalityEG2Identity(**identity_value)
+    if canonical_bytes(identity.canonical_record()) != identity_raw:
+        raise ValueError("EG2_DIRECT_MODALITY_IDENTITY_NONCANONICAL")
+    session = open_existing_authorized_library_session(
+        stable_authorization_record=raw, expected_authorization_sha256=authorization_sha256,
+    )
+    try:
+        executor = PersonalLocalLibrarySearchExecutor(
+            state_root=Path(value["state_root_path"]),
+            loader_request={
+                "model_root": Path(model_root), "model_revision": model_revision,
+                "weights_sha256": weights_sha256, "processor_digest": processor_digest,
+                "direct_modality_identity": identity,
+            },
+        )
+        return session, executor
+    except BaseException:
+        session.close()
+        raise
 
 
 async def _serve(server: Server) -> None:
@@ -381,15 +457,26 @@ def main(argv: list[str] | None = None) -> int:
     )
     add_local_v2_startup_arguments(parser)
     add_personal_local_search_startup_arguments(parser)
+    parser.add_argument("--personal-local-library-search-authorization-record", default=None)
+    parser.add_argument("--expected-personal-local-library-search-authorization-sha256", default=None)
+    parser.add_argument("--personal-local-library-model-root", default=None)
+    parser.add_argument("--personal-local-library-model-revision", default=None)
+    parser.add_argument("--personal-local-library-weights-sha256", default=None)
+    parser.add_argument("--personal-local-library-processor-digest", default=None)
     args = parser.parse_args(argv)
     local_v2_session = None
     personal_local_search_session = None
+    personal_local_library_search_session = None
     try:
         local_v2_session = open_local_v2_from_transport_args(args)
         personal_local_search_session = open_personal_local_search_from_transport_args(args)
+        (personal_local_library_search_session,
+         personal_local_library_search_executor) = _open_personal_local_library_search_from_transport_args(args)
         asyncio.run(_serve(_build_server(
             args, local_v2_session=local_v2_session,
             personal_local_search_session=personal_local_search_session,
+            personal_local_library_search_session=personal_local_library_search_session,
+            personal_local_library_search_executor=personal_local_library_search_executor,
         )))
         return 0
     except Exception:
@@ -401,6 +488,8 @@ def main(argv: list[str] | None = None) -> int:
             local_v2_session.close()
         if personal_local_search_session is not None:
             personal_local_search_session.close()
+        if personal_local_library_search_session is not None:
+            personal_local_library_search_session.close()
 
 
 if __name__ == "__main__":
