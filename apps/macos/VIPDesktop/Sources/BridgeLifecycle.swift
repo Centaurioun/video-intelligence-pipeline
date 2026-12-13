@@ -6,12 +6,18 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
         fileprivate let presentationGeneration: UInt64
     }
 
+    struct RecoveryToken: Equatable {
+        let id: UUID
+        let generation: UUID
+        let admissionWasOpen: Bool
+    }
+
     private let condition = NSCondition()
     private var activeExchange: ExchangeToken?
     private var activeTransition: UUID?
     private var activeStopTransition: UUID?
     private var stopRequested = false
-    private var recoveryOwner: UUID?
+    private var recoveryOwner: RecoveryToken?
     private var presentationGeneration: UInt64 = 0
     private var admissionOpen = false
     private var childRunning = false
@@ -65,6 +71,10 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
     func appendResponseChunk(_ chunk: Data, generation: UUID) throws {
         condition.lock(); defer { condition.unlock() }
         guard responseBufferGeneration == generation else { throw BridgeError.staleOperation }
+        guard chunk.count <= maximumBridgeLineBytes,
+              responseBuffer.count <= maximumBridgeLineBytes - chunk.count else {
+            throw BridgeError.responseTooLarge
+        }
         responseBuffer.append(chunk)
         try validateBufferedResponseLines()
     }
@@ -87,7 +97,7 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
     var canBeginExchange: Bool {
         condition.lock()
         defer { condition.unlock() }
-        return admissionOpen && childRunning && activeTransition == nil && activeExchange == nil && !unresolved
+        return admissionOpen && childRunning && activeTransition == nil && activeExchange == nil && !unresolved && !stopRequested && recoveryOwner == nil
     }
 
     var shutdownDisposition: BridgeShutdownDisposition {
@@ -115,14 +125,14 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
     func beginTransition(seconds: TimeInterval) -> UUID? {
         condition.lock()
         defer { condition.unlock() }
-        guard !stopRequested else { return nil }
+        guard !stopRequested, recoveryOwner == nil else { return nil }
         if activeTransition == nil { presentationGeneration &+= 1 }
         admissionOpen = false
         let deadline = Date(timeIntervalSinceNow: seconds)
-        while (activeTransition != nil || activeExchange != nil) && !unresolved {
+        while (activeTransition != nil || activeExchange != nil || recoveryOwner != nil) && !unresolved {
             guard condition.wait(until: deadline) else { return nil }
         }
-        guard !unresolved, !stopRequested else { return nil }
+        guard !unresolved, !stopRequested, recoveryOwner == nil else { return nil }
         let token = UUID()
         activeTransition = token
         return token
@@ -136,29 +146,35 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
         if activeTransition == nil { presentationGeneration &+= 1 }
         condition.broadcast()
         let deadline = Date(timeIntervalSinceNow: seconds)
-        while (activeTransition != nil || activeExchange != nil) && !unresolved {
+        while (activeTransition != nil || activeExchange != nil || recoveryOwner != nil) && !unresolved {
             guard condition.wait(until: deadline) else { return nil }
         }
-        guard !unresolved, activeTransition == nil else { return nil }
+        guard !unresolved, activeTransition == nil, recoveryOwner == nil else { return nil }
         let token = UUID()
         activeTransition = token
         activeStopTransition = token
         return token
     }
 
-    func beginRecovery() -> UUID? {
+    func beginRecovery(generation: UUID) -> RecoveryToken? {
         condition.lock(); defer { condition.unlock() }
-        guard recoveryOwner == nil else { return nil }
-        let token = UUID()
+        guard recoveryOwner == nil, activeChildGeneration == generation else { return nil }
+        let token = RecoveryToken(id: UUID(), generation: generation, admissionWasOpen: admissionOpen)
         recoveryOwner = token
+        admissionOpen = false
+        condition.broadcast()
         return token
     }
 
     @discardableResult
-    func finishRecovery(_ token: UUID) -> Bool {
+    func finishRecovery(_ token: RecoveryToken) -> Bool {
         condition.lock(); defer { condition.unlock() }
-        guard recoveryOwner == token else { return false }
+        guard recoveryOwner == token,
+              activeChildGeneration == token.generation || activeChildGeneration == nil else { return false }
         recoveryOwner = nil
+        if activeChildGeneration == token.generation {
+            admissionOpen = token.admissionWasOpen && childRunning && !unresolved && !stopRequested
+        }
         condition.broadcast()
         return true
     }
@@ -203,7 +219,7 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
 
     func beginTransitionExchange(_ transition: UUID, configuration: BridgeLaunchConfiguration) -> ExchangeToken? {
         condition.lock(); defer { condition.unlock() }
-        guard activeTransition == transition, !unresolved, !stopRequested, childRunning,
+        guard activeTransition == transition, !unresolved, !stopRequested, recoveryOwner == nil, childRunning,
               activeConfiguration == configuration, activeExchange == nil else { return nil }
         let token = ExchangeToken(id: UUID(), presentationGeneration: presentationGeneration)
         activeExchange = token
@@ -212,7 +228,7 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
 
     func bindTransition(_ transition: UUID, configuration: BridgeLaunchConfiguration, childRunning: Bool) -> Bool {
         condition.lock(); defer { condition.unlock() }
-        guard activeTransition == transition, !unresolved, !stopRequested else { return false }
+        guard activeTransition == transition, !unresolved, !stopRequested, recoveryOwner == nil else { return false }
         activeConfiguration = configuration
         self.childRunning = childRunning
         return true
@@ -222,10 +238,10 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
         condition.lock()
         defer { condition.unlock() }
         let deadline = Date(timeIntervalSinceNow: seconds)
-        while (activeTransition != nil || activeExchange != nil) && !unresolved && !stopRequested {
+        while (activeTransition != nil || activeExchange != nil || recoveryOwner != nil) && !unresolved && !stopRequested {
             guard condition.wait(until: deadline) else { return nil }
         }
-        guard admissionOpen, childRunning, activeTransition == nil, activeExchange == nil, !unresolved, !stopRequested,
+        guard admissionOpen, childRunning, activeTransition == nil, activeExchange == nil, !unresolved, !stopRequested, recoveryOwner == nil,
               activeConfiguration != nil,
               expectedConfiguration == nil || expectedConfiguration == activeConfiguration else { return nil }
         let token = ExchangeToken(id: UUID(), presentationGeneration: presentationGeneration)
@@ -273,12 +289,17 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
         condition.unlock()
     }
 
-    func reconcileChildExit() {
+    @discardableResult
+    func reconcileChildExit(generation: UUID) -> Bool {
         condition.lock()
+        guard activeChildGeneration == generation else { condition.unlock(); return false }
         presentationGeneration &+= 1
         admissionOpen = false
         childRunning = false
         activeConfiguration = nil
+        activeChildGeneration = nil
+        responseBufferGeneration = nil
+        responseBuffer.removeAll(keepingCapacity: false)
         let outstandingOperation = activeExchange != nil || activeTransition != nil
         terminalChildExited = outstandingOperation
         unresolved = outstandingOperation
@@ -286,6 +307,7 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
         if !outstandingOperation { stopRequested = false }
         condition.broadcast()
         condition.unlock()
+        return true
     }
 }
 

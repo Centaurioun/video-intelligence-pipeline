@@ -24,6 +24,7 @@ final class BridgeChildSession: @unchecked Sendable {
     private var cleanupRequested = false
     private var retiring = false
     private var resourcesRetired = false
+    private var retirementFailed = false
 
     init(process: Process, input: FileHandle, output: FileHandle, stderr: FileHandle,
          configuration: BridgeLaunchConfiguration, generation: UUID) {
@@ -44,6 +45,11 @@ final class BridgeChildSession: @unchecked Sendable {
     var isRetired: Bool {
         condition.lock(); defer { condition.unlock() }
         return resourcesRetired
+    }
+
+    var didFailRetirement: Bool {
+        condition.lock(); defer { condition.unlock() }
+        return retirementFailed
     }
 
     func beginIO(generation expected: UUID) throws {
@@ -90,10 +96,10 @@ final class BridgeChildSession: @unchecked Sendable {
     func waitForRetirement(timeout: TimeInterval) -> Bool {
         let deadline = Date(timeIntervalSinceNow: timeout)
         condition.lock(); defer { condition.unlock() }
-        while !resourcesRetired {
+        while !resourcesRetired && !retirementFailed {
             guard condition.wait(until: deadline) else { return false }
         }
-        return true
+        return resourcesRetired
     }
 
     private func beginRetirementIfReadyLocked() -> Bool {
@@ -103,11 +109,15 @@ final class BridgeChildSession: @unchecked Sendable {
     }
 
     private func retireHandles() {
-        try? input.close()
-        try? output.close()
-        try? stderr.close()
+        var closeFailed = false
+        for handle in [input, output, stderr] {
+            do { try handle.close() }
+            catch { closeFailed = true }
+        }
         condition.lock()
-        resourcesRetired = true
+        resourcesRetired = !closeFailed
+        retirementFailed = closeFailed
+        retiring = false
         condition.broadcast()
         condition.unlock()
     }

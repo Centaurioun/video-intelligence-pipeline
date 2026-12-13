@@ -80,13 +80,14 @@ enum BridgeResponseContract {
             throw BridgeError.invalidEnvelope
         }
         if envelope.error_code != nil {
-            if envelope.result == nil || envelope.result == .null { return }
+            guard envelope.result == nil || envelope.result == .null else { throw BridgeError.invalidEnvelope }
+            return
         }
         guard let result = envelope.result else { throw BridgeError.invalidPayload }
         guard case .object(let object) = result else {
             throw BridgeError.invalidPayload
         }
-        guard case .string(let innerStatus)? = object["status"] else { return }
+        guard case .string(let innerStatus)? = object["status"] else { throw BridgeError.invalidPayload }
         let expected: Set<String>
         switch envelope.status {
         case "OK": expected = ["OK", "HYBRID", "DENSE_ONLY", "SPARSE_ONLY"]

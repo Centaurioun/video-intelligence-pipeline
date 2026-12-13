@@ -943,17 +943,16 @@ final class PythonBridge: @unchecked Sendable {
     }
 
     private func recoverAfterDrainTimeout() -> BridgeShutdownDisposition {
-        guard let recoveryOwner = operationOwnership.beginRecovery() else { return .unresolved }
+        guard let generation = currentChildGeneration(),
+              let recoveryOwner = operationOwnership.beginRecovery(generation: generation) else { return .unresolved }
         defer { _ = operationOwnership.finishRecovery(recoveryOwner) }
-        let generation = currentChildGeneration()
         let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
         guard exited else {
             operationOwnership.markTransitionUnresolved(.childExitTimedOut)
             return .childExitTimedOut
         }
         controller.cleanupAfterExit(generation: generation)
-        clearActiveConfiguration(generation: generation)
-        operationOwnership.reconcileChildExit()
+        guard operationOwnership.reconcileChildExit(generation: generation) else { return .unresolved }
         return .drainTimedOut
     }
 
@@ -983,8 +982,7 @@ final class PythonBridge: @unchecked Sendable {
         let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
         if exited {
             controller.cleanupAfterExit(generation: generation)
-            clearActiveConfiguration(generation: generation)
-            operationOwnership.reconcileChildExit()
+            if let generation { _ = operationOwnership.reconcileChildExit(generation: generation) }
         } else {
             operationOwnership.markTransitionUnresolved(.childExitTimedOut)
         }

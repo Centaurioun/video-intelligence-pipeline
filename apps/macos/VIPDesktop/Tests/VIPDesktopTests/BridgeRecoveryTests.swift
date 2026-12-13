@@ -63,11 +63,60 @@ final class BridgeRecoveryTests: XCTestCase {
 
     func testRecoveryOwnershipIsExclusiveAndTokenFenced() throws {
         let lifecycle = BridgeLifecycleCoordinator()
-        let owner = try XCTUnwrap(lifecycle.beginRecovery())
-        XCTAssertNil(lifecycle.beginRecovery())
-        XCTAssertFalse(lifecycle.finishRecovery(UUID()), "A stale owner cannot release active recovery custody.")
+        let generation = UUID()
+        lifecycle.installChild(
+            generation: generation,
+            configuration: BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
+        )
+        let owner = try XCTUnwrap(lifecycle.beginRecovery(generation: generation))
+        XCTAssertNil(lifecycle.beginRecovery(generation: generation))
+        XCTAssertFalse(lifecycle.finishRecovery(.init(id: UUID(), generation: generation, admissionWasOpen: false)), "A stale owner cannot release active recovery custody.")
         XCTAssertTrue(lifecycle.finishRecovery(owner))
-        XCTAssertNotNil(lifecycle.beginRecovery())
+        XCTAssertNotNil(lifecycle.beginRecovery(generation: generation))
+    }
+
+    func testRecoveryOwnerClosesExchangeAdmissionUntilReleased() throws {
+        let lifecycle = BridgeLifecycleCoordinator()
+        let config = BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
+        let generation = UUID()
+        lifecycle.installChild(generation: generation, configuration: config)
+        let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
+        XCTAssertTrue(lifecycle.finishTransition(transition, configuration: config, childRunning: true, success: true))
+        let recovery = try XCTUnwrap(lifecycle.beginRecovery(generation: generation))
+        XCTAssertFalse(lifecycle.canBeginExchange)
+        XCTAssertNil(lifecycle.beginExchange(seconds: 0))
+        XCTAssertTrue(lifecycle.finishRecovery(recovery))
+        XCTAssertTrue(lifecycle.canBeginExchange)
+    }
+
+    func testStaleChildExitCannotReconcileReplacementGeneration() {
+        let lifecycle = BridgeLifecycleCoordinator()
+        let configuration = BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
+        let oldGeneration = UUID()
+        let replacementGeneration = UUID()
+        lifecycle.installChild(generation: oldGeneration, configuration: configuration)
+        let transition = lifecycle.beginTransition(seconds: 0)!
+        XCTAssertTrue(lifecycle.finishTransition(transition, configuration: configuration, childRunning: true, success: true))
+        lifecycle.installChild(generation: replacementGeneration, configuration: configuration)
+
+        XCTAssertFalse(lifecycle.reconcileChildExit(generation: oldGeneration))
+
+        XCTAssertEqual(lifecycle.currentChildGeneration(), replacementGeneration)
+        XCTAssertTrue(lifecycle.canBeginExchange, "A stale exit must not close replacement-generation admission.")
+    }
+
+    func testOversizedChunkIsRejectedBeforeItChangesBufferedBytes() throws {
+        let lifecycle = BridgeLifecycleCoordinator()
+        let generation = UUID()
+        lifecycle.installChild(
+            generation: generation,
+            configuration: BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
+        )
+        let validLine = Data("{\"x\":1}\n".utf8)
+        try lifecycle.appendResponseChunk(validLine, generation: generation)
+
+        XCTAssertThrowsError(try lifecycle.appendResponseChunk(Data(repeating: 0x20, count: 65_536), generation: generation))
+        XCTAssertEqual(try lifecycle.takeResponseLine(generation: generation), Data("{\"x\":1}".utf8))
     }
 
     func testRequestIDsAreUnpredictableLengthBoundedAndGenerationBound() {
@@ -81,8 +130,8 @@ final class BridgeRecoveryTests: XCTestCase {
         let second = lifecycle.nextRequestID(generation: generation)
         XCTAssertLessThanOrEqual(first.utf8.count, 64)
         XCTAssertTrue(first.contains(generation.uuidString.replacingOccurrences(of: "-", with: "").lowercased()))
+        XCTAssertTrue(first.range(of: #"^vip-[0-9a-f]{32}-[0-9a-f]{26}$"#, options: .regularExpression) != nil)
         XCTAssertNotEqual(first, second)
-        XCTAssertFalse(first.hasSuffix("1"), "Request IDs must not be predictable sequence numbers.")
     }
 }
 

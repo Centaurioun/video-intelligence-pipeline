@@ -106,21 +106,22 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
         nextQueryDigestOverride = nil
         if let nextResponseChunks {
             responseChunks = nextResponseChunks.map { chunk in
-                var text = String(decoding: chunk, as: UTF8.self)
-                let originalCount = text.utf8.count
-                for index in 0...99 {
-                    text = text.replacingOccurrences(of: "\"vip-\(index)\"", with: "\"\(requestID)\"")
-                }
-                if text.utf8.count > originalCount, text.last == "\n" {
-                    let excess = text.utf8.count - originalCount
-                    let paddingStart = text.dropLast().reversed().prefix { $0 == " " }.count
-                    if paddingStart >= excess {
-                        let newline = text.removeLast()
-                        text.removeLast(excess)
-                        text.append(newline)
+                let marker = Data("\"__VIP_REQUEST_ID__\"".utf8)
+                let replacement = Data("\"\(requestID)\"".utf8)
+                guard let range = chunk.range(of: marker) else { return chunk }
+                var bytes = chunk
+                bytes.replaceSubrange(range, with: replacement)
+                if bytes.count > chunk.count, bytes.last == 0x0a {
+                    let excess = bytes.count - chunk.count
+                    let newline = bytes.removeLast()
+                    var removable = 0
+                    while removable < excess, bytes.count > 0, bytes.last == 0x20 {
+                        bytes.removeLast()
+                        removable += 1
                     }
+                    bytes.append(newline)
                 }
-                return Data(text.utf8)
+                return bytes
             }
             self.nextResponseChunks = nil
         } else {
@@ -220,8 +221,9 @@ final class BridgeEnvelopeTests: XCTestCase {
         )
     }
 
-    private func rawFrame(requestID: String, status: String = "OK", result: String = "{}") -> Data {
-        Data("{\"protocol_version\":1,\"request_id\":\"\(requestID)\",\"status\":\"\(status)\",\"result\":\(result)}".utf8)
+    private func rawFrame(requestID: String, status: String = "OK", result: String = #"{"status":"OK"}"#) -> Data {
+        let wireRequestID = requestID == "vip-1" ? "__VIP_REQUEST_ID__" : requestID
+        return Data("{\"protocol_version\":1,\"request_id\":\"\(wireRequestID)\",\"status\":\"\(status)\",\"result\":\(result)}".utf8)
     }
 
     func testLaunchConfigurationBindsStoreRecoveryAndExcludesAmbientAuthority() {
@@ -614,6 +616,34 @@ final class BridgeEnvelopeTests: XCTestCase {
         }
     }
 
+    func testCommonResponseContractRequiresStringInnerStatusForEveryOutcome() throws {
+        for result in [#"{"payload":1}"#, #"{"status":7}"#] {
+            let json = #"{"protocol_version":1,"request_id":"request","status":"OK","result":\#(result)}"#
+            let envelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: Data(json.utf8))
+            XCTAssertThrowsError(try BridgeResponseContract.validate(envelope), "Accepted malformed result: \(result)")
+        }
+    }
+
+    func testClosureWireCasesMatchSwiftResponseContract() throws {
+        let fixture = try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("tests/contracts/bridge_wire/closure-cases.jsonl"), encoding: .utf8)
+        let lines = fixture.split(whereSeparator: \.isNewline)
+        XCTAssertEqual(lines.count, 6)
+        for line in lines {
+            let record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
+            let shouldPass = try XCTUnwrap(record["valid"] as? Bool)
+            let envelopeData = try JSONSerialization.data(withJSONObject: try XCTUnwrap(record["envelope"]))
+            let envelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: envelopeData)
+            if shouldPass {
+                XCTAssertNoThrow(try BridgeResponseContract.validate(envelope), "\(record["case"] ?? "case")")
+            } else {
+                XCTAssertThrowsError(try BridgeResponseContract.validate(envelope), "\(record["case"] ?? "case")")
+            }
+        }
+    }
+
     func testMismatchedEnvelopeQuarantinesItsGenerationAndTypedDenialDoesNot() throws {
         let child = ControlledBridgeChild()
         let bridge = PythonBridge(controller: child)
@@ -625,7 +655,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(child.interruptionCount, 1)
         try bridge.start(configuration: configuration("B"))
         let denial = #"{"status":"ERROR","operation":"personal-local-library-search","error_code":"PERSONAL_LOCAL_LIBRARY_SEARCH_DENIED","hits":[]}"#
-        child.setNextResponseChunks([rawFrame(requestID: "vip-2", status: "ERROR", result: denial) + Data([0x0a])])
+        child.setNextResponseChunks([rawFrame(requestID: "vip-1", status: "ERROR", result: denial) + Data([0x0a])])
         XCTAssertThrowsError(try bridge.searchPersonalLocalLibrary(
             query: "denied", topK: 1, settings: aggregateSettings("B")
         )) { error in
@@ -1036,7 +1066,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         let child = ControlledBridgeChild()
         let bridge = PythonBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
-        let base = rawFrame(requestID: "vip-1", result: "{}")
+        let base = rawFrame(requestID: "vip-1", result: #"{"status":"OK"}"#)
         let exactWireFrame = base + Data(repeating: 0x20, count: 65_536 - base.count - 1) + Data([0x0a])
         child.setNextResponseChunks([exactWireFrame])
         XCTAssertNoThrow(try bridge.search(query: "exact-wire", topK: 1),
