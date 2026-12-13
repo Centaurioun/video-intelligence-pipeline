@@ -1,5 +1,7 @@
 # VIP unified integration — final planning progress and control board
 
+> **ARCHITECT SUCCESSION HOLD — 2026-12-13:** The Owner reported the maximum-conversation-length signal. [Successor Architect handoff](2026-12-13_PRINCIPAL_ARCHITECT_SUCCESSION_HANDOFF.md) controls the transition. The outgoing Architect URL below is historical, not a valid execution communication destination. No new Codex/worker/instance, source publication, lease release or implementation until the new Architect performs a bounded readiness review, reports its result, and the Owner explicitly says to start the new Orchestrator. All 27 tasks remain held. Do not fabricate the new conversation URL.
+
 **State:** 2026-12-13; final planning baseline, Owner standing technical delegation recorded, awaiting single Orchestrator startup. No new tasks executed, N4 still held until exact delegated Architect release after safety/custody checks, no ownership transfer or product run. Source handoffs accepted 3/3. H0 engineering denominator/weights not yet frozen. [Controlling Owner policy](../../OWNER_DELEGATION_AND_EXECUTION_CONTINUITY.md). One Orchestrator writes the live board and PR after startup.
 
 ## Handoff — completed
@@ -9,7 +11,8 @@
 - [x] ~~UI03 technical handoff accepted~~ — [immutable receipt](https://github.com/Centaurioun/video-intelligence-pipeline/blob/d470ef368aef6c64121c74958af970ffda0fe9e3/docs/project/handoffs/2026-12-13-unified-integration/UI03_CONTROLLER_HANDOFF.md)
 - [x] ~~Unified architecture, portfolio DAG and planning baseline prepared~~ — initial published baseline preserved
 - [x] ~~Owner standing technical delegation and final review recorded~~ — no routine Owner approvals
-- [ ] Start single new Orchestrator and bind actual thread/base/authority (not started in this planning task)
+- [ ] Successor Architect verifies the pinned handoff and current repository; report readiness only, no Codex prompt
+- [ ] Owner explicitly authorizes startup after successor review; bind actual new Architect URL and one new Orchestrator (not started)
 
 
 ## H1/H3 checklist
@@ -98,11 +101,11 @@ Current known procedural conflicts are reconciled prospectively by [Owner delega
 
 ## OWNER ACTIONS REQUIRED — persistent register
 
-**NONE currently identified in this planning revision.** Starting the designated new Orchestrator is a one-time startup action, not a repeated technical approval. A real nondelegable issue must have a stable ID, precise minimal user action, why agents cannot resolve it, affected scope/evidence, and next trigger. Keep OPEN or ACKNOWLEDGED_NOT_RESOLVED across turns until RESOLVED_VERIFIED. Every substantive Architect response ends with Turkish Owner status and all still-open Owner warnings; if none, state “Owner müdahalesi gerekmiyor.” Do not treat missing pytest, routine install, technical alternatives or exact delegated release as an Owner action.
-
 | Owner action ID | Status | Exact action / why user required | Affected tasks / evidence | Next trigger |
 |---|---|---|---|---|
-| None | NONE | No current user-only technical action | — | On actual new evidence |
+| OA-ARCH-SUCCESSION-01 | OPEN | Open successor Architect chat with the pinned handoff; after review readiness report, explicitly authorize starting one new Orchestrator. Outgoing chat reached its confirmed maximum length. | All new dispatch remains held; [succession handoff](2026-12-13_PRINCIPAL_ARCHITECT_SUCCESSION_HANDOFF.md) | Verified successor binding and later explicit Owner startup instruction |
+
+This is a one-time context-limit transition, not a routine technical approval. No other Owner-only technical action is established in this documentary review. Keep unresolved warnings until verified; do not ask for routine command, dependency, or technical decision approval. The successor's first response must be readiness/disposition only, not a Codex launch prompt.
 
 ## Runtime profile readiness (Owner-reported root .venv, not verified here)
 

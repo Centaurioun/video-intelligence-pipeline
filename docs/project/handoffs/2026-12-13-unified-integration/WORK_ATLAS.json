@@ -1,6 +1,6 @@
 {
   "schema": "VIP_UNIFIED_PLANNING_ATLAS_V2",
-  "status": "FINAL_PLANNING_BASELINE_OWNER_DELEGATION_AND_CONFLICT_RECONCILIATION_AWAITING_ORCHESTRATOR_START",
+  "status": "FINAL_PLANNING_BASELINE_FROZEN_ARCHITECT_CONTEXT_LIMIT_SUCCESSOR_REVIEW_ONLY",
   "scope": "Proposed remaining discovery engineering; operational and conditional lanes explicitly marked",
   "authority": "Owner's 2026-12-13 standing technical delegation: Principal Architect acts on Owner's behalf within active product scope; routine execution/recovery preauthorized; exact N4 publication and bounded local qualification decided by Architect under documented conditions after activation. No repeated Owner approval. No actor activated by this record. Actual third-party rights, nondelegable host controls, integrity and scope constraints remain.",
   "base": {
@@ -21,7 +21,7 @@
     "ui03": "d470ef368aef6c64121c74958af970ffda0fe9e3",
     "ui_architect": "Accepted knowledge transfer, 2026-12-13; reconciled in UNIFIED_PROJECT_HANDOFF.md"
   },
-  "architect_conversation": "https://chatgpt.com/g/g-p-6b1696ef34648191a92d6d9d757bfbfc-video-intelligence-pipeline/c/6b1e4920-edf8-83eb-bc4c-3f56bb7d3b17",
+  "architect_conversation": null,
   "chapters": [
     {
       "id": "UNI-H1-A",
@@ -79,7 +79,17 @@
       "UNI-H3-G03",
       "UNI-H3-H02"
     ],
-    "owner_actions": [],
+    "owner_actions": [
+      {
+        "id": "OA-ARCH-SUCCESSION-01",
+        "status": "OPEN",
+        "reason": "Confirmed maximum-length signal in the outgoing Architect conversation; successor binding and subsequent startup require Owner action.",
+        "action": "Open new Architect conversation with this pinned handoff. After successor verifies readiness, separately say to start the one new Orchestrator.",
+        "affected_scope": "All new execution dispatch; no running tasks in the current plan.",
+        "next_trigger": "Successor Architect review and verified actual new conversation binding; then separate explicit Owner startup instruction.",
+        "evidence": "2026-12-13_PRINCIPAL_ARCHITECT_SUCCESSION_HANDOFF.md"
+      }
+    ],
     "open_problems": [],
     "owner_action_states": [
       "OPEN",
@@ -1043,14 +1053,19 @@
   ],
   "authority_policy": "docs/project/OWNER_DELEGATION_AND_EXECUTION_CONTINUITY.md",
   "activation": {
-    "state": "AWAITING_SINGLE_ORCHESTRATOR_START",
+    "state": "BLOCKED_ARCHITECT_CONTEXT_LIMIT",
     "owner_approved_direction": true,
     "owner_technical_delegation_recorded": true,
     "repeat_owner_approval_for_routine": false,
-    "architect_url": "https://chatgpt.com/g/g-p-6b1696ef34648191a92d6d9d757bfbfc-video-intelligence-pipeline/c/6b1e4920-edf8-83eb-bc4c-3f56bb7d3b17",
+    "architect_url": null,
     "old_controllers": "CLOSED_SUSPENDED",
     "owner_action_register": "PROGRESS.md",
-    "context_limit_state": "BLOCKED_ARCHITECT_CONTEXT_LIMIT"
+    "context_limit_state": "BLOCKED_ARCHITECT_CONTEXT_LIMIT",
+    "historical_architect_url": "https://chatgpt.com/g/g-p-6b1696ef34648191a92d6d9d757bfbfc-video-intelligence-pipeline/c/6b1e4920-edf8-83eb-bc4c-3f56bb7d3b17",
+    "successor_review_state": "AWAITING_OWNER_DESIGNATED_SUCCESSOR_REVIEW",
+    "successor_handoff": "2026-12-13_PRINCIPAL_ARCHITECT_SUCCESSION_HANDOFF.md",
+    "orchestrator_start_authorized": false,
+    "required_next_owner_action": "Open the designated successor Architect conversation for review; after readiness confirmation explicitly authorize starting the one new Orchestrator."
   },
   "initial_dependency_free_enable": [
     "UNI-H3-A05"
@@ -1074,5 +1089,6 @@
     "register": "PROGRESS.md",
     "scope": "Owner-delegated prospective technical instructions; historical evidence and actual constraints preserved",
     "no_routine_owner_approval": true
-  }
+  },
+  "historical_architect_conversation": "https://chatgpt.com/g/g-p-6b1696ef34648191a92d6d9d757bfbfc-video-intelligence-pipeline/c/6b1e4920-edf8-83eb-bc4c-3f56bb7d3b17"
 }
