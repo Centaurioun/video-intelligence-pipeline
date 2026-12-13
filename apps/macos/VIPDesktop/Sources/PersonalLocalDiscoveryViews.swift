@@ -36,13 +36,13 @@ struct PersonalLocalDiscoveryView: View {
                     Text(hit.timingSummary)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Text("Source \(hit.source_sha256.prefix(12))… · revision \(hit.revision_id) · \(hit.evidence_class)")
+                    Text("Source \(hit.source_sha256.prefix(12))… · source revision \(hit.uniqueOccurrenceBinding?.source_revision_id ?? "AMBIGUOUS") · \(hit.evidence_class)")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                     Text("Playback: \(hit.playback_state)")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                    if hit.binding_eligible && hit.occurrence_ids.count == 1 {
+                    if hit.binding_eligible && hit.uniqueOccurrenceBinding != nil {
                         Button("Play original source", systemImage: "play.rectangle") {
                             Task { await model.playOriginalSource(for: hit, using: client) }
                         }

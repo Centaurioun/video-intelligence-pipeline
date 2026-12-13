@@ -7,7 +7,8 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
         var response: PersonalLocalSearchResponse
         var calls: [(String, Int)] = []
         var playbackResponse = PersonalLocalPlaybackResponse(
-            status: "UNAVAILABLE", availability: "UNAVAILABLE", source_locator: nil,
+            status: "UNAVAILABLE", availability: "UNAVAILABLE", occurrence_id: nil,
+            occurrence_identity_state: nil, custody_state: nil, source_revision_id: nil, source_locator: nil,
             playback_identity_continuity: "NOT_ESTABLISHED", error_code: "SOURCE_PLAYBACK_UNAVAILABLE"
         )
         var playbackCalls: [String] = []
@@ -19,19 +20,24 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
             return response
         }
 
-        func playOriginalSource(occurrenceID: String) async throws -> PersonalLocalPlaybackResponse {
-            playbackCalls.append(occurrenceID)
+        func playOriginalSource(occurrenceID: String, sourceRevisionID: String) async throws -> PersonalLocalPlaybackResponse {
+            playbackCalls.append("\(occurrenceID):\(sourceRevisionID)")
             return playbackResponse
         }
     }
 
-    private func hit(bindingEligible: Bool = false) -> PersonalLocalSearchHit {
+    private func hit(
+        bindingEligible: Bool = false,
+        occurrences: [PersonalLocalOccurrenceBinding] = [
+            PersonalLocalOccurrenceBinding(occurrence_id: "occurrence-1", source_revision_id: "source-revision-1")
+        ]
+    ) -> PersonalLocalSearchHit {
         PersonalLocalSearchHit(
             rank: 1, score: 0.91, generation_id: "generation-1", revision_id: "revision-1",
             video_space_id: "space-1", vector_row_id: 2, expected_ordinal: 2,
             window_fingerprint: "window-2", source_sha256: String(repeating: "a", count: 64),
             stream_index: 3, start_pts: 9001, end_pts_exclusive: 18001,
-            timebase_num: 1001, timebase_den: 30000, occurrence_ids: ["occurrence-1"],
+            timebase_num: 1001, timebase_den: 30000, occurrences: occurrences,
             evidence_class: "MATCHED", binding_eligible: bindingEligible, playback_state: "NOT_REQUESTED"
         )
     }
@@ -93,8 +99,87 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
 
         await model.playOriginalSource(for: eligibleHit, using: client)
 
-        XCTAssertEqual(client.playbackCalls, ["occurrence-1"])
+        XCTAssertEqual(client.playbackCalls, ["occurrence-1:source-revision-1"])
         XCTAssertEqual(model.playbackStatus, "SOURCE_PLAYBACK_UNAVAILABLE")
         XCTAssertNil(model.player)
+    }
+
+    func testAmbiguousOccurrenceIdentityNeverReachesPlaybackResolver() async {
+        let ambiguousHit = hit(bindingEligible: true, occurrences: [
+            PersonalLocalOccurrenceBinding(occurrence_id: "occurrence-1", source_revision_id: "source-revision-1"),
+            PersonalLocalOccurrenceBinding(occurrence_id: "occurrence-2", source_revision_id: "source-revision-2"),
+        ])
+        let client = StubClient(response: PersonalLocalSearchResponse(
+            status: "OK", error_code: nil, query: "turn", hits: [ambiguousHit]
+        ))
+        let model = PersonalLocalDiscoveryModel()
+
+        await model.playOriginalSource(for: ambiguousHit, using: client)
+
+        XCTAssertTrue(client.playbackCalls.isEmpty)
+        XCTAssertEqual(model.playbackStatus, "Original playback is unavailable because source identity is ambiguous.")
+    }
+
+    func testPlaybackConsumesOnlyMatchingVerifiedPreservedResolverMapping() {
+        let valid = PersonalLocalPlaybackResponse(
+            status: "OK", availability: "AVAILABLE", occurrence_id: "occurrence-1",
+            occurrence_identity_state: "VERIFIED", custody_state: "PRESERVED",
+            source_revision_id: "source-revision-1",
+            source_locator: "/tmp/synthetic-source.mp4", playback_identity_continuity: "NOT_ESTABLISHED",
+            error_code: nil
+        )
+        XCTAssertEqual(
+            PersonalLocalDiscoveryModel.validatedPlaybackURL(
+                from: valid, for: "occurrence-1", expectedSourceRevisionID: "source-revision-1"
+            )?.path,
+            "/tmp/synthetic-source.mp4"
+        )
+        XCTAssertNil(PersonalLocalDiscoveryModel.validatedPlaybackURL(
+            from: valid, for: "other-occurrence", expectedSourceRevisionID: "source-revision-1"
+        ))
+        XCTAssertNil(PersonalLocalDiscoveryModel.validatedPlaybackURL(
+            from: valid, for: "occurrence-1", expectedSourceRevisionID: "different-revision"
+        ))
+
+        let malformed = PersonalLocalPlaybackResponse(
+            status: "OK", availability: "AVAILABLE", occurrence_id: "occurrence-1",
+            occurrence_identity_state: "UNVERIFIED", custody_state: "PRESERVED",
+            source_revision_id: "source-revision-1",
+            source_locator: "/tmp/synthetic-source.mp4", playback_identity_continuity: "NOT_ESTABLISHED",
+            error_code: nil
+        )
+        XCTAssertNil(PersonalLocalDiscoveryModel.validatedPlaybackURL(
+            from: malformed, for: "occurrence-1", expectedSourceRevisionID: "source-revision-1"
+        ))
+
+        let relative = PersonalLocalPlaybackResponse(
+            status: "OK", availability: "AVAILABLE", occurrence_id: "occurrence-1",
+            occurrence_identity_state: "VERIFIED", custody_state: "PRESERVED",
+            source_revision_id: "source-revision-1",
+            source_locator: "relative/source.mp4", playback_identity_continuity: "NOT_ESTABLISHED",
+            error_code: nil
+        )
+        XCTAssertNil(PersonalLocalDiscoveryModel.validatedPlaybackURL(
+            from: relative, for: "occurrence-1", expectedSourceRevisionID: "source-revision-1"
+        ))
+
+        let absent = PersonalLocalPlaybackResponse(
+            status: "OK", availability: "AVAILABLE", occurrence_id: nil,
+            occurrence_identity_state: nil, custody_state: nil, source_revision_id: nil,
+            source_locator: "/tmp/synthetic-source.mp4", playback_identity_continuity: "NOT_ESTABLISHED",
+            error_code: nil
+        )
+        XCTAssertNil(PersonalLocalDiscoveryModel.validatedPlaybackURL(
+            from: absent, for: "occurrence-1", expectedSourceRevisionID: "source-revision-1"
+        ))
+    }
+
+    func testSearchHitDecodesOccurrenceToSourceRevisionMapping() throws {
+        let data = #"{"rank":1,"score":0.9,"generation_id":"generation-1","revision_id":"index-revision-1","video_space_id":"space-1","vector_row_id":0,"expected_ordinal":0,"window_fingerprint":"window-0","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":0,"start_pts":9001,"end_pts_exclusive":18001,"timebase_num":1001,"timebase_den":30000,"occurrences":[{"occurrence_id":"occurrence-1","source_revision_id":"source-revision-1"}],"evidence_class":"MATCHED","binding_eligible":true,"playback_state":"NOT_REQUESTED"}"#.data(using: .utf8)!
+
+        let decoded = try JSONDecoder().decode(PersonalLocalSearchHit.self, from: data)
+
+        XCTAssertEqual(decoded.uniqueOccurrenceBinding?.occurrence_id, "occurrence-1")
+        XCTAssertEqual(decoded.uniqueOccurrenceBinding?.source_revision_id, "source-revision-1")
     }
 }

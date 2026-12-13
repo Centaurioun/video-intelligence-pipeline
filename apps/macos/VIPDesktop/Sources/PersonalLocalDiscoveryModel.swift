@@ -17,7 +17,7 @@ struct PersonalLocalSearchHit: Decodable, Identifiable, Equatable {
     let end_pts_exclusive: Int
     let timebase_num: Int
     let timebase_den: Int
-    let occurrence_ids: [String]
+    let occurrences: [PersonalLocalOccurrenceBinding]
     let evidence_class: String
     let binding_eligible: Bool
     let playback_state: String
@@ -27,6 +27,17 @@ struct PersonalLocalSearchHit: Decodable, Identifiable, Equatable {
     var timingSummary: String {
         "PTS \(start_pts)..<\(end_pts_exclusive) · \(timebase_num)/\(timebase_den) s · stream \(stream_index)"
     }
+
+    var uniqueOccurrenceBinding: PersonalLocalOccurrenceBinding? {
+        guard occurrences.count == 1, let occurrence = occurrences.first,
+              !occurrence.occurrence_id.isEmpty, !occurrence.source_revision_id.isEmpty else { return nil }
+        return occurrence
+    }
+}
+
+struct PersonalLocalOccurrenceBinding: Decodable, Equatable {
+    let occurrence_id: String
+    let source_revision_id: String
 }
 
 struct PersonalLocalSearchResponse: Decodable, Equatable {
@@ -39,6 +50,10 @@ struct PersonalLocalSearchResponse: Decodable, Equatable {
 struct PersonalLocalPlaybackResponse: Decodable, Equatable {
     let status: String
     let availability: String?
+    let occurrence_id: String?
+    let occurrence_identity_state: String?
+    let custody_state: String?
+    let source_revision_id: String?
     let source_locator: String?
     let playback_identity_continuity: String?
     let error_code: String?
@@ -47,7 +62,7 @@ struct PersonalLocalPlaybackResponse: Decodable, Equatable {
 @MainActor
 protocol PersonalLocalDiscoveryClient {
     func searchPersonalLocal(query: String, topK: Int) async throws -> PersonalLocalSearchResponse
-    func playOriginalSource(occurrenceID: String) async throws -> PersonalLocalPlaybackResponse
+    func playOriginalSource(occurrenceID: String, sourceRevisionID: String) async throws -> PersonalLocalPlaybackResponse
 }
 
 @MainActor
@@ -58,6 +73,19 @@ final class PersonalLocalDiscoveryModel: ObservableObject {
     @Published private(set) var status = "Personal Local session is not connected."
     @Published private(set) var playbackStatus = "Original playback not requested."
     @Published private(set) var player: AVPlayer?
+
+    static func validatedPlaybackURL(
+        from response: PersonalLocalPlaybackResponse, for occurrenceID: String,
+        expectedSourceRevisionID: String
+    ) -> URL? {
+        guard response.status == "OK", response.availability == "AVAILABLE",
+              response.occurrence_id == occurrenceID,
+              response.occurrence_identity_state == "VERIFIED",
+              response.custody_state == "PRESERVED",
+              response.source_revision_id == expectedSourceRevisionID,
+              let locator = response.source_locator, locator.hasPrefix("/") else { return nil }
+        return URL(fileURLWithPath: locator)
+    }
     @Published private(set) var isWorking = false
 
     func search(using client: PersonalLocalDiscoveryClient) async {
@@ -95,19 +123,22 @@ final class PersonalLocalDiscoveryModel: ObservableObject {
             playbackStatus = "Original playback is unavailable because source binding is not eligible."
             return
         }
-        guard hit.occurrence_ids.count == 1, let occurrenceID = hit.occurrence_ids.first else {
+        guard let occurrence = hit.uniqueOccurrenceBinding else {
             playbackStatus = "Original playback is unavailable because source identity is ambiguous."
             return
         }
         do {
-            let response = try await client.playOriginalSource(occurrenceID: occurrenceID)
-            guard response.status == "OK", response.availability == "AVAILABLE",
-                  let locator = response.source_locator else {
+            let response = try await client.playOriginalSource(
+                occurrenceID: occurrence.occurrence_id, sourceRevisionID: occurrence.source_revision_id,
+            )
+            guard let url = Self.validatedPlaybackURL(
+                from: response, for: occurrence.occurrence_id,
+                expectedSourceRevisionID: occurrence.source_revision_id,
+            ) else {
                 player = nil
                 playbackStatus = response.error_code ?? "Original source playback unavailable."
                 return
             }
-            let url = URL(fileURLWithPath: locator)
             player = AVPlayer(url: url)
             player?.play()
             playbackStatus = "Original source playing from the beginning. PTS is shown as a source locator; playback identity continuity is \(response.playback_identity_continuity ?? "NOT_OBSERVED")."

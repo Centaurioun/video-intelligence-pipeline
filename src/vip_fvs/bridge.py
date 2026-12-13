@@ -273,7 +273,7 @@ class BridgeServer:
             "cached_preview": _CACHED_PREVIEW_FIELDS,
             "similarity": _SIMILARITY_FIELDS,
             "library": _PAGED_FIELDS,
-            "source_identity_playback": {"occurrence_id"},
+            "source_identity_playback": {"occurrence_id", "source_revision_id"},
             "cached_preview_identity": {"occurrence_id", "preview_kind"},
             "collection_list": _PAGED_FIELDS,
             "collection_detail": {"collection_id"},
@@ -399,7 +399,10 @@ class BridgeServer:
                     "stream_index": hit.stream_index, "start_pts": hit.start_pts,
                     "end_pts_exclusive": hit.end_pts_exclusive, "timebase_num": hit.timebase_num,
                     "timebase_den": hit.timebase_den,
-                    "occurrence_ids": [binding.occurrence_id for binding in hit.occurrence_bindings],
+                    "occurrences": [{
+                        "occurrence_id": binding.occurrence_id,
+                        "source_revision_id": binding.source_revision_id,
+                    } for binding in hit.occurrence_bindings],
                     "evidence_class": hit.evidence_class,
                     "binding_eligible": hit.binding_eligible,
                     "playback_state": "NOT_REQUESTED",
@@ -458,9 +461,14 @@ class BridgeServer:
         if operation == "library":
             return self._desktop(lambda ws: ws.library(**_page_arguments(arguments)))
         if operation == "source_identity_playback":
-            if set(arguments) != {"occurrence_id"}:
+            if set(arguments) not in ({"occurrence_id"}, {"occurrence_id", "source_revision_id"}):
                 raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-            return _identity_playback_response(self._context, arguments["occurrence_id"])
+            source_revision_id = arguments.get("source_revision_id")
+            if source_revision_id is not None and (type(source_revision_id) is not str or not source_revision_id):
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            return _identity_playback_response(
+                self._context, arguments["occurrence_id"], expected_source_revision_id=source_revision_id,
+            )
         if operation == "cached_preview_identity":
             return _identity_preview_response(self._context, arguments["occurrence_id"], arguments["preview_kind"])
         if operation == "collection_list":
@@ -671,11 +679,26 @@ def _remove_selection(workspace: object, arguments: dict[str, Any]) -> dict[str,
     return {"status": "OK"}
 
 
-def _identity_playback_response(context: object, occurrence_id: str) -> dict[str, Any]:
+def _identity_playback_response(
+    context: object, occurrence_id: str, *, expected_source_revision_id: str | None = None,
+) -> dict[str, Any]:
     try:
         from .discovery_service import resolve_source_identity_playback
         path = resolve_source_identity_playback(context, occurrence_id)
+        manifest = getattr(context, "manifest", None)
+        entries = getattr(manifest, "entries", ())
+        matches = tuple(
+            entry for entry in entries
+            if entry.occurrence_id == occurrence_id
+            and entry.occurrence_identity_state == "VERIFIED"
+            and entry.custody_state == "PRESERVED"
+        )
+        if (len(matches) != 1 or (expected_source_revision_id is not None
+                                  and matches[0].revision_id != expected_source_revision_id)):
+            raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
         return {"status": "OK", "availability": "AVAILABLE", "source_locator": str(path),
+                "occurrence_id": occurrence_id, "occurrence_identity_state": "VERIFIED",
+                "custody_state": "PRESERVED", "source_revision_id": matches[0].revision_id,
                 "playback_identity_continuity": "NOT_ESTABLISHED"}
     except Exception:
         return {"status": "UNAVAILABLE", "availability": "UNAVAILABLE", "source_locator": None,

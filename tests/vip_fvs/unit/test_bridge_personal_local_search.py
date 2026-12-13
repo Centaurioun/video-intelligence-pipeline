@@ -1,7 +1,7 @@
 import json
 from types import SimpleNamespace
 
-from vip_fvs.bridge import BridgeServer, main
+from vip_fvs.bridge import BridgeServer, _identity_playback_response, main
 
 
 def _request(arguments, *, request_id="personal-1"):
@@ -20,7 +20,7 @@ def test_personal_local_bridge_uses_injected_session_and_preserves_ranked_source
         expected_ordinal=4, window_fingerprint="window-4", source_sha256="a" * 64,
         stream_index=3, start_pts=9001, end_pts_exclusive=18001, timebase_num=1001,
         timebase_den=30000, occurrence_bindings=(SimpleNamespace(
-            occurrence_id="occurrence-1", source_revision_id="revision-1",
+            occurrence_id="occurrence-1", source_revision_id="source-revision-1",
         ),), evidence_class="MATCHED", binding_eligible=False,
     )
 
@@ -51,7 +51,9 @@ def test_personal_local_bridge_uses_injected_session_and_preserves_ranked_source
         "video_space_id": "video-space-1", "vector_row_id": 4, "expected_ordinal": 4,
         "window_fingerprint": "window-4", "source_sha256": "a" * 64, "stream_index": 3,
         "start_pts": 9001, "end_pts_exclusive": 18001, "timebase_num": 1001,
-        "timebase_den": 30000, "occurrence_ids": ["occurrence-1"],
+        "timebase_den": 30000, "occurrences": [{
+            "occurrence_id": "occurrence-1", "source_revision_id": "source-revision-1",
+        }],
         "evidence_class": "MATCHED", "binding_eligible": False,
         "playback_state": "NOT_REQUESTED",
     }]
@@ -92,3 +94,100 @@ def test_bridge_parser_registers_all_shared_personal_local_startup_arguments(cap
     assert "--expected-personal-local-search-session-authorization-sha256" in output
     assert "--personal-local-search-startup" in output
     assert "--personal-local-search-completion" in output
+
+
+def test_identity_playback_response_attests_resolver_backed_manifest_mapping(monkeypatch, tmp_path):
+    from vip_fvs import discovery_service
+
+    calls = []
+    monkeypatch.setattr(
+        discovery_service, "resolve_source_identity_playback",
+        lambda context, occurrence_id: calls.append((context, occurrence_id)) or tmp_path / "source.mp4",
+    )
+    context = SimpleNamespace(manifest=SimpleNamespace(entries=(SimpleNamespace(
+        occurrence_id="occurrence-verified", revision_id="source-revision-1",
+        occurrence_identity_state="VERIFIED", custody_state="PRESERVED",
+    ),)))
+    response = _identity_playback_response(
+        context, "occurrence-verified", expected_source_revision_id="source-revision-1",
+    )
+
+    assert calls[0][1] == "occurrence-verified"
+    assert response == {
+        "status": "OK", "availability": "AVAILABLE",
+        "occurrence_id": "occurrence-verified", "occurrence_identity_state": "VERIFIED",
+        "custody_state": "PRESERVED", "source_revision_id": "source-revision-1",
+        "source_locator": str(tmp_path / "source.mp4"),
+        "playback_identity_continuity": "NOT_ESTABLISHED",
+    }
+
+
+def test_identity_playback_response_withholds_locator_and_mapping_when_resolver_refuses(monkeypatch):
+    from vip_fvs import discovery_service
+
+    def refuse(_context, _occurrence_id):
+        raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
+
+    monkeypatch.setattr(discovery_service, "resolve_source_identity_playback", refuse)
+    response = _identity_playback_response(object(), "ambiguous-or-unverified")
+
+    assert response["status"] == "UNAVAILABLE"
+    assert response["availability"] == "UNAVAILABLE"
+    assert response["source_locator"] is None
+    assert "occurrence_identity_state" not in response
+    assert "custody_state" not in response
+
+
+def test_identity_playback_response_refuses_ambiguous_or_revision_mismatched_manifest_mapping(monkeypatch, tmp_path):
+    from vip_fvs import discovery_service
+
+    monkeypatch.setattr(discovery_service, "resolve_source_identity_playback", lambda *_: tmp_path / "source.mp4")
+    verified = SimpleNamespace(
+        occurrence_id="occurrence-verified", revision_id="source-revision-1",
+        occurrence_identity_state="VERIFIED", custody_state="PRESERVED",
+    )
+    duplicate = SimpleNamespace(
+        occurrence_id="occurrence-verified", revision_id="source-revision-2",
+        occurrence_identity_state="VERIFIED", custody_state="PRESERVED",
+    )
+    ambiguous = _identity_playback_response(
+        SimpleNamespace(manifest=SimpleNamespace(entries=(verified, duplicate))),
+        "occurrence-verified", expected_source_revision_id="source-revision-1",
+    )
+    mismatched_revision = _identity_playback_response(
+        SimpleNamespace(manifest=SimpleNamespace(entries=(verified,))),
+        "occurrence-verified", expected_source_revision_id="different-revision",
+    )
+
+    for response in (ambiguous, mismatched_revision):
+        assert response["status"] == "UNAVAILABLE"
+        assert response["source_locator"] is None
+        assert "source_revision_id" not in response
+
+
+def test_source_identity_playback_operation_returns_resolver_verified_mapping(monkeypatch, tmp_path):
+    from vip_fvs import discovery_service
+
+    context = SimpleNamespace(manifest=SimpleNamespace(entries=(SimpleNamespace(
+        occurrence_id="occurrence-verified", revision_id="source-revision-1",
+        occurrence_identity_state="VERIFIED", custody_state="PRESERVED",
+    ),)))
+    monkeypatch.setattr(
+        discovery_service, "resolve_source_identity_playback",
+        lambda _context, _occurrence_id: tmp_path / "verified.mp4",
+    )
+    request = json.dumps({
+        "protocol_version": 1, "request_id": "mapping-1", "operation": "source_identity_playback",
+        "arguments": {"occurrence_id": "occurrence-verified", "source_revision_id": "source-revision-1"},
+    }).encode()
+
+    response = json.loads(BridgeServer(context).handle_line(request))
+
+    assert response["status"] == "OK"
+    assert response["result"]["availability"] == "AVAILABLE"
+    assert response["result"]["occurrence_id"] == "occurrence-verified"
+    assert response["result"]["occurrence_identity_state"] == "VERIFIED"
+    assert response["result"]["custody_state"] == "PRESERVED"
+    assert response["result"]["source_revision_id"] == "source-revision-1"
+    assert response["result"]["source_locator"] == str(tmp_path / "verified.mp4")
+    assert response["result"]["playback_identity_continuity"] == "NOT_ESTABLISHED"
