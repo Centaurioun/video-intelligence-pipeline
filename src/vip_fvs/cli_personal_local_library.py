@@ -1,0 +1,306 @@
+"""Trusted local composition for the Personal Local multi-source library.
+
+The CLI is deliberately an adapter: it verifies the published snapshot, shows
+its exact source membership, and consumes an existing stable authorization.
+It does not create source rights, consent, or authorization records.
+"""
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+from typing import Sequence
+
+from gate0.canonical_json import canonical_bytes
+
+from .personal_local_library_artifacts import (
+    publish_library_snapshot, read_library_snapshot, verify_library_member,
+)
+from .personal_local_library_search import PersonalLocalLibrarySearchExecutor
+from .personal_local_library_session import (
+    PersonalLocalLibrarySearchSessionAuthorization,
+    initialize_new_authorized_library_session,
+    open_existing_authorized_library_session,
+)
+from .personal_local_library_snapshot import PersonalLocalLibraryPreparationBounds
+
+
+def _read_regular_file(path: Path, *, max_bytes: int) -> bytes:
+    if not path.is_absolute() or ".." in path.parts or not path.name:
+        raise ValueError("PERSONAL_LOCAL_CLI_RECORD_PATH_INVALID")
+    from .personal_local_video import _open_personal_local_directory, _read_regular_file_at
+    parent_fd = _open_personal_local_directory(path.parent, create=False)
+    try:
+        return _read_regular_file_at(parent_fd, path.name, max_bytes=max_bytes)
+    finally:
+        os.close(parent_fd)
+
+
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    value: dict[str, object] = {}
+    for key, item in pairs:
+        if key in value:
+            raise ValueError("PERSONAL_LOCAL_CLI_DUPLICATE_JSON_KEY")
+        value[key] = item
+    return value
+
+
+def _bounds(args: argparse.Namespace) -> PersonalLocalLibraryPreparationBounds:
+    return PersonalLocalLibraryPreparationBounds(
+        max_members=args.max_members,
+        max_manifest_bytes=args.max_manifest_bytes,
+        max_member_artifact_bytes=args.max_member_artifact_bytes,
+        max_total_artifact_bytes=args.max_total_artifact_bytes,
+        max_window_rows=args.max_window_rows,
+        max_result_candidates=args.max_result_candidates,
+        max_vector_bytes=args.max_vector_bytes,
+    )
+
+
+def _read_snapshot(args: argparse.Namespace):
+    return read_library_snapshot(
+        state_root=args.state_root,
+        expected_snapshot_sha256=args.snapshot_sha256,
+        preparation_bounds=_bounds(args),
+    )
+
+
+def _preview(snapshot, state_root: Path) -> dict[str, object]:
+    root_info = state_root.stat()
+    retention: list[dict[str, object]] = []
+    for member in snapshot.members:
+        item = member.to_dict()
+        startup = item["startup_config"]
+        finished = datetime.fromisoformat(item["finished_at"].replace("Z", "+00:00"))
+        expires = finished + timedelta(days=startup["retention_policy"]["expires_after_days"])
+        retention.append({
+            "occurrence_id": item["occurrence_id"],
+            "source_revision_id": item["source_revision_id"],
+            "source_sha256": item["source_sha256"],
+            "video_generation_id": item["video_generation_id"],
+            "video_revision_id": item["video_revision_id"],
+            "retention_expires_at": expires.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+        })
+    return {
+        "snapshot_sha256": snapshot.sha256,
+        "members": [member.to_dict() for member in snapshot.members],
+        "compatibility_sha256": snapshot.compatibility.sha256,
+        "state_root_path": str(state_root),
+        "state_root_device": root_info.st_dev,
+        "state_root_inode": root_info.st_ino,
+        "direct_modality_identity_path": "",
+        "direct_modality_identity_sha256": "",
+        "display_members": retention,
+    }
+
+
+def _emit(value: object, output: object | None = None) -> None:
+    if output is None:
+        output = sys.stdout
+    print(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")), file=output)
+
+
+def _public_preview(snapshot, preview: dict[str, object]) -> dict[str, object]:
+    return {
+        "snapshot_sha256": snapshot.sha256,
+        "compatibility_sha256": snapshot.compatibility.sha256,
+        "display_members": preview["display_members"],
+    }
+
+
+def _positive(name: str):
+    def parse(value: str) -> int:
+        try:
+            number = int(value)
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError(f"{name} must be an integer") from exc
+        if number <= 0:
+            raise argparse.ArgumentTypeError(f"{name} must be positive")
+        return number
+    return parse
+
+
+def _add_snapshot_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--state-root", type=Path, required=True)
+    parser.add_argument("--snapshot-sha256", required=True)
+    parser.add_argument("--max-members", type=_positive("max-members"), default=16)
+    parser.add_argument("--max-manifest-bytes", type=_positive("max-manifest-bytes"), default=1_048_576)
+    parser.add_argument("--max-member-artifact-bytes", type=_positive("max-member-artifact-bytes"), default=2_147_483_648)
+    parser.add_argument("--max-total-artifact-bytes", type=_positive("max-total-artifact-bytes"), default=8_589_934_592)
+    parser.add_argument("--max-window-rows", type=_positive("max-window-rows"), default=1_000_000)
+    parser.add_argument("--max-result-candidates", type=_positive("max-result-candidates"), default=1_000_000)
+    parser.add_argument("--max-vector-bytes", type=_positive("max-vector-bytes"), default=4_294_967_296)
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="python -m vip_fvs.cli_personal_local_library")
+    sub = parser.add_subparsers(dest="command", required=True)
+    publish = sub.add_parser("publish", help="verify member records and publish a write-once snapshot")
+    publish.add_argument("--state-root", type=Path, required=True)
+    publish.add_argument("--members-manifest", type=Path, required=True)
+    publish.add_argument("--max-members", type=_positive("max-members"), default=16)
+    publish.add_argument("--max-manifest-bytes", type=_positive("max-manifest-bytes"), default=1_048_576)
+    publish.add_argument("--max-member-artifact-bytes", type=_positive("max-member-artifact-bytes"), default=2_147_483_648)
+    publish.add_argument("--max-total-artifact-bytes", type=_positive("max-total-artifact-bytes"), default=8_589_934_592)
+    publish.add_argument("--max-window-rows", type=_positive("max-window-rows"), default=1_000_000)
+    publish.add_argument("--max-result-candidates", type=_positive("max-result-candidates"), default=1_000_000)
+    publish.add_argument("--max-vector-bytes", type=_positive("max-vector-bytes"), default=4_294_967_296)
+    inspect = sub.add_parser("inspect", help="verify and display an immutable library snapshot")
+    _add_snapshot_arguments(inspect)
+    preview = sub.add_parser("preview", help="verify exact membership before authorization consumption")
+    _add_snapshot_arguments(preview)
+    query = sub.add_parser("query", help="consume an existing authorization and search the shared core")
+    _add_snapshot_arguments(query)
+    query.add_argument("--authorization-record", type=Path, required=True)
+    query.add_argument("--authorization-sha256", required=True)
+    query.add_argument("--query", required=True)
+    query.add_argument("--top-k", type=_positive("top-k"), default=10)
+    query.add_argument("--initialize", action="store_true", help="consume a new stable authorization once")
+    query.add_argument("--model-root", type=Path, required=True)
+    query.add_argument("--direct-modality-identity", type=Path, required=True)
+    query.add_argument("--processor-digest", required=True)
+    query.add_argument("--model-revision", required=True)
+    query.add_argument("--weights-sha256", required=True)
+    return parser
+
+
+def _publish(args: argparse.Namespace) -> int:
+    manifest_raw = _read_regular_file(args.members_manifest, max_bytes=args.max_manifest_bytes)
+    manifest = json.loads(manifest_raw.decode("utf-8"), object_pairs_hook=_unique_object)
+    if (type(manifest) is not dict or set(manifest) != {"schema_id", "members"}
+            or manifest["schema_id"] != "vip.personal-local.library-member-inputs.v1"
+            or type(manifest["members"]) is not list or not manifest["members"]
+            or len(manifest["members"]) > args.max_members):
+        raise ValueError("LIBRARY_MEMBER_INPUTS_INVALID")
+    bounds = _bounds(args)
+    members = []
+    compatibility = None
+    fields = {
+        "generation_id", "revision_id", "startup_record", "startup_sha256",
+        "completion_record", "completion_sha256", "attempt_id", "reservation_sha256",
+    }
+    for entry in manifest["members"]:
+        if type(entry) is not dict or set(entry) != fields:
+            raise ValueError("LIBRARY_MEMBER_INPUTS_INVALID")
+        member, found_compatibility = verify_library_member(
+            state_root=args.state_root,
+            generation_id=entry["generation_id"], revision_id=entry["revision_id"],
+            startup_raw=_read_regular_file(Path(entry["startup_record"]), max_bytes=args.max_manifest_bytes),
+            expected_startup_sha256=entry["startup_sha256"],
+            completion_raw=_read_regular_file(Path(entry["completion_record"]), max_bytes=args.max_manifest_bytes),
+            expected_completion_sha256=entry["completion_sha256"],
+            attempt_id=entry["attempt_id"], expected_reservation_sha256=entry["reservation_sha256"],
+            preparation_bounds=bounds,
+        )
+        if compatibility is not None and found_compatibility != compatibility:
+            raise ValueError("LIBRARY_MEMBER_COMPATIBILITY_MISMATCH")
+        compatibility = found_compatibility
+        members.append(member)
+    snapshot = publish_library_snapshot(
+        state_root=args.state_root, members=tuple(members), compatibility=compatibility,
+        preparation_bounds=bounds,
+    )
+    _emit({"snapshot_sha256": snapshot.sha256, "member_count": len(snapshot.members),
+           "state_root": str(args.state_root)})
+    return 0
+
+
+def _run_query(args: argparse.Namespace, snapshot, preview: dict[str, object]) -> int:
+    raw = _read_regular_file(args.authorization_record, max_bytes=1_048_576)
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != args.authorization_sha256:
+        raise ValueError("LIBRARY_AUTHORIZATION_DIGEST_MISMATCH")
+    authorization = PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(
+        raw, expected_sha256=digest,
+    )
+    value = authorization.to_dict()
+    identity_raw = _read_regular_file(args.direct_modality_identity, max_bytes=1_048_576)
+    identity_digest = hashlib.sha256(identity_raw).hexdigest()
+    if (value["snapshot_sha256"] != snapshot.sha256
+            or value["members"] != preview["members"]
+            or value["compatibility_sha256"] != snapshot.compatibility.sha256
+            or value["state_root_path"] != str(args.state_root)
+            or value["state_root_device"] != preview["state_root_device"]
+            or value["state_root_inode"] != preview["state_root_inode"]
+            or value["direct_modality_identity_path"] != str(args.direct_modality_identity)
+            or value["direct_modality_identity_sha256"] != identity_digest):
+        raise ValueError("LIBRARY_AUTHORIZATION_PREVIEW_MISMATCH")
+    trusted_preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    if args.initialize:
+        session = initialize_new_authorized_library_session(
+            trusted_local_preview=trusted_preview, stable_authorization_record=raw,
+            expected_authorization_sha256=digest,
+        )
+    else:
+        session = open_existing_authorized_library_session(
+            stable_authorization_record=raw, expected_authorization_sha256=digest,
+        )
+    try:
+        from .local_semantic import DirectModalityEG2Identity
+        identity_value = json.loads(identity_raw.decode("utf-8"), object_pairs_hook=_unique_object)
+        if type(identity_value) is not dict:
+            raise ValueError("EG2_DIRECT_MODALITY_IDENTITY_REQUIRED")
+        identity = DirectModalityEG2Identity(**identity_value)
+        if canonical_bytes(identity.canonical_record()) != identity_raw:
+            raise ValueError("EG2_DIRECT_MODALITY_IDENTITY_NONCANONICAL")
+        request = {
+            "model_root": args.model_root,
+            "model_revision": args.model_revision,
+            "weights_sha256": args.weights_sha256,
+            "processor_digest": args.processor_digest,
+            "direct_modality_identity": identity,
+        }
+        executor = PersonalLocalLibrarySearchExecutor(
+            state_root=args.state_root, loader_request=request,
+        )
+        result = session.execute_authorized_query(args.query, top_k=args.top_k, executor=executor)
+        _emit({
+            "query_id": result.query_id, "snapshot_sha256": result.snapshot_sha256,
+            "query_sha256": result.query_sha256,
+            "compatibility_sha256": result.compatibility_sha256,
+            "hits": [
+                {"rank": hit.rank, "score": hit.score, "generation_id": hit.generation_id,
+                 "revision_id": hit.revision_id, "row_id": hit.row_id,
+                 "occurrence_id": hit.occurrence_id, "source_revision_id": hit.source_revision_id,
+                 "source_sha256": hit.source_sha256, "stream_index": hit.stream_index,
+                 "start_pts": hit.start_pts, "end_pts_exclusive": hit.end_pts_exclusive,
+                 "timebase_num": hit.timebase_num, "timebase_den": hit.timebase_den,
+                 "processor_receipt": dict(hit.processor_receipt), "policy": dict(hit.policy),
+                 "evidence_class": hit.evidence_class, "binding_eligible": hit.binding_eligible}
+                for hit in result.hits
+            ],
+        })
+        return 0
+    finally:
+        session.close()
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    try:
+        if args.command == "publish":
+            return _publish(args)
+        snapshot = _read_snapshot(args)
+        preview = _preview(snapshot, args.state_root)
+        if args.command == "inspect":
+            _emit(_public_preview(snapshot, preview))
+            return 0
+        if args.command == "preview":
+            _emit(_public_preview(snapshot, preview))
+            return 0
+        return _run_query(args, snapshot, preview)
+    except (OSError, ValueError, TypeError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":  # pragma: no cover - module entrypoint
+    raise SystemExit(main())
