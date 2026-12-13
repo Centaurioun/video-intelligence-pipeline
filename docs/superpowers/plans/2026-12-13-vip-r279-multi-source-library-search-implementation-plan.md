@@ -1,9 +1,9 @@
 # R279 Multi-Source Personal Local Library Search Implementation Plan
 
-> **Execution status:** `PLAN_FOR_ARCHITECT_ADJUDICATION`
+> **Execution status:** `ACCEPTED_FOR_BOUNDED_MODEL_FREE_SYNTHETIC_IMPLEMENTATION`
 > **Design base:** signed accepted amendment checkpoint `2367591273ec1e63863aa8994420155e89544ad7`; this plan also incorporates the later `OPTION_C=SELECTED` feasibility ruling recorded in the [design](../specs/2026-12-13-vip-r279-multi-source-personal-local-library-design.md) §13 and published alongside this plan.
 > **Design disposition:** `MULTI_SOURCE_ARCHITECTURE_B=ACCEPTED`; `MULTI_SOURCE_DETAILED_DESIGN=ACCEPTED_WITH_BINDING_AMENDMENTS`; feasibility amendment `OPTION_C=SELECTED`. Exact successor and feasibility direction are recorded in the design and authoritative Architect conversation.
-> **Plan authority:** Planning only. This plan does not authorize source edits, test execution, model construction, inference, source media access, dependency changes, production activity, Gate promotion, or canonical-main integration. Those remain held until separate Architect adjudication.
+> **Plan authority:** The Principal Architect accepted this plan at `82ef45647aa49b09be7036b633c6dcbb40e30d8b` and authorized C0 plus parallel M1/M2 bounded model-free synthetic implementation. M3 activates only after M1/M2 verification and review; M4 after verified M3 integration. M5 remains held until core acceptance. Actual model loading/inference, protected or real-source access, dependency/model downloads, provider activity, production, Gate promotion and canonical-main integration remain held.
 > **REQUIRED SUB-SKILL:** `superpowers:executing-plans` for a later authorized implementation run. This document was prepared using the current published `superpowers:writing-plans` instructions; that skill is not installed in the local skill directories.
 > **Requested executor family:** Codex GPT-6 Luna, Medium. Resolve and freeze the currently supported concrete Luna model at the future implementation Goal start; verify effective settings where available. No agent is launched by this planning document.
 
@@ -76,6 +76,31 @@ Contract rules:
 - The old accepted executable at `edfa890df3031e1e64f9c2b5acf5024ab3862aec` is preserved as an immutable Git version, not duplicated or dispatched from successor code. Successor code uses exact current-digest checks. Old-digest grants fail closed under successor code; only a separately authorized run on the exact historical checkout/environment/state can execute historically. No old authorization is run in this Goal.
 - The core embeds the submitted query once, uses the existing normalized VIDEO_WINDOW vector-scoring kernel, and globally sorts flat occurrence-attributed candidates with the design’s exact deterministic tie key. It returns no partial candidate list.
 - CLI v1 is a separate module entrypoint (`python -m vip_fvs.cli_personal_local_library`) so no existing P1 digest-covered `cli.py` modification is needed. The command displays the exact member set and retention preview before trusted local authorization preparation, then requires a stable prepared authorization record for execution. It cannot invent consent or access arbitrary protected media.
+
+## C0 — Frozen ownership and execution handoff
+
+The following details implement the Architect's C0 directive and are frozen for M1/M2 dispatch. A signature, serialization schema, persisted commitment, externally visible result meaning or ownership change pauses affected descendants for reconciliation; private helper refactoring does not.
+
+- **M1 owns** `LibraryMemberRef`, `VerifiedLibrarySnapshot`, `PublishedLibrarySnapshot`, `VideoWindowCompatibility`, canonical snapshot publication/reopen, and the optional bounded-read extension at the existing descriptor-owning reader. M1 cannot choose arbitrary artifact paths or widen Personal Local single-occurrence authority.
+- **M2 owns** the canonical `PersonalLocalLibrarySearchSessionAuthorization`, trusted prepared authorization consumption/reopen, session state and debit ledger, `PersonalLocalLibrarySearchConstructionGate`, and the M2-to-M3 `AuthorizedLibraryQuery` lease. It does not read member artifacts or encode queries, construct runtimes, rank candidates, or implement retrieval.
+- **M3 owns** the sole production consumer of `AuthorizedLibraryQuery`: shared-loader admission, one compatible checked runtime, one query encoding per lease, deterministic global ranking, typed result construction and completion reporting back through the M2 lease API.
+- **M4 owns** trusted local preview/authorization composition and the separate CLI adapter. It cannot fabricate consent, source rights, or an authorization record.
+
+### M2-to-M3 query lease
+
+`PersonalLocalLibrarySearchSession.execute_authorized_query(query, *, top_k, executor)` is the frozen orchestration seam. Before calling `executor.execute(lease)`, M2 validates the stable authorization, exact snapshot and member commitments, expiry/deadline and finite caps; durably debits the query budget; and issues one immutable `AuthorizedLibraryQuery` containing `query_id`, exact authorization and snapshot digests, ordered member references, `query`, `top_k`, monotonic deadline, per-query resource/read bounds, and the exact `PersonalLocalLibrarySearchConstructionGate`. The gate carries the constructor debit identity and exact runtime/implementation commitments. The executor is an injected M3-owned implementation; M2 owns no retrieval fallback.
+
+M3 calls the shared loader with only that lease's exact gate and executes the query once. M2 records a typed terminal outcome in a `finally`-safe completion call: completed, refused-before-constructor, failed-before-constructor, failed-after-constructor, or unknown-after-crash. Constructor claim occurs durably before physical entry and completion is recorded separately. Unknown outcomes remain charged and cannot be retried or replenished. M2's tests use an explicit fake executor that records lease contents/outcome; they do not implement embedding, scoring, artifact reads or another retrieval route. The M3 integration test consumes the M2-issued lease and returns the M3 typed result through the same seam.
+
+### Mandatory preparation and read bounds
+
+Snapshot publication, snapshot reopen, and trusted membership/retention preview require a closed exact-type `PersonalLocalLibraryPreparationBounds` on every call before parsing member records or materializing vectors. Every field is a positive finite integer: maximum members, manifest bytes, per-member artifact bytes, aggregate consumed artifact bytes, rows, candidate count, and vector bytes. Checked arithmetic is used before allocation; absent, zero, negative, overflowed, or over-member-ceiling bounds are rejected. Bound values are pinned into the prepared preview and, for query execution, cannot exceed the aggregate authorization or each verified member's applicable startup/resource commitment. The descriptor-owning reader enforces the byte ceilings on bytes actually read and bounds record/vector materialization before allocation. Snapshot and preview code may not use an unbounded default, trust declared row counts as the sole check, or rely on post-allocation resource samples. The same preparation bounds are revalidated at publish/reopen; no subset fallback is allowed.
+
+This contract defines finite per-operation ceilings selected and pinned by trusted local preparation and capped by each existing verified member commitment; it does not assert an unmeasured universal numeric workload maximum. M1/M2 may not silently raise a bound. Any need to enlarge a ceiling must remain within the source's verified limits and be explicitly visible in the exact trusted preview and authorization.
+
+## C0 disposition
+
+`MULTI_SOURCE_IMPLEMENTATION_PLAN=ACCEPTED`; `C0_CONTRACT_FREEZE=AUTHORIZED`. The Principal Architect authorizes M1 and M2 in parallel from the exact common base `82ef45647aa49b09be7036b633c6dcbb40e30d8b`. M3 and M4 are dependency-conditional releases as specified by the Architect; no additional routine approval is required when their conditions are verified. M5 remains held until M4 core acceptance. This C0 record changes no product code and grants no actual-model, real-source, provider, production, Gate or canonical-main authority.
 
 ## Dependency graph and writer boundary
 
