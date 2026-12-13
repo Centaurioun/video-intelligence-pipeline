@@ -303,6 +303,7 @@ def load_controlled_local_eg2_runtime(
     expected_binding_values: Mapping[str, object] | None = None,
     personal_local_gate: object | None = None,
     personal_local_search_gate: object | None = None,
+    personal_local_library_search_gate: object | None = None,
     personal_local_application_identity: str | None = None,
     personal_local_application_version: str | None = None,
     personal_local_application_implementation_sha256: str | None = None,
@@ -316,6 +317,17 @@ def load_controlled_local_eg2_runtime(
     """Load ONE physical SentenceTransformer on MPS (bf16) and bind POINT + VIDEO_WINDOW runtimes."""
     if representation_version not in {"p13-v1", "direct-modality-v2"}:
         raise ValueError("REAL_EG2_REPRESENTATION_VERSION_INVALID")
+    if personal_local_library_search_gate is not None:
+        from .personal_local_library_session import PersonalLocalLibrarySearchConstructionGate
+        if type(personal_local_library_search_gate) is not PersonalLocalLibrarySearchConstructionGate:
+            raise ValueError("LIBRARY_SEARCH_GATE_INVALID")
+        if representation_version != "direct-modality-v2":
+            raise ValueError("LIBRARY_SEARCH_REQUIRES_DIRECT_MODALITY_V2")
+        if personal_local_gate is not None or personal_local_search_gate is not None or precall_binding is not None:
+            raise ValueError("EG2_LIBRARY_SEARCH_AUTHORITY_COMBINATION_REFUSED")
+        if (_before_physical_load is not None or _after_physical_load is not None
+                or expected_binding_digest is not None or expected_binding_values is not None):
+            raise ValueError("EG2_LIBRARY_SEARCH_CALLBACK_OR_BINDING_OVERRIDE_REFUSED")
     if personal_local_search_gate is not None and representation_version != "direct-modality-v2":
         raise ValueError("EG2_PERSONAL_LOCAL_SEARCH_REQUIRES_DIRECT_MODALITY_V2")
     if personal_local_gate is not None and representation_version != "direct-modality-v2":
@@ -447,6 +459,34 @@ def load_controlled_local_eg2_runtime(
 
             _before_physical_load = claim_personal_local_search_constructor
             _after_physical_load = observe_personal_local_search_constructor
+        if personal_local_library_search_gate is not None:
+            gate = personal_local_library_search_gate
+            if gate.runtime_identity != direct_modality_identity.runtime_identity:
+                raise ValueError("EG2_LIBRARY_SEARCH_RUNTIME_BINDING_MISMATCH")
+            from .personal_local_library_search import (
+                current_personal_local_library_implementation_sha256,
+                current_personal_local_library_search_implementation_sha256,
+            )
+            if (gate.query_implementation_sha256
+                    != current_personal_local_library_search_implementation_sha256()
+                    or gate.library_implementation_sha256
+                    != current_personal_local_library_implementation_sha256()):
+                raise ValueError("EG2_LIBRARY_SEARCH_IMPLEMENTATION_MISMATCH")
+            previous_before_load = _before_physical_load
+            previous_after_load = _after_physical_load
+
+            def claim_library_search_constructor() -> None:
+                gate.claim_constructor()
+                if previous_before_load is not None:
+                    previous_before_load()
+
+            def observe_library_search_constructor() -> None:
+                gate.record_constructor_completion()
+                if previous_after_load is not None:
+                    previous_after_load()
+
+            _before_physical_load = claim_library_search_constructor
+            _after_physical_load = observe_library_search_constructor
         from .eg2_candidate_identity import (
             EG2CandidatePrecallBinding,
             LocalV2ServingPrecallBinding,
@@ -521,7 +561,8 @@ def load_controlled_local_eg2_runtime(
                     before_physical_load_callback()
 
             _before_physical_load = validate_immediately_before_constructor
-        elif personal_local_gate is None and personal_local_search_gate is None:
+        elif (personal_local_gate is None and personal_local_search_gate is None
+              and personal_local_library_search_gate is None):
             raise ValueError("EG2_PRECALL_BINDING_REQUIRED")
     elif direct_modality_identity is not None or expected_profile_fingerprints is not None:
         raise ValueError("EG2_LEGACY_PROFILE_OVERRIDE_REFUSED")
