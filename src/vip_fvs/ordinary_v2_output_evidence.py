@@ -447,6 +447,7 @@ def read_persistent_personal_local_video_snapshot(
     completion_raw: bytes, expected_completion_sha256: str,
     expected_artifact_inventory_sha256: str, startup_raw: bytes, expected_startup_sha256: str,
     attempt_id: str, expected_reservation_sha256: str,
+    aggregate_read_bounds: object | None = None,
 ) -> tuple[object, ObservedPersonalLocalOutput]:
     """Reopen a sealed Personal Local generation using historical completion evidence only.
 
@@ -465,9 +466,12 @@ def read_persistent_personal_local_video_snapshot(
         get_personal_local_attempt_state,
     )
     from .video_retrieval import ProfileNeutralVideoSnapshot
+    from .personal_local_library_snapshot import PersonalLocalLibraryReadBounds
 
     if type(paths) is not VideoRevisionPaths:
         raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_INSPECTION_INPUT_INVALID")
+    if aggregate_read_bounds is not None and type(aggregate_read_bounds) is not PersonalLocalLibraryReadBounds:
+        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_AGGREGATE_READ_BOUNDS_INVALID")
     try:
         startup = PersonalLocalStartupConfig.from_canonical_bytes(
             startup_raw, expected_sha256=expected_startup_sha256,
@@ -523,16 +527,59 @@ def read_persistent_personal_local_video_snapshot(
             if paths.admission_receipt.exists() or paths.admission_receipt.is_symlink():
                 raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_MUST_REMAIN_UNADMITTED")
             payloads: dict[str, bytes] = {}
+            read_meter = [0]
             database_fd, _ = _open_regular_nofollow(paths.database)
             try:
+                if aggregate_read_bounds is not None:
+                    artifact_sizes = {
+                        name: _bounded_artifact_size(paths.root / name,
+                                                     aggregate_read_bounds.max_member_artifact_bytes)
+                        for name in _EXPECTED_FILES if name != "staging" and name != "admission-receipt.json"
+                    }
+                    artifact_sizes["index.sqlite"] = _bounded_descriptor_size(
+                        database_fd, aggregate_read_bounds.max_member_artifact_bytes,
+                    )
+                    total_bytes = sum(artifact_sizes.values())
+                    if total_bytes > aggregate_read_bounds.max_total_artifact_bytes:
+                        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_AGGREGATE_ARTIFACT_BYTES_EXCEEDED")
+                    if artifact_sizes.get("vectors.f32", 0) > aggregate_read_bounds.max_vector_bytes:
+                        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_AGGREGATE_VECTOR_BYTES_EXCEEDED")
                 for name in ("manifest.json", "vectors.f32", "committed-mirror.json",
                              "finalization-intent.json", "seal-receipt.json"):
-                    payloads[name], _ = _read_stable(paths.root / name)
+                    payloads[name], _ = (_read_stable(paths.root / name) if aggregate_read_bounds is None
+                                         else _read_stable_bounded(
+                                             paths.root / name,
+                                             aggregate_read_bounds.max_member_artifact_bytes,
+                                             meter=read_meter,
+                                             max_total=aggregate_read_bounds.max_total_artifact_bytes,
+                                         ))
                 database_before = os.fstat(database_fd)
                 os.lseek(database_fd, 0, os.SEEK_SET)
                 database_bytes = bytearray()
-                while chunk := os.read(database_fd, 1024 * 1024):
+                database_limit = (None if aggregate_read_bounds is None
+                                  else aggregate_read_bounds.max_member_artifact_bytes)
+                while (database_limit is None or len(database_bytes) < database_before.st_size):
+                    request_size = 1024 * 1024 if database_limit is None else min(
+                        1024 * 1024, database_before.st_size - len(database_bytes),
+                    )
+                    if aggregate_read_bounds is not None:
+                        remaining_total = aggregate_read_bounds.max_total_artifact_bytes - read_meter[0]
+                        if remaining_total <= 0 and len(database_bytes) < database_before.st_size:
+                            raise OrdinaryV2OutputInspectionDenied(
+                                "PERSONAL_LOCAL_AGGREGATE_ARTIFACT_BYTES_EXCEEDED",
+                            )
+                        if remaining_total > 0:
+                            request_size = min(request_size, remaining_total)
+                    if request_size <= 0:
+                        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_AGGREGATE_ARTIFACT_BYTES_EXCEEDED")
+                    chunk = os.read(database_fd, request_size)
+                    if not chunk:
+                        break
                     database_bytes.extend(chunk)
+                    if aggregate_read_bounds is not None:
+                        read_meter[0] += len(chunk)
+                    if database_limit is not None and len(database_bytes) > database_limit:
+                        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_AGGREGATE_ARTIFACT_BYTES_EXCEEDED")
                 database_after = os.fstat(database_fd)
                 if ((database_before.st_dev, database_before.st_ino, database_before.st_size,
                      database_before.st_mtime_ns) !=
@@ -540,12 +587,35 @@ def read_persistent_personal_local_video_snapshot(
                          database_after.st_mtime_ns)):
                     raise OrdinaryV2OutputInspectionDenied("OUTPUT_FILE_CHANGED_DURING_READ")
                 payloads["index.sqlite"] = bytes(database_bytes)
+                if aggregate_read_bounds is not None:
+                    preflight_database = _open_video_database_snapshot(database_fd)
+                    try:
+                        expected_rows = preflight_database.execute(
+                            "SELECT count(*) FROM video_expected_windows",
+                        ).fetchone()[0]
+                        committed_rows = preflight_database.execute(
+                            "SELECT count(*) FROM video_windows",
+                        ).fetchone()[0]
+                    finally:
+                        preflight_database.close()
+                    if (type(expected_rows) is not int or type(committed_rows) is not int
+                            or expected_rows > aggregate_read_bounds.max_window_rows
+                            or expected_rows > aggregate_read_bounds.max_result_candidates
+                            or committed_rows > aggregate_read_bounds.max_window_rows):
+                        raise OrdinaryV2OutputInspectionDenied(
+                            "PERSONAL_LOCAL_AGGREGATE_ROW_BOUND_EXCEEDED",
+                        )
                 identity = _identity_from_persisted(
                     paths, generation_id, revision_id, manifest_payload=payloads["manifest.json"],
                     database_payload=payloads["index.sqlite"], database_fd=database_fd,
                 )
                 if identity.generation.get("qualification_mode") != "PERSONAL_LOCAL":
                     raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_PROFILE_REQUIRED")
+                if aggregate_read_bounds is not None and (
+                    len(identity.expected_coverage) > aggregate_read_bounds.max_window_rows
+                    or len(identity.expected_coverage) > aggregate_read_bounds.max_result_candidates
+                ):
+                    raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_AGGREGATE_ROW_BOUND_EXCEEDED")
                 seal = _parse_canonical(payloads["seal-receipt.json"])
                 if type(seal) is not dict:
                     raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_SEAL_INVALID")
@@ -581,6 +651,9 @@ def read_persistent_personal_local_video_snapshot(
                                 json.loads(bytes(row["canonical_json"]).decode("utf-8"))
                             ),
                         ))
+                        if (aggregate_read_bounds is not None
+                                and len(records) > aggregate_read_bounds.max_window_rows):
+                            raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_AGGREGATE_ROW_BOUND_EXCEEDED")
                 finally:
                     database.close()
             finally:
@@ -608,6 +681,11 @@ def read_persistent_personal_local_video_snapshot(
                 raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_HISTORICAL_BUILD_EVIDENCE_MISMATCH")
             vectors_payload = payloads["vectors.f32"]
             dimension = identity.space["dimension"]
+            expected_vector_bytes = len(identity.expected_coverage) * dimension * 4
+            if (aggregate_read_bounds is not None
+                    and (len(vectors_payload) > aggregate_read_bounds.max_vector_bytes
+                         or len(vectors_payload) != expected_vector_bytes)):
+                raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_AGGREGATE_VECTOR_BYTES_EXCEEDED")
             vectors = tuple(vectors_payload[offset:offset + dimension * 4]
                             for offset in range(0, len(vectors_payload), dimension * 4))
             if len(records) != len(vectors) or len(records) != len(identity.expected_coverage):
@@ -660,6 +738,56 @@ def _read_stable(path: Path) -> tuple[bytes, os.stat_result]:
             chunk = os.read(fd, 1024 * 1024)
             if not chunk:
                 break
+            chunks.append(chunk)
+        after = os.fstat(fd)
+        if ((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
+                != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns)):
+            raise OrdinaryV2OutputInspectionDenied("OUTPUT_FILE_CHANGED_DURING_READ")
+        return b"".join(chunks), after
+    finally:
+        os.close(fd)
+
+
+def _bounded_descriptor_size(fd: int, maximum: int) -> int:
+    info = os.fstat(fd)
+    if not stat.S_ISREG(info.st_mode) or info.st_size < 0 or info.st_size > maximum:
+        raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_AGGREGATE_ARTIFACT_BYTES_EXCEEDED")
+    return info.st_size
+
+
+def _bounded_artifact_size(path: Path, maximum: int) -> int:
+    fd, info = _open_regular_nofollow(path)
+    try:
+        if info.st_size < 0 or info.st_size > maximum:
+            raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_AGGREGATE_ARTIFACT_BYTES_EXCEEDED")
+        return info.st_size
+    finally:
+        os.close(fd)
+
+
+def _read_stable_bounded(
+    path: Path, maximum: int, *, meter: list[int], max_total: int,
+) -> tuple[bytes, os.stat_result]:
+    fd, before = _open_regular_nofollow(path)
+    try:
+        if before.st_size < 0 or before.st_size > maximum:
+            raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_AGGREGATE_ARTIFACT_BYTES_EXCEEDED")
+        chunks: list[bytes] = []
+        read_size = 0
+        while read_size < before.st_size:
+            remaining_total = max_total - meter[0]
+            if remaining_total <= 0 and read_size < before.st_size:
+                raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_AGGREGATE_ARTIFACT_BYTES_EXCEEDED")
+            request_size = min(1024 * 1024, before.st_size - read_size, remaining_total)
+            if request_size <= 0:
+                raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_AGGREGATE_ARTIFACT_BYTES_EXCEEDED")
+            chunk = os.read(fd, request_size)
+            if not chunk:
+                break
+            read_size += len(chunk)
+            meter[0] += len(chunk)
+            if read_size > maximum:
+                raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_AGGREGATE_ARTIFACT_BYTES_EXCEEDED")
             chunks.append(chunk)
         after = os.fstat(fd)
         if ((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
