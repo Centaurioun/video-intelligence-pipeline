@@ -499,14 +499,15 @@ def build_local_v2_video_search_tool(session: object) -> Callable[..., dict[str,
 def build_personal_local_search_tool(session: object) -> Callable[..., dict[str, object]]:
     """Bind an already-open trusted Personal Local session to query-only MCP search."""
     from .personal_local_search_session import PersonalLocalSearchSession
+    from .video_serving import project_personal_local_video_window_search_result
 
     if type(session) is not PersonalLocalSearchSession:
         raise TypeError("PERSONAL_LOCAL_SEARCH_SESSION_REQUIRED")
-    from .public_projection import json_safe_value
 
     def search_personal_local(query: str, top_k: int = 5) -> dict[str, object]:
         try:
             result, evidence = session.search(query, top_k=top_k)
+            projected = project_personal_local_video_window_search_result(result)
             hits = [
                 {
                     "rank": hit.rank,
@@ -517,18 +518,21 @@ def build_personal_local_search_tool(session: object) -> Callable[..., dict[str,
                     "end_pts_exclusive": hit.end_pts_exclusive,
                     "timebase_num": hit.timebase_num,
                     "timebase_den": hit.timebase_den,
-                    "occurrence_bindings": json_safe_value([
+                    "occurrence_bindings": [
                         {
-                            "occurrence_id": binding.occurrence_id,
-                            "source_revision_id": binding.source_revision_id,
-                            "temporal_binding_sha256": binding.temporal_binding_sha256,
+                            field: binding[field]
+                            for field in (
+                                "occurrence_id", "source_revision_id", "temporal_binding_sha256",
+                            )
                         }
-                        for binding in hit.occurrence_bindings
-                    ]),
+                        for binding in public_hit["occurrence_bindings"]
+                    ],
                     "evidence_class": hit.evidence_class,
                     "binding_eligible": hit.binding_eligible,
                 }
-                for hit in result.hits[:top_k]
+                for hit, public_hit in zip(
+                    result.hits[:top_k], projected["hits"][:top_k], strict=True,
+                )
             ]
             return {
                 "status": "OK" if hits else "NO_MATCH",
@@ -550,6 +554,7 @@ def build_personal_local_search_tool(session: object) -> Callable[..., dict[str,
             raw = str(exc).partition(":")[0]
             code = (
                 raw if re.fullmatch(r"(?:SESSION|PERSONAL_LOCAL_SEARCH)_[A-Z0-9_]+", raw)
+                or raw == "VIDEO_QUERY_PUBLIC_RESPONSE_UNSAFE_IDENTIFIER"
                 else "DISCOVERY_FAILED"
             )
             return {"status": "ERROR", "error_code": code, "hits": []}

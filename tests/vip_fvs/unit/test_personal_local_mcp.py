@@ -1,8 +1,31 @@
-import pytest
 from datetime import datetime, timedelta
+
+import pytest
 
 
 pytest.importorskip("mcp")
+
+
+def _video_search_result_with_source_revision(source_revision_id):
+    from persistent_local_index.video_persistence import VideoWindowOccurrence
+    from vip_fvs.video_retrieval import VideoWindowSearchHit, VideoWindowSearchResult
+
+    binding = VideoWindowOccurrence(
+        occurrence_id="occurrence-one", source_revision_id=source_revision_id,
+        authorization_ref="private-local-auth-ref", temporal_binding_sha256="d" * 64,
+    )
+    hit = VideoWindowSearchHit(
+        rank=1, score=0.9, generation_id="generation-one", revision_id="revision-one",
+        video_space_id="video-space-one", profile_fingerprint="f" * 64,
+        vector_row_id=1, expected_ordinal=0, window_fingerprint="a" * 64,
+        source_sha256="b" * 64, stream_index=0, start_pts=0, end_pts_exclusive=30,
+        timebase_num=1, timebase_den=30, occurrence_bindings=(binding,), frames=(),
+        policy={}, processor_receipt={}, evidence_class="MATCHED", binding_eligible=False,
+    )
+    return VideoWindowSearchResult(
+        query="synthetic query", generation_id="generation-one", revision_id="revision-one",
+        video_space_id="video-space-one", profile_fingerprint="f" * 64, hits=(hit,),
+    )
 
 
 def test_personal_local_mcp_capability_is_absent_without_open_session():
@@ -96,6 +119,62 @@ def test_personal_local_handler_refuses_expired_parent_before_any_query(monkeypa
         session_dir = state_root / "personal-local-search-attempts" / "sessions" / session.session_id
         assert list(session_dir.glob("debit-*.json")) == []
         assert str(tmp_path) not in repr(result)
+    finally:
+        session.close()
+
+
+def test_personal_local_mcp_preserves_sha256_source_revision_projection(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from test_personal_local_search_session import _initialize_session_fixture
+    from vip_fvs.mcp_tools import build_personal_local_search_tool
+
+    *_fixture, session = _initialize_session_fixture(
+        monkeypatch, tmp_path, query_budget=1, constructor_budget=1,
+    )
+    source_revision_id = "sha256:" + "c" * 64
+    raw_result = _video_search_result_with_source_revision(source_revision_id)
+    monkeypatch.setattr(
+        session, "search",
+        lambda _query, *, top_k: (raw_result, SimpleNamespace(
+            query_sha256="e" * 64, top_k=top_k, hit_count=1,
+        )),
+    )
+    try:
+        result = build_personal_local_search_tool(session)(query="synthetic", top_k=1)
+        assert result["status"] == "OK"
+        binding = result["hits"][0]["occurrence_bindings"][0]
+        assert binding["source_revision_id"] == source_revision_id
+        assert set(binding) == {
+            "occurrence_id", "source_revision_id", "temporal_binding_sha256",
+        }
+        assert "authorization_ref" not in binding
+    finally:
+        session.close()
+
+
+def test_personal_local_mcp_refuses_unsafe_source_revision_identifier(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from test_personal_local_search_session import _initialize_session_fixture
+    from vip_fvs.mcp_tools import build_personal_local_search_tool
+
+    *_fixture, session = _initialize_session_fixture(
+        monkeypatch, tmp_path, query_budget=1, constructor_budget=1,
+    )
+    raw_result = _video_search_result_with_source_revision("https://example.test/revision")
+    monkeypatch.setattr(
+        session, "search",
+        lambda _query, *, top_k: (raw_result, SimpleNamespace(
+            query_sha256="e" * 64, top_k=top_k, hit_count=1,
+        )),
+    )
+    try:
+        result = build_personal_local_search_tool(session)(query="synthetic", top_k=1)
+        assert result == {
+            "status": "ERROR",
+            "error_code": "VIDEO_QUERY_PUBLIC_RESPONSE_UNSAFE_IDENTIFIER",
+            "hits": [],
+        }
+        assert "example.test" not in repr(result)
     finally:
         session.close()
 
