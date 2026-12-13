@@ -528,8 +528,18 @@ final class WorkspacePresentationTests: XCTestCase {
         let currentMode = model.retrievalMode
         let originWhilePending = model.resultOrigin
         let candidatesWhilePending = model.candidates.map(\.candidate_ref)
+        let selectedCandidateWhilePending = try XCTUnwrap(model.selectedCandidate?.candidate_ref)
+        let acceptedQueryWhilePending = model.discoveryQueryPresentation.accepted
         let statusWhilePending = model.status
         XCTAssertEqual(model.resultOriginLabel, "Submitted query: \(currentSearch.query)")
+
+        XCTAssertNil(model.beginSimilarityOperation(), "A second similarity operation must be rejected while the current request owns the operation.")
+        XCTAssertTrue(model.isWorking)
+        XCTAssertEqual(model.selectedCandidate?.candidate_ref, selectedCandidateWhilePending)
+        XCTAssertEqual(model.candidates.map(\.candidate_ref), candidatesWhilePending)
+        XCTAssertEqual(model.discoveryQueryPresentation.accepted, acceptedQueryWhilePending)
+        XCTAssertEqual(model.resultOrigin, originWhilePending)
+        XCTAssertEqual(model.status, statusWhilePending)
 
         XCTAssertFalse(model.applySimilarityResponse(
             response, mode: "stale", requestID: oldRequest, contextID: oldContext,
