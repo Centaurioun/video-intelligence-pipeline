@@ -430,7 +430,6 @@ def test_preview_and_state_root_identity_mismatch_refuse_before_session_creation
             trusted_local_preview=mismatched_preview, stable_authorization_record=raw,
         )
     assert not (tmp_path / "library-search-sessions-v1" / value["session_id"]).exists()
-
     value["state_root_inode"] += 1
     raw = canonical_bytes(value)
     preview = {name: value[name] for name in preview}
@@ -439,6 +438,30 @@ def test_preview_and_state_root_identity_mismatch_refuse_before_session_creation
             trusted_local_preview=preview, stable_authorization_record=raw,
         )
     assert not (tmp_path / "library-search-sessions-v1" / value["session_id"]).exists()
+
+
+def test_authorization_effective_budget_cannot_exceed_durable_ledger_capacity():
+    from vip_fvs import personal_local_library_session as library_session
+
+    too_many = library_session._MAX_EFFECTIVE_DEBITS + 1
+    value = _authorization(query_budget=too_many, constructor_budget=too_many)
+    raw = canonical_bytes(value)
+    with pytest.raises(ValueError, match="BUDGET_EXCEEDS_LEDGER_CAPACITY"):
+        library_session.PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(
+            raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
+        )
+
+
+def test_ledger_append_refuses_over_capacity_before_writing(monkeypatch):
+    from vip_fvs import personal_local_library_session as library_session
+
+    session = object.__new__(library_session.PersonalLocalLibrarySearchSession)
+    session._directory_fd = 123
+    monkeypatch.setattr(session, "_read_ledger", lambda: [])
+    monkeypatch.setattr(session, "_read_file_at", lambda *_args: b"x" * library_session._MAX_LEDGER_BYTES)
+    monkeypatch.setattr(library_session.os, "open", lambda *_args, **_kwargs: pytest.fail("append wrote oversized ledger"))
+    with pytest.raises(ValueError, match="LEDGER_CAPACITY_EXCEEDED"):
+        session._append("RESERVED", {"debit_id": "d"})
 
 
 def test_failed_after_constructor_preserves_partial_and_unknown_observations(tmp_path):

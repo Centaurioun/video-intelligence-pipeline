@@ -47,6 +47,9 @@ _ARTIFACTS = frozenset({
     "finalization-intent.json", "seal-receipt.json",
 })
 _MAX_INT = (1 << 63) - 1
+_MAX_LEDGER_BYTES = 64 * 1024 * 1024
+_MAX_LEDGER_EVENT_BYTES = 1024
+_MAX_EFFECTIVE_DEBITS = _MAX_LEDGER_BYTES // (4 * _MAX_LEDGER_EVENT_BYTES)
 _LEDGER = "debits.jsonl"
 _AUTH_FILE = "authorization.json"
 _LOCK_FILE = ".session.lock"
@@ -267,6 +270,8 @@ class PersonalLocalLibrarySearchSessionAuthorization:
             raise PersonalLocalLibrarySearchDenied("LIBRARY_AGGREGATE_BOUND_EXCEEDED")
         if expires > min(retention_deadlines):
             raise PersonalLocalLibrarySearchDenied("LIBRARY_AUTHORIZATION_EXCEEDS_RETENTION")
+        if min(value["query_budget"], value["constructor_budget"]) > _MAX_EFFECTIVE_DEBITS:
+            raise PersonalLocalLibrarySearchDenied("LIBRARY_SESSION_BUDGET_EXCEEDS_LEDGER_CAPACITY")
         auth = object.__new__(cls)
         object.__setattr__(auth, "_raw", raw)
         object.__setattr__(auth, "_value", _freeze(value))
@@ -432,7 +437,7 @@ class PersonalLocalLibrarySearchSession:
     def _read_ledger_at(cls, directory_fd: int,
                         authorization: PersonalLocalLibrarySearchSessionAuthorization | None = None
                         ) -> list[dict[str, object]]:
-        raw = cls._read_file_at(directory_fd, _LEDGER, 64 * 1024 * 1024)
+        raw = cls._read_file_at(directory_fd, _LEDGER, _MAX_LEDGER_BYTES)
         if not raw:
             return []
         if not raw.endswith(b"\n"):
@@ -476,8 +481,13 @@ class PersonalLocalLibrarySearchSession:
         body = {"sequence": len(entries) + 1, "event": event, "payload": payload,
                 "previous_sha256": previous}
         digest = hashlib.sha256(canonical_bytes(body)).hexdigest()
-        raw = self._read_file_at(self._directory_fd, _LEDGER, 64 * 1024 * 1024)
-        raw += canonical_bytes({**body, "sha256": digest}) + b"\n"
+        raw = self._read_file_at(self._directory_fd, _LEDGER, _MAX_LEDGER_BYTES)
+        record = canonical_bytes({**body, "sha256": digest}) + b"\n"
+        if len(record) > _MAX_LEDGER_EVENT_BYTES:
+            raise PersonalLocalLibrarySearchDenied("LIBRARY_LEDGER_EVENT_TOO_LARGE")
+        if len(raw) > _MAX_LEDGER_BYTES - len(record):
+            raise PersonalLocalLibrarySearchDenied("LIBRARY_LEDGER_CAPACITY_EXCEEDED")
+        raw += record
         directory_fd = self._directory_fd
         temp_name = f".ledger-{secrets.token_hex(12)}.tmp"
         try:
