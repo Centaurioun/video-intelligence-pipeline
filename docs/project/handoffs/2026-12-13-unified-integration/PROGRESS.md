@@ -88,6 +88,14 @@
 |---|---|---|---|
 | No new execution Problem opened | PLANNING | Historical W06/B3, source publication audit and readiness conditions carried in handoff; do not infer resolution | Orchestrator upon activation |
 
+## INSTRUCTION CONFLICTS — compact durable register
+
+Current known procedural conflicts are reconciled prospectively by [Owner delegation §1A](../../OWNER_DELEGATION_AND_EXECUTION_CONTINUITY.md#1a-owner-delegated-instruction-reconciliation-binding-for-the-unified-goal-after-startup) and corrected active entrypoints. Historical task restrictions and records remain historical. No new unresolved execution instruction conflict identified in this planning revision. Orchestrator binds actual GOVERNANCE_REF independently of SOURCE_BASE_SHA at A01; update only affected packets after a genuine ruling.
+
+| Conflict ID | Exact source clauses/refs and affected task | Disposition and scope/expiry | Architect ruling / amended ref | Status / next trigger |
+|---|---|---|---|---|
+| None | No new execution conflict open | — | Owner delegation §1A | On actual new contradiction |
+
 ## OWNER ACTIONS REQUIRED — persistent register
 
 **NONE currently identified in this planning revision.** Starting the designated new Orchestrator is a one-time startup action, not a repeated technical approval. A real nondelegable issue must have a stable ID, precise minimal user action, why agents cannot resolve it, affected scope/evidence, and next trigger. Keep OPEN or ACKNOWLEDGED_NOT_RESOLVED across turns until RESOLVED_VERIFIED. Every substantive Architect response ends with Turkish Owner status and all still-open Owner warnings; if none, state “Owner müdahalesi gerekmiyor.” Do not treat missing pytest, routine install, technical alternatives or exact delegated release as an Owner action.

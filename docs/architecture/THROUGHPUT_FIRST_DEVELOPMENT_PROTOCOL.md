@@ -1,5 +1,7 @@
 # Throughput-First Development Protocol
 
+> **2026-12-13 unified Goal applicability:** [Owner delegation and instruction reconciliation](../project/OWNER_DELEGATION_AND_EXECUTION_CONTINUITY.md) governs prospective technical decisions, routine recovery, conflict adjudication and communication for this Goal. Current DAG is the verified PR #348 unified plan/atlas, not legacy chapter/task state. Keep this protocol's actual ownership, review, dependency, resource and verification safeguards. Architect can amend obsolete operative rules or issue scoped disregard on Owner's behalf; do not ask Owner for ordinary choices or hold unrelated READY tasks. Confirmed conversation limit safe-stops dispatch. No canonical adoption or new execution inferred.
+
 **Status:** CURRENT REPOSITORY PROCESS CONTRACT  
 **Scope:** Codex and DeepSeek repository-development Goals.  
 **Authority:** current owner-approved execution-portfolio policy.  
@@ -238,7 +240,7 @@ If the resolved model becomes unavailable:
 
 - stop new spawns;
 - preserve active work;
-- perform an explicit Goal-level re-resolution or obtain owner direction.
+- perform an explicit Goal-level re-resolution with the Principal Architect under current delegated authority; report actual unsupported capability, no silent model fallback.
 
 No silent fallback to a non-Luna family.
 

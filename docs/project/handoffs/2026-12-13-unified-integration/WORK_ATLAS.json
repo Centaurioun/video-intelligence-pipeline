@@ -1,6 +1,6 @@
 {
   "schema": "VIP_UNIFIED_PLANNING_ATLAS_V2",
-  "status": "FINAL_PLANNING_BASELINE_OWNER_DELEGATION_RECORDED_AWAITING_ORCHESTRATOR_START",
+  "status": "FINAL_PLANNING_BASELINE_OWNER_DELEGATION_AND_CONFLICT_RECONCILIATION_AWAITING_ORCHESTRATOR_START",
   "scope": "Proposed remaining discovery engineering; operational and conditional lanes explicitly marked",
   "authority": "Owner's 2026-12-13 standing technical delegation: Principal Architect acts on Owner's behalf within active product scope; routine execution/recovery preauthorized; exact N4 publication and bounded local qualification decided by Architect under documented conditions after activation. No repeated Owner approval. No actor activated by this record. Actual third-party rights, nondelegable host controls, integrity and scope constraints remain.",
   "base": {
@@ -86,7 +86,8 @@
       "ACKNOWLEDGED_NOT_RESOLVED",
       "RESOLVED_VERIFIED"
     ],
-    "blocking_policy": "Only affected descendants park; architect context exhaustion stops new dispatch and safely checkpoints current work."
+    "blocking_policy": "Only affected descendants park; architect context exhaustion stops new dispatch and safely checkpoints current work.",
+    "rule_conflicts": []
   },
   "nodes": [
     {
@@ -103,7 +104,7 @@
       ],
       "write_ceiling": [],
       "deliverable": "Exact R/U/B, clean or attributed local states, old writer closeout and stopped/suspended evidence, five-path retained lease + six frozen-path inventory, named successor custodian and verified communication. Verify final planning bundle scope and local verifier/secret-audit limitations; no reopening old Controllers or accepted tests.",
-      "verification": "Read-only Git status, rev-parse, merge-base, worktree list, verify-commit; compare origin refs/native registry. Read and verify current planning PR and owner policy; required local documentation checks may run automatically. No dirty checkout adoption, no thread status inference; no need for retroactive signing of connector docs as product checkpoint.",
+      "verification": "Read-only Git status, rev-parse, merge-base, worktree list, verify-commit; compare origin refs/native registry. Read and verify current planning PR and owner policy; required local documentation checks may run automatically. No dirty checkout adoption, no thread status inference; no need for retroactive signing of connector docs as product checkpoint. Verify actual PR #348 governance ref/policy blob independently of R279 source base, record current authoritative instruction sources; apply known supersessions under Owner delegation §1A without repeated Owner approval; route only new material conflicts.",
       "h4": [
         "Git identity/ancestry check",
         "independent local ownership and stopped-writer evidence",
@@ -112,7 +113,7 @@
       "authority": "On Orchestrator startup: standing Owner-approved read-only succession/preflight; no new personal approval. Architect binds actual role, current grant and exact base once. No product source writes.",
       "condition": "REQUIRED",
       "initial_state": "HELD_GLOBAL_PAUSE",
-      "core_version": 2,
+      "core_version": 3,
       "core_sha256": "NOT_YET_BOUND_AT_ACTIVATION",
       "launch_overlay": "NOT_CREATED",
       "runtime_profiles": []
@@ -1058,5 +1059,20 @@
     "profile_readiness": "A05 publishes per-profile readiness independently. Actual required capability must be verified before its consumer runs; do not wait for unrelated profiles or A05's aggregate closure. Local routine repair is ENABLE work, not behavior failure/RED.",
     "lease": "Exact paths/contracts and resources; Architect delegated release; no Owner approval for routine tasks.",
     "stale": "Each result binds actual candidate/consumed contracts. A new relevant change marks affected evidence stale, unaffected evidence reusable with explicit disposition."
+  },
+  "instruction_reconciliation": {
+    "policy_section": "1A",
+    "governance_ref": "VERIFY_AND_BIND_PR_348_HEAD_AT_STARTUP",
+    "source_base": "SEPARATE_EXACT_R279_SOURCE_BASE",
+    "dispositions": [
+      "ALREADY_SUPERSEDED",
+      "SCOPED_DISREGARD",
+      "AMEND_OPERATIVE_RULE",
+      "UPHOLD_AND_REPLAN",
+      "BLOCKED_REAL_BOUNDARY"
+    ],
+    "register": "PROGRESS.md",
+    "scope": "Owner-delegated prospective technical instructions; historical evidence and actual constraints preserved",
+    "no_routine_owner_approval": true
   }
 }

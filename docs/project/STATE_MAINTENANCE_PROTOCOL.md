@@ -16,7 +16,7 @@ Use these layers:
 6. **ChatGPT Project-uploaded files** — bootstrap/orientation copies only; they are intentionally not expected to be manually updated after every task.
 7. **Conversation memory** — convenience only, never technical authority.
 
-When layers conflict, move upward in this list and verify repository evidence.
+For the unified Goal, [Owner delegation §1A](OWNER_DELEGATION_AND_EXECUTION_CONTINUITY.md#1a-owner-delegated-instruction-reconciliation-binding-for-the-unified-goal-after-startup) defines current precedence and authorizes Architect to adjudicate instruction conflicts on Owner's behalf. The latest explicit Owner directive and its documented delegated ruling control obsolete procedural clauses. Verified Git facts, real rights/host/safety requirements and still-applicable technical contracts are not overwritten by a ruling. Bind the verified PR #348 governance ref separately from source base. Preserve historical records and update operative pointers; no routine Owner approval or global stop for a scoped conflict.
 
 ---
 
@@ -41,7 +41,7 @@ After a major terminal execution/review/benchmark task, an independent ChatGPT/r
 
 1. verify terminal claims against GitHub/repository evidence;
 2. classify what is newly `MEASURED`, merely `MATCHED`, still `NOT_OBSERVED`, or blocked;
-3. update `docs/project/01_CURRENT_STATE_AND_HANDOFF.md` on canonical `main` if the current global state materially changed;
+3. update the current state pointer on the authorized governance/control branch when materially changed; canonical `main` only under separate applicable canonical-integration authority;
 4. update `docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md` only if the preferred orchestration/design actually changed;
 5. leave `00_PROJECT_CHARTER.md` untouched unless durable mission/invariants changed;
 6. record detailed audits/decision history separately instead of bloating the handoff files.
@@ -107,7 +107,7 @@ If a closeout documentation commit follows substantive certification, the handof
 
 Detailed design exploration, rejected alternatives, audits, and independent critiques may live on planning branches.
 
-The concise global current-state handoff belongs on canonical `main` because every fresh agent should be able to recover the current project state without guessing which historical planning branch is newest.
+The concise global handoff may be adopted on canonical `main` only with applicable canonical integration authority. During the current unified Goal, the explicitly bound PR #348 governance branch is the live state and instruction source; canonical main remains an observed baseline. Resolve the verified governance ref, not a guessed latest branch. Do not merge source solely to import current guidance.
 
 A planning-branch conclusion does not become current execution authority merely because it exists. The global handoff may point to it and state its approval/reconciliation status.
 
@@ -117,7 +117,7 @@ A planning-branch conclusion does not become current execution authority merely 
 
 The user should not be required to manually replace Project-uploaded files after every task.
 
-Fresh ChatGPT sessions should treat the uploaded Project files as stable bootstrap context and then immediately read the current repository handoff files under `docs/project/`.
+Fresh ChatGPT sessions should treat uploaded Project files as stable orientation, inspect live repository refs and the known active governance PR #348, and read the current repository handoff and Owner delegation from the verified governing commit. Canonical handoff copies can be historical for an active non-main Goal.
 
 If an uploaded Project file says Issue X is active but repository `01_CURRENT_STATE_AND_HANDOFF.md` says it has terminated, the repository handoff controls after verification.
 
@@ -127,7 +127,7 @@ No manual user synchronization is required.
 
 ## 8. Fresh-session startup
 
-A fresh repo-capable ChatGPT/Codex should read, in order:
+A fresh repo-capable ChatGPT/Codex should first resolve the active Goal and verified governing ref from the current handoff/Architect binding; for unified VIP this is PR #348. Read Owner delegation and current unified handoff first, then the following documents at the applicable verified refs:
 
 1. `AGENTS.md`;
 2. `docs/INDEX.md`;
@@ -145,7 +145,7 @@ Then verify mutable claims before acting.
 
 The intended user workflow is simple:
 
-- give the terminal Codex/controller response to the reconciliation ChatGPT;
+- the sole Orchestrator delivers material receipts directly to the bound Architect conversation through supported communication; the Owner is not the routine relay;
 - let that agent independently verify the repository;
 - let the agent update the repository handoff when needed;
 - continue from the repository state.

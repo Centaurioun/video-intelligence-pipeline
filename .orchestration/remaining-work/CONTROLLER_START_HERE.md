@@ -1,5 +1,7 @@
 # Remaining Work Controller — Start Here
 
+> **Unified VIP Goal routing — 2026-12-13:** If the current Goal is the unified integration, the controlling source is the verified PR #348 governance head: [Owner delegation / conflict reconciliation](../../docs/project/OWNER_DELEGATION_AND_EXECUTION_CONTINUITY.md), [unified handoff](../../docs/project/handoffs/2026-12-13-unified-integration/UNIFIED_PROJECT_HANDOFF.md) and its WORK_ATLAS/plan. The historical controller-state and manifest below are not the current Goal's task inventory; do not rebuild them or activate historical tasks. Bind the current governance commit independently of source base. Reuse these dispatch mechanics where compatible.
+
 This file is the durable entrypoint for fresh ChatGPT/Codex controllers working on the Remaining Work Execution Atlas.
 
 ## Read first
@@ -58,4 +60,4 @@ Do not regenerate Frozen Cores merely because this is a fresh ChatGPT context. C
 
 ## Owner escalation
 
-Return to the owner only for a genuine authorization boundary, destructive/irreversible action, security-sensitive external side effect, or a plan/architecture contradiction that leaves no bounded path forward. Ordinary bugs, test failures, contract deltas, and bounded repair stay inside the execution system.
+For unified VIP, return ordinary technical questions and material instruction/architecture conflicts to Architect through Orchestrator, not Owner. Apply explicit supersessions immediately; Architect may amend or issue scoped disregard for an obsolete clause under Owner delegation §1A. Record the ruling and continue independent READY work. Only an actual nondelegable rights/host/integrity/scope decision that agents cannot resolve becomes a sticky Owner action. Destructive/canonical/production/Gate actions retain applicable authority. Confirmed Architect conversation limit triggers the separate safe pause.
