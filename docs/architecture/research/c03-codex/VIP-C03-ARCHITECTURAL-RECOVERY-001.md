@@ -135,7 +135,7 @@ No tests/reports/builds were rerun. Runtime behavior, actual `Process` terminati
 
 ## Citation erratum — coordinator transcription
 
-The concise coordinator status sent to the Architect accidentally reversed two call-site ranges. The authoritative investigator response and the citations above have the correct association: **`beginTransition()` at `VIPDesktopApp.swift:916–933`; `stop()` at `:1050–1058`.** No technical conclusion changes.
+The concise coordinator status sent to the Architect accidentally reversed two call-site ranges. The correct association is **`stop()` at `VIPDesktopApp.swift:916–933`; `beginTransition()` at `:1050–1058`.** No technical conclusion changes.
 
 ## Principal Architect adjudication — VIP-EX-052
 
@@ -152,6 +152,6 @@ Accepted architectural requirements:
 
 The Architect notes that the defect is broader than a missing generation comparison: there is no single authoritative ownership boundary covering process termination, recovery, configuration, transport buffers and admission. The unified recovery owner and authoritative lifecycle state machine remain promising options; an actor coordinator is conditional on safe blocking-I/O isolation; wholesale baseline reconstruction is not presently justified. Architectural selection remains held pending the independent Boost research campaign.
 
-The Architect independently reported no Antigravity research PRs observed at adjudication time. Boost-01 had last been observed at an Antigravity permission prompt; Boost-02 and Boost-03 publication were not observed. Boost-04 investigation was reported complete, publication not observed. Do not treat these as PR receipts.
+The Architect independently reported no Antigravity research PRs observed at adjudication time. Boost-01 had last been observed at an Antigravity permission prompt; Boost-02 and Boost-03 publication were not observed. EX-052 did not establish Boost-04 investigation completion or publication; both remain `NOT_ESTABLISHED` / `NOT_OBSERVED` here. Do not treat these as PR receipts.
 
 VIP-EX-052 authorizes publication of this documentation only. Product implementation, implementation planning, Generation 4 and portfolio integration remain held. The candidate PR #354 remains draft/open/unmerged; PR #352 was not modified.
