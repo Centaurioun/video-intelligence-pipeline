@@ -68,6 +68,7 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
     }
 
     private func validateBufferedResponseLines() throws {
+        guard responseBuffer.count <= maximumBridgeLineBytes else { throw BridgeError.responseTooLarge }
         var cursor = responseBuffer.startIndex
         while cursor < responseBuffer.endIndex,
               let newline = responseBuffer[cursor...].firstIndex(of: 0x0a) {

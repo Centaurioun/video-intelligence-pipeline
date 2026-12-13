@@ -73,3 +73,28 @@ enum BridgeRequestContract {
         return try encodeBridgeRequest(requestID: requestID, operation: name, arguments: arguments)
     }
 }
+
+enum BridgeResponseContract {
+    static func validate(_ envelope: RawBridgeTransportEnvelope) throws {
+        guard envelope.error_code == nil || envelope.status == "ERROR" || envelope.status == "UNAVAILABLE" else {
+            throw BridgeError.invalidEnvelope
+        }
+        if envelope.error_code != nil {
+            if envelope.result == nil || envelope.result == .null { return }
+        }
+        guard let result = envelope.result else { throw BridgeError.invalidPayload }
+        guard case .object(let object) = result else {
+            throw BridgeError.invalidPayload
+        }
+        guard case .string(let innerStatus)? = object["status"] else { return }
+        let expected: Set<String>
+        switch envelope.status {
+        case "OK": expected = ["OK", "HYBRID", "DENSE_ONLY", "SPARSE_ONLY"]
+        case "NO_MATCH": expected = ["NO_MATCH", "ABSTAIN"]
+        case "ERROR": expected = ["ERROR"]
+        case "UNAVAILABLE": expected = ["UNAVAILABLE"]
+        default: throw BridgeError.invalidEnvelope
+        }
+        guard expected.contains(innerStatus) else { throw BridgeError.invalidEnvelope }
+    }
+}

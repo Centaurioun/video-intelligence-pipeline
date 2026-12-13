@@ -314,7 +314,7 @@ struct BridgeEnvelope: Decodable {
     let result: BridgeResult?
 }
 
-private struct RawBridgeTransportEnvelope: Decodable {
+struct RawBridgeTransportEnvelope: Decodable {
     let protocol_version: Int
     let request_id: String?
     let status: String
@@ -1024,9 +1024,7 @@ final class PythonBridge: @unchecked Sendable {
               ["OK", "NO_MATCH", "ERROR", "UNAVAILABLE"].contains(envelope.status) else {
             throw BridgeError.responseMismatch
         }
-        guard envelope.error_code == nil || envelope.status == "ERROR" || envelope.status == "UNAVAILABLE" else {
-            throw BridgeError.invalidEnvelope
-        }
+        try BridgeResponseContract.validate(envelope)
         if operation == "search_personal_local_library" {
             guard let query = arguments["query"] as? String else { throw BridgeError.invalidPayload }
             _ = try decodePersonalLocalSearchResponse(from: response, expectedRequestID: requestID, submittedQuery: query)
@@ -1089,13 +1087,13 @@ final class PythonBridge: @unchecked Sendable {
     }
 
     private func isBridgeCorruption(_ error: Error) -> Bool {
-        switch error {
-        case BridgeError.responseTooLarge, BridgeError.responseMismatch, BridgeError.invalidEnvelope, BridgeError.invalidPayload:
-            return true
-        case is DecodingError, is BridgeJSONValidationError:
-            return true
-        default:
+        guard let bridgeError = error as? BridgeError else { return true }
+        switch bridgeError {
+        case .requestTooLarge, .unsupportedOperation, .invalidArguments,
+             .transportFailure, .operationFailure, .staleOperation:
             return false
+        default:
+            return true
         }
     }
 

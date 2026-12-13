@@ -53,3 +53,15 @@ The generated Swift `.build` directory is local build output and is not part of 
 - `xcrun swift test --package-path apps/macos/VIPDesktop --skip testPythonBridgeRetainsProcessOnUnchangedSettingsAndRestartsOnChange`: 114 tests passed, 0 failures after moving all 18 app/discovery blocking bridge call paths through the continuation-based per-bridge serial I/O worker.
 - Bounded actual-process qualification used two invocations total, four `/usr/bin/python3` child launches total, through the existing standard-library echo fixture. Both invocations passed. No descendants, network, archives, credentials or models were used. This exhausts the task's two-invocation actual-process allowance.
 - All 18 app and discovery `Task.detached` bridge paths now await `performOnIOWorker`, which uses a per-bridge serial DispatchQueue and checked continuations; synchronous helper APIs remain available for tests and non-UI callers. Full synthetic Swift tests passed after this routing change.
+
+## Post-write uncertainty RED
+
+- Test-only commit: `00efc28663640bf94efdb037a2f737c87b3b6cd2`.
+- Command: `xcrun swift test --package-path apps/macos/VIPDesktop --filter BridgeEnvelopeTests/testPostWriteEOFQuarantinesExactGenerationAndPreventsAnotherWrite`
+- Result: exit 1; one deterministic injected-child test executed with three assertion failures. The fake accepted the first request then returned `processExited`; the bridge did not throw, did not interrupt the uncertain child and wrote a second request to the same generation.
+
+## Reviewer-driven correction generation 1
+
+- Aggregate-buffer test-only commit: `c1db090f` (signed). Focused RED: `xcrun swift test --package-path apps/macos/VIPDesktop --filter BridgeEnvelopeTests/testPythonBridgeBoundsAggregateCoalescedResponseBuffer`; the candidate returned `invalidEnvelope` instead of enforcing the aggregate byte bound. The lifecycle now rejects aggregate buffered data above 65,536 bytes before retaining/processing it; exact-line, aggregate-limit and trailing-byte focused cases pass.
+- Common-envelope test-only commit: `7bad2b8f` (signed). Focused RED: `xcrun swift test --package-path apps/macos/VIPDesktop --filter BridgeEnvelopeTests/testCommonResponseContractRejectsMissingAndContradictorySuccessResults`; missing result and outer-OK/inner-ERROR were accepted. `BridgeResponseContract` now requires an object result for normal success, validates outer/inner status mappings, and preserves outer-coded transport errors with absent/null result.
+- Post-write uncertainty: the common classifier now treats EOF, not-running state and non-`BridgeError` I/O failures as terminal for the exact generation. It preserves local preflight errors, synchronized backend transport/operation responses and stale presentation results as non-quarantining outcomes. The injected partial-write/EOF regression and adjacent denial/preflight tests pass (3 tests, 0 failures).
