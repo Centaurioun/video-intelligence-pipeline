@@ -37,10 +37,12 @@ The following interfaces are the planning baseline. Implementation may refine pr
 publish_library_snapshot(
     *, state_root, members: tuple[LibraryMemberRef, ...],
     compatibility: VideoWindowCompatibility,
+    preparation_bounds: PersonalLocalLibraryPreparationBounds,
 ) -> PublishedLibrarySnapshot
 
 read_library_snapshot(
     *, state_root, expected_snapshot_sha256: str,
+    preparation_bounds: PersonalLocalLibraryPreparationBounds,
 ) -> VerifiedLibrarySnapshot
 
 initialize_new_authorized_library_session(
