@@ -183,6 +183,228 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertFalse(cfg.environment.keys.contains("VIP_FVS_ALLOWED_INVENTORY_ROOT"))
     }
 
+    func testAggregateResponseDecodesNestedPayloadAndPreservesIntegerPTS() throws {
+        let data = #"{"protocol_version":1,"request_id":"vip-17","status":"OK","result":{"status":"OK","operation":"personal-local-library-search","query_id":"query-17","snapshot_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","query_sha256":"3126006469a2be139d5385823dbd364221a1d55d69266ab320d119e1baf32ddf","compatibility_sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","hits":[{"rank":1,"score":0.9,"generation_id":"gen-1","revision_id":"rev-1","row_id":0,"expected_ordinal":0,"window_fingerprint":"window-1","occurrence_id":"occ-1","source_revision_id":"source-rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":0,"start_pts":9007199254740993,"end_pts_exclusive":9007199254741993,"timebase_num":1001,"timebase_den":30000,"processor_receipt":{"processor_id":"fixture"},"policy":{"sampling_policy_id":"policy-1"},"evidence_class":"MATCHED","binding_eligible":false}]}}"#.data(using: .utf8)!
+
+        let response = try decodePersonalLocalSearchResponse(
+            from: data, expectedRequestID: "vip-17", submittedQuery: "plié"
+        )
+
+        XCTAssertEqual(response.status, "OK")
+        XCTAssertEqual(response.hits.first?.start_pts, 9_007_199_254_740_993)
+        XCTAssertEqual(response.hits.first?.end_pts_exclusive, 9_007_199_254_741_993)
+        XCTAssertEqual(response.hits.first?.timebase_num, 1001)
+        XCTAssertEqual(response.hits.first?.timebase_den, 30000)
+    }
+
+    func testAggregateResponseRejectsDuplicateKeysBeforeDecoding() {
+        let data = #"{"protocol_version":1,"request_id":"vip-18","status":"OK","result":{"status":"OK","operation":"personal-local-library-search","operation":"search","query_id":"q","snapshot_sha256":"b","query_sha256":"3126006469a2be139d5385823dbd364221a1d55d69266ab320d119e1baf32ddf","compatibility_sha256":"c","hits":[]}}"#.data(using: .utf8)!
+        XCTAssertNoThrow(try JSONDecoder().decode(BridgeEnvelope.self, from: data))
+        XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
+            from: data, expectedRequestID: "vip-18", submittedQuery: "plié"
+        ))
+    }
+
+    func testAggregateResponseRejectsRequestIdentityAndNestedOperationMismatch() {
+        let data = #"{"protocol_version":1,"request_id":"vip-other","status":"OK","result":{"status":"OK","operation":"search","query_id":"q","snapshot_sha256":"b","query_sha256":"3126006469a2be139d5385823dbd364221a1d55d69266ab320d119e1baf32ddf","compatibility_sha256":"c","hits":[]}}"#.data(using: .utf8)!
+        XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
+            from: data, expectedRequestID: "vip-19", submittedQuery: "plié"
+        ))
+        let wrongOperation = #"{"protocol_version":1,"request_id":"vip-19","status":"OK","result":{"status":"OK","operation":"search","query_id":"q","snapshot_sha256":"b","query_sha256":"3126006469a2be139d5385823dbd364221a1d55d69266ab320d119e1baf32ddf","compatibility_sha256":"c","hits":[]}}"#.data(using: .utf8)!
+        XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
+            from: wrongOperation, expectedRequestID: "vip-19", submittedQuery: "plié"
+        ))
+    }
+
+    func testAggregateTransportAndNestedOperationFailuresStayDistinct() {
+        let transport = #"{"protocol_version":1,"request_id":"vip-21","status":"ERROR","error_code":"BRIDGE_REQUEST_INVALID"}"#.data(using: .utf8)!
+        XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
+            from: transport, expectedRequestID: "vip-21", submittedQuery: "q"
+        )) { error in
+            guard case BridgeError.transportFailure("BRIDGE_REQUEST_INVALID") = error else {
+                return XCTFail("Expected transport failure, received \(error)")
+            }
+        }
+        let operation = #"{"protocol_version":1,"request_id":"vip-22","status":"ERROR","result":{"status":"ERROR","error_code":"PERSONAL_LOCAL_LIBRARY_SEARCH_DENIED","hits":[]}}"#.data(using: .utf8)!
+        XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
+            from: operation, expectedRequestID: "vip-22", submittedQuery: "q"
+        )) { error in
+            guard case BridgeError.operationFailure("PERSONAL_LOCAL_LIBRARY_SEARCH_DENIED") = error else {
+                return XCTFail("Expected operation failure, received \(error)")
+            }
+        }
+    }
+
+    func testAggregateResponsePreservesThe65536ByteLimitWithoutTruncation() throws {
+        let base = #"{"protocol_version":1,"request_id":"vip-23","status":"NO_MATCH","result":{"status":"NO_MATCH","operation":"personal-local-library-search","query_id":"q","snapshot_sha256":"b","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","compatibility_sha256":"c","hits":[]}}"#.data(using: .utf8)!
+        let exactlyAtLimit = base + Data(repeating: 0x20, count: 65_536 - base.count)
+        XCTAssertEqual(try decodePersonalLocalSearchResponse(
+            from: exactlyAtLimit, expectedRequestID: "vip-23", submittedQuery: "q"
+        ).status, "NO_MATCH")
+        let overLimit = exactlyAtLimit + Data([0x20])
+        XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
+            from: overLimit, expectedRequestID: "vip-23", submittedQuery: "q"
+        )) { error in
+            guard case BridgeError.responseTooLarge = error else {
+                return XCTFail("Expected responseTooLarge, received \(error)")
+            }
+        }
+    }
+
+    func testAggregatePlaybackRequiresTheExactOccurrenceRevisionPair() throws {
+        let data = #"{"protocol_version":1,"request_id":"vip-20","status":"OK","result":{"status":"OK","availability":"AVAILABLE","occurrence_id":"occ-1","occurrence_identity_state":"VERIFIED","custody_state":"PRESERVED","source_revision_id":"source-rev-1","source_locator":"/tmp/source.mp4","playback_identity_continuity":"NOT_ESTABLISHED","error_code":null}}"#.data(using: .utf8)!
+        let response = try decodePersonalLocalPlaybackResponse(
+            from: data, expectedRequestID: "vip-20", occurrenceID: "occ-1", sourceRevisionID: "source-rev-1"
+        )
+        XCTAssertEqual(response.occurrence_id, "occ-1")
+        XCTAssertEqual(response.source_revision_id, "source-rev-1")
+        XCTAssertEqual(sourceIdentityPlaybackArguments(occurrenceID: "occ-1", sourceRevisionID: "source-rev-1"), [
+            "occurrence_id": "occ-1", "source_revision_id": "source-rev-1",
+        ])
+        XCTAssertThrowsError(try decodePersonalLocalPlaybackResponse(
+            from: data, expectedRequestID: "vip-20", occurrenceID: "occ-1", sourceRevisionID: "other-revision"
+        ))
+    }
+
+    func testAggregateStartupArgumentsAreExplicitAndExcludeAmbientEnvironment() {
+        let aggregate = PersonalLocalLibrarySearchStartupConfiguration(
+            authorizationRecord: "/trusted/authorization.json",
+            authorizationSHA256: String(repeating: "a", count: 64),
+            modelRoot: "/trusted/model",
+            modelRevision: "revision-7",
+            weightsSHA256: String(repeating: "b", count: 64),
+            processorDigest: "processor-sha256:fixture"
+        )
+        let launch = makeBridgeLaunchConfiguration(
+            settings: BridgeStartupSettings(
+                pythonPath: "/usr/bin/python3", projectRoot: "/project",
+                manifestPath: "/manifest.json", indexRoot: "/index",
+                personalLocalLibrarySearch: .configured(aggregate)
+            ),
+            parentEnvironment: ["PATH": "/usr/bin", "VIP_FVS_PERSONAL_LOCAL_LIBRARY_SEARCH_AUTHORIZATION_RECORD": "/ambient/record"]
+        )
+
+        XCTAssertTrue(launch.arguments.contains("--personal-local-library-search-authorization-record"))
+        XCTAssertTrue(launch.arguments.contains("/trusted/authorization.json"))
+        XCTAssertTrue(launch.arguments.contains("--expected-personal-local-library-search-authorization-sha256"))
+        XCTAssertTrue(launch.arguments.contains(String(repeating: "a", count: 64)))
+        XCTAssertTrue(launch.arguments.contains("--personal-local-library-model-root"))
+        XCTAssertTrue(launch.arguments.contains("/trusted/model"))
+        XCTAssertTrue(launch.arguments.contains("--personal-local-library-model-revision"))
+        XCTAssertTrue(launch.arguments.contains("revision-7"))
+        XCTAssertTrue(launch.arguments.contains("--personal-local-library-weights-sha256"))
+        XCTAssertTrue(launch.arguments.contains(String(repeating: "b", count: 64)))
+        XCTAssertTrue(launch.arguments.contains("--personal-local-library-processor-digest"))
+        XCTAssertTrue(launch.arguments.contains("processor-sha256:fixture"))
+        XCTAssertFalse(launch.arguments.contains("/ambient/record"))
+        XCTAssertFalse(launch.environment.keys.contains("VIP_FVS_PERSONAL_LOCAL_LIBRARY_SEARCH_AUTHORIZATION_RECORD"))
+    }
+
+    func testAggregateStartupParserDistinguishesAbsentPartialAndMalformedBindings() {
+        XCTAssertEqual(PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: []), .unconfigured)
+        XCTAssertEqual(
+            PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: [
+                "--personal-local-library-search-authorization-record", "/trusted/record"
+            ]),
+            .invalid
+        )
+        XCTAssertEqual(
+            PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: [
+                "--personal-local-library-search-authorization-record", "/trusted/record",
+                "--expected-personal-local-library-search-authorization-sha256", "not-a-sha256"
+            ]),
+            .invalid
+        )
+        let configured = PersonalLocalLibrarySearchStartupConfiguration(
+            authorizationRecord: "/trusted/record", authorizationSHA256: String(repeating: "a", count: 64),
+            modelRoot: "/trusted/model", modelRevision: "revision-7",
+            weightsSHA256: String(repeating: "b", count: 64), processorDigest: "processor-digest"
+        )
+        XCTAssertEqual(PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: [
+            "--personal-local-library-search-authorization-record", "/trusted/record",
+            "--expected-personal-local-library-search-authorization-sha256", String(repeating: "a", count: 64),
+            "--personal-local-library-model-root", "/trusted/model",
+            "--personal-local-library-model-revision", "revision-7",
+            "--personal-local-library-weights-sha256", String(repeating: "b", count: 64),
+            "--personal-local-library-processor-digest", "processor-digest",
+        ]), .configured(configured))
+
+        let invalidLaunch = makeBridgeLaunchConfiguration(
+            settings: BridgeStartupSettings(
+                pythonPath: "/usr/bin/python3", projectRoot: "/project",
+                manifestPath: "/manifest.json", indexRoot: "/index",
+                personalLocalLibrarySearch: .invalid
+            ), parentEnvironment: [:]
+        )
+        XCTAssertFalse(invalidLaunch.arguments.contains("--personal-local-library-search-authorization-record"))
+    }
+
+    @MainActor
+    func testAggregateCapabilitySeparatesConfigurationFromObservedBackendAcceptance() {
+        let configuration = PersonalLocalLibrarySearchStartupConfiguration(
+            authorizationRecord: "/trusted/record", authorizationSHA256: String(repeating: "a", count: 64),
+            modelRoot: "/trusted/model", modelRevision: "revision-7",
+            weightsSHA256: String(repeating: "b", count: 64), processorDigest: "processor-digest"
+        )
+        let arguments = [
+            "--personal-local-library-search-authorization-record", "/trusted/record",
+            "--expected-personal-local-library-search-authorization-sha256", String(repeating: "a", count: 64),
+            "--personal-local-library-model-root", "/trusted/model",
+            "--personal-local-library-model-revision", "revision-7",
+            "--personal-local-library-weights-sha256", String(repeating: "b", count: 64),
+            "--personal-local-library-processor-digest", "processor-digest",
+        ]
+        let model = DiscoveryModel(launcherArguments: arguments)
+        XCTAssertEqual(model.personalLocalLibrarySearchCapability, .configured(configuration))
+        XCTAssertEqual(model.startupSettings.personalLocalLibrarySearch.startupConfiguration, configuration)
+        model.recordPersonalLocalLibrarySearchAccepted()
+        XCTAssertEqual(model.personalLocalLibrarySearchCapability, .operationallyAccepted(configuration))
+        model.recordPersonalLocalLibrarySearchUnavailable("BACKEND_UNAVAILABLE")
+        XCTAssertEqual(model.personalLocalLibrarySearchCapability, .unavailableOrError("BACKEND_UNAVAILABLE", configuration))
+        XCTAssertEqual(model.startupSettings.personalLocalLibrarySearch.startupConfiguration, configuration)
+    }
+
+    func testOperationOwnershipSurvivesPresentationInvalidationAndIgnoresStaleCompletion() {
+        let ownership = BridgeOperationOwnership()
+        ownership.markChildStarted()
+        ownership.openAdmission()
+        let first = ownership.beginExchange()
+        XCTAssertNotNil(first)
+        ownership.invalidatePresentation()
+        XCTAssertFalse(ownership.canBeginExchange)
+        XCTAssertTrue(ownership.finishExchange(first))
+
+        let second = ownership.beginExchange()
+        XCTAssertNotNil(second)
+        XCTAssertFalse(ownership.finishExchange(first))
+        XCTAssertFalse(ownership.canBeginExchange)
+        ownership.markDrainUnresolved()
+        XCTAssertFalse(ownership.finishExchange(second))
+        XCTAssertFalse(ownership.canBeginExchange)
+    }
+
+    func testOperationOwnershipTimeoutAndConfirmedChildExitKeepAdmissionClosed() {
+        let timedOut = BridgeOperationOwnership()
+        timedOut.markChildStarted()
+        timedOut.openAdmission()
+        let active = timedOut.beginExchange()
+        XCTAssertNotNil(active)
+        XCTAssertFalse(timedOut.closeAdmissionAndWait(seconds: 0))
+        XCTAssertFalse(timedOut.canBeginExchange)
+        XCTAssertTrue(timedOut.finishExchange(active))
+        XCTAssertFalse(timedOut.canBeginExchange)
+
+        let exited = BridgeOperationOwnership()
+        exited.markChildStarted()
+        exited.openAdmission()
+        let exchange = exited.beginExchange()
+        XCTAssertNotNil(exchange)
+        exited.markChildExitConfirmed()
+        XCTAssertFalse(exited.canBeginExchange)
+        XCTAssertTrue(exited.finishExchange(exchange))
+        XCTAssertFalse(exited.canBeginExchange)
+    }
+
     func testPythonBridgeRetainsProcessOnUnchangedSettingsAndRestartsOnChange() throws {
         let script = """
         import json, os, sys
