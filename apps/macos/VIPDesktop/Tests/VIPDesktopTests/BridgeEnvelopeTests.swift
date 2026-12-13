@@ -516,6 +516,19 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(child.interruptionCount, 0)
     }
 
+    func testPythonBridgeRejectsBlankNDJSONRecordInsteadOfSkippingIt() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        try bridge.start(configuration: configuration("A"))
+        child.setNextResponseChunks([Data([0x0a]) + rawFrame(requestID: "vip-1") + Data([0x0a])])
+        XCTAssertThrowsError(try bridge.search(query: "blank-line", topK: 1)) { error in
+            guard case BridgeError.invalidEnvelope = error else {
+                return XCTFail("Expected blank NDJSON records to be rejected, got \(error)")
+            }
+        }
+        XCTAssertEqual(child.interruptionCount, 1)
+    }
+
     func testMismatchedEnvelopeQuarantinesItsGenerationAndTypedDenialDoesNot() throws {
         let child = ControlledBridgeChild()
         let bridge = PythonBridge(controller: child)
