@@ -184,6 +184,8 @@ class PersonalLocalSearchPreparation:
     observed_output: object
     construction_gate: PersonalLocalSearchConstructionGate
     started_monotonic: float
+    query_encoding_attempts: int = 0
+    query_encoding_successes: int = 0
     _used: bool = False
     _seal: object = None
 
@@ -560,12 +562,11 @@ def execute_prepared_personal_local_search(
         if current._payload_sha256 != observed._payload_sha256:
             raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_OUTPUT_CHANGED")
 
-    counts = {"attempts": 0, "successes": 0}
     def query_attempt(count: int) -> None:
         gate.check_boundary("before_query_encoding")
-        counts["attempts"] += count
+        preparation.query_encoding_attempts += count
     def query_success(count: int) -> None:
-        counts["successes"] += count
+        preparation.query_encoding_successes += count
     result = search_video_window_snapshot(
         snapshot=snapshot, runtime=runtime, query=preparation.query, top_k=authorization.top_k,
         revalidate=revalidate, on_query_attempt=query_attempt, on_query_success=query_success,
@@ -583,8 +584,8 @@ def execute_prepared_personal_local_search(
         query_implementation_sha256=authorization.query_implementation_sha256,
         execution=PersonalLocalSearchExecutionEvidence(
             constructor_entries=int(preparation.construction_gate._claimed),
-            query_encoding_attempts=counts["attempts"],
-            query_encoding_successes=counts["successes"],
+            query_encoding_attempts=preparation.query_encoding_attempts,
+            query_encoding_successes=preparation.query_encoding_successes,
             elapsed_wall_clock_ms=int((time.monotonic() - started) * 1000),
             resource_observations=resource_observations,
         ),

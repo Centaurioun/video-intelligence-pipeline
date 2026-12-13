@@ -428,13 +428,25 @@ def _load_ledger(directory_fd: int, authorization: PersonalLocalSearchSessionAut
                     or any(type(record.get(key)) not in (int, type(None)) or
                            (type(record.get(key)) is int and record[key] < 0) for key in (
                                "constructor_entries", "query_encoding_attempts", "query_encoding_successes",
-                           ))):
+                           ))
+                    or (record.get("constructor_entries") is not None
+                        and record["constructor_entries"] > 1)
+                    or (record.get("query_encoding_attempts") is not None
+                        and record["query_encoding_attempts"] > 1)
+                    or (record.get("query_encoding_successes") is not None
+                        and record["query_encoding_successes"] > 1)
+                    or (record.get("query_encoding_successes") is not None
+                        and record.get("query_encoding_attempts") is None)
+                    or (record.get("query_encoding_successes") is not None
+                        and record.get("query_encoding_attempts") is not None
+                        and record["query_encoding_successes"] > record["query_encoding_attempts"])):
                 raise PersonalLocalSearchSessionDenied("SESSION_OUTCOME_LEDGER_INVALID")
             observed_values = [record[key] for key in (
                 "constructor_entries", "query_encoding_attempts", "query_encoding_successes",
             )]
             if (record["disposition"] == "FAILED_UNOBSERVED" and any(value is not None for value in observed_values)
-                    or record["disposition"] != "FAILED_UNOBSERVED" and any(value is None for value in observed_values)):
+                    or record["disposition"] == "FAILED_OBSERVED" and all(value is None for value in observed_values)
+                    or record["disposition"] == "SUCCEEDED" and any(value is None for value in observed_values)):
                 raise PersonalLocalSearchSessionDenied("SESSION_OUTCOME_LEDGER_INVALID")
             outcomes[debit_id] = record
         else:
@@ -540,6 +552,7 @@ class PersonalLocalSearchSession:
         from .cli import _load_personal_local_search_runtime, _sample_personal_local_search_resources
 
         result = evidence = None
+        preparation = None
         try:
             child_attempt_id = f"s-{self.session_id[:12]}-{debit_id}"
             child = prepare_personal_local_search_authorization(
@@ -594,7 +607,7 @@ class PersonalLocalSearchSession:
             return result, evidence
         except Exception:
             try:
-                if evidence is None:
+                if preparation is None:
                     self._record_outcome(
                         debit_id, disposition="FAILED_UNOBSERVED", constructor_entries=None,
                         query_encoding_attempts=None, query_encoding_successes=None,
@@ -602,9 +615,9 @@ class PersonalLocalSearchSession:
                 else:
                     self._record_outcome(
                         debit_id, disposition="FAILED_OBSERVED",
-                        constructor_entries=evidence.execution.constructor_entries,
-                        query_encoding_attempts=evidence.execution.query_encoding_attempts,
-                        query_encoding_successes=evidence.execution.query_encoding_successes,
+                        constructor_entries=int(preparation.construction_gate._claimed),
+                        query_encoding_attempts=preparation.query_encoding_attempts,
+                        query_encoding_successes=preparation.query_encoding_successes,
                     )
             except PersonalLocalSearchSessionDenied:
                 pass

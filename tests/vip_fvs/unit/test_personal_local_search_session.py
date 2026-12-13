@@ -444,3 +444,145 @@ def test_parent_expiry_cannot_extend_past_verified_generation_retention(monkeypa
             completion_raw=completion_raw, state_root=state_root, direct_modality_identity_path=identity_path,
         )
     assert not (state_root / "personal-local-search-attempts" / "sessions").exists()
+
+
+def _initialize_session_fixture(monkeypatch, tmp_path, *, query_budget=2, constructor_budget=2):
+    from vip_fvs.personal_local_search_session import initialize_new_authorized_session
+
+    fixture = _session_fixture(monkeypatch, tmp_path, query_budget=query_budget,
+                               constructor_budget=constructor_budget)
+    auth, startup, completion_raw, state_root, identity_path, runtime, calls, paths, children = fixture
+    session = initialize_new_authorized_session(
+        authorization=auth, startup=startup, startup_raw=startup.to_canonical_bytes(),
+        completion_raw=completion_raw, state_root=state_root,
+        direct_modality_identity_path=identity_path,
+    )
+    return (*fixture, session)
+
+
+def _session_outcome(state_root, session_id):
+    outcome_path = next((state_root / "personal-local-search-attempts" / "sessions"
+                         / session_id).glob("outcome-*.json"))
+    return json.loads(outcome_path.read_bytes())
+
+
+def test_failure_before_constructor_records_observed_zeroes(monkeypatch, tmp_path):
+    from vip_fvs import cli
+
+    auth, startup, completion_raw, state_root, identity_path, _, _, _, _, session = _initialize_session_fixture(
+        monkeypatch, tmp_path, query_budget=1, constructor_budget=1,
+    )
+
+    def fail_before_constructor(**kwargs):
+        kwargs["construction_gate"].validate_loader_request(
+            direct_modality_identity=type("Identity", (), {"model_identity": auth.model_identity})(),
+            expected_profile_fingerprints=("unused", auth.runtime_identity),
+        )
+        raise RuntimeError("failure before constructor entry")
+
+    monkeypatch.setattr(cli, "_load_personal_local_search_runtime", fail_before_constructor)
+    with pytest.raises(RuntimeError, match="before constructor entry"):
+        session.search("query before constructor", top_k=1)
+
+    outcome = _session_outcome(state_root, auth.session_id)
+    assert outcome["disposition"] == "FAILED_OBSERVED"
+    assert outcome["constructor_entries"] == 0
+    assert outcome["query_encoding_attempts"] == 0
+    assert outcome["query_encoding_successes"] == 0
+
+
+def test_failure_after_constructor_preserves_constructor_observation(monkeypatch, tmp_path):
+    from vip_fvs import cli
+
+    auth, startup, completion_raw, state_root, identity_path, _, _, _, _, session = _initialize_session_fixture(
+        monkeypatch, tmp_path, query_budget=1, constructor_budget=1,
+    )
+
+    def fail_after_constructor(**kwargs):
+        kwargs["construction_gate"].claim_constructor()
+        raise RuntimeError("failure after constructor entry")
+
+    monkeypatch.setattr(cli, "_load_personal_local_search_runtime", fail_after_constructor)
+    with pytest.raises(RuntimeError, match="after constructor entry"):
+        session.search("query after constructor", top_k=1)
+
+    outcome = _session_outcome(state_root, auth.session_id)
+    assert outcome["disposition"] == "FAILED_OBSERVED"
+    assert outcome["constructor_entries"] == 1
+    assert outcome["query_encoding_attempts"] == 0
+    assert outcome["query_encoding_successes"] == 0
+
+
+def test_failure_after_query_attempt_preserves_partial_observations(monkeypatch, tmp_path):
+    from dataclasses import replace
+    from vip_fvs import cli
+
+    auth, startup, completion_raw, state_root, identity_path, runtime, _, _, _, session = _initialize_session_fixture(
+        monkeypatch, tmp_path, query_budget=1, constructor_budget=1,
+    )
+
+    def fail_encoding(_queries):
+        raise RuntimeError("failure after query attempt")
+
+    monkeypatch.setattr(cli, "_load_personal_local_search_runtime",
+                        lambda **kwargs: replace(runtime, text_encoder=fail_encoding))
+    with pytest.raises(RuntimeError, match="after query attempt"):
+        session.search("query encoder fails", top_k=1)
+
+    outcome = _session_outcome(state_root, auth.session_id)
+    assert outcome["disposition"] == "FAILED_OBSERVED"
+    assert outcome["constructor_entries"] == 0
+    assert outcome["query_encoding_attempts"] == 1
+    assert outcome["query_encoding_successes"] == 0
+
+
+def test_failure_after_query_success_preserves_success_before_publication(monkeypatch, tmp_path):
+    from vip_fvs import cli, video_retrieval
+
+    auth, startup, completion_raw, state_root, identity_path, runtime, _, _, _, session = _initialize_session_fixture(
+        monkeypatch, tmp_path, query_budget=1, constructor_budget=1,
+    )
+    original_search = video_retrieval.search_video_window_snapshot
+
+    def fail_after_success_observation(**kwargs):
+        original_search(**kwargs)
+        raise RuntimeError("failure after query success observation")
+
+    monkeypatch.setattr(cli, "_load_personal_local_search_runtime", lambda **kwargs: runtime)
+    monkeypatch.setattr(video_retrieval, "search_video_window_snapshot", fail_after_success_observation)
+    with pytest.raises(RuntimeError, match="after query success observation"):
+        session.search("query succeeds before publication", top_k=1)
+
+    outcome = _session_outcome(state_root, auth.session_id)
+    assert outcome["disposition"] == "FAILED_OBSERVED"
+    assert outcome["constructor_entries"] == 0
+    assert outcome["query_encoding_attempts"] == 1
+    assert outcome["query_encoding_successes"] == 1
+
+
+def test_failed_partial_observations_survive_restart_without_refund(monkeypatch, tmp_path):
+    from dataclasses import replace
+    from vip_fvs import cli
+    from vip_fvs.personal_local_search_session import (
+        PersonalLocalSearchSessionDenied, open_existing_authorized_session,
+    )
+
+    auth, startup, completion_raw, state_root, identity_path, runtime, _, _, _, session = _initialize_session_fixture(
+        monkeypatch, tmp_path, query_budget=1, constructor_budget=1,
+    )
+    monkeypatch.setattr(cli, "_load_personal_local_search_runtime",
+                        lambda **kwargs: replace(runtime, text_encoder=lambda _queries: (_ for _ in ()).throw(
+                            RuntimeError("restart partial observation"))))
+    with pytest.raises(RuntimeError, match="restart partial observation"):
+        session.search("query fails after restart accounting", top_k=1)
+    session.close()
+
+    outcome_before = _session_outcome(state_root, auth.session_id)
+    reopened = open_existing_authorized_session(
+        authorization=auth, startup=startup, startup_raw=startup.to_canonical_bytes(),
+        completion_raw=completion_raw, state_root=state_root,
+        direct_modality_identity_path=identity_path,
+    )
+    assert _session_outcome(state_root, auth.session_id) == outcome_before
+    with pytest.raises(PersonalLocalSearchSessionDenied, match="QUERY_BUDGET_EXHAUSTED"):
+        reopened.search("query after failed debit", top_k=1)
