@@ -4,6 +4,119 @@ import AppKit
 
 @MainActor
 final class WorkspacePresentationTests: XCTestCase {
+    func testLibraryPreviewRetainsSameIdentityAndInvalidatesEveryIdentityComponent() {
+        let source = LibrarySourcePresentationIdentity(
+            occurrenceID: "occurrence-1", occurrenceIdentityState: "VERIFIED",
+            revisionID: "revision-1", sourceSHA256: "digest-1", streamIndex: 0
+        )
+        var presentation = LibraryPreviewPresentation<String>()
+        presentation.select(source)
+        presentation.setPreview("cached", status: "Admitted preview")
+
+        presentation.select(source)
+
+        XCTAssertEqual(presentation.preview, "cached")
+        XCTAssertEqual(presentation.previewStatus, "Admitted preview")
+
+        let changed = [
+            LibrarySourcePresentationIdentity(occurrenceID: "occurrence-2", occurrenceIdentityState: "VERIFIED", revisionID: "revision-1", sourceSHA256: "digest-1", streamIndex: 0),
+            LibrarySourcePresentationIdentity(occurrenceID: "occurrence-1", occurrenceIdentityState: "VERIFIED", revisionID: "revision-2", sourceSHA256: "digest-1", streamIndex: 0),
+            LibrarySourcePresentationIdentity(occurrenceID: "occurrence-1", occurrenceIdentityState: "VERIFIED", revisionID: "revision-1", sourceSHA256: "digest-2", streamIndex: 0),
+            LibrarySourcePresentationIdentity(occurrenceID: "occurrence-1", occurrenceIdentityState: "VERIFIED", revisionID: "revision-1", sourceSHA256: "digest-1", streamIndex: 1),
+            LibrarySourcePresentationIdentity(occurrenceID: "occurrence-1", occurrenceIdentityState: "NOT_OBSERVED", revisionID: "revision-1", sourceSHA256: "digest-1", streamIndex: 0)
+        ]
+        for identity in changed {
+            presentation.select(source)
+            presentation.setPreview("cached", status: "Admitted preview")
+            presentation.select(identity)
+            XCTAssertNil(presentation.preview)
+            XCTAssertEqual(presentation.previewStatus, LibraryPreviewPresentation<String>.initialStatus)
+        }
+    }
+
+    func testLatePreviewResponseRequiresActiveRequestSourceAndStartupContext() {
+        let sourceA = LibrarySourcePresentationIdentity(occurrenceID: "a", occurrenceIdentityState: "VERIFIED", revisionID: "r1", sourceSHA256: "d1", streamIndex: 0)
+        let sourceB = LibrarySourcePresentationIdentity(occurrenceID: "b", occurrenceIdentityState: "VERIFIED", revisionID: "r2", sourceSHA256: "d2", streamIndex: 1)
+        let contextA = UUID()
+        let contextB = UUID()
+        var presentation = LibraryPreviewPresentation<String>()
+        let request = presentation.beginRequest(for: sourceA, startupContextID: contextA)
+
+        XCTAssertTrue(presentation.applyResponse(
+            request, selectedIdentity: sourceA, startupContextID: contextA,
+            responseStreamIndex: 0, preview: "accepted", status: "Admitted"
+        ))
+        let staleRequest = presentation.beginRequest(for: sourceA, startupContextID: contextA)
+        presentation.select(sourceB)
+        presentation.select(sourceA) // Returning to A does not revive its old request.
+        let currentRequest = presentation.beginRequest(for: sourceA, startupContextID: contextA)
+        XCTAssertTrue(presentation.applyResponse(
+            currentRequest, selectedIdentity: sourceA, startupContextID: contextA,
+            responseStreamIndex: 0, preview: "current", status: "current"
+        ))
+        XCTAssertFalse(presentation.applyResponse(
+            staleRequest, selectedIdentity: sourceA, startupContextID: contextA,
+            responseStreamIndex: 0, preview: "stale", status: "stale"
+        ))
+        XCTAssertEqual(presentation.preview, "current")
+
+        let changedContextRequest = presentation.beginRequest(for: sourceA, startupContextID: contextA)
+        XCTAssertFalse(presentation.applyResponse(
+            changedContextRequest, selectedIdentity: sourceA, startupContextID: contextB,
+            responseStreamIndex: 0, preview: "old-context", status: "stale"
+        ))
+        XCTAssertFalse(presentation.applyResponse(
+            changedContextRequest, selectedIdentity: sourceB, startupContextID: contextA,
+            responseStreamIndex: 0, preview: "wrong-source", status: "stale"
+        ))
+        presentation.invalidateForStartupContextChange()
+        presentation.select(sourceA) // Returning to A and its old settings still cannot revive the request.
+        let newContextRequest = presentation.beginRequest(for: sourceA, startupContextID: contextB)
+        XCTAssertTrue(presentation.applyResponse(
+            newContextRequest, selectedIdentity: sourceA, startupContextID: contextB,
+            responseStreamIndex: 0, preview: "new-context-preview", status: "new context"
+        ))
+        XCTAssertFalse(presentation.applyResponse(
+            changedContextRequest, selectedIdentity: sourceA, startupContextID: contextA,
+            responseStreamIndex: 0, preview: "context-returned", status: "stale"
+        ))
+        XCTAssertEqual(presentation.preview, "new-context-preview")
+
+        let streamMismatch = presentation.beginRequest(for: sourceA, startupContextID: contextB)
+        XCTAssertFalse(presentation.applyResponse(
+            streamMismatch, selectedIdentity: sourceA, startupContextID: contextB,
+            responseStreamIndex: 9, preview: "wrong-stream", status: "stale"
+        ))
+    }
+
+    func testPlaybackPresentationIsBoundToSourceAndWorkspace() {
+        let source = LibrarySourcePresentationIdentity(occurrenceID: "a", occurrenceIdentityState: "VERIFIED", revisionID: "r1", sourceSHA256: "d1", streamIndex: 0)
+        let libraryOwner = PlaybackPresentationOwner.library(source)
+        let otherSource = PlaybackPresentationOwner.library(
+            LibrarySourcePresentationIdentity(occurrenceID: "b", occurrenceIdentityState: "VERIFIED", revisionID: "r1", sourceSHA256: "d1", streamIndex: 0)
+        )
+        let candidateOwner = PlaybackPresentationOwner.candidate("candidate-ref")
+
+        XCTAssertTrue(libraryOwner.owns(libraryOwner))
+        XCTAssertFalse(libraryOwner.owns(otherSource))
+        XCTAssertFalse(libraryOwner.owns(candidateOwner))
+    }
+
+    func testBusyStateBlocksIdentityChangesButAllowsPresentationPreferences() throws {
+        XCTAssertFalse(WorkspaceInteractionPolicy.canChangeIdentity(isWorking: true))
+        XCTAssertTrue(WorkspaceInteractionPolicy.canChangeIdentity(isWorking: false))
+        let model = DiscoveryModel()
+        let source = try JSONDecoder().decode(BridgeSource.self, from: #"{"occurrence_id":"a","occurrence_identity_state":"VERIFIED","revision_id":"r1","source_sha256":"d1","stream_index":0,"source_availability":"AVAILABLE","index_evidence_state":"INDEXED","generation_id":"g1","semantic_space_id":"s1","preview_availability":"AVAILABLE","playback_state":"AVAILABLE"}"#.data(using: .utf8)!)
+        model.isWorking = true
+        model.navigate(to: .library)
+        model.selectLibrarySource(source)
+        model.workspacePresentation.layout = .research
+
+        XCTAssertEqual(model.section, .search)
+        XCTAssertNil(model.selectedSource)
+        XCTAssertEqual(model.workspacePresentation.layout, .research)
+    }
+
     func testDefaultPresentationStartsDiscoveryWithCardsAndInspector() {
         XCTAssertEqual(WorkspacePresentation(), WorkspacePresentation(
             layout: .discovery,
@@ -83,8 +196,12 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertFalse(model.isWorking)
     }
 
-    func testStartupSettingsChangeClearsStaleLibraryStatus() {
+    func testStartupSettingsChangeClearsStaleLibraryStatus() throws {
         let model = DiscoveryModel()
+        let source = try JSONDecoder().decode(BridgeSource.self, from: #"{"occurrence_id":"occurrence-1","occurrence_identity_state":"VERIFIED","revision_id":"revision-1","source_sha256":"abc","stream_index":0,"source_availability":"AVAILABLE","index_evidence_state":"INDEXED","generation_id":"generation-1","semantic_space_id":"space-1","preview_availability":"AVAILABLE","playback_state":"AVAILABLE"}"#.data(using: .utf8)!)
+        let request = try XCTUnwrap(model.beginLibraryPreviewRequest(for: source))
+        model.libraryPreviewImage = NSImage(size: NSSize(width: 1, height: 1))
+        model.libraryPreviewStatus = "stale preview"
         model.status = "151 manifest sources · browse does not run semantic search"
 
         model.manifestPath = "/tmp/updated-manifest.json"
@@ -93,6 +210,12 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertFalse(model.status.contains("151"))
         XCTAssertEqual(model.libraryPage, .initial)
         XCTAssertTrue(model.sources.isEmpty)
+        XCTAssertNil(model.libraryPreviewPresentation.activeRequest)
+        XCTAssertNil(model.libraryPreviewImage)
+        XCTAssertFalse(model.applyLibraryPreviewResponse(
+            request, responseStreamIndex: 0,
+            preview: NSImage(size: NSSize(width: 1, height: 1)), status: "late"
+        ))
     }
 
     func testPaneWidthRespectsPresetsAndInspectorState() {

@@ -107,6 +107,7 @@ struct WorkspaceItems<Item: Identifiable, Card: View, Row: View>: View {
 struct LibrarySourcePresentation: View {
     let source: BridgeSource
     let isSelected: Bool
+    let isWorking: Bool
     let display: WorkspaceDisplay
     let onSelect: () -> Void
     let onPreview: () -> Void
@@ -144,6 +145,7 @@ struct LibrarySourcePresentation: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(isWorking)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
 
             HStack {
@@ -152,6 +154,7 @@ struct LibrarySourcePresentation: View {
                     .disabled(source.source_availability != "AVAILABLE" || source.occurrence_identity_state != "VERIFIED")
             }
             .buttonStyle(.borderless)
+            .disabled(isWorking)
         }
         .padding(display == .cards ? 10 : 4)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -167,6 +170,7 @@ struct CandidatePresentation: View {
     let candidate: BridgeCandidate
     let isSelected: Bool
     let display: WorkspaceDisplay
+    let isWorking: Bool
     let onSelect: () -> Void
 
     var body: some View {
@@ -193,6 +197,7 @@ struct CandidatePresentation: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(isWorking)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -200,6 +205,7 @@ struct CandidatePresentation: View {
 struct VideoHitPresentation: View {
     let hit: BridgeVideoHit
     let isSelected: Bool
+    let isWorking: Bool
     let onSelect: () -> Void
 
     var body: some View {
@@ -222,6 +228,7 @@ struct VideoHitPresentation: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(isWorking)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

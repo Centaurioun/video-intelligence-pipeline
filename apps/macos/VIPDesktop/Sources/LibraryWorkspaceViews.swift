@@ -48,8 +48,13 @@ struct LibraryWorkspaceView: View {
                         ContentUnavailableView("No cached preview", systemImage: "photo", description: Text("A preview appears only when the selected source revision has an admitted cache."))
                     }
                     Text(model.libraryPreviewStatus).font(.caption).foregroundStyle(.secondary)
-                    if let player = model.player { NativePlayerView(player: player).frame(minHeight: 220) }
-                    Text(model.previewStatus).font(.caption).foregroundStyle(.secondary)
+                    if let source = model.selectedSource,
+                       model.ownsPlayer(for: .library(source.presentationIdentity)) {
+                        if let player = model.player { NativePlayerView(player: player).frame(minHeight: 220) }
+                        Text(model.previewStatus).font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("Playback not requested for this source.").font(.caption).foregroundStyle(.secondary)
+                    }
                     Spacer()
                 }
                 .padding(16)
@@ -61,6 +66,7 @@ struct LibraryWorkspaceView: View {
         LibrarySourcePresentation(
             source: source,
             isSelected: model.selectedSource?.id == source.id,
+            isWorking: model.isWorking,
             display: model.workspacePresentation.display,
             onSelect: { model.selectLibrarySource(source) },
             onPreview: { model.loadLibraryPreview(source) },
