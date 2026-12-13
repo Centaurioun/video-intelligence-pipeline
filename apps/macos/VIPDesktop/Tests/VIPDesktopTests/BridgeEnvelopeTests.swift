@@ -1,7 +1,193 @@
 import XCTest
+import CryptoKit
 @testable import VIPDesktop
 
+private final class LockedExchangeToken: @unchecked Sendable {
+    private let lock = NSLock()
+    private var token: BridgeOperationOwnership.ExchangeToken?
+
+    func set(_ token: BridgeOperationOwnership.ExchangeToken?) {
+        lock.lock()
+        self.token = token
+        lock.unlock()
+    }
+
+    func get() -> BridgeOperationOwnership.ExchangeToken? {
+        lock.lock()
+        defer { lock.unlock() }
+        return token
+    }
+}
+
+private final class ControlledBridgeChild: BridgeChildController, @unchecked Sendable {
+    private let lock = NSLock()
+    private let exchangeEntered = DispatchSemaphore(value: 0)
+    private let exchangeRelease = DispatchSemaphore(value: 0)
+    private let postInterruptReadRelease = DispatchSemaphore(value: 0)
+    private var running = false
+    private var config: BridgeLaunchConfiguration?
+    private var generation: UUID?
+    private var shouldBlockNextExchange = false
+    private var exitOnInterrupt = true
+    private var holdReadAfterInterrupt = false
+    private var blockCurrentRead = false
+    private var launches: [BridgeLaunchConfiguration] = []
+    private var interruptions = 0
+    private var exchangedConfigurations: [BridgeLaunchConfiguration] = []
+    private var exchangedRequests: [[String: Any]] = []
+    private var responseChunks: [Data] = []
+    private var nextResponseChunks: [Data]?
+    private var nextQueryDigestOverride: String?
+
+    var isRunning: Bool { lock.lock(); defer { lock.unlock() }; return running }
+    var launchConfigurations: [BridgeLaunchConfiguration] { lock.lock(); defer { lock.unlock() }; return launches }
+    var interruptionCount: Int { lock.lock(); defer { lock.unlock() }; return interruptions }
+    var requestConfigurations: [BridgeLaunchConfiguration] { lock.lock(); defer { lock.unlock() }; return exchangedConfigurations }
+    var requests: [[String: Any]] { lock.lock(); defer { lock.unlock() }; return exchangedRequests }
+
+    func start(configuration: BridgeLaunchConfiguration) throws -> UUID {
+        lock.lock(); defer { lock.unlock() }
+        if running && config == configuration, let generation { return generation }
+        config = configuration
+        running = true
+        generation = UUID()
+        launches.append(configuration)
+        return generation!
+    }
+
+    func blockNextExchange() {
+        lock.lock(); shouldBlockNextExchange = true; lock.unlock()
+    }
+
+    func waitForExchange(timeout: TimeInterval = 1) -> Bool { exchangeEntered.wait(timeout: .now() + timeout) == .success }
+
+    func releaseBlockedExchange() { exchangeRelease.signal() }
+
+    func holdReadAfterInterruptUntilReleased() {
+        lock.lock(); holdReadAfterInterrupt = true; lock.unlock()
+    }
+
+    func releaseReadAfterInterrupt() { postInterruptReadRelease.signal() }
+
+    func setNextResponseChunks(_ chunks: [Data]) {
+        lock.lock(); nextResponseChunks = chunks; lock.unlock()
+    }
+
+    func setNextQueryDigestOverride(_ digest: String) {
+        lock.lock(); nextQueryDigestOverride = digest; lock.unlock()
+    }
+
+    func leaveChildRunningOnInterrupt() { lock.lock(); exitOnInterrupt = false; lock.unlock() }
+
+    func confirmExternalExit() {
+        lock.lock(); running = false; lock.unlock()
+        exchangeRelease.signal()
+    }
+
+    func writeRequest(_ request: Data, generation expectedGeneration: UUID) throws {
+        guard let value = try JSONSerialization.jsonObject(with: request) as? [String: Any],
+              let requestID = value["request_id"] as? String,
+              let operation = value["operation"] as? String else { throw BridgeError.invalidEnvelope }
+        lock.lock()
+        guard running, let config, generation == expectedGeneration else { lock.unlock(); throw BridgeError.notRunning }
+        exchangedConfigurations.append(config)
+        exchangedRequests.append(value)
+        let blocks = shouldBlockNextExchange
+        shouldBlockNextExchange = false
+        blockCurrentRead = blocks
+        let queryDigestOverride = nextQueryDigestOverride
+        nextQueryDigestOverride = nil
+        if let nextResponseChunks {
+            responseChunks = nextResponseChunks
+            self.nextResponseChunks = nil
+        } else {
+            var payload: [String: Any] = ["status": "OK", "operation": operation, "configuration": config.executable]
+            if let arguments = value["arguments"] as? [String: Any], let query = arguments["query"] {
+                payload["query"] = query
+            }
+            if operation == "search_personal_local_library", let arguments = value["arguments"] as? [String: Any],
+               let query = arguments["query"] as? String {
+                let queryHash = SHA256.hash(data: Data(query.utf8)).map { String(format: "%02x", $0) }.joined()
+                payload = [
+                    "status": "OK", "operation": "personal-local-library-search", "query": query,
+                    "configuration": config.executable,
+                    "query_id": "query-\(requestID)", "snapshot_sha256": String(repeating: "b", count: 64),
+                    "query_sha256": queryDigestOverride ?? queryHash, "compatibility_sha256": String(repeating: "c", count: 64),
+                    "hits": [[
+                        "rank": 1, "score": 0.9, "generation_id": "g", "revision_id": "r", "row_id": 0,
+                        "expected_ordinal": 0, "window_fingerprint": "w", "occurrence_id": "o",
+                        "source_revision_id": "s", "source_sha256": String(repeating: "a", count: 64),
+                        "stream_index": 0, "start_pts": 9_007_199_254_740_993,
+                        "end_pts_exclusive": 9_007_199_254_741_993, "timebase_num": 1, "timebase_den": 1000,
+                        "processor_receipt": ["processor_id": "fixture"], "policy": ["policy_id": "fixture"],
+                        "evidence_class": "MATCHED", "binding_eligible": false,
+                    ]],
+                ]
+            }
+            let frame = try JSONSerialization.data(withJSONObject: [
+                "protocol_version": 1, "request_id": requestID, "status": "OK", "result": payload,
+            ], options: [.sortedKeys]) + Data([0x0a])
+            responseChunks = [frame]
+        }
+        lock.unlock()
+    }
+
+    func readChunk(generation expectedGeneration: UUID) throws -> Data {
+        lock.lock()
+        let shouldBlock = blockCurrentRead
+        blockCurrentRead = false
+        lock.unlock()
+        if shouldBlock {
+            exchangeEntered.signal()
+            _ = exchangeRelease.wait(timeout: .now() + 2)
+            lock.lock(); let holdAfterInterrupt = holdReadAfterInterrupt; lock.unlock()
+            if holdAfterInterrupt { _ = postInterruptReadRelease.wait(timeout: .now() + 2) }
+        }
+        lock.lock(); defer { lock.unlock() }
+        guard generation == expectedGeneration else { throw BridgeError.staleOperation }
+        guard !responseChunks.isEmpty else { return Data() }
+        return responseChunks.removeFirst()
+    }
+
+    func interruptAndWait(timeout: TimeInterval, generation expectedGeneration: UUID?) -> Bool {
+        lock.lock()
+        if let expectedGeneration, expectedGeneration != generation { lock.unlock(); return true }
+        interruptions += 1
+        let exited = !running || exitOnInterrupt
+        if exited { running = false }
+        lock.unlock()
+        if exited { exchangeRelease.signal() }
+        return exited
+    }
+
+    func cleanupAfterExit(generation expectedGeneration: UUID?) {
+        lock.lock()
+        if let expectedGeneration, expectedGeneration != generation { lock.unlock(); return }
+        running = false; config = nil; generation = nil
+        lock.unlock()
+    }
+}
+
 final class BridgeEnvelopeTests: XCTestCase {
+    private var ownershipConfiguration: BridgeLaunchConfiguration {
+        BridgeLaunchConfiguration(executable: "/fake/python", arguments: ["-m", "bridge"], environment: [:])
+    }
+
+    private func configuration(_ name: String) -> BridgeLaunchConfiguration {
+        BridgeLaunchConfiguration(executable: "/fake/\(name)", arguments: ["-m", "bridge"], environment: [:])
+    }
+
+    private func aggregateSettings(_ name: String) -> BridgeStartupSettings {
+        BridgeStartupSettings(
+            pythonPath: "/fake/\(name)", projectRoot: "/project/\(name)",
+            manifestPath: "/manifest.json", indexRoot: "/index"
+        )
+    }
+
+    private func rawFrame(requestID: String, status: String = "OK", result: String = "{}") -> Data {
+        Data("{\"protocol_version\":1,\"request_id\":\"\(requestID)\",\"status\":\"\(status)\",\"result\":\(result)}".utf8)
+    }
+
     func testLaunchConfigurationBindsStoreRecoveryAndExcludesAmbientAuthority() {
         let parent = [
             "PATH": "/usr/bin", "TMPDIR": "/tmp", "HOME": "/private/home",
@@ -216,6 +402,491 @@ final class BridgeEnvelopeTests: XCTestCase {
         ))
     }
 
+    func testAggregateResponseRejectsZeroHitSuccessAndEmbeddedErrorCode() {
+        let zeroHitSuccess = #"{"protocol_version":1,"request_id":"vip-24","status":"OK","result":{"status":"OK","operation":"personal-local-library-search","query_id":"q","snapshot_sha256":"b","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","compatibility_sha256":"c","hits":[]}}"#.data(using: .utf8)!
+        XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
+            from: zeroHitSuccess, expectedRequestID: "vip-24", submittedQuery: "q"
+        ))
+        let embeddedError = #"{"protocol_version":1,"request_id":"vip-24","status":"OK","result":{"status":"OK","operation":"personal-local-library-search","query_id":"q","snapshot_sha256":"b","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","compatibility_sha256":"c","error_code":"SHOULD_NOT_BE_HERE","hits":[{"rank":1,"score":0.9,"generation_id":"g","revision_id":"r","row_id":0,"expected_ordinal":0,"window_fingerprint":"w","occurrence_id":"o","source_revision_id":"s","source_sha256":"a","stream_index":0,"start_pts":1,"end_pts_exclusive":2,"timebase_num":1,"timebase_den":1,"processor_receipt":{},"policy":{},"evidence_class":"MATCHED","binding_eligible":false}]}}"#.data(using: .utf8)!
+        XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
+            from: embeddedError, expectedRequestID: "vip-24", submittedQuery: "q"
+        ))
+    }
+
+    func testPlaybackTransportFailureDoesNotRequireNestedResult() {
+        let transport = #"{"protocol_version":1,"request_id":"vip-25","status":"ERROR","error_code":"BRIDGE_REQUEST_INVALID"}"#.data(using: .utf8)!
+        XCTAssertThrowsError(try decodePersonalLocalPlaybackResponse(
+            from: transport, expectedRequestID: "vip-25", occurrenceID: "o", sourceRevisionID: "s"
+        )) { error in
+            guard case BridgeError.transportFailure("BRIDGE_REQUEST_INVALID") = error else {
+                return XCTFail("Expected transport failure, received \(error)")
+            }
+        }
+    }
+
+    func testAggregateJSONScannerRejectsExcessiveNesting() {
+        let nested = String(repeating: "[", count: 65) + "0" + String(repeating: "]", count: 65)
+        let data = "{\"protocol_version\":1,\"request_id\":\"vip-26\",\"status\":\"OK\",\"result\":\(nested)}".data(using: .utf8)!
+        XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
+            from: data, expectedRequestID: "vip-26", submittedQuery: "q"
+        ))
+    }
+
+    func testAggregateScannerAcceptsMaximumContainerDepthAndRejectsOneMore() throws {
+        func response(depth: Int) throws -> Data {
+            let query = "q"
+            let hash = SHA256.hash(data: Data(query.utf8)).map { String(format: "%02x", $0) }.joined()
+            var receipt: Any = 0
+            for _ in 0..<depth { receipt = [receipt] }
+            let hit: [String: Any] = [
+                "rank": 1, "score": 0.5, "generation_id": "g", "revision_id": "r", "row_id": 0,
+                "expected_ordinal": 0, "window_fingerprint": "w", "occurrence_id": "o",
+                "source_revision_id": "s", "source_sha256": String(repeating: "a", count: 64),
+                "stream_index": 0, "start_pts": 1, "end_pts_exclusive": 2,
+                "timebase_num": 1, "timebase_den": 1, "processor_receipt": ["nested": receipt],
+                "policy": ["policy_id": "p"], "evidence_class": "MATCHED", "binding_eligible": false,
+            ]
+            let result: [String: Any] = [
+                "status": "OK", "operation": "personal-local-library-search", "query_id": "qid",
+                "snapshot_sha256": "b", "query_sha256": hash, "compatibility_sha256": "c", "hits": [hit],
+            ]
+            return try JSONSerialization.data(withJSONObject: [
+                "protocol_version": 1, "request_id": "vip-depth", "status": "OK", "result": result,
+            ], options: [.sortedKeys])
+        }
+        XCTAssertEqual(try decodePersonalLocalSearchResponse(
+            from: response(depth: 60), expectedRequestID: "vip-depth", submittedQuery: "q"
+        ).status, "OK")
+        XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
+            from: response(depth: 61), expectedRequestID: "vip-depth", submittedQuery: "q"
+        ))
+    }
+
+    func testBridgeRequestWireBudgetIncludesNewlineAtExactBoundary() throws {
+        let baseline = try encodeBridgeRequest(requestID: "vip-1", operation: "search", arguments: ["query": ""])
+        let exactQuery = String(repeating: "a", count: 65_536 - baseline.count)
+        let exact = try encodeBridgeRequest(requestID: "vip-1", operation: "search", arguments: ["query": exactQuery])
+        XCTAssertEqual(exact.count, 65_536)
+        XCTAssertEqual(exact.last, 0x0a)
+        XCTAssertThrowsError(try encodeBridgeRequest(
+            requestID: "vip-1", operation: "search", arguments: ["query": exactQuery + "a"]
+        )) { error in
+            guard case BridgeError.requestTooLarge = error else { return XCTFail("Expected requestTooLarge") }
+        }
+    }
+
+    func testPythonBridgeRejectsOversizedSplitAndBufferedRecordsThroughInjectedTransport() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        try bridge.start(configuration: configuration("A"))
+        child.setNextResponseChunks([Data(repeating: 0x20, count: 32_000), Data(repeating: 0x20, count: 33_537)])
+        XCTAssertThrowsError(try bridge.search(query: "split", topK: 1)) { error in
+            guard case BridgeError.responseTooLarge = error else { return XCTFail("Expected split-record responseTooLarge") }
+        }
+        XCTAssertEqual(child.interruptionCount, 1)
+        try bridge.start(configuration: configuration("B"))
+        let valid = rawFrame(requestID: "vip-2") + Data([0x0a])
+        child.setNextResponseChunks([valid + Data(repeating: 0x20, count: 65_537) + Data([0x0a])])
+        XCTAssertThrowsError(try bridge.search(query: "buffered", topK: 1)) { error in
+            guard case BridgeError.responseTooLarge = error else { return XCTFail("Expected buffered-record responseTooLarge") }
+        }
+        XCTAssertEqual(child.interruptionCount, 2)
+    }
+
+    func testPythonBridgeAcceptsExactResponseLineLimit() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        try bridge.start(configuration: configuration("A"))
+        let frame = rawFrame(requestID: "vip-1")
+        let padded = frame + Data(repeating: 0x20, count: 65_536 - frame.count - 1) + Data([0x0a])
+        child.setNextResponseChunks([padded])
+        XCTAssertNoThrow(try bridge.search(query: "boundary", topK: 1))
+        XCTAssertEqual(child.interruptionCount, 0)
+    }
+
+    func testMismatchedEnvelopeQuarantinesItsGenerationAndTypedDenialDoesNot() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        try bridge.start(configuration: configuration("A"))
+        child.setNextResponseChunks([rawFrame(requestID: "vip-wrong") + Data([0x0a])])
+        XCTAssertThrowsError(try bridge.search(query: "mismatch", topK: 1)) { error in
+            guard case BridgeError.responseMismatch = error else { return XCTFail("Expected responseMismatch") }
+        }
+        XCTAssertEqual(child.interruptionCount, 1)
+        try bridge.start(configuration: configuration("B"))
+        let denial = #"{"status":"ERROR","operation":"personal-local-library-search","error_code":"PERSONAL_LOCAL_LIBRARY_SEARCH_DENIED","hits":[]}"#
+        child.setNextResponseChunks([rawFrame(requestID: "vip-2", status: "ERROR", result: denial) + Data([0x0a])])
+        XCTAssertThrowsError(try bridge.searchPersonalLocalLibrary(
+            query: "denied", topK: 1, settings: aggregateSettings("B")
+        )) { error in
+            guard case BridgeError.operationFailure("PERSONAL_LOCAL_LIBRARY_SEARCH_DENIED") = error else {
+                return XCTFail("Expected a typed operation denial")
+            }
+        }
+        XCTAssertNoThrow(try bridge.search(query: "after-denial", topK: 1))
+        XCTAssertEqual(child.interruptionCount, 1)
+    }
+
+    func testAlreadyExitedOwnedChildIsReconciledBeforeRestart() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        try bridge.start(configuration: configuration("A"))
+        child.confirmExternalExit()
+        XCTAssertEqual(bridge.stop(), .stopped)
+        try bridge.start(configuration: configuration("B"))
+        XCTAssertEqual(child.launchConfigurations.map(\.executable), ["/fake/A", "/fake/B"])
+        XCTAssertNoThrow(try bridge.search(query: "after-exit", topK: 1))
+    }
+
+    func testSameConfigurationReuseAndLegacyAggregateOperationsShareBoundSession() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        let first = configuration("A")
+        try bridge.start(configuration: first)
+        try bridge.start(configuration: first)
+        _ = try bridge.search(query: "legacy-before", topK: 1)
+        _ = try bridge.searchPersonalLocalLibrary(query: "aggregate", topK: 1, settings: aggregateSettings("B"))
+        _ = try bridge.search(query: "legacy-after", topK: 1)
+        XCTAssertEqual(child.launchConfigurations.map(\.executable), ["/fake/A", "/fake/B"])
+        XCTAssertEqual(child.requestConfigurations.map(\.executable), ["/fake/A", "/fake/B", "/fake/B"])
+        XCTAssertEqual(child.requests.compactMap { ($0["arguments"] as? [String: Any])?["query"] as? String },
+                       ["legacy-before", "aggregate", "legacy-after"])
+    }
+
+    func testLegacyCallerCannotExecuteAgainstConfigurationInstalledByCompetitor() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        let callerSettings = aggregateSettings("A")
+        let callerConfiguration = makeBridgeLaunchConfiguration(
+            settings: callerSettings, parentEnvironment: ProcessInfo.processInfo.environment
+        )
+        try bridge.start(configuration: configuration("B"))
+        _ = try bridge.run(settings: callerSettings, operation: "search", arguments: ["query": "from-A", "top_k": 1])
+
+        XCTAssertEqual(child.requestConfigurations.last, callerConfiguration,
+                       "A legacy operation must retain the immutable configuration chosen by its caller.")
+    }
+
+    func testStaleCleanupCannotAffectReplacementChildGeneration() throws {
+        let child = ControlledBridgeChild()
+        let oldGeneration = try child.start(configuration: configuration("A"))
+        child.cleanupAfterExit(generation: oldGeneration)
+        let newGeneration = try child.start(configuration: configuration("B"))
+        child.cleanupAfterExit(generation: oldGeneration)
+        XCTAssertNotEqual(oldGeneration, newGeneration)
+        XCTAssertTrue(child.isRunning)
+        XCTAssertEqual(child.launchConfigurations.last?.executable, "/fake/B")
+    }
+
+    func testConfirmedChildExitDoesNotPretendAggregateExchangeUnwound() throws {
+        let child = ControlledBridgeChild()
+        child.blockNextExchange()
+        child.holdReadAfterInterruptUntilReleased()
+        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let finished = expectation(description: "physical operation unwinds after exit")
+        DispatchQueue.global().async {
+            _ = try? bridge.searchPersonalLocalLibrary(query: "terminal", topK: 1, settings: self.aggregateSettings("A"))
+            finished.fulfill()
+        }
+        XCTAssertTrue(child.waitForExchange())
+        XCTAssertEqual(bridge.stop(), .drainTimedOut)
+        XCTAssertThrowsError(try bridge.start(configuration: configuration("B")),
+                             "Confirmed child exit alone must not release physical operation ownership.")
+        XCTAssertEqual(child.launchConfigurations.map(\.executable), ["/fake/A"])
+        child.releaseBlockedExchange()
+        child.releaseReadAfterInterrupt()
+        XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 1), .completed)
+        try bridge.start(configuration: configuration("B"))
+        XCTAssertEqual(child.launchConfigurations.map(\.executable), ["/fake/A", "/fake/B"])
+    }
+
+    func testHungAggregateExchangeUsesBoundedTerminalCleanupLikeLegacyExchange() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        child.blockNextExchange()
+        child.holdReadAfterInterruptUntilReleased()
+        let finished = expectation(description: "aggregate exchange unwinds after its owned child is interrupted")
+        DispatchQueue.global().async {
+            _ = try? bridge.searchPersonalLocalLibrary(query: "hung-aggregate", topK: 1, settings: self.aggregateSettings("A"))
+            finished.fulfill()
+        }
+        XCTAssertTrue(child.waitForExchange())
+
+        XCTAssertEqual(bridge.stop(), .drainTimedOut)
+        XCTAssertEqual(child.interruptionCount, 1,
+                       "Aggregate IO must participate in the same terminal cleanup as legacy IO.")
+        XCTAssertThrowsError(try bridge.start(configuration: configuration("B")))
+        child.releaseBlockedExchange()
+        child.releaseReadAfterInterrupt()
+        XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 1), .completed)
+        try bridge.start(configuration: configuration("B"))
+    }
+
+    func testConcurrentConfigurationBoundRequestsCannotCrossRoute() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        let names = ["A", "B", "C", "D"]
+        let group = DispatchGroup()
+        let resultLock = NSLock()
+        var returned: [(String, String)] = []
+        for name in names {
+            group.enter()
+            DispatchQueue.global().async {
+                defer { group.leave() }
+                do {
+                    let (_, data) = try bridge.searchPersonalLocalLibrary(
+                        query: name, topK: 1, settings: self.aggregateSettings(name)
+                    )
+                    let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+                    let result = envelope?["result"] as? [String: Any]
+                    let row = (result?["query"] as? String ?? "", result?["configuration"] as? String ?? "")
+                    resultLock.lock(); returned.append(row); resultLock.unlock()
+                } catch { XCTFail("Request \(name) failed: \(error)") }
+            }
+        }
+        XCTAssertEqual(group.wait(timeout: .now() + 5), .success)
+        XCTAssertEqual(Set(returned.map { "\($0.0):\($0.1)" }), Set(names.map { "\($0):/fake/\($0)" }))
+    }
+
+    func testLegacyAndAggregateRequestsRetainTheirConfigurationUnderContention() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        child.blockNextExchange()
+        let group = DispatchGroup()
+        let resultLock = NSLock()
+        var legacyResult: String?
+        var aggregateResult: String?
+        group.enter()
+        DispatchQueue.global().async {
+            defer { group.leave() }
+            do {
+                let data = try bridge.run(settings: self.aggregateSettings("A"), operation: "search", arguments: [
+                    "query": "legacy-A", "top_k": 1,
+                ])
+                let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+                let result = envelope?["result"] as? [String: Any]
+                resultLock.lock(); legacyResult = result?["configuration"] as? String; resultLock.unlock()
+            } catch { XCTFail("Legacy bound operation failed: \(error)") }
+        }
+        XCTAssertTrue(child.waitForExchange())
+        group.enter()
+        DispatchQueue.global().async {
+            defer { group.leave() }
+            do {
+                let (_, data) = try bridge.searchPersonalLocalLibrary(
+                    query: "aggregate-B", topK: 1, settings: self.aggregateSettings("B")
+                )
+                let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+                let result = envelope?["result"] as? [String: Any]
+                resultLock.lock(); aggregateResult = result?["configuration"] as? String; resultLock.unlock()
+            } catch { XCTFail("Aggregate bound operation failed: \(error)") }
+        }
+        child.releaseBlockedExchange()
+        XCTAssertEqual(group.wait(timeout: .now() + 5), .success)
+        XCTAssertEqual(legacyResult, "/fake/A")
+        XCTAssertEqual(aggregateResult, "/fake/B")
+    }
+
+    @MainActor
+    func testLateAggregateResultAfterShutdownCannotPromoteCapability() async throws {
+        let args = [
+            "--personal-local-library-search-authorization-record", "/trusted/record",
+            "--expected-personal-local-library-search-authorization-sha256", String(repeating: "a", count: 64),
+            "--personal-local-library-model-root", "/trusted/model", "--personal-local-library-model-revision", "revision-7",
+            "--personal-local-library-weights-sha256", String(repeating: "b", count: 64),
+            "--personal-local-library-processor-digest", "processor-digest",
+        ]
+        let child = ControlledBridgeChild()
+        child.blockNextExchange()
+        child.holdReadAfterInterruptUntilReleased()
+        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let model = DiscoveryModel(launcherArguments: args, bridge: bridge)
+        let finished = expectation(description: "late Personal Local request rejected")
+        Task {
+            _ = try? await model.personalLocalDiscoveryClient.searchPersonalLocalLibrary(query: "late", topK: 1)
+            finished.fulfill()
+        }
+        let exchangeEntered = await Task.detached { child.waitForExchange() }.value
+        XCTAssertTrue(exchangeEntered)
+        XCTAssertEqual(bridge.stop(), .drainTimedOut)
+        child.releaseReadAfterInterrupt()
+        await fulfillment(of: [finished], timeout: 1)
+        if case .operationallyAccepted = model.personalLocalLibrarySearchCapability {
+            XCTFail("A shutdown-invalidated late result must not promote capability.")
+        }
+    }
+
+    func testCorruptedExchangeClosesAdmissionAtomicallyBeforeRelease() {
+        let ownership = BridgeOperationOwnership()
+        let transition = try! XCTUnwrap(ownership.beginTransition(seconds: 0))
+        XCTAssertTrue(ownership.finishTransition(transition, configuration: ownershipConfiguration, childRunning: true, success: true))
+        let token = try! XCTUnwrap(ownership.beginExchange())
+        XCTAssertTrue(ownership.finishExchange(token, terminal: true))
+        XCTAssertNil(ownership.beginExchange(seconds: 0), "Corruption terminalization closes admission atomically with token release.")
+    }
+
+    func testMalformedAggregatePayloadQuarantinesItsGeneration() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        child.setNextResponseChunks([rawFrame(
+            requestID: "vip-1", result: #"{"status":"OK","operation":"different-operation","hits":[]}"#
+        ) + Data([0x0a])])
+        XCTAssertThrowsError(try bridge.searchPersonalLocalLibrary(
+            query: "malformed", topK: 1, settings: aggregateSettings("A")
+        ))
+        XCTAssertEqual(child.interruptionCount, 1)
+    }
+
+    func testDuplicateKeyAggregatePayloadQuarantinesItsGeneration() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        let duplicate = #"{"protocol_version":1,"request_id":"vip-1","status":"OK","result":{"status":"NO_MATCH","operation":"personal-local-library-search","query_id":"q","snapshot_sha256":"b","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","compatibility_sha256":"c","hits":[],"hits":[]}}"#.data(using: .utf8)! + Data([0x0a])
+        child.setNextResponseChunks([duplicate])
+        XCTAssertThrowsError(try bridge.searchPersonalLocalLibrary(
+            query: "q", topK: 1, settings: aggregateSettings("A")
+        ))
+        XCTAssertEqual(child.interruptionCount, 1)
+    }
+
+    func testHungExchangeIsInvalidatedAndOwnedChildCleanupAllowsRestart() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        try bridge.start(configuration: configuration("A"))
+        child.blockNextExchange()
+        let finished = expectation(description: "exchange unwinds after owned child interrupt")
+        let outcomeLock = NSLock()
+        var outcome: Result<Data, Error>?
+        DispatchQueue.global().async {
+            defer { finished.fulfill() }
+            do { outcome = .success(try bridge.search(query: "hung", topK: 1)) }
+            catch { outcomeLock.lock(); outcome = .failure(error); outcomeLock.unlock() }
+        }
+        XCTAssertTrue(child.waitForExchange())
+        XCTAssertEqual(bridge.stop(), .drainTimedOut)
+        XCTAssertEqual(child.interruptionCount, 1)
+        XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 1), .completed)
+        try bridge.start(configuration: configuration("B"))
+        XCTAssertEqual(child.launchConfigurations.map(\.executable), ["/fake/A", "/fake/B"])
+        if case .failure(let error) = outcome { XCTAssertTrue(error is BridgeError) }
+        else { XCTFail("The late exchange must not publish after terminal admission.") }
+    }
+
+    func testUnresolvedChildExitRetainsCustodyAndBlocksStartupUntilExitObserved() throws {
+        let child = ControlledBridgeChild()
+        child.leaveChildRunningOnInterrupt()
+        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        try bridge.start(configuration: configuration("A"))
+        child.blockNextExchange()
+        let finished = expectation(description: "exchange unwinds after exit observation")
+        DispatchQueue.global().async {
+            _ = try? bridge.search(query: "held", topK: 1)
+            finished.fulfill()
+        }
+        XCTAssertTrue(child.waitForExchange())
+        XCTAssertEqual(bridge.stop(), .childExitTimedOut)
+        XCTAssertThrowsError(try bridge.start(configuration: configuration("B")))
+        XCTAssertEqual(child.launchConfigurations.map(\.executable), ["/fake/A"])
+        child.confirmExternalExit()
+        XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 1), .completed)
+        try bridge.start(configuration: configuration("B"))
+        XCTAssertEqual(child.launchConfigurations.map(\.executable), ["/fake/A", "/fake/B"])
+    }
+
+    @MainActor
+    func testValidatedAggregateResponsePromotesOnlyLatestQueryAndContextInvalidatesAcceptance() async throws {
+        let config = PersonalLocalLibrarySearchStartupConfiguration(
+            authorizationRecord: "/trusted/record", authorizationSHA256: String(repeating: "a", count: 64),
+            modelRoot: "/trusted/model", modelRevision: "revision-7", weightsSHA256: String(repeating: "b", count: 64),
+            processorDigest: "processor-digest"
+        )
+        let args = [
+            "--personal-local-library-search-authorization-record", "/trusted/record",
+            "--expected-personal-local-library-search-authorization-sha256", String(repeating: "a", count: 64),
+            "--personal-local-library-model-root", "/trusted/model", "--personal-local-library-model-revision", "revision-7",
+            "--personal-local-library-weights-sha256", String(repeating: "b", count: 64),
+            "--personal-local-library-processor-digest", "processor-digest",
+        ]
+        let child = ControlledBridgeChild()
+        let model = DiscoveryModel(launcherArguments: args, bridge: PythonBridge(controller: child))
+        XCTAssertEqual(model.personalLocalLibrarySearchCapability, .configured(config))
+        let response = try await model.personalLocalDiscoveryClient.searchPersonalLocalLibrary(query: "plié", topK: 1)
+        XCTAssertEqual(response.hits.first?.start_pts, 9_007_199_254_740_993)
+        guard case let .operationallyAccepted(acceptedConfig, requestID, contextID, digest) = model.personalLocalLibrarySearchCapability else {
+            return XCTFail("Validated backend success should promote the current configuration.")
+        }
+        XCTAssertEqual(acceptedConfig, config)
+        XCTAssertFalse(requestID.isEmpty)
+        XCTAssertEqual(contextID, model.discoveryOperationContextID)
+        XCTAssertEqual(digest, SHA256.hash(data: Data("plié".utf8)).map { String(format: "%02x", $0) }.joined())
+        model.projectRoot = "/changed/context"
+        XCTAssertEqual(model.personalLocalLibrarySearchCapability, .configured(config))
+    }
+
+    @MainActor
+    func testStaleAggregateCompletionCannotPromoteAndDuplicateCompletionIsIgnored() async throws {
+        let config = PersonalLocalLibrarySearchStartupConfiguration(
+            authorizationRecord: "/trusted/record", authorizationSHA256: String(repeating: "a", count: 64),
+            modelRoot: "/trusted/model", modelRevision: "revision-7", weightsSHA256: String(repeating: "b", count: 64),
+            processorDigest: "processor-digest"
+        )
+        let args = [
+            "--personal-local-library-search-authorization-record", "/trusted/record",
+            "--expected-personal-local-library-search-authorization-sha256", String(repeating: "a", count: 64),
+            "--personal-local-library-model-root", "/trusted/model", "--personal-local-library-model-revision", "revision-7",
+            "--personal-local-library-weights-sha256", String(repeating: "b", count: 64),
+            "--personal-local-library-processor-digest", "processor-digest",
+        ]
+        let child = ControlledBridgeChild()
+        let model = DiscoveryModel(launcherArguments: args, bridge: PythonBridge(controller: child))
+        let client = model.personalLocalDiscoveryClient
+        child.blockNextExchange()
+        let first = Task { _ = try? await client.searchPersonalLocalLibrary(query: "first", topK: 1) }
+        let entered = await Task.detached { child.waitForExchange() }.value
+        XCTAssertTrue(entered)
+        let firstOperationID = try XCTUnwrap(model.activePersonalLocalSearchID)
+        let second = Task { _ = try? await client.searchPersonalLocalLibrary(query: "second", topK: 1) }
+        for _ in 0..<10 where model.activePersonalLocalSearchID == firstOperationID { await Task.yield() }
+        let secondOperationID = try XCTUnwrap(model.activePersonalLocalSearchID)
+        XCTAssertNotEqual(firstOperationID, secondOperationID)
+        child.releaseBlockedExchange()
+        await first.value
+        XCTAssertEqual(model.personalLocalLibrarySearchCapability, .configured(config),
+                       "An older completion cannot promote while the newer operation is pending.")
+        await second.value
+        let digest = SHA256.hash(data: Data("second".utf8)).map { String(format: "%02x", $0) }.joined()
+        guard case let .operationallyAccepted(_, _, _, acceptedDigest) = model.personalLocalLibrarySearchCapability else {
+            return XCTFail("The latest validated request should be accepted.")
+        }
+        XCTAssertEqual(acceptedDigest, digest)
+
+    }
+
+    @MainActor
+    func testCapabilityPromotionRequiresValidatedResponseEvidence() async throws {
+        let config = PersonalLocalLibrarySearchStartupConfiguration(
+            authorizationRecord: "/trusted/record", authorizationSHA256: String(repeating: "a", count: 64),
+            modelRoot: "/trusted/model", modelRevision: "revision-7", weightsSHA256: String(repeating: "b", count: 64),
+            processorDigest: "processor-digest"
+        )
+        let args = [
+            "--personal-local-library-search-authorization-record", "/trusted/record",
+            "--expected-personal-local-library-search-authorization-sha256", String(repeating: "a", count: 64),
+            "--personal-local-library-model-root", "/trusted/model", "--personal-local-library-model-revision", "revision-7",
+            "--personal-local-library-weights-sha256", String(repeating: "b", count: 64),
+            "--personal-local-library-processor-digest", "processor-digest",
+        ]
+        let child = ControlledBridgeChild()
+        child.setNextQueryDigestOverride(String(repeating: "f", count: 64))
+        let model = DiscoveryModel(launcherArguments: args, bridge: PythonBridge(controller: child))
+        do {
+            _ = try await model.personalLocalDiscoveryClient.searchPersonalLocalLibrary(query: "q", topK: 1)
+            XCTFail("A syntactically valid but mismatched digest must not constitute backend acceptance.")
+        } catch { }
+        if case .operationallyAccepted = model.personalLocalLibrarySearchCapability {
+            XCTFail("Unvalidated response data cannot promote the capability.")
+        }
+    }
+
     func testAggregateTransportAndNestedOperationFailuresStayDistinct() {
         let transport = #"{"protocol_version":1,"request_id":"vip-21","status":"ERROR","error_code":"BRIDGE_REQUEST_INVALID"}"#.data(using: .utf8)!
         XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
@@ -251,6 +922,27 @@ final class BridgeEnvelopeTests: XCTestCase {
         }
     }
 
+    func testBridgeWireLimitCountsTerminatingNewline() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        try bridge.start(configuration: configuration("A"))
+        let base = rawFrame(requestID: "vip-1", result: "{}")
+        let exactWireFrame = base + Data(repeating: 0x20, count: 65_536 - base.count - 1) + Data([0x0a])
+        child.setNextResponseChunks([exactWireFrame])
+        XCTAssertNoThrow(try bridge.search(query: "exact-wire", topK: 1),
+                         "65,536 bytes including LF is the valid wire boundary.")
+
+        let nextID = "vip-2"
+        let overBase = rawFrame(requestID: nextID, result: "{}")
+        let overLimitWireFrame = overBase + Data(repeating: 0x20, count: 65_537 - overBase.count - 1) + Data([0x0a])
+        child.setNextResponseChunks([overLimitWireFrame])
+        XCTAssertThrowsError(try bridge.search(query: "over-wire", topK: 1)) { error in
+            guard case BridgeError.responseTooLarge = error else {
+                return XCTFail("Expected responseTooLarge for a 65,537-byte wire record, received \(error)")
+            }
+        }
+    }
+
     func testAggregatePlaybackRequiresTheExactOccurrenceRevisionPair() throws {
         let data = #"{"protocol_version":1,"request_id":"vip-20","status":"OK","result":{"status":"OK","availability":"AVAILABLE","occurrence_id":"occ-1","occurrence_identity_state":"VERIFIED","custody_state":"PRESERVED","source_revision_id":"source-rev-1","source_locator":"/tmp/source.mp4","playback_identity_continuity":"NOT_ESTABLISHED","error_code":null}}"#.data(using: .utf8)!
         let response = try decodePersonalLocalPlaybackResponse(
@@ -279,7 +971,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             settings: BridgeStartupSettings(
                 pythonPath: "/usr/bin/python3", projectRoot: "/project",
                 manifestPath: "/manifest.json", indexRoot: "/index",
-                personalLocalLibrarySearch: .configured(aggregate)
+                personalLocalLibrarySearchConfiguration: aggregate
             ),
             parentEnvironment: ["PATH": "/usr/bin", "VIP_FVS_PERSONAL_LOCAL_LIBRARY_SEARCH_AUTHORIZATION_RECORD": "/ambient/record"]
         )
@@ -333,7 +1025,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             settings: BridgeStartupSettings(
                 pythonPath: "/usr/bin/python3", projectRoot: "/project",
                 manifestPath: "/manifest.json", indexRoot: "/index",
-                personalLocalLibrarySearch: .invalid
+                personalLocalLibrarySearchConfiguration: nil
             ), parentEnvironment: [:]
         )
         XCTAssertFalse(invalidLaunch.arguments.contains("--personal-local-library-search-authorization-record"))
@@ -356,53 +1048,92 @@ final class BridgeEnvelopeTests: XCTestCase {
         ]
         let model = DiscoveryModel(launcherArguments: arguments)
         XCTAssertEqual(model.personalLocalLibrarySearchCapability, .configured(configuration))
-        XCTAssertEqual(model.startupSettings.personalLocalLibrarySearch.startupConfiguration, configuration)
-        model.recordPersonalLocalLibrarySearchAccepted()
-        XCTAssertEqual(model.personalLocalLibrarySearchCapability, .operationallyAccepted(configuration))
-        model.recordPersonalLocalLibrarySearchUnavailable("BACKEND_UNAVAILABLE")
-        XCTAssertEqual(model.personalLocalLibrarySearchCapability, .unavailableOrError("BACKEND_UNAVAILABLE", configuration))
-        XCTAssertEqual(model.startupSettings.personalLocalLibrarySearch.startupConfiguration, configuration)
+        XCTAssertEqual(model.startupSettings.personalLocalLibrarySearchConfiguration, configuration)
+        XCTAssertEqual(model.personalLocalLibrarySearchCapability, .configured(configuration),
+                       "Configuration alone cannot be reported as operational acceptance.")
+        model.projectRoot = "/changed/startup/context"
+        XCTAssertEqual(model.personalLocalLibrarySearchCapability, .configured(configuration),
+                       "A startup-context change must clear any prior acceptance.")
     }
 
     func testOperationOwnershipSurvivesPresentationInvalidationAndIgnoresStaleCompletion() {
         let ownership = BridgeOperationOwnership()
-        ownership.markChildStarted()
-        ownership.openAdmission()
+        let transition = ownership.beginTransition(seconds: 0)
+        XCTAssertNotNil(transition)
+        XCTAssertTrue(ownership.finishTransition(transition!, configuration: ownershipConfiguration, childRunning: true, success: true))
         let first = ownership.beginExchange()
         XCTAssertNotNil(first)
         ownership.invalidatePresentation()
-        XCTAssertFalse(ownership.canBeginExchange)
-        XCTAssertTrue(ownership.finishExchange(first))
+        XCTAssertFalse(ownership.finishExchange(first))
 
         let second = ownership.beginExchange()
         XCTAssertNotNil(second)
         XCTAssertFalse(ownership.finishExchange(first))
         XCTAssertFalse(ownership.canBeginExchange)
-        ownership.markDrainUnresolved()
-        XCTAssertFalse(ownership.finishExchange(second))
-        XCTAssertFalse(ownership.canBeginExchange)
+        XCTAssertTrue(ownership.finishExchange(second))
+        XCTAssertTrue(ownership.canBeginExchange)
     }
 
     func testOperationOwnershipTimeoutAndConfirmedChildExitKeepAdmissionClosed() {
         let timedOut = BridgeOperationOwnership()
-        timedOut.markChildStarted()
-        timedOut.openAdmission()
+        let initialTransition = timedOut.beginTransition(seconds: 0)
+        XCTAssertNotNil(initialTransition)
+        XCTAssertTrue(timedOut.finishTransition(initialTransition!, configuration: ownershipConfiguration, childRunning: true, success: true))
         let active = timedOut.beginExchange()
         XCTAssertNotNil(active)
-        XCTAssertFalse(timedOut.closeAdmissionAndWait(seconds: 0))
+        XCTAssertNil(timedOut.beginTransition(seconds: 0))
+        timedOut.markTransitionUnresolved(.drainTimedOut)
         XCTAssertFalse(timedOut.canBeginExchange)
-        XCTAssertTrue(timedOut.finishExchange(active))
+        XCTAssertFalse(timedOut.finishExchange(active))
         XCTAssertFalse(timedOut.canBeginExchange)
+        XCTAssertEqual(timedOut.shutdownDisposition, .drainTimedOut)
 
         let exited = BridgeOperationOwnership()
-        exited.markChildStarted()
-        exited.openAdmission()
-        let exchange = exited.beginExchange()
-        XCTAssertNotNil(exchange)
-        exited.markChildExitConfirmed()
+        let exitTransition = exited.beginTransition(seconds: 0)
+        XCTAssertNotNil(exitTransition)
+        XCTAssertTrue(exited.finishTransition(exitTransition!, configuration: nil, childRunning: false, success: true))
         XCTAssertFalse(exited.canBeginExchange)
-        XCTAssertTrue(exited.finishExchange(exchange))
-        XCTAssertFalse(exited.canBeginExchange)
+        XCTAssertEqual(exited.shutdownDisposition, .stopped)
+    }
+
+    func testLifecycleTransitionExcludesCompetingExchangeUntilConfigurationIsBound() throws {
+        let ownership = BridgeOperationOwnership()
+        let transition = try XCTUnwrap(ownership.beginTransition(seconds: 0))
+        let acquiredExchange = expectation(description: "exchange waits for transition")
+        let releaseExchange = DispatchSemaphore(value: 0)
+        let group = DispatchGroup()
+        group.enter()
+        let tokenBox = LockedExchangeToken()
+        DispatchQueue.global().async {
+            let token = ownership.beginExchange()
+            tokenBox.set(token)
+            acquiredExchange.fulfill()
+            _ = releaseExchange.wait(timeout: .now() + 1)
+            group.leave()
+        }
+        XCTAssertTrue(ownership.finishTransition(transition, configuration: ownershipConfiguration, childRunning: true, success: true))
+        wait(for: [acquiredExchange], timeout: 1)
+        releaseExchange.signal()
+        XCTAssertEqual(group.wait(timeout: .now() + 1), .success)
+        let token = tokenBox.get()
+        XCTAssertNotNil(token)
+        XCTAssertTrue(ownership.finishExchange(token))
+        XCTAssertTrue(ownership.canBeginExchange)
+    }
+
+    func testStaleExchangeCannotReopenAdmissionAndUnresolvedTransitionIsObservable() throws {
+        let ownership = BridgeOperationOwnership()
+        let transition = try XCTUnwrap(ownership.beginTransition(seconds: 0))
+        XCTAssertTrue(ownership.finishTransition(transition, configuration: ownershipConfiguration, childRunning: true, success: true))
+        let exchange = try XCTUnwrap(ownership.beginExchange())
+        ownership.invalidatePresentation()
+        XCTAssertFalse(ownership.finishExchange(exchange))
+        XCTAssertTrue(ownership.canBeginExchange)
+        let unresolvedTransition = try XCTUnwrap(ownership.beginTransition(seconds: 0.001))
+        ownership.markTransitionUnresolved()
+        XCTAssertFalse(ownership.finishTransition(unresolvedTransition, configuration: nil, childRunning: true, success: true))
+        XCTAssertFalse(ownership.canBeginExchange)
+        XCTAssertEqual(ownership.shutdownDisposition, .unresolved)
     }
 
     func testPythonBridgeRetainsProcessOnUnchangedSettingsAndRestartsOnChange() throws {
