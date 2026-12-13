@@ -40,6 +40,11 @@ struct PersonalLocalDiscoveryView: View {
                     Text("Occurrence \(hit.occurrence_id) · source \(hit.source_sha256.prefix(12))… · revision \(hit.source_revision_id) · \(hit.evidence_class)")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+                    if hit.evidence_class == "MATCHED" {
+                        Text("Relevance evidence only; playback requires verified source identity.")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                     if hit.uniqueOccurrenceBinding != nil {
                         Button("Play original source", systemImage: "play.rectangle") {
                             Task { await model.playOriginalSource(for: hit, using: client) }

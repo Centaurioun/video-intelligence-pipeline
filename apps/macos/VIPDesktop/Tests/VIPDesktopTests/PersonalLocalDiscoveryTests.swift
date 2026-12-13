@@ -81,6 +81,30 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
         XCTAssertEqual(model.status, "No matching moments were found.")
     }
 
+    func testFailedOrUnexpectedSearchNeverDisplaysStaleOrUntrustedHits() async {
+        let model = PersonalLocalDiscoveryModel()
+        let previousHit = hit(occurrenceID: "previous-occurrence")
+        model.query = "first query"
+        await model.search(using: StubClient(response: response(status: "OK", query: "first query", hits: [previousHit])))
+        XCTAssertEqual(model.hits, [previousHit])
+
+        let failedResponseHit = hit(occurrenceID: "failed-response-occurrence")
+        model.query = "failed query"
+        await model.search(using: StubClient(response: response(
+            status: "ERROR", error: "SEARCH_FAILED", query: "failed query", hits: [failedResponseHit]
+        )))
+        XCTAssertTrue(model.hits.isEmpty)
+        XCTAssertEqual(model.status, "SEARCH_FAILED")
+
+        model.query = "unexpected query"
+        let unexpectedResponseHit = hit(occurrenceID: "unexpected-response-occurrence")
+        await model.search(using: StubClient(response: response(
+            status: "UNRECOGNIZED", query: "unexpected query", hits: [unexpectedResponseHit]
+        )))
+        XCTAssertTrue(model.hits.isEmpty)
+        XCTAssertEqual(model.status, "Unexpected Personal Local response: UNRECOGNIZED.")
+    }
+
     func testMatchedResultUsesOnlyOriginalIdentityResolverForPlayback() async {
         let client = StubClient(response: response(status: "OK", query: "turn", hits: [hit()]))
         let model = PersonalLocalDiscoveryModel()
