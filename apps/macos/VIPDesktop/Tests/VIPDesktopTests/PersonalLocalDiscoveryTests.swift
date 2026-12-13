@@ -88,6 +88,29 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
         await model.search(using: StubClient(response: response(status: "OK", query: "first query", hits: [previousHit])))
         XCTAssertEqual(model.hits, [previousHit])
 
+        let noMatchResponseHit = hit(occurrenceID: "no-match-response-occurrence")
+        model.query = "no-match query"
+        await model.search(using: StubClient(response: response(
+            status: "NO_MATCH", query: "no-match query", hits: [noMatchResponseHit]
+        )))
+        XCTAssertTrue(model.hits.isEmpty)
+        XCTAssertEqual(model.status, "No matching moments were found.")
+
+        model.query = "second successful query"
+        await model.search(using: StubClient(response: response(
+            status: "OK", query: "second successful query", hits: [previousHit]
+        )))
+        XCTAssertEqual(model.hits, [previousHit])
+
+        let unavailableResponseHit = hit(occurrenceID: "unavailable-response-occurrence")
+        model.query = "unavailable query"
+        await model.search(using: StubClient(response: response(
+            status: "UNAVAILABLE", error: "SESSION_UNAVAILABLE",
+            query: "unavailable query", hits: [unavailableResponseHit]
+        )))
+        XCTAssertTrue(model.hits.isEmpty)
+        XCTAssertEqual(model.status, "SESSION_UNAVAILABLE")
+
         let failedResponseHit = hit(occurrenceID: "failed-response-occurrence")
         model.query = "failed query"
         await model.search(using: StubClient(response: response(
