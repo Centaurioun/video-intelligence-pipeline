@@ -144,7 +144,9 @@ class DesktopWorkspace:
         if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or offset < 0:
             raise ValueError("COLLECTION_PAGE_INVALID")
         sources = []
-        entries = self.context.manifest.entries[offset:offset + limit]
+        manifest_entries = self.context.manifest.entries
+        known_entry_count = len(manifest_entries)
+        entries = manifest_entries[offset:offset + limit]
         for entry in entries:
             state, generation, space = self._index_state(entry)
             available = self._source_available(entry)
@@ -174,8 +176,10 @@ class DesktopWorkspace:
                 "preview_availability": preview_state,
                 "playback_state": "INSPECTION_ONLY" if available else "UNAVAILABLE",
             })
-        return {"status": "OK", "sources": sources, "total": len(self.context.manifest.entries),
-                "limit": limit, "offset": offset}
+        return {"status": "OK", "sources": sources, "total": known_entry_count,
+                "limit": limit, "offset": offset,
+                "scope": {"basis": "CURRENT_MANIFEST", "known_entry_count": known_entry_count,
+                          "archive_coverage_state": "NOT_OBSERVED"}}
 
     def collections_page(self, *, limit: int = 50, offset: int = 0) -> dict[str, Any]:
         return {"status": "OK", "collections": [c.__dict__ for c in self.collections.list_collections(limit=limit, offset=offset)]}

@@ -44,6 +44,12 @@ def test_library_browses_manifest_without_semantic_search_or_fake_candidates(tmp
     result = workspace.library()
 
     assert len(result["sources"]) == 1
+    assert result["scope"] == {
+        "basis": "CURRENT_MANIFEST",
+        "known_entry_count": 1,
+        "archive_coverage_state": "NOT_OBSERVED",
+    }
+    assert (result["total"], result["limit"], result["offset"]) == (1, 50, 0)
     assert result["sources"][0]["occurrence_id"] == entry.occurrence_id
     assert result["sources"][0]["index_evidence_state"] == "UNVERIFIED"
     assert result["sources"][0]["source_availability"] == "AVAILABLE"
@@ -64,6 +70,57 @@ def test_malformed_preview_catalog_does_not_hide_manifest_sources(tmp_path):
     assert result["status"] == "OK"
     assert len(result["sources"]) == 1
     assert result["sources"][0]["preview_availability"] == "UNAVAILABLE"
+    workspace.close()
+
+
+def test_library_scope_counts_manifest_entries_independent_of_page_and_source_states(tmp_path):
+    context, entry = make_context(tmp_path)
+    second_source = tmp_path / "synthetic-2.bin"
+    second_source.write_bytes(b"second synthetic source bytes")
+    second_entry = SourceManifestEntry(
+        revision_id="revision-2", content_id="content-2", source_path=second_source,
+        source_sha256=hashlib.sha256(second_source.read_bytes()).hexdigest(), selected_stream_index=0,
+        selection_source="synthetic-test", inventory_digest="5" * 64,
+        policy_decision_ref="synthetic-policy", custody_state="PRESERVED",
+        occurrence_id="occurrence-2",
+    )
+    entries = (entry, second_entry)
+    body = _manifest_body(entries)
+    context.manifest = MultiSourceManifest(
+        entries, hashlib.sha256(_canonical_manifest_bytes(body)).hexdigest()
+    )
+    entry.source_path.write_bytes(b"changed after manifest creation")
+    context.preview_cache_root = tmp_path / "missing-preview-cache"
+    workspace = DesktopWorkspace(context, tmp_path / "collections.sqlite3")
+
+    result = workspace.library(limit=1, offset=1)
+
+    assert result["scope"] == {
+        "basis": "CURRENT_MANIFEST",
+        "known_entry_count": 2,
+        "archive_coverage_state": "NOT_OBSERVED",
+    }
+    assert (result["total"], result["limit"], result["offset"]) == (2, 1, 1)
+    assert [source["occurrence_id"] for source in result["sources"]] == ["occurrence-2"]
+    assert result["sources"][0]["source_availability"] == "AVAILABLE"
+    assert result["sources"][0]["preview_availability"] == "UNAVAILABLE"
+    workspace.close()
+
+
+def test_library_scope_reports_empty_manifest_without_claiming_archive_coverage(tmp_path):
+    context, _ = make_context(tmp_path)
+    context.manifest = SimpleNamespace(entries=())
+    workspace = DesktopWorkspace(context, tmp_path / "collections.sqlite3")
+
+    result = workspace.library(limit=10, offset=0)
+
+    assert result["scope"] == {
+        "basis": "CURRENT_MANIFEST",
+        "known_entry_count": 0,
+        "archive_coverage_state": "NOT_OBSERVED",
+    }
+    assert result["sources"] == []
+    assert (result["total"], result["limit"], result["offset"]) == (0, 10, 0)
     workspace.close()
 
 
