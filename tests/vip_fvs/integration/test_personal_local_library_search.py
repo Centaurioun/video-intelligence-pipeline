@@ -305,6 +305,29 @@ def test_cli_composes_two_sealed_members_and_reopens_one_durable_search_session(
         )
 
     monkeypatch.setattr(cli, "PersonalLocalLibrarySearchExecutor", executor_factory)
+    shared_results = []
+
+    class CapturingSession:
+        def __init__(self, session):
+            self._session = session
+
+        def execute_authorized_query(self, *args, **kwargs):
+            result = self._session.execute_authorized_query(*args, **kwargs)
+            shared_results.append(result)
+            return result
+
+        def close(self):
+            self._session.close()
+
+    for factory_name in ("initialize_new_authorized_library_session",
+                         "open_existing_authorized_library_session"):
+        original_factory = getattr(cli, factory_name)
+
+        def capture_session(*args, _factory=original_factory, **kwargs):
+            return CapturingSession(_factory(*args, **kwargs))
+
+        monkeypatch.setattr(cli, factory_name, capture_session)
+
     common = [
         "--state-root", str(root), "--snapshot-sha256", snapshot.sha256,
         "--max-members", "2", "--max-manifest-bytes", "1000000",
@@ -333,6 +356,20 @@ def test_cli_composes_two_sealed_members_and_reopens_one_durable_search_session(
     second = json.loads(capsys.readouterr().out)
 
     assert [hit["occurrence_id"] for hit in first["hits"]] == ["occurrence-m4-a", "occurrence-m4-b"]
+    assert [
+        (hit["expected_ordinal"], hit["window_fingerprint"])
+        for hit in first["hits"]
+    ] == [
+        (hit.expected_ordinal, hit.window_fingerprint)
+        for hit in shared_results[0].hits
+    ]
+    assert [
+        (hit["expected_ordinal"], hit["window_fingerprint"])
+        for hit in second["hits"]
+    ] == [
+        (hit.expected_ordinal, hit.window_fingerprint)
+        for hit in shared_results[1].hits
+    ]
     assert all(hit["source_sha256"] == members[0].source_sha256 for hit in first["hits"])
     assert all((hit["stream_index"], hit["start_pts"], hit["end_pts_exclusive"],
                 hit["timebase_num"], hit["timebase_den"]) == (0, 0, 2, 1, 30)
