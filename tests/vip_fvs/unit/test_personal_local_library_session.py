@@ -1,0 +1,492 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from gate0.canonical_json import canonical_bytes
+
+
+def _digest(value: str) -> str:
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def _authorization(**changes):
+    root = changes.pop("_root", None)
+    direct_path = changes.pop("_direct_path", None)
+    if direct_path is None:
+        direct_path, direct_sha256 = "/trusted/direct-modality.json", _digest("direct-modality")
+    else:
+        direct_sha256 = hashlib.sha256(direct_path.read_bytes()).hexdigest()
+    if root is None:
+        state_root_path, device, inode = "/private/library-state", 1, 2
+    else:
+        stat = root.stat()
+        state_root_path, device, inode = str(root), stat.st_dev, stat.st_ino
+    artifact_inventory = {name: _digest(name) for name in (
+        "manifest.json", "index.sqlite", "vectors.f32", "committed-mirror.json",
+        "finalization-intent.json", "seal-receipt.json")}
+    startup_config = {"output_root": state_root_path,
+                      "workload_manifest_sha256": _digest("workload"),
+                      "max_wall_clock_seconds": 30.0,
+                      "resource_ceilings": {"max_rss_bytes": 2_000_000,
+                                            "max_mps_driver_bytes": 2_000_000,
+                                            "max_temp_bytes": 2_000_000},
+                      "retention_policy": {"retain_vectors": True, "expires_after_days": 365}}
+    completion_record = {
+        "schema_id": "vip.personal-local.completion.v1", "attempt_id": "attempt-001",
+        "terminal_disposition": "SUCCEEDED", "source_identity": "occurrence-001",
+        "source_revision_id": "source-revision-001", "source_sha256": _digest("source"),
+        "temporal_binding_sha256": _digest("temporal"),
+        "artifact_inventory_sha256": hashlib.sha256(canonical_bytes({
+            "manifest": artifact_inventory["manifest.json"], "database": artifact_inventory["index.sqlite"],
+            "vectors": artifact_inventory["vectors.f32"], "committed_mirror": artifact_inventory["committed-mirror.json"],
+            "finalization_intent": artifact_inventory["finalization-intent.json"],
+            "seal": artifact_inventory["seal-receipt.json"],
+        })).hexdigest(),
+    }
+    completion_sha256 = hashlib.sha256(canonical_bytes(completion_record)).hexdigest()
+    terminal = {"schema_id": "vip.personal-local.attempt-terminal.v1", "attempt_id": "attempt-001",
+                "disposition": "SUCCEEDED", "reservation_sha256": _digest("reservation"),
+                "finished_at": "2026-12-13T00:00:00Z", "completion_sha256": completion_sha256}
+    member = {"attempt_id": "attempt-001", "video_generation_id": _digest("generation"),
+              "video_revision_id": "6b843f6e-e3c4-4a8e-89e1-31a1bb4c7079",
+              "startup_sha256": hashlib.sha256(canonical_bytes(startup_config)).hexdigest(),
+              "startup_config": startup_config,
+              "workload_manifest_sha256": _digest("workload"), "reservation_sha256": _digest("reservation"),
+              "completion_sha256": completion_sha256, "completion_record": completion_record,
+              "terminal_sha256": hashlib.sha256(canonical_bytes(terminal)).hexdigest(),
+              "finished_at": "2026-12-13T00:00:00Z",
+              "artifact_inventory": artifact_inventory,
+              "artifact_sizes": {name: 8 for name in artifact_inventory}, "occurrence_id": "occurrence-001",
+              "source_revision_id": "source-revision-001", "source_sha256": _digest("source"),
+              "temporal_binding_sha256": _digest("temporal"), "persisted_window_count": 1}
+    value = {
+        "schema_id": "vip.personal-local.library-search-session-authorization.v1",
+        "authorization_reference": "local-owner-ref-001",
+        "session_id": "library-session-001",
+        "snapshot_sha256": _digest("snapshot"),
+        "members": [member],
+        "compatibility_sha256": _digest("compatibility"),
+        "runtime_identity": "embeddinggemma2-mediapipe-v2",
+        "query_implementation_sha256": _digest("query-impl"),
+        "library_implementation_sha256": _digest("library-impl"),
+        "direct_modality_identity_path": str(direct_path),
+        "direct_modality_identity_sha256": direct_sha256,
+        "state_root_path": state_root_path, "state_root_device": device, "state_root_inode": inode,
+        "operation_scope": "SEARCH_ONLY", "issued_at": "2026-12-13T00:00:00Z",
+        "expires_at": "2026-12-14T00:00:00Z", "max_query_seconds": 30.0,
+        "max_query_chars": 4096, "max_members": 2, "max_occurrences": 2, "max_window_rows": 100,
+        "max_result_candidates": 50, "max_vector_bytes": 4096, "max_artifact_bytes": 8192,
+        "max_member_artifact_bytes": 4096, "max_top_k": 10,
+        "query_budget": 2, "constructor_budget": 2, "max_rss_bytes": 1_000_000,
+        "max_mps_driver_bytes": 1_000_000, "max_temp_bytes": 1_000_000,
+    }
+    value.update(changes)
+    return value
+
+
+def test_library_session_authorization_is_closed_canonical_and_digest_bound():
+    from vip_fvs.personal_local_library_session import PersonalLocalLibrarySearchSessionAuthorization
+
+    raw = canonical_bytes(_authorization())
+    auth = PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(
+        raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
+    )
+    assert auth.sha256 == hashlib.sha256(raw).hexdigest()
+    with pytest.raises(ValueError):
+        PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(raw + b" ",
+            expected_sha256=hashlib.sha256(raw + b" ").hexdigest())
+    extra = _authorization(unreviewed=True)
+    extra_raw = canonical_bytes(extra)
+    with pytest.raises(ValueError, match="FIELDS"):
+        PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(
+            extra_raw, expected_sha256=hashlib.sha256(extra_raw).hexdigest())
+
+
+def test_library_session_reserves_query_and_constructor_atomically_and_never_redebits_claim(tmp_path):
+    from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
+
+    direct = tmp_path / "direct-modality.json"
+    direct.write_bytes(b"trusted identity")
+    authorization_value = _authorization(
+        _root=tmp_path, _direct_path=direct, query_budget=1, constructor_budget=1,
+    )
+    raw = canonical_bytes(authorization_value)
+    preview = {name: authorization_value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    session = initialize_new_authorized_library_session(
+        trusted_local_preview=preview, stable_authorization_record=raw,
+        expected_authorization_sha256=hashlib.sha256(raw).hexdigest(),
+    )
+
+    class Executor:
+        def execute(self, lease):
+            lease.construction_gate.claim_constructor()
+            lease.construction_gate.record_constructor_completion()
+            return "result"
+
+    assert session.execute_authorized_query("find the moment", top_k=1, executor=Executor()) == "result"
+    ledger = session.read_ledger_for_test()
+    assert [event["event"] for event in ledger] == [
+        "RESERVED", "CONSTRUCTOR_CLAIMED", "CONSTRUCTOR_COMPLETED", "OUTCOME",
+    ]
+    assert sum(event["event"] == "RESERVED" for event in ledger) == 1
+    assert ledger[-1]["payload"]["disposition"] == "COMPLETED"
+    with pytest.raises(ValueError, match="BUDGET"):
+        session.execute_authorized_query("another query", top_k=1, executor=Executor())
+
+
+def test_concurrent_queries_cannot_overspend_either_budget(tmp_path):
+    from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
+
+    direct = tmp_path / "direct-modality.json"
+    direct.write_bytes(b"trusted identity")
+    value = _authorization(_root=tmp_path, _direct_path=direct, query_budget=1, constructor_budget=1)
+    raw = canonical_bytes(value)
+    preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    session = initialize_new_authorized_library_session(
+        trusted_local_preview=preview, stable_authorization_record=raw,
+        expected_authorization_sha256=hashlib.sha256(raw).hexdigest(),
+    )
+
+    class Executor:
+        def execute(self, lease):
+            lease.construction_gate.claim_constructor()
+            lease.construction_gate.record_constructor_completion()
+            return lease.query_id
+
+    def run(index):
+        try:
+            return session.execute_authorized_query(f"query {index}", top_k=1, executor=Executor())
+        except ValueError:
+            return None
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = tuple(pool.map(run, range(8)))
+    assert sum(result is not None for result in results) == 1
+    assert sum(event["event"] == "RESERVED" for event in session.read_ledger_for_test()) == 1
+
+
+def test_crash_after_reservation_reopens_as_unknown_and_keeps_budget_consumed(tmp_path):
+    from vip_fvs.personal_local_library_session import (
+        initialize_new_authorized_library_session,
+        open_existing_authorized_library_session,
+    )
+
+    direct = tmp_path / "direct-modality.json"
+    direct.write_bytes(b"trusted identity")
+    value = _authorization(_root=tmp_path, _direct_path=direct, query_budget=1, constructor_budget=1)
+    raw = canonical_bytes(value)
+    digest = hashlib.sha256(raw).hexdigest()
+    preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    session = initialize_new_authorized_library_session(
+        trusted_local_preview=preview, stable_authorization_record=raw,
+        expected_authorization_sha256=digest,
+    )
+
+    class CrashingExecutor:
+        def execute(self, _lease):
+            raise SystemExit("simulated process interruption")
+
+    with pytest.raises(SystemExit):
+        session.execute_authorized_query("find the moment", top_k=1, executor=CrashingExecutor())
+    session.close()
+    reopened = open_existing_authorized_library_session(
+        stable_authorization_record=raw, expected_authorization_sha256=digest,
+    )
+    reservation = next(item for item in reopened.read_ledger_for_test() if item["event"] == "RESERVED")
+    assert reservation["payload"]["terminal_outcome"] == "UNKNOWN_AFTER_CRASH"
+
+    class Executor:
+        def execute(self, _lease):
+            return None
+
+    with pytest.raises(ValueError, match="BUDGET"):
+        reopened.execute_authorized_query("retry", top_k=1, executor=Executor())
+
+
+def test_lease_carries_exact_snapshot_and_both_implementation_pins_and_claim_is_one_shot(tmp_path):
+    from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
+
+    direct = tmp_path / "direct-modality.json"
+    direct.write_bytes(b"trusted identity")
+    value = _authorization(_root=tmp_path, _direct_path=direct, query_budget=1, constructor_budget=1)
+    raw = canonical_bytes(value)
+    preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    session = initialize_new_authorized_library_session(
+        trusted_local_preview=preview, stable_authorization_record=raw,
+    )
+    captured = []
+
+    class Executor:
+        def execute(self, lease):
+            captured.append(lease)
+            assert lease.snapshot_sha256 == value["snapshot_sha256"]
+            assert lease.query_implementation_sha256 == value["query_implementation_sha256"]
+            assert lease.library_implementation_sha256 == value["library_implementation_sha256"]
+            assert lease.construction_gate.query_implementation_sha256 == value["query_implementation_sha256"]
+            assert lease.construction_gate.library_implementation_sha256 == value["library_implementation_sha256"]
+            lease.construction_gate.claim_constructor()
+            lease.construction_gate.record_constructor_completion()
+            with pytest.raises(ValueError, match="ALREADY_CLAIMED"):
+                lease.construction_gate.claim_constructor()
+            return "ok"
+
+    assert session.execute_authorized_query("query", top_k=1, executor=Executor()) == "ok"
+    assert captured[0].construction_gate.debit_id == captured[0].query_id
+
+
+def test_monotonic_deadline_blocks_late_constructor_claim_and_records_failure(tmp_path):
+    import time
+    from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
+
+    direct = tmp_path / "direct-modality.json"
+    direct.write_bytes(b"trusted identity")
+    value = _authorization(_root=tmp_path, _direct_path=direct, max_query_seconds=0.01,
+                           query_budget=1, constructor_budget=1)
+    raw = canonical_bytes(value)
+    preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    session = initialize_new_authorized_library_session(
+        trusted_local_preview=preview, stable_authorization_record=raw,
+    )
+
+    class LateExecutor:
+        def execute(self, lease):
+            time.sleep(0.02)
+            lease.construction_gate.claim_constructor()
+
+    with pytest.raises(ValueError, match="DEADLINE"):
+        session.execute_authorized_query("query", top_k=1, executor=LateExecutor())
+    ledger = session.read_ledger_for_test()
+    assert ledger[-1]["event"] == "OUTCOME"
+    assert ledger[-1]["payload"]["disposition"] == "FAILED_BEFORE_CONSTRUCTOR"
+    assert ledger[-1]["payload"]["constructor_entries"] == 0
+
+
+def test_completed_outcome_requires_constructor_claim_and_completion(tmp_path):
+    from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
+
+    direct = tmp_path / "direct-modality.json"
+    direct.write_bytes(b"trusted identity")
+    value = _authorization(_root=tmp_path, _direct_path=direct, query_budget=1, constructor_budget=1)
+    raw = canonical_bytes(value)
+    preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    session = initialize_new_authorized_library_session(trusted_local_preview=preview, stable_authorization_record=raw)
+
+    class InvalidExecutor:
+        def execute(self, lease):
+            lease.record_outcome("COMPLETED", constructor_entries=0,
+                                 query_encoding_attempts=0, query_encoding_successes=0)
+
+    with pytest.raises(ValueError, match="CONSTRUCTOR_INCOMPLETE"):
+        session.execute_authorized_query("query", top_k=1, executor=InvalidExecutor())
+    assert session.read_ledger_for_test()[-1]["payload"]["disposition"] == "FAILED_BEFORE_CONSTRUCTOR"
+
+
+def test_reopen_requires_existing_state_and_never_initializes(tmp_path):
+    from vip_fvs.personal_local_library_session import open_existing_authorized_library_session
+
+    direct = tmp_path / "direct-modality.json"
+    direct.write_bytes(b"trusted identity")
+    value = _authorization(_root=tmp_path, _direct_path=direct, session_id="missing-session")
+    raw = canonical_bytes(value)
+    digest = hashlib.sha256(raw).hexdigest()
+    directory = tmp_path / "library-search-sessions-v1" / value["session_id"]
+    with pytest.raises((FileNotFoundError, ValueError)):
+        open_existing_authorized_library_session(
+            stable_authorization_record=raw, expected_authorization_sha256=digest,
+        )
+    assert not directory.exists()
+
+
+def test_reopen_rejects_tampered_ledger_chain(tmp_path):
+    from vip_fvs.personal_local_library_session import (
+        initialize_new_authorized_library_session, open_existing_authorized_library_session,
+    )
+
+    direct = tmp_path / "direct-modality.json"
+    direct.write_bytes(b"trusted identity")
+    value = _authorization(_root=tmp_path, _direct_path=direct)
+    raw = canonical_bytes(value)
+    digest = hashlib.sha256(raw).hexdigest()
+    preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    session = initialize_new_authorized_library_session(trusted_local_preview=preview, stable_authorization_record=raw)
+
+    class Executor:
+        def execute(self, lease):
+            lease.construction_gate.claim_constructor()
+            lease.construction_gate.record_constructor_completion()
+
+    session.execute_authorized_query("query", top_k=1, executor=Executor())
+    directory = tmp_path / "library-search-sessions-v1" / value["session_id"]
+    ledger = directory / "debits.jsonl"
+    payload = bytearray(ledger.read_bytes())
+    payload[20] ^= 1
+    ledger.write_bytes(payload)
+    session.close()
+    with pytest.raises(ValueError, match="LEDGER_INVALID"):
+        open_existing_authorized_library_session(
+            stable_authorization_record=raw, expected_authorization_sha256=digest,
+        )
+
+
+def test_reopen_rejects_canonical_ledger_record_with_broken_hash_chain(tmp_path):
+    from vip_fvs.personal_local_library_session import (
+        initialize_new_authorized_library_session, open_existing_authorized_library_session,
+    )
+
+    direct = tmp_path / "direct-modality.json"
+    direct.write_bytes(b"trusted identity")
+    value = _authorization(_root=tmp_path, _direct_path=direct)
+    raw = canonical_bytes(value)
+    digest = hashlib.sha256(raw).hexdigest()
+    preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    session = initialize_new_authorized_library_session(trusted_local_preview=preview, stable_authorization_record=raw)
+
+    class Executor:
+        def execute(self, lease):
+            lease.construction_gate.claim_constructor()
+            lease.construction_gate.record_constructor_completion()
+
+    session.execute_authorized_query("query", top_k=1, executor=Executor())
+    ledger = tmp_path / "library-search-sessions-v1" / value["session_id"] / "debits.jsonl"
+    item = json.loads(ledger.read_text().splitlines()[0])
+    item["payload"]["top_k"] = 2
+    ledger.write_bytes(canonical_bytes(item) + b"\n")
+    session.close()
+    with pytest.raises(ValueError, match="CHAIN_INVALID"):
+        open_existing_authorized_library_session(
+            stable_authorization_record=raw, expected_authorization_sha256=digest,
+        )
+
+
+def test_expired_absolute_grant_cannot_create_session_state(tmp_path):
+    from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
+
+    direct = tmp_path / "direct-modality.json"
+    direct.write_bytes(b"trusted identity")
+    value = _authorization(_root=tmp_path, _direct_path=direct,
+                           issued_at="2026-12-10T00:00:00Z", expires_at="2026-12-11T00:00:00Z")
+    raw = canonical_bytes(value)
+    preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    with pytest.raises(ValueError, match="EXPIRED"):
+        initialize_new_authorized_library_session(trusted_local_preview=preview, stable_authorization_record=raw)
+    assert not (tmp_path / "library-search-sessions-v1" / value["session_id"]).exists()
+
+
+def test_preview_and_state_root_identity_mismatch_refuse_before_session_creation(tmp_path):
+    from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
+
+    direct = tmp_path / "direct-modality.json"
+    direct.write_bytes(b"trusted identity")
+    value = _authorization(_root=tmp_path, _direct_path=direct, session_id="identity-session")
+    preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    mismatched_preview = dict(preview, snapshot_sha256=_digest("other-snapshot"))
+    raw = canonical_bytes(value)
+    with pytest.raises(ValueError, match="PREVIEW_MISMATCH"):
+        initialize_new_authorized_library_session(
+            trusted_local_preview=mismatched_preview, stable_authorization_record=raw,
+        )
+    assert not (tmp_path / "library-search-sessions-v1" / value["session_id"]).exists()
+
+    value["state_root_inode"] += 1
+    raw = canonical_bytes(value)
+    preview = {name: value[name] for name in preview}
+    with pytest.raises(ValueError, match="STATE_ROOT_IDENTITY_CHANGED"):
+        initialize_new_authorized_library_session(
+            trusted_local_preview=preview, stable_authorization_record=raw,
+        )
+    assert not (tmp_path / "library-search-sessions-v1" / value["session_id"]).exists()
+
+
+def test_failed_after_constructor_preserves_partial_and_unknown_observations(tmp_path):
+    from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
+
+    direct = tmp_path / "direct-modality.json"
+    direct.write_bytes(b"trusted identity")
+    value = _authorization(_root=tmp_path, _direct_path=direct)
+    raw = canonical_bytes(value)
+    preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    session = initialize_new_authorized_library_session(trusted_local_preview=preview, stable_authorization_record=raw)
+
+    class Executor:
+        def execute(self, lease):
+            lease.construction_gate.claim_constructor()
+            lease.record_outcome("FAILED_AFTER_CONSTRUCTOR", constructor_entries=1,
+                                 query_encoding_attempts=1, query_encoding_successes=0)
+            raise RuntimeError("after query attempt")
+
+    with pytest.raises(RuntimeError, match="after query attempt"):
+        session.execute_authorized_query("query", top_k=1, executor=Executor())
+    outcome = session.read_ledger_for_test()[-1]["payload"]
+    assert outcome["disposition"] == "FAILED_AFTER_CONSTRUCTOR"
+    assert outcome["constructor_entries"] == 1
+    assert outcome["query_encoding_attempts"] == 1
+    assert outcome["query_encoding_successes"] == 0
+
+    value2 = _authorization(_root=tmp_path, _direct_path=direct, session_id="unknown-session")
+    raw2 = canonical_bytes(value2)
+    preview2 = {name: value2[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    session2 = initialize_new_authorized_library_session(trusted_local_preview=preview2, stable_authorization_record=raw2)
+
+    class UnknownExecutor:
+        def execute(self, lease):
+            lease.construction_gate.claim_constructor()
+            raise RuntimeError("outcome unknown")
+
+    with pytest.raises(RuntimeError, match="outcome unknown"):
+        session2.execute_authorized_query("query", top_k=1, executor=UnknownExecutor())
+    unknown = session2.read_ledger_for_test()[-1]["payload"]
+    assert unknown["constructor_entries"] is None
+    assert unknown["query_encoding_attempts"] is None
+    assert unknown["query_encoding_successes"] is None
