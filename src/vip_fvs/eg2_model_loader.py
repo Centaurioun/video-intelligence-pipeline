@@ -302,6 +302,7 @@ def load_controlled_local_eg2_runtime(
     expected_binding_digest: str | None = None,
     expected_binding_values: Mapping[str, object] | None = None,
     personal_local_gate: object | None = None,
+    personal_local_search_gate: object | None = None,
     personal_local_application_identity: str | None = None,
     personal_local_application_version: str | None = None,
     personal_local_application_implementation_sha256: str | None = None,
@@ -310,10 +311,13 @@ def load_controlled_local_eg2_runtime(
     _torch_module: object | None = None,
     _offline_override_for_test: bool = False,
     _before_physical_load: Callable[[], object] | None = None,
+    _after_physical_load: Callable[[], object] | None = None,
 ) -> tuple[CheckedRealEG2Runtime, CheckedRealEG2Runtime]:
     """Load ONE physical SentenceTransformer on MPS (bf16) and bind POINT + VIDEO_WINDOW runtimes."""
     if representation_version not in {"p13-v1", "direct-modality-v2"}:
         raise ValueError("REAL_EG2_REPRESENTATION_VERSION_INVALID")
+    if personal_local_search_gate is not None and representation_version != "direct-modality-v2":
+        raise ValueError("EG2_PERSONAL_LOCAL_SEARCH_REQUIRES_DIRECT_MODALITY_V2")
     if personal_local_gate is not None and representation_version != "direct-modality-v2":
         raise ValueError("EG2_PERSONAL_LOCAL_REQUIRES_DIRECT_MODALITY_V2")
     if representation_version == "direct-modality-v2" and precall_binding is not None:
@@ -332,6 +336,8 @@ def load_controlled_local_eg2_runtime(
         raise ValueError("EG2_MODEL_ENTRY_OBSERVER_REQUIRED")
     if personal_local_gate is not None and precall_binding is not None:
         raise ValueError("EG2_PERSONAL_LOCAL_STRICT_BINDING_COMBINATION_REFUSED")
+    if personal_local_search_gate is not None and (personal_local_gate is not None or precall_binding is not None):
+        raise ValueError("EG2_PERSONAL_LOCAL_SEARCH_STRICT_BINDING_COMBINATION_REFUSED")
     if not _offline_override_for_test and (
         os.environ.get("HF_HUB_OFFLINE") != "1" or os.environ.get("TRANSFORMERS_OFFLINE") != "1"
     ):
@@ -418,6 +424,29 @@ def load_controlled_local_eg2_runtime(
                     previous_before_load()
 
             _before_physical_load = claim_personal_local_constructor
+        if personal_local_search_gate is not None:
+            from .personal_local_search import PersonalLocalSearchConstructionGate
+            if type(personal_local_search_gate) is not PersonalLocalSearchConstructionGate:
+                raise ValueError("EG2_PERSONAL_LOCAL_SEARCH_GATE_INVALID")
+            personal_local_search_gate.validate_loader_request(
+                direct_modality_identity=direct_modality_identity,
+                expected_profile_fingerprints=expected_profile_fingerprints,
+            )
+            previous_before_load = _before_physical_load
+            previous_after_load = _after_physical_load
+
+            def claim_personal_local_search_constructor() -> None:
+                personal_local_search_gate.claim_constructor()
+                if previous_before_load is not None:
+                    previous_before_load()
+
+            def observe_personal_local_search_constructor() -> None:
+                personal_local_search_gate.constructor_completed()
+                if previous_after_load is not None:
+                    previous_after_load()
+
+            _before_physical_load = claim_personal_local_search_constructor
+            _after_physical_load = observe_personal_local_search_constructor
         from .eg2_candidate_identity import (
             EG2CandidatePrecallBinding,
             LocalV2ServingPrecallBinding,
@@ -492,7 +521,7 @@ def load_controlled_local_eg2_runtime(
                     before_physical_load_callback()
 
             _before_physical_load = validate_immediately_before_constructor
-        elif personal_local_gate is None:
+        elif personal_local_gate is None and personal_local_search_gate is None:
             raise ValueError("EG2_PRECALL_BINDING_REQUIRED")
     elif direct_modality_identity is not None or expected_profile_fingerprints is not None:
         raise ValueError("EG2_LEGACY_PROFILE_OVERRIDE_REFUSED")
@@ -505,6 +534,8 @@ def load_controlled_local_eg2_runtime(
         local_files_only=True,
         model_kwargs={"torch_dtype": torch.bfloat16},
     )
+    if representation_version == "direct-modality-v2" and _after_physical_load is not None:
+        _after_physical_load()
     if representation_version == "direct-modality-v2":
         import copy
 
