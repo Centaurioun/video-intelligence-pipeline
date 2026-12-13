@@ -553,6 +553,19 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(child.interruptionCount, 0)
     }
 
+    func testPythonBridgeBoundsAggregateCoalescedResponseBuffer() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        try bridge.start(configuration: configuration("A"))
+        child.setNextResponseChunks([rawFrame(requestID: "vip-1") + Data([0x0a]) + Data(repeating: 0x0a, count: 65_536)])
+        XCTAssertThrowsError(try bridge.search(query: "aggregate-buffer", topK: 1)) { error in
+            guard case BridgeError.responseTooLarge = error else {
+                return XCTFail("Expected aggregate responseTooLarge, got \(error)")
+            }
+        }
+        XCTAssertEqual(child.interruptionCount, 1)
+    }
+
     func testMismatchedEnvelopeQuarantinesItsGenerationAndTypedDenialDoesNot() throws {
         let child = ControlledBridgeChild()
         let bridge = PythonBridge(controller: child)
