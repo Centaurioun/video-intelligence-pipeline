@@ -214,6 +214,85 @@ def test_service_rejects_expired_generation_retention_before_consuming_query(mon
     assert not (tmp_path / "output" / "personal-local-search-attempts" / "attempt-expired-retention.json").exists()
 
 
+def test_execution_boundaries_recheck_absolute_query_authorization_expiry(monkeypatch, tmp_path):
+    import test_personal_local_video as contracts
+    from gate0.canonical_json import canonical_bytes
+    from test_ordinary_v2_output_evidence import _personal_local_attempt
+    from vip_fvs.local_semantic import CheckedSyntheticEG2Runtime
+    from vip_fvs.personal_local_search import (
+        PersonalLocalSearchDenied, prepare_persistent_personal_local_search,
+    )
+
+    profile = _profile()
+    runtime = CheckedSyntheticEG2Runtime(
+        profile=profile,
+        text_encoder=lambda _queries: pytest.fail("expired authority must not encode query"),
+        video_encoder=lambda _windows: pytest.fail("persistent search must not encode video"),
+    )
+    (paths, identity, _, startup, preview, consent, reservation, observed, attempt_root,
+     _, _, _) = _personal_local_attempt(monkeypatch, tmp_path, "expiry-boundaries", profile=profile)
+    completion = _completion(contracts, preview, consent, reservation, observed)
+    completion_raw = completion.to_canonical_bytes()
+    (attempt_root / "completion.json").write_bytes(completion_raw)
+    (attempt_root / "terminal.json").write_bytes(canonical_bytes({
+        "schema_id": "vip.personal-local.attempt-terminal.v1", "attempt_id": reservation.attempt_id,
+        "disposition": "SUCCEEDED", "reservation_sha256": reservation.sha256,
+        "finished_at": "2026-12-13T10:01:00Z", "completion_sha256": completion.sha256,
+    }))
+
+    import vip_fvs.personal_local_search as search_module
+    actual_datetime = datetime
+    wall_clock = {"now": actual_datetime.now(timezone.utc)}
+
+    class ControlledDateTime(actual_datetime):
+        @classmethod
+        def now(cls, tz=None):
+            value = wall_clock["now"]
+            return value.astimezone(tz) if tz is not None else value.replace(tzinfo=None)
+
+    def preparation(name):
+        query = "expiry boundary " + name
+        authorization = _authorization(
+            authorization_id=name, query=query, paths=paths, identity=identity,
+            startup=startup, reservation=reservation, completion=completion,
+            inventory_sha256=observed.artifact_inventory_sha256, runtime=runtime,
+            expires_at=(wall_clock["now"] + timedelta(seconds=1)).isoformat().replace("+00:00", "Z"),
+        )
+        wall_clock["now"] = actual_datetime.fromisoformat(
+            authorization.issued_at.replace("Z", "+00:00")
+        ) + timedelta(milliseconds=100)
+        return prepare_persistent_personal_local_search(
+            paths=paths, authorization=authorization, completion_raw=completion_raw,
+            expected_completion_sha256=completion.sha256, startup_raw=startup.to_canonical_bytes(),
+            expected_startup_sha256=startup.sha256, query=query,
+        )
+
+    monkeypatch.setattr(search_module, "datetime", ControlledDateTime)
+    before_constructor = preparation("expires-before-constructor")
+    wall_clock["now"] += timedelta(seconds=2)
+    with pytest.raises(PersonalLocalSearchDenied, match="AUTHORIZATION_EXPIRED"):
+        before_constructor.construction_gate.claim_constructor()
+    assert before_constructor.construction_gate._claimed is False
+
+    wall_clock["now"] = actual_datetime.now(timezone.utc)
+    between_constructor_and_query = preparation("expires-before-query-encoding")
+    gate = between_constructor_and_query.construction_gate
+    gate.claim_constructor()
+    gate.constructor_completed()
+    wall_clock["now"] += timedelta(seconds=2)
+    with pytest.raises(PersonalLocalSearchDenied, match="AUTHORIZATION_EXPIRED"):
+        gate.check_boundary("before_query_encoding")
+
+    wall_clock["now"] = actual_datetime.now(timezone.utc)
+    before_success = preparation("expires-before-success")
+    gate = before_success.construction_gate
+    gate.claim_constructor()
+    gate.constructor_completed()
+    wall_clock["now"] += timedelta(seconds=2)
+    with pytest.raises(PersonalLocalSearchDenied, match="AUTHORIZATION_EXPIRED"):
+        gate.check_boundary("before_success_return")
+
+
 def test_cli_search_preflights_terminal_and_consumes_distinct_grants(monkeypatch, tmp_path, capsys):
     import test_personal_local_video as contracts
     from gate0.canonical_json import canonical_bytes

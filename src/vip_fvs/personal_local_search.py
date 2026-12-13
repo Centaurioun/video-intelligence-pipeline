@@ -106,6 +106,8 @@ class PersonalLocalSearchConstructionGate:
 
     def check_boundary(self, boundary: str) -> dict[str, object]:
         self.verify_current_implementation()
+        if datetime.now(timezone.utc) >= _parse_time(self._authorization.expires_at):
+            raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_AUTHORIZATION_EXPIRED")
         if self._started is not None and self._clock() - self._started > self._authorization.max_wall_clock_seconds:
             raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_DEADLINE_EXCEEDED")
         values = {"rss_bytes": None, "mps_driver_bytes": None, "temp_bytes": None}
