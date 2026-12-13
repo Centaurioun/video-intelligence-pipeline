@@ -32,11 +32,13 @@ _OPERATIONS = {
     "collection_create", "collection_rename", "collection_add_candidate",
     "collection_remove_selection", "index_manager",
     "index_manager_reconcile",
+    "search_personal_local",
 }
 _SEARCH_FIELDS = {"query", "top_k", "metadata_filter"}
 _HYBRID_SEARCH_FIELDS = {"query", "top_k", "per_query_top_k"}
 _VIDEO_SEARCH_FIELDS = {"query", "top_k"}
 _LOCAL_V2_VIDEO_SEARCH_FIELDS = {"query", "top_k"}
+_PERSONAL_LOCAL_SEARCH_FIELDS = {"query", "top_k"}
 _SEARCH_BY_IMAGE_FIELDS = {"reference_id", "top_k"}
 _SEARCH_BY_VIDEO_FIELDS = {"reference_id", "top_k"}
 _VISUAL_EVIDENCE_FIELDS = {"candidates", "include_images", "request_source_context_preview"}
@@ -65,7 +67,8 @@ class BridgeServer:
                  visual_rag_config: str | Path | None = None,
                  image_reference_config: str | Path | None = None,
                  video_reference_context: object | None = None,
-                 local_v2_session: object | None = None) -> None:
+                 local_v2_session: object | None = None,
+                 personal_local_session: object | None = None) -> None:
         from dataclasses import replace
         from .mcp_tools import build_visual_evidence_tool
         from .visual_rag_evidence import load_server_visual_rag_context
@@ -76,6 +79,9 @@ class BridgeServer:
         self._session_history: dict[str, dict[str, Any]] = {}
         self._video_reference_context = video_reference_context
         self._local_v2_session = local_v2_session
+        # This capability is injected only by an already-authorized S1 owner.
+        # Request JSON cannot construct, select, or replace the session.
+        self._personal_local_session = personal_local_session
         self._video_reference_session_history = None
         self._search_by_video = None
         if visual_rag_config is not None:
@@ -164,6 +170,8 @@ class BridgeServer:
             self._workspace.close()
         if self._local_v2_session is not None:
             self._local_v2_session.close()
+        if self._personal_local_session is not None:
+            self._personal_local_session.close()
 
     @property
     def operations(self) -> frozenset[str]:
@@ -256,6 +264,7 @@ class BridgeServer:
             "search_hybrid": _HYBRID_SEARCH_FIELDS,
             "search_video": _VIDEO_SEARCH_FIELDS,
             "search_video_v2": _LOCAL_V2_VIDEO_SEARCH_FIELDS,
+            "search_personal_local": _PERSONAL_LOCAL_SEARCH_FIELDS,
             "search_by_image": _SEARCH_BY_IMAGE_FIELDS,
             "search_by_video": _SEARCH_BY_VIDEO_FIELDS,
             "inspect_visual_evidence": _VISUAL_EVIDENCE_FIELDS,
@@ -264,7 +273,7 @@ class BridgeServer:
             "cached_preview": _CACHED_PREVIEW_FIELDS,
             "similarity": _SIMILARITY_FIELDS,
             "library": _PAGED_FIELDS,
-            "source_identity_playback": {"occurrence_id"},
+            "source_identity_playback": {"occurrence_id", "source_revision_id"},
             "cached_preview_identity": {"occurrence_id", "preview_kind"},
             "collection_list": _PAGED_FIELDS,
             "collection_detail": {"collection_id"},
@@ -282,6 +291,7 @@ class BridgeServer:
             "search_hybrid": {"query"},
             "search_video": {"query"},
             "search_video_v2": {"query"},
+            "search_personal_local": {"query"},
             "search_by_image": {"reference_id"},
             "search_by_video": {"reference_id"},
             "inspect_visual_evidence": {"candidates"},
@@ -363,6 +373,44 @@ class BridgeServer:
             if self._local_v2_session is None:
                 return {"status": "UNAVAILABLE", "error_code": "LOCAL_V2_SEARCH_UNCONFIGURED", "hits": []}
             return dict(self._local_v2_session.search(arguments["query"], top_k=top_k))
+        if operation == "search_personal_local":
+            query = arguments.get("query")
+            top_k = arguments.get("top_k", 10)
+            if type(query) is not str or type(top_k) is not int or not 1 <= top_k <= 100:
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            session = self._personal_local_session
+            if session is None:
+                return {"status": "UNAVAILABLE", "error_code": "PERSONAL_LOCAL_SESSION_UNAVAILABLE", "hits": []}
+            try:
+                result, evidence = session.search(query, top_k=top_k)
+            except ValueError as exc:
+                # Session refusal codes are designed for user-visible diagnosis.
+                code = str(exc).partition(":")[0]
+                return {"status": "ERROR", "error_code": code or "PERSONAL_LOCAL_SEARCH_REFUSED", "hits": []}
+            except Exception:
+                return {"status": "ERROR", "error_code": "PERSONAL_LOCAL_SEARCH_FAILED", "hits": []}
+            hits = []
+            for hit in result.hits:
+                hits.append({
+                    "rank": hit.rank, "score": hit.score, "generation_id": hit.generation_id,
+                    "revision_id": hit.revision_id, "video_space_id": hit.video_space_id,
+                    "vector_row_id": hit.vector_row_id, "expected_ordinal": hit.expected_ordinal,
+                    "window_fingerprint": hit.window_fingerprint, "source_sha256": hit.source_sha256,
+                    "stream_index": hit.stream_index, "start_pts": hit.start_pts,
+                    "end_pts_exclusive": hit.end_pts_exclusive, "timebase_num": hit.timebase_num,
+                    "timebase_den": hit.timebase_den,
+                    "occurrences": [{
+                        "occurrence_id": binding.occurrence_id,
+                        "source_revision_id": binding.source_revision_id,
+                    } for binding in hit.occurrence_bindings],
+                    "evidence_class": hit.evidence_class,
+                    "binding_eligible": hit.binding_eligible,
+                    "playback_state": "NOT_REQUESTED",
+                })
+            return {"status": "OK" if hits else "NO_MATCH", "query": result.query,
+                    "hits": hits, "evidence": {"query_attempt_id": evidence.query_attempt_id,
+                    "generation_id": evidence.generation_id, "revision_id": evidence.revision_id,
+                    "hit_count": evidence.hit_count}}
         if operation == "search_by_image":
             reference_id = arguments.get("reference_id")
             top_k = arguments.get("top_k", 10)
@@ -413,9 +461,14 @@ class BridgeServer:
         if operation == "library":
             return self._desktop(lambda ws: ws.library(**_page_arguments(arguments)))
         if operation == "source_identity_playback":
-            if set(arguments) != {"occurrence_id"}:
+            if set(arguments) not in ({"occurrence_id"}, {"occurrence_id", "source_revision_id"}):
                 raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-            return _identity_playback_response(self._context, arguments["occurrence_id"])
+            source_revision_id = arguments.get("source_revision_id")
+            if source_revision_id is not None and (type(source_revision_id) is not str or not source_revision_id):
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            return _identity_playback_response(
+                self._context, arguments["occurrence_id"], expected_source_revision_id=source_revision_id,
+            )
         if operation == "cached_preview_identity":
             return _identity_preview_response(self._context, arguments["occurrence_id"], arguments["preview_kind"])
         if operation == "collection_list":
@@ -626,11 +679,26 @@ def _remove_selection(workspace: object, arguments: dict[str, Any]) -> dict[str,
     return {"status": "OK"}
 
 
-def _identity_playback_response(context: object, occurrence_id: str) -> dict[str, Any]:
+def _identity_playback_response(
+    context: object, occurrence_id: str, *, expected_source_revision_id: str | None = None,
+) -> dict[str, Any]:
     try:
         from .discovery_service import resolve_source_identity_playback
         path = resolve_source_identity_playback(context, occurrence_id)
+        manifest = getattr(context, "manifest", None)
+        entries = getattr(manifest, "entries", ())
+        matches = tuple(
+            entry for entry in entries
+            if entry.occurrence_id == occurrence_id
+            and entry.occurrence_identity_state == "VERIFIED"
+            and entry.custody_state == "PRESERVED"
+        )
+        if (len(matches) != 1 or (expected_source_revision_id is not None
+                                  and matches[0].revision_id != expected_source_revision_id)):
+            raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
         return {"status": "OK", "availability": "AVAILABLE", "source_locator": str(path),
+                "occurrence_id": occurrence_id, "occurrence_identity_state": "VERIFIED",
+                "custody_state": "PRESERVED", "source_revision_id": matches[0].revision_id,
                 "playback_identity_continuity": "NOT_ESTABLISHED"}
     except Exception:
         return {"status": "UNAVAILABLE", "availability": "UNAVAILABLE", "source_locator": None,
@@ -837,16 +905,29 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
         raise ValueError("SYNTHETIC_RECOVERY_CONFIG_REJECTED")
     from .local_v2_session import open_local_v2_from_transport_args
     local_v2_session = open_local_v2_from_transport_args(args)
-    return BridgeServer(
-        context,
-        collection_path,
-        recovery_startup,
-        video_config=video_config,
-        hybrid_runtime=hybrid_runtime,
-        visual_rag_config=getattr(args, "visual_rag_config_json", None),
-        image_reference_config=getattr(args, "image_reference_config_json", None),
-        local_v2_session=local_v2_session,
-    )
+    personal_local_session = None
+    try:
+        from .personal_local_search_transport import open_personal_local_search_from_transport_args
+        personal_local_session = open_personal_local_search_from_transport_args(args)
+        return BridgeServer(
+            context,
+            collection_path,
+            recovery_startup,
+            video_config=video_config,
+            hybrid_runtime=hybrid_runtime,
+            visual_rag_config=getattr(args, "visual_rag_config_json", None),
+            image_reference_config=getattr(args, "image_reference_config_json", None),
+            local_v2_session=local_v2_session,
+            personal_local_session=personal_local_session,
+        )
+    except Exception:
+        for session in (personal_local_session, local_v2_session):
+            if session is not None:
+                try:
+                    session.close()
+                except Exception:
+                    pass
+        raise
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -876,6 +957,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--image-reference-config-json", help="explicit trusted synthetic image-reference registry config")
     from .local_v2_session import add_local_v2_startup_arguments
     add_local_v2_startup_arguments(parser)
+    from .personal_local_search_transport import add_personal_local_search_startup_arguments
+    add_personal_local_search_startup_arguments(parser)
     args = parser.parse_args(argv)
     server = None
     try:
