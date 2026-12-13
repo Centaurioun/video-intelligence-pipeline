@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from contextlib import asynccontextmanager
 import json
 import os
 import sys
@@ -58,6 +59,9 @@ _TOOLS = (
         "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
         "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
     types.Tool(name="search_video_v2", description="Search through the selected supervised local V2 session.", inputSchema={
+        "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
+        "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="search_personal_local", description="Search the already authorized Personal Local generation.", inputSchema={
         "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
         "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
     types.Tool(name="search_by_image", description="Find POINT candidates for a registered image reference.", inputSchema={
@@ -130,6 +134,7 @@ def _make_server(
     handlers: dict[str, Any],
     *,
     session_transport: str | None = None,
+    personal_local_search_session: object | None = None,
 ) -> Server:
     """Construct MCP dispatch, disabling shared history outside one-peer stdio."""
     active_handlers = dict(handlers)
@@ -172,8 +177,18 @@ def _make_server(
                     pass
             return types.CallToolResult(content=content, isError=is_err)
 
+    @asynccontextmanager
+    async def lifespan(_server: Server):
+        try:
+            yield None
+        finally:
+            close = getattr(personal_local_search_session, "close", None)
+            if callable(close):
+                close()
+
     return Server(
         "vip-fvs", version="1", on_list_tools=list_tools, on_call_tool=call_tool,
+        lifespan=lifespan,
         get_tool_input_schema=lambda name: next(
             (tool.inputSchema for tool in enabled_tools if tool.name == name), None
         ),
@@ -227,6 +242,7 @@ def _build_server(
     *,
     video_reference_context: object | None = None,
     local_v2_session: object | None = None,
+    personal_local_search_session: object | None = None,
 ) -> Server:
     from .cli import (
         _load_cli_video_reference_context,
@@ -327,8 +343,12 @@ def _build_server(
         video_reference_context=resolved_video_reference_context,
         video_reference_session_history=video_session_history,
         local_v2_session=local_v2_session,
+        personal_local_search_session=personal_local_search_session,
     )
-    return _make_server(handlers, session_transport=_SUPPORTED_HISTORY_TRANSPORT)
+    return _make_server(
+        handlers, session_transport=_SUPPORTED_HISTORY_TRANSPORT,
+        personal_local_search_session=personal_local_search_session,
+    )
 
 
 async def _serve(server: Server) -> None:
@@ -355,12 +375,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--video-config-json", default=None)
     parser.add_argument("--visual-rag-config-json", default=None)
     from .local_v2_session import add_local_v2_startup_arguments, open_local_v2_from_transport_args
+    from .personal_local_search_transport import (
+        add_personal_local_search_startup_arguments,
+        open_personal_local_search_from_transport_args,
+    )
     add_local_v2_startup_arguments(parser)
+    add_personal_local_search_startup_arguments(parser)
     args = parser.parse_args(argv)
     local_v2_session = None
+    personal_local_search_session = None
     try:
         local_v2_session = open_local_v2_from_transport_args(args)
-        asyncio.run(_serve(_build_server(args, local_v2_session=local_v2_session)))
+        personal_local_search_session = open_personal_local_search_from_transport_args(args)
+        asyncio.run(_serve(_build_server(
+            args, local_v2_session=local_v2_session,
+            personal_local_search_session=personal_local_search_session,
+        )))
         return 0
     except Exception:
         sys.stderr.write("MCP_SERVER_STARTUP_FAILED\n")
@@ -369,6 +399,8 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         if local_v2_session is not None:
             local_v2_session.close()
+        if personal_local_search_session is not None:
+            personal_local_search_session.close()
 
 
 if __name__ == "__main__":

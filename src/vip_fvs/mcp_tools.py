@@ -1,6 +1,7 @@
 """SDK-independent read-only handlers for the shared discovery service."""
 from __future__ import annotations
 
+import re
 from typing import Callable, Mapping
 
 from persistent_local_index.search import MetadataFilter
@@ -495,6 +496,63 @@ def build_local_v2_video_search_tool(session: object) -> Callable[..., dict[str,
     return search_video_v2
 
 
+def build_personal_local_search_tool(session: object) -> Callable[..., dict[str, object]]:
+    """Bind an already-open trusted Personal Local session to query-only MCP search."""
+    from .personal_local_search_session import PersonalLocalSearchSession
+
+    if type(session) is not PersonalLocalSearchSession:
+        raise TypeError("PERSONAL_LOCAL_SEARCH_SESSION_REQUIRED")
+
+    def search_personal_local(query: str, top_k: int = 5) -> dict[str, object]:
+        try:
+            result, evidence = session.search(query, top_k=top_k)
+            hits = [
+                {
+                    "rank": hit.rank,
+                    "score": float(hit.score),
+                    "source_sha256": hit.source_sha256,
+                    "stream_index": hit.stream_index,
+                    "start_pts": hit.start_pts,
+                    "end_pts_exclusive": hit.end_pts_exclusive,
+                    "timebase_num": hit.timebase_num,
+                    "timebase_den": hit.timebase_den,
+                    "evidence_class": hit.evidence_class,
+                    "binding_eligible": hit.binding_eligible,
+                }
+                for hit in result.hits[:top_k]
+            ]
+            return {
+                "status": "OK" if hits else "NO_MATCH",
+                "operation": "personal-local-search",
+                "target": {
+                    "generation_id": result.generation_id,
+                    "revision_id": result.revision_id,
+                    "video_space_id": result.video_space_id,
+                    "profile_fingerprint": result.profile_fingerprint,
+                },
+                "hits": hits,
+                "evidence": {
+                    "query_sha256": evidence.query_sha256,
+                    "top_k": evidence.top_k,
+                    "hit_count": evidence.hit_count,
+                    "execution": {
+                        "constructor_entries": evidence.execution.constructor_entries,
+                        "query_encoding_attempts": evidence.execution.query_encoding_attempts,
+                        "query_encoding_successes": evidence.execution.query_encoding_successes,
+                    },
+                },
+            }
+        except Exception as exc:
+            raw = str(exc).partition(":")[0]
+            code = (
+                raw if re.fullmatch(r"(?:SESSION|PERSONAL_LOCAL_SEARCH)_[A-Z0-9_]+", raw)
+                else "DISCOVERY_FAILED"
+            )
+            return {"status": "ERROR", "error_code": code, "hits": []}
+
+    return search_personal_local
+
+
 def build_search_by_video_reference_tool(
     context: object,
     *,
@@ -764,6 +822,7 @@ def build_product_handlers(
     video_reference_context: object | None = None,
     video_reference_session_history: object | None = None,
     local_v2_session: object | None = None,
+    personal_local_search_session: object | None = None,
     **context_options: object,
 ) -> dict[str, Callable[..., dict[str, object]]]:
     """Construct the existing read-only handlers from trusted process startup."""
@@ -804,6 +863,8 @@ def build_product_handlers(
     }
     if local_v2_session is not None:
         handlers["search_video_v2"] = build_local_v2_video_search_tool(local_v2_session)
+    if personal_local_search_session is not None:
+        handlers["search_personal_local"] = build_personal_local_search_tool(personal_local_search_session)
 
     if image_reference_config is not None:
         from .trusted_discovery_context import load_image_reference_serving_context
