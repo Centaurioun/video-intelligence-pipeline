@@ -37,19 +37,13 @@ struct PersonalLocalDiscoveryView: View {
                     Text(hit.timingSummary)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Text("Source \(hit.source_sha256.prefix(12))… · source revision \(hit.uniqueOccurrenceBinding?.source_revision_id ?? "AMBIGUOUS") · \(hit.evidence_class)")
+                    Text("Occurrence \(hit.occurrence_id) · source \(hit.source_sha256.prefix(12))… · revision \(hit.source_revision_id) · \(hit.evidence_class)")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                    Text("Playback: \(hit.playback_state)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    if hit.binding_eligible && hit.uniqueOccurrenceBinding != nil {
+                    if hit.uniqueOccurrenceBinding != nil {
                         Button("Play original source", systemImage: "play.rectangle") {
                             Task { await model.playOriginalSource(for: hit, using: client) }
                         }
-                    } else if !hit.binding_eligible {
-                        Text("Original playback unavailable: source binding is not eligible.")
-                            .font(.caption2).foregroundStyle(.secondary)
                     } else {
                         Text("Original playback unavailable: source identity is ambiguous.")
                             .font(.caption2).foregroundStyle(.secondary)

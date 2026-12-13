@@ -1,4 +1,5 @@
 import XCTest
+import CryptoKit
 @testable import VIPDesktop
 
 @MainActor
@@ -15,7 +16,7 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
 
         init(response: PersonalLocalSearchResponse) { self.response = response }
 
-        func searchPersonalLocal(query: String, topK: Int) async throws -> PersonalLocalSearchResponse {
+        func searchPersonalLocalLibrary(query: String, topK: Int) async throws -> PersonalLocalSearchResponse {
             calls.append((query, topK))
             return response
         }
@@ -26,27 +27,34 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
         }
     }
 
+    private func response(status: String, error: String? = nil, query: String? = nil,
+                          hits: [PersonalLocalSearchHit] = []) -> PersonalLocalSearchResponse {
+        let digest = query.map { SHA256.hash(data: Data($0.utf8)).map { String(format: "%02x", $0) }.joined() }
+        return PersonalLocalSearchResponse(status: status, error_code: error, query: query,
+            query_id: "query-id", snapshot_sha256: String(repeating: "b", count: 64),
+            query_sha256: digest, compatibility_sha256: String(repeating: "c", count: 64), hits: hits)
+    }
+
     private func hit(
         bindingEligible: Bool = false,
-        occurrences: [PersonalLocalOccurrenceBinding] = [
-            PersonalLocalOccurrenceBinding(occurrence_id: "occurrence-1", source_revision_id: "source-revision-1")
-        ]
+        occurrenceID: String = "occurrence-1", sourceRevisionID: String = "source-revision-1"
     ) -> PersonalLocalSearchHit {
         PersonalLocalSearchHit(
             rank: 1, score: 0.91, generation_id: "generation-1", revision_id: "revision-1",
-            video_space_id: "space-1", vector_row_id: 2, expected_ordinal: 2,
-            window_fingerprint: "window-2", source_sha256: String(repeating: "a", count: 64),
+            row_id: 2, expected_ordinal: 2,
+            window_fingerprint: "window-2", occurrence_id: occurrenceID,
+            source_revision_id: sourceRevisionID, source_sha256: String(repeating: "a", count: 64),
             stream_index: 3, start_pts: 9001, end_pts_exclusive: 18001,
-            timebase_num: 1001, timebase_den: 30000, occurrences: occurrences,
-            evidence_class: "MATCHED", binding_eligible: bindingEligible, playback_state: "NOT_REQUESTED"
+            timebase_num: 1001, timebase_den: 30000,
+            processor_receipt: ["processor_id": .string("synthetic-processor")],
+            policy: ["sampling_policy_id": .string("fixture-policy")],
+            evidence_class: "MATCHED", binding_eligible: bindingEligible
         )
     }
 
     func testPersistentModelKeepsQueryAndDisplaysNativeSourceTiming() async {
         let result = hit()
-        let client = StubClient(response: PersonalLocalSearchResponse(
-            status: "OK", error_code: nil, query: "turn", hits: [result]
-        ))
+        let client = StubClient(response: response(status: "OK", query: "turn", hits: [result]))
         let model = PersonalLocalDiscoveryModel()
         model.query = "turn"
         model.topK = 7
@@ -64,37 +72,41 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
     func testUnavailableAndNoMatchStatesArePreserved() async {
         let model = PersonalLocalDiscoveryModel()
         model.query = "query"
-        let unavailable = StubClient(response: PersonalLocalSearchResponse(
-            status: "UNAVAILABLE", error_code: "PERSONAL_LOCAL_SESSION_UNAVAILABLE", query: nil, hits: []
-        ))
+        let unavailable = StubClient(response: response(status: "UNAVAILABLE", error: "PERSONAL_LOCAL_SESSION_UNAVAILABLE"))
         await model.search(using: unavailable)
         XCTAssertEqual(model.status, "PERSONAL_LOCAL_SESSION_UNAVAILABLE")
 
-        let noMatch = StubClient(response: PersonalLocalSearchResponse(
-            status: "NO_MATCH", error_code: nil, query: "query", hits: []
-        ))
+        let noMatch = StubClient(response: response(status: "NO_MATCH", query: "query"))
         await model.search(using: noMatch)
         XCTAssertEqual(model.status, "No matching moments were found.")
     }
 
-    func testPlaybackRefusesUnboundResultBeforeCallingIdentityResolver() async {
-        let client = StubClient(response: PersonalLocalSearchResponse(
-            status: "OK", error_code: nil, query: "turn", hits: [hit()]
-        ))
+    func testMatchedResultUsesOnlyOriginalIdentityResolverForPlayback() async {
+        let client = StubClient(response: response(status: "OK", query: "turn", hits: [hit()]))
         let model = PersonalLocalDiscoveryModel()
 
         await model.playOriginalSource(for: hit(), using: client)
 
-        XCTAssertTrue(client.playbackCalls.isEmpty)
-        XCTAssertEqual(model.playbackStatus, "Original playback is unavailable because source binding is not eligible.")
+        XCTAssertEqual(client.playbackCalls, ["occurrence-1:source-revision-1"])
+        XCTAssertEqual(model.playbackStatus, "SOURCE_PLAYBACK_UNAVAILABLE")
         XCTAssertNil(model.player)
+    }
+
+    func testSearchRejectsResultBoundToDifferentSubmittedQuery() async {
+        let client = StubClient(response: response(status: "OK", query: "another query", hits: [hit()]))
+        let model = PersonalLocalDiscoveryModel()
+        model.query = "submitted query"
+
+        await model.search(using: client)
+
+        XCTAssertTrue(model.hits.isEmpty)
+        XCTAssertEqual(model.status, "Personal Local response did not match the submitted query or snapshot.")
+        XCTAssertEqual(client.calls.map { $0.0 }, ["submitted query"])
     }
 
     func testEligiblePlaybackUsesExistingOccurrenceIdentityMappingAndPreservesUnavailableState() async {
         let eligibleHit = hit(bindingEligible: true)
-        let client = StubClient(response: PersonalLocalSearchResponse(
-            status: "OK", error_code: nil, query: "turn", hits: [eligibleHit]
-        ))
+        let client = StubClient(response: response(status: "OK", query: "turn", hits: [eligibleHit]))
         let model = PersonalLocalDiscoveryModel()
 
         await model.playOriginalSource(for: eligibleHit, using: client)
@@ -107,9 +119,7 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
     func testSyntheticVerifiedMappingThroughPlayMethodInstallsAvailablePlayer() async {
         // This synthetic eligible hit exercises the successful UI branch only; it does not promote search evidence.
         let syntheticEligibleHit = hit(bindingEligible: true)
-        let client = StubClient(response: PersonalLocalSearchResponse(
-            status: "OK", error_code: nil, query: "synthetic turn", hits: [syntheticEligibleHit]
-        ))
+        let client = StubClient(response: response(status: "OK", query: "synthetic turn", hits: [syntheticEligibleHit]))
         client.playbackResponse = PersonalLocalPlaybackResponse(
             status: "OK", availability: "AVAILABLE", occurrence_id: "occurrence-1",
             occurrence_identity_state: "VERIFIED", custody_state: "PRESERVED",
@@ -128,13 +138,8 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
     }
 
     func testAmbiguousOccurrenceIdentityNeverReachesPlaybackResolver() async {
-        let ambiguousHit = hit(bindingEligible: true, occurrences: [
-            PersonalLocalOccurrenceBinding(occurrence_id: "occurrence-1", source_revision_id: "source-revision-1"),
-            PersonalLocalOccurrenceBinding(occurrence_id: "occurrence-2", source_revision_id: "source-revision-2"),
-        ])
-        let client = StubClient(response: PersonalLocalSearchResponse(
-            status: "OK", error_code: nil, query: "turn", hits: [ambiguousHit]
-        ))
+        let ambiguousHit = hit(bindingEligible: true, occurrenceID: "", sourceRevisionID: "")
+        let client = StubClient(response: response(status: "OK", query: "turn", hits: [ambiguousHit]))
         let model = PersonalLocalDiscoveryModel()
 
         await model.playOriginalSource(for: ambiguousHit, using: client)
@@ -198,11 +203,13 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
     }
 
     func testSearchHitDecodesOccurrenceToSourceRevisionMapping() throws {
-        let data = #"{"rank":1,"score":0.9,"generation_id":"generation-1","revision_id":"index-revision-1","video_space_id":"space-1","vector_row_id":0,"expected_ordinal":0,"window_fingerprint":"window-0","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":0,"start_pts":9001,"end_pts_exclusive":18001,"timebase_num":1001,"timebase_den":30000,"occurrences":[{"occurrence_id":"occurrence-1","source_revision_id":"source-revision-1"}],"evidence_class":"MATCHED","binding_eligible":true,"playback_state":"NOT_REQUESTED"}"#.data(using: .utf8)!
+        let data = #"{"rank":1,"score":0.9,"generation_id":"generation-1","revision_id":"index-revision-1","row_id":0,"expected_ordinal":0,"window_fingerprint":"window-0","occurrence_id":"occurrence-1","source_revision_id":"source-revision-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":0,"start_pts":9001,"end_pts_exclusive":18001,"timebase_num":1001,"timebase_den":30000,"processor_receipt":{"processor_id":"fixture","attempt":1},"policy":{"sampling_policy_id":"policy-v1","enabled":true},"evidence_class":"MATCHED","binding_eligible":false}"#.data(using: .utf8)!
 
         let decoded = try JSONDecoder().decode(PersonalLocalSearchHit.self, from: data)
 
         XCTAssertEqual(decoded.uniqueOccurrenceBinding?.occurrence_id, "occurrence-1")
         XCTAssertEqual(decoded.uniqueOccurrenceBinding?.source_revision_id, "source-revision-1")
+        XCTAssertEqual(decoded.processor_receipt["attempt"], .integer(1))
+        XCTAssertEqual(decoded.policy["enabled"], .boolean(true))
     }
 }

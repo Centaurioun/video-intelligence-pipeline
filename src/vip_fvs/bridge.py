@@ -33,6 +33,7 @@ _OPERATIONS = {
     "collection_remove_selection", "index_manager",
     "index_manager_reconcile",
     "search_personal_local",
+    "search_personal_local_library",
 }
 _SEARCH_FIELDS = {"query", "top_k", "metadata_filter"}
 _HYBRID_SEARCH_FIELDS = {"query", "top_k", "per_query_top_k"}
@@ -68,7 +69,9 @@ class BridgeServer:
                  image_reference_config: str | Path | None = None,
                  video_reference_context: object | None = None,
                  local_v2_session: object | None = None,
-                 personal_local_session: object | None = None) -> None:
+                 personal_local_session: object | None = None,
+                 personal_local_library_search_session: object | None = None,
+                 personal_local_library_search_executor: object | None = None) -> None:
         from dataclasses import replace
         from .mcp_tools import build_visual_evidence_tool
         from .visual_rag_evidence import load_server_visual_rag_context
@@ -82,6 +85,8 @@ class BridgeServer:
         # This capability is injected only by an already-authorized S1 owner.
         # Request JSON cannot construct, select, or replace the session.
         self._personal_local_session = personal_local_session
+        self._personal_local_library_search_session = personal_local_library_search_session
+        self._personal_local_library_search_executor = personal_local_library_search_executor
         self._video_reference_session_history = None
         self._search_by_video = None
         if visual_rag_config is not None:
@@ -172,6 +177,8 @@ class BridgeServer:
             self._local_v2_session.close()
         if self._personal_local_session is not None:
             self._personal_local_session.close()
+        if self._personal_local_library_search_session is not None:
+            self._personal_local_library_search_session.close()
 
     @property
     def operations(self) -> frozenset[str]:
@@ -179,6 +186,7 @@ class BridgeServer:
         return frozenset(
             (_OPERATIONS - ({"search_video_v2"} if self._local_v2_session is None else set()))
             | ({"search_by_video"} if self._search_by_video is not None else set())
+            | ({"search_personal_local_library"} if self._personal_local_library_search_session is not None else set())
         )
 
     def handle_line(self, line: bytes) -> bytes:
@@ -258,6 +266,7 @@ class BridgeServer:
                     handler.discard_session_history()
         return encoded
 
+
     def _dispatch(self, operation: str, arguments: dict[str, Any]) -> dict[str, Any]:
         fields = {
             "search": _SEARCH_FIELDS,
@@ -265,6 +274,7 @@ class BridgeServer:
             "search_video": _VIDEO_SEARCH_FIELDS,
             "search_video_v2": _LOCAL_V2_VIDEO_SEARCH_FIELDS,
             "search_personal_local": _PERSONAL_LOCAL_SEARCH_FIELDS,
+            "search_personal_local_library": _PERSONAL_LOCAL_SEARCH_FIELDS,
             "search_by_image": _SEARCH_BY_IMAGE_FIELDS,
             "search_by_video": _SEARCH_BY_VIDEO_FIELDS,
             "inspect_visual_evidence": _VISUAL_EVIDENCE_FIELDS,
@@ -292,6 +302,7 @@ class BridgeServer:
             "search_video": {"query"},
             "search_video_v2": {"query"},
             "search_personal_local": {"query"},
+            "search_personal_local_library": {"query"},
             "search_by_image": {"reference_id"},
             "search_by_video": {"reference_id"},
             "inspect_visual_evidence": {"candidates"},
@@ -411,6 +422,16 @@ class BridgeServer:
                     "hits": hits, "evidence": {"query_attempt_id": evidence.query_attempt_id,
                     "generation_id": evidence.generation_id, "revision_id": evidence.revision_id,
                     "hit_count": evidence.hit_count}}
+        if operation == "search_personal_local_library":
+            query = arguments.get("query")
+            top_k = arguments.get("top_k", 10)
+            if type(query) is not str or type(top_k) is not int or not 1 <= top_k <= 100:
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            session = self._personal_local_library_search_session
+            executor = self._personal_local_library_search_executor
+            if session is None or executor is None:
+                return {"status": "UNAVAILABLE", "error_code": "PERSONAL_LOCAL_LIBRARY_SESSION_UNAVAILABLE", "hits": []}
+            return _search_personal_local_library(session, executor, query=query, top_k=top_k)
         if operation == "search_by_image":
             reference_id = arguments.get("reference_id")
             top_k = arguments.get("top_k", 10)
@@ -679,6 +700,58 @@ def _remove_selection(workspace: object, arguments: dict[str, Any]) -> dict[str,
     return {"status": "OK"}
 
 
+def _search_personal_local_library(session: object, executor: object, *, query: str,
+                                   top_k: int) -> dict[str, Any]:
+    """Consume one authorized aggregate lease and preserve the complete shared result DTO."""
+    from .personal_local_library_search import PersonalLocalLibrarySearchResult
+    from .personal_local_library_session import PersonalLocalLibrarySearchDenied
+
+    class SubmittedLeaseExecutor:
+        lease = None
+
+        def execute(self, lease):
+            self.lease = lease
+            return executor.execute(lease)
+
+    try:
+        submitted = SubmittedLeaseExecutor()
+        result = session.execute_authorized_query(query, top_k=top_k, executor=submitted)
+        lease = submitted.lease
+        authorization = session.authorization.to_dict()
+        if (type(result) is not PersonalLocalLibrarySearchResult or lease is None
+                or result.query_id != lease.query_id
+                or result.snapshot_sha256 != authorization["snapshot_sha256"]
+                or result.compatibility_sha256 != authorization["compatibility_sha256"]
+                or result.query_sha256 != hashlib.sha256(query.encode("utf-8")).hexdigest()
+                or len(result.hits) > top_k):
+            raise ValueError("LIBRARY_SEARCH_RESULT_BINDING_INVALID")
+        hits = [{
+            "rank": hit.rank, "score": float(hit.score),
+            "generation_id": hit.generation_id, "revision_id": hit.revision_id,
+            "row_id": hit.row_id, "expected_ordinal": hit.expected_ordinal,
+            "window_fingerprint": hit.window_fingerprint,
+            "occurrence_id": hit.occurrence_id,
+            "source_revision_id": hit.source_revision_id,
+            "source_sha256": hit.source_sha256, "stream_index": hit.stream_index,
+            "start_pts": hit.start_pts, "end_pts_exclusive": hit.end_pts_exclusive,
+            "timebase_num": hit.timebase_num, "timebase_den": hit.timebase_den,
+            "processor_receipt": dict(hit.processor_receipt), "policy": dict(hit.policy),
+            "evidence_class": hit.evidence_class,
+            "binding_eligible": hit.binding_eligible,
+        } for hit in result.hits]
+        return {
+            "status": "OK" if hits else "NO_MATCH",
+            "operation": "personal-local-library-search",
+            "query_id": result.query_id, "snapshot_sha256": result.snapshot_sha256,
+            "query_sha256": result.query_sha256,
+            "compatibility_sha256": result.compatibility_sha256, "hits": hits,
+        }
+    except PersonalLocalLibrarySearchDenied:
+        return {"status": "ERROR", "error_code": "PERSONAL_LOCAL_LIBRARY_SEARCH_DENIED", "hits": []}
+    except Exception:
+        return {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "hits": []}
+
+
 def _identity_playback_response(
     context: object, occurrence_id: str, *, expected_source_revision_id: str | None = None,
 ) -> dict[str, Any]:
@@ -759,6 +832,65 @@ def _validate_product_collection_store(path: str | Path, index_root: Path) -> Pa
     return store
 
 
+def _open_personal_local_library_search_from_transport_args(args: object):
+    """Reopen the existing aggregate authorization for this bridge process."""
+    names = (
+        "personal_local_library_search_authorization_record",
+        "expected_personal_local_library_search_authorization_sha256",
+        "personal_local_library_model_root", "personal_local_library_model_revision",
+        "personal_local_library_weights_sha256", "personal_local_library_processor_digest",
+    )
+    values = tuple(getattr(args, name, None) for name in names)
+    if all(value is None for value in values):
+        return None, None
+    if any(type(value) is not str or not value for value in values):
+        raise ValueError("PERSONAL_LOCAL_LIBRARY_STARTUP_ARGUMENTS_INCOMPLETE")
+    (authorization_path, authorization_sha256, model_root, model_revision,
+     weights_sha256, processor_digest) = values
+    from .personal_local_search_transport import _read_pinned_file
+    raw = _read_pinned_file(
+        authorization_path, max_bytes=1_048_576, code="PERSONAL_LOCAL_LIBRARY_AUTHORIZATION",
+    )
+    from .personal_local_library_session import (
+        PersonalLocalLibrarySearchSessionAuthorization, open_existing_authorized_library_session,
+    )
+    authorization = PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(
+        raw, expected_sha256=authorization_sha256,
+    )
+    value = authorization.to_dict()
+    identity_raw = _read_pinned_file(
+        value["direct_modality_identity_path"], max_bytes=1_048_576,
+        code="PERSONAL_LOCAL_LIBRARY_DIRECT_MODALITY_IDENTITY",
+    )
+    if hashlib.sha256(identity_raw).hexdigest() != value["direct_modality_identity_sha256"]:
+        raise ValueError("PERSONAL_LOCAL_LIBRARY_DIRECT_MODALITY_IDENTITY_MISMATCH")
+    from gate0.canonical_json import canonical_bytes
+    from .local_semantic import DirectModalityEG2Identity
+    identity_value = json.loads(identity_raw.decode("utf-8"), object_pairs_hook=_unique_object)
+    if type(identity_value) is not dict:
+        raise ValueError("EG2_DIRECT_MODALITY_IDENTITY_REQUIRED")
+    identity = DirectModalityEG2Identity(**identity_value)
+    if canonical_bytes(identity.canonical_record()) != identity_raw:
+        raise ValueError("EG2_DIRECT_MODALITY_IDENTITY_NONCANONICAL")
+    session = open_existing_authorized_library_session(
+        stable_authorization_record=raw, expected_authorization_sha256=authorization_sha256,
+    )
+    try:
+        from .personal_local_library_search import PersonalLocalLibrarySearchExecutor
+        executor = PersonalLocalLibrarySearchExecutor(
+            state_root=Path(value["state_root_path"]),
+            loader_request={
+                "model_root": Path(model_root), "model_revision": model_revision,
+                "weights_sha256": weights_sha256, "processor_digest": processor_digest,
+                "direct_modality_identity": identity,
+            },
+        )
+        return session, executor
+    except BaseException:
+        session.close()
+        raise
+
+
 def _build_server(args: argparse.Namespace) -> BridgeServer:
     """Construct an explicitly synthetic bridge without loading any model."""
     from .cli import (
@@ -774,7 +906,6 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
     )
     from .semantic_index import PersistentLocalSemanticIndexEngine
     from .source_adapter import _read_regular_file_bytes, load_multi_source_manifest
-
     if not getattr(args, "collections_db", None):
         raise ValueError("COLLECTION_STORE_REQUIRED")
     manifest_path = Path(args.manifest)
@@ -906,9 +1037,13 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
     from .local_v2_session import open_local_v2_from_transport_args
     local_v2_session = open_local_v2_from_transport_args(args)
     personal_local_session = None
+    personal_local_library_search_session = None
     try:
         from .personal_local_search_transport import open_personal_local_search_from_transport_args
         personal_local_session = open_personal_local_search_from_transport_args(args)
+        personal_local_library_search_session, personal_local_library_search_executor = (
+            _open_personal_local_library_search_from_transport_args(args)
+        )
         return BridgeServer(
             context,
             collection_path,
@@ -919,9 +1054,11 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
             image_reference_config=getattr(args, "image_reference_config_json", None),
             local_v2_session=local_v2_session,
             personal_local_session=personal_local_session,
+            personal_local_library_search_session=personal_local_library_search_session,
+            personal_local_library_search_executor=personal_local_library_search_executor,
         )
     except Exception:
-        for session in (personal_local_session, local_v2_session):
+        for session in (personal_local_session, local_v2_session, personal_local_library_search_session):
             if session is not None:
                 try:
                     session.close()
@@ -959,6 +1096,12 @@ def main(argv: list[str] | None = None) -> int:
     add_local_v2_startup_arguments(parser)
     from .personal_local_search_transport import add_personal_local_search_startup_arguments
     add_personal_local_search_startup_arguments(parser)
+    parser.add_argument("--personal-local-library-search-authorization-record", default=None)
+    parser.add_argument("--expected-personal-local-library-search-authorization-sha256", default=None)
+    parser.add_argument("--personal-local-library-model-root", default=None)
+    parser.add_argument("--personal-local-library-model-revision", default=None)
+    parser.add_argument("--personal-local-library-weights-sha256", default=None)
+    parser.add_argument("--personal-local-library-processor-digest", default=None)
     args = parser.parse_args(argv)
     server = None
     try:

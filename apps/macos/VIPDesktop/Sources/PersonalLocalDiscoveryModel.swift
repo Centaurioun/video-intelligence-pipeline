@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import AVKit
 import SwiftUI
 
@@ -7,35 +8,56 @@ struct PersonalLocalSearchHit: Decodable, Identifiable, Equatable {
     let score: Double
     let generation_id: String
     let revision_id: String
-    let video_space_id: String
-    let vector_row_id: Int
+    let row_id: Int
     let expected_ordinal: Int
     let window_fingerprint: String
+    let occurrence_id: String
+    let source_revision_id: String
     let source_sha256: String
     let stream_index: Int
     let start_pts: Int
     let end_pts_exclusive: Int
     let timebase_num: Int
     let timebase_den: Int
-    let occurrences: [PersonalLocalOccurrenceBinding]
+    let processor_receipt: [String: PersonalLocalJSONValue]
+    let policy: [String: PersonalLocalJSONValue]
     let evidence_class: String
     let binding_eligible: Bool
-    let playback_state: String
 
-    var id: String { "\(window_fingerprint)-\(rank)" }
+    var id: String { "\(generation_id)-\(revision_id)-\(row_id)-\(occurrence_id)" }
 
     var timingSummary: String {
         "PTS \(start_pts)..<\(end_pts_exclusive) · \(timebase_num)/\(timebase_den) s · stream \(stream_index)"
     }
 
     var uniqueOccurrenceBinding: PersonalLocalOccurrenceBinding? {
-        guard occurrences.count == 1, let occurrence = occurrences.first,
-              !occurrence.occurrence_id.isEmpty, !occurrence.source_revision_id.isEmpty else { return nil }
-        return occurrence
+        guard !occurrence_id.isEmpty, !source_revision_id.isEmpty else { return nil }
+        return PersonalLocalOccurrenceBinding(occurrence_id: occurrence_id, source_revision_id: source_revision_id)
     }
 }
 
-struct PersonalLocalOccurrenceBinding: Decodable, Equatable {
+indirect enum PersonalLocalJSONValue: Decodable, Equatable {
+    case string(String)
+    case integer(Int)
+    case number(Double)
+    case boolean(Bool)
+    case object([String: PersonalLocalJSONValue])
+    case array([PersonalLocalJSONValue])
+    case null
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() { self = .null }
+        else if let value = try? container.decode(Bool.self) { self = .boolean(value) }
+        else if let value = try? container.decode(Int.self) { self = .integer(value) }
+        else if let value = try? container.decode(Double.self) { self = .number(value) }
+        else if let value = try? container.decode(String.self) { self = .string(value) }
+        else if let value = try? container.decode([String: PersonalLocalJSONValue].self) { self = .object(value) }
+        else { self = .array(try container.decode([PersonalLocalJSONValue].self)) }
+    }
+}
+
+struct PersonalLocalOccurrenceBinding: Equatable {
     let occurrence_id: String
     let source_revision_id: String
 }
@@ -44,6 +66,10 @@ struct PersonalLocalSearchResponse: Decodable, Equatable {
     let status: String
     let error_code: String?
     let query: String?
+    let query_id: String?
+    let snapshot_sha256: String?
+    let query_sha256: String?
+    let compatibility_sha256: String?
     let hits: [PersonalLocalSearchHit]
 }
 
@@ -61,7 +87,7 @@ struct PersonalLocalPlaybackResponse: Decodable, Equatable {
 
 @MainActor
 protocol PersonalLocalDiscoveryClient {
-    func searchPersonalLocal(query: String, topK: Int) async throws -> PersonalLocalSearchResponse
+    func searchPersonalLocalLibrary(query: String, topK: Int) async throws -> PersonalLocalSearchResponse
     func playOriginalSource(occurrenceID: String, sourceRevisionID: String) async throws -> PersonalLocalPlaybackResponse
 }
 
@@ -89,6 +115,7 @@ final class PersonalLocalDiscoveryModel: ObservableObject {
     @Published private(set) var isWorking = false
 
     func search(using client: PersonalLocalDiscoveryClient) async {
+        guard !isWorking else { return }
         let submittedQuery = query
         guard !submittedQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             status = "Enter a search query."
@@ -103,7 +130,19 @@ final class PersonalLocalDiscoveryModel: ObservableObject {
         isWorking = true
         defer { isWorking = false }
         do {
-            let response = try await client.searchPersonalLocal(query: submittedQuery, topK: topK)
+            let response = try await client.searchPersonalLocalLibrary(query: submittedQuery, topK: topK)
+            let submittedDigest = SHA256.hash(data: Data(submittedQuery.utf8))
+                .map { String(format: "%02x", $0) }.joined()
+            if response.status == "OK" || response.status == "NO_MATCH" {
+                guard let queryID = response.query_id, !queryID.isEmpty,
+                      let snapshot = response.snapshot_sha256, !snapshot.isEmpty,
+                      let compatibility = response.compatibility_sha256, !compatibility.isEmpty,
+                      response.query_sha256 == submittedDigest else {
+                    hits = []
+                    status = "Personal Local response did not match the submitted query or snapshot."
+                    return
+                }
+            }
             hits = response.hits
             switch response.status {
             case "OK": status = "Found \(hits.count) source-attributed result(s)."
@@ -119,10 +158,6 @@ final class PersonalLocalDiscoveryModel: ObservableObject {
     }
 
     func playOriginalSource(for hit: PersonalLocalSearchHit, using client: PersonalLocalDiscoveryClient) async {
-        guard hit.binding_eligible else {
-            playbackStatus = "Original playback is unavailable because source binding is not eligible."
-            return
-        }
         guard let occurrence = hit.uniqueOccurrenceBinding else {
             playbackStatus = "Original playback is unavailable because source identity is ambiguous."
             return

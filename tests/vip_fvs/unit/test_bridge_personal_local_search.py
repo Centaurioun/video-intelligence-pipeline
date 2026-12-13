@@ -94,6 +94,27 @@ def test_bridge_parser_registers_all_shared_personal_local_startup_arguments(cap
     assert "--expected-personal-local-search-session-authorization-sha256" in output
     assert "--personal-local-search-startup" in output
     assert "--personal-local-search-completion" in output
+    assert "--personal-local-library-search-authorization-record" in output
+    assert "--expected-personal-local-library-search-authorization-sha256" in output
+
+
+def test_aggregate_library_operation_is_unavailable_without_startup_authority():
+    request = json.dumps({"protocol_version": 1, "request_id": "aggregate-absent",
+        "operation": "search_personal_local_library", "arguments": {"query": "query"}}).encode()
+    response = json.loads(BridgeServer(object()).handle_line(request))
+    assert response["status"] == "UNAVAILABLE"
+    assert response["result"] == {
+        "status": "UNAVAILABLE", "error_code": "PERSONAL_LOCAL_LIBRARY_SESSION_UNAVAILABLE", "hits": [],
+    }
+
+
+def test_aggregate_library_operation_rejects_caller_supplied_authority():
+    request = json.dumps({"protocol_version": 1, "request_id": "aggregate-invalid",
+        "operation": "search_personal_local_library",
+        "arguments": {"query": "query", "authorization": "caller-grant"}}).encode()
+    response = json.loads(BridgeServer(object()).handle_line(request))
+    assert response["status"] == "ERROR"
+    assert response["error_code"] == "BRIDGE_ARGUMENTS_INVALID"
 
 
 def test_identity_playback_response_attests_resolver_backed_manifest_mapping(monkeypatch, tmp_path):
