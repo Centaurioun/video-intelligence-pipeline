@@ -502,6 +502,7 @@ def build_personal_local_search_tool(session: object) -> Callable[..., dict[str,
 
     if type(session) is not PersonalLocalSearchSession:
         raise TypeError("PERSONAL_LOCAL_SEARCH_SESSION_REQUIRED")
+    from .public_projection import json_safe_value
 
     def search_personal_local(query: str, top_k: int = 5) -> dict[str, object]:
         try:
@@ -516,6 +517,14 @@ def build_personal_local_search_tool(session: object) -> Callable[..., dict[str,
                     "end_pts_exclusive": hit.end_pts_exclusive,
                     "timebase_num": hit.timebase_num,
                     "timebase_den": hit.timebase_den,
+                    "occurrence_bindings": json_safe_value([
+                        {
+                            "occurrence_id": binding.occurrence_id,
+                            "source_revision_id": binding.source_revision_id,
+                            "temporal_binding_sha256": binding.temporal_binding_sha256,
+                        }
+                        for binding in hit.occurrence_bindings
+                    ]),
                     "evidence_class": hit.evidence_class,
                     "binding_eligible": hit.binding_eligible,
                 }
@@ -535,11 +544,6 @@ def build_personal_local_search_tool(session: object) -> Callable[..., dict[str,
                     "query_sha256": evidence.query_sha256,
                     "top_k": evidence.top_k,
                     "hit_count": evidence.hit_count,
-                    "execution": {
-                        "constructor_entries": evidence.execution.constructor_entries,
-                        "query_encoding_attempts": evidence.execution.query_encoding_attempts,
-                        "query_encoding_successes": evidence.execution.query_encoding_successes,
-                    },
                 },
             }
         except Exception as exc:
