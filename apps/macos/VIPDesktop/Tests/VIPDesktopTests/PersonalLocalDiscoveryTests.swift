@@ -112,6 +112,12 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
         XCTAssertEqual(model.status, "SESSION_UNAVAILABLE")
 
         let failedResponseHit = hit(occurrenceID: "failed-response-occurrence")
+        model.query = "third successful query"
+        await model.search(using: StubClient(response: response(
+            status: "OK", query: "third successful query", hits: [previousHit]
+        )))
+        XCTAssertEqual(model.hits, [previousHit])
+
         model.query = "failed query"
         await model.search(using: StubClient(response: response(
             status: "ERROR", error: "SEARCH_FAILED", query: "failed query", hits: [failedResponseHit]
@@ -119,8 +125,14 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
         XCTAssertTrue(model.hits.isEmpty)
         XCTAssertEqual(model.status, "SEARCH_FAILED")
 
-        model.query = "unexpected query"
         let unexpectedResponseHit = hit(occurrenceID: "unexpected-response-occurrence")
+        model.query = "fourth successful query"
+        await model.search(using: StubClient(response: response(
+            status: "OK", query: "fourth successful query", hits: [previousHit]
+        )))
+        XCTAssertEqual(model.hits, [previousHit])
+
+        model.query = "unexpected query"
         await model.search(using: StubClient(response: response(
             status: "UNRECOGNIZED", query: "unexpected query", hits: [unexpectedResponseHit]
         )))
