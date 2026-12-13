@@ -269,6 +269,8 @@ def _run_query(args: argparse.Namespace, snapshot, preview: dict[str, object]) -
             "hits": [
                 {"rank": hit.rank, "score": hit.score, "generation_id": hit.generation_id,
                  "revision_id": hit.revision_id, "row_id": hit.row_id,
+                 "expected_ordinal": hit.expected_ordinal,
+                 "window_fingerprint": hit.window_fingerprint,
                  "occurrence_id": hit.occurrence_id, "source_revision_id": hit.source_revision_id,
                  "source_sha256": hit.source_sha256, "stream_index": hit.stream_index,
                  "start_pts": hit.start_pts, "end_pts_exclusive": hit.end_pts_exclusive,
