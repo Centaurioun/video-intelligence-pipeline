@@ -27,9 +27,6 @@ _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z")
 _AUTH_SEAL = object()
 _CONSTRUCTION_GATE_SEAL = object()
-_REQUIRED_AUTHORIZATION_REFERENCE = (
-    "codex-thread:01a26c87-7a22-7c81-90af-86d718f7cc36#R279_P1_AUTHORIZATION_DECISION"
-)
 _QUERY_IMPLEMENTATION_MODULES = (
     "src/vip_fvs/cli.py", "src/vip_fvs/eg2_model_loader.py", "src/vip_fvs/local_semantic.py",
     "src/vip_fvs/ordinary_v2_output_evidence.py", "src/vip_fvs/personal_local_search.py",
@@ -123,6 +120,8 @@ class PersonalLocalSearchConstructionGate:
             for name, value in values.items():
                 if value is not None and (type(value) is not int or value < 0 or value > limits[name]):
                     raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_RESOURCE_LIMIT_EXCEEDED")
+        if self._started is not None and self._clock() - self._started > self._authorization.max_wall_clock_seconds:
+            raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_DEADLINE_EXCEEDED")
         result = {"boundary": boundary, **values,
                   **{f"{name}_status": "SAMPLED" if value is not None else "NOT_OBSERVED"
                      for name, value in values.items()},
@@ -281,7 +280,8 @@ class PersonalLocalSearchAuthorization:
         if value["authorization_mode"] != "DELEGATED_OWNER_AUTHORIZED":
             raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_AUTHORIZATION_MODE_INVALID")
         reference = value["authorization_reference"]
-        if (type(reference) is not str or reference != _REQUIRED_AUTHORIZATION_REFERENCE):
+        if (type(reference) is not str or not reference.strip() or len(reference) > 512
+                or any(ord(character) < 0x20 for character in reference)):
             raise PersonalLocalSearchDenied("PERSONAL_LOCAL_SEARCH_AUTHORIZATION_REFERENCE_INVALID")
         for name in ("generation_id", "build_evidence_sha256", "artifact_inventory_sha256", "query_sha256"):
             if type(value[name]) is not str or _DIGEST.fullmatch(value[name]) is None:
@@ -589,4 +589,10 @@ def execute_prepared_personal_local_search(
             resource_observations=resource_observations,
         ),
     )
+    # The success boundary is after ranking and evidence assembly, immediately
+    # before the service returns a publishable result.
+    gate.check_boundary("before_success_return")
+    if evidence.execution.resource_observations is not None:
+        evidence.execution.resource_observations.clear()
+        evidence.execution.resource_observations.update(gate.resource_report())
     return result, evidence

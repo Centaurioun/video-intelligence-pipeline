@@ -316,6 +316,8 @@ def load_controlled_local_eg2_runtime(
     """Load ONE physical SentenceTransformer on MPS (bf16) and bind POINT + VIDEO_WINDOW runtimes."""
     if representation_version not in {"p13-v1", "direct-modality-v2"}:
         raise ValueError("REAL_EG2_REPRESENTATION_VERSION_INVALID")
+    if personal_local_search_gate is not None and representation_version != "direct-modality-v2":
+        raise ValueError("EG2_PERSONAL_LOCAL_SEARCH_REQUIRES_DIRECT_MODALITY_V2")
     if personal_local_gate is not None and representation_version != "direct-modality-v2":
         raise ValueError("EG2_PERSONAL_LOCAL_REQUIRES_DIRECT_MODALITY_V2")
     if representation_version == "direct-modality-v2" and precall_binding is not None:

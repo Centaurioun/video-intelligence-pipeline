@@ -11,6 +11,7 @@ import sqlite3
 import stat
 import subprocess
 import sys
+import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import SimpleNamespace
@@ -737,9 +738,9 @@ def _load_personal_local_search_runtime(
     return video_runtime
 
 
-def _sample_personal_local_search_resources(preparation: Any) -> Any:
+def _sample_personal_local_search_resources(preparation: Any, query_temp_root: Path) -> Any:
     from .eg2_model_loader import sample_local_mps_resources
-    return sample_local_mps_resources(preparation.started_monotonic, preparation.paths.root.parents[2])
+    return sample_local_mps_resources(preparation.started_monotonic, query_temp_root)
 
 
 def _handle_personal_local_persistent_search(args: Any) -> int:
@@ -769,18 +770,23 @@ def _handle_personal_local_persistent_search(args: Any) -> int:
         expected_completion_sha256=args.completion_sha256, startup_raw=startup_raw,
         expected_startup_sha256=args.startup_sha256, query=args.query,
     )
-    resource_sampler = lambda: _sample_personal_local_search_resources(preparation)
-    preparation.construction_gate.configure_execution_budget(
-        started_monotonic=preparation.started_monotonic, resource_sampler=resource_sampler,
-    )
-    runtime = _load_personal_local_search_runtime(
-        startup=startup, authorization=authorization,
-        construction_gate=preparation.construction_gate,
-        direct_modality_identity_path=args.direct_modality_identity,
-    )
-    result, evidence = execute_prepared_personal_local_search(
-        preparation, runtime, resource_sampler=resource_sampler,
-    )
+    query_temp = tempfile.TemporaryDirectory(prefix="vip-personal-local-search-")
+    try:
+        query_temp_root = Path(query_temp.name)
+        resource_sampler = lambda: _sample_personal_local_search_resources(preparation, query_temp_root)
+        preparation.construction_gate.configure_execution_budget(
+            started_monotonic=preparation.started_monotonic, resource_sampler=resource_sampler,
+        )
+        runtime = _load_personal_local_search_runtime(
+            startup=startup, authorization=authorization,
+            construction_gate=preparation.construction_gate,
+            direct_modality_identity_path=args.direct_modality_identity,
+        )
+        result, evidence = execute_prepared_personal_local_search(
+            preparation, runtime, resource_sampler=resource_sampler,
+        )
+    finally:
+        query_temp.cleanup()
     print(json.dumps({
         "command": args.command, "status": "SUCCEEDED", "generation_id": result.generation_id,
         "revision_id": result.revision_id, "hit_count": len(result.hits),

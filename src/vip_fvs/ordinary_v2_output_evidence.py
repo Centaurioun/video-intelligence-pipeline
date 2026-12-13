@@ -34,18 +34,18 @@ def _parse_canonical(raw: bytes) -> object:
 
 
 def _require_persistent_search_retention(
-    retention_policy: object, attempt_created_at: object, *, now_utc: datetime | None = None,
+    retention_policy: object, terminal_finished_at: object, *, now_utc: datetime | None = None,
 ) -> None:
-    """Require retained vectors and an unexpired Personal Local generation."""
+    """Require retained vectors through the verified successful terminal time."""
     if not isinstance(retention_policy, Mapping) or retention_policy.get("retain_vectors") is not True:
         raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_VECTOR_RETENTION_DISALLOWED")
-    if type(attempt_created_at) is not str:
+    if type(terminal_finished_at) is not str:
         raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_RETENTION_TIMESTAMP_INVALID")
     try:
-        created = datetime.fromisoformat(attempt_created_at.replace("Z", "+00:00"))
-        if created.tzinfo is None or created.utcoffset() is None:
+        finished = datetime.fromisoformat(terminal_finished_at.replace("Z", "+00:00"))
+        if finished.tzinfo is None or finished.utcoffset() is None:
             raise ValueError("timezone required")
-        expires = created.astimezone(timezone.utc) + timedelta(days=retention_policy["expires_after_days"])
+        expires = finished.astimezone(timezone.utc) + timedelta(days=retention_policy["expires_after_days"])
     except (ValueError, TypeError, KeyError, OverflowError) as exc:
         raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_RETENTION_TIMESTAMP_INVALID") from exc
     now = now_utc or datetime.now(timezone.utc)
@@ -495,9 +495,14 @@ def read_persistent_personal_local_video_snapshot(
             reservation = PersonalLocalAttemptRecord.from_canonical_bytes(
                 reservation_raw, expected_sha256=expected_reservation_sha256,
             )
-            _require_persistent_search_retention(startup.retention_policy, reservation.created_at)
             terminal_raw = _read_regular_file_at(attempt_fd, "terminal.json")
             terminal = _parse_canonical(terminal_raw)
+            if (type(terminal) is not dict or terminal.get("disposition") != "SUCCEEDED"
+                    or terminal.get("attempt_id") != attempt_id
+                    or terminal.get("reservation_sha256") != expected_reservation_sha256
+                    or terminal.get("completion_sha256") != expected_completion_sha256):
+                raise OrdinaryV2OutputInspectionDenied("PERSONAL_LOCAL_ATTEMPT_TERMINAL_BINDING_INVALID")
+            _require_persistent_search_retention(startup.retention_policy, terminal.get("finished_at"))
             persisted_completion = _read_regular_file_at(attempt_fd, "completion.json")
             if (type(terminal) is not dict or terminal.get("disposition") != "SUCCEEDED"
                     or terminal.get("attempt_id") != attempt_id

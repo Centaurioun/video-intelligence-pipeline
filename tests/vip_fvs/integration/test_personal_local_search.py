@@ -50,7 +50,7 @@ def _authorization(*, authorization_id, query, paths, identity, startup, reserva
     value = {
         "schema_id": "vip.personal-local.search-authorization.v2",
         "authorization_mode": "DELEGATED_OWNER_AUTHORIZED",
-        "authorization_reference": "codex-thread:01a26c87-7a22-7c81-90af-86d718f7cc36#R279_P1_AUTHORIZATION_DECISION",
+        "authorization_reference": f"owner-delegation://R279-P1/search/{authorization_id}",
         "authorization_id": authorization_id, "generation_id": identity.video_generation_id,
         "query_attempt_id": f"attempt-{authorization_id}",
         "revision_id": identity.video_revision_id, "attempt_id": reservation.attempt_id,
@@ -138,6 +138,7 @@ def test_sealed_generation_supports_repeated_query_only_search_without_frames(mo
         assert evidence.execution.constructor_entries == 0
         assert evidence.execution.query_encoding_attempts == evidence.execution.query_encoding_successes == 1
         assert evidence.execution.resource_observations["classification"] == "NOT_OBSERVED"
+        assert evidence.execution.resource_observations["boundary_samples"][-1]["boundary"] == "before_success_return"
 
     query = "fail after query encoding"
     authorization = _authorization(
@@ -178,7 +179,7 @@ def test_service_rejects_expired_generation_retention_before_consuming_query(mon
      _, _, _) = _personal_local_attempt(monkeypatch, tmp_path, "persistent-search-expired")
 
     reservation_value = json.loads(reservation.to_canonical_bytes())
-    reservation_value["created_at"] = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
+    reservation_value["created_at"] = datetime.now(timezone.utc).isoformat()
     reservation_raw = canonical_bytes(reservation_value)
     expired_reservation = PersonalLocalAttemptRecord.from_canonical_bytes(
         reservation_raw, expected_sha256=hashlib.sha256(reservation_raw).hexdigest(),
@@ -191,7 +192,7 @@ def test_service_rejects_expired_generation_retention_before_consuming_query(mon
         "schema_id": "vip.personal-local.attempt-terminal.v1",
         "attempt_id": expired_reservation.attempt_id, "disposition": "SUCCEEDED",
         "reservation_sha256": expired_reservation.sha256,
-        "finished_at": datetime.now(timezone.utc).isoformat(),
+        "finished_at": (datetime.now(timezone.utc) - timedelta(days=2)).isoformat(),
         "completion_sha256": completion.sha256,
     }))
     runtime = __import__("vip_fvs.local_semantic", fromlist=["CheckedSyntheticEG2Runtime"]).CheckedSyntheticEG2Runtime(
@@ -254,9 +255,14 @@ def test_cli_search_preflights_terminal_and_consumes_distinct_grants(monkeypatch
 
     monkeypatch.setattr(cli, "_load_personal_local_search_runtime", fake_loader, raising=False)
     from types import SimpleNamespace
-    monkeypatch.setattr(cli, "_sample_personal_local_search_resources", lambda preparation: SimpleNamespace(
-        peak_rss_bytes=10, mps_driver_bytes=10, temp_bytes=10,
-    ), raising=False)
+    sample_roots = []
+    def sample_query_temp(preparation, temp_root):
+        del preparation
+        assert temp_root.is_dir()
+        assert paths.root not in temp_root.parents
+        sample_roots.append(temp_root)
+        return SimpleNamespace(peak_rss_bytes=10, mps_driver_bytes=10, temp_bytes=10)
+    monkeypatch.setattr(cli, "_sample_personal_local_search_resources", sample_query_temp, raising=False)
     startup_path = tmp_path / "startup.json"
     startup_path.write_bytes(startup.to_canonical_bytes())
     completion_path = tmp_path / "completion.json"
@@ -288,6 +294,8 @@ def test_cli_search_preflights_terminal_and_consumes_distinct_grants(monkeypatch
         assert result["execution"]["query_encoding_attempts"] == result["execution"]["query_encoding_successes"] == 1
 
     assert calls == {"query": 2, "loader": 2, "physical": 2}
+    assert len({root for root in sample_roots}) == 2
+    assert all(not root.exists() for root in sample_roots)
     assert inv_before == {path.name: path.read_bytes() for path in paths.root.iterdir() if path.is_file()}
 
     replay_auth, replay_path, replay_query = granted[0]
@@ -380,7 +388,7 @@ def test_cli_search_preflights_terminal_and_consumes_distinct_grants(monkeypatch
     )
     pre_path = tmp_path / "preconstructor-over-limit.json"
     pre_path.write_bytes(pre_auth._raw)
-    monkeypatch.setattr(cli, "_sample_personal_local_search_resources", lambda _preparation: SimpleNamespace(
+    monkeypatch.setattr(cli, "_sample_personal_local_search_resources", lambda _preparation, _temp_root: SimpleNamespace(
         peak_rss_bytes=101, mps_driver_bytes=1, temp_bytes=1,
     ))
     physical_before = calls["physical"]
@@ -402,7 +410,7 @@ def test_cli_search_preflights_terminal_and_consumes_distinct_grants(monkeypatch
     post_path = tmp_path / "postconstructor-over-limit.json"
     post_path.write_bytes(post_auth._raw)
     samples = iter((10, 101))
-    monkeypatch.setattr(cli, "_sample_personal_local_search_resources", lambda _preparation: SimpleNamespace(
+    monkeypatch.setattr(cli, "_sample_personal_local_search_resources", lambda _preparation, _temp_root: SimpleNamespace(
         peak_rss_bytes=next(samples), mps_driver_bytes=1, temp_bytes=1,
     ))
     physical_before = calls["physical"]
@@ -437,7 +445,7 @@ def test_cli_prepares_query_authorization_write_once(tmp_path, capsys):
     expires = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat().replace("+00:00", "Z")
     args = [
         "personal-local-search-prepare-authorization",
-        "--authorization-reference", "codex-thread:01a26c87-7a22-7c81-90af-86d718f7cc36#R279_P1_AUTHORIZATION_DECISION",
+        "--authorization-reference", "owner-delegation://owner/exec/persistent-query-01",
         "--authorization-id", "prepared-auth", "--query-attempt-id", "prepared-attempt",
         "--generation-id", "a" * 64, "--revision-id", "11111111-1111-4111-8111-111111111111",
         "--attempt-id", "build-attempt", "--startup-sha256", "d" * 64,
@@ -455,7 +463,7 @@ def test_cli_prepares_query_authorization_write_once(tmp_path, capsys):
         first, expected_sha256=result["authorization_sha256"],
     )
     assert record.authorization_mode == "DELEGATED_OWNER_AUTHORIZED"
-    assert record.authorization_reference.endswith("R279_P1_AUTHORIZATION_DECISION")
+    assert record.authorization_reference == "owner-delegation://owner/exec/persistent-query-01"
     assert cli.main(args) == 1
     assert output.read_bytes() == first
     assert json.loads(capsys.readouterr().out)["status"] == "ERROR"

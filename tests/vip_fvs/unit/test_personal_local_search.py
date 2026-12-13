@@ -15,7 +15,7 @@ def _authorization(**overrides):
     value = {
         "schema_id": "vip.personal-local.search-authorization.v2",
         "authorization_mode": "DELEGATED_OWNER_AUTHORIZED",
-        "authorization_reference": "codex-thread:01a26c87-7a22-7c81-90af-86d718f7cc36#R279_P1_AUTHORIZATION_DECISION",
+        "authorization_reference": "owner-delegation://R279-P1/search-attempt-1",
         "authorization_id": "search-1",
         "query_attempt_id": "search-attempt-1",
         "attempt_id": "attempt-1",
@@ -67,7 +67,7 @@ def test_query_authorization_preparation_returns_independently_pinned_stable_rec
 
     authorization = prepare_personal_local_search_authorization(
         authorization_mode="DELEGATED_OWNER_AUTHORIZED",
-        authorization_reference="codex-thread:01a26c87-7a22-7c81-90af-86d718f7cc36#R279_P1_AUTHORIZATION_DECISION",
+        authorization_reference="owner-delegation://R279-P1/prepared-attempt",
         authorization_id="prepared-query", query_attempt_id="prepared-attempt",
         generation_id="a" * 64, revision_id="11111111-1111-4111-8111-111111111111",
         attempt_id="build-attempt", startup_sha256="d" * 64, reservation_sha256="e" * 64,
@@ -77,7 +77,7 @@ def test_query_authorization_preparation_returns_independently_pinned_stable_rec
         max_temp_bytes=100,
         expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat().replace("+00:00", "Z"),
     )
-    assert authorization.authorization_reference.endswith("R279_P1_AUTHORIZATION_DECISION")
+    assert authorization.authorization_reference.endswith("prepared-attempt")
     assert authorization.query_sha256 == hashlib.sha256(b"a blue door").hexdigest()
     assert authorization.query_budget == 1
     assert len(authorization.sha256) == 64
@@ -90,7 +90,7 @@ def test_query_authorization_preparation_returns_independently_pinned_stable_rec
     ({"expires_at": "2026-12-13T09:59:00Z"}, "EXPIRY"),
     ({"authorization_mode": "INTERACTIVE_OWNER_CONFIRMED"}, "AUTHORIZATION_MODE"),
     ({"authorization_reference": " "}, "AUTHORIZATION_REFERENCE"),
-    ({"authorization_reference": "codex-thread:other#R279_P1_AUTHORIZATION_DECISION"}, "AUTHORIZATION_REFERENCE"),
+    ({"authorization_reference": ""}, "AUTHORIZATION_REFERENCE"),
     ({"query_attempt_id": "../escape"}, "QUERY_ATTEMPT_ID"),
     ({"max_rss_bytes": 0}, "RESOURCE_LIMIT"),
 ])
@@ -102,6 +102,23 @@ def test_query_authorization_rejects_unbounded_or_invalid_claims(changes, reason
         PersonalLocalSearchAuthorization.from_canonical_bytes(
             raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
         )
+
+
+def test_two_attempt_specific_delegated_references_are_valid_without_app_source_changes():
+    from vip_fvs.personal_local_search import PersonalLocalSearchAuthorization
+
+    grants = []
+    for attempt, reference in (
+        ("attempt-owner-a", "owner-delegation://R279-P1/query/owner-a"),
+        ("attempt-owner-b", "owner-delegation://R279-P1/query/owner-b"),
+    ):
+        value, _, _ = _authorization(query_attempt_id=attempt, authorization_reference=reference)
+        raw = _canonical(value)
+        grants.append(PersonalLocalSearchAuthorization.from_canonical_bytes(
+            raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
+        ))
+    assert grants[0].authorization_reference != grants[1].authorization_reference
+    assert grants[0].query_attempt_id != grants[1].query_attempt_id
 
 
 def test_query_authorization_is_not_a_personal_local_build_consent():
@@ -294,6 +311,26 @@ def test_query_resource_report_marks_unavailable_metrics_not_observed(tmp_path):
     assert report["semantics"]["continuous_constructor_interruption"] == "NOT_OBSERVED"
 
 
+def test_query_sampler_is_given_query_owned_temp_scope_not_retained_generation(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from vip_fvs import cli, eg2_model_loader
+
+    retained_root = tmp_path / "attempt" / "video_generations" / "generation" / "revision"
+    retained_root.mkdir(parents=True)
+    (retained_root / "index.sqlite").write_bytes(b"retained index")
+    query_temp = tmp_path / "query-owned-temp"
+    query_temp.mkdir()
+    observed = []
+    monkeypatch.setattr(eg2_model_loader, "sample_local_mps_resources",
+                        lambda started, root: observed.append((started, root)) or "sample")
+    result = cli._sample_personal_local_search_resources(
+        SimpleNamespace(started_monotonic=1.0), query_temp,
+    )
+    assert result == "sample"
+    assert observed == [(1.0, query_temp)]
+    assert retained_root not in query_temp.parents
+
+
 def test_query_deadline_is_checked_before_constructor(tmp_path):
     from vip_fvs.personal_local_search import (
         PersonalLocalSearchAuthorization, PersonalLocalSearchDenied,
@@ -386,6 +423,13 @@ def test_controlled_loader_rejects_incompatible_query_gate_combinations_and_has_
             eg2_model_loader.load_controlled_local_eg2_runtime(**bad_request)
         assert physical_entries == []
 
+    with pytest.raises(ValueError, match="REQUIRES_DIRECT_MODALITY_V2"):
+        eg2_model_loader.load_controlled_local_eg2_runtime(
+            **{**request, "representation_version": "p13-v1", "direct_modality_identity": None,
+               "expected_profile_fingerprints": None},
+        )
+    assert physical_entries == []
+
     with pytest.raises(RuntimeError, match="physical-entry-observed"):
         eg2_model_loader.load_controlled_local_eg2_runtime(**request)
     assert physical_entries == ["constructor"]
@@ -469,6 +513,12 @@ def test_persistent_search_requires_retained_unexpired_vectors():
         "retain_vectors": True, "retain_debug_artifacts": False, "expires_after_days": 30,
     }
     _require_persistent_search_retention(policy, (now - timedelta(days=2)).isoformat(), now_utc=now)
+    exact_expiry_start = now - timedelta(days=30)
+    _require_persistent_search_retention(
+        policy, exact_expiry_start.isoformat(), now_utc=now - timedelta(microseconds=1),
+    )
+    with pytest.raises(OrdinaryV2OutputInspectionDenied, match="RETENTION_EXPIRED"):
+        _require_persistent_search_retention(policy, exact_expiry_start.isoformat(), now_utc=now)
     with pytest.raises(OrdinaryV2OutputInspectionDenied, match="RETENTION_EXPIRED"):
         _require_persistent_search_retention(
             {**policy, "expires_after_days": 1}, (now - timedelta(days=2)).isoformat(), now_utc=now,
