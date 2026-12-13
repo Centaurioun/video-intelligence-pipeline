@@ -29,7 +29,10 @@ from .personal_local_library_snapshot import (
 )
 from .personal_local_video import (
     PersonalLocalCompletionReceipt,
+    PersonalLocalContractError,
     PersonalLocalStartupConfig,
+    _open_personal_local_directory,
+    _read_regular_file_at,
     _attempt_directory,
 )
 
@@ -58,8 +61,8 @@ def _read_regular_at(path: Path, maximum: int) -> bytes:
                 raise ValueError("LIBRARY_FILE_BYTE_BOUND_EXCEEDED")
             chunks.append(chunk)
         after = os.fstat(fd)
-        if ((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
-                != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns)):
+        if ((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+                != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)):
             raise ValueError("LIBRARY_FILE_CHANGED_DURING_READ")
         return b"".join(chunks)
     finally:
@@ -72,26 +75,56 @@ def _state_root(startup: PersonalLocalStartupConfig) -> Path:
     return Path(startup.output_root)
 
 
+def _verify_state_root_binding(state_root: Path, startup: PersonalLocalStartupConfig) -> None:
+    """Prove the supplied root and startup root traverse without following any symlink."""
+    requested_fd = None
+    try:
+        requested_fd = _open_personal_local_directory(state_root, create=False)
+        startup_fd = _open_personal_local_directory(_state_root(startup), create=False)
+        try:
+            requested, pinned = os.fstat(requested_fd), os.fstat(startup_fd)
+            if (requested.st_dev, requested.st_ino) != (pinned.st_dev, pinned.st_ino):
+                raise ValueError("LIBRARY_MEMBER_STATE_ROOT_MISMATCH")
+        finally:
+            os.close(startup_fd)
+    except PersonalLocalContractError as exc:
+        raise ValueError("LIBRARY_MEMBER_DIRECTORY_UNSAFE") from exc
+    finally:
+        if requested_fd is not None:
+            os.close(requested_fd)
+
+
 def _paths_for_member(state_root: Path, member: LibraryMemberRef) -> tuple[PersonalLocalStartupConfig, Path, object]:
     startup_raw = canonical_bytes(dict(member.startup_config))
     startup = PersonalLocalStartupConfig.from_canonical_bytes(
         startup_raw, expected_sha256=member.startup_sha256,
     )
-    if Path(startup.output_root).resolve(strict=True) != state_root.resolve(strict=True):
-        raise ValueError("LIBRARY_MEMBER_STATE_ROOT_MISMATCH")
+    _verify_state_root_binding(state_root, startup)
     attempt_root = _attempt_directory(startup, member.attempt_id)
     paths = video_revision_paths(attempt_root, member.video_generation_id, member.video_revision_id)
     return startup, attempt_root, paths
 
 
-def _member_file_sizes(paths: object, maximum: int) -> dict[str, int]:
+def _open_member_directories(state_root: Path, startup: PersonalLocalStartupConfig,
+                             attempt_root: Path, paths: object) -> tuple[int, int]:
+    _verify_state_root_binding(state_root, startup)
+    try:
+        attempt_fd = _open_personal_local_directory(attempt_root, create=False)
+        try:
+            revision_fd = _open_personal_local_directory(paths.root, create=False)
+        except BaseException:
+            os.close(attempt_fd)
+            raise
+        return attempt_fd, revision_fd
+    except PersonalLocalContractError as exc:
+        raise ValueError("LIBRARY_MEMBER_DIRECTORY_UNSAFE") from exc
+
+
+def _member_file_sizes(paths: object, maximum: int, directory_fd: int) -> dict[str, int]:
     result: dict[str, int] = {}
     for logical_name, filename in _ARTIFACT_NAMES.items():
-        fd = os.open(getattr(paths, {
-            "manifest.json": "manifest", "index.sqlite": "database", "vectors.f32": "vectors",
-            "committed-mirror.json": "committed_mirror", "finalization-intent.json": "finalization_intent",
-            "seal-receipt.json": "seal_receipt",
-        }[filename]), os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        fd = os.open(filename, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0),
+                     dir_fd=directory_fd)
         try:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode) or info.st_size <= 0 or info.st_size > maximum:
@@ -102,16 +135,12 @@ def _member_file_sizes(paths: object, maximum: int) -> dict[str, int]:
     return result
 
 
-def _authenticate_member_artifacts(paths: object, member: LibraryMemberRef, sizes: dict[str, int],
-                                   maximum: int) -> None:
-    expected = dict(member.artifact_inventory)
-    for filename, digest in expected.items():
-        attribute = {
-            "manifest.json": "manifest", "index.sqlite": "database", "vectors.f32": "vectors",
-            "committed-mirror.json": "committed_mirror", "finalization-intent.json": "finalization_intent",
-            "seal-receipt.json": "seal_receipt",
-        }[filename]
-        fd = os.open(getattr(paths, attribute), os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+def _authenticate_member_artifacts(paths: object, expected: dict[str, str], sizes: dict[str, int],
+                                   maximum: int, directory_fd: int) -> dict[str, str]:
+    actual: dict[str, str] = {}
+    for filename in _ARTIFACT_NAMES.values():
+        fd = os.open(filename, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0),
+                     dir_fd=directory_fd)
         try:
             before = os.fstat(fd)
             if (not stat.S_ISREG(before.st_mode) or before.st_size != sizes[filename]
@@ -128,12 +157,18 @@ def _authenticate_member_artifacts(paths: object, member: LibraryMemberRef, size
                     raise ValueError("LIBRARY_MEMBER_ARTIFACT_SIZE_OR_TYPE_INVALID")
                 hasher.update(chunk)
             after = os.fstat(fd)
-            if ((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
-                    != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns)
-                    or total != sizes[filename] or hasher.hexdigest() != digest):
+            if ((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+                    != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+                    or total != sizes[filename]):
+                raise ValueError("LIBRARY_MEMBER_ARTIFACT_COMMITMENT_MISMATCH")
+            actual[filename] = hasher.hexdigest()
+            if filename in expected and actual[filename] != expected[filename]:
                 raise ValueError("LIBRARY_MEMBER_ARTIFACT_COMMITMENT_MISMATCH")
         finally:
             os.close(fd)
+    if expected and actual != expected:
+        raise ValueError("LIBRARY_MEMBER_ARTIFACT_COMMITMENT_MISMATCH")
+    return actual
 
 
 def _preflight_members(
@@ -143,9 +178,8 @@ def _preflight_members(
         raise TypeError("LIBRARY_PREPARATION_BOUNDS_REQUIRED")
     if type(members) is not tuple or not members or len(members) > bounds.max_members:
         raise ValueError("LIBRARY_MEMBER_COUNT_OUT_OF_BOUNDS")
-    root_info = state_root.lstat()
-    if stat.S_ISLNK(root_info.st_mode) or not stat.S_ISDIR(root_info.st_mode):
-        raise ValueError("LIBRARY_STATE_ROOT_UNSAFE")
+    root_fd = _open_personal_local_directory(state_root, create=False)
+    os.close(root_fd)
     preflight = []
     total = 0
     total_rows = 0
@@ -154,11 +188,12 @@ def _preflight_members(
         if type(member) is not LibraryMemberRef:
             raise TypeError("LIBRARY_MEMBER_REF_REQUIRED")
         startup, attempt_root, paths = _paths_for_member(state_root, member)
-        for directory in (attempt_root, attempt_root / "video_generations", paths.root.parent, paths.root):
-            info = directory.lstat()
-            if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
-                raise ValueError("LIBRARY_MEMBER_DIRECTORY_UNSAFE")
-        sizes = _member_file_sizes(paths, bounds.max_member_artifact_bytes)
+        attempt_fd, revision_fd = _open_member_directories(state_root, startup, attempt_root, paths)
+        try:
+            sizes = _member_file_sizes(paths, bounds.max_member_artifact_bytes, revision_fd)
+        finally:
+            os.close(attempt_fd)
+            os.close(revision_fd)
         expected_sizes = dict(member.artifact_sizes)
         if sizes != expected_sizes:
             raise ValueError("LIBRARY_MEMBER_ARTIFACT_SIZE_CHANGED")
@@ -173,8 +208,15 @@ def _preflight_members(
             raise ValueError("LIBRARY_PREPARATION_BOUNDS_EXCEEDED")
         preflight.append((startup, attempt_root, paths, sizes))
     # Authenticate every member's six files before any database, record, or vector parsing.
-    for member, (_startup, _attempt_root, paths, sizes) in zip(members, preflight, strict=True):
-        _authenticate_member_artifacts(paths, member, sizes, bounds.max_member_artifact_bytes)
+    for member, (startup, attempt_root, paths, sizes) in zip(members, preflight, strict=True):
+        attempt_fd, revision_fd = _open_member_directories(state_root, startup, attempt_root, paths)
+        try:
+            _authenticate_member_artifacts(
+                paths, dict(member.artifact_inventory), sizes, bounds.max_member_artifact_bytes, revision_fd,
+            )
+        finally:
+            os.close(attempt_fd)
+            os.close(revision_fd)
     return tuple(preflight)
 
 
@@ -212,7 +254,12 @@ def _verify_member(
     completion = PersonalLocalCompletionReceipt.from_canonical_bytes(
         completion_raw, expected_sha256=member.completion_sha256,
     )
-    terminal_raw = _read_regular_at(attempt_root / "terminal.json", bounds.max_manifest_bytes)
+    attempt_fd, revision_fd = _open_member_directories(state_root, startup, attempt_root, paths)
+    try:
+        terminal_raw = _read_regular_file_at(attempt_fd, "terminal.json", max_bytes=bounds.max_manifest_bytes)
+    finally:
+        os.close(revision_fd)
+        os.close(attempt_fd)
     if hashlib.sha256(terminal_raw).hexdigest() != member.terminal_sha256:
         raise ValueError("LIBRARY_MEMBER_TERMINAL_CHANGED")
     terminal = json.loads(terminal_raw)
@@ -271,10 +318,31 @@ def verify_library_member(
     completion = PersonalLocalCompletionReceipt.from_canonical_bytes(
         completion_raw, expected_sha256=expected_completion_sha256,
     )
+    supplied_root = Path(state_root)
+    _verify_state_root_binding(supplied_root, startup)
     attempt_root = _attempt_directory(startup, attempt_id)
     paths = video_revision_paths(attempt_root, generation_id, revision_id)
-    pre = _member_file_sizes(paths, preparation_bounds.max_member_artifact_bytes)
-    terminal_raw = _read_regular_at(attempt_root / "terminal.json", preparation_bounds.max_manifest_bytes)
+    attempt_fd, revision_fd = _open_member_directories(supplied_root, startup, attempt_root, paths)
+    try:
+        pre = _member_file_sizes(paths, preparation_bounds.max_member_artifact_bytes, revision_fd)
+        actual_inventory = _authenticate_member_artifacts(
+            paths, {}, pre, preparation_bounds.max_member_artifact_bytes, revision_fd,
+        )
+        completion_inventory = {
+            "manifest": actual_inventory["manifest.json"], "database": actual_inventory["index.sqlite"],
+            "vectors": actual_inventory["vectors.f32"],
+            "committed_mirror": actual_inventory["committed-mirror.json"],
+            "finalization_intent": actual_inventory["finalization-intent.json"],
+            "seal": actual_inventory["seal-receipt.json"],
+        }
+        if hashlib.sha256(canonical_bytes(completion_inventory)).hexdigest() != completion.artifact_inventory_sha256:
+            raise ValueError("LIBRARY_MEMBER_ARTIFACT_COMMITMENT_MISMATCH")
+        terminal_raw = _read_regular_file_at(
+            attempt_fd, "terminal.json", max_bytes=preparation_bounds.max_manifest_bytes,
+        )
+    finally:
+        os.close(revision_fd)
+        os.close(attempt_fd)
     terminal = json.loads(terminal_raw)
     if (type(terminal) is not dict or terminal.get("disposition") != "SUCCEEDED"
             or terminal.get("completion_sha256") != expected_completion_sha256
@@ -366,7 +434,7 @@ def _publish_bytes(directory: Path, digest: str, raw: bytes, *, max_bytes: int) 
                     follow_symlinks=False)
             os.fsync(directory_fd)
         except FileExistsError:
-            existing = _read_regular_at(directory / final_name, max_bytes)
+            existing = _read_regular_file_at(directory_fd, final_name, max_bytes=max_bytes)
             if existing != raw:
                 raise ValueError("LIBRARY_SNAPSHOT_EXISTING_BYTES_MISMATCH")
         finally:
