@@ -139,6 +139,49 @@ def test_historical_session_query_commitments_fail_at_real_reopen_boundary(
     assert not (state_root / "personal-local-search-attempts" / "sessions").exists()
 
 
+def test_obsolete_aggregate_library_commitment_fails_before_model_loader(tmp_path):
+    from test_personal_local_library_session import _authorization
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.personal_local_library_search import (
+        PersonalLocalLibrarySearchExecutor,
+        current_personal_local_library_search_implementation_sha256,
+    )
+    from vip_fvs.personal_local_library_session import (
+        PersonalLocalLibrarySearchDenied,
+        initialize_new_authorized_library_session,
+    )
+
+    direct_path = tmp_path / "direct-modality.json"
+    direct_path.write_bytes(b"trusted local identity")
+    value = _authorization(_root=tmp_path, _direct_path=direct_path)
+    value["query_implementation_sha256"] = current_personal_local_library_search_implementation_sha256()
+    value["library_implementation_sha256"] = (
+        "753d588a9179b43d7a031e7700d8510607e0a17d1dff4f19fb309232c7c44209"
+    )  # Accepted predecessor's four-module commitment.
+    raw = canonical_bytes(value)
+    preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    session = initialize_new_authorized_library_session(
+        trusted_local_preview=preview, stable_authorization_record=raw,
+    )
+    loader_calls = []
+    executor = PersonalLocalLibrarySearchExecutor(
+        state_root=tmp_path, runtime_loader=lambda **kwargs: loader_calls.append(kwargs),
+        loader_request={},
+    )
+
+    with pytest.raises(PersonalLocalLibrarySearchDenied, match="LIBRARY_IMPLEMENTATION_COMMITMENT_MISMATCH"):
+        session.execute_authorized_query("query", top_k=1, executor=executor)
+
+    assert not loader_calls
+    events = [entry["event"] for entry in session.read_ledger_for_test()]
+    assert events.count("RESERVED") == 1
+    assert events.count("CONSTRUCTOR_CLAIMED") == 0
+
+
 def test_library_executor_consumes_one_authorized_lease_and_ranks_members_globally(monkeypatch, tmp_path):
     from test_eg2_candidate_identity import _fixed_fake_runtime_inputs
     from test_personal_local_library_session import _authorization
