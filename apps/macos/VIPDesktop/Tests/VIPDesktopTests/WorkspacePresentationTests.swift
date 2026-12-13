@@ -282,6 +282,107 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertFalse(model.isWorking)
     }
 
+    func testSearchAcceptanceUsesCapturedSubmissionAndReportsSubmittedQueryOrigin() throws {
+        let model = DiscoveryModel()
+        model.query = "  dancer turning  "
+        let submission = try XCTUnwrap(model.beginSearchSubmission())
+        model.query = "editable draft changed after submit"
+
+        let response = try JSONDecoder().decode(BridgeEnvelope.self, from: #"{"protocol_version":1,"request_id":"synthetic-search","status":"OK","result":{"status":"DENSE","candidates":[{"candidate_ref":"opaque-point-1","rank":7,"score":0.61,"point_key":"point-1","source_revision_id":"revision-1","occurrence_id":"occurrence-1","location_kind":"POINT","evidence_class":"MATCHED"}]}}"#.data(using: .utf8)!)
+        XCTAssertTrue(model.applySearchResponse(response, submission: submission, settings: model.startupSettings))
+
+        XCTAssertEqual(model.discoveryQueryPresentation.accepted, submission)
+        XCTAssertEqual(model.discoveryQueryPresentation.accepted?.query, "  dancer turning  ")
+        XCTAssertEqual(model.query, "editable draft changed after submit")
+        XCTAssertEqual(model.resultOrigin, .submittedQuery(submission))
+        XCTAssertEqual(model.candidates.map(\.rank), [7])
+        XCTAssertFalse(model.isWorking)
+    }
+
+    func testStaleSuccessAndFailureAfterModeChangeAndReturnPreserveNewerState() throws {
+        let model = DiscoveryModel()
+        model.query = "old submission"
+        let oldSubmission = try XCTUnwrap(model.beginSearchSubmission())
+        model.retrievalMode = .hybrid
+        model.retrievalMode = .dense
+
+        model.query = "new submission"
+        let currentSubmission = try XCTUnwrap(model.beginSearchSubmission())
+        let response = try JSONDecoder().decode(BridgeEnvelope.self, from: #"{"protocol_version":1,"request_id":"synthetic-stale","status":"OK","result":{"status":"DENSE","candidates":[{"candidate_ref":"new-point","rank":2,"score":0.8,"point_key":"new","source_revision_id":"r2","occurrence_id":"o2","location_kind":"POINT","evidence_class":"MATCHED"}]}}"#.data(using: .utf8)!)
+        let pendingStatus = model.status
+        XCTAssertTrue(model.isWorking)
+        XCTAssertFalse(model.applySearchResponse(response, submission: oldSubmission, settings: model.startupSettings))
+        XCTAssertFalse(model.applySearchFailure(message: "stale failure", submission: oldSubmission))
+        XCTAssertTrue(model.candidates.isEmpty)
+        XCTAssertEqual(model.status, pendingStatus)
+        XCTAssertTrue(model.isWorking)
+
+        XCTAssertTrue(model.applySearchResponse(response, submission: currentSubmission, settings: model.startupSettings))
+        let candidatesBeforeLateCallbacks = model.candidates
+        let statusBeforeLateCallbacks = model.status
+        let originBeforeLateCallbacks = model.resultOrigin
+        let workingBeforeLateCallbacks = model.isWorking
+
+        XCTAssertFalse(model.applySearchResponse(response, submission: oldSubmission, settings: model.startupSettings))
+        XCTAssertFalse(model.applySearchFailure(message: "stale failure", submission: oldSubmission))
+        XCTAssertEqual(model.candidates.map(\.candidate_ref), candidatesBeforeLateCallbacks.map(\.candidate_ref))
+        XCTAssertEqual(model.status, statusBeforeLateCallbacks)
+        XCTAssertEqual(model.resultOrigin, originBeforeLateCallbacks)
+        XCTAssertEqual(model.isWorking, workingBeforeLateCallbacks)
+    }
+
+    func testStartupContextChangeAndReturnInvalidatesOldSearchCallbacks() throws {
+        let model = DiscoveryModel()
+        model.query = "old context query"
+        let oldSubmission = try XCTUnwrap(model.beginSearchSubmission())
+        let response = try JSONDecoder().decode(BridgeEnvelope.self, from: #"{"protocol_version":1,"request_id":"context-response","status":"OK","result":{"status":"DENSE","candidates":[{"candidate_ref":"current-point","rank":3,"score":0.7,"point_key":"current","source_revision_id":"r3","occurrence_id":"o3","location_kind":"POINT","evidence_class":"MATCHED"}]}}"#.data(using: .utf8)!)
+
+        model.manifestPath = "/tmp/synthetic-context.json"
+        model.manifestPath = ""
+        model.query = "new context query"
+        let currentSubmission = try XCTUnwrap(model.beginSearchSubmission())
+        let pendingStatus = model.status
+
+        XCTAssertFalse(model.applySearchResponse(response, submission: oldSubmission, settings: model.startupSettings))
+        XCTAssertFalse(model.applySearchFailure(message: "stale context failure", submission: oldSubmission))
+        XCTAssertEqual(model.status, pendingStatus)
+        XCTAssertTrue(model.candidates.isEmpty)
+        XCTAssertTrue(model.isWorking)
+
+        XCTAssertTrue(model.applySearchResponse(response, submission: currentSubmission, settings: model.startupSettings))
+        XCTAssertEqual(model.resultOrigin, .submittedQuery(currentSubmission))
+        XCTAssertEqual(model.candidates.first?.candidate_ref, "current-point")
+    }
+
+    func testCachedPreviewByteAdmissionRejectsMalformedAndOversizedPayloads() throws {
+        XCTAssertNil(CachedPreviewByteAdmission.admittedData("not-base64"))
+        let oversized = Data(repeating: 0x5A, count: 40 * 1024 + 1).base64EncodedString()
+        XCTAssertNil(CachedPreviewByteAdmission.admittedData(oversized))
+
+        let boundary = Data(repeating: 0x5A, count: 40 * 1024)
+        XCTAssertEqual(CachedPreviewByteAdmission.admittedData(boundary.base64EncodedString()), boundary)
+    }
+
+    func testCurrentSearchFailureClearsReceiptAndSimilarityOriginIsDistinct() throws {
+        let model = DiscoveryModel()
+        model.query = "first query"
+        let first = try XCTUnwrap(model.beginSearchSubmission())
+        let success = try JSONDecoder().decode(BridgeEnvelope.self, from: #"{"protocol_version":1,"request_id":"synthetic-first","status":"OK","result":{"status":"DENSE","candidates":[{"candidate_ref":"point","rank":1,"score":0.9,"point_key":"p","source_revision_id":"r","occurrence_id":"o","location_kind":"POINT","evidence_class":"MATCHED"}]}}"#.data(using: .utf8)!)
+        XCTAssertTrue(model.applySearchResponse(success, submission: first, settings: model.startupSettings))
+        XCTAssertEqual(model.resultOrigin, .submittedQuery(first))
+
+        model.query = "second query"
+        let second = try XCTUnwrap(model.beginSearchSubmission())
+        XCTAssertTrue(model.applySearchFailure(message: "current failure", submission: second))
+        XCTAssertNil(model.discoveryQueryPresentation.accepted)
+        XCTAssertNil(model.resultOrigin)
+
+        model.applySimilarityResponse(success, mode: "moment")
+        XCTAssertNil(model.discoveryQueryPresentation.accepted)
+        XCTAssertEqual(model.resultOrigin, .similarity(mode: "moment"))
+        XCTAssertEqual(model.candidates.first?.rank, 1)
+    }
+
     func testStartupSettingsChangeClearsStaleLibraryStatus() throws {
         let model = DiscoveryModel()
         let source = try JSONDecoder().decode(BridgeSource.self, from: #"{"occurrence_id":"occurrence-1","occurrence_identity_state":"VERIFIED","revision_id":"revision-1","source_sha256":"abc","stream_index":0,"source_availability":"AVAILABLE","index_evidence_state":"INDEXED","generation_id":"generation-1","semantic_space_id":"space-1","preview_availability":"AVAILABLE","playback_state":"AVAILABLE"}"#.data(using: .utf8)!)

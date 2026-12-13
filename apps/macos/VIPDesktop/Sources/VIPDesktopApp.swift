@@ -122,6 +122,22 @@ struct BridgeEnvelope: Decodable {
     let result: BridgeResult?
 }
 
+enum DiscoveryResultOrigin: Equatable {
+    case submittedQuery(DiscoverySubmission)
+    case similarity(mode: String)
+}
+
+enum CachedPreviewByteAdmission {
+    static let maximumBytes = 40 * 1024
+
+    static func admittedData(_ encoded: String?) -> Data? {
+        guard let encoded,
+              let bytes = Data(base64Encoded: encoded),
+              bytes.count <= maximumBytes else { return nil }
+        return bytes
+    }
+}
+
 struct BridgeResult: Decodable {
     let status: String?
     let index_availability: String?
@@ -545,9 +561,13 @@ final class DiscoveryModel: ObservableObject {
     @Published var hybridTerminology: BridgeTerminology?
     @Published var hybridLexicalState: String?
     @Published var activeRepresentationKind = "POINT"
+    @Published private(set) var discoveryQueryPresentation = DiscoveryQueryPresentation()
+    @Published private(set) var resultOrigin: DiscoveryResultOrigin?
     private let bridge = PythonBridge()
     private var activeLibraryRequestID: UUID?
     private var startupContextID = UUID()
+    private var activeSearchSubmissionID: UUID?
+    private var activeSimilarityRequestID: UUID?
 
     var startupSettings: BridgeStartupSettings {
         BridgeStartupSettings(
@@ -580,15 +600,28 @@ final class DiscoveryModel: ObservableObject {
         previewStatus = "Preview not requested."
         cachedPreviewImage = nil
         cachedPreviewStatus = "Cached contact sheet not requested."
+        resultOrigin = nil
+    }
+
+    private func invalidateDiscoveryRequestState() {
+        let hadSearch = activeSearchSubmissionID != nil
+        let hadSimilarity = activeSimilarityRequestID != nil
+        discoveryQueryPresentation.invalidate()
+        activeSearchSubmissionID = nil
+        activeSimilarityRequestID = nil
+        resultOrigin = nil
+        if hadSearch || hadSimilarity { isWorking = false }
     }
 
     func handleRetrievalModeChange() {
+        invalidateDiscoveryRequestState()
         clearPresentationAndSelection()
         status = "Mode changed to \(retrievalMode.rawValue). Run search to query."
     }
 
     func handleStartupSettingsChange() {
         startupContextID = UUID()
+        invalidateDiscoveryRequestState()
         activeLibraryRequestID = nil
         libraryPresentation.invalidateForContextChange()
         libraryPreviewPresentation.invalidateForStartupContextChange()
@@ -642,6 +675,14 @@ final class DiscoveryModel: ObservableObject {
             )
             return
         }
+        applySuccessfulSearchResponse(response, forMode: mode, settings: settings)
+    }
+
+    private func applySuccessfulSearchResponse(
+        _ response: BridgeEnvelope,
+        forMode mode: RetrievalMode,
+        settings: BridgeStartupSettings
+    ) {
         selectedCandidate = nil
         selectedVideoHit = nil
         clearPlayer()
@@ -662,48 +703,121 @@ final class DiscoveryModel: ObservableObject {
         }
     }
 
+    @discardableResult
+    func applySearchResponse(
+        _ response: BridgeEnvelope,
+        submission: DiscoverySubmission,
+        settings: BridgeStartupSettings
+    ) -> Bool {
+        guard activeSearchSubmissionID == submission.id,
+              retrievalMode == submission.mode,
+              startupContextID == submission.contextID,
+              startupSettings == settings else { return false }
+
+        guard response.status == "OK" else {
+            return applySearchFailure(
+                message: response.result?.error_code ?? response.error_code ?? response.status,
+                submission: submission
+            )
+        }
+        guard discoveryQueryPresentation.accept(
+            token: submission.id,
+            mode: retrievalMode,
+            contextID: startupContextID
+        ) else { return false }
+
+        applySuccessfulSearchResponse(response, forMode: submission.mode, settings: settings)
+        resultOrigin = .submittedQuery(submission)
+        finishSearchSubmission(submission.id)
+        return true
+    }
+
     func applySearchFailure(message: String, forMode mode: RetrievalMode) {
         guard retrievalMode == mode else { return }
         clearPresentationAndSelection()
         status = message
     }
 
+    @discardableResult
+    func applySearchFailure(message: String, submission: DiscoverySubmission) -> Bool {
+        guard activeSearchSubmissionID == submission.id,
+              retrievalMode == submission.mode,
+              startupContextID == submission.contextID,
+              discoveryQueryPresentation.fail(
+                token: submission.id,
+                mode: retrievalMode,
+                contextID: startupContextID
+              ) else { return false }
+        clearPresentationAndSelection()
+        status = message
+        finishSearchSubmission(submission.id)
+        return true
+    }
+
+    private func finishSearchSubmission(_ submissionID: UUID) {
+        guard activeSearchSubmissionID == submissionID else { return }
+        activeSearchSubmissionID = nil
+        isWorking = false
+    }
+
+    func applySimilarityResponse(_ response: BridgeEnvelope, mode: String) {
+        discoveryQueryPresentation.invalidate()
+        activeSearchSubmissionID = nil
+        candidates = response.result?.candidates ?? []
+        selectedCandidate = nil
+        clearPlayer()
+        previewStatus = "Preview not requested."
+        status = response.status == "OK"
+            ? "\(candidates.count) similar results · \(mode.lowercased())"
+            : response.result?.error_code ?? response.error_code ?? response.status
+        resultOrigin = response.status == "OK" ? .similarity(mode: mode) : nil
+    }
+
+    func beginSearchSubmission() -> DiscoverySubmission? {
+        guard let submission = discoveryQueryPresentation.begin(
+            query: query,
+            mode: retrievalMode,
+            contextID: startupContextID
+        ) else { return nil }
+        activeSearchSubmissionID = submission.id
+        activeSimilarityRequestID = nil
+        isWorking = true
+        status = "Searching the local index…"
+        return submission
+    }
+
     func search() {
         guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !manifestPath.isEmpty, !indexRoot.isEmpty, !isWorking else { return }
+        let settings = startupSettings
+        guard let submission = beginSearchSubmission() else { return }
         clearPlayer()
         previewStatus = "Preview not requested."
         cachedPreviewImage = nil
         cachedPreviewStatus = "Cached contact sheet not requested."
         selectedCandidate = nil
         selectedVideoHit = nil
-        isWorking = true
-        status = "Searching the local index…"
-        let settings = startupSettings
-        let mode = retrievalMode
-        let text = query
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
                     try bridge.start(settings: settings)
-                    switch mode {
+                    switch submission.mode {
                     case .dense:
-                        return try bridge.search(query: text, topK: 20)
+                        return try bridge.search(query: submission.query, topK: 20)
                     case .hybrid:
-                        return try bridge.searchHybrid(query: text, topK: 20, perQueryTopK: 10)
+                        return try bridge.searchHybrid(query: submission.query, topK: 20, perQueryTopK: 10)
                     case .video:
                         if settings.localV2Selected {
-                            return try bridge.searchVideoV2(query: text, topK: 20)
+                            return try bridge.searchVideoV2(query: submission.query, topK: 20)
                         }
-                        return try bridge.searchVideo(query: text, topK: 20)
+                        return try bridge.searchVideo(query: submission.query, topK: 20)
                     }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
-                applySearchResponse(response, forMode: mode, settings: settings)
+                _ = applySearchResponse(response, submission: submission, settings: settings)
             } catch {
-                applySearchFailure(message: error.localizedDescription, forMode: mode)
+                _ = applySearchFailure(message: error.localizedDescription, submission: submission)
             }
-            isWorking = false
         }
     }
 
@@ -796,11 +910,10 @@ final class DiscoveryModel: ObservableObject {
                     return try bridge.cachedPreview(candidateRef: ref, kind: kind)
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
-                if let encoded = response.result?.preview_bytes_base64,
+                if let imageData = CachedPreviewByteAdmission.admittedData(response.result?.preview_bytes_base64),
                    response.result?.availability == "AVAILABLE",
                    response.result?.preview_kind == kind,
                    response.result?.timing_basis == "REQUESTED_OFFSETS_NOT_NATIVE_PTS",
-                   let imageData = Data(base64Encoded: encoded),
                    let image = NSImage(data: imageData) {
                     cachedPreviewImage = image
                     let offsets = response.result?.requested_sample_offsets_seconds ?? []
@@ -822,9 +935,16 @@ final class DiscoveryModel: ObservableObject {
               !pythonPath.isEmpty, !projectRoot.isEmpty,
               !manifestPath.isEmpty, !indexRoot.isEmpty else { return }
         isWorking = true
+        discoveryQueryPresentation.invalidate()
+        activeSearchSubmissionID = nil
+        resultOrigin = nil
+        let requestID = UUID()
+        activeSimilarityRequestID = requestID
         cachedPreviewImage = nil
         cachedPreviewStatus = "Cached contact sheet not requested."
         let settings = startupSettings
+        let contextID = startupContextID
+        let retrievalMode = self.retrievalMode
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
@@ -832,18 +952,21 @@ final class DiscoveryModel: ObservableObject {
                     return try bridge.similarity(candidateRef: ref, mode: mode, topK: 20)
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
-                candidates = response.result?.candidates ?? []
-                selectedCandidate = nil
-                clearPlayer()
-                previewStatus = "Preview not requested."
-                status = response.status == "OK"
-                    ? "\(candidates.count) similar results · \(mode.lowercased())"
-                    : response.result?.error_code ?? response.error_code ?? response.status
+                guard activeSimilarityRequestID == requestID,
+                      startupContextID == contextID,
+                      startupSettings == settings,
+                      self.retrievalMode == retrievalMode else { return }
+                applySimilarityResponse(response, mode: mode)
             } catch {
+                guard activeSimilarityRequestID == requestID,
+                      startupContextID == contextID,
+                      startupSettings == settings,
+                      self.retrievalMode == retrievalMode else { return }
                 candidates = []
                 selectedCandidate = nil
                 status = error.localizedDescription
             }
+            activeSimilarityRequestID = nil
             isWorking = false
         }
     }
@@ -1141,8 +1264,8 @@ final class DiscoveryModel: ObservableObject {
                     frameCount: result?.frame_count, offsets: result?.requested_sample_offsets_seconds,
                     timingBasis: result?.timing_basis
                 )
-                if let metadata, let encoded = result?.preview_bytes_base64,
-                   let bytes = Data(base64Encoded: encoded), bytes.count <= 40 * 1024,
+                if let metadata,
+                   let bytes = CachedPreviewByteAdmission.admittedData(result?.preview_bytes_base64),
                    let decodedImage = NSImage(data: bytes) {
                     previewStatus = "Cached \(kind == "FILMSTRIP" ? "filmstrip" : "contact sheet") · six requested offsets · not native PTS."
                     applyLibraryPreviewResponse(
@@ -1182,6 +1305,7 @@ struct VIPDesktopApp: App {
 
 struct DiscoveryView: View {
     @ObservedObject var model: DiscoveryModel
+    @State private var researchFocusPresentation = ResearchFocusPresentation()
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
@@ -1311,9 +1435,24 @@ struct DiscoveryView: View {
                 lexicalState: model.retrievalMode == .hybrid ? model.hybridLexicalState : nil,
                 terminology: model.retrievalMode == .hybrid ? model.hybridTerminology : nil
             )
-            WorkspacePresentationControls(presentation: $model.workspacePresentation)
+            HStack {
+                WorkspacePresentationControls(presentation: $model.workspacePresentation)
+                if model.workspacePresentation.layout == .research {
+                    ResearchFocusControl(isRequested: $researchFocusPresentation.isRequested)
+                        .padding(.trailing, 18)
+                }
+            }
             Divider()
-            AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
+            ResearchFocusContainer(
+                content: researchFocusPresentation.content(
+                    section: model.section,
+                    layout: model.workspacePresentation.layout,
+                    hasSelection: model.retrievalMode == .video
+                        ? model.selectedVideoHit != nil
+                        : model.selectedCandidate != nil
+                ),
+                standard: {
+                    AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
                 if model.retrievalMode == .video {
                     WorkspaceItems(
                         items: model.videoHits,
@@ -1339,7 +1478,20 @@ struct DiscoveryView: View {
                 } else {
                     detailPanel
                 }
-            }
+                    }
+                },
+                detail: {
+                    if model.retrievalMode == .video {
+                        if let hit = model.selectedVideoHit {
+                            VideoHitDetailPanel(hit: hit)
+                        } else {
+                            ContentUnavailableView("No selection", systemImage: "scope", description: Text("Select a VIDEO_WINDOW hit to focus its details."))
+                        }
+                    } else {
+                        detailPanel
+                    }
+                }
+            )
         }
     }
 
@@ -1376,6 +1528,14 @@ struct DiscoveryView: View {
                         .accessibilityLabel("Cached visual preview; requested visual offsets are not native media timing")
                 }
                     LabeledContent("Match score", value: item.score.map { String(format: "%.3f", $0) } ?? "Not observed")
+                    switch model.resultOrigin {
+                    case .submittedQuery(let submission):
+                        LabeledContent("Submitted query", value: submission.query)
+                    case .similarity(let mode):
+                        LabeledContent("Result origin", value: "Similar \(mode)")
+                    case nil:
+                        LabeledContent("Result origin", value: "Not observed")
+                    }
                     if let channel = item.channelSummary {
                         LabeledContent("Channel evidence", value: channel)
                     }
