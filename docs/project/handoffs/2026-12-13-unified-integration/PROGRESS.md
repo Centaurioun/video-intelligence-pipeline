@@ -1,8 +1,8 @@
 # VIP unified integration — final planning progress and control board
 
-> **ARCHITECT SUCCESSION HOLD — 2026-12-13:** The Owner reported the maximum-conversation-length signal. [Successor Architect handoff](2026-12-13_PRINCIPAL_ARCHITECT_SUCCESSION_HANDOFF.md) controls the transition. The outgoing Architect URL in the succession handoff is historical, not a valid execution communication destination. No new Codex/worker/instance, source publication, lease release or implementation until the new Architect performs a bounded readiness review, reports its result, and the Owner explicitly says to start the new Orchestrator. All 27 tasks remain held. Do not fabricate the new conversation URL.
+> **2026-12-13 Owner-authorized successor bootstrap:** The Owner explicitly designated [current Principal Architect](https://chatgpt.com/g/g-p-6b1696ef34648191a92d6d9d757bfbfc-video-intelligence-pipeline/c/6b1ea65b-0f60-83eb-baf7-6e7d0a90b263) and authorized starting exactly one new VIP Orchestrator. The URL is Owner-supplied and recorded as the sole designated destination; live Codex In-App Browser delivery/readback remains NOT_OBSERVED. First stage is read-only role/governance/source identity onboarding and direct communication handshake only. All 27 H3 tasks remain HELD_GLOBAL_PAUSE until the Principal Architect receives that handshake and issues a separate binding execution directive. No worker dispatch, product writing, source publication, lease transfer, installation, runtime/model/media activity or implementation from the onboarding prompt. The outgoing Architect URL remains historical. This is a one-time technical startup handshake, not a further personal Owner approval or a new planning campaign.
 
-**State:** 2026-12-13; final planning baseline, Owner standing technical delegation recorded, awaiting single Orchestrator startup. No new tasks executed, N4 still held until exact delegated Architect release after safety/custody checks, no ownership transfer or product run. Source handoffs accepted 3/3. H0 engineering denominator/weights not yet frozen. [Controlling Owner policy](../../OWNER_DELEGATION_AND_EXECUTION_CONTINUITY.md). One Orchestrator writes the live board and PR after startup.
+**State:** 2026-12-13; final planning baseline, Owner standing technical delegation recorded, Owner-authorized single Orchestrator onboarding pending; H3 execution held. No new tasks executed, N4 still held until exact delegated Architect release after safety/custody checks, no ownership transfer or product run. Source handoffs accepted 3/3. H0 engineering denominator/weights not yet frozen. [Controlling Owner policy](../../OWNER_DELEGATION_AND_EXECUTION_CONTINUITY.md). One Orchestrator writes the live board and PR after startup.
 
 ## Handoff — completed
 
@@ -11,8 +11,10 @@
 - [x] ~~UI03 technical handoff accepted~~ — [immutable receipt](https://github.com/Centaurioun/video-intelligence-pipeline/blob/d470ef368aef6c64121c74958af970ffda0fe9e3/docs/project/handoffs/2026-12-13-unified-integration/UI03_CONTROLLER_HANDOFF.md)
 - [x] ~~Unified architecture, portfolio DAG and planning baseline prepared~~ — initial published baseline preserved
 - [x] ~~Owner standing technical delegation and final review recorded~~ — no routine Owner approvals
-- [x] ~~Owner opened the designated successor Architect conversation with the pinned handoff; successor performed bounded documentary readiness review~~ — no Codex prompt or activation; actual successor URL NOT_OBSERVED, to be bound during the authorized startup handshake
-- [ ] Owner explicitly authorizes startup after successor review; bind actual new Architect URL and one new Orchestrator (not started)
+- [x] ~~Owner opened the designated successor Architect conversation with the pinned handoff; successor performed bounded documentary readiness review~~ — historical review at `707b043ce5dc7c8f2805f44a42a62c091d36aac3`
+- [x] ~~Owner explicitly authorized single-Orchestrator onboarding and supplied the exact successor Architect URL~~ — [current Principal Architect](https://chatgpt.com/g/g-p-6b1696ef34648191a92d6d9d757bfbfc-video-intelligence-pipeline/c/6b1ea65b-0f60-83eb-baf7-6e7d0a90b263); direct delivery/readback NOT_OBSERVED
+- [ ] One new Orchestrator completes read-only onboarding; verify actual role/thread, refs and two-way In-App Browser communication
+- [ ] Architect issues explicit H3 execution directive after handshake (no additional personal Owner approval)
 
 
 ## H1/H3 checklist
@@ -80,9 +82,13 @@
 
 Bounded review against `1f1f259c67cc2fc024cecaf81b58dbd3979ded90` (parent `24683e67bdd4f27033091f6bfff2572525b2269f`). Six-cycle review: (1) retain the existing discovery scope, reject restart/new plan; (2) verify delegated authority and continued hold, correct stale routing pointers; (3) direct GitHub ref/object/signature checks confirm main, B, R and both signed handoffs, private repository, U remote ref and commit return 404; (4) nontruncated trees show B→R 93 changed paths/no deletion, 11/11 B=R (9 absent, 2 identical), 26/26 R inventory blobs match; G→succession six control paths, R→succession 18 documentation/control paths only; all 27 H3 nodes, plan/atlas/board IDs, dependency types, authority/deliverable/verification fields and held states agree, DAG acyclic, seven read-only roots plus A05 ENABLE, C03/C04 path ceilings disjoint subject to actual compile dependencies; (5) EX-030/031 chronology and N4 tree match ledger, preserve unresolved local custody/security, runtime/rights and W06/B3; (6) documentary-only correction and remote readback required; no new product tests, native reviewer or workers, publication, lease, Gate/main change or execution grant. Browser listing could not obtain originating browser context; no current URL fabricated. Exact local U, signatures/custody, local workspace verifier, full Gitleaks, .venv, runtime and old chat transcripts remain not independently observed. Do not repeat historical acceptance. Readiness is documentary, not product or operational completion. All task definitions/edges/ceilings and execution states remain unchanged; Owner startup and verified successor binding remain required.
 
+## Owner-authorized onboarding transition — 2026-12-13
+
+Owner directly supplied the new Architect URL and authorized the sole new Orchestrator. Six-cycle decision: (1) preserve existing product and accepted plan, (2) separate Owner designation from observed transport/identity, (3) pin exact source and governance independently, (4) choose one read-only onboarding/communication handshake before H3 execution rather than combining launch and dispatch, (5) fail closed on wrong destination, actual tool or binding failures without old-controller revival or routine Owner relay, (6) verify remote documentary delta and preserve all 27 nodes/edges/ceilings and held states. No new plan, product code, implementation task, source release or actual instance is established by this document. After the handshake, the Architect supplies the first binding execution directive directly; no further personal Owner approval for ordinary delegated actions. Before accepting actual execution, verify the live native thread/project/worktree and complete two-way message exchange. The prior readiness record remains historical evidence.
+
 ## Rolling frontier
 
-- READY = 0; ACTIVE = 0 before new Orchestrator startup.
+- H3 READY = 0; H3 ACTIVE = 0 until the binding post-handshake execution directive. Native Orchestrator instance/thread and communication are not yet observed.
 - Potential independent read-only after startup: UNI-H3-A01, UNI-H3-A02, UNI-H3-C01, UNI-H3-D02, UNI-H3-E01, UNI-H3-F01, UNI-H3-G01.
 - Independent ENABLE: UNI-H3-A05 — root .venv and relevant registered profile recovery; no routine approval, no global profile barrier.
 - Critical route: A01 + A02 → A03 → B01 → B02 and C01 → C02 → A04 → C03 ∥ C04 → C05 → D01. Actual compile dependencies and exact ownership decide overlap. E/F/G and D02 can overlap. D03 also depends on E03. Actual DAG in WORK_ATLAS.json.
@@ -107,9 +113,9 @@ Current known procedural conflicts are reconciled prospectively by [Owner delega
 
 | Owner action ID | Status | Exact action / why user required | Affected tasks / evidence | Next trigger |
 |---|---|---|---|---|
-| OA-ARCH-SUCCESSION-01 | ACKNOWLEDGED_NOT_RESOLVED | Owner opened the successor chat; only the explicit instruction to start the one new Orchestrator remains a user action. Actual successor URL is NOT_OBSERVED; verify through supported startup handshake, not by guessing or routine Owner relay. | All new dispatch remains held; [succession handoff](2026-12-13_PRINCIPAL_ARCHITECT_SUCCESSION_HANDOFF.md) | Owner explicitly authorizes startup; verify actual successor binding before execution |
+| OA-ARCH-SUCCESSION-01 | RESOLVED_VERIFIED | Owner opened the successor chat, explicitly authorized onboarding, and supplied the exact conversation URL directly. Owner inputs are complete; live browser delivery/readback is a technical handshake prerequisite, not an unresolved user-only action. | See Owner-designated binding above; all H3 dispatch remains held | Orchestrator handshake and separate Architect execution directive |
 
-This is a one-time context-limit transition, not a routine technical approval. No other Owner-only technical action is established in this documentary review. Keep unresolved warnings until verified; do not ask for routine command, dependency, or technical decision approval. The successor's first response must be readiness/disposition only, not a Codex launch prompt.
+The Owner-side succession action is resolved by the current explicit designation and startup instruction. No additional Owner-only technical intervention is currently established. The one-time technical handshake is pending; do not fabricate live binding, dispatch, or completion. No routine Owner approval or manual message relay. Keep any new genuine user-only blockers sticky until verified resolved.
 
 ## Runtime profile readiness (Owner-reported root .venv, not verified here)
 
