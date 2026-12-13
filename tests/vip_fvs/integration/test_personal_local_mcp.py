@@ -25,6 +25,16 @@ def test_two_personal_local_searches_cross_mcp_boundary_and_shutdown_closes_sess
     auth, _startup, _completion, _state_root, _identity_path, _runtime, calls, paths, _children, session = _initialize_session_fixture(
         monkeypatch, tmp_path, query_budget=2, constructor_budget=2,
     )
+    completion = json.loads(_completion)
+    raw_results = []
+    original_search = session.search
+
+    def capture_search(query, *, top_k):
+        result = original_search(query, top_k=top_k)
+        raw_results.append(result)
+        return result
+
+    monkeypatch.setattr(session, "search", capture_search)
     before_generation = {
         path.relative_to(paths.root): hashlib.sha256(path.read_bytes()).hexdigest()
         for path in paths.root.rglob("*") if path.is_file()
@@ -65,22 +75,49 @@ def test_two_personal_local_searches_cross_mcp_boundary_and_shutdown_closes_sess
                 second = _read_json_result(await client.call_tool(
                     "search_personal_local", {"query": "show the red arch", "top_k": 2},
                 ))
-                assert first["status"] in {"OK", "NO_MATCH"}
-                assert second["status"] in {"OK", "NO_MATCH"}
+                assert first["status"] == "OK" and first["hits"]
+                assert second["status"] == "OK" and second["hits"]
                 assert first["evidence"]["query_sha256"] != second["evidence"]["query_sha256"]
-                for result in (first, second):
-                    assert result["evidence"]["execution"]["constructor_entries"] == 0
-                    assert result["evidence"]["execution"]["query_encoding_attempts"] == 1
-                    assert result["evidence"]["execution"]["query_encoding_successes"] == 1
+                for result, raw_result in zip((first, second), raw_results, strict=True):
+                    raw_evidence = raw_result[1]
+                    assert raw_evidence.execution.constructor_entries == 0
+                    assert raw_evidence.execution.query_encoding_attempts == 1
+                    assert raw_evidence.execution.query_encoding_successes == 1
+                    assert "execution" not in result["evidence"]
                 assert first["target"]["generation_id"] == auth.generation_id
                 assert second["target"]["revision_id"] == auth.revision_id
                 assert "query_attempt_id" not in json.dumps([first, second])
-                for hit in first["hits"] + second["hits"]:
-                    assert hit["source_sha256"] == auth.source_sha256
-                    assert type(hit["start_pts"]) is int and type(hit["end_pts_exclusive"]) is int
-                    assert type(hit["timebase_num"]) is int and type(hit["timebase_den"]) is int
+                for result, raw_result in zip((first, second), raw_results, strict=True):
+                    raw_search_result = raw_result[0]
+                    assert len(result["hits"]) == len(raw_search_result.hits)
+                    assert raw_search_result.hits
+                    assert result["hits"]
+                    for hit, raw_hit in zip(result["hits"], raw_search_result.hits, strict=True):
+                        assert raw_hit.occurrence_bindings
+                        assert hit["source_sha256"] == auth.source_sha256
+                        assert type(hit["start_pts"]) is int and type(hit["end_pts_exclusive"]) is int
+                        assert type(hit["timebase_num"]) is int and type(hit["timebase_den"]) is int
+                        assert hit["occurrence_bindings"] == [
+                            {
+                                "occurrence_id": raw_binding.occurrence_id,
+                                "source_revision_id": raw_binding.source_revision_id,
+                                "temporal_binding_sha256": raw_binding.temporal_binding_sha256,
+                            }
+                            for raw_binding in raw_hit.occurrence_bindings
+                        ]
+                        assert hit["occurrence_bindings"]
+                        assert all(
+                            binding["occurrence_id"] == completion["source_identity"]
+                            and binding["source_revision_id"] == completion["source_revision_id"]
+                            for binding in hit["occurrence_bindings"]
+                        )
+                        assert "authorization_ref" not in json.dumps(hit)
+                        assert "frames" not in hit and "execution" not in hit
                 assert calls == {"query": 2, "video": 0}
-                assert str(tmp_path) not in json.dumps([first, second])
+                public_payload = json.dumps([first, second])
+                assert str(tmp_path) not in public_payload
+                for forbidden in ("authorization_ref", "authorization_sha256", "frames", "execution", "diagnostics"):
+                    assert forbidden not in public_payload
                 await client_to_server_send.aclose()
                 await server_to_client_receive.aclose()
             task_group.cancel_scope.cancel()
