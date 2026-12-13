@@ -1,6 +1,6 @@
 # R279 M3 Controlled Assembly Receipt
 
-**Disposition:** `M3_ASSEMBLY=SIGNED_VERIFIED_PENDING_REMOTE_READBACK`
+**Disposition:** `M3_ASSEMBLY=SIGNED_VERIFIED_REMOTE_DURABLE`
 
 **Next frontier:** `M4=AUTOMATICALLY_AUTHORIZED_AFTER_VERIFIED_M3_ASSEMBLY`
 
@@ -63,7 +63,7 @@ Additional checks:
 
 ## Release state
 
-The signed M3 merge is locally assembled and verified. Its non-force publication and direct remote parity readback are the remaining M3 assembly closeout steps. Once those complete, M4 activates automatically under the Architect directive; no intervening routine approval is required. M4 must use a dedicated worktree and the exact four-path ownership grant recorded in the Architect decision. M5 remains held until shared-core acceptance.
+The signed M3 merge and this receipt were published to the R279 execution branch with a normal non-force fast-forward. Direct `git ls-remote` readback observed execution HEAD `e50a93ecc0e689d02f166a94573601540f666b21`, tree `f4c2391a7c426893873c37c885426142b0a90f3f`, and canonical `main` `8b726fdb38835b808deddf6a654b22575abb3889`. The accepted candidate, acceptance record and assembly merge remain ancestors of that remote HEAD. The branch was clean at publication. M4 activates automatically under the Architect directive; no intervening routine approval is required. M4 must use a dedicated worktree and the exact four-path ownership grant recorded in the Architect decision. M5 remains held until shared-core acceptance.
 
 Canonical `main` remains `8b726fdb38835b808deddf6a654b22575abb3889`. No canonical-main merge, model execution, real-media execution, production operation or Gate promotion occurred.
 
