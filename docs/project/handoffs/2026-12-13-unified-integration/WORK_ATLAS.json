@@ -1,6 +1,6 @@
 {
   "schema": "VIP_UNIFIED_PLANNING_ATLAS_V2",
-  "status": "FINAL_PLANNING_BASELINE_FROZEN_ARCHITECT_CONTEXT_LIMIT_SUCCESSOR_REVIEW_ONLY",
+  "status": "FINAL_PLANNING_BASELINE_FROZEN_ARCHITECT_CONTEXT_LIMIT_SUCCESSOR_REVIEWED",
   "scope": "Proposed remaining discovery engineering; operational and conditional lanes explicitly marked",
   "authority": "Owner's 2026-12-13 standing technical delegation: Principal Architect acts on Owner's behalf within active product scope; routine execution/recovery preauthorized; exact N4 publication and bounded local qualification decided by Architect under documented conditions after activation. No repeated Owner approval. No actor activated by this record. Actual third-party rights, nondelegable host controls, integrity and scope constraints remain.",
   "base": {
@@ -82,11 +82,11 @@
     "owner_actions": [
       {
         "id": "OA-ARCH-SUCCESSION-01",
-        "status": "OPEN",
-        "reason": "Confirmed maximum-length signal in the outgoing Architect conversation; successor binding and subsequent startup require Owner action.",
-        "action": "Open new Architect conversation with this pinned handoff. After successor verifies readiness, separately say to start the one new Orchestrator.",
+        "status": "ACKNOWLEDGED_NOT_RESOLVED",
+        "reason": "Owner opened the successor Architect conversation with the pinned handoff; documentary review performed. Startup still requires explicit Owner instruction, and actual successor URL is NOT_OBSERVED.",
+        "action": "Explicitly authorize starting the one new Orchestrator. Verify actual successor URL in the supported startup handshake without guessing or routine Owner relay.",
         "affected_scope": "All new execution dispatch; no running tasks in the current plan.",
-        "next_trigger": "Successor Architect review and verified actual new conversation binding; then separate explicit Owner startup instruction.",
+        "next_trigger": "Explicit Owner startup instruction, followed by verified successor binding before execution.",
         "evidence": "2026-12-13_PRINCIPAL_ARCHITECT_SUCCESSION_HANDOFF.md"
       }
     ],
@@ -1062,10 +1062,10 @@
     "owner_action_register": "PROGRESS.md",
     "context_limit_state": "BLOCKED_ARCHITECT_CONTEXT_LIMIT",
     "historical_architect_url": "https://chatgpt.com/g/g-p-6b1696ef34648191a92d6d9d757bfbfc-video-intelligence-pipeline/c/6b1e4920-edf8-83eb-bc4c-3f56bb7d3b17",
-    "successor_review_state": "AWAITING_OWNER_DESIGNATED_SUCCESSOR_REVIEW",
+    "successor_review_state": "DOCUMENTARY_REVIEWED_AWAITING_OWNER_STARTUP",
     "successor_handoff": "2026-12-13_PRINCIPAL_ARCHITECT_SUCCESSION_HANDOFF.md",
     "orchestrator_start_authorized": false,
-    "required_next_owner_action": "Open the designated successor Architect conversation for review; after readiness confirmation explicitly authorize starting the one new Orchestrator."
+    "required_next_owner_action": "Explicitly authorize starting the one new Orchestrator after successor readiness report. Verify actual successor URL in the authorized startup handshake before execution."
   },
   "initial_dependency_free_enable": [
     "UNI-H3-A05"
