@@ -169,6 +169,18 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
 }
 
 final class BridgeEnvelopeTests: XCTestCase {
+    private func wireFixture(_ name: String) throws -> Data {
+        let directory = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("tests/contracts/bridge_wire", isDirectory: true)
+        return try Data(contentsOf: directory.appendingPathComponent(name))
+    }
+
     private var ownershipConfiguration: BridgeLaunchConfiguration {
         BridgeLaunchConfiguration(executable: "/fake/python", arguments: ["-m", "bridge"], environment: [:])
     }
@@ -941,6 +953,47 @@ final class BridgeEnvelopeTests: XCTestCase {
                 return XCTFail("Expected responseTooLarge for a 65,537-byte wire record, received \(error)")
             }
         }
+    }
+
+    func testLegacyOccurrenceOnlyPlaybackSucceedsWithoutQuarantiningChild() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        try bridge.start(configuration: ownershipConfiguration)
+        child.setNextResponseChunks([try wireFixture("legacy-playback-response.jsonl")])
+
+        let result = try bridge.sourceIdentityPlayback(occurrenceID: "occ-1")
+
+        XCTAssertFalse(result.isEmpty)
+        XCTAssertEqual(child.interruptionCount, 0)
+        XCTAssertTrue(child.isRunning)
+    }
+
+    func testContradictoryNominalSuccessEnvelopeIsRejectedBeforeReturningLegacyResponse() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        child.setNextResponseChunks([try wireFixture("contradictory-ok-error-response.jsonl")])
+
+        var receivedError: Error?
+        do {
+            _ = try bridge.run(
+                settings: BridgeStartupSettings(pythonPath: "/fake/python"),
+                operation: "search",
+                arguments: ["query": "pirouette"]
+            )
+        } catch {
+            receivedError = error
+        }
+
+        guard let receivedError else {
+            XCTFail("A nominal success carrying an outer error_code must be rejected as corrupt.")
+            return
+        }
+        guard case BridgeError.invalidEnvelope = receivedError else {
+            XCTFail("Expected invalidEnvelope, got \(receivedError)")
+            return
+        }
+        XCTAssertEqual(child.interruptionCount, 1)
+        XCTAssertFalse(child.isRunning)
     }
 
     func testAggregatePlaybackRequiresTheExactOccurrenceRevisionPair() throws {
