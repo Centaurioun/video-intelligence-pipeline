@@ -4,7 +4,7 @@ import AppKit
 import Foundation
 import CryptoKit
 
-private let maximumBridgeLineBytes = 65_536
+let maximumBridgeLineBytes = 65_536
 
 protocol BridgeChildController: AnyObject {
     var isRunning: Bool { get }
@@ -756,12 +756,6 @@ struct BridgeCandidate: Decodable, Identifiable {
 /// Serializes all IO so a live reference context cannot be used concurrently or out of order.
 final class PythonBridge: @unchecked Sendable {
     private let controller: BridgeChildController
-    private let stateLock = NSLock()
-    private var activeConfiguration: BridgeLaunchConfiguration?
-    private var activeChildGeneration: UUID?
-    private var responseBuffer = Data()
-    private var responseBufferGeneration: UUID?
-    private var requestCounter: UInt64 = 0
     private let operationOwnership = BridgeOperationOwnership()
     private let operationTimeout: TimeInterval
     private let childExitTimeout: TimeInterval
@@ -788,11 +782,7 @@ final class PythonBridge: @unchecked Sendable {
         let transition = try beginTransition()
         do {
             let generation = try controller.start(configuration: configuration)
-            stateLock.lock()
-            if responseBufferGeneration != generation { responseBuffer.removeAll(keepingCapacity: true) }
-            responseBufferGeneration = generation
-            activeConfiguration = configuration; activeChildGeneration = generation
-            stateLock.unlock()
+            operationOwnership.installChild(generation: generation, configuration: configuration)
             guard operationOwnership.finishTransition(
                 transition, configuration: configuration, childRunning: controller.isRunning, success: true
             ) else { throw BridgeError.notRunning }
@@ -928,7 +918,7 @@ final class PythonBridge: @unchecked Sendable {
             return .childExitTimedOut
         }
         controller.cleanupAfterExit(generation: generation)
-        clearActiveConfiguration()
+        clearActiveConfiguration(generation: generation)
         _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: false, success: true)
         return .stopped
     }
@@ -964,11 +954,7 @@ final class PythonBridge: @unchecked Sendable {
         var operationToken: BridgeOperationOwnership.ExchangeToken?
         do {
             let generation = try controller.start(configuration: configuration)
-            stateLock.lock()
-            if responseBufferGeneration != generation { responseBuffer.removeAll(keepingCapacity: true) }
-            responseBufferGeneration = generation
-            activeConfiguration = configuration; activeChildGeneration = generation
-            stateLock.unlock()
+            operationOwnership.installChild(generation: generation, configuration: configuration)
             guard operationOwnership.bindTransition(transition, configuration: configuration, childRunning: controller.isRunning),
                   let token = operationOwnership.beginTransitionExchange(transition, configuration: configuration) else {
                 throw BridgeError.notRunning
@@ -1006,8 +992,7 @@ final class PythonBridge: @unchecked Sendable {
     ) throws -> (requestID: String, data: Data) {
         guard controller.isRunning else { throw BridgeError.notRunning }
         guard let generation else { throw BridgeError.notRunning }
-        requestCounter &+= 1
-        let requestID = "vip-\(requestCounter)"
+        let requestID = operationOwnership.nextRequestID()
         let bytes = try encodeBridgeRequest(requestID: requestID, operation: operation, arguments: arguments)
         try controller.writeRequest(bytes, generation: generation)
         let response = try readResponse(generation: generation)
@@ -1045,7 +1030,7 @@ final class PythonBridge: @unchecked Sendable {
             return .childExitTimedOut
         }
         controller.cleanupAfterExit(generation: generation)
-        clearActiveConfiguration()
+        clearActiveConfiguration(generation: generation)
         operationOwnership.reconcileChildExit()
         return .drainTimedOut
     }
@@ -1065,7 +1050,7 @@ final class PythonBridge: @unchecked Sendable {
         if case BridgeError.requestTooLarge = error { return }
         if case BridgeError.staleOperation = error { return }
         if case BridgeError.notRunning = error { return }
-        stateLock.lock(); let currentGeneration = activeChildGeneration; stateLock.unlock()
+        let currentGeneration = currentChildGeneration()
         guard generation == currentGeneration else { return }
         guard !(error is BridgeError && {
             if case BridgeError.operationFailure = error { return true }
@@ -1076,7 +1061,7 @@ final class PythonBridge: @unchecked Sendable {
         let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
         if exited {
             controller.cleanupAfterExit(generation: generation)
-            clearActiveConfiguration()
+            clearActiveConfiguration(generation: generation)
             operationOwnership.reconcileChildExit()
         } else {
             operationOwnership.markTransitionUnresolved(.childExitTimedOut)
@@ -1104,54 +1089,20 @@ final class PythonBridge: @unchecked Sendable {
         }
     }
 
-    private func clearActiveConfiguration() {
-        stateLock.lock()
-        activeConfiguration = nil; activeChildGeneration = nil; responseBufferGeneration = nil
-        responseBuffer.removeAll(keepingCapacity: false)
-        stateLock.unlock()
+    private func clearActiveConfiguration(generation: UUID?) {
+        operationOwnership.clearChild(generation: generation)
     }
 
     private func currentChildGeneration() -> UUID? {
-        stateLock.lock(); defer { stateLock.unlock() }
-        return activeChildGeneration
+        operationOwnership.currentChildGeneration()
     }
 
     private func readResponse(generation: UUID) throws -> Data {
         while true {
-            stateLock.lock()
-            guard responseBufferGeneration == generation else { stateLock.unlock(); throw BridgeError.staleOperation }
-            do { try validateBufferedResponseLines() }
-            catch { stateLock.unlock(); throw error }
-            if let newline = responseBuffer.firstIndex(of: 0x0a) {
-                let line = responseBuffer[..<newline]
-                responseBuffer.removeSubrange(...newline)
-                let hasObservedTrailingBytes = !responseBuffer.isEmpty
-                stateLock.unlock()
-                guard !line.isEmpty else { throw BridgeError.invalidEnvelope }
-                guard !hasObservedTrailingBytes else { throw BridgeError.invalidEnvelope }
-                return Data(line)
-            }
-            stateLock.unlock()
+            if let line = try operationOwnership.takeResponseLine(generation: generation) { return line }
             let chunk = try controller.readChunk(generation: generation)
             guard !chunk.isEmpty else { throw BridgeError.processExited }
-            stateLock.lock()
-            guard responseBufferGeneration == generation else { stateLock.unlock(); throw BridgeError.staleOperation }
-            responseBuffer.append(chunk)
-            stateLock.unlock()
-        }
-    }
-
-    private func validateBufferedResponseLines() throws {
-        var cursor = responseBuffer.startIndex
-        while cursor < responseBuffer.endIndex,
-              let newline = responseBuffer[cursor...].firstIndex(of: 0x0a) {
-            guard responseBuffer.distance(from: cursor, to: newline) + 1 <= maximumBridgeLineBytes else {
-                throw BridgeError.responseTooLarge
-            }
-            cursor = responseBuffer.index(after: newline)
-        }
-        guard responseBuffer.distance(from: cursor, to: responseBuffer.endIndex) < maximumBridgeLineBytes else {
-            throw BridgeError.responseTooLarge
+            try operationOwnership.appendResponseChunk(chunk, generation: generation)
         }
     }
 }
@@ -1205,186 +1156,6 @@ private extension BridgeShutdownDisposition {
         case .unresolved: .lifecycleUnresolved
         case .running, .stopped: .notRunning
         }
-    }
-}
-
-final class BridgeOperationOwnership: @unchecked Sendable {
-    struct ExchangeToken {
-        fileprivate let id: UUID
-        fileprivate let presentationGeneration: UInt64
-    }
-
-    private let condition = NSCondition()
-    private var activeExchange: ExchangeToken?
-    private var activeTransition: UUID?
-    private var presentationGeneration: UInt64 = 0
-    private var admissionOpen = false
-    private var childRunning = false
-    private var unresolved = false
-    private var terminalChildExited = false
-    private var activeConfiguration: BridgeLaunchConfiguration?
-    private var shutdownState: BridgeShutdownDisposition = .stopped
-
-    var canBeginExchange: Bool {
-        condition.lock()
-        defer { condition.unlock() }
-        return admissionOpen && childRunning && activeTransition == nil && activeExchange == nil && !unresolved
-    }
-
-    var shutdownDisposition: BridgeShutdownDisposition {
-        condition.lock()
-        defer { condition.unlock() }
-        return shutdownState
-    }
-
-    var blockedDisposition: BridgeShutdownDisposition? {
-        condition.lock()
-        defer { condition.unlock() }
-        return unresolved ? shutdownState : nil
-    }
-
-    var hasActiveExchange: Bool {
-        condition.lock(); defer { condition.unlock() }
-        return activeExchange != nil
-    }
-
-    var transitionInProgress: Bool {
-        condition.lock(); defer { condition.unlock() }
-        return activeTransition != nil
-    }
-
-    func beginTransition(seconds: TimeInterval) -> UUID? {
-        condition.lock()
-        defer { condition.unlock() }
-        if activeTransition == nil { presentationGeneration &+= 1 }
-        admissionOpen = false
-        let deadline = Date(timeIntervalSinceNow: seconds)
-        while (activeTransition != nil || activeExchange != nil) && !unresolved {
-            guard condition.wait(until: deadline) else { return nil }
-        }
-        guard !unresolved else { return nil }
-        let token = UUID()
-        activeTransition = token
-        return token
-    }
-
-    @discardableResult
-    func finishTransition(
-        _ token: UUID,
-        configuration: BridgeLaunchConfiguration?,
-        childRunning: Bool,
-        success: Bool
-    ) -> Bool {
-        condition.lock()
-        defer { condition.unlock() }
-        guard activeTransition == token else { return false }
-        activeTransition = nil
-        if success && !unresolved {
-            activeConfiguration = configuration
-            self.childRunning = childRunning
-            admissionOpen = childRunning
-            shutdownState = childRunning ? .running : .stopped
-        } else {
-            admissionOpen = false
-            self.childRunning = childRunning
-            if !childRunning { activeConfiguration = nil }
-            if !unresolved { shutdownState = .unresolved }
-        }
-        if terminalChildExited && activeExchange == nil {
-            unresolved = false
-            terminalChildExited = false
-            admissionOpen = false
-            self.childRunning = false
-            activeConfiguration = nil
-            shutdownState = .stopped
-        }
-        condition.broadcast()
-        return success && !unresolved
-    }
-
-    func beginTransitionExchange(_ transition: UUID, configuration: BridgeLaunchConfiguration) -> ExchangeToken? {
-        condition.lock(); defer { condition.unlock() }
-        guard activeTransition == transition, !unresolved, childRunning,
-              activeConfiguration == configuration, activeExchange == nil else { return nil }
-        let token = ExchangeToken(id: UUID(), presentationGeneration: presentationGeneration)
-        activeExchange = token
-        return token
-    }
-
-    func bindTransition(_ transition: UUID, configuration: BridgeLaunchConfiguration, childRunning: Bool) -> Bool {
-        condition.lock(); defer { condition.unlock() }
-        guard activeTransition == transition, !unresolved else { return false }
-        activeConfiguration = configuration
-        self.childRunning = childRunning
-        return true
-    }
-
-    func beginExchange(seconds: TimeInterval = 5, expectedConfiguration: BridgeLaunchConfiguration? = nil) -> ExchangeToken? {
-        condition.lock()
-        defer { condition.unlock() }
-        let deadline = Date(timeIntervalSinceNow: seconds)
-        while (activeTransition != nil || activeExchange != nil) && !unresolved {
-            guard condition.wait(until: deadline) else { return nil }
-        }
-        guard admissionOpen, childRunning, activeTransition == nil, activeExchange == nil, !unresolved,
-              activeConfiguration != nil,
-              expectedConfiguration == nil || expectedConfiguration == activeConfiguration else { return nil }
-        let token = ExchangeToken(id: UUID(), presentationGeneration: presentationGeneration)
-        activeExchange = token
-        return token
-    }
-
-    @discardableResult
-    func finishExchange(_ token: ExchangeToken?, terminal: Bool = false) -> Bool {
-        guard let token else { return false }
-        condition.lock()
-        defer { condition.unlock() }
-        guard activeExchange?.id == token.id else { return false }
-        if terminal {
-            unresolved = true
-            admissionOpen = false
-            shutdownState = .unresolved
-        }
-        activeExchange = nil
-        if terminalChildExited && activeTransition == nil {
-            unresolved = false
-            terminalChildExited = false
-            admissionOpen = false
-            childRunning = false
-            activeConfiguration = nil
-            shutdownState = .stopped
-        }
-        condition.broadcast()
-        return terminal || (!unresolved && token.presentationGeneration == presentationGeneration)
-    }
-
-    func invalidatePresentation() {
-        condition.lock()
-        presentationGeneration &+= 1
-        condition.unlock()
-    }
-
-    func markTransitionUnresolved(_ disposition: BridgeShutdownDisposition = .unresolved) {
-        condition.lock()
-        admissionOpen = false
-        unresolved = true
-        shutdownState = disposition
-        condition.broadcast()
-        condition.unlock()
-    }
-
-    func reconcileChildExit() {
-        condition.lock()
-        presentationGeneration &+= 1
-        admissionOpen = false
-        childRunning = false
-        activeConfiguration = nil
-        let outstandingOperation = activeExchange != nil || activeTransition != nil
-        terminalChildExited = outstandingOperation
-        unresolved = outstandingOperation
-        shutdownState = unresolved ? .unresolved : .stopped
-        condition.broadcast()
-        condition.unlock()
     }
 }
 
@@ -1639,7 +1410,9 @@ final class DiscoveryModel: ObservableObject {
 
     func applySearchResponse(_ response: BridgeEnvelope, forMode mode: RetrievalMode, settings: BridgeStartupSettings) {
         guard retrievalMode == mode, startupSettings == settings else { return }
-        if response.status != "OK" {
+        let completedEmptyOutcome = response.status == "NO_MATCH"
+            && (response.result?.status == "NO_MATCH" || response.result?.status == "ABSTAIN")
+        if response.status != "OK" && !completedEmptyOutcome {
             applySearchFailure(
                 message: response.result?.error_code ?? response.error_code ?? response.status,
                 forMode: mode
@@ -1688,7 +1461,9 @@ final class DiscoveryModel: ObservableObject {
             return false
         }
 
-        guard response.status == "OK" else {
+        let completedEmptyOutcome = response.status == "NO_MATCH"
+            && (response.result?.status == "NO_MATCH" || response.result?.status == "ABSTAIN")
+        guard response.status == "OK" || completedEmptyOutcome else {
             return applySearchFailure(
                 message: response.result?.error_code ?? response.error_code ?? response.status,
                 submission: submission

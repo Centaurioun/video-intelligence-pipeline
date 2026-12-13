@@ -24,3 +24,16 @@ The generated Swift `.build` directory is local build output and is not part of 
 - Test-only commit: `d2f6811b6f14276d485d9372372b1cfd0b1db73d`.
 - Command: `xcrun swift test --package-path apps/macos/VIPDesktop --filter BridgeEnvelopeTests/testPythonBridgeRejectsAlreadyObservedTrailingRecordBytes`
 - Result: exit 1; one test executed. The first valid response was accepted although bytes for a second unsolicited frame were already in the same read buffer. No child interruption occurred.
+- Corrective change: the lifecycle-owned response buffer now rejects any trailing bytes already observed after the first LF record. Four focused legacy/envelope/framing tests passed afterward.
+
+## Empty-result outcome RED
+
+- Test-only commit: `b734079bffb4680f7838fce5ae88f3f0446ce730`.
+- Command: `xcrun swift test --package-path apps/macos/VIPDesktop --filter SharedRetrievalTests/testNoMatchAndHybridAbstainRemainCompletedEmptyOutcomes`
+- Result: exit 1; one test executed with four assertion failures. Both outer `NO_MATCH` responses were presented as errors; the hybrid `ABSTAIN` response lost lexical and terminology metadata and did not produce an empty completed result.
+- Corrective change: the presentation layer now accepts outer `NO_MATCH` only when the inner operation status is `NO_MATCH` or `ABSTAIN`, and applies the normal successful-empty presentation path. The focused test passed (1 test, 0 failures), retaining hybrid lexical and terminology fields.
+
+## Lifecycle authority consolidation
+
+- Extracted lifecycle state into `BridgeLifecycleCoordinator` in `BridgeLifecycle.swift` and moved child generation, response buffering, request ID sequence and existing transition/exchange ownership behind its `NSCondition`. The bridge no longer has a second state lock for those values. Buffer methods release the lifecycle lock before controller I/O; cleanup is fenced by the exact active generation.
+- `xcrun swift test --package-path apps/macos/VIPDesktop --filter BridgeEnvelopeTests` passed after the extraction (53 tests, 0 failures). Full package results are recorded in the verification receipt.
