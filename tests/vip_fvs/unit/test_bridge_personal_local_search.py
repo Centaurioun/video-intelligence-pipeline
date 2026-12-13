@@ -1,7 +1,7 @@
 import json
 from types import SimpleNamespace
 
-from vip_fvs.bridge import BridgeServer
+from vip_fvs.bridge import BridgeServer, main
 
 
 def _request(arguments, *, request_id="personal-1"):
@@ -27,6 +27,7 @@ def test_personal_local_bridge_uses_injected_session_and_preserves_ranked_source
     class AcceptedSession:
         def __init__(self):
             self.calls = []
+            self.closed = False
 
         def search(self, query, *, top_k):
             self.calls.append((query, top_k))
@@ -34,6 +35,9 @@ def test_personal_local_bridge_uses_injected_session_and_preserves_ranked_source
                 query_attempt_id="attempt-1", generation_id="generation-1",
                 revision_id="revision-1", hit_count=1,
             )
+
+        def close(self):
+            self.closed = True
 
     session = AcceptedSession()
     server = BridgeServer(object(), personal_local_session=session)
@@ -53,6 +57,8 @@ def test_personal_local_bridge_uses_injected_session_and_preserves_ranked_source
     }]
     assert response["result"]["evidence"]["query_attempt_id"] == "attempt-1"
     assert session.calls == [("find the turn", 4)]
+    server.close()
+    assert session.closed
 
 
 def test_personal_local_bridge_is_unavailable_without_injected_session():
@@ -72,3 +78,17 @@ def test_personal_local_bridge_rejects_authority_fields_without_querying_session
     ))
     assert response["status"] == "ERROR"
     assert response["error_code"] == "BRIDGE_ARGUMENTS_INVALID"
+
+
+def test_bridge_parser_registers_all_shared_personal_local_startup_arguments(capsys):
+    try:
+        main(["--help"])
+    except SystemExit as exc:
+        assert exc.code == 0
+    else:
+        raise AssertionError("--help should exit after printing the parser")
+    output = capsys.readouterr().out
+    assert "--personal-local-search-session-authorization" in output
+    assert "--expected-personal-local-search-session-authorization-sha256" in output
+    assert "--personal-local-search-startup" in output
+    assert "--personal-local-search-completion" in output

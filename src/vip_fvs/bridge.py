@@ -882,16 +882,29 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
         raise ValueError("SYNTHETIC_RECOVERY_CONFIG_REJECTED")
     from .local_v2_session import open_local_v2_from_transport_args
     local_v2_session = open_local_v2_from_transport_args(args)
-    return BridgeServer(
-        context,
-        collection_path,
-        recovery_startup,
-        video_config=video_config,
-        hybrid_runtime=hybrid_runtime,
-        visual_rag_config=getattr(args, "visual_rag_config_json", None),
-        image_reference_config=getattr(args, "image_reference_config_json", None),
-        local_v2_session=local_v2_session,
-    )
+    personal_local_session = None
+    try:
+        from .personal_local_search_transport import open_personal_local_search_from_transport_args
+        personal_local_session = open_personal_local_search_from_transport_args(args)
+        return BridgeServer(
+            context,
+            collection_path,
+            recovery_startup,
+            video_config=video_config,
+            hybrid_runtime=hybrid_runtime,
+            visual_rag_config=getattr(args, "visual_rag_config_json", None),
+            image_reference_config=getattr(args, "image_reference_config_json", None),
+            local_v2_session=local_v2_session,
+            personal_local_session=personal_local_session,
+        )
+    except Exception:
+        for session in (personal_local_session, local_v2_session):
+            if session is not None:
+                try:
+                    session.close()
+                except Exception:
+                    pass
+        raise
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -921,6 +934,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--image-reference-config-json", help="explicit trusted synthetic image-reference registry config")
     from .local_v2_session import add_local_v2_startup_arguments
     add_local_v2_startup_arguments(parser)
+    from .personal_local_search_transport import add_personal_local_search_startup_arguments
+    add_personal_local_search_startup_arguments(parser)
     args = parser.parse_args(argv)
     server = None
     try:
