@@ -25,14 +25,14 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
         }
     }
 
-    private func hit() -> PersonalLocalSearchHit {
+    private func hit(bindingEligible: Bool = false) -> PersonalLocalSearchHit {
         PersonalLocalSearchHit(
             rank: 1, score: 0.91, generation_id: "generation-1", revision_id: "revision-1",
             video_space_id: "space-1", vector_row_id: 2, expected_ordinal: 2,
             window_fingerprint: "window-2", source_sha256: String(repeating: "a", count: 64),
             stream_index: 3, start_pts: 9001, end_pts_exclusive: 18001,
             timebase_num: 1001, timebase_den: 30000, occurrence_ids: ["occurrence-1"],
-            evidence_class: "MATCHED", binding_eligible: false, playback_state: "NOT_REQUESTED"
+            evidence_class: "MATCHED", binding_eligible: bindingEligible, playback_state: "NOT_REQUESTED"
         )
     }
 
@@ -71,13 +71,27 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
         XCTAssertEqual(model.status, "No matching moments were found.")
     }
 
-    func testPlaybackUsesExistingOccurrenceIdentityMappingAndPreservesUnavailableState() async {
+    func testPlaybackRefusesUnboundResultBeforeCallingIdentityResolver() async {
         let client = StubClient(response: PersonalLocalSearchResponse(
             status: "OK", error_code: nil, query: "turn", hits: [hit()]
         ))
         let model = PersonalLocalDiscoveryModel()
 
         await model.playOriginalSource(for: hit(), using: client)
+
+        XCTAssertTrue(client.playbackCalls.isEmpty)
+        XCTAssertEqual(model.playbackStatus, "Original playback is unavailable because source binding is not eligible.")
+        XCTAssertNil(model.player)
+    }
+
+    func testEligiblePlaybackUsesExistingOccurrenceIdentityMappingAndPreservesUnavailableState() async {
+        let eligibleHit = hit(bindingEligible: true)
+        let client = StubClient(response: PersonalLocalSearchResponse(
+            status: "OK", error_code: nil, query: "turn", hits: [eligibleHit]
+        ))
+        let model = PersonalLocalDiscoveryModel()
+
+        await model.playOriginalSource(for: eligibleHit, using: client)
 
         XCTAssertEqual(client.playbackCalls, ["occurrence-1"])
         XCTAssertEqual(model.playbackStatus, "SOURCE_PLAYBACK_UNAVAILABLE")

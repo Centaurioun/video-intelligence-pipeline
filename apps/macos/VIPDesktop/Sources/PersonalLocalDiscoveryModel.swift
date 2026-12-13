@@ -91,6 +91,10 @@ final class PersonalLocalDiscoveryModel: ObservableObject {
     }
 
     func playOriginalSource(for hit: PersonalLocalSearchHit, using client: PersonalLocalDiscoveryClient) async {
+        guard hit.binding_eligible else {
+            playbackStatus = "Original playback is unavailable because source binding is not eligible."
+            return
+        }
         guard hit.occurrence_ids.count == 1, let occurrenceID = hit.occurrence_ids.first else {
             playbackStatus = "Original playback is unavailable because source identity is ambiguous."
             return

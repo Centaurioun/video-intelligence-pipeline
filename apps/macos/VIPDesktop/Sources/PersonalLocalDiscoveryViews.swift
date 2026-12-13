@@ -42,10 +42,13 @@ struct PersonalLocalDiscoveryView: View {
                     Text("Playback: \(hit.playback_state)")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                    if hit.occurrence_ids.count == 1 {
+                    if hit.binding_eligible && hit.occurrence_ids.count == 1 {
                         Button("Play original source", systemImage: "play.rectangle") {
                             Task { await model.playOriginalSource(for: hit, using: client) }
                         }
+                    } else if !hit.binding_eligible {
+                        Text("Original playback unavailable: source binding is not eligible.")
+                            .font(.caption2).foregroundStyle(.secondary)
                     } else {
                         Text("Original playback unavailable: source identity is ambiguous.")
                             .font(.caption2).foregroundStyle(.secondary)
