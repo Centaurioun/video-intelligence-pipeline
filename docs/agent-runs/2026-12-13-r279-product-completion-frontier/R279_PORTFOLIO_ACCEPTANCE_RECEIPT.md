@@ -2,9 +2,9 @@
 
 **Disposition:** `ACCEPTED_SYNTHETIC_INTEGRATED`
 
-**Accepted assembly:** `edfa890df3031e1e64f9c2b5acf5024ab3862aec`  
-**Tree:** `aeb669f8f79022bd544a682dc65d32302e6624c3`  
-**Execution branch:** `codex/vip07-r279-product-completion-20261213`  
+**Accepted assembly:** `edfa890df3031e1e64f9c2b5acf5024ab3862aec`
+**Tree:** `aeb669f8f79022bd544a682dc65d32302e6624c3`
+**Execution branch:** `codex/vip07-r279-product-completion-20261213`
 **Canonical main:** `8b726fdb38835b808deddf6a654b22575abb3889` (unchanged)
 
 ## Accepted candidates and contract boundaries
