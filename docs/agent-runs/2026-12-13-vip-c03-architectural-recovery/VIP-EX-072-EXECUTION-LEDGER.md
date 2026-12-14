@@ -1,5 +1,55 @@
 # VIP-EX-072 Execution Ledger
 
+## VIP-EX-086 — Owner-directed global execution pause (2026-12-14)
+
+This append-only entry supersedes prior statements in this ledger that release or continue execution. `GLOBAL_EXECUTION_PAUSE=TRUE`; the C03 diagnostic route and all other Codex work are suspended until a new explicit Owner or Principal Architect directive. Do not run, repair, retest, review, publish a readiness transition, merge, or release C05. Preserve all prior candidates, commits, PRs and evidence.
+
+### C03 preserved status
+
+- Product candidate `b39f993c46872c3c2cc1d89ce5f10e5da8e69ac0` remains `ACCEPTED_SYNTHETIC / FROZEN` in OPEN/DRAFT PR #367. No C03 operational qualification acceptance or C03 closure is established.
+- EX-076 qualification remains `NOT_ACCEPTED / BLOCKED`: historical seven launches consumed, zero retries; case 6 unresolved/failed and timing ceiling exceeded. Its raw evidence and EX-077 diagnosis remain preserved.
+- Qualification documentation PR #368 remains OPEN/DRAFT at `ec3e4725bb7e5cf49698b3f703c9df13bedf15f9`. Harness PR #369 remains OPEN/DRAFT at `2ba8454acb433821e5f4c6feb8038aab9631024f`. EX-083 admission candidate `eefed31422f0182b874d3fec71cdf9409b302e8e` remains preserved in OPEN/DRAFT PR #370; its XCTest method is permanently parked for this investigation following the Architect's EX-085 disposition. None is merged or made ready.
+- The EX-085 standalone Foundation replacement was authorized with a maximum of one invocation, one synthetic Python fixture, 18-second fixture alarm, 30-second generation including retirement, 90-second complete invocation and zero retries. EX-086 revoked all unused authorization before compilation or process launch. Actual invocations: 0; fixture launches: 0; retries: 0; builds/compiles of the standalone probe: 0.
+- Worker thread `01a27322-a6d5-7e42-83be-c4956009335e`, GPT-6 Luna/medium, project `1c15c3b9-5df2-46fb-9d3b-285b8c2189ee`, stopped and is idle. Its actual native worktree `/Users/yusuf/.codex/worktrees/6e49/video-intelligence-pipeline` is branch `codex/vip-c03-direct-foundation-probe-085-native-6e49-20261214`, exact base `eefed31422f0182b874d3fec71cdf9409b302e8e` / tree `08b68e11d1043acc53ef0531a05457eddb16016d`; it has one preserved untracked malformed file `docs/agent-runs/2026-12-13-vip-c03-architectural-recovery/direct-foundation-read-probe.swift`, SHA-256 `79e449c4e2dca61354d390118ffd5509a40888896bd55ee497574c7277e88522`. The worker reported commands appended into the file and a truncated Swift line; it did not compile or launch any process. Do not fix, delete, stage or move it under this pause.
+- A second empty worktree at `/Users/yusuf/.codex/worktrees/vip-c03-direct-foundation-probe-085-20261214/video-intelligence-pipeline`, branch `codex/vip-c03-direct-foundation-probe-085-20261214`, remains clean at the same base/tree. Both branches/worktrees are preserved.
+- C04 remains accepted/frozen at `660fd55e106170c9d577dba94eb3b3488fccef28`, PR #363 OPEN/DRAFT. C05 remains unreleased. Production source changes, C03 closure and canonical-main integration remain unauthorized.
+- PR #348 governance head observed at `54113d030cd8b9205db9c81df8f403ab85bc31e6`, OPEN/DRAFT. PR #367 `b39f993c46872c3c2cc1d89ce5f10e5da8e69ac0`; #368 `ec3e4725bb7e5cf49698b3f703c9df13bedf15f9`; #369 `2ba8454acb433821e5f4c6feb8038aab9631024f`; #370 `eefed31422f0182b874d3fec71cdf9409b302e8e`; all OPEN/DRAFT and unmerged. Canonical `main`/`origin/main` observed equal at `8b726fdb38835b808deddf6a654b22575abb3889`.
+- The independent Antigravity workstream is not inspected, polled or modified by this suspension checkpoint.
+
+### Remaining C03 issues at pause
+
+1. Historical EX-076 case 6 is unresolved; EX-077 found insufficient event timestamps and no alarm-fired record to establish the proposed read-until-EOF/alarm mechanism.
+2. The EX-083 admission controller's required XCTest executable/selector command is incompatible with the observed local XCTest CLI syntax; EX-085 parked that route.
+3. The replacement Foundation probe was not compiled or run. Its sole source artifact is malformed and untracked as described above. Foundation behavior, runtime timings, alarm termination and process retirement therefore remain `NOT_OBSERVED`.
+4. No production defect has been established by these diagnostics. No production remediation, C03 closure or C05 release is authorized.
+
+This record is a documentation-only suspension checkpoint. It does not revise any historical pass/fail, candidate acceptance, reviewer disposition, or execution budget result.
+
+## VIP-EX-086 — Owner-directed global execution pause (2026-12-14)
+
+This append-only entry supersedes prior statements in this ledger that release or continue execution. `GLOBAL_EXECUTION_PAUSE=TRUE`; the C03 diagnostic route and all other Codex work are suspended until a new explicit Owner or Principal Architect directive. Do not run, repair, retest, review, publish a readiness transition, merge, or release C05. Preserve all prior candidates, commits, PRs and evidence.
+
+### C03 preserved status
+
+- Product candidate `b39f993c46872c3c2cc1d89ce5f10e5da8e69ac0` remains `ACCEPTED_SYNTHETIC / FROZEN` in OPEN/DRAFT PR #367. No C03 operational qualification acceptance or C03 closure is established.
+- EX-076 qualification remains `NOT_ACCEPTED / BLOCKED`: historical seven launches consumed, zero retries; case 6 unresolved/failed and timing ceiling exceeded. Its raw evidence and EX-077 diagnosis remain preserved.
+- Qualification documentation PR #368 remains OPEN/DRAFT at `ec3e4725bb7e5cf49698b3f703c9df13bedf15f9`. Harness PR #369 remains OPEN/DRAFT at `2ba8454acb433821e5f4c6feb8038aab9631024f`. EX-083 admission candidate `eefed31422f0182b874d3fec71cdf9409b302e8e` remains preserved in OPEN/DRAFT PR #370; its XCTest method is permanently parked for this investigation following the Architect's EX-085 disposition. None is merged or made ready.
+- The EX-085 standalone Foundation replacement was authorized with a maximum of one invocation, one synthetic Python fixture, 18-second fixture alarm, 30-second generation including retirement, 90-second complete invocation and zero retries. EX-086 revoked all unused authorization before compilation or process launch. Actual invocations: 0; fixture launches: 0; retries: 0; builds/compiles of the standalone probe: 0.
+- Worker thread `01a27322-a6d5-7e42-83be-c4956009335e`, GPT-6 Luna/medium, project `1c15c3b9-5df2-46fb-9d3b-285b8c2189ee`, stopped and is idle. Its actual native worktree `/Users/yusuf/.codex/worktrees/6e49/video-intelligence-pipeline` is branch `codex/vip-c03-direct-foundation-probe-085-native-6e49-20261214`, exact base `eefed31422f0182b874d3fec71cdf9409b302e8e` / tree `08b68e11d1043acc53ef0531a05457eddb16016d`; it has one preserved untracked malformed file `docs/agent-runs/2026-12-13-vip-c03-architectural-recovery/direct-foundation-read-probe.swift`, SHA-256 `79e449c4e2dca61354d390118ffd5509a40888896bd55ee497574c7277e88522`. The worker reported commands appended into the file and a truncated Swift line; it did not compile or launch any process. Do not fix, delete, stage or move it under this pause.
+- A second empty worktree at `/Users/yusuf/.codex/worktrees/vip-c03-direct-foundation-probe-085-20261214/video-intelligence-pipeline`, branch `codex/vip-c03-direct-foundation-probe-085-20261214`, remains clean at the same base/tree. Both branches/worktrees are preserved.
+- C04 remains accepted/frozen at `660fd55e106170c9d577dba94eb3b3488fccef28`, PR #363 OPEN/DRAFT. C05 remains unreleased. Production source changes, C03 closure and canonical-main integration remain unauthorized.
+- PR #348 governance head observed at `54113d030cd8b9205db9c81df8f403ab85bc31e6`, OPEN/DRAFT. PR #367 `b39f993c46872c3c2cc1d89ce5f10e5da8e69ac0`; #368 `ec3e4725bb7e5cf49698b3f703c9df13bedf15f9`; #369 `2ba8454acb433821e5f4c6feb8038aab9631024f`; #370 `eefed31422f0182b874d3fec71cdf9409b302e8e`; all OPEN/DRAFT and unmerged. Canonical `main`/`origin/main` observed equal at `8b726fdb38835b808deddf6a654b22575abb3889`.
+- The independent Antigravity workstream is not inspected, polled or modified by this suspension checkpoint.
+
+### Remaining C03 issues at pause
+
+1. Historical EX-076 case 6 is unresolved; EX-077 found insufficient event timestamps and no alarm-fired record to establish the proposed read-until-EOF/alarm mechanism.
+2. The EX-083 admission controller's required XCTest executable/selector command is incompatible with the observed local XCTest CLI syntax; EX-085 parked that route.
+3. The replacement Foundation probe was not compiled or run. Its sole source artifact is malformed and untracked as described above. Foundation behavior, runtime timings, alarm termination and process retirement therefore remain `NOT_OBSERVED`.
+4. No production defect has been established by these diagnostics. No production remediation, C03 closure or C05 release is authorized.
+
+This record is a documentation-only suspension checkpoint. It does not revise any historical pass/fail, candidate acceptance, reviewer disposition, or execution budget result.
+
 **Updated:** 2026-12-14
 **Authority:** Principal Architect, VIP-EX-072 through VIP-EX-076
 **Scope:** C03 recovery reconciliation, draft publication, and process qualification preparation
