@@ -1,0 +1,40 @@
+{
+  "schema_version": "goal-problem.v1",
+  "goal_id": "VIP-EX-143",
+  "problem_id": "VIP-PROB-F03-G2-B-001",
+  "status": "CONDITIONALLY_RELEASED_AFTER_PREREGISTRATION_AND_PREFLIGHT",
+  "classification": "SYNTHETIC_AGGREGATE_MCP_STDIO_OPERATIONAL_QUALIFICATION",
+  "architect_ruling": "VIP-EX-150",
+  "candidate": {
+    "commit": "684ae454e1c036730cb6dd863f03672edad2738c",
+    "tree": "31751929dc54881dfc1cf85172c0a389f2148114",
+    "worktree": "/Users/yusuf/.codex/worktrees/vip-f03-g2-a-001/video-intelligence-pipeline"
+  },
+  "attempt_id": "VIP-F03-G2-B-001",
+  "harness": {
+    "artifact": ".orchestration/goals/VIP-EX-143/f03-g2-b-prep/f03_g2_b_stdio_harness.py",
+    "sha256": "66c99d7a0b774e7a58d6d3e8eb33ff752ea93f0c9eb6e02530ac131d59e6def0",
+    "static_compile": "PASS",
+    "must_be_materialized_to_scratch_and_hash_verified": true
+  },
+  "allocation": {
+    "harness_invocations": 1,
+    "mcp_child_starts": 1,
+    "synthetic_executor_calls": 1,
+    "mcp_tool_calls": 2,
+    "deadline_seconds": 120,
+    "scratch_bytes_max": 268435456,
+    "retries": 0
+  },
+  "preflight_must_pass": [
+    "canonical owner-only /private/tmp scratch root and absent attempt path",
+    "candidate exact HEAD/tree and clean detached state",
+    "existing offline runtime present, imports/interface available, dependency check passing",
+    "exact artifact is durably preregistered and materialized hash matches",
+    "no existing G2-B process or attempt",
+    "sanitized environment has no VIP trust/activation configuration"
+  ],
+  "scope_ceiling": "SYNTHETIC_EXECUTOR_AGGREGATE_HANDLER_INTERPROCESS_STDIO_ONLY",
+  "failure_policy": "PRESERVE_EVIDENCE_AND_STOP_NO_RETRY",
+  "actual_result": "NOT_RUN_AT_PREREGISTRATION"
+}

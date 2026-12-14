@@ -18,24 +18,27 @@
     "VIP-EX-146",
     "VIP-EX-147",
     "VIP-EX-148",
-    "VIP-EX-149"
+    "VIP-EX-149",
+    "VIP-EX-150"
   ],
   "current_disposition": {
     "F03_historical_recovery": "PARKED_NOT_OBSERVED",
     "F03_attempt_id": "VIP-F03-G2-A-001",
     "F03_attempt_state": "CONSUMED_ONCE_SYNTHETIC_STDIO_TEST_PASS",
     "F03_retry_allocation": 0,
-    "D03": "HELD_DEFAULT_PLAIN_DISK_DOES_NOT_FIT_OBSERVED_HOST_FREE_SPACE_CUSTOM_SIZE_AND_EXTERNAL_STORAGE_UNRESOLVED",
+    "D03": "BLOCKED_RESOURCE_PREREQUISITE_DEFAULT_INTERNAL_STORAGE_REJECTED_CUSTOM_DISK_AND_EXTERNAL_STORAGE_UNRESOLVED",
     "G03": "HELD_EXPLORATORY_PILOT_AWAITS_OWNER_CLEARED_CORPUS",
     "C03_physical_allocation": "14/14_CLOSED",
     "engineering_closure": "22/22",
     "portfolio_closure": "22/27",
     "F03_G2_A": "ACCEPTED_CLOSED_FROZEN_SYNTHETIC_STDIO_TRANSPORT_QUALIFICATION",
     "F03_package": "PARTIALLY_QUALIFIED_AGGREGATE_LIBRARY_STDIO_REMAINS_OPEN",
-    "F03_G2_B_preparation": "AUTHORIZED_PREPARATION_ONLY_EXECUTION_NOT_AUTHORIZED"
+    "F03_G2_B_preparation": "ACCEPTED_WITH_EX150_AMENDMENTS",
+    "F03_G2_B_attempt": "VIP-F03-G2-B-001_CONDITIONAL_AUTOMATIC_RELEASE_AFTER_PREREGISTRATION_AND_PREFLIGHT"
   },
   "owner_actions_required": [
-    "OA-VIP-G03-CORPUS-001"
+    "OA-VIP-G03-CORPUS-001",
+    "OA-VIP-D03-STORAGE-001"
   ],
   "latest_result": {
     "attempt_id": "VIP-F03-G2-A-001",
@@ -65,10 +68,11 @@
   },
   "next_assignments": {
     "VIP-F03-G2-B-PREP-001": {
-      "status": "PREPARED_FOR_ARCHITECT_ADJUDICATION",
-      "execution_authorized": false,
+      "status": "ACCEPTED_WITH_EX150_AMENDMENTS",
+      "execution_authorized": "CONDITIONAL_AFTER_ALL_PREREGISTRATION_AND_PREFLIGHT_PREDICATES",
       "artifact": ".orchestration/goals/VIP-EX-143/f03-g2-b-prep/PREPARATION.md",
-      "harness_sha256": "eb75569411124faed75b329c57f2d1b3727d58a8341dca45922763165628f7f9"
+      "original_harness_sha256": "eb75569411124faed75b329c57f2d1b3727d58a8341dca45922763165628f7f9",
+      "amended_harness_sha256": "66c99d7a0b774e7a58d6d3e8eb33ff752ea93f0c9eb6e02530ac131d59e6def0"
     },
     "D03_FOCUSED_PROVISIONING_ASSESSMENT": {
       "status": "EVIDENCE_RECONCILED_ROUTE_HELD_ON_STORAGE",

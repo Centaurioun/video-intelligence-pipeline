@@ -2,19 +2,16 @@
   "schema_version": "goal-problem.v1",
   "goal_id": "VIP-EX-143",
   "problem_id": "VIP-PROB-F03-G2-B-PREP-001",
-  "status": "PREPARED_FOR_ARCHITECT_ADJUDICATION",
+  "status": "ACCEPTED_WITH_EX150_AMENDMENTS",
   "classification": "SYNTHETIC_AGGREGATE_MCP_STDIO_QUALIFICATION_PREPARATION",
   "candidate": {
     "commit": "684ae454e1c036730cb6dd863f03672edad2738c",
     "tree": "31751929dc54881dfc1cf85172c0a389f2148114"
   },
-  "harness": {
-    "path": ".orchestration/goals/VIP-EX-143/f03-g2-b-prep/f03_g2_b_stdio_harness.py",
-    "sha256": "eb75569411124faed75b329c57f2d1b3727d58a8341dca45922763165628f7f9",
-    "static_syntax_compile": "PASS",
-    "executed": false
-  },
-  "proposed_limits": {
+  "architect_ruling": "VIP-EX-150",
+  "attempt": {
+    "id": "VIP-F03-G2-B-001",
+    "state": "CONDITIONAL_AUTOMATIC_RELEASE_AFTER_ALL_PREREGISTRATION_AND_PREFLIGHT_PREDICATES",
     "harness_invocations": 1,
     "actual_mcp_child_starts": 1,
     "synthetic_executor_calls": 1,
@@ -24,8 +21,26 @@
     "scratch_bytes_max": 268435456,
     "retries": 0
   },
-  "execution_authorized": false,
+  "harness": {
+    "path": ".orchestration/goals/VIP-EX-143/f03-g2-b-prep/f03_g2_b_stdio_harness.py",
+    "original_sha256": "eb75569411124faed75b329c57f2d1b3727d58a8341dca45922763165628f7f9",
+    "original_commit": "650c620ffc6aa8771bf199f193ab0b6e90294d75",
+    "amended_sha256": "66c99d7a0b774e7a58d6d3e8eb33ff752ea93f0c9eb6e02530ac131d59e6def0",
+    "static_syntax_compile": "PASS",
+    "six_architect_findings": "RESOLVED_IN_ARTIFACT",
+    "materialized_to_scratch_and_executed": false
+  },
+  "preflight": {
+    "frozen_candidate_identity": "VERIFIED_CLEAN_DETACHED",
+    "runtime_identity": "PRELIMINARY_AVAILABLE; FINAL_INTEGRITY_PREFLIGHT_REQUIRED",
+    "canonical_scratch_root": "/private/tmp",
+    "scratch_root_owner_mode": "OWNER_AND_MODE_PRELAUNCH_VERIFICATION_REQUIRED",
+    "process_custody": "NO_G2B_ATTEMPT_STARTED; FINAL_NAMED_PROCESS_CENSUS_REQUIRED",
+    "attempt_path_absent": "FINAL_PREFLIGHT_REQUIRED",
+    "client_response_interface": "is_error_AND_input_schema_SUPPORTED_BY_INSTALLED_MCP_MODEL"
+  },
+  "execution_authorized": "CONDITIONAL_AFTER_ALL_EX150_PREDICATES",
   "source_or_tracked_test_modifications": 0,
   "model_provider_media_archive_activity": 0,
-  "next_action": "Await Architect adjudication and separate execution release; do not run harness."
+  "failure_policy": "PRESERVE_EVIDENCE_AND_STOP_NO_RETRY"
 }
