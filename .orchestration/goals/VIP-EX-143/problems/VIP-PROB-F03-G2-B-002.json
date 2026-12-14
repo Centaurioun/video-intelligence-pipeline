@@ -2,7 +2,7 @@
   "schema_version": "goal-problem.v1",
   "goal_id": "VIP-EX-143",
   "problem_id": "VIP-PROB-F03-G2-B-002",
-  "status": "CONDITIONALLY_RELEASED_AFTER_EX151_PREREGISTRATION_AND_REQUIRED_CHECKS",
+  "status": "PREFLIGHT_PASSED_RELEASE_EFFECTIVE_ATTEMPT_NOT_STARTED",
   "classification": "FINAL_SYNTHETIC_AGGREGATE_MCP_STDIO_RECOVERY_QUALIFICATION",
   "architect_ruling": "VIP-EX-151",
   "candidate": {
@@ -23,12 +23,16 @@
   "prerequisites": {
     "b001_failure_evidence_preserved": true,
     "b001_terminal_failure_recorded": true,
-    "candidate_frozen_identity_and_cleanliness": "EXACT_REVERIFICATION_REQUIRED_BEFORE_LAUNCH",
-    "runtime_integrity_and_compatibility": "REUSE_EXISTING_RUNTIME; MINIMAL_RECHECK_BEFORE_LAUNCH",
-    "canonical_new_scratch_root": "/private/tmp/vip-f03-g2-b-002; must be absent then created owner-only 0700",
-    "materialized_harness_hash": "MUST_MATCH_PREREGISTERED_SHA256",
-    "process_custody": "ZERO_MATCHING_ATTEMPT_PROCESSES_REQUIRED_BEFORE_LAUNCH",
-    "release": "ONE_ATTEMPT_AFTER_ALL_LISTED_PREREQUISITES_PASS"
+    "b001_failure_evidence_preserved": "PASS: four exact artifacts published",
+    "b001_terminal_failure_recorded": "PASS: B-001 consumed and failed; no retry",
+    "candidate_frozen_identity_and_cleanliness": "PASS: exact commit/tree and clean detached worktree",
+    "runtime_integrity_and_compatibility": "PASS: Python 3.13.18 arm64, MCP 2.3.0, 34 packages compatible, candidate imports resolve",
+    "canonical_new_scratch_root": "PASS: /tmp resolves to /private/tmp; B-002 root was absent then created owner-only mode 0700",
+    "materialized_harness_hash": "PASS: /private/tmp/vip-f03-g2-b-002/scratch/f03_g2_b_stdio_harness.py matches preregistered SHA-256",
+    "process_custody": "PASS: zero matching B-002 processes before launch",
+    "nonoperational_dataflow": "PASS: all eight parent-local fixture commitments available; obsolete keys absent; no MCP server imported or started",
+    "free_scratch_capacity": "PASS: 58,262,556,672 bytes available before launch; >256 MiB ceiling",
+    "release": "EFFECTIVE_AFTER_EX151_PREDICATES"
   },
   "allocation": {
     "harness_invocations": 1,
@@ -41,5 +45,5 @@
   },
   "scope_ceiling": "SYNTHETIC_EXECUTOR_AGGREGATE_HANDLER_INTERPROCESS_STDIO_ONLY",
   "failure_policy": "PRESERVE_EVIDENCE_AND_STOP_NO_B003_OR_INCREMENTAL_REPAIR",
-  "actual_result": "NOT_RUN_AT_PREREGISTRATION"
+  "actual_result": "PENDING_ONE_AUTHORIZED_INVOCATION"
 }
