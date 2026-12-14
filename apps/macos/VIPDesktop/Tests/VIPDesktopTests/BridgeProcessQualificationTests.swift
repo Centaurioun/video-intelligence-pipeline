@@ -248,8 +248,20 @@ private enum PhysicalReadDiagnosticAdmission {
     static let testIdentity = "BridgeProcessQualificationTests/testPhysicalReadDiagnosticUsesRunScopedSingleGenerationCancellation"
     static let schema = "vip-c03-diagnostic-admission-permit-v1"
 
-    static func consumeAndValidate(environment: [String: String] = ProcessInfo.processInfo.environment) throws {
+    struct Context {
+        let permitURL: URL
+        let reservationURL: URL
+        let cancellationURL: URL
+        let launchGateURL: URL
+        let runToken: String
+        let candidateSHA: String
+        let testBinarySHA256: String
+        let testIdentity: String
+    }
+
+    static func context(environment: [String: String] = ProcessInfo.processInfo.environment) throws -> Context {
         guard let permitPath = environment["VIP_C03_ADMISSION_PERMIT_PATH"], !permitPath.isEmpty,
+              let reservationPath = environment["VIP_C03_RESERVATION_PATH"], !reservationPath.isEmpty,
               let tokenText = environment["VIP_C03_RUN_TOKEN"],
               let runToken = UUID(uuidString: tokenText), runToken.uuidString == tokenText.uppercased(),
               let candidateSHA = environment["VIP_C03_CANDIDATE_SHA"],
@@ -260,53 +272,108 @@ private enum PhysicalReadDiagnosticAdmission {
               let executable = CommandLine.arguments.first, !executable.isEmpty else {
             throw BridgeError.invalidArguments
         }
-
-        let permitURL = URL(fileURLWithPath: permitPath).standardizedFileURL
-        let claimURL = URL(fileURLWithPath: permitURL.path + ".consumed")
-        let claimFD = Darwin.open(claimURL.path, O_WRONLY | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR)
-        guard claimFD >= 0 else { throw BridgeError.invalidArguments }
-        let claim = Data("consumed\n".utf8)
-        let written = claim.withUnsafeBytes { bytes in
-            Darwin.write(claimFD, bytes.baseAddress, bytes.count)
-        }
-        let synced = Darwin.fsync(claimFD)
-        _ = Darwin.close(claimFD)
-        guard written == claim.count, synced == 0 else { throw BridgeError.invalidArguments }
-
-        let data = try Data(contentsOf: permitURL, options: .mappedIfSafe)
-        guard data.count <= 16_384,
-              let permit = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let schema = permit["schema"] as? String, schema == self.schema,
-              let permittedToken = permit["run_token"] as? String, permittedToken == runToken.uuidString,
-              let permittedIdentity = permit["test_identity"] as? String, permittedIdentity == testIdentity,
-              let permittedCandidate = permit["candidate_sha"] as? String, permittedCandidate == candidateSHA,
-              let binarySHA = permit["test_binary_sha256"] as? String,
-              let reservationID = permit["reservation_id"] as? String, !reservationID.isEmpty,
-              let reserved = permit["fixture_launches_reserved"] as? Int, reserved == 1,
-              let issued = permit["issued_monotonic_ns"] as? UInt64,
-              let deadline = permit["deadline_monotonic_ns"] as? UInt64,
-              issued <= DispatchTime.now().uptimeNanoseconds,
-              DispatchTime.now().uptimeNanoseconds < deadline,
-              let cancelled = permit["cancelled"] as? Bool, !cancelled,
-              let permittedCancellationPath = permit["cancellation_request_path"] as? String,
-              URL(fileURLWithPath: permittedCancellationPath).standardizedFileURL.path
-                == URL(fileURLWithPath: cancellationPath).standardizedFileURL.path,
-              let permittedGatePath = permit["launch_gate_path"] as? String,
-              URL(fileURLWithPath: permittedGatePath).standardizedFileURL.path
-                == URL(fileURLWithPath: launchGatePath).standardizedFileURL.path else {
-            throw BridgeError.invalidArguments
-        }
         let binary = try Data(contentsOf: URL(fileURLWithPath: executable).standardizedFileURL,
                               options: .mappedIfSafe)
         let observedSHA = SHA256.hash(data: binary).map { String(format: "%02x", $0) }.joined()
-        guard observedSHA == binarySHA else { throw BridgeError.invalidArguments }
+        return Context(permitURL: URL(fileURLWithPath: permitPath).standardizedFileURL,
+                       reservationURL: URL(fileURLWithPath: reservationPath).standardizedFileURL,
+                       cancellationURL: URL(fileURLWithPath: cancellationPath).standardizedFileURL,
+                       launchGateURL: URL(fileURLWithPath: launchGatePath).standardizedFileURL,
+                       runToken: runToken.uuidString, candidateSHA: candidateSHA,
+                       testBinarySHA256: observedSHA, testIdentity: testIdentity)
     }
 
-    /// Serializes the final cancellation check and physical start against the
-    /// controller's cancellation-file creation, so cancellation cannot overtake start.
-    static func startUnderAdmissionGate(gatePath: String, isCancelled: () -> Bool,
-                                        start: () throws -> Void) throws -> Bool {
-        let fd = Darwin.open(gatePath, O_RDWR)
+    private static func validate(_ context: Context, now: UInt64,
+                                launchesStarted expectedLaunchesStarted: Int = 0) throws {
+        let data = try Data(contentsOf: context.permitURL, options: .mappedIfSafe)
+        guard data.count <= 16_384,
+              let permit = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let schema = permit["schema"] as? String, schema == self.schema,
+              let permittedToken = permit["run_token"] as? String, permittedToken == context.runToken,
+              let permittedIdentity = permit["test_identity"] as? String, permittedIdentity == context.testIdentity,
+              let permittedCandidate = permit["candidate_sha"] as? String, permittedCandidate == context.candidateSHA,
+              let binarySHA = permit["test_binary_sha256"] as? String, binarySHA == context.testBinarySHA256,
+              let reservationID = permit["reservation_id"] as? String, !reservationID.isEmpty,
+              let permittedReservationPath = permit["reservation_path"] as? String,
+              URL(fileURLWithPath: permittedReservationPath).standardizedFileURL.path == context.reservationURL.path,
+              let reserved = permit["fixture_launches_reserved"] as? Int, reserved == 1,
+              let issued = permit["issued_monotonic_ns"] as? UInt64,
+              let deadline = permit["deadline_monotonic_ns"] as? UInt64,
+              issued <= now, now < deadline,
+              let cancelled = permit["cancelled"] as? Bool, !cancelled,
+              let permittedCancellationPath = permit["cancellation_request_path"] as? String,
+              URL(fileURLWithPath: permittedCancellationPath).standardizedFileURL.path == context.cancellationURL.path,
+              let permittedGatePath = permit["launch_gate_path"] as? String,
+              URL(fileURLWithPath: permittedGatePath).standardizedFileURL.path == context.launchGateURL.path else {
+            throw BridgeError.invalidArguments
+        }
+        let reservationData = try Data(contentsOf: context.reservationURL, options: .mappedIfSafe)
+        guard reservationData.count <= 16_384,
+              let reservation = try JSONSerialization.jsonObject(with: reservationData) as? [String: Any],
+              reservation["schema"] as? String == "vip-c03-launch-reservation-v1",
+              reservation["reservation_id"] as? String == reservationID,
+              reservation["run_token"] as? String == context.runToken,
+              reservation["candidate_sha"] as? String == context.candidateSHA,
+              reservation["test_binary_sha256"] as? String == context.testBinarySHA256,
+              reservation["launches_reserved"] as? Int == 1,
+              reservation["launches_started"] as? Int == expectedLaunchesStarted,
+              let command = reservation["command"] as? [String],
+              command.contains("-only-testing:\(context.testIdentity)") else {
+            throw BridgeError.invalidArguments
+        }
+    }
+
+    private static func markReservedLaunchStarted(_ context: Context) throws {
+        let permitData = try Data(contentsOf: context.permitURL, options: .mappedIfSafe)
+        guard let permit = try JSONSerialization.jsonObject(with: permitData) as? [String: Any],
+              let reservationID = permit["reservation_id"] as? String else {
+            throw BridgeError.invalidArguments
+        }
+        let reservationData = try Data(contentsOf: context.reservationURL, options: .mappedIfSafe)
+        guard var reservation = try JSONSerialization.jsonObject(with: reservationData) as? [String: Any],
+              reservation["schema"] as? String == "vip-c03-launch-reservation-v1",
+              reservation["reservation_id"] as? String == reservationID,
+              reservation["run_token"] as? String == context.runToken,
+              reservation["launches_reserved"] as? Int == 1,
+              reservation["launches_started"] as? Int == 0 else {
+            throw BridgeError.invalidArguments
+        }
+        reservation["launches_started"] = 1
+        let updated = try JSONSerialization.data(withJSONObject: reservation, options: [.sortedKeys])
+        let fd = Darwin.open(context.reservationURL.path, O_WRONLY | O_TRUNC)
+        guard fd >= 0 else { throw BridgeError.invalidArguments }
+        let wroteAll = updated.withUnsafeBytes { bytes -> Bool in
+            guard let base = bytes.baseAddress else { return updated.isEmpty }
+            var offset = 0
+            while offset < bytes.count {
+                let amount = Darwin.write(fd, base.advanced(by: offset), bytes.count - offset)
+                if amount <= 0 { return false }
+                offset += amount
+            }
+            return true
+        }
+        let synced = Darwin.fsync(fd)
+        _ = Darwin.close(fd)
+        guard wroteAll, synced == 0 else { throw BridgeError.invalidArguments }
+    }
+
+    /// Shared by the real diagnostic entrypoint and inert admission tests. The permit
+    /// is revalidated after lease wait while holding the same gate as cancellation.
+    static func admit(context: Context, now: () -> UInt64 = { DispatchTime.now().uptimeNanoseconds },
+                      waitForLease: () -> Bool, isCancelled: () -> Bool,
+                      launch: () throws -> Void) throws -> Bool {
+        try validate(context, now: now())
+        let claimURL = URL(fileURLWithPath: context.permitURL.path + ".consumed")
+        let claimFD = Darwin.open(claimURL.path, O_WRONLY | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR)
+        guard claimFD >= 0 else { throw BridgeError.invalidArguments }
+        let claim = Data("consumed\n".utf8)
+        let written = claim.withUnsafeBytes { bytes in Darwin.write(claimFD, bytes.baseAddress, bytes.count) }
+        let synced = Darwin.fsync(claimFD)
+        _ = Darwin.close(claimFD)
+        guard written == claim.count, synced == 0 else { throw BridgeError.invalidArguments }
+        guard waitForLease() else { return false }
+
+        let fd = Darwin.open(context.launchGateURL.path, O_RDWR)
         guard fd >= 0 else { throw BridgeError.invalidArguments }
         guard Darwin.lockf(fd, F_LOCK, 0) == 0 else {
             _ = Darwin.close(fd)
@@ -316,9 +383,161 @@ private enum PhysicalReadDiagnosticAdmission {
             _ = Darwin.lockf(fd, F_ULOCK, 0)
             _ = Darwin.close(fd)
         }
+        try validate(context, now: now())
         guard !isCancelled() else { return false }
-        try start()
+        try markReservedLaunchStarted(context)
+        try validate(context, now: now(), launchesStarted: 1)
+        guard !isCancelled() else { return false }
+        try launch()
         return true
+    }
+}
+
+private final class AdmissionTestClock {
+    var now: UInt64 = 500
+}
+
+private final class AdmissionTestFiles {
+    let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("vip-c03-admission-test-\(UUID().uuidString)", isDirectory: true)
+    let runToken = "00000000-0000-4000-8000-000000000001"
+    let candidateSHA = String(repeating: "a", count: 40)
+    let binarySHA = String(repeating: "b", count: 64)
+    let reservationID = "00000000-0000-4000-8000-000000000002"
+    var permit: [String: Any] = [:]
+    var reservation: [String: Any] = [:]
+
+    var permitURL: URL { directory.appendingPathComponent("permit.json") }
+    var reservationURL: URL { directory.appendingPathComponent("reservation.json") }
+    var cancellationURL: URL { directory.appendingPathComponent("cancel.json") }
+    var gateURL: URL { directory.appendingPathComponent("launch-gate") }
+
+    init() throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        _ = FileManager.default.createFile(atPath: gateURL.path, contents: Data(),
+                                           attributes: [.posixPermissions: 0o600])
+        reservation = [
+            "schema": "vip-c03-launch-reservation-v1", "reservation_id": reservationID,
+            "run_token": runToken, "candidate_sha": candidateSHA,
+            "test_binary_sha256": binarySHA, "launches_reserved": 1,
+            "launches_started": 0,
+            "command": ["xctest", "-only-testing:\(PhysicalReadDiagnosticAdmission.testIdentity)"],
+            "created_monotonic_ns": 100,
+        ]
+        permit = [
+            "schema": PhysicalReadDiagnosticAdmission.schema, "run_token": runToken,
+            "test_identity": PhysicalReadDiagnosticAdmission.testIdentity,
+            "candidate_sha": candidateSHA, "test_binary_sha256": binarySHA,
+            "reservation_id": reservationID, "reservation_path": reservationURL.path,
+            "fixture_launches_reserved": 1, "issued_monotonic_ns": 100,
+            "deadline_monotonic_ns": 1_000, "cancelled": false,
+            "cancellation_request_path": cancellationURL.path, "launch_gate_path": gateURL.path,
+        ]
+        try writeReservation()
+        try writePermit()
+    }
+
+    deinit { try? FileManager.default.removeItem(at: directory) }
+
+    var context: PhysicalReadDiagnosticAdmission.Context {
+        PhysicalReadDiagnosticAdmission.Context(
+            permitURL: permitURL, reservationURL: reservationURL,
+            cancellationURL: cancellationURL, launchGateURL: gateURL,
+            runToken: runToken, candidateSHA: candidateSHA,
+            testBinarySHA256: binarySHA, testIdentity: PhysicalReadDiagnosticAdmission.testIdentity)
+    }
+
+    func writePermit() throws {
+        try JSONSerialization.data(withJSONObject: permit, options: [.sortedKeys]).write(to: permitURL)
+    }
+
+    func writeReservation() throws {
+        try JSONSerialization.data(withJSONObject: reservation, options: [.sortedKeys]).write(to: reservationURL)
+    }
+}
+
+/// These inert tests exercise exactly the admission function used by the physical
+/// diagnostic, while the launch closure only increments a counter.
+final class PhysicalReadDiagnosticAdmissionTests: XCTestCase {
+    private func assertNoPhysicalStart(_ files: AdmissionTestFiles, clock: AdmissionTestClock,
+                                       waitForLease: () -> Bool = { true },
+                                       isCancelled: () -> Bool = { false }) {
+        var attempts = 0
+        let result = try? PhysicalReadDiagnosticAdmission.admit(
+            context: files.context, now: { clock.now }, waitForLease: waitForLease,
+            isCancelled: isCancelled) { attempts += 1 }
+        XCTAssertNotEqual(result, true)
+        XCTAssertEqual(attempts, 0)
+    }
+
+    func testMissingPermitHasZeroPhysicalStartAttempts() throws {
+        let files = try AdmissionTestFiles()
+        try FileManager.default.removeItem(at: files.permitURL)
+        assertNoPhysicalStart(files, clock: AdmissionTestClock())
+    }
+
+    func testMalformedPermitHasZeroPhysicalStartAttempts() throws {
+        let files = try AdmissionTestFiles()
+        try Data("not-json".utf8).write(to: files.permitURL)
+        assertNoPhysicalStart(files, clock: AdmissionTestClock())
+    }
+
+    func testMismatchedDurableReservationHasZeroPhysicalStartAttempts() throws {
+        let files = try AdmissionTestFiles()
+        files.permit["reservation_id"] = "00000000-0000-4000-8000-000000000099"
+        try files.writePermit()
+        assertNoPhysicalStart(files, clock: AdmissionTestClock())
+    }
+
+    func testPermitExpiredBeforeAdmissionHasZeroPhysicalStartAttempts() throws {
+        let files = try AdmissionTestFiles()
+        let clock = AdmissionTestClock(); clock.now = 1_000
+        assertNoPhysicalStart(files, clock: clock)
+    }
+
+    func testPermitExpiredWhileWaitingForFixtureLeaseHasZeroPhysicalStartAttempts() throws {
+        let files = try AdmissionTestFiles()
+        let clock = AdmissionTestClock()
+        assertNoPhysicalStart(files, clock: clock, waitForLease: { clock.now = 1_000; return true })
+    }
+
+    func testCancelledPermitHasZeroPhysicalStartAttempts() throws {
+        let cancelledPermit = try AdmissionTestFiles()
+        cancelledPermit.permit["cancelled"] = true
+        try cancelledPermit.writePermit()
+        assertNoPhysicalStart(cancelledPermit, clock: AdmissionTestClock())
+
+        let files = try AdmissionTestFiles()
+        let clock = AdmissionTestClock()
+        var waitedForLease = false
+        var cancellationChecks = 0
+        assertNoPhysicalStart(files, clock: clock,
+                              waitForLease: { waitedForLease = true; return true },
+                              isCancelled: {
+                                  XCTAssertTrue(waitedForLease)
+                                  cancellationChecks += 1
+                                  return cancellationChecks == 2
+                              })
+    }
+
+    func testPreviouslyConsumedPermitHasZeroPhysicalStartAttempts() throws {
+        let files = try AdmissionTestFiles()
+        let consumedURL = URL(fileURLWithPath: files.permitURL.path + ".consumed")
+        _ = FileManager.default.createFile(atPath: consumedURL.path, contents: Data("consumed\n".utf8))
+        assertNoPhysicalStart(files, clock: AdmissionTestClock())
+    }
+
+    func testValidMatchingPermitHasExactlyOneMockedPhysicalStartAttempt() throws {
+        let files = try AdmissionTestFiles()
+        let clock = AdmissionTestClock()
+        var attempts = 0
+        let started = try PhysicalReadDiagnosticAdmission.admit(
+            context: files.context, now: { clock.now }, waitForLease: { true },
+            isCancelled: { false }) { attempts += 1 }
+        XCTAssertTrue(started)
+        XCTAssertEqual(attempts, 1)
+        let updatedReservation = try JSONSerialization.jsonObject(with: Data(contentsOf: files.reservationURL)) as? [String: Any]
+        XCTAssertEqual(updatedReservation?["launches_started"] as? Int, 1)
     }
 }
 
@@ -852,18 +1071,15 @@ final class BridgeProcessQualificationTests: XCTestCase {
     }
 
     func testPhysicalReadDiagnosticUsesRunScopedSingleGenerationCancellation() throws {
-        try PhysicalReadDiagnosticAdmission.consumeAndValidate()
-        guard acquireFixtureLease() else { return }
-        defer { Self.fixtureLease.signal() }
-        let receipt = try PhysicalReadCancellationReceipt()
-        if receipt.cancellationBeforeLaunch() {
-            XCTAssertTrue(receipt.isDurable, "Prelaunch cancellation receipt must be durable.")
-            throw XCTSkip("Run-token cancellation closed admission before physical launch.")
-        }
+        let environment = ProcessInfo.processInfo.environment
+        let admissionContext = try PhysicalReadDiagnosticAdmission.context(environment: environment)
+        let receipt = try PhysicalReadCancellationReceipt(environment: environment)
         let evidence = try evidence()
         let controller = ForwardingProcessController(evidence: evidence, maximumLaunchAttempts: 1,
                                                     recordsDiagnosticClock: true)
         let bridge = PythonBridge(controller: controller, operationTimeout: 30, childExitTimeout: 2)
+        var fixtureLeaseAcquired = false
+        defer { if fixtureLeaseAcquired { Self.fixtureLease.signal() } }
         var lifecycleOwnerInvoked = false
         defer {
             if !lifecycleOwnerInvoked && !controller.launchedGenerations.isEmpty {
@@ -875,16 +1091,21 @@ final class BridgeProcessQualificationTests: XCTestCase {
             assertEvidenceIsRestricted(evidence)
         }
 
-        // Cancellation may arrive after permit consumption but before the physical
-        // start boundary. Recheck the run-scoped channel immediately before start.
-        let started = try PhysicalReadDiagnosticAdmission.startUnderAdmissionGate(
-            gatePath: try XCTUnwrap(ProcessInfo.processInfo.environment["VIP_C03_LAUNCH_GATE_PATH"]),
+        let started = try PhysicalReadDiagnosticAdmission.admit(
+            context: admissionContext,
+            waitForLease: {
+                fixtureLeaseAcquired = acquireFixtureLease()
+                return fixtureLeaseAcquired
+            },
             isCancelled: { receipt.cancellationBeforeLaunch() }) {
                 try bridge.start(configuration: physicalReadDiagnosticConfiguration("block-until-alarm", evidence: evidence))
             }
         if !started {
-            XCTAssertTrue(receipt.isDurable, "Prelaunch cancellation receipt must be durable.")
-            throw XCTSkip("Run-token cancellation closed admission before physical launch.")
+            if fixtureLeaseAcquired {
+                XCTAssertTrue(receipt.isDurable, "Prelaunch cancellation receipt must be durable.")
+                throw XCTSkip("Run-token cancellation or expired admission closed before physical launch.")
+            }
+            return
         }
         let first = try XCTUnwrap(controller.launchedGenerations.first)
         receipt.record("generation_started", generation: first)
