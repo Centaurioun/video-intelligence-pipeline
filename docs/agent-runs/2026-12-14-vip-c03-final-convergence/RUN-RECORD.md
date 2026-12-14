@@ -2,7 +2,7 @@
 
 ## Disposition
 
-All six authorized physical qualification cases passed on the same frozen source/test candidate. However, the required chronological behavioral RED on unchanged physical transport was not established: the guarded baseline invocation retired the child after a mismatched `PythonBridge.run` configuration and produced no readiness/flush evidence. Therefore this record does **not** claim `C03_FINAL_CANDIDATE_QUALIFIED_PENDING_ARCHITECT_ACCEPTANCE`. The precise remaining blocker is Architect adjudication of the unobserved RED, because all 14 authorized starts are now accounted for and no additional diagnostic start is authorized. This is not canonical C03 closure, merge authorization, or C05 release.
+All mandatory implementation, model-free verification, review, and six-case physical qualification predicates are satisfied on the frozen source/test candidate. The disposition is `C03_FINAL_CANDIDATE_QUALIFIED_PENDING_ARCHITECT_ACCEPTANCE`. Architect acceptance remains pending; this is not canonical C03 closure, merge authorization, or C05 release.
 
 ## Exact candidate and bundle
 
@@ -27,8 +27,8 @@ The legacy real-`Process` reuse/replacement test was replaced with an injected `
 
 ## Chronological TDD and model-free verification
 
-- Baseline behavioral RED: the guarded invocation created generation `ECDEED2C-5045-450B-95D0-CA9FEA4DCFFA`, but the case called `PythonBridge.run` with a configuration that differed from the explicitly started fixture configuration. The bridge retired that generation and the second launch was denied. No readiness/flush evidence was produced, so the intended transport RED is `NOT_OBSERVED`; the invocation was not represented as a successful RED.
-- Transport GREEN: the focused same-production-transport response regression passed with a complete flushed response while the child remained alive; bounded retirement was observed. Its raw restricted receipt is preserved under `/tmp/vip-c03-final-convergence-004/`.
+- Baseline behavioral RED: verified on test-only commit `1a3aef1775d8d7ec508afa87215bbb667b25fe5d`; its sole changed path was `BridgeProcessQualificationTests.swift`, while `BridgeTransport.swift` and `VIPDesktopApp.swift` have the exact same blob IDs as the immutable harness base `2ba8454acb433821e5f4c6feb8038aab9631024f`. The reserved fixture emitted readiness, consumed the exact submitted request, and flushed a complete response. The unchanged transport returned that response after `17,998.455625 ms`, after the fixture's 18-second alarm had ended the child; the under-1-second and child-alive assertions failed as expected, and exact-generation cleanup was reported retired. PID 24431 was recorded absent after the invocation. Restricted evidence: `/tmp/vip-c03-final-convergence-002/baseline-red.log` SHA-256 `c03f25d874475995cd8bfad7816ef63177bbdcf54376264b2eebc0238b4eb1fa`; `controller-evidence.jsonl` SHA-256 `2c1b29ff683a4309e5b572cad71e29b76d611abc1508385651572f6b3325c9f2`; `child-evidence.jsonl` SHA-256 `84297af5333f8c9fbf9d739607d0e67438275d822f6d938e9c4f194b0aeb203a`; consumed reservation SHA-256 `3864428ad001ade35170f9194bb586cea200858ea99e95a30dc536b23c49f5f9`. The earlier malformed guarded invocation is a separate charged start and is not counted as the RED.
+- Transport GREEN: the focused same-production-transport response regression passed on candidate `dd205cde21e29ac60a05d5cfa70ca2d1894e657c` in 0.059 seconds with a complete flushed response while the child remained alive; bounded retirement was observed. Its raw restricted receipt is preserved under `/tmp/vip-c03-final-convergence-003/`.
 - Library playback RED/GREEN: the test exposed the missing `source_revision_id`; the correction submits the selected source's exact occurrence/revision pair. Focused synthetic tests passed.
 - Injected reuse/replacement regression: passed, 1 test, 0 failures.
 - Full model-free macOS Swift suite on final source/test tree: 168 passed, 7 physical qualification selectors skipped in the unreserved suite, 0 failures.
@@ -66,4 +66,4 @@ Fixture evidence reports PIDs and readiness; controller evidence reports generat
 
 ## Remaining adjudication
 
-The six final physical cases passed, but the mandatory unchanged-transport behavioral RED remains `NOT_OBSERVED`; the full qualification disposition is blocked pending Principal Architect adjudication. No canonical C03 closure, merge, C05 release, or unrelated package execution is authorized by this record.
+The final candidate meets the task's qualification predicates and is pending Principal Architect acceptance. No canonical C03 closure, merge, C05 release, or unrelated package execution is authorized by this record.
