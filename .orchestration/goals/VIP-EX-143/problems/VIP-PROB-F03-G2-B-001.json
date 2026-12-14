@@ -1,0 +1,67 @@
+{
+  "schema_version": "goal-problem.v1",
+  "goal_id": "VIP-EX-143",
+  "problem_id": "VIP-PROB-F03-G2-B-001",
+  "status": "CONSUMED_FAILED_HARNESS_ROOT_CAUSE_VERIFIED",
+  "classification": "SYNTHETIC_AGGREGATE_MCP_STDIO_OPERATIONAL_QUALIFICATION",
+  "architect_ruling": "VIP-EX-150",
+  "candidate": {
+    "commit": "684ae454e1c036730cb6dd863f03672edad2738c",
+    "tree": "31751929dc54881dfc1cf85172c0a389f2148114",
+    "worktree": "/Users/yusuf/.codex/worktrees/vip-f03-g2-a-001/video-intelligence-pipeline"
+  },
+  "attempt_id": "VIP-F03-G2-B-001",
+  "harness": {
+    "artifact": ".orchestration/goals/VIP-EX-143/f03-g2-b-001-evidence/harness.py",
+    "sha256": "66c99d7a0b774e7a58d6d3e8eb33ff752ea93f0c9eb6e02530ac131d59e6def0",
+    "static_compile": "PASS",
+    "must_be_materialized_to_scratch_and_hash_verified": true
+  },
+  "allocation": {
+    "harness_invocations": 1,
+    "mcp_child_starts": 1,
+    "synthetic_executor_calls": 1,
+    "mcp_tool_calls": 2,
+    "deadline_seconds": 120,
+    "scratch_bytes_max": 268435456,
+    "retries": 0
+  },
+  "preflight": {
+    "frozen_candidate_identity": "PASS: 684ae454e1c036730cb6dd863f03672edad2738c / 31751929dc54881dfc1cf85172c0a389f2148114; clean detached worktree",
+    "runtime_identity": "PASS: Python 3.13.18 arm64, MCP 2.3.0; uv pip check 34/34 compatible; required candidate imports resolve",
+    "canonical_scratch_root": "/private/tmp; /tmp resolves exactly to /private/tmp",
+    "scratch_owner_mode": "PASS: attempt root, scratch and home uid 501, mode 0700",
+    "materialized_harness": "/private/tmp/vip-f03-g2-b-001/scratch/f03_g2_b_stdio_harness.py; exact preregistered SHA-256; syntax PASS",
+    "process_custody": "PASS: targeted process census found zero G2-B harness/server processes before launch",
+    "attempt_path": "PASS: absent before staging; no prior attempt/session state existed",
+    "client_response_interface": "PASS: installed MCP 2.3.0 CallToolResult.is_error and Tool.input_schema model fields verified",
+    "release_effective": true,
+    "attempt_started": true
+  },
+  "scope_ceiling": "SYNTHETIC_EXECUTOR_AGGREGATE_HANDLER_INTERPROCESS_STDIO_ONLY",
+  "failure_policy": "PRESERVE_EVIDENCE_AND_STOP_NO_RETRY",
+  "actual_result": {
+    "disposition": "F03_G2_B_BLOCKED_OR_FAILED",
+    "root_cause": "VERIFIED_STATIC_HARNESS_PARENT_ENVIRONMENT_BINDING_ERROR",
+    "exception": "KeyError: VIP_G2B_EXPECTED_SNAPSHOT_SHA256",
+    "failure_boundary": "AFTER_FIRST_SYNTHETIC_SUCCESS_RESPONSE_BEFORE_SECOND_REFUSAL_CALL",
+    "launcher_exit_code": 1,
+    "elapsed_seconds": 0.867,
+    "scratch_bytes_peak": 22792,
+    "retries": 0,
+    "tool_calls_completed": 1,
+    "successful_synthetic_executor_calls": 1,
+    "second_refusal": "NOT_EXECUTED",
+    "attribution_assertions": "NOT_COMPLETED",
+    "server_lifespan_return": "NORMAL",
+    "session_closed_before_fallback": true,
+    "ledger_events": ["RESERVED", "CONSTRUCTOR_CLAIMED", "CONSTRUCTOR_COMPLETED", "OUTCOME"],
+    "child_pid": 96425,
+    "child_retirement": "PASS_REPORTED",
+    "product_defect_established": false,
+    "preserved_evidence_directory": ".orchestration/goals/VIP-EX-143/f03-g2-b-001-evidence",
+    "attempt_log_sha256": "8de79213dcf262a6befa178eaf1aa5a2235e00c3e2e927b95d575ae720e2387a",
+    "retirement_receipt_sha256": "30ece5b7c572b977fdeec225081fbcd4c831fe136b980c5066ac37b31d6d944e",
+    "supervisor_record_sha256": "57868bcb5729de8cffc6673a100355f0de03da9d05519c85921cae5099c94545"
+  }
+}

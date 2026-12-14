@@ -1,0 +1,32 @@
+{
+  "schema_version": "goal-problem.v1",
+  "goal_id": "VIP-EX-143",
+  "problem_id": "VIP-INC-EX144-ACCESS-SCOPE-001",
+  "status": "CONTAINMENT_ACCEPTED_HISTORICAL_EXPOSURE_NOT_ESTABLISHED",
+  "classification": "UNAUTHORIZED_PRIVATE_SESSION_DISCOVERY_SCOPE",
+  "observed_at": "2026-12-14",
+  "summary": "A broad read-only text search under /Users/yusuf/.codex crossed into private Codex memory/session paths and surfaced unrelated session-record text in tool output. The Orchestrator stopped and disclosed the scope error. No unrelated text was used for VIP decisions or copied into project records.",
+  "known_consequences": {
+    "unrelated_session_text_encountered": "REPORTED",
+    "product_or_test_source_changes": "NONE_REPORTED",
+    "F03_operational_process_started": "NONE_REPORTED",
+    "further_private_session_access": "NONE_REPORTED",
+    "use_of_unrelated_content_for_project_decisions": "NONE_REPORTED"
+  },
+  "uncertainties": {
+    "sensitive_data_exposure": "NOT_ESTABLISHED",
+    "external_transmission": "NOT_ESTABLISHED",
+    "content_sensitivity": "NOT_REVIEWED_AND_MUST_NOT_BE_REOPENED_SPECULATIVELY"
+  },
+  "containment": {
+    "architect_disposition": "VIP-EX-146_ACCEPTED_AS_REPORTED",
+    "ongoing_access_path": "STOPPED",
+    "known_continuing_risk": "NONE_IDENTIFIED",
+    "corrective_controls": [
+      "Do_not_repeat_search_or_reopen_captured_output",
+      "Do_not_search_private_session_or_memory_storage",
+      "Use_only_exact_Architect_authorized_runtime_paths",
+      "Record_sanitized_metadata_without_session_content"
+    ]
+  }
+}

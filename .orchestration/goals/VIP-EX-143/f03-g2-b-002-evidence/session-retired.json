@@ -1,0 +1,1 @@
+{"child_pid": 98220, "elapsed_ns": 23026292, "executor_calls": 1, "ledger_events": ["RESERVED", "CONSTRUCTOR_CLAIMED", "CONSTRUCTOR_COMPLETED", "OUTCOME"], "serve_error_type": null, "serve_returned_normally": true, "session_closed_after_fallback": true, "session_closed_before_fallback": true, "synthetic_executor": true}
