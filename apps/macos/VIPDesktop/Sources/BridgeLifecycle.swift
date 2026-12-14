@@ -68,9 +68,20 @@ enum StopTransitionEffect: Equatable, Sendable {
     case alreadyUnresolved(BridgeGenerationID)
 }
 
+enum CompleteRetirementResult: Equatable, Sendable {
+    case retired(stopWasRequested: Bool)
+    case unresolved
+    case ignoredStale
+
+    var isRetired: Bool {
+        if case .retired = self { return true }
+        return false
+    }
+}
+
 enum ExitObservationEffect: Equatable, Sendable {
     case ignoredStale
-    case interruptInFlight(BridgeGenerationID)
+    case deferToInFlightUnwind(BridgeGenerationID)
     case claimRetirement(BridgeGenerationID)
     case resolvedUnresolved(BridgeGenerationID)
     case alreadyRetiring(BridgeGenerationID)
@@ -101,7 +112,10 @@ struct BridgeLifecycleStateMachine: Sendable {
             state = .retiring(generation: gen, reason: .configurationReplacement, stopRequested: false)
             return .retireBeforeReplace(gen)
 
-        case .starting, .retiring:
+        case .starting(_, _, let stopRequested), .retiring(_, _, let stopRequested):
+            if stopRequested {
+                return .reject(.stopped)
+            }
             return .waitForTransition
 
         case .unresolved(let gen, _):
@@ -226,31 +240,38 @@ struct BridgeLifecycleStateMachine: Sendable {
         return true
     }
 
+    mutating func completeRetirementDetailed(
+        generation: BridgeGenerationID,
+        outcome: BridgeRetirementOutcome
+    ) -> CompleteRetirementResult {
+        switch state {
+        case .retiring(let currentGen, let reason, let stopRequested):
+            guard currentGen == generation else { return .ignoredStale }
+            switch outcome {
+            case .retired:
+                state = .idle
+                return .retired(stopWasRequested: stopRequested)
+            case .unresolved:
+                state = .unresolved(generation: generation, reason: reason)
+                return .unresolved
+            }
+        case .unresolved(let currentGen, _):
+            guard currentGen == generation else { return .ignoredStale }
+            if case .retired = outcome {
+                state = .idle
+                return .retired(stopWasRequested: false)
+            }
+            return .unresolved
+        default:
+            return .ignoredStale
+        }
+    }
+
     mutating func completeRetirement(
         generation: BridgeGenerationID,
         outcome: BridgeRetirementOutcome
     ) -> Bool {
-        switch state {
-        case .retiring(let currentGen, let reason, _):
-            guard currentGen == generation else { return false }
-            switch outcome {
-            case .retired:
-                state = .idle
-                return true
-            case .unresolved:
-                state = .unresolved(generation: generation, reason: reason)
-                return false
-            }
-        case .unresolved(let currentGen, _):
-            guard currentGen == generation else { return false }
-            if case .retired = outcome {
-                state = .idle
-                return true
-            }
-            return false
-        default:
-            return false
-        }
+        completeRetirementDetailed(generation: generation, outcome: outcome).isRetired
     }
 
     mutating func observeChildExit(generation: BridgeGenerationID) -> ExitObservationEffect {
@@ -260,7 +281,9 @@ struct BridgeLifecycleStateMachine: Sendable {
         case .running(let currentGen, _, let inFlight, _):
             guard currentGen == generation else { return .ignoredStale }
             if inFlight != nil {
-                return .interruptInFlight(generation)
+                // Do NOT call interruptIO() on child exit; let stdout drain any buffered bytes
+                // and observe clean EOF so releaseExchangeSlot claims retirement.
+                return .deferToInFlightUnwind(generation)
             }
             state = .retiring(generation: generation, reason: .unexpectedExit, stopRequested: false)
             return .claimRetirement(generation)
@@ -382,12 +405,18 @@ final class PythonBridge: @unchecked Sendable {
             case .retireBeforeReplace(let oldGen):
                 let oldSession = sessions[oldGen]
                 condition.unlock()
-                let retired = performRetirement(generation: oldGen, session: oldSession)
-                guard retired else {
+                let retirement = performRetirementDetailed(generation: oldGen, session: oldSession)
+                switch retirement {
+                case .retired(let stopWasRequested):
+                    if stopWasRequested {
+                        // Sticky stop arrived during replacement retirement; never launch genB.
+                        throw BridgeError.stopped
+                    }
+                    // Loop back to launch replacement only AFTER retirement of oldGen is established.
+                    continue
+                case .unresolved, .ignoredStale:
                     throw BridgeError.unresolvedRetirement(generation: oldGen)
                 }
-                // Loop back to launch replacement only AFTER retirement of oldGen is established.
-                continue
 
             case .launch(let newGen, let cfg):
                 let hook = beforeInstallHook
@@ -447,8 +476,24 @@ final class PythonBridge: @unchecked Sendable {
 
     @discardableResult
     func stop(expectedGeneration: BridgeGenerationID?, reason: BridgeRetirementReason = .explicitStop) -> Bool {
+        var matchedTargetGeneration = false
         while true {
             condition.lock()
+            if matchedTargetGeneration, let targetGen = expectedGeneration {
+                // We already matched and latched/joined retirement for `targetGen`.
+                // If the state machine has moved past `targetGen` (to `.idle` or a newer generation),
+                // `targetGen` retired cleanly. If `.unresolved(targetGen)`, retirement failed.
+                switch stateMachine.state {
+                case .unresolved(let unresolvedGen, _) where unresolvedGen == targetGen:
+                    condition.unlock()
+                    return false
+                case let currentState where currentState.activeGeneration != targetGen:
+                    condition.unlock()
+                    return true
+                default:
+                    break
+                }
+            }
             let effect = stateMachine.requestStop(expectedGeneration: expectedGeneration, reason: reason)
             switch effect {
             case .alreadyIdle:
@@ -460,11 +505,13 @@ final class PythonBridge: @unchecked Sendable {
                 return false
 
             case .latchedDuringStart:
+                matchedTargetGeneration = true
                 condition.wait()
                 condition.unlock()
                 continue
 
             case .interruptInFlightAndWait(let gen):
+                matchedTargetGeneration = true
                 let session = sessions[gen]
                 condition.unlock()
                 session?.interruptIO()
@@ -481,6 +528,7 @@ final class PythonBridge: @unchecked Sendable {
                 return performRetirement(generation: gen, session: session)
 
             case .waitForExistingRetirement:
+                matchedTargetGeneration = true
                 condition.wait()
                 condition.unlock()
                 continue
@@ -507,10 +555,8 @@ final class PythonBridge: @unchecked Sendable {
         condition.unlock()
 
         switch effect {
-        case .ignoredStale, .alreadyRetiring, .resolvedUnresolved:
+        case .ignoredStale, .alreadyRetiring, .resolvedUnresolved, .deferToInFlightUnwind:
             return
-        case .interruptInFlight:
-            session?.interruptIO()
         case .claimRetirement:
             _ = performRetirement(generation: generation, session: session)
         }
@@ -520,6 +566,13 @@ final class PythonBridge: @unchecked Sendable {
         generation: BridgeGenerationID,
         session: (any BridgeChildSession)?
     ) -> Bool {
+        performRetirementDetailed(generation: generation, session: session).isRetired
+    }
+
+    private func performRetirementDetailed(
+        generation: BridgeGenerationID,
+        session: (any BridgeChildSession)?
+    ) -> CompleteRetirementResult {
         let outcome: BridgeRetirementOutcome
         if let session {
             outcome = session.terminateAndWait(timeout: retirementTimeout)
@@ -531,13 +584,13 @@ final class PythonBridge: @unchecked Sendable {
         }
 
         condition.lock()
-        let retired = stateMachine.completeRetirement(generation: generation, outcome: outcome)
-        if retired {
+        let result = stateMachine.completeRetirementDetailed(generation: generation, outcome: outcome)
+        if result.isRetired {
             sessions.removeValue(forKey: generation)
         }
         condition.broadcast()
         condition.unlock()
-        return retired
+        return result
     }
 
     // MARK: - Serialized Typed Exchange
@@ -892,15 +945,22 @@ final class PersonalLocalBridgeAdapter: PersonalLocalDiscoveryClient {
     }
 
     func searchPersonalLocalLibrary(query: String, topK: Int) async throws -> PersonalLocalSearchResponse {
+        try Task.checkCancellation()
         let settings = settingsProvider()
+        // Fail closed before launching if the 6 trusted Personal Local startup fields are missing or invalid.
+        guard let plConfig = settings.personalLocalLibraryConfig else {
+            throw BridgeError.invalidStartupConfiguration("PERSONAL_LOCAL_LIBRARY_STARTUP_ARGUMENTS_REQUIRED")
+        }
+        try plConfig.validate()
         let bridge = self.bridge
-        let envelope = try await Task.detached(priority: .userInitiated) {
+        let envelope = try await runCancellableBridgeWork {
+            try Task.checkCancellation()
             try bridge.start(settings: settings)
             return try bridge.executeValidated(TypedBridgeRequest(
                 operation: .searchPersonalLocalLibrary,
                 arguments: ["query": .string(query), "top_k": .int(topK)]
             ))
-        }.value
+        }
         if let resultBytes = envelope.rawResultBytes {
             return try BridgeWireCodec.decodePersonalLocalSearchResponse(from: resultBytes)
         }
@@ -917,9 +977,11 @@ final class PersonalLocalBridgeAdapter: PersonalLocalDiscoveryClient {
     }
 
     func playOriginalSource(occurrenceID: String, sourceRevisionID: String) async throws -> PersonalLocalPlaybackResponse {
+        try Task.checkCancellation()
         let settings = settingsProvider()
         let bridge = self.bridge
-        let envelope = try await Task.detached(priority: .userInitiated) {
+        let envelope = try await runCancellableBridgeWork {
+            try Task.checkCancellation()
             try bridge.start(settings: settings)
             return try bridge.executeValidated(TypedBridgeRequest(
                 operation: .sourceIdentityPlayback,
@@ -932,7 +994,7 @@ final class PersonalLocalBridgeAdapter: PersonalLocalDiscoveryClient {
                     sourceRevisionID: sourceRevisionID
                 )
             ))
-        }.value
+        }
         if let resultBytes = envelope.rawResultBytes {
             return try BridgeWireCodec.decodePersonalLocalPlaybackResponse(from: resultBytes)
         }
@@ -947,5 +1009,22 @@ final class PersonalLocalBridgeAdapter: PersonalLocalDiscoveryClient {
             playback_identity_continuity: "NOT_ESTABLISHED",
             error_code: envelope.outerErrorCode ?? envelope.innerErrorCode
         )
+    }
+
+    /// Executes blocking bridge work off the main actor while propagating parent Task cancellation
+    /// before launch so a cancelled caller never spawns a child process.
+    private nonisolated func runCancellableBridgeWork<T: Sendable>(
+        _ work: @escaping @Sendable () throws -> T
+    ) async throws -> T {
+        try Task.checkCancellation()
+        let worker = Task.detached(priority: .userInitiated) {
+            try Task.checkCancellation()
+            return try work()
+        }
+        return try await withTaskCancellationHandler {
+            try await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
     }
 }

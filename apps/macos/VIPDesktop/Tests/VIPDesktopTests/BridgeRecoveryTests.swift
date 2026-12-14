@@ -484,7 +484,13 @@ final class BridgeRecoveryTests: XCTestCase {
             pythonPath: "/usr/bin/python3",
             projectRoot: "/tmp/project",
             manifestPath: "/tmp/manifest.json",
-            indexRoot: "/tmp/index"
+            indexRoot: "/tmp/index",
+            personalLocalLibraryAuthorizationRecordPath: "/tmp/auth-record.json",
+            expectedPersonalLocalLibraryAuthorizationSHA256: String(repeating: "a", count: 64),
+            personalLocalLibraryModelRoot: "/tmp/model-root",
+            personalLocalLibraryModelRevision: "rev-001",
+            personalLocalLibraryWeightsSHA256: String(repeating: "b", count: 64),
+            personalLocalLibraryProcessorDigest: String(repeating: "c", count: 64)
         )
         let adapter = PersonalLocalBridgeAdapter(bridge: bridge, settings: settings)
         let plModel = PersonalLocalDiscoveryModel()
@@ -498,5 +504,208 @@ final class BridgeRecoveryTests: XCTestCase {
         let playbackResp = try await adapter.playOriginalSource(occurrenceID: "occ-1", sourceRevisionID: "srev-1")
         XCTAssertEqual(playbackResp.source_locator, "/tmp/original-clip.mp4")
         XCTAssertEqual(factory.launchedSessions.count, 1, "Shared PythonBridge must serve both search and playback on one session")
+    }
+
+    func testStopWithExpectedGenerationReturnsTrueWhenMatchingGenerationRetiresFromInFlight() throws {
+        let readEntered = DispatchSemaphore(value: 0)
+        let factory = ScriptedSessionFactory { _, session in
+            session.configure(blockReads: true, onReadEntered: {
+                readEntered.signal()
+            })
+        }
+        let bridge = PythonBridge(sessionFactory: factory, retirementTimeout: 2.0, readTimeout: 10.0)
+        try bridge.start(configuration: cfg("inflight-exact-stop"))
+        let genA = try XCTUnwrap(bridge.currentGenerationID)
+
+        let exchangeDone = expectation(description: "in-flight exchange unwound")
+        DispatchQueue.global().async {
+            _ = try? bridge.search(query: "blocked", topK: 5)
+            exchangeDone.fulfill()
+        }
+
+        XCTAssertEqual(readEntered.wait(timeout: .now() + 2.0), .success)
+        // Exact-generation stop on matching in-flight genA MUST return true once genA retires cleanly.
+        let stopped = bridge.stop(expectedGeneration: genA)
+        wait(for: [exchangeDone], timeout: 3.0)
+
+        XCTAssertTrue(stopped, "stop(expectedGeneration: genA) must return true when genA actually retired")
+        XCTAssertEqual(bridge.lifecycleState, .idle)
+        XCTAssertEqual(factory.launchedSessions[0].terminateCount, 1)
+    }
+
+    func testStopDuringConfigurationReplacementAbortsReplacementAndNeverLaunchesGenB() throws {
+        let retireEntered = DispatchSemaphore(value: 0)
+        let allowRetireComplete = DispatchSemaphore(value: 0)
+
+        final class BlockingRetireSession: BridgeChildSession, @unchecked Sendable {
+            let generationID: BridgeGenerationID
+            let configuration: BridgeLaunchConfiguration
+            let retireEntered: DispatchSemaphore
+            let allowRetireComplete: DispatchSemaphore
+            private let lock = NSLock()
+            private var _running = true
+            var isRunning: Bool { lock.lock(); defer { lock.unlock() }; return _running }
+            var processIdentifier: Int32? { 55_001 }
+
+            init(
+                generationID: BridgeGenerationID,
+                configuration: BridgeLaunchConfiguration,
+                retireEntered: DispatchSemaphore,
+                allowRetireComplete: DispatchSemaphore
+            ) {
+                self.generationID = generationID
+                self.configuration = configuration
+                self.retireEntered = retireEntered
+                self.allowRetireComplete = allowRetireComplete
+            }
+
+            func writeAll(_ data: Data) throws {}
+            func readChunk(maxBytes: Int, timeout: TimeInterval) throws -> BridgeReadChunk { .eof }
+            func interruptIO() {}
+            func terminateAndWait(timeout: TimeInterval) -> BridgeRetirementOutcome {
+                retireEntered.signal()
+                _ = allowRetireComplete.wait(timeout: .now() + 3.0)
+                lock.lock()
+                _running = false
+                lock.unlock()
+                return .retired(exitStatus: 0, reason: 1)
+            }
+            func closeHandlesAfterUnwind() {}
+        }
+
+        final class CountingFactory: BridgeSessionFactory, @unchecked Sendable {
+            let retireEntered: DispatchSemaphore
+            let allowRetireComplete: DispatchSemaphore
+            private let lock = NSLock()
+            private var _launchCount = 0
+            var launchCount: Int { lock.lock(); defer { lock.unlock() }; return _launchCount }
+
+            init(retireEntered: DispatchSemaphore, allowRetireComplete: DispatchSemaphore) {
+                self.retireEntered = retireEntered
+                self.allowRetireComplete = allowRetireComplete
+            }
+
+            func launch(
+                generationID: BridgeGenerationID,
+                configuration: BridgeLaunchConfiguration,
+                onExit: @escaping BridgeExitObserver
+            ) throws -> any BridgeChildSession {
+                lock.lock()
+                _launchCount += 1
+                lock.unlock()
+                return BlockingRetireSession(
+                    generationID: generationID,
+                    configuration: configuration,
+                    retireEntered: retireEntered,
+                    allowRetireComplete: allowRetireComplete
+                )
+            }
+        }
+
+        let factory = CountingFactory(retireEntered: retireEntered, allowRetireComplete: allowRetireComplete)
+        let bridge = PythonBridge(sessionFactory: factory)
+        try bridge.start(configuration: cfg("A"))
+        let genA = try XCTUnwrap(bridge.currentGenerationID)
+
+        final class Box: @unchecked Sendable {
+            private let lock = NSLock()
+            private var _error: Error?
+            var error: Error? {
+                get { lock.lock(); defer { lock.unlock() }; return _error }
+                set { lock.lock(); _error = newValue; lock.unlock() }
+            }
+        }
+        let cfgB = cfg("B")
+        let replaceError = Box()
+        let replaceDone = expectation(description: "replacement start finished")
+        DispatchQueue.global().async {
+            do {
+                try bridge.start(configuration: cfgB)
+            } catch {
+                replaceError.error = error
+            }
+            replaceDone.fulfill()
+        }
+
+        // Wait until start(B) has transitioned genA into .retiring
+        XCTAssertEqual(retireEntered.wait(timeout: .now() + 2.0), .success)
+
+        let stopResult = Box()
+        let stopDone = expectation(description: "concurrent stop finished")
+        DispatchQueue.global().async {
+            let ok = bridge.stop(expectedGeneration: genA)
+            stopResult.error = ok ? nil : BridgeError.staleGeneration
+            stopDone.fulfill()
+        }
+
+        // Give stop() a moment to latch stopRequested on .retiring(genA), then release retirement
+        Thread.sleep(forTimeInterval: 0.03)
+        allowRetireComplete.signal()
+
+        wait(for: [replaceDone, stopDone], timeout: 3.0)
+        XCTAssertEqual(replaceError.error as? BridgeError, .stopped, "Stop during replacement must abort launch of genB")
+        XCTAssertNil(stopResult.error, "stop(expectedGeneration: genA) joining retirement must return true")
+        XCTAssertEqual(factory.launchCount, 1, "genB must NEVER be launched after stop() during replacement")
+        XCTAssertEqual(bridge.lifecycleState, .idle)
+    }
+
+    @MainActor
+    func testPersonalLocalBridgeAdapterFailsClosedWhenSixStartupFieldsMissing() async {
+        let factory = ScriptedSessionFactory()
+        let bridge = PythonBridge(sessionFactory: factory)
+        let incompleteSettings = BridgeStartupSettings(
+            pythonPath: "/usr/bin/python3",
+            projectRoot: "/tmp/project",
+            manifestPath: "/tmp/manifest.json",
+            indexRoot: "/tmp/index"
+        )
+        let adapter = PersonalLocalBridgeAdapter(bridge: bridge, settings: incompleteSettings)
+
+        do {
+            _ = try await adapter.searchPersonalLocalLibrary(query: "ballet", topK: 5)
+            XCTFail("Expected invalidStartupConfiguration when all 6 Personal Local startup fields are missing")
+        } catch let error as BridgeError {
+            if case .invalidStartupConfiguration(let detail) = error {
+                XCTAssertTrue(detail.contains("PERSONAL_LOCAL_LIBRARY_STARTUP_ARGUMENTS_REQUIRED"))
+            } else {
+                XCTFail("Unexpected BridgeError: \(error)")
+            }
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+        XCTAssertEqual(factory.launchedSessions.count, 0, "Fail-closed startup validation must not launch any child")
+    }
+
+    @MainActor
+    func testPersonalLocalBridgeAdapterRespectsTaskCancellationBeforeLaunch() async {
+        let factory = ScriptedSessionFactory()
+        let bridge = PythonBridge(sessionFactory: factory)
+        let validSettings = BridgeStartupSettings(
+            pythonPath: "/usr/bin/python3",
+            projectRoot: "/tmp/project",
+            manifestPath: "/tmp/manifest.json",
+            indexRoot: "/tmp/index",
+            personalLocalLibraryAuthorizationRecordPath: "/tmp/auth-record.json",
+            expectedPersonalLocalLibraryAuthorizationSHA256: String(repeating: "a", count: 64),
+            personalLocalLibraryModelRoot: "/tmp/model-root",
+            personalLocalLibraryModelRevision: "rev-001",
+            personalLocalLibraryWeightsSHA256: String(repeating: "b", count: 64),
+            personalLocalLibraryProcessorDigest: String(repeating: "c", count: 64)
+        )
+        let adapter = PersonalLocalBridgeAdapter(bridge: bridge, settings: validSettings)
+
+        let task = Task<Void, Error> { @MainActor in
+            withUnsafeCurrentTask { $0?.cancel() }
+            _ = try await adapter.searchPersonalLocalLibrary(query: "ballet", topK: 5)
+        }
+        do {
+            _ = try await task.value
+            XCTFail("Expected CancellationError when task is cancelled before launch")
+        } catch is CancellationError {
+            // Expected
+        } catch {
+            XCTFail("Expected CancellationError, got \(error)")
+        }
+        XCTAssertEqual(factory.launchedSessions.count, 0, "Cancelled task must never launch a child process")
     }
 }

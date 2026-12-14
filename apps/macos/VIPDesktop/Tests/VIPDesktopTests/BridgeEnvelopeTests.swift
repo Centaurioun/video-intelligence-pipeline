@@ -490,4 +490,59 @@ final class BridgeEnvelopeTests: XCTestCase {
             XCTAssertEqual(err as? BridgeError, .requestTooLarge)
         }
     }
+
+    func testValidateExactPTSRejectsFloatingPointAndPreservesUnmutatedResultSlice() throws {
+        // Floating-point PTS (12.5) must be rejected on search_video
+        let floatPTS = #"{"protocol_version":1,"request_id":"vip-fp-1","status":"OK","result":{"status":"OK","hits":[{"start_pts":12.5,"end_pts_exclusive":100,"timebase_num":1,"timebase_den":1000}]}}"#
+        let fpEnv = try BridgeWireCodec.validateCommonEnvelope(
+            rawLineBytes: Data(floatPTS.utf8),
+            expectedRequestID: "vip-fp-1"
+        )
+        let req = TypedBridgeRequest(operation: .searchVideo, arguments: ["query": .string("jump")])
+        XCTAssertThrowsError(try BridgeWireCodec.validateOperationPayload(envelope: fpEnv, request: req)) { err in
+            guard case BridgeError.protocolViolation(.invalidOperationPayload) = err else {
+                return XCTFail("Expected invalidOperationPayload for float PTS, got \(err)")
+            }
+        }
+
+        // Exact Int64 > 2^53 in rawResultBytes must match exact original substring without re-serialization
+        let query = "ballet leap"
+        let querySHA = BridgeWireCodec.sha256Hex(query)
+        let rawResult = #"{"status":"OK","operation":"personal-local-library-search","query_id":"q-exact","snapshot_sha256":"\#(String(repeating: "1", count: 64))","query_sha256":"\#(querySHA)","compatibility_sha256":"\#(String(repeating: "2", count: 64))","hits":[{"rank":1,"score":0.9,"generation_id":"g1","revision_id":"r1","row_id":1,"expected_ordinal":0,"window_fingerprint":"fp1","occurrence_id":"occ1","source_revision_id":"srev1","source_sha256":"\#(String(repeating: "3", count: 64))","stream_index":0,"start_pts":-42,"end_pts_exclusive":9007199254740993,"timebase_num":1001,"timebase_den":30000,"processor_receipt":{},"policy":{},"evidence_class":"MATCHED","binding_eligible":true}]}"#
+        let envelopeLine = #"{"protocol_version":1,"request_id":"vip-exact-1","status":"OK","result":\#(rawResult)}"#
+        let exactEnv = try BridgeWireCodec.validateCommonEnvelope(
+            rawLineBytes: Data(envelopeLine.utf8),
+            expectedRequestID: "vip-exact-1"
+        )
+        XCTAssertEqual(exactEnv.rawResultBytes, Data(rawResult.utf8), "rawResultBytes must preserve exact unmutated bytes")
+        let decoded = try BridgeWireCodec.decodePersonalLocalSearchResponse(from: try XCTUnwrap(exactEnv.rawResultBytes))
+        XCTAssertEqual(decoded.hits.first?.start_pts, -42)
+        XCTAssertEqual(decoded.hits.first?.end_pts_exclusive, 9_007_199_254_740_993)
+    }
+
+    func testValidateCommonEnvelopeRejectsUnexpectedOuterKeysAndWrongOperationDiscriminator() throws {
+        let extraOuter = #"{"protocol_version":1,"request_id":"vip-ext-1","status":"OK","injected":true,"result":{"status":"OK","candidates":[]}}"#
+        XCTAssertThrowsError(try BridgeWireCodec.validateCommonEnvelope(
+            rawLineBytes: Data(extraOuter.utf8),
+            expectedRequestID: "vip-ext-1"
+        )) { err in
+            guard case BridgeError.protocolViolation(.contradictoryEnvelope) = err else {
+                return XCTFail("Expected contradictoryEnvelope for unexpected outer key, got \(err)")
+            }
+        }
+
+        let query = "ballet"
+        let querySHA = BridgeWireCodec.sha256Hex(query)
+        let wrongOp = #"{"protocol_version":1,"request_id":"vip-op-1","status":"OK","result":{"status":"OK","operation":"wrong-operation","query_id":"q-1","snapshot_sha256":"\#(String(repeating: "1", count: 64))","query_sha256":"\#(querySHA)","compatibility_sha256":"\#(String(repeating: "2", count: 64))","hits":[]}}"#
+        let env = try BridgeWireCodec.validateCommonEnvelope(
+            rawLineBytes: Data(wrongOp.utf8),
+            expectedRequestID: "vip-op-1"
+        )
+        let req = TypedBridgeRequest(operation: .searchPersonalLocalLibrary, arguments: ["query": .string(query)])
+        XCTAssertThrowsError(try BridgeWireCodec.validateOperationPayload(envelope: env, request: req)) { err in
+            guard case BridgeError.protocolViolation(.invalidOperationPayload) = err else {
+                return XCTFail("Expected invalidOperationPayload for wrong operation discriminator, got \(err)")
+            }
+        }
+    }
 }

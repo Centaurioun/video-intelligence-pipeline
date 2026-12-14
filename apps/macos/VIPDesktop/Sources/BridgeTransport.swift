@@ -212,6 +212,8 @@ final class ProcessBridgeSession: BridgeChildSession, @unchecked Sendable {
         try? stderr.fileHandleForWriting.close()
 
         // Drain stderr asynchronously so the child never blocks on a full stderr pipe buffer.
+        // Exclusive ownership of stderrPipe.fileHandleForReading stays with this drainer so
+        // closeHandlesAfterUnwind() never closes an FD while Darwin.read() is using it.
         let stderrFd = stderr.fileHandleForReading.fileDescriptor
         let retainedStderrPipe = stderr
         DispatchQueue.global(qos: .utility).async {
@@ -222,7 +224,7 @@ final class ProcessBridgeSession: BridgeChildSession, @unchecked Sendable {
                 if n < 0 && errno == EINTR { continue }
                 break
             }
-            _ = retainedStderrPipe
+            try? retainedStderrPipe.fileHandleForReading.close()
         }
     }
 
@@ -237,7 +239,9 @@ final class ProcessBridgeSession: BridgeChildSession, @unchecked Sendable {
         stateLock.unlock()
         if shouldSignal {
             exitSemaphore.signal()
-            interruptIO()
+            // Do NOT call interruptIO() on child exit: closing the child's stdout write-end
+            // wakes poll() with POLLIN/POLLHUP so any buffered response bytes are drained first
+            // and clean EOF maps to BridgeError.processExited rather than read_interrupted.
         }
     }
 
@@ -246,7 +250,8 @@ final class ProcessBridgeSession: BridgeChildSession, @unchecked Sendable {
         let closed = stdinClosed || handlesClosed
         stateLock.unlock()
         guard !closed else {
-            throw BridgeError.postWriteTransportUncertain(detail: "stdin_closed")
+            // Zero bytes written before detecting closed stdin.
+            throw BridgeError.processExited
         }
         let fd = stdinPipe.fileHandleForWriting.fileDescriptor
         guard fd >= 0 else {
@@ -299,8 +304,8 @@ final class ProcessBridgeSession: BridgeChildSession, @unchecked Sendable {
             }
 
             var fds = [
-                pollfd(fd: stdoutFd, events: Int16(POLLIN | POLLHUP | POLLERR), revents: 0),
-                pollfd(fd: wakeFd, events: Int16(POLLIN | POLLHUP | POLLERR), revents: 0),
+                pollfd(fd: stdoutFd, events: Int16(POLLIN), revents: 0),
+                pollfd(fd: wakeFd, events: Int16(POLLIN), revents: 0),
             ]
             let ready = Darwin.poll(&fds, nfds_t(fds.count), remainingMs)
             if ready < 0 {
@@ -309,6 +314,11 @@ final class ProcessBridgeSession: BridgeChildSession, @unchecked Sendable {
             }
             if ready == 0 {
                 return .timedOut
+            }
+
+            // Handle POLLNVAL explicitly to prevent spinning on invalidated descriptors.
+            if (fds[0].revents & Int16(POLLNVAL)) != 0 {
+                return .eof
             }
 
             // If stdout has readable bytes (even alongside POLLHUP), read them promptly first.
@@ -327,8 +337,8 @@ final class ProcessBridgeSession: BridgeChildSession, @unchecked Sendable {
                 }
             }
 
-            // Otherwise check wake pipe (interruption requested).
-            if (fds[1].revents & Int16(POLLIN | POLLHUP | POLLERR)) != 0 {
+            // Otherwise check wake pipe (interruption requested or descriptor closed).
+            if (fds[1].revents & Int16(POLLIN | POLLHUP | POLLERR | POLLNVAL)) != 0 {
                 return .interrupted
             }
         }
@@ -392,7 +402,7 @@ final class ProcessBridgeSession: BridgeChildSession, @unchecked Sendable {
         guard shouldClose else { return }
 
         try? stdoutPipe.fileHandleForReading.close()
-        try? stderrPipe.fileHandleForReading.close()
+        // stderrPipe.fileHandleForReading is closed exclusively by the stderr drainer on EOF.
         try? wakePipe.fileHandleForReading.close()
         try? wakePipe.fileHandleForWriting.close()
     }

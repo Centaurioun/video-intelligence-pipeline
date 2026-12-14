@@ -556,7 +556,8 @@ indirect enum JSONArgumentValue: Equatable, Sendable {
 /// Recursive-descent RFC 8259 JSON validator that rejects duplicate object keys at every nesting
 /// level, trailing garbage, and non-standard literals without mutating input bytes.
 enum StrictJSONValidator {
-    static func validateObjectNoDuplicateKeys(_ data: Data) throws {
+    @discardableResult
+    static func validateObjectNoDuplicateKeys(_ data: Data) throws -> Range<Int>? {
         guard !data.isEmpty else {
             throw BridgeError.protocolViolation(.blankRecord)
         }
@@ -573,11 +574,13 @@ enum StrictJSONValidator {
         guard parser.isAtEnd else {
             throw BridgeError.protocolViolation(.malformedJSON("unexpected trailing tokens after JSON object"))
         }
+        return parser.topLevelResultRange
     }
 
     private struct Scanner {
         let bytes: [UInt8]
         var index: Int = 0
+        var topLevelResultRange: Range<Int>?
         static let maxDepth = 64
 
         var isAtEnd: Bool { index >= bytes.count }
@@ -640,7 +643,12 @@ enum StrictJSONValidator {
                     throw BridgeError.protocolViolation(.malformedJSON("expected ':' after object key"))
                 }
                 index += 1
+                try skipWhitespace()
+                let valueStart = index
                 try parseValue(depth: depth + 1)
+                if depth == 0 && key == "result" {
+                    topLevelResultRange = valueStart..<index
+                }
                 try skipWhitespace()
                 guard let next = peek else {
                     throw BridgeError.protocolViolation(.malformedJSON("unterminated JSON object"))
@@ -859,7 +867,7 @@ struct BridgeWireCodec {
         guard rawLineBytes.count <= maximumBytes else {
             throw BridgeError.responseTooLarge
         }
-        try StrictJSONValidator.validateObjectNoDuplicateKeys(rawLineBytes)
+        let topLevelResultRange = try StrictJSONValidator.validateObjectNoDuplicateKeys(rawLineBytes)
 
         let jsonObj: Any
         do {
@@ -869,6 +877,13 @@ struct BridgeWireCodec {
         }
         guard let dict = jsonObj as? [String: Any] else {
             throw BridgeError.protocolViolation(.malformedJSON("envelope is not a JSON object"))
+        }
+
+        let unexpectedOuterKeys = Set(dict.keys).subtracting(allowedOuterKeys)
+        guard unexpectedOuterKeys.isEmpty else {
+            throw BridgeError.protocolViolation(.contradictoryEnvelope(
+                "unexpected outer keys: \(unexpectedOuterKeys.sorted().joined(separator: ","))"
+            ))
         }
 
         // Strict protocol_version == 1 (must be integer, never boolean or double)
@@ -948,7 +963,11 @@ struct BridgeWireCodec {
                     "nominal \(innerStatus.rawValue) result carried non-null error_code"
                 ))
             }
-            let rawResultBytes = try JSONSerialization.data(withJSONObject: resultDict, options: [])
+            guard let resultRange = topLevelResultRange else {
+                throw BridgeError.protocolViolation(.missingResultObject)
+            }
+            // Preserve the exact original unmutated JSON bytes of `result` (no JSONSerialization round-trip).
+            let rawResultBytes = Data(rawLineBytes[resultRange])
             return ValidatedCommonEnvelope(
                 protocolVersion: 1,
                 requestID: actualRequestID,
@@ -976,7 +995,9 @@ struct BridgeWireCodec {
                 }
                 innerStatus = parsedInner
                 innerErr = nonNullString(resultDict["error_code"])
-                rawResultBytes = try JSONSerialization.data(withJSONObject: resultDict, options: [])
+                if let resultRange = topLevelResultRange {
+                    rawResultBytes = Data(rawLineBytes[resultRange])
+                }
             }
             guard outerErrorCode != nil || innerErr != nil else {
                 throw BridgeError.protocolViolation(.contradictoryEnvelope(
@@ -1046,6 +1067,13 @@ struct BridgeWireCodec {
         case .searchPersonalLocalLibrary:
             let decoded = try decodePersonalLocalSearchResponse(from: resultBytes)
             if envelope.status == .ok || envelope.status == .noMatch {
+                guard let opDiscriminator = resultObj["operation"] as? String,
+                      opDiscriminator == "personal-local-library-search" else {
+                    throw BridgeError.protocolViolation(.invalidOperationPayload(
+                        operation: request.operation.rawValue,
+                        detail: "missing or invalid operation discriminator"
+                    ))
+                }
                 guard let queryID = decoded.query_id, !queryID.isEmpty,
                       let snapshot = decoded.snapshot_sha256, !snapshot.isEmpty,
                       let querySHA = decoded.query_sha256, !querySHA.isEmpty,
@@ -1228,9 +1256,13 @@ struct BridgeWireCodec {
               CFGetTypeID(startNum) != CFBooleanGetTypeID(),
               CFGetTypeID(endNum) != CFBooleanGetTypeID(),
               CFGetTypeID(tbNum) != CFBooleanGetTypeID(),
-              CFGetTypeID(tbDen) != CFBooleanGetTypeID() else {
+              CFGetTypeID(tbDen) != CFBooleanGetTypeID(),
+              !CFNumberIsFloatType(startNum as CFNumber),
+              !CFNumberIsFloatType(endNum as CFNumber),
+              !CFNumberIsFloatType(tbNum as CFNumber),
+              !CFNumberIsFloatType(tbDen as CFNumber) else {
             throw BridgeError.protocolViolation(.invalidOperationPayload(
-                operation: op.rawValue, detail: "hit missing integer PTS/timebase fields"
+                operation: op.rawValue, detail: "hit missing exact integer PTS/timebase fields"
             ))
         }
         guard tbNum.int64Value > 0, tbDen.int64Value > 0, endNum.int64Value >= startNum.int64Value else {
