@@ -2,7 +2,7 @@
 
 ## Disposition
 
-All mandatory implementation, model-free verification, review, and six-case physical qualification predicates are satisfied on the frozen source/test candidate. The disposition is `C03_FINAL_CANDIDATE_QUALIFIED_PENDING_ARCHITECT_ACCEPTANCE`. Architect acceptance remains pending; this is not canonical C03 closure, merge authorization, or C05 release.
+The Principal Architect accepted the frozen source/test candidate for controlled integration under VIP-EX-090. C03 implementation is closed and the source/test identity is frozen. Controlled integration remains pending separate authority; this acceptance does not authorize a merge, canonical-main integration, or C05 release.
 
 ## Exact candidate and bundle
 
@@ -60,10 +60,12 @@ Fixture evidence reports PIDs and readiness; controller evidence reports generat
 - Final source/test commit remains signed commit `a55a76eb6018aa8e0356b707b9c796469923ff9c`; this run record was committed separately as documentation-only at `47849d92fefd4eaa3dfc71f7b2acbaa61e3656ec`, with a PR-status synchronization following.
 - Final feature worktree was clean at the candidate source/test identity before this documentation update. Build output in the separate qualification worktree is retained and untracked; it was not promoted.
 - Canonical `main` and `origin/main` remain `8b726fdb38835b808deddf6a654b22575abb3889`.
-- Draft PR [#372](https://github.com/Centaurioun/video-intelligence-pipeline/pull/372) was created from `codex/vip-c03-final-convergence-20261214` against `codex/vip-unified-integration-20261213` at base `a25fca9bac54bb41f1e9c49a4b8f6b371f6781d2`. It is open, unmerged, and explicitly records that the required baseline behavioral RED is `NOT_OBSERVED` pending Architect adjudication.
+- Draft PR [#372](https://github.com/Centaurioun/video-intelligence-pipeline/pull/372) was created from `codex/vip-c03-final-convergence-20261214` against `codex/vip-unified-integration-20261213` at base `a25fca9bac54bb41f1e9c49a4b8f6b371f6781d2`. It remains open, draft, and unmerged. The baseline behavioral RED is established and its exact evidence is recorded in the chronological TDD section above.
 - Existing PRs #363, #367, #368, #369, #370, and #371 were not modified. No merge or canonical-main integration occurred.
 - Workspace verifier passed with the external reference-pack source/map integrity check skipped / `NOT_OBSERVED`; tracked-file high-confidence secret scan passed. Development source authorization remains `DISABLED_BY_OWNER`.
 
 ## Remaining adjudication
 
-The final candidate meets the task's qualification predicates and is pending Principal Architect acceptance. No canonical C03 closure, merge, C05 release, or unrelated package execution is authorized by this record.
+VIP-EX-090 records `ACCEPTED_FOR_CONTROLLED_INTEGRATION` for source/test commit `a55a76eb6018aa8e0356b707b9c796469923ff9c` / tree `f12a517fed0fbef87369b6341dd57756b2b7e9bd`. The final exact-candidate review returned PASS in completed native thread `01a27467-cee4-7902-a400-2b72427d0d7e`; it was a static review, not a runtime rerun. Architect acceptance considered the recorded six-case qualification and cumulative budget of 14/14 consumed; no additional fixture launch is authorized or needed. The raw physical runs were reported with restricted evidence and were not independently reproduced by the Architect. The workspace verifier's external reference-pack source/map integrity check remains `SKIPPED / NOT_OBSERVED`.
+
+There is no unresolved blocker within the bounded C03 implementation and qualification scope. C03 source/test remains frozen and accepted for controlled integration, which is pending a separate integration directive. PR #372 remains open/draft/unmerged; canonical main is unchanged; C05 and all other work packages remain held. No further C03 correction, fixture launch, merge, or unrelated package execution is authorized by this record.
