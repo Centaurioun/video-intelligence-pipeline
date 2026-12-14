@@ -9,7 +9,7 @@ All six authorized physical qualification cases passed on the same frozen source
 - Source/test commit: `a55a76eb6018aa8e0356b707b9c796469923ff9c` (signed; signature status `G`).
 - Source/test tree: `f12a517fed0fbef87369b6341dd57756b2b7e9bd`.
 - Parent: `13526a6f87ecf8a8887dca47cccee4c78233b7fb`.
-- Branch: `codex/vip-c03-final-convergence-20261214`; local and remote point to the final signed documentation successor recorded separately after this qualification.
+- Branch: `codex/vip-c03-final-convergence-20261214`; final source/test commit is `a55a76eb6018aa8e0356b707b9c796469923ff9c` and final documentation checkpoint is `47849d92fefd4eaa3dfc71f7b2acbaa61e3656ec` before the PR-status synchronization below.
 - Frozen source/test changed paths relative to the required base `2ba8454acb433821e5f4c6feb8038aab9631024f`: `BridgeTransport.swift`, `VIPDesktopApp.swift`, `BridgeEnvelopeTests.swift`, `BridgeProcessQualificationTests.swift`, and `BridgeRecoveryTests.swift`.
 - Test bundle SHA-256: `46bf6effc2c3b66ab84e5a7b78dc0d92699b812f7c8db157cd4211db7f892fa9`.
 - Toolchain: Xcode 27.2, Swift 6.4.2.
@@ -57,10 +57,10 @@ Fixture evidence reports PIDs and readiness; controller evidence reports generat
 
 ## Publication and external state
 
-- Final source/test commit remains signed commit `a55a76eb6018aa8e0356b707b9c796469923ff9c`; this run record will be committed separately as documentation-only.
+- Final source/test commit remains signed commit `a55a76eb6018aa8e0356b707b9c796469923ff9c`; this run record was committed separately as documentation-only at `47849d92fefd4eaa3dfc71f7b2acbaa61e3656ec`, with a PR-status synchronization following.
 - Final feature worktree was clean at the candidate source/test identity before this documentation update. Build output in the separate qualification worktree is retained and untracked; it was not promoted.
 - Canonical `main` and `origin/main` remain `8b726fdb38835b808deddf6a654b22575abb3889`.
-- The final branch was pushed fast-forward to the private origin. PR creation remains to be verified and recorded.
+- Draft PR [#372](https://github.com/Centaurioun/video-intelligence-pipeline/pull/372) was created from `codex/vip-c03-final-convergence-20261214` against `codex/vip-unified-integration-20261213` at base `a25fca9bac54bb41f1e9c49a4b8f6b371f6781d2`. It is open, unmerged, and explicitly records that the required baseline behavioral RED is `NOT_OBSERVED` pending Architect adjudication.
 - Existing PRs #363, #367, #368, #369, #370, and #371 were not modified. No merge or canonical-main integration occurred.
 - Workspace verifier passed with the external reference-pack source/map integrity check skipped / `NOT_OBSERVED`; tracked-file high-confidence secret scan passed. Development source authorization remains `DISABLED_BY_OWNER`.
 
