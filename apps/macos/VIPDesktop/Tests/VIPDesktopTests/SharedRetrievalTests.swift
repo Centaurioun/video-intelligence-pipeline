@@ -64,6 +64,25 @@ final class SharedRetrievalTests: XCTestCase {
         XCTAssertNil(model.hybridTerminology)
     }
 
+    func testNoMatchAndHybridAbstainRemainCompletedEmptyOutcomes() throws {
+        let model = DiscoveryModel()
+        let noMatchJSON = #"{"protocol_version":1,"request_id":"vip-nm","status":"NO_MATCH","result":{"status":"NO_MATCH","candidates":[]}}"#.data(using: .utf8)!
+        let noMatch = try JSONDecoder().decode(BridgeEnvelope.self, from: noMatchJSON)
+        model.retrievalMode = .dense
+        model.applySearchResponse(noMatch, forMode: .dense, settings: model.startupSettings)
+        XCTAssertTrue(model.candidates.isEmpty)
+        XCTAssertTrue(model.status.hasPrefix("0 results"))
+
+        let abstainJSON = #"{"protocol_version":1,"request_id":"vip-ab","status":"NO_MATCH","result":{"status":"ABSTAIN","lexical_state":"UNAVAILABLE","representation_kind":"POINT","terminology":{"lookup_key":"arabesque","canonical_terms":[],"status":"NOT_OBSERVED"},"candidates":[]}}"#.data(using: .utf8)!
+        let abstain = try JSONDecoder().decode(BridgeEnvelope.self, from: abstainJSON)
+        model.retrievalMode = .hybrid
+        model.applySearchResponse(abstain, forMode: .hybrid, settings: model.startupSettings)
+        XCTAssertTrue(model.candidates.isEmpty)
+        XCTAssertEqual(model.hybridLexicalState, "UNAVAILABLE")
+        XCTAssertEqual(model.hybridTerminology?.lookup_key, "arabesque")
+        XCTAssertTrue(model.status.hasPrefix("0 results"))
+    }
+
     func testRealEG2StartupConfigurationOmitsFakeEmbedder() {
         let settings = BridgeStartupSettings(
             pythonPath: "/usr/bin/python3",
