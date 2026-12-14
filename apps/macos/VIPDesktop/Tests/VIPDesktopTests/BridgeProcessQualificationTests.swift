@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 import Darwin
+import CryptoKit
 @testable import VIPDesktop
 
 /// File evidence records only externally observed wrapper/fixture facts. Private pipe
@@ -237,6 +238,87 @@ private final class PhysicalReadCancellationReceipt: @unchecked Sendable {
         } catch {
             writeFailed = true
         }
+    }
+}
+
+/// Controller-issued, one-use authority for the sole diagnostic XCTest invocation.
+/// The environment supplies only the permit location and expected run context; the
+/// permit contents and compiled test identity are validated before fixture admission.
+private enum PhysicalReadDiagnosticAdmission {
+    static let testIdentity = "BridgeProcessQualificationTests/testPhysicalReadDiagnosticUsesRunScopedSingleGenerationCancellation"
+    static let schema = "vip-c03-diagnostic-admission-permit-v1"
+
+    static func consumeAndValidate(environment: [String: String] = ProcessInfo.processInfo.environment) throws {
+        guard let permitPath = environment["VIP_C03_ADMISSION_PERMIT_PATH"], !permitPath.isEmpty,
+              let tokenText = environment["VIP_C03_RUN_TOKEN"],
+              let runToken = UUID(uuidString: tokenText), runToken.uuidString == tokenText.uppercased(),
+              let candidateSHA = environment["VIP_C03_CANDIDATE_SHA"],
+              candidateSHA.range(of: "^[0-9a-f]{40}$", options: .regularExpression) != nil,
+              environment["VIP_C03_TEST_IDENTITY"] == testIdentity,
+              let cancellationPath = environment["VIP_C03_CANCEL_REQUEST_PATH"],
+              let launchGatePath = environment["VIP_C03_LAUNCH_GATE_PATH"],
+              let executable = CommandLine.arguments.first, !executable.isEmpty else {
+            throw BridgeError.invalidArguments
+        }
+
+        let permitURL = URL(fileURLWithPath: permitPath).standardizedFileURL
+        let claimURL = URL(fileURLWithPath: permitURL.path + ".consumed")
+        let claimFD = Darwin.open(claimURL.path, O_WRONLY | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR)
+        guard claimFD >= 0 else { throw BridgeError.invalidArguments }
+        let claim = Data("consumed\n".utf8)
+        let written = claim.withUnsafeBytes { bytes in
+            Darwin.write(claimFD, bytes.baseAddress, bytes.count)
+        }
+        let synced = Darwin.fsync(claimFD)
+        _ = Darwin.close(claimFD)
+        guard written == claim.count, synced == 0 else { throw BridgeError.invalidArguments }
+
+        let data = try Data(contentsOf: permitURL, options: .mappedIfSafe)
+        guard data.count <= 16_384,
+              let permit = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let schema = permit["schema"] as? String, schema == self.schema,
+              let permittedToken = permit["run_token"] as? String, permittedToken == runToken.uuidString,
+              let permittedIdentity = permit["test_identity"] as? String, permittedIdentity == testIdentity,
+              let permittedCandidate = permit["candidate_sha"] as? String, permittedCandidate == candidateSHA,
+              let binarySHA = permit["test_binary_sha256"] as? String,
+              let reservationID = permit["reservation_id"] as? String, !reservationID.isEmpty,
+              let reserved = permit["fixture_launches_reserved"] as? Int, reserved == 1,
+              let issued = permit["issued_monotonic_ns"] as? UInt64,
+              let deadline = permit["deadline_monotonic_ns"] as? UInt64,
+              issued <= DispatchTime.now().uptimeNanoseconds,
+              DispatchTime.now().uptimeNanoseconds < deadline,
+              let cancelled = permit["cancelled"] as? Bool, !cancelled,
+              let permittedCancellationPath = permit["cancellation_request_path"] as? String,
+              URL(fileURLWithPath: permittedCancellationPath).standardizedFileURL.path
+                == URL(fileURLWithPath: cancellationPath).standardizedFileURL.path,
+              let permittedGatePath = permit["launch_gate_path"] as? String,
+              URL(fileURLWithPath: permittedGatePath).standardizedFileURL.path
+                == URL(fileURLWithPath: launchGatePath).standardizedFileURL.path else {
+            throw BridgeError.invalidArguments
+        }
+        let binary = try Data(contentsOf: URL(fileURLWithPath: executable).standardizedFileURL,
+                              options: .mappedIfSafe)
+        let observedSHA = SHA256.hash(data: binary).map { String(format: "%02x", $0) }.joined()
+        guard observedSHA == binarySHA else { throw BridgeError.invalidArguments }
+    }
+
+    /// Serializes the final cancellation check and physical start against the
+    /// controller's cancellation-file creation, so cancellation cannot overtake start.
+    static func startUnderAdmissionGate(gatePath: String, isCancelled: () -> Bool,
+                                        start: () throws -> Void) throws -> Bool {
+        let fd = Darwin.open(gatePath, O_RDWR)
+        guard fd >= 0 else { throw BridgeError.invalidArguments }
+        guard Darwin.lockf(fd, F_LOCK, 0) == 0 else {
+            _ = Darwin.close(fd)
+            throw BridgeError.invalidArguments
+        }
+        defer {
+            _ = Darwin.lockf(fd, F_ULOCK, 0)
+            _ = Darwin.close(fd)
+        }
+        guard !isCancelled() else { return false }
+        try start()
+        return true
     }
 }
 
@@ -770,6 +852,7 @@ final class BridgeProcessQualificationTests: XCTestCase {
     }
 
     func testPhysicalReadDiagnosticUsesRunScopedSingleGenerationCancellation() throws {
+        try PhysicalReadDiagnosticAdmission.consumeAndValidate()
         guard acquireFixtureLease() else { return }
         defer { Self.fixtureLease.signal() }
         let receipt = try PhysicalReadCancellationReceipt()
@@ -792,7 +875,17 @@ final class BridgeProcessQualificationTests: XCTestCase {
             assertEvidenceIsRestricted(evidence)
         }
 
-        try bridge.start(configuration: physicalReadDiagnosticConfiguration("block-until-alarm", evidence: evidence))
+        // Cancellation may arrive after permit consumption but before the physical
+        // start boundary. Recheck the run-scoped channel immediately before start.
+        let started = try PhysicalReadDiagnosticAdmission.startUnderAdmissionGate(
+            gatePath: try XCTUnwrap(ProcessInfo.processInfo.environment["VIP_C03_LAUNCH_GATE_PATH"]),
+            isCancelled: { receipt.cancellationBeforeLaunch() }) {
+                try bridge.start(configuration: physicalReadDiagnosticConfiguration("block-until-alarm", evidence: evidence))
+            }
+        if !started {
+            XCTAssertTrue(receipt.isDurable, "Prelaunch cancellation receipt must be durable.")
+            throw XCTSkip("Run-token cancellation closed admission before physical launch.")
+        }
         let first = try XCTUnwrap(controller.launchedGenerations.first)
         receipt.record("generation_started", generation: first)
         let firstSearchFinished = DispatchSemaphore(value: 0)

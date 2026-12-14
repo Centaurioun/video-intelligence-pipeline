@@ -9,6 +9,7 @@ it never signals or cleans up the physical child itself.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -26,6 +27,8 @@ GENERATION_SECONDS = 30
 DIAGNOSTIC_BODY_SECONDS = 60
 INVOCATION_SECONDS = 90
 POLL_SECONDS = 0.1
+TEST_IDENTITY = "BridgeProcessQualificationTests/testPhysicalReadDiagnosticUsesRunScopedSingleGenerationCancellation"
+PERMIT_SCHEMA = "vip-c03-diagnostic-admission-permit-v1"
 
 
 class AdmissionError(RuntimeError):
@@ -118,6 +121,8 @@ class Candidate:
             raise AdmissionError("compiled XCTest executable digest mismatch")
         if str(self.test_binary) not in self.command:
             raise AdmissionError("exact command does not name the verified compiled XCTest executable")
+        if f"-only-testing:{TEST_IDENTITY}" not in self.command:
+            raise AdmissionError("exact command does not select the authorized diagnostic test")
 
 
 def reserve_once(path: Path, run_token: str, candidate: Candidate, now_ns: int | None = None) -> dict:
@@ -126,6 +131,7 @@ def reserve_once(path: Path, run_token: str, candidate: Candidate, now_ns: int |
     path.parent.mkdir(parents=True, exist_ok=True)
     reservation = {
         "schema": "vip-c03-launch-reservation-v1", "run_token": run_token,
+        "reservation_id": str(uuid.uuid4()),
         "candidate_sha": candidate.candidate_sha,
         "test_binary_sha256": candidate.test_binary_sha256,
         "command": list(candidate.command), "launches_reserved": 1,
@@ -141,6 +147,55 @@ def reserve_once(path: Path, run_token: str, candidate: Candidate, now_ns: int |
     return reservation
 
 
+def write_admission_permit(path: Path, run_token: str, candidate: Candidate,
+                           reservation: dict, cancellation_path: Path, launch_gate_path: Path,
+                           now_ns: int | None = None) -> dict:
+    issued = time.monotonic_ns() if now_ns is None else now_ns
+    permit = {
+        "schema": PERMIT_SCHEMA,
+        "run_token": run_token,
+        "test_identity": TEST_IDENTITY,
+        "candidate_sha": candidate.candidate_sha,
+        "test_binary_sha256": candidate.test_binary_sha256,
+        "reservation_id": reservation["reservation_id"],
+        "fixture_launches_reserved": 1,
+        "issued_monotonic_ns": issued,
+        "deadline_monotonic_ns": issued + INVOCATION_SECONDS * 1_000_000_000,
+        "cancelled": False,
+        "cancellation_request_path": str(cancellation_path.resolve()),
+        "launch_gate_path": str(launch_gate_path.resolve()),
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        json.dump(permit, stream, sort_keys=True)
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    return permit
+
+
+def admission_permit_matches(permit: dict, *, run_token: str, candidate: Candidate,
+                             test_identity: str, cancellation_path: Path,
+                             launch_gate_path: Path,
+                             now_ns: int | None = None) -> bool:
+    now = time.monotonic_ns() if now_ns is None else now_ns
+    return (permit.get("schema") == PERMIT_SCHEMA
+            and permit.get("run_token") == run_token
+            and permit.get("test_identity") == test_identity == TEST_IDENTITY
+            and permit.get("candidate_sha") == candidate.candidate_sha
+            and permit.get("test_binary_sha256") == candidate.test_binary_sha256
+            and isinstance(permit.get("reservation_id"), str)
+            and bool(permit["reservation_id"])
+            and permit.get("fixture_launches_reserved") == 1
+            and isinstance(permit.get("issued_monotonic_ns"), int)
+            and isinstance(permit.get("deadline_monotonic_ns"), int)
+            and permit["issued_monotonic_ns"] <= now < permit["deadline_monotonic_ns"]
+            and permit.get("cancelled") is False
+            and permit.get("cancellation_request_path") == str(cancellation_path.resolve())
+            and permit.get("launch_gate_path") == str(launch_gate_path.resolve()))
+
+
 def matching_release(path: Path, candidate: Candidate) -> bool:
     if not path.is_file():
         return False
@@ -153,20 +208,27 @@ def matching_release(path: Path, candidate: Candidate) -> bool:
             and release.get("retries") == 0)
 
 
-def request_cancellation(path: Path, run_token: str, generation: str | None) -> dict:
-    if path.exists():
-        raise AdmissionError("cancellation request already exists")
-    request = {"run_token": run_token,
-               "expected_generation_uuid": generation,
-               "request_uuid": str(uuid.uuid4())}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as stream:
-        json.dump(request, stream, sort_keys=True)
-        stream.write("\n")
-        stream.flush()
-        os.fsync(stream.fileno())
-    return request
+def request_cancellation(path: Path, run_token: str, generation: str | None,
+                         launch_gate_path: Path) -> dict:
+    gate_fd = os.open(launch_gate_path, os.O_RDWR)
+    try:
+        fcntl.lockf(gate_fd, fcntl.LOCK_EX)
+        if path.exists():
+            raise AdmissionError("cancellation request already exists")
+        request = {"run_token": run_token,
+                   "expected_generation_uuid": generation,
+                   "request_uuid": str(uuid.uuid4())}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(request, stream, sort_keys=True)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        return request
+    finally:
+        fcntl.lockf(gate_fd, fcntl.LOCK_UN)
+        os.close(gate_fd)
 
 
 def joined_retirement(records: Sequence[dict], token: str, generation: str, request: str) -> bool:
@@ -183,11 +245,12 @@ def joined_retirement(records: Sequence[dict], token: str, generation: str, requ
 
 
 def run_admission(candidate: Candidate, release_path: Path, reservation_path: Path,
-                  request_path: Path, receipt_path: Path, *, runner=subprocess.run,
+                  permit_path: Path, request_path: Path, receipt_path: Path, *, runner=subprocess.run,
                   launcher=subprocess.Popen,
                   effective_python: Path | None = None,
                   monotonic: Callable[[], float] = time.monotonic,
-                  sleep: Callable[[float], None] = time.sleep) -> int:
+                  sleep: Callable[[float], None] = time.sleep,
+                  permit_mutator: Callable[[dict], dict] | None = None) -> int:
     candidate.verify(runner=runner, effective_python=effective_python)
     if not matching_release(release_path, candidate):
         raise AdmissionError("no exact-candidate admission release; process launch is withheld")
@@ -196,11 +259,29 @@ def run_admission(candidate: Candidate, release_path: Path, reservation_path: Pa
         token = str(uuid.UUID(token_value)) if token_value else str(uuid.uuid4())
     except ValueError as exc:
         raise AdmissionError("configured run token is not a UUID") from exc
-    reserve_once(reservation_path, token, candidate)
+    reservation = reserve_once(reservation_path, token, candidate)
+    launch_gate_path = Path(str(permit_path) + ".launch-gate")
+    gate_fd = os.open(launch_gate_path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
+    os.close(gate_fd)
+    permit = write_admission_permit(permit_path, token, candidate, reservation, request_path,
+                                   launch_gate_path)
+    if permit_mutator is not None:
+        permit = permit_mutator(permit)
+        permit_path.write_text(json.dumps(permit, sort_keys=True) + "\n", encoding="utf-8")
+    if Path(str(permit_path) + ".consumed").exists():
+        raise AdmissionError("diagnostic admission permit was already consumed; test launch is withheld")
+    if not admission_permit_matches(permit, run_token=token, candidate=candidate,
+                                    test_identity=TEST_IDENTITY, cancellation_path=request_path,
+                                    launch_gate_path=launch_gate_path):
+        raise AdmissionError("run-specific diagnostic admission permit is invalid; test launch is withheld")
     env = os.environ.copy()
     env.update({"VIP_C03_RUN_TOKEN": token,
-                "VIP_C03_CANCEL_REQUEST_PATH": str(request_path),
-                "VIP_C03_RECEIPT_PATH": str(receipt_path)})
+                "VIP_C03_CANDIDATE_SHA": candidate.candidate_sha,
+                "VIP_C03_TEST_IDENTITY": TEST_IDENTITY,
+                "VIP_C03_ADMISSION_PERMIT_PATH": str(permit_path.resolve()),
+                "VIP_C03_LAUNCH_GATE_PATH": str(launch_gate_path.resolve()),
+                "VIP_C03_CANCEL_REQUEST_PATH": str(request_path.resolve()),
+                "VIP_C03_RECEIPT_PATH": str(receipt_path.resolve())})
     started = monotonic()
     process = launcher(list(candidate.command), cwd=candidate.repository, env=env,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -231,16 +312,16 @@ def run_admission(candidate: Candidate, release_path: Path, reservation_path: Pa
             generation_elapsed = monotonic() - generation_seen_at
             alarm_seen = any(r.get("event") == "alarm_fired" for r in generation_records)
             if not cancel_requested and (alarm_seen or generation_elapsed >= FIXTURE_ALARM_SECONDS):
-                request = request_cancellation(request_path, token, generation)
+                request = request_cancellation(request_path, token, generation, launch_gate_path)
                 cancel_requested = True
             if generation_elapsed >= GENERATION_SECONDS and not cancel_requested:
-                request = request_cancellation(request_path, token, generation)
+                request = request_cancellation(request_path, token, generation, launch_gate_path)
                 cancel_requested = True
             if generation_elapsed >= GENERATION_SECONDS and cancel_requested and not joined_retirement(
                     generation_records, token, generation, request["request_uuid"]):
                 raise AdmissionError("matching generation did not retire within its 30s bound")
         if not cancel_requested and elapsed >= limit:
-            request = request_cancellation(request_path, token, generation)
+            request = request_cancellation(request_path, token, generation, launch_gate_path)
             cancel_requested = True
         if process.poll() is not None:
             records = read_jsonl(receipt_path)
@@ -257,7 +338,7 @@ def run_admission(candidate: Candidate, release_path: Path, reservation_path: Pa
         if elapsed >= DIAGNOSTIC_BODY_SECONDS:
             raise AdmissionError("diagnostic body exceeded its 60s bound")
         if elapsed >= INVOCATION_SECONDS and not cancel_requested:
-            request = request_cancellation(request_path, token, generation)
+            request = request_cancellation(request_path, token, generation, launch_gate_path)
             cancel_requested = True
         if elapsed >= INVOCATION_SECONDS:
             raise AdmissionError("invocation exceeded its 90s bound")
@@ -269,12 +350,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--candidate", required=True, type=Path)
     parser.add_argument("--release", required=True, type=Path)
     parser.add_argument("--reservation", required=True, type=Path)
+    parser.add_argument("--permit", required=True, type=Path)
     parser.add_argument("--cancel-request", required=True, type=Path)
     parser.add_argument("--receipt", required=True, type=Path)
     args = parser.parse_args(argv)
     try:
         candidate = Candidate.from_manifest(args.candidate)
-        return run_admission(candidate, args.release, args.reservation,
+        return run_admission(candidate, args.release, args.reservation, args.permit,
                              args.cancel_request, args.receipt)
     except AdmissionError as exc:
         print(f"ADMISSION_REFUSED: {exc}", file=sys.stderr)

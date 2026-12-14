@@ -7,11 +7,14 @@ import unittest
 from scripts.vip_c03_physical_read_admission import (
     AdmissionError,
     Candidate,
+    TEST_IDENTITY,
+    admission_permit_matches,
     joined_retirement,
     matching_release,
     reserve_once,
     run_admission,
     sha256_file,
+    write_admission_permit,
 )
 
 
@@ -56,15 +59,16 @@ class AdmissionTests(unittest.TestCase):
         self.binary = self.root / "VIPDesktopTests.xctest"
         self.binary.write_bytes(b"synthetic compiled test identity")
         self.binary.chmod(0o700)
-        self.candidate = Candidate(self.repo, "candidate-sha", self.python, "3.13.1",
+        self.candidate = Candidate(self.repo, "a" * 40, self.python, "3.13.1",
                                    self.binary, sha256_file(self.binary),
                                    ("/usr/bin/xcrun", "xctest", str(self.binary),
-                                    "-only-testing:BridgeProcessQualificationTests/testPhysicalReadDiagnosticUsesRunScopedSingleGenerationCancellation"))
+                                    f"-only-testing:{TEST_IDENTITY}"))
+        self.permit = self.root / "permit.json"
 
     def tearDown(self):
         self.temp.cleanup()
 
-    def verifier_runner(self, *, head="candidate-sha", dirty=""):
+    def verifier_runner(self, *, head="a" * 40, dirty=""):
         def run(command, **kwargs):
             if command[:3] == ["git", "-C", str(self.repo)]:
                 if command[-2:] == ["rev-parse", "HEAD"]:
@@ -104,6 +108,43 @@ class AdmissionTests(unittest.TestCase):
         with self.assertRaisesRegex(AdmissionError, "already exists"):
             reserve_once(path, "another-run", self.candidate)
 
+    def test_permit_binds_run_test_candidate_binary_reservation_deadline_and_cancel_state(self):
+        reservation = reserve_once(self.root / "reservation.json", "run-token", self.candidate, now_ns=100)
+        permit = write_admission_permit(self.permit, "run-token", self.candidate, reservation,
+                                        self.root / "cancel.json", self.root / "gate", now_ns=100)
+        self.assertEqual(self.permit.stat().st_mode & 0o777, 0o600)
+        self.assertTrue(admission_permit_matches(permit, run_token="run-token", candidate=self.candidate,
+                                                 test_identity=TEST_IDENTITY,
+                                                 cancellation_path=self.root / "cancel.json",
+                                                 launch_gate_path=self.root / "gate", now_ns=101))
+        for change in (
+            {"schema": "malformed"},
+            {"run_token": "other-run"}, {"test_identity": "OtherTests/testOther"},
+            {"candidate_sha": "b" * 40}, {"test_binary_sha256": "0" * 64},
+            {"fixture_launches_reserved": 2}, {"deadline_monotonic_ns": 100},
+            {"cancelled": True},
+        ):
+            altered = {**permit, **change}
+            self.assertFalse(admission_permit_matches(
+                altered, run_token="run-token", candidate=self.candidate, test_identity=TEST_IDENTITY,
+                cancellation_path=self.root / "cancel.json", launch_gate_path=self.root / "gate",
+                now_ns=101), msg=str(change))
+
+    def test_direct_diagnostic_invocation_requires_permit_before_fixture_start(self):
+        source = (Path(__file__).resolve().parents[1]
+                  / "apps/macos/VIPDesktop/Tests/VIPDesktopTests/BridgeProcessQualificationTests.swift").read_text()
+        start = source.index("func testPhysicalReadDiagnosticUsesRunScopedSingleGenerationCancellation() throws {")
+        body = source[start:source.rindex("\n}")]
+        self.assertIn('guard let permitPath = environment["VIP_C03_ADMISSION_PERMIT_PATH"]', source)
+        self.assertLess(body.index("PhysicalReadDiagnosticAdmission.consumeAndValidate()"),
+                        body.index("PhysicalReadDiagnosticAdmission.startUnderAdmissionGate("))
+        self.assertIn("Darwin.lockf(fd, F_LOCK, 0)", source)
+        controller = (Path(__file__).resolve().parents[1]
+                      / "scripts/vip_c03_physical_read_admission.py").read_text()
+        cancellation = controller[controller.index("def request_cancellation("):controller.index("\ndef joined_retirement(")]
+        self.assertLess(cancellation.index("fcntl.lockf(gate_fd, fcntl.LOCK_EX)"),
+                        cancellation.index("os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL"))
+
     def test_release_requires_exact_candidate_command_and_single_generation(self):
         release = self.root / "release.json"
         self.write_release(release)
@@ -121,10 +162,42 @@ class AdmissionTests(unittest.TestCase):
 
         with self.assertRaisesRegex(AdmissionError, "launch is withheld"):
             run_admission(self.candidate, self.root / "absent-release.json",
-                          self.root / "reservation.json", self.root / "cancel.json",
+                          self.root / "reservation.json", self.permit, self.root / "cancel.json",
                           self.root / "receipt.jsonl", runner=never_launch,
                           effective_python=self.python)
         self.assertFalse((self.root / "reservation.json").exists())
+
+    def test_invalid_or_consumed_permit_never_launches_compiled_test(self):
+        controls = (
+            ("mismatched-run", {"run_token": "other-run"}, False),
+            ("mismatched-test", {"test_identity": "OtherTests/testOther"}, False),
+            ("expired", {"deadline_monotonic_ns": 0}, False),
+            ("cancelled", {"cancelled": True}, False),
+            ("consumed", {}, True),
+        )
+        for label, changes, consumed in controls:
+            with self.subTest(control=label):
+                paths = {key: self.root / f"{label}-{key}" for key in
+                         ("release", "reservation", "permit", "cancel", "receipt")}
+                self.write_release(paths["release"])
+                launched = []
+
+                def launcher(command, **kwargs):
+                    launched.append(command)
+                    self.fail("compiled XCTest launch must be unreachable for a rejected permit")
+
+                def mutate(permit):
+                    permit = {**permit, **changes}
+                    if consumed:
+                        Path(str(paths["permit"]) + ".consumed").touch(mode=0o600)
+                    return permit
+
+                with self.assertRaisesRegex(AdmissionError, "permit|consumed"):
+                    run_admission(self.candidate, paths["release"], paths["reservation"],
+                                  paths["permit"], paths["cancel"], paths["receipt"],
+                                  runner=self.verifier_runner(), launcher=launcher,
+                                  effective_python=self.python, permit_mutator=mutate)
+                self.assertEqual(launched, [])
 
     def test_receipt_join_requires_exact_token_generation_request_and_retirement(self):
         records = [
@@ -167,7 +240,7 @@ class AdmissionTests(unittest.TestCase):
                 return FakeProcess(env, env["VIP_C03_RECEIPT_PATH"])
             raise AssertionError(f"unexpected launch request: {command}")
 
-        result = run_admission(self.candidate, release, self.root / "reservation.json",
+        result = run_admission(self.candidate, release, self.root / "reservation.json", self.permit,
                                self.root / "cancel.json", receipt, runner=mocked_runner,
                                launcher=mocked_launcher,
                                effective_python=self.python,
@@ -175,6 +248,10 @@ class AdmissionTests(unittest.TestCase):
         self.assertEqual(result, 0)
         self.assertEqual(calls.count(list(self.candidate.command)), 1)
         self.assertEqual(json.loads((self.root / "reservation.json").read_text())["launches_reserved"], 1)
+        permit = json.loads(self.permit.read_text())
+        self.assertEqual(permit["run_token"], json.loads((self.root / "reservation.json").read_text())["run_token"])
+        self.assertEqual(permit["test_identity"], TEST_IDENTITY)
+        self.assertEqual(permit["fixture_launches_reserved"], 1)
 
 
 if __name__ == "__main__":
