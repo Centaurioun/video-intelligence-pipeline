@@ -74,6 +74,12 @@
       "original_harness_sha256": "eb75569411124faed75b329c57f2d1b3727d58a8341dca45922763165628f7f9",
       "amended_harness_sha256": "66c99d7a0b774e7a58d6d3e8eb33ff752ea93f0c9eb6e02530ac131d59e6def0"
     },
+    "VIP-F03-G2-B-001": {
+      "status": "PREFLIGHT_PASSED_RELEASE_EFFECTIVE_ATTEMPT_NOT_STARTED",
+      "problem_record": ".orchestration/goals/VIP-EX-143/problems/VIP-PROB-F03-G2-B-001.json",
+      "preflight_verified": true,
+      "result": "PENDING_ONE_AUTHORIZED_INVOCATION"
+    },
     "D03_FOCUSED_PROVISIONING_ASSESSMENT": {
       "status": "EVIDENCE_RECONCILED_ROUTE_HELD_ON_STORAGE",
       "vm_launch_install_download_or_security_change": false

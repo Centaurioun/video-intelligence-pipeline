@@ -2,7 +2,7 @@
   "schema_version": "goal-problem.v1",
   "goal_id": "VIP-EX-143",
   "problem_id": "VIP-PROB-F03-G2-B-001",
-  "status": "CONDITIONALLY_RELEASED_AFTER_PREREGISTRATION_AND_PREFLIGHT",
+  "status": "PREFLIGHT_PASSED_RELEASE_EFFECTIVE_ATTEMPT_NOT_STARTED",
   "classification": "SYNTHETIC_AGGREGATE_MCP_STDIO_OPERATIONAL_QUALIFICATION",
   "architect_ruling": "VIP-EX-150",
   "candidate": {
@@ -26,15 +26,19 @@
     "scratch_bytes_max": 268435456,
     "retries": 0
   },
-  "preflight_must_pass": [
-    "canonical owner-only /private/tmp scratch root and absent attempt path",
-    "candidate exact HEAD/tree and clean detached state",
-    "existing offline runtime present, imports/interface available, dependency check passing",
-    "exact artifact is durably preregistered and materialized hash matches",
-    "no existing G2-B process or attempt",
-    "sanitized environment has no VIP trust/activation configuration"
-  ],
+  "preflight": {
+    "frozen_candidate_identity": "PASS: 684ae454e1c036730cb6dd863f03672edad2738c / 31751929dc54881dfc1cf85172c0a389f2148114; clean detached worktree",
+    "runtime_identity": "PASS: Python 3.13.18 arm64, MCP 2.3.0; uv pip check 34/34 compatible; required candidate imports resolve",
+    "canonical_scratch_root": "/private/tmp; /tmp resolves exactly to /private/tmp",
+    "scratch_owner_mode": "PASS: attempt root, scratch and home uid 501, mode 0700",
+    "materialized_harness": "/private/tmp/vip-f03-g2-b-001/scratch/f03_g2_b_stdio_harness.py; exact preregistered SHA-256; syntax PASS",
+    "process_custody": "PASS: targeted process census found zero G2-B harness/server processes before launch",
+    "attempt_path": "PASS: absent before staging; no prior attempt/session state existed",
+    "client_response_interface": "PASS: installed MCP 2.3.0 CallToolResult.is_error and Tool.input_schema model fields verified",
+    "release_effective": true,
+    "attempt_started": false
+  },
   "scope_ceiling": "SYNTHETIC_EXECUTOR_AGGREGATE_HANDLER_INTERPROCESS_STDIO_ONLY",
   "failure_policy": "PRESERVE_EVIDENCE_AND_STOP_NO_RETRY",
-  "actual_result": "NOT_RUN_AT_PREREGISTRATION"
+  "actual_result": "PENDING_ONE_AUTHORIZED_INVOCATION"
 }
