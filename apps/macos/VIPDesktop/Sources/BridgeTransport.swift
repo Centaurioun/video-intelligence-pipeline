@@ -2,7 +2,7 @@ import Foundation
 
 protocol BridgeChildController: AnyObject {
     var isRunning: Bool { get }
-    func start(configuration: BridgeLaunchConfiguration) throws -> UUID
+    func start(configuration: BridgeLaunchConfiguration, generation: UUID) throws -> UUID
     func writeRequest(_ request: Data, generation: UUID) throws
     func readChunk(generation: UUID) throws -> Data
     func interruptAndWait(timeout: TimeInterval, generation: UUID?) -> Bool
@@ -126,29 +126,20 @@ final class BridgeChildSession: @unchecked Sendable {
 final class ProcessBridgeChildController: BridgeChildController {
     private let lock = NSLock()
     private var session: BridgeChildSession?
+    private var retiredGenerations: Set<UUID> = []
 
     var isRunning: Bool {
         lock.lock(); defer { lock.unlock() }
         return session?.process.isRunning == true
     }
 
-    func start(configuration: BridgeLaunchConfiguration) throws -> UUID {
+    func start(configuration: BridgeLaunchConfiguration, generation: UUID) throws -> UUID {
         lock.lock(); let existing = session; lock.unlock()
-        if let existing, existing.process.isRunning, existing.configuration == configuration {
+        if let existing, existing.process.isRunning, existing.configuration == configuration,
+           existing.generation == generation {
             return existing.generation
         }
-        if let existing {
-            if existing.process.isRunning,
-               !interruptAndWait(timeout: 5, generation: existing.generation) {
-                throw BridgeError.childExitTimedOut
-            }
-            if !existing.hasExited && !existing.waitForExit(timeout: 5) { throw BridgeError.childExitTimedOut }
-            existing.requestCleanup()
-            guard existing.waitForRetirement(timeout: 5) else { throw BridgeError.childExitTimedOut }
-            lock.lock()
-            if session?.generation == existing.generation { session = nil }
-            lock.unlock()
-        }
+        guard existing == nil else { throw BridgeError.lifecycleUnresolved }
 
         let child = Process()
         child.executableURL = URL(fileURLWithPath: configuration.executable)
@@ -158,7 +149,6 @@ final class ProcessBridgeChildController: BridgeChildController {
         child.standardInput = stdin
         child.standardOutput = stdout
         child.standardError = stderrPipe
-        let generation = UUID()
         let newSession = BridgeChildSession(
             process: child,
             input: stdin.fileHandleForWriting,
@@ -169,6 +159,10 @@ final class ProcessBridgeChildController: BridgeChildController {
         )
         try newSession.beginIO(generation: generation)
         child.terminationHandler = { [weak newSession] _ in newSession?.observeExit() }
+        lock.lock()
+        guard session == nil else { lock.unlock(); throw BridgeError.lifecycleUnresolved }
+        session = newSession
+        lock.unlock()
         do {
             try child.run()
         } catch {
@@ -176,9 +170,9 @@ final class ProcessBridgeChildController: BridgeChildController {
             newSession.observeExit()
             newSession.requestCleanup()
             _ = newSession.waitForRetirement(timeout: 1)
+            retireSessionIfCurrent(newSession)
             throw error
         }
-        lock.lock(); session = newSession; lock.unlock()
         DispatchQueue.global(qos: .utility).async {
             defer { newSession.endIO() }
             while true {
@@ -208,8 +202,11 @@ final class ProcessBridgeChildController: BridgeChildController {
 
     func interruptAndWait(timeout: TimeInterval, generation expectedGeneration: UUID?) -> Bool {
         lock.lock(); let current = session; lock.unlock()
-        guard let expectedGeneration else { return current == nil }
-        guard let session = current else { return true }
+        guard let expectedGeneration else { return false }
+        guard let session = current else {
+            lock.lock(); defer { lock.unlock() }
+            return retiredGenerations.contains(expectedGeneration)
+        }
         guard session.generation == expectedGeneration else { return false }
         if !session.hasExited {
             if session.process.isRunning { session.process.terminate() }
@@ -223,8 +220,11 @@ final class ProcessBridgeChildController: BridgeChildController {
 
     func cleanupAfterExit(generation expectedGeneration: UUID?) -> Bool {
         lock.lock(); let current = session; lock.unlock()
-        guard let expectedGeneration else { return current == nil }
-        guard let session = current else { return true }
+        guard let expectedGeneration else { return false }
+        guard let session = current else {
+            lock.lock(); defer { lock.unlock() }
+            return retiredGenerations.contains(expectedGeneration)
+        }
         guard session.generation == expectedGeneration else { return false }
         guard session.hasExited else { return false }
         session.requestCleanup()
@@ -247,7 +247,10 @@ final class ProcessBridgeChildController: BridgeChildController {
     private func retireSessionIfCurrent(_ retiring: BridgeChildSession) {
         guard retiring.isRetired else { return }
         lock.lock()
-        if session?.generation == retiring.generation { session = nil }
+        if session?.generation == retiring.generation {
+            session = nil
+            retiredGenerations.insert(retiring.generation)
+        }
         lock.unlock()
     }
 }

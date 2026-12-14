@@ -47,12 +47,12 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
     var requestConfigurations: [BridgeLaunchConfiguration] { lock.lock(); defer { lock.unlock() }; return exchangedConfigurations }
     var requests: [[String: Any]] { lock.lock(); defer { lock.unlock() }; return exchangedRequests }
 
-    func start(configuration: BridgeLaunchConfiguration) throws -> UUID {
+    func start(configuration: BridgeLaunchConfiguration, generation requestedGeneration: UUID) throws -> UUID {
         lock.lock(); defer { lock.unlock() }
         if running && config == configuration, let generation { return generation }
         config = configuration
         running = true
-        generation = UUID()
+        generation = requestedGeneration
         launches.append(configuration)
         return generation!
     }
@@ -206,7 +206,7 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
 
     func interruptAndWait(timeout: TimeInterval, generation expectedGeneration: UUID?) -> Bool {
         lock.lock()
-        if let expectedGeneration, expectedGeneration != generation { lock.unlock(); return true }
+        guard let expectedGeneration, expectedGeneration == generation else { lock.unlock(); return false }
         interruptions += 1
         let exited = !running || exitOnInterrupt
         if exited { running = false }
@@ -217,7 +217,7 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
 
     func cleanupAfterExit(generation expectedGeneration: UUID?) -> Bool {
         lock.lock()
-        if let expectedGeneration, expectedGeneration != generation { lock.unlock(); return false }
+        guard let expectedGeneration, expectedGeneration == generation else { lock.unlock(); return false }
         running = false; config = nil; generation = nil
         lock.unlock()
         return true
@@ -228,9 +228,12 @@ private final class StartupRaceChild: BridgeChildController, @unchecked Sendable
     private let lock = NSLock()
     private let startEntered = DispatchSemaphore(value: 0)
     private let startRelease = DispatchSemaphore(value: 0)
+    private let preCreationEntered = DispatchSemaphore(value: 0)
+    private let preCreationRelease = DispatchSemaphore(value: 0)
     private var running = false
     private var generation: UUID?
     private var shouldBlockStart: Bool
+    private var shouldBlockBeforeCreation = false
     private let terminateOnInterrupt: Bool
     private var configurations: [BridgeLaunchConfiguration] = []
 
@@ -244,23 +247,32 @@ private final class StartupRaceChild: BridgeChildController, @unchecked Sendable
     func waitForStart() -> Bool { startEntered.wait(timeout: .now() + 1) == .success }
     func releaseStart() { startRelease.signal() }
     func blockNextStart() { lock.lock(); shouldBlockStart = true; lock.unlock() }
+    func blockNextStartBeforeCreation() { lock.lock(); shouldBlockBeforeCreation = true; lock.unlock() }
+    func waitForPreCreation() -> Bool { preCreationEntered.wait(timeout: .now() + 3) == .success }
+    func releasePreCreation() { preCreationRelease.signal() }
     func confirmExternalExit() { lock.lock(); running = false; lock.unlock() }
 
-    func start(configuration: BridgeLaunchConfiguration) throws -> UUID {
+    func start(configuration: BridgeLaunchConfiguration, generation requestedGeneration: UUID) throws -> UUID {
         lock.lock()
+        let shouldBlockBefore = shouldBlockBeforeCreation
+        shouldBlockBeforeCreation = false
         let shouldBlock = shouldBlockStart
         shouldBlockStart = false
+        lock.unlock()
+        if shouldBlockBefore {
+            preCreationEntered.signal()
+            _ = preCreationRelease.wait(timeout: .now() + 5)
+        }
+        lock.lock()
+        configurations.append(configuration)
+        generation = requestedGeneration
+        running = true
         lock.unlock()
         if shouldBlock {
             startEntered.signal()
             _ = startRelease.wait(timeout: .now() + 1)
         }
-        lock.lock(); defer { lock.unlock() }
-        configurations.append(configuration)
-        let newGeneration = UUID()
-        generation = newGeneration
-        running = true
-        return newGeneration
+        return requestedGeneration
     }
 
     func writeRequest(_ request: Data, generation: UUID) throws { throw BridgeError.notRunning }
@@ -843,7 +855,8 @@ final class BridgeEnvelopeTests: XCTestCase {
             }
         }
         XCTAssertNoThrow(try bridge.search(query: "after-denial", topK: 1))
-        XCTAssertEqual(child.interruptionCount, 1)
+        XCTAssertEqual(child.interruptionCount, 2,
+                       "The old generation is explicitly retired before the configuration-bound child starts.")
     }
 
     func testAlreadyExitedOwnedChildIsReconciledBeforeRestart() throws {
@@ -888,9 +901,13 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testStaleCleanupCannotAffectReplacementChildGeneration() throws {
         let child = ControlledBridgeChild()
-        let oldGeneration = try child.start(configuration: configuration("A"))
+        let oldGeneration = UUID()
+        XCTAssertEqual(try child.start(configuration: configuration("A"), generation: oldGeneration), oldGeneration)
+        XCTAssertFalse(child.interruptAndWait(timeout: 0, generation: UUID()), "A wrong generation cannot confirm retirement.")
+        XCTAssertFalse(child.interruptAndWait(timeout: 0, generation: nil), "A missing generation cannot confirm retirement.")
         XCTAssertTrue(child.cleanupAfterExit(generation: oldGeneration))
-        let newGeneration = try child.start(configuration: configuration("B"))
+        let newGeneration = UUID()
+        XCTAssertEqual(try child.start(configuration: configuration("B"), generation: newGeneration), newGeneration)
         XCTAssertFalse(child.cleanupAfterExit(generation: oldGeneration), "A stale cleanup cannot claim retirement of a replacement generation.")
         XCTAssertNotEqual(oldGeneration, newGeneration)
         XCTAssertTrue(child.isRunning)
@@ -1354,6 +1371,66 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertFalse(child.isRunning)
         XCTAssertEqual(child.startedConfigurations.map(\.executable), ["/fake/A", "/fake/B"])
         XCTAssertNoThrow(try bridge.start(configuration: configuration("C")), "Confirmed retirement must permit the next configuration.")
+    }
+
+    func testFailedRetirementOfInstalledGenerationBlocksReplacementLaunch() throws {
+        let child = StartupRaceChild(terminateOnInterrupt: false, blockFirstStart: false)
+        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        try bridge.start(configuration: configuration("A"))
+
+        XCTAssertThrowsError(try bridge.start(configuration: configuration("B")))
+        XCTAssertEqual(child.startedConfigurations.map(\.executable), ["/fake/A"],
+                       "B cannot launch while exact retirement of A is uncertain.")
+        XCTAssertThrowsError(try bridge.start(configuration: configuration("B")))
+        XCTAssertEqual(child.startedConfigurations.map(\.executable), ["/fake/A"])
+
+        child.confirmExternalExit()
+        XCTAssertEqual(bridge.stop(), .drainTimedOut, "The exact A exit is reconciled before a later eligible restart.")
+        try bridge.start(configuration: configuration("B"))
+        XCTAssertEqual(child.startedConfigurations.map(\.executable), ["/fake/A", "/fake/B"])
+    }
+
+    func testFailedRetirementOfPendingReplacementRetainsItsExactCustody() throws {
+        let child = StartupRaceChild(terminateOnInterrupt: false)
+        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let startFinished = expectation(description: "pending B cleanup remains exact and unresolved")
+        DispatchQueue.global().async {
+            defer { startFinished.fulfill() }
+            try? bridge.start(configuration: self.configuration("B"))
+        }
+        XCTAssertTrue(child.waitForStart(), "B is physically created while lifecycle activation is still pending.")
+        XCTAssertEqual(bridge.stop(), .drainTimedOut)
+        child.releaseStart()
+        XCTAssertEqual(XCTWaiter.wait(for: [startFinished], timeout: 2), .completed)
+        XCTAssertTrue(child.isRunning)
+        XCTAssertThrowsError(try bridge.start(configuration: configuration("C")))
+        XCTAssertEqual(child.startedConfigurations.map(\.executable), ["/fake/B"],
+                       "C cannot start while pending B retirement is unconfirmed.")
+
+        child.confirmExternalExit()
+        XCTAssertEqual(bridge.stop(), .drainTimedOut)
+        try bridge.start(configuration: configuration("C"))
+        XCTAssertEqual(child.startedConfigurations.map(\.executable), ["/fake/B", "/fake/C"])
+    }
+
+    func testStopBeforeChildCreationKeepsReservedGenerationAndClosesAdmission() throws {
+        let child = StartupRaceChild(blockFirstStart: false)
+        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        child.blockNextStartBeforeCreation()
+        let startFinished = expectation(description: "pre-creation reservation settles after stop")
+        DispatchQueue.global().async {
+            defer { startFinished.fulfill() }
+            try? bridge.start(configuration: self.configuration("A"))
+        }
+
+        XCTAssertTrue(child.waitForPreCreation(), "The lifecycle reservation exists before the fake child creation side effect.")
+        XCTAssertFalse(child.isRunning)
+        XCTAssertEqual(bridge.stop(), .drainTimedOut)
+        child.releasePreCreation()
+        XCTAssertEqual(XCTWaiter.wait(for: [startFinished], timeout: 2), .completed)
+        XCTAssertEqual(bridge.stop(), .stopped)
+        XCTAssertFalse(child.isRunning)
+        XCTAssertNoThrow(try bridge.start(configuration: configuration("B")))
     }
 
     func testRejectedStartupRemainsUnresolvedUntilPhysicalExitCanBeReconciled() throws {

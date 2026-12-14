@@ -8,6 +8,7 @@ final class BridgeRecoveryTests: XCTestCase {
         configuration: BridgeLaunchConfiguration
     ) throws {
         let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
+        XCTAssertTrue(lifecycle.reserveChildStart(transition: transition, generation: generation, configuration: configuration))
         XCTAssertTrue(lifecycle.installChild(transition: transition, generation: generation, configuration: configuration))
         XCTAssertTrue(lifecycle.finishTransition(transition, configuration: configuration, childRunning: true, success: true))
     }
@@ -118,6 +119,8 @@ final class BridgeRecoveryTests: XCTestCase {
         XCTAssertNil(blockedTransition, "A replacement cannot install while recovery owns the old generation.")
         XCTAssertTrue(lifecycle.finishRecovery(recovery))
         let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
+        XCTAssertTrue(lifecycle.reserveChildStart(transition: transition, generation: replacement, configuration: config))
+        XCTAssertTrue(lifecycle.retireActiveForReplacement(transition: transition, generation: old))
         XCTAssertTrue(lifecycle.installChild(transition: transition, generation: replacement, configuration: config))
         XCTAssertTrue(lifecycle.finishTransition(transition, configuration: config, childRunning: true, success: true))
         XCTAssertTrue(lifecycle.canBeginExchange, "Released recovery custody permits the transition-owned replacement.")
@@ -130,6 +133,8 @@ final class BridgeRecoveryTests: XCTestCase {
         let replacementGeneration = UUID()
         try installChild(lifecycle, generation: oldGeneration, configuration: configuration)
         let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
+        XCTAssertTrue(lifecycle.reserveChildStart(transition: transition, generation: replacementGeneration, configuration: configuration))
+        XCTAssertTrue(lifecycle.retireActiveForReplacement(transition: transition, generation: oldGeneration))
         XCTAssertTrue(lifecycle.installChild(transition: transition, generation: replacementGeneration, configuration: configuration))
         XCTAssertTrue(lifecycle.finishTransition(transition, configuration: configuration, childRunning: true, success: true))
 
@@ -143,6 +148,8 @@ final class BridgeRecoveryTests: XCTestCase {
         let lifecycle = BridgeLifecycleCoordinator()
         let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
         let rejectedGeneration = UUID()
+        let rejectedConfiguration = BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
+        XCTAssertTrue(lifecycle.reserveChildStart(transition: transition, generation: rejectedGeneration, configuration: rejectedConfiguration))
         XCTAssertTrue(lifecycle.recordUninstalledChild(transition: transition, generation: rejectedGeneration))
         XCTAssertEqual(lifecycle.currentUninstalledChildGeneration(), rejectedGeneration)
         XCTAssertFalse(lifecycle.canBeginExchange)
@@ -160,6 +167,8 @@ final class BridgeRecoveryTests: XCTestCase {
         let lifecycle = BridgeLifecycleCoordinator()
         let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
         let ownedGeneration = UUID()
+        let ownedConfiguration = BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
+        XCTAssertTrue(lifecycle.reserveChildStart(transition: transition, generation: ownedGeneration, configuration: ownedConfiguration))
         XCTAssertTrue(lifecycle.recordUninstalledChild(transition: transition, generation: ownedGeneration))
         XCTAssertFalse(lifecycle.reconcileUninstalledChild(generation: UUID()), "A wrong-generation retirement confirmation must be rejected.")
         XCTAssertEqual(lifecycle.currentUninstalledChildGeneration(), ownedGeneration)
@@ -168,6 +177,60 @@ final class BridgeRecoveryTests: XCTestCase {
 
         XCTAssertTrue(lifecycle.reconcileUninstalledChild(generation: ownedGeneration))
         XCTAssertEqual(lifecycle.shutdownDisposition, .stopped)
+    }
+
+    func testReservedGenerationOwnsCustodyBeforeActivationAndTransfersAtomically() throws {
+        let lifecycle = BridgeLifecycleCoordinator()
+        let configuration = BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
+        let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
+        let generation = UUID()
+        XCTAssertTrue(lifecycle.reserveChildStart(transition: transition, generation: generation, configuration: configuration))
+        XCTAssertEqual(lifecycle.currentUninstalledChildGeneration(), generation)
+        XCTAssertNil(lifecycle.currentChildGeneration())
+        XCTAssertFalse(lifecycle.canBeginExchange)
+        XCTAssertFalse(lifecycle.installChild(transition: transition, generation: UUID(), configuration: configuration))
+        XCTAssertFalse(lifecycle.installChild(
+            transition: transition, generation: generation,
+            configuration: BridgeLaunchConfiguration(executable: "/fake/other", arguments: [], environment: [:])
+        ))
+        XCTAssertTrue(lifecycle.installChild(transition: transition, generation: generation, configuration: configuration))
+        XCTAssertNil(lifecycle.currentUninstalledChildGeneration())
+        XCTAssertEqual(lifecycle.currentChildGeneration(), generation)
+        XCTAssertTrue(lifecycle.finishTransition(transition, configuration: configuration, childRunning: true, success: true))
+        XCTAssertTrue(lifecycle.canBeginExchange)
+    }
+
+    func testPendingRecoveryHasExclusiveExactGenerationOwnership() throws {
+        let lifecycle = BridgeLifecycleCoordinator()
+        let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
+        let generation = UUID()
+        let configuration = BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
+        XCTAssertTrue(lifecycle.reserveChildStart(transition: transition, generation: generation, configuration: configuration))
+        XCTAssertTrue(lifecycle.recordUninstalledChild(transition: transition, generation: generation))
+        XCTAssertFalse(lifecycle.finishTransition(transition, configuration: nil, childRunning: true, success: false))
+        let owner = try XCTUnwrap(lifecycle.beginRecovery(generation: generation))
+        XCTAssertNil(lifecycle.beginRecovery(generation: generation))
+        XCTAssertFalse(lifecycle.finishRecovery(.init(id: UUID(), generation: generation, admissionWasOpen: false)))
+        XCTAssertTrue(lifecycle.reconcilePendingChild(generation: generation))
+        XCTAssertFalse(lifecycle.finishRecovery(owner), "Reconciliation clears the matching recovery lease atomically.")
+        XCTAssertNil(lifecycle.currentUninstalledChildGeneration())
+        XCTAssertFalse(lifecycle.canBeginExchange)
+    }
+
+    func testStaleActiveExitCannotClearPendingReplacementCustodyOrReportStopped() throws {
+        let lifecycle = BridgeLifecycleCoordinator()
+        let configuration = BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
+        let old = UUID(), pending = UUID()
+        try installChild(lifecycle, generation: old, configuration: configuration)
+        let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
+        XCTAssertTrue(lifecycle.reserveChildStart(transition: transition, generation: pending, configuration: configuration))
+
+        XCTAssertTrue(lifecycle.reconcileChildExit(generation: old))
+        XCTAssertFalse(lifecycle.finishTransition(transition, configuration: nil, childRunning: false, success: false))
+        XCTAssertEqual(lifecycle.currentUninstalledChildGeneration(), pending)
+        XCTAssertEqual(lifecycle.shutdownDisposition, .unresolved)
+        XCTAssertFalse(lifecycle.reconcilePendingChild(generation: old))
+        XCTAssertEqual(lifecycle.currentUninstalledChildGeneration(), pending)
     }
 
     func testOversizedChunkIsRejectedBeforeItChangesBufferedBytes() throws {

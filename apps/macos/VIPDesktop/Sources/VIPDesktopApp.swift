@@ -736,46 +736,21 @@ final class PythonBridge: @unchecked Sendable {
 
     func start(configuration: BridgeLaunchConfiguration) throws {
         let transition = try beginTransition()
-        var startedGeneration: UUID?
-        var installed = false
         do {
-            let generation = try controller.start(configuration: configuration)
-            startedGeneration = generation
-            guard operationOwnership.installChild(
-                transition: transition, generation: generation, configuration: configuration
-            ) else { throw BridgeError.notRunning }
-            installed = true
+            _ = try launchOrReuseChild(configuration: configuration, transition: transition)
             guard operationOwnership.finishTransition(
                 transition, configuration: configuration, childRunning: controller.isRunning, success: true
             ) else { throw BridgeError.notRunning }
         } catch {
-            if let generation = startedGeneration, !installed {
-                _ = operationOwnership.recordUninstalledChild(transition: transition, generation: generation)
-                let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
-                let retired = exited && !controller.isRunning && controller.cleanupAfterExit(generation: generation)
-                if retired {
-                    if operationOwnership.reconcileUninstalledChild(generation: generation) {
-                        _ = operationOwnership.finishTransition(
-                            transition, configuration: nil, childRunning: false, success: true
-                        )
-                    } else {
-                        operationOwnership.markTransitionUnresolved(.unresolved)
-                        _ = operationOwnership.finishTransition(
-                            transition, configuration: nil, childRunning: true, success: false
-                        )
-                    }
-                } else {
-                    operationOwnership.markTransitionUnresolved(.childExitTimedOut)
-                    _ = operationOwnership.finishTransition(
-                        transition, configuration: nil, childRunning: true, success: false
-                    )
-                }
+            let pending = operationOwnership.currentUninstalledChildGeneration()
+            if pending != nil { operationOwnership.markTransitionUnresolved(.childExitTimedOut) }
+            let active = operationOwnership.currentChildGeneration()
+            if pending == nil, active == nil, !controller.isRunning {
+                _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: false, success: true)
             } else {
-                if case BridgeError.childExitTimedOut = error {
-                    operationOwnership.markTransitionUnresolved(.childExitTimedOut)
-                }
                 _ = operationOwnership.finishTransition(
-                    transition, configuration: nil, childRunning: controller.isRunning, success: false
+                    transition, configuration: operationOwnership.activeChildConfiguration(),
+                    childRunning: controller.isRunning || pending != nil, success: false
                 )
             }
             throw error
@@ -899,13 +874,19 @@ final class PythonBridge: @unchecked Sendable {
         }
         let activeGeneration = currentChildGeneration()
         let generation = activeGeneration ?? operationOwnership.currentUninstalledChildGeneration()
-        let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
-        guard exited, !controller.isRunning else {
-            operationOwnership.markTransitionUnresolved(.childExitTimedOut)
-            _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: true, success: false)
-            return .childExitTimedOut
-        }
-        guard controller.cleanupAfterExit(generation: generation) else {
+        if let generation {
+            let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
+            guard exited, !controller.isRunning else {
+                operationOwnership.markTransitionUnresolved(.childExitTimedOut)
+                _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: true, success: false)
+                return .childExitTimedOut
+            }
+            guard controller.cleanupAfterExit(generation: generation) else {
+                operationOwnership.markTransitionUnresolved(.unresolved)
+                _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: true, success: false)
+                return .unresolved
+            }
+        } else if controller.isRunning {
             operationOwnership.markTransitionUnresolved(.unresolved)
             _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: true, success: false)
             return .unresolved
@@ -952,10 +933,7 @@ final class PythonBridge: @unchecked Sendable {
         let transition = try beginTransition()
         var operationToken: BridgeOperationOwnership.ExchangeToken?
         do {
-            let generation = try controller.start(configuration: configuration)
-            guard operationOwnership.installChild(
-                transition: transition, generation: generation, configuration: configuration
-            ) else { throw BridgeError.notRunning }
+            let generation = try launchOrReuseChild(configuration: configuration, transition: transition)
             guard operationOwnership.bindTransition(transition, configuration: configuration, childRunning: controller.isRunning),
                   let token = operationOwnership.beginTransitionExchange(transition, configuration: configuration) else {
                 throw BridgeError.notRunning
@@ -975,6 +953,15 @@ final class PythonBridge: @unchecked Sendable {
                 if corrupt { quarantineIfCorrupt(error, generation: currentChildGeneration(), alreadyTerminal: true) }
             }
             if case BridgeError.childExitTimedOut = error { operationOwnership.markTransitionUnresolved(.childExitTimedOut) }
+            if let pending = operationOwnership.currentUninstalledChildGeneration(),
+               let current = operationOwnership.currentChildGeneration(), current != pending {
+                operationOwnership.markTransitionUnresolved(.childExitTimedOut)
+            }
+            if operationOwnership.currentChildGeneration() == nil,
+               operationOwnership.currentUninstalledChildGeneration() == nil, !controller.isRunning {
+                _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: false, success: true)
+                throw error
+            }
             if isNonCorruptOperationError(error), controller.isRunning {
                 _ = operationOwnership.finishTransition(
                     transition, configuration: configuration, childRunning: true, success: true
@@ -983,6 +970,59 @@ final class PythonBridge: @unchecked Sendable {
                 _ = operationOwnership.finishTransition(
                     transition, configuration: nil, childRunning: controller.isRunning, success: false
                 )
+            }
+            throw error
+        }
+    }
+
+    /// One transaction owns configuration replacement from reservation through activation or exact retirement.
+    private func launchOrReuseChild(configuration: BridgeLaunchConfiguration, transition: UUID) throws -> UUID {
+        if operationOwnership.activeChildConfiguration() == configuration,
+           let active = operationOwnership.currentChildGeneration(), controller.isRunning {
+            return active
+        }
+
+        let generation = UUID()
+        guard operationOwnership.reserveChildStart(
+            transition: transition, generation: generation, configuration: configuration
+        ) else { throw BridgeError.notRunning }
+
+        if let previous = operationOwnership.currentChildGeneration() {
+            let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: previous)
+            guard exited, !controller.isRunning, controller.cleanupAfterExit(generation: previous) else {
+                _ = operationOwnership.cancelReservedChildStart(transition: transition, generation: generation)
+                operationOwnership.markTransitionUnresolved(.childExitTimedOut)
+                throw BridgeError.childExitTimedOut
+            }
+            guard operationOwnership.retireActiveForReplacement(transition: transition, generation: previous) else {
+                operationOwnership.markTransitionUnresolved(.unresolved)
+                throw BridgeError.lifecycleUnresolved
+            }
+        }
+
+        do {
+            let started = try controller.start(configuration: configuration, generation: generation)
+            guard started == generation else { throw BridgeError.staleOperation }
+            guard operationOwnership.installChild(
+                transition: transition, generation: generation, configuration: configuration
+            ) else {
+                let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
+                if exited, !controller.isRunning, controller.cleanupAfterExit(generation: generation) {
+                    _ = operationOwnership.reconcilePendingChild(generation: generation)
+                } else {
+                    operationOwnership.markTransitionUnresolved(.childExitTimedOut)
+                }
+                throw BridgeError.notRunning
+            }
+            return generation
+        } catch {
+            if operationOwnership.currentUninstalledChildGeneration() == generation {
+                let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
+                if exited, !controller.isRunning, controller.cleanupAfterExit(generation: generation) {
+                    _ = operationOwnership.reconcilePendingChild(generation: generation)
+                } else {
+                    operationOwnership.markTransitionUnresolved(.childExitTimedOut)
+                }
             }
             throw error
         }
