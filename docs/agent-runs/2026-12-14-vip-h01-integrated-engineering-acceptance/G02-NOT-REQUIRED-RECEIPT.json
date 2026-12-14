@@ -2,7 +2,7 @@
   "schema": "vip-h01-conditional-package-disposition.v1",
   "package_id": "UNI-H3-G02",
   "run_id": "VIP-EX-129",
-  "disposition": "RECOMMENDED_NOT_REQUIRED_PENDING_ARCHITECT",
+  "disposition": "ACCEPTED_CLOSED_NOT_REQUIRED_EVIDENCED",
   "candidate_commit": "684ae454e1c036730cb6dd863f03672edad2738c",
   "candidate_tree": "31751929dc54881dfc1cf85172c0a389f2148114",
   "source_evidence": {
@@ -27,7 +27,7 @@
       "tests/vip_fvs/integration/test_personal_local_library_snapshot.py"
     ]
   },
-  "reason": "G02 is conditional on a verified G01 gap. The accepted G01 primary audit's only engineering seam was desktop routing, subsequently implemented and accepted in C05. Existing accepted model-free artifact identity, reopen/integrity, session, retention and accounting behavior provides the bounded engineering capability; no separate G02 implementation gap is evidenced. Recommend NOT_REQUIRED for Architect adjudication.",
+  "reason": "VIP-EX-137 prospectively accepted G02 as CLOSED / NOT_REQUIRED_EVIDENCED. The accepted G01 audit showed no remaining engineering gap after accepted C05 closed the desktop routing seam. The historical standalone G02 acceptance receipt remains NOT_OBSERVED; operational indexing/recovery and retrieval usefulness remain unestablished.",
   "limitations": [
     "Retrieval usefulness is not established by accepted human judgments.",
     "Representative archive scale, real-media indexing/recovery and model inference are not observed or authorized here.",
@@ -55,5 +55,10 @@
       "operational_indexing_recovery": "NOT_ESTABLISHED",
       "g03_release": "NOT_AUTHORIZED"
     }
+  },
+  "original_recommendation": {
+    "run_id": "VIP-EX-129",
+    "disposition": "RECOMMENDED_NOT_REQUIRED_PENDING_ARCHITECT",
+    "reason": "At EX-129, recommend NOT_REQUIRED based on the accepted G01 evidence and subsequent C05 closure of the desktop routing seam; Architect adjudication was then pending."
   }
 }
