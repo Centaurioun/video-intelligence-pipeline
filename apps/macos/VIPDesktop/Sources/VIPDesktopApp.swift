@@ -183,6 +183,8 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
     var environment = [
         "PYTHONPATH": ["\(settings.projectRoot)/src", "\(settings.projectRoot)/experiments"].joined(separator: ":"),
         "PYTHONNOUSERSITE": "1",
+        "HF_HUB_OFFLINE": "1",
+        "TRANSFORMERS_OFFLINE": "1",
     ]
     for key in ["PATH", "TMPDIR", "LANG", "LC_ALL"] {
         if let value = parentEnvironment[key] { environment[key] = value }

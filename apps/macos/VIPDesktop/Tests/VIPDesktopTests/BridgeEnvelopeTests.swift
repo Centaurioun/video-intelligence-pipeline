@@ -711,7 +711,28 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertFalse(first.environment.keys.contains("VIP_FVS_TRUST_CONFIG"))
         XCTAssertFalse(first.environment.keys.contains("VIP_FVS_ACTIVATION_SLOT"))
         XCTAssertFalse(first.environment.keys.contains("VIP_FVS_SYNTHETIC_RECOVERY_CONFIG"))
+        XCTAssertEqual(first.environment["HF_HUB_OFFLINE"], "1")
+        XCTAssertEqual(first.environment["TRANSFORMERS_OFFLINE"], "1")
         XCTAssertNotEqual(first, changedStoreRoot)
+    }
+
+    func testBridgeChildReceivesRequiredOfflineEnvironment() throws {
+        let config = makeBridgeLaunchConfiguration(
+            python: "/usr/bin/python3", projectRoot: "/tmp/project", manifest: "/tmp/manifest.json",
+            indexRoot: "/tmp/index", modelProfile: "", parentEnvironment: [:]
+        )
+        let child = ProcessBridgeChildController()
+        let generation = UUID()
+        let childConfig = BridgeLaunchConfiguration(
+            executable: "/bin/sh",
+            arguments: ["-c", "printf '%s\\n%s\\n' \"$HF_HUB_OFFLINE\" \"$TRANSFORMERS_OFFLINE\""],
+            environment: config.environment
+        )
+        let started = try child.start(configuration: childConfig, generation: generation)
+        defer { _ = child.cleanupAfterExit(generation: started) }
+
+        let output = try XCTUnwrap(child.readChunk(generation: started))
+        XCTAssertEqual(String(data: output, encoding: .utf8), "1\n1\n")
     }
 
     func testSearchResponseDecodesPathFreeCandidateAndNativeTiming() throws {
