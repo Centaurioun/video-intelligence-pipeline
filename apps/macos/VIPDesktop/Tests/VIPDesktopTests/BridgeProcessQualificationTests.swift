@@ -61,6 +61,20 @@ private final class QualificationEvidence: @unchecked Sendable {
                          result: "search_call_entered")
     }
 
+    func recordTransportTiming(generation: UUID, requestID: String, startedAt: UInt64,
+                               completedAt: UInt64, childAlive: Bool) {
+        append(to: controllerFile, record: [
+            "kind": "transport_response_timing",
+            "generation": generation.uuidString,
+            "request_id": requestID,
+            "monotonic_clock": "DispatchTime.uptimeNanoseconds",
+            "monotonic_started_ns": Int64(startedAt),
+            "monotonic_completed_ns": Int64(completedAt),
+            "elapsed_milliseconds": Double(completedAt - startedAt) / 1_000_000,
+            "child_alive_after_decode": childAlive,
+        ])
+    }
+
     func recordPIDComparison(firstGeneration: UUID, firstPID: Int, secondGeneration: UUID,
                              secondPID: Int, inequality: String) {
         append(to: controllerFile, record: [
@@ -711,8 +725,12 @@ final class BridgeProcessQualificationTests: XCTestCase {
         }
         let started = DispatchTime.now().uptimeNanoseconds
         let data = try bridge.search(query: "transport regression", topK: 1)
-        let elapsed = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
+        let completed = DispatchTime.now().uptimeNanoseconds
+        let elapsed = Double(completed - started) / 1_000_000
         let requestID = try XCTUnwrap(waitForSubmittedRequestID(controller, generation: generation))
+        let childAlive = controller.isRunning
+        evidence.recordTransportTiming(generation: generation, requestID: requestID,
+                                       startedAt: started, completedAt: completed, childAlive: childAlive)
         XCTAssertFalse(data.isEmpty)
         XCTAssertTrue(evidence.childEvidence().contains {
             $0["event"] as? String == "response_flushed" &&
@@ -720,7 +738,7 @@ final class BridgeProcessQualificationTests: XCTestCase {
             $0["request_id"] as? String == requestID
         }, "The child-authored flush must match this exact generation and request.")
         XCTAssertLessThan(elapsed, 1_000, "A flushed complete response must return while the child remains alive.")
-        XCTAssertTrue(controller.isRunning, "The child must still be alive immediately after response decoding.")
+        XCTAssertTrue(childAlive, "The child must still be alive immediately after response decoding.")
         let shutdown = bridge.stop()
         XCTAssertEqual(shutdown, .stopped)
         retirementConfirmed = shutdown == .stopped
