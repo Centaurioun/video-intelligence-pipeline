@@ -51,14 +51,22 @@ Total independently executed: **86 tests passed, 0 failed**. The selected tests 
 - `BridgeContracts` still requires `source_revision_id` for source identity playback. Selected envelope tests independently exercised request/envelope mismatch-related acceptance, duplicate JSON rejection, exact integer PTS preservation, missing/contradictory success payload rejection, oversized injected records, stale/duplicate completion rejection, and capability promotion only from validated evidence.
 - No substantive contract defect was found in this focused scope. D01 did not independently prove app GUI behavior, process lifecycle under a real child, actual media playback, backend authorization, model inference, or archive behavior.
 
+## E03 findings that bound D01 claims (VIP-EX-111)
+
+These source-verified findings exclude two predicates from D01; they do not invalidate the unrelated focused C03/C04/C05 predicates above.
+
+- **Production Collections response compatibility — `NOT_ESTABLISHED`, excluded.** E03 reports that the production Python `collection_list` response contains `status` and `collections`, while Swift's operation validator requires `total` and `offset`. D01 did not invoke production Python or run an end-to-end mounted Collections request. Therefore D01 makes no claim that this valid production response passes Swift validation or reaches the mounted Collections presentation. No E03 tests were repeated.
+- **Full E02 Library scope projection — `NOT_ESTABLISHED`, excluded.** D01's selected `LibraryPageStateTests` covered accepted/mismatched page totals and offsets and context invalidation; `WorkspacePresentationTests/testLibraryPageFilterMatchesOnlyIdentityAndAvailabilityAndCanClear` covered the current page filter; the selected source identity test covered the occurrence/revision pair. These do not verify decoding or consuming E02 `scope.basis`, `known_entry_count`, or `archive_coverage_state`. D01 therefore does not claim full E02 scope projection. No E03 implementation tests were repeated.
+- These exclusions are coverage boundaries, not D01 regressions. The synthetic result, stale-operation, playback identity, N4 presentation-state, and shared-owner observations remain tied to the exact C05 candidate and their selected tests.
+
 ## Limits, invalidation, and process statement
 
 - **No operational qualification:** D01's `OPERATIONAL_QUALIFICATION_ESTABLISHED_BY_D01=FALSE`. There was no app launch, Python/bridge child launch, physical fixture launch, media access/playback, model load, provider request, archive access, or production operation. XCTest itself ran only the authorized model-free selections.
 - The seven reservation-guarded physical tests remain excluded; no physical reservation was used. C03's 14/14 cumulative allocation remains closed.
 - The 86 tests establish focused synthetic behavior on this exact integrated candidate only. UI rendering and original playback remain `NOT_OBSERVED`; the C03 recorded physical evidence remains historical bounded evidence and is not promoted by D01.
-- No contract/path delta or substantive defect was discovered, so no dependent evidence was invalidated. E03 may continue independently under its own release and ownership.
+- No defect was found in D01's unaffected C03/C04/C05 focused scope. The E03 findings narrow the two predicates above only; no other selected evidence was invalidated. E03 may continue independently under its own release and ownership.
 - **No-product-source-change statement:** this D01 lane changed only this assigned documentation receipt. D01 does not authorize product-source changes.
 
 ## Signature and publication
 
-The initial receipt checkpoint `6ca935f654d5338e727c247481973d8ed1c9eedd` has a valid Git signature (`G`). A normal push created `codex/vip-d01-integrated-qualification-20261214`; `git ls-remote --heads origin codex/vip-d01-integrated-qualification-20261214` read back the same commit. This signature/publication note is a documentation-only follow-up and adds no qualification evidence. This receipt requests Principal Architect acceptance; it does not self-accept D01 or establish operational qualification.
+The initial receipt checkpoint `6ca935f654d5338e727c247481973d8ed1c9eedd` has a valid Git signature (`G`) and was published. The signed follow-up `fad9b0b18116219584ab16a05bc63c4a5ce94eaa` records the publication readback of the initial checkpoint and adds no qualification evidence. VIP-EX-111's two E03 scope exclusions are recorded in this documentation-only update. This receipt requests Principal Architect acceptance; it does not self-accept D01 or establish operational qualification.
