@@ -1,7 +1,7 @@
 # VIP-EX-072 Execution Ledger
 
 **Updated:** 2026-12-14
-**Authority:** Principal Architect, VIP-EX-072
+**Authority:** Principal Architect, VIP-EX-072 and VIP-EX-073
 **Scope:** C03 recovery reconciliation, draft publication, and process qualification preparation
 
 ## Decisions and current dispositions
@@ -14,15 +14,18 @@
 | Final independent review | Static ACCEPT, no blocking finding; no tests rerun | Commit `f089c28e53a3d0ddf8b18e773f3ca0a98a97e61e`; published at [review memo](https://github.com/Centaurioun/video-intelligence-pipeline/blob/f089c28e53a3d0ddf8b18e773f3ca0a98a97e61e/docs/agent-runs/2026-12-13-vip-c03-architectural-recovery/UNIFIED-STARTUP-CUSTODY-REVIEW-EX071.md). Historical memo wording is preserved. |
 | Synthetic test evidence | Executor-reported | 154 passed/0 failed and focused 21/21 reported; named actual-process test excluded. macOS package build reported PASS. Workspace verifier reported PASS with one external reference-pack integrity check `SKIPPED/NOT_OBSERVED`; development source authorization enforcement `DISABLED_BY_OWNER`. |
 | Actual-process qualification | Prepared; execution held | Packet: `UNI-C03-PROCESS-QUALIFICATION-PREP-001.md`. No actual child or app process launched by EX-072. Requires separate Architect release. |
+| Qualification harness | Released under VIP-EX-073; implementation active | One exact test-only path on a separate worktree based at b39f993; compile-only build-tests verification authorized; zero test or child-process execution. |
 | C04 | Accepted/frozen | Preserve existing C04 candidate and its lease/disposition; do not reopen. |
 | C05 | Waiting | Remains dependent on C03 operational adjudication. |
 | PR #364 and PR #365 | Preserve unchanged | No edit, retarget, merge, close, or readiness transition under EX-072. |
 
 ## Qualification preparation scope
 
-The packet covers startup/stop overlap; blocked I/O interruption and unwind; process exit after request submission; exact-generation process and pipe retirement; shutdown/deinitialization; and safe restart after confirmed retirement. The only currently existing process test is identified by exact XCTest name. The packet proposes one isolated test-only file path if further harness implementation is released; it does not modify or execute that harness.
+The packet covers startup/stop overlap; blocked I/O interruption and unwind; process exit after request submission; exact-generation process and pipe retirement; shutdown/deinitialization; and safe restart after confirmed retirement. VIP-EX-073 independently found the historical process test unsuitable: its fixture response omits the current required `candidates` array and it lacks explicit final bridge shutdown. Do not run it for qualification; this is a test-fixture limitation, not a demonstrated production defect.
 
-Proposed ceilings for later Architect approval: one concurrent child process, eight total launches across six cases (one contingency launch requires explicit retry authorization), 30 seconds per case, five seconds per wait, and five minutes for the suite. No process launch, app/GUI operation, or force-kill fallback is authorized by this preparation record.
+VIP-EX-073 releases one isolated test-only file `apps/macos/VIPDesktop/Tests/VIPDesktopTests/BridgeProcessQualificationTests.swift`, based on accepted candidate b39f993. The harness must use production `ProcessBridgeChildController` and `PythonBridge`; a forwarding observer may synchronize calls but cannot replace physical retirement. It must establish the deterministic created-child / lifecycle-installation barrier, exercise actual `DiscoveryModel.deinit`, distinguish process exit, I/O unwind, controller retirement and lifecycle custody release, and use bounded standard-library-only Python fixtures with no descendants, network, or protected data.
+
+For a later separate operational release, VIP-EX-073 approved provisional ceilings: one concurrent fixture child, exactly seven planned launches across six individual cases (1 each in cases 1–5 and 2 for restart), zero retries absent separate approval, 30 seconds per case, five seconds per individual wait, and five minutes total. Cases must run individually and sequentially and stop at first failure, timeout, unexpected launch, or unresolved retirement. No process launch, app/GUI operation, unverified PID termination, or automatic force-kill fallback is currently authorized. Compile-only `xcrun swift build --package-path apps/macos/VIPDesktop --scratch-path /tmp/vip-c03-process-qualification-build --build-tests` is authorized; local SwiftPM help reports that it builds both source and test targets.
 
 ## Historical limitations retained
 
@@ -38,4 +41,4 @@ Proposed ceilings for later Architect approval: one concurrent child process, ei
 - No Owner action is currently required.
 - No canonical-main integration, merge, PR readiness promotion, Gate promotion, production activation, or N4 operation was performed.
 - Execution continues after this ledger update; no `END_TURN_AUTHORIZED` directive was issued.
-- Next trigger: Architect reviews the qualification packet and issues a separate binding directive for any harness preparation and/or actual process launch.
+- VIP-EX-073 accepted PRs #367 and #368 in scope, accepted PR #368's packet with amendments, and released the isolated harness task. Actual process execution stays held until an independent exact-candidate harness review and a separate Architect binding directive.
