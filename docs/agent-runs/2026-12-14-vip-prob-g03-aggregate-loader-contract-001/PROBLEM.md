@@ -28,4 +28,14 @@ The regression binds the constructed request against the actual `load_controlled
 - Branch: `codex/vip-prob-g03-aggregate-loader-contract-001`
 - Changed product paths: `src/vip_fvs/personal_local_library_search.py`, `tests/vip_fvs/unit/test_personal_local_library_search.py`
 
-The immutable correction commit, remote identity, verifier, and secret-audit results will be appended after publication. The original aggregate authorization remains parked. A new allocation of up to four real aggregate queries is released only after those publication checks; no query has yet been run against the corrected candidate.
+## Publication and conditional release
+
+- Signed correction commit: `009d1e0b65217e82150958905dbe8f53ce70e1ba`; tree `4b249838d9cd54df50d75bb8977ac28b08f6915f`.
+- Published branch: `codex/vip-prob-g03-aggregate-loader-contract-001`.
+- Fresh fetch and `git ls-remote` both matched the exact correction commit.
+- `scripts/verify-workspace.sh --mode feature-worktree --expected-head 009d1e0b65217e82150958905dbe8f53ce70e1ba --require-pushed`: PASS with one external reference-pack source/map integrity check `SKIPPED / NOT_OBSERVED` because source checkouts are absent.
+- Gitleaks scanned the correction commit range: no matches.
+- Signature verified with the repository's configured SSH signing identity.
+- No canonical-main update or merge occurred.
+
+The EX-161 condition is satisfied. The original aggregate authorization remains parked. EX-161's separate prospective allocation of up to four aggregate queries is now released against the exact corrected source candidate and the preserved three-member snapshot; do not run more than one query per allocation or retry any failed query. EX-163 separately authorizes one additional bounded native app launch, within the existing 20-minute ceiling, to combine the still-unobserved search and media-presentation checks with corrected-candidate retrieval.
