@@ -109,14 +109,17 @@ class AdmissionTests(unittest.TestCase):
             reserve_once(path, "another-run", self.candidate)
 
     def test_permit_binds_run_test_candidate_binary_reservation_deadline_and_cancel_state(self):
-        reservation = reserve_once(self.root / "reservation.json", "run-token", self.candidate, now_ns=100)
+        reservation_path = self.root / "reservation.json"
+        reservation = reserve_once(reservation_path, "run-token", self.candidate, now_ns=100)
         permit = write_admission_permit(self.permit, "run-token", self.candidate, reservation,
-                                        self.root / "cancel.json", self.root / "gate", now_ns=100)
+                                        reservation_path, self.root / "cancel.json", self.root / "gate", now_ns=100)
+        durable = json.loads(reservation_path.read_text())
         self.assertEqual(self.permit.stat().st_mode & 0o777, 0o600)
         self.assertTrue(admission_permit_matches(permit, run_token="run-token", candidate=self.candidate,
                                                  test_identity=TEST_IDENTITY,
                                                  cancellation_path=self.root / "cancel.json",
-                                                 launch_gate_path=self.root / "gate", now_ns=101))
+                                                 launch_gate_path=self.root / "gate",
+                                                 reservation_path=reservation_path, reservation=durable, now_ns=101))
         for change in (
             {"schema": "malformed"},
             {"run_token": "other-run"}, {"test_identity": "OtherTests/testOther"},
@@ -128,16 +131,16 @@ class AdmissionTests(unittest.TestCase):
             self.assertFalse(admission_permit_matches(
                 altered, run_token="run-token", candidate=self.candidate, test_identity=TEST_IDENTITY,
                 cancellation_path=self.root / "cancel.json", launch_gate_path=self.root / "gate",
-                now_ns=101), msg=str(change))
+                reservation_path=reservation_path, reservation=durable, now_ns=101), msg=str(change))
 
     def test_direct_diagnostic_invocation_requires_permit_before_fixture_start(self):
         source = (Path(__file__).resolve().parents[1]
                   / "apps/macos/VIPDesktop/Tests/VIPDesktopTests/BridgeProcessQualificationTests.swift").read_text()
         start = source.index("func testPhysicalReadDiagnosticUsesRunScopedSingleGenerationCancellation() throws {")
         body = source[start:source.rindex("\n}")]
-        self.assertIn('guard let permitPath = environment["VIP_C03_ADMISSION_PERMIT_PATH"]', source)
-        self.assertLess(body.index("PhysicalReadDiagnosticAdmission.consumeAndValidate()"),
-                        body.index("PhysicalReadDiagnosticAdmission.startUnderAdmissionGate("))
+        self.assertIn('let admissionContext = try PhysicalReadDiagnosticAdmission.context(environment: environment)', source)
+        self.assertLess(body.index("PhysicalReadDiagnosticAdmission.admit("),
+                        body.index("bridge.start(configuration:"))
         self.assertIn("Darwin.lockf(fd, F_LOCK, 0)", source)
         controller = (Path(__file__).resolve().parents[1]
                       / "scripts/vip_c03_physical_read_admission.py").read_text()
@@ -171,6 +174,7 @@ class AdmissionTests(unittest.TestCase):
         controls = (
             ("mismatched-run", {"run_token": "other-run"}, False),
             ("mismatched-test", {"test_identity": "OtherTests/testOther"}, False),
+            ("mismatched-reservation", {"reservation_id": "wrong-reservation"}, False),
             ("expired", {"deadline_monotonic_ns": 0}, False),
             ("cancelled", {"cancelled": True}, False),
             ("consumed", {}, True),

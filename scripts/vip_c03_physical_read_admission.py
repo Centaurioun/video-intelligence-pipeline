@@ -135,6 +135,7 @@ def reserve_once(path: Path, run_token: str, candidate: Candidate, now_ns: int |
         "candidate_sha": candidate.candidate_sha,
         "test_binary_sha256": candidate.test_binary_sha256,
         "command": list(candidate.command), "launches_reserved": 1,
+        "launches_started": 0,
         "created_monotonic_ns": time.monotonic_ns() if now_ns is None else now_ns,
     }
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
@@ -148,7 +149,8 @@ def reserve_once(path: Path, run_token: str, candidate: Candidate, now_ns: int |
 
 
 def write_admission_permit(path: Path, run_token: str, candidate: Candidate,
-                           reservation: dict, cancellation_path: Path, launch_gate_path: Path,
+                           reservation: dict, reservation_path: Path,
+                           cancellation_path: Path, launch_gate_path: Path,
                            now_ns: int | None = None) -> dict:
     issued = time.monotonic_ns() if now_ns is None else now_ns
     permit = {
@@ -158,6 +160,7 @@ def write_admission_permit(path: Path, run_token: str, candidate: Candidate,
         "candidate_sha": candidate.candidate_sha,
         "test_binary_sha256": candidate.test_binary_sha256,
         "reservation_id": reservation["reservation_id"],
+        "reservation_path": str(reservation_path.resolve()),
         "fixture_launches_reserved": 1,
         "issued_monotonic_ns": issued,
         "deadline_monotonic_ns": issued + INVOCATION_SECONDS * 1_000_000_000,
@@ -177,7 +180,7 @@ def write_admission_permit(path: Path, run_token: str, candidate: Candidate,
 
 def admission_permit_matches(permit: dict, *, run_token: str, candidate: Candidate,
                              test_identity: str, cancellation_path: Path,
-                             launch_gate_path: Path,
+                             launch_gate_path: Path, reservation_path: Path, reservation: dict,
                              now_ns: int | None = None) -> bool:
     now = time.monotonic_ns() if now_ns is None else now_ns
     return (permit.get("schema") == PERMIT_SCHEMA
@@ -185,8 +188,15 @@ def admission_permit_matches(permit: dict, *, run_token: str, candidate: Candida
             and permit.get("test_identity") == test_identity == TEST_IDENTITY
             and permit.get("candidate_sha") == candidate.candidate_sha
             and permit.get("test_binary_sha256") == candidate.test_binary_sha256
-            and isinstance(permit.get("reservation_id"), str)
-            and bool(permit["reservation_id"])
+            and permit.get("reservation_id") == reservation.get("reservation_id")
+            and reservation.get("run_token") == run_token
+            and reservation.get("candidate_sha") == candidate.candidate_sha
+            and reservation.get("test_binary_sha256") == candidate.test_binary_sha256
+            and reservation.get("launches_reserved") == 1
+            and reservation.get("launches_started") == 0
+            and isinstance(reservation.get("command"), list)
+            and f"-only-testing:{test_identity}" in reservation["command"]
+            and permit.get("reservation_path") == str(reservation_path.resolve())
             and permit.get("fixture_launches_reserved") == 1
             and isinstance(permit.get("issued_monotonic_ns"), int)
             and isinstance(permit.get("deadline_monotonic_ns"), int)
@@ -263,21 +273,25 @@ def run_admission(candidate: Candidate, release_path: Path, reservation_path: Pa
     launch_gate_path = Path(str(permit_path) + ".launch-gate")
     gate_fd = os.open(launch_gate_path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
     os.close(gate_fd)
-    permit = write_admission_permit(permit_path, token, candidate, reservation, request_path,
-                                   launch_gate_path)
+    permit = write_admission_permit(permit_path, token, candidate, reservation, reservation_path,
+                                   request_path, launch_gate_path)
     if permit_mutator is not None:
         permit = permit_mutator(permit)
         permit_path.write_text(json.dumps(permit, sort_keys=True) + "\n", encoding="utf-8")
     if Path(str(permit_path) + ".consumed").exists():
         raise AdmissionError("diagnostic admission permit was already consumed; test launch is withheld")
+    durable_reservation = read_json(reservation_path)
     if not admission_permit_matches(permit, run_token=token, candidate=candidate,
                                     test_identity=TEST_IDENTITY, cancellation_path=request_path,
-                                    launch_gate_path=launch_gate_path):
+                                    launch_gate_path=launch_gate_path,
+                                    reservation_path=reservation_path,
+                                    reservation=durable_reservation):
         raise AdmissionError("run-specific diagnostic admission permit is invalid; test launch is withheld")
     env = os.environ.copy()
     env.update({"VIP_C03_RUN_TOKEN": token,
                 "VIP_C03_CANDIDATE_SHA": candidate.candidate_sha,
                 "VIP_C03_TEST_IDENTITY": TEST_IDENTITY,
+                "VIP_C03_RESERVATION_PATH": str(reservation_path.resolve()),
                 "VIP_C03_ADMISSION_PERMIT_PATH": str(permit_path.resolve()),
                 "VIP_C03_LAUNCH_GATE_PATH": str(launch_gate_path.resolve()),
                 "VIP_C03_CANCEL_REQUEST_PATH": str(request_path.resolve()),
