@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 import Darwin
+import CryptoKit
 @testable import VIPDesktop
 
 /// File evidence records only externally observed wrapper/fixture facts. Private pipe
@@ -130,9 +131,11 @@ private final class ForwardingProcessController: BridgeChildController, @uncheck
     private let childCreated = DispatchSemaphore(value: 0)
     private let allowLifecycleInstall = DispatchSemaphore(value: 0)
     private let evidence: QualificationEvidence
+    private let testIdentity: String
 
-    init(evidence: QualificationEvidence, maximumLaunchAttempts: Int = 1) {
+    init(evidence: QualificationEvidence, testIdentity: String, maximumLaunchAttempts: Int = 1) {
         self.evidence = evidence
+        self.testIdentity = testIdentity
         self.maximumLaunchAttempts = maximumLaunchAttempts
     }
 
@@ -159,6 +162,9 @@ private final class ForwardingProcessController: BridgeChildController, @uncheck
         evidence.recordController("launch_guard_checked", generation: generation,
                                   result: withinCaseBudget ? "allowed" : "denied")
         guard withinCaseBudget else { throw BridgeError.lifecycleUnresolved }
+        guard try PhysicalFixtureAdmission.consume(testIdentity: testIdentity, launchCount: launchAttempts) else {
+            throw BridgeError.lifecycleUnresolved
+        }
 
         // Echo the bridge-assigned generation from the child so PID records are attributed directly.
         let childConfiguration = BridgeLaunchConfiguration(
@@ -236,6 +242,60 @@ private final class ForwardingProcessController: BridgeChildController, @uncheck
     }
 }
 
+/// A physical start is possible only with a matching, one-use reservation in a private run directory.
+/// Reservation fields are supplied by the qualification controller after it hashes the built test bundle.
+private enum PhysicalFixtureAdmission {
+    private struct Reservation: Decodable {
+        let test_identity: String
+        let candidate_sha: String
+        let test_bundle_sha256: String
+        let run_id: String
+        let launch_count: Int
+    }
+
+    static func consume(testIdentity: String, launchCount: Int) throws -> Bool {
+        guard let reservationURL = try matchingReservation(testIdentity: testIdentity, launchCount: launchCount) else { return false }
+        let consumedURL = reservationURL.deletingLastPathComponent().appendingPathComponent("consumed-\(launchCount).json")
+        guard !FileManager.default.fileExists(atPath: consumedURL.path) else { return false }
+        try FileManager.default.moveItem(at: reservationURL, to: consumedURL)
+        return true
+    }
+
+    static func isAdmitted(testIdentity: String, launchCount: Int) -> Bool {
+        guard let reservation = try? matchingReservation(testIdentity: testIdentity, launchCount: launchCount),
+              !FileManager.default.fileExists(atPath: reservation.deletingLastPathComponent().appendingPathComponent("consumed-\(launchCount).json").path) else {
+            return false
+        }
+        return true
+    }
+
+    private static func matchingReservation(testIdentity: String, launchCount: Int) throws -> URL? {
+        let environment = ProcessInfo.processInfo.environment
+        guard let runDirectory = environment["VIP_C03_RUN_DIRECTORY"],
+              let candidateSHA = environment["VIP_C03_CANDIDATE_SHA"],
+              let bundlePath = environment["VIP_C03_TEST_BUNDLE"],
+              let runID = environment["VIP_C03_RUN_ID"],
+              !runID.isEmpty else { return nil }
+        let directory = URL(fileURLWithPath: runDirectory, isDirectory: true)
+        let mode = (try? FileManager.default.attributesOfItem(atPath: directory.path)[.posixPermissions] as? NSNumber)?.intValue
+        guard mode.map({ $0 & 0o777 }) == 0o700 else { return nil }
+        let bundle = URL(fileURLWithPath: bundlePath)
+        let bundleBytes = try Data(contentsOf: bundle)
+        let bundleDigest = SHA256.hash(data: bundleBytes).map { String(format: "%02x", $0) }.joined()
+        let reservationURL = directory.appendingPathComponent("advance-reservation-\(launchCount).json")
+        guard FileManager.default.fileExists(atPath: reservationURL.path),
+              !FileManager.default.fileExists(atPath: directory.appendingPathComponent("consumed-\(launchCount).json").path) else { return nil }
+        let data = try Data(contentsOf: reservationURL)
+        let reservation = try JSONDecoder().decode(Reservation.self, from: data)
+        guard reservation.test_identity == testIdentity,
+              reservation.candidate_sha == candidateSHA,
+              reservation.test_bundle_sha256 == bundleDigest,
+              reservation.run_id == runID,
+              reservation.launch_count == launchCount else { return nil }
+        return reservationURL
+    }
+}
+
 final class BridgeProcessQualificationTests: XCTestCase {
     // Per-test guards allow one physical start, or two for restart. The seven-start total
     // across six independently invoked XCTest cases is enforced by the external controller.
@@ -283,6 +343,8 @@ final class BridgeProcessQualificationTests: XCTestCase {
         response = {"protocol_version": 1, "request_id": request["request_id"], "status": "OK", "result": result}
         sys.stdout.write(json.dumps(response, separators=(",", ":")) + "\n")
         sys.stdout.flush()
+        record("response_flushed", pid=os.getpid(), generation=generation,
+               request_id=request.get("request_id"))
     """#
 
     private func configuration(_ mode: String, evidence: QualificationEvidence) -> BridgeLaunchConfiguration {
@@ -345,10 +407,11 @@ final class BridgeProcessQualificationTests: XCTestCase {
     }
 
     func testStartupStopOverlapBetweenPhysicalChildCreationAndLifecycleInstallation() throws {
+        guard PhysicalFixtureAdmission.isAdmitted(testIdentity: #function, launchCount: 1) else { throw XCTSkip("No matching one-use physical fixture reservation.") }
         guard acquireFixtureLease() else { return }
         defer { Self.fixtureLease.signal() }
         let evidence = try evidence()
-        let controller = ForwardingProcessController(evidence: evidence)
+        let controller = ForwardingProcessController(evidence: evidence, testIdentity: #function)
         let bridge = PythonBridge(controller: controller, operationTimeout: 1, childExitTimeout: 3)
         defer { controller.releaseLifecycleInstallation(); _ = bridge.stop(); assertEvidenceIsRestricted(evidence) }
         controller.holdNextLifecycleInstallation()
@@ -381,10 +444,11 @@ final class BridgeProcessQualificationTests: XCTestCase {
     }
 
     func testBlockedChildIOIsInterruptedAndSearchCallerUnwinds() throws {
+        guard PhysicalFixtureAdmission.isAdmitted(testIdentity: #function, launchCount: 1) else { throw XCTSkip("No matching one-use physical fixture reservation.") }
         guard acquireFixtureLease() else { return }
         defer { Self.fixtureLease.signal() }
         let evidence = try evidence()
-        let controller = ForwardingProcessController(evidence: evidence)
+        let controller = ForwardingProcessController(evidence: evidence, testIdentity: #function)
         let bridge = PythonBridge(controller: controller, operationTimeout: 0.1, childExitTimeout: 3)
         defer { _ = bridge.stop(); assertEvidenceIsRestricted(evidence) }
         try bridge.start(configuration: configuration("block", evidence: evidence))
@@ -422,10 +486,11 @@ final class BridgeProcessQualificationTests: XCTestCase {
     }
 
     func testChildExitAfterRequestSubmissionIsObservedAndExactGenerationCanBeCleaned() throws {
+        guard PhysicalFixtureAdmission.isAdmitted(testIdentity: #function, launchCount: 1) else { throw XCTSkip("No matching one-use physical fixture reservation.") }
         guard acquireFixtureLease() else { return }
         defer { Self.fixtureLease.signal() }
         let evidence = try evidence()
-        let controller = ForwardingProcessController(evidence: evidence)
+        let controller = ForwardingProcessController(evidence: evidence, testIdentity: #function)
         let bridge = PythonBridge(controller: controller, operationTimeout: 3, childExitTimeout: 3)
         defer { _ = bridge.stop(); assertEvidenceIsRestricted(evidence) }
         try bridge.start(configuration: configuration("exit-after-request", evidence: evidence))
@@ -471,10 +536,11 @@ final class BridgeProcessQualificationTests: XCTestCase {
     }
 
     func testWrongGenerationCleanupIsRejectedAndMatchingGenerationRetiresExitedChild() throws {
+        guard PhysicalFixtureAdmission.isAdmitted(testIdentity: #function, launchCount: 1) else { throw XCTSkip("No matching one-use physical fixture reservation.") }
         guard acquireFixtureLease() else { return }
         defer { Self.fixtureLease.signal() }
         let evidence = try evidence()
-        let controller = ForwardingProcessController(evidence: evidence)
+        let controller = ForwardingProcessController(evidence: evidence, testIdentity: #function)
         let bridge = PythonBridge(controller: controller, operationTimeout: 3, childExitTimeout: 3)
         defer { _ = bridge.stop(); assertEvidenceIsRestricted(evidence) }
         try bridge.start(configuration: configuration("exit-after-delay", evidence: evidence))
@@ -496,10 +562,11 @@ final class BridgeProcessQualificationTests: XCTestCase {
 
     @MainActor
     func testDiscoveryModelDeinitInvokesBridgeShutdownAndRetiresItsChild() throws {
+        guard PhysicalFixtureAdmission.isAdmitted(testIdentity: #function, launchCount: 1) else { throw XCTSkip("No matching one-use physical fixture reservation.") }
         guard acquireFixtureLease() else { return }
         defer { Self.fixtureLease.signal() }
         let evidence = try evidence()
-        let controller = ForwardingProcessController(evidence: evidence)
+        let controller = ForwardingProcessController(evidence: evidence, testIdentity: #function)
         let bridge = PythonBridge(controller: controller, operationTimeout: 1, childExitTimeout: 3)
         defer { _ = bridge.stop(); assertEvidenceIsRestricted(evidence) }
         var model: DiscoveryModel? = DiscoveryModel(bridge: bridge)
@@ -507,6 +574,16 @@ final class BridgeProcessQualificationTests: XCTestCase {
         XCTAssertNotNil(model)
         try bridge.start(configuration: configuration("idle", evidence: evidence))
         let generation = try XCTUnwrap(controller.launchedGenerations.first)
+        guard waitUntil({
+            evidence.childEvidence().contains {
+                $0["event"] as? String == "ready" &&
+                $0["generation"] as? String == generation.uuidString &&
+                $0["child_readiness"] as? String == "OBSERVED"
+            }
+        }) else {
+            XCTFail("Child-authored readiness must be established before model deinit.")
+            throw BridgeError.notRunning
+        }
         model = nil
         XCTAssertNil(weakModel, "Weak reference confirms DiscoveryModel was released before observing deinit shutdown.")
         XCTAssertTrue(waitUntil { controller.events.contains(.interruptRequested(generation)) })
@@ -516,15 +593,31 @@ final class BridgeProcessQualificationTests: XCTestCase {
     }
 
     func testRestartWaitsForReportedPriorGenerationRetirementBeforeSecondLaunch() throws {
+        guard PhysicalFixtureAdmission.isAdmitted(testIdentity: #function, launchCount: 1) else { throw XCTSkip("No matching first-launch reservation.") }
         guard acquireFixtureLease() else { return }
         defer { Self.fixtureLease.signal() }
         let evidence = try evidence()
-        let controller = ForwardingProcessController(evidence: evidence, maximumLaunchAttempts: 2)
+        let controller = ForwardingProcessController(evidence: evidence, testIdentity: #function, maximumLaunchAttempts: 2)
         let bridge = PythonBridge(controller: controller, operationTimeout: 3, childExitTimeout: 3)
         defer { _ = bridge.stop(); assertEvidenceIsRestricted(evidence) }
         try bridge.start(configuration: configuration("respond", evidence: evidence))
         let first = try XCTUnwrap(controller.launchedGenerations.first)
-        _ = try bridge.search(query: "first", topK: 1)
+        let firstResponse = try bridge.search(query: "first", topK: 1)
+        let firstRequestID = try XCTUnwrap(waitForSubmittedRequestID(controller, generation: first))
+        guard !firstResponse.isEmpty,
+              controller.isRunning,
+              evidence.childEvidence().contains(where: {
+                  $0["event"] as? String == "response_flushed" &&
+                  $0["generation"] as? String == first.uuidString &&
+                  $0["request_id"] as? String == firstRequestID
+              }) else {
+            XCTFail("Generation A must flush a successful response and remain alive before replacement admission.")
+            throw BridgeError.notRunning
+        }
+        guard PhysicalFixtureAdmission.isAdmitted(testIdentity: #function, launchCount: 2) else {
+            XCTFail("Generation B requires its own one-use advance reservation after Generation A predicates pass.")
+            throw BridgeError.lifecycleUnresolved
+        }
         try bridge.start(configuration: configuration("respond-changed", evidence: evidence))
         let generations = controller.launchedGenerations
         XCTAssertEqual(generations.count, 2)
@@ -566,5 +659,28 @@ final class BridgeProcessQualificationTests: XCTestCase {
         XCTAssertEqual(bridge.stop(), .stopped)
         XCTAssertFalse(controller.isRunning)
         XCTAssertLessThanOrEqual(controller.attempts, 2)
+    }
+
+    func testPhysicalTransportReturnsFlushedResponseBeforeLiveChildExit() throws {
+        guard PhysicalFixtureAdmission.isAdmitted(testIdentity: #function, launchCount: 1) else { throw XCTSkip("No matching one-use physical fixture reservation.") }
+        guard acquireFixtureLease() else { throw XCTSkip("Single-child lease unavailable.") }
+        defer { Self.fixtureLease.signal() }
+        let evidence = try evidence()
+        let controller = ForwardingProcessController(
+            evidence: evidence, testIdentity: #function
+        )
+        let bridge = PythonBridge(controller: controller, operationTimeout: 1, childExitTimeout: 3)
+        defer { _ = bridge.stop(); assertEvidenceIsRestricted(evidence) }
+        try bridge.start(configuration: configuration("respond", evidence: evidence))
+        let started = DispatchTime.now().uptimeNanoseconds
+        let data = try bridge.run(
+            settings: BridgeStartupSettings(pythonPath: "/usr/bin/python3"),
+            operation: "search", arguments: ["query": "transport regression"]
+        )
+        let elapsed = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
+        XCTAssertFalse(data.isEmpty)
+        XCTAssertLessThan(elapsed, 1_000, "A flushed complete response must return while the child remains alive.")
+        XCTAssertTrue(controller.isRunning, "The child must still be alive immediately after response decoding.")
+        XCTAssertTrue(evidence.childEvidence().contains { $0["event"] as? String == "response_flushed" })
     }
 }
