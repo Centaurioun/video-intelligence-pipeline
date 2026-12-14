@@ -731,6 +731,11 @@ final class BridgeProcessQualificationTests: XCTestCase {
         let childAlive = controller.isRunning
         evidence.recordTransportTiming(generation: generation, requestID: requestID,
                                        startedAt: started, completedAt: completed, childAlive: childAlive)
+        let responseEnvelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: data)
+        XCTAssertEqual(responseEnvelope.protocol_version, 1)
+        XCTAssertEqual(responseEnvelope.request_id, requestID)
+        XCTAssertEqual(responseEnvelope.status, "OK")
+        try BridgeResponseContract.validate(responseEnvelope, operation: .search)
         XCTAssertFalse(data.isEmpty)
         XCTAssertTrue(evidence.childEvidence().contains {
             $0["event"] as? String == "response_flushed" &&
