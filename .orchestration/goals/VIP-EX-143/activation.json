@@ -85,13 +85,13 @@
       "result": "FAILED_BEFORE_REFUSAL_ASSERTION"
     },
     "VIP-F03-G2-B-002": {
-      "status": "PREFLIGHT_PASSED_RELEASE_EFFECTIVE_ATTEMPT_NOT_STARTED",
+      "status": "EXECUTOR_REPORTED_PASS_AWAITING_ARCHITECT_ADJUDICATION",
       "problem_record": ".orchestration/goals/VIP-EX-143/problems/VIP-PROB-F03-G2-B-002.json",
       "scratch_root": "/private/tmp/vip-f03-g2-b-002",
       "harness_sha256": "32fbc1d63b2183007c93c706b769ec8f4880ac7b3e4fae18cf58bdbcfc79c916",
       "preflight_verified": true,
-      "attempt_started": false,
-      "result": "PENDING_ONE_FINAL_AUTHORIZED_INVOCATION"
+      "attempt_started": true,
+      "result": "F03_G2_B_ACCEPTANCE_READY_EXECUTOR_REPORTED_ARCHITECT_REVIEW_PENDING"
     },
     "D03_FOCUSED_PROVISIONING_ASSESSMENT": {
       "status": "EVIDENCE_RECONCILED_ROUTE_HELD_ON_STORAGE",

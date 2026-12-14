@@ -1,0 +1,13 @@
+{
+  "attempt_id": "VIP-F03-G2-B-002",
+  "deadline_seconds": 120,
+  "elapsed_seconds": 1.046,
+  "harness_sha256": "32fbc1d63b2183007c93c706b769ec8f4880ac7b3e4fae18cf58bdbcfc79c916",
+  "launcher_pid": 98219,
+  "retries": 0,
+  "returncode": 0,
+  "scratch_bytes_final": 18389,
+  "scratch_bytes_peak_observed": 18389,
+  "scratch_limit_bytes": 268435456,
+  "termination_reason": null
+}

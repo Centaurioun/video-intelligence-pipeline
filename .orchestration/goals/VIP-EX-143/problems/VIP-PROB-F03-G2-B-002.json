@@ -2,7 +2,7 @@
   "schema_version": "goal-problem.v1",
   "goal_id": "VIP-EX-143",
   "problem_id": "VIP-PROB-F03-G2-B-002",
-  "status": "PREFLIGHT_PASSED_RELEASE_EFFECTIVE_ATTEMPT_NOT_STARTED",
+  "status": "EXECUTOR_REPORTED_PASS_AWAITING_ARCHITECT_ADJUDICATION",
   "classification": "FINAL_SYNTHETIC_AGGREGATE_MCP_STDIO_RECOVERY_QUALIFICATION",
   "architect_ruling": "VIP-EX-151",
   "candidate": {
@@ -32,7 +32,8 @@
     "process_custody": "PASS: zero matching B-002 processes before launch",
     "nonoperational_dataflow": "PASS: all eight parent-local fixture commitments available; obsolete keys absent; no MCP server imported or started",
     "free_scratch_capacity": "PASS: 58,262,556,672 bytes available before launch; >256 MiB ceiling",
-    "release": "EFFECTIVE_AFTER_EX151_PREDICATES"
+    "release": "EFFECTIVE_AFTER_EX151_PREDICATES",
+    "attempt_started": true
   },
   "allocation": {
     "harness_invocations": 1,
@@ -45,5 +46,36 @@
   },
   "scope_ceiling": "SYNTHETIC_EXECUTOR_AGGREGATE_HANDLER_INTERPROCESS_STDIO_ONLY",
   "failure_policy": "PRESERVE_EVIDENCE_AND_STOP_NO_B003_OR_INCREMENTAL_REPAIR",
-  "actual_result": "PENDING_ONE_AUTHORIZED_INVOCATION"
+  "actual_result": {
+    "disposition": "F03_G2_B_ACCEPTANCE_READY",
+    "architect_acceptance": "PENDING",
+    "launcher_exit_code": 0,
+    "elapsed_seconds": 1.046,
+    "scratch_bytes_peak": 18389,
+    "scratch_bytes_limit": 268435456,
+    "retries": 0,
+    "harness_invocations": 1,
+    "mcp_child_starts": 1,
+    "mcp_tool_calls": 2,
+    "synthetic_executor_calls": 1,
+    "tool_discovery_and_schema": "PASS_ASSERTED",
+    "successful_synthetic_query": "PASS_ASSERTED",
+    "fixture_source_identity_and_temporal_attribution": "PASS_ASSERTED",
+    "typed_response_and_commitments": "PASS_ASSERTED",
+    "binding_eligible": false,
+    "scratch_path_disclosure": "NONE_ASSERTED",
+    "exhausted_budget_refusal": "PASS_ASSERTED",
+    "debit_ledger": ["RESERVED", "CONSTRUCTOR_CLAIMED", "CONSTRUCTOR_COMPLETED", "OUTCOME"],
+    "executor_invocations": 1,
+    "server_lifespan_return": "NORMAL",
+    "session_closed_before_fallback": true,
+    "child_pid": 98220,
+    "child_retirement": "INDEPENDENTLY_VERIFIED_NOT_LIVE",
+    "process_exit_code_observable": "NOT_OBSERVED_FOR_MCP_CHILD",
+    "evidence_directory": ".orchestration/goals/VIP-EX-143/f03-g2-b-002-evidence",
+    "attempt_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "harness_sha256": "32fbc1d63b2183007c93c706b769ec8f4880ac7b3e4fae18cf58bdbcfc79c916",
+    "retirement_receipt_sha256": "2e229b40b3f7a3ca65bca1709600e9d50f4cfc92669c2c596951b4134c408a87",
+    "supervisor_record_sha256": "fdf638d9a367c0e6a0470f1ee35e00805ff5fb427b3c7a1c96be98fd832f72aa"
+  }
 }

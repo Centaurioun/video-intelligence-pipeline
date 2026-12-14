@@ -32,6 +32,12 @@ The sole harness change is to remove the eight `VIP_G2B_EXPECTED_*` child-enviro
 
 After these predicates pass, B-002 is conditionally released without another routine approval exchange. Exact ceilings: one harness invocation, one MCP child start, one synthetic executor invocation, two tool calls, 120 seconds, 256 MiB aggregate scratch, zero retries. Product/test source changes, models/providers, archive/media activity, VM activity and Gate/canonical-main changes remain prohibited. If B-002 fails, preserve its evidence and stop; no additional incremental recovery is authorized.
 
+### B-002 actual result — executor report, Architect review pending
+
+The single B-002 launch returned exit code 0 after 1.046 s, at 18,389 bytes scratch, with zero retries. Harness assertions passed for sole tool discovery and schema, a successful synthetic aggregate query with exact fixture source/revision/occurrence identity and synthetic PTS/timebase, typed MATCHED response and commitments, `binding_eligible=false`, no scratch-path disclosure, then deterministic exhausted-budget refusal. The session ledger contained exactly one `RESERVED`, one `CONSTRUCTOR_CLAIMED`, one `CONSTRUCTOR_COMPLETED` and one `OUTCOME`; executor invocation count was 1. `_serve()` returned normally and the session was closed before fallback cleanup. Child PID 98220 was independently observed retired. The MCP child exit code is not exposed by the SDK transport and remains `NOT_OBSERVED`; the harness launcher exited 0.
+
+Evidence is preserved in `../f03-g2-b-002-evidence/`. The result is recorded as `F03_G2_B_ACCEPTANCE_READY`, pending the Principal Architect's acceptance. This remains synthetic handler/stdio qualification only; model-backed CLI startup, semantic retrieval quality and real-source usefulness remain unestablished.
+
 ## Preserved scope and independent holds
 
 `F03_G2_A` remains accepted, closed and frozen. Historical F03-A/B-success/B-denial records remain `NOT_OBSERVED/UNKNOWN`; EX-151 does not reopen that history. D03 remains blocked on `OA-VIP-D03-STORAGE-001`. G03 remains held on `OA-VIP-G03-CORPUS-001`. Engineering closure remains 22/22; portfolio closure remains 22/27; C03 physical allocation remains 14/14 closed.
