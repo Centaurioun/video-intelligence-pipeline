@@ -1,0 +1,40 @@
+{
+  "schema": "vip-h01-conditional-package-disposition.v1",
+  "package_id": "UNI-H3-G02",
+  "run_id": "VIP-EX-129",
+  "disposition": "RECOMMENDED_NOT_REQUIRED_PENDING_ARCHITECT",
+  "candidate_commit": "684ae454e1c036730cb6dd863f03672edad2738c",
+  "candidate_tree": "31751929dc54881dfc1cf85172c0a389f2148114",
+  "source_evidence": {
+    "accepted_G01_thread": "01a26fd1-f1c8-7df3-ad52-952663351481",
+    "accepted_G01_primary_evidence": "The accepted native G01 report records that persistent generations, manifest binding, query-again seam, integrity-checked snapshot reopening, durable query/constructor debit accounting, and retention checks already exist. It identified a desktop routing seam as minimum remaining scope and separately recommended rights-cleared human-judgment retrieval usefulness work. The routing seam was subsequently closed by accepted C05; representative usefulness remains G03, separately held.",
+    "accepted_G01_native_thread": "01a26fd1-f1c8-7df3-ad52-952663351481",
+    "governance_summary_reference": "cbfc73dd3c51b0f8e176ca6272c36aadbd3947b:docs/agent-runs/2026-12-13-vip-unified-integration/VIP-EX-001_READ_ONLY_RECEIPTS.md",
+    "accepted_R279_source_checkpoint": "de6a106b973b222d9911b9036b748c42c5fd8a98",
+    "accepted_R279_receipt": "a69d5b350679da2a431636195e0684ff2a93ca98:docs/agent-runs/2026-12-13-r279-product-completion-frontier/R279_PORTFOLIO_ACCEPTANCE_RECEIPT.md",
+    "reusable_source_paths": [
+      "src/vip_fvs/personal_local_library_artifacts.py",
+      "src/vip_fvs/personal_local_library_snapshot.py",
+      "src/vip_fvs/ordinary_v2_output_evidence.py",
+      "src/vip_fvs/personal_local_library_session.py",
+      "src/vip_fvs/personal_local_library_search.py"
+    ],
+    "reusable_test_paths": [
+      "tests/vip_fvs/unit/test_personal_local_library_artifacts.py",
+      "tests/vip_fvs/unit/test_personal_local_library_snapshot.py",
+      "tests/vip_fvs/unit/test_personal_local_library_session.py",
+      "tests/vip_fvs/unit/test_personal_local_library_search.py",
+      "tests/vip_fvs/integration/test_personal_local_library_snapshot.py"
+    ]
+  },
+  "reason": "G02 is conditional on a verified G01 gap. The accepted G01 primary audit's only engineering seam was desktop routing, subsequently implemented and accepted in C05. Existing accepted model-free artifact identity, reopen/integrity, session, retention and accounting behavior provides the bounded engineering capability; no separate G02 implementation gap is evidenced. Recommend NOT_REQUIRED for Architect adjudication.",
+  "limitations": [
+    "Retrieval usefulness is not established by accepted human judgments.",
+    "Representative archive scale, real-media indexing/recovery and model inference are not observed or authorized here.",
+    "G03 remains held by its separate rights and operational prerequisites.",
+    "This is an H01 evidence recommendation for Architect adjudication, not a standalone G02 acceptance or Gate promotion."
+  ],
+  "source_or_test_changes": [],
+  "execution": "No tests, builds, media, models, providers, archives, or runtime operations were executed for this conditional disposition.",
+  "architect_adjudication": "PENDING"
+}

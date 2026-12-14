@@ -1,0 +1,386 @@
+{
+  "schema": "vip-h01-protected-blob-lineage.v1",
+  "current_commit": "684ae454e1c036730cb6dd863f03672edad2738c",
+  "sources": {
+    "r279_handoff_commit": "a69d5b350679da2a431636195e0684ff2a93ca98",
+    "r279_source_commit": "de6a106b973b222d9911b9036b748c42c5fd8a98",
+    "n4_source_commit": "d4cc470c3e4b9d4f56d98393b1052f75ae6dad4f"
+  },
+  "summary": {
+    "R279": {
+      "count": 26,
+      "identical": 23,
+      "accepted_successor": 3,
+      "unreconciled": 0
+    },
+    "N4": {
+      "count": 11,
+      "identical": 7,
+      "accepted_successor": 4,
+      "unreconciled": 0
+    }
+  },
+  "entries": [
+    {
+      "cohort": "R279",
+      "owner": "M1",
+      "path": "src/vip_fvs/ordinary_v2_output_evidence.py",
+      "accepted_blob": "2473cbedc8a6d66b0696c5fee55770f4792ddd5c",
+      "current_blob": "2473cbedc8a6d66b0696c5fee55770f4792ddd5c",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "M1",
+      "path": "src/vip_fvs/personal_local_library_artifacts.py",
+      "accepted_blob": "671a469865b6e45aeac278f58c942ae9d38a9a47",
+      "current_blob": "671a469865b6e45aeac278f58c942ae9d38a9a47",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "M1",
+      "path": "src/vip_fvs/personal_local_library_snapshot.py",
+      "accepted_blob": "2adc12c1a559e4092bd93081fd3009322de8cd3b",
+      "current_blob": "2adc12c1a559e4092bd93081fd3009322de8cd3b",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "M1",
+      "path": "tests/vip_fvs/integration/test_personal_local_library_snapshot.py",
+      "accepted_blob": "4bf035e75b7640cf222fbb73b6bb61ce53596e95",
+      "current_blob": "4bf035e75b7640cf222fbb73b6bb61ce53596e95",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "M1",
+      "path": "tests/vip_fvs/unit/test_personal_local_library_artifacts.py",
+      "accepted_blob": "5284159e93b99e6cbc385b9db3cab9f3d5337edc",
+      "current_blob": "5284159e93b99e6cbc385b9db3cab9f3d5337edc",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "M1",
+      "path": "tests/vip_fvs/unit/test_personal_local_library_snapshot.py",
+      "accepted_blob": "e3e9f0d9acb9af24a3f294f9508b7ce1d09239fe",
+      "current_blob": "e3e9f0d9acb9af24a3f294f9508b7ce1d09239fe",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "M2",
+      "path": "src/vip_fvs/personal_local_library_session.py",
+      "accepted_blob": "ece17a4e5f0699d5eac98caf5b79507af2202611",
+      "current_blob": "ece17a4e5f0699d5eac98caf5b79507af2202611",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "M2",
+      "path": "tests/vip_fvs/unit/test_personal_local_library_session.py",
+      "accepted_blob": "1760a8994e2a2fd752c7582d7f77fdb3b6d18d38",
+      "current_blob": "1760a8994e2a2fd752c7582d7f77fdb3b6d18d38",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "M3",
+      "path": "src/vip_fvs/eg2_model_loader.py",
+      "accepted_blob": "3408dccc81acdfb4f42f43ed9ec1cc5716653c26",
+      "current_blob": "3408dccc81acdfb4f42f43ed9ec1cc5716653c26",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "M3",
+      "path": "src/vip_fvs/personal_local_library_search.py",
+      "accepted_blob": "8e69b4e678cc6e07f470bcb68cb0c323a8f0df00",
+      "current_blob": "8e69b4e678cc6e07f470bcb68cb0c323a8f0df00",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "M3",
+      "path": "tests/vip_fvs/unit/test_personal_local_library_loader.py",
+      "accepted_blob": "79916cba56f19a3fc56e9692277f9a7cf711ba86",
+      "current_blob": "79916cba56f19a3fc56e9692277f9a7cf711ba86",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "M3",
+      "path": "tests/vip_fvs/unit/test_personal_local_library_search.py",
+      "accepted_blob": "d0b2331ea23e975fa498acca4253e58fc840054b",
+      "current_blob": "d0b2331ea23e975fa498acca4253e58fc840054b",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "M4*",
+      "path": "src/vip_fvs/cli_personal_local_library.py",
+      "accepted_blob": "baf5ac49aad4a1391dd6736e306aa6ee23cf3a3e",
+      "current_blob": "baf5ac49aad4a1391dd6736e306aa6ee23cf3a3e",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "M4",
+      "path": "tests/vip_fvs/integration/test_personal_local_library_cli.py",
+      "accepted_blob": "78334f4fcbcb162d226d3534aedcfd934d940026",
+      "current_blob": "78334f4fcbcb162d226d3534aedcfd934d940026",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "M4*",
+      "path": "tests/vip_fvs/integration/test_personal_local_library_search.py",
+      "accepted_blob": "785bad132d6dfffe650699a0a4b67b6dfffd5d12",
+      "current_blob": "785bad132d6dfffe650699a0a4b67b6dfffd5d12",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "M4",
+      "path": "docs/INDEX.md",
+      "accepted_blob": "a877a6bdb2ffed994878f09722a26278e8df26aa",
+      "current_blob": "a877a6bdb2ffed994878f09722a26278e8df26aa",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "P2",
+      "path": "src/vip_fvs/mcp_server.py",
+      "accepted_blob": "d9b391da74002b227a0c07bc4b61b65ca4cff998",
+      "current_blob": "d9b391da74002b227a0c07bc4b61b65ca4cff998",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "P2",
+      "path": "src/vip_fvs/mcp_tools.py",
+      "accepted_blob": "201e2cb69241ee03d137ab68204b31831c37d548",
+      "current_blob": "201e2cb69241ee03d137ab68204b31831c37d548",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "P2",
+      "path": "tests/vip_fvs/integration/test_personal_local_mcp.py",
+      "accepted_blob": "6a6179681b60f769d3683c599b5392432f7335a3",
+      "current_blob": "6a6179681b60f769d3683c599b5392432f7335a3",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "P2",
+      "path": "tests/vip_fvs/unit/test_personal_local_mcp.py",
+      "accepted_blob": "681ce790b4e5c3d228dab022bbf901c451f5d088",
+      "current_blob": "681ce790b4e5c3d228dab022bbf901c451f5d088",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "P3",
+      "path": "src/vip_fvs/bridge.py",
+      "accepted_blob": "2de0dc45181fc74027b62bbf7f127330e0021b62",
+      "current_blob": "2de0dc45181fc74027b62bbf7f127330e0021b62",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "P3",
+      "path": "apps/macos/VIPDesktop/Sources/PersonalLocalDiscoveryModel.swift",
+      "accepted_blob": "2c4ea775e26bbae8acbbfb166cad0e4fae23c73e",
+      "current_blob": "e632064ee362c23ce0b8cc2d46cc71d49eac9608",
+      "disposition": "ACCEPTED_SUCCESSOR",
+      "successor": {
+        "checkpoint": "E03",
+        "commit": "01362662bcf50db7a67de2171b130639f2fe81e2",
+        "blob": "e632064ee362c23ce0b8cc2d46cc71d49eac9608"
+      }
+    },
+    {
+      "cohort": "R279",
+      "owner": "P3",
+      "path": "apps/macos/VIPDesktop/Sources/PersonalLocalDiscoveryViews.swift",
+      "accepted_blob": "e09eccb7ab25e225e4df00f644ee0701d86f96b6",
+      "current_blob": "8d09dbbbc83b1956f43436c2b2bfc34f8d8b2aec",
+      "disposition": "ACCEPTED_SUCCESSOR",
+      "successor": {
+        "checkpoint": "E03",
+        "commit": "01362662bcf50db7a67de2171b130639f2fe81e2",
+        "blob": "8d09dbbbc83b1956f43436c2b2bfc34f8d8b2aec"
+      }
+    },
+    {
+      "cohort": "R279",
+      "owner": "P3",
+      "path": "apps/macos/VIPDesktop/Tests/VIPDesktopTests/PersonalLocalDiscoveryTests.swift",
+      "accepted_blob": "7c1f5ceb6e13fd22d9b1fa5302bab83db991cfeb",
+      "current_blob": "ab29006d2640960ca6b5710387fb3cfe65137a19",
+      "disposition": "ACCEPTED_SUCCESSOR",
+      "successor": {
+        "checkpoint": "E03",
+        "commit": "01362662bcf50db7a67de2171b130639f2fe81e2",
+        "blob": "ab29006d2640960ca6b5710387fb3cfe65137a19"
+      }
+    },
+    {
+      "cohort": "R279",
+      "owner": "P3",
+      "path": "tests/vip_fvs/integration/test_personal_local_bridge.py",
+      "accepted_blob": "84c026fdc0ed985fdb896398f3ce2170010157cb",
+      "current_blob": "84c026fdc0ed985fdb896398f3ce2170010157cb",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "R279",
+      "owner": "P3",
+      "path": "tests/vip_fvs/unit/test_bridge_personal_local_search.py",
+      "accepted_blob": "8f0e76e0b5fa4625103f0cddfa5cf8ce3fdd77cc",
+      "current_blob": "8f0e76e0b5fa4625103f0cddfa5cf8ce3fdd77cc",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "N4",
+      "owner": "N4",
+      "path": "apps/macos/VIPDesktop/Sources/AdaptiveWorkspaceViews.swift",
+      "accepted_blob": "f8bfd0c245230c9637fac292d87860d16e666cfd",
+      "current_blob": "f8bfd0c245230c9637fac292d87860d16e666cfd",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "N4",
+      "owner": "N4",
+      "path": "apps/macos/VIPDesktop/Sources/DiscoveryQueryPresentation.swift",
+      "accepted_blob": "00be1cec6eb2d5238faf72ee92250f0c791c9a87",
+      "current_blob": "00be1cec6eb2d5238faf72ee92250f0c791c9a87",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "N4",
+      "owner": "N4",
+      "path": "apps/macos/VIPDesktop/Sources/LibraryPageState.swift",
+      "accepted_blob": "c6395fb1712730f9f5768b4ee272c669100f527e",
+      "current_blob": "afb3c0000e55b07c1e2cc412a848f31b3f6129d3",
+      "disposition": "ACCEPTED_SUCCESSOR",
+      "successor": {
+        "checkpoint": "E03",
+        "commit": "01362662bcf50db7a67de2171b130639f2fe81e2",
+        "blob": "afb3c0000e55b07c1e2cc412a848f31b3f6129d3"
+      }
+    },
+    {
+      "cohort": "N4",
+      "owner": "N4",
+      "path": "apps/macos/VIPDesktop/Sources/LibraryWorkspaceViews.swift",
+      "accepted_blob": "2edcf0be179e39e290639d1c0632f70afd5cadbd",
+      "current_blob": "c5416a008a107c7dd36b5c41d65f9a0d445ffa5f",
+      "disposition": "ACCEPTED_SUCCESSOR",
+      "successor": {
+        "checkpoint": "E03",
+        "commit": "01362662bcf50db7a67de2171b130639f2fe81e2",
+        "blob": "c5416a008a107c7dd36b5c41d65f9a0d445ffa5f"
+      }
+    },
+    {
+      "cohort": "N4",
+      "owner": "N4",
+      "path": "apps/macos/VIPDesktop/Sources/ResearchFocusPresentation.swift",
+      "accepted_blob": "bb048464798fba80fd0ff9f18326bb8f7a133f6e",
+      "current_blob": "bb048464798fba80fd0ff9f18326bb8f7a133f6e",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "N4",
+      "owner": "N4",
+      "path": "apps/macos/VIPDesktop/Sources/VIPDesktopApp.swift",
+      "accepted_blob": "187f98ad66808585278ac72831bff8d13c9fcd04",
+      "current_blob": "6cf36825af63e4200d3a87a63cd714fd51134504",
+      "disposition": "ACCEPTED_SUCCESSOR",
+      "successor": {
+        "checkpoint": "E03",
+        "commit": "01362662bcf50db7a67de2171b130639f2fe81e2",
+        "blob": "6cf36825af63e4200d3a87a63cd714fd51134504"
+      }
+    },
+    {
+      "cohort": "N4",
+      "owner": "N4",
+      "path": "apps/macos/VIPDesktop/Sources/WorkspacePresentation.swift",
+      "accepted_blob": "bdddfd743567e3f2a897fa38ba01be139047b0e7",
+      "current_blob": "bdddfd743567e3f2a897fa38ba01be139047b0e7",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "N4",
+      "owner": "N4",
+      "path": "apps/macos/VIPDesktop/Tests/VIPDesktopTests/DiscoveryQueryPresentationTests.swift",
+      "accepted_blob": "d8eef7e95d431245bf58693c5f80e8925524ebbc",
+      "current_blob": "d8eef7e95d431245bf58693c5f80e8925524ebbc",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "N4",
+      "owner": "N4",
+      "path": "apps/macos/VIPDesktop/Tests/VIPDesktopTests/LibraryPageStateTests.swift",
+      "accepted_blob": "c8a6976d84de8ae753990474eb66a59f9fe706a4",
+      "current_blob": "e2d9e3ffca530fdb78b04a105e2bc024b9062bda",
+      "disposition": "ACCEPTED_SUCCESSOR",
+      "successor": {
+        "checkpoint": "E03",
+        "commit": "01362662bcf50db7a67de2171b130639f2fe81e2",
+        "blob": "e2d9e3ffca530fdb78b04a105e2bc024b9062bda"
+      }
+    },
+    {
+      "cohort": "N4",
+      "owner": "N4",
+      "path": "apps/macos/VIPDesktop/Tests/VIPDesktopTests/ResearchFocusPresentationTests.swift",
+      "accepted_blob": "dd15916bdc8603d4451eae7009974f6f83643d99",
+      "current_blob": "dd15916bdc8603d4451eae7009974f6f83643d99",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    },
+    {
+      "cohort": "N4",
+      "owner": "N4",
+      "path": "apps/macos/VIPDesktop/Tests/VIPDesktopTests/WorkspacePresentationTests.swift",
+      "accepted_blob": "8dafe0d0dc23645c86ebeb2bc40ccf94e5708a39",
+      "current_blob": "8dafe0d0dc23645c86ebeb2bc40ccf94e5708a39",
+      "disposition": "PRESERVED_IDENTICAL",
+      "successor": null
+    }
+  ]
+}
