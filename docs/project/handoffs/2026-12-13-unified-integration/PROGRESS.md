@@ -1,6 +1,17 @@
 # VIP unified integration — final planning progress and control board
 
-## Current operative execution state — VIP-EX-099 / UNI-H3-C05 (2026-12-14)
+## Current operative execution state — VIP-EX-109 (2026-12-14)
+
+VIP-EX-107 accepted UNI-H3-C05 as CLOSED/FROZEN at publication head `fffa0966c7aad42bf731fb36da5934a0548c4a2d` / tree `df5c45de28ae0a6281fdfa38a0cf652658a799f9`; progress is 19/27 accepted or closed engineering packages (70.4%). D01 focused model-free qualification and E03 read-only library gap adjudication were released in parallel. EX-109 recovered both existing native threads after they correctly stopped at admission: the serialized Worktree Admin bound their previously detached, clean worktrees to their already-created unique branches, preserving the exact product commit/tree. D01 is resumed with no product-source writes or actual-process authority. E03 is resumed read-only; any implementation still requires a separate exact Architect lease. No physical fixture launch, canonical-main integration, or C05 modification is authorized.
+
+- **C05 path accounting:** five paths were touched by EX-102 remediation (`VIPDesktopApp.swift`, `BridgeEnvelopeTests.swift`, `PersonalLocalDiscoveryTests.swift`, and the C05 `HANDOFF.md` and `plan.md`). The cumulative PR #375 delta against the accepted C03/C04 integration base is six paths because `PersonalLocalDiscoveryViews.swift` was already part of the earlier C05 candidate. All six are within the authorized C05 scope. This corrects the distinction between remediation delta and cumulative PR diff; it does not change the frozen candidate.
+- **Thread binding:** D01 `01a27540-9f4c-7db2-9dde-79bdde816819`, branch `codex/vip-d01-integrated-qualification-20261214`; E03 `01a27540-968a-7262-9eea-87bc4e6cccea`, branch `codex/vip-e03-library-collections-assessment-20261214`. Both are GPT-6 Luna/medium in project `1c15c3b9-5df2-46fb-9d3b-285b8c2189ee`, local host, at the immutable C05 base/tree. Resumption is verified; completion evidence remains pending.
+- **Governance authority:** this documentation branch is based on accepted overlay `fba1f36ffb121520a8a4fb8f434bbb8be7a84cd0` / tree `d2a958c94c8af9f362a61ea9279e8487a48975dc`. Product task source remains separately pinned to the C05 commit above. The unified E01 audit receipt and D01/E03 task definitions are governance-overlay records and are not copied into the frozen product candidate.
+- **PRs and integration:** PR #375 remains OPEN/DRAFT/UNMERGED; its description is being corrected to identify the five-path remediation delta and six-path cumulative diff separately. PR #376 carries this governance successor. Canonical `main` remains `8b726fdb38835b808deddf6a654b22575abb3889`; no merge or canonical-main integration occurred.
+
+The EX-086 global pause and older held-state tables below remain historical. Later binding dispositions in EX-096–099 and EX-107–109 supersede them only for the explicitly accepted C03/C04/C05 work and released D01/E03 assignments. Other package and operational prerequisites remain as recorded unless separately released.
+
+## Historical operative state — VIP-EX-099 / UNI-H3-C05 (preserved)
 
 The EX-086 pause and suspension table below are preserved as historical evidence. Later binding dispositions in EX-096–099 superseded that pause only for accepted C03/C04 controlled integration and C05 implementation. EX-102–105 authorized one bounded C05 correction, now implemented, verified, independently reviewed, and published; Principal Architect acceptance remains pending. No other H3 package is released.
 
