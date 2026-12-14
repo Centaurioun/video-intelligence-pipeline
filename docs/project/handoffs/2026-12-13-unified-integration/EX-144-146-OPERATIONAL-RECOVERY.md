@@ -41,3 +41,9 @@ The Architect accepted the runtime recovery with limitations. NumPy and Pillow a
 ## Durable preregistration checkpoint
 
 The Goal activation, sanitized incident record, F03 Problem preregistration, and this recovery checkpoint were committed as `bca0d6617cf23914130b5432a6c2c1c7c5fb34ba` on `docs/vip-ex-099-c05-progress-20261214` and verified at the matching remote branch tip before the prospective test. Canonical `main` remains `8b726fdb38835b808deddf6a654b22575abb3889`. This preregisters the exact test node and candidate, two server starts, two synthetic videos, 120-second deadline, 256 MiB aggregate scratch cap, zero retries, sanitized environment, and stopped/held workstreams. Attempt remains unconsumed until process start.
+
+## VIP-F03-G2-A-001 result
+
+Exactly one preregistered test invocation ran against the frozen candidate using the ordinary product MCP stdio route and the isolated sanitized environment. Result: **1 passed, 0 failed, 0 retries**. Pytest reported 1.80 seconds; the external supervisor measured 1.974 seconds wall time. Peak observed aggregate scratch was 87,140 bytes under the 268,435,456-byte cap. The test source uses two stdio sessions and generates two synthetic color videos with the fake embedder. Post-run process census found no matching F03 Python runner or `vip_fvs.mcp_server` process. Test log: `/tmp/vip-f03-g2-a-001/scratch/attempt.log`, SHA-256 `cea56812b2feed537d72f533dcd9bbebe462ea81cec364b5fd190dfe7346f2cf`.
+
+This is a narrow synthetic stdio protocol qualification only. It does not resolve the historical F03-A/B-success/B-denial identities or reservation consumption, and no attempt is inferred unused. The one prospective allocation is consumed; no retry is authorized. D03 remains held and G03 remains held pending the exact Owner-cleared corpus. Integrated product candidate and canonical main remain unchanged.

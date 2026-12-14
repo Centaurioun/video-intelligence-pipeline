@@ -2,7 +2,7 @@
   "schema_version": "goal-problem.v1",
   "goal_id": "VIP-EX-143",
   "problem_id": "VIP-PROB-F03-G2-001",
-  "status": "DURABLE_PREREGISTRATION_COMPLETE_FINAL_PROCESS_PREFLIGHT_PENDING",
+  "status": "CLOSED_EXACT_SYNTHETIC_STDIO_TEST_PASS_WITH_HISTORICAL_ATTEMPTS_UNRESOLVED",
   "classification": "SYNTHETIC_MCP_STDIO_OPERATIONAL_QUALIFICATION",
   "created_at": "2026-12-14",
   "exact_candidate_frozen": true,
@@ -16,7 +16,7 @@
   "attempt": {
     "attempt_id": "VIP-F03-G2-A-001",
     "rule_conflict_id": "RULE-CONFLICT-VIP-F03-001",
-    "state": "AUTHORIZED_TO_START_AFTER_FINAL_SANITIZED_PROCESS_PREFLIGHT",
+    "state": "CONSUMED_ONCE",
     "test_invocations_authorized": 1,
     "server_starts_max": 2,
     "synthetic_videos_max": 2,
@@ -24,7 +24,10 @@
     "scratch_bytes_max": 268435456,
     "retries": 0,
     "product_test_source_modifications": 0,
-    "models_protected_media_providers": 0
+    "models_protected_media_providers": 0,
+    "test_invocations_used": 1,
+    "mcp_server_starts_observed_from_test_contract": 2,
+    "synthetic_videos_generated": 2
   },
   "preflight_evidence": {
     "primary_repository_venv": "ABSENT_AT_EXACT_PATH",
@@ -98,6 +101,25 @@
     "governance_preregistration_remote": "VERIFIED_AT_ORIGIN/docs/vip-ex-099-c05-progress-20261214",
     "canonical_main_remote": "8b726fdb38835b808deddf6a654b22575abb3889"
   },
-  "next_action": "Confirm_exact_candidate_and_governance_refs_process_custody_clean_home_and_fresh_256MiB_scratch_then_run_one_exact_test_with_external_120_second_watchdog.",
-  "disposition": "READY_FOR_FINAL_SANITIZED_ADMISSION_CHECK"
+  "next_action": "Report exact candidate-bound result to Principal Architect; no retry or further operational attempts. D03 and G03 remain held under EX-148.",
+  "disposition": "ONE_AUTHORIZED_PROSPECTIVE_ATTEMPT_CONSUMED_WITH_NARROW_SYNTHETIC_PASS; HISTORICAL_ATTEMPTS_REMAIN_UNKNOWN",
+  "actual_result": {
+    "result": "PASS",
+    "passed": 1,
+    "failed": 0,
+    "retries": 0,
+    "started_utc": "2026-12-14T19:17:35.212331+00:00",
+    "finished_utc": "2026-12-14T19:17:37.185936+00:00",
+    "supervised_elapsed_seconds": 1.974,
+    "pytest_reported_elapsed_seconds": 1.8,
+    "scratch_bytes_peak_observed": 87140,
+    "scratch_bytes_limit": 268435456,
+    "stop_reason": "NORMAL_COMPLETION",
+    "process_retirement": "NO_MATCHING_F03_PYTHON_OR_MCP_SERVER_PROCESS_IN_POST_RUN_PROCESS_CENSUS",
+    "log_path": "/tmp/vip-f03-g2-a-001/scratch/attempt.log",
+    "log_sha256": "cea56812b2feed537d72f533dcd9bbebe462ea81cec364b5fd190dfe7346f2cf",
+    "command": "/tmp/vip-f03-g2-a-001/runtime/bin/python -m pytest -p no:cacheprovider -q --basetemp=/tmp/vip-f03-g2-a-001/scratch/pytest tests/vip_fvs/integration/test_mcp_server.py::test_stdio_protocol_exposes_only_bounded_discovery_tools",
+    "environment": "env -i; dedicated runtime PATH; dedicated HOME; TMPDIR under capped scratch; PYTHONDONTWRITEBYTECODE=1; PYTHONNOUSERSITE=1; PYTEST_DISABLE_PLUGIN_AUTOLOAD=1; PYTEST_ADDOPTS empty; PYTHONPATH limited to candidate src and experiments; no VIP trust/activation variables",
+    "scope": "two ordinary stdio_client sessions; two generated 64x48, 1-second, 2-fps synthetic colour videos; fake embedder; no model/provider/protected media/archive activity"
+  }
 }

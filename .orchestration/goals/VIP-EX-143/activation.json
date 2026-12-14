@@ -11,19 +11,45 @@
     "worktree": "/Users/yusuf/.codex/worktrees/vip-f03-g2-a-001/video-intelligence-pipeline",
     "state": "CLEAN_DETACHED_VERIFIED"
   },
-  "architect_rulings": ["VIP-EX-143", "VIP-EX-144", "VIP-EX-145", "VIP-EX-146", "VIP-EX-147", "VIP-EX-148"],
+  "architect_rulings": [
+    "VIP-EX-143",
+    "VIP-EX-144",
+    "VIP-EX-145",
+    "VIP-EX-146",
+    "VIP-EX-147",
+    "VIP-EX-148"
+  ],
   "current_disposition": {
     "F03_historical_recovery": "PARKED_NOT_OBSERVED",
     "F03_attempt_id": "VIP-F03-G2-A-001",
-    "F03_attempt_state": "RESERVED_UNCONSUMED_DURABLE_PREREGISTRATION_AND_FINAL_ADMISSION_PENDING",
+    "F03_attempt_state": "CONSUMED_ONCE_SYNTHETIC_STDIO_TEST_PASS",
     "F03_retry_allocation": 0,
-    "D03": "HELD_OPERATIONAL_EXISTING_GUEST_NOT_AVAILABLE_SAFE_HOST_CONTAINMENT_NOT_ESTABLISHED_STORAGE_FEASIBILITY_NOT_ESTABLISHED",
+    "D03": "HELD_OPERATIONAL_EXISTING_GUEST_NOT_AVAILABLE_SAFE_HOST_CONTAINMENT_AND_PROVISIONING_FEASIBILITY_NOT_ESTABLISHED_STORAGE_INSUFFICIENCY_NOT_ESTABLISHED",
     "G03": "HELD_RIGHTS_EXPLORATORY_PILOT_AWAITS_EXACT_CLEARED_CORPUS_CONFIRMATORY_PREREQUISITES_REMAIN_DISTINCT",
     "C03_physical_allocation": "14/14_CLOSED",
     "engineering_closure": "22/22",
     "portfolio_closure": "22/27"
   },
-  "owner_actions_required": ["OA-VIP-G03-CORPUS-001"],
+  "owner_actions_required": [
+    "OA-VIP-G03-CORPUS-001"
+  ],
+  "latest_result": {
+    "attempt_id": "VIP-F03-G2-A-001",
+    "test_node": "tests/vip_fvs/integration/test_mcp_server.py::test_stdio_protocol_exposes_only_bounded_discovery_tools",
+    "result": "PASS",
+    "passed": 1,
+    "failed": 0,
+    "retries": 0,
+    "elapsed_seconds": 1.974,
+    "scratch_bytes": 87140,
+    "scratch_limit_bytes": 268435456,
+    "deadline_seconds": 120,
+    "mcp_processes_retired": true,
+    "candidate": "684ae454e1c036730cb6dd863f03672edad2738c",
+    "candidate_tree": "31751929dc54881dfc1cf85172c0a389f2148114",
+    "log_path": "/tmp/vip-f03-g2-a-001/scratch/attempt.log",
+    "log_sha256": "cea56812b2feed537d72f533dcd9bbebe462ea81cec364b5fd190dfe7346f2cf"
+  },
   "release_boundaries": {
     "F03_attempt": "ONE_TEST_ONLY_AFTER_ALL_EX144_AND_EX146_PREFLIGHTS",
     "product_test_source_writes": false,
