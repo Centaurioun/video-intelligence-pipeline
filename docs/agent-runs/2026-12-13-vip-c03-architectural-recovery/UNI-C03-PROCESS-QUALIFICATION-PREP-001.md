@@ -1,9 +1,11 @@
 # UNI-C03 Process Qualification Preparation Packet
 
-**Status:** PREPARED — execution held for separate Architect authorization
-**Authority:** VIP-EX-072 and VIP-EX-073
+**Status:** HARNESS PREPARED AND STATICALLY ACCEPTED — process execution held
+**Authority:** VIP-EX-072 and VIP-EX-073 (including later amendments)
 **Candidate under qualification:** `b39f993c46872c3c2cc1d89ce5f10e5da8e69ac0`
 **Candidate disposition:** `ACCEPTED_SYNTHETIC — OPERATIONAL_QUALIFICATION_PENDING`
+
+**Harness candidate:** `632cbbf1fc4029705a308b27d96f158ff4a9c5ab` (tree `60cbc4b6984c6379450817b00663b94c8f97a4c6`), branch `codex/vip-c03-process-qualification-harness-20261214`, Draft PR [#369](https://github.com/Centaurioun/video-intelligence-pipeline/pull/369). Static review: [ACCEPT, no findings](https://github.com/Centaurioun/video-intelligence-pipeline/blob/54c157549f78922d8c638017d397bf14d672bdbf/docs/agent-runs/2026-12-13-vip-c03-architectural-recovery/PROCESS-QUALIFICATION-HARNESS-REVIEW-EX073.md). Compile-only `swift build --build-tests` passed; zero test cases and zero child processes were executed.
 
 ## Purpose and boundaries
 
@@ -35,7 +37,7 @@ The six cases need focused process fixtures/assertions. VIP-EX-073 releases the 
 - Keep Python fixture programs inline in that Swift test file; do not add package resources or modify `Package.swift`.
 - No product source, existing candidate path, frozen candidate ref, PR #367, PR #364, or PR #365 may be changed.
 - A test-only forwarding controller may synchronize or record calls but must forward physical interruption, cleanup, and retirement through production `ProcessBridgeChildController`; it may not replace physical retirement.
-- No harness source has yet been added by this packet. Actual process execution remains held pending independent review and exact-candidate binding.
+- This packet adds no harness source; the separate harness candidate is now present and independently reviewed at the exact identity recorded above. Actual process execution remains held.
 
 ## Qualification cases
 
@@ -52,7 +54,7 @@ Run each case as an individually named test and retain a case-level receipt. The
 
 Do not run the historical `BridgeEnvelopeTests/testPythonBridgeRetainsProcessOnUnchangedSettingsAndRestartsOnChange` test: its fixture omits the current response-contract field and it does not guarantee explicit final bridge shutdown.
 
-After the isolated harness exists and has been independently reviewed, run each of the six test methods individually using this command template, substituting exactly one test name per invocation:
+If a separate operational release is issued, run each of the six test methods individually using this command template, substituting exactly one test name per invocation:
 
 ```sh
 xcrun swift test \
@@ -61,7 +63,18 @@ xcrun swift test \
   --filter BridgeProcessQualificationTests/<ONE_EXACT_TEST_NAME>
 ```
 
-Invoke each exact test name sequentially and stop at the first failure, timeout, unexpected launch, or unresolved retirement. Do not invoke a class-wide suite that could continue after failure. These entrypoints are not currently runnable because the harness file does not yet exist. Process tests require independent review, exact-candidate binding, and a separate Architect operational release.
+Invoke each exact test name sequentially and stop at the first failure, timeout, unexpected launch, or unresolved retirement. Do not invoke a class-wide suite that could continue after failure. These entrypoints now exist at the exact candidate recorded above, but actual process tests still require a separate Architect operational release.
+
+The harness is now present, compiled, and statically accepted at exact commit `632cbbf1fc4029705a308b27d96f158ff4a9c5ab`. Its exact test names are:
+
+- `testStartupStopOverlapBetweenPhysicalChildCreationAndLifecycleInstallation`
+- `testBlockedChildIOIsInterruptedAndSearchCallerUnwinds`
+- `testChildExitAfterRequestSubmissionIsObservedAndExactGenerationCanBeCleaned`
+- `testWrongGenerationCleanupIsRejectedAndMatchingGenerationRetiresExitedChild`
+- `testDiscoveryModelDeinitInvokesBridgeShutdownAndRetiresItsChild`
+- `testRestartWaitsForReportedPriorGenerationRetirementBeforeSecondLaunch`
+
+No one of these test methods has been executed. The historical process test remains excluded.
 
 ## Provisional ceilings and timeouts approved by VIP-EX-073 for a later operational release
 
@@ -104,4 +117,8 @@ Any unmet predicate, missing event, timeout, unexpected launch, or harness devia
 
 ## Open authorization boundary
 
-The harness source task is released by VIP-EX-073 on its own exact branch and one-file write ceiling. Compile-only `xcrun swift build --package-path apps/macos/VIPDesktop --scratch-path /tmp/vip-c03-process-qualification-build --build-tests` is authorized; local SwiftPM help confirmed that `--build-tests` builds source and test targets. No XCTest or child launch is permitted in harness preparation. Actual process qualification remains held pending independent exact-candidate harness review and a separate Architect operational release.
+The harness source task is complete at the exact commit above; compile-only `xcrun swift build --package-path apps/macos/VIPDesktop --scratch-path /tmp/vip-c03-process-qualification-build --build-tests` passed. Static review is ACCEPT and the candidate is remotely bound. Actual process qualification remains held pending a separate Principal Architect operational release. The seven-launch ceiling is provisional for that future release; no process launch is authorized by this packet or the harness PR.
+
+## VIP-EX-073 implementation and review receipt
+
+The isolated harness is remotely published in Draft PR #369 at `632cbbf1fc4029705a308b27d96f158ff4a9c5ab` (tree `60cbc4b6984c6379450817b00663b94c8f97a4c6`). It changes only the designated test file. Independent static review returned ACCEPT with no findings in memo commit `54c157549f78922d8c638017d397bf14d672bdbf`; compile-only Swift test-target build passed. No XCTest body or child process has been run. The review does not directly observe private pipe closure; retirement evidence relies on production controller semantics. Actual operational qualification remains held until the Principal Architect issues a separate release for this exact harness candidate and scope.
