@@ -1,7 +1,7 @@
 # VIP-EX-072 Execution Ledger
 
 **Updated:** 2026-12-14
-**Authority:** Principal Architect, VIP-EX-072 and VIP-EX-073
+**Authority:** Principal Architect, VIP-EX-072 through VIP-EX-074
 **Scope:** C03 recovery reconciliation, draft publication, and process qualification preparation
 
 ## Decisions and current dispositions
@@ -14,7 +14,7 @@
 | Final independent review | Static ACCEPT, no blocking finding; no tests rerun | Commit `f089c28e53a3d0ddf8b18e773f3ca0a98a97e61e`; published at [review memo](https://github.com/Centaurioun/video-intelligence-pipeline/blob/f089c28e53a3d0ddf8b18e773f3ca0a98a97e61e/docs/agent-runs/2026-12-13-vip-c03-architectural-recovery/UNIFIED-STARTUP-CUSTODY-REVIEW-EX071.md). Historical memo wording is preserved. |
 | Synthetic test evidence | Executor-reported | 154 passed/0 failed and focused 21/21 reported; named actual-process test excluded. macOS package build reported PASS. Workspace verifier reported PASS with one external reference-pack integrity check `SKIPPED/NOT_OBSERVED`; development source authorization enforcement `DISABLED_BY_OWNER`. |
 | Actual-process qualification | Prepared; execution held | Packet: `UNI-C03-PROCESS-QUALIFICATION-PREP-001.md`. No actual child or app process launched by EX-072. Requires separate Architect release. |
-| Qualification harness | Implemented, compile-verified, static review ACCEPT | Candidate `632cbbf1fc4029705a308b27d96f158ff4a9c5ab`, tree `60cbc4b6984c6379450817b00663b94c8f97a4c6`; one test-only path; [Draft PR #369](https://github.com/Centaurioun/video-intelligence-pipeline/pull/369); independent memo at `54c157549f78922d8c638017d397bf14d672bdbf`. Compile-only build passed; no tests or child processes run. |
+| Qualification harness | EX-074 correction required; acceptance withheld | Original candidate `632cbbf1fc4029705a308b27d96f158ff4a9c5ab`, tree `60cbc4b6984c6379450817b00663b94c8f97a4c6`; PR #369 remains open/draft/unmerged. One successor correction is released on a separate branch with the same one-file test-only ceiling; no test or child process is authorized. |
 | C04 | Accepted/frozen | Preserve existing C04 candidate and its lease/disposition; do not reopen. |
 | C05 | Waiting | Remains dependent on C03 operational adjudication. |
 | PR #364 and PR #365 | Preserve unchanged | No edit, retarget, merge, close, or readiness transition under EX-072. |
@@ -43,3 +43,4 @@ For a later separate operational release, VIP-EX-073 approved provisional ceilin
 - Execution continues after this ledger update; no `END_TURN_AUTHORIZED` directive was issued.
 - VIP-EX-073 accepted PRs #367 and #368 in scope, accepted PR #368's packet with amendments, and released the isolated harness task. PR #369 is open/draft/unmerged. The exact harness candidate has independent static ACCEPT and is remotely published. Actual process execution stays held until a separate Architect operational directive.
 - The EX-073 amendments are reflected in the qualification packet: six exact test identities, seven-launch mapping, and explicit held-execution boundary. The harness candidate `632cbbf1fc4029705a308b27d96f158ff4a9c5ab` is compile-verified and statically accepted; PR #369 remains open/draft/unmerged. No test method or child process has executed.
+- VIP-EX-074 withheld acceptance of that harness candidate after findings H01–H04 and released one bounded test-only correction candidate from exact base `632cbbf1fc4029705a308b27d96f158ff4a9c5ab`; sole path remains `BridgeProcessQualificationTests.swift`. Production source and process execution remain prohibited; seven-launch limit and six cases remain unchanged. New compile-only verification and independent exact-candidate review are required before adjudication. No XCTest method or child process has run.

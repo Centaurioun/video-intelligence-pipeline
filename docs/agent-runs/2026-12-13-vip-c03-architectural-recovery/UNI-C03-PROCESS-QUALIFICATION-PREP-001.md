@@ -1,7 +1,7 @@
 # UNI-C03 Process Qualification Preparation Packet
 
-**Status:** HARNESS PREPARED AND STATICALLY ACCEPTED — process execution held
-**Authority:** VIP-EX-072 and VIP-EX-073 (including later amendments)
+**Status:** EX-074 HARNESS CORRECTION RELEASED — acceptance and process execution held
+**Authority:** VIP-EX-072, VIP-EX-073, and VIP-EX-074
 **Candidate under qualification:** `b39f993c46872c3c2cc1d89ce5f10e5da8e69ac0`
 **Candidate disposition:** `ACCEPTED_SYNTHETIC — OPERATIONAL_QUALIFICATION_PENDING`
 
@@ -122,3 +122,11 @@ The harness source task is complete at the exact commit above; compile-only `xcr
 ## VIP-EX-073 implementation and review receipt
 
 The isolated harness is remotely published in Draft PR #369 at `632cbbf1fc4029705a308b27d96f158ff4a9c5ab` (tree `60cbc4b6984c6379450817b00663b94c8f97a4c6`). It changes only the designated test file. Independent static review returned ACCEPT with no findings in memo commit `54c157549f78922d8c638017d397bf14d672bdbf`; compile-only Swift test-target build passed. No XCTest body or child process has been run. The review does not directly observe private pipe closure; retirement evidence relies on production controller semantics. Actual operational qualification remains held until the Principal Architect issues a separate release for this exact harness candidate and scope.
+
+## VIP-EX-074 correction release
+
+The Architect withheld harness acceptance after identifying H01–H04 in the submitted harness. These are harness-oracle/evidence findings, not a demonstrated C03 production defect. One bounded successor correction is released on a separate branch from exact harness commit `632cbbf1fc4029705a308b27d96f158ff4a9c5ab`; the sole write path remains `apps/macos/VIPDesktop/Tests/VIPDesktopTests/BridgeProcessQualificationTests.swift`. Product-source edits and actual child-process/test execution are prohibited. Preserve the original harness and its static review unchanged as historical evidence.
+
+The successor must fix the startup stop oracle so stop returns `.drainTimedOut` while installation is blocked and only the startup owner retires the rejected exact generation; remove any watchdog path that calls physical interruption outside exclusive lifecycle ownership; strengthen direct child/request/read-path oracles, including wrong-generation rejection while the matching process remains live, exact request-ID typed exit errors, a weak reference for `DiscoveryModel.deinit`, and a successful generation-B exchange with distinct generation/PID evidence; and persist restricted per-case records while enforcing the seven-launch ceiling before every `physical.start()` attempt. Facts that cannot be observed directly must say `NOT_OBSERVED`, including private pipe closure or OS exit details unavailable to the test.
+
+The six case identities, seven planned launches, one concurrent child, zero retries, and existing timeout ceilings remain unchanged. The successor requires compile-only verification and a new independent exact-candidate static review. Actual process execution remains held; no XCTest method or child process is authorized by EX-074.
