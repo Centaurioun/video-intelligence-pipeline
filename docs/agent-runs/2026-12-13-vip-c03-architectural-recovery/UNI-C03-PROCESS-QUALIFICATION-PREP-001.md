@@ -1,11 +1,11 @@
 # UNI-C03 Process Qualification Preparation Packet
 
-**Status:** EX-074 HARNESS CORRECTION RELEASED — acceptance and process execution held
-**Authority:** VIP-EX-072, VIP-EX-073, and VIP-EX-074
+**Status:** EX-076 ACTUAL-PROCESS QUALIFICATION RELEASED — six exact cases, bounded execution
+**Authority:** VIP-EX-072 through VIP-EX-076
 **Candidate under qualification:** `b39f993c46872c3c2cc1d89ce5f10e5da8e69ac0`
 **Candidate disposition:** `ACCEPTED_SYNTHETIC — OPERATIONAL_QUALIFICATION_PENDING`
 
-**Harness candidate:** `632cbbf1fc4029705a308b27d96f158ff4a9c5ab` (tree `60cbc4b6984c6379450817b00663b94c8f97a4c6`), branch `codex/vip-c03-process-qualification-harness-20261214`, Draft PR [#369](https://github.com/Centaurioun/video-intelligence-pipeline/pull/369). Static review: [ACCEPT, no findings](https://github.com/Centaurioun/video-intelligence-pipeline/blob/54c157549f78922d8c638017d397bf14d672bdbf/docs/agent-runs/2026-12-13-vip-c03-architectural-recovery/PROCESS-QUALIFICATION-HARNESS-REVIEW-EX073.md). Compile-only `swift build --build-tests` passed; zero test cases and zero child processes were executed.
+**Harness candidate:** `2ba8454acb433821e5f4c6feb8038aab9631024f` (tree `480d95b6dbfbe00baff256deffa87b73b5724973`), branch `codex/vip-c03-process-qualification-harness-20261214`, Draft PR [#369](https://github.com/Centaurioun/video-intelligence-pipeline/pull/369). EX-075 final review accepted this exact candidate; EX-076 released six actual-process cases under a seven-launch maximum. Earlier harness commits and reviews remain historical evidence.
 
 ## Purpose and boundaries
 
@@ -117,7 +117,7 @@ Any unmet predicate, missing event, timeout, unexpected launch, or harness devia
 
 ## Open authorization boundary
 
-The harness source task is complete at the exact commit above; compile-only `xcrun swift build --package-path apps/macos/VIPDesktop --scratch-path /tmp/vip-c03-process-qualification-build --build-tests` passed. Static review is ACCEPT and the candidate is remotely bound. Actual process qualification remains held pending a separate Principal Architect operational release. The seven-launch ceiling is provisional for that future release; no process launch is authorized by this packet or the harness PR.
+The harness source task is complete at the exact commit above. Actual-process qualification was released by VIP-EX-076. Apply the exact six-case, sequential, seven-launch maximum and stop conditions above. This packet does not authorize product-source changes, app/GUI launch, merge, PR readiness promotion, or additional qualification retries.
 
 ## VIP-EX-073 implementation and review receipt
 
@@ -136,3 +136,11 @@ The six case identities, seven planned launches, one concurrent child, zero retr
 The single EX-074 successor candidate was prepared on an isolated safety branch from the exact released base: commit `045fade9f517f0f969c880d1a676d48c0685a63d`, tree `a3d91c9477a099add3459c26c70b0968d6acafe3`, parent `632cbbf1fc4029705a308b27d96f158ff4a9c5ab`. Its only changed path is `BridgeProcessQualificationTests.swift`. Compile-only `xcodebuild ... build-for-testing` succeeded after the final source edits; no XCTest body or process was launched. Gitleaks reported no findings and the workspace verifier passed with one external reference-pack check `SKIPPED/NOT_OBSERVED`.
 
 Independent static review returned **NEEDS WORK** in memo commit `29f678391afab56f43eeabddcf56ce6f0cd96dd3` (tree `6cd7330febe6da2c6f77f5dc5f8ada9f830a4370`). It identified two remaining H03 gaps: the typed `transportUncertain` error is not tied to the exact submitted request ID, and restart evidence checks both PIDs are positive but does not assert they differ. The memo found no other blocking issues in H01, H02, or H04, but it performed no runtime execution. The EX-074 one-candidate correction allowance is exhausted; no further harness correction or actual process execution is authorized absent a new Architect directive.
+
+## VIP-EX-075 final harness acceptance
+
+VIP-EX-075 accepted the final test-only harness candidate `2ba8454acb433821e5f4c6feb8038aab9631024f` (tree `480d95b6dbfbe00baff256deffa87b73b5724973`). It supersedes the EX-074 candidate for qualification and is limited to `BridgeProcessQualificationTests.swift`. Compile-only test-target build and independent static review passed; no actual-process test body was run before EX-076.
+
+## VIP-EX-076 operational release
+
+VIP-EX-076 authorizes exactly the six listed methods, individually and sequentially, on the accepted harness commit above. Maximum launches are seven cumulative across the entire qualification: one each for cases 1–5 and two for case 6. There are no retries. Run each case with a 30-second wall-clock ceiling, each individual wait with a 5-second ceiling, and the full sequence within five minutes. Stop on the first failure, timeout, missing mandatory evidence, unexpected launch, or unresolved retirement. Preserve restricted case evidence and raw execution receipts before proceeding to the next case. Do not kill a runner or process whose exact child retirement has not been established.

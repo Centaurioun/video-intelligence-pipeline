@@ -1,7 +1,7 @@
 # VIP-EX-072 Execution Ledger
 
 **Updated:** 2026-12-14
-**Authority:** Principal Architect, VIP-EX-072 through VIP-EX-074
+**Authority:** Principal Architect, VIP-EX-072 through VIP-EX-076
 **Scope:** C03 recovery reconciliation, draft publication, and process qualification preparation
 
 ## Decisions and current dispositions
@@ -13,8 +13,8 @@
 | Original independent review | Historical NEEDS WORK record preserved | Commit `934ecb8baede2a24a1040a9609a0a7cc72531045`; do not rewrite. |
 | Final independent review | Static ACCEPT, no blocking finding; no tests rerun | Commit `f089c28e53a3d0ddf8b18e773f3ca0a98a97e61e`; published at [review memo](https://github.com/Centaurioun/video-intelligence-pipeline/blob/f089c28e53a3d0ddf8b18e773f3ca0a98a97e61e/docs/agent-runs/2026-12-13-vip-c03-architectural-recovery/UNIFIED-STARTUP-CUSTODY-REVIEW-EX071.md). Historical memo wording is preserved. |
 | Synthetic test evidence | Executor-reported | 154 passed/0 failed and focused 21/21 reported; named actual-process test excluded. macOS package build reported PASS. Workspace verifier reported PASS with one external reference-pack integrity check `SKIPPED/NOT_OBSERVED`; development source authorization enforcement `DISABLED_BY_OWNER`. |
-| Actual-process qualification | Prepared; execution held | Packet: `UNI-C03-PROCESS-QUALIFICATION-PREP-001.md`. No actual child or app process launched by EX-072. Requires separate Architect release. |
-| Qualification harness | EX-074 correction required; acceptance withheld | Original candidate `632cbbf1fc4029705a308b27d96f158ff4a9c5ab`, tree `60cbc4b6984c6379450817b00663b94c8f97a4c6`; PR #369 remains open/draft/unmerged. One successor correction is released on a separate branch with the same one-file test-only ceiling; no test or child process is authorized. |
+| Actual-process qualification | EX-076 released; bounded six-case execution in progress | Packet: `UNI-C03-PROCESS-QUALIFICATION-PREP-001.md`. Exact accepted harness `2ba8454acb433821e5f4c6feb8038aab9631024f`; seven-launch maximum, sequential, zero retries, stop at first failure or evidence gap. |
+| Qualification harness | EX-075 final accepted; PR #369 advanced by fast-forward | Final candidate `2ba8454acb433821e5f4c6feb8038aab9631024f`, tree `480d95b6dbfbe00baff256deffa87b73b5724973`; PR #369 remains OPEN/DRAFT/UNMERGED. Earlier candidates and review history retained below. |
 | C04 | Accepted/frozen | Preserve existing C04 candidate and its lease/disposition; do not reopen. |
 | C05 | Waiting | Remains dependent on C03 operational adjudication. |
 | PR #364 and PR #365 | Preserve unchanged | No edit, retarget, merge, close, or readiness transition under EX-072. |
@@ -44,3 +44,10 @@ For a later separate operational release, VIP-EX-073 approved provisional ceilin
 - VIP-EX-073 accepted PRs #367 and #368 in scope, accepted PR #368's packet with amendments, and released the isolated harness task. PR #369 is open/draft/unmerged. The exact harness candidate has independent static ACCEPT and is remotely published. Actual process execution stays held until a separate Architect operational directive.
 - The EX-073 amendments are reflected in the qualification packet: six exact test identities, seven-launch mapping, and explicit held-execution boundary. The harness candidate `632cbbf1fc4029705a308b27d96f158ff4a9c5ab` is compile-verified and statically accepted; PR #369 remains open/draft/unmerged. No test method or child process has executed.
 - VIP-EX-074 withheld acceptance of original harness `632cbbf1fc4029705a308b27d96f158ff4a9c5ab` after H01–H04 and released one bounded test-only successor. Candidate `045fade9f517f0f969c880d1a676d48c0685a63d` (tree `a3d91c9477a099add3459c26c70b0968d6acafe3`) remains a one-file delta. Compile-only Xcode build-for-testing passed; no XCTest method or child process ran. Independent static memo `29f678391afab56f43eeabddcf56ce6f0cd96dd3` returned NEEDS WORK on two H03 points: typed transport error lacks exact request-ID linkage, and restart fails to assert different PIDs. The one-candidate correction grant is exhausted; no further correction or process execution without a new Architect directive. Seven-launch ceiling and six cases remain unchanged.
+
+## VIP-EX-075 / VIP-EX-076
+
+- EX-075 accepted final harness commit `2ba8454acb433821e5f4c6feb8038aab9631024f` (tree `480d95b6dbfbe00baff256deffa87b73b5724973`); no XCTest body ran before the EX-076 release.
+- PR #369 was fast-forwarded and pushed to that exact commit; remains OPEN/DRAFT/UNMERGED.
+- EX-076 released actual-process qualification for the six exact methods, individually/sequentially, seven launches maximum, zero retries, one live fixture child, 30s/case, 5s/wait, five minutes total. Stop at the first failure, timeout, unexpected launch, missing evidence, or unresolved retirement.
+- Current execution disposition: released; execution results pending. No C03 product-source changes, merge, readiness promotion, or C05 release implied.
