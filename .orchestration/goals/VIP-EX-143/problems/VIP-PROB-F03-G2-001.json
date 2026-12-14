@@ -121,5 +121,13 @@
     "command": "/tmp/vip-f03-g2-a-001/runtime/bin/python -m pytest -p no:cacheprovider -q --basetemp=/tmp/vip-f03-g2-a-001/scratch/pytest tests/vip_fvs/integration/test_mcp_server.py::test_stdio_protocol_exposes_only_bounded_discovery_tools",
     "environment": "env -i; dedicated runtime PATH; dedicated HOME; TMPDIR under capped scratch; PYTHONDONTWRITEBYTECODE=1; PYTHONNOUSERSITE=1; PYTEST_DISABLE_PLUGIN_AUTOLOAD=1; PYTEST_ADDOPTS empty; PYTHONPATH limited to candidate src and experiments; no VIP trust/activation variables",
     "scope": "two ordinary stdio_client sessions; two generated 64x48, 1-second, 2-fps synthetic colour videos; fake embedder; no model/provider/protected media/archive activity"
+  },
+  "superseding_dispositions": {
+    "H01": "ACCEPTED_FROZEN_EX174",
+    "F03": "ACCEPTED_FROZEN_WITH_LIMITATIONS_HISTORICAL_SYNTHETIC_STDIO_SCOPE_EX174",
+    "D03": "ACCEPTED_CLOSED_WITH_LIMITATIONS_EX174",
+    "G03": "EXPLORATORY_EVALUATION_CLOSED_REPRESENTATIVE_QUALITY_NOT_ESTABLISHED_EX174",
+    "H02": "EVIDENCE_EVALUATION_CLOSED_WITH_LIMITATIONS_FULL_PRACTICAL_ACCEPTANCE_NOT_ESTABLISHED_EX174",
+    "stale_next_action": "The EX-148 hold wording above is historical and superseded; see current Goal PROGRESS.md and activation.json."
   }
 }

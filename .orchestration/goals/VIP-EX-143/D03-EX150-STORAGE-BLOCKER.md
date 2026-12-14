@@ -1,5 +1,7 @@
 # VIP-EX-150 — D03 storage prerequisite
 
+**Current status:** `HISTORICAL_BLOCKER_SUPERSEDED`; Owner action `OA-VIP-D03-STORAGE-001` was withdrawn by EX-152. EX-173/174 accepted D03 closed with limitations under the later native route. No VM or storage work is required for that accepted scope. The following storage analysis and route conditions are retained as historical EX-150 evidence.
+
 **Disposition:** `BLOCKED_RESOURCE_PREREQUISITE`.
 
 Freshly reconciled host observation: Parallels 26.4.0 (57513) is installed; no registered VM was observed. Host is Apple Silicon/macOS 27.0 with 24 GiB RAM and 54 GiB free at observation. Official Parallels Apple Silicon macOS provisioning guidance documents a default 64 GB virtual disk and supports custom-sized plain disks. Configuration guidance states that a plain disk consumes its configured capacity. The 64 GB default is approximately 59.6 GiB, producing a 5.6 GiB shortfall against observed free space before the restore image, provisioning artifacts, guest OS/application/runtime, or host safety reserve. A separate documented 60 GB default also exceeds 54 GiB.

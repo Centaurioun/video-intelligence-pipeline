@@ -20,29 +20,60 @@
     "VIP-EX-148",
     "VIP-EX-149",
     "VIP-EX-150",
-    "VIP-EX-151"
+    "VIP-EX-151",
+    "VIP-EX-152",
+    "VIP-EX-153",
+    "VIP-EX-154"
   ],
   "current_disposition": {
     "F03_historical_recovery": "PARKED_NOT_OBSERVED",
     "F03_attempt_id": "VIP-F03-G2-A-001",
     "F03_attempt_state": "CONSUMED_ONCE_SYNTHETIC_STDIO_TEST_PASS",
     "F03_retry_allocation": 0,
-    "D03": "BLOCKED_RESOURCE_PREREQUISITE_DEFAULT_INTERNAL_STORAGE_REJECTED_CUSTOM_DISK_AND_EXTERNAL_STORAGE_UNRESOLVED",
-    "G03": "HELD_EXPLORATORY_PILOT_AWAITS_OWNER_CLEARED_CORPUS",
+    "D03": "ACCEPTED_CLOSED_WITH_LIMITATIONS_FINAL_EX174",
+    "G03": "OWNER_RESOLVED_PERSONAL_LOCAL_CORPUS_SCOPE4_EXPLORATORY_CLOSED_4_OF_4_INDEXED_3_AGGREGATE_MEMBERS_2_Q4_SOURCES",
     "C03_physical_allocation": "14/14_CLOSED",
     "engineering_closure": "22/22",
-    "portfolio_closure": "22/27",
+    "portfolio_closure": "26/27",
     "F03_G2_A": "ACCEPTED_CLOSED_FROZEN_SYNTHETIC_STDIO_TRANSPORT_QUALIFICATION",
-    "F03_package": "PARTIALLY_QUALIFIED_AGGREGATE_LIBRARY_STDIO_REMAINS_OPEN",
+    "F03_package": "ACCEPTED_FROZEN_WITH_LIMITATIONS_HISTORICAL_SYNTHETIC_STDIO_SCOPE_REAL_MCP_RESULT_CAPTURE_NOT_QUALIFIED",
     "F03_G2_B_preparation": "ACCEPTED_WITH_EX150_AMENDMENTS",
     "F03_G2_B_001": "CONSUMED_FAILED_HARNESS_ROOT_CAUSE_VERIFIED_NO_RETRY",
-    "F03_G2_B_002": "ONE_FINAL_PROSPECTIVE_ALLOCATION_CONDITIONAL_AFTER_EX151_CHECKS",
-    "F03_FURTHER_INCREMENTAL_RECOVERY": "NOT_AUTHORIZED"
+    "F03_G2_B_002": "ACCEPTED_BY_ARCHITECT_EX153",
+    "F03_FURTHER_INCREMENTAL_RECOVERY": "NOT_AUTHORIZED",
+    "H01": "ACCEPTED_FROZEN",
+    "H02": "EVIDENCE_EVALUATION_CLOSED_WITH_LIMITATIONS_FULL_PRACTICAL_ACCEPTANCE_NOT_ESTABLISHED"
   },
-  "owner_actions_required": [
-    "OA-VIP-G03-CORPUS-001",
-    "OA-VIP-D03-STORAGE-001"
-  ],
+  "owner_actions_required": [],
+  "owner_action_dispositions": {
+    "OA-VIP-G03-CORPUS-001": "RESOLVED_BY_OWNER_EX152",
+    "OA-VIP-D03-STORAGE-001": "WITHDRAWN_BY_OWNER_EX152"
+  },
+  "architect_ex154_release": {
+    "G03_route": "PERSONAL_LOCAL",
+    "ACTUAL_PILOT_route": false,
+    "source_video_max": 4,
+    "windows_per_source_max": 12,
+    "frames_per_window_max": 8,
+    "total_video_windows_max": 48,
+    "total_retained_frames_max": 384,
+    "per_source_build_query_attempts_max": 1,
+    "model_constructions_max_build_batch": 4,
+    "encoded_inputs_max_build_batch": 52,
+    "per_source_deadline_seconds": 300,
+    "per_process_rss_bytes": 8589934592,
+    "per_process_mps_driver_bytes": 12884901888,
+    "aggregate_new_artifacts_bytes": 2147483648,
+    "automatic_retries": 0,
+    "aggregate_query_release": "AUTOMATIC_AFTER_2_COMPATIBLE_MEMBERS",
+    "aggregate_queries_max": 6,
+    "aggregate_top_k": 10,
+    "aggregate_query_deadline_seconds": 120,
+    "D03_native_launches": 1,
+    "D03_test_ceiling_minutes": 20,
+    "canonical_main_integration": false,
+    "gate_promotion": false
+  },
   "latest_result": {
     "attempt_id": "VIP-F03-G2-A-001",
     "test_node": "tests/vip_fvs/integration/test_mcp_server.py::test_stdio_protocol_exposes_only_bounded_discovery_tools",
@@ -94,8 +125,49 @@
       "result": "F03_G2_B_ACCEPTANCE_READY_EXECUTOR_REPORTED_ARCHITECT_REVIEW_PENDING"
     },
     "D03_FOCUSED_PROVISIONING_ASSESSMENT": {
-      "status": "EVIDENCE_RECONCILED_ROUTE_HELD_ON_STORAGE",
+      "status": "NATIVE_FUNCTIONAL_ROUTE_RELEASED_DEDICATED_INDEXROOT_REQUIRED",
       "vm_launch_install_download_or_security_change": false
+    },
+    "G03_PERSONAL_LOCAL_INITIAL_BATCH": {
+      "status": "CLOSED_EXPLORATORY_EVALUATION_EX174",
+      "private_record": ".orchestration/goals/VIP-EX-143/G03-INITIAL-BATCH-PRIVATE.json"
     }
+  },
+  "final_disposition": {
+    "ruling": "VIP-EX-174",
+    "product_candidate": "2318ab0978d3137244e4f340daa6498453a07a7e",
+    "H01": "ACCEPTED_FROZEN",
+    "F03": "ACCEPTED_FROZEN_WITH_LIMITATIONS",
+    "D03": "ACCEPTED_CLOSED_WITH_LIMITATIONS",
+    "G03": "EXPLORATORY_EVALUATION_CLOSED_WITH_LIMITATIONS",
+    "H02": "EVIDENCE_EVALUATION_CLOSED_WITH_LIMITATIONS",
+    "full_practical_acceptance": "NOT_ESTABLISHED",
+    "H03": "OPTIONAL_NOT_RELEASED",
+    "engineering_closure": "22/22",
+    "portfolio_closure": "26/27",
+    "canonical_main_integration": false,
+    "gate_promotion": false,
+    "remaining_model_executions": 0,
+    "remaining_query_allocations": 0,
+    "remaining_native_launches": 0
+  },
+  "final_result_reconciliation": {
+    "corrected_campaign_queries": {
+      "Q1": "CLI_COMPLETED_RESULTS_CAPTURED",
+      "Q2": "MCP_COMPLETED_RESULTS_NOT_CAPTURED",
+      "Q3": "UNAUTHORIZED_DUPLICATE_MCP_COMPLETED_RESULTS_NOT_CAPTURED",
+      "Q4": "NATIVE_GUI_COMPLETED_RESULTS_VISIBLY_OBSERVED"
+    },
+    "original_campaign_queries": {
+      "Q1": "FAILED_BEFORE_CONSTRUCTOR_PRODUCT_LOADER_CONTRACT",
+      "Q2": "FAILED_BEFORE_CONSTRUCTOR_TEMPORARY_SAMPLER_RECURSION"
+    },
+    "indexed_sources": "4/4",
+    "persisted_windows": 48,
+    "retained_frames": 384,
+    "aggregate_members": 3,
+    "Q4_distinct_sources": 2,
+    "Q4_quality": "EXPLORATORY_MIXED_1_STRONG_CONTEXT_5_RELATED_OR_UNCERTAIN_4_NOT_VISIBLE_IN_SAMPLED_FRAME",
+    "full_practical_acceptance": "NOT_ESTABLISHED"
   }
 }
