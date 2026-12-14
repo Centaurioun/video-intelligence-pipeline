@@ -1858,38 +1858,34 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(ownership.shutdownDisposition, .unresolved)
     }
 
-    func testPythonBridgeRetainsProcessOnUnchangedSettingsAndRestartsOnChange() throws {
-        let script = """
-        import json, os, sys
-        for line in sys.stdin:
-            req = json.loads(line)
-            sys.stdout.write(json.dumps({"protocol_version": 1, "request_id": req.get("request_id"), "status": "OK", "result": {"status": "OK", "pid": os.getpid()}}) + "\\n")
-            sys.stdout.flush()
-        """
-        let bridge = PythonBridge()
-        let base = BridgeStartupSettings(
-            pythonPath: "/usr/bin/python3",
-            projectRoot: "/tmp/project",
-            manifestPath: "/tmp/manifest.json",
-            indexRoot: "/tmp/index",
-            hybridConfigPath: "/trusted/hybrid.json"
-        )
-        let cfg1 = BridgeLaunchConfiguration(executable: "/usr/bin/python3", arguments: ["-u", "-c", script], environment: ["PATH": "/usr/bin"])
-        let cfg2 = BridgeLaunchConfiguration(executable: "/usr/bin/python3", arguments: ["-u", "-c", script, "--flag"], environment: ["PATH": "/usr/bin"])
-        try bridge.start(configuration: cfg1)
-        let firstData = try bridge.search(query: "q1", topK: 1)
-        try bridge.start(configuration: cfg1)
-        let secondData = try bridge.search(query: "q2", topK: 1)
-        try bridge.start(configuration: cfg2)
-        let thirdData = try bridge.search(query: "q3", topK: 1)
+    func testPythonBridgeReusesChildForUnchangedConfigurationAndRestartsOnChange() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        defer { _ = bridge.stop() }
 
-        struct PidPayload: Decodable { struct R: Decodable { let pid: Int }; let result: R }
-        let pid1 = try JSONDecoder().decode(PidPayload.self, from: firstData).result.pid
-        let pid2 = try JSONDecoder().decode(PidPayload.self, from: secondData).result.pid
-        let pid3 = try JSONDecoder().decode(PidPayload.self, from: thirdData).result.pid
-        XCTAssertEqual(pid1, pid2, "Unchanged configuration must retain running bridge process")
-        XCTAssertNotEqual(pid1, pid3, "Changed configuration must restart bridge process")
-        XCTAssertEqual(base.hybridConfigPath, "/trusted/hybrid.json")
+        let cfg1 = BridgeLaunchConfiguration(
+            executable: "/fixture/python",
+            arguments: ["-u", "fixture.py"],
+            environment: ["PATH": "/fixture"]
+        )
+        let cfg2 = BridgeLaunchConfiguration(
+            executable: "/fixture/python",
+            arguments: ["-u", "fixture.py", "--replacement"],
+            environment: ["PATH": "/fixture"]
+        )
+
+        try bridge.start(configuration: cfg1)
+        let first = try bridge.search(query: "q1", topK: 1)
+        try bridge.start(configuration: cfg1)
+        let second = try bridge.search(query: "q2", topK: 1)
+        try bridge.start(configuration: cfg2)
+        let third = try bridge.search(query: "q3", topK: 1)
+
+        XCTAssertFalse(first.isEmpty)
+        XCTAssertFalse(second.isEmpty)
+        XCTAssertFalse(third.isEmpty)
+        XCTAssertEqual(child.launchConfigurations, [cfg1, cfg2], "Unchanged configuration must reuse the injected child; changed configuration must replace it")
+        XCTAssertEqual(child.requestConfigurations, [cfg1, cfg1, cfg2])
     }
 
 }
