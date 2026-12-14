@@ -6,6 +6,35 @@ enum LibraryPageDirection {
     case next
 }
 
+struct BridgeLibraryScope: Decodable, Equatable {
+    let basis: String
+    let known_entry_count: Int
+    let archive_coverage_state: String
+}
+
+enum LibraryScopeDisclosure: Equatable {
+    case unobserved
+    case currentManifest(knownEntryCount: Int)
+
+    var disclosure: String {
+        switch self {
+        case .unobserved:
+            "Manifest scope unavailable · archive coverage not observed"
+        case .currentManifest(let count):
+            "CURRENT_MANIFEST: \(count) known entries · archive coverage not observed"
+        }
+    }
+
+    static func validated(_ scope: BridgeLibraryScope?, total: Int?) -> LibraryScopeDisclosure? {
+        guard let scope else { return .unobserved }
+        guard scope.basis == "CURRENT_MANIFEST",
+              scope.known_entry_count >= 0,
+              scope.archive_coverage_state == "NOT_OBSERVED",
+              total == scope.known_entry_count else { return nil }
+        return .currentManifest(knownEntryCount: scope.known_entry_count)
+    }
+}
+
 struct LibraryPageState: Equatable {
     let offset: Int
     let total: Int?
@@ -66,6 +95,13 @@ struct LibraryPageState: Equatable {
 struct LibraryPageSnapshot<Item> {
     let page: LibraryPageState
     let items: [Item]
+    let scope: LibraryScopeDisclosure
+
+    init(page: LibraryPageState, items: [Item], scope: LibraryScopeDisclosure = .unobserved) {
+        self.page = page
+        self.items = items
+        self.scope = scope
+    }
 
     static func accepting(
         current: LibraryPageSnapshot<Item>,
@@ -76,18 +112,20 @@ struct LibraryPageSnapshot<Item> {
         requestedOffset: Int,
         returnedOffset: Int?,
         total: Int?,
+        scope: BridgeLibraryScope? = nil,
         items: [Item]
     ) -> LibraryPageSnapshot<Item>? {
         guard requestID == activeRequestID,
               envelopeStatus == "OK",
               resultStatus == "OK",
+              let scopeDisclosure = LibraryScopeDisclosure.validated(scope, total: total),
               let page = current.page.accepting(
                 requestedOffset: requestedOffset,
                 returnedOffset: returnedOffset,
                 total: total,
                 count: items.count
               ) else { return nil }
-        return LibraryPageSnapshot(page: page, items: items)
+        return LibraryPageSnapshot(page: page, items: items, scope: scopeDisclosure)
     }
 }
 
@@ -107,6 +145,7 @@ struct LibraryPagePresentation<Item, Preview> {
         requestedOffset: Int,
         returnedOffset: Int?,
         total: Int?,
+        scope: BridgeLibraryScope? = nil,
         items: [Item]
     ) -> Bool {
         guard let accepted = LibraryPageSnapshot.accepting(
@@ -118,6 +157,7 @@ struct LibraryPagePresentation<Item, Preview> {
             requestedOffset: requestedOffset,
             returnedOffset: returnedOffset,
             total: total,
+            scope: scope,
             items: items
         ) else { return false }
         snapshot = accepted

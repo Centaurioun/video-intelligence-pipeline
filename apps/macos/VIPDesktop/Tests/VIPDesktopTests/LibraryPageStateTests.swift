@@ -147,4 +147,54 @@ final class LibraryPageStateTests: XCTestCase {
         XCTAssertNil(presentation.selectedItem)
         XCTAssertNil(presentation.preview)
     }
+
+    func testAcceptedScopeKeepsManifestCountSeparateFromPageCount() {
+        var presentation = LibraryPagePresentation<String, Bool>()
+        XCTAssertTrue(presentation.applyResponse(
+            requestID: "scope-1", activeRequestID: "scope-1", envelopeStatus: "OK", resultStatus: "OK",
+            requestedOffset: 0, returnedOffset: 0, total: 60,
+            scope: BridgeLibraryScope(
+                basis: "CURRENT_MANIFEST", known_entry_count: 60, archive_coverage_state: "NOT_OBSERVED"
+            ),
+            items: ["page-row"]
+        ))
+        XCTAssertEqual(presentation.snapshot.page.total, 60)
+        XCTAssertEqual(presentation.snapshot.page.displayedCount, 1)
+        XCTAssertEqual(presentation.snapshot.scope, .currentManifest(knownEntryCount: 60))
+    }
+
+    func testContradictoryScopeIsRejectedWithoutReplacingAcceptedPageOrDisclosure() {
+        var presentation = LibraryPagePresentation<String, Bool>()
+        let validScope = BridgeLibraryScope(
+            basis: "CURRENT_MANIFEST", known_entry_count: 1, archive_coverage_state: "NOT_OBSERVED"
+        )
+        XCTAssertTrue(presentation.applyResponse(
+            requestID: "scope-1", activeRequestID: "scope-1", envelopeStatus: "OK", resultStatus: "OK",
+            requestedOffset: 0, returnedOffset: 0, total: 1, scope: validScope, items: ["accepted"]
+        ))
+
+        XCTAssertFalse(presentation.applyResponse(
+            requestID: "scope-2", activeRequestID: "scope-2", envelopeStatus: "OK", resultStatus: "OK",
+            requestedOffset: 0, returnedOffset: 0, total: 1,
+            scope: BridgeLibraryScope(
+                basis: "CURRENT_MANIFEST", known_entry_count: 0, archive_coverage_state: "NOT_OBSERVED"
+            ),
+            items: ["contradictory"]
+        ))
+        XCTAssertEqual(presentation.snapshot.items, ["accepted"])
+        XCTAssertEqual(presentation.snapshot.scope, .currentManifest(knownEntryCount: 1))
+    }
+
+    func testLegacyMissingScopeRemainsUnobservedAndContextInvalidationClearsIt() {
+        var presentation = LibraryPagePresentation<String, Bool>()
+        XCTAssertTrue(presentation.applyResponse(
+            requestID: "legacy", activeRequestID: "legacy", envelopeStatus: "OK", resultStatus: "OK",
+            requestedOffset: 0, returnedOffset: 0, total: 1, items: ["legacy-row"]
+        ))
+        XCTAssertEqual(presentation.snapshot.scope, .unobserved)
+
+        presentation.invalidateForContextChange()
+        XCTAssertEqual(presentation.snapshot.scope, .unobserved)
+        XCTAssertTrue(presentation.snapshot.items.isEmpty)
+    }
 }

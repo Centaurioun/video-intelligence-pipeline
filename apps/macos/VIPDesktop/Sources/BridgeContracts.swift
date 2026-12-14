@@ -75,7 +75,7 @@ enum BridgeOperation: String, CaseIterable {
                                           "playback_identity_continuity": .string]]
         case .cached_preview_identity: [["availability": .string, "preview_kind": .string,
                                         "preview_bytes_base64": .nullableString]]
-        case .collection_list: [["collections": .array, "total": .integer, "offset": .integer]]
+        case .collection_list: [["collections": .array]]
         case .collection_detail: [["collection": .object, "selections": .array]]
         case .collection_create, .collection_rename: [["collection": .object]]
         case .collection_add_candidate: [["selection": .object]]

@@ -17,6 +17,8 @@ struct LibraryWorkspaceView: View {
                     }
                     Text("Manifest-backed browsing works independently of AI search.")
                         .font(.caption).foregroundStyle(.secondary)
+                    Text(model.librarySnapshot.scope.disclosure)
+                        .font(.caption).foregroundStyle(.secondary)
                     TextField("Filter current page by occurrence or revision", text: $filter.text)
                         .textFieldStyle(.roundedBorder)
                     HStack {

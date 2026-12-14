@@ -135,7 +135,7 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
                 payload["availability"] = "AVAILABLE"; payload["preview_kind"] = "CONTACT_SHEET"
                 payload["preview_bytes_base64"] = "AQ=="
             case "library": payload["sources"] = []; payload["total"] = 0; payload["offset"] = 0
-            case "collection_list": payload["collections"] = []; payload["total"] = 0; payload["offset"] = 0
+            case "collection_list": payload["collections"] = []
             case "collection_detail": payload["collection"] = [:]; payload["selections"] = []
             case "collection_create", "collection_rename": payload["collection"] = [:]
             case "collection_add_candidate": payload["selection"] = [:]
@@ -454,6 +454,213 @@ final class BridgeEnvelopeTests: XCTestCase {
     private func rawFrame(requestID: String, status: String = "OK", result: String = #"{"status":"OK","candidates":[]}"#) -> Data {
         let wireRequestID = requestID == "vip-1" ? "__VIP_REQUEST_ID__" : requestID
         return Data("{\"protocol_version\":1,\"request_id\":\"\(wireRequestID)\",\"status\":\"\(status)\",\"result\":\(result)}".utf8)
+    }
+
+    private func wireFrame(_ result: [String: Any], envelopeStatus: String = "OK") throws -> Data {
+        try JSONSerialization.data(withJSONObject: [
+            "protocol_version": 1, "request_id": "__VIP_REQUEST_ID__",
+            "status": envelopeStatus, "result": result,
+        ], options: [.sortedKeys]) + Data([0x0a])
+    }
+
+    private func collectionListFrame(_ collections: Any) throws -> Data {
+        try wireFrame(["status": "OK", "collections": collections])
+    }
+
+    private func libraryFrame(revision: String, total: Int, knownEntryCount: Int?, includeScope: Bool = true) throws -> Data {
+        var result: [String: Any] = [
+            "status": "OK", "total": total, "offset": 0,
+            "sources": [[
+                "occurrence_id": "occ-\(revision)", "occurrence_identity_state": "VERIFIED",
+                "revision_id": revision, "source_sha256": String(repeating: "a", count: 64),
+                "stream_index": 0, "source_availability": "UNAVAILABLE",
+                "index_evidence_state": "UNVERIFIED", "preview_availability": "NOT_OBSERVED",
+                "playback_state": "UNAVAILABLE",
+            ]],
+        ]
+        if includeScope {
+            result["scope"] = [
+                "basis": "CURRENT_MANIFEST", "known_entry_count": knownEntryCount as Any? ?? NSNull(),
+                "archive_coverage_state": "NOT_OBSERVED",
+            ]
+        }
+        return try wireFrame(result)
+    }
+
+    @MainActor
+    private func waitForModelIdle(_ model: DiscoveryModel) async {
+        for _ in 0..<10_000 {
+            if !model.isWorking { return }
+            await Task.yield()
+        }
+    }
+
+    @MainActor
+    func testMountedCollectionsAcceptsProductionContractWithoutPaginationMetadata() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try collectionListFrame([[
+            "collection_id": "e5f43c47-4aaf-4be0-a0ba-175123f7c18d",
+            "title": "Saved ballet moments",
+            "created_at": "2026-12-02T00:00:00Z",
+            "updated_at": "2026-12-02T00:00:00Z",
+        ]])])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.section = .collections
+
+        model.loadCollections()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.collections.map(\.title), ["Saved ballet moments"])
+        XCTAssertEqual(model.status, "Showing 1 collection on this bounded page · total coverage not reported")
+        XCTAssertEqual(child.requests.first?["operation"] as? String, "collection_list")
+    }
+
+    @MainActor
+    func testMountedCollectionsAcceptsEmptyAndRejectsMalformedListPayloads() async throws {
+        let child = ControlledBridgeChild()
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.section = .collections
+
+        child.setNextResponseChunks([try collectionListFrame([])])
+        model.loadCollections()
+        await waitForModelIdle(model)
+        XCTAssertTrue(model.collections.isEmpty)
+        XCTAssertEqual(model.status, "Showing 0 collections on this bounded page · total coverage not reported")
+
+        child.setNextResponseChunks([try collectionListFrame([["collection_id": "missing-title"]])])
+        model.loadCollections()
+        await waitForModelIdle(model)
+        XCTAssertTrue(model.collections.isEmpty)
+        XCTAssertNotEqual(model.status, "Showing 0 collections on this bounded page · total coverage not reported")
+        XCTAssertEqual(child.requests.count, 2)
+    }
+
+    @MainActor
+    func testMountedCollectionsRejectsNonSuccessStatusAndRetainsPreviousRows() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try collectionListFrame([[
+            "collection_id": "e5f43c47-4aaf-4be0-a0ba-175123f7c18d",
+            "title": "Saved ballet moments",
+            "created_at": "2026-12-02T00:00:00Z",
+            "updated_at": "2026-12-02T00:00:00Z",
+        ]])])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.loadCollections()
+        await waitForModelIdle(model)
+
+        child.setNextResponseChunks([try wireFrame(
+            ["status": "NO_MATCH", "collections": []], envelopeStatus: "NO_MATCH"
+        )])
+        model.loadCollections()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.collections.map(\.title), ["Saved ballet moments"])
+        XCTAssertTrue(model.status.localizedCaseInsensitiveContains("current list retained"))
+    }
+
+    @MainActor
+    func testMountedLibraryDisclosesE02ManifestCountAndUnobservedArchiveCoverage() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try libraryFrame(revision: "rev-a", total: 1, knownEntryCount: 1)])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.section = .library
+
+        model.loadLibrary()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.sources.map(\.revision_id), ["rev-a"])
+        XCTAssertTrue(model.status.contains("CURRENT_MANIFEST"))
+        XCTAssertTrue(model.status.contains("1"))
+        XCTAssertTrue(model.status.localizedCaseInsensitiveContains("archive coverage not observed"))
+    }
+
+    @MainActor
+    func testContradictoryLibraryScopeRetainsPreviouslyAcceptedPage() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try libraryFrame(revision: "accepted-revision", total: 1, knownEntryCount: 1)])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.section = .library
+
+        model.loadLibrary()
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.sources.map(\.revision_id), ["accepted-revision"])
+
+        child.setNextResponseChunks([try libraryFrame(revision: "contradictory-revision", total: 1, knownEntryCount: 0)])
+        model.loadLibrary()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.sources.map(\.revision_id), ["accepted-revision"])
+        XCTAssertTrue(model.status.localizedCaseInsensitiveContains("scope"))
+    }
+
+    @MainActor
+    func testLegacyLibraryResponseIsAcceptedWithExplicitUnobservedScopeDisclosure() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try libraryFrame(
+            revision: "legacy-revision", total: 1, knownEntryCount: nil, includeScope: false
+        )])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.section = .library
+
+        model.loadLibrary()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.sources.map(\.revision_id), ["legacy-revision"])
+        XCTAssertTrue(model.status.localizedCaseInsensitiveContains("scope unavailable"))
+        XCTAssertTrue(model.status.localizedCaseInsensitiveContains("archive coverage not observed"))
+    }
+
+    @MainActor
+    func testPresentMalformedOrUnsupportedLibraryScopeRejectsResponseAndRetainsAcceptedPage() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try libraryFrame(revision: "accepted-revision", total: 1, knownEntryCount: 1)])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.section = .library
+        model.loadLibrary()
+        await waitForModelIdle(model)
+
+        var malformed = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: libraryFrame(revision: "malformed-revision", total: 1, knownEntryCount: 1)
+        ) as? [String: Any])
+        var malformedResult = try XCTUnwrap(malformed["result"] as? [String: Any])
+        malformedResult["scope"] = ["basis": "CURRENT_MANIFEST", "known_entry_count": "one"]
+        malformed["result"] = malformedResult
+        child.setNextResponseChunks([try JSONSerialization.data(withJSONObject: malformed) + Data([0x0a])])
+        model.loadLibrary()
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.sources.map(\.revision_id), ["accepted-revision"])
+
+        child.setNextResponseChunks([try libraryFrame(revision: "unsupported-revision", total: 1, knownEntryCount: 1)])
+        var unsupported = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: libraryFrame(revision: "unsupported-revision", total: 1, knownEntryCount: 1)
+        ) as? [String: Any])
+        var unsupportedResult = try XCTUnwrap(unsupported["result"] as? [String: Any])
+        unsupportedResult["scope"] = [
+            "basis": "WHOLE_ARCHIVE", "known_entry_count": 1, "archive_coverage_state": "OBSERVED",
+        ]
+        unsupported["result"] = unsupportedResult
+        child.setNextResponseChunks([try JSONSerialization.data(withJSONObject: unsupported) + Data([0x0a])])
+        model.loadLibrary()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.sources.map(\.revision_id), ["accepted-revision"])
+        XCTAssertTrue(model.status.localizedCaseInsensitiveContains("scope"))
+    }
+
+    @MainActor
+    func testStartupContextChangeClearsAcceptedLibraryScopeAndRows() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try libraryFrame(revision: "rev-a", total: 1, knownEntryCount: 1)])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.loadLibrary()
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.librarySnapshot.scope, .currentManifest(knownEntryCount: 1))
+        XCTAssertEqual(model.sources.map(\.revision_id), ["rev-a"])
+
+        model.projectRoot = "/new-startup-context"
+
+        XCTAssertEqual(model.librarySnapshot.scope, .unobserved)
+        XCTAssertTrue(model.sources.isEmpty)
     }
 
     func testLaunchConfigurationBindsStoreRecoveryAndExcludesAmbientAuthority() {

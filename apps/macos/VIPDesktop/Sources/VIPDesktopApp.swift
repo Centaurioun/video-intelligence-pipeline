@@ -568,6 +568,7 @@ struct BridgeResult: Decodable {
     let selections: [BridgeSavedSelection]?
     let total: Int?
     let offset: Int?
+    let scope: BridgeLibraryScope?
     let index_evidence_state: String?
     let generation_id: String?
     let semantic_space_id: String?
@@ -2146,13 +2147,14 @@ final class DiscoveryModel: ObservableObject {
                     requestedOffset: offset,
                     returnedOffset: result.offset,
                     total: result.total,
+                    scope: result.scope,
                     items: responseSources
                 ) else {
-                    status = result.error_code ?? "Library page response rejected; previous page retained."
+                    status = result.error_code ?? "Library page or scope response rejected; previous page and scope retained."
                     return
                 }
                 libraryPreviewPresentation.select(nil)
-                status = "\(libraryPage.total.map(String.init) ?? "Unknown") manifest sources · browse does not run semantic search"
+                status = "Page total \(libraryPage.total.map(String.init) ?? "unknown") · \(librarySnapshot.scope.disclosure) · browse does not run semantic search"
             } catch {
                 if activeLibraryRequestID == requestID { status = error.localizedDescription }
             }
@@ -2170,8 +2172,19 @@ final class DiscoveryModel: ObservableObject {
                         try bridge.run(settings: settings, operation: "collection_list", arguments: ["limit": 100, "offset": 0])
                     }
                 }.value
-                collections = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result?.collections ?? []
-                status = "\(collections.count) saved collections"
+                let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                guard envelope.status == "OK",
+                      let result = envelope.result,
+                      result.status == "OK",
+                      let responseCollections = result.collections else {
+                    status = envelope.error_code ?? envelope.result?.error_code
+                        ?? "Collections response was incomplete; current list retained."
+                    isWorking = false
+                    return
+                }
+                collections = responseCollections
+                let noun = collections.count == 1 ? "collection" : "collections"
+                status = "Showing \(collections.count) \(noun) on this bounded page · total coverage not reported"
             } catch { status = error.localizedDescription }
             isWorking = false
         }
