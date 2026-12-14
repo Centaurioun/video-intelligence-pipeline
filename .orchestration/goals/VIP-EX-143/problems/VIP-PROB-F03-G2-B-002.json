@@ -1,0 +1,45 @@
+{
+  "schema_version": "goal-problem.v1",
+  "goal_id": "VIP-EX-143",
+  "problem_id": "VIP-PROB-F03-G2-B-002",
+  "status": "CONDITIONALLY_RELEASED_AFTER_EX151_PREREGISTRATION_AND_REQUIRED_CHECKS",
+  "classification": "FINAL_SYNTHETIC_AGGREGATE_MCP_STDIO_RECOVERY_QUALIFICATION",
+  "architect_ruling": "VIP-EX-151",
+  "candidate": {
+    "commit": "684ae454e1c036730cb6dd863f03672edad2738c",
+    "tree": "31751929dc54881dfc1cf85172c0a389f2148114",
+    "worktree": "/Users/yusuf/.codex/worktrees/vip-f03-g2-a-001/video-intelligence-pipeline"
+  },
+  "attempt_id": "VIP-F03-G2-B-002",
+  "harness": {
+    "artifact": ".orchestration/goals/VIP-EX-143/f03-g2-b-prep/f03_g2_b_stdio_harness.py",
+    "sha256": "32fbc1d63b2183007c93c706b769ec8f4880ac7b3e4fae18cf58bdbcfc79c916",
+    "correction_generation": 1,
+    "change_summary": "Remove child-only expected-variable transfer; compare results directly against fixture and member in parent scope.",
+    "static_syntax_compile": "PASS",
+    "obsolete_environment_keys": "ABSENT",
+    "nonoperational_parent_fixture_dataflow": "PASS_NO_MCP_SERVER_OR_PROCESS_STARTED"
+  },
+  "prerequisites": {
+    "b001_failure_evidence_preserved": true,
+    "b001_terminal_failure_recorded": true,
+    "candidate_frozen_identity_and_cleanliness": "EXACT_REVERIFICATION_REQUIRED_BEFORE_LAUNCH",
+    "runtime_integrity_and_compatibility": "REUSE_EXISTING_RUNTIME; MINIMAL_RECHECK_BEFORE_LAUNCH",
+    "canonical_new_scratch_root": "/private/tmp/vip-f03-g2-b-002; must be absent then created owner-only 0700",
+    "materialized_harness_hash": "MUST_MATCH_PREREGISTERED_SHA256",
+    "process_custody": "ZERO_MATCHING_ATTEMPT_PROCESSES_REQUIRED_BEFORE_LAUNCH",
+    "release": "ONE_ATTEMPT_AFTER_ALL_LISTED_PREREQUISITES_PASS"
+  },
+  "allocation": {
+    "harness_invocations": 1,
+    "mcp_child_starts": 1,
+    "synthetic_executor_calls": 1,
+    "mcp_tool_calls": 2,
+    "deadline_seconds": 120,
+    "scratch_bytes_max": 268435456,
+    "retries": 0
+  },
+  "scope_ceiling": "SYNTHETIC_EXECUTOR_AGGREGATE_HANDLER_INTERPROCESS_STDIO_ONLY",
+  "failure_policy": "PRESERVE_EVIDENCE_AND_STOP_NO_B003_OR_INCREMENTAL_REPAIR",
+  "actual_result": "NOT_RUN_AT_PREREGISTRATION"
+}

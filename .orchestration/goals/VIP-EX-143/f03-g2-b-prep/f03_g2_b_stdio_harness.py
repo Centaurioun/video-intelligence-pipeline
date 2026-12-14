@@ -129,16 +129,6 @@ async def exercise(script: Path) -> None:
     fixture = _authorization(expires_at="2027-01-01T00:00:00Z")
     member = fixture["members"][0]
     env = os.environ.copy()
-    env.update({
-        "VIP_G2B_EXPECTED_SNAPSHOT_SHA256": fixture["snapshot_sha256"],
-        "VIP_G2B_EXPECTED_COMPATIBILITY_SHA256": fixture["compatibility_sha256"],
-        "VIP_G2B_EXPECTED_GENERATION_ID": member["video_generation_id"],
-        "VIP_G2B_EXPECTED_REVISION_ID": member["video_revision_id"],
-        "VIP_G2B_EXPECTED_OCCURRENCE_ID": member["occurrence_id"],
-        "VIP_G2B_EXPECTED_SOURCE_REVISION_ID": member["source_revision_id"],
-        "VIP_G2B_EXPECTED_SOURCE_SHA256": member["source_sha256"],
-        "VIP_G2B_EXPECTED_TEMPORAL_BINDING_SHA256": member["temporal_binding_sha256"],
-    })
     params = StdioServerParameters(
         command=sys.executable, args=[str(script), "--server"],
         cwd=os.environ["VIP_G2B_SOURCE"], env=env,
@@ -165,17 +155,17 @@ async def exercise(script: Path) -> None:
             result = json.loads(success.content[0].text)
             assert result["status"] == "OK" and result["operation"] == "personal-local-library-search"
             assert result["query_id"]
-            assert result["snapshot_sha256"] == os.environ["VIP_G2B_EXPECTED_SNAPSHOT_SHA256"]
+            assert result["snapshot_sha256"] == fixture["snapshot_sha256"]
             assert result["query_sha256"] == hashlib.sha256(b"synthetic query").hexdigest()
-            assert result["compatibility_sha256"] == os.environ["VIP_G2B_EXPECTED_COMPATIBILITY_SHA256"]
+            assert result["compatibility_sha256"] == fixture["compatibility_sha256"]
             assert len(result["hits"]) == 1
             hit = result["hits"][0]
-            assert hit["generation_id"] == os.environ["VIP_G2B_EXPECTED_GENERATION_ID"]
-            assert hit["revision_id"] == os.environ["VIP_G2B_EXPECTED_REVISION_ID"]
-            assert hit["occurrence_id"] == os.environ["VIP_G2B_EXPECTED_OCCURRENCE_ID"]
-            assert hit["source_revision_id"] == os.environ["VIP_G2B_EXPECTED_SOURCE_REVISION_ID"]
-            assert hit["source_sha256"] == os.environ["VIP_G2B_EXPECTED_SOURCE_SHA256"]
-            assert hit["window_fingerprint"] == os.environ["VIP_G2B_EXPECTED_TEMPORAL_BINDING_SHA256"]
+            assert hit["generation_id"] == member["video_generation_id"]
+            assert hit["revision_id"] == member["video_revision_id"]
+            assert hit["occurrence_id"] == member["occurrence_id"]
+            assert hit["source_revision_id"] == member["source_revision_id"]
+            assert hit["source_sha256"] == member["source_sha256"]
+            assert hit["window_fingerprint"] == member["temporal_binding_sha256"]
             assert (hit["start_pts"], hit["end_pts_exclusive"]) == (45, 90)
             assert (hit["timebase_num"], hit["timebase_den"]) == (1, 30)
             assert type(hit["start_pts"]) is int and type(hit["timebase_den"]) is int

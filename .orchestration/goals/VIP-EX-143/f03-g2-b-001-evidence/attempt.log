@@ -1,0 +1,52 @@
+  + Exception Group Traceback (most recent call last):
+  |   File "/private/tmp/vip-f03-g2-b-001/scratch/f03_g2_b_stdio_harness.py", line 229, in <module>
+  |     raise SystemExit(main())
+  |                      ~~~~^^
+  |   File "/private/tmp/vip-f03-g2-b-001/scratch/f03_g2_b_stdio_harness.py", line 206, in main
+  |     asyncio.run(exercise(script))
+  |     ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  |   File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/runners.py", line 196, in run
+  |     return runner.run(main)
+  |            ~~~~~~~~~~^^^^^^
+  |   File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/runners.py", line 119, in run
+  |     return self._loop.run_until_complete(task)
+  |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  |   File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+  |     return future.result()
+  |            ~~~~~~~~~~~~~^^
+  |   File "/private/tmp/vip-f03-g2-b-001/scratch/f03_g2_b_stdio_harness.py", line 146, in exercise
+  |     async with stdio_client(params) as (read_stream, write_stream):
+  |                ~~~~~~~~~~~~^^^^^^^^
+  |   File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/contextlib.py", line 235, in __aexit__
+  |     await self.gen.athrow(value)
+  |   File "/private/tmp/vip-f03-g2-a-001/runtime/lib/python3.13/site-packages/mcp/client/stdio.py", line 201, in stdio_client
+  |     async with anyio.create_task_group() as tg:
+  |                ~~~~~~~~~~~~~~~~~~~~~~~^^
+  |   File "/private/tmp/vip-f03-g2-a-001/runtime/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 871, in __aexit__
+  |     raise BaseExceptionGroup(
+  |         "unhandled errors in a TaskGroup", self._exceptions
+  |     ) from None
+  | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Exception Group Traceback (most recent call last):
+    |   File "/private/tmp/vip-f03-g2-a-001/runtime/lib/python3.13/site-packages/mcp/client/stdio.py", line 205, in stdio_client
+    |     yield read_stream, write_stream
+    |   File "/private/tmp/vip-f03-g2-b-001/scratch/f03_g2_b_stdio_harness.py", line 147, in exercise
+    |     async with ClientSession(read_stream, write_stream) as client:
+    |                ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/private/tmp/vip-f03-g2-a-001/runtime/lib/python3.13/site-packages/mcp/client/session.py", line 514, in __aexit__
+    |     result = await self._task_group.__aexit__(exc_type, exc_val, exc_tb)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/private/tmp/vip-f03-g2-a-001/runtime/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 871, in __aexit__
+    |     raise BaseExceptionGroup(
+    |         "unhandled errors in a TaskGroup", self._exceptions
+    |     ) from None
+    | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+    +-+---------------- 1 ----------------
+      | Traceback (most recent call last):
+      |   File "/private/tmp/vip-f03-g2-b-001/scratch/f03_g2_b_stdio_harness.py", line 168, in exercise
+      |     assert result["snapshot_sha256"] == os.environ["VIP_G2B_EXPECTED_SNAPSHOT_SHA256"]
+      |                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |   File "<frozen os>", line 717, in __getitem__
+      | KeyError: 'VIP_G2B_EXPECTED_SNAPSHOT_SHA256'
+      +------------------------------------

@@ -19,7 +19,8 @@
     "VIP-EX-147",
     "VIP-EX-148",
     "VIP-EX-149",
-    "VIP-EX-150"
+    "VIP-EX-150",
+    "VIP-EX-151"
   ],
   "current_disposition": {
     "F03_historical_recovery": "PARKED_NOT_OBSERVED",
@@ -34,7 +35,9 @@
     "F03_G2_A": "ACCEPTED_CLOSED_FROZEN_SYNTHETIC_STDIO_TRANSPORT_QUALIFICATION",
     "F03_package": "PARTIALLY_QUALIFIED_AGGREGATE_LIBRARY_STDIO_REMAINS_OPEN",
     "F03_G2_B_preparation": "ACCEPTED_WITH_EX150_AMENDMENTS",
-    "F03_G2_B_attempt": "VIP-F03-G2-B-001_CONDITIONAL_AUTOMATIC_RELEASE_AFTER_PREREGISTRATION_AND_PREFLIGHT"
+    "F03_G2_B_001": "CONSUMED_FAILED_HARNESS_ROOT_CAUSE_VERIFIED_NO_RETRY",
+    "F03_G2_B_002": "ONE_FINAL_PROSPECTIVE_ALLOCATION_CONDITIONAL_AFTER_EX151_CHECKS",
+    "F03_FURTHER_INCREMENTAL_RECOVERY": "NOT_AUTHORIZED"
   },
   "owner_actions_required": [
     "OA-VIP-G03-CORPUS-001",
@@ -72,13 +75,21 @@
       "execution_authorized": "CONDITIONAL_AFTER_ALL_PREREGISTRATION_AND_PREFLIGHT_PREDICATES",
       "artifact": ".orchestration/goals/VIP-EX-143/f03-g2-b-prep/PREPARATION.md",
       "original_harness_sha256": "eb75569411124faed75b329c57f2d1b3727d58a8341dca45922763165628f7f9",
-      "amended_harness_sha256": "66c99d7a0b774e7a58d6d3e8eb33ff752ea93f0c9eb6e02530ac131d59e6def0"
+      "g2_b_001_harness_sha256": "66c99d7a0b774e7a58d6d3e8eb33ff752ea93f0c9eb6e02530ac131d59e6def0",
+      "g2_b_002_corrected_harness_sha256": "32fbc1d63b2183007c93c706b769ec8f4880ac7b3e4fae18cf58bdbcfc79c916"
     },
     "VIP-F03-G2-B-001": {
-      "status": "PREFLIGHT_PASSED_RELEASE_EFFECTIVE_ATTEMPT_NOT_STARTED",
+      "status": "CONSUMED_FAILED_HARNESS_ROOT_CAUSE_VERIFIED",
       "problem_record": ".orchestration/goals/VIP-EX-143/problems/VIP-PROB-F03-G2-B-001.json",
-      "preflight_verified": true,
-      "result": "PENDING_ONE_AUTHORIZED_INVOCATION"
+      "evidence_directory": ".orchestration/goals/VIP-EX-143/f03-g2-b-001-evidence",
+      "result": "FAILED_BEFORE_REFUSAL_ASSERTION"
+    },
+    "VIP-F03-G2-B-002": {
+      "status": "CONDITIONAL_PROSPECTIVE_RELEASE_AFTER_EX151_CHECKS",
+      "problem_record": ".orchestration/goals/VIP-EX-143/problems/VIP-PROB-F03-G2-B-002.json",
+      "scratch_root": "/private/tmp/vip-f03-g2-b-002",
+      "harness_sha256": "32fbc1d63b2183007c93c706b769ec8f4880ac7b3e4fae18cf58bdbcfc79c916",
+      "attempt_started": false
     },
     "D03_FOCUSED_PROVISIONING_ASSESSMENT": {
       "status": "EVIDENCE_RECONCILED_ROUTE_HELD_ON_STORAGE",
