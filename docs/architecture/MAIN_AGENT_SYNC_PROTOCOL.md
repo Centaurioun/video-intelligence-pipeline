@@ -1,5 +1,7 @@
 # Main-Agent Local/Remote Synchronization Protocol
 
+> **Unified Goal governance binding:** Observe canonical main, frozen source base, active execution ref and verified PR #348 control ref separately. [Owner delegation §1A](../project/OWNER_DELEGATION_AND_EXECUTION_CONTINUITY.md) governs applicable current instructions. Do not merge/rebase source to consume documentation, push held N4 merely for remote parity, or publish unrelated local history. Preserve safe accepted work and report exact sync blocker only for affected scope. Architect may resolve obsolete sync wording under delegated technical authority; actual non-force/ref safety and canonical-main authority remain.
+
 **Status:** CURRENT REPOSITORY PROCESS CONTRACT  
 **Scope:** canonical-main observation plus active execution-branch synchronization  
 **Primary authority:** `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`

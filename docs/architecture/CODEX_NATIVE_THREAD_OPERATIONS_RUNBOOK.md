@@ -1,10 +1,12 @@
 # Codex Native Thread Operations Runbook
 
+> **2026-12-13 unified Goal applicability:** [Owner delegation §1A](../project/OWNER_DELEGATION_AND_EXECUTION_CONTINUITY.md) governs instruction conflicts and authorized fallback decisions. Resolve current Architect URL from verified governance ref (PR #348), not an old conversation link. Actual tool schemas, thread identity, isolated worktree and writer custody must be verified; no routine Owner approval or user command relay. If binding is unsupported, report actual evidence to Architect for bounded fallback or affected hold; never label a fallback native. Keep independent tasks moving; confirmed conversation-limit signal safe-stops new dispatch.
+
 **Status:** Operational guidance subordinate to repository authority.
 **Scope:** Codex App native-thread discovery, coordinator communication, worker launch, binding, monitoring, and handoff.
 **Authority:** This document explains procedures; it grants no task, source-write, signing, lease, admission, operational, or canonical-main authority.
 
-Read this with `AGENTS.md`, `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`, `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`, and `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`. If guidance conflicts, those governing sources and exact owner/task authorization take precedence. A thread, message, review, candidate, or successful test does not create authority.
+Read this with `AGENTS.md`, `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`, `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`, and `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`. If guidance conflicts, apply the current Owner delegation and Architect's scoped instruction reconciliation together with verified facts and still-applicable governing contracts/task constraints. A thread, message, review, candidate, or successful test does not create authority.
 
 > **Hierarchical delegation / nested native coordinator case study:** See [Nested Native Codex Coordinators: Hierarchical Parallel Execution Runbook](NESTED_NATIVE_CODEX_COORDINATOR_RUNBOOK.md) for the reported 2026-10-22 Mode-A read-only pilot, lead-to-worker creation, pending/native ID handling, messaging, worktree isolation, global ownership/leases, and a reusable cross-project checklist. This documentary link grants no additional authority.
 

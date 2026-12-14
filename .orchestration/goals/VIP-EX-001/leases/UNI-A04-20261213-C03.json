@@ -1,0 +1,162 @@
+{
+  "schema": "VIP_EXECUTION_LEASE_V1",
+  "record_id": "UNI-A04-20261213-C02-ACCEPTED",
+  "lease_id": "VIP-LEASE-UNI-C03-001",
+  "task_id": "UNI-H3-C03",
+  "status": "ACTIVE_FOR_C03_ONLY",
+  "authority": {
+    "directive": "VIP-EX-028",
+    "ruling_id": "RULE-CONFLICT-UNI-A04-DIRECT-CONVERGENCE-001",
+    "design_commit": "da14c06b886777909a8c82ee44217d90dc2edb79",
+    "design_tree": "087c76dd84e36774aef29220fbe60c2ea065198d",
+    "design_blob": "9e84b53ec7350d1475867502eb28964efc40dbaa",
+    "design_sha256": "3be4959da4085ee29672a20504c9dba50b06a69422bb18d7527db9814476380f",
+    "plan_blob": "111b919460b85e8bc5c53eb6cd08079a3901c343",
+    "plan_sha256": "a3869785daf6b7a030fd122e179b3981b28428c16fa860b66623ccdb44f9d0d9",
+    "binding_amendments": [
+      {
+        "id": "C02-A1",
+        "operation": "search_personal_local_library",
+        "success_payload_discriminator": "personal-local-library-search",
+        "playback_operation": "source_identity_playback",
+        "playback_arguments": ["occurrence_id", "source_revision_id"]
+      },
+      {
+        "id": "C02-A2",
+        "requirements": [
+          "Validate common envelope independently before operation-payload decoding.",
+          "Preserve legacy typed decoding for legacy operations.",
+          "Decode aggregate JSON from original bytes without float conversion of integer PTS.",
+          "Reject duplicate JSON keys, malformed successes, mismatched identities and inconsistent statuses.",
+          "Preserve the 65536-byte transport bound; no truncation, automatic retry or additional authorization consumption."
+        ]
+      },
+      {
+        "id": "C02-A3",
+        "configuration": "Immutable optional aggregate startup binding supplied by explicit trusted application/launcher configuration using the six existing Python startup values.",
+        "six_arguments": [
+          "personal_local_library_search_authorization_record",
+          "expected_personal_local_library_search_authorization_sha256",
+          "personal_local_library_model_root",
+          "personal_local_library_model_revision",
+          "personal_local_library_weights_sha256",
+          "personal_local_library_processor_digest"
+        ],
+        "forbidden": [
+          "automatic credential discovery",
+          "ambient environment forwarding",
+          "authorization generation",
+          "additional backend endpoint",
+          "silent fallback to synthetic retrieval"
+        ],
+        "capability_states": ["UNCONFIGURED", "INVALID", "CONFIGURED", "OPERATIONALLY_ACCEPTED", "UNAVAILABLE_OR_ERROR"]
+      },
+      {
+        "id": "C02-A4",
+        "drain_observation_timeout_seconds": 5,
+        "child_exit_observation_timeout_seconds": 5,
+        "timeout_disposition": "retain blocked ownership and prohibit competing process startup",
+        "test_scope": "model-free state transition tests; no real child process"
+      },
+      {
+        "id": "C02-A5",
+        "external_c05_dependencies_remain_held": [
+          "apps/macos/VIPDesktop/Sources/SharedRetrievalViews.swift: RetrievalMode",
+          "apps/macos/VIPDesktop/Sources/WorkspacePresentation.swift: PlaybackPresentationOwner"
+        ],
+        "c03_must_build_without_modifying_these_paths": true
+      }
+    ]
+  },
+  "succession": {
+    "successor": "SOLE_VIP_ORCHESTRATOR",
+    "execution_route": "DIRECT_SEQUENTIAL",
+    "is_new_native_worker": false,
+    "supersedes_historical_writer_authority_only_on_released_paths": true,
+    "former_controllers": [
+      {
+        "role": "R279",
+        "thread_id": "01a26c87-7a22-7c81-90af-86d718f7cc36",
+        "observed_thread_status": "idle",
+        "latest_handoff_turn_status": "completed",
+        "handoff_disposition": "accepted_and_assignment_closed",
+        "product_writer_authority": "suspended"
+      },
+      {
+        "role": "UI03",
+        "thread_id": "01a26c47-cd59-7b11-b203-650f3aa95f19",
+        "observed_thread_status": "notLoaded",
+        "latest_handoff_turn_status": "completed",
+        "handoff_disposition": "FINAL_ACCEPTED_and_assignment_closed",
+        "product_writer_authority": "suspended"
+      }
+    ],
+    "competing_active_writer_authority": "NOT_OBSERVED",
+    "preservation": "Keep both historical worktrees, evidence, signed checkpoints and all paths outside this lease preserved and frozen."
+  },
+  "closed_predecessor_lease": {
+    "lease_id": "VIP-LEASE-UNI-B02-001",
+    "state": "CLOSED_BY_VIP-EX-026",
+    "adopted_baseline": "a25fca9bac54bb41f1e9c49a4b8f6b371f6781d2",
+    "adopted_tree": "3fd4c95316a3b6a72ca6ac048c5bdceca0765cca"
+  },
+  "c03": {
+    "writer": "SOLE_VIP_ORCHESTRATOR",
+    "candidate_branch": "codex/vip-uni-c03-20261213",
+    "candidate_remote_ref_absent_at_activation": true,
+    "source_base": "a25fca9bac54bb41f1e9c49a4b8f6b371f6781d2",
+    "source_tree": "3fd4c95316a3b6a72ca6ac048c5bdceca0765cca",
+    "worktree": "/Users/yusuf/.codex/worktrees/vip-uni-c03-20261213/video-intelligence-pipeline",
+    "worktree_unique_clean_and_bound_to_base": true,
+    "write_ceiling": [
+      "apps/macos/VIPDesktop/Sources/VIPDesktopApp.swift",
+      "apps/macos/VIPDesktop/Tests/VIPDesktopTests/BridgeEnvelopeTests.swift"
+    ],
+    "all_other_product_and_test_paths": "FROZEN",
+    "target_membership": {
+      "manifest": "apps/macos/VIPDesktop/Package.swift",
+      "executable_target": "VIPDesktop / Sources",
+      "test_target": "VIPDesktopTests / Tests/VIPDesktopTests",
+      "membership_evidence": "swift package describe; both leased paths appear in the expected targets"
+    },
+    "toolchain": {
+      "xcode": "27.2 (27B52)",
+      "swift": "6.3.3",
+      "architecture": "arm64"
+    },
+    "implementation_and_verification": {
+      "method": "TDD with genuine behavioral RED/GREEN, followed by focused regression, independent Architect GitHub source review and verification-before-completion",
+      "real_child_process_execution": "NOT_AUTHORIZED",
+      "excluded_test_method": "testPythonBridgeRetainsProcessOnUnchangedSettingsAndRestartsOnChange",
+      "excluded_test_reason": "launches /usr/bin/python3",
+      "allowed_execution": "model-free Swift/Xcode tests that do not launch a child process",
+      "candidate_private_publication": "AUTHORIZED_NORMAL_NON_FORCE",
+      "portfolio_integration": "HELD_PENDING_INDEPENDENT_ACCEPTANCE"
+    },
+    "activation_predicates": {
+      "former_controllers_without_competing_active_writer_authority": "VERIFIED_FROM_SUPPORTED_THREAD_READBACK_AND_GOVERNING_HANDOFFS",
+      "b02_lease_closed": "VERIFIED_FROM_VIP-EX-026_AND_FROZEN_BASELINE",
+      "unique_clean_exact_base_worktree": "VERIFIED",
+      "swift_package_membership_and_toolchain": "VERIFIED",
+      "signed_durable_succession_record": "THIS_COMMIT"
+    },
+    "close_conditions": [
+      "exact two-path scope and base verified",
+      "required model-free focused tests pass, excluding the child-process test",
+      "strict envelope/payload and lifecycle adversarial assertions are evidenced",
+      "signed candidate pushed normally to the designated branch",
+      "candidate independently reviewed by the Architect",
+      "lease explicitly closed or amended before C04"
+    ]
+  },
+  "held": {
+    "c04": true,
+    "c05": true,
+    "additional_shared_path_writes": true,
+    "real_child_process_execution": true,
+    "model_provider_media_execution": true,
+    "canonical_main_integration": true
+  },
+  "owner_actions_required": "NONE",
+  "end_turn_authorized": false
+}
