@@ -1,0 +1,36 @@
+{
+  "schema_version": "vip-execution-activation.v1",
+  "goal_id": "VIP-EX-143",
+  "principal_architect_conversation": "https://chatgpt.com/g/g-p-6b1696ef34648191a92d6d9d757bfbfc-video-intelligence-pipeline/c/6b202a92-8654-83ed-a500-e17353750600",
+  "orchestrator_thread_id": "01a274f7-d43d-7682-b447-848ef17494a0",
+  "governance_branch": "docs/vip-ex-099-c05-progress-20261214",
+  "governance_base": "f485b14e05a7f779519e0d497aa895698eced6f5",
+  "source_candidate": {
+    "commit": "684ae454e1c036730cb6dd863f03672edad2738c",
+    "tree": "31751929dc54881dfc1cf85172c0a389f2148114",
+    "worktree": "/Users/yusuf/.codex/worktrees/vip-f03-g2-a-001/video-intelligence-pipeline",
+    "state": "CLEAN_DETACHED_VERIFIED"
+  },
+  "architect_rulings": ["VIP-EX-143", "VIP-EX-144", "VIP-EX-145", "VIP-EX-146", "VIP-EX-147", "VIP-EX-148"],
+  "current_disposition": {
+    "F03_historical_recovery": "PARKED_NOT_OBSERVED",
+    "F03_attempt_id": "VIP-F03-G2-A-001",
+    "F03_attempt_state": "RESERVED_UNCONSUMED_DURABLE_PREREGISTRATION_AND_FINAL_ADMISSION_PENDING",
+    "F03_retry_allocation": 0,
+    "D03": "HELD_OPERATIONAL_EXISTING_GUEST_NOT_AVAILABLE_SAFE_HOST_CONTAINMENT_NOT_ESTABLISHED_STORAGE_FEASIBILITY_NOT_ESTABLISHED",
+    "G03": "HELD_RIGHTS_EXPLORATORY_PILOT_AWAITS_EXACT_CLEARED_CORPUS_CONFIRMATORY_PREREQUISITES_REMAIN_DISTINCT",
+    "C03_physical_allocation": "14/14_CLOSED",
+    "engineering_closure": "22/22",
+    "portfolio_closure": "22/27"
+  },
+  "owner_actions_required": ["OA-VIP-G03-CORPUS-001"],
+  "release_boundaries": {
+    "F03_attempt": "ONE_TEST_ONLY_AFTER_ALL_EX144_AND_EX146_PREFLIGHTS",
+    "product_test_source_writes": false,
+    "new_workers": false,
+    "model_provider_archive_activity": false,
+    "network_dependency_recovery": false,
+    "canonical_main_integration": false,
+    "gate_promotion": false
+  }
+}
