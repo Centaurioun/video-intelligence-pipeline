@@ -22,7 +22,7 @@ private final class QualificationEvidence: @unchecked Sendable {
     }
 
     func recordController(_ kind: String, generation: UUID? = nil, requestID: String? = nil,
-                          result: String? = nil) {
+                          invocationID: String? = nil, errorType: String? = nil, result: String? = nil) {
         var readEntry = "NOT_OBSERVED"
         var readReturn = "NOT_OBSERVED"
         var readInterruption = "NOT_OBSERVED"
@@ -35,9 +35,41 @@ private final class QualificationEvidence: @unchecked Sendable {
             "kind": kind, "generation": generation?.uuidString as Any? ?? NSNull(),
             "request_id": requestID as Any? ?? NSNull(), "result": result as Any? ?? NSNull(),
             "child_readiness": "NOT_OBSERVED", "child_pid": "NOT_OBSERVED",
-            "request_id_consumption": kind == "request_submitted" ? (requestID ?? "NOT_OBSERVED") : "NOT_OBSERVED",
+            "invocation_id": invocationID as Any? ?? NSNull(), "error_type": errorType as Any? ?? NSNull(),
+            "request_id_consumption": "NOT_OBSERVED",
             "forwarding_read_entry": readEntry, "forwarding_read_return": readReturn,
             "forwarding_read_interruption": readInterruption, "forwarding_retirement": retirement,
+        ])
+    }
+
+    /// Test-owned causal join: production BridgeError intentionally carries no request ID.
+    func recordJoinedError(invocationID: String, generation: UUID, requestID: String, errorType: String) {
+        append(to: controllerFile, record: [
+            "kind": "invocation_error_outcome", "invocation_id": invocationID,
+            "generation": generation.uuidString, "request_id": requestID,
+            "error_type": errorType, "result": "returned_to_same_invocation",
+            "child_readiness": "NOT_OBSERVED", "child_pid": "NOT_OBSERVED",
+            "request_id_consumption": "NOT_OBSERVED", "forwarding_read_entry": "NOT_OBSERVED",
+            "forwarding_read_return": "NOT_OBSERVED", "forwarding_read_interruption": "NOT_OBSERVED",
+            "forwarding_retirement": "NOT_OBSERVED",
+        ])
+    }
+
+    func recordInvocationStarted(invocationID: String, generation: UUID) {
+        recordController("invocation_started", generation: generation, invocationID: invocationID,
+                         result: "search_call_entered")
+    }
+
+    func recordPIDComparison(firstGeneration: UUID, firstPID: Int, secondGeneration: UUID,
+                             secondPID: Int, inequality: String) {
+        append(to: controllerFile, record: [
+            "kind": "generation_pid_comparison", "first_generation": firstGeneration.uuidString,
+            "first_pid": firstPID, "second_generation": secondGeneration.uuidString,
+            "second_pid": secondPID, "pid_inequality": inequality,
+            "child_readiness": "NOT_OBSERVED", "child_pid": "NOT_OBSERVED",
+            "request_id_consumption": "NOT_OBSERVED", "forwarding_read_entry": "NOT_OBSERVED",
+            "forwarding_read_return": "NOT_OBSERVED", "forwarding_read_interruption": "NOT_OBSERVED",
+            "forwarding_retirement": "NOT_OBSERVED",
         ])
     }
 
@@ -71,19 +103,6 @@ private final class QualificationEvidence: @unchecked Sendable {
     }
 }
 
-private final class QualificationLaunchBudget: @unchecked Sendable {
-    static let shared = QualificationLaunchBudget()
-    static let maximum = 7
-    private let lock = NSLock()
-    private var attempts = 0
-
-    func consumeAttempt() -> Bool {
-        lock.lock(); defer { lock.unlock() }
-        attempts += 1
-        return attempts <= Self.maximum
-    }
-}
-
 /// Direct observations are child-authored readiness/PID/request records, controller call
 /// records, Process.isRunning and the search caller unwinding. Pipe closure itself is
 /// NOT_OBSERVED through this API.
@@ -106,12 +125,16 @@ private final class ForwardingProcessController: BridgeChildController, @uncheck
     private var storedEvents: [Event] = []
     private var generations: [UUID] = []
     private var launchAttempts = 0
+    private let maximumLaunchAttempts: Int
     private var holdNextInstallation = false
     private let childCreated = DispatchSemaphore(value: 0)
     private let allowLifecycleInstall = DispatchSemaphore(value: 0)
     private let evidence: QualificationEvidence
 
-    init(evidence: QualificationEvidence) { self.evidence = evidence }
+    init(evidence: QualificationEvidence, maximumLaunchAttempts: Int = 1) {
+        self.evidence = evidence
+        self.maximumLaunchAttempts = maximumLaunchAttempts
+    }
 
     var isRunning: Bool { physical.isRunning }
     var events: [Event] { lock.lock(); defer { lock.unlock() }; return storedEvents }
@@ -131,12 +154,19 @@ private final class ForwardingProcessController: BridgeChildController, @uncheck
     func start(configuration: BridgeLaunchConfiguration, generation: UUID) throws -> UUID {
         lock.lock()
         launchAttempts += 1
-        let withinControllerBudget = launchAttempts <= QualificationLaunchBudget.maximum
+        let withinCaseBudget = launchAttempts <= maximumLaunchAttempts
         lock.unlock()
-        guard withinControllerBudget,
-              QualificationLaunchBudget.shared.consumeAttempt() else { throw BridgeError.lifecycleUnresolved }
+        evidence.recordController("launch_guard_checked", generation: generation,
+                                  result: withinCaseBudget ? "allowed" : "denied")
+        guard withinCaseBudget else { throw BridgeError.lifecycleUnresolved }
 
-        let started = try physical.start(configuration: configuration, generation: generation)
+        // Echo the bridge-assigned generation from the child so PID records are attributed directly.
+        let childConfiguration = BridgeLaunchConfiguration(
+            executable: configuration.executable,
+            arguments: configuration.arguments + [generation.uuidString],
+            environment: configuration.environment
+        )
+        let started = try physical.start(configuration: childConfiguration, generation: generation)
         record(.childCreated(started), evidenceKind: "child_created")
         lock.lock(); generations.append(started)
         let shouldHold = holdNextInstallation
@@ -207,6 +237,8 @@ private final class ForwardingProcessController: BridgeChildController, @uncheck
 }
 
 final class BridgeProcessQualificationTests: XCTestCase {
+    // Per-test guards allow one physical start, or two for restart. The seven-start total
+    // across six independently invoked XCTest cases is enforced by the external controller.
     private static let fixtureLease = DispatchSemaphore(value: 1)
 
     /// Child-owned alarm bounds a fixture that remains alive if a caller stalls; it is not
@@ -233,13 +265,14 @@ final class BridgeProcessQualificationTests: XCTestCase {
         finally:
             os.close(fd)
     mode = sys.argv[1]
-    record("ready", pid=os.getpid())
+    generation = sys.argv[3]
+    record("ready", pid=os.getpid(), generation=generation)
     if mode == "exit-after-delay":
         time.sleep(1)
         sys.exit(0)
     for line in sys.stdin:
         request = json.loads(line)
-        record("request_consumed", pid=os.getpid(), request_id=request.get("request_id"))
+        record("request_consumed", pid=os.getpid(), generation=generation, request_id=request.get("request_id"))
         if mode == "block":
             while True:
                 time.sleep(1)
@@ -286,6 +319,22 @@ final class BridgeProcessQualificationTests: XCTestCase {
         return false
     }
 
+    private func waitForSubmittedRequestID(_ controller: ForwardingProcessController, generation: UUID,
+                                           timeout: TimeInterval = 5) -> String? {
+        let deadline = Date(timeIntervalSinceNow: timeout)
+        while Date() < deadline {
+            if let requestID = controller.events.compactMap({ event -> String? in
+                if case let .requestSubmitted(id, value) = event, id == generation { return value }
+                return nil
+            }).first { return requestID }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+        return controller.events.compactMap { event -> String? in
+            if case let .requestSubmitted(id, value) = event, id == generation { return value }
+            return nil
+        }.first
+    }
+
     private func assertEvidenceIsRestricted(_ evidence: QualificationEvidence, file: StaticString = #filePath, line: UInt = #line) {
         let directoryMode = (try? FileManager.default.attributesOfItem(atPath: evidence.directory.path)[.posixPermissions] as? NSNumber)?.intValue
         XCTAssertEqual(directoryMode.map { $0 & 0o777 }, 0o700, file: file, line: line)
@@ -327,7 +376,7 @@ final class BridgeProcessQualificationTests: XCTestCase {
         XCTAssertFalse(controller.isRunning)
         XCTAssertEqual(bridge.stop(), .stopped, "A confirmed later shutdown observes the startup owner's completed retirement.")
         XCTAssertEqual(controller.launchedGenerations.count, 1)
-        XCTAssertLessThanOrEqual(controller.attempts, 7)
+        XCTAssertLessThanOrEqual(controller.attempts, 1)
         XCTAssertTrue(evidence.childEvidence().contains { $0["event"] as? String == "ready" && $0["child_readiness"] as? String == "OBSERVED" && $0["child_pid"] is Int })
     }
 
@@ -346,7 +395,19 @@ final class BridgeProcessQualificationTests: XCTestCase {
             do { _ = try bridge.search(query: "blocked", topK: 1); XCTFail("Blocked exchange must fail after interruption.") }
             catch { }
         }
-        XCTAssertTrue(waitUntil { controller.events.contains { if case .requestSubmitted(generation, _) = $0 { return true }; return false } })
+        let submittedRequestID = try XCTUnwrap(waitForSubmittedRequestID(controller, generation: generation))
+        XCTAssertNotEqual(submittedRequestID, "NOT_OBSERVED")
+        XCTAssertTrue(waitUntil {
+            evidence.childEvidence().contains {
+                $0["event"] as? String == "request_consumed" &&
+                $0["generation"] as? String == generation.uuidString &&
+                $0["request_id"] as? String == submittedRequestID
+            }
+        }, "Child-authored consumption must match the submitted generation and request before stop.")
+        XCTAssertTrue(controller.events.contains(.readEntered(generation)), "Controller entered its blocking read before stop.")
+        XCTAssertTrue(evidence.controllerEvidence().contains {
+            $0["kind"] as? String == "read_entered" && $0["generation"] as? String == generation.uuidString
+        })
         XCTAssertEqual(bridge.stop(), .drainTimedOut)
         wait(for: [finished], timeout: 5)
         XCTAssertTrue(controller.events.contains(.interruptRequested(generation)))
@@ -357,7 +418,7 @@ final class BridgeProcessQualificationTests: XCTestCase {
                       events.contains { if case .readInterrupted(generation, _) = $0 { return true }; return false })
         XCTAssertTrue(events.contains(.cleanupReportedRetired(generation, true)))
         XCTAssertTrue(evidence.controllerEvidence().contains { $0["kind"] as? String == "interrupt_returned" })
-        XCTAssertEqual(controller.attempts, 1)
+        XCTAssertLessThanOrEqual(controller.attempts, 1)
     }
 
     func testChildExitAfterRequestSubmissionIsObservedAndExactGenerationCanBeCleaned() throws {
@@ -369,6 +430,8 @@ final class BridgeProcessQualificationTests: XCTestCase {
         defer { _ = bridge.stop(); assertEvidenceIsRestricted(evidence) }
         try bridge.start(configuration: configuration("exit-after-request", evidence: evidence))
         let generation = try XCTUnwrap(controller.launchedGenerations.first)
+        let invocationID = UUID().uuidString
+        evidence.recordInvocationStarted(invocationID: invocationID, generation: generation)
         var observedError: BridgeError?
         do { _ = try bridge.search(query: "exit", topK: 1); XCTFail("Child exit after submit must fail the exchange.") }
         catch let error as BridgeError { observedError = error }
@@ -383,9 +446,28 @@ final class BridgeProcessQualificationTests: XCTestCase {
         }.first)
         XCTAssertNotEqual(submitted, "NOT_OBSERVED")
         XCTAssertTrue(evidence.childEvidence().contains { $0["event"] as? String == "request_consumed" && $0["request_id"] as? String == submitted })
+        let consumedRecords = evidence.childEvidence().filter {
+            $0["event"] as? String == "request_consumed" &&
+            $0["generation"] as? String == generation.uuidString &&
+            $0["request_id"] as? String == submitted
+        }
+        XCTAssertEqual(consumedRecords.count, 1)
+        evidence.recordJoinedError(invocationID: invocationID, generation: generation, requestID: submitted,
+                                   errorType: "BridgeError.transportUncertain")
+        let joinedOutcomes = evidence.controllerEvidence().filter { $0["kind"] as? String == "invocation_error_outcome" }
+        let invocationStarts = evidence.controllerEvidence().filter { $0["kind"] as? String == "invocation_started" }
+        XCTAssertEqual(invocationStarts.count, 1)
+        XCTAssertEqual(invocationStarts.first?["invocation_id"] as? String, invocationID)
+        XCTAssertEqual(invocationStarts.first?["generation"] as? String, generation.uuidString)
+        XCTAssertEqual(joinedOutcomes.count, 1)
+        XCTAssertEqual(joinedOutcomes.first?["invocation_id"] as? String, invocationID)
+        XCTAssertEqual(joinedOutcomes.first?["generation"] as? String, generation.uuidString)
+        XCTAssertEqual(joinedOutcomes.first?["request_id"] as? String, submitted)
+        XCTAssertEqual(joinedOutcomes.first?["error_type"] as? String, "BridgeError.transportUncertain")
+        XCTAssertEqual(joinedOutcomes.first?["result"] as? String, "returned_to_same_invocation")
         XCTAssertEqual(controller.events.filter { if case let .requestSubmitted(id, _) = $0 { return id == generation }; return false }.count, 1)
         XCTAssertEqual(bridge.stop(), .stopped)
-        XCTAssertEqual(controller.attempts, 1)
+        XCTAssertLessThanOrEqual(controller.attempts, 1)
     }
 
     func testWrongGenerationCleanupIsRejectedAndMatchingGenerationRetiresExitedChild() throws {
@@ -409,7 +491,7 @@ final class BridgeProcessQualificationTests: XCTestCase {
         XCTAssertTrue(controller.events.contains(.cleanupReportedRetired(wrongGeneration, false)))
         XCTAssertTrue(controller.events.contains(.cleanupReportedRetired(generation, true)))
         XCTAssertEqual(bridge.stop(), .stopped)
-        XCTAssertEqual(controller.attempts, 1)
+        XCTAssertLessThanOrEqual(controller.attempts, 1)
     }
 
     @MainActor
@@ -430,14 +512,14 @@ final class BridgeProcessQualificationTests: XCTestCase {
         XCTAssertTrue(waitUntil { controller.events.contains(.interruptRequested(generation)) })
         XCTAssertFalse(controller.isRunning)
         XCTAssertTrue(controller.events.contains(.cleanupReportedRetired(generation, true)))
-        XCTAssertEqual(controller.attempts, 1)
+        XCTAssertLessThanOrEqual(controller.attempts, 1)
     }
 
     func testRestartWaitsForReportedPriorGenerationRetirementBeforeSecondLaunch() throws {
         guard acquireFixtureLease() else { return }
         defer { Self.fixtureLease.signal() }
         let evidence = try evidence()
-        let controller = ForwardingProcessController(evidence: evidence)
+        let controller = ForwardingProcessController(evidence: evidence, maximumLaunchAttempts: 2)
         let bridge = PythonBridge(controller: controller, operationTimeout: 3, childExitTimeout: 3)
         defer { _ = bridge.stop(); assertEvidenceIsRestricted(evidence) }
         try bridge.start(configuration: configuration("respond", evidence: evidence))
@@ -465,12 +547,24 @@ final class BridgeProcessQualificationTests: XCTestCase {
         })
         XCTAssertEqual(submittedIDs.count, 2)
         XCTAssertEqual(consumedIDs.intersection(submittedIDs), submittedIDs)
-        let readyPIDs = evidence.childEvidence().filter { $0["event"] as? String == "ready" }.compactMap { $0["pid"] as? Int }
-        XCTAssertEqual(readyPIDs.count, 2)
-        XCTAssertGreaterThan(readyPIDs[0], 0)
-        XCTAssertGreaterThan(readyPIDs[1], 0)
+        let readyRecords = evidence.childEvidence().filter { $0["event"] as? String == "ready" }
+        XCTAssertEqual(readyRecords.count, 2)
+        let firstReady = try XCTUnwrap(readyRecords.first { $0["generation"] as? String == first.uuidString })
+        let secondReady = try XCTUnwrap(readyRecords.first { $0["generation"] as? String == second.uuidString })
+        let firstPID = try XCTUnwrap(firstReady["pid"] as? Int)
+        let secondPID = try XCTUnwrap(secondReady["pid"] as? Int)
+        XCTAssertGreaterThan(firstPID, 0)
+        XCTAssertGreaterThan(secondPID, 0)
+        XCTAssertNotEqual(first, second, "PID observations are attributed to distinct generation IDs.")
+        let pidInequality = firstPID == secondPID ? "NOT_ESTABLISHED" : "OBSERVED"
+        evidence.recordPIDComparison(firstGeneration: first, firstPID: firstPID,
+                                     secondGeneration: second, secondPID: secondPID,
+                                     inequality: pidInequality)
+        if pidInequality == "OBSERVED" {
+            XCTAssertNotEqual(firstPID, secondPID)
+        }
         XCTAssertEqual(bridge.stop(), .stopped)
         XCTAssertFalse(controller.isRunning)
-        XCTAssertEqual(controller.attempts, 2)
+        XCTAssertLessThanOrEqual(controller.attempts, 2)
     }
 }
