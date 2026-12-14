@@ -301,6 +301,57 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
         XCTAssertNil(secondModel.player)
     }
 
+    func testDiscoverModeRoundTripDoesNotReviveWorkspaceSelectionOrPlaybackAuthority() async {
+        let model = configuredDiscoveryModel()
+        let workspaceCandidate = try! JSONDecoder().decode(BridgeCandidate.self, from: Data(
+            #"{"candidate_ref":"workspace-candidate","source_revision_id":"workspace-revision","binding_eligible":true}"#.utf8
+        ))
+        let workspacePlayer = AVPlayer()
+        model.candidates = [workspaceCandidate]
+        model.selectedCandidate = workspaceCandidate
+        model.player = workspacePlayer
+
+        model.discoverSearchMode = .personalLocal
+        XCTAssertTrue(model.candidates.isEmpty)
+        XCTAssertNil(model.selectedCandidate)
+        XCTAssertNil(model.player)
+
+        let localHit = hit(bindingEligible: true)
+        let client = StubClient(response: response(status: "OK", query: "turn", hits: [localHit]))
+        model.personalLocalQuery = "turn"
+        await model.searchPersonalLocal(using: client)
+        model.selectPersonalLocalHit(localHit)
+
+        model.discoverSearchMode = .workspace
+
+        XCTAssertTrue(model.candidates.isEmpty)
+        XCTAssertNil(model.selectedCandidate)
+        XCTAssertTrue(model.personalLocalHits.isEmpty)
+        XCTAssertNil(model.selectedPersonalLocalHit)
+        XCTAssertNil(model.player)
+    }
+
+    func testDiscoverOwnerRejectsSamePresentationIDWithDifferentRevisionOrEligibility() async {
+        for (spoofedRevision, spoofedEligibility) in [("source-revision-1", false), ("source-revision-other", true)] {
+            let accepted = hit(bindingEligible: true)
+            let client = StubClient(response: response(status: "OK", query: "turn", hits: [accepted]))
+            let model = configuredDiscoveryModel()
+            model.discoverSearchMode = .personalLocal
+            model.personalLocalQuery = "turn"
+            await model.searchPersonalLocal(using: client)
+            model.selectPersonalLocalHit(accepted)
+
+            let spoofed = hit(bindingEligible: spoofedEligibility, sourceRevisionID: spoofedRevision)
+            XCTAssertEqual(spoofed.id, accepted.id, "This regression must exercise a same-presentation-ID value.")
+            model.selectPersonalLocalHit(spoofed)
+            await model.playPersonalLocalSource(for: spoofed, using: client)
+
+            XCTAssertEqual(model.selectedPersonalLocalHit, accepted)
+            XCTAssertTrue(client.playbackCalls.isEmpty)
+            XCTAssertNil(model.player)
+        }
+    }
+
     private func querySHA256ForTests(_ query: String) -> String {
         SHA256.hash(data: Data(query.utf8)).map { String(format: "%02x", $0) }.joined()
     }

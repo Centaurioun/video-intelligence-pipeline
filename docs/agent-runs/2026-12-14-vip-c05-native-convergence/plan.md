@@ -51,3 +51,10 @@ Integrate the accepted Personal Local typed search into the N4 Discover workspac
 - Independent static review PASS: native thread `01a2751e-2fa7-7a61-b97d-b34a6f582be4`, GPT-6 Luna/medium. It did not run tests/build or observe UI, media, or playback.
 - Draft PR #375 is open against `codex/vip-c03-c04-integration-20261214` at the exact accepted base. C05 remains pending Architect acceptance.
 - Root follow-up clarified that the original `--skip BridgeEnvelopeTests/testPythonBridgeRetainsProcessOnUnchangedSettingsAndRestartsOnChange` selector matched no current test. The current method is `testPythonBridgeReusesChildForUnchangedConfigurationAndRestartsOnChange`, which uses the in-memory `ControlledBridgeChild`; the exact test was rerun (1 passed, 0 failed). Thus it was included in the reported 79/178 passes, not excluded. The seven skips remain separate one-use-reservation guarded physical process tests.
+
+## EX-102 correction result
+
+- Added tests first and observed behavioral RED on the current candidate: **5 tests, 16 assertion failures** for missing query echo, Workspace mode-transition invalidation, and same-presentation-ID hit forgery. Original EX-099 `BEHAVIORAL_RED_NOT_OBSERVED` remains the historical status; this is a separate later regression-efficacy result.
+- Actual contract trace confirmed Python `src/vip_fvs/bridge.py::_search_personal_local_library` omits `query`, while returning query ID and snapshot/query/compatibility digests. C03 typed decoding already treats the echo as optional and rejects a mismatched present echo.
+- Applied F01–F03 minimal corrections in the mounted Discover model. Focused regressions: **5 passed, 0 failed**. Full Swift package suite: **183 passed, 0 failed, 7 guarded physical-process skips**. Swift build passed.
+- Workspace verifier passed in feature-worktree mode with one external reference-map integrity check `SKIPPED / NOT_OBSERVED`; its development source authorization control reports `DISABLED_BY_OWNER`. Tracked-file secret scan was clean; changed-file high-confidence scan to be recorded at final handoff.

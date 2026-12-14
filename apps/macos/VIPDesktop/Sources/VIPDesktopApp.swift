@@ -1465,6 +1465,7 @@ final class DiscoveryModel: ObservableObject {
         discoverModeContextID = UUID()
         bridge.invalidatePresentation()
         invalidateDiscoveryRequestState()
+        clearPresentationAndSelection()
         revokePersonalLocalPresentationAcceptance()
         selectedPersonalLocalHit = nil
         personalLocalAcceptance = nil
@@ -1545,7 +1546,7 @@ final class DiscoveryModel: ObservableObject {
                 guard let queryID = response.query_id, !queryID.isEmpty,
                       let snapshot = response.snapshot_sha256, !snapshot.isEmpty,
                       let compatibility = response.compatibility_sha256, !compatibility.isEmpty,
-                      response.query == submittedQuery,
+                      (response.query == nil || response.query == submittedQuery),
                       response.query_sha256 == querySHA256(submittedQuery) else {
                     personalLocalHits = []
                     personalLocalAcceptance = nil
@@ -1561,7 +1562,7 @@ final class DiscoveryModel: ObservableObject {
                 }
                 if let configuration = personalLocalLibrarySearchStartupConfiguration {
                     personalLocalAcceptance = PersonalLocalSearchAcceptance(
-                        query: response.query ?? submittedQuery,
+                        query: submittedQuery,
                         queryID: queryID,
                         snapshotSHA256: snapshot,
                         compatibilitySHA256: compatibility,
@@ -1602,10 +1603,11 @@ final class DiscoveryModel: ObservableObject {
     }
 
     func selectPersonalLocalHit(_ hit: PersonalLocalSearchHit) {
+        guard let currentHit = personalLocalHits.first(where: { $0.id == hit.id }), currentHit == hit else { return }
         guard discoverSearchMode == .personalLocal,
               WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking),
-              personalLocalHits.contains(where: { $0.id == hit.id }) else { return }
-        selectedPersonalLocalHit = hit
+              personalLocalHits.contains(currentHit) else { return }
+        selectedPersonalLocalHit = currentHit
         selectedCandidate = nil
         selectedVideoHit = nil
         clearPlayer()
@@ -1615,10 +1617,14 @@ final class DiscoveryModel: ObservableObject {
     func playPersonalLocalSource(
         for hit: PersonalLocalSearchHit, using suppliedClient: PersonalLocalDiscoveryClient? = nil
     ) async {
+        guard let currentHit = personalLocalHits.first(where: { $0.id == hit.id }), currentHit == hit else {
+            previewStatus = "Original playback is unavailable because this result is not binding eligible or source identity/capability is unavailable."
+            return
+        }
         guard discoverSearchMode == .personalLocal, !isWorking,
-              selectedPersonalLocalHit?.id == hit.id,
-              hit.binding_eligible,
-              let occurrence = hit.uniqueOccurrenceBinding,
+              selectedPersonalLocalHit == currentHit,
+              currentHit.binding_eligible,
+              let occurrence = currentHit.uniqueOccurrenceBinding,
               personalLocalLibrarySearchStartupConfiguration != nil else {
             previewStatus = "Original playback is unavailable because this result is not binding eligible or source identity/capability is unavailable."
             return
@@ -1628,7 +1634,7 @@ final class DiscoveryModel: ObservableObject {
         let modeContextID = discoverModeContextID
         let settings = startupSettings
         activePersonalLocalPlaybackID = playbackID
-        let owner = PlaybackPresentationOwner.candidate("personal-local:\(hit.id)")
+        let owner = PlaybackPresentationOwner.candidate("personal-local:\(currentHit.id)")
         preparePlayback(for: owner)
         isWorking = true
         defer {
@@ -1646,7 +1652,7 @@ final class DiscoveryModel: ObservableObject {
                   startupContextID == contextID, startupSettings == settings,
                   discoverModeContextID == modeContextID,
                   discoverSearchMode == .personalLocal,
-                  selectedPersonalLocalHit?.id == hit.id else { return }
+                  selectedPersonalLocalHit == currentHit else { return }
             guard let url = PersonalLocalDiscoveryModel.validatedPlaybackURL(
                 from: response, for: occurrence.occurrence_id,
                 expectedSourceRevisionID: occurrence.source_revision_id
