@@ -51,11 +51,12 @@ Documentation within the authorized assessment directory:
 
 ## Review and D01 impact
 
-- Independent reviewer: fresh native read-only exact-candidate reviewer dispatched by the Orchestrator under EX-117. Reviewer thread ID and host were not included in the disposition handoff available to this receipt author; the reviewer is identified by role and exact reviewed candidate here rather than inventing an identifier.
+- Independent reviewer: fresh native read-only exact-candidate reviewer on branch `codex/vip-e03-review-exact-20261214`; native thread `01a27558-d31c-7aa3-ab9d-f68cdd8ebc52`, review turn `01a27558-de32-7020-8646-d93c0d1a378e`, host `local`, project `VIP`, model/reasoning `Luna / medium`. Reviewed exact candidate `9b9c24dac893597bb0131e119031c9d3ff105d8a` / `271f6a157b19184e8bcc0bb4f2927a8b2cf7687f`.
 - Review disposition: `PASS_WITH_FINDINGS`; static review found no implementation blocker. The reviewer did not rerun tests; test/build outcomes above are implementation-receipt evidence, not review execution.
 - LOW finding 1: tests do not explicitly cover a success response missing the `collections` key. Static inspection found the validator rejects it; no source change or added test was authorized by EX-117.
 - LOW finding 2: tests do not explicitly cover a mounted late response after a context change when a scope had previously been accepted. Existing request/presentation stale-response, context-clear, scope invalidation, and row/selection/preview retention assertions provide adjacent coverage; no source change or added test was authorized by EX-117.
 - Review evidence is static exact-candidate inspection only. It did not establish runtime behavior, production compatibility, or operational evidence.
+- No source or test edits were made after independent review; only this receipt attribution correction follows publication.
 - D01 remains an independent qualification of frozen C05. Potentially affected assertions are limited to D01's E03-facing Library page/scope presentation and `collection_list` compatibility observations. D01's C03/C04/C05, bridge lifecycle/recovery, and unrelated frozen-candidate conclusions are not invalidated. H01 is to reconcile only the affected E03 coverage after acceptance.
 
 ## Scope limits and superseded closure
