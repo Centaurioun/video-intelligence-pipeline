@@ -1,0 +1,9 @@
+{"case":"ok-aligned","valid":true,"envelope":{"protocol_version":1,"request_id":"vip-fixture-1","status":"OK","result":{"status":"OK"}}}
+{"case":"no-match-abstain","valid":true,"envelope":{"protocol_version":1,"request_id":"vip-fixture-2","status":"NO_MATCH","result":{"status":"ABSTAIN"}}}
+{"case":"error-null-result","valid":true,"envelope":{"protocol_version":1,"request_id":"vip-fixture-3","status":"ERROR","error_code":"FIXTURE_DENIAL","result":null}}
+{"case":"missing-inner-status","valid":false,"envelope":{"protocol_version":1,"request_id":"vip-fixture-4","status":"OK","result":{"payload":1}}}
+{"case":"non-string-inner-status","valid":false,"envelope":{"protocol_version":1,"request_id":"vip-fixture-5","status":"OK","result":{"status":7}}}
+{"case":"coded-error-object-result","valid":false,"envelope":{"protocol_version":1,"request_id":"vip-fixture-6","status":"UNAVAILABLE","error_code":"FIXTURE_TRANSPORT","result":{"status":"UNAVAILABLE"}}}
+{"case":"search-status-only-success","operation":"search","valid":false,"envelope":{"protocol_version":1,"request_id":"vip-fixture-7","status":"OK","result":{"status":"OK"}}}
+{"case":"search-typed-success","operation":"search","valid":true,"envelope":{"protocol_version":1,"request_id":"vip-fixture-8","status":"OK","result":{"status":"OK","operation":"search","candidates":[]}}}
+{"case":"error-without-code","operation":"search","valid":false,"envelope":{"protocol_version":1,"request_id":"vip-fixture-9","status":"ERROR","result":{"status":"ERROR"}}}
