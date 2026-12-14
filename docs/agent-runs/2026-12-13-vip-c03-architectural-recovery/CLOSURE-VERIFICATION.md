@@ -35,11 +35,15 @@ Every command below ran with the exact worktree set as command `workdir`.
 
 ## VIP-EX-066 continuation candidate
 
-This continuation was implemented in the same EX-060 closure assignment and candidate generation on `codex/vip-c03-architectural-closure-20261214`, from d90 `d90b29402f76776346df4c682e51d8356dd825f4` / tree `10d8e07ccd05919782cfbdb3f73a41dd3369afec`. Exact final candidate SHA/tree and post-commit verifier receipts are recorded in the final section after freezing the candidate.
+This continuation was implemented in the same EX-060 closure assignment and candidate generation on `codex/vip-c03-architectural-closure-20261214`, from d90 `d90b29402f76776346df4c682e51d8356dd825f4` / tree `10d8e07ccd05919782cfbdb3f73a41dd3369afec`. The signed implementation commit is `0be68708477f85f9a9ddb04c236c800668a378e2`, tree `9323c598d6daa13fab25339fe947e2eb714cf440`. It changes 11 paths; all are in the amended EX-060 ceiling. The existing NEEDS_WORK review memo for d90 was included unchanged as historical evidence.
 
-- Follow-up synthetic Swift suite, including `SharedRetrievalTests`: pending final frozen-candidate rerun.
+- Exact-candidate synthetic Swift suite, including `SharedRetrievalTests`: `xcrun swift test --package-path apps/macos/VIPDesktop --scratch-path /tmp/vip-c03-closure-build --skip BridgeEnvelopeTests/testPythonBridgeRetainsProcessOnUnchangedSettingsAndRestartsOnChange`; 133 tests passed, 0 failures. The single excluded test is the actual-process case held by exhausted budget.
 - Follow-up Python bridge fixture consumer: `uv run --with pytest --python python3 -m pytest -q tests/vip_fvs/unit/test_bridge_wire_contract_fixtures.py`, 4 passed. The temporary `uv` environment was used because the known repository `.venv` was absent and system Python had no pytest; no dependency files changed.
-- Follow-up Swift build: pending final frozen-candidate rerun.
+- Exact-candidate Swift build: `xcrun swift build --package-path apps/macos/VIPDesktop --scratch-path /tmp/vip-c03-closure-build`; passed.
+- Post-commit verifier: `scripts/verify-workspace.sh --feature-worktree --expected-head 0be68708477f85f9a9ddb04c236c800668a378e2`; passed with one explicit `SKIPPED / NOT_OBSERVED` reference-pack source/map integrity check. The tracked-secret checks passed; development source-authorization enforcement reported `DISABLED_BY_OWNER`.
+- `git show --show-signature` verified the implementation commit's `G` signature. `git diff --check` passed before commit.
+- The candidate was pushed fast-forward from d90; remote branch head observed as `0be68708477f85f9a9ddb04c236c800668a378e2`. PR #364 is updated and remains DRAFT/open against accepted B02. It is not ready or merged.
 - Source/test-addressable A03/A04 contracts now include operation-specific payload shape checks, per-hit temporal/evidence checks, required playback revision pair, and occurrence-only preflight rejection.
 - A01/A02 coordinator fencing now handles stale recovery completion defensively, restores safe admission after transition timeout, and requires the active transition token to install a child generation.
 - Darwin close-failure delivery, spontaneous process-exit notification, deinit stop behavior, and actual-process qualification remain `NOT_OBSERVED` / `HELD`; they were not exercised under EX-066.
+- The exact-candidate suite/build/verifier receipts above are candidate-specific. Their output digests were not recorded by the command runner; do not imply a preserved raw-log hash.
