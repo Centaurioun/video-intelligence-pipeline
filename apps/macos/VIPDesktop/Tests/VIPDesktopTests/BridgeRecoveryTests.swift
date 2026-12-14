@@ -156,6 +156,20 @@ final class BridgeRecoveryTests: XCTestCase {
         XCTAssertNil(lifecycle.currentUninstalledChildGeneration())
     }
 
+    func testWrongGenerationCannotConfirmUninstalledChildRetirement() throws {
+        let lifecycle = BridgeLifecycleCoordinator()
+        let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
+        let ownedGeneration = UUID()
+        XCTAssertTrue(lifecycle.recordUninstalledChild(transition: transition, generation: ownedGeneration))
+        XCTAssertFalse(lifecycle.reconcileUninstalledChild(generation: UUID()), "A wrong-generation retirement confirmation must be rejected.")
+        XCTAssertEqual(lifecycle.currentUninstalledChildGeneration(), ownedGeneration)
+        XCTAssertEqual(lifecycle.shutdownDisposition, .unresolved)
+        XCTAssertFalse(lifecycle.canBeginExchange)
+
+        XCTAssertTrue(lifecycle.reconcileUninstalledChild(generation: ownedGeneration))
+        XCTAssertEqual(lifecycle.shutdownDisposition, .stopped)
+    }
+
     func testOversizedChunkIsRejectedBeforeItChangesBufferedBytes() throws {
         let lifecycle = BridgeLifecycleCoordinator()
         let generation = UUID()

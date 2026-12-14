@@ -230,14 +230,20 @@ private final class StartupRaceChild: BridgeChildController, @unchecked Sendable
     private let startRelease = DispatchSemaphore(value: 0)
     private var running = false
     private var generation: UUID?
-    private var shouldBlockStart = true
+    private var shouldBlockStart: Bool
     private let terminateOnInterrupt: Bool
+    private var configurations: [BridgeLaunchConfiguration] = []
 
-    init(terminateOnInterrupt: Bool = true) { self.terminateOnInterrupt = terminateOnInterrupt }
+    init(terminateOnInterrupt: Bool = true, blockFirstStart: Bool = true) {
+        self.terminateOnInterrupt = terminateOnInterrupt
+        self.shouldBlockStart = blockFirstStart
+    }
 
     var isRunning: Bool { lock.lock(); defer { lock.unlock() }; return running }
+    var startedConfigurations: [BridgeLaunchConfiguration] { lock.lock(); defer { lock.unlock() }; return configurations }
     func waitForStart() -> Bool { startEntered.wait(timeout: .now() + 1) == .success }
     func releaseStart() { startRelease.signal() }
+    func blockNextStart() { lock.lock(); shouldBlockStart = true; lock.unlock() }
     func confirmExternalExit() { lock.lock(); running = false; lock.unlock() }
 
     func start(configuration: BridgeLaunchConfiguration) throws -> UUID {
@@ -250,6 +256,7 @@ private final class StartupRaceChild: BridgeChildController, @unchecked Sendable
             _ = startRelease.wait(timeout: .now() + 1)
         }
         lock.lock(); defer { lock.unlock() }
+        configurations.append(configuration)
         let newGeneration = UUID()
         generation = newGeneration
         running = true
@@ -1300,6 +1307,53 @@ final class BridgeEnvelopeTests: XCTestCase {
         wait(for: [startFinished], timeout: 1)
         XCTAssertFalse(child.isRunning, "A child rejected by lifecycle installation must be physically stopped.")
         XCTAssertNoThrow(try bridge.start(configuration: configuration("B")), "Confirmed reconciliation must release stop intent.")
+    }
+
+    func testStopDuringInitialConfigurationBoundStartupRetiresUninstalledChild() throws {
+        let child = StartupRaceChild()
+        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let startupFinished = expectation(description: "configuration-bound startup settles")
+        let settings = aggregateSettings("A")
+        DispatchQueue.global().async {
+            defer { startupFinished.fulfill() }
+            _ = try? bridge.searchPersonalLocalLibrary(
+                query: "initial", topK: 1, settings: settings
+            )
+        }
+
+        XCTAssertTrue(child.waitForStart(), "The configuration-bound child must be created before stop races it.")
+        XCTAssertEqual(bridge.stop(), .drainTimedOut, "Stop must wait for the startup owner to settle.")
+        child.releaseStart()
+        XCTAssertEqual(XCTWaiter.wait(for: [startupFinished], timeout: 1), .completed)
+
+        XCTAssertEqual(bridge.stop(), .stopped, "Stop must retire and reconcile the exact child created during startup.")
+        XCTAssertFalse(child.isRunning)
+        XCTAssertNoThrow(try bridge.start(configuration: configuration("B")), "Confirmed retirement must permit a later start.")
+    }
+
+    func testStopDuringConfigurationReplacementRetiresNewChildGeneration() throws {
+        let child = StartupRaceChild(blockFirstStart: false)
+        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        try bridge.start(configuration: configuration("A"))
+        child.blockNextStart()
+        let replacementFinished = expectation(description: "configuration replacement settles")
+        let settings = aggregateSettings("B")
+        DispatchQueue.global().async {
+            defer { replacementFinished.fulfill() }
+            _ = try? bridge.searchPersonalLocalLibrary(
+                query: "replacement", topK: 1, settings: settings
+            )
+        }
+
+        XCTAssertTrue(child.waitForStart(), "The replacement child must be created before stop races it.")
+        XCTAssertEqual(bridge.stop(), .drainTimedOut, "Stop must wait for the replacement transition owner.")
+        child.releaseStart()
+        XCTAssertEqual(XCTWaiter.wait(for: [replacementFinished], timeout: 1), .completed)
+
+        XCTAssertEqual(bridge.stop(), .stopped, "Stop must retire the replacement generation, not confirm stale A custody.")
+        XCTAssertFalse(child.isRunning)
+        XCTAssertEqual(child.startedConfigurations.map(\.executable), ["/fake/A", "/fake/B"])
+        XCTAssertNoThrow(try bridge.start(configuration: configuration("C")), "Confirmed retirement must permit the next configuration.")
     }
 
     func testRejectedStartupRemainsUnresolvedUntilPhysicalExitCanBeReconciled() throws {
