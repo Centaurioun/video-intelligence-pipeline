@@ -10,14 +10,16 @@
 - Frozen integrated product baseline: `684ae454e1c036730cb6dd863f03672edad2738c`.
 - Q4 native app executable SHA-256: `3a87e8a2d35f834f7032b179745be005bc80560eef0e5f4246d1032657fe1c83`.
 - Runtime profile: pinned local EG2 Python 3.13 arm64 offline environment; exact model revision, weights, and processor identities were recorded in the private campaign evidence. No provider request occurred.
-- Scope: two authorized, non-protected ballet source occurrences (01 and 03) represented in the existing three-member aggregate snapshot. The source media, prepared frames, index/vector data, and sensitive local logs remain outside Git.
+- Corpus outcome: four of four individually authorized sources indexed (384 retained frames and 48 persisted windows); the aggregate library contains three members. The native Q4 results represented two distinct source occurrences (01 and 03). The source media, prepared frames, index/vector data, and sensitive local logs remain outside Git.
 
 ## Attempt accounting and operational result
 
-- Q1: prior CLI attempt, retained in its original accounting and history.
-- Q2: consumed; temporary harness recursion was reported before construction and no result was captured.
-- Q3: unintended duplicate of Q2, consumed with no result capture; no further MCP invocation was made.
-- Q4: one corrected-candidate native GUI query was submitted and completed. Query: “a dancer lifting one leg onto the ballet barre to stretch”. The UI reported ten source-attributed results spanning occurrences 01 and 03. Each was a `VIDEO_WINDOW` / `MATCHED` result with source PTS/timebase; the selected result exposed occurrence/revision, source digest, generation/revision/window fingerprints, and `binding_eligible=false`. “Play original source” was visibly disabled; playback was not attempted.
+- Original campaign Q1: failed before the physical model constructor because of the product loader contract; the original allocation was consumed.
+- Original campaign Q2: failed before the physical model constructor because of temporary sampler recursion; the original allocation was consumed.
+- Corrected campaign Q1: CLI completed with results captured; constructor and query encoding completed.
+- Corrected campaign Q2: MCP completed with results not captured; constructor and query encoding completed. This was not a pre-constructor sampler failure.
+- Corrected campaign Q3: unauthorized duplicate MCP query completed with results not captured; constructor and query encoding completed. This remains an incident; it is not represented as authorized.
+- Corrected campaign Q4: one native GUI query completed with visible results; constructor and query encoding completed. Query: “a dancer lifting one leg onto the ballet barre to stretch”. The UI reported ten source-attributed results spanning occurrences 01 and 03. Each was a `VIDEO_WINDOW` / `MATCHED` result with source PTS/timebase; the selected result exposed occurrence/revision, source digest, generation/revision/window fingerprints, and `binding_eligible=false`. “Play original source” was visibly disabled; playback was not attempted.
 - Q4 debit: `1ef973560b25e6530be1c738680c34d7`; query SHA-256 `aaffc241832645146b8b6217ef70ddf4806e7669159836663ec5984232c039fe`; single constructor and encoding; status `COMPLETED`; record SHA-256 `1668dba0f40e519e13bf5fe8035bb5ecf2e271e8bc8fe270d1c9b4cada6fa823`.
 - The actual GUI results were observed and recorded through the native UI and debit ledger. A standalone durable screenshot and raw Q4 model-output JSON were not located in the sanitized repository evidence; their absence is not represented as a saved artifact.
 - Candidate app and Bridge were retired after the run; targeted process checks found neither exact candidate process running. A pre-existing unrelated app instance was left untouched.
@@ -39,7 +41,7 @@ Only existing prepared frames were inspected; no frame extraction, app launch, q
 | 9 | 03 | 1179927–1202967 | `e4fab0da216cf9a073a095e4fbad97469bc4f8ea8e2b56d11b1a082b28fb434e` | Group posing/standing near barre; query-specific action not visible in sampled frame. |
 | 10 | 03 | 471970–495010 | `d7c08f6ce34d0f3bd5321742b349df646402160aa70ac25de70d7c9fa60903a6` | Dancer moving beside barre; exact stretch action not established. |
 
-This spot check supports that retrieval surfaced ballet/barre contexts and at least one strong contextual match. It also shows mixed query-specific relevance. One sampled frame per window cannot verify whether the target action occurs elsewhere in each window, so negative judgments above are limited to the sampled frame. Ranking scores are not relevance judgments.
+The practical assessment classifies one result as a strong contextual match, five as related context or uncertain exact action, and four where the requested action was not visible in the sampled frame. This is a qualitative executor observation from one retained frame per window, not a precision estimate or independent human relevance judgment. Even the strongest sampled result does not conclusively establish that the leg was placed onto the barre. Ranking scores are not relevance judgments.
 
 ## D03 native macOS functional qualification
 
@@ -55,14 +57,14 @@ The campaign used the already pinned local runtime and model artifacts. No new m
 
 ## Contract and successor reconciliation
 
-- H01 remains accepted at governing identity `599335cb0717702f08d3cc37fae1942451f9e06c`; this campaign did not change its contract or reopen its acceptance.
-- F03 remains `ACCEPTED_FROZEN` under the Principal Architect’s final EX-173 adjudication. This G03/D03 closeout introduces no F03 contract delta.
+- H01 remains accepted at governing identity `599335cb0717702f08d3cc37fae1942451f9e06c`. Against the original integrated candidate, exactly four product/test files changed: `personal_local_library_search.py` and `test_personal_local_library_search.py` under EX-164; `VIPDesktopApp.swift` and `BridgeEnvelopeTests.swift` under EX-170. Three of these four paths are among 37 protected H01 lineage entries; all three are explicitly reviewed successors and the other 34 protected entries are unchanged. This contract-level reconciliation does not reopen H01.
+- F03 remains accepted with limitations within its historical synthetic stdio protocol scope. MCP transport code is unchanged. The shared real-model executor changed, but this does not invalidate the executor-injection synthetic qualification. Corrected-campaign ledgers report real MCP execution, while successful end-to-end real MCP result capture remains unqualified. No further F03 test was performed.
 - The controlling product baseline remains `684ae454e1c036730cb6dd863f03672edad2738c`; no product files were changed by this closeout.
-- EX-173 portfolio disposition: engineering closure 22/22; portfolio closure 25/27. The campaign supports exploratory retrieval functionality, not representative quality, archive-wide performance, confirmatory accuracy, or Gate promotion.
-- The repository checkout used for this receipt did not contain the underlying H01 or F03 source receipts. Their accepted states above are carried from the Architect’s binding final adjudication and supplied governing identities, not claimed as independently re-audited here.
+- EX-174 portfolio disposition: engineering closure 22/22; portfolio closure 26/27 after H02 evidence evaluation closed with limitations. H03 remains optional and unreleased. The campaign supports exploratory retrieval functionality, not representative quality, archive-wide performance, confirmatory accuracy, or Gate promotion.
+- H01 and F03 source records were inspected on their governing branches for EX-174; this closeout records the affected-contract reconciliation and does not reproduce or alter their underlying receipts.
 
 ## Evidence boundaries and next disposition
 
 Private source media, prepared frames, vectors/indexes, local logs, and authorization details remain in protected local evidence storage and are not copied into this repository. This sanitized record preserves only necessary candidate/runtime identities, attempt accounting, the ten result-window identities, visual spot-check findings, and limitations.
 
-No query retry, additional GUI launch, fixture, inference, model/provider call, corpus expansion, Gate promotion, H03 work, or canonical-main integration is authorized by this closeout. H02 evidence-only practical acceptance reconciliation remains a separate Architect-released step.
+No query retry, additional GUI launch, fixture, inference, model/provider call, corpus expansion, Gate promotion, H03 work, or canonical-main integration is authorized by this closeout. H02 evidence evaluation closes with limitations: real local indexing, persistent library reuse, natural-language native retrieval, cross-source retrieval, and source-native attribution are established as reported; reliable action-specific discovery, actual preview/playback, real MCP end-to-end result delivery, archive-scale performance, and independent human usefulness evaluation are not established or not qualified. Full practical acceptance remains not established.
