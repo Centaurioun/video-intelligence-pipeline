@@ -672,11 +672,19 @@ final class BridgeProcessQualificationTests: XCTestCase {
         let bridge = PythonBridge(controller: controller, operationTimeout: 1, childExitTimeout: 3)
         defer { _ = bridge.stop(); assertEvidenceIsRestricted(evidence) }
         try bridge.start(configuration: configuration("respond", evidence: evidence))
+        let generation = try XCTUnwrap(controller.launchedGenerations.first)
+        guard waitUntil({
+            evidence.childEvidence().contains {
+                $0["event"] as? String == "ready" &&
+                $0["generation"] as? String == generation.uuidString &&
+                $0["child_readiness"] as? String == "OBSERVED"
+            }
+        }) else {
+            XCTFail("The fixture must author readiness before the exchange starts.")
+            throw BridgeError.notRunning
+        }
         let started = DispatchTime.now().uptimeNanoseconds
-        let data = try bridge.run(
-            settings: BridgeStartupSettings(pythonPath: "/usr/bin/python3"),
-            operation: "search", arguments: ["query": "transport regression"]
-        )
+        let data = try bridge.search(query: "transport regression", topK: 1)
         let elapsed = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
         XCTAssertFalse(data.isEmpty)
         XCTAssertLessThan(elapsed, 1_000, "A flushed complete response must return while the child remains alive.")
