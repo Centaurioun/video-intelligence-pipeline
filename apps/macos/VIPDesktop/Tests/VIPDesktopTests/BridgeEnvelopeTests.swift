@@ -230,10 +230,16 @@ private final class StartupRaceChild: BridgeChildController, @unchecked Sendable
     private let startRelease = DispatchSemaphore(value: 0)
     private let preCreationEntered = DispatchSemaphore(value: 0)
     private let preCreationRelease = DispatchSemaphore(value: 0)
+    private let interruptEntered = DispatchSemaphore(value: 0)
+    private let interruptRelease = DispatchSemaphore(value: 0)
     private var running = false
     private var generation: UUID?
     private var shouldBlockStart: Bool
     private var shouldBlockBeforeCreation = false
+    private var shouldBlockInterrupt = false
+    private var interruptions = 0
+    private var overlappingInterruptions = 0
+    private var interruptInFlight = false
     private let terminateOnInterrupt: Bool
     private var configurations: [BridgeLaunchConfiguration] = []
 
@@ -244,6 +250,8 @@ private final class StartupRaceChild: BridgeChildController, @unchecked Sendable
 
     var isRunning: Bool { lock.lock(); defer { lock.unlock() }; return running }
     var startedConfigurations: [BridgeLaunchConfiguration] { lock.lock(); defer { lock.unlock() }; return configurations }
+    var interruptionCount: Int { lock.lock(); defer { lock.unlock() }; return interruptions }
+    var overlappingInterruptionCount: Int { lock.lock(); defer { lock.unlock() }; return overlappingInterruptions }
     func waitForStart() -> Bool { startEntered.wait(timeout: .now() + 1) == .success }
     func releaseStart() { startRelease.signal() }
     func blockNextStart() { lock.lock(); shouldBlockStart = true; lock.unlock() }
@@ -251,6 +259,9 @@ private final class StartupRaceChild: BridgeChildController, @unchecked Sendable
     func waitForPreCreation() -> Bool { preCreationEntered.wait(timeout: .now() + 3) == .success }
     func releasePreCreation() { preCreationRelease.signal() }
     func confirmExternalExit() { lock.lock(); running = false; lock.unlock() }
+    func blockNextInterrupt() { lock.lock(); shouldBlockInterrupt = true; lock.unlock() }
+    func waitForInterrupt() -> Bool { interruptEntered.wait(timeout: .now() + 1) == .success }
+    func releaseInterrupt() { interruptRelease.signal() }
 
     func start(configuration: BridgeLaunchConfiguration, generation requestedGeneration: UUID) throws -> UUID {
         lock.lock()
@@ -279,10 +290,21 @@ private final class StartupRaceChild: BridgeChildController, @unchecked Sendable
     func readChunk(generation: UUID) throws -> Data { throw BridgeError.notRunning }
 
     func interruptAndWait(timeout: TimeInterval, generation expectedGeneration: UUID?) -> Bool {
-        lock.lock(); defer { lock.unlock() }
-        guard let expectedGeneration, generation == expectedGeneration else { return false }
+        lock.lock()
+        guard let expectedGeneration, generation == expectedGeneration else { lock.unlock(); return false }
+        interruptions += 1
+        if interruptInFlight { overlappingInterruptions += 1 }
+        interruptInFlight = true
+        let shouldBlock = shouldBlockInterrupt
+        shouldBlockInterrupt = false
         if terminateOnInterrupt { running = false }
-        return !running
+        lock.unlock()
+        if shouldBlock {
+            interruptEntered.signal()
+            _ = interruptRelease.wait(timeout: .now() + 2)
+        }
+        lock.lock(); interruptInFlight = false; let exited = !running; lock.unlock()
+        return exited
     }
 
     func cleanupAfterExit(generation expectedGeneration: UUID?) -> Bool {
@@ -1346,6 +1368,82 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(bridge.stop(), .stopped, "Stop must retire and reconcile the exact child created during startup.")
         XCTAssertFalse(child.isRunning)
         XCTAssertNoThrow(try bridge.start(configuration: configuration("B")), "Confirmed retirement must permit a later start.")
+    }
+
+    func testConcurrentStopsAgainstPendingStartupHaveOneRetirementOwner() throws {
+        let child = StartupRaceChild()
+        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.2)
+        let startupFinished = expectation(description: "pending startup settles")
+        DispatchQueue.global().async {
+            defer { startupFinished.fulfill() }
+            try? bridge.start(configuration: self.configuration("B"))
+        }
+        XCTAssertTrue(child.waitForStart())
+        let stops = DispatchGroup()
+        for _ in 0..<2 {
+            stops.enter()
+            DispatchQueue.global().async { _ = bridge.stop(); stops.leave() }
+        }
+        XCTAssertEqual(stops.wait(timeout: .now() + 1), .success)
+        child.releaseStart()
+        XCTAssertEqual(XCTWaiter.wait(for: [startupFinished], timeout: 1), .completed)
+        XCTAssertEqual(child.interruptionCount, 1)
+        XCTAssertEqual(child.overlappingInterruptionCount, 0)
+    }
+
+    func testStartupCleanupAndConcurrentRecoveryNeverOverlap() throws {
+        let child = StartupRaceChild()
+        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.2)
+        let startupFinished = expectation(description: "rejected startup cleanup settles")
+        DispatchQueue.global().async {
+            defer { startupFinished.fulfill() }
+            try? bridge.start(configuration: self.configuration("B"))
+        }
+        XCTAssertTrue(child.waitForStart())
+        XCTAssertEqual(bridge.stop(), .drainTimedOut)
+        child.blockNextInterrupt()
+        child.releaseStart()
+        XCTAssertTrue(child.waitForInterrupt(), "Startup owns the pending-child cleanup effect.")
+        _ = bridge.stop()
+        child.releaseInterrupt()
+        XCTAssertEqual(XCTWaiter.wait(for: [startupFinished], timeout: 1), .completed)
+        XCTAssertEqual(child.interruptionCount, 1)
+        XCTAssertEqual(child.overlappingInterruptionCount, 0)
+    }
+
+    func testActiveQuarantineOwnsRetirementBeforeConcurrentStop() throws {
+        let child = StartupRaceChild(blockFirstStart: false)
+        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.2)
+        let settings = aggregateSettings("A")
+        try bridge.start(configuration: makeBridgeLaunchConfiguration(
+            settings: settings, parentEnvironment: ProcessInfo.processInfo.environment
+        ))
+        child.blockNextInterrupt()
+        let searchFinished = expectation(description: "quarantine completes")
+        DispatchQueue.global().async {
+            defer { searchFinished.fulfill() }
+            _ = try? bridge.searchPersonalLocalLibrary(
+                query: "corrupt", topK: 1, settings: settings
+            )
+        }
+        XCTAssertTrue(child.waitForInterrupt(), "Quarantine acquired active-generation retirement ownership.")
+        _ = bridge.stop()
+        child.releaseInterrupt()
+        XCTAssertEqual(XCTWaiter.wait(for: [searchFinished], timeout: 1), .completed)
+        XCTAssertEqual(child.interruptionCount, 1)
+        XCTAssertEqual(child.overlappingInterruptionCount, 0)
+    }
+
+    func testTimedOutStopHandsRetirementToRecoveryForReconciliation() throws {
+        let child = StartupRaceChild(terminateOnInterrupt: false, blockFirstStart: false)
+        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        try bridge.start(configuration: configuration("A"))
+        XCTAssertEqual(bridge.stop(), .childExitTimedOut)
+        child.confirmExternalExit()
+        XCTAssertEqual(bridge.stop(), .drainTimedOut)
+        XCTAssertEqual(bridge.stop(), .stopped)
+        XCTAssertFalse(child.isRunning)
+        XCTAssertEqual(child.interruptionCount, 2, "The recovery owner retries exact retirement after the timed-out owner releases custody.")
     }
 
     func testStopDuringConfigurationReplacementRetiresNewChildGeneration() throws {

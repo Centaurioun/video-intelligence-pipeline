@@ -867,8 +867,11 @@ final class PythonBridge: @unchecked Sendable {
 
     func stop() -> BridgeShutdownDisposition {
         guard let transition = operationOwnership.beginStop(seconds: operationTimeout) else {
-            if operationOwnership.hasActiveExchange || operationOwnership.blockedDisposition != nil {
-                return recoverAfterDrainTimeout()
+            if operationOwnership.hasActiveExchange || operationOwnership.blockedDisposition != nil ||
+                operationOwnership.currentUninstalledChildGeneration() != nil {
+                let recovery = recoverAfterDrainTimeout()
+                if recovery == .unresolved, operationOwnership.transitionInProgress { return .drainTimedOut }
+                return recovery
             }
             return .drainTimedOut
         }
@@ -893,7 +896,7 @@ final class PythonBridge: @unchecked Sendable {
         }
         if let generation {
             if activeGeneration != nil { clearActiveConfiguration(generation: generation) }
-            else if !operationOwnership.reconcileUninstalledChild(generation: generation) {
+            else if !operationOwnership.reconcileUninstalledChild(generation: generation, transition: transition) {
                 operationOwnership.markTransitionUnresolved(.unresolved)
                 _ = operationOwnership.finishTransition(transition, configuration: nil, childRunning: true, success: false)
                 return .unresolved
@@ -1006,12 +1009,6 @@ final class PythonBridge: @unchecked Sendable {
             guard operationOwnership.installChild(
                 transition: transition, generation: generation, configuration: configuration
             ) else {
-                let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
-                if exited, !controller.isRunning, controller.cleanupAfterExit(generation: generation) {
-                    _ = operationOwnership.reconcilePendingChild(generation: generation)
-                } else {
-                    operationOwnership.markTransitionUnresolved(.childExitTimedOut)
-                }
                 throw BridgeError.notRunning
             }
             return generation
@@ -1019,7 +1016,7 @@ final class PythonBridge: @unchecked Sendable {
             if operationOwnership.currentUninstalledChildGeneration() == generation {
                 let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
                 if exited, !controller.isRunning, controller.cleanupAfterExit(generation: generation) {
-                    _ = operationOwnership.reconcilePendingChild(generation: generation)
+                    _ = operationOwnership.reconcileUninstalledChild(generation: generation, transition: transition)
                 } else {
                     operationOwnership.markTransitionUnresolved(.childExitTimedOut)
                 }
@@ -1081,9 +1078,8 @@ final class PythonBridge: @unchecked Sendable {
     private func recoverAfterDrainTimeout() -> BridgeShutdownDisposition {
         let activeGeneration = currentChildGeneration()
         guard let generation = activeGeneration ?? operationOwnership.currentUninstalledChildGeneration() else { return .unresolved }
-        let recoveryOwner = activeGeneration.flatMap { operationOwnership.beginRecovery(generation: $0) }
-        if activeGeneration != nil, recoveryOwner == nil { return .unresolved }
-        defer { if let recoveryOwner { _ = operationOwnership.finishRecovery(recoveryOwner) } }
+        guard let recoveryOwner = operationOwnership.beginRecovery(generation: generation) else { return .unresolved }
+        defer { _ = operationOwnership.finishRecovery(recoveryOwner) }
         let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
         guard exited else {
             operationOwnership.markTransitionUnresolved(.childExitTimedOut)
@@ -1094,8 +1090,8 @@ final class PythonBridge: @unchecked Sendable {
             return .unresolved
         }
         let reconciled = activeGeneration != nil
-            ? operationOwnership.reconcileChildExit(generation: generation)
-            : operationOwnership.reconcileUninstalledChild(generation: generation)
+            ? operationOwnership.reconcileChildExit(generation: generation, recovery: recoveryOwner)
+            : operationOwnership.reconcilePendingChild(generation: generation, recovery: recoveryOwner)
         guard reconciled else { return .unresolved }
         return .drainTimedOut
     }
@@ -1121,10 +1117,12 @@ final class PythonBridge: @unchecked Sendable {
             if case BridgeError.transportFailure = error { return true }
             return false
         }()) else { return }
+        guard let generation, let recovery = operationOwnership.beginRecovery(generation: generation) else { return }
+        defer { _ = operationOwnership.finishRecovery(recovery) }
         if !alreadyTerminal { operationOwnership.markTransitionUnresolved() }
         let exited = controller.interruptAndWait(timeout: childExitTimeout, generation: generation)
         if exited, !controller.isRunning, controller.cleanupAfterExit(generation: generation) {
-            if let generation { _ = operationOwnership.reconcileChildExit(generation: generation) }
+            _ = operationOwnership.reconcileChildExit(generation: generation, recovery: recovery)
         } else {
             operationOwnership.markTransitionUnresolved(.childExitTimedOut)
         }

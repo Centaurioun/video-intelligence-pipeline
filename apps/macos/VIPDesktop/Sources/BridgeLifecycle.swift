@@ -90,10 +90,11 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
     }
 
     @discardableResult
-    func reconcilePendingChild(generation: UUID) -> Bool {
+    func reconcilePendingChild(generation: UUID, recovery token: RecoveryToken) -> Bool {
         condition.lock(); defer { condition.unlock() }
-        guard pendingChildGeneration == generation, activeChildGeneration == nil else { return false }
-        if recoveryOwner?.generation == generation { recoveryOwner = nil }
+        guard pendingChildGeneration == generation, activeChildGeneration == nil,
+              recoveryOwner == token, token.generation == generation else { return false }
+        recoveryOwner = nil
         pendingChildGeneration = nil
         pendingConfiguration = nil
         childRunning = false
@@ -130,10 +131,10 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
     }
 
     @discardableResult
-    func reconcileUninstalledChild(generation: UUID) -> Bool {
+    func reconcileUninstalledChild(generation: UUID, transition: UUID) -> Bool {
         condition.lock(); defer { condition.unlock() }
-        guard pendingChildGeneration == generation, activeChildGeneration == nil else { return false }
-        if recoveryOwner?.generation == generation { recoveryOwner = nil }
+        guard activeTransition == transition, pendingChildGeneration == generation,
+              activeChildGeneration == nil, recoveryOwner == nil else { return false }
         pendingChildGeneration = nil
         pendingConfiguration = nil
         childRunning = false
@@ -271,7 +272,9 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
     func beginRecovery(generation: UUID) -> RecoveryToken? {
         condition.lock(); defer { condition.unlock() }
         guard recoveryOwner == nil,
-              activeChildGeneration == generation || pendingChildGeneration == generation else { return nil }
+              (activeChildGeneration == generation && pendingChildGeneration == nil &&
+                (activeTransition == nil || activeStopTransition != activeTransition)) ||
+                (pendingChildGeneration == generation && activeChildGeneration == nil && activeTransition == nil) else { return nil }
         let token = RecoveryToken(id: UUID(), generation: generation, admissionWasOpen: admissionOpen)
         recoveryOwner = token
         admissionOpen = false
@@ -417,9 +420,26 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
     }
 
     @discardableResult
-    func reconcileChildExit(generation: UUID) -> Bool {
+    func reconcileChildExit(generation: UUID, recovery token: RecoveryToken) -> Bool {
         condition.lock()
-        guard activeChildGeneration == generation else { condition.unlock(); return false }
+        guard activeChildGeneration == generation, recoveryOwner == token,
+              token.generation == generation else { condition.unlock(); return false }
+        reconcileChildExitLocked(generation: generation)
+        condition.unlock()
+        return true
+    }
+
+    @discardableResult
+    func reconcileChildExit(generation: UUID, transition: UUID) -> Bool {
+        condition.lock()
+        guard activeTransition == transition, activeChildGeneration == generation,
+              recoveryOwner == nil else { condition.unlock(); return false }
+        reconcileChildExitLocked(generation: generation)
+        condition.unlock()
+        return true
+    }
+
+    private func reconcileChildExitLocked(generation: UUID) {
         presentationGeneration &+= 1
         admissionOpen = false
         childRunning = false
@@ -432,9 +452,8 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
         unresolved = outstandingOperation
         shutdownState = unresolved ? .unresolved : .stopped
         if !outstandingOperation { stopRequested = false }
+        recoveryOwner = nil
         condition.broadcast()
-        condition.unlock()
-        return true
     }
 }
 

@@ -138,7 +138,9 @@ final class BridgeRecoveryTests: XCTestCase {
         XCTAssertTrue(lifecycle.installChild(transition: transition, generation: replacementGeneration, configuration: configuration))
         XCTAssertTrue(lifecycle.finishTransition(transition, configuration: configuration, childRunning: true, success: true))
 
-        XCTAssertFalse(lifecycle.reconcileChildExit(generation: oldGeneration))
+        let staleTransition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
+        XCTAssertFalse(lifecycle.reconcileChildExit(generation: oldGeneration, transition: staleTransition))
+        XCTAssertTrue(lifecycle.finishTransition(staleTransition, configuration: configuration, childRunning: true, success: true))
 
         XCTAssertEqual(lifecycle.currentChildGeneration(), replacementGeneration)
         XCTAssertTrue(lifecycle.canBeginExchange, "A stale exit must not close replacement-generation admission.")
@@ -153,11 +155,12 @@ final class BridgeRecoveryTests: XCTestCase {
         XCTAssertTrue(lifecycle.recordUninstalledChild(transition: transition, generation: rejectedGeneration))
         XCTAssertEqual(lifecycle.currentUninstalledChildGeneration(), rejectedGeneration)
         XCTAssertFalse(lifecycle.canBeginExchange)
-        XCTAssertFalse(lifecycle.reconcileUninstalledChild(generation: UUID()), "A stale exit cannot retire uninstalled child custody.")
+        XCTAssertFalse(lifecycle.reconcileUninstalledChild(generation: UUID(), transition: transition), "A stale exit cannot retire uninstalled child custody.")
 
         XCTAssertFalse(lifecycle.finishTransition(transition, configuration: nil, childRunning: true, success: false))
         XCTAssertEqual(lifecycle.shutdownDisposition, .unresolved)
-        XCTAssertTrue(lifecycle.reconcileUninstalledChild(generation: rejectedGeneration))
+        let recovery = try XCTUnwrap(lifecycle.beginRecovery(generation: rejectedGeneration))
+        XCTAssertTrue(lifecycle.reconcilePendingChild(generation: rejectedGeneration, recovery: recovery))
         XCTAssertEqual(lifecycle.shutdownDisposition, .stopped)
         XCTAssertFalse(lifecycle.canBeginExchange)
         XCTAssertNil(lifecycle.currentUninstalledChildGeneration())
@@ -170,12 +173,12 @@ final class BridgeRecoveryTests: XCTestCase {
         let ownedConfiguration = BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
         XCTAssertTrue(lifecycle.reserveChildStart(transition: transition, generation: ownedGeneration, configuration: ownedConfiguration))
         XCTAssertTrue(lifecycle.recordUninstalledChild(transition: transition, generation: ownedGeneration))
-        XCTAssertFalse(lifecycle.reconcileUninstalledChild(generation: UUID()), "A wrong-generation retirement confirmation must be rejected.")
+        XCTAssertFalse(lifecycle.reconcileUninstalledChild(generation: UUID(), transition: transition), "A wrong-generation retirement confirmation must be rejected.")
         XCTAssertEqual(lifecycle.currentUninstalledChildGeneration(), ownedGeneration)
         XCTAssertEqual(lifecycle.shutdownDisposition, .unresolved)
         XCTAssertFalse(lifecycle.canBeginExchange)
 
-        XCTAssertTrue(lifecycle.reconcileUninstalledChild(generation: ownedGeneration))
+        XCTAssertTrue(lifecycle.reconcileUninstalledChild(generation: ownedGeneration, transition: transition))
         XCTAssertEqual(lifecycle.shutdownDisposition, .stopped)
     }
 
@@ -211,10 +214,32 @@ final class BridgeRecoveryTests: XCTestCase {
         let owner = try XCTUnwrap(lifecycle.beginRecovery(generation: generation))
         XCTAssertNil(lifecycle.beginRecovery(generation: generation))
         XCTAssertFalse(lifecycle.finishRecovery(.init(id: UUID(), generation: generation, admissionWasOpen: false)))
-        XCTAssertTrue(lifecycle.reconcilePendingChild(generation: generation))
+        XCTAssertTrue(lifecycle.reconcilePendingChild(generation: generation, recovery: owner))
         XCTAssertFalse(lifecycle.finishRecovery(owner), "Reconciliation clears the matching recovery lease atomically.")
         XCTAssertNil(lifecycle.currentUninstalledChildGeneration())
         XCTAssertFalse(lifecycle.canBeginExchange)
+    }
+
+    func testRecoveryCannotOverlapTransitionOwnedRetirement() throws {
+        let lifecycle = BridgeLifecycleCoordinator()
+        let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
+        let generation = UUID()
+        let configuration = BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
+        XCTAssertTrue(lifecycle.reserveChildStart(transition: transition, generation: generation, configuration: configuration))
+        XCTAssertNil(lifecycle.beginRecovery(generation: generation), "A startup transition already owns pending-child effects.")
+    }
+
+    func testPendingReconciliationRequiresMatchingRecoveryToken() throws {
+        let lifecycle = BridgeLifecycleCoordinator()
+        let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
+        let generation = UUID()
+        let configuration = BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
+        XCTAssertTrue(lifecycle.reserveChildStart(transition: transition, generation: generation, configuration: configuration))
+        XCTAssertTrue(lifecycle.recordUninstalledChild(transition: transition, generation: generation))
+        let wrongToken = BridgeLifecycleCoordinator.RecoveryToken(id: UUID(), generation: generation, admissionWasOpen: false)
+        XCTAssertFalse(lifecycle.reconcilePendingChild(generation: generation, recovery: wrongToken), "Generation identity alone must not release custody.")
+        XCTAssertEqual(lifecycle.currentUninstalledChildGeneration(), generation)
+        XCTAssertEqual(lifecycle.shutdownDisposition, .unresolved)
     }
 
     func testStaleActiveExitCannotClearPendingReplacementCustodyOrReportStopped() throws {
@@ -225,11 +250,11 @@ final class BridgeRecoveryTests: XCTestCase {
         let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
         XCTAssertTrue(lifecycle.reserveChildStart(transition: transition, generation: pending, configuration: configuration))
 
-        XCTAssertTrue(lifecycle.reconcileChildExit(generation: old))
+        XCTAssertTrue(lifecycle.reconcileChildExit(generation: old, transition: transition))
         XCTAssertFalse(lifecycle.finishTransition(transition, configuration: nil, childRunning: false, success: false))
         XCTAssertEqual(lifecycle.currentUninstalledChildGeneration(), pending)
         XCTAssertEqual(lifecycle.shutdownDisposition, .unresolved)
-        XCTAssertFalse(lifecycle.reconcilePendingChild(generation: old))
+        XCTAssertFalse(lifecycle.reconcilePendingChild(generation: old, recovery: .init(id: UUID(), generation: old, admissionWasOpen: false)))
         XCTAssertEqual(lifecycle.currentUninstalledChildGeneration(), pending)
     }
 
