@@ -1,6 +1,6 @@
 # UNI-C03 Process Qualification Preparation Packet
 
-**Status:** EX-076 ACTUAL-PROCESS QUALIFICATION RELEASED — six exact cases, bounded execution
+**Status:** EX-076 EXECUTION STOPPED AT CASE 6 — operational qualification not accepted
 **Authority:** VIP-EX-072 through VIP-EX-076
 **Candidate under qualification:** `b39f993c46872c3c2cc1d89ce5f10e5da8e69ac0`
 **Candidate disposition:** `ACCEPTED_SYNTHETIC — OPERATIONAL_QUALIFICATION_PENDING`
@@ -144,3 +144,24 @@ VIP-EX-075 accepted the final test-only harness candidate `2ba8454acb433821e5f4c
 ## VIP-EX-076 operational release
 
 VIP-EX-076 authorizes exactly the six listed methods, individually and sequentially, on the accepted harness commit above. Maximum launches are seven cumulative across the entire qualification: one each for cases 1–5 and two for case 6. There are no retries. Run each case with a 30-second wall-clock ceiling, each individual wait with a 5-second ceiling, and the full sequence within five minutes. Stop on the first failure, timeout, missing mandatory evidence, unexpected launch, or unresolved retirement. Preserve restricted case evidence and raw execution receipts before proceeding to the next case. Do not kill a runner or process whose exact child retirement has not been established.
+
+## VIP-EX-076 actual-process result
+
+Execution used the exact harness `2ba8454acb433821e5f4c6feb8038aab9631024f` / tree `480d95b6dbfbe00baff256deffa87b73b5724973`, isolated worktree `/Users/yusuf/.codex/worktrees/2630-1157/video-intelligence-pipeline`, branch `codex/vip-c03-process-qualification-harness-20261214`, clean at launch. Production source candidate `b39f993c46872c3c2cc1d89ce5f10e5da8e69ac0` is an ancestor. Host: macOS 27.0.1 arm64; Xcode 27.2 (27B52), Swift 6.3.3, macOS SDK 27.2. `xcodebuild build-for-testing` succeeded from `apps/macos/VIPDesktop`; no app GUI was launched.
+
+The six exact XCTest methods were invoked individually and sequentially. Case dispositions:
+
+| Case | Test | Result | Fixture launches | Evidence / limit |
+| --- | --- | --- | ---: | --- |
+| 1 | `testStartupStopOverlapBetweenPhysicalChildCreationAndLifecycleInstallation` | PASS | 1 | 1 child readiness and controller-confirmed retirement; 1.016s. OS exit status `NOT_OBSERVED`. |
+| 2 | `testBlockedChildIOIsInterruptedAndSearchCallerUnwinds` | PASS | 1 | Child consumed submitted request; blocked read returned after interrupt; controller interrupt and retirement returned true; 0.170s. Private pipe closure remains `NOT_OBSERVED` directly. |
+| 3 | `testChildExitAfterRequestSubmissionIsObservedAndExactGenerationCanBeCleaned` | PASS | 1 | Request ID was joined to the same invocation and typed `transportUncertain`; controller confirmed cleanup; 0.049s. OS exit status `NOT_OBSERVED`. |
+| 4 | `testWrongGenerationCleanupIsRejectedAndMatchingGenerationRetiresExitedChild` | PASS | 1 | Wrong-generation cleanup returned false; matching-generation cleanup returned true; 1.074s. OS exit status `NOT_OBSERVED`. |
+| 5 | `testDiscoveryModelDeinitInvokesBridgeShutdownAndRetiresItsChild` | PASS WITH EVIDENCE LIMITATION | 1 | Weak model release, deinit interruption, and controller retirement assertions passed; 0.003s. Controller recorded child creation, but fixture readiness/child-authored record was `NOT_OBSERVED`. |
+| 6 | `testRestartWaitsForReportedPriorGenerationRetirementBeforeSecondLaunch` | FAIL — STOP | 2 | Failed at line 542: `XCTAssertTrue(controller.isRunning)` after generation B's response. Test duration 36.507s exceeded the 30s case limit. Both child-ready/request-consumed records were present, both launches were allowed, PID inequality was observed, and controller retirement was reported true for both generations after teardown. No retry. |
+
+Actual fixture launches totaled seven of seven; retries zero. Case 6 was the first failing case and no subsequent test was started. The first Xcode invocation began at 06:27:22.975 UTC and final Xcode operation ended at 06:32:26.502 UTC: 303.527 seconds, exceeding the five-minute overall ceiling by 3.527 seconds. Case 6 test body ended at 06:32:14.307 UTC. No force-kill or broad process termination was used. Controller-confirmed retirement was recorded for the generations; OS-level exit status and direct private pipe closure remain `NOT_OBSERVED`.
+
+The case 6 assertion establishes an observed harness/runtime failure at the `isRunning` predicate after the successful second exchange. This qualification does not determine whether the cause is a production defect, an interaction in the test/controller harness, or another runtime condition. Do not remediate or rerun without a new Architect directive. Overall C03 operational qualification is **NOT ACCEPTED / BLOCKED** pending Architect adjudication; C03 source remains frozen and C05 remains held.
+
+Restricted raw evidence is retained under `/tmp/vip-ex076-run-20261214-01/` (root/case directories mode 0700; logs and JSONL receipts mode 0600), including six `.xcresult` bundles, per-case Xcode logs, fixture JSONL copies and `controller-receipt.jsonl`. Receipt SHA-256: `75bde64ce9e9db422f52c5fd3a390cda831ba7e65431ede648d274f8e413d3cd`. The result bundles and private PIDs/request IDs are not added to Git.
