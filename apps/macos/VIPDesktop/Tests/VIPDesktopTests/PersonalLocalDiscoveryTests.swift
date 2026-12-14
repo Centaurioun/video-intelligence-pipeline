@@ -1,5 +1,6 @@
 import XCTest
 import CryptoKit
+import AVKit
 @testable import VIPDesktop
 
 @MainActor
@@ -27,6 +28,43 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
         }
     }
 
+    private final class SuspendedClient: PersonalLocalDiscoveryClient {
+        private(set) var calls: [(String, Int)] = []
+        private(set) var continuation: CheckedContinuation<Bool, Never>?
+        var response: PersonalLocalSearchResponse?
+        let started: XCTestExpectation
+
+        init(started: XCTestExpectation) { self.started = started }
+
+        func searchPersonalLocalLibrary(query: String, topK: Int) async throws -> PersonalLocalSearchResponse {
+            calls.append((query, topK))
+            let succeeded = await withCheckedContinuation { continuation in
+                self.continuation = continuation
+                started.fulfill()
+            }
+            guard succeeded, let response else { throw BridgeError.invalidPayload }
+            return response
+        }
+
+        func playOriginalSource(occurrenceID: String, sourceRevisionID: String) async throws -> PersonalLocalPlaybackResponse {
+            XCTFail("Unexpected playback request")
+            throw BridgeError.invalidPayload
+        }
+
+        func complete(with response: PersonalLocalSearchResponse) {
+            self.response = response
+            let pending = continuation
+            continuation = nil
+            pending?.resume(returning: true)
+        }
+
+        func fail() {
+            let pending = continuation
+            continuation = nil
+            pending?.resume(returning: false)
+        }
+    }
+
     private func response(status: String, error: String? = nil, query: String? = nil,
                           hits: [PersonalLocalSearchHit] = []) -> PersonalLocalSearchResponse {
         let digest = query.map { SHA256.hash(data: Data($0.utf8)).map { String(format: "%02x", $0) }.joined() }
@@ -50,6 +88,221 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
             policy: ["sampling_policy_id": .string("fixture-policy")],
             evidence_class: "MATCHED", binding_eligible: bindingEligible
         )
+    }
+
+    private func configuredDiscoveryModel() -> DiscoveryModel {
+        DiscoveryModel(launcherArguments: [
+            "--personal-local-library-search-authorization-record", "/trusted/authorization.json",
+            "--expected-personal-local-library-search-authorization-sha256", String(repeating: "a", count: 64),
+            "--personal-local-library-model-root", "/trusted/model",
+            "--personal-local-library-model-revision", "revision-1",
+            "--personal-local-library-weights-sha256", String(repeating: "b", count: 64),
+            "--personal-local-library-processor-digest", "processor-digest-1",
+        ])
+    }
+
+    func testDiscoverOwnerPresentsPersonalLocalResultsInItsSearchMode() async {
+        let result = hit()
+        let client = StubClient(response: response(status: "OK", query: "turn", hits: [result]))
+        let model = configuredDiscoveryModel()
+        model.discoverSearchMode = .personalLocal
+        model.personalLocalQuery = "turn"
+        model.personalLocalTopK = 7
+
+        await model.searchPersonalLocal(using: client)
+
+        XCTAssertEqual(model.section, .search)
+        XCTAssertEqual(model.discoverSearchMode, .personalLocal)
+        XCTAssertEqual(model.personalLocalHits, [result])
+        XCTAssertEqual(model.personalLocalStatus, "Found 1 source-attributed result(s).")
+        XCTAssertEqual(model.personalLocalHits.first?.start_pts, result.start_pts)
+        XCTAssertEqual(model.personalLocalHits.first?.end_pts_exclusive, result.end_pts_exclusive)
+        XCTAssertEqual(model.personalLocalHits.first?.source_revision_id, result.source_revision_id)
+        XCTAssertEqual(model.personalLocalHits.first?.evidence_class, result.evidence_class)
+        XCTAssertEqual(model.personalLocalAcceptance?.query, "turn")
+        XCTAssertEqual(model.personalLocalAcceptance?.queryID, "query-id")
+        XCTAssertEqual(model.personalLocalAcceptance?.snapshotSHA256, String(repeating: "b", count: 64))
+        XCTAssertEqual(model.personalLocalAcceptance?.compatibilitySHA256, String(repeating: "c", count: 64))
+        XCTAssertEqual(model.personalLocalAcceptance?.querySHA256, querySHA256ForTests("turn"))
+        XCTAssertEqual(client.calls.map { $0.0 }, ["turn"])
+        XCTAssertEqual(client.calls.map { $0.1 }, [7])
+        XCTAssertFalse(model.isWorking)
+    }
+
+    func testDiscoverOwnerRejectsPersonalLocalCompletionAfterStartupContextChange() async {
+        let result = hit()
+        let client = StubClient(response: response(status: "OK", query: "turn", hits: [result]))
+        let model = configuredDiscoveryModel()
+        model.discoverSearchMode = .personalLocal
+        model.personalLocalQuery = "turn"
+        await model.searchPersonalLocal(using: client)
+        XCTAssertEqual(model.personalLocalHits, [result])
+
+        model.handleStartupSettingsChange()
+
+        XCTAssertTrue(model.personalLocalHits.isEmpty)
+        XCTAssertNil(model.personalLocalAcceptance)
+        XCTAssertEqual(model.personalLocalStatus, "Personal Local session is not connected.")
+    }
+
+    func testDiscoverOwnerRejectsInFlightCompletionAfterStartupContextChange() async {
+        let started = expectation(description: "search entered client")
+        let client = SuspendedClient(started: started)
+        let model = configuredDiscoveryModel()
+        model.discoverSearchMode = .personalLocal
+        model.personalLocalQuery = "turn"
+        let search = Task { await model.searchPersonalLocal(using: client) }
+        await fulfillment(of: [started], timeout: 2)
+
+        model.handleStartupSettingsChange()
+        client.complete(with: response(status: "OK", query: "turn", hits: [hit()]))
+        await search.value
+
+        XCTAssertTrue(model.personalLocalHits.isEmpty)
+        XCTAssertEqual(model.personalLocalStatus, "Personal Local session is not connected.")
+        XCTAssertFalse(model.isWorking)
+        XCTAssertNil(model.selectedPersonalLocalHit)
+    }
+
+    func testDiscoverOwnerRejectsAtoBtoACompletionAndKeepsAdmissionDrained() async {
+        let started = expectation(description: "first search entered client")
+        let client = SuspendedClient(started: started)
+        let model = configuredDiscoveryModel()
+        model.discoverSearchMode = .personalLocal
+        model.personalLocalQuery = "turn"
+        let search = Task { await model.searchPersonalLocal(using: client) }
+        await fulfillment(of: [started], timeout: 2)
+
+        model.discoverSearchMode = .workspace
+        model.discoverSearchMode = .personalLocal
+        let duplicate = StubClient(response: response(status: "OK", query: "turn", hits: [hit()]))
+        await model.searchPersonalLocal(using: duplicate)
+        XCTAssertTrue(duplicate.calls.isEmpty, "A second bridge operation cannot start before the first drains.")
+
+        client.complete(with: response(status: "OK", query: "turn", hits: [hit()]))
+        await search.value
+
+        XCTAssertTrue(model.personalLocalHits.isEmpty, "A → B → A must not revive the old Discover identity.")
+        XCTAssertEqual(model.personalLocalStatus, "Personal Local session is not connected.")
+        XCTAssertFalse(model.isWorking)
+        await model.searchPersonalLocal(using: duplicate)
+        XCTAssertEqual(duplicate.calls.count, 1, "Admission reopens only after the old operation completes.")
+    }
+
+    func testDiscoverOwnerIgnoresStaleFailureAfterContextChange() async {
+        let started = expectation(description: "search entered client")
+        let client = SuspendedClient(started: started)
+        let model = configuredDiscoveryModel()
+        model.discoverSearchMode = .personalLocal
+        model.personalLocalQuery = "turn"
+        let search = Task { await model.searchPersonalLocal(using: client) }
+        await fulfillment(of: [started], timeout: 2)
+
+        model.handleStartupSettingsChange()
+        client.fail()
+        await search.value
+
+        XCTAssertTrue(model.personalLocalHits.isEmpty)
+        XCTAssertNil(model.personalLocalAcceptance)
+        XCTAssertEqual(model.personalLocalStatus, "Personal Local session is not connected.")
+        XCTAssertFalse(model.isWorking)
+    }
+
+    func testDiscoverOwnerRejectsDisabledOrPartialCapabilityWithoutCallingClient() async {
+        let client = StubClient(response: response(status: "OK", query: "turn", hits: [hit()]))
+        let disabled = DiscoveryModel()
+        disabled.discoverSearchMode = .personalLocal
+        disabled.personalLocalQuery = "turn"
+        await disabled.searchPersonalLocal(using: client)
+        XCTAssertEqual(disabled.personalLocalStatus, "Personal Local capability is unavailable.")
+
+        let partial = DiscoveryModel(launcherArguments: [
+            "--personal-local-library-search-authorization-record", "/trusted/authorization.json",
+        ])
+        partial.discoverSearchMode = .personalLocal
+        partial.personalLocalQuery = "turn"
+        await partial.searchPersonalLocal(using: client)
+        XCTAssertEqual(partial.personalLocalStatus, "Personal Local capability is unavailable.")
+        XCTAssertTrue(client.calls.isEmpty)
+        XCTAssertTrue(partial.personalLocalHits.isEmpty)
+    }
+
+    func testDiscoverOwnerRequiresReturnedQueryAndPreservesBackendIdentity() async {
+        let model = configuredDiscoveryModel()
+        model.discoverSearchMode = .personalLocal
+        model.personalLocalQuery = "turn"
+        let mismatched = StubClient(response: response(status: "OK", query: "different query", hits: [hit()]))
+
+        await model.searchPersonalLocal(using: mismatched)
+
+        XCTAssertTrue(model.personalLocalHits.isEmpty)
+        XCTAssertNil(model.personalLocalAcceptance)
+        XCTAssertEqual(model.personalLocalStatus, "Personal Local response did not match the submitted query or snapshot.")
+    }
+
+    func testDiscoverOwnerRoutesOriginalPlaybackWithExactOccurrenceAndRevision() async {
+        let result = hit(bindingEligible: true, occurrenceID: "occurrence-exact", sourceRevisionID: "revision-exact")
+        let client = StubClient(response: response(status: "OK", query: "turn", hits: [result]))
+        client.playbackResponse = PersonalLocalPlaybackResponse(
+            status: "OK", availability: "AVAILABLE", occurrence_id: "occurrence-exact",
+            occurrence_identity_state: "VERIFIED", custody_state: "PRESERVED",
+            source_revision_id: "revision-exact", source_locator: "/synthetic/not-opened.mov",
+            playback_identity_continuity: "NOT_ESTABLISHED", error_code: nil
+        )
+        let sharedPlayer = AVPlayer()
+        let model = DiscoveryModel(
+            launcherArguments: [
+                "--personal-local-library-search-authorization-record", "/trusted/authorization.json",
+                "--expected-personal-local-library-search-authorization-sha256", String(repeating: "a", count: 64),
+                "--personal-local-library-model-root", "/trusted/model",
+                "--personal-local-library-model-revision", "revision-1",
+                "--personal-local-library-weights-sha256", String(repeating: "b", count: 64),
+                "--personal-local-library-processor-digest", "processor-digest-1",
+            ],
+            makePlaybackPlayer: { _ in sharedPlayer }
+        )
+        model.discoverSearchMode = .personalLocal
+        model.personalLocalQuery = "turn"
+        await model.searchPersonalLocal(using: client)
+        model.selectPersonalLocalHit(result)
+
+        await model.playPersonalLocalSource(for: result, using: client)
+
+        XCTAssertEqual(client.playbackCalls, ["occurrence-exact:revision-exact"])
+        XCTAssertTrue(model.player === sharedPlayer)
+        XCTAssertTrue(model.ownsPlayer(for: .candidate("personal-local:\(result.id)")))
+        XCTAssertEqual(model.previewStatus, "Original-source playback is inspection-only; source PTS remains the exact locator.")
+    }
+
+    func testDiscoverOwnerNeverRequestsPlaybackForIneligibleOrAmbiguousHit() async {
+        let ineligible = hit(bindingEligible: false, occurrenceID: "occurrence", sourceRevisionID: "revision")
+        let client = StubClient(response: response(status: "OK", query: "turn", hits: [ineligible]))
+        let model = configuredDiscoveryModel()
+        model.discoverSearchMode = .personalLocal
+        model.personalLocalQuery = "turn"
+        await model.searchPersonalLocal(using: client)
+        model.selectPersonalLocalHit(ineligible)
+        XCTAssertEqual(model.selectedPersonalLocalHit, ineligible, "Ineligible hits remain inspectable as evidence.")
+        await model.playPersonalLocalSource(for: ineligible, using: client)
+
+        XCTAssertTrue(client.playbackCalls.isEmpty)
+        XCTAssertNil(model.player)
+
+        let ambiguous = hit(bindingEligible: true, occurrenceID: "", sourceRevisionID: "revision")
+        let ambiguousClient = StubClient(response: response(status: "OK", query: "turn", hits: [ambiguous]))
+        let secondModel = configuredDiscoveryModel()
+        secondModel.discoverSearchMode = .personalLocal
+        secondModel.personalLocalQuery = "turn"
+        await secondModel.searchPersonalLocal(using: ambiguousClient)
+        secondModel.selectPersonalLocalHit(ambiguous)
+        await secondModel.playPersonalLocalSource(for: ambiguous, using: ambiguousClient)
+
+        XCTAssertTrue(ambiguousClient.playbackCalls.isEmpty)
+        XCTAssertNil(secondModel.player)
+    }
+
+    private func querySHA256ForTests(_ query: String) -> String {
+        SHA256.hash(data: Data(query.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     func testPersistentModelKeepsQueryAndDisplaysNativeSourceTiming() async {

@@ -602,6 +602,25 @@ enum WorkspaceSection: String, CaseIterable, Identifiable {
     }
 }
 
+enum DiscoverSearchMode: String, CaseIterable, Identifiable {
+    case workspace = "Workspace"
+    case personalLocal = "Personal Local"
+
+    var id: String { rawValue }
+}
+
+struct PersonalLocalSearchAcceptance: Equatable {
+    let query: String
+    let queryID: String
+    let snapshotSHA256: String
+    let compatibilitySHA256: String
+    let querySHA256: String
+    let topK: Int
+    let requestID: String?
+    let startupContextID: UUID
+    let configuration: PersonalLocalLibrarySearchStartupConfiguration
+}
+
 struct BridgeSource: Decodable, Identifiable {
     let occurrence_id: String?
     let occurrence_identity_state: String?
@@ -1226,6 +1245,9 @@ private extension BridgeShutdownDisposition {
 @MainActor
 final class DiscoveryModel: ObservableObject {
     @Published var section: WorkspaceSection = .search
+    @Published var discoverSearchMode: DiscoverSearchMode = .workspace {
+        didSet { if oldValue != discoverSearchMode { handleDiscoverSearchModeChange() } }
+    }
     @Published var workspacePresentation = WorkspacePresentation()
     @Published var projectRoot = "" { didSet { if oldValue != projectRoot { handleStartupSettingsChange() } } }
     @Published var pythonPath = "" { didSet { if oldValue != pythonPath { handleStartupSettingsChange() } } }
@@ -1281,6 +1303,16 @@ final class DiscoveryModel: ObservableObject {
     @Published var videoHits: [BridgeVideoHit] = []
     @Published var selectedVideoHit: BridgeVideoHit?
     @Published private(set) var personalLocalLibrarySearchCapability: PersonalLocalLibrarySearchCapability = .unconfigured
+    @Published var personalLocalQuery = "" {
+        didSet { if oldValue != personalLocalQuery { invalidatePersonalLocalResultsForQueryChange() } }
+    }
+    @Published var personalLocalTopK = 10 {
+        didSet { if oldValue != personalLocalTopK { invalidatePersonalLocalResultsForQueryChange() } }
+    }
+    @Published private(set) var personalLocalHits: [PersonalLocalSearchHit] = []
+    @Published private(set) var personalLocalStatus = "Personal Local session is not connected."
+    @Published private(set) var selectedPersonalLocalHit: PersonalLocalSearchHit?
+    @Published private(set) var personalLocalAcceptance: PersonalLocalSearchAcceptance?
     @Published var hybridTerminology: BridgeTerminology?
     @Published var hybridLexicalState: String?
     @Published var activeRepresentationKind = "POINT"
@@ -1291,12 +1323,20 @@ final class DiscoveryModel: ObservableObject {
     private var activeLibraryRequestID: UUID?
     private var startupContextID = UUID()
     private(set) var activePersonalLocalSearchID: UUID?
+    private var activePersonalLocalPresentationID: UUID?
+    private var activePersonalLocalPlaybackID: UUID?
+    private var discoverModeContextID = UUID()
+    private let makePlaybackPlayer: (URL) -> AVPlayer
     private var activeSearchSubmissionID: UUID?
     private var activeSimilarityRequestID: UUID?
     private var activeDiscoveryOperationID: UUID?
 
-    init(launcherArguments: [String] = [], bridge: PythonBridge = PythonBridge()) {
+    init(
+        launcherArguments: [String] = [], bridge: PythonBridge = PythonBridge(),
+        makePlaybackPlayer: @escaping (URL) -> AVPlayer = { AVPlayer(url: $0) }
+    ) {
         self.bridge = bridge
+        self.makePlaybackPlayer = makePlaybackPlayer
         personalLocalLibrarySearchCapability = PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: launcherArguments)
         personalLocalLibrarySearchStartupConfiguration = personalLocalLibrarySearchCapability.startupConfiguration
     }
@@ -1331,6 +1371,7 @@ final class DiscoveryModel: ObservableObject {
         guard contextID == startupContextID,
               configuration == personalLocalLibrarySearchStartupConfiguration else { return }
         activePersonalLocalSearchID = operationID
+        personalLocalLibrarySearchCapability = .configured(configuration)
     }
 
     private func recordPersonalLocalLibrarySearchAccepted(
@@ -1420,10 +1461,219 @@ final class DiscoveryModel: ObservableObject {
         status = "Mode changed to \(retrievalMode.rawValue). Run search to query."
     }
 
+    private func handleDiscoverSearchModeChange() {
+        discoverModeContextID = UUID()
+        bridge.invalidatePresentation()
+        invalidateDiscoveryRequestState()
+        revokePersonalLocalPresentationAcceptance()
+        selectedPersonalLocalHit = nil
+        personalLocalAcceptance = nil
+        clearPlayer()
+        if discoverSearchMode == .workspace {
+            personalLocalHits = []
+        } else {
+            personalLocalStatus = "Personal Local session is not connected."
+        }
+    }
+
+    private func invalidatePersonalLocalResultsForQueryChange() {
+        discoverModeContextID = UUID()
+        revokePersonalLocalPresentationAcceptance()
+        personalLocalHits = []
+        selectedPersonalLocalHit = nil
+        personalLocalAcceptance = nil
+        clearPlayer()
+        if !isWorking { personalLocalStatus = "Run search to query the current text." }
+    }
+
+    private func revokePersonalLocalPresentationAcceptance() {
+        activePersonalLocalSearchID = nil
+        if let configuration = personalLocalLibrarySearchStartupConfiguration {
+            personalLocalLibrarySearchCapability = .configured(configuration)
+        }
+    }
+
+    func searchPersonalLocal(using suppliedClient: PersonalLocalDiscoveryClient? = nil) async {
+        guard discoverSearchMode == .personalLocal, !isWorking else { return }
+        guard personalLocalLibrarySearchStartupConfiguration != nil else {
+            personalLocalHits = []
+            personalLocalStatus = "Personal Local capability is unavailable."
+            return
+        }
+        let submittedQuery = personalLocalQuery
+        let submittedTopK = personalLocalTopK
+        guard !submittedQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            personalLocalHits = []
+            selectedPersonalLocalHit = nil
+            personalLocalStatus = "Enter a search query."
+            return
+        }
+        guard (1...100).contains(personalLocalTopK) else {
+            personalLocalHits = []
+            selectedPersonalLocalHit = nil
+            personalLocalStatus = "Result limit must be between 1 and 100."
+            return
+        }
+
+        let presentationID = UUID()
+        let contextID = startupContextID
+        let modeContextID = discoverModeContextID
+        let settings = startupSettings
+        activePersonalLocalPresentationID = presentationID
+        selectedPersonalLocalHit = nil
+        personalLocalHits = []
+        personalLocalAcceptance = nil
+        clearPlayer()
+        personalLocalStatus = "Searching Personal Local index…"
+        isWorking = true
+        defer {
+            if activePersonalLocalPresentationID == presentationID {
+                activePersonalLocalPresentationID = nil
+                isWorking = false
+            }
+        }
+
+        do {
+            let response = try await (suppliedClient ?? personalLocalDiscoveryClient)
+                .searchPersonalLocalLibrary(query: submittedQuery, topK: submittedTopK)
+            guard activePersonalLocalPresentationID == presentationID,
+                  startupContextID == contextID, startupSettings == settings,
+                  discoverModeContextID == modeContextID,
+                  personalLocalQuery == submittedQuery, personalLocalTopK == submittedTopK,
+                  discoverSearchMode == .personalLocal else { return }
+            if response.status == "OK" || response.status == "NO_MATCH" {
+                guard let queryID = response.query_id, !queryID.isEmpty,
+                      let snapshot = response.snapshot_sha256, !snapshot.isEmpty,
+                      let compatibility = response.compatibility_sha256, !compatibility.isEmpty,
+                      response.query == submittedQuery,
+                      response.query_sha256 == querySHA256(submittedQuery) else {
+                    personalLocalHits = []
+                    personalLocalAcceptance = nil
+                    personalLocalStatus = "Personal Local response did not match the submitted query or snapshot."
+                    return
+                }
+                let requestID: String?
+                if case .operationallyAccepted(_, let acceptedRequestID, let acceptedContextID, let acceptedDigest) = personalLocalLibrarySearchCapability,
+                   acceptedContextID == contextID, acceptedDigest == response.query_sha256 {
+                    requestID = acceptedRequestID
+                } else {
+                    requestID = nil
+                }
+                if let configuration = personalLocalLibrarySearchStartupConfiguration {
+                    personalLocalAcceptance = PersonalLocalSearchAcceptance(
+                        query: response.query ?? submittedQuery,
+                        queryID: queryID,
+                        snapshotSHA256: snapshot,
+                        compatibilitySHA256: compatibility,
+                        querySHA256: response.query_sha256 ?? "",
+                        topK: submittedTopK,
+                        requestID: requestID,
+                        startupContextID: contextID,
+                        configuration: configuration
+                    )
+                }
+            } else {
+                personalLocalAcceptance = nil
+            }
+            switch response.status {
+            case "OK":
+                personalLocalHits = response.hits
+                personalLocalStatus = "Found \(response.hits.count) source-attributed result(s)."
+            case "NO_MATCH":
+                personalLocalHits = []
+                personalLocalStatus = "No matching moments were found."
+            case "UNAVAILABLE", "ERROR":
+                personalLocalHits = []
+                personalLocalAcceptance = nil
+                personalLocalStatus = response.error_code ?? "Personal Local search is unavailable."
+            default:
+                personalLocalHits = []
+                personalLocalAcceptance = nil
+                personalLocalStatus = "Unexpected Personal Local response: \(response.status)."
+            }
+        } catch {
+            guard activePersonalLocalPresentationID == presentationID,
+                  startupContextID == contextID, discoverModeContextID == modeContextID,
+                  discoverSearchMode == .personalLocal else { return }
+            personalLocalHits = []
+            personalLocalAcceptance = nil
+            personalLocalStatus = "Personal Local search failed: \(error.localizedDescription)"
+        }
+    }
+
+    func selectPersonalLocalHit(_ hit: PersonalLocalSearchHit) {
+        guard discoverSearchMode == .personalLocal,
+              WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking),
+              personalLocalHits.contains(where: { $0.id == hit.id }) else { return }
+        selectedPersonalLocalHit = hit
+        selectedCandidate = nil
+        selectedVideoHit = nil
+        clearPlayer()
+        previewStatus = "Original playback not requested."
+    }
+
+    func playPersonalLocalSource(
+        for hit: PersonalLocalSearchHit, using suppliedClient: PersonalLocalDiscoveryClient? = nil
+    ) async {
+        guard discoverSearchMode == .personalLocal, !isWorking,
+              selectedPersonalLocalHit?.id == hit.id,
+              hit.binding_eligible,
+              let occurrence = hit.uniqueOccurrenceBinding,
+              personalLocalLibrarySearchStartupConfiguration != nil else {
+            previewStatus = "Original playback is unavailable because this result is not binding eligible or source identity/capability is unavailable."
+            return
+        }
+        let playbackID = UUID()
+        let contextID = startupContextID
+        let modeContextID = discoverModeContextID
+        let settings = startupSettings
+        activePersonalLocalPlaybackID = playbackID
+        let owner = PlaybackPresentationOwner.candidate("personal-local:\(hit.id)")
+        preparePlayback(for: owner)
+        isWorking = true
+        defer {
+            if activePersonalLocalPlaybackID == playbackID {
+                activePersonalLocalPlaybackID = nil
+                isWorking = false
+            }
+        }
+        do {
+            let response = try await (suppliedClient ?? personalLocalDiscoveryClient).playOriginalSource(
+                occurrenceID: occurrence.occurrence_id,
+                sourceRevisionID: occurrence.source_revision_id
+            )
+            guard activePersonalLocalPlaybackID == playbackID,
+                  startupContextID == contextID, startupSettings == settings,
+                  discoverModeContextID == modeContextID,
+                  discoverSearchMode == .personalLocal,
+                  selectedPersonalLocalHit?.id == hit.id else { return }
+            guard let url = PersonalLocalDiscoveryModel.validatedPlaybackURL(
+                from: response, for: occurrence.occurrence_id,
+                expectedSourceRevisionID: occurrence.source_revision_id
+            ) else {
+                setPlaybackFailure(response.error_code ?? "Original source playback unavailable.", for: owner)
+                return
+            }
+            bindPlayer(makePlaybackPlayer(url), to: owner)
+            previewStatus = "Original-source playback is inspection-only; source PTS remains the exact locator."
+        } catch {
+            guard activePersonalLocalPlaybackID == playbackID,
+                  startupContextID == contextID, discoverModeContextID == modeContextID,
+                  selectedPersonalLocalHit?.id == hit.id else { return }
+            setPlaybackFailure("Original source playback unavailable: \(error.localizedDescription)", for: owner)
+        }
+    }
+
     func handleStartupSettingsChange() {
         bridge.invalidatePresentation()
         startupContextID = UUID()
         activePersonalLocalSearchID = nil
+        personalLocalHits = []
+        selectedPersonalLocalHit = nil
+        personalLocalAcceptance = nil
+        personalLocalStatus = personalLocalLibrarySearchStartupConfiguration == nil
+            ? "Personal Local capability is unavailable."
+            : "Personal Local session is not connected."
         if let configuration = personalLocalLibrarySearchStartupConfiguration {
             personalLocalLibrarySearchCapability = .configured(configuration)
         }
@@ -2339,32 +2589,62 @@ struct DiscoveryView: View {
     private var searchWorkspace: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Picker("Mode", selection: $model.retrievalMode) {
-                    ForEach(RetrievalMode.allCases) { mode in
+                Picker("Discover mode", selection: $model.discoverSearchMode) {
+                    ForEach(DiscoverSearchMode.allCases) { mode in
                         Text(mode.rawValue).tag(mode)
                     }
                 }
                 .pickerStyle(.segmented)
-                .frame(maxWidth: 240)
+                .frame(maxWidth: 270)
                 .disabled(model.isWorking)
-                TextField("Search synthetic archive", text: $model.query)
-                    .textFieldStyle(.roundedBorder).onSubmit(model.search)
-                Button("Search", systemImage: "magnifyingglass", action: model.search)
-                    .disabled(model.isWorking || model.query.isEmpty)
+                if model.discoverSearchMode == .workspace {
+                    Picker("Retrieval mode", selection: $model.retrievalMode) {
+                        ForEach(RetrievalMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 240)
+                    .disabled(model.isWorking)
+                    TextField("Search synthetic archive", text: $model.query)
+                        .textFieldStyle(.roundedBorder).onSubmit(model.search)
+                    Button("Search", systemImage: "magnifyingglass", action: model.search)
+                        .disabled(model.isWorking || model.query.isEmpty)
+                } else {
+                    TextField("Describe a moment", text: $model.personalLocalQuery)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit { Task { await model.searchPersonalLocal() } }
+                        .disabled(model.isWorking)
+                    Stepper("Top \(model.personalLocalTopK)", value: $model.personalLocalTopK, in: 1...100)
+                        .fixedSize()
+                        .disabled(model.isWorking)
+                    Button("Search", systemImage: "magnifyingglass") {
+                        Task { await model.searchPersonalLocal() }
+                    }
+                    .disabled(model.isWorking || model.personalLocalQuery.isEmpty)
+                }
             }
             .padding(18)
-            HybridMetadataBanner(
-                representationKind: model.activeRepresentationKind,
-                lexicalState: model.retrievalMode == .hybrid ? model.hybridLexicalState : nil,
-                terminology: model.retrievalMode == .hybrid ? model.hybridTerminology : nil
-            )
-            if let resultOriginLabel = model.resultOriginLabel {
-                Text(resultOriginLabel)
+            if model.discoverSearchMode == .workspace {
+                HybridMetadataBanner(
+                    representationKind: model.activeRepresentationKind,
+                    lexicalState: model.retrievalMode == .hybrid ? model.hybridLexicalState : nil,
+                    terminology: model.retrievalMode == .hybrid ? model.hybridTerminology : nil
+                )
+                if let resultOriginLabel = model.resultOriginLabel {
+                    Text(resultOriginLabel)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 18)
+                        .accessibilityLabel(resultOriginLabel)
+                }
+            } else {
+                Text(model.personalLocalStatus)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 18)
-                    .accessibilityLabel(resultOriginLabel)
             }
             HStack {
                 WorkspacePresentationControls(presentation: $model.workspacePresentation)
@@ -2378,41 +2658,62 @@ struct DiscoveryView: View {
                 content: researchFocusPresentation.content(
                     section: model.section,
                     layout: model.workspacePresentation.layout,
-                    hasSelection: model.retrievalMode == .video
-                        ? model.selectedVideoHit != nil
-                        : model.selectedCandidate != nil
+                    hasSelection: model.discoverSearchMode == .personalLocal
+                        ? model.selectedPersonalLocalHit != nil
+                        : model.retrievalMode == .video
+                            ? model.selectedVideoHit != nil
+                            : model.selectedCandidate != nil
                 ),
                 standard: {
                     AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
-                if model.retrievalMode == .video {
-                    WorkspaceItems(
-                        items: model.videoHits,
-                        display: model.workspacePresentation.display,
-                        card: { hitPresentation($0) },
-                        row: { hitPresentation($0) }
-                    )
-                } else {
-                    WorkspaceItems(
-                        items: model.candidates,
-                        display: model.workspacePresentation.display,
-                        card: { candidatePresentation($0) },
-                        row: { candidatePresentation($0) }
-                    )
-                }
-            } inspection: {
-                if model.retrievalMode == .video {
-                    if let hit = model.selectedVideoHit {
-                        VideoHitDetailPanel(hit: hit)
-                    } else {
-                        ContentUnavailableView("Select a VIDEO_WINDOW hit", systemImage: "film", description: Text("Ordered-video hits are matched candidate windows."))
+                        if model.discoverSearchMode == .personalLocal {
+                            WorkspaceItems(
+                                items: model.personalLocalHits,
+                                display: model.workspacePresentation.display,
+                                card: { personalLocalHitPresentation($0) },
+                                row: { personalLocalHitPresentation($0) }
+                            )
+                        } else if model.retrievalMode == .video {
+                            WorkspaceItems(
+                                items: model.videoHits,
+                                display: model.workspacePresentation.display,
+                                card: { hitPresentation($0) },
+                                row: { hitPresentation($0) }
+                            )
+                        } else {
+                            WorkspaceItems(
+                                items: model.candidates,
+                                display: model.workspacePresentation.display,
+                                card: { candidatePresentation($0) },
+                                row: { candidatePresentation($0) }
+                            )
+                        }
+                    } inspection: {
+                        if model.discoverSearchMode == .personalLocal {
+                            if let hit = model.selectedPersonalLocalHit {
+                                personalLocalDetailPanel(hit)
+                            } else {
+                                ContentUnavailableView("Select a Personal Local result", systemImage: "film", description: Text("Source-attributed VIDEO_WINDOW evidence appears here."))
+                            }
+                        } else if model.retrievalMode == .video {
+                            if let hit = model.selectedVideoHit {
+                                VideoHitDetailPanel(hit: hit)
+                            } else {
+                                ContentUnavailableView("Select a VIDEO_WINDOW hit", systemImage: "film", description: Text("Ordered-video hits are matched candidate windows."))
+                            }
+                        } else {
+                            detailPanel
+                        }
                     }
-                } else {
-                    detailPanel
-                }
-                    }
-                },
+                    },
                 detail: {
-                    if model.retrievalMode == .video {
+                    if model.discoverSearchMode == .personalLocal {
+                        if let hit = model.selectedPersonalLocalHit {
+                            personalLocalDetailPanel(hit)
+                        } else {
+                            ContentUnavailableView("No selection", systemImage: "scope", description: Text("Select a Personal Local result to inspect source evidence."))
+                        }
+                    } else if model.retrievalMode == .video {
                         if let hit = model.selectedVideoHit {
                             VideoHitDetailPanel(hit: hit)
                         } else {
@@ -2424,6 +2725,27 @@ struct DiscoveryView: View {
                 }
             )
         }
+    }
+
+    private func personalLocalHitPresentation(_ hit: PersonalLocalSearchHit) -> PersonalLocalHitPresentation {
+        PersonalLocalHitPresentation(
+            hit: hit,
+            display: model.workspacePresentation.display,
+            isSelected: model.selectedPersonalLocalHit?.id == hit.id,
+            isWorking: model.isWorking,
+            onSelect: { model.selectPersonalLocalHit(hit) }
+        )
+    }
+
+    @ViewBuilder private func personalLocalDetailPanel(_ hit: PersonalLocalSearchHit) -> some View {
+        PersonalLocalHitDetailPanel(
+            hit: hit,
+            playbackStatus: model.previewStatus,
+            player: model.player,
+            playerIsOwned: model.ownsPlayer(for: .candidate("personal-local:\(hit.id)")),
+            isWorking: model.isWorking,
+            onPlay: { Task { await model.playPersonalLocalSource(for: hit) } }
+        )
     }
 
     private func candidatePresentation(_ item: BridgeCandidate) -> CandidatePresentation {
