@@ -166,6 +166,38 @@ class PersonalLocalLibrarySearchExecutor:
         self._runtime_loader = runtime_loader
         self._resource_sampler = resource_sampler
 
+    def _controlled_library_loader_request(
+        self, gate: PersonalLocalLibrarySearchConstructionGate,
+    ) -> dict[str, object]:
+        from .eg2_model_loader import _build_direct_modality_eg2_profiles
+        from .local_semantic import DirectModalityEG2Identity
+
+        request = dict(self._loader_request)
+        identity = request.get("direct_modality_identity")
+        if type(identity) is not DirectModalityEG2Identity:
+            raise PersonalLocalLibrarySearchDenied("LIBRARY_DIRECT_MODALITY_IDENTITY_REQUIRED")
+        profiles = _build_direct_modality_eg2_profiles(identity)
+        expected_profiles = tuple(profile.profile_fingerprint for profile in profiles)
+        supplied_profiles = request.get("expected_profile_fingerprints")
+        if supplied_profiles is not None and tuple(supplied_profiles) != expected_profiles:
+            raise PersonalLocalLibrarySearchDenied("LIBRARY_RUNTIME_PROFILE_COMMITMENT_MISMATCH")
+        supplied_inventory = request.get("artifact_inventory_sha256")
+        if supplied_inventory is not None and supplied_inventory != identity.model_inventory_sha256:
+            raise PersonalLocalLibrarySearchDenied("LIBRARY_MODEL_INVENTORY_COMMITMENT_MISMATCH")
+        supplied_representation = request.get("representation_version")
+        if supplied_representation is not None and supplied_representation != "direct-modality-v2":
+            raise PersonalLocalLibrarySearchDenied("LIBRARY_RUNTIME_REPRESENTATION_MISMATCH")
+
+        request.update({
+            "artifact_inventory_sha256": identity.model_inventory_sha256,
+            "expected_profile_fingerprints": expected_profiles,
+            "model_entry_observations_out": [],
+            "personal_local_library_search_gate": gate,
+            "processor_observations_out": [],
+            "representation_version": "direct-modality-v2",
+        })
+        return request
+
     def _read_all(self, lease: AuthorizedLibraryQuery):
         if time.monotonic() >= lease.monotonic_deadline:
             raise PersonalLocalLibrarySearchDenied("LIBRARY_QUERY_DEADLINE_EXCEEDED")
@@ -271,7 +303,8 @@ class PersonalLocalLibrarySearchExecutor:
                 raise PersonalLocalLibrarySearchDenied("LIBRARY_COMPATIBILITY_BINDING_CHANGED")
             request = dict(self._loader_request)
             if any(name in request for name in (
-                "personal_local_gate", "personal_local_search_gate", "precall_binding",
+                "personal_local_gate", "personal_local_search_gate",
+                "personal_local_library_search_gate", "precall_binding",
             )):
                 raise PersonalLocalLibrarySearchDenied("LIBRARY_RUNTIME_AUTHORITY_CROSSOVER")
             from .eg2_model_loader import _build_direct_modality_eg2_profiles
@@ -279,7 +312,7 @@ class PersonalLocalLibrarySearchExecutor:
             profiles = _build_direct_modality_eg2_profiles(identity)
             _validate_runtime_compatibility(verified_snapshot, profiles[1])
             check_resource_boundary("before_constructor")
-            request["personal_local_library_search_gate"] = gate
+            request = self._controlled_library_loader_request(gate)
             _point_runtime, video_runtime = self._runtime_loader(**request)
             constructor_entries = 1
             check_resource_boundary("after_constructor")

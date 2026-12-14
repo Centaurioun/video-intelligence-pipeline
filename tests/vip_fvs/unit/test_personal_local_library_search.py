@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import inspect
 from fractions import Fraction
 from types import SimpleNamespace
 
@@ -180,6 +181,38 @@ def test_obsolete_aggregate_library_commitment_fails_before_model_loader(tmp_pat
     events = [entry["event"] for entry in session.read_ledger_for_test()]
     assert events.count("RESERVED") == 1
     assert events.count("CONSTRUCTOR_CLAIMED") == 0
+
+
+def test_default_library_loader_request_binds_direct_modality_contract_without_construction(tmp_path):
+    from test_eg2_candidate_identity import _fixed_fake_runtime_inputs
+    from vip_fvs.eg2_model_loader import load_controlled_local_eg2_runtime
+    from vip_fvs.personal_local_library_search import PersonalLocalLibrarySearchExecutor
+
+    _, model_root, identity, profiles, _, _ = _fixed_fake_runtime_inputs(tmp_path)
+    executor = PersonalLocalLibrarySearchExecutor(
+        state_root=tmp_path,
+        loader_request={
+            "model_root": model_root,
+            "model_revision": identity.model_revision,
+            "weights_sha256": identity.weights_sha256,
+            "processor_digest": identity.processor_digest,
+            "direct_modality_identity": identity,
+        },
+    )
+    assert executor._runtime_loader is load_controlled_local_eg2_runtime
+
+    gate = object()
+    request = executor._controlled_library_loader_request(gate)
+
+    inspect.signature(load_controlled_local_eg2_runtime).bind(**request)
+    assert request["personal_local_library_search_gate"] is gate
+    assert request["representation_version"] == "direct-modality-v2"
+    assert request["processor_observations_out"] == []
+    assert request["model_entry_observations_out"] == []
+    assert request["expected_profile_fingerprints"] == tuple(
+        profile.profile_fingerprint for profile in profiles
+    )
+    assert request["artifact_inventory_sha256"] == identity.model_inventory_sha256
 
 
 def test_library_executor_consumes_one_authorized_lease_and_ranks_members_globally(monkeypatch, tmp_path):
