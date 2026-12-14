@@ -1,6 +1,6 @@
 # VIP-PROB-G03-AGGREGATE-LOADER-CONTRACT-001
 
-**Status:** Corrected candidate prepared; publication and post-correction qualification pending.
+**Status:** Corrected candidate published; EX-173 bounded native campaign completed. Engineering fix remains accepted; G03 exploratory evaluation closed with representative quality not established. D03 closed with limitations.
 
 ## Problem
 
@@ -38,4 +38,4 @@ The regression binds the constructed request against the actual `load_controlled
 - Signature verified with the repository's configured SSH signing identity.
 - No canonical-main update or merge occurred.
 
-The EX-161 condition is satisfied. The original aggregate authorization remains parked. EX-161's separate prospective allocation of up to four aggregate queries is now released against the exact corrected source candidate and the preserved three-member snapshot; do not run more than one query per allocation or retry any failed query. EX-163 separately authorizes one additional bounded native app launch, within the existing 20-minute ceiling, to combine the still-unobserved search and media-presentation checks with corrected-candidate retrieval.
+EX-161 and EX-163 are historical releases. EX-173 adjudicated the completed campaign as `NATIVE_REAL_RETRIEVAL_ACCEPTED / D03_CLOSED_WITH_LIMITATIONS / G03_EXPLORATORY_CAMPAIGN_CLOSED`. Q3 was an unintended duplicate of Q2, consumed without result capture; no retry was made. Q4 completed once on the corrected candidate and the result was captured in the native UI and debit ledger. All campaign allocations are closed. The detailed sanitized evidence reconciliation is in `FINAL-G03-D03-CLOSEOUT.md`; no further query, launch, index rebuild, corpus expansion, gate promotion, or main integration is authorized by this record.
