@@ -1630,6 +1630,56 @@ final class BridgeEnvelopeTests: XCTestCase {
         ))
     }
 
+    @MainActor
+    func testLibraryPlaybackSubmitsSelectedOccurrenceRevisionPairAndRejectsMismatchedResponse() async throws {
+        let source = try JSONDecoder().decode(BridgeSource.self, from: Data(#"{"occurrence_id":"occ-1","occurrence_identity_state":"VERIFIED","revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":0,"source_availability":"AVAILABLE","index_evidence_state":"INDEXED","generation_id":"gen-1","semantic_space_id":"space-1","preview_availability":"NOT_OBSERVED","playback_state":"AVAILABLE"}"#.utf8))
+
+        for mismatch in [("other-occurrence", "rev-1"), ("occ-1", "other-revision")] {
+            let child = ControlledBridgeChild()
+            let response = #"{"protocol_version":1,"request_id":"__VIP_REQUEST_ID__","status":"OK","result":{"status":"OK","availability":"AVAILABLE","occurrence_id":"\#(mismatch.0)","occurrence_identity_state":"VERIFIED","custody_state":"PRESERVED","source_revision_id":"\#(mismatch.1)","source_locator":"/tmp/no-media-is-opened","playback_identity_continuity":"NOT_ESTABLISHED","error_code":null}}"#.data(using: .utf8)!
+            child.setNextResponseChunks([response + Data([0x0a])])
+            let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+            model.playLibrarySource(source)
+
+            let deadline = Date().addingTimeInterval(3)
+            while model.isWorking && Date() < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+
+            XCTAssertFalse(model.isWorking, "The rejected playback request must release its UI work state.")
+            XCTAssertNil(model.player, "A mismatched response must never create an AVPlayer.")
+            let request = try XCTUnwrap(child.requests.first)
+            XCTAssertEqual(request["operation"] as? String, "source_identity_playback")
+            XCTAssertEqual(request["arguments"] as? [String: String], [
+                "occurrence_id": "occ-1", "source_revision_id": "rev-1",
+            ])
+            XCTAssertEqual(child.requests.count, 1)
+        }
+    }
+
+    @MainActor
+    func testLibraryPlaybackMissingIdentitySendsNoBridgeRequest() async throws {
+        let sourceJSON = #"{"occurrence_id":null,"occurrence_identity_state":"VERIFIED","revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":0,"source_availability":"AVAILABLE","index_evidence_state":"INDEXED","generation_id":"gen-1","semantic_space_id":"space-1","preview_availability":"NOT_OBSERVED","playback_state":"AVAILABLE"}"#
+        let missingOccurrence = try JSONDecoder().decode(BridgeSource.self, from: Data(sourceJSON.utf8))
+        let missingRevisionJSON = sourceJSON.replacingOccurrences(of: "\"occurrence_id\":null", with: "\"occurrence_id\":\"occ-1\"")
+            .replacingOccurrences(of: "\"revision_id\":\"rev-1\"", with: "\"revision_id\":\"\"")
+        let missingRevision = try JSONDecoder().decode(BridgeSource.self, from: Data(missingRevisionJSON.utf8))
+
+        for source in [missingOccurrence, missingRevision] {
+            let child = ControlledBridgeChild()
+            let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+            model.playLibrarySource(source)
+            let deadline = Date().addingTimeInterval(3)
+            while model.isWorking && Date() < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            XCTAssertFalse(model.isWorking)
+            XCTAssertTrue(child.requests.isEmpty, "Invalid selected identity must fail before any bridge request.")
+            XCTAssertTrue(child.launchConfigurations.isEmpty, "Invalid selected identity must fail before child startup.")
+            XCTAssertNil(model.player)
+        }
+    }
+
     func testAggregateStartupArgumentsAreExplicitAndExcludeAmbientEnvironment() {
         let aggregate = PersonalLocalLibrarySearchStartupConfiguration(
             authorizationRecord: "/trusted/authorization.json",

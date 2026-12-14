@@ -157,12 +157,24 @@ private final class ForwardingProcessController: BridgeChildController, @uncheck
     func start(configuration: BridgeLaunchConfiguration, generation: UUID) throws -> UUID {
         lock.lock()
         launchAttempts += 1
+        let launchNumber = launchAttempts
         let withinCaseBudget = launchAttempts <= maximumLaunchAttempts
         lock.unlock()
         evidence.recordController("launch_guard_checked", generation: generation,
                                   result: withinCaseBudget ? "allowed" : "denied")
         guard withinCaseBudget else { throw BridgeError.lifecycleUnresolved }
-        guard try PhysicalFixtureAdmission.consume(testIdentity: testIdentity, launchCount: launchAttempts) else {
+        if launchNumber > 1 {
+            lock.lock()
+            let previousGeneration = generations.last
+            let previousRetired = previousGeneration.map { previous in
+                storedEvents.contains(.cleanupReportedRetired(previous, true))
+            } ?? false
+            lock.unlock()
+            guard previousRetired else {
+                throw BridgeError.lifecycleUnresolved
+            }
+        }
+        guard try PhysicalFixtureAdmission.consume(testIdentity: testIdentity, launchCount: launchNumber) else {
             throw BridgeError.lifecycleUnresolved
         }
 
@@ -283,7 +295,11 @@ private enum PhysicalFixtureAdmission {
         let bundleBytes = try Data(contentsOf: bundle)
         let bundleDigest = SHA256.hash(data: bundleBytes).map { String(format: "%02x", $0) }.joined()
         let reservationURL = directory.appendingPathComponent("advance-reservation-\(launchCount).json")
+        let reservationAttributes = try? FileManager.default.attributesOfItem(atPath: reservationURL.path)
+        let reservationMode = (reservationAttributes?[.posixPermissions] as? NSNumber)?.intValue
         guard FileManager.default.fileExists(atPath: reservationURL.path),
+              reservationMode.map({ $0 & 0o777 }) == 0o600,
+              reservationAttributes?[.type] as? FileAttributeType == .typeRegular,
               !FileManager.default.fileExists(atPath: directory.appendingPathComponent("consumed-\(launchCount).json").path) else { return nil }
         let data = try Data(contentsOf: reservationURL)
         let reservation = try JSONDecoder().decode(Reservation.self, from: data)
@@ -300,6 +316,12 @@ final class BridgeProcessQualificationTests: XCTestCase {
     // Per-test guards allow one physical start, or two for restart. The seven-start total
     // across six independently invoked XCTest cases is enforced by the external controller.
     private static let fixtureLease = DispatchSemaphore(value: 1)
+
+    func testPhysicalFixtureAdmissionDefaultsClosed() {
+        XCTAssertFalse(PhysicalFixtureAdmission.isAdmitted(
+            testIdentity: "unreserved-test", launchCount: 1
+        ))
+    }
 
     /// Child-owned alarm bounds a fixture that remains alive if a caller stalls; it is not
     /// evidence that the bridge observed exit or retired any pipe resource.
@@ -670,7 +692,11 @@ final class BridgeProcessQualificationTests: XCTestCase {
             evidence: evidence, testIdentity: #function
         )
         let bridge = PythonBridge(controller: controller, operationTimeout: 1, childExitTimeout: 3)
-        defer { _ = bridge.stop(); assertEvidenceIsRestricted(evidence) }
+        var retirementConfirmed = false
+        defer {
+            if !retirementConfirmed { _ = bridge.stop() }
+            assertEvidenceIsRestricted(evidence)
+        }
         try bridge.start(configuration: configuration("respond", evidence: evidence))
         let generation = try XCTUnwrap(controller.launchedGenerations.first)
         guard waitUntil({
@@ -686,9 +712,19 @@ final class BridgeProcessQualificationTests: XCTestCase {
         let started = DispatchTime.now().uptimeNanoseconds
         let data = try bridge.search(query: "transport regression", topK: 1)
         let elapsed = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
+        let requestID = try XCTUnwrap(waitForSubmittedRequestID(controller, generation: generation))
         XCTAssertFalse(data.isEmpty)
+        XCTAssertTrue(evidence.childEvidence().contains {
+            $0["event"] as? String == "response_flushed" &&
+            $0["generation"] as? String == generation.uuidString &&
+            $0["request_id"] as? String == requestID
+        }, "The child-authored flush must match this exact generation and request.")
         XCTAssertLessThan(elapsed, 1_000, "A flushed complete response must return while the child remains alive.")
         XCTAssertTrue(controller.isRunning, "The child must still be alive immediately after response decoding.")
-        XCTAssertTrue(evidence.childEvidence().contains { $0["event"] as? String == "response_flushed" })
+        let shutdown = bridge.stop()
+        XCTAssertEqual(shutdown, .stopped)
+        retirementConfirmed = shutdown == .stopped
+        XCTAssertTrue(controller.events.contains(.cleanupReportedRetired(generation, true)))
+        XCTAssertFalse(controller.isRunning)
     }
 }

@@ -1,4 +1,47 @@
 import Foundation
+import Darwin
+
+/// Reads a single available pipe chunk. `FileHandle.read(upToCount:)` may wait for the
+/// requested count or EOF on Darwin, so process pipes use poll + one POSIX read instead.
+private func readIncrementalPipeChunk(fd: Int32, maxBytes: Int) throws -> Data {
+    guard fd >= 0, maxBytes > 0 else {
+        throw BridgeError.transportUncertain("pipe_invalid_descriptor_or_size")
+    }
+
+    while true {
+        var descriptor = pollfd(
+            fd: fd,
+            events: Int16(POLLIN | POLLHUP | POLLERR),
+            revents: 0
+        )
+        let pollResult = Darwin.poll(&descriptor, 1, -1)
+        if pollResult < 0 {
+            if errno == EINTR { continue }
+            throw BridgeError.transportUncertain("pipe_poll_errno_\(errno)")
+        }
+        guard pollResult > 0 else { continue }
+        if descriptor.revents & Int16(POLLNVAL) != 0 {
+            throw BridgeError.transportUncertain("pipe_poll_nval")
+        }
+
+        var bytes = [UInt8](repeating: 0, count: maxBytes)
+        let bytesRead = bytes.withUnsafeMutableBytes { buffer -> Int in
+            guard let baseAddress = buffer.baseAddress else { return 0 }
+            return Darwin.read(fd, baseAddress, buffer.count)
+        }
+        if bytesRead > 0 { return Data(bytes.prefix(bytesRead)) }
+        if bytesRead == 0 { return Data() }
+        if errno == EINTR { continue }
+        if errno == EAGAIN || errno == EWOULDBLOCK {
+            if descriptor.revents & Int16(POLLERR) != 0 {
+                throw BridgeError.transportUncertain("pipe_poll_error_without_data")
+            }
+            if descriptor.revents & Int16(POLLHUP) != 0 { return Data() }
+            continue
+        }
+        throw BridgeError.transportUncertain("pipe_read_errno_\(errno)")
+    }
+}
 
 protocol BridgeChildController: AnyObject {
     var isRunning: Bool { get }
@@ -173,11 +216,13 @@ final class ProcessBridgeChildController: BridgeChildController {
             retireSessionIfCurrent(newSession)
             throw error
         }
+        let stderrFd = stderrPipe.fileHandleForReading.fileDescriptor
         DispatchQueue.global(qos: .utility).async {
             defer { newSession.endIO() }
             while true {
                 do {
-                    guard let chunk = try newSession.stderr.read(upToCount: 4_096), !chunk.isEmpty else { break }
+                    let chunk = try readIncrementalPipeChunk(fd: stderrFd, maxBytes: 4_096)
+                    guard !chunk.isEmpty else { break }
                 } catch { break }
             }
         }
@@ -196,8 +241,10 @@ final class ProcessBridgeChildController: BridgeChildController {
         let session = try sessionFor(generation)
         try session.beginIO(generation: generation)
         defer { session.endIO() }
-        guard session.process.isRunning else { throw BridgeError.notRunning }
-        return try session.output.read(upToCount: maximumBridgeLineBytes + 1) ?? Data()
+        return try readIncrementalPipeChunk(
+            fd: session.output.fileDescriptor,
+            maxBytes: maximumBridgeLineBytes + 1
+        )
     }
 
     func interruptAndWait(timeout: TimeInterval, generation expectedGeneration: UUID?) -> Bool {

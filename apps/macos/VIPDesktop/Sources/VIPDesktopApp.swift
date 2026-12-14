@@ -2069,30 +2069,44 @@ final class DiscoveryModel: ObservableObject {
         selectLibrarySource(source)
         let identity = source.presentationIdentity
         let owner = PlaybackPresentationOwner.library(identity)
-        guard let occurrenceID = source.occurrence_id, source.occurrence_identity_state == "VERIFIED" else {
+        guard let occurrenceID = source.occurrence_id,
+              !occurrenceID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              source.occurrence_identity_state == "VERIFIED" else {
             setPlaybackFailure("A verified occurrence identity is required for source playback.", for: owner)
             return
         }
+        guard !source.revision_id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            setPlaybackFailure("A verified source revision identity is required for source playback.", for: owner)
+            return
+        }
+        let sourceRevisionID = source.revision_id
         preparePlayback(for: owner)
         isWorking = true
         let settings = startupSettings
         let requestContextID = startupContextID
         Task {
             do {
-                let data = try await Task.detached { [bridge] in
+                let exchange = try await Task.detached { [bridge] in
                     return try await bridge.performOnIOWorker {
-                        try bridge.run(settings: settings, operation: "source_identity_playback", arguments: [
-                            "occurrence_id": occurrenceID,
-                        ])
+                        try bridge.sourceIdentityPlayback(
+                            occurrenceID: occurrenceID,
+                            sourceRevisionID: sourceRevisionID,
+                            settings: settings
+                        )
                     }
                 }.value
-                let result = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result
+                let response = try decodePersonalLocalPlaybackResponse(
+                    from: exchange.data,
+                    expectedRequestID: exchange.requestID,
+                    occurrenceID: occurrenceID,
+                    sourceRevisionID: sourceRevisionID
+                )
                 guard startupContextID == requestContextID,
                       selectedSource?.presentationIdentity == identity else {
                     isWorking = false
                     return
                 }
-                guard let locator = result?.source_locator, result?.availability == "AVAILABLE" else {
+                guard let locator = response.source_locator else {
                     setPlaybackFailure("Source unavailable or playback policy refused.", for: owner)
                     isWorking = false
                     return
