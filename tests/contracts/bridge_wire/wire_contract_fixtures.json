@@ -1,0 +1,112 @@
+{
+  "protocol_version": 1,
+  "max_line_bytes_lf_inclusive": 65536,
+  "operations": [
+    "search",
+    "search_hybrid",
+    "search_video",
+    "search_video_v2",
+    "search_personal_local",
+    "search_personal_local_library",
+    "search_by_image",
+    "search_by_video",
+    "inspect_visual_evidence",
+    "candidate_detail",
+    "source_playback",
+    "cached_preview",
+    "similarity",
+    "library",
+    "source_identity_playback",
+    "cached_preview_identity",
+    "collection_list",
+    "collection_detail",
+    "collection_create",
+    "collection_rename",
+    "collection_add_candidate",
+    "collection_remove_selection",
+    "index_manager",
+    "index_manager_reconcile"
+  ],
+  "valid_envelopes": [
+    {
+      "name": "legacy_occurrence_only_playback",
+      "operation": "source_identity_playback",
+      "request_id": "vip-1-aabbccdd11223344",
+      "playback_variant": "legacy",
+      "occurrence_id": "occ-legacy-1",
+      "raw_json": "{\"protocol_version\":1,\"request_id\":\"vip-1-aabbccdd11223344\",\"status\":\"OK\",\"result\":{\"status\":\"OK\",\"availability\":\"AVAILABLE\",\"source_locator\":\"/tmp/synthetic-legacy.mp4\",\"occurrence_id\":\"occ-legacy-1\",\"occurrence_identity_state\":\"VERIFIED\",\"custody_state\":\"PRESERVED\",\"source_revision_id\":\"rev-legacy-99\",\"playback_identity_continuity\":\"NOT_ESTABLISHED\",\"error_code\":null}}"
+    },
+    {
+      "name": "aggregate_exact_pair_playback",
+      "operation": "source_identity_playback",
+      "request_id": "vip-1-aabbccdd11223345",
+      "playback_variant": "aggregate",
+      "occurrence_id": "occ-agg-1",
+      "source_revision_id": "rev-agg-42",
+      "raw_json": "{\"protocol_version\":1,\"request_id\":\"vip-1-aabbccdd11223345\",\"status\":\"OK\",\"result\":{\"status\":\"OK\",\"availability\":\"AVAILABLE\",\"source_locator\":\"/tmp/synthetic-agg.mp4\",\"occurrence_id\":\"occ-agg-1\",\"occurrence_identity_state\":\"VERIFIED\",\"custody_state\":\"PRESERVED\",\"source_revision_id\":\"rev-agg-42\",\"playback_identity_continuity\":\"NOT_ESTABLISHED\"}}"
+    },
+    {
+      "name": "personal_local_library_exact_signed_pts",
+      "operation": "search_personal_local_library",
+      "request_id": "vip-1-aabbccdd11223346",
+      "query": "ballet leap",
+      "raw_json": "{\"protocol_version\":1,\"request_id\":\"vip-1-aabbccdd11223346\",\"status\":\"OK\",\"result\":{\"status\":\"OK\",\"operation\":\"personal-local-library-search\",\"query_id\":\"q-001\",\"snapshot_sha256\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"query_sha256\":\"f104ba208335b959d6af4c8f2e89e006648d63fab9d29a0dcd6e8c1feebad7c2\",\"compatibility_sha256\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"hits\":[{\"rank\":1,\"score\":0.91,\"generation_id\":\"gen-1\",\"revision_id\":\"rev-1\",\"row_id\":7,\"expected_ordinal\":0,\"window_fingerprint\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"occurrence_id\":\"occ-1\",\"source_revision_id\":\"src-rev-1\",\"source_sha256\":\"4444444444444444444444444444444444444444444444444444444444444444\",\"stream_index\":0,\"start_pts\":-1200,\"end_pts_exclusive\":9007199254740993,\"timebase_num\":1001,\"timebase_den\":30000,\"processor_receipt\":{\"digest\":\"abc\",\"note\":null},\"policy\":{\"mode\":\"local\"},\"evidence_class\":\"MATCHED\",\"binding_eligible\":true}]}}"
+    },
+    {
+      "name": "hybrid_abstain_empty_completed",
+      "operation": "search_hybrid",
+      "request_id": "vip-1-aabbccdd11223347",
+      "raw_json": "{\"protocol_version\":1,\"request_id\":\"vip-1-aabbccdd11223347\",\"status\":\"NO_MATCH\",\"result\":{\"status\":\"ABSTAIN\",\"lexical_state\":\"AVAILABLE\",\"representation_kind\":\"POINT\",\"terminology\":{\"lookup_key\":\"pirouette\",\"canonical_terms\":[\"pirouette\"],\"status\":\"CANONICAL\"},\"candidates\":[],\"error_code\":null}}"
+    },
+    {
+      "name": "authorization_denial_synchronized",
+      "operation": "search_personal_local_library",
+      "request_id": "vip-1-aabbccdd11223348",
+      "raw_json": "{\"protocol_version\":1,\"request_id\":\"vip-1-aabbccdd11223348\",\"status\":\"ERROR\",\"result\":{\"status\":\"ERROR\",\"error_code\":\"PERSONAL_LOCAL_LIBRARY_SEARCH_DENIED\",\"hits\":[]}}"
+    }
+  ],
+  "invalid_envelopes": [
+    {
+      "name": "contradictory_ok_with_outer_error_code",
+      "operation": "search",
+      "request_id": "vip-1-bad001",
+      "expected_reason": "contradictory_envelope",
+      "raw_json": "{\"protocol_version\":1,\"request_id\":\"vip-1-bad001\",\"status\":\"OK\",\"error_code\":\"UNEXPECTED\",\"result\":{\"status\":\"OK\",\"candidates\":[]}}"
+    },
+    {
+      "name": "duplicate_top_level_key",
+      "operation": "search",
+      "request_id": "vip-1-bad002",
+      "expected_reason": "duplicate_key",
+      "raw_json": "{\"protocol_version\":1,\"request_id\":\"vip-1-bad002\",\"status\":\"OK\",\"status\":\"ERROR\",\"result\":{\"status\":\"OK\",\"candidates\":[]}}"
+    },
+    {
+      "name": "duplicate_nested_key",
+      "operation": "search",
+      "request_id": "vip-1-bad003",
+      "expected_reason": "duplicate_key",
+      "raw_json": "{\"protocol_version\":1,\"request_id\":\"vip-1-bad003\",\"status\":\"OK\",\"result\":{\"status\":\"OK\",\"candidates\":[],\"candidates\":[]}}"
+    },
+    {
+      "name": "request_id_mismatch",
+      "operation": "search",
+      "request_id": "vip-1-expected",
+      "expected_reason": "request_id_mismatch",
+      "raw_json": "{\"protocol_version\":1,\"request_id\":\"vip-1-other\",\"status\":\"OK\",\"result\":{\"status\":\"OK\",\"candidates\":[]}}"
+    },
+    {
+      "name": "missing_result_on_ok",
+      "operation": "search",
+      "request_id": "vip-1-bad004",
+      "expected_reason": "missing_result",
+      "raw_json": "{\"protocol_version\":1,\"request_id\":\"vip-1-bad004\",\"status\":\"OK\"}"
+    },
+    {
+      "name": "unsupported_protocol_version",
+      "operation": "search",
+      "request_id": "vip-1-bad005",
+      "expected_reason": "protocol_version",
+      "raw_json": "{\"protocol_version\":2,\"request_id\":\"vip-1-bad005\",\"status\":\"OK\",\"result\":{\"status\":\"OK\",\"candidates\":[]}}"
+    }
+  ]
+}

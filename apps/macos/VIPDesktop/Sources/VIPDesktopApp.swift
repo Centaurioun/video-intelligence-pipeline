@@ -3,117 +3,6 @@ import AVKit
 import AppKit
 import Foundation
 
-private let maximumBridgeLineBytes = 65_536
-
-struct BridgeStartupSettings: Equatable {
-    var pythonPath: String = ""
-    var projectRoot: String = ""
-    var manifestPath: String = ""
-    var indexRoot: String = ""
-    var modelProfilePath: String = ""
-    var sourceManifestPaths: [String] = []
-    var expectedAttestationSHA256: String = ""
-    var allowedInventoryRoot: String = ""
-    var attributeVerifiedOccurrences: Bool = true
-    var hybridConfigPath: String = ""
-    var videoConfigPath: String = ""
-    var realEG2ModelRoot: String = ""
-    var realEG2ReceiptPath: String = ""
-    var expectedRealEG2ReceiptSHA256: String = ""
-    var localV2Selected: Bool = false
-    var localV2ConfigPath: String = ""
-    var expectedLocalV2ConfigSHA256: String = ""
-}
-
-struct BridgeLaunchConfiguration: Equatable {
-    let executable: String
-    let arguments: [String]
-    let environment: [String: String]
-}
-
-func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
-                                   parentEnvironment: [String: String]) -> BridgeLaunchConfiguration {
-    let collections = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("collections.sqlite3").path
-    let previewCache = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("preview-cache").path
-    let playbackPolicy = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("source-playback-policy.json").path
-    var arguments = ["-m", "vip_fvs.bridge", "--manifest", settings.manifestPath,
-                     "--index-root", settings.indexRoot]
-    let usesRealEG2 = !settings.realEG2ModelRoot.isEmpty
-        || !settings.realEG2ReceiptPath.isEmpty
-        || !settings.expectedRealEG2ReceiptSHA256.isEmpty
-    if usesRealEG2 {
-        if !settings.realEG2ModelRoot.isEmpty {
-            arguments += ["--real-eg2-model-root", settings.realEG2ModelRoot]
-        }
-        if !settings.realEG2ReceiptPath.isEmpty {
-            arguments += ["--real-eg2-receipt-json", settings.realEG2ReceiptPath]
-        }
-        if !settings.expectedRealEG2ReceiptSHA256.isEmpty {
-            arguments += ["--expected-real-eg2-receipt-sha256", settings.expectedRealEG2ReceiptSHA256]
-        }
-    if settings.localV2Selected { arguments.append("--local-v2-selected") }
-    if !settings.localV2ConfigPath.isEmpty {
-        arguments += ["--local-v2-config", settings.localV2ConfigPath]
-    }
-    if !settings.expectedLocalV2ConfigSHA256.isEmpty {
-        arguments += ["--expected-local-v2-config-sha256", settings.expectedLocalV2ConfigSHA256]
-    }
-    } else {
-        arguments += ["--fake-embedder"]
-    }
-    arguments += ["--collections-db", collections,
-                  "--source-playback-policy", playbackPolicy,
-                  "--preview-cache-root", previewCache]
-    if settings.attributeVerifiedOccurrences {
-        arguments += ["--attribute-verified-occurrences"]
-    }
-    if !settings.modelProfilePath.isEmpty {
-        arguments += ["--model-profile-json", settings.modelProfilePath]
-    }
-    for sourceManifestPath in settings.sourceManifestPaths where !sourceManifestPath.isEmpty {
-        arguments += ["--source-manifest-json", sourceManifestPath]
-    }
-    if !settings.expectedAttestationSHA256.isEmpty {
-        arguments += ["--expected-attestation-sha256", settings.expectedAttestationSHA256]
-    }
-    if !settings.allowedInventoryRoot.isEmpty {
-        arguments += ["--allowed-inventory-root", settings.allowedInventoryRoot]
-    }
-    if !settings.hybridConfigPath.isEmpty {
-        arguments += ["--hybrid-config-json", settings.hybridConfigPath]
-    }
-    if !settings.videoConfigPath.isEmpty {
-        arguments += ["--video-config-json", settings.videoConfigPath]
-    }
-    var environment = [
-        "PYTHONPATH": ["\(settings.projectRoot)/src", "\(settings.projectRoot)/experiments"].joined(separator: ":"),
-        "PYTHONNOUSERSITE": "1",
-    ]
-    for key in ["PATH", "TMPDIR", "LANG", "LC_ALL"] {
-        if let value = parentEnvironment[key] { environment[key] = value }
-    }
-    return BridgeLaunchConfiguration(executable: settings.pythonPath, arguments: arguments, environment: environment)
-}
-
-func makeBridgeLaunchConfiguration(python: String, projectRoot: String, manifest: String,
-                                   indexRoot: String, modelProfile: String,
-                                   hybridConfigPath: String = "",
-                                   videoConfigPath: String = "",
-                                   parentEnvironment: [String: String]) -> BridgeLaunchConfiguration {
-    makeBridgeLaunchConfiguration(
-        settings: BridgeStartupSettings(
-            pythonPath: python,
-            projectRoot: projectRoot,
-            manifestPath: manifest,
-            indexRoot: indexRoot,
-            modelProfilePath: modelProfile,
-            hybridConfigPath: hybridConfigPath,
-            videoConfigPath: videoConfigPath
-        ),
-        parentEnvironment: parentEnvironment
-    )
-}
-
 struct BridgeEnvelope: Decodable {
     let protocol_version: Int
     let request_id: String?
@@ -293,219 +182,6 @@ struct BridgeCandidate: Decodable, Identifiable {
     }
 }
 
-/// Serializes all IO so a live reference context cannot be used concurrently or out of order.
-final class PythonBridge: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "vip.local-bridge.serial")
-    private var process: Process?
-    private var input: FileHandle?
-    private var output: FileHandle?
-    private var stderrPipe: Pipe?
-    private var launchConfiguration: BridgeLaunchConfiguration?
-    private var responseBuffer = Data()
-    private var requestCounter: UInt64 = 0
-
-    func start(settings: BridgeStartupSettings) throws {
-        let configuration = makeBridgeLaunchConfiguration(
-            settings: settings,
-            parentEnvironment: ProcessInfo.processInfo.environment
-        )
-        try start(configuration: configuration)
-    }
-
-    func start(configuration: BridgeLaunchConfiguration) throws {
-        try queue.sync {
-            if process?.isRunning == true, launchConfiguration == configuration { return }
-            if process?.isRunning == true { process?.terminate(); process?.waitUntilExit() }
-            try? input?.close()
-            try? output?.close()
-            try? stderrPipe?.fileHandleForReading.close()
-            let child = Process()
-            child.executableURL = URL(fileURLWithPath: configuration.executable)
-            child.arguments = configuration.arguments
-            child.environment = configuration.environment
-            let stdin = Pipe()
-            let stdout = Pipe()
-            let stderr = Pipe()
-            child.standardInput = stdin
-            child.standardOutput = stdout
-            child.standardError = stderr
-            try child.run()
-            process = child
-            input = stdin.fileHandleForWriting
-            output = stdout.fileHandleForReading
-            stderrPipe = stderr
-            launchConfiguration = configuration
-            responseBuffer.removeAll(keepingCapacity: true)
-            let stderrReader = stderr.fileHandleForReading
-            DispatchQueue.global(qos: .utility).async {
-                while !stderrReader.availableData.isEmpty { }
-            }
-        }
-    }
-
-    func search(query: String, topK: Int) throws -> Data {
-        try exchange(operation: "search", arguments: ["query": query, "top_k": topK])
-    }
-
-    func searchHybrid(query: String, topK: Int = 10, perQueryTopK: Int = 10) throws -> Data {
-        try exchange(operation: "search_hybrid", arguments: [
-            "query": query, "top_k": topK, "per_query_top_k": perQueryTopK,
-        ])
-    }
-
-    func searchVideo(query: String, topK: Int = 10) throws -> Data {
-        try exchange(operation: "search_video", arguments: ["query": query, "top_k": topK])
-    }
-
-    func searchVideoV2(query: String, topK: Int = 10) throws -> Data {
-        try exchange(operation: "search_video_v2", arguments: ["query": query, "top_k": topK])
-    }
-
-    func detail(candidateRef: String) throws -> Data {
-        try exchange(operation: "candidate_detail", arguments: ["candidate_ref": candidateRef])
-    }
-
-    func sourcePlayback(candidateRef: String) throws -> Data {
-        try exchange(operation: "source_playback", arguments: ["candidate_ref": candidateRef])
-    }
-
-    func cachedPreview(candidateRef: String, kind: String) throws -> Data {
-        try exchange(operation: "cached_preview", arguments: [
-            "candidate_ref": candidateRef, "preview_kind": kind,
-        ])
-    }
-
-    func similarity(candidateRef: String, mode: String, topK: Int) throws -> Data {
-        try exchange(operation: "similarity", arguments: [
-            "candidate_ref": candidateRef, "mode": mode, "top_k": topK,
-        ])
-    }
-
-    func library(limit: Int = 50, offset: Int = 0) throws -> Data {
-        try exchange(operation: "library", arguments: ["limit": limit, "offset": offset])
-    }
-
-    func collectionList() throws -> Data {
-        try exchange(operation: "collection_list", arguments: ["limit": 100, "offset": 0])
-    }
-
-    func collectionCreate(title: String) throws -> Data {
-        try exchange(operation: "collection_create", arguments: ["title": title])
-    }
-
-    func collectionDetail(id: String) throws -> Data {
-        try exchange(operation: "collection_detail", arguments: ["collection_id": id])
-    }
-
-    func collectionRename(id: String, title: String) throws -> Data {
-        try exchange(operation: "collection_rename", arguments: ["collection_id": id, "title": title])
-    }
-
-    func collectionAddCandidate(collectionID: String, candidateRef: String) throws -> Data {
-        try exchange(operation: "collection_add_candidate", arguments: [
-            "collection_id": collectionID, "candidate_ref": candidateRef,
-        ])
-    }
-
-    func collectionRemoveSelection(collectionID: String, selectionID: String) throws -> Data {
-        try exchange(operation: "collection_remove_selection", arguments: [
-            "collection_id": collectionID, "selection_id": selectionID,
-        ])
-    }
-
-    func indexManager() throws -> Data {
-        try exchange(operation: "index_manager", arguments: [:])
-    }
-
-    func indexManagerReconcile() throws -> Data {
-        try exchange(operation: "index_manager_reconcile", arguments: [:])
-    }
-
-    func sourceIdentityPlayback(occurrenceID: String) throws -> Data {
-        try exchange(operation: "source_identity_playback", arguments: ["occurrence_id": occurrenceID])
-    }
-
-    func cachedPreviewIdentity(occurrenceID: String, kind: String) throws -> Data {
-        try exchange(operation: "cached_preview_identity", arguments: [
-            "occurrence_id": occurrenceID, "preview_kind": kind,
-        ])
-    }
-
-    func stop() {
-        queue.sync {
-            if process?.isRunning == true { process?.terminate(); process?.waitUntilExit() }
-            try? input?.close()
-            try? output?.close()
-            try? stderrPipe?.fileHandleForReading.close()
-            process = nil
-            input = nil
-            output = nil
-            stderrPipe = nil
-            launchConfiguration = nil
-            responseBuffer.removeAll(keepingCapacity: false)
-        }
-    }
-
-    private func exchange(operation: String, arguments: [String: Any]) throws -> Data {
-        try queue.sync {
-            guard process?.isRunning == true, let input, let output else {
-                throw BridgeError.notRunning
-            }
-            requestCounter &+= 1
-            let requestID = "vip-\(requestCounter)"
-            let request: [String: Any] = [
-                "protocol_version": 1, "request_id": requestID,
-                "operation": operation, "arguments": arguments,
-            ]
-            var bytes = try JSONSerialization.data(withJSONObject: request, options: [.sortedKeys])
-            guard bytes.count <= maximumBridgeLineBytes else { throw BridgeError.requestTooLarge }
-            bytes.append(0x0a)
-            try input.write(contentsOf: bytes)
-            let response = try readResponse(from: output)
-            let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: response)
-            guard envelope.protocol_version == 1, envelope.request_id == requestID else {
-                throw BridgeError.responseMismatch
-            }
-            return response
-        }
-    }
-
-    private func readResponse(from handle: FileHandle) throws -> Data {
-        while let newline = responseBuffer.firstIndex(of: 0x0a) {
-            let line = responseBuffer[..<newline]
-            responseBuffer.removeSubrange(...newline)
-            if line.isEmpty { continue }
-            return Data(line)
-        }
-        while true {
-            let chunk = handle.availableData
-            guard !chunk.isEmpty else { throw BridgeError.processExited }
-            responseBuffer.append(chunk)
-            guard responseBuffer.count <= maximumBridgeLineBytes + 1 else {
-                throw BridgeError.responseTooLarge
-            }
-            if let newline = responseBuffer.firstIndex(of: 0x0a) {
-                let line = responseBuffer[..<newline]
-                responseBuffer.removeSubrange(...newline)
-                return Data(line)
-            }
-        }
-    }
-}
-
-enum BridgeError: LocalizedError {
-    case notRunning, requestTooLarge, responseTooLarge, responseMismatch, processExited
-    var errorDescription: String? {
-        switch self {
-        case .notRunning: "The local search bridge is not running."
-        case .requestTooLarge: "The request exceeded the bridge limit."
-        case .responseTooLarge: "The bridge response exceeded the limit."
-        case .responseMismatch: "The bridge response did not match this request."
-        case .processExited: "The local search bridge stopped. Start it again to search."
-        }
-    }
-}
-
 @MainActor
 final class DiscoveryModel: ObservableObject {
     @Published var section: WorkspaceSection = .search
@@ -522,6 +198,12 @@ final class DiscoveryModel: ObservableObject {
     @Published var localV2Selected = false { didSet { if oldValue != localV2Selected { handleStartupSettingsChange() } } }
     @Published var localV2ConfigPath = "" { didSet { if oldValue != localV2ConfigPath { handleStartupSettingsChange() } } }
     @Published var expectedLocalV2ConfigSHA256 = "" { didSet { if oldValue != expectedLocalV2ConfigSHA256 { handleStartupSettingsChange() } } }
+    @Published var personalLocalLibraryAuthorizationRecordPath = "" { didSet { if oldValue != personalLocalLibraryAuthorizationRecordPath { handleStartupSettingsChange() } } }
+    @Published var expectedPersonalLocalLibraryAuthorizationSHA256 = "" { didSet { if oldValue != expectedPersonalLocalLibraryAuthorizationSHA256 { handleStartupSettingsChange() } } }
+    @Published var personalLocalLibraryModelRoot = "" { didSet { if oldValue != personalLocalLibraryModelRoot { handleStartupSettingsChange() } } }
+    @Published var personalLocalLibraryModelRevision = "" { didSet { if oldValue != personalLocalLibraryModelRevision { handleStartupSettingsChange() } } }
+    @Published var personalLocalLibraryWeightsSHA256 = "" { didSet { if oldValue != personalLocalLibraryWeightsSHA256 { handleStartupSettingsChange() } } }
+    @Published var personalLocalLibraryProcessorDigest = "" { didSet { if oldValue != personalLocalLibraryProcessorDigest { handleStartupSettingsChange() } } }
     @Published var query = ""
     @Published var candidates: [BridgeCandidate] = []
     @Published var selectedCandidate: BridgeCandidate?
@@ -568,12 +250,22 @@ final class DiscoveryModel: ObservableObject {
     @Published var activeRepresentationKind = "POINT"
     @Published private(set) var discoveryQueryPresentation = DiscoveryQueryPresentation()
     @Published private(set) var resultOrigin: DiscoveryResultOrigin?
-    private let bridge = PythonBridge()
+    let bridge: PythonBridge
     private var activeLibraryRequestID: UUID?
     private var startupContextID = UUID()
     private var activeSearchSubmissionID: UUID?
     private var activeSimilarityRequestID: UUID?
     private var activeDiscoveryOperationID: UUID?
+
+    init(bridge: PythonBridge = PythonBridge()) {
+        self.bridge = bridge
+    }
+
+    func makePersonalLocalDiscoveryClient() -> PersonalLocalBridgeAdapter {
+        PersonalLocalBridgeAdapter(bridge: bridge, settingsProvider: { [weak self] in
+            self?.startupSettings ?? BridgeStartupSettings()
+        })
+    }
 
     var discoveryOperationContextID: UUID { startupContextID }
 
@@ -592,7 +284,13 @@ final class DiscoveryModel: ObservableObject {
             videoConfigPath: videoConfigPath,
             localV2Selected: localV2Selected,
             localV2ConfigPath: localV2ConfigPath,
-            expectedLocalV2ConfigSHA256: expectedLocalV2ConfigSHA256
+            expectedLocalV2ConfigSHA256: expectedLocalV2ConfigSHA256,
+            personalLocalLibraryAuthorizationRecordPath: personalLocalLibraryAuthorizationRecordPath,
+            expectedPersonalLocalLibraryAuthorizationSHA256: expectedPersonalLocalLibraryAuthorizationSHA256,
+            personalLocalLibraryModelRoot: personalLocalLibraryModelRoot,
+            personalLocalLibraryModelRevision: personalLocalLibraryModelRevision,
+            personalLocalLibraryWeightsSHA256: personalLocalLibraryWeightsSHA256,
+            personalLocalLibraryProcessorDigest: personalLocalLibraryProcessorDigest
         )
     }
 
@@ -681,7 +379,7 @@ final class DiscoveryModel: ObservableObject {
 
     func applySearchResponse(_ response: BridgeEnvelope, forMode mode: RetrievalMode, settings: BridgeStartupSettings) {
         guard retrievalMode == mode, startupSettings == settings else { return }
-        if response.status != "OK" {
+        if response.status != "OK" && response.status != "NO_MATCH" {
             applySearchFailure(
                 message: response.result?.error_code ?? response.error_code ?? response.status,
                 forMode: mode
@@ -708,11 +406,21 @@ final class DiscoveryModel: ObservableObject {
         if mode == .video {
             candidates = []
             videoHits = response.result?.hits ?? []
-            status = "\(videoHits.count) VIDEO_WINDOW hits · \(settings.localV2Selected ? "local V2 session" : "local synthetic runtime")"
+            if response.status == "NO_MATCH" {
+                status = "No matching VIDEO_WINDOW hits · \(settings.localV2Selected ? "local V2 session" : "local synthetic runtime")"
+            } else {
+                status = "\(videoHits.count) VIDEO_WINDOW hits · \(settings.localV2Selected ? "local V2 session" : "local synthetic runtime")"
+            }
         } else {
             videoHits = []
             candidates = response.result?.candidates ?? []
-            status = "\(candidates.count) results · \(mode.rawValue.lowercased()) · local synthetic runtime"
+            if response.result?.status == "ABSTAIN" {
+                status = "Hybrid search abstained · 0 results · local synthetic runtime"
+            } else if response.status == "NO_MATCH" {
+                status = "No matching results · \(mode.rawValue.lowercased()) · local synthetic runtime"
+            } else {
+                status = "\(candidates.count) results · \(mode.rawValue.lowercased()) · local synthetic runtime"
+            }
         }
     }
 
@@ -730,7 +438,7 @@ final class DiscoveryModel: ObservableObject {
             return false
         }
 
-        guard response.status == "OK" else {
+        guard response.status == "OK" || response.status == "NO_MATCH" else {
             return applySearchFailure(
                 message: response.result?.error_code ?? response.error_code ?? response.status,
                 submission: submission
@@ -1364,7 +1072,7 @@ final class DiscoveryModel: ObservableObject {
         }
     }
 
-    deinit { bridge.stop() }
+    deinit { bridge.stop(expectedGeneration: nil, reason: .deinitShutdown) }
 }
 
 @main
