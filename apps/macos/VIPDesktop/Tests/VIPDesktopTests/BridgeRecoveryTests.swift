@@ -139,6 +139,23 @@ final class BridgeRecoveryTests: XCTestCase {
         XCTAssertTrue(lifecycle.canBeginExchange, "A stale exit must not close replacement-generation admission.")
     }
 
+    func testUninstalledChildCustodyStaysClosedUntilExactGenerationIsReconciled() throws {
+        let lifecycle = BridgeLifecycleCoordinator()
+        let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
+        let rejectedGeneration = UUID()
+        XCTAssertTrue(lifecycle.recordUninstalledChild(transition: transition, generation: rejectedGeneration))
+        XCTAssertEqual(lifecycle.currentUninstalledChildGeneration(), rejectedGeneration)
+        XCTAssertFalse(lifecycle.canBeginExchange)
+        XCTAssertFalse(lifecycle.reconcileUninstalledChild(generation: UUID()), "A stale exit cannot retire uninstalled child custody.")
+
+        XCTAssertFalse(lifecycle.finishTransition(transition, configuration: nil, childRunning: true, success: false))
+        XCTAssertEqual(lifecycle.shutdownDisposition, .unresolved)
+        XCTAssertTrue(lifecycle.reconcileUninstalledChild(generation: rejectedGeneration))
+        XCTAssertEqual(lifecycle.shutdownDisposition, .stopped)
+        XCTAssertFalse(lifecycle.canBeginExchange)
+        XCTAssertNil(lifecycle.currentUninstalledChildGeneration())
+    }
+
     func testOversizedChunkIsRejectedBeforeItChangesBufferedBytes() throws {
         let lifecycle = BridgeLifecycleCoordinator()
         let generation = UUID()

@@ -39,6 +39,7 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
     private var nextResponseChunks: [Data]?
     private var nextQueryDigestOverride: String?
     private var failNextWriteAfterAccepting = false
+    private var failNextReadAsNotRunning = false
 
     var isRunning: Bool { lock.lock(); defer { lock.unlock() }; return running }
     var launchConfigurations: [BridgeLaunchConfiguration] { lock.lock(); defer { lock.unlock() }; return launches }
@@ -82,6 +83,10 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
         lock.lock(); failNextWriteAfterAccepting = true; lock.unlock()
     }
 
+    func failNextReadWithNotRunning() {
+        lock.lock(); failNextReadAsNotRunning = true; lock.unlock()
+    }
+
     func leaveChildRunningOnInterrupt() { lock.lock(); exitOnInterrupt = false; lock.unlock() }
 
     func confirmExternalExit() {
@@ -111,16 +116,6 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
                 guard let range = chunk.range(of: marker) else { return chunk }
                 var bytes = chunk
                 bytes.replaceSubrange(range, with: replacement)
-                if bytes.count > chunk.count, bytes.last == 0x0a {
-                    let excess = bytes.count - chunk.count
-                    let newline = bytes.removeLast()
-                    var removable = 0
-                    while removable < excess, bytes.count > 0, bytes.last == 0x20 {
-                        bytes.removeLast()
-                        removable += 1
-                    }
-                    bytes.append(newline)
-                }
                 return bytes
             }
             self.nextResponseChunks = nil
@@ -200,6 +195,10 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
             if holdAfterInterrupt { _ = postInterruptReadRelease.wait(timeout: .now() + 2) }
         }
         lock.lock(); defer { lock.unlock() }
+        if failNextReadAsNotRunning {
+            failNextReadAsNotRunning = false
+            throw BridgeError.notRunning
+        }
         guard generation == expectedGeneration else { throw BridgeError.staleOperation }
         guard !responseChunks.isEmpty else { return Data() }
         return responseChunks.removeFirst()
@@ -216,11 +215,62 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
         return exited
     }
 
-    func cleanupAfterExit(generation expectedGeneration: UUID?) {
+    func cleanupAfterExit(generation expectedGeneration: UUID?) -> Bool {
         lock.lock()
-        if let expectedGeneration, expectedGeneration != generation { lock.unlock(); return }
+        if let expectedGeneration, expectedGeneration != generation { lock.unlock(); return false }
         running = false; config = nil; generation = nil
         lock.unlock()
+        return true
+    }
+}
+
+private final class StartupRaceChild: BridgeChildController, @unchecked Sendable {
+    private let lock = NSLock()
+    private let startEntered = DispatchSemaphore(value: 0)
+    private let startRelease = DispatchSemaphore(value: 0)
+    private var running = false
+    private var generation: UUID?
+    private var shouldBlockStart = true
+    private let terminateOnInterrupt: Bool
+
+    init(terminateOnInterrupt: Bool = true) { self.terminateOnInterrupt = terminateOnInterrupt }
+
+    var isRunning: Bool { lock.lock(); defer { lock.unlock() }; return running }
+    func waitForStart() -> Bool { startEntered.wait(timeout: .now() + 1) == .success }
+    func releaseStart() { startRelease.signal() }
+    func confirmExternalExit() { lock.lock(); running = false; lock.unlock() }
+
+    func start(configuration: BridgeLaunchConfiguration) throws -> UUID {
+        lock.lock()
+        let shouldBlock = shouldBlockStart
+        shouldBlockStart = false
+        lock.unlock()
+        if shouldBlock {
+            startEntered.signal()
+            _ = startRelease.wait(timeout: .now() + 1)
+        }
+        lock.lock(); defer { lock.unlock() }
+        let newGeneration = UUID()
+        generation = newGeneration
+        running = true
+        return newGeneration
+    }
+
+    func writeRequest(_ request: Data, generation: UUID) throws { throw BridgeError.notRunning }
+    func readChunk(generation: UUID) throws -> Data { throw BridgeError.notRunning }
+
+    func interruptAndWait(timeout: TimeInterval, generation expectedGeneration: UUID?) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let expectedGeneration, generation == expectedGeneration else { return false }
+        if terminateOnInterrupt { running = false }
+        return !running
+    }
+
+    func cleanupAfterExit(generation expectedGeneration: UUID?) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard expectedGeneration == generation else { return false }
+        generation = nil
+        return true
     }
 }
 
@@ -568,7 +618,8 @@ final class BridgeEnvelopeTests: XCTestCase {
         let bridge = PythonBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
         let frame = rawFrame(requestID: "vip-1")
-        let padded = frame + Data(repeating: 0x20, count: 65_536 - frame.count - 1) + Data([0x0a])
+        let bindingGrowth = "vip-00000000000000000000000000000000-00000000000000000000000000".utf8.count - "__VIP_REQUEST_ID__".utf8.count
+        let padded = frame + Data(repeating: 0x20, count: 65_536 - frame.count - bindingGrowth - 1) + Data([0x0a])
         child.setNextResponseChunks([padded])
         XCTAssertNoThrow(try bridge.search(query: "boundary", topK: 1))
         XCTAssertEqual(child.interruptionCount, 0)
@@ -831,9 +882,9 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testStaleCleanupCannotAffectReplacementChildGeneration() throws {
         let child = ControlledBridgeChild()
         let oldGeneration = try child.start(configuration: configuration("A"))
-        child.cleanupAfterExit(generation: oldGeneration)
+        XCTAssertTrue(child.cleanupAfterExit(generation: oldGeneration))
         let newGeneration = try child.start(configuration: configuration("B"))
-        child.cleanupAfterExit(generation: oldGeneration)
+        XCTAssertFalse(child.cleanupAfterExit(generation: oldGeneration), "A stale cleanup cannot claim retirement of a replacement generation.")
         XCTAssertNotEqual(oldGeneration, newGeneration)
         XCTAssertTrue(child.isRunning)
         XCTAssertEqual(child.launchConfigurations.last?.executable, "/fake/B")
@@ -1189,18 +1240,100 @@ final class BridgeEnvelopeTests: XCTestCase {
         let bridge = PythonBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
         let base = rawFrame(requestID: "vip-1")
-        let exactWireFrame = base + Data(repeating: 0x20, count: 65_536 - base.count - 1) + Data([0x0a])
+        let bindingGrowth = "vip-00000000000000000000000000000000-00000000000000000000000000".utf8.count - "__VIP_REQUEST_ID__".utf8.count
+        let exactWireFrame = base + Data(repeating: 0x20, count: 65_536 - base.count - bindingGrowth - 1) + Data([0x0a])
         child.setNextResponseChunks([exactWireFrame])
         XCTAssertNoThrow(try bridge.search(query: "exact-wire", topK: 1),
                          "65,536 bytes including LF is the valid wire boundary.")
 
-        let nextID = "vip-2"
-        let overBase = rawFrame(requestID: nextID)
-        let overLimitWireFrame = overBase + Data(repeating: 0x20, count: 65_537 - overBase.count - 1) + Data([0x0a])
+        let overBase = rawFrame(requestID: "vip-1")
+        let overLimitWireFrame = overBase + Data(repeating: 0x20, count: 65_537 - overBase.count - bindingGrowth - 1) + Data([0x0a])
         child.setNextResponseChunks([overLimitWireFrame])
         XCTAssertThrowsError(try bridge.search(query: "over-wire", topK: 1)) { error in
             guard case BridgeError.responseTooLarge = error else {
                 return XCTFail("Expected responseTooLarge for a 65,537-byte wire record, received \(error)")
+            }
+        }
+    }
+
+    func testNotRunningAfterRequestWriteQuarantinesThatGeneration() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        try bridge.start(configuration: configuration("A"))
+        child.failNextReadWithNotRunning()
+
+        XCTAssertThrowsError(try bridge.search(query: "written-then-not-running", topK: 1))
+        XCTAssertEqual(child.interruptionCount, 1, "A post-write notRunning result leaves stream custody uncertain and must retire the generation.")
+        let writesBeforeRetry = child.requests.count
+        XCTAssertThrowsError(try bridge.search(query: "must-not-reuse", topK: 1))
+        XCTAssertEqual(child.requests.count, writesBeforeRetry)
+    }
+
+    func testNotRunningBeforeWriteStillReconcilesExitedGeneration() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        try bridge.start(configuration: configuration("A"))
+        child.confirmExternalExit()
+
+        XCTAssertThrowsError(try bridge.search(query: "exit-before-write", topK: 1))
+        XCTAssertEqual(child.interruptionCount, 1, "A known generation that reports notRunning must still pass through confirmed retirement.")
+        let writesAfterExit = child.requests.count
+        XCTAssertThrowsError(try bridge.search(query: "must-remain-closed", topK: 1))
+        XCTAssertEqual(child.requests.count, writesAfterExit)
+    }
+
+    func testStopDuringRejectedStartupWaitsForConfirmedChildTermination() throws {
+        let child = StartupRaceChild()
+        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let startFinished = expectation(description: "startup rejection is reconciled")
+        let firstConfiguration = configuration("A")
+        DispatchQueue.global().async {
+            defer { startFinished.fulfill() }
+            do {
+                try bridge.start(configuration: firstConfiguration)
+                XCTFail("Lifecycle rejection must surface after the started child is reconciled.")
+            } catch { }
+        }
+        XCTAssertTrue(child.waitForStart())
+        XCTAssertEqual(bridge.stop(), .drainTimedOut, "Stop cannot claim completion while startup still owns its transition.")
+        child.releaseStart()
+        wait(for: [startFinished], timeout: 1)
+        XCTAssertFalse(child.isRunning, "A child rejected by lifecycle installation must be physically stopped.")
+        XCTAssertNoThrow(try bridge.start(configuration: configuration("B")), "Confirmed reconciliation must release stop intent.")
+    }
+
+    func testRejectedStartupRemainsUnresolvedUntilPhysicalExitCanBeReconciled() throws {
+        let child = StartupRaceChild(terminateOnInterrupt: false)
+        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let startFinished = expectation(description: "startup rejection retains uninstalled generation")
+        let firstConfiguration = configuration("A")
+        DispatchQueue.global().async {
+            defer { startFinished.fulfill() }
+            try? bridge.start(configuration: firstConfiguration)
+        }
+        XCTAssertTrue(child.waitForStart())
+        XCTAssertEqual(bridge.stop(), .drainTimedOut)
+        child.releaseStart()
+        wait(for: [startFinished], timeout: 1)
+        XCTAssertTrue(child.isRunning, "Failed termination must retain unresolved custody.")
+        XCTAssertEqual(bridge.stop(), .childExitTimedOut)
+
+        child.confirmExternalExit()
+        XCTAssertEqual(bridge.stop(), .drainTimedOut, "Confirmed physical exit should reconcile the exact uninstalled generation.")
+        XCTAssertNoThrow(try bridge.start(configuration: configuration("B")))
+    }
+
+    func testFixtureRequestIDBindingDoesNotTrimTrailingPayloadBytes() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        try bridge.start(configuration: configuration("A"))
+        let base = rawFrame(requestID: "vip-1")
+        let atBoundaryBeforeBinding = base + Data(repeating: 0x20, count: 65_536 - base.count - 1) + Data([0x0a])
+        child.setNextResponseChunks([atBoundaryBeforeBinding])
+
+        XCTAssertThrowsError(try bridge.search(query: "preserve-fixture-bytes", topK: 1)) { error in
+            guard case BridgeError.responseTooLarge = error else {
+                return XCTFail("Request-ID binding must preserve fixture bytes and expose its actual over-limit size; received \(error)")
             }
         }
     }

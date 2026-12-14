@@ -26,6 +26,7 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
     private var activeConfiguration: BridgeLaunchConfiguration?
     private var shutdownState: BridgeShutdownDisposition = .stopped
     private var activeChildGeneration: UUID?
+    private var uninstalledChildGeneration: UUID?
     private var responseBufferGeneration: UUID?
     private var responseBuffer = Data()
 
@@ -43,6 +44,40 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
     func currentChildGeneration() -> UUID? {
         condition.lock(); defer { condition.unlock() }
         return activeChildGeneration
+    }
+
+    @discardableResult
+    func recordUninstalledChild(transition: UUID, generation: UUID) -> Bool {
+        condition.lock(); defer { condition.unlock() }
+        guard activeTransition == transition, activeChildGeneration == nil else { return false }
+        uninstalledChildGeneration = generation
+        admissionOpen = false
+        childRunning = true
+        unresolved = true
+        shutdownState = .unresolved
+        condition.broadcast()
+        return true
+    }
+
+    func currentUninstalledChildGeneration() -> UUID? {
+        condition.lock(); defer { condition.unlock() }
+        return uninstalledChildGeneration
+    }
+
+    @discardableResult
+    func reconcileUninstalledChild(generation: UUID) -> Bool {
+        condition.lock(); defer { condition.unlock() }
+        guard uninstalledChildGeneration == generation, activeChildGeneration == nil else { return false }
+        uninstalledChildGeneration = nil
+        childRunning = false
+        activeConfiguration = nil
+        admissionOpen = false
+        unresolved = false
+        terminalChildExited = false
+        stopRequested = false
+        shutdownState = .stopped
+        condition.broadcast()
+        return true
     }
 
     func nextRequestID(generation: UUID) -> String {
@@ -211,7 +246,7 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
             self.childRunning = childRunning
             admissionOpen = childRunning
             shutdownState = childRunning ? .running : .stopped
-            if wasStop && !childRunning { stopRequested = false }
+            if !childRunning { stopRequested = false }
         } else {
             admissionOpen = false
             self.childRunning = childRunning

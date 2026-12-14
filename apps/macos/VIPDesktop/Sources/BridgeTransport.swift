@@ -6,7 +6,7 @@ protocol BridgeChildController: AnyObject {
     func writeRequest(_ request: Data, generation: UUID) throws
     func readChunk(generation: UUID) throws -> Data
     func interruptAndWait(timeout: TimeInterval, generation: UUID?) -> Bool
-    func cleanupAfterExit(generation: UUID?)
+    @discardableResult func cleanupAfterExit(generation: UUID?) -> Bool
 }
 
 final class BridgeChildSession: @unchecked Sendable {
@@ -207,8 +207,10 @@ final class ProcessBridgeChildController: BridgeChildController {
     }
 
     func interruptAndWait(timeout: TimeInterval, generation expectedGeneration: UUID?) -> Bool {
-        guard let expectedGeneration else { return true }
-        guard let session = sessionForOptional(expectedGeneration) else { return true }
+        lock.lock(); let current = session; lock.unlock()
+        guard let expectedGeneration else { return current == nil }
+        guard let session = current else { return true }
+        guard session.generation == expectedGeneration else { return false }
         if !session.hasExited {
             if session.process.isRunning { session.process.terminate() }
             guard session.waitForExit(timeout: timeout) else { return false }
@@ -216,14 +218,19 @@ final class ProcessBridgeChildController: BridgeChildController {
         session.requestCleanup()
         guard session.waitForRetirement(timeout: timeout) else { return false }
         retireSessionIfCurrent(session)
-        return true
+        return session.isRetired
     }
 
-    func cleanupAfterExit(generation expectedGeneration: UUID?) {
-        guard let expectedGeneration, let session = sessionForOptional(expectedGeneration) else { return }
-        guard session.hasExited else { return }
+    func cleanupAfterExit(generation expectedGeneration: UUID?) -> Bool {
+        lock.lock(); let current = session; lock.unlock()
+        guard let expectedGeneration else { return current == nil }
+        guard let session = current else { return true }
+        guard session.generation == expectedGeneration else { return false }
+        guard session.hasExited else { return false }
         session.requestCleanup()
+        guard session.waitForRetirement(timeout: 5) else { return false }
         retireSessionIfCurrent(session)
+        return session.isRetired
     }
 
     private func sessionFor(_ generation: UUID) throws -> BridgeChildSession {
