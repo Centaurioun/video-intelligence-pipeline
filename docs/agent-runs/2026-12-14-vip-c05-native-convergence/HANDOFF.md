@@ -2,12 +2,12 @@
 
 **Run:** `VIP-EX-099`
 **Lane:** `UNI-H3-C05`
-**Status:** `READY_FOR_PARENT_REVIEW` / **uncommitted**
+**Status:** Source candidate independently reviewed `PASS`; published in OPEN/DRAFT PR [#375](https://github.com/Centaurioun/video-intelligence-pipeline/pull/375); Principal Architect acceptance pending. This document includes a post-review clarification of the test selector and is being committed as a documentation-only follow-up.
 **Worktree:** `/Users/yusuf/.codex/worktrees/d70d/video-intelligence-pipeline`
 **Branch:** `codex/vip-c05-native-discovery-convergence-20261214`
 **BASE_SHA:** `a0a4d391a32307dfccc645b4543f6765e3713ffa`
 **BASE_TREE:** `4eebde26b80642708b6a20c5e3de86b4ad28d4e9`
-**HEAD_SHA:** `a0a4d391a32307dfccc645b4543f6765e3713ffa` (candidate changes remain in the working tree pending parent review)
+**Source/test commit:** `682a7f33150a20c5b62827bbef0babbde7eb7c78` / tree `195e60818c2e3e713057fd3a369307055710f941`; exact parent/base is `BASE_SHA` above. The source/test commit is signed and its branch was pushed. The only follow-up change is this evidence correction under the same authorized documentation directory.
 
 ## Scope and changes
 
@@ -31,19 +31,24 @@ No Python wire/source, other app route, dependency, lockfile, or build-system pa
 Tests were added before implementation. The initial focused test command failed at Swift compilation because the new Discover-owner APIs did not yet exist. This was a compile-level RED; **no behavioral runtime RED was observed**. After implementation:
 
 - `xcrun swift test --package-path apps/macos/VIPDesktop --scratch-path /tmp/vip-ex099-c05-tests --filter 'PersonalLocalDiscoveryTests|WorkspacePresentationTests'` — **45 passed, 0 failed**.
-- `xcrun swift test --package-path apps/macos/VIPDesktop --scratch-path /tmp/vip-ex099-c05-tests --filter BridgeEnvelopeTests --skip BridgeEnvelopeTests/testPythonBridgeRetainsProcessOnUnchangedSettingsAndRestartsOnChange` — **79 passed, 0 failed**.
+- `xcrun swift test --package-path apps/macos/VIPDesktop --scratch-path /tmp/vip-ex099-c05-tests --filter BridgeEnvelopeTests --skip BridgeEnvelopeTests/testPythonBridgeRetainsProcessOnUnchangedSettingsAndRestartsOnChange` — **79 passed, 0 failed**. The supplied `--skip` selector did not match any current test name, so this command did not exclude a test.
+- `xcrun swift test --package-path apps/macos/VIPDesktop --scratch-path /tmp/vip-ex099-c05-tests --filter BridgeEnvelopeTests/testPythonBridgeReusesChildForUnchangedConfigurationAndRestartsOnChange` — **1 passed, 0 failed** (Root follow-up). This test injects `ControlledBridgeChild`, an in-memory `BridgeChildController`; it does not launch a Python process or fixture.
 - `xcrun swift build --package-path apps/macos/VIPDesktop --scratch-path /tmp/vip-ex099-c05-tests` — **PASS**.
-- `xcrun swift test --package-path apps/macos/VIPDesktop --scratch-path /tmp/vip-ex099-c05-tests --skip BridgeEnvelopeTests/testPythonBridgeRetainsProcessOnUnchangedSettingsAndRestartsOnChange` — **178 passed, 0 failed, 7 skipped**. Seven physical process qualification tests skipped for missing one-use fixture reservations. The existing actual-process restart test was explicitly excluded.
+- `xcrun swift test --package-path apps/macos/VIPDesktop --scratch-path /tmp/vip-ex099-c05-tests --skip BridgeEnvelopeTests/testPythonBridgeRetainsProcessOnUnchangedSettingsAndRestartsOnChange` — **178 passed, 0 failed, 7 skipped**. The supplied `--skip` selector did not match any current test name, so the configuration-restart test above was included. The seven skipped tests are the physical process qualification tests guarded by absent one-use fixture reservations.
 - `git diff --check` — **PASS**.
 
-No app/GUI launch, Python fixture or child process, actual media access/playback, protected archive access, model load, provider call, or production operation occurred. Runtime/UI behavior and real playback remain `NOT_OBSERVED`.
+The previously recorded skip selector `BridgeEnvelopeTests/testPythonBridgeRetainsProcessOnUnchangedSettingsAndRestartsOnChange` matches no current test name. It did not exclude a test. The actual test is `testPythonBridgeReusesChildForUnchangedConfigurationAndRestartsOnChange`; it uses injected `ControlledBridgeChild` and is in-memory. Root reran that exact test (1/1 PASS). It launched no Python process. The seven package-suite skips remain the separate physical process qualification tests guarded by absent one-use fixture reservations.
+
+No app/GUI launch, Python fixture or child process, actual media access/playback, protected archive access, model load, provider call, or production operation occurred. Runtime/UI behavior and real playback remain `NOT_OBSERVED`. The earlier mistaken skip selector and its correction are recorded here; the seven physical-process skips are separate.
 
 ## Git and synchronization state
 
-- Final observed branch/HEAD remain the exact admitted C05 branch and `BASE_SHA`; worktree is dirty only for the five authorized files listed above.
-- End fetch succeeded. Local `main` and `origin/main` both resolve to `8b726fdb38835b808deddf6a654b22575abb3889`.
-- No `origin/codex/vip-c05-native-discovery-convergence-20261214` tracking ref was present after fetch. No commit or push was made pending Root’s independent review.
+- C05 branch `codex/vip-c05-native-discovery-convergence-20261214` contains signed source/test commit `682a7f33150a20c5b62827bbef0babbde7eb7c78`; it is published and matches remote at that source candidate.
+- Draft PR #375 is open against accepted integration branch `codex/vip-c03-c04-integration-20261214` at base `a0a4d391a32307dfccc645b4543f6765e3713ffa`; PR was verified OPEN/DRAFT/MERGEABLE.
+- Independent exact-source review PASS: native thread `01a2751e-2fa7-7a61-b97d-b34a6f582be4`, Luna/medium, exact source candidate/tree/base above. Review was static; test/build/runtime/UI/media/playback were not independently reproduced.
+- Post-push `scripts/verify-workspace.sh --mode feature-worktree --expected-head 682a7f33150a20c5b62827bbef0babbde7eb7c78 --require-pushed` passed, with external reference-pack integrity `SKIPPED / NOT_OBSERVED` because source checkouts are absent. Commit-range Gitleaks found no leaks.
+- Local and remote `main` remain equal at `8b726fdb38835b808deddf6a654b22575abb3889`; B02 and PR #373 were not modified or merged.
 
 ## Parent disposition needed
 
-Review the exact working-tree diff and issue the next instruction. Candidate branch remains local and uncommitted pending that disposition.
+Principal Architect acceptance remains pending. D01 and E03 remain unreleased. The source candidate and its review are complete; no code change followed the reviewed source commit.
