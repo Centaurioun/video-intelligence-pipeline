@@ -1,6 +1,36 @@
 import Foundation
 import Darwin
 
+typealias BridgePipeWrite = (Int32, UnsafeRawPointer, Int) -> Int
+
+func writeAllToPipe(
+    fd: Int32,
+    data: Data,
+    write: BridgePipeWrite = { Darwin.write($0, $1, $2) },
+    lastError: () -> Int32 = { errno },
+    setNoSigPipe: (Int32) -> Int32 = { Darwin.fcntl($0, F_SETNOSIGPIPE, 1) }
+) throws {
+    guard fd >= 0 else { throw BridgeError.transportUncertain("pipe_invalid_descriptor") }
+    guard setNoSigPipe(fd) == 0 else {
+        throw BridgeError.transportUncertain("pipe_sigpipe_protection_errno_\(errno)")
+    }
+
+    try data.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
+        guard let baseAddress = buffer.baseAddress else { return }
+        var offset = 0
+        while offset < buffer.count {
+            let written = write(fd, baseAddress.advanced(by: offset), buffer.count - offset)
+            if written > 0 {
+                offset += written
+                continue
+            }
+            if written < 0, lastError() == EINTR { continue }
+            let code = written == 0 ? 0 : lastError()
+            throw BridgeError.transportUncertain("pipe_write_errno_\(code)_after_\(offset)_bytes")
+        }
+    }
+}
+
 /// Reads a single available pipe chunk. `FileHandle.read(upToCount:)` may wait for the
 /// requested count or EOF on Darwin, so process pipes use poll + one POSIX read instead.
 private func readIncrementalPipeChunk(fd: Int32, maxBytes: Int) throws -> Data {
@@ -234,7 +264,7 @@ final class ProcessBridgeChildController: BridgeChildController {
         try session.beginIO(generation: generation)
         defer { session.endIO() }
         guard session.process.isRunning else { throw BridgeError.notRunning }
-        try session.input.write(contentsOf: request)
+        try writeAllToPipe(fd: session.input.fileDescriptor, data: request)
     }
 
     func readChunk(generation: UUID) throws -> Data {

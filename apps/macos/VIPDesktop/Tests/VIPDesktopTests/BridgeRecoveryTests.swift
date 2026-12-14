@@ -1,7 +1,57 @@
 import XCTest
+import Darwin
 @testable import VIPDesktop
 
 final class BridgeRecoveryTests: XCTestCase {
+    func testPipeWriteHandlesPartialWritesAndEINTR() throws {
+        let payload = Data("abcdef".utf8)
+        var results: [Int] = [2, -1, 4]
+        var captured = Data()
+        try writeAllToPipe(fd: 42, data: payload, write: { _, pointer, count in
+            let result = results.removeFirst()
+            if result > 0 {
+                captured.append(Data(bytes: pointer, count: result))
+            }
+            return result
+        }, lastError: { EINTR }, setNoSigPipe: { _ in 0 })
+        XCTAssertEqual(captured, payload)
+        XCTAssertTrue(results.isEmpty)
+    }
+
+    func testPipeWriteErrorAfterPartialSubmissionDoesNotReplayRequest() {
+        let payload = Data("abcdef".utf8)
+        var calls = 0
+        var captured = Data()
+        XCTAssertThrowsError(try writeAllToPipe(fd: 42, data: payload, write: { _, pointer, _ in
+            calls += 1
+            if calls == 1 {
+                captured.append(Data(bytes: pointer, count: 2))
+                return 2
+            }
+            return -1
+        }, lastError: { EPIPE }, setNoSigPipe: { _ in 0 })) { error in
+            guard case BridgeError.transportUncertain(let reason) = error else {
+                return XCTFail("Expected typed uncertain transport error, got \(error)")
+            }
+            XCTAssertTrue(reason.contains("after_2_bytes"))
+        }
+        XCTAssertEqual(calls, 2)
+        XCTAssertEqual(captured, Data("ab".utf8))
+    }
+
+    func testPipeWriteSuppressesSIGPIPEOnChildDescriptorAndReturnsEPIPE() throws {
+        let pipe = Pipe()
+        defer { try? pipe.fileHandleForWriting.close() }
+        try pipe.fileHandleForReading.close()
+        XCTAssertThrowsError(try writeAllToPipe(fd: pipe.fileHandleForWriting.fileDescriptor, data: Data("x".utf8))) { error in
+            guard case BridgeError.transportUncertain(let reason) = error else {
+                return XCTFail("Expected typed uncertain transport error, got \(error)")
+            }
+            XCTAssertTrue(reason.contains("pipe_write_errno_\(EPIPE)_after_0_bytes"))
+        }
+        XCTAssertEqual(Darwin.fcntl(pipe.fileHandleForWriting.fileDescriptor, F_GETNOSIGPIPE), 1)
+    }
+
     private func installChild(
         _ lifecycle: BridgeLifecycleCoordinator,
         generation: UUID,
