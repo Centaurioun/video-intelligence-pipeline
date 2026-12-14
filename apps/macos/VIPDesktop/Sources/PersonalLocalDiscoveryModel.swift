@@ -143,13 +143,22 @@ final class PersonalLocalDiscoveryModel: ObservableObject {
                     return
                 }
             }
-            hits = response.hits
             switch response.status {
-            case "OK": status = "Found \(hits.count) source-attributed result(s)."
-            case "NO_MATCH": status = "No matching moments were found."
-            case "UNAVAILABLE": status = response.error_code ?? "Personal Local session is unavailable."
-            case "ERROR": status = response.error_code ?? "Personal Local search failed."
-            default: status = "Unexpected Personal Local response: \(response.status)."
+            case "OK":
+                hits = response.hits
+                status = "Found \(hits.count) source-attributed result(s)."
+            case "NO_MATCH":
+                hits = []
+                status = "No matching moments were found."
+            case "UNAVAILABLE":
+                hits = []
+                status = response.error_code ?? "Personal Local session is unavailable."
+            case "ERROR":
+                hits = []
+                status = response.error_code ?? "Personal Local search failed."
+            default:
+                hits = []
+                status = "Unexpected Personal Local response: \(response.status)."
             }
         } catch {
             hits = []
