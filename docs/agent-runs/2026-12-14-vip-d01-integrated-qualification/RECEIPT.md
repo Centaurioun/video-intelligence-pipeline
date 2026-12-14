@@ -61,4 +61,4 @@ Total independently executed: **86 tests passed, 0 failed**. The selected tests 
 
 ## Signature and publication
 
-This receipt is to be signed by its documentation-only Git commit on `codex/vip-d01-integrated-qualification-20261214`. The exact commit SHA, signature verification result, and remote publication/readback are recorded in the handoff after the commit and push complete. This receipt requests Principal Architect acceptance; it does not self-accept D01 or establish operational qualification.
+The initial receipt checkpoint `6ca935f654d5338e727c247481973d8ed1c9eedd` has a valid Git signature (`G`). A normal push created `codex/vip-d01-integrated-qualification-20261214`; `git ls-remote --heads origin codex/vip-d01-integrated-qualification-20261214` read back the same commit. This signature/publication note is a documentation-only follow-up and adds no qualification evidence. This receipt requests Principal Architect acceptance; it does not self-accept D01 or establish operational qualification.
