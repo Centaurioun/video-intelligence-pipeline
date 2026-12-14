@@ -28,4 +28,4 @@ Review scope is limited to `UNI-C03-SAFETY-CLOSURE-004` / `VIP-EX-068` and the e
 - No Python production file, dependency manifest, PR #364, or unrelated path was changed.
 - The full synthetic Swift suite passed 139 tests with one existing actual-process test explicitly skipped. The package build passed.
 - The exact implementation candidate is signed at `dd01e20baabebc4119777c3939bf5837e274068c`; the workspace verifier passed with one external reference-pack integrity check skipped as `NOT_OBSERVED`, and the candidate-range Gitleaks scan found no matches.
-- Non-force remote publication and separate Draft PR creation remain pending and are recorded in `SAFETY-CLOSURE-RECEIPT.md`.
+- The signed candidate was non-force pushed and appears in separate Draft PR #365 against the verified B02 target. The PR's aggregate comparison includes the target-ancestor history; PR #364 remains unchanged. The final report-only follow-up and its final-HEAD verifier/secret scan are recorded in `SAFETY-CLOSURE-RECEIPT.md`.
