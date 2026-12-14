@@ -1,13 +1,13 @@
 # VIP-EX-111 — E03 bounded implementation receipt
 
-**Disposition:** implementation candidate complete; independent exact-candidate review pending. Not published.
+**Disposition:** implementation accepted for conditional publication under Architect EX-117; independent exact-candidate review returned `PASS_WITH_FINDINGS` with two LOW coverage findings. Candidate code remains exact and unchanged.
 
 ## Binding and candidate
 
 - Project: Video Intelligence Pipeline; native host thread: `01a27540-968a-7262-9eea-87bc4e6cccea`.
 - Branch: `codex/vip-e03-library-collections-assessment-20261214`.
 - Base: `4584d1900abd6cbc773adf8eddf872d070e44725`, tree `0f3a59ae1938783e556a57c1a39c06b9053c50ff`.
-- Candidate HEAD/tree: pending signed candidate commit.
+- Reviewed implementation candidate HEAD/tree: `9b9c24dac893597bb0131e119031c9d3ff105d8a` / `271f6a157b19184e8bcc0bb4f2927a8b2cf7687f` (signed).
 - Worktree was verified clean at the exact base and exclusively bound to this branch before edits. Existing generated `apps/macos/VIPDesktop/.build/` is preserved and excluded from the candidate.
 - Authorization: VIP-EX-111 exact-path lease; no backend or other product paths edited.
 
@@ -51,12 +51,15 @@ Documentation within the authorized assessment directory:
 
 ## Review and D01 impact
 
-- Independent reviewer: pending dispatch by Orchestrator; no self-review is represented as independent review.
-- Review disposition: pending. This exact candidate is held from publication until the reviewer records a disposition.
+- Independent reviewer: fresh native read-only exact-candidate reviewer dispatched by the Orchestrator under EX-117. Reviewer thread ID and host were not included in the disposition handoff available to this receipt author; the reviewer is identified by role and exact reviewed candidate here rather than inventing an identifier.
+- Review disposition: `PASS_WITH_FINDINGS`; static review found no implementation blocker. The reviewer did not rerun tests; test/build outcomes above are implementation-receipt evidence, not review execution.
+- LOW finding 1: tests do not explicitly cover a success response missing the `collections` key. Static inspection found the validator rejects it; no source change or added test was authorized by EX-117.
+- LOW finding 2: tests do not explicitly cover a mounted late response after a context change when a scope had previously been accepted. Existing request/presentation stale-response, context-clear, scope invalidation, and row/selection/preview retention assertions provide adjacent coverage; no source change or added test was authorized by EX-117.
+- Review evidence is static exact-candidate inspection only. It did not establish runtime behavior, production compatibility, or operational evidence.
 - D01 remains an independent qualification of frozen C05. Potentially affected assertions are limited to D01's E03-facing Library page/scope presentation and `collection_list` compatibility observations. D01's C03/C04/C05, bridge lifecycle/recovery, and unrelated frozen-candidate conclusions are not invalidated. H01 is to reconcile only the affected E03 coverage after acceptance.
 
 ## Scope limits and superseded closure
 
-No app launch, child process, physical selector, media, model, provider, protected archive, backend or bridge implementation activity occurred. Evidence is synthetic/in-memory contract testing and package compilation only; live Python/native operation, production Collections compatibility, actual manifest freshness and archive coverage remain unobserved. Cached preview, filmstrip, playback and N4 selection/layout contracts were not changed.
+No app launch, child process, physical selector, media, model, provider, protected archive, backend or bridge implementation activity occurred. Evidence is synthetic/in-memory contract testing, package compilation, verifier/secret scan, and independent static review only; live Python/native operation, production Collections compatibility, actual manifest freshness and archive coverage remain unobserved. Cached preview, filmstrip, playback and N4 selection/layout contracts were not changed. Generated `apps/macos/VIPDesktop/.build/` remains untracked and preserved, excluded from all candidate commits.
 
 The earlier `NOT_REQUIRED_EVIDENCED` closure recommendation preceded VIP-EX-111's later binding Architect directive. VIP-EX-111 superseded that recommendation with two explicitly authorized, bounded deficiencies: Swift required unproduced pagination fields from the production Collections response, and the native Library path did not consume or disclose E02 scope. The implementation addresses those exact deficiencies only.
