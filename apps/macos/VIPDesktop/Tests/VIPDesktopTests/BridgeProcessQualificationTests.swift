@@ -42,6 +42,14 @@ private final class QualificationEvidence: @unchecked Sendable {
         ])
     }
 
+    func recordDiagnostic(_ kind: String, generation: UUID, requestID: String? = nil, detail: String? = nil) {
+        append(to: controllerFile, record: [
+            "kind": kind, "generation": generation.uuidString,
+            "request_id": requestID as Any? ?? NSNull(), "detail": detail as Any? ?? NSNull(),
+            "monotonic_ns": DispatchTime.now().uptimeNanoseconds,
+        ])
+    }
+
     /// Test-owned causal join: production BridgeError intentionally carries no request ID.
     func recordJoinedError(invocationID: String, generation: UUID, requestID: String, errorType: String) {
         append(to: controllerFile, record: [
@@ -103,6 +111,14 @@ private final class QualificationEvidence: @unchecked Sendable {
     }
 }
 
+private final class DiagnosticOutcome: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storedSuccess: Bool?
+
+    func record(success: Bool) { lock.lock(); storedSuccess = success; lock.unlock() }
+    var success: Bool? { lock.lock(); defer { lock.unlock() }; return storedSuccess }
+}
+
 /// Direct observations are child-authored readiness/PID/request records, controller call
 /// records, Process.isRunning and the search caller unwinding. Pipe closure itself is
 /// NOT_OBSERVED through this API.
@@ -130,10 +146,12 @@ private final class ForwardingProcessController: BridgeChildController, @uncheck
     private let childCreated = DispatchSemaphore(value: 0)
     private let allowLifecycleInstall = DispatchSemaphore(value: 0)
     private let evidence: QualificationEvidence
+    private let recordsDiagnosticClock: Bool
 
-    init(evidence: QualificationEvidence, maximumLaunchAttempts: Int = 1) {
+    init(evidence: QualificationEvidence, maximumLaunchAttempts: Int = 1, recordsDiagnosticClock: Bool = false) {
         self.evidence = evidence
         self.maximumLaunchAttempts = maximumLaunchAttempts
+        self.recordsDiagnosticClock = recordsDiagnosticClock
     }
 
     var isRunning: Bool { physical.isRunning }
@@ -192,12 +210,15 @@ private final class ForwardingProcessController: BridgeChildController, @uncheck
     }
 
     func readChunk(generation: UUID) throws -> Data {
+        if recordsDiagnosticClock { evidence.recordDiagnostic("controller_read_entry", generation: generation) }
         record(.readEntered(generation), evidenceKind: "read_entered")
         do {
             let chunk = try physical.readChunk(generation: generation)
+            if recordsDiagnosticClock { evidence.recordDiagnostic("controller_read_return", generation: generation, detail: chunk.isEmpty ? "empty" : "data") }
             record(.readReturned(generation), evidenceKind: "read_returned", result: chunk.isEmpty ? "empty" : "data")
             return chunk
         } catch {
+            if recordsDiagnosticClock { evidence.recordDiagnostic("controller_read_return", generation: generation, detail: "error:\(type(of: error))") }
             record(.readInterrupted(generation, String(describing: error)), evidenceKind: "read_interrupted",
                    result: String(describing: error))
             throw error
@@ -206,8 +227,10 @@ private final class ForwardingProcessController: BridgeChildController, @uncheck
 
     func interruptAndWait(timeout: TimeInterval, generation: UUID?) -> Bool {
         guard let generation else { return false }
+        if recordsDiagnosticClock { evidence.recordDiagnostic("controller_interruption", generation: generation) }
         record(.interruptRequested(generation), evidenceKind: "interrupt_requested")
         let retired = physical.interruptAndWait(timeout: timeout, generation: generation)
+        if recordsDiagnosticClock { evidence.recordDiagnostic("controller_interruption_retirement_result", generation: generation, detail: retired ? "retired" : "not_retired") }
         evidence.recordController("interrupt_returned", generation: generation, result: retired ? "true" : "false")
         return retired
     }
@@ -215,8 +238,10 @@ private final class ForwardingProcessController: BridgeChildController, @uncheck
     @discardableResult
     func cleanupAfterExit(generation: UUID?) -> Bool {
         guard let generation else { return false }
+        if recordsDiagnosticClock { evidence.recordDiagnostic("controller_retirement_attempt", generation: generation) }
         record(.cleanupRequested(generation), evidenceKind: "cleanup_requested")
         let retired = physical.cleanupAfterExit(generation: generation)
+        if recordsDiagnosticClock { evidence.recordDiagnostic("controller_retirement_result", generation: generation, detail: retired ? "retired" : "not_retired") }
         record(.cleanupReportedRetired(generation, retired), evidenceKind: "cleanup_reported_retired",
                result: retired ? "true" : "false")
         return retired
@@ -285,6 +310,50 @@ final class BridgeProcessQualificationTests: XCTestCase {
         sys.stdout.flush()
     """#
 
+    /// Separate clocked fixture for EX-078; existing six qualification oracles retain their fixture unchanged.
+    private let physicalReadDiagnosticFixture = #"""
+    import json, os, signal, sys, time
+    evidence_path = sys.argv[2]
+    generation = sys.argv[3]
+    def record(event, **fields):
+        payload = {"event": event, "generation": generation, "monotonic_ns": time.monotonic_ns(), **fields}
+        fd = os.open(evidence_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:
+            os.fchmod(fd, 0o600)
+            os.write(fd, (json.dumps(payload, sort_keys=True) + "\n").encode())
+        finally:
+            os.close(fd)
+    def alarm_fired(_signal, _frame):
+        # Instrumentation performs one private append and self-signal before default SIGALRM termination.
+        record("alarm_fired")
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        os.kill(os.getpid(), signal.SIGALRM)
+    signal.signal(signal.SIGALRM, alarm_fired)
+    signal.alarm(18)
+    record("fixture_ready", pid=os.getpid())
+    mode = sys.argv[1]
+    for line in sys.stdin:
+        request = json.loads(line)
+        record("request_consumed", request_id=request.get("request_id"), pid=os.getpid())
+        if mode == "block-until-alarm":
+            while True:
+                time.sleep(1)
+        if mode == "respond":
+            response = {"protocol_version": 1, "request_id": request["request_id"], "status": "OK",
+                        "result": {"status": "OK", "operation": request["operation"], "candidates": []}}
+            sys.stdout.write(json.dumps(response, separators=(",", ":")) + "\n")
+            sys.stdout.flush()
+            record("response_flushed", request_id=request.get("request_id"))
+    """#
+
+    private func physicalReadDiagnosticConfiguration(_ mode: String, evidence: QualificationEvidence) -> BridgeLaunchConfiguration {
+        BridgeLaunchConfiguration(
+            executable: "/usr/bin/python3",
+            arguments: ["-u", "-c", physicalReadDiagnosticFixture, mode, evidence.childFile.path],
+            environment: ["PATH": "/usr/bin:/bin", "PYTHONNOUSERSITE": "1"]
+        )
+    }
+
     private func configuration(_ mode: String, evidence: QualificationEvidence) -> BridgeLaunchConfiguration {
         BridgeLaunchConfiguration(
             executable: "/usr/bin/python3",
@@ -310,8 +379,9 @@ final class BridgeProcessQualificationTests: XCTestCase {
         return predicate()
     }
 
-    private func retireExitedChild(_ controller: ForwardingProcessController, generation: UUID) -> Bool {
-        let deadline = Date(timeIntervalSinceNow: 5)
+    private func retireExitedChild(_ controller: ForwardingProcessController, generation: UUID,
+                                   timeout: TimeInterval = 5) -> Bool {
+        let deadline = Date(timeIntervalSinceNow: timeout)
         while Date() < deadline {
             if controller.cleanupAfterExit(generation: generation) { return true }
             Thread.sleep(forTimeInterval: 0.01)
@@ -566,5 +636,167 @@ final class BridgeProcessQualificationTests: XCTestCase {
         XCTAssertEqual(bridge.stop(), .stopped)
         XCTAssertFalse(controller.isRunning)
         XCTAssertLessThanOrEqual(controller.attempts, 2)
+    }
+
+    func testPhysicalReadDiagnosticWaitsForFixtureAlarmBeforeAdaptiveRestart() throws {
+        guard acquireFixtureLease() else { return }
+        defer { Self.fixtureLease.signal() }
+        let evidence = try evidence()
+        let controller = ForwardingProcessController(evidence: evidence, maximumLaunchAttempts: 2,
+                                                    recordsDiagnosticClock: true)
+        let bridge = PythonBridge(controller: controller, operationTimeout: 30, childExitTimeout: 5)
+        var bridgeStopIsSafe = false
+        defer {
+            if bridgeStopIsSafe { _ = bridge.stop() }
+            assertEvidenceIsRestricted(evidence)
+        }
+
+        let firstGenerationDeadline = DispatchTime.now().uptimeNanoseconds + 30_000_000_000
+        func remainingFirstGenerationBudget() -> TimeInterval {
+            let now = DispatchTime.now().uptimeNanoseconds
+            return now >= firstGenerationDeadline ? 0 : Double(firstGenerationDeadline - now) / 1_000_000_000
+        }
+        try bridge.start(configuration: physicalReadDiagnosticConfiguration("block-until-alarm", evidence: evidence))
+        let first = try XCTUnwrap(controller.launchedGenerations.first)
+        let firstSearchFinished = DispatchSemaphore(value: 0)
+        let firstOutcome = DiagnosticOutcome()
+        DispatchQueue.global().async {
+            defer { firstSearchFinished.signal() }
+            do {
+                _ = try bridge.search(query: "physical-read-diagnostic", topK: 1)
+                firstOutcome.record(success: true)
+            } catch {
+                firstOutcome.record(success: false)
+            }
+        }
+        XCTAssertTrue(waitUntil {
+            evidence.childEvidence().contains {
+                $0["event"] as? String == "fixture_ready" && $0["generation"] as? String == first.uuidString
+            }
+        })
+        let submittedID = try XCTUnwrap(waitForSubmittedRequestID(controller, generation: first))
+        XCTAssertTrue(waitUntil {
+            evidence.childEvidence().contains { $0["event"] as? String == "request_consumed" && $0["generation"] as? String == first.uuidString && $0["request_id"] as? String == submittedID }
+        })
+        XCTAssertTrue(waitUntil { controller.events.contains(.readEntered(first)) })
+
+        // Five seconds classifies the exchange as delayed; it does not authorize an early interrupt.
+        let responseThresholdReached = !waitUntil {
+            evidence.childEvidence().contains { $0["event"] as? String == "response_flushed" && $0["request_id"] as? String == submittedID }
+        }
+        evidence.recordDiagnostic("five_second_response_discriminator", generation: first,
+                                  requestID: submittedID, detail: responseThresholdReached ? "delayed" : "within_threshold")
+        XCTAssertTrue(responseThresholdReached, "The blocked fixture should exceed the diagnostic-only five-second threshold.")
+
+        // Let the configured 18-second fixture alarm fire before any interruption attempt.
+        let readyNS = evidence.childEvidence().first { $0["event"] as? String == "fixture_ready" && $0["generation"] as? String == first.uuidString }?["monotonic_ns"] as? UInt64
+        let elapsedSinceReady = readyNS.map { Double(DispatchTime.now().uptimeNanoseconds - $0) / 1_000_000_000 } ?? 0
+        let remainingAlarmWindow = max(0.1, min(18.5, 18.5 - elapsedSinceReady))
+        XCTAssertTrue(waitUntil({
+            evidence.childEvidence().contains { $0["event"] as? String == "alarm_fired" && $0["generation"] as? String == first.uuidString }
+        }, timeout: remainingAlarmWindow), "The child-owned alarm must be observed within the bounded first generation.")
+        evidence.recordDiagnostic("process_state_sample", generation: first, detail: controller.isRunning ? "running_after_alarm" : "not_running_after_alarm")
+
+        var firstSearchReturned = firstSearchFinished.wait(timeout: .now() + 3) == .success
+        var firstRetired = firstSearchReturned && retireExitedChild(
+            controller, generation: first, timeout: min(5, remainingFirstGenerationBudget())
+        )
+        if !firstRetired {
+            // The alarm was observed; only now permit one bounded interruption/retirement attempt.
+            firstRetired = controller.interruptAndWait(timeout: min(5, remainingFirstGenerationBudget()), generation: first)
+            if !firstSearchReturned {
+                firstSearchReturned = firstSearchFinished.wait(timeout: .now() + min(3, remainingFirstGenerationBudget())) == .success
+            }
+        }
+        bridgeStopIsSafe = firstRetired
+        let firstSucceeded = firstOutcome.success
+        evidence.recordDiagnostic("process_state_sample", generation: first, detail: controller.isRunning ? "running_at_retirement_check" : "not_running_at_retirement_check")
+        XCTAssertTrue(firstSearchReturned, "The same-generation search caller must return within the first-generation budget.")
+
+        if firstRetired && firstSearchReturned && firstSucceeded == false {
+            // A fresh generation is useful only if the first exchange failed after its alarm; retirement is a hard precondition.
+            let secondGenerationDeadline = DispatchTime.now().uptimeNanoseconds + 30_000_000_000
+            func remainingSecondGenerationBudget() -> TimeInterval {
+                let now = DispatchTime.now().uptimeNanoseconds
+                return now >= secondGenerationDeadline ? 0 : Double(secondGenerationDeadline - now) / 1_000_000_000
+            }
+            try bridge.start(configuration: physicalReadDiagnosticConfiguration("respond", evidence: evidence))
+            bridgeStopIsSafe = false
+            let second = try XCTUnwrap(controller.launchedGenerations.last)
+            XCTAssertNotEqual(first, second)
+            XCTAssertTrue(controller.events.contains(.cleanupReportedRetired(first, true)), "Second launch requires exact first-generation retirement evidence.")
+
+            let secondSearchFinished = DispatchSemaphore(value: 0)
+            let secondOutcome = DiagnosticOutcome()
+            DispatchQueue.global().async {
+                defer { secondSearchFinished.signal() }
+                do {
+                    _ = try bridge.search(query: "physical-read-control", topK: 1)
+                    secondOutcome.record(success: true)
+                } catch {
+                    secondOutcome.record(success: false)
+                }
+            }
+            let secondRequestID = try XCTUnwrap(waitForSubmittedRequestID(controller, generation: second,
+                                                                           timeout: min(5, remainingSecondGenerationBudget())))
+            XCTAssertTrue(waitUntil({
+                evidence.childEvidence().contains { $0["event"] as? String == "request_consumed" && $0["generation"] as? String == second.uuidString && $0["request_id"] as? String == secondRequestID }
+            }, timeout: min(5, remainingSecondGenerationBudget())))
+            let secondRespondedWithinFiveSeconds = waitUntil({
+                evidence.childEvidence().contains { $0["event"] as? String == "response_flushed" && $0["generation"] as? String == second.uuidString && $0["request_id"] as? String == secondRequestID }
+            }, timeout: min(5, remainingSecondGenerationBudget()))
+            evidence.recordDiagnostic("five_second_response_discriminator", generation: second,
+                                      requestID: secondRequestID, detail: secondRespondedWithinFiveSeconds ? "within_threshold" : "delayed")
+            if !secondRespondedWithinFiveSeconds {
+                let secondReadyNS = evidence.childEvidence().first { $0["event"] as? String == "fixture_ready" && $0["generation"] as? String == second.uuidString }?["monotonic_ns"] as? NSNumber
+                let elapsed = secondReadyNS.map { Double(DispatchTime.now().uptimeNanoseconds - $0.uint64Value) / 1_000_000_000 } ?? 0
+                let alarmWindow = min(remainingSecondGenerationBudget(), max(0.1, min(18.5, 18.5 - elapsed)))
+                _ = waitUntil({
+                    evidence.childEvidence().contains {
+                        ($0["event"] as? String == "alarm_fired" || $0["event"] as? String == "response_flushed") &&
+                        $0["generation"] as? String == second.uuidString
+                    }
+                }, timeout: alarmWindow)
+            }
+            let secondFlushObserved = evidence.childEvidence().contains { $0["event"] as? String == "response_flushed" && $0["generation"] as? String == second.uuidString && $0["request_id"] as? String == secondRequestID }
+            var secondSearchReturned = secondSearchFinished.wait(timeout: .now() + min(3, remainingSecondGenerationBudget())) == .success
+            var secondRetired = false
+            if !secondSearchReturned {
+                secondRetired = controller.interruptAndWait(timeout: min(5, remainingSecondGenerationBudget()), generation: second)
+                secondSearchReturned = secondSearchFinished.wait(timeout: .now() + min(3, remainingSecondGenerationBudget())) == .success
+            }
+            if secondSearchReturned {
+                XCTAssertEqual(bridge.stop(), .stopped)
+                secondRetired = evidence.controllerEvidence().contains {
+                    $0["kind"] as? String == "interrupt_returned" && $0["generation"] as? String == second.uuidString && $0["result"] as? String == "true"
+                }
+            }
+            bridgeStopIsSafe = secondRetired
+            XCTAssertTrue(secondSearchReturned, "The control search caller must return within the second-generation budget.")
+            XCTAssertTrue(secondRetired, "The second generation must also report exact retirement within its budget.")
+            XCTAssertEqual(controller.attempts, 2)
+            XCTAssertEqual(secondOutcome.success, secondFlushObserved,
+                           "A successful control result must agree with child response-flush evidence.")
+        } else {
+            XCTAssertEqual(controller.attempts, 1, "No replacement launch is allowed before confirmed exact-generation retirement.")
+            if firstSucceeded == true {
+                XCTAssertTrue(evidence.childEvidence().contains { $0["event"] as? String == "response_flushed" && $0["generation"] as? String == first.uuidString },
+                              "A successful first exchange needs matching child response-flush evidence.")
+            }
+        }
+        let childEvents = evidence.childEvidence().filter { $0["generation"] as? String == first.uuidString }
+        XCTAssertEqual(childEvents.filter { $0["event"] as? String == "fixture_ready" }.count, 1)
+        XCTAssertEqual(childEvents.filter { $0["event"] as? String == "request_consumed" && $0["request_id"] as? String == submittedID }.count, 1)
+        XCTAssertEqual(childEvents.filter { $0["event"] as? String == "alarm_fired" }.count, 1)
+        let firstFlushes = childEvents.filter { $0["event"] as? String == "response_flushed" && $0["request_id"] as? String == submittedID }
+        if firstSucceeded == false { XCTAssertTrue(firstFlushes.isEmpty, "An error outcome has no matching response flush.") }
+        let childTimes = ["fixture_ready", "request_consumed", "alarm_fired"].compactMap { event in
+            childEvents.first { $0["event"] as? String == event }?["monotonic_ns"] as? NSNumber
+        }.map(\.uint64Value)
+        XCTAssertEqual(childTimes.count, 3, "Child readiness, request consumption, and alarm must each carry monotonic time.")
+        XCTAssertTrue(zip(childTimes, childTimes.dropFirst()).allSatisfy { $0.0 <= $0.1 }, "Child event timestamps must preserve observed event order.")
+        XCTAssertTrue(evidence.controllerEvidence().contains { $0["kind"] as? String == "controller_read_entry" && $0["generation"] as? String == first.uuidString })
+        XCTAssertTrue(evidence.controllerEvidence().contains { $0["kind"] as? String == "controller_read_return" && $0["generation"] as? String == first.uuidString } || !firstSearchReturned,
+                      "A returned invocation should have a corresponding physical read return observation.")
     }
 }
