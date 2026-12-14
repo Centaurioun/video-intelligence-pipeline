@@ -42,3 +42,21 @@ Only the paths named in VIP-EX-062 may change: four listed VIPDesktop Swift sour
 ## Explicit limits
 
 No actual process launch or GUI/media/provider operation; no Python production edit, C04 work, dependency change, integration to canonical main, PR merge, or Gate/promotion claim. Passing synthetic checks cannot establish Darwin physical-I/O behavior or production readiness.
+
+## VIP-EX-066 continuation
+
+Owner VIP-EX-066 keeps this work inside the existing closure assignment and candidate generation, and prospectively adds `SharedRetrievalTests.swift` to the write ceiling. It directs completion of the source/test/doc-addressable A03/A04 gaps found on PR #364 before final candidate submission. This continuation does not refresh either prior remediation budget or actual-process authority.
+
+The follow-up review memo at `CLOSURE-REVIEW.md` is preserved as historical review evidence for its bound candidate; it is not edited by the implementation author. Its reported remaining source-addressable findings are mapped to this continuation as follows:
+
+| Review item | Bounded disposition |
+| --- | --- |
+| A01 stale recovery owner on conflicting generation | Recovery completion clears only its matching stale owner without reopening admission; child installation is now transition-token-bound, preventing replacement installation from bypassing recovery custody. |
+| A02 transition timeout leaves admission closed; child install bypasses transition ownership | Transition generation advances only after ownership is obtained; timeout restores prior admission only while the same child/exchange state remains safe. `installChild` now requires its active transition token. |
+| A03 generic status and weak success payloads | A typed per-operation success payload group is enforced at exchange, and ERROR/UNAVAILABLE result payloads require a non-empty inner error code. The personal-local aggregate decoder retains stricter domain validation. |
+| A04 semantic/timebase/identity and legacy playback request gaps | Aggregate hits validate rank, finite bounded score, identity strings, SHA-256 forms, native PTS interval/timebase, integer encoding, processor/policy evidence, and approved evidence class. Playback requires a revision-bearing request and exact response pair; occurrence-only legacy method now fails before write. |
+| A05 notRunning and Darwin physical retirement | Synthetic transport behavior remains tested where the seam permits; actual process exit delivery, close failure, and deinit blocking remain `NOT_OBSERVED` pending separate Architect release. |
+| A09 fake and fixture gaps | The test fake remains byte-preserving and marker-based; response byte-boundary fixtures now use valid typed search payloads. Cross-language fixture cases cover typed search success and status-only rejection. |
+| A10 stale receipts | Exact final receipts are added only after the candidate is frozen and rerun. Prior d90 review memo remains preserved. |
+
+The operation contract is intentionally a structural boundary, not a claim that every semantic field of every operation has been exhaustively validated. `collection_remove_selection` legitimately returns only its status on success; its empty payload group reflects that operation's void result. Remaining operational and Darwin-specific behavior is called out as unverified.

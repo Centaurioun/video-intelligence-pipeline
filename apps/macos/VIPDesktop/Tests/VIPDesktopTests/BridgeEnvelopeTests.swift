@@ -126,6 +126,37 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
             self.nextResponseChunks = nil
         } else {
             var payload: [String: Any] = ["status": "OK", "operation": operation, "configuration": config.executable]
+            switch operation {
+            case "search", "search_hybrid": payload["candidates"] = []
+            case "search_video", "search_video_v2", "search_personal_local", "search_by_image", "search_by_video", "similarity":
+                payload["hits"] = []
+            case "inspect_visual_evidence": payload["bundle"] = [:]; payload["images"] = []
+            case "candidate_detail": payload["candidate"] = [:]
+            case "source_playback":
+                payload["availability"] = "AVAILABLE"; payload["source_locator"] = "/fixture/source.mov"
+                payload["source_verification_state"] = "VERIFIED_AT_ADMISSION"
+                payload["playback_identity_continuity"] = "NOT_ESTABLISHED"
+            case "cached_preview", "cached_preview_identity":
+                payload["availability"] = "AVAILABLE"; payload["preview_kind"] = "CONTACT_SHEET"
+                payload["preview_bytes_base64"] = "AQ=="
+            case "library": payload["sources"] = []; payload["total"] = 0; payload["offset"] = 0
+            case "collection_list": payload["collections"] = []; payload["total"] = 0; payload["offset"] = 0
+            case "collection_detail": payload["collection"] = [:]; payload["selections"] = []
+            case "collection_create", "collection_rename": payload["collection"] = [:]
+            case "collection_add_candidate": payload["selection"] = [:]
+            case "collection_remove_selection": break
+            case "index_manager":
+                payload["index_evidence_state"] = "NOT_VERIFIED"; payload["source_count"] = 0
+                payload["activation_state"] = "STATUS_ONLY"; payload["mutation_capability"] = "UNAVAILABLE"
+            case "index_manager_reconcile":
+                payload["operation_count"] = 0; payload["complete_count"] = 0; payload["deferred_count"] = 0
+            case "source_identity_playback":
+                payload["availability"] = "AVAILABLE"; payload["source_locator"] = "/fixture/source.mov"
+                payload["occurrence_id"] = "occ-1"; payload["occurrence_identity_state"] = "VERIFIED"
+                payload["custody_state"] = "PRESERVED"; payload["source_revision_id"] = "rev-1"
+                payload["playback_identity_continuity"] = "NOT_ESTABLISHED"
+            default: break
+            }
             if let arguments = value["arguments"] as? [String: Any], let query = arguments["query"] {
                 payload["query"] = query
             }
@@ -221,7 +252,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         )
     }
 
-    private func rawFrame(requestID: String, status: String = "OK", result: String = #"{"status":"OK"}"#) -> Data {
+    private func rawFrame(requestID: String, status: String = "OK", result: String = #"{"status":"OK","candidates":[]}"#) -> Data {
         let wireRequestID = requestID == "vip-1" ? "__VIP_REQUEST_ID__" : requestID
         return Data("{\"protocol_version\":1,\"request_id\":\"\(wireRequestID)\",\"status\":\"\(status)\",\"result\":\(result)}".utf8)
     }
@@ -486,7 +517,8 @@ final class BridgeEnvelopeTests: XCTestCase {
             ]
             let result: [String: Any] = [
                 "status": "OK", "operation": "personal-local-library-search", "query_id": "qid",
-                "snapshot_sha256": "b", "query_sha256": hash, "compatibility_sha256": "c", "hits": [hit],
+                "snapshot_sha256": String(repeating: "b", count: 64), "query_sha256": hash,
+                "compatibility_sha256": String(repeating: "c", count: 64), "hits": [hit],
             ]
             return try JSONSerialization.data(withJSONObject: [
                 "protocol_version": 1, "request_id": "vip-depth", "status": "OK", "result": result,
@@ -579,6 +611,37 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(child.interruptionCount, 0)
     }
 
+    func testBridgeRequestPreflightRejectsOutOfRangeAndWrongVariantArguments() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        let settings = BridgeStartupSettings(pythonPath: "/fake/python")
+        for topK in [0, 101] {
+            XCTAssertThrowsError(try bridge.run(settings: settings, operation: "search", arguments: ["query": "q", "top_k": topK]))
+        }
+        XCTAssertThrowsError(try bridge.run(
+            settings: settings, operation: "search", arguments: ["query": "q", "metadata_filter": []]
+        ))
+        XCTAssertThrowsError(try bridge.run(
+            settings: settings, operation: "inspect_visual_evidence", arguments: ["candidates": [], "include_images": "yes"]
+        ))
+        XCTAssertTrue(child.requests.isEmpty)
+        XCTAssertEqual(child.interruptionCount, 0)
+    }
+
+    func testSourceIdentityPlaybackRequiresOccurrenceRevisionPairBeforeWrite() throws {
+        XCTAssertThrowsError(try BridgeRequestContract.encode(
+            requestID: "vip-pair", operation: "source_identity_playback", arguments: ["occurrence_id": "occ-1"]
+        )) { error in
+            guard case BridgeError.invalidArguments = error else {
+                return XCTFail("Expected missing revision pair to fail preflight, received \(error)")
+            }
+        }
+        XCTAssertNoThrow(try BridgeRequestContract.encode(
+            requestID: "vip-pair", operation: "source_identity_playback",
+            arguments: ["occurrence_id": "occ-1", "source_revision_id": "rev-1"]
+        ))
+    }
+
     func testPythonBridgeBoundsAggregateCoalescedResponseBuffer() throws {
         let child = ControlledBridgeChild()
         let bridge = PythonBridge(controller: child)
@@ -624,22 +687,80 @@ final class BridgeEnvelopeTests: XCTestCase {
         }
     }
 
+    func testSearchOperationRejectsStatusOnlySuccessPayload() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(controller: child)
+        try bridge.start(configuration: configuration("A"))
+        child.setNextResponseChunks([rawFrame(requestID: "vip-1", result: #"{"status":"OK"}"#) + Data([0x0a])])
+
+        XCTAssertThrowsError(try bridge.search(query: "typed-search", topK: 1)) { error in
+            guard case BridgeError.invalidPayload = error else {
+                return XCTFail("Expected operation-specific invalidPayload, received \(error)")
+            }
+        }
+    }
+
+    func testPersonalLocalEvidenceValidatesPTSIntervalAndIdentityFields() throws {
+        let query = "plié"
+        let queryHash = SHA256.hash(data: Data(query.utf8)).map { String(format: "%02x", $0) }.joined()
+        let baseHit: [String: Any] = [
+            "rank": 1, "score": 0.5, "generation_id": "generation-1", "revision_id": "revision-1",
+            "row_id": 0, "expected_ordinal": 0, "window_fingerprint": "window-1",
+            "occurrence_id": "occurrence-1", "source_revision_id": "source-revision-1",
+            "source_sha256": String(repeating: "a", count: 64), "stream_index": 0,
+            "start_pts": -100, "end_pts_exclusive": 100, "timebase_num": 1001, "timebase_den": 30000,
+            "processor_receipt": ["processor_id": "fixture"], "policy": ["policy_id": "fixture"],
+            "evidence_class": "MATCHED", "binding_eligible": false,
+        ]
+        func decode(_ hit: [String: Any]) throws -> PersonalLocalSearchResponse {
+            let response = try JSONSerialization.data(withJSONObject: [
+                "protocol_version": 1, "request_id": "vip-semantic", "status": "OK",
+                "result": ["status": "OK", "operation": "personal-local-library-search", "query": query,
+                           "query_id": "query-1", "snapshot_sha256": String(repeating: "b", count: 64),
+                           "query_sha256": queryHash, "compatibility_sha256": String(repeating: "c", count: 64),
+                           "hits": [hit]],
+            ], options: [.sortedKeys])
+            return try decodePersonalLocalSearchResponse(
+                from: response, expectedRequestID: "vip-semantic", submittedQuery: query
+            )
+        }
+
+        XCTAssertEqual(try decode(baseHit).hits.first?.start_pts, -100, "Negative native PTS values can be valid.")
+        var reversedInterval = baseHit
+        reversedInterval["end_pts_exclusive"] = -100
+        XCTAssertThrowsError(try decode(reversedInterval))
+        var invalidTimebase = baseHit
+        invalidTimebase["timebase_den"] = 0
+        XCTAssertThrowsError(try decode(invalidTimebase))
+        var invalidRank = baseHit
+        invalidRank["rank"] = 0
+        XCTAssertThrowsError(try decode(invalidRank))
+        var unsafeFloatPTS = baseHit
+        unsafeFloatPTS["start_pts"] = 9_007_199_254_740_993.0
+        XCTAssertThrowsError(try decode(unsafeFloatPTS))
+        var preciseLargeIntegerPTS = baseHit
+        preciseLargeIntegerPTS["start_pts"] = Int64(9_007_199_254_740_993)
+        preciseLargeIntegerPTS["end_pts_exclusive"] = Int64(9_007_199_254_741_993)
+        XCTAssertEqual(try decode(preciseLargeIntegerPTS).hits.first?.start_pts, 9_007_199_254_740_993)
+    }
+
     func testClosureWireCasesMatchSwiftResponseContract() throws {
         let fixture = try String(contentsOf: URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("tests/contracts/bridge_wire/closure-cases.jsonl"), encoding: .utf8)
         let lines = fixture.split(whereSeparator: \.isNewline)
-        XCTAssertEqual(lines.count, 6)
+        XCTAssertEqual(lines.count, 9)
         for line in lines {
             let record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
             let shouldPass = try XCTUnwrap(record["valid"] as? Bool)
+            let operation = (record["operation"] as? String).flatMap(BridgeOperation.init(rawValue:))
             let envelopeData = try JSONSerialization.data(withJSONObject: try XCTUnwrap(record["envelope"]))
             let envelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: envelopeData)
             if shouldPass {
-                XCTAssertNoThrow(try BridgeResponseContract.validate(envelope), "\(record["case"] ?? "case")")
+                XCTAssertNoThrow(try BridgeResponseContract.validate(envelope, operation: operation), "\(record["case"] ?? "case")")
             } else {
-                XCTAssertThrowsError(try BridgeResponseContract.validate(envelope), "\(record["case"] ?? "case")")
+                XCTAssertThrowsError(try BridgeResponseContract.validate(envelope, operation: operation), "\(record["case"] ?? "case")")
             }
         }
     }
@@ -1047,7 +1168,8 @@ final class BridgeEnvelopeTests: XCTestCase {
     }
 
     func testAggregateResponsePreservesThe65536ByteLimitWithoutTruncation() throws {
-        let base = #"{"protocol_version":1,"request_id":"vip-23","status":"NO_MATCH","result":{"status":"NO_MATCH","operation":"personal-local-library-search","query_id":"q","snapshot_sha256":"b","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","compatibility_sha256":"c","hits":[]}}"#.data(using: .utf8)!
+        let baseString = #"{"protocol_version":1,"request_id":"vip-23","status":"NO_MATCH","result":{"status":"NO_MATCH","operation":"personal-local-library-search","query_id":"q","snapshot_sha256":""# + String(repeating: "b", count: 64) + #"","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","compatibility_sha256":""# + String(repeating: "c", count: 64) + #"","hits":[]}}"#
+        let base = Data(baseString.utf8)
         let exactlyAtLimit = base + Data(repeating: 0x20, count: 65_536 - base.count)
         XCTAssertEqual(try decodePersonalLocalSearchResponse(
             from: exactlyAtLimit, expectedRequestID: "vip-23", submittedQuery: "q"
@@ -1066,14 +1188,14 @@ final class BridgeEnvelopeTests: XCTestCase {
         let child = ControlledBridgeChild()
         let bridge = PythonBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
-        let base = rawFrame(requestID: "vip-1", result: #"{"status":"OK"}"#)
+        let base = rawFrame(requestID: "vip-1")
         let exactWireFrame = base + Data(repeating: 0x20, count: 65_536 - base.count - 1) + Data([0x0a])
         child.setNextResponseChunks([exactWireFrame])
         XCTAssertNoThrow(try bridge.search(query: "exact-wire", topK: 1),
                          "65,536 bytes including LF is the valid wire boundary.")
 
         let nextID = "vip-2"
-        let overBase = rawFrame(requestID: nextID, result: "{}")
+        let overBase = rawFrame(requestID: nextID)
         let overLimitWireFrame = overBase + Data(repeating: 0x20, count: 65_537 - overBase.count - 1) + Data([0x0a])
         child.setNextResponseChunks([overLimitWireFrame])
         XCTAssertThrowsError(try bridge.search(query: "over-wire", topK: 1)) { error in
@@ -1083,7 +1205,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         }
     }
 
-    func testLegacyOccurrenceOnlyPlaybackSucceedsWithoutQuarantiningChild() throws {
+    func testLegacyOccurrenceOnlyPlaybackIsRejectedBeforeBridgeWrite() throws {
         let child = ControlledBridgeChild()
         let bridge = PythonBridge(controller: child)
         try bridge.start(configuration: ownershipConfiguration)
@@ -1093,11 +1215,12 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(request["operation"] as? String, "source_identity_playback")
         XCTAssertEqual(request["request_id"] as? String, "vip-1")
         XCTAssertEqual((request["arguments"] as? [String: String])?["occurrence_id"], "occ-1")
-        child.setNextResponseChunks([try wireFixture("legacy-playback-response.jsonl")])
-
-        let result = try bridge.sourceIdentityPlayback(occurrenceID: "occ-1")
-
-        XCTAssertFalse(result.isEmpty)
+        XCTAssertThrowsError(try bridge.sourceIdentityPlayback(occurrenceID: "occ-1")) { error in
+            guard case BridgeError.invalidArguments = error else {
+                return XCTFail("Expected exact occurrence and revision pair validation, received \(error)")
+            }
+        }
+        XCTAssertTrue(child.requests.isEmpty)
         XCTAssertEqual(child.interruptionCount, 0)
         XCTAssertTrue(child.isRunning)
     }

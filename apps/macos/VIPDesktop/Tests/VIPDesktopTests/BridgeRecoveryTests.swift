@@ -2,6 +2,16 @@ import XCTest
 @testable import VIPDesktop
 
 final class BridgeRecoveryTests: XCTestCase {
+    private func installChild(
+        _ lifecycle: BridgeLifecycleCoordinator,
+        generation: UUID,
+        configuration: BridgeLaunchConfiguration
+    ) throws {
+        let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
+        XCTAssertTrue(lifecycle.installChild(transition: transition, generation: generation, configuration: configuration))
+        XCTAssertTrue(lifecycle.finishTransition(transition, configuration: configuration, childRunning: true, success: true))
+    }
+
     private func session() -> BridgeChildSession {
         BridgeChildSession(
             process: Process(),
@@ -64,10 +74,8 @@ final class BridgeRecoveryTests: XCTestCase {
     func testRecoveryOwnershipIsExclusiveAndTokenFenced() throws {
         let lifecycle = BridgeLifecycleCoordinator()
         let generation = UUID()
-        lifecycle.installChild(
-            generation: generation,
-            configuration: BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
-        )
+        try installChild(lifecycle, generation: generation,
+                         configuration: BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:]))
         let owner = try XCTUnwrap(lifecycle.beginRecovery(generation: generation))
         XCTAssertNil(lifecycle.beginRecovery(generation: generation))
         XCTAssertFalse(lifecycle.finishRecovery(.init(id: UUID(), generation: generation, admissionWasOpen: false)), "A stale owner cannot release active recovery custody.")
@@ -79,9 +87,7 @@ final class BridgeRecoveryTests: XCTestCase {
         let lifecycle = BridgeLifecycleCoordinator()
         let config = BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
         let generation = UUID()
-        lifecycle.installChild(generation: generation, configuration: config)
-        let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
-        XCTAssertTrue(lifecycle.finishTransition(transition, configuration: config, childRunning: true, success: true))
+        try installChild(lifecycle, generation: generation, configuration: config)
         let recovery = try XCTUnwrap(lifecycle.beginRecovery(generation: generation))
         XCTAssertFalse(lifecycle.canBeginExchange)
         XCTAssertNil(lifecycle.beginExchange(seconds: 0))
@@ -89,15 +95,43 @@ final class BridgeRecoveryTests: XCTestCase {
         XCTAssertTrue(lifecycle.canBeginExchange)
     }
 
-    func testStaleChildExitCannotReconcileReplacementGeneration() {
+    func testTransitionTimeoutRestoresPreviouslyOpenAdmission() throws {
+        let lifecycle = BridgeLifecycleCoordinator()
+        let config = BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
+        let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
+        XCTAssertTrue(lifecycle.finishTransition(transition, configuration: config, childRunning: true, success: true))
+        let exchange = try XCTUnwrap(lifecycle.beginExchange(seconds: 0))
+
+        XCTAssertNil(lifecycle.beginTransition(seconds: 0), "An in-flight exchange prevents transition ownership.")
+        XCTAssertTrue(lifecycle.finishExchange(exchange))
+        XCTAssertTrue(lifecycle.canBeginExchange, "A timed-out transition must not strand previously open admission.")
+    }
+
+    func testRecoveryOwnershipBlocksReplacementUntilReleased() throws {
+        let lifecycle = BridgeLifecycleCoordinator()
+        let config = BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
+        let old = UUID(), replacement = UUID()
+        try installChild(lifecycle, generation: old, configuration: config)
+        let recovery = try XCTUnwrap(lifecycle.beginRecovery(generation: old))
+
+        let blockedTransition = lifecycle.beginTransition(seconds: 0)
+        XCTAssertNil(blockedTransition, "A replacement cannot install while recovery owns the old generation.")
+        XCTAssertTrue(lifecycle.finishRecovery(recovery))
+        let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
+        XCTAssertTrue(lifecycle.installChild(transition: transition, generation: replacement, configuration: config))
+        XCTAssertTrue(lifecycle.finishTransition(transition, configuration: config, childRunning: true, success: true))
+        XCTAssertTrue(lifecycle.canBeginExchange, "Released recovery custody permits the transition-owned replacement.")
+    }
+
+    func testStaleChildExitCannotReconcileReplacementGeneration() throws {
         let lifecycle = BridgeLifecycleCoordinator()
         let configuration = BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
         let oldGeneration = UUID()
         let replacementGeneration = UUID()
-        lifecycle.installChild(generation: oldGeneration, configuration: configuration)
-        let transition = lifecycle.beginTransition(seconds: 0)!
+        try installChild(lifecycle, generation: oldGeneration, configuration: configuration)
+        let transition = try XCTUnwrap(lifecycle.beginTransition(seconds: 0))
+        XCTAssertTrue(lifecycle.installChild(transition: transition, generation: replacementGeneration, configuration: configuration))
         XCTAssertTrue(lifecycle.finishTransition(transition, configuration: configuration, childRunning: true, success: true))
-        lifecycle.installChild(generation: replacementGeneration, configuration: configuration)
 
         XCTAssertFalse(lifecycle.reconcileChildExit(generation: oldGeneration))
 
@@ -108,10 +142,8 @@ final class BridgeRecoveryTests: XCTestCase {
     func testOversizedChunkIsRejectedBeforeItChangesBufferedBytes() throws {
         let lifecycle = BridgeLifecycleCoordinator()
         let generation = UUID()
-        lifecycle.installChild(
-            generation: generation,
-            configuration: BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
-        )
+        try installChild(lifecycle, generation: generation,
+                         configuration: BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:]))
         let validLine = Data("{\"x\":1}\n".utf8)
         try lifecycle.appendResponseChunk(validLine, generation: generation)
 
@@ -119,13 +151,11 @@ final class BridgeRecoveryTests: XCTestCase {
         XCTAssertEqual(try lifecycle.takeResponseLine(generation: generation), Data("{\"x\":1}".utf8))
     }
 
-    func testRequestIDsAreUnpredictableLengthBoundedAndGenerationBound() {
+    func testRequestIDsAreUnpredictableLengthBoundedAndGenerationBound() throws {
         let lifecycle = BridgeLifecycleCoordinator()
         let generation = UUID()
-        lifecycle.installChild(
-            generation: generation,
-            configuration: BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
-        )
+        try installChild(lifecycle, generation: generation,
+                         configuration: BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:]))
         let first = lifecycle.nextRequestID(generation: generation)
         let second = lifecycle.nextRequestID(generation: generation)
         XCTAssertLessThanOrEqual(first.utf8.count, 64)

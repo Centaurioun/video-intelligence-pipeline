@@ -24,11 +24,22 @@ Every command below ran with the exact worktree set as command `workdir`.
 - First full-suite run after explicit marker substitution exposed seven assertion failures across three tests in these closure edits: `testBridgeWireLimitCountsTerminatingNewline`, `testMismatchedEnvelopeQuarantinesItsGenerationAndTypedDenialDoesNot`, and `testPythonBridgeAcceptsExactResponseLineLimit`. Exact outcomes and causes are recorded in `CLOSURE-TDD.md`; the corrected full rerun passed.
 - No actual process, GUI, media, model, or provider activity occurred during this closure task. The historical actual-process receipt records two invocations/four standard-library echo child launches, both passing, but those predate the transport rewrite and their exact per-invocation candidate SHA is `NOT_OBSERVED`; they are not current transport qualification. Budget remains exhausted and actual-process qualification is `HELD`.
 
-## Scope and unresolved verification
+## Scope and unresolved verification at d90
 
 - Changed implementation and regression coverage are confined to the VIP-EX-062 path ceiling; exact final path audit is pending.
 - No Python production source, dependencies, or C04 paths changed.
-- Architect A04 semantic evidence/timebase validation and full per-operation typed response schemas remain incomplete; legacy occurrence-only playback still permits missing source revision and `NOT_ESTABLISHED` continuity.
+- At d90, Architect A04 semantic evidence/timebase validation and full per-operation typed response schemas were incomplete; legacy occurrence-only playback still permitted missing source revision. VIP-EX-066 continuation work addresses the source/test/doc-addressable portions; final receipts follow below.
 - Darwin-specific termination, blocked-I/O unwind, handle-close failure and asynchronous deinit behavior remain `NOT_OBSERVED`.
 - `SharedRetrievalTests.swift` prior scope discrepancy is documented in the plan; its current file is unchanged.
 - Historical A08 RED remains `NOT_ESTABLISHED`; no old receipt or reviewer memo was modified.
+
+## VIP-EX-066 continuation candidate
+
+This continuation was implemented in the same EX-060 closure assignment and candidate generation on `codex/vip-c03-architectural-closure-20261214`, from d90 `d90b29402f76776346df4c682e51d8356dd825f4` / tree `10d8e07ccd05919782cfbdb3f73a41dd3369afec`. Exact final candidate SHA/tree and post-commit verifier receipts are recorded in the final section after freezing the candidate.
+
+- Follow-up synthetic Swift suite, including `SharedRetrievalTests`: pending final frozen-candidate rerun.
+- Follow-up Python bridge fixture consumer: `uv run --with pytest --python python3 -m pytest -q tests/vip_fvs/unit/test_bridge_wire_contract_fixtures.py`, 4 passed. The temporary `uv` environment was used because the known repository `.venv` was absent and system Python had no pytest; no dependency files changed.
+- Follow-up Swift build: pending final frozen-candidate rerun.
+- Source/test-addressable A03/A04 contracts now include operation-specific payload shape checks, per-hit temporal/evidence checks, required playback revision pair, and occurrence-only preflight rejection.
+- A01/A02 coordinator fencing now handles stale recovery completion defensively, restores safe admission after transition timeout, and requires the active transition token to install a child generation.
+- Darwin close-failure delivery, spontaneous process-exit notification, deinit stop behavior, and actual-process qualification remain `NOT_OBSERVED` / `HELD`; they were not exercised under EX-066.

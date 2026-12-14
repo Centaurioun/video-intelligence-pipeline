@@ -3,6 +3,7 @@ import AVKit
 import AppKit
 import Foundation
 import CryptoKit
+import CoreFoundation
 
 let maximumBridgeLineBytes = 65_536
 
@@ -334,7 +335,7 @@ private struct BridgeJSONSpanScanner {
 }
 
 func decodePersonalLocalSearchResponse(
-    from data: Data, expectedRequestID: String, submittedQuery: String
+    from data: Data, expectedRequestID: String, submittedQuery: String, requestedTopK: Int? = nil
 ) throws -> PersonalLocalSearchResponse {
     guard data.count <= maximumBridgeLineBytes else { throw BridgeError.responseTooLarge }
     var scanner = BridgeJSONSpanScanner(data)
@@ -364,25 +365,57 @@ func decodePersonalLocalSearchResponse(
         throw BridgeError.invalidPayload
     }
     let rawResult = Data(Array(data)[resultSpan])
+    try validatePersonalLocalIntegerFields(in: rawResult)
     let response = try JSONDecoder().decode(PersonalLocalSearchResponse.self, from: rawResult)
     let submittedDigest = SHA256.hash(data: Data(submittedQuery.utf8))
         .map { String(format: "%02x", $0) }.joined()
     guard response.status == envelope.status,
           response.status == "OK" || response.status == "NO_MATCH",
           response.error_code == nil,
-          response.status != "OK" || !response.hits.isEmpty,
+          response.query == nil || response.query == submittedQuery,
           let queryID = response.query_id, !queryID.isEmpty,
-          let snapshot = response.snapshot_sha256, !snapshot.isEmpty,
-          let compatibility = response.compatibility_sha256, !compatibility.isEmpty,
+          isValidSHA256(response.snapshot_sha256 ?? ""),
+          isValidSHA256(response.compatibility_sha256 ?? ""),
+          response.status != "OK" || !response.hits.isEmpty,
           response.query_sha256 == submittedDigest,
+          isValidSHA256(response.query_sha256 ?? ""),
+          response.hits.count <= (requestedTopK ?? 100),
           response.status != "NO_MATCH" || response.hits.isEmpty else {
         throw BridgeError.invalidPayload
+    }
+    for (index, hit) in response.hits.enumerated() {
+        guard hit.rank == index + 1, hit.score.isFinite, (0...1).contains(hit.score),
+              !hit.generation_id.isEmpty, !hit.revision_id.isEmpty, hit.row_id >= 0,
+              hit.expected_ordinal >= 0, !hit.window_fingerprint.isEmpty,
+              !hit.occurrence_id.isEmpty, !hit.source_revision_id.isEmpty,
+              isValidSHA256(hit.source_sha256), hit.stream_index >= 0,
+              hit.start_pts < hit.end_pts_exclusive, hit.timebase_num > 0, hit.timebase_den > 0,
+              !hit.processor_receipt.isEmpty, !hit.policy.isEmpty,
+              ["MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE"].contains(hit.evidence_class) else {
+            throw BridgeError.invalidPayload
+        }
     }
     return response
 }
 
+private func validatePersonalLocalIntegerFields(in resultData: Data) throws {
+    guard let object = try JSONSerialization.jsonObject(with: resultData) as? [String: Any],
+          let rawHits = object["hits"] as? [[String: Any]] else { throw BridgeError.invalidPayload }
+    let integerFields = ["rank", "row_id", "expected_ordinal", "stream_index", "start_pts",
+                         "end_pts_exclusive", "timebase_num", "timebase_den"]
+    for hit in rawHits {
+        for field in integerFields {
+            guard let number = hit[field] as? NSNumber,
+                  CFGetTypeID(number) != CFBooleanGetTypeID(),
+                  !["f", "d"].contains(String(cString: number.objCType)) else {
+                throw BridgeError.invalidPayload
+            }
+        }
+    }
+}
+
 func decodePersonalLocalPlaybackResponse(
-    from data: Data, expectedRequestID: String, occurrenceID: String, sourceRevisionID: String? = nil
+    from data: Data, expectedRequestID: String, occurrenceID: String, sourceRevisionID: String
 ) throws -> PersonalLocalPlaybackResponse {
     guard data.count <= maximumBridgeLineBytes else { throw BridgeError.responseTooLarge }
     var scanner = BridgeJSONSpanScanner(data)
@@ -406,7 +439,8 @@ func decodePersonalLocalPlaybackResponse(
           response.occurrence_id == occurrenceID,
           response.occurrence_identity_state == "VERIFIED",
           response.custody_state == "PRESERVED",
-          sourceRevisionID == nil || response.source_revision_id == sourceRevisionID,
+          response.source_revision_id == sourceRevisionID,
+          response.playback_identity_continuity == "NOT_ESTABLISHED",
           let locator = response.source_locator, locator.hasPrefix("/") else {
         throw BridgeError.invalidPayload
     }
@@ -455,7 +489,7 @@ final class PythonBridgePersonalLocalDiscoveryClient: PersonalLocalDiscoveryClie
                 }
             }.value
             let response = try decodePersonalLocalSearchResponse(
-                from: data, expectedRequestID: requestID, submittedQuery: query
+                from: data, expectedRequestID: requestID, submittedQuery: query, requestedTopK: topK
             )
             let queryDigest = querySHA256(query)
             guard response.query_sha256 == queryDigest else { throw BridgeError.invalidPayload }
@@ -704,7 +738,9 @@ final class PythonBridge: @unchecked Sendable {
         let transition = try beginTransition()
         do {
             let generation = try controller.start(configuration: configuration)
-            operationOwnership.installChild(generation: generation, configuration: configuration)
+            guard operationOwnership.installChild(
+                transition: transition, generation: generation, configuration: configuration
+            ) else { throw BridgeError.notRunning }
             guard operationOwnership.finishTransition(
                 transition, configuration: configuration, childRunning: controller.isRunning, success: true
             ) else { throw BridgeError.notRunning }
@@ -808,7 +844,9 @@ final class PythonBridge: @unchecked Sendable {
     }
 
     func sourceIdentityPlayback(occurrenceID: String) throws -> Data {
-        try exchange(operation: "source_identity_playback", arguments: ["occurrence_id": occurrenceID])
+        // An occurrence alone does not identify the exact source revision eligible for playback.
+        // Keep this legacy entry point fail-closed before any bridge write.
+        throw BridgeError.invalidArguments
     }
 
     func sourceIdentityPlayback(occurrenceID: String, sourceRevisionID: String, settings: BridgeStartupSettings) throws -> (requestID: String, data: Data) {
@@ -876,7 +914,9 @@ final class PythonBridge: @unchecked Sendable {
         var operationToken: BridgeOperationOwnership.ExchangeToken?
         do {
             let generation = try controller.start(configuration: configuration)
-            operationOwnership.installChild(generation: generation, configuration: configuration)
+            guard operationOwnership.installChild(
+                transition: transition, generation: generation, configuration: configuration
+            ) else { throw BridgeError.notRunning }
             guard operationOwnership.bindTransition(transition, configuration: configuration, childRunning: controller.isRunning),
                   let token = operationOwnership.beginTransitionExchange(transition, configuration: configuration) else {
                 throw BridgeError.notRunning
@@ -926,14 +966,20 @@ final class PythonBridge: @unchecked Sendable {
               ["OK", "NO_MATCH", "ERROR", "UNAVAILABLE"].contains(envelope.status) else {
             throw BridgeError.responseMismatch
         }
-        try BridgeResponseContract.validate(envelope)
+        guard let typedOperation = BridgeOperation(rawValue: operation) else { throw BridgeError.unsupportedOperation }
+        try BridgeResponseContract.validate(envelope, operation: typedOperation)
         if operation == "search_personal_local_library" {
             guard let query = arguments["query"] as? String else { throw BridgeError.invalidPayload }
-            _ = try decodePersonalLocalSearchResponse(from: response, expectedRequestID: requestID, submittedQuery: query)
+            _ = try decodePersonalLocalSearchResponse(
+                from: response, expectedRequestID: requestID, submittedQuery: query,
+                requestedTopK: arguments["top_k"] as? Int
+            )
         }
         if operation == "source_identity_playback" {
-            guard let occurrenceID = arguments["occurrence_id"] as? String else { throw BridgeError.invalidPayload }
-            let sourceRevisionID = arguments["source_revision_id"] as? String
+            guard let occurrenceID = arguments["occurrence_id"] as? String,
+                  let sourceRevisionID = arguments["source_revision_id"] as? String else {
+                throw BridgeError.invalidPayload
+            }
             _ = try decodePersonalLocalPlaybackResponse(
                 from: response, expectedRequestID: requestID, occurrenceID: occurrenceID,
                 sourceRevisionID: sourceRevisionID
