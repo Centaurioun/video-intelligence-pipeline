@@ -2,18 +2,18 @@
 
 **State:** `CANDIDATE_FOR_COORDINATOR_REVIEW`; Architect adjudication and final H01 acceptance have not occurred.\
 **Task:** VIP-EX-129 / UNI-H3-H01. **Release:** VIP-EX-130.\
-**Operative authority:** VIP-EX-129 as released by EX-130; historical EX-113 is not current H01 authority.\
+**Operative authority:** VIP-EX-129 as released by EX-130, continued under VIP-EX-133/135/137; historical EX-113 is not current H01 authority.\
 **Native worker:** `01a2756f-6921-79f2-94d5-d10ef79a12c1`; effective model/reasoning `gpt-6-luna / medium` (coordinator inventory).\
 **Product base/candidate:** `684ae454e1c036730cb6dd863f03672edad2738c` / same product HEAD; tree `31751929dc54881dfc1cf85172c0a389f2148114`.\
 **Integrated source/test checkpoint:** `01362662bcf50db7a67de2171b130639f2fe81e2`; tree `1b3eb38772aefd9d1d2c570f62550d14e11e05c6`.\
-**Governance source:** pinned object `cbfc73dd3c51b0f8e176ca6272c36aadbd3947b`, read through Git object access only. No governance overlay was copied into the product tree.\
+**Governance source:** pinned source object `cbfc73dd3c51b0f8e176ca6272c36aadbd3947b`, read through Git object access only; prospective G02 acceptance is VIP-EX-137 and is recorded in signed governance successor `f2fb08da2f5afcbe0c62b02c923ae46c1ea6b47b`. No governance overlay was copied into the product tree.\
 **Allowed write path:** this H01 directory only. This candidate is unsigned and remains local pending coordinator verification; no remote readback has been attempted.
 
 ## Integrated candidate identity and product provenance
 
 The current H01 product source is the accepted E03 successor, already descended from the accepted C05 checkpoint. There is no integration merge in this H01 lane. Relative to C05 `fffa0966c7aad42bf731fb36da5934a0548c4a2d`, E03 changes six Swift source/test paths and adds its assigned E03 evidence files. Relative to E03 source/test checkpoint `01362662bcf50db7a67de2171b130639f2fe81e2`, current HEAD adds only the reviewer-attribution correction to `IMPLEMENTATION-RECEIPT.md`; source and test blobs are unchanged.
 
-The path-by-path protected-blob comparison is in [protected-blob-lineage.json](protected-blob-lineage.json). It resolves all 26 R279 entries against the exact accepted inventory in the R279 handoff: 23 current blobs remain byte-identical; the three P3 desktop paths are accepted C04/C05 successors at the exact accepted C05 blobs. It resolves all 11 adopted N4 entries: seven remain byte-identical; four are exact accepted C05/E03 successor blobs (Library scope/page state, Library workspace view, mounted app model, and page-state tests). All 37 entries resolve, with zero unexplained or unclassified differences. The JSON records original and current blob IDs, and the exact accepted successor commit/blob when different.
+The path-by-path protected-blob comparison is in [protected-blob-lineage.json](protected-blob-lineage.json). It resolves all 26 R279 entries against the exact accepted inventory in the R279 handoff: 23 current blobs remain byte-identical; the three P3 desktop paths are accepted C04/C05 successors at the exact accepted C05 blobs. It resolves all 11 adopted N4 entries: seven remain byte-identical; four are exact accepted C05/E03 successor blobs (Library scope/page state, Library workspace view, app composition, and page-state tests). All 37 entries resolve, with zero unexplained or unclassified differences. The JSON records original and current blob IDs, and the exact accepted successor commit/blob when different.
 
 | Accepted lineage | Exact evidence and disposition |
 |---|---|
@@ -29,7 +29,7 @@ The current candidate's only difference from the accepted E03 source/test checkp
 
 ## Package disposition inventory
 
-This inventory has 27 unique H3 packages. Twenty have prior accepted/closed evidence; G02 has an evidence-backed `NOT_REQUIRED` recommendation awaiting Architect disposition; H01 is the active candidate; five later operational/release packages remain held. “Accepted” means the package disposition in its exact receipt, not a claim of live product operation.
+This inventory has 27 unique H3 packages. Twenty packages had prior accepted/closed evidence before the prospective G02 adjudication; VIP-EX-137 now prospectively accepts G02 as `NOT_REQUIRED_EVIDENCED`; H01 is the active candidate; five later operational/release packages remain held. “Accepted” means the package disposition in its exact receipt, not a claim of live product operation.
 
 | Package | Candidate disposition | Evidence / boundary |
 |---|---|---|
@@ -55,13 +55,13 @@ This inventory has 27 unique H3 packages. Twenty have prior accepted/closed evid
 | F02 | `NOT_REQUIRED_EVIDENCED` | Existing `search_personal_local_library(query, top_k)` is the shared query contract; no duplicate retrieval or adapter gap evidenced. Operational MCP qualification remains separate. |
 | F03 | `HELD_OPERATIONAL` | Prior attempt-history issue/dispatch boundary remains; no MCP child or provider started. |
 | G01 | `ACCEPTED_READ_ONLY` | Existing indexing/recovery contracts and evidence reviewed; useful retrieval remains unestablished by human judgments. |
-| G02 | `RECOMMENDED_NOT_REQUIRED_PENDING_ARCHITECT` | Primary accepted G01 audit records existing persistent generations, integrity-checked reopen, durable query/constructor accounting, and retention checks; it identified only a desktop reachability seam (subsequently closed by accepted C05) and separately held retrieval usefulness for rights-cleared human evaluation (G03). See [G02 disposition evidence](G02-NOT-REQUIRED-RECEIPT.json). This recommendation is not a final G02 or H01 acceptance. |
+| G02 | `ACCEPTED_CLOSED_NOT_REQUIRED_EVIDENCED` | Prospective Architect acceptance VIP-EX-137. Primary G01/R279 evidence and accepted C05 establish no remaining G02 implementation gap. Historical standalone G02 acceptance receipt is `NOT_OBSERVED`; no historical acceptance is inferred. Operational indexing/recovery and retrieval usefulness remain unestablished; G03 stays held. See [G02 disposition evidence](G02-NOT-REQUIRED-RECEIPT.json). |
 | G03 | `HELD_RIGHTS/OPERATIONAL` | Representative retrieval evaluation requires its own rights/workload/model/runtime release; no media/model activity. |
 | H01 | `CANDIDATE_FOR_ADJUDICATION` | This receipt inventories acceptance evidence and scoped residuals; it does not self-accept. |
 | H02 | `HELD_PRODUCT_ACCEPTANCE` | Actual product journey and any genuine subjective Owner evaluation remain outside engineering acceptance. |
 | H03 | `HELD_SEPARATE_RELEASE_DECISION` | No canonical-main, production, Gate-promotion, or release decision by inference. |
 
-Counts: current evidence supports 20/27 packages accepted/closed; one G02 `NOT_REQUIRED` recommendation awaits Architect disposition; H01 is a candidate; five packages remain held (D03/F03/G03/H02/H03). F02 has a recorded `NOT_REQUIRED_EVIDENCED_FOR_NEW_PRODUCT_SOURCE` disposition. The 21/27 all-portfolio and 21/22 engineering counts are provisional on G02 adjudication; excluding both conditional NOT_REQUIRED packages gives 19/20. H01's final acceptance also awaits G02 resolution. This receipt does not make either adjudication.
+Counts: 21/27 packages (77.8%) are recorded accepted/closed; 21/22 engineering packages (95.5%) are recorded accepted/closed, including the evidence-based F02 and G02 NOT_REQUIRED dispositions. Excluding both NOT_REQUIRED packages from numerator and denominator gives 19/20 engineering packages (95.0%). H01 is the sole engineering acceptance candidate; five later operational/release packages remain held (D03/F03/G03/H02/H03). G02 is prospectively accepted by VIP-EX-137; its historical standalone receipt remains `NOT_OBSERVED`. These are package-closure counts, not operational readiness. H01 acceptance remains pending independent review and Architect adjudication.
 
 ## Predicate applicability and revalidation
 
