@@ -41,12 +41,11 @@ Final verification on the candidate source:
 
 ## Publication and completion state
 
-This section is updated after candidate commit and publication checks. The required final candidate verifier is bound to the exact commit SHA; source-only test results above are candidate-code evidence, not process qualification.
+The implementation candidate commit is `dd01e20baabebc4119777c3939bf5837e274068c`, tree `9684813e2b800a59707550a7b464ef378038ef39`. Its signature verifies as RSA key SHA-256 `krasL3b0r/WLfZR85fBc7b8d3yMEs9qScDYfS5wN0+A`. Source-only test results above are candidate-code evidence, not process qualification.
 
-- Candidate commit/tree: pending.
-- `scripts/verify-workspace.sh --feature-worktree --expected-head <candidate SHA>`: pending.
-- Candidate-range secret scan: pending.
+- `bash scripts/verify-workspace.sh --feature-worktree --expected-head dd01e20baabebc4119777c3939bf5837e274068c` — **PASS**, with one explicit `SKIPPED / NOT_OBSERVED` reference-pack source/map check because external sources are unavailable; development source-authorization enforcement reported `DISABLED_BY_OWNER`. Log SHA-256: `855a17212a09640699bf760a7baf51c3f094e539e3dcea868fbaa78e15d8c39e`.
+- `gitleaks git --log-opts='f1b595142933f47976adf3586df4d07ff772b0ac..HEAD' --redact` — **PASS**, 1 commit scanned, no leaks. Log SHA-256: `57040c28cad9ab8ff86236462f55a3d9d948a9f3fd7c85d2eea9c08112cb1ebb`.
 - Non-force push and exact remote HEAD comparison: pending.
-- Separate Draft PR against the B02 target: pending. PR #364 and its history were not modified.
+- Separate Draft PR against the B02 target: pending. PR #364 was observed open/draft with head `codex/vip-c03-architectural-closure-20261214`; it was not modified. No open PR was found for this safety-closure branch at the check.
 - Independent review: not observed; see `SAFETY-CLOSURE-REVIEW.md`.
 - Actual process status, Darwin termination/close behavior, blocked physical I/O unwind, and product launch: `NOT_OBSERVED` / `HELD`.
