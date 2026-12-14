@@ -17,18 +17,22 @@
     "VIP-EX-145",
     "VIP-EX-146",
     "VIP-EX-147",
-    "VIP-EX-148"
+    "VIP-EX-148",
+    "VIP-EX-149"
   ],
   "current_disposition": {
     "F03_historical_recovery": "PARKED_NOT_OBSERVED",
     "F03_attempt_id": "VIP-F03-G2-A-001",
     "F03_attempt_state": "CONSUMED_ONCE_SYNTHETIC_STDIO_TEST_PASS",
     "F03_retry_allocation": 0,
-    "D03": "HELD_OPERATIONAL_EXISTING_GUEST_NOT_AVAILABLE_SAFE_HOST_CONTAINMENT_AND_PROVISIONING_FEASIBILITY_NOT_ESTABLISHED_STORAGE_INSUFFICIENCY_NOT_ESTABLISHED",
-    "G03": "HELD_RIGHTS_EXPLORATORY_PILOT_AWAITS_EXACT_CLEARED_CORPUS_CONFIRMATORY_PREREQUISITES_REMAIN_DISTINCT",
+    "D03": "HELD_DEFAULT_PLAIN_DISK_DOES_NOT_FIT_OBSERVED_HOST_FREE_SPACE_CUSTOM_SIZE_AND_EXTERNAL_STORAGE_UNRESOLVED",
+    "G03": "HELD_EXPLORATORY_PILOT_AWAITS_OWNER_CLEARED_CORPUS",
     "C03_physical_allocation": "14/14_CLOSED",
     "engineering_closure": "22/22",
-    "portfolio_closure": "22/27"
+    "portfolio_closure": "22/27",
+    "F03_G2_A": "ACCEPTED_CLOSED_FROZEN_SYNTHETIC_STDIO_TRANSPORT_QUALIFICATION",
+    "F03_package": "PARTIALLY_QUALIFIED_AGGREGATE_LIBRARY_STDIO_REMAINS_OPEN",
+    "F03_G2_B_preparation": "AUTHORIZED_PREPARATION_ONLY_EXECUTION_NOT_AUTHORIZED"
   },
   "owner_actions_required": [
     "OA-VIP-G03-CORPUS-001"
@@ -58,5 +62,17 @@
     "network_dependency_recovery": false,
     "canonical_main_integration": false,
     "gate_promotion": false
+  },
+  "next_assignments": {
+    "VIP-F03-G2-B-PREP-001": {
+      "status": "PREPARED_FOR_ARCHITECT_ADJUDICATION",
+      "execution_authorized": false,
+      "artifact": ".orchestration/goals/VIP-EX-143/f03-g2-b-prep/PREPARATION.md",
+      "harness_sha256": "eb75569411124faed75b329c57f2d1b3727d58a8341dca45922763165628f7f9"
+    },
+    "D03_FOCUSED_PROVISIONING_ASSESSMENT": {
+      "status": "EVIDENCE_RECONCILED_ROUTE_HELD_ON_STORAGE",
+      "vm_launch_install_download_or_security_change": false
+    }
   }
 }
