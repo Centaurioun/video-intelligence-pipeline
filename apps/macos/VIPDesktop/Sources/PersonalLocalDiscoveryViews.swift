@@ -1,6 +1,92 @@
 import AVKit
 import SwiftUI
 
+struct PersonalLocalHitPresentation: View {
+    let hit: PersonalLocalSearchHit
+    let display: WorkspaceDisplay
+    let isSelected: Bool
+    let isWorking: Bool
+    let onSelect: () -> Void
+
+    var body: some View {
+        Button(action: onSelect) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("#\(hit.rank) · VIDEO_WINDOW")
+                        .font(.headline)
+                    Spacer()
+                    Text(String(format: "%.3f", hit.score))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                Text(hit.timingSummary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text("Source \(hit.source_sha256.prefix(12))… · revision \(hit.source_revision_id) · \(hit.evidence_class)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                if display == .cards {
+                    Label("Source evidence · playback rechecks exact occurrence and revision", systemImage: "checkmark.seal")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(display == .cards ? 10 : 4)
+            .overlay {
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isWorking)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+struct PersonalLocalHitDetailPanel: View {
+    let hit: PersonalLocalSearchHit
+    let playbackStatus: String
+    let player: AVPlayer?
+    let playerIsOwned: Bool
+    let isWorking: Bool
+    let onPlay: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Label("VIDEO_WINDOW · \(hit.evidence_class)", systemImage: "film")
+                    .font(.title3.weight(.semibold))
+                LabeledContent("Score", value: String(format: "%.4f", hit.score))
+                LabeledContent("Source timing", value: hit.timingSummary)
+                LabeledContent("Source SHA-256", value: hit.source_sha256)
+                LabeledContent("Occurrence", value: hit.occurrence_id)
+                LabeledContent("Source revision", value: hit.source_revision_id)
+                LabeledContent("Binding eligible", value: hit.binding_eligible ? "true" : "false")
+                LabeledContent("Generation / revision", value: "\(hit.generation_id) / \(hit.revision_id)")
+                LabeledContent("Window fingerprint", value: hit.window_fingerprint)
+                Text("Search results are evidence. Playback independently resolves the exact occurrence and source revision.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Button("Play original source", systemImage: "play.fill", action: onPlay)
+                    .disabled(isWorking || !hit.binding_eligible || hit.uniqueOccurrenceBinding == nil)
+                Text(playbackStatus)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                if playerIsOwned, let player {
+                    VideoPlayer(player: player)
+                        .frame(minHeight: 220)
+                }
+            }
+            .padding(24)
+        }
+    }
+}
+
 struct PersonalLocalDiscoveryView: View {
     @ObservedObject var model: PersonalLocalDiscoveryModel
     let client: PersonalLocalDiscoveryClient

@@ -343,6 +343,114 @@ final class BridgeEnvelopeTests: XCTestCase {
         )
     }
 
+    private func personalLocalAggregateWireFrame(
+        status: String, submittedQuery: String, echoedQuery: String?
+    ) throws -> Data {
+        let digest = SHA256.hash(data: Data(submittedQuery.utf8)).map { String(format: "%02x", $0) }.joined()
+        var result: [String: Any] = [
+            "status": status,
+            "operation": "personal-local-library-search",
+            "query_id": "query-wire",
+            "snapshot_sha256": String(repeating: "b", count: 64),
+            "query_sha256": digest,
+            "compatibility_sha256": String(repeating: "c", count: 64),
+            "hits": status == "OK" ? [[
+                "rank": 1, "score": 0.9, "generation_id": "generation",
+                "revision_id": "index-revision", "row_id": 2, "expected_ordinal": 2,
+                "window_fingerprint": "window", "occurrence_id": "occurrence",
+                "source_revision_id": "source-revision",
+                "source_sha256": String(repeating: "a", count: 64),
+                "stream_index": 0, "start_pts": 9001, "end_pts_exclusive": 18001,
+                "timebase_num": 1001, "timebase_den": 30000,
+                "processor_receipt": ["processor_id": "synthetic"],
+                "policy": ["policy_id": "synthetic"],
+                "evidence_class": "MATCHED", "binding_eligible": false,
+            ]] : [],
+        ]
+        if let echoedQuery { result["query"] = echoedQuery }
+        return try JSONSerialization.data(withJSONObject: [
+            "protocol_version": 1, "request_id": "__VIP_REQUEST_ID__",
+            "status": status, "result": result,
+        ], options: [.sortedKeys]) + Data([0x0a])
+    }
+
+    @MainActor
+    private func configuredAggregateDiscoveryModel(child: ControlledBridgeChild) -> DiscoveryModel {
+        DiscoveryModel(launcherArguments: [
+            "--personal-local-library-search-authorization-record", "/trusted/record",
+            "--expected-personal-local-library-search-authorization-sha256", String(repeating: "a", count: 64),
+            "--personal-local-library-model-root", "/trusted/model",
+            "--personal-local-library-model-revision", "revision-7",
+            "--personal-local-library-weights-sha256", String(repeating: "b", count: 64),
+            "--personal-local-library-processor-digest", "processor-digest",
+        ], bridge: PythonBridge(controller: child))
+    }
+
+    @MainActor
+    func testDiscoverModelAcceptsActualTypedOKResponseWithoutQueryEcho() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try personalLocalAggregateWireFrame(
+            status: "OK", submittedQuery: "turn", echoedQuery: nil
+        )])
+        let model = configuredAggregateDiscoveryModel(child: child)
+        model.discoverSearchMode = .personalLocal
+        model.personalLocalQuery = "turn"
+
+        await model.searchPersonalLocal()
+
+        XCTAssertEqual(model.personalLocalStatus, "Found 1 source-attributed result(s).")
+        XCTAssertEqual(model.personalLocalHits.count, 1)
+        XCTAssertEqual(model.personalLocalAcceptance?.query, "turn")
+        XCTAssertEqual(model.personalLocalAcceptance?.queryID, "query-wire")
+        XCTAssertEqual(model.personalLocalAcceptance?.snapshotSHA256, String(repeating: "b", count: 64))
+        XCTAssertEqual(model.personalLocalAcceptance?.compatibilitySHA256, String(repeating: "c", count: 64))
+        XCTAssertEqual(model.personalLocalAcceptance?.querySHA256,
+                       SHA256.hash(data: Data("turn".utf8)).map { String(format: "%02x", $0) }.joined())
+        XCTAssertNotNil(model.personalLocalAcceptance?.requestID)
+        XCTAssertEqual(child.requests.count, 1)
+        XCTAssertEqual(child.requests.first?["operation"] as? String, "search_personal_local_library")
+    }
+
+    @MainActor
+    func testDiscoverModelAcceptsActualTypedNoMatchResponseWithoutQueryEcho() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try personalLocalAggregateWireFrame(
+            status: "NO_MATCH", submittedQuery: "turn", echoedQuery: nil
+        )])
+        let model = configuredAggregateDiscoveryModel(child: child)
+        model.discoverSearchMode = .personalLocal
+        model.personalLocalQuery = "turn"
+
+        await model.searchPersonalLocal()
+
+        XCTAssertEqual(model.personalLocalStatus, "No matching moments were found.")
+        XCTAssertTrue(model.personalLocalHits.isEmpty)
+        XCTAssertEqual(model.personalLocalAcceptance?.query, "turn")
+        XCTAssertEqual(model.personalLocalAcceptance?.queryID, "query-wire")
+        XCTAssertEqual(model.personalLocalAcceptance?.snapshotSHA256, String(repeating: "b", count: 64))
+        XCTAssertEqual(model.personalLocalAcceptance?.compatibilitySHA256, String(repeating: "c", count: 64))
+        XCTAssertNotNil(model.personalLocalAcceptance?.requestID)
+        XCTAssertEqual(child.requests.count, 1)
+    }
+
+    @MainActor
+    func testDiscoverModelRejectsActualTypedResponseWithMismatchedQueryEcho() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try personalLocalAggregateWireFrame(
+            status: "OK", submittedQuery: "turn", echoedQuery: "different query"
+        )])
+        let model = configuredAggregateDiscoveryModel(child: child)
+        model.discoverSearchMode = .personalLocal
+        model.personalLocalQuery = "turn"
+
+        await model.searchPersonalLocal()
+
+        XCTAssertTrue(model.personalLocalHits.isEmpty)
+        XCTAssertNil(model.personalLocalAcceptance)
+        XCTAssertTrue(model.personalLocalStatus.contains("failed"))
+        XCTAssertEqual(child.requests.count, 1)
+    }
+
     private func rawFrame(requestID: String, status: String = "OK", result: String = #"{"status":"OK","candidates":[]}"#) -> Data {
         let wireRequestID = requestID == "vip-1" ? "__VIP_REQUEST_ID__" : requestID
         return Data("{\"protocol_version\":1,\"request_id\":\"\(wireRequestID)\",\"status\":\"\(status)\",\"result\":\(result)}".utf8)
