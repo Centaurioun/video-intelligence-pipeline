@@ -2,6 +2,8 @@
 
 **Disposition:** implementation accepted for conditional publication under Architect EX-117; independent exact-candidate review returned `PASS_WITH_FINDINGS` with two LOW coverage findings. Candidate code remains exact and unchanged.
 
+**EX-121 addendum:** one narrowly authorized F02 scope-presence correction is in progress. The published implementation and prior review history below remain immutable; this addendum records the successor correction and its separate review/publication state.
+
 ## Binding and candidate
 
 - Project: Video Intelligence Pipeline; native host thread: `01a27540-968a-7262-9eea-87bc4e6cccea`.
@@ -64,3 +66,13 @@ Documentation within the authorized assessment directory:
 No app launch, child process, physical selector, media, model, provider, protected archive, backend or bridge implementation activity occurred. Evidence is synthetic/in-memory contract testing, package compilation, verifier/secret scan, and independent static review only; live Python/native operation, production Collections compatibility, actual manifest freshness and archive coverage remain unobserved. Cached preview, filmstrip, playback and N4 selection/layout contracts were not changed. Generated `apps/macos/VIPDesktop/.build/` remains untracked and preserved, excluded from all candidate commits.
 
 The earlier `NOT_REQUIRED_EVIDENCED` closure recommendation preceded VIP-EX-111's later binding Architect directive. VIP-EX-111 superseded that recommendation with two explicitly authorized, bounded deficiencies: Swift required unproduced pagination fields from the production Collections response, and the native Library path did not consume or disclose E02 scope. The implementation addresses those exact deficiencies only.
+
+## EX-121 — explicit-null scope correction
+
+- Exact authorization ceiling: `apps/macos/VIPDesktop/Sources/BridgeContracts.swift`, `apps/macos/VIPDesktop/Tests/VIPDesktopTests/BridgeEnvelopeTests.swift`, and this assessment directory only. No product path outside that ceiling was edited.
+- Behavioral RED before the production edit: `xcrun swift test --filter testExplicitNullLibraryScopeRejectsResponseAndRetainsAcceptedRowsAndScope` executed the mounted synthetic-controller case and failed two assertions: the `replacement-revision` row replaced `accepted-revision`, and scope became `unobserved` instead of retaining `.currentManifest(knownEntryCount: 1)`.
+- Correction: operation-specific raw `BridgeResponseContract` validation now rejects a present `library.scope` value unless it is an object. An absent key remains compatible with legacy responses; all fields and supported values remain checked by the existing typed DTO/state validation. Other operations' response contracts are unaffected.
+- After correction, focused command `xcrun swift test --filter 'testExplicitNullLibraryScopeRejectsResponseAndRetainsAcceptedRowsAndScope|testLibraryScopePresenceValidationIsOperationSpecific|testLegacyLibraryResponseIsAcceptedWithExplicitUnobservedScopeDisclosure|testMountedLibraryDisclosesE02ManifestCountAndUnobservedArchiveCoverage|testPresentMalformedOrUnsupportedLibraryScopeRejectsResponseAndRetainsAcceptedPage|testContradictoryLibraryScopeRetainsPreviouslyAcceptedPage|testClosureWireCasesMatchSwiftResponseContract'` passed 7 tests, 0 failures. `xcrun swift build` passed; `git diff --check` passed.
+- The operation-specific regression asserts explicit null is rejected for `library` while the same extra `scope: null` field is not newly restricted for `search`. Mounted tests prove absent legacy scope and valid E02 scope remain accepted; explicit null, non-object, contradictory, incomplete or unsupported values reject and preserve accepted rows/scope.
+- Preserved generated/untracked `apps/macos/VIPDesktop/.build/`; it is excluded from commits.
+- EX-121 exact code candidate, independent review identity/disposition, final verifier/secret scan, and remote readback: pending in this successor turn. No source or test changes outside the two authorized files; no app, process, media, model, provider, protected archive, backend, C03 or C05 activity.

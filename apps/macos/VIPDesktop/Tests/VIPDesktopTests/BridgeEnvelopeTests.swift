@@ -648,6 +648,31 @@ final class BridgeEnvelopeTests: XCTestCase {
     }
 
     @MainActor
+    func testExplicitNullLibraryScopeRejectsResponseAndRetainsAcceptedRowsAndScope() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try libraryFrame(revision: "accepted-revision", total: 1, knownEntryCount: 1)])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.section = .library
+        model.loadLibrary()
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.sources.map(\.revision_id), ["accepted-revision"])
+        XCTAssertEqual(model.librarySnapshot.scope, .currentManifest(knownEntryCount: 1))
+
+        var response = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: libraryFrame(revision: "replacement-revision", total: 1, knownEntryCount: 1)
+        ) as? [String: Any])
+        var result = try XCTUnwrap(response["result"] as? [String: Any])
+        result["scope"] = NSNull()
+        response["result"] = result
+        child.setNextResponseChunks([try JSONSerialization.data(withJSONObject: response) + Data([0x0a])])
+        model.loadLibrary()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.sources.map(\.revision_id), ["accepted-revision"])
+        XCTAssertEqual(model.librarySnapshot.scope, .currentManifest(knownEntryCount: 1))
+    }
+
+    @MainActor
     func testStartupContextChangeClearsAcceptedLibraryScopeAndRows() async throws {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try libraryFrame(revision: "rev-a", total: 1, knownEntryCount: 1)])
@@ -1092,6 +1117,20 @@ final class BridgeEnvelopeTests: XCTestCase {
             let envelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: Data(json.utf8))
             XCTAssertThrowsError(try BridgeResponseContract.validate(envelope), "Accepted malformed result: \(result)")
         }
+    }
+
+    func testLibraryScopePresenceValidationIsOperationSpecific() throws {
+        let libraryJSON = #"{"protocol_version":1,"request_id":"request","status":"OK","result":{"status":"OK","sources":[],"total":0,"offset":0,"scope":null}}"#
+        let libraryEnvelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: Data(libraryJSON.utf8))
+        XCTAssertThrowsError(try BridgeResponseContract.validate(libraryEnvelope, operation: .library)) { error in
+            guard case BridgeError.invalidPayload = error else {
+                return XCTFail("Expected explicit null library scope to be rejected, received \(error)")
+            }
+        }
+
+        let searchJSON = #"{"protocol_version":1,"request_id":"request","status":"OK","result":{"status":"OK","candidates":[],"scope":null}}"#
+        let searchEnvelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: Data(searchJSON.utf8))
+        XCTAssertNoThrow(try BridgeResponseContract.validate(searchEnvelope, operation: .search))
     }
 
     func testSearchOperationRejectsStatusOnlySuccessPayload() throws {

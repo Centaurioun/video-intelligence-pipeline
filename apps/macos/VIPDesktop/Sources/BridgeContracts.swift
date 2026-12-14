@@ -172,6 +172,9 @@ enum BridgeResponseContract {
             guard groups.contains(where: { group in
                 group.allSatisfy { key, kind in kind.accepts(object[key]) }
             }) else { throw BridgeError.invalidPayload }
+            if operation == .library, let scope = object["scope"] {
+                guard case .object = scope else { throw BridgeError.invalidPayload }
+            }
             if case .string(let payloadOperation)? = object["operation"] {
                 let expectedOperation = operation == .search_personal_local_library
                     ? "personal-local-library-search" : operation.rawValue
