@@ -48,5 +48,8 @@ For a configuration change, the transaction keeps A as active while B is reserve
 - `gtimeout 900 xcrun swift build --package-path apps/macos/VIPDesktop --scratch-path /tmp/vip-c03-unified-custody-build` — **PASS**.
 - `bash scripts/verify-workspace.sh --feature-worktree --expected-head 5481836a64f690f7dd2be519e94c984805a6cab7` — **PASS**, with one explicit `SKIPPED / NOT_OBSERVED` reference-pack source/map integrity check because external sources are unavailable in this isolated worktree. Development source-authorization enforcement reported `DISABLED_BY_OWNER`.
 - `gitleaks dir --redact --no-banner <each of the four changed Swift files and this receipt>` — **PASS** on all five files, no leaks found.
-- Candidate-range secret scan, signed commit, and execution-branch publication: pending.
+- Signed implementation commit: `406ff5482d5a3f429c0beb392c91aac055bdf2a2`, tree `8c4fc2b0c6d812a75edb3c97ef17841eb7bd488d`; `git verify-commit HEAD` — **PASS**.
+- `gitleaks git --log-opts='5481836a64f690f7dd2be519e94c984805a6cab7..HEAD' --redact` — **PASS**, one implementation commit scanned, no leaks found.
+- `bash scripts/verify-workspace.sh --feature-worktree --expected-head 406ff5482d5a3f429c0beb392c91aac055bdf2a2` — **PASS**, with the same one external reference-pack integrity check skipped as `NOT_OBSERVED`; development source-authorization enforcement reported `DISABLED_BY_OWNER`.
+- Pre-push refetch, non-force execution-branch push, and post-fetch local/remote parity: pending.
 - All evidence remains synthetic and local. No app/process launch, GUI, media, model, provider, archive, C05, PR, canonical-main integration, or product/release qualification was performed.
