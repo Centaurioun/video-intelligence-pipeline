@@ -2,7 +2,7 @@
   "schema_version": "goal-problem.v1",
   "goal_id": "VIP-EX-143",
   "problem_id": "VIP-PROB-F03-G2-001",
-  "status": "DURABLE_PREREGISTRATION_PENDING_COMMIT_AND_ADMISSION_GATE",
+  "status": "DURABLE_PREREGISTRATION_COMPLETE_FINAL_PROCESS_PREFLIGHT_PENDING",
   "classification": "SYNTHETIC_MCP_STDIO_OPERATIONAL_QUALIFICATION",
   "created_at": "2026-12-14",
   "exact_candidate_frozen": true,
@@ -16,7 +16,7 @@
   "attempt": {
     "attempt_id": "VIP-F03-G2-A-001",
     "rule_conflict_id": "RULE-CONFLICT-VIP-F03-001",
-    "state": "RESERVED_UNCONSUMED",
+    "state": "AUTHORIZED_TO_START_AFTER_FINAL_SANITIZED_PROCESS_PREFLIGHT",
     "test_invocations_authorized": 1,
     "server_starts_max": 2,
     "synthetic_videos_max": 2,
@@ -93,8 +93,11 @@
     "process_custody": "NO_F03_TEST_OR_MCP_PROCESS_STARTED; exact isolated attempt remains solely owned by orchestrator",
     "historical_attempts": "F03-A, F03-B-SUCCESS, F03-B-DENIAL identity/outcomes/reservation consumption NOT_OBSERVED/UNKNOWN; no inference of unused allocation",
     "d03_readiness": "Parallels 26.4.0 (57513) present; prlctl list -a no guest; host arm64, 24 GiB RAM, 54 GiB free observed; safe host containment and provisioning feasibility NOT_ESTABLISHED; storage insufficiency NOT_ESTABLISHED",
-    "g03_readiness": "R166 PROTOCOL_PREPARED_ONLY; no exact rights-cleared corpus evidenced in R227; 130 digests metadata-only and no lineage/group split or rights; Owner action OA-VIP-G03-CORPUS-001 remains"
+    "g03_readiness": "R166 PROTOCOL_PREPARED_ONLY; no exact rights-cleared corpus evidenced in R227; 130 digests metadata-only and no lineage/group split or rights; Owner action OA-VIP-G03-CORPUS-001 remains",
+    "governance_preregistration_commit": "bca0d6617cf23914130b5432a6c2c1c7c5fb34ba",
+    "governance_preregistration_remote": "VERIFIED_AT_ORIGIN/docs/vip-ex-099-c05-progress-20261214",
+    "canonical_main_remote": "8b726fdb38835b808deddf6a654b22575abb3889"
   },
-  "next_action": "Commit_and_remote_verify_governance_preregistration_then_run_exact_one_test_with_120_second_deadline_256MiB_scratch_cap_and_zero_retries_if_final_preflight_passes.",
-  "disposition": "CONDITIONALLY_ADMITTED_PENDING_GOVERNANCE_CHECKPOINT_AND_FINAL_SANITIZED_PROCESS_PREFLIGHT"
+  "next_action": "Confirm_exact_candidate_and_governance_refs_process_custody_clean_home_and_fresh_256MiB_scratch_then_run_one_exact_test_with_external_120_second_watchdog.",
+  "disposition": "READY_FOR_FINAL_SANITIZED_ADMISSION_CHECK"
 }

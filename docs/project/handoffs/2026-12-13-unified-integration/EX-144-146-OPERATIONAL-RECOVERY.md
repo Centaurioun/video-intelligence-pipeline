@@ -36,3 +36,8 @@
 ## EX-147–148 admission reconciliation
 
 The Architect accepted the runtime recovery with limitations. NumPy and Pillow additions are tied to the frozen EG2 lock; exact wheel digests stay `NOT_OBSERVED`, while installer hash enforcement is `PASS_REPORTED`. D03 storage feasibility is `NOT_ESTABLISHED`, not failed. G03 Stage 1 awaits the exact cleared corpus; confirmatory human-review requirements are not retroactively imposed on exploratory preparation. The exact prospective F03 test remains reserved and unconsumed until the complete preregistration/admission gate passes.
+
+
+## Durable preregistration checkpoint
+
+The Goal activation, sanitized incident record, F03 Problem preregistration, and this recovery checkpoint were committed as `bca0d6617cf23914130b5432a6c2c1c7c5fb34ba` on `docs/vip-ex-099-c05-progress-20261214` and verified at the matching remote branch tip before the prospective test. Canonical `main` remains `8b726fdb38835b808deddf6a654b22575abb3889`. This preregisters the exact test node and candidate, two server starts, two synthetic videos, 120-second deadline, 256 MiB aggregate scratch cap, zero retries, sanitized environment, and stopped/held workstreams. Attempt remains unconsumed until process start.
