@@ -4,6 +4,7 @@ import SwiftUI
 struct PersonalLocalHitPresentation: View {
     let hit: PersonalLocalSearchHit
     let display: WorkspaceDisplay
+    let image: CGImage?
     let isSelected: Bool
     let isWorking: Bool
     let onSelect: () -> Void
@@ -11,6 +12,16 @@ struct PersonalLocalHitPresentation: View {
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 8) {
+                if let image {
+                    Image(decorative: image, scale: 1).resizable().scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: 150)
+                        .accessibilityLabel("Cached visual bound to this source window")
+                } else {
+                    Label("Window visual unavailable", systemImage: "photo")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: display == .cards ? 72 : 32)
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                }
                 HStack {
                     Text("#\(hit.rank) · VIDEO_WINDOW")
                         .font(.headline)
@@ -49,6 +60,10 @@ struct PersonalLocalHitPresentation: View {
 
 struct PersonalLocalHitDetailPanel: View {
     let hit: PersonalLocalSearchHit
+    let selectedImage: CGImage?
+    let samples: [MediaSample]
+    let selectedSampleIndex: Int
+    let onSelectSample: (Int) -> Void
     let playbackStatus: String
     let player: AVPlayer?
     let playerIsOwned: Bool
@@ -60,6 +75,29 @@ struct PersonalLocalHitDetailPanel: View {
             VStack(alignment: .leading, spacing: 14) {
                 Label("VIDEO_WINDOW · \(hit.evidence_class)", systemImage: "film")
                     .font(.title3.weight(.semibold))
+                if let selectedImage {
+                    Image(decorative: selectedImage, scale: 1).resizable().scaledToFit()
+                        .frame(maxWidth: 960, maxHeight: 520)
+                        .accessibilityLabel("Selected cached sample; source-native timing shown below")
+                } else {
+                    ContentUnavailableView("Selected visual unavailable", systemImage: "photo")
+                        .frame(height: 120)
+                }
+                if !samples.isEmpty {
+                    HStack {
+                        Button("Previous sample", systemImage: "chevron.left") {
+                            onSelectSample(max(0, selectedSampleIndex - 1))
+                        }.disabled(selectedSampleIndex <= 0 || isWorking)
+                        Text("Sample \(selectedSampleIndex + 1) of \(samples.count) · PTS \(samples[min(selectedSampleIndex, samples.count - 1)].pts) · \(samples[min(selectedSampleIndex, samples.count - 1)].timebaseNum)/\(samples[min(selectedSampleIndex, samples.count - 1)].timebaseDen)")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button("Next sample", systemImage: "chevron.right") {
+                            onSelectSample(min(samples.count - 1, selectedSampleIndex + 1))
+                        }.disabled(selectedSampleIndex >= samples.count - 1 || isWorking)
+                    }
+                } else {
+                    Text("Ordered samples unavailable for this window.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 LabeledContent("Score", value: String(format: "%.4f", hit.score))
                 LabeledContent("Source timing", value: hit.timingSummary)
                 LabeledContent("Source SHA-256", value: hit.source_sha256)

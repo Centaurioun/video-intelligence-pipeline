@@ -68,7 +68,24 @@ struct LibraryWorkspaceView: View {
                         Text("Source \(source.source_availability) · index \(source.index_evidence_state)")
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    if let image = model.libraryPreviewImage {
+                    if let source = model.selectedSource, let image = model.sourceMediaImages[source.id] {
+                        Image(decorative: image, scale: 1).resizable().scaledToFit()
+                            .accessibilityLabel("Admitted visual for the exact SOURCE catalog identity")
+                        if let samples = model.sourceMediaSamples[source.id], !samples.isEmpty {
+                            let index = model.sourceMediaSelectionIndex[source.id] ?? 0
+                            HStack {
+                                Button("Previous sample") { model.selectSourceMediaSample(index - 1, for: source) }
+                                    .disabled(index == 0 || model.isWorking)
+                                Text("PTS \(samples[index].pts) · timebase \(samples[index].timebaseNum)/\(samples[index].timebaseDen)")
+                                    .font(.caption.monospacedDigit())
+                                Button("Next sample") { model.selectSourceMediaSample(index + 1, for: source) }
+                                    .disabled(index + 1 >= samples.count || model.isWorking)
+                            }
+                        }
+                        Text(model.sourceMediaStatus).font(.caption).foregroundStyle(.secondary)
+                    } else if model.selectedSource != nil, model.sourceMediaStatus.hasPrefix("Requesting") {
+                        ProgressView(model.sourceMediaStatus)
+                    } else if let image = model.libraryPreviewImage {
                         Image(nsImage: image).resizable().scaledToFit()
                             .accessibilityLabel("Cached visual preview; requested offsets are not native PTS")
                     } else {
@@ -100,11 +117,19 @@ struct LibraryWorkspaceView: View {
     }
 
     private func sourcePresentation(_ source: BridgeSource) -> LibrarySourcePresentation {
-        LibrarySourcePresentation(
+        let sourceImage = model.sourceMediaImages[source.id]
+            .map { NSImage(cgImage: $0, size: .zero) }
+        let legacyPreview = model.selectedSource?.presentationIdentity == source.presentationIdentity
+            ? model.libraryPreviewImage : nil
+        return LibrarySourcePresentation(
             source: source,
             isSelected: model.selectedSource?.presentationIdentity == source.presentationIdentity,
             isWorking: model.isWorking,
             display: model.workspacePresentation.display,
+            preview: sourceImage ?? legacyPreview,
+            previewLabel: sourceImage == nil
+                ? "Cached visual preview; requested offsets are not native PTS"
+                : "Admitted SOURCE visual; source-native PTS is shown in the inspector",
             onSelect: { model.selectLibrarySource(source) },
             onPreview: { model.loadLibraryPreview(source) },
             onPlay: { model.playLibrarySource(source) }

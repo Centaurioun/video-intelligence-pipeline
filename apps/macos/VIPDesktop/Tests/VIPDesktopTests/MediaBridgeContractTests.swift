@@ -34,6 +34,51 @@ final class MediaBridgeContractTests: XCTestCase {
         XCTAssertThrowsError(try BridgeResponseContract.validate(invalid, operation: operation))
     }
 
+    func testCatalogSourceGeometryIsNotBoundedByDerivativePixelCeiling() throws {
+        let operation = try XCTUnwrap(BridgeOperation(rawValue: "media_catalog"))
+        for geometry: [String: Any]? in [
+            ["width": 1920, "height": 1080],
+            ["width": 3840, "height": 2160],
+            nil,
+        ] {
+            let envelope = try catalogEnvelope(geometry: geometry)
+            XCTAssertNoThrow(try BridgeResponseContract.validate(envelope, operation: operation))
+        }
+
+        for geometry in [
+            ["width": 0, "height": 1080],
+            ["width": -1, "height": 1080],
+            ["width": 1920, "height": 0],
+            ["width": 1920, "height": -1],
+            ["width": 1920.5, "height": 1080],
+            ["width": "1920", "height": 1080],
+        ] as [[String: Any]] {
+            let envelope = try catalogEnvelope(geometry: geometry)
+            XCTAssertThrowsError(try BridgeResponseContract.validate(envelope, operation: operation))
+        }
+    }
+
+    func testDerivativeImageGeometryStillUsesPixelCeiling() throws {
+        let scope: [String: Any] = ["kind": "SOURCE", "source": [
+            "catalog_sha256": String(repeating: "a", count: 64), "occurrence_id": "occ",
+            "source_revision_id": "rev", "source_sha256": String(repeating: "b", count: 64), "stream_index": 0,
+        ]]
+        let sample: [String: Any] = [
+            "sample_id": "sample", "pts": 0, "timebase_num": 1, "timebase_den": 1000,
+            "timing_basis": "SOURCE_NATIVE_PTS", "requested_position": NSNull(), "media_state": "READY",
+            "derivative_id": "d", "profile": "CARD", "artifact_sha256": String(repeating: "b", count: 64),
+            "mime": "image/jpeg", "byte_length": 1, "width": 1920, "height": 1080,
+            "parent_commitment_sha256": String(repeating: "c", count: 64),
+        ]
+        let scopeJSON = String(data: try JSONSerialization.data(withJSONObject: scope, options: [.sortedKeys]), encoding: .utf8)!
+        let sampleJSON = String(data: try JSONSerialization.data(withJSONObject: sample, options: [.sortedKeys]), encoding: .utf8)!
+        let raw = Data("""
+        {"protocol_version":1,"request_id":"r","status":"OK","result":{"status":"OK","scope":\(scopeJSON),"sample":\(sampleJSON),"manifest_commitment_sha256":"\(String(repeating: "c", count: 64))","image_bytes_base64":"AQ==","image_byte_length":1}}
+        """.utf8)
+        let envelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: raw)
+        XCTAssertThrowsError(try BridgeResponseContract.validate(envelope, operation: .media_image))
+    }
+
     func testMediaOperationArgumentsAndPayload() throws {
         let scope: [String: Any] = ["kind": "SOURCE", "source": [
             "catalog_sha256": String(repeating: "a", count: 64), "occurrence_id": "occ",
@@ -88,5 +133,21 @@ final class MediaBridgeContractTests: XCTestCase {
     private func json(_ value: Any) throws -> String {
         let data = try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
         return String(data: data, encoding: .utf8)!
+    }
+
+    private func catalogEnvelope(geometry: [String: Any]?) throws -> RawBridgeTransportEnvelope {
+        let sourceKey: [String: Any] = [
+            "catalog_sha256": String(repeating: "a", count: 64), "occurrence_id": "occ",
+            "source_revision_id": "rev", "source_sha256": String(repeating: "b", count: 64), "stream_index": 0,
+        ]
+        let item: [String: Any] = [
+            "source_key": sourceKey, "label": "sample.mp4", "presence_state": "PRESENT",
+            "identity_state": "VERIFIED", "index_state": "INDEXED", "preview_state": "NOT_OBSERVED",
+            "duration_seconds": NSNull(), "time_basis": NSNull(), "geometry": geometry ?? NSNull(),
+        ]
+        let raw = Data("""
+        {"protocol_version":1,"request_id":"r","status":"OK","result":{"status":"OK","items":[\(try json(item))],"declared_count":1,"presence_counts":{"PRESENT":1},"index_counts":{"INDEXED":1},"preview_counts":{"NOT_OBSERVED":1},"scope":{"basis":"CURRENT_MANIFEST","declared_entry_count":1,"archive_coverage_state":"NOT_OBSERVED"},"coverage_state":"UNKNOWN","filtered_count":1,"limit":1,"offset":0,"next_offset":null}}
+        """.utf8)
+        return try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: raw)
     }
 }

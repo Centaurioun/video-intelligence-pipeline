@@ -3,15 +3,28 @@
 import CryptoKit
 import Foundation
 
+enum MediaImageScopeIdentity: Hashable, @unchecked Sendable {
+    case source(SourceKey)
+    case window(HitKey)
+}
+
 struct MediaImageRequestIdentity: Hashable, @unchecked Sendable {
-    let hit: HitKey
+    let scope: MediaImageScopeIdentity
     let sampleID: String
     let derivativeID: String
     let profile: String
     let generation: UInt64
 
     init(hit: HitKey, sample: MediaSample, generation: UInt64) {
-        self.hit = hit
+        self.scope = .window(hit)
+        self.sampleID = sample.sampleID
+        self.derivativeID = sample.derivativeID ?? ""
+        self.profile = sample.profile
+        self.generation = generation
+    }
+
+    init(source: SourceKey, sample: MediaSample, generation: UInt64) {
+        self.scope = .source(source)
         self.sampleID = sample.sampleID
         self.derivativeID = sample.derivativeID ?? ""
         self.profile = sample.profile
