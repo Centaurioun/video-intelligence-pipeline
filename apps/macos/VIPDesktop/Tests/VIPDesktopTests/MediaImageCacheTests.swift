@@ -228,6 +228,66 @@ final class MediaImageCacheTests: XCTestCase {
         XCTAssertEqual(completedCount, 0)
     }
 
+    func testCancelledQueuedPayloadIsReleasedWhileBothDecodePermitsRemainOccupied() async throws {
+        let (key, sample, png) = try payload()
+        let descriptor = MediaImageDescriptor(sample: sample)
+        let gate = DecodeGate()
+        let firstStorage = PayloadReleaseProbe()
+        let secondStorage = PayloadReleaseProbe()
+        let queuedStorage = PayloadReleaseProbe()
+        var firstData: Data? = Self.ownedData(copying: png, releaseProbe: firstStorage)
+        var secondData: Data? = Self.ownedData(copying: png, releaseProbe: secondStorage)
+        var queuedData: Data? = Self.ownedData(copying: png, releaseProbe: queuedStorage)
+        let decoded = image()
+        let cache = await MainActor.run {
+            MediaImageCache(decodeImage: { _, _, _, _ in gate.enterAndWait(); return decoded })
+        }
+        let ids = (1...3).map { MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: UInt64($0)) }
+        await cache.select(ids[0])
+        let first = Self.startDecode(cache: cache, identity: ids[0], descriptor: descriptor, data: firstData!)
+        firstData = nil
+        await gate.waitForEntries(1)
+        await cache.select(ids[1])
+        let second = Self.startDecode(cache: cache, identity: ids[1], descriptor: descriptor, data: secondData!)
+        secondData = nil
+        await gate.waitForEntries(2)
+        await cache.select(ids[2])
+        let queued = Self.startDecode(cache: cache, identity: ids[2], descriptor: descriptor, data: queuedData!)
+        queuedData = nil
+        await waitForPendingCount(3, cache: cache)
+
+        XCTAssertFalse(firstStorage.wasReleased)
+        XCTAssertFalse(secondStorage.wasReleased)
+        XCTAssertFalse(queuedStorage.wasReleased)
+        XCTAssertEqual(gate.entries, 2)
+
+        await cache.select(nil)
+        let queuedResult = await queued.value
+        XCTAssertNil(queuedResult)
+        XCTAssertTrue(queuedStorage.waitForRelease(), "The cancelled queued task must relinquish its actual encoded allocation while both decode permits remain occupied.")
+        XCTAssertFalse(firstStorage.wasReleased, "An active decoder still owns its encoded allocation.")
+        XCTAssertFalse(secondStorage.wasReleased, "An active decoder still owns its encoded allocation.")
+        XCTAssertEqual(gate.entries, 2)
+
+        gate.open(2)
+        _ = await (first.value, second.value)
+        XCTAssertTrue(firstStorage.waitForRelease())
+        XCTAssertTrue(secondStorage.waitForRelease())
+    }
+
+    private static func startDecode(cache: MediaImageCache, identity: MediaImageRequestIdentity, descriptor: MediaImageDescriptor, data: Data) -> Task<CGImage?, Never> {
+        Task { await cache.image(for: identity, descriptor: descriptor, data: data) }
+    }
+
+    private static func ownedData(copying source: Data, releaseProbe: PayloadReleaseProbe) -> Data {
+        let storage = UnsafeMutableRawPointer.allocate(byteCount: source.count, alignment: 16)
+        source.copyBytes(to: UnsafeMutableBufferPointer(start: storage.assumingMemoryBound(to: UInt8.self), count: source.count), count: source.count)
+        return Data(bytesNoCopy: storage, count: source.count, deallocator: .custom { pointer, _ in
+            pointer.deallocate()
+            releaseProbe.markReleased()
+        })
+    }
+
     private func waitForPendingCount(_ expected: Int, cache: MediaImageCache) async {
         for _ in 0..<10_000 {
             if await cache.inFlightCount >= expected { return }
@@ -262,5 +322,18 @@ private final class DecodeGate: @unchecked Sendable {
     }
     func open(_ amount: Int) {
         condition.lock(); permits += amount; condition.broadcast(); condition.unlock()
+    }
+}
+
+private final class PayloadReleaseProbe: @unchecked Sendable {
+    private let condition = NSCondition()
+    private var released = false
+    var wasReleased: Bool { condition.lock(); defer { condition.unlock() }; return released }
+    func markReleased() { condition.lock(); released = true; condition.broadcast(); condition.unlock() }
+    func waitForRelease() -> Bool {
+        condition.lock(); defer { condition.unlock() }
+        let deadline = Date(timeIntervalSinceNow: 2)
+        while !released && condition.wait(until: deadline) {}
+        return released
     }
 }
