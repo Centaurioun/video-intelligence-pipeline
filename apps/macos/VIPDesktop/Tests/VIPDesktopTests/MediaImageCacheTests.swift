@@ -39,8 +39,8 @@ final class MediaImageCacheTests: XCTestCase {
         XCTAssertEqual(descriptor.byteLength, Int64(png.count))
         let calls = CallCounter()
         let cache = await MainActor.run { MediaImageCache(decodeImage: { _, _, _, _ in calls.increment(); return nil }) }
-        let request = MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: 1)
-        let other = MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: 2)
+        let request = MediaImageRequestIdentity(hit: key, sample: sample, generation: 1)
+        let other = MediaImageRequestIdentity(hit: key, sample: sample, generation: 2)
         await cache.select(other)
         let mismatched = await cache.image(for: request, descriptor: descriptor, data: png)
         XCTAssertNil(mismatched)
@@ -57,7 +57,7 @@ final class MediaImageCacheTests: XCTestCase {
         let descriptor = MediaImageDescriptor(sample: sample)
         let calls = CallCounter()
         let cache = await MainActor.run { MediaImageCache(decodeImage: { _, _, _, _ in calls.increment(); return nil }) }
-        let request = MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: 1)
+        let request = MediaImageRequestIdentity(hit: key, sample: sample, generation: 1)
         await cache.select(request)
         let result = await cache.image(for: request, descriptor: descriptor, data: png)
         XCTAssertNil(result)
@@ -77,7 +77,7 @@ final class MediaImageCacheTests: XCTestCase {
                 calls.increment(); Thread.sleep(forTimeInterval: 0.05); return decoded
             })
         }
-        let first = MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: 1)
+        let first = MediaImageRequestIdentity(hit: key, sample: sample, generation: 1)
         await cache.select(first)
         let selected = await cache.selectedIdentity
         XCTAssertEqual(selected, first)
@@ -88,7 +88,7 @@ final class MediaImageCacheTests: XCTestCase {
         XCTAssertEqual(calls.value, 1)
         let firstCount = await cache.cachedCount
         XCTAssertEqual(firstCount, 1)
-        let second = MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: 2)
+        let second = MediaImageRequestIdentity(hit: key, sample: sample, generation: 2)
         await cache.select(second)
         _ = await cache.image(for: second, descriptor: descriptor, data: png)
         XCTAssertEqual(calls.value, 2)
@@ -98,6 +98,37 @@ final class MediaImageCacheTests: XCTestCase {
         XCTAssertLessThanOrEqual(cost, 4)
     }
 
+    func testDerivativeAndProfileProduceDistinctCacheEntriesWithoutSubstitution() async throws {
+        let (key, card, png) = try payload()
+        let root = (0..<6).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+        let fixture = try Data(contentsOf: root.appendingPathComponent("tests/contracts/bridge_wire/ui04_media_manifest_ready.json"))
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: fixture) as? [String: Any])
+        var selectedObject = try XCTUnwrap(object["sample"] as? [String: Any])
+        selectedObject["sample_id"] = "s-selected"
+        selectedObject["derivative_id"] = "deriv-selected"
+        selectedObject["profile"] = "SELECTED"
+        selectedObject["byte_length"] = png.count
+        selectedObject["width"] = 1
+        selectedObject["height"] = 1
+        selectedObject["artifact_sha256"] = SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined()
+        object["sample"] = selectedObject
+        let selected = try JSONDecoder().decode(MediaSample.self, from: JSONSerialization.data(withJSONObject: selectedObject))
+        let cardIdentity = MediaImageRequestIdentity(hit: key, sample: card, generation: 1)
+        let selectedIdentity = MediaImageRequestIdentity(hit: key, sample: selected, generation: 1)
+        XCTAssertNotEqual(cardIdentity, selectedIdentity)
+        let cache = await MainActor.run { MediaImageCache() }
+        await cache.select(cardIdentity)
+        let substituted = await cache.image(for: cardIdentity, descriptor: MediaImageDescriptor(sample: selected), data: png)
+        XCTAssertNil(substituted)
+        let cardImage = await cache.image(for: cardIdentity, descriptor: MediaImageDescriptor(sample: card), data: png)
+        XCTAssertNotNil(cardImage)
+        await cache.select(selectedIdentity)
+        let selectedImage = await cache.image(for: selectedIdentity, descriptor: MediaImageDescriptor(sample: selected), data: png)
+        XCTAssertNotNil(selectedImage)
+        let count = await cache.cachedCount
+        XCTAssertEqual(count, 2)
+    }
+
     func testLateDecodedImageIsDroppedAfterSelectionChanges() async throws {
         let (key, sample, png) = try payload()
         let descriptor = MediaImageDescriptor(sample: sample)
@@ -105,7 +136,7 @@ final class MediaImageCacheTests: XCTestCase {
         let cache = await MainActor.run {
             MediaImageCache(decodeImage: { _, _, _, _ in Thread.sleep(forTimeInterval: 0.05); return decoded })
         }
-        let request = MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: 1)
+        let request = MediaImageRequestIdentity(hit: key, sample: sample, generation: 1)
         await cache.select(request)
         let pending = Task { await cache.image(for: request, descriptor: descriptor, data: png) }
         await Task.yield()
@@ -124,7 +155,7 @@ final class MediaImageCacheTests: XCTestCase {
         let cache = await MainActor.run {
             MediaImageCache(decodeImage: { _, _, _, _ in gate.enterAndWait(); return decoded })
         }
-        let ids = (1...4).map { MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: UInt64($0)) }
+        let ids = (1...4).map { MediaImageRequestIdentity(hit: key, sample: sample, generation: UInt64($0)) }
         await cache.select(ids[0])
         let first = Task { await cache.image(for: ids[0], descriptor: descriptor, data: png) }
         await gate.waitForEntries(1)
@@ -168,7 +199,7 @@ final class MediaImageCacheTests: XCTestCase {
         let cache = await MainActor.run {
             MediaImageCache(decodeImage: { _, _, _, _ in gate.enterAndWait(); return decoded })
         }
-        let request = MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: 1)
+        let request = MediaImageRequestIdentity(hit: key, sample: sample, generation: 1)
         await cache.select(request)
         let a = Task { await cache.image(for: request, descriptor: descriptor, data: png) }
         await gate.waitForEntries(1)
@@ -193,8 +224,8 @@ final class MediaImageCacheTests: XCTestCase {
         let cache = await MainActor.run {
             MediaImageCache(decodeImage: { _, _, _, _ in gate.enterAndWait(); return decoded })
         }
-        let firstID = MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: 1)
-        let secondID = MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: 2)
+        let firstID = MediaImageRequestIdentity(hit: key, sample: sample, generation: 1)
+        let secondID = MediaImageRequestIdentity(hit: key, sample: sample, generation: 2)
         await cache.select(firstID)
         let first = Task { await cache.image(for: firstID, descriptor: descriptor, data: png) }
         await gate.waitForEntries(1)
@@ -205,7 +236,7 @@ final class MediaImageCacheTests: XCTestCase {
         let retainedCount = await cache.inFlightCount
         XCTAssertEqual(retainedCount, 2, "Both active tasks still retain their encoded input until decode exits.")
         for generation in 3...52 {
-            let queuedID = MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: UInt64(generation))
+            let queuedID = MediaImageRequestIdentity(hit: key, sample: sample, generation: UInt64(generation))
             await cache.select(queuedID)
             let queued = Task { await cache.image(for: queuedID, descriptor: descriptor, data: png) }
             await waitForPendingCount(3, cache: cache)
@@ -242,7 +273,7 @@ final class MediaImageCacheTests: XCTestCase {
         let cache = await MainActor.run {
             MediaImageCache(decodeImage: { _, _, _, _ in gate.enterAndWait(); return decoded })
         }
-        let ids = (1...3).map { MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: UInt64($0)) }
+        let ids = (1...3).map { MediaImageRequestIdentity(hit: key, sample: sample, generation: UInt64($0)) }
         await cache.select(ids[0])
         let first = Self.startDecode(cache: cache, identity: ids[0], descriptor: descriptor, data: firstData!)
         firstData = nil

@@ -6,7 +6,17 @@ import Foundation
 struct MediaImageRequestIdentity: Hashable, @unchecked Sendable {
     let hit: HitKey
     let sampleID: String
+    let derivativeID: String
+    let profile: String
     let generation: UInt64
+
+    init(hit: HitKey, sample: MediaSample, generation: UInt64) {
+        self.hit = hit
+        self.sampleID = sample.sampleID
+        self.derivativeID = sample.derivativeID ?? ""
+        self.profile = sample.profile
+        self.generation = generation
+    }
 }
 
 struct MediaImageDescriptor: Sendable {
@@ -17,6 +27,8 @@ struct MediaImageDescriptor: Sendable {
     let height: Int64?
     let mime: String?
     let artifactSHA256: String?
+    let derivativeID: String?
+    let profile: String
 
     init(sample: MediaSample) {
         sampleID = sample.sampleID
@@ -26,6 +38,8 @@ struct MediaImageDescriptor: Sendable {
         height = sample.height
         mime = sample.mime
         artifactSHA256 = sample.artifactSHA256
+        derivativeID = sample.derivativeID
+        profile = sample.profile
     }
 }
 
@@ -126,6 +140,8 @@ final class MediaImageCache {
     func image(for identity: MediaImageRequestIdentity, descriptor: MediaImageDescriptor, data: Data) async -> CGImage? {
         guard selectedIdentity == identity, descriptor.isReady,
               descriptor.sampleID == identity.sampleID,
+              descriptor.derivativeID == identity.derivativeID,
+              descriptor.profile == identity.profile,
               let expectedBytes = descriptor.byteLength, expectedBytes == data.count,
               let width = descriptor.width, let height = descriptor.height,
               width > 0, height > 0, width <= MediaPresentationLimits.maximumPixels / height,

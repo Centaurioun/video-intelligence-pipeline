@@ -5,10 +5,22 @@ struct PresentedMediaHit: Equatable, Identifiable {
     let sample: MediaSample
     let title: String
     let detail: String
+    let rank: Int
+    let score: Double
+
+    init(key: HitKey, sample: MediaSample, title: String, detail: String, rank: Int, score: Double) {
+        self.key = key
+        self.sample = sample
+        self.title = title
+        self.detail = detail
+        self.rank = rank
+        self.score = score
+    }
     var id: HitKey { key }
 }
 
 enum MediaPresentationMode: String, CaseIterable { case gallery, list, filmstrip, contactSheet }
+enum MediaResultGrouping: String, CaseIterable { case raw, grouped }
 
 struct MediaSearchRequest: Equatable {
     let id: UUID
@@ -34,13 +46,34 @@ struct MediaHitGroup: Equatable, Identifiable {
     var id: Identity { identity }
 }
 
+struct MediaPresentationProjection: Equatable {
+    let displayMode: MediaPresentationMode
+    let grouping: MediaResultGrouping
+    let rawRankedHits: [PresentedMediaHit]
+    let groups: [MediaHitGroup]
+    let selectedKey: HitKey?
+
+    init(state: MediaPresentationState) {
+        displayMode = state.mode
+        grouping = state.grouping
+        rawRankedHits = state.visibleHits
+        groups = state.grouping == .grouped ? state.groups : []
+        selectedKey = state.selectedKey
+    }
+}
+
 struct MediaAcceptedSnapshot: Equatable {
     let query: String
-    let queryID: String?
-    let snapshotSHA256: String?
+    let queryID: String
+    let querySHA256: String
+    let snapshotSHA256: String
+    let compatibilitySHA256: String
+    let generationID: String
     let contextID: String
     let generation: UInt64
     let hits: [PresentedMediaHit]
+
+    var rankedHits: [PresentedMediaHit] { hits.sorted { $0.rank < $1.rank } }
 }
 
 struct MediaPresentationState: Equatable {
@@ -50,12 +83,14 @@ struct MediaPresentationState: Equatable {
     private(set) var selectedKey: HitKey?
     private(set) var hoveredKey: HitKey?
     var mode: MediaPresentationMode = .gallery
+    var grouping: MediaResultGrouping = .raw
     private(set) var status = "Enter a query to discover moments."
 
     var hits: [PresentedMediaHit] { snapshot?.hits ?? [] }
     var selectedHit: PresentedMediaHit? { hits.first { $0.key == selectedKey } }
     var hoveredHit: PresentedMediaHit? { hits.first { $0.key == hoveredKey } }
-    var visibleHits: [PresentedMediaHit] { hits }
+    var visibleHits: [PresentedMediaHit] { snapshot?.rankedHits ?? [] }
+    var visibleGroups: [MediaHitGroup] { grouping == .grouped ? groups : [] }
 
     var groups: [MediaHitGroup] {
         var order: [MediaHitGroup.Identity] = []
@@ -84,7 +119,24 @@ struct MediaPresentationState: Equatable {
         case .failure(let message): status = message
         case .invalid(let message): status = message
         case .success(let hits):
-            snapshot = MediaAcceptedSnapshot(query: request.query, queryID: hits.first?.key.queryID, snapshotSHA256: hits.first?.key.snapshotSHA256, contextID: request.contextID, generation: request.generation, hits: hits)
+            if hits.isEmpty {
+                snapshot = nil
+                selectedKey = nil
+                hoveredKey = nil
+                status = "No matching moments."
+                return true
+            }
+            guard let first = hits.first,
+                  hits.allSatisfy({ $0.rank > 0 && $0.score.isFinite
+                      && $0.key.queryID == first.key.queryID
+                      && $0.key.querySHA256 == first.key.querySHA256
+                      && $0.key.snapshotSHA256 == first.key.snapshotSHA256
+                      && $0.key.compatibilitySHA256 == first.key.compatibilitySHA256
+                      && $0.key.generationID == first.key.generationID }) else {
+                status = "Search response identity mismatch."
+                return false
+            }
+            snapshot = MediaAcceptedSnapshot(query: request.query, queryID: first.key.queryID, querySHA256: first.key.querySHA256, snapshotSHA256: first.key.snapshotSHA256, compatibilitySHA256: first.key.compatibilitySHA256, generationID: first.key.generationID, contextID: request.contextID, generation: request.generation, hits: hits)
             if !hits.contains(where: { $0.key == selectedKey }) { selectedKey = nil }
             if !hits.contains(where: { $0.key == hoveredKey }) { hoveredKey = nil }
             status = hits.isEmpty ? "No matching moments." : "\(hits.count) moments found."
@@ -95,7 +147,7 @@ struct MediaPresentationState: Equatable {
     mutating func select(_ key: HitKey?) { selectedKey = key.flatMap { candidate in hits.contains(where: { $0.key == candidate }) ? candidate : nil } }
     mutating func hover(_ key: HitKey?) { hoveredKey = key.flatMap { candidate in hits.contains(where: { $0.key == candidate }) ? candidate : nil } }
     mutating func changeContext(to contextID: String) {
-        guard snapshot?.contextID != contextID else { return }
+        guard (snapshot?.contextID ?? activeSearch?.contextID) != contextID else { return }
         generation &+= 1
         activeSearch = nil
         status = "Search context changed."

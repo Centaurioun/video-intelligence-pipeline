@@ -5,11 +5,13 @@ struct MediaHitCardView: View {
     let isSelected: Bool
     let image: CGImage?
     let onSelect: () -> Void
+    private var rankLabel: String { String(format: "Rank %d · %.3f", hit.rank, hit.score) }
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 8) {
                 if let image { Image(decorative: image, scale: 1).resizable().scaledToFit().frame(maxHeight: 150) }
                 else { ContentUnavailableView("Preview \(hit.sample.mediaState.rawValue.lowercased())", systemImage: "photo") .frame(height: 110) }
+                Text(rankLabel).font(.caption2).foregroundStyle(.secondary)
                 Text(hit.title).font(.headline).lineLimit(2)
                 Text(hit.detail).font(.caption).foregroundStyle(.secondary)
                 Text("PTS \(hit.sample.pts) · timebase \(hit.sample.timebaseNum)/\(hit.sample.timebaseDen)")
@@ -28,12 +30,14 @@ struct MediaHitListRow: View {
     let isSelected: Bool
     let image: CGImage?
     let onSelect: () -> Void
+    private var rankLabel: String { String(format: "Rank %d · %.3f", hit.rank, hit.score) }
     var body: some View {
         Button(action: onSelect) {
             HStack(spacing: 12) {
                 if let image { Image(decorative: image, scale: 1).resizable().scaledToFill().frame(width: 112, height: 64).clipped() }
                 else { Image(systemName: "film").frame(width: 112, height: 64) }
                 VStack(alignment: .leading, spacing: 4) {
+                    Text(rankLabel).font(.caption2).foregroundStyle(.secondary)
                     Text(hit.title).font(.headline)
                     Text(hit.detail).font(.caption).foregroundStyle(.secondary)
                     Text("\(hit.sample.mediaState.rawValue) · PTS \(hit.sample.pts) · \(hit.sample.timebaseNum)/\(hit.sample.timebaseDen)").font(.caption2).foregroundStyle(.secondary)
