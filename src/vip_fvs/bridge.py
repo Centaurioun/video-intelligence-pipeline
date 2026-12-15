@@ -34,6 +34,7 @@ _OPERATIONS = {
     "collection_remove_selection", "collection_add_window", "collection_list_references",
     "collection_remove_window", "index_manager",
     "index_manager_reconcile",
+    "media_status",
     "search_personal_local",
     "search_personal_local_library",
 }
@@ -53,6 +54,7 @@ _MEDIA_SNAPSHOT_FIELDS = {"query_id", "query_sha256", "snapshot_sha256", "compat
 _MEDIA_CATALOG_FIELDS = {"filter", "limit", "offset"}
 _MEDIA_MANIFEST_FIELDS = {"scope", "limit", "offset"}
 _MEDIA_IMAGE_FIELDS = {"scope", "derivative_id"}
+_MEDIA_STATUS_FIELDS: set[str] = set()
 _MEDIA_OPERATIONS = {"media_accept_snapshot", "media_catalog", "media_manifest", "media_image"}
 
 
@@ -343,6 +345,7 @@ class BridgeServer:
             "media_catalog": _MEDIA_CATALOG_FIELDS,
             "media_manifest": _MEDIA_MANIFEST_FIELDS,
             "media_image": _MEDIA_IMAGE_FIELDS,
+            "media_status": _MEDIA_STATUS_FIELDS,
         }[operation]
         if set(arguments) - fields:
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
@@ -374,9 +377,12 @@ class BridgeServer:
             "media_catalog": _MEDIA_CATALOG_FIELDS,
             "media_manifest": _MEDIA_MANIFEST_FIELDS,
             "media_image": _MEDIA_IMAGE_FIELDS,
+            "media_status": _MEDIA_STATUS_FIELDS,
         }[operation]
         if not required_fields <= set(arguments):
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        if operation == "media_status":
+            return self._media_status()
         if operation in _MEDIA_OPERATIONS:
             return self._media_dispatch(operation, arguments)
         if operation == "search":
@@ -600,6 +606,40 @@ class BridgeServer:
             return {"status": "ERROR", "error_code": str(exc).partition(":")[0]}
         except Exception:
             return {"status": "UNAVAILABLE", "error_code": "DESKTOP_WORKSPACE_UNAVAILABLE"}
+
+    def _media_status(self) -> dict[str, Any]:
+        service = self._media_presentation
+        if service is None:
+            return {"status": "UNAVAILABLE", "error_code": "MEDIA_PRESENTATION_UNCONFIGURED"}
+        if self._workspace is None:
+            return {"status": "UNAVAILABLE", "error_code": "DESKTOP_WORKSPACE_UNAVAILABLE"}
+
+        from .media_presentation import _validate_authority
+
+        try:
+            _validate_authority(service.authority, purpose="SUMMARY")
+        except ValueError as exc:
+            return {"status": "ERROR", "error_code": str(exc).partition(":")[0]}
+        try:
+            summary = self._workspace.media_catalog_summary()
+        except Exception:
+            return {"status": "UNAVAILABLE", "error_code": "DESKTOP_WORKSPACE_UNAVAILABLE"}
+        try:
+            _validate_authority(service.authority, purpose="SUMMARY")
+        except ValueError as exc:
+            return {"status": "ERROR", "error_code": str(exc).partition(":")[0]}
+
+        return {
+            "status": "OK",
+            **summary,
+            "operation_eligibility": {
+                "media_status": "AVAILABLE",
+                "media_catalog": "AVAILABLE",
+                "media_manifest": "CONDITIONAL",
+                "media_image": "CONDITIONAL",
+                "media_prepare": "UNAVAILABLE",
+            },
+        }
 
     def _media_dispatch(self, operation: str, arguments: dict[str, Any]) -> dict[str, Any]:
         if self._media_presentation is None:
