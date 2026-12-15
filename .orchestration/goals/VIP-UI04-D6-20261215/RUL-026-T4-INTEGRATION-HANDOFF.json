@@ -1,0 +1,106 @@
+{
+  "schema_version": "vip-ui04-d6-t4-integration-handoff.v1",
+  "goal_id": "VIP-UI04-D6-20261215",
+  "directive_id": "VIP-UI04-D6-RUL-026",
+  "record_status": "T4_INTEGRATED_VERIFIED",
+  "recorded_date": "2026-12-15",
+  "integration": {
+    "branch": "codex/vip-ui-04-native-visual-media-20261215",
+    "merge_commit": "47fe83aa5b59d3a1f5529e8d6d0dd58654a08746",
+    "tree": "975f22812d6792ad25614196c26feabc9e2c3d7a",
+    "parents": [
+      "1d37c193c09eec75e0b6260c7f9b26757ee6ab06",
+      "6f11fe32224f406cbe8ac03682281242e5c0a30f"
+    ],
+    "remote_readback": "47fe83aa5b59d3a1f5529e8d6d0dd58654a08746",
+    "merge_mode": "NORMAL_NO_FF",
+    "architect_disposition": "T4_INTEGRATED_VERIFIED",
+    "canonical_main": "8b726fdb38835b808deddf6a654b22575abb3889"
+  },
+  "candidate": {
+    "commit": "6f11fe32224f406cbe8ac03682281242e5c0a30f",
+    "tree": "c271f629827013a678973a0eea8a7125541efc02",
+    "parent": "6fbe4e28d9a84d5e4c398e6fb64159b0b1a9770e",
+    "branch": "codex/vip-ui04-d6-t4-presentation-contract-20261215",
+    "review": "PASS_AFTER_RUL-023_RECONSIDERATION"
+  },
+  "verification": {
+    "merge_signature": "GOOD",
+    "four_t4_commit_signatures": "GOOD",
+    "all_five_candidate_blob_ids_match_merge": true,
+    "all_3151_preexisting_file_blobs_preserved": true,
+    "diff_from_first_parent": [
+      "apps/macos/VIPDesktop/Sources/MediaImageCache.swift",
+      "apps/macos/VIPDesktop/Sources/MediaPresentationState.swift",
+      "apps/macos/VIPDesktop/Sources/MediaPresentationViews.swift",
+      "apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaImageCacheTests.swift",
+      "apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaPresentationStateTests.swift"
+    ],
+    "workspace_verifier": "PASS_WITH_REFERENCE_PACK_SOURCE_MAP_CHECK_SKIPPED_NOT_OBSERVED",
+    "development_source_authorization_enforcement": "DISABLED_BY_OWNER",
+    "gitleaks": "PASS_NO_LEAKS_ON_FOUR_T4_COMMITS",
+    "diff_check": "PASS",
+    "post_merge_tests": "NOT_RUN",
+    "native_runtime_or_ui_qualification": "NOT_PERFORMED"
+  },
+  "preserved_preexisting_local_artifacts": {
+    "status": "BYTE_IDENTICAL_AFTER_MERGE",
+    "paths": [
+      ".orchestration/goals/VIP-UI04-D6-20261215/PROGRESS.md",
+      ".orchestration/goals/VIP-UI04-D6-20261215/activation.json",
+      ".orchestration/goals/VIP-UI04-D6-20261215/handoff.json",
+      ".orchestration/problems/VIP-UI04-D6-20261215/UI04-D6-T4-CANCELLATION-001.json",
+      ".orchestration/problems/VIP-UI04-D6-20261215/UI04-D6-T8-CONTRACT-001.json",
+      ".orchestration/problems/VIP-UI04-D6-20261215/UI04-D6-T2-CATALOG-CONCURRENCY-001.json",
+      ".orchestration/problems/VIP-UI04-D6-20261215/UI04-D6-T2-REVIEW-001.json"
+    ],
+    "staged_or_published": false
+  },
+  "t6_mounted_integration_obligations": [
+    {
+      "id": "T6-T4-RESIDUAL-001",
+      "observation": "PresentedMediaHit currently requires a MediaSample.",
+      "requirement": "Preserve valid ranked hits when no measured sample exists; never fabricate PTS or sample metadata to satisfy a presentation type."
+    },
+    {
+      "id": "T6-T4-RESIDUAL-002",
+      "observation": "MediaPresentationState retains standalone search lifecycle methods.",
+      "requirement": "Do not mount it as a second search or acceptance owner; use only the appropriate reusable projection behavior."
+    },
+    {
+      "id": "T6-T4-RESIDUAL-003",
+      "observation": "Existing CARD/SELECTED separation qualification also changes sample ID.",
+      "requirement": "Qualify CARD and SELECTED for the same physical sample ID with distinct derivative/profile identities and correct substitution refusal."
+    }
+  ],
+  "current_frontier": {
+    "T1": "ACCEPTED_INTEGRATED",
+    "T2": {
+      "candidate": "133422fa07592cae42b0957a70b7103bc19e504a",
+      "review": "NEEDS_CHANGES_PROFILE_LONG_EDGE_ADMISSION",
+      "correction_directive": "VIP-UI04-D6-RUL-025",
+      "authorized_generations": 1,
+      "worker_thread": "01a277f0-051d-7703-bf62-dab22dbe1a8b",
+      "worker_branch": "codex/vip-ui04-d6-t2-profile-003-20261215",
+      "base": "133422fa07592cae42b0957a70b7103bc19e504a",
+      "write_scope": [
+        "src/vip_fvs/media_derivatives.py",
+        "src/vip_fvs/media_presentation.py",
+        "tests/vip_fvs/unit/test_media_derivatives.py",
+        "tests/vip_fvs/unit/test_media_presentation.py"
+      ],
+      "status": "ACTIVE_AFTER_POST_BIND_LEASE_VERIFICATION"
+    },
+    "T3": "ACCEPTED_INTEGRATED",
+    "T4": "ACCEPTED_INTEGRATED",
+    "T5_T7": "HELD_PENDING_T2_ACCEPTANCE",
+    "T6": "HELD_PENDING_T5_ACCEPTANCE_AND_VERIFIED_INTEGRATION",
+    "T8": "PARKED"
+  },
+  "limits": {
+    "production_activation": false,
+    "canonical_main_mutation": false,
+    "gate_promotion": false,
+    "real_media_or_model_activity": false
+  }
+}
