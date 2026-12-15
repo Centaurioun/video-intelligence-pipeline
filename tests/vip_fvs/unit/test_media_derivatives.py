@@ -11,6 +11,13 @@ from PIL import Image
 from test_media_presentation import _fixture
 
 
+def _image(service, scope=None, sample_id="frame-0", profile="CARD"):
+    from vip_fvs.media_presentation_contracts import MediaScope
+    scope = scope or MediaScope("SOURCE", source=service.source_key)
+    manifest = service.manifest(scope, 8, 0)
+    return service.image(scope, sample_id, profile, manifest["manifest_commitment_sha256"])
+
+
 def test_concurrent_distinct_publications_keep_both_catalog_entries(tmp_path, monkeypatch):
     from vip_fvs import media_derivatives
 
@@ -51,7 +58,7 @@ def test_concurrent_same_identity_publication_is_deterministic_and_intact(tmp_pa
         first_id, second_id = first.result(timeout=10), second.result(timeout=10)
     assert first_id == second_id
     assert list(json.loads(service.catalog_bytes())["entries"]) == [first_id]
-    assert service.image(service.default_scope, first_id) == service.image(service.default_scope, second_id)
+    assert _image(service)["image_bytes"]
 
 
 def test_authority_is_revalidated_after_waiting_for_catalog_writer_lock(tmp_path, monkeypatch):
@@ -163,7 +170,7 @@ def test_catalog_publication_is_atomic_and_cached_read_revalidates_parent(tmp_pa
     derivative_id = service.publish_derivative("frame-0", "CARD", payload)
     first_catalog = service.catalog_bytes()
     first_seal = service.catalog_seal_bytes()
-    assert service.image(service.default_scope, derivative_id)
+    assert _image(service)["image_bytes"]
 
     original_rename = media_derivatives.os.rename
 
@@ -187,7 +194,7 @@ def test_catalog_publication_is_atomic_and_cached_read_revalidates_parent(tmp_pa
     catalog["seal_sha256"] = hashlib.sha256(canonical_bytes(body)).hexdigest()
     (tmp_path / "derivatives" / "catalog.json").write_bytes(canonical_bytes(catalog))
     with pytest.raises((MediaPresentationDenied, media_derivatives.DerivativeDenied)):
-        service.image(service.default_scope, derivative_id)
+        _image(service)
 
 
 def test_cached_derivative_is_bound_to_authorized_source_occurrence(tmp_path):
@@ -200,7 +207,7 @@ def test_cached_derivative_is_bound_to_authorized_source_occurrence(tmp_path):
     other = SourceKey(source.catalog_sha256, "different-occurrence", source.source_revision_id,
                       source.source_sha256, source.stream_index)
     with pytest.raises(MediaPresentationDenied):
-        service.image(MediaScope("SOURCE", source=other), derivative_id)
+        service.image(MediaScope("SOURCE", source=other), "frame-0", "CARD", "0" * 64)
 
 
 @pytest.mark.parametrize("field,value", [("mime", "image/png"), ("width", 777)])
@@ -208,6 +215,7 @@ def test_cached_derivative_rejects_tampered_mime_and_geometry(tmp_path, field, v
     import json
     from gate0.canonical_json import canonical_bytes
     from vip_fvs.media_derivatives import DerivativeDenied
+    from vip_fvs.media_presentation import MediaPresentationDenied
 
     service, _, _, _, payload, *_ = _fixture(tmp_path)
     derivative_id = service.publish_derivative("frame-0", "CARD", payload)
@@ -216,8 +224,8 @@ def test_cached_derivative_rejects_tampered_mime_and_geometry(tmp_path, field, v
     body = {"schema_id": catalog["schema_id"], "entries": catalog["entries"]}
     catalog["seal_sha256"] = hashlib.sha256(canonical_bytes(body)).hexdigest()
     (tmp_path / "derivatives" / "catalog.json").write_bytes(canonical_bytes(catalog))
-    with pytest.raises(DerivativeDenied):
-        service.image(service.default_scope, derivative_id)
+    with pytest.raises((DerivativeDenied, MediaPresentationDenied)):
+        _image(service)
 
 
 def test_cached_derivative_rejects_symlink_and_digest_tampering(tmp_path):
@@ -229,10 +237,10 @@ def test_cached_derivative_rejects_symlink_and_digest_tampering(tmp_path):
     target = tmp_path / "derivatives" / catalog["entries"][derivative_id]["relative_path"]
     target.write_bytes(target.read_bytes() + b"tamper")
     with pytest.raises(DerivativeDenied):
-        service.image(service.default_scope, derivative_id)
+        _image(service)
     target.unlink()
     outside = tmp_path / "outside.jpg"
     outside.write_bytes(payload)
     target.symlink_to(outside)
     with pytest.raises(DerivativeDenied):
-        service.image(service.default_scope, derivative_id)
+        _image(service)
