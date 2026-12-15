@@ -1,0 +1,94 @@
+{
+  "schema_version": "vip-ui04-d6-rul048-t5-integration-receipt.v1",
+  "directive_id": "VIP-UI04-D6-RUL-048",
+  "recorded_at": "2026-12-15",
+  "disposition": "T5_SYNTHETIC_COMPONENT_ACCEPTED_AND_INTEGRATED",
+  "integration": {
+    "branch": "codex/vip-ui-04-native-visual-media-20261215",
+    "expected_base": "08793c9074312dbcaffbf2c79a179d704d9b6501",
+    "merge_commit": "9c36f964580c72d1c31b47202777f263c8809a01",
+    "tree": "da98e7c68c3ad1aeab8ec147c63a3a3b263777b7",
+    "parents": [
+      "08793c9074312dbcaffbf2c79a179d704d9b6501",
+      "915cb1e2b6eae56d31a5e5531473e23e8053a62c"
+    ],
+    "candidate_tree": "c79d8bc899afd84df247a8943c70563dd1be77fa",
+    "merge_signature": "GOOD",
+    "candidate_signature": "GOOD",
+    "candidate_blob_matches": 6,
+    "integration_base_entries_preserved": 3167,
+    "candidate_delta_observed": {
+      "modified_existing_paths": 3,
+      "added_paths": 3,
+      "paths": [
+        "apps/macos/VIPDesktop/Sources/BridgeContracts.swift",
+        "apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaBridgeContractTests.swift",
+        "src/vip_fvs/bridge.py",
+        "src/vip_fvs/desktop_workspace.py",
+        "tests/vip_fvs/integration/test_bridge_media_presentation.py",
+        "tests/vip_fvs/unit/test_bridge_media_presentation.py"
+      ]
+    },
+    "directive_count_wording_difference": "RUL-048 describes four modified existing files and two added tests; exact tree comparison against the specified integration base shows three modified existing paths and three additions. The six accepted candidate paths and all 3167 pre-existing integration entries are preserved exactly as applicable.",
+    "unrelated_preexisting_orchestration_changes": "PRESERVED_UNCOMMITTED_AND_UNTRACKED"
+  },
+  "qualification": {
+    "q1_bridge_media_catalog": {
+      "status": "PASS",
+      "requests": 2,
+      "fixture_entries": 101,
+      "indexed_filter": {
+        "declared_count": 101,
+        "filtered_count": 1,
+        "label": "source-100.mp4",
+        "coverage_state": "UNKNOWN",
+        "encoded_response_bytes": 865
+      },
+      "unindexed_pagination": {
+        "filtered_count": 100,
+        "offset": 98,
+        "labels_in_order": ["source-098.mp4", "source-099.mp4"],
+        "encoded_response_bytes": 1314
+      },
+      "wire_limit_bytes_including_newline": 65536
+    },
+    "q2_aggregate_ack_lifecycle": {
+      "status": "PASS",
+      "route": "ACTUAL_SESSION_AGGREGATE_PRODUCER_AND_BRIDGE_DISPATCH",
+      "authorization_fixture": "FRESH_SYNTHETIC_ISSUED_AT_AND_EXPIRES_AT",
+      "a_nonempty_ack": "PASS",
+      "b_zero_hit_response": "NO_MATCH",
+      "wrong_b_ack": "MEDIA_ACK_NOT_STAGED; A_RETAINED",
+      "exact_b_ack": "PASS; A_RETIRED",
+      "full_subprocess_qualification": "NOT_CLAIMED"
+    },
+    "q3_synthetic_consuming_process": {
+      "status": "PASS",
+      "route": "VERIFIER_ISSUED_SYNTHETIC_AUTHORITY_PLUS_ACTUAL_PAIRED_CONFIG_LOADER_AND_BRIDGE_SERVICE_CONSTRUCTION_IN_SUBPROCESS",
+      "ordinary_configured_cli_startup": "BLOCKED_BY_AUTHORITY",
+      "protected_real_authority": "NOT_ESTABLISHED"
+    },
+    "wire_accounting_correction": "General Bridge MAX_LINE_BYTES is 65536 including newline. The 4 MiB value applies only to the exceptional visual-RAG response budget. Q1 encoded responses were 865 and 1314 bytes, respectively, and both are within the general Bridge cap."
+  },
+  "verification": {
+    "python_focused": "17 passed: tests/vip_fvs/unit/test_bridge_media_presentation.py and tests/vip_fvs/integration/test_bridge_media_presentation.py",
+    "swift_focused": "3 passed: MediaBridgeContractTests using Xcode 27.2 / Swift 6.4.2",
+    "git_verify_commit": "GOOD",
+    "git_diff_check": "PASS",
+    "workspace_verifier": "PASS; reference-pack source/map integrity SKIPPED/NOT_OBSERVED; DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT=DISABLED_BY_OWNER",
+    "gitleaks": "PASS; four commits, approximately 77.41 KB scanned, no leaks"
+  },
+  "residual_obligations": [
+    "T6 must correlate exact Swift request and response identities, raw numeric tokens and duplicate keys, startup/context replacement, and late generations before presentation or caching.",
+    "T6 synthetic startup must not be represented as ordinary production CLI startup.",
+    "Production media authority remains NOT_ESTABLISHED; protected-real media startup and execution remain blocked.",
+    "T5 source-geometry validation concern remains a T6 matrix item; do not fabricate source geometry.",
+    "T8 remains held pending independent certification and subsequent adjudication."
+  ],
+  "scope": {
+    "canonical_main_mutation": false,
+    "real_media_execution": false,
+    "gate_promotion": false,
+    "additional_t5_remediation": false
+  }
+}
