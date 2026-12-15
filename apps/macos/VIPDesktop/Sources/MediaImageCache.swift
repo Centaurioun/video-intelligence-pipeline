@@ -31,18 +31,82 @@ struct MediaImageDescriptor: Sendable {
 
 private struct CachedCGImage: @unchecked Sendable { let image: CGImage }
 
+private actor MediaDecodePermitPool {
+    private let limit = 2
+    private struct Waiter {
+        let id: UUID
+        let continuation: CheckedContinuation<Void, Error>
+    }
+    private var active = 0
+    private var activeIDs: Set<UUID> = []
+    private var waiters: [Waiter] = []
+    private var waitingIDs: Set<UUID> = []
+    private var cancelled: Set<UUID> = []
+
+    func acquire(_ id: UUID) async throws {
+        try Task.checkCancellation()
+        if active < limit {
+            active += 1
+            activeIDs.insert(id)
+            return
+        }
+        waitingIDs.insert(id)
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                if cancelled.remove(id) != nil || Task.isCancelled {
+                    waitingIDs.remove(id)
+                    continuation.resume(throwing: CancellationError())
+                } else {
+                    waiters.append(Waiter(id: id, continuation: continuation))
+                }
+            }
+        } onCancel: {
+            Task { await self.cancel(id) }
+        }
+    }
+
+    func release(_ id: UUID) {
+        activeIDs.remove(id)
+        while !waiters.isEmpty {
+            let waiter = waiters.removeFirst()
+            waitingIDs.remove(waiter.id)
+            if cancelled.remove(waiter.id) == nil {
+                activeIDs.insert(waiter.id)
+                waiter.continuation.resume()
+                return
+            }
+            waiter.continuation.resume(throwing: CancellationError())
+        }
+        active -= 1
+    }
+
+    private func cancel(_ id: UUID) {
+        if activeIDs.contains(id) { return }
+        if let index = waiters.firstIndex(where: { $0.id == id }) {
+            waitingIDs.remove(id)
+            waiters.remove(at: index).continuation.resume(throwing: CancellationError())
+        } else if waitingIDs.contains(id) {
+            cancelled.insert(id)
+        }
+    }
+}
+
 @MainActor
 final class MediaImageCache {
     static let defaultCostLimit = 64 * 1024 * 1024
     static let maximumConcurrentDecodes = 2
 
     private struct Entry { let image: CachedCGImage; let cost: Int; var access: UInt64 }
-    private struct PendingDecode { let id: UUID; let task: Task<CachedCGImage?, Never> }
+    private struct PendingDecode { let id: UUID; let bytes: Int; let task: Task<CachedCGImage?, Never> }
+    static let maximumPendingDecodeCount = 4
+    static let maximumPendingEncodedBytes = Int(MediaPresentationLimits.maximumBytes) * maximumPendingDecodeCount
     private let costLimit: Int
-    private let semaphore = DispatchSemaphore(value: maximumConcurrentDecodes)
+    private let permitPool = MediaDecodePermitPool()
     private let decodeImage: @Sendable (Data, String, Int64, Int64) -> CGImage?
     private var entries: [MediaImageRequestIdentity: Entry] = [:]
     private var pending: [MediaImageRequestIdentity: PendingDecode] = [:]
+    private var retainedTasks: [UUID: PendingDecode] = [:]
+    private var retainedEncodedBytes = 0
     private var totalCost = 0
     private var accessClock: UInt64 = 0
     private(set) var selectedIdentity: MediaImageRequestIdentity?
@@ -55,7 +119,7 @@ final class MediaImageCache {
     func select(_ identity: MediaImageRequestIdentity?) {
         selectedIdentity = identity
         for pendingIdentity in pending.keys.filter({ $0 != identity }) {
-            pending.removeValue(forKey: pendingIdentity)?.task.cancel()
+            cancelPending(pendingIdentity)
         }
     }
 
@@ -78,16 +142,33 @@ final class MediaImageCache {
         let task: Task<CachedCGImage?, Never>
         if let existing = pending[identity] { pendingID = existing.id; task = existing.task }
         else {
-            let semaphore = self.semaphore
+            guard retainedTasks.count < Self.maximumPendingDecodeCount,
+                  retainedEncodedBytes <= Self.maximumPendingEncodedBytes - data.count else { return nil }
+            let pool = self.permitPool
             let decodeImage = self.decodeImage
+            let id = UUID()
             task = Task.detached(priority: .utility) {
-                Self.decodeLimited(data: data, mime: mime, width: width, height: height, semaphore: semaphore, decodeImage: decodeImage)
+                var acquired = false
+                do {
+                    try await pool.acquire(id)
+                    acquired = true
+                    try Task.checkCancellation()
+                    let decoded = decodeImage(data, mime, width, height).map(CachedCGImage.init(image:))
+                    await pool.release(id)
+                    return decoded
+                } catch {
+                    if acquired { await pool.release(id) }
+                    return nil
+                }
             }
-            pendingID = UUID()
-            pending[identity] = PendingDecode(id: pendingID, task: task)
+            pendingID = id
+            let decode = PendingDecode(id: pendingID, bytes: data.count, task: task)
+            pending[identity] = decode
+            retainedTasks[pendingID] = decode
+            retainedEncodedBytes += data.count
         }
         let decoded = await task.value
-        if pending[identity]?.id == pendingID { pending[identity] = nil }
+        completePending(identity, id: pendingID)
         guard selectedIdentity == identity, let decoded else { return nil }
         if var cached = entries[identity] {
             accessClock &+= 1; cached.access = accessClock; entries[identity] = cached
@@ -105,12 +186,18 @@ final class MediaImageCache {
 
     var cachedCount: Int { entries.count }
     var cachedCost: Int { totalCost }
-    var inFlightCount: Int { pending.count }
+    var inFlightCount: Int { retainedTasks.count }
+    var pendingEncodedBytes: Int { retainedEncodedBytes }
 
-    private nonisolated static func decodeLimited(data: Data, mime: String, width: Int64, height: Int64, semaphore: DispatchSemaphore, decodeImage: @Sendable (Data, String, Int64, Int64) -> CGImage?) -> CachedCGImage? {
-        semaphore.wait(); defer { semaphore.signal() }
-        guard !Task.isCancelled else { return nil }
-        return decodeImage(data, mime, width, height).map(CachedCGImage.init(image:))
+    private func completePending(_ identity: MediaImageRequestIdentity, id: UUID) {
+        if pending[identity]?.id == id { pending.removeValue(forKey: identity) }
+        guard let completed = retainedTasks.removeValue(forKey: id) else { return }
+        retainedEncodedBytes -= completed.bytes
+    }
+
+    private func cancelPending(_ identity: MediaImageRequestIdentity) {
+        guard let removed = pending.removeValue(forKey: identity) else { return }
+        removed.task.cancel()
     }
 
     private nonisolated static func encodedDimensionsMatch(data: Data, mime: String, expectedWidth: Int64, expectedHeight: Int64) -> Bool {

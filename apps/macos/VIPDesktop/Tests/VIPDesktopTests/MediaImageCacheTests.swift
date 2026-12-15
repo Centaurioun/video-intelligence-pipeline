@@ -115,6 +115,126 @@ final class MediaImageCacheTests: XCTestCase {
         XCTAssertNil(result)
         XCTAssertEqual(count, 0)
     }
+
+    func testCancelledQueuedDecodesReleaseBoundedRequestsAndEncodedBytes() async throws {
+        let (key, sample, png) = try payload()
+        let descriptor = MediaImageDescriptor(sample: sample)
+        let gate = DecodeGate()
+        let decoded = image()
+        let cache = await MainActor.run {
+            MediaImageCache(decodeImage: { _, _, _, _ in gate.enterAndWait(); return decoded })
+        }
+        let ids = (1...4).map { MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: UInt64($0)) }
+        await cache.select(ids[0])
+        let first = Task { await cache.image(for: ids[0], descriptor: descriptor, data: png) }
+        await gate.waitForEntries(1)
+        await cache.select(ids[1])
+        let second = Task { await cache.image(for: ids[1], descriptor: descriptor, data: png) }
+        await gate.waitForEntries(2)
+        await cache.select(ids[2])
+        let queued = Task { await cache.image(for: ids[2], descriptor: descriptor, data: png) }
+        await waitForPendingCount(3, cache: cache)
+        let count = await cache.inFlightCount
+        let bytes = await cache.pendingEncodedBytes
+        XCTAssertEqual(count, 3)
+        XCTAssertEqual(bytes, png.count * 3)
+        await cache.select(nil)
+        let cancelledQueuedResult = await queued.value
+        XCTAssertNil(cancelledQueuedResult)
+        let clearedCount = await cache.inFlightCount
+        let clearedBytes = await cache.pendingEncodedBytes
+        XCTAssertEqual(clearedCount, 2, "Cancelled decodes remain reserved while their decoder closures still retain input.")
+        XCTAssertEqual(clearedBytes, png.count * 2, "Cancellation must not release encoded-byte accounting while active tasks still retain input.")
+        await cache.select(ids[3])
+        let replacement = Task { await cache.image(for: ids[3], descriptor: descriptor, data: png) }
+        gate.open(2)
+        await gate.waitForEntries(3)
+        gate.open(1)
+        let replacementResult = await replacement.value
+        _ = await (first.value, second.value)
+        XCTAssertNotNil(replacementResult)
+        XCTAssertEqual(gate.entries, 3)
+        let completedCount = await cache.inFlightCount
+        let completedBytes = await cache.pendingEncodedBytes
+        XCTAssertEqual(completedCount, 0)
+        XCTAssertEqual(completedBytes, 0)
+    }
+
+    func testCoalescedWaitersShareDecodeAndCancellationOfOneCallerKeepsWork() async throws {
+        let (key, sample, png) = try payload()
+        let descriptor = MediaImageDescriptor(sample: sample)
+        let gate = DecodeGate()
+        let decoded = image()
+        let cache = await MainActor.run {
+            MediaImageCache(decodeImage: { _, _, _, _ in gate.enterAndWait(); return decoded })
+        }
+        let request = MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: 1)
+        await cache.select(request)
+        let a = Task { await cache.image(for: request, descriptor: descriptor, data: png) }
+        await gate.waitForEntries(1)
+        let b = Task { await cache.image(for: request, descriptor: descriptor, data: png) }
+        await Task.yield()
+        a.cancel()
+        gate.open(1)
+        let first = await a.value
+        let second = await b.value
+        XCTAssertNotNil(first)
+        XCTAssertNotNil(second)
+        XCTAssertEqual(gate.entries, 1)
+    }
+
+    func testCancellationKeepsActiveDecodeReservationsUntilTasksTerminate() async throws {
+        let (key, sample, png) = try payload()
+        let descriptor = MediaImageDescriptor(sample: sample)
+        let gate = DecodeGate()
+        let decoded = image()
+        let maximumPendingCount = await MainActor.run { MediaImageCache.maximumPendingDecodeCount }
+        let maximumPendingBytes = await MainActor.run { MediaImageCache.maximumPendingEncodedBytes }
+        let cache = await MainActor.run {
+            MediaImageCache(decodeImage: { _, _, _, _ in gate.enterAndWait(); return decoded })
+        }
+        let firstID = MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: 1)
+        let secondID = MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: 2)
+        await cache.select(firstID)
+        let first = Task { await cache.image(for: firstID, descriptor: descriptor, data: png) }
+        await gate.waitForEntries(1)
+        await cache.select(secondID)
+        let second = Task { await cache.image(for: secondID, descriptor: descriptor, data: png) }
+        await gate.waitForEntries(2)
+        await cache.select(nil)
+        let retainedCount = await cache.inFlightCount
+        XCTAssertEqual(retainedCount, 2, "Both active tasks still retain their encoded input until decode exits.")
+        for generation in 3...52 {
+            let queuedID = MediaImageRequestIdentity(hit: key, sampleID: sample.sampleID, generation: UInt64(generation))
+            await cache.select(queuedID)
+            let queued = Task { await cache.image(for: queuedID, descriptor: descriptor, data: png) }
+            await waitForPendingCount(3, cache: cache)
+            let retainedCount = await cache.inFlightCount
+            let retainedBytes = await cache.pendingEncodedBytes
+            XCTAssertLessThanOrEqual(retainedCount, maximumPendingCount)
+            XCTAssertLessThanOrEqual(retainedBytes, maximumPendingBytes)
+            XCTAssertEqual(retainedBytes, png.count * 3)
+            await cache.select(nil)
+            let cancelledResult = await queued.value
+            XCTAssertNil(cancelledResult)
+            let afterCancellationCount = await cache.inFlightCount
+            let afterCancellationBytes = await cache.pendingEncodedBytes
+            XCTAssertEqual(afterCancellationCount, 2)
+            XCTAssertEqual(afterCancellationBytes, png.count * 2)
+        }
+        gate.open(2)
+        _ = await (first.value, second.value)
+        let completedCount = await cache.inFlightCount
+        XCTAssertEqual(completedCount, 0)
+    }
+
+    private func waitForPendingCount(_ expected: Int, cache: MediaImageCache) async {
+        for _ in 0..<10_000 {
+            if await cache.inFlightCount >= expected { return }
+            await Task.yield()
+        }
+        XCTFail("Timed out waiting for \(expected) retained decode tasks.")
+    }
 }
 
 private final class CallCounter: @unchecked Sendable {
@@ -122,4 +242,25 @@ private final class CallCounter: @unchecked Sendable {
     private var count = 0
     func increment() { lock.lock(); count += 1; lock.unlock() }
     var value: Int { lock.lock(); defer { lock.unlock() }; return count }
+}
+
+private final class DecodeGate: @unchecked Sendable {
+    private let condition = NSCondition()
+    private var count = 0
+    private var permits = 0
+    var entries: Int { condition.lock(); defer { condition.unlock() }; return count }
+    func enterAndWait() {
+        condition.lock()
+        count += 1
+        condition.broadcast()
+        while permits == 0 { condition.wait() }
+        permits -= 1
+        condition.unlock()
+    }
+    func waitForEntries(_ expected: Int) async {
+        while entries < expected { await Task.yield() }
+    }
+    func open(_ amount: Int) {
+        condition.lock(); permits += amount; condition.broadcast(); condition.unlock()
+    }
 }
