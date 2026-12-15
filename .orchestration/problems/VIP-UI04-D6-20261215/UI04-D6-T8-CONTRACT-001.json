@@ -1,22 +1,64 @@
 {
   "problem_id": "UI04-D6-T8-CONTRACT-001",
-  "status": "BOUNDED_CORRECTION_ACTIVE",
+  "status": "RESOLVED",
   "severity": "HIGH",
   "frontier_impact": "TASK_BLOCKER",
-  "root_cause_state": "ARCHITECT_NEEDS_CHANGES_RUL011",
+  "root_cause_state": "RESOLVED_BY_ACCEPTED_T8_CANDIDATE",
   "symptom": "The published window-collection candidate must strengthen transactional/migration rollback and authorization/noninterference qualification before acceptance.",
   "expected": "Preserve frozen API and POINT compatibility; additive WINDOW storage retains full HitKey context, rejects unverified references, and fails closed on corrupt/future/invalid databases.",
-  "directive": "VIP-UI04-D6-RUL-011",
+  "directive": "VIP-UI04-D6-RUL-017",
   "correction_base": "6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089",
   "correction_base_tree": "bff83ea25b00a3ab4bfff7a61b40d9089ff9a72f",
   "authorized_repair_generations": 1,
   "worker_thread": "01a277aa-5665-7a21-932d-74fffab8502f",
   "branch": "codex/vip-ui04-d6-t8-contract-correction-20261215",
   "worktree": "/Users/yusuf/.codex/worktrees/8673/video-intelligence-pipeline",
-  "lease_status": "ACTIVE_EXACT_TWO_PATHS",
+  "lease_status": "RELEASED_TERMINAL",
   "authorized_paths": [
     "src/vip_fvs/collections.py",
     "tests/vip_fvs/unit/test_media_window_collections.py"
   ],
-  "required_verification": "Genuine RED against published candidate; unchanged POINT schema/serialization after migration; injected post-migration fault rollback to original v1; WINDOW close/reopen with full context; fabricated valid hit denied; POINT/WINDOW list/remove isolation; corrupt/future/FK-invalid DB fail closed; rerun CollectionStore and legacy response regressions."
+  "required_verification": "Genuine RED against published candidate; unchanged POINT schema/serialization after migration; injected post-migration fault rollback to original v1; WINDOW close/reopen with full context; fabricated valid hit denied; POINT/WINDOW list/remove isolation; corrupt/future/FK-invalid DB fail closed; rerun CollectionStore and legacy response regressions.",
+  "candidate_commit": "d373b1632449992e90090476d2c038530387f0c5",
+  "candidate_tree": "a3deded4f263b35949639e355f45e7621c8745b6",
+  "candidate_parent": "6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089",
+  "candidate_signature": "VERIFIED_BY_WORKER",
+  "candidate_changed_paths": [
+    "src/vip_fvs/collections.py",
+    "tests/vip_fvs/unit/test_media_window_collections.py"
+  ],
+  "review_thread": "01a277ba-d3e7-73d0-a357-2188b376cece",
+  "review_verdict": "NEEDS_CHANGES_STATIC_ONLY",
+  "review_findings": [
+    {
+      "severity": "HIGH",
+      "path": "src/vip_fvs/collections.py:44-56",
+      "issue": "VerifiedWindowReference can be forged: module-level _WINDOW_REFERENCE_AUTHORITY object is importable and the public constructor accepts it; test helper explicitly imports and uses it. No trusted verifier handoff is established."
+    },
+    {
+      "severity": "HIGH",
+      "path": "src/vip_fvs/collections.py:152-182",
+      "issue": "Version-2 migration can silently drop WINDOW rows with null window_hit_json and rows with unexpected selection_kind; migration copies only POINT rows after conditional WINDOW copy."
+    }
+  ],
+  "review_scope": "Exact candidate tree inspected read-only; reviewer could not bind a separate branch because candidate branch existed in another worktree. No tests/builds by reviewer.",
+  "next_action": "No additional T8 correction generation is authorized by current records. Preserve candidate and request Architect disposition/authority before any new write.",
+  "additional_correction_generations_authorized": 0,
+  "source_write_authorized": false,
+  "publication": "HELD",
+  "integration": "HELD",
+  "read_only_investigation_thread": "01a277be-6b29-7672-aecb-abbeae8efa22",
+  "read_only_investigation_branch": "codex/vip-ui04-d6-t8-architecture-investigation-20261215",
+  "investigation_recommendation": "Reject unsupported mixed-schema v2→v3 migration; retain intended v1→additive-v2 migration. Local verifier API boundary only; no claim of arbitrary trusted-process security or production accepted-hit/retention authority. Require fail-closed without mutation for malformed mixed schemas and failure-atomic migration preserving POINT data.",
+  "resolution": {
+    "directive": "VIP-UI04-D6-RUL-058",
+    "candidate": "45a2ca2d3402a425d057ebe6fc20577593b870eb",
+    "integration_commit": "ed830a748341739e983b150ce90eed37c53e8571",
+    "summary": "RUL-050 protections were accepted; the RUL-055 unsupported-v0 preservation defect was corrected, published, and integrated. Principal Architect accepted T8 as INTEGRATED_VERIFIED.",
+    "limitations": [
+      "production retention authority NOT_ESTABLISHED",
+      "T9 release HELD",
+      "canonical main mutation PROHIBITED"
+    ]
+  }
 }

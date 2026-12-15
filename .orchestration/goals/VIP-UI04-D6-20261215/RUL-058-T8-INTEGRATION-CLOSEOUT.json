@@ -1,0 +1,62 @@
+{
+  "schema_version": "vip-ui04-d6-rul058-integration-closeout.v1",
+  "directive_id": "VIP-UI04-D6-RUL-058",
+  "recorded_at": "2026-12-15",
+  "disposition": "T8_INTEGRATED_VERIFIED",
+  "integration": {
+    "branch": "codex/vip-ui-04-native-visual-media-20261215",
+    "commit": "ed830a748341739e983b150ce90eed37c53e8571",
+    "tree": "c2b80bef761baebf64bbcaad8a6b1c6a92cc9af9",
+    "parents": [
+      "4c29084c32c5e9df619e4549e7ba62c93d3ddf6c",
+      "45a2ca2d3402a425d057ebe6fc20577593b870eb"
+    ],
+    "tree_entry_count": 3177,
+    "remote_readback": "EXACT_COMMIT_ed830a748341739e983b150ce90eed37c53e8571",
+    "canonical_main": "8b726fdb38835b808deddf6a654b22575abb3889",
+    "canonical_main_changed": false
+  },
+  "accepted_candidate": {
+    "branch": "codex/vip-ui04-d6-t8-v0-preservation-r1-20261215",
+    "commit": "45a2ca2d3402a425d057ebe6fc20577593b870eb",
+    "tree": "b5b40df7304ac21950829b40ae756238a31639c9",
+    "parent": "9f2a6912b620a15f4bfcbd1453b1e9fdc23811ea",
+    "cumulative_t8_commits": [
+      "b159d5aabbc736c8abbc27aab8ecd1047685d871",
+      "9f2a6912b620a15f4bfcbd1453b1e9fdc23811ea",
+      "45a2ca2d3402a425d057ebe6fc20577593b870eb"
+    ],
+    "cumulative_paths": [
+      "src/vip_fvs/collections.py",
+      "tests/vip_fvs/unit/test_media_window_collections.py"
+    ],
+    "integrated_blobs": {
+      "src/vip_fvs/collections.py": "976eb66b9c7bb4419ba869356236a21b6e36b895",
+      "tests/vip_fvs/unit/test_media_window_collections.py": "e33c3cad319d64be9790b320d1fd6d4d442dc65e"
+    }
+  },
+  "verification": {
+    "merge_signature": "VERIFIED",
+    "all_t8_commit_signatures": "VERIFIED",
+    "focused_and_legacy_collection_suites": "20_PASSED",
+    "workspace_verifier": "PASS_WITH_ONE_REFERENCE_PACK_SOURCE_MAP_CHECK_SKIPPED_NOT_OBSERVED",
+    "development_source_authorization": "DISABLED_BY_OWNER",
+    "gitleaks": "THREE_COMMITS_SCANNED_NO_LEAKS",
+    "cumulative_diff_check": "PASS",
+    "unrelated_tree_entries_changed_or_deleted": 0,
+    "intervening_governance_additions_preserved": 5,
+    "unrelated_dirty_orchestration_state": "PRESERVED_UNCOMMITTED"
+  },
+  "problem_dispositions": {
+    "UI04-D6-T8-CONTRACT-001": "RESOLVED_BY_RUL058_T8_INTEGRATED_VERIFIED",
+    "UI04-D6-T8-V0-INITIALIZATION-001": "RESOLVED_BY_RUL058_T8_INTEGRATED_VERIFIED"
+  },
+  "scope": {
+    "t8_implementation": "CLOSED",
+    "additional_t8_remediation": "NONE_AUTHORIZED",
+    "production_retention_authority": "NOT_ESTABLISHED",
+    "t9_release": "HELD",
+    "t10_release": "HELD",
+    "canonical_main_mutation": "PROHIBITED"
+  }
+}

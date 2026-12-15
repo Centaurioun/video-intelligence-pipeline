@@ -1,0 +1,36 @@
+{
+  "problem_id": "UI04-D6-T8-V0-INITIALIZATION-001",
+  "status": "RESOLVED",
+  "severity": "MEDIUM",
+  "frontier_impact": "TASK_BLOCKER",
+  "root_cause_state": "EVIDENCE_SUPPORTED_AND_CORRECTED",
+  "symptom": "An existing user_version=0 SQLite database with an unsupported view and no user tables could be modified before schema rejection.",
+  "expected": "Reject unsupported existing v0 schema without changing database bytes, schema or user_version; initialize a genuinely empty existing v0 database; validate new schema before transaction commit.",
+  "directive": "VIP-UI04-D6-RUL-055",
+  "authorized_corrective_generations": 1,
+  "worker_thread": "01a278d3-8d30-7a11-9870-d59363776148",
+  "candidate": {
+    "branch": "codex/vip-ui04-d6-t8-v0-preservation-r1-20261215",
+    "commit": "45a2ca2d3402a425d057ebe6fc20577593b870eb",
+    "tree": "b5b40df7304ac21950829b40ae756238a31639c9",
+    "parent": "9f2a6912b620a15f4bfcbd1453b1e9fdc23811ea",
+    "paths": [
+      "src/vip_fvs/collections.py",
+      "tests/vip_fvs/unit/test_media_window_collections.py"
+    ]
+  },
+  "evidence": {
+    "behavioral_red": "OBSERVED_ON_UNCHANGED_PUBLISHED_BASE_WITH_ISOLATED_TEMP_SQLITE_FILE",
+    "preservation_and_empty_v0_controls": "2_PASSED",
+    "focused_and_legacy_suites": "20_PASSED",
+    "orchestrator_rerun": "20_PASSED",
+    "review": "TARGETED_REVIEW_PASS_AND_PRINCIPAL_ARCHITECT_ACCEPTED",
+    "integration_commit": "ed830a748341739e983b150ce90eed37c53e8571"
+  },
+  "resolution": "Accepted under RUL-057 and integrated under RUL-058. No additional implementation or review generation is authorized.",
+  "next_action": "NONE",
+  "limitations": [
+    "production retention authority NOT_ESTABLISHED",
+    "T9 release HELD"
+  ]
+}
