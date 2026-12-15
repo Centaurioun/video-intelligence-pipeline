@@ -1544,8 +1544,10 @@ final class DiscoveryModel: ObservableObject {
     private var sourceMediaScopeKeys: [LibrarySourcePresentationIdentity: SourceKey] = [:]
     private var sourceMediaPendingSelectionIndex: [LibrarySourcePresentationIdentity: Int] = [:]
     private var sourceMediaLoadingMoreIdentity: LibrarySourcePresentationIdentity?
-    private var sourceMediaVisibleGroupIndices: [LibrarySourcePresentationIdentity: Int] = [:]
-    private var hoveredSourceSample: (source: LibrarySourcePresentationIdentity, sampleID: String)?
+    @Published private(set) var sourceMediaVisibleGroupIndices: [LibrarySourcePresentationIdentity: Int] = [:]
+    @Published private(set) var sourceMediaVisibleGroupRevisions: [LibrarySourcePresentationIdentity: UInt64] = [:]
+    @Published private(set) var hoveredSourceSampleIdentity: LibrarySourceSamplePresentationIdentity?
+    @Published private(set) var sourceMediaInteractionRevision: UInt64 = 0
 
     var sourceMediaImageIdentity: MediaImageRequestIdentity? {
         guard let identity = selectedSource?.presentationIdentity else { return nil }
@@ -1596,6 +1598,18 @@ final class DiscoveryModel: ObservableObject {
         sourceMediaVisibleGroupIndices[source.presentationIdentity] ?? 0
     }
 
+    func sourceMediaVisibleGroupRevision(for source: BridgeSource) -> UInt64 {
+        sourceMediaVisibleGroupRevisions[source.presentationIdentity] ?? 0
+    }
+
+    func sourceMediaVisibleTiles(for source: BridgeSource) -> [LibrarySourceSampleTile] {
+        LibrarySourceSampleGroups.project(
+            samples: sourceMediaSamples[source.presentationIdentity] ?? [],
+            sourceIdentity: source.presentationIdentity,
+            groupIndex: sourceMediaVisibleGroup(for: source)
+        )
+    }
+
     func sourceMediaGroupCount(for source: BridgeSource) -> Int {
         let count = sourceMediaSamples[source.presentationIdentity]?.count ?? 0
         return max(1, (count + LibrarySourceSampleGroups.maximumVisibleSamples - 1) / LibrarySourceSampleGroups.maximumVisibleSamples)
@@ -1604,7 +1618,34 @@ final class DiscoveryModel: ObservableObject {
     func moveSourceMediaGroup(_ delta: Int, for source: BridgeSource) {
         let identity = source.presentationIdentity
         let next = min(max(0, sourceMediaVisibleGroup(for: source) + delta), sourceMediaGroupCount(for: source) - 1)
-        sourceMediaVisibleGroupIndices[identity] = next
+        setSourceMediaVisibleGroup(next, for: identity)
+    }
+
+    private func setSourceMediaVisibleGroup(_ next: Int, for identity: LibrarySourcePresentationIdentity) {
+        let current = sourceMediaVisibleGroupIndices[identity] ?? 0
+        guard next != current else { return }
+        hoveredSourceSampleIdentity = nil
+        var visibleGroups = sourceMediaVisibleGroupIndices
+        visibleGroups[identity] = next
+        sourceMediaVisibleGroupIndices = visibleGroups
+        var revisions = sourceMediaVisibleGroupRevisions
+        revisions[identity] = (revisions[identity] ?? 0) &+ 1
+        sourceMediaVisibleGroupRevisions = revisions
+    }
+
+    func selectedSourceMediaSampleIdentity(for source: BridgeSource) -> LibrarySourceSamplePresentationIdentity? {
+        guard let samples = sourceMediaSamples[source.presentationIdentity],
+              let index = sourceMediaSelectionIndex[source.presentationIdentity], samples.indices.contains(index) else { return nil }
+        return LibrarySourceSamplePresentationIdentity(source: source.presentationIdentity, sampleID: samples[index].sampleID)
+    }
+
+    func selectSourceMediaSample(_ tile: LibrarySourceSampleTile, for source: BridgeSource) {
+        guard tile.identity.source == source.presentationIdentity,
+              let samples = sourceMediaSamples[source.presentationIdentity],
+              samples.indices.contains(tile.globalIndex), samples[tile.globalIndex] == tile.sample,
+              tile.identity.sampleID == tile.sample.sampleID,
+              LibrarySourceSampleGroups.visibleRange(sampleCount: samples.count, groupIndex: sourceMediaVisibleGroup(for: source)).contains(tile.globalIndex) else { return }
+        selectSourceMediaSample(tile.globalIndex, for: source)
     }
 
     func moveSourceMediaSelection(by delta: Int, for source: BridgeSource) {
@@ -1615,20 +1656,50 @@ final class DiscoveryModel: ObservableObject {
         selectSourceMediaSample(next, for: source)
     }
 
-    func setHoveredSourceSample(_ sample: MediaSample?, for source: BridgeSource) {
-        guard selectedSource?.presentationIdentity == source.presentationIdentity else { return }
-        guard let sample, sourceMediaThumbnail(for: source, sample: sample) != nil else {
-            hoveredSourceSample = nil
+    func setHoveredSourceSample(
+        _ tile: LibrarySourceSampleTile?, groupIndex: Int, groupRevision: UInt64,
+        interactionRevision: UInt64, for source: BridgeSource
+    ) {
+        guard selectedSource?.presentationIdentity == source.presentationIdentity,
+              groupIndex == sourceMediaVisibleGroup(for: source),
+              groupRevision == sourceMediaVisibleGroupRevision(for: source),
+              interactionRevision == sourceMediaInteractionRevision else { return }
+        guard let tile else {
+            hoveredSourceSampleIdentity = nil
             return
         }
-        hoveredSourceSample = (source.presentationIdentity, sample.sampleID)
+        guard sourceMediaVisibleTiles(for: source).contains(tile),
+              sourceMediaThumbnail(for: source, sample: tile.sample) != nil else {
+            hoveredSourceSampleIdentity = nil
+            return
+        }
+        hoveredSourceSampleIdentity = tile.identity
+    }
+
+    func sourceMediaDisplayPresentation(for source: BridgeSource) -> LibrarySourceMediaDisplayPresentation? {
+        if let hoveredSourceSampleIdentity, hoveredSourceSampleIdentity.source == source.presentationIdentity,
+           let sample = sourceMediaSamples[source.presentationIdentity]?.first(where: { $0.sampleID == hoveredSourceSampleIdentity.sampleID }),
+           let image = sourceMediaThumbnail(for: source, sample: sample) {
+            return LibrarySourceMediaDisplayPresentation(image: image,
+                identity: hoveredSourceSampleIdentity, sample: sample, isHover: true)
+        }
+        if let samples = sourceMediaSamples[source.presentationIdentity],
+           let index = sourceMediaSelectionIndex[source.presentationIdentity], samples.indices.contains(index),
+           let image = sourceMediaThumbnail(for: source, sample: samples[index]) {
+            return LibrarySourceMediaDisplayPresentation(image: image,
+                identity: LibrarySourceSamplePresentationIdentity(source: source.presentationIdentity, sampleID: samples[index].sampleID),
+                sample: samples[index], isHover: false)
+        }
+        guard let image = sourceMediaImage(for: source) else { return nil }
+        let samples = sourceMediaSamples[source.presentationIdentity] ?? []
+        let selectedIndex = sourceMediaSelectionIndex[source.presentationIdentity]
+        let sample = selectedIndex.flatMap { samples.indices.contains($0) ? samples[$0] : nil }
+        let identity = sample.map { LibrarySourceSamplePresentationIdentity(source: source.presentationIdentity, sampleID: $0.sampleID) }
+        return LibrarySourceMediaDisplayPresentation(image: image, identity: identity, sample: sample, isHover: false)
     }
 
     func sourceMediaDisplayImage(for source: BridgeSource) -> CGImage? {
-        if let hoveredSourceSample, hoveredSourceSample.source == source.presentationIdentity,
-           let sample = sourceMediaSamples[source.presentationIdentity]?.first(where: { $0.sampleID == hoveredSourceSample.sampleID }),
-           let image = sourceMediaThumbnail(for: source, sample: sample) { return image }
-        return sourceMediaImage(for: source)
+        sourceMediaDisplayPresentation(for: source)?.image
     }
     private var activeSearchSubmissionID: UUID?
     private var activeSimilarityRequestID: UUID?
@@ -1776,7 +1847,8 @@ final class DiscoveryModel: ObservableObject {
         discoverModeContextID = UUID()
         sourceMediaRequestGeneration &+= 1
         sourceMediaLoadingMoreIdentity = nil
-        hoveredSourceSample = nil
+        sourceMediaInteractionRevision &+= 1
+        hoveredSourceSampleIdentity = nil
         bridge.invalidatePresentation()
         invalidateDiscoveryRequestState()
         clearPresentationAndSelection()
@@ -2316,6 +2388,8 @@ final class DiscoveryModel: ObservableObject {
     func handleStartupSettingsChange() {
         bridge.invalidatePresentation()
         startupContextID = UUID()
+        sourceMediaInteractionRevision &+= 1
+        hoveredSourceSampleIdentity = nil
         if activeCollectionOperationID != nil || activeMediaStatusRequestID != nil || activeIndexManagerRequestID != nil {
             activeCollectionOperationID = nil
             activeMediaStatusRequestID = nil
@@ -2341,8 +2415,9 @@ final class DiscoveryModel: ObservableObject {
         sourceMediaSampleImageIdentities.removeAll()
         sourceMediaNextOffsets.removeAll()
         sourceMediaPendingSelectionIndex.removeAll()
-        sourceMediaVisibleGroupIndices.removeAll()
-        hoveredSourceSample = nil
+        sourceMediaVisibleGroupIndices = [:]
+        sourceMediaVisibleGroupRevisions = [:]
+        hoveredSourceSampleIdentity = nil
         sourceMediaImageIdentities.removeAll()
         sourceMediaLoadingMoreIdentity = nil
         personalLocalCardImageIdentities.removeAll()
@@ -3463,7 +3538,8 @@ final class DiscoveryModel: ObservableObject {
         mediaRequestGeneration &+= 1
         sourceMediaRequestGeneration &+= 1
         sourceMediaLoadingMoreIdentity = nil
-        hoveredSourceSample = nil
+        sourceMediaInteractionRevision &+= 1
+        hoveredSourceSampleIdentity = nil
         mediaImageCache.select(nil)
         selectedSource = source
         let presentationIdentity = source.presentationIdentity
@@ -3508,8 +3584,8 @@ final class DiscoveryModel: ObservableObject {
             sourceMediaStatus = "Selected source sample is unavailable; previous admitted image remains selected."
             return
         }
-        hoveredSourceSample = nil
-        sourceMediaVisibleGroupIndices[source.presentationIdentity] = index / LibrarySourceSampleGroups.maximumVisibleSamples
+        hoveredSourceSampleIdentity = nil
+        setSourceMediaVisibleGroup(index / LibrarySourceSampleGroups.maximumVisibleSamples, for: source.presentationIdentity)
         sourceMediaLoadingMoreIdentity = nil
         let presentationIdentity = source.presentationIdentity
         if let identity = sourceMediaSampleImageIdentities[presentationIdentity]?[samples[index].sampleID],

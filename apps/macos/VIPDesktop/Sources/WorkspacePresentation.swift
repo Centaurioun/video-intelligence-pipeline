@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import CoreGraphics
 
 struct LibraryPageFilter: Equatable {
     var text = ""
@@ -65,6 +66,33 @@ enum LibrarySourceSampleGroups {
         let start = min(count, boundedGroup * maximumVisibleSamples)
         return start..<min(count, start + maximumVisibleSamples)
     }
+
+    static func project(
+        samples: [MediaSample], sourceIdentity: LibrarySourcePresentationIdentity, groupIndex: Int
+    ) -> [LibrarySourceSampleTile] {
+        let range = visibleRange(sampleCount: samples.count, groupIndex: groupIndex)
+        return range.map { index in
+            LibrarySourceSampleTile(
+                identity: LibrarySourceSamplePresentationIdentity(source: sourceIdentity, sampleID: samples[index].sampleID),
+                globalIndex: index,
+                sample: samples[index]
+            )
+        }
+    }
+}
+
+struct LibrarySourceSampleTile: Identifiable, Equatable {
+    let identity: LibrarySourceSamplePresentationIdentity
+    let globalIndex: Int
+    let sample: MediaSample
+    var id: LibrarySourceSamplePresentationIdentity { identity }
+}
+
+struct LibrarySourceMediaDisplayPresentation {
+    let image: CGImage
+    let identity: LibrarySourceSamplePresentationIdentity?
+    let sample: MediaSample?
+    let isHover: Bool
 }
 
 struct LibraryPreviewRequest: Equatable {

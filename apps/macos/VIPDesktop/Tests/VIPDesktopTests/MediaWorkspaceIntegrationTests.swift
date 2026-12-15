@@ -3,6 +3,7 @@ import CryptoKit
 import CoreGraphics
 import ImageIO
 import Foundation
+import Combine
 @testable import VIPDesktop
 
 @MainActor
@@ -1107,21 +1108,90 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         XCTAssertEqual(model.sourceMediaSelectionIndex[source.presentationIdentity], 0,
                        "Changing visible group does not replace the selected source sample.")
 
+        let firstTileInThirdGroup = try XCTUnwrap(model.sourceMediaVisibleTiles(for: source).first)
+        XCTAssertEqual(firstTileInThirdGroup.globalIndex, 16)
+        XCTAssertEqual(firstTileInThirdGroup.sample.sampleID, samples[16].sampleID)
+        model.selectSourceMediaSample(firstTileInThirdGroup, for: source)
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source.presentationIdentity], 16,
+                       "The first mounted tile in group 3 selects global sample 16, never sample 0.")
+        XCTAssertEqual(model.selectedSourceMediaSampleIdentity(for: source), firstTileInThirdGroup.identity,
+                       "The mounted tile action and selected highlight use the exact same sample identity.")
+        model.selectSourceMediaSample(0, for: source)
+
         let searchCount = child.operationCount("search_personal_local_library")
         let imageCount = child.operationCount("media_image")
         let selectedStatus = model.sourceMediaStatus
         let committedImage = try XCTUnwrap(model.sourceMediaThumbnail(for: source, sample: samples[0]))
         let hoverImage = try XCTUnwrap(model.sourceMediaThumbnail(for: source, sample: samples[1]))
-        model.setHoveredSourceSample(samples[1], for: source)
-        XCTAssertTrue(model.sourceMediaDisplayImage(for: source) === hoverImage,
+        let hoverTile = try XCTUnwrap(model.sourceMediaVisibleTiles(for: source).first(where: { $0.sample == samples[1] }))
+        let initialGroupRevision = model.sourceMediaVisibleGroupRevision(for: source)
+        let initialInteractionRevision = model.sourceMediaInteractionRevision
+        model.setHoveredSourceSample(hoverTile, groupIndex: 0, groupRevision: initialGroupRevision,
+                                     interactionRevision: initialInteractionRevision, for: source)
+        let hoverPresentation = try XCTUnwrap(model.sourceMediaDisplayPresentation(for: source))
+        XCTAssertTrue(hoverPresentation.image === hoverImage,
                       "Hover temporarily presents only the already cached hovered sample.")
+        XCTAssertTrue(hoverPresentation.isHover)
+        XCTAssertEqual(hoverPresentation.identity, hoverTile.identity)
+        XCTAssertEqual(hoverPresentation.sample?.pts, samples[1].pts)
+        XCTAssertEqual(hoverPresentation.sample?.timebaseNum, samples[1].timebaseNum)
+        XCTAssertEqual(hoverPresentation.sample?.timebaseDen, samples[1].timebaseDen)
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source.presentationIdentity], 0,
+                       "Hover timing remains independent from the committed sample selection.")
         XCTAssertEqual(model.sourceMediaStatus, selectedStatus,
-                       "Hover imagery does not change committed sample PTS/timebase attribution.")
+                       "Hover imagery does not mutate committed sample status.")
         XCTAssertEqual(child.operationCount("media_image"), imageCount,
                        "Hover reads only the existing admitted cache and cannot request a derivative.")
-        model.setHoveredSourceSample(nil, for: source)
-        XCTAssertTrue(model.sourceMediaDisplayImage(for: source) === committedImage,
+        model.setHoveredSourceSample(nil, groupIndex: 0,
+                                     groupRevision: model.sourceMediaVisibleGroupRevision(for: source),
+                                     interactionRevision: model.sourceMediaInteractionRevision, for: source)
+        let restoredPresentation = try XCTUnwrap(model.sourceMediaDisplayPresentation(for: source))
+        XCTAssertTrue(restoredPresentation.image === committedImage,
                       "Hover exit restores the committed selection image.")
+        XCTAssertEqual(restoredPresentation.sample?.pts, samples[0].pts)
+        XCTAssertEqual(restoredPresentation.identity, model.selectedSourceMediaSampleIdentity(for: source))
+        XCTAssertFalse(restoredPresentation.isHover)
+
+        model.moveSourceMediaGroup(1, for: source)
+        let staleHoverTile = try XCTUnwrap(model.sourceMediaVisibleTiles(for: source).first)
+        let staleGroupRevision = model.sourceMediaVisibleGroupRevision(for: source)
+        let staleInteractionRevision = model.sourceMediaInteractionRevision
+        var notifications = 0
+        let observation = model.objectWillChange.sink { _ in notifications += 1 }
+        model.setHoveredSourceSample(staleHoverTile, groupIndex: 1, groupRevision: staleGroupRevision,
+                                     interactionRevision: staleInteractionRevision, for: source)
+        XCTAssertGreaterThan(notifications, 0, "The mounted LibraryWorkspaceView observes hover changes.")
+        notifications = 0
+        model.moveSourceMediaGroup(-1, for: source)
+        XCTAssertGreaterThan(notifications, 0, "The mounted LibraryWorkspaceView observes visible group changes.")
+        model.setHoveredSourceSample(staleHoverTile, groupIndex: 1, groupRevision: staleGroupRevision,
+                                     interactionRevision: staleInteractionRevision, for: source)
+        XCTAssertNil(model.hoveredSourceSampleIdentity,
+                     "A hover callback from the group replaced moments ago is ignored.")
+        model.moveSourceMediaGroup(1, for: source)
+        model.setHoveredSourceSample(staleHoverTile, groupIndex: 1, groupRevision: staleGroupRevision,
+                                     interactionRevision: staleInteractionRevision, for: source)
+        XCTAssertNil(model.hoveredSourceSampleIdentity,
+                     "A stale hover callback remains rejected after group-index ABA.")
+        model.moveSourceMediaGroup(-1, for: source)
+        XCTAssertTrue(model.sourceMediaDisplayImage(for: source) === committedImage,
+                      "Replacing the visible group retires hover from the prior group.")
+        model.moveSourceMediaGroup(1, for: source)
+        let replacedSourceGroupRevision = model.sourceMediaVisibleGroupRevision(for: source)
+        let replacedSourceInteractionRevision = model.sourceMediaInteractionRevision
+        let otherStream = try makeSource(stream: 1)
+        model.selectLibrarySource(otherStream)
+        XCTAssertNil(model.sourceMediaDisplayImage(for: source),
+                     "The prior source is not presented while another stream owns the inspector.")
+        model.selectLibrarySource(source)
+        model.setHoveredSourceSample(staleHoverTile, groupIndex: 1,
+                                     groupRevision: replacedSourceGroupRevision,
+                                     interactionRevision: replacedSourceInteractionRevision, for: source)
+        XCTAssertNil(model.hoveredSourceSampleIdentity,
+                     "A callback from before source replacement cannot be reused after switching back to that source.")
+        XCTAssertTrue(model.sourceMediaDisplayImage(for: source) === committedImage)
+        withExtendedLifetime(observation) {}
+        model.selectLibrarySource(source)
 
         model.moveSourceMediaSelection(by: 1, for: source)
         XCTAssertEqual(model.sourceMediaSelectionIndex[source.presentationIdentity], 1)

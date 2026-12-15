@@ -1,14 +1,5 @@
 import SwiftUI
 
-private struct LibrarySourceSampleViewModel: Identifiable {
-    let sourceIdentity: LibrarySourcePresentationIdentity
-    let index: Int
-    let sample: MediaSample
-    var id: LibrarySourceSamplePresentationIdentity {
-        LibrarySourceSamplePresentationIdentity(source: sourceIdentity, sampleID: sample.sampleID)
-    }
-}
-
 struct LibraryWorkspaceView: View {
     @ObservedObject var model: DiscoveryModel
     @State private var filter = LibraryPageFilter()
@@ -105,9 +96,13 @@ struct LibraryWorkspaceView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     if let source = model.selectedSource {
-                        if let image = model.sourceMediaDisplayImage(for: source) {
-                            Image(decorative: image, scale: 1).resizable().scaledToFit()
+                        if let display = model.sourceMediaDisplayPresentation(for: source) {
+                            Image(decorative: display.image, scale: 1).resizable().scaledToFit()
                                 .accessibilityLabel("Admitted visual for the exact SOURCE catalog identity")
+                            if display.isHover, let sample = display.sample {
+                                Text("Hover preview · PTS \(sample.pts) · timebase \(sample.timebaseNum)/\(sample.timebaseDen) · committed selection unchanged")
+                                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            }
                         } else if model.sourceMediaStatus.hasPrefix("Requesting")
                                     || model.sourceMediaStatus.hasPrefix("Loading") {
                             ProgressView(model.sourceMediaStatus)
@@ -118,7 +113,13 @@ struct LibraryWorkspaceView: View {
                         if let samples = model.sourceMediaSamples[source.presentationIdentity], !samples.isEmpty {
                             let index = model.sourceMediaSelectionIndex[source.presentationIdentity] ?? 0
                             let groupIndex = model.sourceMediaVisibleGroup(for: source)
-                            sourceSampleOverview(source: source, samples: samples, selectedIndex: index, groupIndex: groupIndex)
+                            let groupRevision = model.sourceMediaVisibleGroupRevision(for: source)
+                            let interactionRevision = model.sourceMediaInteractionRevision
+                            let visibleTiles = model.sourceMediaVisibleTiles(for: source)
+                            sourceSampleOverview(source: source, tiles: visibleTiles,
+                                                 selectedIdentity: model.selectedSourceMediaSampleIdentity(for: source),
+                                                 groupIndex: groupIndex, groupRevision: groupRevision,
+                                                 interactionRevision: interactionRevision)
                             let groupCount = model.sourceMediaGroupCount(for: source)
                             if groupCount > 1 {
                                 HStack {
@@ -204,24 +205,26 @@ struct LibraryWorkspaceView: View {
     }
 
     @ViewBuilder
-    private func sourceSampleOverview(source: BridgeSource, samples: [MediaSample], selectedIndex: Int, groupIndex: Int) -> some View {
-        let range = LibrarySourceSampleGroups.visibleRange(sampleCount: samples.count, groupIndex: groupIndex)
-        let visible = samples[range].enumerated().map {
-            LibrarySourceSampleViewModel(sourceIdentity: source.presentationIdentity, index: $0.offset, sample: $0.element)
-        }
+    private func sourceSampleOverview(source: BridgeSource, tiles: [LibrarySourceSampleTile],
+                                      selectedIdentity: LibrarySourceSamplePresentationIdentity?, groupIndex: Int,
+                                      groupRevision: UInt64, interactionRevision: UInt64) -> some View {
         Group {
             if model.workspacePresentation.display == .contactSheet {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
-                    ForEach(visible) { item in
-                        sourceSampleButton(source: source, sample: item.sample, index: item.index, selectedIndex: selectedIndex)
+                    ForEach(tiles) { item in
+                        sourceSampleButton(source: source, tile: item, selectedIdentity: selectedIdentity,
+                                           groupIndex: groupIndex, groupRevision: groupRevision,
+                                           interactionRevision: interactionRevision)
                     }
                 }
                 .accessibilityLabel("Chronological admitted SOURCE sample contact sheet")
             } else {
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: 8) {
-                        ForEach(visible) { item in
-                            sourceSampleButton(source: source, sample: item.sample, index: item.index, selectedIndex: selectedIndex)
+                        ForEach(tiles) { item in
+                            sourceSampleButton(source: source, tile: item, selectedIdentity: selectedIdentity,
+                                               groupIndex: groupIndex, groupRevision: groupRevision,
+                                               interactionRevision: interactionRevision)
                         }
                     }
                 }
@@ -238,9 +241,11 @@ struct LibraryWorkspaceView: View {
         }
     }
 
-    private func sourceSampleButton(source: BridgeSource, sample: MediaSample, index: Int,
-                                    selectedIndex: Int) -> some View {
-        Button { model.selectSourceMediaSample(index, for: source) } label: {
+    private func sourceSampleButton(source: BridgeSource, tile: LibrarySourceSampleTile,
+                                    selectedIdentity: LibrarySourceSamplePresentationIdentity?, groupIndex: Int,
+                                    groupRevision: UInt64, interactionRevision: UInt64) -> some View {
+        let sample = tile.sample
+        return Button { model.selectSourceMediaSample(tile, for: source) } label: {
             VStack(spacing: 4) {
                 if let image = model.sourceMediaThumbnail(for: source, sample: sample) {
                     Image(decorative: image, scale: 1).resizable().scaledToFit().frame(height: 58)
@@ -253,13 +258,17 @@ struct LibraryWorkspaceView: View {
             }
             .padding(5)
             .overlay(RoundedRectangle(cornerRadius: 5)
-                .stroke(index == selectedIndex ? Color.accentColor : Color.clear, lineWidth: 2))
+                .stroke(tile.identity == selectedIdentity ? Color.accentColor : Color.clear, lineWidth: 2))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("SOURCE sample PTS \(sample.pts), timebase \(sample.timebaseNum) over \(sample.timebaseDen)")
-        .accessibilityAddTraits(index == selectedIndex ? .isSelected : [])
+        .accessibilityAddTraits(tile.identity == selectedIdentity ? .isSelected : [])
         .disabled(sample.mediaState != .ready || model.isWorking)
-        .onHover { model.setHoveredSourceSample($0 ? sample : nil, for: source) }
+        .onHover {
+            model.setHoveredSourceSample($0 ? tile : nil, groupIndex: groupIndex,
+                                         groupRevision: groupRevision, interactionRevision: interactionRevision,
+                                         for: source)
+        }
     }
 
     private func availabilityMenu(_ title: String, selection: Binding<String?>, values: [String]) -> some View {
