@@ -2,6 +2,58 @@ import XCTest
 @testable import VIPDesktop
 
 final class MediaBridgeContractTests: XCTestCase {
+    func testMediaStatusUsesEmptyRequestAndExactClosedSuccessPayload() throws {
+        let operation = try XCTUnwrap(BridgeOperation(rawValue: "media_status"))
+        let request = try BridgeRequestContract.encode(requestID: "r", operation: "media_status", arguments: [:])
+        let decodedRequest = try XCTUnwrap(JSONSerialization.jsonObject(with: request) as? [String: Any])
+        XCTAssertEqual(decodedRequest["operation"] as? String, "media_status")
+        XCTAssertEqual((decodedRequest["arguments"] as? [String: Any])?.count, 0)
+        XCTAssertThrowsError(try BridgeRequestContract.encode(requestID: "r", operation: "media_status",
+                                                               arguments: ["limit": 1]))
+
+        let result: [String: Any] = [
+            "status": "OK", "declared_count": 0, "presence_counts": [String: Int](),
+            "index_counts": [String: Int](), "preview_counts": [String: Int](),
+            "scope": ["basis": "CURRENT_MANIFEST", "declared_entry_count": 0,
+                      "archive_coverage_state": "NOT_OBSERVED"],
+            "coverage_state": "UNKNOWN",
+            "operation_eligibility": [
+                "media_status": "AVAILABLE", "media_catalog": "AVAILABLE",
+                "media_manifest": "CONDITIONAL", "media_image": "CONDITIONAL",
+                "media_prepare": "UNAVAILABLE",
+            ],
+        ]
+        let envelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self,
+                                                 from: wireFrame(result))
+        XCTAssertNoThrow(try BridgeResponseContract.validate(envelope, operation: operation))
+
+        var malformed = result
+        malformed["operation_eligibility"] = ["media_status": "AVAILABLE"]
+        let malformedEnvelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self,
+                                                          from: wireFrame(malformed))
+        XCTAssertThrowsError(try BridgeResponseContract.validate(malformedEnvelope, operation: operation))
+
+        malformed = result
+        malformed["pagination"] = ["next_offset": 0]
+        let extraEnvelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self,
+                                                      from: wireFrame(malformed))
+        XCTAssertThrowsError(try BridgeResponseContract.validate(extraEnvelope, operation: operation))
+    }
+
+    func testMediaStatusUnavailableAndExpiredAuthorityResponsesCarryNoSummary() throws {
+        for (status, code) in [("UNAVAILABLE", "MEDIA_PRESENTATION_UNCONFIGURED"),
+                               ("ERROR", "MEDIA_AUTHORITY_EXPIRED")] {
+            let data = try wireFrame(["status": status, "error_code": code], envelopeStatus: status)
+            let envelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: data)
+            XCTAssertNoThrow(try BridgeResponseContract.validate(envelope, operation: try XCTUnwrap(BridgeOperation(rawValue: "media_status"))))
+        }
+
+        let malformed = try JSONDecoder().decode(RawBridgeTransportEnvelope.self,
+            from: wireFrame(["status": "UNAVAILABLE", "error_code": "MEDIA_PRESENTATION_UNCONFIGURED",
+                             "declared_count": 0], envelopeStatus: "UNAVAILABLE"))
+        XCTAssertThrowsError(try BridgeResponseContract.validate(malformed, operation: try XCTUnwrap(BridgeOperation(rawValue: "media_status"))))
+    }
+
     func testFrozenCatalogOperationNamesAndCompletePayload() throws {
         let filter: [String: Any] = ["index_state": "INDEXED"]
         XCTAssertNoThrow(try BridgeRequestContract.encode(requestID: "r", operation: "media_catalog",
@@ -133,6 +185,12 @@ final class MediaBridgeContractTests: XCTestCase {
     private func json(_ value: Any) throws -> String {
         let data = try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
         return String(data: data, encoding: .utf8)!
+    }
+
+    private func wireFrame(_ result: [String: Any], envelopeStatus: String = "OK") throws -> Data {
+        try JSONSerialization.data(withJSONObject: [
+            "protocol_version": 1, "request_id": "r", "status": envelopeStatus, "result": result,
+        ], options: [.sortedKeys])
     }
 
     private func catalogEnvelope(geometry: [String: Any]?) throws -> RawBridgeTransportEnvelope {
