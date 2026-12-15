@@ -79,6 +79,18 @@ final class MediaPresentationContractsTests: XCTestCase {
             XCTAssertEqual(hit.timebaseDen, Int64.max)
         } else { XCTFail("expected window scope") }
 
+        let beyondBinary64 = "9007199254740993"
+        let preciseTemporal = base
+            .replacingOccurrences(of: "\"pts\":-1", with: "\"pts\":\(beyondBinary64)")
+            .replacingOccurrences(of: "\"expected_ordinal\":2", with: "\"expected_ordinal\":\(beyondBinary64)")
+            .replacingOccurrences(of: "\"stream_index\":0", with: "\"stream_index\":\(beyondBinary64)")
+        let preciseEnvelope = try JSONDecoder().decode(Envelope.self, from: Data(preciseTemporal.utf8))
+        XCTAssertEqual(preciseEnvelope.sample.pts, 9_007_199_254_740_993)
+        if case .window(let hit) = preciseEnvelope.scope {
+            XCTAssertEqual(hit.expectedOrdinal, 9_007_199_254_740_993)
+            XCTAssertEqual(hit.streamIndex, 9_007_199_254_740_993)
+        } else { XCTFail("expected window scope") }
+
         let source = "{\"catalog_sha256\":\"\(String(repeating: "a", count: 64))\",\"occurrence_id\":\"occ\",\"source_revision_id\":\"rev\",\"source_sha256\":\"\(String(repeating: "b", count: 64))\",\"stream_index\":\(maximum)}"
         XCTAssertEqual(try JSONDecoder().decode(SourceKey.self, from: Data(source.utf8)).streamIndex, Int64.max)
     }
@@ -95,6 +107,8 @@ final class MediaPresentationContractsTests: XCTestCase {
             base.replacingOccurrences(of: "\"timebase_num\":1", with: "\"timebase_num\":-1"),
             base.replacingOccurrences(of: "\"pts\":-1", with: "\"pts\":true"),
             base.replacingOccurrences(of: "\"requested_position\":null", with: "\"requested_position\":{\"numerator\":9223372036854775808}"),
+            base.replacingOccurrences(of: "\"pts\":-1", with: "\"pts\":0.99999999999999999999999999999999999999"),
+            base.replacingOccurrences(of: "\"expected_ordinal\":2", with: "\"expected_ordinal\":1.25"),
             base.replacingOccurrences(of: "\"byte_length\":100", with: "\"byte_length\":9223372036854775808"),
             base.replacingOccurrences(of: "\"width\":10", with: "\"width\":9223372036854775808"),
             base.replacingOccurrences(of: "\"height\":10", with: "\"height\":9223372036854775808"),
@@ -112,6 +126,46 @@ final class MediaPresentationContractsTests: XCTestCase {
         XCTAssertThrowsError(try JSONDecoder().decode(Envelope.self, from: Data(invalidOrdinal.utf8)))
         let invalidStream = base.replacingOccurrences(of: "\"stream_index\":0", with: "\"stream_index\":9223372036854775808")
         XCTAssertThrowsError(try JSONDecoder().decode(Envelope.self, from: Data(invalidStream.utf8)))
+    }
+
+    func testRequestedPositionKeepsFractionalStatusAndExactNestedIntegers() throws {
+        let base = String(decoding: try fixture("ui04_media_manifest_ready.json"), as: UTF8.self)
+        let requested = """
+        {"decimal":1.0,"exponent":1e0,"fraction":0.999999999999999999,"fractional_exponent":1.25e1,"bool":true,"min":-9223372036854775808,"max":9223372036854775807,"beyond_binary64":9007199254740993,"beyond_binary64_decimal":9007199254740993.0}
+        """
+        let json = base.replacingOccurrences(of: "\"requested_position\":null", with: "\"requested_position\":\(requested)")
+        let sample = try JSONDecoder().decode(Envelope.self, from: Data(json.utf8)).sample
+        XCTAssertEqual(sample.requestedPosition?["decimal"], .integer(1))
+        XCTAssertEqual(sample.requestedPosition?["exponent"], .integer(1))
+        XCTAssertEqual(sample.requestedPosition?["fractional_exponent"], .number(Decimal(string: "12.5")!))
+        XCTAssertEqual(sample.requestedPosition?["bool"], .bool(true))
+        XCTAssertEqual(sample.requestedPosition?["min"], .integer(Int64.min))
+        XCTAssertEqual(sample.requestedPosition?["max"], .integer(Int64.max))
+        XCTAssertEqual(sample.requestedPosition?["beyond_binary64"], .integer(9_007_199_254_740_993))
+        XCTAssertEqual(sample.requestedPosition?["beyond_binary64_decimal"], .integer(9_007_199_254_740_993))
+        guard case .number? = sample.requestedPosition?["fraction"] else {
+            return XCTFail("A finite near-integer decimal must remain fractional")
+        }
+        let encoded = try JSONEncoder().encode(sample.requestedPosition)
+        let encodedText = String(decoding: encoded, as: UTF8.self)
+        XCTAssertTrue(encodedText.contains("\"decimal\":1"))
+        XCTAssertTrue(encodedText.contains("\"bool\":true"))
+
+        let unsafe = [
+            base.replacingOccurrences(of: "\"requested_position\":null", with: "\"requested_position\":{\"v\":9223372036854775808}"),
+            base.replacingOccurrences(of: "\"requested_position\":null", with: "\"requested_position\":{\"v\":-9223372036854775809}"),
+            base.replacingOccurrences(of: "\"requested_position\":null", with: "\"requested_position\":{\"v\":1e400}"),
+            base.replacingOccurrences(of: "\"requested_position\":null", with: "\"requested_position\":{\"v\":1e-400}"),
+        ]
+        for value in unsafe {
+            XCTAssertThrowsError(try JSONDecoder().decode(Envelope.self, from: Data(value.utf8)))
+        }
+    }
+
+    func testFoundationDecimalPrecisionLimitRequiresTransportPrevalidation() throws {
+        let token = "1.000000000000000000000000000000000000001"
+        let value = try JSONDecoder().decode(Decimal.self, from: Data(token.utf8))
+        XCTAssertEqual(value, Decimal(1), "Foundation Decimal rounds tokens beyond its precision; the Bridge transport edge must validate raw tokens before Codable decoding")
     }
 
     private struct Envelope: Decodable {

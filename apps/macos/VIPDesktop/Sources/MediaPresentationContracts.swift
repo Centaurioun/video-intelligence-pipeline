@@ -33,6 +33,35 @@ private func validDigest(_ value: String) throws -> String {
     return value
 }
 
+// Foundation's direct Int64 decode may round a high-precision fractional token.
+// Decode through Decimal and accept only an exactly integral in-range value.
+// Decimal itself has finite precision/range; raw-token validation for values
+// outside that supported domain belongs to the existing Bridge transport edge.
+private func exactInt64<Key: CodingKey>(_ container: KeyedDecodingContainer<Key>, forKey key: Key) throws -> Int64 {
+    let value = try container.decode(Decimal.self, forKey: key)
+    var original = value
+    var normalized = value
+    var integral = Decimal()
+    var minimum = Decimal(Int64.min)
+    var maximum = Decimal(Int64.max)
+    NSDecimalRound(&integral, &normalized, 0, .plain)
+    guard NSDecimalCompare(&original, &integral) == .orderedSame,
+          NSDecimalCompare(&integral, &minimum) != .orderedAscending,
+          NSDecimalCompare(&integral, &maximum) != .orderedDescending else {
+        throw DecodingError.dataCorruptedError(forKey: key, in: container, debugDescription: "Expected an exact signed Int64")
+    }
+    let result = NSDecimalNumber(decimal: integral).int64Value
+    guard Decimal(result) == integral else {
+        throw DecodingError.dataCorruptedError(forKey: key, in: container, debugDescription: "Expected an exact signed Int64")
+    }
+    return result
+}
+
+private func optionalExactInt64<Key: CodingKey>(_ container: KeyedDecodingContainer<Key>, forKey key: Key) throws -> Int64? {
+    guard container.contains(key), try !container.decodeNil(forKey: key) else { return nil }
+    return try exactInt64(container, forKey: key)
+}
+
 struct SourceKey: Codable, Equatable, Hashable {
     let catalogSHA256: String
     let occurrenceID: String
@@ -50,7 +79,7 @@ struct SourceKey: Codable, Equatable, Hashable {
         occurrenceID = try validText(c.decode(String.self, forKey: .occurrenceID), "occurrence_id")
         sourceRevisionID = try validText(c.decode(String.self, forKey: .sourceRevisionID), "source_revision_id")
         sourceSHA256 = try validDigest(c.decode(String.self, forKey: .sourceSHA256))
-        streamIndex = try c.decode(Int64.self, forKey: .streamIndex)
+        streamIndex = try exactInt64(c, forKey: .streamIndex)
         guard streamIndex >= 0 else { throw DecodingError.dataCorruptedError(forKey: .streamIndex, in: c, debugDescription: "Negative stream index") }
     }
     func encode(to encoder: Encoder) throws {
@@ -73,11 +102,11 @@ struct HitKey: Codable, Equatable, Hashable {
         queryID = try validText(c.decode(String.self, forKey: .queryID), "query_id"); querySHA256 = try validDigest(c.decode(String.self, forKey: .querySHA256))
         snapshotSHA256 = try validDigest(c.decode(String.self, forKey: .snapshotSHA256)); compatibilitySHA256 = try validDigest(c.decode(String.self, forKey: .compatibilitySHA256))
         generationID = try validText(c.decode(String.self, forKey: .generationID), "generation_id"); revisionID = try validText(c.decode(String.self, forKey: .revisionID), "revision_id")
-        rowID = try validText(c.decode(String.self, forKey: .rowID), "row_id"); expectedOrdinal = try c.decode(Int64.self, forKey: .expectedOrdinal)
+        rowID = try validText(c.decode(String.self, forKey: .rowID), "row_id"); expectedOrdinal = try exactInt64(c, forKey: .expectedOrdinal)
         windowFingerprint = try validDigest(c.decode(String.self, forKey: .windowFingerprint)); occurrenceID = try validText(c.decode(String.self, forKey: .occurrenceID), "occurrence_id")
         sourceRevisionID = try validText(c.decode(String.self, forKey: .sourceRevisionID), "source_revision_id"); sourceSHA256 = try validDigest(c.decode(String.self, forKey: .sourceSHA256))
-        streamIndex = try c.decode(Int64.self, forKey: .streamIndex); startPTS = try c.decode(Int64.self, forKey: .startPTS); endPTSExclusive = try c.decode(Int64.self, forKey: .endPTSExclusive)
-        timebaseNum = try c.decode(Int64.self, forKey: .timebaseNum); timebaseDen = try c.decode(Int64.self, forKey: .timebaseDen)
+        streamIndex = try exactInt64(c, forKey: .streamIndex); startPTS = try exactInt64(c, forKey: .startPTS); endPTSExclusive = try exactInt64(c, forKey: .endPTSExclusive)
+        timebaseNum = try exactInt64(c, forKey: .timebaseNum); timebaseDen = try exactInt64(c, forKey: .timebaseDen)
         guard expectedOrdinal >= 0, streamIndex >= 0, endPTSExclusive > startPTS, timebaseNum > 0, timebaseDen > 0 else { throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Invalid window identity")) }
     }
     func encode(to encoder: Encoder) throws {
@@ -113,11 +142,11 @@ struct MediaSample: Codable, Equatable, Hashable {
     enum CodingKeys: String, CodingKey, CaseIterable { case sampleID = "sample_id", pts, timebaseNum = "timebase_num", timebaseDen = "timebase_den", timingBasis = "timing_basis", requestedPosition = "requested_position", mediaState = "media_state", derivativeID = "derivative_id", profile, artifactSHA256 = "artifact_sha256", mime, byteLength = "byte_length", width, height, parentCommitmentSHA256 = "parent_commitment_sha256" }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self); try requireExactKeys(decoder, Set(CodingKeys.allCases.map(\.stringValue)))
-        sampleID = try validText(c.decode(String.self, forKey: .sampleID), "sample_id"); pts = try c.decode(Int64.self, forKey: .pts)
-        timebaseNum = try c.decode(Int64.self, forKey: .timebaseNum); timebaseDen = try c.decode(Int64.self, forKey: .timebaseDen)
+        sampleID = try validText(c.decode(String.self, forKey: .sampleID), "sample_id"); pts = try exactInt64(c, forKey: .pts)
+        timebaseNum = try exactInt64(c, forKey: .timebaseNum); timebaseDen = try exactInt64(c, forKey: .timebaseDen)
         timingBasis = try c.decode(String.self, forKey: .timingBasis); requestedPosition = try c.decodeIfPresent([String: JSONValue].self, forKey: .requestedPosition)
         mediaState = try c.decode(MediaState.self, forKey: .mediaState); derivativeID = try c.decodeIfPresent(String.self, forKey: .derivativeID); profile = try validText(c.decode(String.self, forKey: .profile), "profile")
-        artifactSHA256 = try c.decodeIfPresent(String.self, forKey: .artifactSHA256); mime = try c.decodeIfPresent(String.self, forKey: .mime); byteLength = try c.decodeIfPresent(Int64.self, forKey: .byteLength); width = try c.decodeIfPresent(Int64.self, forKey: .width); height = try c.decodeIfPresent(Int64.self, forKey: .height); parentCommitmentSHA256 = try validDigest(c.decode(String.self, forKey: .parentCommitmentSHA256))
+        artifactSHA256 = try c.decodeIfPresent(String.self, forKey: .artifactSHA256); mime = try c.decodeIfPresent(String.self, forKey: .mime); byteLength = try optionalExactInt64(c, forKey: .byteLength); width = try optionalExactInt64(c, forKey: .width); height = try optionalExactInt64(c, forKey: .height); parentCommitmentSHA256 = try validDigest(c.decode(String.self, forKey: .parentCommitmentSHA256))
         guard timebaseNum > 0, timebaseDen > 0, timingBasis == "SOURCE_NATIVE_PTS" else { throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Invalid media timing")) }
         let ready = mediaState == .ready; let hasPayload = derivativeID != nil && artifactSHA256 != nil && mime != nil && byteLength != nil && width != nil && height != nil
         guard ready == hasPayload, (ready || (derivativeID == nil && artifactSHA256 == nil && mime == nil && byteLength == nil && width == nil && height == nil)), ["CARD", "SELECTED"].contains(profile), (mime == nil || ["image/png", "image/jpeg"].contains(mime!)) else { throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Invalid ready media metadata")) }
@@ -127,19 +156,31 @@ struct MediaSample: Codable, Equatable, Hashable {
     func validate(for scope: MediaScope) throws { if case .window(let hit) = scope, !(hit.startPTS <= pts && pts < hit.endPTSExclusive) { throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Sample outside window")) } }
 }
 
-enum JSONValue: Codable, Equatable, Hashable { case string(String), integer(Int64), number(Double), bool(Bool), object([String: JSONValue]), array([JSONValue]), null
+enum JSONValue: Codable, Equatable, Hashable { case string(String), integer(Int64), number(Decimal), bool(Bool), object([String: JSONValue]), array([JSONValue]), null
     init(from decoder: Decoder) throws {
         let c = try decoder.singleValueContainer()
         if c.decodeNil() { self = .null }
         else if let b = try? c.decode(Bool.self) { self = .bool(b) }
-        else if let i = try? c.decode(Int64.self) { self = .integer(i) }
-        else if let n = try? c.decode(Double.self) {
-            if n.isFinite && n.rounded(.towardZero) == n {
-                guard n >= -9_223_372_036_854_775_808.0 && n < 9_223_372_036_854_775_808.0 else {
+        else if let n = try? c.decode(Decimal.self) {
+            var original = n
+            var normalized = n
+            var integral = Decimal()
+            var minimum = Decimal(Int64.min)
+            var maximum = Decimal(Int64.max)
+            NSDecimalRound(&integral, &normalized, 0, .plain)
+            if NSDecimalCompare(&original, &integral) == .orderedSame {
+                guard NSDecimalCompare(&integral, &minimum) != .orderedAscending,
+                      NSDecimalCompare(&integral, &maximum) != .orderedDescending else {
                     throw DecodingError.dataCorruptedError(in: c, debugDescription: "Requested position integer outside signed Int64")
                 }
-                self = .integer(Int64(n))
-            } else { self = .number(n) }
+                let integer = NSDecimalNumber(decimal: integral).int64Value
+                guard Decimal(integer) == integral else {
+                    throw DecodingError.dataCorruptedError(in: c, debugDescription: "Requested position integer cannot be represented exactly")
+                }
+                self = .integer(integer)
+            } else {
+                self = .number(n)
+            }
         }
         else if let s = try? c.decode(String.self) { self = .string(s) }
         else if let a = try? c.decode([JSONValue].self) { self = .array(a) }

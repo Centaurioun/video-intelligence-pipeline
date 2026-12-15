@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from decimal import Decimal
 
 import pytest
 
@@ -46,6 +47,10 @@ def test_shared_integer_fields_use_signed_int64_without_coercion():
     assert HitKey.from_dict({**_hit(), "expected_ordinal": maximum, "stream_index": maximum, "timebase_num": maximum, "timebase_den": maximum}).expected_ordinal == maximum
     assert HitKey.from_dict({**_hit(), "start_pts": minimum, "end_pts_exclusive": 0}).start_pts == minimum
     assert HitKey.from_dict({**_hit(), "start_pts": maximum - 1, "end_pts_exclusive": maximum}).end_pts_exclusive == maximum
+    beyond_binary64 = 9_007_199_254_740_993
+    assert MediaSample.from_dict({**_sample(beyond_binary64), "pts": beyond_binary64}).pts == beyond_binary64
+    assert HitKey.from_dict({**_hit(), "start_pts": beyond_binary64, "end_pts_exclusive": beyond_binary64 + 1}).start_pts == beyond_binary64
+    assert HitKey.from_dict({**_hit(), "expected_ordinal": beyond_binary64, "stream_index": beyond_binary64}).expected_ordinal == beyond_binary64
     assert MediaSample.from_dict({**_sample(0), "requested_position": {"numerator": minimum, "denominator": maximum}}).requested_position == {"numerator": minimum, "denominator": maximum}
 
     integer_fields = [
@@ -84,6 +89,61 @@ def test_shared_integer_fields_use_signed_int64_without_coercion():
         HitKey.from_dict({**_hit(), "start_pts": 11, "end_pts_exclusive": 10})
     with pytest.raises(ValueError):
         MediaSample.from_dict({**_sample(0), "width": maximum, "height": maximum})
+
+
+def test_requested_position_numbers_are_normalized_without_lossy_integer_coercion():
+    requested = json.loads(
+        '{"integral_decimal":1.0,"integral_exponent":1e0,"fraction":1.25,"fractional_exponent":1.25e1,'
+        '"boolean":true,"beyond_binary64_decimal":9007199254740993.0,'
+        '"limits":{"min":-9223372036854775808,'
+        '"max":9223372036854775807},"beyond_binary64":9007199254740993}',
+        parse_float=Decimal,
+    )
+    normalized = MediaSample.from_dict({**_sample(0), "requested_position": requested})
+    assert normalized.requested_position == {
+        "integral_decimal": 1,
+        "integral_exponent": 1,
+        "fraction": 1.25,
+        "fractional_exponent": 12.5,
+        "boolean": True,
+        "beyond_binary64_decimal": 9007199254740993,
+        "limits": {"min": -(1 << 63), "max": (1 << 63) - 1},
+        "beyond_binary64": 9007199254740993,
+    }
+    assert type(normalized.requested_position["integral_decimal"]) is int
+    assert type(normalized.requested_position["boolean"]) is bool
+
+
+def test_requested_position_rejects_ambiguous_integer_ranges_and_nonfinite_numbers():
+    for token in (
+        "9223372036854775808",
+        "-9223372036854775809",
+        "1e400",
+        "-1e400",
+    ):
+        with pytest.raises(ValueError):
+            requested = json.loads("{\"n\":" + token + "}", parse_float=Decimal)
+            MediaSample.from_dict({**_sample(0), "requested_position": requested})
+    for value in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError):
+            MediaSample.from_dict({**_sample(0), "requested_position": {"n": value}})
+
+
+def test_requested_position_rejects_lossy_decimal_float_projection():
+    for token in (
+        "0.99999999999999999999999999999999999999",
+        "1.00000000000000000000000000000000000001",
+        "9007199254740993.5",
+        "1e-400",
+    ):
+        requested = json.loads("{\"n\":" + token + "}", parse_float=Decimal)
+        with pytest.raises(ValueError):
+            MediaSample.from_dict({**_sample(0), "requested_position": requested})
+
+
+def test_temporal_identity_rejects_fractional_float_values():
+    with pytest.raises(ValueError):
+        HitKey.from_dict({**_hit(), "start_pts": 1.0})
 
 
 def test_sample_limits_and_half_open_time():

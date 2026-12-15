@@ -6,7 +6,9 @@ from dataclasses import dataclass
 from enum import Enum
 import hashlib
 import json
+import math
 import re
+from decimal import Decimal
 from typing import Any
 
 _SHA = re.compile(r"[0-9a-f]{64}\Z")
@@ -39,16 +41,41 @@ def _integer(value: object, name: str, minimum: int | None = None) -> int:
     return value
 
 
-def _validate_requested_position_integers(value: object) -> None:
-    """Keep raw requested-position JSON intact while enforcing wire integer bounds."""
+def _canonical_requested_position(value: object) -> object:
+    """Normalize metadata; the Bridge boundary must supply decimal tokens losslessly.
+
+    An integral Python float cannot reveal whether the original JSON token was
+    1.0 or a fractional value rounded to 1.0, so reject it. T5/T6 transport
+    parsing owns lossless numeric-token and duplicate-key validation; this
+    contract deliberately does not add a second raw JSON parser.
+    """
     if type(value) is int:
-        _integer(value, "requested_position")
-    elif type(value) is dict:
-        for item in value.values():
-            _validate_requested_position_integers(item)
-    elif type(value) is list:
-        for item in value:
-            _validate_requested_position_integers(item)
+        return _integer(value, "requested_position")
+    if type(value) is float:
+        if not math.isfinite(value) or abs(value) >= (1 << 53) or value.is_integer():
+            raise ValueError("MEDIA_REQUESTED_POSITION_INVALID")
+        return value
+    if type(value) is Decimal:
+        if not value.is_finite():
+            raise ValueError("MEDIA_REQUESTED_POSITION_INVALID")
+        integral = value.to_integral_value()
+        if value == integral:
+            if integral < Decimal(_INT64_MIN) or integral > Decimal(_INT64_MAX):
+                raise ValueError("MEDIA_REQUESTED_POSITION_INVALID")
+            return _integer(int(integral), "requested_position")
+        number = float(value)
+        if not math.isfinite(number) or number.is_integer():
+            raise ValueError("MEDIA_REQUESTED_POSITION_INVALID")
+        return number
+    if value is None or type(value) in (bool, str):
+        return value
+    if type(value) is dict:
+        if any(type(key) is not str for key in value):
+            raise ValueError("MEDIA_REQUESTED_POSITION_INVALID")
+        return {key: _canonical_requested_position(item) for key, item in value.items()}
+    if type(value) is list:
+        return [_canonical_requested_position(item) for item in value]
+    raise ValueError("MEDIA_REQUESTED_POSITION_INVALID")
 
 
 @dataclass(frozen=True)
@@ -229,7 +256,7 @@ class MediaSample:
         if requested is not None:
             if type(requested) is not dict:
                 raise ValueError("MEDIA_REQUESTED_POSITION_INVALID")
-            _validate_requested_position_integers(requested)
+            requested = _canonical_requested_position(requested)
             try:
                 requested_bytes = json.dumps(requested, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
             except (TypeError, ValueError) as exc:
