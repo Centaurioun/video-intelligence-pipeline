@@ -17,6 +17,34 @@ def _image(service, scope, sample_id, profile="CARD"):
     return service.image(scope, sample_id, profile, manifest["manifest_commitment_sha256"])
 
 
+def _publish_committed_jpeg(service, tmp_path, profile, size):
+    """Replace a rendition with valid JPEG bytes and recompute every catalog commitment."""
+    service.publish_derivative("frame-0", profile,
+                               Path(service.prepared_artifact_root, "frames/frame-0.png").read_bytes())
+    catalog = json.loads(service.catalog_bytes())
+    old_id, entry = next((key, value) for key, value in catalog["entries"].items()
+                         if value["profile"] == profile)
+    stream = io.BytesIO()
+    Image.new("RGB", size, (20, 80, 120)).save(stream, format="JPEG")
+    raw = stream.getvalue()
+    render = {"mime": "image/jpeg", "width": size[0], "height": size[1],
+              "artifact_sha256": hashlib.sha256(raw).hexdigest()}
+    identity = {"source": entry["source"], "window": entry["window"], "sample_id": entry["sample_id"],
+                "parent_commitment_sha256": entry["parent_commitment_sha256"], "profile": profile,
+                "render": render}
+    derivative_id = hashlib.sha256(canonical_bytes(identity)).hexdigest()
+    entry.update(identity)
+    entry.update({"mime": "image/jpeg", "width": size[0], "height": size[1], "byte_length": len(raw),
+                  "artifact_sha256": render["artifact_sha256"], "relative_path": f"{derivative_id}.jpg"})
+    del catalog["entries"][old_id]
+    catalog["entries"][derivative_id] = entry
+    body = {"schema_id": catalog["schema_id"], "entries": catalog["entries"]}
+    catalog["seal_sha256"] = hashlib.sha256(canonical_bytes(body)).hexdigest()
+    (tmp_path / "derivatives" / f"{derivative_id}.jpg").write_bytes(raw)
+    (tmp_path / "derivatives" / "catalog.json").write_bytes(canonical_bytes(catalog))
+    return derivative_id
+
+
 def test_manifest_is_scope_bound_canonical_and_pages_complete_renditions(tmp_path):
     from vip_fvs.media_presentation import MediaPresentationDenied
 
@@ -42,6 +70,23 @@ def test_manifest_is_scope_bound_canonical_and_pages_complete_renditions(tmp_pat
         service.manifest(service.default_scope, 9, 0)
 
 
+@pytest.mark.parametrize("profile,size,expected", [
+    ("CARD", (320, 180), "READY"), ("CARD", (321, 180), "MISSING"),
+    ("CARD", (180, 321), "MISSING"), ("SELECTED", (960, 540), "READY"),
+    ("SELECTED", (961, 540), "MISSING"), ("SELECTED", (540, 961), "MISSING"),
+])
+def test_manifest_ready_requires_profile_long_edge_bound(tmp_path, profile, size, expected):
+    service, *_ = _fixture(tmp_path)
+    _publish_committed_jpeg(service, tmp_path, profile, size)
+    row = next(row for row in service.manifest(service.default_scope, 8, 0)["samples"]
+               if row["profile"] == profile)
+    assert row["media_state"] == expected
+    frame = service.authority.workload.manifest["windows"][0]["frames"][0]
+    window = service.authority.workload.manifest["windows"][0]["window"]
+    assert (row["sample_id"], row["pts"], row["timebase_num"], row["timebase_den"]) == (
+        frame["frame_id"], frame["pts"], window["timebase_num"], window["timebase_den"])
+
+
 def test_image_delivery_requires_current_scope_sample_and_manifest_commitment(tmp_path):
     from vip_fvs.media_presentation import MediaPresentationDenied
 
@@ -56,6 +101,17 @@ def test_image_delivery_requires_current_scope_sample_and_manifest_commitment(tm
         service.image(service.default_scope, "frame-0", "CARD", "0" * 64)
     with pytest.raises(MediaPresentationDenied, match="RENDITION_UNAVAILABLE"):
         service.image(service.default_scope, "unknown-sample", "CARD", manifest["manifest_commitment_sha256"])
+
+
+@pytest.mark.parametrize("scope", [None, {}, object()])
+def test_manifest_and_image_refuse_missing_or_malformed_scope(tmp_path, scope):
+    from vip_fvs.media_presentation import MediaPresentationDenied
+
+    service, *_ = _fixture(tmp_path)
+    with pytest.raises(MediaPresentationDenied, match="SCOPE_MISMATCH"):
+        service.manifest(scope, 8, 0)
+    with pytest.raises(MediaPresentationDenied, match="SCOPE_MISMATCH"):
+        service.image(scope, "frame-0", "CARD", "0" * 64)
 
 
 def test_cover_selects_from_ordered_card_renditions_once_per_physical_sample(tmp_path, monkeypatch):

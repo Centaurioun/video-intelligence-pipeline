@@ -7,8 +7,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from PIL import Image
+from gate0.canonical_json import canonical_bytes
 
-from test_media_presentation import _fixture
+from test_media_presentation import _fixture, _publish_committed_jpeg
 
 
 def _image(service, scope=None, sample_id="frame-0", profile="CARD"):
@@ -244,3 +245,45 @@ def test_cached_derivative_rejects_symlink_and_digest_tampering(tmp_path):
     target.symlink_to(outside)
     with pytest.raises(DerivativeDenied):
         _image(service)
+
+
+@pytest.mark.parametrize("profile,size,allowed", [
+    ("CARD", (320, 180), True), ("CARD", (321, 180), False),
+    ("CARD", (180, 321), False), ("SELECTED", (960, 540), True),
+    ("SELECTED", (961, 540), False), ("SELECTED", (540, 961), False),
+])
+def test_actual_derivative_read_enforces_profile_long_edge_bound(tmp_path, profile, size, allowed):
+    from vip_fvs.media_derivatives import DerivativeDenied, read_derivative
+
+    service, _, *_ = _fixture(tmp_path)
+    derivative_id = _publish_committed_jpeg(service, tmp_path, profile, size)
+    if allowed:
+        assert read_derivative(service.authority, derivative_id, service.default_scope)
+    else:
+        with pytest.raises(DerivativeDenied):
+            read_derivative(service.authority, derivative_id, service.default_scope)
+
+
+def test_actual_derivative_read_refuses_unknown_profile(tmp_path):
+    from vip_fvs.media_derivatives import DerivativeDenied, read_derivative
+
+    service, *_ = _fixture(tmp_path)
+    derivative_id = _publish_committed_jpeg(service, tmp_path, "CARD", (320, 180))
+    catalog = __import__("json").loads(service.catalog_bytes())
+    entry = catalog["entries"].pop(derivative_id)
+    entry["profile"] = "UNKNOWN"
+    render = {key: entry[key] for key in ("mime", "width", "height", "artifact_sha256")}
+    identity = {"source": entry["source"], "window": entry["window"], "sample_id": entry["sample_id"],
+                "parent_commitment_sha256": entry["parent_commitment_sha256"], "profile": "UNKNOWN",
+                "render": render}
+    unknown_id = hashlib.sha256(canonical_bytes(identity)).hexdigest()
+    entry["render"] = render
+    entry["relative_path"] = f"{unknown_id}.jpg"
+    catalog["entries"][unknown_id] = entry
+    body = {"schema_id": catalog["schema_id"], "entries": catalog["entries"]}
+    catalog["seal_sha256"] = hashlib.sha256(canonical_bytes(body)).hexdigest()
+    root = __import__("pathlib").Path(tmp_path) / "derivatives"
+    (root / f"{unknown_id}.jpg").write_bytes((root / f"{derivative_id}.jpg").read_bytes())
+    (root / "catalog.json").write_bytes(canonical_bytes(catalog))
+    with pytest.raises(DerivativeDenied):
+        read_derivative(service.authority, unknown_id, service.default_scope)

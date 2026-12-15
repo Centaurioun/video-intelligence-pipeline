@@ -20,10 +20,17 @@ class DerivativeDenied(ValueError):
     pass
 
 
-_PROFILES = {"CARD": 320, "SELECTED": 960}
+_PROFILE_LONG_EDGE_LIMITS = {"CARD": 320, "SELECTED": 960}
 _MAX_BYTES = 40_960
 _MAX_PIXELS = 1_000_000
 _MAX_PARENT_BYTES = 20 * 1024 * 1024
+
+
+def _profile_allows_dimensions(profile: object, width: object, height: object) -> bool:
+    """Single profile geometry contract shared by rendering, projection and reads."""
+    limit = _PROFILE_LONG_EDGE_LIMITS.get(profile) if type(profile) is str else None
+    return (limit is not None and type(width) is int and type(height) is int and width > 0 and height > 0
+            and max(width, height) <= limit)
 
 
 @dataclass(frozen=True)
@@ -33,7 +40,8 @@ class DerivativeResult:
 
 
 def render_derivative(raw: bytes, profile: str, parent: str) -> DerivativeResult:
-    if (type(raw) is not bytes or len(raw) > _MAX_PARENT_BYTES or type(profile) is not str or profile not in _PROFILES
+    if (type(raw) is not bytes or len(raw) > _MAX_PARENT_BYTES or type(profile) is not str
+            or profile not in _PROFILE_LONG_EDGE_LIMITS
             or type(parent) is not str or len(parent) != 64
             or any(char not in "0123456789abcdef" for char in parent)):
         raise DerivativeDenied("MEDIA_DERIVATIVE_INPUT_INVALID")
@@ -43,7 +51,8 @@ def render_derivative(raw: bytes, profile: str, parent: str) -> DerivativeResult
                 raise DerivativeDenied("MEDIA_DERIVATIVE_INPUT_INVALID")
             image.load()
             image = ImageOps.exif_transpose(image).convert("RGB")
-            image.thumbnail((_PROFILES[profile], _PROFILES[profile]), Image.Resampling.LANCZOS)
+            limit = _PROFILE_LONG_EDGE_LIMITS[profile]
+            image.thumbnail((limit, limit), Image.Resampling.LANCZOS)
             output = io.BytesIO()
             image.save(output, format="JPEG", quality=88, optimize=True)
     except DerivativeDenied:
@@ -253,7 +262,8 @@ def read_derivative(authority: object, derivative_id: str, scope: object) -> byt
         with Image.open(io.BytesIO(raw)) as image:
             if (image.format != "JPEG" or entry.get("mime") != "image/jpeg"
                     or image.size != (entry.get("width"), entry.get("height"))
-                    or image.width * image.height > _MAX_PIXELS):
+                    or image.width * image.height > _MAX_PIXELS
+                    or not _profile_allows_dimensions(entry.get("profile"), image.width, image.height)):
                 raise ValueError
             image.load()
     except Exception as exc:

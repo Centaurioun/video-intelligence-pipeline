@@ -302,7 +302,7 @@ class MediaPresentationService:
         if (type(scope) is not MediaScope or scope.kind == "RETAINED_WINDOW"
                 or not _scope_matches_any(scope, authority)):
             raise MediaPresentationDenied("MEDIA_SCOPE_MISMATCH")
-        from .media_derivatives import _catalog
+        from .media_derivatives import _catalog, _profile_allows_dimensions
         _path, catalog = _catalog(authority)
         samples: list[dict[str, object]] = []
         for window in authority.workload.manifest["windows"]:
@@ -345,6 +345,7 @@ class MediaPresentationService:
                                      and type(entry["width"]) is int and type(entry["height"]) is int
                                      and entry["width"] > 0 and entry["height"] > 0
                                      and entry["width"] * entry["height"] <= 1_000_000
+                                     and _profile_allows_dimensions(profile, entry["width"], entry["height"])
                                      and entry["mime"] == "image/jpeg"
                                      and entry["relative_path"] == f"{expected_id}.jpg")
                     samples.append(MediaSample(
