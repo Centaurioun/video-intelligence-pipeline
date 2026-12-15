@@ -163,6 +163,47 @@ def test_derivative_limits_mime_geometry_and_parent_binding(tmp_path):
         render_derivative(noisy_raw.getvalue(), "SELECTED", service.parent_commitment("frame-0"))
 
 
+def test_granted_decode_task_ceiling_is_enforced_across_concurrent_publications(tmp_path, monkeypatch):
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    from test_media_presentation import _signed_media_presentation_grant
+    from vip_fvs import media_derivatives
+    from vip_fvs.media_presentation import _load_synthetic_media_presentation_grant_for_test
+
+    _, authority, _, _, payload, *_ = _fixture(tmp_path, expiry=int(time.time()) + 120)
+    grant, trust, now = _signed_media_presentation_grant(
+        authority, ("MEDIA_DERIVATIVE_PUBLISH", "MEDIA_PRESENTATION_READ"),
+        limits={"profiles": ("CARD",), "max_encoded_bytes": 40_960,
+                "max_decoded_pixels": 1_000_000, "max_parent_bytes": 20 * 1024 * 1024,
+                "max_decode_tasks": 1},
+    )
+    service = _load_synthetic_media_presentation_grant_for_test(
+        authority=authority, grant_envelope_bytes=grant, trust_store=trust, now=now)
+    entered = threading.Event()
+    release = threading.Event()
+    original_render = media_derivatives.render_derivative
+    calls = 0
+
+    def blocked_render(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        entered.set()
+        assert release.wait(timeout=5)
+        return original_render(*args, **kwargs)
+
+    monkeypatch.setattr(media_derivatives, "render_derivative", blocked_render)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(service.publish_derivative, "frame-0", "CARD", payload)
+        assert entered.wait(timeout=5)
+        second = pool.submit(service.publish_derivative, "frame-0", "CARD", payload)
+        with pytest.raises(media_derivatives.DerivativeDenied, match="CONCURRENCY_LIMIT"):
+            second.result(timeout=5)
+        release.set()
+        assert first.result(timeout=5)
+    assert calls == 1
+
+
 def test_catalog_publication_is_atomic_and_cached_read_revalidates_parent(tmp_path, monkeypatch):
     from vip_fvs import media_derivatives
     from vip_fvs.media_presentation import MediaPresentationDenied
