@@ -55,7 +55,8 @@ _MEDIA_CATALOG_FIELDS = {"filter", "limit", "offset"}
 _MEDIA_MANIFEST_FIELDS = {"scope", "limit", "offset"}
 _MEDIA_IMAGE_FIELDS = {"scope", "derivative_id"}
 _MEDIA_STATUS_FIELDS: set[str] = set()
-_MEDIA_OPERATIONS = {"media_accept_snapshot", "media_catalog", "media_manifest", "media_image"}
+_MEDIA_OPERATIONS = {"media_accept_snapshot", "media_manifest", "media_image"}
+_STRICT_JSON_OPERATIONS = _MEDIA_OPERATIONS | {"media_catalog"}
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -216,6 +217,7 @@ class BridgeServer:
             (_OPERATIONS - ({"search_video_v2"} if self._local_v2_session is None else set()))
             | ({"search_by_video"} if self._search_by_video is not None else set())
             | ({"search_personal_local_library"} if self._personal_local_library_search_session is not None else set())
+            | ({"media_catalog"} if self._workspace is not None else set())
             | (_MEDIA_OPERATIONS if self._media_presentation is not None else set())
         )
 
@@ -245,7 +247,7 @@ class BridgeServer:
             if type(request["protocol_version"]) is not int or request["protocol_version"] != PROTOCOL_VERSION:
                 raise ValueError("BRIDGE_PROTOCOL_VERSION_UNSUPPORTED")
             operation, arguments = request["operation"], request["arguments"]
-            if type(operation) is str and operation not in _MEDIA_OPERATIONS:
+            if type(operation) is str and operation not in _STRICT_JSON_OPERATIONS:
                 arguments = _legacy_json_numbers(arguments)
             if type(operation) is not str or operation not in self.operations or type(arguments) is not dict:
                 raise ValueError("BRIDGE_OPERATION_UNSUPPORTED")
@@ -383,6 +385,11 @@ class BridgeServer:
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
         if operation == "media_status":
             return self._media_status()
+        if operation == "media_catalog":
+            if self._workspace is None:
+                return {"status": "UNAVAILABLE", "error_code": "DESKTOP_WORKSPACE_UNAVAILABLE"}
+            return self._workspace.media_catalog(
+                filter=arguments["filter"], limit=arguments["limit"], offset=arguments["offset"])
         if operation in _MEDIA_OPERATIONS:
             return self._media_dispatch(operation, arguments)
         if operation == "search":
@@ -651,11 +658,6 @@ class BridgeServer:
                     arguments["query_id"], arguments["query_sha256"], arguments["snapshot_sha256"],
                     arguments["compatibility_sha256"])
                 return {"status": "OK", **accepted}
-            if operation == "media_catalog":
-                if self._workspace is None:
-                    return {"status": "UNAVAILABLE", "error_code": "DESKTOP_WORKSPACE_UNAVAILABLE"}
-                return self._workspace.media_catalog(
-                    filter=arguments["filter"], limit=arguments["limit"], offset=arguments["offset"])
             scope = MediaScope.from_dict(arguments["scope"])
             if scope.kind == "WINDOW" and not self._accepted_media_hits.resolve_hit(scope.hit):
                 raise ValueError("MEDIA_HIT_UNACKNOWLEDGED")

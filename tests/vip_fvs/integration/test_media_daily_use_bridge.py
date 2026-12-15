@@ -55,23 +55,50 @@ def _server(context, workspace, service=None):
     return server
 
 
-def test_media_status_is_discoverable_without_media_service_and_requires_empty_arguments(tmp_path):
-    context = _manifest_context(tmp_path, count=0)
+def test_metadata_catalog_is_discoverable_without_media_service_and_status_remains_authority_gated(tmp_path):
+    context = _manifest_context(tmp_path, count=2)
     workspace = _workspace(context, tmp_path)
     server = _server(context, workspace)
     try:
         assert "media_status" in server.operations
-        assert "media_catalog" not in server.operations
-        response = _request(server)
-        assert response == {
-            "protocol_version": 1,
-            "request_id": "status-1",
-            "status": "UNAVAILABLE",
-            "result": {"status": "UNAVAILABLE", "error_code": "MEDIA_PRESENTATION_UNCONFIGURED"},
+        assert "media_catalog" in server.operations
+        assert not {"media_accept_snapshot", "media_manifest", "media_image"} & server.operations
+        response = _request(server, "media_catalog", {"filter": {}, "limit": 1, "offset": 0})
+        assert response["status"] == "OK"
+        assert response["result"]["declared_count"] == 2
+        assert response["result"]["filtered_count"] == 2
+        assert response["result"]["offset"] == 0
+        assert response["result"]["limit"] == 1
+        assert response["result"]["next_offset"] == 1
+        assert response["result"]["scope"] == {
+            "basis": "CURRENT_MANIFEST", "declared_entry_count": 2,
+            "archive_coverage_state": "NOT_OBSERVED",
         }
+        status = _request(server)
+        assert status["status"] == "UNAVAILABLE"
+        assert status["result"] == {
+            "status": "UNAVAILABLE", "error_code": "MEDIA_PRESENTATION_UNCONFIGURED",
+        }
+        manifest = _request(server, "media_manifest", {
+            "scope": {"kind": "SOURCE", "source": {
+                "catalog_sha256": context.manifest.manifest_digest,
+                "occurrence_id": "occ-000", "source_revision_id": "rev-000",
+                "source_sha256": f"{1:064x}", "stream_index": 0,
+            }}, "limit": 8, "offset": 0,
+        })
+        assert manifest["status"] == "ERROR"
+        assert manifest["error_code"] == "BRIDGE_OPERATION_UNSUPPORTED"
         malformed = _request(server, arguments={"unexpected": True})
         assert malformed["status"] == "ERROR"
         assert malformed["error_code"] == "BRIDGE_ARGUMENTS_INVALID"
+        bad_numeric = _request(server, "media_catalog", {"filter": {}, "limit": 1.0, "offset": 0})
+        assert bad_numeric["status"] == "ERROR"
+        assert bad_numeric["error_code"] == "BRIDGE_REQUEST_INVALID"
+        without_workspace = _server(context, None)
+        try:
+            assert "media_catalog" not in without_workspace.operations
+        finally:
+            without_workspace.close()
     finally:
         server.close()
 
