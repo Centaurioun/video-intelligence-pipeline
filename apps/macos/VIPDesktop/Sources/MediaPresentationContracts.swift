@@ -1,8 +1,8 @@
 import Foundation
 
 enum MediaPresentationLimits {
-    static let maximumBytes = 40_960
-    static let maximumPixels = 1_000_000
+    static let maximumBytes: Int64 = 40_960
+    static let maximumPixels: Int64 = 1_000_000
 }
 
 private struct DynamicCodingKey: CodingKey {
@@ -38,7 +38,7 @@ struct SourceKey: Codable, Equatable, Hashable {
     let occurrenceID: String
     let sourceRevisionID: String
     let sourceSHA256: String
-    let streamIndex: Int
+    let streamIndex: Int64
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case catalogSHA256 = "catalog_sha256", occurrenceID = "occurrence_id", sourceRevisionID = "source_revision_id", sourceSHA256 = "source_sha256", streamIndex = "stream_index"
@@ -50,7 +50,7 @@ struct SourceKey: Codable, Equatable, Hashable {
         occurrenceID = try validText(c.decode(String.self, forKey: .occurrenceID), "occurrence_id")
         sourceRevisionID = try validText(c.decode(String.self, forKey: .sourceRevisionID), "source_revision_id")
         sourceSHA256 = try validDigest(c.decode(String.self, forKey: .sourceSHA256))
-        streamIndex = try c.decode(Int.self, forKey: .streamIndex)
+        streamIndex = try c.decode(Int64.self, forKey: .streamIndex)
         guard streamIndex >= 0 else { throw DecodingError.dataCorruptedError(forKey: .streamIndex, in: c, debugDescription: "Negative stream index") }
     }
     func encode(to encoder: Encoder) throws {
@@ -62,9 +62,9 @@ struct SourceKey: Codable, Equatable, Hashable {
 
 struct HitKey: Codable, Equatable, Hashable {
     let queryID: String; let querySHA256: String; let snapshotSHA256: String; let compatibilitySHA256: String
-    let generationID: String; let revisionID: String; let rowID: String; let expectedOrdinal: Int
+    let generationID: String; let revisionID: String; let rowID: String; let expectedOrdinal: Int64
     let windowFingerprint: String; let occurrenceID: String; let sourceRevisionID: String; let sourceSHA256: String
-    var streamIndex: Int; let startPTS: Int64; let endPTSExclusive: Int64; let timebaseNum: Int64; let timebaseDen: Int64
+    var streamIndex: Int64; let startPTS: Int64; let endPTSExclusive: Int64; let timebaseNum: Int64; let timebaseDen: Int64
     enum CodingKeys: String, CodingKey, CaseIterable {
         case queryID = "query_id", querySHA256 = "query_sha256", snapshotSHA256 = "snapshot_sha256", compatibilitySHA256 = "compatibility_sha256", generationID = "generation_id", revisionID = "revision_id", rowID = "row_id", expectedOrdinal = "expected_ordinal", windowFingerprint = "window_fingerprint", occurrenceID = "occurrence_id", sourceRevisionID = "source_revision_id", sourceSHA256 = "source_sha256", streamIndex = "stream_index", startPTS = "start_pts", endPTSExclusive = "end_pts_exclusive", timebaseNum = "timebase_num", timebaseDen = "timebase_den"
     }
@@ -73,10 +73,10 @@ struct HitKey: Codable, Equatable, Hashable {
         queryID = try validText(c.decode(String.self, forKey: .queryID), "query_id"); querySHA256 = try validDigest(c.decode(String.self, forKey: .querySHA256))
         snapshotSHA256 = try validDigest(c.decode(String.self, forKey: .snapshotSHA256)); compatibilitySHA256 = try validDigest(c.decode(String.self, forKey: .compatibilitySHA256))
         generationID = try validText(c.decode(String.self, forKey: .generationID), "generation_id"); revisionID = try validText(c.decode(String.self, forKey: .revisionID), "revision_id")
-        rowID = try validText(c.decode(String.self, forKey: .rowID), "row_id"); expectedOrdinal = try c.decode(Int.self, forKey: .expectedOrdinal)
+        rowID = try validText(c.decode(String.self, forKey: .rowID), "row_id"); expectedOrdinal = try c.decode(Int64.self, forKey: .expectedOrdinal)
         windowFingerprint = try validDigest(c.decode(String.self, forKey: .windowFingerprint)); occurrenceID = try validText(c.decode(String.self, forKey: .occurrenceID), "occurrence_id")
         sourceRevisionID = try validText(c.decode(String.self, forKey: .sourceRevisionID), "source_revision_id"); sourceSHA256 = try validDigest(c.decode(String.self, forKey: .sourceSHA256))
-        streamIndex = try c.decode(Int.self, forKey: .streamIndex); startPTS = try c.decode(Int64.self, forKey: .startPTS); endPTSExclusive = try c.decode(Int64.self, forKey: .endPTSExclusive)
+        streamIndex = try c.decode(Int64.self, forKey: .streamIndex); startPTS = try c.decode(Int64.self, forKey: .startPTS); endPTSExclusive = try c.decode(Int64.self, forKey: .endPTSExclusive)
         timebaseNum = try c.decode(Int64.self, forKey: .timebaseNum); timebaseDen = try c.decode(Int64.self, forKey: .timebaseDen)
         guard expectedOrdinal >= 0, streamIndex >= 0, endPTSExclusive > startPTS, timebaseNum > 0, timebaseDen > 0 else { throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Invalid window identity")) }
     }
@@ -109,7 +109,7 @@ enum MediaState: String, Codable { case ready = "READY", pending = "PENDING", mi
 struct MediaSample: Codable, Equatable, Hashable {
     let sampleID: String; let pts: Int64; let timebaseNum: Int64; let timebaseDen: Int64; let timingBasis: String
     let requestedPosition: [String: JSONValue]?; let mediaState: MediaState; let derivativeID: String?; let profile: String
-    let artifactSHA256: String?; let mime: String?; let byteLength: Int?; let width: Int?; let height: Int?; let parentCommitmentSHA256: String
+    let artifactSHA256: String?; let mime: String?; let byteLength: Int64?; let width: Int64?; let height: Int64?; let parentCommitmentSHA256: String
     enum CodingKeys: String, CodingKey, CaseIterable { case sampleID = "sample_id", pts, timebaseNum = "timebase_num", timebaseDen = "timebase_den", timingBasis = "timing_basis", requestedPosition = "requested_position", mediaState = "media_state", derivativeID = "derivative_id", profile, artifactSHA256 = "artifact_sha256", mime, byteLength = "byte_length", width, height, parentCommitmentSHA256 = "parent_commitment_sha256" }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self); try requireExactKeys(decoder, Set(CodingKeys.allCases.map(\.stringValue)))
@@ -117,7 +117,7 @@ struct MediaSample: Codable, Equatable, Hashable {
         timebaseNum = try c.decode(Int64.self, forKey: .timebaseNum); timebaseDen = try c.decode(Int64.self, forKey: .timebaseDen)
         timingBasis = try c.decode(String.self, forKey: .timingBasis); requestedPosition = try c.decodeIfPresent([String: JSONValue].self, forKey: .requestedPosition)
         mediaState = try c.decode(MediaState.self, forKey: .mediaState); derivativeID = try c.decodeIfPresent(String.self, forKey: .derivativeID); profile = try validText(c.decode(String.self, forKey: .profile), "profile")
-        artifactSHA256 = try c.decodeIfPresent(String.self, forKey: .artifactSHA256); mime = try c.decodeIfPresent(String.self, forKey: .mime); byteLength = try c.decodeIfPresent(Int.self, forKey: .byteLength); width = try c.decodeIfPresent(Int.self, forKey: .width); height = try c.decodeIfPresent(Int.self, forKey: .height); parentCommitmentSHA256 = try validDigest(c.decode(String.self, forKey: .parentCommitmentSHA256))
+        artifactSHA256 = try c.decodeIfPresent(String.self, forKey: .artifactSHA256); mime = try c.decodeIfPresent(String.self, forKey: .mime); byteLength = try c.decodeIfPresent(Int64.self, forKey: .byteLength); width = try c.decodeIfPresent(Int64.self, forKey: .width); height = try c.decodeIfPresent(Int64.self, forKey: .height); parentCommitmentSHA256 = try validDigest(c.decode(String.self, forKey: .parentCommitmentSHA256))
         guard timebaseNum > 0, timebaseDen > 0, timingBasis == "SOURCE_NATIVE_PTS" else { throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Invalid media timing")) }
         let ready = mediaState == .ready; let hasPayload = derivativeID != nil && artifactSHA256 != nil && mime != nil && byteLength != nil && width != nil && height != nil
         guard ready == hasPayload, (ready || (derivativeID == nil && artifactSHA256 == nil && mime == nil && byteLength == nil && width == nil && height == nil)), ["CARD", "SELECTED"].contains(profile), (mime == nil || ["image/png", "image/jpeg"].contains(mime!)) else { throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Invalid ready media metadata")) }
@@ -127,7 +127,23 @@ struct MediaSample: Codable, Equatable, Hashable {
     func validate(for scope: MediaScope) throws { if case .window(let hit) = scope, !(hit.startPTS <= pts && pts < hit.endPTSExclusive) { throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Sample outside window")) } }
 }
 
-enum JSONValue: Codable, Equatable, Hashable { case string(String), number(Double), bool(Bool), object([String: JSONValue]), array([JSONValue]), null
-    init(from decoder: Decoder) throws { let c = try decoder.singleValueContainer(); if c.decodeNil() { self = .null } else if let b = try? c.decode(Bool.self) { self = .bool(b) } else if let n = try? c.decode(Double.self) { self = .number(n) } else if let s = try? c.decode(String.self) { self = .string(s) } else if let a = try? c.decode([JSONValue].self) { self = .array(a) } else { self = .object(try c.decode([String: JSONValue].self)) } }
-    func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); switch self { case .string(let v): try c.encode(v); case .number(let v): try c.encode(v); case .bool(let v): try c.encode(v); case .object(let v): try c.encode(v); case .array(let v): try c.encode(v); case .null: try c.encodeNil() } }
+enum JSONValue: Codable, Equatable, Hashable { case string(String), integer(Int64), number(Double), bool(Bool), object([String: JSONValue]), array([JSONValue]), null
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { self = .null }
+        else if let b = try? c.decode(Bool.self) { self = .bool(b) }
+        else if let i = try? c.decode(Int64.self) { self = .integer(i) }
+        else if let n = try? c.decode(Double.self) {
+            if n.isFinite && n.rounded(.towardZero) == n {
+                guard n >= -9_223_372_036_854_775_808.0 && n < 9_223_372_036_854_775_808.0 else {
+                    throw DecodingError.dataCorruptedError(in: c, debugDescription: "Requested position integer outside signed Int64")
+                }
+                self = .integer(Int64(n))
+            } else { self = .number(n) }
+        }
+        else if let s = try? c.decode(String.self) { self = .string(s) }
+        else if let a = try? c.decode([JSONValue].self) { self = .array(a) }
+        else { self = .object(try c.decode([String: JSONValue].self)) }
+    }
+    func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); switch self { case .string(let v): try c.encode(v); case .integer(let v): try c.encode(v); case .number(let v): try c.encode(v); case .bool(let v): try c.encode(v); case .object(let v): try c.encode(v); case .array(let v): try c.encode(v); case .null: try c.encodeNil() } }
 }

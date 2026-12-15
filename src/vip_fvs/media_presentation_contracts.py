@@ -10,6 +10,8 @@ import re
 from typing import Any
 
 _SHA = re.compile(r"[0-9a-f]{64}\Z")
+_INT64_MIN = -(1 << 63)
+_INT64_MAX = (1 << 63) - 1
 
 
 def _mapping(value: object, fields: set[str], code: str) -> Mapping[str, Any]:
@@ -31,9 +33,22 @@ def _sha(value: object, name: str) -> str:
 
 
 def _integer(value: object, name: str, minimum: int | None = None) -> int:
-    if type(value) is not int or (minimum is not None and value < minimum):
+    if (type(value) is not int or value < _INT64_MIN or value > _INT64_MAX
+            or (minimum is not None and value < minimum)):
         raise ValueError(f"MEDIA_{name.upper()}_INVALID")
     return value
+
+
+def _validate_requested_position_integers(value: object) -> None:
+    """Keep raw requested-position JSON intact while enforcing wire integer bounds."""
+    if type(value) is int:
+        _integer(value, "requested_position")
+    elif type(value) is dict:
+        for item in value.values():
+            _validate_requested_position_integers(item)
+    elif type(value) is list:
+        for item in value:
+            _validate_requested_position_integers(item)
 
 
 @dataclass(frozen=True)
@@ -214,6 +229,7 @@ class MediaSample:
         if requested is not None:
             if type(requested) is not dict:
                 raise ValueError("MEDIA_REQUESTED_POSITION_INVALID")
+            _validate_requested_position_integers(requested)
             try:
                 requested_bytes = json.dumps(requested, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
             except (TypeError, ValueError) as exc:

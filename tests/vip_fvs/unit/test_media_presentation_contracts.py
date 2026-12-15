@@ -37,6 +37,55 @@ def test_window_key_retains_all_identity():
     assert hit.start_pts == -4
 
 
+def test_shared_integer_fields_use_signed_int64_without_coercion():
+    minimum, maximum = -(1 << 63), (1 << 63) - 1
+    assert MediaSample.from_dict({**_sample(minimum), "pts": minimum}).pts == minimum
+    assert MediaSample.from_dict({**_sample(maximum), "pts": maximum}).pts == maximum
+    assert MediaSample.from_dict({**_sample(0), "timebase_num": maximum, "timebase_den": maximum}).timebase_num == maximum
+    assert MediaScope.from_dict({"kind": "SOURCE", "source": {**_source(), "stream_index": maximum}}).source.stream_index == maximum
+    assert HitKey.from_dict({**_hit(), "expected_ordinal": maximum, "stream_index": maximum, "timebase_num": maximum, "timebase_den": maximum}).expected_ordinal == maximum
+    assert HitKey.from_dict({**_hit(), "start_pts": minimum, "end_pts_exclusive": 0}).start_pts == minimum
+    assert HitKey.from_dict({**_hit(), "start_pts": maximum - 1, "end_pts_exclusive": maximum}).end_pts_exclusive == maximum
+    assert MediaSample.from_dict({**_sample(0), "requested_position": {"numerator": minimum, "denominator": maximum}}).requested_position == {"numerator": minimum, "denominator": maximum}
+
+    integer_fields = [
+        lambda n: MediaScope.from_dict({"kind": "SOURCE", "source": {**_source(), "stream_index": n}}),
+        lambda n: HitKey.from_dict({**_hit(), "expected_ordinal": n}),
+        lambda n: HitKey.from_dict({**_hit(), "stream_index": n}),
+        lambda n: HitKey.from_dict({**_hit(), "start_pts": n}),
+        lambda n: HitKey.from_dict({**_hit(), "end_pts_exclusive": n}),
+        lambda n: HitKey.from_dict({**_hit(), "timebase_num": n}),
+        lambda n: HitKey.from_dict({**_hit(), "timebase_den": n}),
+        lambda n: MediaSample.from_dict({**_sample(0), "pts": n}),
+        lambda n: MediaSample.from_dict({**_sample(0), "timebase_num": n}),
+        lambda n: MediaSample.from_dict({**_sample(0), "timebase_den": n}),
+        lambda n: MediaSample.from_dict({**_sample(0), "byte_length": n}),
+        lambda n: MediaSample.from_dict({**_sample(0), "width": n}),
+        lambda n: MediaSample.from_dict({**_sample(0), "height": n}),
+    ]
+    for parse in integer_fields:
+        for outside in (minimum - 1, maximum + 1, True):
+            with pytest.raises(ValueError):
+                parse(outside)
+    for requested in ({"numerator": minimum - 1}, {"denominator": maximum + 1}):
+        with pytest.raises(ValueError):
+            MediaSample.from_dict({**_sample(0), "requested_position": requested})
+    with pytest.raises(ValueError):
+        HitKey.from_dict({**_hit(), "start_pts": 10, "end_pts_exclusive": 10})
+    with pytest.raises(ValueError):
+        HitKey.from_dict({**_hit(), "timebase_num": 0})
+    with pytest.raises(ValueError):
+        HitKey.from_dict({**_hit(), "timebase_den": -1})
+    for field in ("timebase_num", "timebase_den"):
+        for invalid_timebase in (0, -1):
+            with pytest.raises(ValueError):
+                MediaSample.from_dict({**_sample(0), field: invalid_timebase})
+    with pytest.raises(ValueError):
+        HitKey.from_dict({**_hit(), "start_pts": 11, "end_pts_exclusive": 10})
+    with pytest.raises(ValueError):
+        MediaSample.from_dict({**_sample(0), "width": maximum, "height": maximum})
+
+
 def test_sample_limits_and_half_open_time():
     good = MediaSample.from_dict(_sample(-1))
     assert good.pts == -1
