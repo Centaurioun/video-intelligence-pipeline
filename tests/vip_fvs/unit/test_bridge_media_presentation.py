@@ -159,7 +159,7 @@ def test_bridge_advertises_only_frozen_media_operation_names():
     server._personal_local_library_search_session = None
     server._media_presentation = object()
     names = {name for name in server.operations if "media_" in name}
-    assert names == {"media_accept_snapshot", "media_catalog", "media_manifest", "media_image"}
+    assert names == {"media_accept_snapshot", "media_catalog", "media_manifest", "media_image", "media_status"}
 
 
 def test_desktop_media_catalog_filters_full_t3_scope_before_page():
