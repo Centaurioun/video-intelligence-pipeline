@@ -54,6 +54,19 @@ struct LibrarySourceSamplePresentationIdentity: Hashable {
     let sampleID: String
 }
 
+enum LibrarySourceSampleGroups {
+    static let maximumVisibleSamples = 8
+
+    // Projects one chronological group without expanding beyond the mounted item bound.
+    static func visibleRange(sampleCount: Int, groupIndex: Int) -> Range<Int> {
+        let count = max(0, sampleCount)
+        let groups = max(1, (count + maximumVisibleSamples - 1) / maximumVisibleSamples)
+        let boundedGroup = min(max(0, groupIndex), groups - 1)
+        let start = min(count, boundedGroup * maximumVisibleSamples)
+        return start..<min(count, start + maximumVisibleSamples)
+    }
+}
+
 struct LibraryPreviewRequest: Equatable {
     let requestID: UUID
     let sourceIdentity: LibrarySourcePresentationIdentity

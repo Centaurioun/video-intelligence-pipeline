@@ -2100,6 +2100,30 @@ final class BridgeEnvelopeTests: XCTestCase {
     }
 
     @MainActor
+    func testIndexManagerFailureReplacesStaleReconciliationFooterStatus() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try wireFrame([
+                "status": "OK", "index_evidence_state": "READY", "source_count": 4,
+                "activation_state": "STATUS_ONLY", "mutation_capability": "UNAVAILABLE",
+                "reconciliation_preview": [["source_id": "synthetic"]],
+            ])],
+            [try wireFrame(["status": "ERROR", "error_code": "INDEX_UNAVAILABLE"], envelopeStatus: "ERROR")],
+        ])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+
+        model.loadIndexManager()
+        await waitForModelIdle(model)
+        XCTAssertTrue(model.status.contains("1 operations"))
+        model.loadIndexManager()
+        await waitForModelIdle(model)
+
+        XCTAssertTrue(model.status.localizedCaseInsensitiveContains("index status failed"))
+        XCTAssertFalse(model.status.contains("1 operations"))
+        XCTAssertTrue(model.indexSummary.localizedCaseInsensitiveContains("unavailable"))
+    }
+
+    @MainActor
     func testMediaStatusPresentsValidatedIndependentCountsAndRejectsInconsistentCoverage() async throws {
         let child = ControlledBridgeChild()
         let success = try wireFrame([

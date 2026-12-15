@@ -105,7 +105,7 @@ struct LibraryWorkspaceView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     if let source = model.selectedSource {
-                        if let image = model.sourceMediaImage(for: source) {
+                        if let image = model.sourceMediaDisplayImage(for: source) {
                             Image(decorative: image, scale: 1).resizable().scaledToFit()
                                 .accessibilityLabel("Admitted visual for the exact SOURCE catalog identity")
                         } else if model.sourceMediaStatus.hasPrefix("Requesting")
@@ -117,7 +117,20 @@ struct LibraryWorkspaceView: View {
                         }
                         if let samples = model.sourceMediaSamples[source.presentationIdentity], !samples.isEmpty {
                             let index = model.sourceMediaSelectionIndex[source.presentationIdentity] ?? 0
-                            sourceSampleOverview(source: source, samples: samples, selectedIndex: index)
+                            let groupIndex = model.sourceMediaVisibleGroup(for: source)
+                            sourceSampleOverview(source: source, samples: samples, selectedIndex: index, groupIndex: groupIndex)
+                            let groupCount = model.sourceMediaGroupCount(for: source)
+                            if groupCount > 1 {
+                                HStack {
+                                    Button("Previous sample group") { model.moveSourceMediaGroup(-1, for: source) }
+                                        .disabled(groupIndex == 0)
+                                    let range = LibrarySourceSampleGroups.visibleRange(sampleCount: samples.count, groupIndex: groupIndex)
+                                    Text("Samples \(range.lowerBound + 1)…\(range.upperBound) of \(samples.count)")
+                                        .font(.caption.monospacedDigit())
+                                    Button("Next sample group") { model.moveSourceMediaGroup(1, for: source) }
+                                        .disabled(groupIndex + 1 >= groupCount)
+                                }
+                            }
                             if samples.indices.contains(index) {
                                 HStack {
                                     Button("Previous sample") { model.selectSourceMediaSample(index - 1, for: source) }
@@ -171,7 +184,7 @@ struct LibraryWorkspaceView: View {
     }
 
     private func sourcePresentation(_ source: BridgeSource) -> LibrarySourcePresentation {
-        let sourceImage = model.sourceMediaImage(for: source)
+        let sourceImage = model.sourceMediaDisplayImage(for: source)
             .map { NSImage(cgImage: $0, size: .zero) }
         let legacyPreview = model.selectedSource?.presentationIdentity == source.presentationIdentity
             ? model.libraryPreviewImage : nil
@@ -191,26 +204,37 @@ struct LibraryWorkspaceView: View {
     }
 
     @ViewBuilder
-    private func sourceSampleOverview(source: BridgeSource, samples: [MediaSample], selectedIndex: Int) -> some View {
-        let visible = samples.prefix(8).enumerated().map {
+    private func sourceSampleOverview(source: BridgeSource, samples: [MediaSample], selectedIndex: Int, groupIndex: Int) -> some View {
+        let range = LibrarySourceSampleGroups.visibleRange(sampleCount: samples.count, groupIndex: groupIndex)
+        let visible = samples[range].enumerated().map {
             LibrarySourceSampleViewModel(sourceIdentity: source.presentationIdentity, index: $0.offset, sample: $0.element)
         }
-        if model.workspacePresentation.display == .contactSheet {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
-                ForEach(visible) { item in
-                    sourceSampleButton(source: source, sample: item.sample, index: item.index, selectedIndex: selectedIndex)
-                }
-            }
-            .accessibilityLabel("Chronological admitted SOURCE sample contact sheet")
-        } else {
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 8) {
+        Group {
+            if model.workspacePresentation.display == .contactSheet {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
                     ForEach(visible) { item in
                         sourceSampleButton(source: source, sample: item.sample, index: item.index, selectedIndex: selectedIndex)
                     }
                 }
+                .accessibilityLabel("Chronological admitted SOURCE sample contact sheet")
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 8) {
+                        ForEach(visible) { item in
+                            sourceSampleButton(source: source, sample: item.sample, index: item.index, selectedIndex: selectedIndex)
+                        }
+                    }
+                }
+                .accessibilityLabel("Chronological admitted SOURCE sample filmstrip")
             }
-            .accessibilityLabel("Chronological admitted SOURCE sample filmstrip")
+        }
+        .focusable()
+        .onMoveCommand { direction in
+            switch direction {
+            case .left: model.moveSourceMediaSelection(by: -1, for: source)
+            case .right: model.moveSourceMediaSelection(by: 1, for: source)
+            default: break
+            }
         }
     }
 
@@ -235,6 +259,7 @@ struct LibraryWorkspaceView: View {
         .accessibilityLabel("SOURCE sample PTS \(sample.pts), timebase \(sample.timebaseNum) over \(sample.timebaseDen)")
         .accessibilityAddTraits(index == selectedIndex ? .isSelected : [])
         .disabled(sample.mediaState != .ready || model.isWorking)
+        .onHover { model.setHoveredSourceSample($0 ? sample : nil, for: source) }
     }
 
     private func availabilityMenu(_ title: String, selection: Binding<String?>, values: [String]) -> some View {

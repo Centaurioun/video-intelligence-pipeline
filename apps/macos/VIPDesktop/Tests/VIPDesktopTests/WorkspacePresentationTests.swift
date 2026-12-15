@@ -665,6 +665,14 @@ final class WorkspacePresentationTests: XCTestCase {
         }
     }
 
+    func testSourceSampleGroupsExposeLaterBoundedGroups() {
+        XCTAssertEqual(LibrarySourceSampleGroups.visibleRange(sampleCount: 18, groupIndex: 0), 0..<8)
+        XCTAssertEqual(LibrarySourceSampleGroups.visibleRange(sampleCount: 18, groupIndex: 1), 8..<16)
+        XCTAssertEqual(LibrarySourceSampleGroups.visibleRange(sampleCount: 18, groupIndex: 2), 16..<18)
+        XCTAssertEqual(LibrarySourceSampleGroups.visibleRange(sampleCount: 18, groupIndex: 99), 16..<18)
+        XCTAssertEqual(LibrarySourceSampleGroups.visibleRange(sampleCount: 0, groupIndex: 0), 0..<0)
+    }
+
     func testPresentationSwitchesPreserveSourcePageAndSelection() throws {
         let model = DiscoveryModel()
         let source = try JSONDecoder().decode(BridgeSource.self, from: #"{"occurrence_id":"occurrence-1","occurrence_identity_state":"VERIFIED","revision_id":"revision-1","source_sha256":"abc","stream_index":0,"source_availability":"AVAILABLE","index_evidence_state":"INDEXED","generation_id":"generation-1","semantic_space_id":"space-1","preview_availability":"AVAILABLE","playback_state":"AVAILABLE"}"#.data(using: .utf8)!)

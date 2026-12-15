@@ -1544,6 +1544,8 @@ final class DiscoveryModel: ObservableObject {
     private var sourceMediaScopeKeys: [LibrarySourcePresentationIdentity: SourceKey] = [:]
     private var sourceMediaPendingSelectionIndex: [LibrarySourcePresentationIdentity: Int] = [:]
     private var sourceMediaLoadingMoreIdentity: LibrarySourcePresentationIdentity?
+    private var sourceMediaVisibleGroupIndices: [LibrarySourcePresentationIdentity: Int] = [:]
+    private var hoveredSourceSample: (source: LibrarySourcePresentationIdentity, sampleID: String)?
 
     var sourceMediaImageIdentity: MediaImageRequestIdentity? {
         guard let identity = selectedSource?.presentationIdentity else { return nil }
@@ -1588,6 +1590,45 @@ final class DiscoveryModel: ObservableObject {
 
     func sourceMediaHasMoreSamples(for source: BridgeSource) -> Bool {
         sourceMediaNextOffsets[source.presentationIdentity] != nil
+    }
+
+    func sourceMediaVisibleGroup(for source: BridgeSource) -> Int {
+        sourceMediaVisibleGroupIndices[source.presentationIdentity] ?? 0
+    }
+
+    func sourceMediaGroupCount(for source: BridgeSource) -> Int {
+        let count = sourceMediaSamples[source.presentationIdentity]?.count ?? 0
+        return max(1, (count + LibrarySourceSampleGroups.maximumVisibleSamples - 1) / LibrarySourceSampleGroups.maximumVisibleSamples)
+    }
+
+    func moveSourceMediaGroup(_ delta: Int, for source: BridgeSource) {
+        let identity = source.presentationIdentity
+        let next = min(max(0, sourceMediaVisibleGroup(for: source) + delta), sourceMediaGroupCount(for: source) - 1)
+        sourceMediaVisibleGroupIndices[identity] = next
+    }
+
+    func moveSourceMediaSelection(by delta: Int, for source: BridgeSource) {
+        guard selectedSource?.presentationIdentity == source.presentationIdentity,
+              let samples = sourceMediaSamples[source.presentationIdentity], !samples.isEmpty else { return }
+        let current = sourceMediaSelectionIndex[source.presentationIdentity] ?? 0
+        guard let next = ResearchFocusPresentation.steppedSampleIndex(current: current, delta: delta, count: samples.count) else { return }
+        selectSourceMediaSample(next, for: source)
+    }
+
+    func setHoveredSourceSample(_ sample: MediaSample?, for source: BridgeSource) {
+        guard selectedSource?.presentationIdentity == source.presentationIdentity else { return }
+        guard let sample, sourceMediaThumbnail(for: source, sample: sample) != nil else {
+            hoveredSourceSample = nil
+            return
+        }
+        hoveredSourceSample = (source.presentationIdentity, sample.sampleID)
+    }
+
+    func sourceMediaDisplayImage(for source: BridgeSource) -> CGImage? {
+        if let hoveredSourceSample, hoveredSourceSample.source == source.presentationIdentity,
+           let sample = sourceMediaSamples[source.presentationIdentity]?.first(where: { $0.sampleID == hoveredSourceSample.sampleID }),
+           let image = sourceMediaThumbnail(for: source, sample: sample) { return image }
+        return sourceMediaImage(for: source)
     }
     private var activeSearchSubmissionID: UUID?
     private var activeSimilarityRequestID: UUID?
@@ -1733,6 +1774,9 @@ final class DiscoveryModel: ObservableObject {
 
     private func handleDiscoverSearchModeChange() {
         discoverModeContextID = UUID()
+        sourceMediaRequestGeneration &+= 1
+        sourceMediaLoadingMoreIdentity = nil
+        hoveredSourceSample = nil
         bridge.invalidatePresentation()
         invalidateDiscoveryRequestState()
         clearPresentationAndSelection()
@@ -2297,6 +2341,8 @@ final class DiscoveryModel: ObservableObject {
         sourceMediaSampleImageIdentities.removeAll()
         sourceMediaNextOffsets.removeAll()
         sourceMediaPendingSelectionIndex.removeAll()
+        sourceMediaVisibleGroupIndices.removeAll()
+        hoveredSourceSample = nil
         sourceMediaImageIdentities.removeAll()
         sourceMediaLoadingMoreIdentity = nil
         personalLocalCardImageIdentities.removeAll()
@@ -3326,6 +3372,7 @@ final class DiscoveryModel: ObservableObject {
                       contextID == startupContextID, settings == startupSettings else { return }
                 indexMutationCapability = "UNAVAILABLE_WITHOUT_TRUSTED_SYNTHETIC_AUTHORIZATION"
                 indexSummary = "Index status unavailable or invalid: \(error.localizedDescription)"
+                status = "Index status failed or unavailable; prior reconciliation preview is no longer current."
             }
         }
     }
@@ -3416,6 +3463,7 @@ final class DiscoveryModel: ObservableObject {
         mediaRequestGeneration &+= 1
         sourceMediaRequestGeneration &+= 1
         sourceMediaLoadingMoreIdentity = nil
+        hoveredSourceSample = nil
         mediaImageCache.select(nil)
         selectedSource = source
         let presentationIdentity = source.presentationIdentity
@@ -3460,6 +3508,9 @@ final class DiscoveryModel: ObservableObject {
             sourceMediaStatus = "Selected source sample is unavailable; previous admitted image remains selected."
             return
         }
+        hoveredSourceSample = nil
+        sourceMediaVisibleGroupIndices[source.presentationIdentity] = index / LibrarySourceSampleGroups.maximumVisibleSamples
+        sourceMediaLoadingMoreIdentity = nil
         let presentationIdentity = source.presentationIdentity
         if let identity = sourceMediaSampleImageIdentities[presentationIdentity]?[samples[index].sampleID],
            mediaImageCache.cachedImage(for: identity) != nil {
@@ -3512,7 +3563,6 @@ final class DiscoveryModel: ObservableObject {
                       settings == startupSettings, selectedSource?.presentationIdentity == presentationIdentity else { return }
                 guard let records = page.result?.samples else {
                     sourceMediaStatus = "Next SOURCE manifest page unavailable or invalid; current samples remain selected."
-                    sourceMediaNextOffsets[presentationIdentity] = nil
                     return
                 }
                 let (minimumNextOffset, overflow) = offset.addingReportingOverflow(records.count)
@@ -3522,7 +3572,6 @@ final class DiscoveryModel: ObservableObject {
                       records.count <= 8, !overflow,
                       page.result?.next_offset.map({ $0 > offset && $0 >= minimumNextOffset }) ?? true else {
                     sourceMediaStatus = "Next SOURCE manifest page unavailable or invalid; current samples remain selected."
-                    sourceMediaNextOffsets[presentationIdentity] = nil
                     return
                 }
                 let selected = records.filter { $0.profile == "SELECTED" }
@@ -3532,7 +3581,6 @@ final class DiscoveryModel: ObservableObject {
                       selected.first.map({ first in current.last.map { $0.pts <= first.pts } ?? true }) ?? true,
                       zip(selected, selected.dropFirst()).allSatisfy({ pair in pair.0.pts <= pair.1.pts }) else {
                     sourceMediaStatus = "Next SOURCE manifest page did not continue verified order."
-                    sourceMediaNextOffsets[presentationIdentity] = nil
                     return
                 }
                 for sample in selected { try sample.validate(for: scope) }
@@ -3544,10 +3592,13 @@ final class DiscoveryModel: ObservableObject {
                                               manifestCommitment: commitment, generation: generation,
                                               contextID: contextID, settings: settings, publishStatus: false)
                 }
+                guard generation == sourceMediaRequestGeneration, contextID == startupContextID,
+                      settings == startupSettings, selectedSource?.presentationIdentity == presentationIdentity,
+                      sourceMediaLoadingMoreIdentity == presentationIdentity else { return }
                 sourceMediaStatus = "Loaded \(selected.count) more admitted SOURCE samples · source-native PTS order."
             } catch {
                 guard generation == sourceMediaRequestGeneration, contextID == startupContextID,
-                      settings == startupSettings else { return }
+                      settings == startupSettings, selectedSource?.presentationIdentity == presentationIdentity else { return }
                 sourceMediaStatus = "Next SOURCE manifest page unavailable: \(error.localizedDescription)"
             }
         }
