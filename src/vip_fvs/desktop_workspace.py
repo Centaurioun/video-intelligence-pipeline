@@ -276,6 +276,34 @@ class DesktopWorkspace:
         })
         return {"status": "OK", "selection": selection.__dict__}
 
+    @staticmethod
+    def _window_reference_record(reference: object) -> dict[str, Any]:
+        return {
+            "selection_id": reference.selection_id,
+            "collection_id": reference.collection_id,
+            "hit_key": reference.hit_key.to_dict(),
+            "original_query": reference.original_query,
+            "original_rank": reference.original_rank,
+            "score": reference.score,
+            "evidence_class": reference.evidence_class,
+            "created_at": reference.created_at,
+        }
+
+    def add_window_reference(self, collection_id: str, candidate: object) -> dict[str, Any]:
+        from .collections import WindowReferenceCandidate
+        if type(candidate) is not WindowReferenceCandidate:
+            raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
+        saved = self.collections.add_window_reference(collection_id, candidate)
+        return {"status": "OK", "reference": self._window_reference_record(saved)}
+
+    def list_window_references(self, collection_id: str, *, limit: int = 50,
+                               offset: int = 0) -> dict[str, Any]:
+        references = self.collections.list_window_references(
+            collection_id, limit=limit, offset=offset)
+        return {"status": "OK", "references": [
+            self._window_reference_record(reference) for reference in references
+        ]}
+
     def index_manager(self) -> dict[str, Any]:
         from .multi_source_lifecycle import plan_multi_source_reconciliation
         plan = plan_multi_source_reconciliation(self.context.manifest, self.context.manifest)
