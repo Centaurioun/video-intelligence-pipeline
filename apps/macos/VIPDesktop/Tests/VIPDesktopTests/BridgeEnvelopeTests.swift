@@ -19,6 +19,29 @@ private final class LockedExchangeToken: @unchecked Sendable {
     }
 }
 
+private actor AsyncResponseGate {
+    private var releaseContinuation: CheckedContinuation<Void, Never>?
+    private var arrivalContinuation: CheckedContinuation<Void, Never>?
+
+    func block() async {
+        await withCheckedContinuation { continuation in
+            releaseContinuation = continuation
+            arrivalContinuation?.resume()
+            arrivalContinuation = nil
+        }
+    }
+
+    func waitUntilBlocked() async {
+        if releaseContinuation != nil { return }
+        await withCheckedContinuation { arrivalContinuation = $0 }
+    }
+
+    func release() {
+        releaseContinuation?.resume()
+        releaseContinuation = nil
+    }
+}
+
 private final class ControlledBridgeChild: BridgeChildController, @unchecked Sendable {
     private let lock = NSLock()
     private let exchangeEntered = DispatchSemaphore(value: 0)
@@ -526,6 +549,26 @@ final class BridgeEnvelopeTests: XCTestCase {
             "source_availability": "UNKNOWN", "current_identity_state": "NOT_OBSERVED",
             "index_evidence_state": "NOT_OBSERVED",
         ]
+    }
+
+    private func pointCandidateFrame(representation: String? = "POINT", candidateType: String? = "POINT") throws -> Data {
+        var candidate: [String: Any] = ["candidate_ref": "point-candidate-1", "query": "plié", "rank": 1]
+        if let candidateType { candidate["candidate_type"] = candidateType }
+        var result: [String: Any] = ["status": "OK", "candidates": [candidate]]
+        if let representation { result["representation_kind"] = representation }
+        return try wireFrame(result)
+    }
+
+    @MainActor
+    private func acceptPointCandidate(_ model: DiscoveryModel, representation: String? = "POINT",
+                                      candidateType: String? = "POINT") throws {
+        model.query = "plié"
+        let submission = try XCTUnwrap(model.beginSearchSubmission())
+        let response = try JSONDecoder().decode(BridgeEnvelope.self,
+                                                from: pointCandidateFrame(representation: representation,
+                                                                          candidateType: candidateType))
+        XCTAssertTrue(model.applySearchResponse(response, submission: submission, settings: model.startupSettings))
+        model.selectedCandidate = model.candidates.first
     }
 
     private func libraryFrame(revision: String, total: Int, knownEntryCount: Int?, includeScope: Bool = true) throws -> Data {
@@ -1267,6 +1310,167 @@ final class BridgeEnvelopeTests: XCTestCase {
         let arguments = try XCTUnwrap(removal["arguments"] as? [String: Any])
         XCTAssertEqual(arguments["collection_id"] as? String, "collection-window-1")
         XCTAssertEqual(arguments["selection_id"] as? String, "selection-window-1")
+    }
+
+    @MainActor
+    func testSaveCurrentCandidateAllowsOnlyExplicitLegacyPointProvenance() async throws {
+        let pointChild = ControlledBridgeChild()
+        let pointModel = DiscoveryModel(bridge: PythonBridge(controller: pointChild))
+        pointModel.selectedCollection = BridgeCollection(collection_id: "collection-1", title: "Saved",
+                                                         created_at: "now", updated_at: "now")
+        try acceptPointCandidate(pointModel)
+        pointModel.saveCurrentCandidate()
+        await waitForModelIdle(pointModel)
+        XCTAssertEqual(pointChild.requests.compactMap { $0["operation"] as? String },
+                       ["collection_add_candidate", "collection_detail"])
+
+        let legacyChild = ControlledBridgeChild()
+        let legacyModel = DiscoveryModel(bridge: PythonBridge(controller: legacyChild))
+        legacyModel.selectedCollection = BridgeCollection(collection_id: "collection-1", title: "Saved",
+                                                          created_at: "now", updated_at: "now")
+        try acceptPointCandidate(legacyModel, representation: nil, candidateType: "POINT")
+        legacyModel.selectedCandidate = legacyModel.candidates.first
+        legacyModel.saveCurrentCandidate()
+        await waitForModelIdle(legacyModel)
+        XCTAssertEqual(legacyChild.requests.first?["operation"] as? String, "collection_add_candidate")
+
+        for (representation, candidateType) in [(Optional("VIDEO_WINDOW"), Optional("POINT")),
+                                                 (Optional("POINT"), Optional<String>.none),
+                                                 (Optional<String>.none, Optional<String>.none)] {
+            let child = ControlledBridgeChild()
+            let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+            model.selectedCollection = BridgeCollection(collection_id: "collection-1", title: "Saved",
+                                                         created_at: "now", updated_at: "now")
+            try acceptPointCandidate(model, representation: representation, candidateType: candidateType)
+            model.saveCurrentCandidate()
+            await waitForModelIdle(model)
+            XCTAssertTrue(child.requests.isEmpty, "Unverified or non-POINT candidates must not be saved.")
+        }
+    }
+
+    @MainActor
+    func testHistoricalWindowReferenceDoesNotTriggerLiveSaveSearchOrMedia() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try collectionDetailFrame()],
+            [try collectionReferencesFrame([savedWindowReferenceRecord()])],
+        ])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let collection = BridgeCollection(collection_id: "collection-window-1", title: "Saved",
+                                          created_at: "now", updated_at: "now")
+        model.openCollection(collection)
+        await waitForModelIdle(model)
+        model.saveCurrentCandidate()
+        await waitForModelIdle(model)
+        XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String },
+                       ["collection_detail", "collection_list_references"])
+        XCTAssertEqual(model.savedWindowReferences.count, 1)
+    }
+
+    @MainActor
+    func testCollectionListRejectsSuccessAfterStartupContextABAAndPreservesNewOperationOwnership() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try collectionListFrame([["collection_id": "stale", "title": "Stale",
+                                                               "created_at": "now", "updated_at": "now"]])])
+        child.blockNextExchange()
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.collections = [BridgeCollection(collection_id: "current", title: "Current",
+                                              created_at: "now", updated_at: "now")]
+        model.status = "Current status"
+        model.loadCollections()
+        let firstExchangeEntered = await Task.detached { child.waitForExchange(timeout: 5) }.value
+        XCTAssertTrue(firstExchangeEntered)
+
+        model.projectRoot = "/context-b"
+        model.projectRoot = ""
+        model.status = "Current status"
+        XCTAssertFalse(model.isWorking, "Startup-context invalidation must release the old collection operation.")
+        child.setNextResponseChunks([try collectionListFrame([])])
+        child.blockNextExchange()
+        model.loadCollections()
+        let secondExchangeEntered = await Task.detached { child.waitForExchange(timeout: 5) }.value
+        XCTAssertTrue(secondExchangeEntered)
+
+        child.releaseBlockedExchange()
+        for _ in 0..<10_000 where child.requestConfigurations.count < 2 { await Task.yield() }
+        XCTAssertTrue(model.isWorking, "A stale completion must not clear the newer collection operation's working state.")
+        XCTAssertEqual(model.collections.map(\.collection_id), ["current"])
+        XCTAssertEqual(model.status, "Current status")
+        child.releaseBlockedExchange()
+        await waitForModelIdle(model)
+    }
+
+    @MainActor
+    func testStaleSuccessfulCollectionResponseCannotOverwriteNewContextOrOperation() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try collectionListFrame([[
+            "collection_id": "stale", "title": "Stale", "created_at": "now", "updated_at": "now",
+        ]])])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.collections = [BridgeCollection(collection_id: "preserved", title: "Preserved",
+                                              created_at: "now", updated_at: "now")]
+        model.status = "Before context change"
+        let barrier = AsyncResponseGate()
+        model.collectionResponseBarrierForTesting = { await barrier.block() }
+
+        model.loadCollections()
+        await barrier.waitUntilBlocked()
+        model.projectRoot = "/context-b"
+        model.projectRoot = ""
+        let selected = BridgeCollection(collection_id: "new-selection", title: "New selection",
+                                        created_at: "now", updated_at: "now")
+        model.selectedCollection = selected
+        model.status = "Current response pending"
+        model.collectionResponseBarrierForTesting = nil
+
+        child.setNextResponseChunks([try collectionListFrame([[
+            "collection_id": "current", "title": "Current", "created_at": "now", "updated_at": "now",
+        ]])])
+        child.blockNextExchange()
+        model.loadCollections()
+        let currentExchangeEntered = await Task.detached { child.waitForExchange(timeout: 5) }.value
+        XCTAssertTrue(currentExchangeEntered)
+
+        await barrier.release()
+        for _ in 0..<10_000 where model.isWorking { await Task.yield() }
+        XCTAssertTrue(model.isWorking, "Stale completion must not release the current collection operation.")
+        XCTAssertEqual(model.collections.map(\.collection_id), ["preserved"])
+        XCTAssertEqual(model.selectedCollection?.collection_id, "new-selection")
+        XCTAssertEqual(model.status, "Current response pending")
+
+        child.releaseBlockedExchange()
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.collections.map(\.collection_id), ["current"])
+        XCTAssertEqual(model.selectedCollection?.collection_id, "new-selection")
+        XCTAssertTrue(model.status.contains("Showing 1 collection"))
+    }
+
+    @MainActor
+    func testCollectionOpenRejectsStaleErrorAfterStartupContextChange() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([Data("not-json".utf8)])
+        child.blockNextExchange()
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.status = "Current status"
+        let collection = BridgeCollection(collection_id: "old", title: "Old",
+                                          created_at: "now", updated_at: "now")
+        model.openCollection(collection)
+        let exchangeEntered = await Task.detached { child.waitForExchange(timeout: 5) }.value
+        XCTAssertTrue(exchangeEntered)
+        model.projectRoot = "/new-context"
+        let current = BridgeCollection(collection_id: "current", title: "Current",
+                                       created_at: "now", updated_at: "now")
+        model.selectedCollection = current
+        model.savedSelections = [BridgeSavedSelection(selection_id: "preserved", collection_id: "current",
+            occurrence_id: "occ", revision_id: "rev", source_sha256: String(repeating: "a", count: 64),
+            stream_index: 0, pts: 1, timebase_num: 1, timebase_den: 30, generation_id: nil,
+            semantic_space_id: nil, source_availability: nil, current_identity_state: nil, index_evidence_state: nil)]
+        model.status = "Current status"
+        child.releaseBlockedExchange()
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.selectedCollection?.collection_id, "current")
+        XCTAssertEqual(model.savedSelections.map(\.selection_id), ["preserved"])
+        XCTAssertEqual(model.status, "Current status")
     }
 
     func testPythonBridgeBoundsAggregateCoalescedResponseBuffer() throws {

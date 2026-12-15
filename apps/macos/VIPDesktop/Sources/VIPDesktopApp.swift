@@ -1475,12 +1475,17 @@ final class DiscoveryModel: ObservableObject {
     @Published var hybridTerminology: BridgeTerminology?
     @Published var hybridLexicalState: String?
     @Published var activeRepresentationKind = "POINT"
+    @Published private(set) var activeRepresentationIsExplicit = false
     @Published private(set) var discoveryQueryPresentation = DiscoveryQueryPresentation()
     @Published private(set) var resultOrigin: DiscoveryResultOrigin?
     private let bridge: PythonBridge
     private var personalLocalLibrarySearchStartupConfiguration: PersonalLocalLibrarySearchStartupConfiguration?
     private var mediaPresentationStartupConfiguration: MediaPresentationStartupConfiguration?
     private var activeLibraryRequestID: UUID?
+    private var activeCollectionOperationID: UUID?
+#if DEBUG
+    var collectionResponseBarrierForTesting: (() async -> Void)?
+#endif
     private var startupContextID = UUID()
     private(set) var activePersonalLocalSearchID: UUID?
     private var activePersonalLocalPresentationID: UUID?
@@ -1623,6 +1628,7 @@ final class DiscoveryModel: ObservableObject {
         hybridTerminology = nil
         hybridLexicalState = nil
         activeRepresentationKind = retrievalMode == .video ? "VIDEO_WINDOW" : "POINT"
+        activeRepresentationIsExplicit = false
         clearPlayer()
         previewStatus = "Preview not requested."
         cachedPreviewImage = nil
@@ -2193,6 +2199,10 @@ final class DiscoveryModel: ObservableObject {
     func handleStartupSettingsChange() {
         bridge.invalidatePresentation()
         startupContextID = UUID()
+        if activeCollectionOperationID != nil {
+            activeCollectionOperationID = nil
+            isWorking = false
+        }
         mediaRequestGeneration &+= 1
         sourceMediaRequestGeneration &+= 1
         sourceMediaScopeKeys.removeAll()
@@ -2289,6 +2299,7 @@ final class DiscoveryModel: ObservableObject {
         hybridTerminology = mode == .hybrid ? response.result?.terminology : nil
         hybridLexicalState = mode == .hybrid ? response.result?.lexical_state : nil
         activeRepresentationKind = response.result?.representation_kind ?? (mode == .video ? "VIDEO_WINDOW" : "POINT")
+        activeRepresentationIsExplicit = response.result?.representation_kind != nil
         if mode == .video {
             candidates = []
             videoHits = response.result?.hits ?? []
@@ -2390,6 +2401,8 @@ final class DiscoveryModel: ObservableObject {
 
         discoveryQueryPresentation.invalidate()
         candidates = response.status == "OK" ? response.result?.candidates ?? [] : []
+        activeRepresentationIsExplicit = !candidates.isEmpty && candidates.allSatisfy { $0.candidate_type == "POINT" }
+        activeRepresentationKind = activeRepresentationIsExplicit ? "POINT" : "UNKNOWN"
         videoHits = []
         selectedCandidate = nil
         selectedVideoHit = nil
@@ -2428,6 +2441,8 @@ final class DiscoveryModel: ObservableObject {
         videoHits = []
         selectedCandidate = nil
         selectedVideoHit = nil
+        activeRepresentationKind = "UNKNOWN"
+        activeRepresentationIsExplicit = false
         resultOrigin = nil
         clearPlayer()
         previewStatus = "Preview not requested."
@@ -2695,15 +2710,21 @@ final class DiscoveryModel: ObservableObject {
 
     func loadCollections() {
         guard !isWorking else { return }
+        let operationID = UUID()
+        let contextID = startupContextID
+        activeCollectionOperationID = operationID
         isWorking = true
         let settings = startupSettings
         Task {
+            defer { finishCollectionOperation(operationID) }
             do {
                 let data = try await Task.detached { [bridge] in
                     return try await bridge.performOnIOWorker {
                         try bridge.run(settings: settings, operation: "collection_list", arguments: ["limit": 100, "offset": 0])
                     }
                 }.value
+                await pauseCollectionResponseForTesting()
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
                 let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 guard envelope.status == "OK",
                       let result = envelope.result,
@@ -2711,42 +2732,69 @@ final class DiscoveryModel: ObservableObject {
                       let responseCollections = result.collections else {
                     status = envelope.error_code ?? envelope.result?.error_code
                         ?? "Collections response was incomplete; current list retained."
-                    isWorking = false
                     return
                 }
                 collections = responseCollections
                 let noun = collections.count == 1 ? "collection" : "collections"
                 status = "Showing \(collections.count) \(noun) on this bounded page · total coverage not reported"
-            } catch { status = error.localizedDescription }
-            isWorking = false
+            } catch {
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                status = error.localizedDescription
+            }
         }
     }
 
     func openCollection(_ collection: BridgeCollection) {
         guard !isWorking else { return }
+        let operationID = UUID()
+        let contextID = startupContextID
+        activeCollectionOperationID = operationID
         selectedCollection = collection
         collectionTitle = collection.title
         isWorking = true
         let settings = startupSettings
         Task {
+            defer { finishCollectionOperation(operationID) }
             do {
                 let detailData = try await Task.detached { [bridge] in
                     return try await bridge.performOnIOWorker {
                         try bridge.run(settings: settings, operation: "collection_detail", arguments: ["collection_id": collection.collection_id])
                     }
                 }.value
+                await pauseCollectionResponseForTesting()
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
                 let detail = try JSONDecoder().decode(BridgeEnvelope.self, from: detailData)
                 guard detail.status == "OK", let result = detail.result,
                       result.status == "OK", let pointSelections = result.selections else {
                     throw BridgeError.invalidPayload
                 }
                 let windowReferences = try await fetchWindowReferences(collectionID: collection.collection_id, settings: settings)
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
                 savedSelections = pointSelections
                 savedWindowReferences = windowReferences
                 status = "Saved evidence reopened · historical records · bounded reference page; total coverage not reported."
-            } catch { status = error.localizedDescription }
-            isWorking = false
+            } catch {
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                status = error.localizedDescription
+            }
         }
+    }
+
+    private func ownsCollectionOperation(_ operationID: UUID, contextID: UUID,
+                                         settings: BridgeStartupSettings) -> Bool {
+        activeCollectionOperationID == operationID && startupContextID == contextID && startupSettings == settings
+    }
+
+    private func finishCollectionOperation(_ operationID: UUID) {
+        guard activeCollectionOperationID == operationID else { return }
+        activeCollectionOperationID = nil
+        isWorking = false
+    }
+
+    private func pauseCollectionResponseForTesting() async {
+#if DEBUG
+        await collectionResponseBarrierForTesting?()
+#endif
     }
 
     private func fetchWindowReferences(collectionID: String,
@@ -2810,8 +2858,23 @@ final class DiscoveryModel: ObservableObject {
         }
     }
 
+    func canSaveCurrentCandidate(_ candidate: BridgeCandidate) -> Bool {
+        guard candidate.candidate_type == "POINT",
+              activeRepresentationKind == "POINT",
+              resultOrigin != nil,
+              let candidateRef = candidate.candidate_ref,
+              !candidateRef.isEmpty,
+              selectedCandidate?.id == candidate.id else { return false }
+        if activeRepresentationIsExplicit && activeRepresentationKind != "POINT" { return false }
+        return true
+    }
+
     func saveCurrentCandidate() {
-        guard let collection = selectedCollection, let ref = selectedCandidate?.candidate_ref, !isWorking else { return }
+        guard let collection = selectedCollection,
+              let candidate = selectedCandidate,
+              canSaveCurrentCandidate(candidate),
+              let ref = candidate.candidate_ref,
+              !isWorking else { return }
         isWorking = true
         let settings = startupSettings
         Task {
@@ -3561,7 +3624,7 @@ struct DiscoveryView: View {
                         Button("Save to \(model.selectedCollection!.title)", systemImage: "bookmark") {
                             model.saveCurrentCandidate()
                         }
-                        .disabled(model.isWorking || item.candidate_ref == nil)
+                        .disabled(model.isWorking || !model.canSaveCurrentCandidate(item))
                     }
                     Button("Load cached contact sheet") { model.loadCachedPreview(kind: "CONTACT_SHEET") }
                         .disabled(model.isWorking || item.candidate_ref == nil)
