@@ -1,0 +1,124 @@
+{
+  "problem_id": "UI04-D6-T2-INHERITED-REGRESSION-001",
+  "status": "INHERITED_WIDER_SUITE_FAILURES_RECONCILED_NO_NEW_REGRESSION_OBSERVED",
+  "severity": "MEDIUM",
+  "frontier_impact": "T2_REVIEW_RECONCILIATION_REQUIRED; T5_T7_REMAIN_HELD_PENDING_T2_ACCEPTANCE",
+  "root_cause_state": "NOT_ESTABLISHED",
+  "symptom": "The wider model-free dependency regression suite reports the same 22 failures on the released T2 base and corrected T2 candidate. The failure identities and normalized failure signatures match; the candidate has no newly failing test in this suite.",
+  "expected": "Candidate-specific qualification introduces no failure relative to the exact released base, and inherited failures are recorded with evidence and without inferring root cause from recurrence.",
+  "observed": {
+    "released_base": {
+      "commit": "133422fa07592cae42b0957a70b7103bc19e504a",
+      "tree": "8c679a3c01204214b123d43e8b7dc41d7551c08a",
+      "tests_passed": 191,
+      "tests_failed": 22
+    },
+    "corrected_candidate": {
+      "commit": "efcb1e9277db69f69947b59c674ac3d12ae2a5f2",
+      "tree": "37299e4ab04120f70769540c09cf42ab2a307f5c",
+      "tests_passed": 207,
+      "tests_failed": 22,
+      "newly_passing_tests": 16,
+      "newly_failing_tests": 0
+    },
+    "comparison": "All 22 failed test node IDs are identical on both revisions. Concise failure output and focused spawned-process reruns show matching normalized failure signatures. The repeated failures establish candidate-specific nonregression only; they do not establish a fully passing wider suite or the underlying causes."
+  },
+  "evidence": {
+    "candidate_worktree": "/Users/yusuf/.codex/worktrees/a541/video-intelligence-pipeline",
+    "baseline_worktree": "/Users/yusuf/.codex/worktrees/ui04-d6-t2-base-regression-20261215",
+    "execution_environment": {
+      "host": "macOS 27.0.1 arm64",
+      "python": "3.13.18",
+      "python_executable": "/Users/yusuf/VIP-Workspace/runtime/environments/eg2-mps-py313-macos-arm64-e9800cde9a91ece783cc2eb3aff57b7fa999167cb923309e5fb7f2363437b000/bin/python",
+      "uv": "uv run --offline --no-project",
+      "pytest": "8.3.3",
+      "pillow": "13.0.0",
+      "environment_controls": ["PYTHONNOUSERSITE=1", "HF_HUB_OFFLINE=1", "TRANSFORMERS_OFFLINE=1"],
+      "network_model_media_provider_archive_activity": "NONE"
+    },
+    "command_shape": "PYTHONPATH=src:tests:experiments:tests/vip_fvs/unit uv run --offline --no-project --python <pinned-python> --with pytest==8.3.3 --with pillow==13.0.0 pytest --import-mode=importlib -q --tb=line <17 exact suite paths>",
+    "suite_paths": [
+      "tests/vip_fvs/unit/test_media_presentation_contracts.py",
+      "tests/vip_fvs/unit/test_media_presentation.py",
+      "tests/vip_fvs/unit/test_media_derivatives.py",
+      "tests/vip_fvs/unit/test_ordinary_v2_build.py",
+      "tests/vip_fvs/unit/test_ordinary_v2_build_authority.py",
+      "tests/vip_fvs/unit/test_eg2_model_loader_ordinary_v2_build.py",
+      "tests/vip_fvs/unit/test_ordinary_v2_output_evidence.py",
+      "tests/vip_fvs/unit/test_preview_cache.py",
+      "tests/vip_fvs/unit/test_visual_rag_contracts.py",
+      "tests/vip_fvs/unit/test_visual_rag_evidence.py",
+      "tests/vip_fvs/unit/test_visual_rag_grounding.py",
+      "tests/vip_fvs/unit/test_personal_local_library_artifacts.py",
+      "tests/vip_fvs/unit/test_personal_local_library_loader.py",
+      "tests/vip_fvs/unit/test_personal_local_library_search.py",
+      "tests/vip_fvs/unit/test_personal_local_library_session.py",
+      "tests/vip_fvs/unit/test_personal_local_library_snapshot.py",
+      "tests/vip_fvs/unit/test_bridge_wire_contract_fixtures.py"
+    ],
+    "normalized_failure_families": [
+      {
+        "family": "spawned ordinary-v2 worker IPC / subprocess startup",
+        "tests": [
+          "tests/vip_fvs/unit/test_ordinary_v2_build.py::test_spawn_supervisor_accepts_only_bounded_provisional_result_after_clean_reap",
+          "tests/vip_fvs/unit/test_ordinary_v2_build.py::test_spawned_private_build_fixture_completes_only_as_test_only_unadmitted",
+          "tests/vip_fvs/unit/test_ordinary_v2_build.py::test_spawn_supervisor_terminates_and_reaps_blocking_child_without_late_success",
+          "tests/vip_fvs/unit/test_ordinary_v2_build.py::test_spawn_supervisor_kills_sigterm_resistant_group_helper_after_primary_exit",
+          "tests/vip_fvs/unit/test_ordinary_v2_build.py::test_spawned_worker_reconstructs_test_only_proofs_and_refuses_before_production_reservation"
+        ],
+        "signatures": [
+          "EOFError: child closed partial IPC frame -> OrdinaryV2BuildDenied(BUILD_CHILD_IPC_INVALID)",
+          "expected DEADLINE or BUILD_CHILD_REJECTED:BUILD_TEST_ONLY_AUTHORITY_REFUSED; observed BUILD_CHILD_IPC_INVALID",
+          "FileNotFoundError: helper.pid absent when helper process assertion reads it"
+        ],
+        "cause": "NOT_ESTABLISHED; captured child stderr includes import/bootstrap failures in some spawned runs, but no causal diagnosis is asserted"
+      },
+      {
+        "family": "ordinary-v2 authority multiprocessing contention fixture",
+        "tests": [
+          "tests/vip_fvs/unit/test_ordinary_v2_build_authority.py::test_build_reservation_is_single_winner_under_two_process_contention"
+        ],
+        "signatures": [
+          "AssertionError: not all spawned workers exited with code 0",
+          "captured child stderr: ModuleNotFoundError: No module named 'tests'"
+        ],
+        "cause": "NOT_ESTABLISHED; worker import failure is observed before the contention assertion completes"
+      },
+      {
+        "family": "expired Personal Local authorization fixtures",
+        "tests": [
+          "tests/vip_fvs/unit/test_personal_local_library_loader.py::test_m2_issued_aggregate_gate_claims_existing_debit_before_physical_constructor",
+          "tests/vip_fvs/unit/test_personal_local_library_search.py::test_obsolete_aggregate_library_commitment_fails_before_model_loader",
+          "tests/vip_fvs/unit/test_personal_local_library_search.py::test_library_executor_consumes_one_authorized_lease_and_ranks_members_globally",
+          "tests/vip_fvs/unit/test_personal_local_library_session.py::test_constructor_completion_without_query_success_cannot_return_result",
+          "tests/vip_fvs/unit/test_personal_local_library_session.py::test_explicit_failed_outcome_cannot_return_executor_result",
+          "tests/vip_fvs/unit/test_personal_local_library_session.py::test_completed_outcome_rejects_contradictory_query_observations",
+          "tests/vip_fvs/unit/test_personal_local_library_session.py::test_library_session_reserves_query_and_constructor_atomically_and_never_redebits_claim",
+          "tests/vip_fvs/unit/test_personal_local_library_session.py::test_concurrent_queries_cannot_overspend_either_budget",
+          "tests/vip_fvs/unit/test_personal_local_library_session.py::test_crash_after_reservation_reopens_as_unknown_and_keeps_budget_consumed",
+          "tests/vip_fvs/unit/test_personal_local_library_session.py::test_lease_carries_exact_snapshot_and_both_implementation_pins_and_claim_is_one_shot",
+          "tests/vip_fvs/unit/test_personal_local_library_session.py::test_monotonic_deadline_blocks_late_constructor_claim_and_records_failure",
+          "tests/vip_fvs/unit/test_personal_local_library_session.py::test_completed_outcome_requires_constructor_claim_and_completion",
+          "tests/vip_fvs/unit/test_personal_local_library_session.py::test_reopen_rejects_tampered_ledger_chain",
+          "tests/vip_fvs/unit/test_personal_local_library_session.py::test_reopen_rejects_canonical_ledger_record_with_broken_hash_chain",
+          "tests/vip_fvs/unit/test_personal_local_library_session.py::test_preview_and_state_root_identity_mismatch_refuse_before_session_creation",
+          "tests/vip_fvs/unit/test_personal_local_library_session.py::test_failed_after_constructor_preserves_partial_and_unknown_observations"
+        ],
+        "signatures": [
+          "PersonalLocalLibrarySearchDenied: LIBRARY_AUTHORIZATION_EXPIRED at personal_local_library_session.py:731",
+          "one preview-mismatch assertion consequently receives LIBRARY_AUTHORIZATION_EXPIRED before the asserted PREVIEW_MISMATCH"
+        ],
+        "cause": "NOT_ESTABLISHED; expiration is the direct observed refusal, but why these fixture timestamps are expired in this runtime is not adjudicated"
+      }
+    ],
+    "direct_t2_impact": "NOT_DEMONSTRATED. The ordinary-v2 authority contention failure is adjacent to prepared-workload reservation; its child fails importing 'tests' before the contention assertion. T2-specific media authority/profile admission remains covered by the 13 focused and 59 applicable T2 presentation/derivative/contract passes on the candidate, including pinned T3 interoperability. Keep the adjacent authority fixture issue escalated for Architect review; do not infer the broad authority surface is qualified solely from this comparison.",
+    "source_status": "Both worktrees remained source-clean; only test-generated temporary directories outside the repository were used."
+  },
+  "constraints": [
+    "Do not reopen T2 implementation or expand its released correction lease to repair inherited failures.",
+    "Do not infer root cause solely from exact recurrence across base and candidate.",
+    "Before T2 acceptance/publication, explicitly adjudicate whether the ordinary-v2 authority contention test failure compromises any load-bearing T2 authority claim.",
+    "Preserve the 22 failures and their evidence as inherited observations; do not report the wider suite as fully passing."
+  ],
+  "next_action": "Independent full-contract T2 review remains active. Reconcile the authority-adjacent inherited failure with the reviewer and Principal Architect before conditional candidate publication; no source repair is authorized by this record."
+}
