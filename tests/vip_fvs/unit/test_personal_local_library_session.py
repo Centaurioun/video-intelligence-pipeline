@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -14,6 +15,10 @@ def _digest(value: str) -> str:
 
 
 def _authorization(**changes):
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    completed_at = (now - timedelta(minutes=10)).isoformat().replace("+00:00", "Z")
+    issued_at = (now - timedelta(minutes=5)).isoformat().replace("+00:00", "Z")
+    expires_at = (now + timedelta(hours=12)).isoformat().replace("+00:00", "Z")
     root = changes.pop("_root", None)
     direct_path = changes.pop("_direct_path", None)
     if direct_path is None:
@@ -65,7 +70,7 @@ def _authorization(**changes):
     completion_sha256 = hashlib.sha256(canonical_bytes(completion_record)).hexdigest()
     terminal = {"schema_id": "vip.personal-local.attempt-terminal.v1", "attempt_id": "attempt-001",
                 "disposition": "SUCCEEDED", "reservation_sha256": _digest("reservation"),
-                "finished_at": "2026-12-13T00:00:00Z", "completion_sha256": completion_sha256}
+                "finished_at": completed_at, "completion_sha256": completion_sha256}
     member = {"attempt_id": "attempt-001", "video_generation_id": _digest("generation"),
               "video_revision_id": "6b843f6e-e3c4-4a8e-89e1-31a1bb4c7079",
               "startup_sha256": hashlib.sha256(canonical_bytes(startup_config)).hexdigest(),
@@ -73,7 +78,7 @@ def _authorization(**changes):
               "workload_manifest_sha256": _digest("workload"), "reservation_sha256": _digest("reservation"),
               "completion_sha256": completion_sha256, "completion_record": completion_record,
               "terminal_sha256": hashlib.sha256(canonical_bytes(terminal)).hexdigest(),
-              "finished_at": "2026-12-13T00:00:00Z",
+              "finished_at": completed_at,
               "artifact_inventory": artifact_inventory,
               "artifact_sizes": {name: 8 for name in artifact_inventory}, "occurrence_id": "occurrence-001",
               "source_revision_id": "source-revision-001", "source_sha256": _digest("source"),
@@ -91,8 +96,8 @@ def _authorization(**changes):
         "direct_modality_identity_path": str(direct_path),
         "direct_modality_identity_sha256": direct_sha256,
         "state_root_path": state_root_path, "state_root_device": device, "state_root_inode": inode,
-        "operation_scope": "SEARCH_ONLY", "issued_at": "2026-12-13T00:00:00Z",
-        "expires_at": "2026-12-14T00:00:00Z", "max_query_seconds": 30.0,
+        "operation_scope": "SEARCH_ONLY", "issued_at": issued_at,
+        "expires_at": expires_at, "max_query_seconds": 30.0,
         "max_query_chars": 4096, "max_members": 2, "max_occurrences": 2, "max_window_rows": 100,
         "max_result_candidates": 50, "max_vector_bytes": 4096, "max_artifact_bytes": 8192,
         "max_member_artifact_bytes": 4096, "max_top_k": 10,
@@ -564,6 +569,48 @@ def test_expired_absolute_grant_cannot_create_session_state(tmp_path):
     with pytest.raises(ValueError, match="EXPIRED"):
         initialize_new_authorized_library_session(trusted_local_preview=preview, stable_authorization_record=raw)
     assert not (tmp_path / "library-search-sessions-v1" / value["session_id"]).exists()
+
+
+def test_not_yet_valid_absolute_grant_cannot_create_session_state(tmp_path):
+    from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
+
+    direct = tmp_path / "direct-modality.json"
+    direct.write_bytes(b"trusted identity")
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    value = _authorization(
+        _root=tmp_path,
+        _direct_path=direct,
+        issued_at=(now + timedelta(minutes=5)).isoformat().replace("+00:00", "Z"),
+        expires_at=(now + timedelta(days=1)).isoformat().replace("+00:00", "Z"),
+    )
+    raw = canonical_bytes(value)
+    preview = {name: value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    with pytest.raises(ValueError, match="LIBRARY_AUTHORIZATION_NOT_YET_VALID"):
+        initialize_new_authorized_library_session(
+            trusted_local_preview=preview,
+            stable_authorization_record=raw,
+        )
+    assert not (tmp_path / "library-search-sessions-v1" / value["session_id"]).exists()
+
+
+def test_private_reservation_refuses_world_writable_root(tmp_path):
+    import os
+
+    from vip_fvs.ordinary_v2_build_authority import (
+        OrdinaryV2BuildAuthorityDenied,
+        _checked_reservation_root,
+    )
+
+    root = tmp_path / "unsafe-reservation-root"
+    root.mkdir(mode=0o700)
+    os.chmod(root, 0o777)
+    with pytest.raises(OrdinaryV2BuildAuthorityDenied, match="ownership or permissions are unsafe"):
+        _checked_reservation_root(root, create=False)
+    assert not (root / "reservation.json").exists()
 
 
 def test_preview_and_state_root_identity_mismatch_refuse_before_session_creation(tmp_path):
