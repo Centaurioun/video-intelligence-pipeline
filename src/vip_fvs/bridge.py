@@ -31,7 +31,7 @@ _OPERATIONS = {
     "candidate_detail", "source_playback", "cached_preview", "similarity",
     "library", "source_identity_playback", "cached_preview_identity", "collection_list", "collection_detail",
     "collection_create", "collection_rename", "collection_add_candidate",
-    "collection_remove_selection", "index_manager",
+    "collection_remove_selection", "collection_add_window", "collection_list_references", "index_manager",
     "index_manager_reconcile",
     "search_personal_local",
     "search_personal_local_library",
@@ -329,6 +329,8 @@ class BridgeServer:
             "collection_rename": {"collection_id", "title"},
             "collection_add_candidate": {"collection_id", "candidate_ref"},
             "collection_remove_selection": {"collection_id", "selection_id"},
+            "collection_add_window": {"collection_id", "hit"},
+            "collection_list_references": {"collection_id", "limit", "offset"},
             "index_manager": set(),
             "index_manager_reconcile": set(),
             "media_accept_snapshot": _MEDIA_SNAPSHOT_FIELDS,
@@ -357,6 +359,8 @@ class BridgeServer:
             "collection_rename": {"collection_id", "title"},
             "collection_add_candidate": {"collection_id", "candidate_ref"},
             "collection_remove_selection": {"collection_id", "selection_id"},
+            "collection_add_window": {"collection_id", "hit"},
+            "collection_list_references": {"collection_id"},
             "library": set(), "collection_list": set(), "index_manager": set(),
             "index_manager_reconcile": set(),
             "media_accept_snapshot": _MEDIA_SNAPSHOT_FIELDS,
@@ -550,6 +554,13 @@ class BridgeServer:
             return self._desktop(lambda ws: {"status": "OK", "collection": ws.collections.rename(arguments["collection_id"], arguments["title"]).__dict__})
         if operation == "collection_add_candidate":
             return self._desktop(lambda ws: ws.add_candidate(arguments["collection_id"], arguments["candidate_ref"]))
+        if operation == "collection_add_window":
+            return self._desktop(lambda ws: ws.add_window_reference(
+                arguments["collection_id"], self._accepted_media_hits.resolve_window_reference(arguments["hit"])))
+        if operation == "collection_list_references":
+            return self._desktop(lambda ws: ws.list_window_references(
+                arguments["collection_id"], limit=arguments.get("limit", 50),
+                offset=arguments.get("offset", 0)))
         if operation == "collection_remove_selection":
             return self._desktop(lambda ws: _remove_selection(ws, arguments))
         if operation == "index_manager":
@@ -751,6 +762,28 @@ class MediaAcceptedHitRegistry:
             return hit is not None and hit["identity"] == value
         except (AttributeError, KeyError, TypeError):
             return False
+
+    def resolve_window_reference(self, identity: object) -> object:
+        """Project an exact current acknowledged hit into a typed storage candidate."""
+        from .collections import WindowReferenceCandidate
+        from .media_presentation_contracts import HitKey
+
+        try:
+            hit_key = HitKey.from_dict(identity)
+            value = hit_key.to_dict()
+            key = (value["query_id"], value["query_sha256"])
+            canonical_identity = json.dumps(value, sort_keys=True, separators=(",", ":"))
+            record = self._acknowledged.get(key)
+            hit = record["hits"].get(canonical_identity) if record is not None else None
+            if hit is None or hit["identity"] != value:
+                raise ValueError("COLLECTION_WINDOW_HIT_UNACKNOWLEDGED")
+            provenance = hit["provenance"]
+            return WindowReferenceCandidate(
+                hit_key, record["query"], provenance["rank"], provenance["score"],
+                provenance["evidence_class"],
+            )
+        except (ValueError, TypeError, KeyError, AttributeError):
+            raise ValueError("COLLECTION_WINDOW_HIT_UNACKNOWLEDGED") from None
 
 
 def _startup_config_fingerprint(context: object, collections_path: str | None,
