@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from contextlib import contextmanager
 from datetime import datetime, timezone
+import hashlib
 import json
 import math
 import re
@@ -19,7 +20,6 @@ MAX_PAGE_SIZE = 100
 MAX_WINDOW_QUERY_CHARS = 4096
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _EVIDENCE_CLASSES = frozenset({"MATCHED", "MEASURED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE"})
-_VERIFICATION_SEAL = object()
 
 
 @dataclass(frozen=True)
@@ -45,30 +45,27 @@ class SavedSelection:
     semantic_space_id: str | None
 
 
-@dataclass(frozen=True, init=False)
-class VerifiedWindowReference:
-    """Typed, validated input issued by the accepted-hit verifier boundary.
-
-    Construct only through the verifier's internal issuer. The synthetic issuer
-    below exists for storage tests and makes no claim about live retention rights.
-    """
-
+@dataclass(frozen=True)
+class WindowReferenceCandidate:
     hit_key: HitKey
     original_query: str
     original_rank: int
     score: float
     evidence_class: str
 
-    def __init__(self, hit_key: HitKey, original_query: str, original_rank: int,
-                 score: float, evidence_class: str, *, _seal: object = None) -> None:
-        if _seal is not _VERIFICATION_SEAL:
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
-        _validate_window_reference_fields(hit_key, original_query, original_rank, score, evidence_class)
-        object.__setattr__(self, "hit_key", hit_key)
-        object.__setattr__(self, "original_query", original_query)
-        object.__setattr__(self, "original_rank", original_rank)
-        object.__setattr__(self, "score", float(score))
-        object.__setattr__(self, "evidence_class", evidence_class)
+
+@dataclass(frozen=True)
+class VerifiedWindowReference:
+    hit_key: HitKey
+    original_query: str
+    original_rank: int
+    score: float
+    evidence_class: str
+
+    def __post_init__(self) -> None:
+        _validate_window_reference_fields(self.hit_key, self.original_query, self.original_rank,
+                                          self.score, self.evidence_class)
+        object.__setattr__(self, "score", float(self.score))
 
 
 @dataclass(frozen=True)
@@ -100,14 +97,8 @@ def _validate_window_reference_fields(hit_key: object, original_query: object, o
         raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
     if type(evidence_class) is not str or evidence_class not in _EVIDENCE_CLASSES:
         raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-
-
-def make_synthetic_verified_window_reference(*, hit_key: HitKey, original_query: str,
-                                             original_rank: int, score: float,
-                                             evidence_class: str) -> VerifiedWindowReference:
-    """Synthetic-only test seam; does not provide production retention authority."""
-    return VerifiedWindowReference(hit_key, original_query, original_rank, score,
-                                   evidence_class, _seal=_VERIFICATION_SEAL)
+    if hashlib.sha256(original_query.encode("utf-8")).hexdigest() != hit_key.query_sha256:
+        raise ValueError("COLLECTION_WINDOW_QUERY_DIGEST_MISMATCH")
 
 
 def _create_v1_tables(db: sqlite3.Connection) -> None:
@@ -184,7 +175,10 @@ def _uuid(value: object, code: str) -> str:
 class CollectionStore:
     """Own one SQLite connection; future/corrupt stores fail without replacement."""
 
-    def __init__(self, path: str | Path) -> None:
+    def __init__(self, path: str | Path, *, window_reference_verifier: object | None = None) -> None:
+        if window_reference_verifier is not None and not callable(getattr(window_reference_verifier, "verify", None)):
+            raise ValueError("COLLECTION_WINDOW_VERIFIER_INVALID")
+        self._window_reference_verifier = window_reference_verifier
         self.path = Path(path)
         existed = self.path.exists()
         if self.path.is_symlink() or (existed and not self.path.is_file()):
@@ -345,8 +339,14 @@ class CollectionStore:
                 raise ValueError("COLLECTION_SELECTION_NOT_FOUND")
 
     def add_window_reference(self, collection_id: str,
-                             reference: VerifiedWindowReference) -> SavedWindowReference:
+                             candidate: WindowReferenceCandidate) -> SavedWindowReference:
         key = _uuid(collection_id, "COLLECTION_NOT_FOUND")
+        if type(candidate) is not WindowReferenceCandidate:
+            raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
+        verifier = self._window_reference_verifier
+        if verifier is None:
+            raise ValueError("COLLECTION_WINDOW_VERIFIER_UNAVAILABLE")
+        reference = verifier.verify(candidate)
         if type(reference) is not VerifiedWindowReference:
             raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
         _validate_window_reference_fields(reference.hit_key, reference.original_query,

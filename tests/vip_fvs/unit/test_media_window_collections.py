@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+import hashlib
 
 import pytest
 
@@ -8,7 +9,7 @@ from vip_fvs.collections import (
     CollectionStore,
     SCHEMA_VERSION,
     VerifiedWindowReference,
-    make_synthetic_verified_window_reference,
+    WindowReferenceCandidate,
 )
 from vip_fvs.media_presentation_contracts import HitKey
 
@@ -45,10 +46,35 @@ def _hit(**changes):
 
 
 def _reference(**changes):
-    data = dict(hit_key=_hit(), original_query="find the leap", original_rank=2,
+    query = "find the leap"
+    digest = hashlib.sha256(query.encode("utf-8")).hexdigest()
+    data = dict(hit_key=_hit(query_sha256=digest), original_query=query, original_rank=2,
                 score=0.875, evidence_class="MATCHED")
     data.update(changes)
-    return make_synthetic_verified_window_reference(**data)
+    return WindowReferenceCandidate(**data)
+
+
+def _query_reference(query: str):
+    digest = hashlib.sha256(query.encode("utf-8")).hexdigest()
+    hit = _hit(query_sha256=digest)
+    return WindowReferenceCandidate(
+        hit_key=hit, original_query=query, original_rank=2, score=0.875,
+        evidence_class="MATCHED",
+    )
+
+
+class SyntheticVerifier:
+    """Test verifier injected as trusted store-construction configuration."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def verify(self, candidate):
+        self.calls += 1
+        assert type(candidate) is WindowReferenceCandidate
+        return VerifiedWindowReference(candidate.hit_key, candidate.original_query,
+                                       candidate.original_rank, candidate.score,
+                                       candidate.evidence_class)
 
 
 def test_v1_migration_preserves_point_rows_and_rolls_back_ddl_fault(tmp_path, monkeypatch):
@@ -84,7 +110,7 @@ def test_v1_migration_preserves_point_rows_and_rolls_back_ddl_fault(tmp_path, mo
 
 def test_fresh_v2_window_reference_roundtrip_and_exact_hit_after_restart(tmp_path):
     path = tmp_path / "fresh.sqlite3"
-    store = CollectionStore(path)
+    store = CollectionStore(path, window_reference_verifier=SyntheticVerifier())
     collection = store.create("Windows")
     ref = _reference()
     saved = store.add_window_reference(collection.collection_id, ref)
@@ -109,12 +135,15 @@ def test_fresh_v2_window_reference_roundtrip_and_exact_hit_after_restart(tmp_pat
     {"evidence_class": "NOT_AN_EVIDENCE_CLASS"}, {"hit_key": {"caller": "dict"}},
 ])
 def test_invalid_or_unverified_reference_is_rejected_without_write(tmp_path, changes):
-    store = CollectionStore(tmp_path / "invalid.sqlite3")
+    store = CollectionStore(tmp_path / "invalid.sqlite3", window_reference_verifier=SyntheticVerifier())
     collection = store.create("Windows")
-    bad = dict(hit_key=_hit(), original_query="query", original_rank=1, score=0.5, evidence_class="MATCHED")
+    query = "query"
+    bad = dict(hit_key=_hit(query_sha256=hashlib.sha256(query.encode("utf-8")).hexdigest()),
+               original_query=query, original_rank=1, score=0.5, evidence_class="MATCHED")
     bad.update(changes)
+    candidate = WindowReferenceCandidate(**bad)
     with pytest.raises(ValueError):
-        make_synthetic_verified_window_reference(**bad)
+        store.add_window_reference(collection.collection_id, candidate)
     assert store.list_window_references(collection.collection_id) == ()
     store.close()
 
@@ -155,13 +184,79 @@ def test_future_and_corrupt_database_are_not_replaced(tmp_path):
     assert malformed.read_bytes() == original
 
 
-def test_reference_cannot_be_forged_by_constructing_its_type(tmp_path):
-    with pytest.raises(ValueError, match="COLLECTION_WINDOW_REFERENCE_UNVERIFIED"):
-        VerifiedWindowReference(_hit(), "query", 1, 0.5, "MATCHED")
-
+def test_reference_candidate_cannot_write_without_verifier(tmp_path):
     store = CollectionStore(tmp_path / "forged.sqlite3")
     collection = store.create("Windows")
     with pytest.raises(ValueError, match="COLLECTION_WINDOW_REFERENCE_UNVERIFIED"):
         store.add_window_reference(collection.collection_id, {"hit_key": _hit()})
     assert store.list_window_references(collection.collection_id) == ()
     store.close()
+
+
+def test_original_query_utf8_digest_is_required_and_mismatch_does_not_write(tmp_path):
+    store = CollectionStore(tmp_path / "query-digest.sqlite3", window_reference_verifier=SyntheticVerifier())
+    collection = store.create("Windows")
+    exact = _query_reference("café — pirouette")
+    # Legacy construction currently accepts this despite a wrong digest.
+    assert store.add_window_reference(collection.collection_id, exact).original_query == exact.original_query
+    mismatched = WindowReferenceCandidate(
+        hit_key=_hit(query_sha256="f" * 64), original_query="café — pirouette",
+        original_rank=3, score=0.75, evidence_class="MATCHED",
+    )
+    before = store._db.execute("SELECT COUNT(*) FROM window_references").fetchone()[0]
+    with pytest.raises(ValueError, match="COLLECTION_WINDOW_QUERY_DIGEST_MISMATCH"):
+        store.add_window_reference(collection.collection_id, mismatched)
+    assert store._db.execute("SELECT COUNT(*) FROM window_references").fetchone()[0] == before
+    store.close()
+
+
+def test_persisted_original_query_digest_corruption_is_refused_on_read(tmp_path):
+    store = CollectionStore(tmp_path / "persisted-query-digest.sqlite3", window_reference_verifier=SyntheticVerifier())
+    collection = store.create("Windows")
+    ref = _query_reference("naïve café")
+    saved = store.add_window_reference(collection.collection_id, ref)
+    store._db.execute("UPDATE window_references SET original_query=? WHERE selection_id=?",
+                      ("different query", saved.selection_id))
+    with pytest.raises(ValueError, match="COLLECTION_DATABASE_CORRUPT"):
+        store.list_window_references(collection.collection_id)
+    store.close()
+
+
+def test_non_ascii_original_query_roundtrips_as_exact_utf8_text(tmp_path):
+    store = CollectionStore(tmp_path / "unicode-query.sqlite3", window_reference_verifier=SyntheticVerifier())
+    collection = store.create("Windows")
+    query = "舞者 café — 東京 🩰"
+    ref = _query_reference(query)
+    saved = store.add_window_reference(collection.collection_id, ref)
+    store.close()
+    reopened = CollectionStore(tmp_path / "unicode-query.sqlite3", window_reference_verifier=SyntheticVerifier())
+    restored = reopened.list_window_references(collection.collection_id)[0]
+    assert restored == saved
+    assert restored.original_query.encode("utf-8") == query.encode("utf-8")
+    assert restored.hit_key.query_sha256 == hashlib.sha256(query.encode("utf-8")).hexdigest()
+    reopened.close()
+
+
+def test_window_reference_requires_construction_injected_verifier(tmp_path, monkeypatch):
+    monkeypatch.setenv("VIP_WINDOW_REFERENCE_VERIFIER", "test-selected")
+    ordinary = CollectionStore(tmp_path / "ordinary-no-verifier.sqlite3")
+    collection = ordinary.create("Windows")
+    candidate = _query_reference("exact query")
+    before = ordinary._db.execute("SELECT COUNT(*) FROM window_references").fetchone()[0]
+    with pytest.raises(ValueError, match="COLLECTION_WINDOW_VERIFIER_UNAVAILABLE"):
+        ordinary.add_window_reference(collection.collection_id, candidate)
+    assert ordinary._db.execute("SELECT COUNT(*) FROM window_references").fetchone()[0] == before
+    ordinary.close()
+
+    verifier = SyntheticVerifier()
+    trusted = CollectionStore(tmp_path / "injected-verifier.sqlite3", window_reference_verifier=verifier)
+    trusted_collection = trusted.create("Windows")
+    saved = trusted.add_window_reference(trusted_collection.collection_id, candidate)
+    assert verifier.calls == 1
+    assert saved.original_query == "exact query"
+    with pytest.raises(TypeError):
+        trusted.add_window_reference(trusted_collection.collection_id, candidate, verifier=verifier)
+    with pytest.raises(ValueError, match="COLLECTION_WINDOW_REFERENCE_UNVERIFIED"):
+        trusted.add_window_reference(trusted_collection.collection_id, {"hit_key": candidate.hit_key})
+    assert verifier.calls == 1
+    trusted.close()
