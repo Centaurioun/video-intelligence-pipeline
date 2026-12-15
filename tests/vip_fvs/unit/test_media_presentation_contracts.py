@@ -141,6 +141,23 @@ def test_requested_position_rejects_lossy_decimal_float_projection():
             MediaSample.from_dict({**_sample(0), "requested_position": requested})
 
 
+def test_requested_position_fractional_decimal_round_trip_matches_wire_value():
+    requested = json.loads(
+        '{"ordinary":[0.1,0.125],"exponent":1.25e1,"fractional_exponent":1.25e-1,"nested":{"ordinary":0.1}}',
+        parse_float=Decimal,
+    )
+    normalized = MediaSample.from_dict({**_sample(0), "requested_position": requested})
+    encoded = json.dumps(normalized.to_dict()["requested_position"], separators=(",", ":"))
+    decoded = json.loads(encoded, parse_float=Decimal)
+    assert decoded == requested
+
+
+def test_requested_position_rejects_high_precision_fraction_that_wire_float_changes():
+    requested = json.loads('{"n":0.123456789012345678901}', parse_float=Decimal)
+    with pytest.raises(ValueError):
+        MediaSample.from_dict({**_sample(0), "requested_position": requested})
+
+
 def test_temporal_identity_rejects_fractional_float_values():
     with pytest.raises(ValueError):
         HitKey.from_dict({**_hit(), "start_pts": 1.0})

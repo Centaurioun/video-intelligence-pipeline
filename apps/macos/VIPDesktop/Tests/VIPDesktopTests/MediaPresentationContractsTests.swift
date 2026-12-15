@@ -131,7 +131,7 @@ final class MediaPresentationContractsTests: XCTestCase {
     func testRequestedPositionKeepsFractionalStatusAndExactNestedIntegers() throws {
         let base = String(decoding: try fixture("ui04_media_manifest_ready.json"), as: UTF8.self)
         let requested = """
-        {"decimal":1.0,"exponent":1e0,"fraction":0.999999999999999999,"fractional_exponent":1.25e1,"bool":true,"min":-9223372036854775808,"max":9223372036854775807,"beyond_binary64":9007199254740993,"beyond_binary64_decimal":9007199254740993.0}
+        {"decimal":1.0,"exponent":1e0,"fraction":0.1,"ordinary_fraction":0.125,"fractional_exponent":1.25e1,"ordinary_fraction_exponent":1.25e-1,"bool":true,"min":-9223372036854775808,"max":9223372036854775807,"beyond_binary64":9007199254740993,"beyond_binary64_decimal":9007199254740993.0,"nested":{"fraction":0.1}}
         """
         let json = base.replacingOccurrences(of: "\"requested_position\":null", with: "\"requested_position\":\(requested)")
         let sample = try JSONDecoder().decode(Envelope.self, from: Data(json.utf8)).sample
@@ -143,8 +143,21 @@ final class MediaPresentationContractsTests: XCTestCase {
         XCTAssertEqual(sample.requestedPosition?["max"], .integer(Int64.max))
         XCTAssertEqual(sample.requestedPosition?["beyond_binary64"], .integer(9_007_199_254_740_993))
         XCTAssertEqual(sample.requestedPosition?["beyond_binary64_decimal"], .integer(9_007_199_254_740_993))
-        guard case .number? = sample.requestedPosition?["fraction"] else {
-            return XCTFail("A finite near-integer decimal must remain fractional")
+        XCTAssertEqual(sample.requestedPosition?["fraction"], .number(Decimal(string: "0.1")!))
+        XCTAssertEqual(sample.requestedPosition?["ordinary_fraction"], .number(Decimal(string: "0.125")!))
+        XCTAssertEqual(sample.requestedPosition?["ordinary_fraction_exponent"], .number(Decimal(string: "0.125")!))
+        XCTAssertEqual(sample.requestedPosition?["nested"], .object(["fraction": .number(Decimal(string: "0.1")!)]))
+        let encodedPosition = try JSONEncoder().encode(sample.requestedPosition)
+        let decodedPosition = try JSONDecoder().decode([String: JSONValue].self, from: encodedPosition)
+        XCTAssertEqual(decodedPosition, sample.requestedPosition)
+
+        let lossyFractions = [
+            "0.123456789012345678901",
+            "0.999999999999999999",
+        ]
+        for token in lossyFractions {
+            let lossy = base.replacingOccurrences(of: "\"requested_position\":null", with: "\"requested_position\":{\"n\":\(token)}")
+            XCTAssertThrowsError(try JSONDecoder().decode(Envelope.self, from: Data(lossy.utf8)))
         }
         let encoded = try JSONEncoder().encode(sample.requestedPosition)
         let encodedText = String(decoding: encoded, as: UTF8.self)

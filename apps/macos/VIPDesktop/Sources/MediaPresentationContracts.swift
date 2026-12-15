@@ -179,6 +179,20 @@ enum JSONValue: Codable, Equatable, Hashable { case string(String), integer(Int6
                 }
                 self = .integer(integer)
             } else {
+                // Match Python's bounded fractional-number domain: retain a
+                // Decimal only when the existing Float64 JSON projection
+                // reconstructs the same decimal value.
+                let projected = NSDecimalNumber(decimal: n).doubleValue
+                guard projected.isFinite else {
+                    throw DecodingError.dataCorruptedError(in: c, debugDescription: "Requested position fraction is outside the supported numeric range")
+                }
+                let projectedData = try JSONEncoder().encode(projected)
+                let reconstructed = try JSONDecoder().decode(Decimal.self, from: projectedData)
+                var originalFraction = n
+                var reconstructedFraction = reconstructed
+                guard NSDecimalCompare(&originalFraction, &reconstructedFraction) == .orderedSame else {
+                    throw DecodingError.dataCorruptedError(in: c, debugDescription: "Requested position fraction loses value through JSON serialization")
+                }
                 self = .number(n)
             }
         }

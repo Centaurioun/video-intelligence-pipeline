@@ -66,6 +66,15 @@ def _canonical_requested_position(value: object) -> object:
         number = float(value)
         if not math.isfinite(number) or number.is_integer():
             raise ValueError("MEDIA_REQUESTED_POSITION_INVALID")
+        # Accept only fractional Decimals whose value survives the existing
+        # float-to-JSON-number projection. T5/T6 remain responsible for raw
+        # tokens that were already rounded by transport decoding.
+        try:
+            projected = Decimal(json.dumps(number, allow_nan=False))
+        except (TypeError, ValueError, ArithmeticError) as exc:
+            raise ValueError("MEDIA_REQUESTED_POSITION_INVALID") from exc
+        if projected != value:
+            raise ValueError("MEDIA_REQUESTED_POSITION_INVALID")
         return number
     if value is None or type(value) in (bool, str):
         return value
