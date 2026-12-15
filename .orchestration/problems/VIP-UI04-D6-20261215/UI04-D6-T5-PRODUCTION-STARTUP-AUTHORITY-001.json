@@ -1,0 +1,40 @@
+{
+  "problem_id": "UI04-D6-T5-PRODUCTION-STARTUP-AUTHORITY-001",
+  "status": "BLOCKED_PENDING_ARCHITECTURAL_RESOLUTION",
+  "severity": "HIGH",
+  "frontier_impact": "PROTECTED_REAL_MEDIA_STARTUP_BLOCKER",
+  "root_cause_state": "VERIFIED_CAPABILITY_GAP",
+  "symptom": "The ordinary Bridge CLI cannot positively construct a media presentation service from paired configuration because it does not receive an independently issued media authority.",
+  "expected": "Ordinary configured production startup requires an independently authorized, verifier-issued authority supplied through a defined trusted path; configuration bytes and digest alone must not grant authority.",
+  "observed": "bridge.main calls _build_server(args) without media_presentation_authority. The T2 verifier-issued authority registry is process-local and currently supports the authorized synthetic fixture seam only. Missing authority fails closed.",
+  "evidence": {
+    "binding_directives": ["VIP-UI04-D6-RUL-048", "VIP-UI04-D6-RUL-049"],
+    "integrated_baseline": "d9ba1a9f0e51c9d4836a36e35f02e310a529b18b",
+    "source_location": "src/vip_fvs/bridge.py:1108-1332",
+    "synthetic_loader_qualification": "PASS_IN_CONSUMING_SUBPROCESS",
+    "ordinary_configured_cli_startup": "BLOCKED_BY_AUTHORITY",
+    "protected_real_authority": "NOT_ESTABLISHED"
+  },
+  "verified_capabilities": [
+    "paired_config_arguments",
+    "independently_pinned_config_loader",
+    "synthetic_verifier_issued_service_construction_in_consuming_process",
+    "fail_closed_missing_authority"
+  ],
+  "missing_capabilities": [
+    "authorized_production_authority_supply",
+    "positive_ordinary_configured_CLI_startup"
+  ],
+  "downstream_impact": {
+    "blocks_synthetic_component_acceptance": false,
+    "blocks_T6_synthetic_milestone": false,
+    "blocks_protected_real_media_startup": true
+  },
+  "implementation_release": "NONE",
+  "prohibited_resolution": [
+    "Do not create a production issuer solely to pass qualification.",
+    "Do not weaken authority validation or reinterpret configuration digests as permission.",
+    "Do not represent the synthetic consuming-process seam as production startup."
+  ],
+  "next_action": "Await a separate binding architectural resolution before any production-authority implementation or protected-real startup qualification."
+}
