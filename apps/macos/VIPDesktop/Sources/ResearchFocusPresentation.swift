@@ -9,6 +9,11 @@ enum ResearchFocusContent: Equatable {
 struct ResearchFocusPresentation: Equatable {
     var isRequested = false
 
+    static func steppedSampleIndex(current: Int, delta: Int, count: Int) -> Int? {
+        guard count > 0, current >= 0, current < count, delta == -1 || delta == 1 else { return nil }
+        return min(count - 1, max(0, current + delta))
+    }
+
     func content(section: WorkspaceSection, layout: WorkspaceLayout, hasSelection: Bool) -> ResearchFocusContent {
         guard isRequested, section == .search, layout == .research else { return .standard }
         return hasSelection ? .selectedDetail : .noSelection

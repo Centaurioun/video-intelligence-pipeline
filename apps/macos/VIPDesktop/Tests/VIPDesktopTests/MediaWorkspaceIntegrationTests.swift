@@ -3,6 +3,7 @@ import CryptoKit
 import CoreGraphics
 import ImageIO
 import Foundation
+import Combine
 @testable import VIPDesktop
 
 @MainActor
@@ -25,12 +26,16 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         private let acknowledgementRelease = DispatchSemaphore(value: 0)
         private let imageEntered = DispatchSemaphore(value: 0)
         private let imageRelease = DispatchSemaphore(value: 0)
+        private let manifestEntered = DispatchSemaphore(value: 0)
+        private let manifestRelease = DispatchSemaphore(value: 0)
         private let imageData: Data
         private var running = false
         private var generation: UUID?
         private var nextFrame = Data()
         private var blockNextAcknowledgement = false
         private var blockedImageResponses = 0
+        private var blockedManifestResponses = 0
+        private var failedManifestResponses = 0
         private var nextAckResponseQueryID: String?
         private var nextManifestOffset: Int?
         private var nextManifestLimit: Int?
@@ -38,6 +43,9 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         private var imageFailureKinds = Set<String>()
         private var corruptImageKinds = Set<String>()
         private var missingSelectedSampleIDs = Set<String>()
+        private var paginatedSourceManifest = false
+        private var paginatedSourceSampleCount = 4
+        private var streamAwareSourceFixture = false
         private var operations: [String] = []
         private var nextSearchStatus = "OK"
         private var noMatchQueryIDs = Set<String>()
@@ -109,6 +117,21 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
             lock.lock(); missingSelectedSampleIDs.insert(sampleID); lock.unlock()
         }
 
+        func enablePaginatedSourceManifest(sampleCount: Int = 4) {
+            lock.lock(); paginatedSourceManifest = true; paginatedSourceSampleCount = sampleCount; lock.unlock()
+        }
+
+        func blockNextManifestResponse() { lock.lock(); blockedManifestResponses += 1; lock.unlock() }
+        func failNextManifestResponse() { lock.lock(); failedManifestResponses += 1; lock.unlock() }
+        func waitForManifest(timeout: TimeInterval = 2) -> Bool {
+            manifestEntered.wait(timeout: .now() + timeout) == .success
+        }
+        func releaseManifest() { manifestRelease.signal() }
+
+        func enableStreamAwareSourceFixture() {
+            lock.lock(); streamAwareSourceFixture = true; lock.unlock()
+        }
+
         func blockNextImageResponse() {
             lock.lock(); blockedImageResponses += 1; lock.unlock()
         }
@@ -177,21 +200,26 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                 nextFrame = frame
                 return
             case "media_catalog":
-                let key: [String: Any] = [
-                    "catalog_sha256": Self.digest(Data("catalog".utf8)), "occurrence_id": "source-occurrence",
-                    "source_revision_id": "source-revision", "source_sha256": String(repeating: "9", count: 64),
-                    "stream_index": 0,
-                ]
-                result = [
-                    "status": "OK", "items": [[
-                        "source_key": key, "label": "synthetic-source", "presence_state": "PRESENT",
+                let streamIndices = streamAwareSourceFixture ? [0, 1] : [0]
+                let items = streamIndices.map { stream in
+                    let key: [String: Any] = [
+                        "catalog_sha256": Self.digest(Data("catalog".utf8)), "occurrence_id": "source-occurrence",
+                        "source_revision_id": "source-revision", "source_sha256": String(repeating: "9", count: 64),
+                        "stream_index": stream,
+                    ]
+                    return [
+                        "source_key": key, "label": "synthetic-source-\(stream)", "presence_state": "PRESENT",
                         "identity_state": "VERIFIED", "index_state": "INDEXED", "preview_state": "NOT_OBSERVED",
                         "duration_seconds": NSNull(), "time_basis": NSNull(), "geometry": NSNull(),
-                    ]], "declared_count": 1, "presence_counts": ["PRESENT": 1], "index_counts": ["INDEXED": 1],
-                    "preview_counts": ["NOT_OBSERVED": 1],
-                    "scope": ["basis": "CURRENT_MANIFEST", "declared_entry_count": 1,
+                    ] as [String: Any]
+                }
+                result = [
+                    "status": "OK", "items": items, "declared_count": items.count,
+                    "presence_counts": ["PRESENT": items.count], "index_counts": ["INDEXED": items.count],
+                    "preview_counts": ["NOT_OBSERVED": items.count],
+                    "scope": ["basis": "CURRENT_MANIFEST", "declared_entry_count": items.count,
                               "archive_coverage_state": "NOT_OBSERVED"],
-                    "coverage_state": "UNKNOWN", "filtered_count": 1,
+                    "coverage_state": "UNKNOWN", "filtered_count": items.count,
                     "limit": arguments["limit"] as? Int ?? 50, "offset": arguments["offset"] as? Int ?? 0,
                     "next_offset": NSNull(),
                 ]
@@ -200,11 +228,28 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                       let kind = scope["kind"] as? String else { throw BridgeError.invalidEnvelope }
                 let scopeKey = try Self.canonicalKey(scope)
                 let commitment = Self.digest(Data("manifest-\(scopeKey)".utf8))
-                var samples = kind == "SOURCE" ? [] : [makeSample(id: "card-0", derivative: "derivative-card", pts: 0, profile: "CARD", commitment: commitment)]
-                samples += [
-                    makeSample(id: "selected-0", derivative: "derivative-selected-0", pts: 0, profile: "SELECTED", commitment: commitment),
-                    makeSample(id: "selected-1", derivative: "derivative-selected-1", pts: 1, profile: "SELECTED", commitment: commitment),
-                ]
+                let stream = (scope["source"] as? [String: Any])?["stream_index"] as? Int ?? 0
+                let cardID = streamAwareSourceFixture ? "card-\(stream)" : "card-0"
+                let cardDerivative = streamAwareSourceFixture ? "derivative-card-\(stream)" : "derivative-card"
+                var allSamples = kind == "SOURCE" ? [] : [makeSample(id: cardID, derivative: cardDerivative, pts: stream * 10, profile: "CARD", commitment: commitment)]
+                let selectedCount = kind == "SOURCE" && paginatedSourceManifest ? paginatedSourceSampleCount : 2
+                allSamples += (0..<selectedCount).map { index in
+                    let sampleID = streamAwareSourceFixture ? "selected-\(stream)-\(index)" : "selected-\(index)"
+                    let derivativeID = streamAwareSourceFixture ? "derivative-selected-\(stream)-\(index)" : "derivative-selected-\(index)"
+                    return makeSample(id: sampleID, derivative: derivativeID,
+                               pts: stream * 10 + index, profile: "SELECTED", commitment: commitment)
+                }
+                let offset = nextManifestOffset ?? (arguments["offset"] as? Int ?? 0)
+                let limit = nextManifestLimit ?? (arguments["limit"] as? Int ?? 8)
+                nextManifestOffset = nil
+                nextManifestLimit = nil
+                let pageSamples: [[String: Any]]
+                if kind == "SOURCE" && paginatedSourceManifest {
+                    pageSamples = Array(allSamples.dropFirst(offset).prefix(2))
+                } else {
+                    pageSamples = allSamples
+                }
+                var samples = pageSamples
                 samples = samples.map { sample in
                     guard missingSelectedSampleIDs.contains(sample["sample_id"] as? String ?? "") else { return sample }
                     var missing = sample
@@ -218,15 +263,13 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                     return missing
                 }
                 manifestCommitments[scopeKey] = commitment
-                samplesByScope[scopeKey] = samples
-                let offset = nextManifestOffset ?? (arguments["offset"] as? Int ?? 0)
-                let limit = nextManifestLimit ?? (arguments["limit"] as? Int ?? 8)
-                nextManifestOffset = nil
-                nextManifestLimit = nil
+                samplesByScope[scopeKey] = allSamples
+                let nextOffset: Any = kind == "SOURCE" && paginatedSourceManifest && offset + pageSamples.count < allSamples.count
+                    ? offset + pageSamples.count : NSNull()
                 result = [
                     "status": "OK", "scope": scope, "samples": samples,
                     "manifest_commitment_sha256": commitment, "physical_sample_count": 1, "rendition_count": 1,
-                    "limit": limit, "offset": offset, "next_offset": NSNull(),
+                    "limit": limit, "offset": offset, "next_offset": nextOffset,
                 ]
             case "media_image":
                 guard let scope = arguments["scope"] as? [String: Any],
@@ -254,7 +297,9 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                 result = ["status": "OK"]
             }
             let envelopeStatus = operation == "search_personal_local_library"
-                ? result["status"] as? String ?? "OK" : "OK"
+                ? result["status"] as? String ?? "OK"
+                : (operation == "media_manifest" && failedManifestResponses > 0 ? "ERROR" : "OK")
+            if operation == "media_manifest", failedManifestResponses > 0 { failedManifestResponses -= 1 }
             nextFrame = try Self.frame(requestID: requestID, status: envelopeStatus, result: result)
         }
 
@@ -267,6 +312,8 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
             if shouldBlockAcknowledgement { blockNextAcknowledgement = false }
             let shouldBlockImage = blockedImageResponses > 0 && operations.last == "media_image"
             if shouldBlockImage { blockedImageResponses -= 1 }
+            let shouldBlockManifest = blockedManifestResponses > 0 && operations.last == "media_manifest"
+            if shouldBlockManifest { blockedManifestResponses -= 1 }
             lock.unlock()
             if shouldBlockAcknowledgement {
                 acknowledgementEntered.signal()
@@ -275,6 +322,10 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
             if shouldBlockImage {
                 imageEntered.signal()
                 _ = imageRelease.wait(timeout: .now() + 2)
+            }
+            if shouldBlockManifest {
+                manifestEntered.signal()
+                _ = manifestRelease.wait(timeout: .now() + 2)
             }
             return frame
         }
@@ -888,12 +939,18 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         let source = try makeSource()
         model.selectLibrarySource(source)
         for _ in 0..<100 where !model.sourceMediaStatus.contains("Admitted source visual") { try? await Task.sleep(for: .milliseconds(2)) }
-        XCTAssertEqual(model.sourceMediaSelectionIndex[source.id], 0)
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source.presentationIdentity], 0)
+        let admittedSamples = try XCTUnwrap(model.sourceMediaSamples[source.presentationIdentity])
+        XCTAssertTrue(admittedSamples.prefix(8).allSatisfy {
+            model.sourceMediaThumbnail(for: source, sample: $0) != nil
+        }, "The bounded chronological SOURCE overview uses only images admitted to MediaImageCache.")
 
+        model.forgetSourceSampleImageForTesting(admittedSamples[1], source: source)
         child.blockNextImageResponse()
         model.selectSourceMediaSample(1, for: source)
         let firstEntered = await Task.detached { child.waitForImage() }.value
         XCTAssertTrue(firstEntered)
+        model.forgetSourceSampleImageForTesting(admittedSamples[0], source: source)
         child.blockNextImageResponse()
         model.selectSourceMediaSample(0, for: source)
         child.releaseImage()
@@ -901,14 +958,294 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         XCTAssertTrue(secondEntered)
         try? await Task.sleep(for: .milliseconds(40))
 
-        XCTAssertEqual(model.sourceMediaSelectionIndex[source.id], 0,
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source.presentationIdentity], 0,
                        "The late sample-1 response must not change the currently selected PTS")
         XCTAssertTrue(model.sourceMediaStatus.contains("Loading source sample at PTS 0"),
                        "The late response must not replace the current selection's loading status")
         child.releaseImage()
         for _ in 0..<100 where !model.sourceMediaStatus.contains("Admitted source visual") { try? await Task.sleep(for: .milliseconds(2)) }
-        XCTAssertEqual(model.sourceMediaSelectionIndex[source.id], 0)
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source.presentationIdentity], 0)
         XCTAssertTrue(model.sourceMediaStatus.contains("PTS 0"))
+    }
+
+    func testSourceFilmstripLoadsManifestPagesOnDemandWithCommittedChronologicalSamples() async throws {
+        let child = makeChild()
+        child.enablePaginatedSourceManifest()
+        let model = configuredModel(child: child)
+        let source = try makeSource()
+
+        model.selectLibrarySource(source)
+        for _ in 0..<200 where !(model.sourceMediaStatus.contains("Admitted source visual") && model.sourceMediaStatus.contains("PTS 0")) { try? await Task.sleep(for: .milliseconds(2)) }
+        XCTAssertEqual(model.sourceMediaSamples[source.presentationIdentity]?.map(\.pts), [0, 1])
+        XCTAssertTrue(model.sourceMediaHasMoreSamples(for: source))
+        XCTAssertTrue((model.sourceMediaSamples[source.presentationIdentity] ?? []).allSatisfy {
+            model.sourceMediaThumbnail(for: source, sample: $0) != nil
+        })
+
+        model.loadMoreSourceMediaSamples(for: source)
+        for _ in 0..<200 where !model.sourceMediaStatus.contains("Loaded 2 more") { try? await Task.sleep(for: .milliseconds(2)) }
+
+        XCTAssertEqual(model.sourceMediaSamples[source.presentationIdentity]?.map(\.pts), [0, 1, 2, 3])
+        XCTAssertFalse(model.sourceMediaHasMoreSamples(for: source))
+        XCTAssertEqual(child.operationCount("media_manifest"), 2)
+        XCTAssertEqual(child.operationCount("media_image"), 4,
+                       "Each visible admitted sample must use the page commitment and source identity. Observed: \(child.observedOperations); status: \(model.sourceMediaStatus)")
+        XCTAssertTrue((model.sourceMediaSamples[source.presentationIdentity] ?? []).allSatisfy {
+            model.sourceMediaThumbnail(for: source, sample: $0) != nil
+        })
+        XCTAssertFalse(child.observedOperations.contains("search_personal_local_library"))
+        XCTAssertFalse(child.observedOperations.contains("media_prepare"))
+    }
+
+    func testInvalidSourcePageRemainsRetryableAndIsNotReportedAsEndOfManifest() async throws {
+        let child = makeChild()
+        child.enablePaginatedSourceManifest(sampleCount: 4)
+        let model = configuredModel(child: child)
+        let source = try makeSource()
+        model.selectLibrarySource(source)
+        for _ in 0..<200 where !(model.sourceMediaStatus.contains("Admitted source visual") && model.sourceMediaSamples[source.presentationIdentity]?.count == 2) {
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        child.setNextManifestOffset(0)
+        model.loadMoreSourceMediaSamples(for: source)
+        for _ in 0..<200 where !model.sourceMediaStatus.contains("unavailable or invalid") {
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        XCTAssertTrue(model.sourceMediaStatus.contains("unavailable or invalid"))
+        XCTAssertTrue(model.sourceMediaHasMoreSamples(for: source),
+                      "A malformed page preserves its retry offset and is not treated as a valid end-of-manifest response.")
+        XCTAssertEqual(model.sourceMediaSamples[source.presentationIdentity]?.map(\.pts), [0, 1])
+    }
+
+    func testSelectingCachedSourceSampleDuringPageRequestRetiresPaginationOwner() async throws {
+        for shouldFail in [false, true] {
+            let child = makeChild()
+            child.enablePaginatedSourceManifest(sampleCount: 6)
+            let model = configuredModel(child: child)
+            let source = try makeSource()
+            model.selectLibrarySource(source)
+            for _ in 0..<200 where !(model.sourceMediaStatus.contains("Admitted source visual") && model.sourceMediaStatus.contains("PTS 0")) {
+                try? await Task.sleep(for: .milliseconds(2))
+            }
+            XCTAssertEqual(model.sourceMediaSamples[source.presentationIdentity]?.map(\.pts), [0, 1])
+            XCTAssertFalse(model.sourceMediaLoadingMore)
+
+            if shouldFail { child.failNextManifestResponse() }
+            child.blockNextManifestResponse()
+            model.loadMoreSourceMediaSamples(for: source)
+            let manifestEntered = await Task.detached { child.waitForManifest() }.value
+            XCTAssertTrue(manifestEntered)
+            XCTAssertTrue(model.sourceMediaLoadingMore)
+
+            model.selectSourceMediaSample(1, for: source)
+            XCTAssertEqual(model.sourceMediaSelectionIndex[source.presentationIdentity], 1)
+            XCTAssertFalse(model.sourceMediaLoadingMore,
+                           "Sample selection retires a pagination loader owned by its prior source generation.")
+            let selectedStatus = model.sourceMediaStatus
+            let samplesBeforeRelease = model.sourceMediaSamples[source.presentationIdentity]
+            child.releaseManifest()
+            try? await Task.sleep(for: .milliseconds(40))
+
+            XCTAssertEqual(model.sourceMediaStatus, selectedStatus,
+                           "Late page \(shouldFail ? "failure" : "success") cannot replace newer sample attribution.")
+            XCTAssertEqual(model.sourceMediaSamples[source.presentationIdentity], samplesBeforeRelease)
+            XCTAssertTrue(model.sourceMediaHasMoreSamples(for: source),
+                           "A stale response does not erase a valid next-page capability.")
+        }
+    }
+
+    func testLateSourcePageAfterContextReplacementCannotRestoreRetiredPresentation() async throws {
+        let child = makeChild()
+        child.enablePaginatedSourceManifest(sampleCount: 6)
+        let model = configuredModel(child: child)
+        let source = try makeSource()
+        model.selectLibrarySource(source)
+        for _ in 0..<200 where !(model.sourceMediaStatus.contains("Admitted source visual") && model.sourceMediaSamples[source.presentationIdentity]?.count == 2) {
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        child.blockNextManifestResponse()
+        model.loadMoreSourceMediaSamples(for: source)
+        let manifestEntered = await Task.detached { child.waitForManifest() }.value
+        XCTAssertTrue(manifestEntered)
+        model.discoverSearchMode = .workspace
+        let retiredStatus = model.sourceMediaStatus
+        let retainedSamples = model.sourceMediaSamples[source.presentationIdentity]
+        child.releaseManifest()
+        try? await Task.sleep(for: .milliseconds(40))
+        XCTAssertEqual(model.sourceMediaStatus, retiredStatus)
+        XCTAssertEqual(model.sourceMediaSamples[source.presentationIdentity], retainedSamples)
+        XCTAssertFalse(model.sourceMediaLoadingMore)
+    }
+
+    func testSourceSampleGroupsNavigateLaterPagesAndHoverUsesOnlyCachedImages() async throws {
+        let child = makeChild()
+        child.enablePaginatedSourceManifest(sampleCount: 18)
+        let model = configuredModel(child: child)
+        let source = try makeSource()
+        model.selectLibrarySource(source)
+        for _ in 0..<300 where !(model.sourceMediaStatus.contains("Admitted source visual")
+            && model.sourceMediaSamples[source.presentationIdentity]?.count == 2) {
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+
+        for expectedCount in stride(from: 4, through: 18, by: 2) {
+            model.loadMoreSourceMediaSamples(for: source)
+            for _ in 0..<500 where model.sourceMediaLoadingMore
+                || (model.sourceMediaSamples[source.presentationIdentity]?.count ?? 0) < expectedCount {
+                try? await Task.sleep(for: .milliseconds(2))
+            }
+            XCTAssertEqual(model.sourceMediaSamples[source.presentationIdentity]?.count, expectedCount)
+        }
+        let samples = try XCTUnwrap(model.sourceMediaSamples[source.presentationIdentity])
+        XCTAssertEqual(samples.count, 18)
+        XCTAssertEqual(model.sourceMediaGroupCount(for: source), 3)
+        XCTAssertEqual(LibrarySourceSampleGroups.visibleRange(sampleCount: samples.count, groupIndex: 2), 16..<18)
+        XCTAssertLessThanOrEqual(LibrarySourceSampleGroups.visibleRange(sampleCount: samples.count, groupIndex: 2).count, 8)
+
+        model.selectSourceMediaSample(0, for: source)
+        model.moveSourceMediaGroup(2, for: source)
+        XCTAssertEqual(model.sourceMediaVisibleGroup(for: source), 2)
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source.presentationIdentity], 0,
+                       "Changing visible group does not replace the selected source sample.")
+
+        let firstTileInThirdGroup = try XCTUnwrap(model.sourceMediaVisibleTiles(for: source).first)
+        XCTAssertEqual(firstTileInThirdGroup.globalIndex, 16)
+        XCTAssertEqual(firstTileInThirdGroup.sample.sampleID, samples[16].sampleID)
+        model.selectSourceMediaSample(firstTileInThirdGroup, for: source)
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source.presentationIdentity], 16,
+                       "The first mounted tile in group 3 selects global sample 16, never sample 0.")
+        XCTAssertEqual(model.selectedSourceMediaSampleIdentity(for: source), firstTileInThirdGroup.identity,
+                       "The mounted tile action and selected highlight use the exact same sample identity.")
+        model.selectSourceMediaSample(0, for: source)
+
+        let searchCount = child.operationCount("search_personal_local_library")
+        let imageCount = child.operationCount("media_image")
+        let selectedStatus = model.sourceMediaStatus
+        let committedImage = try XCTUnwrap(model.sourceMediaThumbnail(for: source, sample: samples[0]))
+        let hoverImage = try XCTUnwrap(model.sourceMediaThumbnail(for: source, sample: samples[1]))
+        let hoverTile = try XCTUnwrap(model.sourceMediaVisibleTiles(for: source).first(where: { $0.sample == samples[1] }))
+        let initialGroupRevision = model.sourceMediaVisibleGroupRevision(for: source)
+        let initialInteractionRevision = model.sourceMediaInteractionRevision
+        model.setHoveredSourceSample(hoverTile, groupIndex: 0, groupRevision: initialGroupRevision,
+                                     interactionRevision: initialInteractionRevision, for: source)
+        let hoverPresentation = try XCTUnwrap(model.sourceMediaDisplayPresentation(for: source))
+        XCTAssertTrue(hoverPresentation.image === hoverImage,
+                      "Hover temporarily presents only the already cached hovered sample.")
+        XCTAssertTrue(hoverPresentation.isHover)
+        XCTAssertEqual(hoverPresentation.identity, hoverTile.identity)
+        XCTAssertEqual(hoverPresentation.sample?.pts, samples[1].pts)
+        XCTAssertEqual(hoverPresentation.sample?.timebaseNum, samples[1].timebaseNum)
+        XCTAssertEqual(hoverPresentation.sample?.timebaseDen, samples[1].timebaseDen)
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source.presentationIdentity], 0,
+                       "Hover timing remains independent from the committed sample selection.")
+        XCTAssertEqual(model.sourceMediaStatus, selectedStatus,
+                       "Hover imagery does not mutate committed sample status.")
+        XCTAssertEqual(child.operationCount("media_image"), imageCount,
+                       "Hover reads only the existing admitted cache and cannot request a derivative.")
+        model.setHoveredSourceSample(nil, groupIndex: 0,
+                                     groupRevision: model.sourceMediaVisibleGroupRevision(for: source),
+                                     interactionRevision: model.sourceMediaInteractionRevision, for: source)
+        let restoredPresentation = try XCTUnwrap(model.sourceMediaDisplayPresentation(for: source))
+        XCTAssertTrue(restoredPresentation.image === committedImage,
+                      "Hover exit restores the committed selection image.")
+        XCTAssertEqual(restoredPresentation.sample?.pts, samples[0].pts)
+        XCTAssertEqual(restoredPresentation.identity, model.selectedSourceMediaSampleIdentity(for: source))
+        XCTAssertFalse(restoredPresentation.isHover)
+
+        model.moveSourceMediaGroup(1, for: source)
+        let staleHoverTile = try XCTUnwrap(model.sourceMediaVisibleTiles(for: source).first)
+        let staleGroupRevision = model.sourceMediaVisibleGroupRevision(for: source)
+        let staleInteractionRevision = model.sourceMediaInteractionRevision
+        var notifications = 0
+        let observation = model.objectWillChange.sink { _ in notifications += 1 }
+        model.setHoveredSourceSample(staleHoverTile, groupIndex: 1, groupRevision: staleGroupRevision,
+                                     interactionRevision: staleInteractionRevision, for: source)
+        XCTAssertGreaterThan(notifications, 0, "The mounted LibraryWorkspaceView observes hover changes.")
+        notifications = 0
+        model.moveSourceMediaGroup(-1, for: source)
+        XCTAssertGreaterThan(notifications, 0, "The mounted LibraryWorkspaceView observes visible group changes.")
+        model.setHoveredSourceSample(staleHoverTile, groupIndex: 1, groupRevision: staleGroupRevision,
+                                     interactionRevision: staleInteractionRevision, for: source)
+        XCTAssertNil(model.hoveredSourceSampleIdentity,
+                     "A hover callback from the group replaced moments ago is ignored.")
+        model.moveSourceMediaGroup(1, for: source)
+        model.setHoveredSourceSample(staleHoverTile, groupIndex: 1, groupRevision: staleGroupRevision,
+                                     interactionRevision: staleInteractionRevision, for: source)
+        XCTAssertNil(model.hoveredSourceSampleIdentity,
+                     "A stale hover callback remains rejected after group-index ABA.")
+        model.moveSourceMediaGroup(-1, for: source)
+        XCTAssertTrue(model.sourceMediaDisplayImage(for: source) === committedImage,
+                      "Replacing the visible group retires hover from the prior group.")
+        model.moveSourceMediaGroup(1, for: source)
+        let replacedSourceGroupRevision = model.sourceMediaVisibleGroupRevision(for: source)
+        let replacedSourceInteractionRevision = model.sourceMediaInteractionRevision
+        let otherStream = try makeSource(stream: 1)
+        model.selectLibrarySource(otherStream)
+        XCTAssertNil(model.sourceMediaDisplayImage(for: source),
+                     "The prior source is not presented while another stream owns the inspector.")
+        model.selectLibrarySource(source)
+        model.setHoveredSourceSample(staleHoverTile, groupIndex: 1,
+                                     groupRevision: replacedSourceGroupRevision,
+                                     interactionRevision: replacedSourceInteractionRevision, for: source)
+        XCTAssertNil(model.hoveredSourceSampleIdentity,
+                     "A callback from before source replacement cannot be reused after switching back to that source.")
+        XCTAssertTrue(model.sourceMediaDisplayImage(for: source) === committedImage)
+        withExtendedLifetime(observation) {}
+        model.selectLibrarySource(source)
+
+        model.moveSourceMediaSelection(by: 1, for: source)
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source.presentationIdentity], 1)
+        XCTAssertEqual(child.operationCount("search_personal_local_library"), searchCount,
+                       "Scoped sample navigation never submits semantic search.")
+        XCTAssertEqual(child.operationCount("media_image"), imageCount,
+                       "Navigating to an already cached sample does not issue a media request.")
+        XCTAssertFalse(child.observedOperations.contains("media_prepare"))
+    }
+
+    func testSourcePresentationStateIsIsolatedByStreamAndRejectsLatePriorStreamImage() async throws {
+        let child = makeChild()
+        child.enableStreamAwareSourceFixture()
+        let model = configuredModel(child: child)
+        let source0 = try makeSource(stream: 0)
+        let source1 = try makeSource(stream: 1)
+        XCTAssertEqual(source0.id, source1.id)
+        XCTAssertNotEqual(source0.presentationIdentity, source1.presentationIdentity)
+
+        child.blockNextImageResponse()
+        model.selectLibrarySource(source0)
+        let firstImageEntered = await Task.detached { child.waitForImage() }.value
+        XCTAssertTrue(firstImageEntered)
+
+        model.selectLibrarySource(source1)
+        child.releaseImage()
+        for _ in 0..<200 where !(model.sourceMediaStatus.contains("Admitted source visual") && model.sourceMediaStatus.contains("PTS 10")) { try? await Task.sleep(for: .milliseconds(2)) }
+        XCTAssertTrue(model.sourceMediaStatus.contains("PTS 10"), "The late stream-0 image must not become stream 1's selection. Status: \(model.sourceMediaStatus); operations: \(child.observedOperations)")
+        guard case .source(let stream1Key)? = model.sourceMediaImageIdentity?.scope else {
+            return XCTFail("Stream 1 must own the visible admitted image. Status: \(model.sourceMediaStatus); operations: \(child.observedOperations)")
+        }
+        XCTAssertEqual(stream1Key.streamIndex, 1)
+        XCTAssertNotNil(model.sourceMediaImage(for: source1))
+        XCTAssertEqual(model.sourceMediaSamples[source1.presentationIdentity]?.map(\.pts), [10, 11])
+        model.selectSourceMediaSample(1, for: source1)
+        XCTAssertTrue(model.sourceMediaStatus.contains("PTS 11"))
+
+        let manifestsBeforeReturning = child.operationCount("media_manifest")
+        model.selectLibrarySource(source0)
+        for _ in 0..<200 where !(model.sourceMediaStatus.contains("Admitted source visual") && model.sourceMediaStatus.contains("PTS 0")) { try? await Task.sleep(for: .milliseconds(2)) }
+        XCTAssertTrue(model.sourceMediaStatus.contains("PTS 0"), "Returning to stream 0 restores its own selected sample.")
+        XCTAssertEqual(model.sourceMediaSamples[source0.presentationIdentity]?.map(\.pts), [0, 1])
+        XCTAssertEqual(model.sourceMediaSamples[source1.presentationIdentity]?.map(\.pts), [10, 11])
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source0.presentationIdentity], 0)
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source1.presentationIdentity], 1)
+        XCTAssertEqual(child.operationCount("media_manifest"), manifestsBeforeReturning,
+                       "Returning to stream 0 uses its own retained manifest state without relabeling stream 1 data.")
+        guard case .source(let stream0Key)? = model.sourceMediaImageIdentity?.scope else {
+            return XCTFail("Returning to stream 0 must restore its own admitted image.")
+        }
+        XCTAssertEqual(stream0Key.streamIndex, 0)
+        XCTAssertNotEqual(model.sourceMediaImageIdentities[source0.presentationIdentity],
+                          model.sourceMediaImageIdentities[source1.presentationIdentity])
+        XCTAssertNotNil(model.sourceMediaImage(for: source0))
     }
 
     func testSourceManifestLimitAndOffsetMustMatchRequestedPage() async throws {
@@ -934,11 +1271,13 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         model.selectLibrarySource(source)
         for _ in 0..<100 where !model.sourceMediaStatus.contains("Admitted source visual") { try? await Task.sleep(for: .milliseconds(2)) }
 
+        model.forgetSourceSampleImageForTesting(try XCTUnwrap(model.sourceMediaSamples[source.presentationIdentity]?[1]), source: source)
         child.blockNextImageResponse()
         child.corruptNextImage(for: "SOURCE")
         model.selectSourceMediaSample(1, for: source)
         let firstEntered = await Task.detached { child.waitForImage() }.value
         XCTAssertTrue(firstEntered)
+        model.forgetSourceSampleImageForTesting(try XCTUnwrap(model.sourceMediaSamples[source.presentationIdentity]?[0]), source: source)
         child.blockNextImageResponse()
         model.selectSourceMediaSample(0, for: source)
         child.releaseImage()

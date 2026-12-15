@@ -1423,6 +1423,30 @@ final class BridgeEnvelopeTests: XCTestCase {
     }
 
     @MainActor
+    func testAcceptedWindowRemovalStaysNonactionableWhenReferenceRefreshFails() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try collectionDetailFrame()],
+            [try collectionReferencesFrame([savedWindowReferenceRecord()])],
+        ])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.openCollection(BridgeCollection(collection_id: "collection-window-1", title: "Saved",
+                                              created_at: "now", updated_at: "now"))
+        await waitForModelIdle(model)
+        let reference = try XCTUnwrap(model.savedWindowReferences.first)
+        child.setResponseSequence([[try wireFrame(["status": "OK"])],
+                                   [try wireFrame(["status": "ERROR", "error_code": "REFRESH_FAILED"]) ]])
+
+        model.removeWindowReference(reference)
+        await waitForModelIdle(model)
+
+        XCTAssertTrue(model.savedWindowReferences.isEmpty)
+        XCTAssertTrue(model.status.contains("mutation accepted, refresh unsuccessful"))
+        XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String }.suffix(2),
+                       ["collection_remove_window", "collection_list_references"])
+    }
+
+    @MainActor
     func testWindowRemovalRefreshCannotRestoreRecordsAfterStartupContextReplacement() async throws {
         let child = ControlledBridgeChild()
         child.setResponseSequence([
@@ -1775,6 +1799,28 @@ final class BridgeEnvelopeTests: XCTestCase {
     }
 
     @MainActor
+    func testAcceptedPointRemovalStaysNonactionableWhenEvidenceRefreshFails() async throws {
+        let child = ControlledBridgeChild()
+        let record = pointSelectionRecord(selectionID: "owned", collectionID: "current")
+        let selection = try JSONDecoder().decode(BridgeSavedSelection.self,
+            from: JSONSerialization.data(withJSONObject: record))
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.selectedCollection = BridgeCollection(collection_id: "current", title: "Current",
+                                                     created_at: "now", updated_at: "now")
+        model.savedSelections = [selection]
+        child.setResponseSequence([[try wireFrame(["status": "OK"])],
+                                   [try wireFrame(["status": "ERROR", "error_code": "DETAIL_REFRESH_FAILED"]) ]])
+
+        model.removeSelection(selection)
+        await waitForModelIdle(model)
+
+        XCTAssertTrue(model.savedSelections.isEmpty)
+        XCTAssertTrue(model.status.contains("mutation accepted, refresh unsuccessful"))
+        XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String },
+                       ["collection_remove_selection", "collection_detail"])
+    }
+
+    @MainActor
     func testCreateCompletionAfterStartupContextReplacementCannotSelectOldContextCollection() async throws {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try collectionMutationFrame(collectionID: "stale", title: "Stale")])
@@ -1951,6 +1997,170 @@ final class BridgeEnvelopeTests: XCTestCase {
             XCTAssertFalse(model.mediaStatusSummary.contains("0 declared"))
             XCTAssertTrue(model.mediaOperationEligibility.isEmpty)
         }
+    }
+
+    @MainActor
+    func testIndexManagerResponseAfterStartupContextChangeCannotRestoreEligibility() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([[try wireFrame([
+            "status": "OK", "index_evidence_state": "READY", "source_count": 0,
+            "activation_state": "STATUS_ONLY", "mutation_capability": "AUTHORIZED_SYNTHETIC_RECOVERY",
+            "reconciliation_preview": [],
+        ])], [try wireFrame([
+            "status": "OK", "index_evidence_state": "CURRENT", "source_count": 0,
+            "activation_state": "STATUS_ONLY", "mutation_capability": "UNAVAILABLE",
+            "reconciliation_preview": [],
+        ])]])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let previousEligibility = model.indexMutationCapability
+        let staleGate = AsyncResponseGate()
+        model.indexManagerResponseBarrierForTesting = { await staleGate.block() }
+
+        model.loadIndexManager()
+        await staleGate.waitUntilBlocked()
+        model.projectRoot = "/replacement-context"
+        model.projectRoot = "" // Context ABA: the same settings do not revive old ownership.
+        model.status = "Current context status"
+        let currentGate = AsyncResponseGate()
+        model.indexManagerResponseBarrierForTesting = { await currentGate.block() }
+        model.loadIndexManager()
+        await currentGate.waitUntilBlocked()
+
+        await staleGate.release()
+        for _ in 0..<10_000 { await Task.yield() }
+        XCTAssertTrue(model.isWorking, "The stale completion cannot clear the newer request's working state.")
+        XCTAssertEqual(model.indexMutationCapability, previousEligibility)
+        XCTAssertFalse(model.indexSummary.contains("READY"))
+        XCTAssertEqual(model.status, "Current context status")
+
+        model.indexManagerResponseBarrierForTesting = nil
+        await currentGate.release()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.indexMutationCapability, "UNAVAILABLE")
+        XCTAssertTrue(model.indexSummary.contains("CURRENT"))
+    }
+
+    @MainActor
+    func testIndexManagerMalformedInnerStatusCannotGrantEligibility() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try wireFrame([
+            "status": "ERROR", "index_evidence_state": "READY", "source_count": 0,
+            "activation_state": "STATUS_ONLY", "mutation_capability": "AUTHORIZED_SYNTHETIC_RECOVERY",
+            "reconciliation_preview": [],
+        ])])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+
+        model.loadIndexManager()
+        await waitForModelIdle(model)
+
+        XCTAssertNotEqual(model.indexMutationCapability, "AUTHORIZED_SYNTHETIC_RECOVERY")
+        XCTAssertTrue(model.indexSummary.localizedCaseInsensitiveContains("unavailable")
+                      || model.indexSummary.localizedCaseInsensitiveContains("error"))
+    }
+
+    @MainActor
+    func testIndexManagerValidZeroIsDistinctFromFailureAndStatusCannotGrantMutationAuthority() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try wireFrame([
+            "status": "OK", "index_evidence_state": "READY", "source_count": 0,
+            "activation_state": "STATUS_ONLY", "mutation_capability": "AUTHORIZED_SYNTHETIC_RECOVERY",
+            "reconciliation_preview": [],
+        ])])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+
+        model.loadIndexManager()
+        await waitForModelIdle(model)
+
+        XCTAssertTrue(model.indexSummary.contains("READY"))
+        XCTAssertTrue(model.indexSummary.contains("0 sources"))
+        XCTAssertEqual(model.indexMutationCapability, "AUTHORIZED_SYNTHETIC_RECOVERY")
+        XCTAssertFalse(model.indexReconciliationAuthorizedAtStartup,
+                       "A displayed capability is informational and cannot grant a mutation path.")
+        model.reconcileIndex()
+        XCTAssertFalse(child.requests.contains { $0["operation"] as? String == "index_manager_reconcile" },
+                       "Normal native startup has no recovery binding, so status cannot dispatch mutation.")
+    }
+
+    @MainActor
+    func testIndexManagerOuterFailureCannotGrantEligibilityFromSuccessShapedResult() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try wireFrame([
+            "status": "OK", "index_evidence_state": "READY", "source_count": 0,
+            "activation_state": "STATUS_ONLY", "mutation_capability": "AUTHORIZED_SYNTHETIC_RECOVERY",
+            "reconciliation_preview": [],
+        ], envelopeStatus: "ERROR")])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+
+        model.loadIndexManager()
+        await waitForModelIdle(model)
+
+        XCTAssertNotEqual(model.indexMutationCapability, "AUTHORIZED_SYNTHETIC_RECOVERY")
+        XCTAssertTrue(model.indexSummary.localizedCaseInsensitiveContains("unavailable"))
+    }
+
+    @MainActor
+    func testIndexManagerFailureReplacesStaleReconciliationFooterStatus() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try wireFrame([
+                "status": "OK", "index_evidence_state": "READY", "source_count": 4,
+                "activation_state": "STATUS_ONLY", "mutation_capability": "UNAVAILABLE",
+                "reconciliation_preview": [["source_id": "synthetic"]],
+            ])],
+            [try wireFrame(["status": "ERROR", "error_code": "INDEX_UNAVAILABLE"], envelopeStatus: "ERROR")],
+        ])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+
+        model.loadIndexManager()
+        await waitForModelIdle(model)
+        XCTAssertTrue(model.status.contains("1 operations"))
+        model.loadIndexManager()
+        await waitForModelIdle(model)
+
+        XCTAssertTrue(model.status.localizedCaseInsensitiveContains("index status failed"))
+        XCTAssertFalse(model.status.contains("1 operations"))
+        XCTAssertTrue(model.indexSummary.localizedCaseInsensitiveContains("unavailable"))
+    }
+
+    @MainActor
+    func testMediaStatusPresentsValidatedIndependentCountsAndRejectsInconsistentCoverage() async throws {
+        let child = ControlledBridgeChild()
+        let success = try wireFrame([
+            "status": "OK", "declared_count": 3,
+            "presence_counts": ["PRESENT": 2, "MISSING": 1],
+            "index_counts": ["INDEXED": 1, "UNINDEXED": 2],
+            "preview_counts": ["READY": 1, "NOT_OBSERVED": 2],
+            "scope": ["basis": "CURRENT_MANIFEST", "declared_entry_count": 3,
+                      "archive_coverage_state": "NOT_OBSERVED"],
+            "coverage_state": "UNKNOWN",
+            "operation_eligibility": ["media_status": "AVAILABLE", "media_catalog": "AVAILABLE",
+                "media_manifest": "CONDITIONAL", "media_image": "CONDITIONAL", "media_prepare": "UNAVAILABLE"],
+        ])
+        let invalid = try wireFrame([
+            "status": "OK", "declared_count": 3,
+            "presence_counts": ["PRESENT": 3], "index_counts": ["INDEXED": 2],
+            "preview_counts": ["READY": 3],
+            "scope": ["basis": "CURRENT_MANIFEST", "declared_entry_count": 3,
+                      "archive_coverage_state": "NOT_OBSERVED"],
+            "coverage_state": "UNKNOWN",
+            "operation_eligibility": ["media_status": "AVAILABLE", "media_catalog": "AVAILABLE",
+                "media_manifest": "CONDITIONAL", "media_image": "CONDITIONAL", "media_prepare": "UNAVAILABLE"],
+        ])
+        child.setResponseSequence([[success], [invalid]])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+
+        model.loadMediaStatus()
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.mediaStatusPresenceCounts, ["PRESENT": 2, "MISSING": 1])
+        XCTAssertEqual(model.mediaStatusIndexCounts, ["INDEXED": 1, "UNINDEXED": 2])
+        XCTAssertEqual(model.mediaStatusPreviewCounts, ["READY": 1, "NOT_OBSERVED": 2])
+        XCTAssertTrue(model.mediaStatusSummary.contains("archive coverage NOT_OBSERVED"))
+
+        model.loadMediaStatus()
+        await waitForModelIdle(model)
+        XCTAssertTrue(model.mediaStatusSummary.contains("ERROR"))
+        XCTAssertTrue(model.mediaStatusPresenceCounts.isEmpty)
     }
 
     @MainActor
