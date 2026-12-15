@@ -181,6 +181,24 @@ class DesktopWorkspace:
                 "scope": {"basis": "CURRENT_MANIFEST", "known_entry_count": known_entry_count,
                           "archive_coverage_state": "NOT_OBSERVED"}}
 
+    def media_source_metadata(self, source_key: object) -> dict[str, Any]:
+        """Return current T3 manifest metadata without checking or reading source bytes."""
+        from .media_presentation_contracts import SourceKey
+        if type(source_key) is not SourceKey:
+            raise ValueError("MEDIA_SOURCE_KEY_INVALID")
+        matches = [entry for entry in self.context.manifest.entries
+                   if entry.occurrence_id == source_key.occurrence_id
+                   and entry.revision_id == source_key.source_revision_id
+                   and entry.source_sha256 == source_key.source_sha256
+                   and entry.selected_stream_index == source_key.stream_index]
+        if len(matches) != 1:
+            raise ValueError("MEDIA_SOURCE_METADATA_UNAVAILABLE")
+        entry = matches[0]
+        index_state, generation, space = self._index_state(entry)
+        return {"source_key": source_key.to_dict(), "occurrence_identity_state": entry.occurrence_identity_state,
+                "index_evidence_state": index_state, "generation_id": generation,
+                "semantic_space_id": space, "source_bytes_read": False}
+
     def collections_page(self, *, limit: int = 50, offset: int = 0) -> dict[str, Any]:
         return {"status": "OK", "collections": [c.__dict__ for c in self.collections.list_collections(limit=limit, offset=offset)]}
 
