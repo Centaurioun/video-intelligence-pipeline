@@ -1,6 +1,6 @@
 {
   "problem_id": "UI04-D6-T1-STRUCTURAL-CONTRACT-003",
-  "status": "OPEN_IN_PROGRESS",
+  "status": "PUBLISHED_REVIEW_PASS_AWAITING_ARCHITECT_ACCEPTANCE",
   "severity": "HIGH",
   "frontier_impact": "GOAL_BLOCKER",
   "classification": "PRODUCER_SCHEMA_AND_SERIALIZATION_MISMATCH",
@@ -51,5 +51,43 @@
     "No app, media, model, provider or archive operation",
     "No T2/T3/T4/T8 implementation until T1 final contract acceptance"
   ],
-  "created_by_directive": "VIP-UI04-D6-RUL-008"
+  "created_by_directive": "VIP-UI04-D6-RUL-008",
+  "candidate": {
+    "commit": "7eac95181f1f7275e9ae2333da4643dbf3bd962f",
+    "tree": "34e66678659bb5be7a03d39da4ade322bcc91a28",
+    "parent": "27c94f249cb012dcc900402b9aad54a92a9c4b28",
+    "changed_paths": [
+      "apps/macos/VIPDesktop/Sources/MediaPresentationContracts.swift",
+      "apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaPresentationContractsTests.swift",
+      "src/vip_fvs/media_presentation_contracts.py",
+      "tests/contracts/bridge_wire/ui04_media_manifest_ready.json",
+      "tests/vip_fvs/unit/test_media_presentation_contracts.py"
+    ],
+    "signature_verified": true,
+    "publication": "NOT_ATTEMPTED",
+    "remote_readback": "7eac95181f1f7275e9ae2333da4643dbf3bd962f",
+    "branch": "codex/vip-ui04-d6-t1-structural-correction-20261215"
+  },
+  "qualification": {
+    "python_media_contract": "15 passed",
+    "swift_full_vipdesktop": "209 passed; 7 skipped; 0 failed (worker-reported)",
+    "toolchain": "Xcode 27.2 / Swift 6.4.2",
+    "git_diff_check": "PASS",
+    "evidence": "Worker-reported; exact candidate tests not independently rerun yet",
+    "python_media_and_bridge_fixtures": "19 passed (Orchestrator rerun on exact candidate)",
+    "swift_skips": "Seven process qualification tests require physical fixture reservations; no mandatory T1 tests skipped."
+  },
+  "reviewer": {
+    "thread_id": "01a2778a-8fbd-7353-8071-2e09a9a3e0bd",
+    "status": "PASS_FULL_STATIC_CONTRACT_REVIEW",
+    "tests_run": false,
+    "scope": "Full contract against producer, Swift model, fixture and frozen plan"
+  },
+  "publication": {
+    "workspace_verifier": "PASS_WITH_ONE_REFERENCE_PACK_SOURCE_MAP_CHECK_SKIPPED_NOT_OBSERVED",
+    "full_range_signatures": "ALL_SIX_VERIFIED",
+    "full_range_gitleaks": "PASS_NO_MATCHES_ACROSS_SIX_COMMITS",
+    "remote_readback": "EXACT_CANDIDATE_SHA",
+    "canonical_main": "UNCHANGED"
+  }
 }

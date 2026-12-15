@@ -30,7 +30,7 @@
     "3f94bba3120e305259c98108541269a4d032bfab",
     "45ad3e5a83f113f54bc72cbb6f32b2ca1d15e672"
   ],
-  "candidate_disposition": "R3_NUMERIC_REPAIR_ACCEPTED__T1_FINAL_CONTRACT_ACCEPTANCE_HELD_PENDING_STRUCTURAL_CORRECTION",
+  "candidate_disposition": "STRUCTURAL_CANDIDATE_PUBLISHED_INDEPENDENT_REVIEW_PASS_AWAITING_PRINCIPAL_ARCHITECT_ACCEPTANCE",
   "final_candidate": {
     "commit": "27c94f249cb012dcc900402b9aad54a92a9c4b28",
     "tree": "df57f9610704b1896229e1c8ce4ed9380cf14bf9",
@@ -48,7 +48,7 @@
   },
   "execution": {
     "binding_directive": "VIP-UI04-D6-RUL-008",
-    "T1": "R3_NUMERIC_REPAIR_ACCEPTED; STRUCTURAL_CORRECTION_GENERATION_1_IN_PROGRESS",
+    "T1": "STRUCTURAL_CANDIDATE_PUBLISHED_REVIEW_PASS_AWAITING_PRINCIPAL_ARCHITECT_ACCEPTANCE",
     "repair_budget_after_generation": 0,
     "T2_T10": "HELD_PENDING_T1_FINAL_CONTRACT_ACCEPTANCE",
     "real_media_model_provider_archive": "NOT_AUTHORIZED",
@@ -60,10 +60,22 @@
     "previous_worker": "01a2775a-9c65-74d3-8ca4-d10b6e8594cc",
     "previous_worker_status": "TERMINAL_INACTIVE_LEASE_RELEASED",
     "new_investigator": "01a27782-646d-78b1-9682-21f313162829",
-    "new_worker_status": "ACTIVE_STRUCTURAL_CORRECTION_GENERATION_1",
+    "new_worker_status": "TERMINAL_INACTIVE_LEASE_RELEASED_CANDIDATE_COMMITTED",
     "new_worker_branch": "codex/vip-ui04-d6-t1-structural-correction-20261215",
     "new_worker_worktree": "/Users/yusuf/.codex/worktrees/486a/video-intelligence-pipeline",
-    "exclusive_scope": "Existing seven T1 paths only"
+    "exclusive_scope": "Existing seven T1 paths only",
+    "candidate_commit": "7eac95181f1f7275e9ae2333da4643dbf3bd962f",
+    "candidate_tree": "34e66678659bb5be7a03d39da4ade322bcc91a28",
+    "candidate_parent": "27c94f249cb012dcc900402b9aad54a92a9c4b28",
+    "new_worker_changed_paths": [
+      "apps/macos/VIPDesktop/Sources/MediaPresentationContracts.swift",
+      "apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaPresentationContractsTests.swift",
+      "src/vip_fvs/media_presentation_contracts.py",
+      "tests/contracts/bridge_wire/ui04_media_manifest_ready.json",
+      "tests/vip_fvs/unit/test_media_presentation_contracts.py"
+    ],
+    "candidate_remote_readback": "7eac95181f1f7275e9ae2333da4643dbf3bd962f",
+    "candidate_branch": "codex/vip-ui04-d6-t1-structural-correction-20261215"
   },
   "obligations": [
     {
@@ -123,5 +135,20 @@
     "commit_count": 5,
     "signatures": "ALL_FIVE_VERIFIED",
     "gitleaks": "PASS_NO_MATCHES_ACROSS_ALL_FIVE_COMMITS"
+  },
+  "review": {
+    "thread_id": "01a2778a-8fbd-7353-8071-2e09a9a3e0bd",
+    "status": "PASS_FULL_STATIC_CONTRACT_REVIEW",
+    "candidate": "7eac95181f1f7275e9ae2333da4643dbf3bd962f",
+    "tests_run_by_reviewer": false,
+    "scope": "Full Python/Swift T1 contract, actual producer and Swift model at base, shared fixture, frozen D6 plan, numeric R3 preservation, all changed paths"
+  },
+  "candidate_test_evidence": {
+    "python_media_and_bridge_fixtures": "19 passed",
+    "swift_full_vipdesktop": "209 passed; 7 skipped; 0 failed",
+    "swift_skips": "All seven are physical-process fixture admission tests in BridgeProcessQualificationTests; none are T1 contract tests",
+    "toolchain": "Xcode 27.2 / Swift 6.4.2",
+    "candidate_remote_readback": "EXACT_SHA",
+    "attribution": "Python suites rerun by Orchestrator; Swift full target reported by worker; reviewer did not run tests"
   }
 }
