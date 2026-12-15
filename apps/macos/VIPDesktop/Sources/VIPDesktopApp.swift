@@ -1408,11 +1408,13 @@ final class DiscoveryModel: ObservableObject {
     @Published private(set) var personalLocalStatus = "Personal Local session is not connected."
     @Published private(set) var selectedPersonalLocalHit: PersonalLocalSearchHit?
     @Published private(set) var personalLocalAcceptance: PersonalLocalSearchAcceptance?
-    @Published private(set) var personalLocalMediaImages: [String: CGImage] = [:]
+    @Published private(set) var personalLocalCardImageIdentities: [String: MediaImageRequestIdentity] = [:]
+    @Published private(set) var selectedPersonalLocalImageIdentity: MediaImageRequestIdentity?
+    @Published private(set) var selectedPersonalLocalImageHitID: String?
     @Published private(set) var personalLocalMediaSamples: [String: [MediaSample]] = [:]
     @Published private(set) var personalLocalMediaSelectionIndex: [String: Int] = [:]
     @Published private(set) var personalLocalMediaStatus = "Visual preview unavailable until a local media presentation configuration is admitted."
-    @Published private(set) var sourceMediaImages: [String: CGImage] = [:]
+    @Published private(set) var sourceMediaImageIdentity: MediaImageRequestIdentity?
     @Published private(set) var sourceMediaSamples: [String: [MediaSample]] = [:]
     @Published private(set) var sourceMediaSelectionIndex: [String: Int] = [:]
     @Published private(set) var sourceMediaStatus = "Select a source to request an admitted visual."
@@ -1430,12 +1432,35 @@ final class DiscoveryModel: ObservableObject {
     private var activePersonalLocalPresentationID: UUID?
     private var activePersonalLocalPlaybackID: UUID?
     private var discoverModeContextID = UUID()
+    private var personalLocalInputGeneration: UInt64 = 0
     private let makePlaybackPlayer: (URL) -> AVPlayer
     private let mediaImageCache = MediaImageCache()
     private var mediaRequestGeneration: UInt64 = 0
     private var livePersonalLocalMediaAcceptance: PersonalLocalSearchAcceptance?
     private var sourceMediaRequestGeneration: UInt64 = 0
     private var sourceMediaManifestCommitments: [String: String] = [:]
+
+    func personalLocalCardImage(for hit: PersonalLocalSearchHit) -> CGImage? {
+        guard let identity = personalLocalCardImageIdentities[hit.id] else { return nil }
+        return mediaImageCache.cachedImage(for: identity)
+    }
+
+    func selectedPersonalLocalImage(for hit: PersonalLocalSearchHit) -> CGImage? {
+        guard selectedPersonalLocalImageHitID == hit.id,
+              let identity = selectedPersonalLocalImageIdentity else { return nil }
+        return mediaImageCache.cachedImage(for: identity)
+    }
+
+    func sourceMediaImage(for source: BridgeSource) -> CGImage? {
+        guard selectedSource?.presentationIdentity == source.presentationIdentity,
+              let identity = sourceMediaImageIdentity,
+              case .source(let key) = identity.scope,
+              key.streamIndex == Int64(source.stream_index),
+              key.occurrenceID == source.occurrence_id,
+              key.sourceRevisionID == source.revision_id,
+              key.sourceSHA256 == source.source_sha256 else { return nil }
+        return mediaImageCache.cachedImage(for: identity)
+    }
     private var activeSearchSubmissionID: UUID?
     private var activeSimilarityRequestID: UUID?
     private var activeDiscoveryOperationID: UUID?
@@ -1591,6 +1616,7 @@ final class DiscoveryModel: ObservableObject {
     }
 
     private func invalidatePersonalLocalResultsForQueryChange() {
+        personalLocalInputGeneration &+= 1
         discoverModeContextID = UUID()
         mediaRequestGeneration &+= 1
         revokePersonalLocalPresentationAcceptance()
@@ -1618,15 +1644,17 @@ final class DiscoveryModel: ObservableObject {
     }
 
     private func restorePersonalLocalStatusAfterInvalidatedSearch(
-        presentationID: UUID, contextID: UUID, submittedQuery: String
+        presentationID: UUID, contextID: UUID, submittedQuery: String, inputGeneration: UInt64
     ) {
         guard activePersonalLocalPresentationID == presentationID,
               startupContextID == contextID, discoverSearchMode == .personalLocal else { return }
         if personalLocalHits.isEmpty {
             if Task.isCancelled {
                 personalLocalStatus = "Personal Local search was cancelled."
-            } else if personalLocalQuery != submittedQuery {
+            } else if personalLocalInputGeneration != inputGeneration {
                 personalLocalStatus = "Personal Local search context changed before acceptance."
+            } else {
+                personalLocalStatus = "Personal Local session is not connected."
             }
         } else {
             personalLocalStatus = "Showing accepted results for: \(personalLocalAcceptance?.query ?? "previous query") · submit to replace."
@@ -1642,6 +1670,7 @@ final class DiscoveryModel: ObservableObject {
         }
         let submittedQuery = personalLocalQuery
         let submittedTopK = personalLocalTopK
+        let submittedInputGeneration = personalLocalInputGeneration
         guard !submittedQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             personalLocalHits = []
             selectedPersonalLocalHit = nil
@@ -1679,7 +1708,8 @@ final class DiscoveryModel: ObservableObject {
                 settings: settings, query: submittedQuery, topK: submittedTopK
             ) else {
                 restorePersonalLocalStatusAfterInvalidatedSearch(
-                    presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery
+                    presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery,
+                    inputGeneration: submittedInputGeneration
                 )
                 return
             }
@@ -1728,7 +1758,8 @@ final class DiscoveryModel: ObservableObject {
                             settings: settings, query: submittedQuery, topK: submittedTopK
                         ) else {
                             restorePersonalLocalStatusAfterInvalidatedSearch(
-                                presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery
+                                presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery,
+                                inputGeneration: submittedInputGeneration
                             )
                             return
                         }
@@ -1741,7 +1772,8 @@ final class DiscoveryModel: ObservableObject {
                     settings: settings, query: submittedQuery, topK: submittedTopK
                 ) else {
                     restorePersonalLocalStatusAfterInvalidatedSearch(
-                        presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery
+                        presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery,
+                        inputGeneration: submittedInputGeneration
                     )
                     return
                 }
@@ -1751,7 +1783,9 @@ final class DiscoveryModel: ObservableObject {
                 clearPlayer()
                 personalLocalAcceptance = acceptedMediaSnapshot
                 mediaRequestGeneration &+= 1
-                personalLocalMediaImages = [:]
+                personalLocalCardImageIdentities = [:]
+                selectedPersonalLocalImageIdentity = nil
+                selectedPersonalLocalImageHitID = nil
                 personalLocalMediaSamples = [:]
                 personalLocalMediaSelectionIndex = [:]
             } else {
@@ -1762,7 +1796,8 @@ final class DiscoveryModel: ObservableObject {
                 settings: settings, query: submittedQuery, topK: submittedTopK
             ) else {
                 restorePersonalLocalStatusAfterInvalidatedSearch(
-                    presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery
+                    presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery,
+                    inputGeneration: submittedInputGeneration
                 )
                 return
             }
@@ -1776,7 +1811,9 @@ final class DiscoveryModel: ObservableObject {
                 }
             case "NO_MATCH":
                 personalLocalHits = []
-                personalLocalMediaImages = [:]
+                personalLocalCardImageIdentities = [:]
+                selectedPersonalLocalImageIdentity = nil
+                selectedPersonalLocalImageHitID = nil
                 personalLocalMediaSamples = [:]
                 personalLocalMediaSelectionIndex = [:]
                 personalLocalMediaStatus = "No matching moments have visual samples."
@@ -1794,7 +1831,8 @@ final class DiscoveryModel: ObservableObject {
                 settings: settings, query: submittedQuery, topK: submittedTopK
             ) else {
                 restorePersonalLocalStatusAfterInvalidatedSearch(
-                    presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery
+                    presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery,
+                    inputGeneration: submittedInputGeneration
                 )
                 return
             }
@@ -1809,6 +1847,12 @@ final class DiscoveryModel: ObservableObject {
               WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking),
               personalLocalHits.contains(currentHit) else { return }
         selectedPersonalLocalHit = currentHit
+        mediaRequestGeneration &+= 1
+        let generation = mediaRequestGeneration
+        sourceMediaRequestGeneration &+= 1
+        selectedPersonalLocalImageHitID = currentHit.id
+        selectedPersonalLocalImageIdentity = nil
+        mediaImageCache.select(nil)
         selectedCandidate = nil
         selectedVideoHit = nil
         clearPlayer()
@@ -1817,7 +1861,13 @@ final class DiscoveryModel: ObservableObject {
            livePersonalLocalMediaAcceptance == acceptance,
            mediaPresentationStartupConfiguration != nil {
             let sampleID = personalLocalMediaSamples[currentHit.id]?.first(where: { $0.profile == "SELECTED" })?.sampleID
-            Task { await requestSelectedMedia(for: currentHit, acceptance: acceptance, sampleID: sampleID) }
+            personalLocalMediaStatus = "Loading selected visual for the acknowledged result…"
+            let settings = startupSettings
+            let contextID = startupContextID
+            Task { await requestSelectedMedia(for: currentHit, acceptance: acceptance, sampleID: sampleID,
+                                               generation: generation, settings: settings, contextID: contextID) }
+        } else {
+            personalLocalMediaStatus = "Historical result selected; live visual access requires its current acknowledged snapshot."
         }
     }
 
@@ -1825,8 +1875,19 @@ final class DiscoveryModel: ObservableObject {
         guard selectedPersonalLocalHit == hit,
               let samples = personalLocalMediaSamples[hit.id]?.filter({ $0.profile == "SELECTED" }),
               samples.indices.contains(index), let acceptance = personalLocalAcceptance else { return }
-        personalLocalMediaSelectionIndex[hit.id] = index
-        Task { await requestSelectedMedia(for: hit, acceptance: acceptance, sampleID: samples[index].sampleID) }
+        guard samples[index].mediaState == .ready else {
+            personalLocalMediaStatus = "Selected visual sample is unavailable; previous admitted image remains selected."
+            return
+        }
+        mediaRequestGeneration &+= 1
+        let generation = mediaRequestGeneration
+        mediaImageCache.select(nil)
+        let settings = startupSettings
+        let contextID = startupContextID
+        personalLocalMediaStatus = "Loading selected sample at PTS \(samples[index].pts)…"
+        Task { await requestSelectedMedia(for: hit, acceptance: acceptance, sampleID: samples[index].sampleID,
+                                           generation: generation, settings: settings, contextID: contextID,
+                                           requestedIndex: index) }
     }
 
     private func mediaScope(for hit: PersonalLocalSearchHit, acceptance: PersonalLocalSearchAcceptance) throws -> MediaScope {
@@ -1905,25 +1966,27 @@ final class DiscoveryModel: ObservableObject {
                             contextID: contextID, generation: generation, profile: "CARD")
         }
         if generation == mediaRequestGeneration {
-            personalLocalMediaStatus = personalLocalMediaImages.isEmpty
+            personalLocalMediaStatus = personalLocalCardImageIdentities.isEmpty
                 ? "Ranked source-window results are preserved; cached visual media is unavailable."
                 : "Cached visuals are bound to each accepted source window."
         }
     }
 
     private func requestSelectedMedia(for hit: PersonalLocalSearchHit,
-                                      acceptance: PersonalLocalSearchAcceptance, sampleID: String? = nil) async {
+                                      acceptance: PersonalLocalSearchAcceptance, sampleID: String? = nil,
+                                      generation: UInt64, settings: BridgeStartupSettings, contextID: UUID,
+                                      requestedIndex: Int? = nil) async {
         guard mediaPresentationStartupConfiguration != nil,
-              livePersonalLocalMediaAcceptance == acceptance else { return }
-        mediaRequestGeneration &+= 1
-        await loadMedia(for: hit, acceptance: acceptance, settings: startupSettings,
-                        contextID: startupContextID, generation: mediaRequestGeneration,
-                        profile: "SELECTED", sampleID: sampleID)
+              livePersonalLocalMediaAcceptance == acceptance,
+              generation == mediaRequestGeneration else { return }
+        await loadMedia(for: hit, acceptance: acceptance, settings: settings,
+                        contextID: contextID, generation: generation,
+                        profile: "SELECTED", sampleID: sampleID, requestedIndex: requestedIndex)
     }
 
     private func loadMedia(for hit: PersonalLocalSearchHit, acceptance: PersonalLocalSearchAcceptance,
                            settings: BridgeStartupSettings, contextID: UUID, generation: UInt64,
-                           profile: String, sampleID: String? = nil) async {
+                           profile: String, sampleID: String? = nil, requestedIndex: Int? = nil) async {
         do {
             let scope = try mediaScope(for: hit, acceptance: acceptance)
             let scopeData = try JSONEncoder().encode(scope)
@@ -1931,27 +1994,42 @@ final class DiscoveryModel: ObservableObject {
             let manifest = try await mediaExchange("media_manifest", arguments: [
                 "scope": scopeObject, "limit": 8, "offset": 0,
             ], settings: settings, as: MediaManifestPayload.self)
+            guard generation == mediaRequestGeneration, contextID == startupContextID,
+                  settings == startupSettings, personalLocalAcceptance == acceptance,
+                  livePersonalLocalMediaAcceptance == acceptance,
+                  (profile == "CARD" || selectedPersonalLocalHit?.id == hit.id) else { return }
             guard manifest.status == "OK", manifest.result?.status == "OK",
                   manifest.result?.scope == scope, manifest.result?.limit == 8,
                   manifest.result?.offset == 0,
                   let manifestCommitment = manifest.result?.manifest_commitment_sha256,
-                  let samples = manifest.result?.samples,
-                  generation == mediaRequestGeneration, contextID == startupContextID,
-                  settings == startupSettings, personalLocalAcceptance == acceptance,
-                  livePersonalLocalMediaAcceptance == acceptance else { return }
+                  let samples = manifest.result?.samples else {
+                if profile == "SELECTED" {
+                    personalLocalMediaStatus = "Selected visual unavailable; previous admitted image remains selected."
+                }
+                return
+            }
             let admittedSamples = samples.filter { $0.profile == "CARD" || $0.profile == "SELECTED" }
             for sample in admittedSamples {
                 try sample.validate(for: scope)
             }
             personalLocalMediaSamples[hit.id] = admittedSamples
-            if personalLocalMediaSelectionIndex[hit.id] == nil { personalLocalMediaSelectionIndex[hit.id] = 0 }
             guard let sample = admittedSamples.first(where: {
                 $0.profile == profile && $0.mediaState == .ready && (sampleID == nil || $0.sampleID == sampleID)
             }),
-                  let derivativeID = sample.derivativeID else { return }
+                  let derivativeID = sample.derivativeID else {
+                if profile == "SELECTED", generation == mediaRequestGeneration,
+                   selectedPersonalLocalHit?.id == hit.id {
+                    personalLocalMediaStatus = "Selected visual sample is unavailable; previous admitted image remains selected."
+                }
+                return
+            }
             let imageResponse = try await mediaExchange("media_image", arguments: [
                 "scope": scopeObject, "derivative_id": derivativeID,
             ], settings: settings, as: MediaImagePayload.self)
+            guard generation == mediaRequestGeneration, contextID == startupContextID,
+                  settings == startupSettings, personalLocalAcceptance == acceptance,
+                  livePersonalLocalMediaAcceptance == acceptance,
+                  (profile == "CARD" || selectedPersonalLocalHit?.id == hit.id) else { return }
             guard imageResponse.status == "OK", imageResponse.result?.status == "OK",
                   imageResponse.result?.scope == scope, imageResponse.result?.sample == sample,
                   imageResponse.result?.manifest_commitment_sha256 == manifestCommitment,
@@ -1959,19 +2037,45 @@ final class DiscoveryModel: ObservableObject {
                   let data = Data(base64Encoded: encoded), let expectedLength = sample.byteLength,
                   Int64(data.count) == expectedLength,
                   imageResponse.result?.image_byte_length == data.count,
-                  generation == mediaRequestGeneration, contextID == startupContextID,
-                  settings == startupSettings, personalLocalAcceptance == acceptance,
-                  livePersonalLocalMediaAcceptance == acceptance,
-                  personalLocalHits.contains(where: { $0.id == hit.id }) else { return }
+                  personalLocalHits.contains(where: { $0.id == hit.id }) else {
+                if profile == "SELECTED" {
+                    personalLocalMediaStatus = "Selected visual unavailable; previous admitted image remains selected."
+                }
+                return
+            }
             guard case .window(let key) = scope else { return }
             let identity = MediaImageRequestIdentity(hit: key, sample: sample, generation: generation)
             mediaImageCache.select(identity)
-            if let image = await mediaImageCache.image(for: identity, descriptor: MediaImageDescriptor(sample: sample), data: data),
-               generation == mediaRequestGeneration, contextID == startupContextID {
-                personalLocalMediaImages[hit.id] = image
+            let decoded = await mediaImageCache.image(for: identity, descriptor: MediaImageDescriptor(sample: sample), data: data)
+            guard generation == mediaRequestGeneration, contextID == startupContextID,
+                  settings == startupSettings, personalLocalAcceptance == acceptance,
+                  livePersonalLocalMediaAcceptance == acceptance else { return }
+            guard decoded != nil else {
+                if profile == "SELECTED" {
+                    personalLocalMediaStatus = "Selected visual unavailable; previous admitted image remains selected."
+                }
+                return
+            }
+            if generation == mediaRequestGeneration, contextID == startupContextID,
+               settings == startupSettings, personalLocalAcceptance == acceptance,
+               livePersonalLocalMediaAcceptance == acceptance {
+                if profile == "CARD" {
+                    personalLocalCardImageIdentities[hit.id] = identity
+                } else {
+                    selectedPersonalLocalImageHitID = hit.id
+                    selectedPersonalLocalImageIdentity = identity
+                    if let requestedIndex { personalLocalMediaSelectionIndex[hit.id] = requestedIndex }
+                    else if let selectedSamples = personalLocalMediaSamples[hit.id]?.filter({ $0.profile == "SELECTED" }),
+                            let admittedIndex = selectedSamples.firstIndex(of: sample) {
+                        personalLocalMediaSelectionIndex[hit.id] = admittedIndex
+                    }
+                    personalLocalMediaStatus = "Admitted selected visual · PTS \(sample.pts) · timebase \(sample.timebaseNum)/\(sample.timebaseDen)"
+                }
             }
         } catch {
-            // Visual delivery is independent of the already accepted ranked hit.
+            guard generation == mediaRequestGeneration, contextID == startupContextID,
+                  settings == startupSettings, selectedPersonalLocalHit?.id == hit.id else { return }
+            personalLocalMediaStatus = "Selected visual unavailable; previous admitted image remains selected."
         }
     }
 
@@ -2034,10 +2138,14 @@ final class DiscoveryModel: ObservableObject {
     func handleStartupSettingsChange() {
         bridge.invalidatePresentation()
         startupContextID = UUID()
+        mediaRequestGeneration &+= 1
         sourceMediaRequestGeneration &+= 1
         sourceMediaScopeKeys.removeAll()
         sourceMediaManifestCommitments.removeAll()
-        sourceMediaImages.removeAll()
+        sourceMediaImageIdentity = nil
+        personalLocalCardImageIdentities.removeAll()
+        selectedPersonalLocalImageIdentity = nil
+        selectedPersonalLocalImageHitID = nil
         sourceMediaSamples.removeAll()
         sourceMediaSelectionIndex.removeAll()
         sourceMediaStatus = "Select a source to request an admitted visual."
@@ -2762,12 +2870,13 @@ final class DiscoveryModel: ObservableObject {
 
     func selectLibrarySource(_ source: BridgeSource) {
         guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) else { return }
+        mediaRequestGeneration &+= 1
         sourceMediaRequestGeneration &+= 1
         sourceMediaScopeKeys[source.id] = nil
         sourceMediaManifestCommitments[source.id] = nil
         mediaImageCache.select(nil)
         selectedSource = source
-        sourceMediaImages[source.id] = nil
+        sourceMediaImageIdentity = nil
         sourceMediaSamples[source.id] = nil
         sourceMediaSelectionIndex[source.id] = nil
         sourceMediaStatus = "Requesting admitted source visual…"
@@ -2778,15 +2887,24 @@ final class DiscoveryModel: ObservableObject {
 
     func selectSourceMediaSample(_ index: Int, for source: BridgeSource) {
         guard selectedSource?.presentationIdentity == source.presentationIdentity,
-              let samples = sourceMediaSamples[source.id], samples.indices.contains(index) else { return }
-        sourceMediaSelectionIndex[source.id] = index
-        sourceMediaImages[source.id] = nil
+              let samples = sourceMediaSamples[source.id], samples.indices.contains(index) else {
+            sourceMediaStatus = "Selected source sample is unavailable; previous admitted image remains selected."
+            return
+        }
+        guard samples[index].mediaState == .ready else {
+            sourceMediaStatus = "Selected source sample is unavailable; previous admitted image remains selected."
+            return
+        }
+        sourceMediaRequestGeneration &+= 1
+        let generation = sourceMediaRequestGeneration
+        mediaImageCache.select(nil)
+        let contextID = startupContextID
+        let settings = startupSettings
         sourceMediaStatus = "Loading source sample at PTS \(samples[index].pts)…"
         Task { await loadSourceMediaImage(source: source, sample: samples[index],
                                            scope: sourceMediaScopeKeys[source.id],
                                            manifestCommitment: sourceMediaManifestCommitments[source.id],
-                                           generation: sourceMediaRequestGeneration,
-                                           contextID: startupContextID, settings: startupSettings) }
+                                           generation: generation, contextID: contextID, settings: settings) }
     }
 
     private var sourceMediaScopeKeys: [String: SourceKey] = [:]
@@ -2805,11 +2923,13 @@ final class DiscoveryModel: ObservableObject {
                 let page = try await mediaExchange("media_catalog", arguments: [
                     "filter": [:], "limit": 50, "offset": offset,
                 ], settings: settings, as: MediaCatalogPayload.self)
-                guard page.status == "OK", page.result?.status == "OK",
-                      generation == sourceMediaRequestGeneration, contextID == startupContextID,
+                guard generation == sourceMediaRequestGeneration, contextID == startupContextID,
                       settings == startupSettings,
-                      selectedSource?.presentationIdentity == source.presentationIdentity,
-                      let result = page.result else { return }
+                      selectedSource?.presentationIdentity == source.presentationIdentity else { return }
+                guard page.status == "OK", page.result?.status == "OK", let result = page.result else {
+                    sourceMediaStatus = "No verified SOURCE identity was available for this source."
+                    return
+                }
                 matchingKey = result.items.compactMap(\.source_key).first(where: {
                     $0.occurrenceID == source.occurrence_id &&
                     $0.sourceRevisionID == source.revision_id &&
@@ -2829,13 +2949,16 @@ final class DiscoveryModel: ObservableObject {
             let manifest = try await mediaExchange("media_manifest", arguments: [
                 "scope": scopeObject, "limit": 8, "offset": 0,
             ], settings: settings, as: MediaManifestPayload.self)
+            guard generation == sourceMediaRequestGeneration, contextID == startupContextID,
+                  settings == startupSettings, selectedSource?.presentationIdentity == source.presentationIdentity else { return }
             guard manifest.status == "OK", manifest.result?.status == "OK",
                   manifest.result?.scope == scope, manifest.result?.limit == 8,
                   manifest.result?.offset == 0,
-                  generation == sourceMediaRequestGeneration, contextID == startupContextID,
-                  settings == startupSettings, selectedSource?.presentationIdentity == source.presentationIdentity,
                   let manifestCommitment = manifest.result?.manifest_commitment_sha256,
-                  let samples = manifest.result?.samples else { return }
+                  let samples = manifest.result?.samples else {
+                sourceMediaStatus = "No selected source samples are available."
+                return
+            }
             sourceMediaManifestCommitments[source.id] = manifestCommitment
             let ordered = samples.filter { $0.profile == "SELECTED" }
             for sample in ordered { try sample.validate(for: scope) }
@@ -2844,7 +2967,6 @@ final class DiscoveryModel: ObservableObject {
                 sourceMediaStatus = "No selected source samples are available."
                 return
             }
-            sourceMediaSelectionIndex[source.id] = 0
             await loadSourceMediaImage(source: source, sample: ordered[0], scope: key,
                                        manifestCommitment: manifestCommitment,
                                        generation: generation, contextID: contextID, settings: settings)
@@ -2866,22 +2988,30 @@ final class DiscoveryModel: ObservableObject {
             let response = try await mediaExchange("media_image", arguments: [
                 "scope": scopeObject, "derivative_id": derivativeID,
             ], settings: settings, as: MediaImagePayload.self)
+            guard generation == sourceMediaRequestGeneration, contextID == startupContextID,
+                  settings == startupSettings, selectedSource?.presentationIdentity == source.presentationIdentity else { return }
             guard response.status == "OK", response.result?.status == "OK",
                   response.result?.scope == scope, response.result?.sample == sample,
                   let manifestCommitment,
                   response.result?.manifest_commitment_sha256 == manifestCommitment,
                   let encoded = response.result?.image_bytes_base64,
                   let bytes = Data(base64Encoded: encoded), let length = sample.byteLength,
-                  Int64(bytes.count) == length, response.result?.image_byte_length == bytes.count,
-                  generation == sourceMediaRequestGeneration, contextID == startupContextID,
-                  settings == startupSettings, selectedSource?.presentationIdentity == source.presentationIdentity else { return }
+                  Int64(bytes.count) == length, response.result?.image_byte_length == bytes.count else {
+                sourceMediaStatus = "Admitted source image unavailable; previous admitted image remains selected."
+                return
+            }
             let identity = MediaImageRequestIdentity(source: key, sample: sample, generation: generation)
             mediaImageCache.select(identity)
-            guard let image = await mediaImageCache.image(
+            let decoded = await mediaImageCache.image(
                 for: identity, descriptor: MediaImageDescriptor(sample: sample), data: bytes
-            ), generation == sourceMediaRequestGeneration,
-                  contextID == startupContextID, selectedSource?.presentationIdentity == source.presentationIdentity else { return }
-            sourceMediaImages[source.id] = image
+            )
+            guard generation == sourceMediaRequestGeneration, contextID == startupContextID,
+                  settings == startupSettings, selectedSource?.presentationIdentity == source.presentationIdentity else { return }
+            guard decoded != nil else {
+                sourceMediaStatus = "Admitted source image unavailable; previous admitted image remains selected."
+                return
+            }
+            sourceMediaImageIdentity = identity
             let index = sourceMediaSamples[source.id]?.firstIndex(of: sample) ?? 0
             sourceMediaSelectionIndex[source.id] = index
             sourceMediaStatus = "Admitted source visual · SOURCE_NATIVE_PTS · PTS \(sample.pts)"
@@ -3246,7 +3376,7 @@ struct DiscoveryView: View {
         PersonalLocalHitPresentation(
             hit: hit,
             display: model.workspacePresentation.display,
-            image: model.personalLocalMediaImages[hit.id],
+            image: model.personalLocalCardImage(for: hit),
             isSelected: model.selectedPersonalLocalHit?.id == hit.id,
             isWorking: model.isWorking,
             onSelect: { model.selectPersonalLocalHit(hit) }
@@ -3256,7 +3386,7 @@ struct DiscoveryView: View {
     @ViewBuilder private func personalLocalDetailPanel(_ hit: PersonalLocalSearchHit) -> some View {
         PersonalLocalHitDetailPanel(
             hit: hit,
-            selectedImage: model.personalLocalMediaImages[hit.id],
+            selectedImage: model.selectedPersonalLocalImage(for: hit),
             samples: model.personalLocalMediaSamples[hit.id]?.filter { $0.profile == "SELECTED" } ?? [],
             selectedSampleIndex: model.personalLocalMediaSelectionIndex[hit.id] ?? 0,
             onSelectSample: { model.selectPersonalLocalSample($0, for: hit) },

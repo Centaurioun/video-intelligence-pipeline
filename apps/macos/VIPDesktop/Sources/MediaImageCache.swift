@@ -218,6 +218,14 @@ final class MediaImageCache {
     var inFlightCount: Int { retainedTasks.count }
     var pendingEncodedBytes: Int { retainedEncodedBytes }
 
+    func cachedImage(for identity: MediaImageRequestIdentity) -> CGImage? {
+        guard var entry = entries[identity] else { return nil }
+        accessClock &+= 1
+        entry.access = accessClock
+        entries[identity] = entry
+        return entry.image.image
+    }
+
     private func completePending(_ identity: MediaImageRequestIdentity, id: UUID) {
         if pending[identity]?.id == id { pending.removeValue(forKey: identity) }
         guard let completed = retainedTasks.removeValue(forKey: id) else { return }
