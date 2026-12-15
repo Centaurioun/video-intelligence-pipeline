@@ -1433,7 +1433,9 @@ final class DiscoveryModel: ObservableObject {
     private let makePlaybackPlayer: (URL) -> AVPlayer
     private let mediaImageCache = MediaImageCache()
     private var mediaRequestGeneration: UInt64 = 0
+    private var livePersonalLocalMediaAcceptance: PersonalLocalSearchAcceptance?
     private var sourceMediaRequestGeneration: UInt64 = 0
+    private var sourceMediaManifestCommitments: [String: String] = [:]
     private var activeSearchSubmissionID: UUID?
     private var activeSimilarityRequestID: UUID?
     private var activeDiscoveryOperationID: UUID?
@@ -1577,6 +1579,7 @@ final class DiscoveryModel: ObservableObject {
         invalidateDiscoveryRequestState()
         clearPresentationAndSelection()
         revokePersonalLocalPresentationAcceptance()
+        livePersonalLocalMediaAcceptance = nil
         selectedPersonalLocalHit = nil
         personalLocalAcceptance = nil
         clearPlayer()
@@ -1591,6 +1594,7 @@ final class DiscoveryModel: ObservableObject {
         discoverModeContextID = UUID()
         mediaRequestGeneration &+= 1
         revokePersonalLocalPresentationAcceptance()
+        livePersonalLocalMediaAcceptance = nil
         if !isWorking { personalLocalStatus = personalLocalHits.isEmpty
             ? "Run search to query the current text."
             : "Showing accepted results for: \(personalLocalAcceptance?.query ?? "previous query") · submit to replace." }
@@ -1713,6 +1717,10 @@ final class DiscoveryModel: ObservableObject {
                     )
                 }
                 if mediaPresentationStartupConfiguration != nil {
+                    // ACK may replace the server snapshot even if its reply becomes uncertain.
+                    // Keep historical results visible, but revoke their live media eligibility.
+                    livePersonalLocalMediaAcceptance = nil
+                    mediaRequestGeneration &+= 1
                     guard let acceptedMediaSnapshot,
                           await acknowledgeMediaSnapshot(acceptedMediaSnapshot, settings: settings, contextID: contextID) else {
                         guard isCurrentPersonalLocalSearch(
@@ -1737,6 +1745,8 @@ final class DiscoveryModel: ObservableObject {
                     )
                     return
                 }
+                livePersonalLocalMediaAcceptance = mediaPresentationStartupConfiguration == nil
+                    ? nil : acceptedMediaSnapshot
                 selectedPersonalLocalHit = nil
                 clearPlayer()
                 personalLocalAcceptance = acceptedMediaSnapshot
@@ -1803,7 +1813,9 @@ final class DiscoveryModel: ObservableObject {
         selectedVideoHit = nil
         clearPlayer()
         previewStatus = "Original playback not requested."
-        if let acceptance = personalLocalAcceptance, mediaPresentationStartupConfiguration != nil {
+        if let acceptance = personalLocalAcceptance,
+           livePersonalLocalMediaAcceptance == acceptance,
+           mediaPresentationStartupConfiguration != nil {
             let sampleID = personalLocalMediaSamples[currentHit.id]?.first(where: { $0.profile == "SELECTED" })?.sampleID
             Task { await requestSelectedMedia(for: currentHit, acceptance: acceptance, sampleID: sampleID) }
         }
@@ -1879,7 +1891,8 @@ final class DiscoveryModel: ObservableObject {
     private func requestVisibleMedia(for hits: [PersonalLocalSearchHit],
                                      acceptance: PersonalLocalSearchAcceptance,
                                      settings: BridgeStartupSettings, contextID: UUID) async {
-        guard mediaPresentationStartupConfiguration != nil else { return }
+        guard mediaPresentationStartupConfiguration != nil,
+              livePersonalLocalMediaAcceptance == acceptance else { return }
         mediaRequestGeneration &+= 1
         let generation = mediaRequestGeneration
         let visibleHits = Array(hits.prefix(8))
@@ -1900,7 +1913,8 @@ final class DiscoveryModel: ObservableObject {
 
     private func requestSelectedMedia(for hit: PersonalLocalSearchHit,
                                       acceptance: PersonalLocalSearchAcceptance, sampleID: String? = nil) async {
-        guard mediaPresentationStartupConfiguration != nil else { return }
+        guard mediaPresentationStartupConfiguration != nil,
+              livePersonalLocalMediaAcceptance == acceptance else { return }
         mediaRequestGeneration &+= 1
         await loadMedia(for: hit, acceptance: acceptance, settings: startupSettings,
                         contextID: startupContextID, generation: mediaRequestGeneration,
@@ -1918,9 +1932,13 @@ final class DiscoveryModel: ObservableObject {
                 "scope": scopeObject, "limit": 8, "offset": 0,
             ], settings: settings, as: MediaManifestPayload.self)
             guard manifest.status == "OK", manifest.result?.status == "OK",
-                  manifest.result?.scope == scope, let samples = manifest.result?.samples,
+                  manifest.result?.scope == scope, manifest.result?.limit == 8,
+                  manifest.result?.offset == 0,
+                  let manifestCommitment = manifest.result?.manifest_commitment_sha256,
+                  let samples = manifest.result?.samples,
                   generation == mediaRequestGeneration, contextID == startupContextID,
-                  settings == startupSettings, personalLocalAcceptance == acceptance else { return }
+                  settings == startupSettings, personalLocalAcceptance == acceptance,
+                  livePersonalLocalMediaAcceptance == acceptance else { return }
             let admittedSamples = samples.filter { $0.profile == "CARD" || $0.profile == "SELECTED" }
             for sample in admittedSamples {
                 try sample.validate(for: scope)
@@ -1936,12 +1954,14 @@ final class DiscoveryModel: ObservableObject {
             ], settings: settings, as: MediaImagePayload.self)
             guard imageResponse.status == "OK", imageResponse.result?.status == "OK",
                   imageResponse.result?.scope == scope, imageResponse.result?.sample == sample,
+                  imageResponse.result?.manifest_commitment_sha256 == manifestCommitment,
                   let encoded = imageResponse.result?.image_bytes_base64,
                   let data = Data(base64Encoded: encoded), let expectedLength = sample.byteLength,
                   Int64(data.count) == expectedLength,
                   imageResponse.result?.image_byte_length == data.count,
                   generation == mediaRequestGeneration, contextID == startupContextID,
                   settings == startupSettings, personalLocalAcceptance == acceptance,
+                  livePersonalLocalMediaAcceptance == acceptance,
                   personalLocalHits.contains(where: { $0.id == hit.id }) else { return }
             guard case .window(let key) = scope else { return }
             let identity = MediaImageRequestIdentity(hit: key, sample: sample, generation: generation)
@@ -2016,6 +2036,7 @@ final class DiscoveryModel: ObservableObject {
         startupContextID = UUID()
         sourceMediaRequestGeneration &+= 1
         sourceMediaScopeKeys.removeAll()
+        sourceMediaManifestCommitments.removeAll()
         sourceMediaImages.removeAll()
         sourceMediaSamples.removeAll()
         sourceMediaSelectionIndex.removeAll()
@@ -2025,6 +2046,7 @@ final class DiscoveryModel: ObservableObject {
         personalLocalHits = []
         selectedPersonalLocalHit = nil
         personalLocalAcceptance = nil
+        livePersonalLocalMediaAcceptance = nil
         personalLocalStatus = personalLocalLibrarySearchStartupConfiguration == nil
             ? "Personal Local capability is unavailable."
             : "Personal Local session is not connected."
@@ -2742,6 +2764,7 @@ final class DiscoveryModel: ObservableObject {
         guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) else { return }
         sourceMediaRequestGeneration &+= 1
         sourceMediaScopeKeys[source.id] = nil
+        sourceMediaManifestCommitments[source.id] = nil
         mediaImageCache.select(nil)
         selectedSource = source
         sourceMediaImages[source.id] = nil
@@ -2761,6 +2784,7 @@ final class DiscoveryModel: ObservableObject {
         sourceMediaStatus = "Loading source sample at PTS \(samples[index].pts)…"
         Task { await loadSourceMediaImage(source: source, sample: samples[index],
                                            scope: sourceMediaScopeKeys[source.id],
+                                           manifestCommitment: sourceMediaManifestCommitments[source.id],
                                            generation: sourceMediaRequestGeneration,
                                            contextID: startupContextID, settings: startupSettings) }
     }
@@ -2806,10 +2830,13 @@ final class DiscoveryModel: ObservableObject {
                 "scope": scopeObject, "limit": 8, "offset": 0,
             ], settings: settings, as: MediaManifestPayload.self)
             guard manifest.status == "OK", manifest.result?.status == "OK",
-                  manifest.result?.scope == scope,
+                  manifest.result?.scope == scope, manifest.result?.limit == 8,
+                  manifest.result?.offset == 0,
                   generation == sourceMediaRequestGeneration, contextID == startupContextID,
                   settings == startupSettings, selectedSource?.presentationIdentity == source.presentationIdentity,
+                  let manifestCommitment = manifest.result?.manifest_commitment_sha256,
                   let samples = manifest.result?.samples else { return }
+            sourceMediaManifestCommitments[source.id] = manifestCommitment
             let ordered = samples.filter { $0.profile == "SELECTED" }
             for sample in ordered { try sample.validate(for: scope) }
             sourceMediaSamples[source.id] = ordered
@@ -2819,6 +2846,7 @@ final class DiscoveryModel: ObservableObject {
             }
             sourceMediaSelectionIndex[source.id] = 0
             await loadSourceMediaImage(source: source, sample: ordered[0], scope: key,
+                                       manifestCommitment: manifestCommitment,
                                        generation: generation, contextID: contextID, settings: settings)
         } catch {
             guard generation == sourceMediaRequestGeneration, contextID == startupContextID else { return }
@@ -2827,6 +2855,7 @@ final class DiscoveryModel: ObservableObject {
     }
 
     private func loadSourceMediaImage(source: BridgeSource, sample: MediaSample, scope key: SourceKey?,
+                                      manifestCommitment: String?,
                                       generation: UInt64, contextID: UUID, settings: BridgeStartupSettings) async {
         guard let key, generation == sourceMediaRequestGeneration,
               selectedSource?.presentationIdentity == source.presentationIdentity,
@@ -2839,6 +2868,8 @@ final class DiscoveryModel: ObservableObject {
             ], settings: settings, as: MediaImagePayload.self)
             guard response.status == "OK", response.result?.status == "OK",
                   response.result?.scope == scope, response.result?.sample == sample,
+                  let manifestCommitment,
+                  response.result?.manifest_commitment_sha256 == manifestCommitment,
                   let encoded = response.result?.image_bytes_base64,
                   let bytes = Data(base64Encoded: encoded), let length = sample.byteLength,
                   Int64(bytes.count) == length, response.result?.image_byte_length == bytes.count,
@@ -2855,6 +2886,8 @@ final class DiscoveryModel: ObservableObject {
             sourceMediaSelectionIndex[source.id] = index
             sourceMediaStatus = "Admitted source visual · SOURCE_NATIVE_PTS · PTS \(sample.pts)"
         } catch {
+            guard generation == sourceMediaRequestGeneration, contextID == startupContextID,
+                  settings == startupSettings, selectedSource?.presentationIdentity == source.presentationIdentity else { return }
             sourceMediaStatus = "Admitted source image unavailable: \(error.localizedDescription)"
         }
     }
