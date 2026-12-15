@@ -12,7 +12,7 @@ def _source():
 
 
 def _hit():
-    return {"query_id": "q-1", "query_sha256": "c" * 64, "snapshot_sha256": "d" * 64, "compatibility_sha256": "e" * 64, "generation_id": "g-1", "revision_id": "r-1", "row_id": "row-1", "expected_ordinal": 2, "window_fingerprint": "f" * 64, "occurrence_id": "occ-1", "source_revision_id": "rev-1", "source_sha256": "b" * 64, "stream_index": 0, "start_pts": -4, "end_pts_exclusive": 10, "timebase_num": 1, "timebase_den": 1000}
+    return {"query_id": "q-1", "query_sha256": "c" * 64, "snapshot_sha256": "d" * 64, "compatibility_sha256": "e" * 64, "generation_id": "g-1", "revision_id": "r-1", "row_id": 1, "expected_ordinal": 2, "window_fingerprint": "f" * 64, "occurrence_id": "occ-1", "source_revision_id": "rev-1", "source_sha256": "b" * 64, "stream_index": 0, "start_pts": -4, "end_pts_exclusive": 10, "timebase_num": 1, "timebase_den": 1000}
 
 
 def _sample(pts, *, sample_id="s"):
@@ -36,6 +36,13 @@ def test_window_key_retains_all_identity():
     assert MediaScope.from_dict({"kind": "WINDOW", "hit": _hit()}) != MediaScope.from_dict({"kind": "WINDOW", "hit": {**_hit(), "stream_index": 1}})
     assert MediaScope.from_dict({"kind": "WINDOW", "hit": _hit()}) != MediaScope.from_dict({"kind": "WINDOW", "hit": {**_hit(), "window_fingerprint": "9" * 64}})
     assert hit.start_pts == -4
+
+
+def test_row_id_matches_producer_nonnegative_int64_identity():
+    assert HitKey.from_dict({**_hit(), "row_id": (1 << 63) - 1}).row_id == (1 << 63) - 1
+    for invalid in (-1, True, "1", (1 << 63)):
+        with pytest.raises(ValueError):
+            HitKey.from_dict({**_hit(), "row_id": invalid})
 
 
 def test_shared_integer_fields_use_signed_int64_without_coercion():
@@ -182,10 +189,37 @@ def test_sample_limits_and_half_open_time():
     at_end = MediaSample.from_dict({**_sample(10), "pts": 10})
     with pytest.raises(ValueError):
         at_end.validate_for_scope(window)
+    with pytest.raises(ValueError, match="TIMEBASE"):
+        MediaSample.from_dict({**_sample(0), "timebase_num": 2}).validate_for_scope(window)
     with pytest.raises(ValueError):
         MediaSample.from_dict({**_sample(0), "byte_length": 40961})
     with pytest.raises(ValueError):
         MediaSample.from_dict({**_sample(0), "width": 1001, "height": 1000})
+
+
+def test_nullable_fields_round_trip_explicit_nulls_for_every_media_state():
+    root = Path(__file__).resolve().parents[3]
+    source = json.loads((root / "tests/contracts/bridge_wire/ui04_media_manifest_ready.json").read_text())["sample"]
+    for sample in (source, {**_sample(0), "media_state": "WITHHELD", "derivative_id": None, "artifact_sha256": None, "mime": None, "byte_length": None, "width": None, "height": None}):
+        sample = {**sample, "requested_position": None}
+        decoded = MediaSample.from_dict(sample)
+        encoded = decoded.to_dict()
+        assert all(key in encoded for key in MediaSample.FIELDS)
+        assert encoded["requested_position"] is None
+        assert MediaSample.from_dict(encoded).to_dict() == encoded
+
+
+def test_requested_position_size_limit_applies_to_all_media_states():
+    non_ready = {**_sample(0), "media_state": "WITHHELD", "derivative_id": None, "artifact_sha256": None, "mime": None, "byte_length": None, "width": None, "height": None,
+                 "requested_position": {"value": "x" * 1100}}
+    with pytest.raises(ValueError):
+        MediaSample.from_dict(non_ready)
+
+
+def test_retained_window_is_not_actionable_before_t9():
+    retained = MediaScope.from_dict({"kind": "RETAINED_WINDOW", "selection_id": "selection-1"})
+    with pytest.raises(ValueError, match="T9"):
+        MediaSample.from_dict(_sample(0)).validate_for_scope(retained)
 
 
 def test_choose_cover_is_middle_admitted_sample():

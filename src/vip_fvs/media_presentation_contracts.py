@@ -125,7 +125,7 @@ class HitKey:
     compatibility_sha256: str
     generation_id: str
     revision_id: str
-    row_id: str
+    row_id: int
     expected_ordinal: int
     window_fingerprint: str
     occurrence_id: str
@@ -142,8 +142,9 @@ class HitKey:
     def __post_init__(self) -> None:
         for name in ("query_sha256", "snapshot_sha256", "compatibility_sha256", "window_fingerprint", "source_sha256"):
             _sha(getattr(self, name), name)
-        for name in ("query_id", "generation_id", "revision_id", "row_id", "occurrence_id", "source_revision_id"):
+        for name in ("query_id", "generation_id", "revision_id", "occurrence_id", "source_revision_id"):
             _text(getattr(self, name), name)
+        _integer(self.row_id, "row_id", 0)
         _integer(self.expected_ordinal, "expected_ordinal", 0)
         _integer(self.stream_index, "stream_index", 0)
         _integer(self.start_pts, "start_pts")
@@ -158,15 +159,16 @@ class HitKey:
         v = _mapping(value, cls.FIELDS, "MEDIA_HIT_SHAPE_INVALID")
         for name in ("query_sha256", "snapshot_sha256", "compatibility_sha256", "window_fingerprint", "source_sha256"):
             _sha(v[name], name)
-        for name in ("query_id", "generation_id", "revision_id", "row_id", "occurrence_id", "source_revision_id"):
+        for name in ("query_id", "generation_id", "revision_id", "occurrence_id", "source_revision_id"):
             _text(v[name], name)
+        row_id = _integer(v["row_id"], "row_id", 0)
         ordinal = _integer(v["expected_ordinal"], "expected_ordinal", 0)
         stream = _integer(v["stream_index"], "stream_index", 0)
         start, end = _integer(v["start_pts"], "start_pts"), _integer(v["end_pts_exclusive"], "end_pts_exclusive")
         num, den = _integer(v["timebase_num"], "timebase_num", 1), _integer(v["timebase_den"], "timebase_den", 1)
         if end <= start:
             raise ValueError("MEDIA_WINDOW_RANGE_INVALID")
-        return cls(v["query_id"], v["query_sha256"], v["snapshot_sha256"], v["compatibility_sha256"], v["generation_id"], v["revision_id"], v["row_id"], ordinal, v["window_fingerprint"], v["occurrence_id"], v["source_revision_id"], v["source_sha256"], stream, start, end, num, den)
+        return cls(v["query_id"], v["query_sha256"], v["snapshot_sha256"], v["compatibility_sha256"], v["generation_id"], v["revision_id"], row_id, ordinal, v["window_fingerprint"], v["occurrence_id"], v["source_revision_id"], v["source_sha256"], stream, start, end, num, den)
 
     def to_dict(self) -> dict[str, Any]:
         return {name: getattr(self, name) for name in self.FIELDS_ORDER}
@@ -301,8 +303,13 @@ class MediaSample:
                 "parent_commitment_sha256": self.parent_commitment_sha256}
 
     def validate_for_scope(self, scope: MediaScope) -> None:
-        if scope.kind == "WINDOW" and scope.hit is not None and not (scope.hit.start_pts <= self.pts < scope.hit.end_pts_exclusive):
-            raise ValueError("MEDIA_SAMPLE_OUTSIDE_WINDOW")
+        if scope.kind == "RETAINED_WINDOW":
+            raise ValueError("MEDIA_RETAINED_WINDOW_T9_REQUIRED")
+        if scope.kind == "WINDOW" and scope.hit is not None:
+            if (self.timebase_num, self.timebase_den) != (scope.hit.timebase_num, scope.hit.timebase_den):
+                raise ValueError("MEDIA_SAMPLE_TIMEBASE_MISMATCH")
+            if not (scope.hit.start_pts <= self.pts < scope.hit.end_pts_exclusive):
+                raise ValueError("MEDIA_SAMPLE_OUTSIDE_WINDOW")
 
 
 def choose_cover(samples: tuple[MediaSample, ...]) -> MediaSample | None:

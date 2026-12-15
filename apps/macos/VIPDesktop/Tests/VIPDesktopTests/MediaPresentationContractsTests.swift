@@ -15,6 +15,21 @@ final class MediaPresentationContractsTests: XCTestCase {
         let sample = try decoder.decode(MediaSample.self, from: JSONSerialization.data(withJSONObject: object["sample"]!))
         XCTAssertEqual(scope.kind, .window)
         XCTAssertEqual(sample.pts, -1)
+        let encoded = try JSONEncoder().encode(sample)
+        let roundTripped = try JSONDecoder().decode(MediaSample.self, from: encoded)
+        XCTAssertEqual(roundTripped, sample)
+        let encodedObject = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+        XCTAssertTrue(encodedObject.keys.contains("requested_position"))
+    }
+
+    func testProducerRowIDIsNonnegativeInt64() throws {
+        let base = String(decoding: try fixture("ui04_media_manifest_ready.json"), as: UTF8.self)
+        let maximum = base.replacingOccurrences(of: "\"row_id\":1", with: "\"row_id\":9223372036854775807")
+        XCTAssertEqual(try JSONDecoder().decode(Envelope.self, from: Data(maximum.utf8)).scope.kind, .window)
+        for invalid in ["-1", "true", "\"1\"", "9223372036854775808"] {
+            let json = base.replacingOccurrences(of: "\"row_id\":1", with: "\"row_id\":\(invalid)")
+            XCTAssertThrowsError(try JSONDecoder().decode(Envelope.self, from: Data(json.utf8)))
+        }
     }
 
     func testInvalidScopeRefused() throws {
@@ -45,6 +60,10 @@ final class MediaPresentationContractsTests: XCTestCase {
         sampleJSON["pts"] = 10
         let atEnd = try JSONDecoder().decode(MediaSample.self, from: JSONSerialization.data(withJSONObject: sampleJSON))
         XCTAssertThrowsError(try atEnd.validate(for: scope))
+        sampleJSON["pts"] = -1
+        sampleJSON["timebase_num"] = 2
+        let wrongTimebase = try JSONDecoder().decode(MediaSample.self, from: JSONSerialization.data(withJSONObject: sampleJSON))
+        XCTAssertThrowsError(try wrongTimebase.validate(for: scope))
     }
 
     func testSignedInt64BoundariesAndNestedRequestedPosition() throws {
@@ -181,7 +200,55 @@ final class MediaPresentationContractsTests: XCTestCase {
         XCTAssertEqual(value, Decimal(1), "Foundation Decimal rounds tokens beyond its precision; the Bridge transport edge must validate raw tokens before Codable decoding")
     }
 
-    private struct Envelope: Decodable {
+    func testNullableFieldsRemainExplicitForReadyAndNonReadyRoundTrips() throws {
+        let ready = try JSONDecoder().decode(Envelope.self, from: fixture("ui04_media_manifest_ready.json"))
+        let readyWire = try JSONEncoder().encode(ready)
+        XCTAssertEqual(try JSONDecoder().decode(Envelope.self, from: readyWire).sample, ready.sample)
+        let readyObject = try JSONSerialization.jsonObject(with: readyWire) as! [String: Any]
+        let readySample = readyObject["sample"] as! [String: Any]
+        XCTAssertTrue(readySample.keys.contains("requested_position"))
+
+        let base = String(decoding: try fixture("ui04_media_manifest_ready.json"), as: UTF8.self)
+        let withheld = base.replacingOccurrences(of: "\"media_state\":\"READY\"", with: "\"media_state\":\"WITHHELD\"")
+            .replacingOccurrences(of: "\"derivative_id\":\"deriv-1\"", with: "\"derivative_id\":null")
+            .replacingOccurrences(of: "\"artifact_sha256\":\"1111111111111111111111111111111111111111111111111111111111111111\"", with: "\"artifact_sha256\":null")
+            .replacingOccurrences(of: "\"mime\":\"image/png\"", with: "\"mime\":null")
+            .replacingOccurrences(of: "\"byte_length\":100", with: "\"byte_length\":null")
+            .replacingOccurrences(of: "\"width\":10", with: "\"width\":null")
+            .replacingOccurrences(of: "\"height\":10", with: "\"height\":null")
+        let first = try JSONDecoder().decode(Envelope.self, from: Data(withheld.utf8))
+        let secondWire = try JSONEncoder().encode(first)
+        let secondObject = try JSONSerialization.jsonObject(with: secondWire) as! [String: Any]
+        let secondSample = secondObject["sample"] as! [String: Any]
+        for key in ["requested_position", "derivative_id", "artifact_sha256", "mime", "byte_length", "width", "height"] {
+            XCTAssertTrue(secondSample.keys.contains(key), "missing explicit nullable field \(key)")
+        }
+        XCTAssertEqual(try JSONDecoder().decode(Envelope.self, from: secondWire).sample, first.sample)
+    }
+
+    func testRequestedPositionLimitAppliesToNonReadyStates() throws {
+        let base = String(decoding: try fixture("ui04_media_manifest_ready.json"), as: UTF8.self)
+        let huge = String(repeating: "x", count: 1100)
+        let invalid = base.replacingOccurrences(of: "\"media_state\":\"READY\"", with: "\"media_state\":\"WITHHELD\"")
+            .replacingOccurrences(of: "\"derivative_id\":\"deriv-1\"", with: "\"derivative_id\":null")
+            .replacingOccurrences(of: "\"artifact_sha256\":\"1111111111111111111111111111111111111111111111111111111111111111\"", with: "\"artifact_sha256\":null")
+            .replacingOccurrences(of: "\"mime\":\"image/png\"", with: "\"mime\":null")
+            .replacingOccurrences(of: "\"byte_length\":100", with: "\"byte_length\":null")
+            .replacingOccurrences(of: "\"width\":10", with: "\"width\":null")
+            .replacingOccurrences(of: "\"height\":10", with: "\"height\":null")
+            .replacingOccurrences(of: "\"requested_position\":null", with: "\"requested_position\":{\"value\":\"\(huge)\"}")
+        XCTAssertThrowsError(try JSONDecoder().decode(Envelope.self, from: Data(invalid.utf8)))
+    }
+
+    func testRetainedWindowCannotBeValidatedBeforeT9() throws {
+        let base = String(decoding: try fixture("ui04_media_manifest_ready.json"), as: UTF8.self)
+        let object = try JSONSerialization.jsonObject(with: Data(base.utf8)) as! [String: Any]
+        let sample = try JSONDecoder().decode(MediaSample.self, from: JSONSerialization.data(withJSONObject: object["sample"]!))
+        let retained = try JSONDecoder().decode(MediaScope.self, from: Data("{\"kind\":\"RETAINED_WINDOW\",\"selection_id\":\"selection-1\"}".utf8))
+        XCTAssertThrowsError(try sample.validate(for: retained))
+    }
+
+    private struct Envelope: Codable {
         let scope: MediaScope
         let sample: MediaSample
     }
