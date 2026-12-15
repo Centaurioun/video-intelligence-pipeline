@@ -1,8 +1,8 @@
 {
   "problem_id": "UI04-D6-T2-INHERITED-REGRESSION-001",
-  "status": "INHERITED_WIDER_SUITE_FAILURES_RECONCILED_NO_NEW_REGRESSION_OBSERVED",
+  "status": "SPAWN_FAILURES_REQUALIFIED; AUTHORIZATION_FIXTURE_FAILURES_OPEN",
   "severity": "MEDIUM",
-  "frontier_impact": "T2_REVIEW_RECONCILIATION_REQUIRED; T5_T7_REMAIN_HELD_PENDING_T2_ACCEPTANCE",
+  "frontier_impact": "T2_REVIEW_RECONCILIATION_REQUIRED; 16_AUTHORIZATION_FIXTURE_FAILURES_OPEN; T5_T7_REMAIN_HELD_PENDING_T2_ACCEPTANCE",
   "root_cause_state": "NOT_ESTABLISHED",
   "symptom": "The wider model-free dependency regression suite reports the same 22 failures on the released T2 base and corrected T2 candidate. The failure identities and normalized failure signatures match; the candidate has no newly failing test in this suite.",
   "expected": "Candidate-specific qualification introduces no failure relative to the exact released base, and inherited failures are recorded with evidence and without inferring root cause from recurrence.",
@@ -111,14 +111,35 @@
         "cause": "NOT_ESTABLISHED; expiration is the direct observed refusal, but why these fixture timestamps are expired in this runtime is not adjudicated"
       }
     ],
-    "direct_t2_impact": "NOT_DEMONSTRATED. The ordinary-v2 authority contention failure is adjacent to prepared-workload reservation; its child fails importing 'tests' before the contention assertion. T2-specific media authority/profile admission remains covered by the 13 focused and 59 applicable T2 presentation/derivative/contract passes on the candidate, including pinned T3 interoperability. Keep the adjacent authority fixture issue escalated for Architect review; do not infer the broad authority surface is qualified solely from this comparison.",
+  "direct_t2_impact": "The authority-adjacent contention concern was subsequently exercised successfully under RUL-027 on both exact revisions using spawn-compatible pytest invocation; see followup_reconciliation. This does not qualify the entire wider authority surface. T2-specific media authority/profile admission remains covered by the 13 focused and 59 applicable T2 presentation/derivative/contract passes on the candidate, including pinned T3 interoperability.",
     "source_status": "Both worktrees remained source-clean; only test-generated temporary directories outside the repository were used."
   },
   "constraints": [
     "Do not reopen T2 implementation or expand its released correction lease to repair inherited failures.",
     "Do not infer root cause solely from exact recurrence across base and candidate.",
-    "Before T2 acceptance/publication, explicitly adjudicate whether the ordinary-v2 authority contention test failure compromises any load-bearing T2 authority claim.",
+    "Six spawned-process failures from the initial wider invocation are requalified under RUL-027; preserve the initial failure evidence and the successful targeted comparison.",
+    "The 16 expired Personal Local authorization fixture failures remain open and must be reconciled before T5/T6 claim mounted search lifecycle qualification.",
     "Preserve the 22 failures and their evidence as inherited observations; do not report the wider suite as fully passing."
   ],
-  "next_action": "Independent full-contract T2 review remains active. Reconcile the authority-adjacent inherited failure with the reviewer and Principal Architect before conditional candidate publication; no source repair is authorized by this record."
+  "followup_reconciliation": {
+    "directive": "VIP-UI04-D6-RUL-027",
+    "status": "TARGETED_AUTHORITY_QUALIFICATION_PASS_ON_BASE_AND_CANDIDATE",
+    "receipt_path": ".orchestration/problems/VIP-UI04-D6-20261215/UI04-D6-T2-ENV-ENABLE-001.json",
+    "recovered_failure_count": 6,
+    "recovered_test_ids": [
+      "tests/vip_fvs/unit/test_ordinary_v2_build.py::test_spawn_supervisor_accepts_only_bounded_provisional_result_after_clean_reap",
+      "tests/vip_fvs/unit/test_ordinary_v2_build.py::test_spawned_private_build_fixture_completes_only_as_test_only_unadmitted",
+      "tests/vip_fvs/unit/test_ordinary_v2_build.py::test_spawn_supervisor_terminates_and_reaps_blocking_child_without_late_success",
+      "tests/vip_fvs/unit/test_ordinary_v2_build.py::test_spawn_supervisor_kills_sigterm_resistant_group_helper_after_primary_exit",
+      "tests/vip_fvs/unit/test_ordinary_v2_build.py::test_spawned_worker_reconstructs_test_only_proofs_and_refuses_before_production_reservation",
+      "tests/vip_fvs/unit/test_ordinary_v2_build_authority.py::test_build_reservation_is_single_winner_under_two_process_contention"
+    ],
+    "base_result": "6 passed",
+    "candidate_result": "6 passed",
+    "remaining_open_failure_count": 16,
+    "remaining_open_family": "expired Personal Local authorization fixtures; underlying cause NOT_ESTABLISHED",
+    "full_wider_suite": "NOT_ESTABLISHED",
+    "production_authority": "NOT_ESTABLISHED"
+  },
+  "next_action": "Independent full-contract T2 review remains active. After PASS and final verification, conditional candidate publication is authorized; no source repair is authorized by this record."
 }
