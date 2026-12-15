@@ -1,0 +1,23 @@
+{
+  "problem_id": "UI04-D6-LEDGER-001",
+  "status": "RESOLVED",
+  "severity": "MEDIUM",
+  "frontier_impact": "NON_BLOCKING",
+  "root_cause_state": "EVIDENCE_SUPPORTED",
+  "symptom": "Earlier activation reporting described a parent-owned integration ledger/progress record, but existence was not established in committed refs.",
+  "expected": "Durable sharded handoff, progress and Problem records accurately distinguish native Goal state from logical execution milestone and preserve prior evidence.",
+  "observed": "Architect verified no committed D6 ledger in canonical main, frozen D6 baseline or pinned governance branch. Orchestrator found existing untracked activation.json and PROGRESS.md in the designated integration worktree and preserved them; this handoff and Problem catalog are reconstructed addenda.",
+  "evidence": {
+    "native_goals_get_goal": "null; no active native Goal object observed",
+    "committed_prior_ledger": "NOT_FOUND_IN_VERIFIED_REFS",
+    "existing_untracked_records_preserved": [
+      ".orchestration/goals/VIP-UI04-D6-20261215/activation.json",
+      ".orchestration/goals/VIP-UI04-D6-20261215/PROGRESS.md"
+    ],
+    "new_reconstructed_records": [
+      ".orchestration/goals/VIP-UI04-D6-20261215/handoff.json",
+      ".orchestration/problems/VIP-UI04-D6-20261215/"
+    ]
+  },
+  "next_action": "Validate record schemas and preserve these control-plane artifacts in a separate authorized integration-branch commit; no historical Goal reactivation."
+}

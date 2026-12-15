@@ -1,0 +1,16 @@
+{
+  "problem_id": "UI04-D6-T1-INTEGER-PARITY-001",
+  "status": "SUPERSEDED",
+  "severity": "HIGH",
+  "frontier_impact": "TASK_BLOCKER",
+  "root_cause_state": "EVIDENCE_SUPPORTED",
+  "symptom": "First exact-Int64 correction candidate did not fully preserve Python/Swift nested JSON numeric representation parity.",
+  "expected": "Exact temporal and identity values remain signed Int64 with no float rounding; bool and integer types remain distinct.",
+  "observed": "Independent review of 3f94bba3120e305259c98108541269a4d032bfab found integral floating JSON numbers could be normalized to integer by Swift JSONValue.",
+  "evidence": {
+    "superseded_candidate": "3f94bba3120e305259c98108541269a4d032bfab",
+    "successor_candidate": "45ad3e5a83f113f54bc72cbb6f32b2ca1d15e672",
+    "successor_test_evidence": "Python 13, Swift media 8, BridgeEnvelope 93 passed; full R3 acceptance pending"
+  },
+  "next_action": "Retain historical evidence; final R3 must continue protecting exact integer identities above binary64 precision."
+}

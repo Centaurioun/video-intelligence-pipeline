@@ -1,0 +1,17 @@
+{
+  "problem_id": "UI04-D6-T1-SWIFT-001",
+  "status": "RESOLVED",
+  "severity": "MEDIUM",
+  "frontier_impact": "TASK_BLOCKER",
+  "root_cause_state": "EVIDENCE_SUPPORTED",
+  "symptom": "Default Swift toolchain failed on unsupported -target-arch-variant and initial Swift 6.4.1 standalone build found existing VideoPlayer compile errors.",
+  "expected": "Run required UI04-D6 Swift suites with the pinned supported Apple toolchain.",
+  "observed": "Xcode 27.2 / Apple Swift 6.4.2 was selected with xcrun; worker and Orchestrator reported/reran focused suites successfully.",
+  "evidence": {
+    "toolchain": "Xcode 27.2, Swift 6.4.2",
+    "candidate": "45ad3e5a83f113f54bc72cbb6f32b2ca1d15e672",
+    "media_contract_tests": "8 passed",
+    "bridge_envelope_tests": "93 passed"
+  },
+  "next_action": "None unless toolchain/candidate changes; this environment problem does not constitute behavioral TDD RED."
+}

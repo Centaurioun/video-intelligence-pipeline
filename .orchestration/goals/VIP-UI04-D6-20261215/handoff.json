@@ -1,0 +1,77 @@
+{
+  "schema_version": "vip-goal-handoff.v1",
+  "goal_id": "VIP-UI04-D6-20261215",
+  "record_status": "RECONSTRUCTED_FROM_PRIOR_RECEIPTS_AND_VERIFIED_GIT_EVIDENCE",
+  "native_goal_object": "NOT_OBSERVED",
+  "orchestrator": {
+    "thread_id": "01a274f7-d43d-7682-b447-848ef17494a0",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "host_id": "local",
+    "model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "owner_release": "54e3f57af692fa303b59bdb3015b625f0eb40359",
+  "pinned_governance": {
+    "governance": "041b2f891b93fb51246619dbaf7aa6503d83f06a",
+    "d5_design": "232bf44e4d5a364f9b3122d4946201212a9c042d",
+    "d6_plan": "b2288d3190894082438e85f2d9122828a0ad1894",
+    "integrated_baseline": "3c914d2e760be46a855ce36c493197def2b53920"
+  },
+  "repositories": {
+    "canonical_main_observation": "8b726fdb38835b808deddf6a654b22575abb3889",
+    "integration_branch": "codex/vip-ui-04-native-visual-media-20261215",
+    "integration_base": "3c914d2e760be46a855ce36c493197def2b53920",
+    "integration_worktree": "/Users/yusuf/.codex/worktrees/vip-ui04-d6-integration/video-intelligence-pipeline",
+    "integration_remote_tip": "NOT_PUBLISHED; fresh ls-remote returned no matching ref"
+  },
+  "candidate_lineage": [
+    "5b4d61a85d2694fc2cbd2781307023b13e77a016",
+    "3f94bba3120e305259c98108541269a4d032bfab",
+    "45ad3e5a83f113f54bc72cbb6f32b2ca1d15e672"
+  ],
+  "candidate_disposition": "WITHDRAWN_UNPUBLISHED_PENDING_FINAL_BOUNDED_R3_REPAIR_AND_REVIEW",
+  "execution": {
+    "binding_directive": "VIP-UI04-D6-RUL-007",
+    "T1": "FINAL_BOUNDED_REPAIR_GENERATION_3_READ_ONLY_INVESTIGATION",
+    "repair_budget_after_generation": 0,
+    "T2_T10": "HELD_PENDING_T1_ACCEPTANCE",
+    "real_media_model_provider_archive": "NOT_AUTHORIZED",
+    "historical_EX143_goal_reactivation": "PROHIBITED"
+  },
+  "writer_custody": {
+    "previous_worker": "01a2775a-9c65-74d3-8ca4-d10b6e8594cc",
+    "previous_worker_status": "TERMINAL_INACTIVE_LEASE_RELEASED",
+    "new_investigator": "01a2776e-8dd5-7cb2-8c4d-92d3b8c6f787",
+    "new_worker_status": "R3_SOURCE_WRITE_RELEASED_AFTER_READ_ONLY_DIAGNOSIS_AND_BRANCH_REBIND",
+    "new_worker_branch": "codex/vip-ui04-d6-t1-decimal-roundtrip-r3-native-20261215",
+    "new_worker_worktree": "/Users/yusuf/.codex/worktrees/99e4/video-intelligence-pipeline",
+    "exclusive_scope": "Existing seven T1 paths only"
+  },
+  "obligations": [
+    {
+      "id": "T5-T6-RAW-NUMERIC-TOKEN-VALIDATION",
+      "owner": "T5/T6 transport boundary",
+      "required": "Validate raw numeric tokens before Codable decoding and add transport-level regression tests for precision loss, near-integers, exponent notation, Int64 boundaries and identity preservation",
+      "status": "MANDATORY_FUTURE_INTEGRATION_OBLIGATION"
+    }
+  ],
+  "recorded_test_evidence": {
+    "candidate": "45ad3e5a83f113f54bc72cbb6f32b2ca1d15e672",
+    "python_contract_and_bridge_fixtures": "13 passed (independently rerun by Orchestrator)",
+    "swift_media_contract": "8 passed (independently rerun by Orchestrator)",
+    "swift_bridge_envelope": "93 passed (independently rerun by Orchestrator)",
+    "limitation": "Passing suites do not resolve the independent review finding"
+  },
+  "open_problem_ids": [
+    "UI04-D6-T1-SWIFT-001",
+    "UI04-D6-T1-INTEGER-PARITY-001",
+    "UI04-D6-T1-NUMERIC-METADATA-002",
+    "UI04-D6-T2-AUTHORITY-001",
+    "UI04-D6-LEDGER-001"
+  ],
+  "missing_historical_details": [
+    "No timestamps reconstructed beyond dated directive/current work context",
+    "Native Goal runtime object was not found",
+    "No prior committed D6 ledger found in verified refs"
+  ]
+}

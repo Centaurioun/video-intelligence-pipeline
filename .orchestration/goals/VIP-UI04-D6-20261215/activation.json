@@ -1,0 +1,40 @@
+{
+  "schema_version": "vip-ui04-d6-activation.v1",
+  "record_status": "INITIAL_ACTIVATION_SNAPSHOT_RECONCILED_BY_RECONSTRUCTED_HANDOFF",
+  "superseded_current_routing_by": "VIP-UI04-D6-RUL-007",
+  "goal_id": "VIP-UI04-D6-20261215",
+  "directive_id": "VIP-UI04-D6-ACT-001",
+  "orchestrator_thread_id": "01a274f7-d43d-7682-b447-848ef17494a0",
+  "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+  "host_id": "local",
+  "governance_ref": "041b2f891b93fb51246619dbaf7aa6503d83f06a",
+  "owner_release_ref": "54e3f57af692fa303b59bdb3015b625f0eb40359",
+  "plan_ref": "b2288d3190894082438e85f2d9122828a0ad1894",
+  "design_ref": "232bf44e4d5a364f9b3122d4946201212a9c042d",
+  "source_base": {
+    "commit": "3c914d2e760be46a855ce36c493197def2b53920",
+    "tree": "88080960f8ac5ba477e5ff4c119cd70ae8179be4"
+  },
+  "technical_source_anchor": "2318ab0978d3137244e4f340daa6498453a07a7e",
+  "canonical_main_observation": "8b726fdb38835b808deddf6a654b22575abb3889",
+  "deferred_mcp_ref": "907479e3011a0aa0c0cb2ec70ef857407cff1c97",
+  "execution_branch": "codex/vip-ui-04-native-visual-media-20261215",
+  "execution_worktree": "/Users/yusuf/.codex/worktrees/vip-ui04-d6-integration/video-intelligence-pipeline",
+  "effective_model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "current_disposition": {
+    "goal": "AUTHORIZED_LOGICAL_EXECUTION_MILESTONE; NATIVE_RUNTIME_GOAL_OBJECT_NOT_OBSERVED",
+    "initial_ready_task": "T1",
+    "T1": "FINAL_BOUNDED_REPAIR_GENERATION_3_ACTIVE; SOURCE_WRITE_LEASE_TO_01a2776e-8dd5-7cb2-8c4d-92d3b8c6f787",
+    "T2_T10": "HELD_BY_DEPENDENCY",
+    "real_archive_model_provider_operations": "NOT_AUTHORIZED",
+    "canonical_main_integration": false,
+    "gate_promotion": false
+  },
+  "prior_campaign": {
+    "VIP-EX-143": "STOPPED_CLOSED_EX174",
+    "old_query_allocations": 0,
+    "old_model_executions": 0,
+    "old_native_launches": 0
+  }
+}

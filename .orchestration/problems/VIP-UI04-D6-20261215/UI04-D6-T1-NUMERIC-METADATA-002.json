@@ -1,0 +1,46 @@
+{
+  "problem_id": "UI04-D6-T1-NUMERIC-METADATA-002",
+  "status": "REPAIRING",
+  "severity": "HIGH",
+  "frontier_impact": "GOAL_BLOCKER",
+  "root_cause_state": "CONFIRMED_FOR_CURRENT_REPAIR",
+  "symptom": "Python requested_position accepts some non-integral Decimal values after lossy conversion to float, while Swift retains Decimal.",
+  "expected": "Python and Swift preserve equal JSON decimal values through supported normalization/serialization; values not representable without loss are rejected consistently.",
+  "observed": "Independent review found Decimal('0.123456789012345678901') projects to a different still-fractional Python float and is accepted.",
+  "reproduction": "Feed nested requested_position JSON number 0.123456789012345678901 through Python json.loads(parse_float=Decimal) and MediaSample.from_dict; compare emitted JSON numeric value with original exact Decimal and Swift Codable Decimal behavior.",
+  "evidence": {
+    "candidate_commit": "45ad3e5a83f113f54bc72cbb6f32b2ca1d15e672",
+    "independent_review": "NEEDS_CHANGES, high finding in src/vip_fvs/media_presentation_contracts.py around line 66",
+    "candidate_tests_independently_rerun": {
+      "python": "13/13",
+      "swift_media": "8/8",
+      "swift_bridge_envelope": "93/93"
+    },
+    "read_only_serializer_probes": {
+      "python_round_trip_equal": ["0.1", "0.125", "1.25e1", "1e-40"],
+      "python_round_trip_lossy": ["0.123456789012345678901", "0.99999999999999999999999999999999999999"],
+      "swift_decimal_round_trip_equal": ["0.1", "0.125", "0.123456789012345678901", "0.99999999999999999999999999999999999999", "1.25e1", "1e-40"]
+    }
+  },
+  "repair_generation": 3,
+  "repair_budget_after_generation": 0,
+  "failed_approaches": [
+    "Initial Int64 candidate did not preserve exact numeric parity",
+    "Converting non-integral Decimal to float and checking only finite/non-integral status loses precision"
+  ],
+  "success_criteria": [
+    "RUL-007 lossless decimal-value round trip across supported Python/Swift representations",
+    "Ordinary JSON fractions such as 0.1 and 0.125 remain accepted when actual serialized JSON preserves their decimal value",
+    "Excessive precision, near-integer, exponent, nested metadata and Int64 cases receive explicit tests",
+    "Exact 9007199254740993 integer identities/temporal fields remain exact",
+    "Independent review passes"
+  ],
+  "constraints": [
+    "Exactly the existing seven T1 paths",
+    "No new Decimal serialization subsystem or dependency",
+    "No number-as-string serialization",
+    "No second raw JSON parser or global Bridge serializer change",
+    "Raw numeric-token validation remains a T5/T6 transport-level obligation"
+  ],
+  "next_action": "RUL-007 R3 source-write lease released after diagnosis; enforce common lossless JSON decimal-value round-trip acceptance in both languages. If R3 review fails, park T1 and dependent frontier. No fourth repair."
+}

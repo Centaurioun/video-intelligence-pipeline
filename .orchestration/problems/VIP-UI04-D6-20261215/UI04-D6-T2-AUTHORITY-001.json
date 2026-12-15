@@ -1,0 +1,15 @@
+{
+  "problem_id": "UI04-D6-T2-AUTHORITY-001",
+  "status": "DEFERRED",
+  "severity": "HIGH",
+  "frontier_impact": "TASK_BLOCKER",
+  "root_cause_state": "EVIDENCE_SUPPORTED",
+  "symptom": "Current sealed authority types do not encode every media admission dimension needed by T2.",
+  "expected": "Admission authority binds media purpose, exact permitted root, retention/expiry and allowed derivative profile in addition to workload or pilot scope.",
+  "observed": "OrdinaryV2PreparedWorkload binds workload/PTS pins but lacks purpose/root/retention/expiry/derivative profile; VerifiedPilotAuthority binds pilot scope/run budget but is not media presentation admission.",
+  "evidence": {
+    "binding_status": "Accepted T2 authority fit blocker from prior native worker handoff",
+    "implementation": "HELD_PENDING_T1_ACCEPTANCE"
+  },
+  "next_action": "Reopen only after T1 acceptance and a binding T2 release; do not infer or manufacture source/media rights."
+}
