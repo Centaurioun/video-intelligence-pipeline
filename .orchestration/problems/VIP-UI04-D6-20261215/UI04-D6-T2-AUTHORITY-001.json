@@ -1,15 +1,58 @@
 {
   "problem_id": "UI04-D6-T2-AUTHORITY-001",
-  "status": "DEFERRED",
+  "status": "DESIGN_RESOLVED_IMPLEMENTATION_RELEASED_REAL_AUTHORITY_NOT_ESTABLISHED",
   "severity": "HIGH",
   "frontier_impact": "TASK_BLOCKER",
-  "root_cause_state": "EVIDENCE_SUPPORTED",
-  "symptom": "Current sealed authority types do not encode every media admission dimension needed by T2.",
+  "root_cause_state": "RESOLVED_BY_BINDING_ARCHITECT_DIRECTIVE_RUL010",
+  "symptom": "The exact approved media-presentation authority contract was not durably committed in the pinned T1 checkout; RUL-010 now supplies the binding interface and admission rules without reopening the accepted design.",
   "expected": "Admission authority binds media purpose, exact permitted root, retention/expiry and allowed derivative profile in addition to workload or pilot scope.",
   "observed": "OrdinaryV2PreparedWorkload binds workload/PTS pins but lacks purpose/root/retention/expiry/derivative profile; VerifiedPilotAuthority binds pilot scope/run budget but is not media presentation admission.",
   "evidence": {
-    "binding_status": "Accepted T2 authority fit blocker from prior native worker handoff",
-    "implementation": "HELD_PENDING_T1_ACCEPTANCE"
+    "binding_status": "RUL-004 reaffirmed and made operationally explicit by VIP-UI04-D6-RUL-010",
+    "implementation": "RELEASED_AFTER_BRANCH_BINDING_AND_EXCLUSIVE_LEASE",
+    "worker_thread": "01a27791-a938-7cf0-abbd-62e13bde64b0",
+    "worker_worktree": "/Users/yusuf/.codex/worktrees/b1c4/video-intelligence-pipeline",
+    "worker_base": "7eac95181f1f7275e9ae2333da4643dbf3bd962f",
+    "worker_branch": "codex/vip-ui04-d6-t2-media-admission-20261215",
+    "directive": "VIP-UI04-D6-RUL-010",
+    "lease_status": "RELEASED_FOUR_EXACT_PATHS"
   },
-  "next_action": "Reopen only after T1 acceptance and a binding T2 release; do not infer or manufacture source/media rights."
+  "rul010_binding": {
+    "relationship": "RUL-004_REAFFIRMED; this record captures the complete currently binding implementation contract. No separate complete RUL-004 artifact commit exists.",
+    "interface": {
+      "authority_type": "VerifiedMediaPresentationAuthority",
+      "loader": "load_media_presentation(config_raw: bytes, *, expected_sha256: str, authority: VerifiedMediaPresentationAuthority) -> MediaPresentationService"
+    },
+    "authority_properties": "Immutable, verifier-issued and tied to validated commitments. A typed object, private constructor, frozen dataclass or configuration digest alone is not proof of permission.",
+    "mandatory_bindings": [
+      {"name":"trusted_issuer","required":"An actual applicable verified authorization, not caller assertions"},
+      {"name":"purpose","required":"Exact permitted media-presentation operations"},
+      {"name":"member_and_execution_context","required":"Admitted member, startup identity, completion and terminal commitments"},
+      {"name":"prepared_workload_identity","required":"Independent expected workload SHA-256 and PTS/timebase evidence SHA-256"},
+      {"name":"source_and_scope","required":"Exact occurrence, revision, source digest, stream and applicable window"},
+      {"name":"filesystem_roots","required":"Verified prepared-artifact and separate derivative-cache root identities, including device/inode and no-follow safeguards"},
+      {"name":"validity","required":"Applicable expiry, retention and invalidation conditions"},
+      {"name":"resource_limits","required":"Permitted rendition profiles, dimensions, byte and resource bounds"},
+      {"name":"evidence_domain","required":"Explicit separation of SYNTHETIC_FIXTURE and REAL"}
+    ],
+    "synthetic_issuance": {
+      "positive_path": "AUTHORIZED for generated synthetic fixtures; trusted test fixture builder and verifier independently establish workload, source-native PTS, source identity, roots, retention and derivative commitments before issuing synthetic authority.",
+      "cannot_mint_authority_alone": ["caller synthetic=True flag", "arbitrary dictionary or self-hashed config", "file existence or source digest match", "OrdinaryV2PreparedWorkload or pilot authorization", "Bridge request purported grant"],
+      "test_only_subprocess_harness": "May exercise this positive path later in T5; no production CLI or Bridge synthetic issuer is authorized."
+    },
+    "at_use_enforcement": "Before delivering an image, verify current applicable authority, expiry, root identity, exact scope, parent commitment, permitted profile, artifact digest, MIME and dimensional limits. Do not rehash/reconstruct the entire prepared workload per request; reuse independently verified immutable commitments and perform bounded artifact-specific verification. Cached derivatives cannot outlive retention permission. Missing, stale, expired, corrupt or unauthorized evidence returns unavailable without bytes or usable action tokens. Do not claim production revocation unless a real mechanism exists.",
+    "scope": {
+      "authorized_paths": ["src/vip_fvs/media_presentation.py", "src/vip_fvs/media_derivatives.py", "tests/vip_fvs/unit/test_media_presentation.py", "tests/vip_fvs/unit/test_media_derivatives.py"],
+      "conditional_path": "src/vip_fvs/ordinary_v2_build.py only if demonstrably necessary and separately added to the exclusive lease",
+      "prohibited": ["frozen T1 changes", "Bridge edits", "new authority framework", "model calls", "real-media operations"]
+    },
+    "authority_state": {
+      "synthetic_fixture_implementation": "AUTHORIZED",
+      "synthetic_positive_qualification": "AUTHORIZED",
+      "real_authority": "NOT_ESTABLISHED",
+      "real_media_admission": "FAIL_CLOSED",
+      "production_authority_issuer": "NOT_AUTHORIZED"
+    }
+  },
+  "next_action": "Continue the released synthetic-only T2 implementation on the exact four leased paths. Preserve real-authority NOT_ESTABLISHED and fail closed for real media."
 }

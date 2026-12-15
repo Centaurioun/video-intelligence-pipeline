@@ -1,7 +1,7 @@
 # VIP-UI04-D6-20261215 — execution ledger
 
-**Disposition:** ACTIVE / R3_NUMERIC_REPAIR_ACCEPTED / T1_STRUCTURAL_CORRECTION_GENERATION_1_ACTIVE / T2-T10_HELD.
-**Current binding directive:** `VIP-UI04-D6-RUL-008` (numeric repair accepted; final T1 contract acceptance held pending bounded structural correction).
+**Disposition:** ACTIVE / T1_ACCEPTED_FROZEN / T3_T4_T8_ACTIVE / T2_BLOCKED_ON_RUL004_REFERENCE / T5_T7_T9_T10_HELD_BY_DEPENDENCY.
+**Current binding directive:** `VIP-UI04-D6-RUL-009` (T1 accepted and frozen; T2/T3/T4/T8 released; T2 remains read-only pending exact authority-contract reference).
 **Orchestrator:** `01a274f7-d43d-7682-b447-848ef17494a0` (GPT-6 Luna / medium, local VIP project).
 **Execution base:** `3c914d2e760be46a855ce36c493197def2b53920` (`88080960f8ac5ba477e5ff4c119cd70ae8179be4`).
 **Governance:** `041b2f891b93fb51246619dbaf7aa6503d83f06a`.
@@ -11,8 +11,26 @@
 
 | Task | State | Owner / boundary |
 |---|---|---|
-| T1 cross-language media contracts | R3_NUMERIC_REPAIR_ACCEPTED; STRUCTURAL_CORRECTION_GENERATION_1_ACTIVE | Signed candidate `27c94f249cb012dcc900402b9aad54a92a9c4b28`, tree `df57f9610704b1896229e1c8ce4ed9380cf14bf9`, parent `45ad3e5a83f113f54bc72cbb6f32b2ca1d15e672`; remote readback exact. Independent review PASS; Orchestrator reran Python 15/15, Swift media 8/8, BridgeEnvelope 93/93. No self-acceptance. RUL-008 structural correction worker `01a27782-646d-78b1-9682-21f313162829` has exclusive seven-path lease on `codex/vip-ui04-d6-t1-structural-correction-20261215`; numeric repair budget remains 0 and is closed. |
-| T2–T10 | HELD_BY_DEPENDENCY | Existing D6 DAG; no implementation until T1 final contract is accepted |
+| T1 cross-language media contracts | ACCEPTED_FROZEN | `7eac95181f1f7275e9ae2333da4643dbf3bd962f`, tree `34e66678659bb5be7a03d39da4ade322bcc91a28`; published exact and merged by normal merge into the designated integration branch. Both numeric and structural T1 Problems are closed; no further T1 repair is authorized. |
+| T2 media admission | ACTIVE / WRITER LEASED | Native root `01a27791-a938-7cf0-abbd-62e13bde64b0`, branch `codex/vip-ui04-d6-t2-media-admission-20261215`, worktree `/Users/yusuf/.codex/worktrees/b1c4/video-intelligence-pipeline`, exact four-path lease after RUL-010. Synthetic fixture evidence only. |
+| T3 catalog projection | ACTIVE / WRITER LEASED | Native root `01a27791-ab51-7ac0-a3a4-5fe7a1ba9bdb`, branch `codex/vip-ui04-d6-t3-catalog-projection-20261215`, worktree `/Users/yusuf/.codex/worktrees/3741/video-intelligence-pipeline`, exact two-path lease. |
+| T4 native presentation | ACTIVE / WRITER LEASED | Native root `01a27791-ab06-7473-af5c-051e2b5f4219`, branch `codex/vip-ui04-d6-t4-native-presentation-20261215`, worktree `/Users/yusuf/.codex/worktrees/e946/video-intelligence-pipeline`, exact five-path lease. |
+| T8 window collections | CANDIDATE_UNDER_INDEPENDENT_REVIEW | Candidate `6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089` / tree `bff83ea25b00a3ab4bfff7a61b40d9089ff9a72f`, signed, exact two-path diff, 13 focused tests independently passed. Reviewer root `01a2779c-0fa9-7cd1-bc02-69c2baa1b59a` is active read-only. Worker lease release confirmation is pending. |
+| T5/T7/T9/T10 | HELD_BY_DEPENDENCY | Preserve the existing D6 DAG and RUL-009 release conditions. |
+
+## Current binding checkpoint — RUL-009 (2026-12-15)
+
+- Architect disposition: `T1_ACCEPTED_FROZEN / T2_T3_T4_T8_RELEASED`. T1 is the exact published commit above. The structural and numeric T1 Problems are closed; their historical receipts remain below and in the Problem files.
+- Integration branch `codex/vip-ui-04-native-visual-media-20261215`, worktree `/Users/yusuf/.codex/worktrees/vip-ui04-d6-integration/video-intelligence-pipeline`: accepted candidate was merged normally without squash/reconstruction. Merge commit `b324659c72f359855fa69d374d5e8a03a0fa6379`, tree `ce4886866ee3e4a524bfaac3e8c22fa24414ff15`, parents include pre-merge ledger tip `6ebee5e935f6e76916f26a0070b57054fe1e27a5` and accepted candidate `7eac95181f1f7275e9ae2333da4643dbf3bd962f`. Ancestor and all seven accepted blob IDs were verified; no ledger file was lost. Remote push/readback remains pending.
+- T3 writer lease: only `src/vip_fvs/media_catalog_projection.py` and `tests/vip_fvs/unit/test_media_catalog_projection.py`.
+- T4 writer lease: only `apps/macos/VIPDesktop/Sources/MediaPresentationState.swift`, `MediaImageCache.swift`, `MediaPresentationViews.swift`, plus `apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaPresentationStateTests.swift` and `MediaImageCacheTests.swift`.
+- T8 writer lease: only `src/vip_fvs/collections.py` and `tests/vip_fvs/unit/test_media_window_collections.py`.
+- Each active writer is a fresh native local VIP root on `gpt-6-luna / medium`, bound to its own clean worktree/branch at exact frozen T1 base `7eac95181f1f7275e9ae2333da4643dbf3bd962f` / tree `34e66678659bb5be7a03d39da4ade322bcc91a28`; parent verified path ownership before issuing the lease. Native Goal object remains `NOT_OBSERVED`.
+- T2 root `01a27791-a938-7cf0-abbd-62e13bde64b0` initially correctly held read-only after the worker could not find the missing RUL-004 details. RUL-010 supplied the binding `VerifiedMediaPresentationAuthority` contract, nine evidence bindings, synthetic issuance boundary and at-use requirements; the full decision is durably recorded in `UI04-D6-T2-AUTHORITY-001.json`. Its clean worktree was bound to `codex/vip-ui04-d6-t2-media-admission-20261215` at the exact frozen T1 base, and the four-path lease was then released. Synthetic implementation/qualification is authorized; real authority remains `NOT_ESTABLISHED` and real admission fails closed.
+- Real media rights and operational authority remain `NOT_ESTABLISHED`; no real media, archive, model, provider, app, VM, operational attempt, production or canonical-main activity occurred. T1's mandatory T5/T6 raw numeric-token/duplicate-key transport obligation remains open.
+- The accepted T1 merge is local. Before publishing this checkpoint, perform a fresh fetch, run the required workspace verifier and secret audit, and push non-force only if fast-forward-safe; then record remote readback.
+- RUL-010: `RUL-004_REAFFIRMED / T2_SYNTHETIC_IMPLEMENTATION_RELEASED`. No separate complete RUL-004 commit was established; RUL-010 supplied the exact internal interface and nine mandatory bindings. The work is synthetic-only and does not authorize any production authority issuer or real-media operation.
+- T8 candidate parent review: commit `6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089`, tree `bff83ea25b00a3ab4bfff7a61b40d9089ff9a72f`, direct parent frozen T1 `7eac95181f1f7275e9ae2333da4643dbf3bd962f`; signature verified; exact two paths only. Parent independently reran `test_media_window_collections.py` plus existing `test_collections.py`: 13 passed. Static review found transactional rebuild preserving row IDs and POINT semantics; candidate awaits the independent review required by Architect RUL-010. Reviewer `01a2779c-0fa9-7cd1-bc02-69c2baa1b59a`, branch `codex/vip-ui04-d6-t8-review-20261215`, is bound at the exact candidate and is read-only. Candidate publication is authorized only after independent PASS and required security checks; final acceptance remains with Architect.
 
 ## Reconstructed custody and current evidence (2026-12-15)
 
@@ -27,12 +45,12 @@ This section is reconstructed from prior native-thread receipts, the RUL-007 Arc
 - Mandatory T5/T6 integration obligation: raw numeric-token validation at the existing transport boundary, with transport-level regressions, before Codable decoding can lose token information. No second parser or global Bridge serializer change authorized.
 - Ledger discrepancy: Architect independently found no committed D6 ledger in verified refs. Existing untracked `activation.json` and `PROGRESS.md` were found in the designated integration worktree and are preserved/reconciled here. No historical native Goal is reactivated or fabricated.
 
-## OPEN PROBLEMS
+## Historical problem inventory (superseded where noted by RUL-009)
 
 - `UI04-D6-T1-SWIFT-001`: baseline Swift test setup blocker was previously resolved by selecting Xcode 27.2 / Swift 6.4.2; exact-candidate focused Swift suites are reported/independently rerun PASS.
 - `UI04-D6-T1-INTEGER-PARITY-001`: previous exact Int64 correction candidate failed review; superseded by the current candidate lineage, retain as historical resolved-by-successor evidence pending R3 acceptance.
-- `UI04-D6-T1-NUMERIC-METADATA-002`: OPEN, HIGH, GOAL_BLOCKER, final repair generation 3 complete; signed/published candidate independently reviewed PASS and exact-candidate suites pass. Await Principal Architect disposition. Repair budget is zero; if the candidate is rejected for a material defect, park T1 and descendants rather than start a fourth repair.
-- `UI04-D6-T2-AUTHORITY-001`: OPEN/HELD; existing sealed authority types do not encode all required media-purpose/root/retention/derivative authority; implementation remains held.
+- `UI04-D6-T1-NUMERIC-METADATA-002`: resolved at DTO level by accepted RUL-008/RUL-009 candidate; no numeric repair remains. Raw token validation before Codable remains mandatory at T5/T6.
+- `UI04-D6-T2-AUTHORITY-001`: current status `BLOCKED_AWAITING_RUL004_REFERENCE`. RUL-009 confirms the authority design is approved, but the T2 worker cannot locate its exact artifact/interface. Do not invent or expand the authority contract while reconciling the source.
 - `UI04-D6-LEDGER-001`: RECONCILED with this reconstruction; no committed prior ledger found in verified refs, existing untracked bootstrap records preserved.
 
 **OWNER ACTIONS REQUIRED: NONE**

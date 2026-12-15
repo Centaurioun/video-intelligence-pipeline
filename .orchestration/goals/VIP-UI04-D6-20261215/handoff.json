@@ -1,7 +1,7 @@
 {
   "schema_version": "vip-goal-handoff.v1",
   "goal_id": "VIP-UI04-D6-20261215",
-  "record_status": "RECONSTRUCTED_FROM_PRIOR_RECEIPTS_AND_VERIFIED_GIT_EVIDENCE",
+  "record_status": "RUL009_CURRENT_HANDOFF_UPDATED_FROM_VERIFIED_NATIVE_BINDINGS_AND_GIT_EVIDENCE",
   "native_goal_object": "NOT_OBSERVED",
   "orchestrator": {
     "thread_id": "01a274f7-d43d-7682-b447-848ef17494a0",
@@ -20,17 +20,19 @@
   "repositories": {
     "canonical_main_observation": "8b726fdb38835b808deddf6a654b22575abb3889",
     "integration_branch": "codex/vip-ui-04-native-visual-media-20261215",
-    "integration_base": "3c914d2e760be46a855ce36c493197def2b53920",
+    "integration_base": "6ebee5e935f6e76916f26a0070b57054fe1e27a5",
     "integration_worktree": "/Users/yusuf/.codex/worktrees/vip-ui04-d6-integration/video-intelligence-pipeline",
-    "integration_remote_tip": "be9fb74e6f22f60ddf79110ff3bbd9b505b10e84",
-    "integration_remote_readback": "be9fb74e6f22f60ddf79110ff3bbd9b505b10e84"
+    "integration_local_tip": "b324659c72f359855fa69d374d5e8a03a0fa6379",
+    "integration_tree": "ce4886866ee3e4a524bfaac3e8c22fa24414ff15",
+    "integration_remote_tip": "NOT_YET_PUBLISHED",
+    "integration_remote_readback": "NOT_OBSERVED"
   },
   "candidate_lineage": [
     "5b4d61a85d2694fc2cbd2781307023b13e77a016",
     "3f94bba3120e305259c98108541269a4d032bfab",
     "45ad3e5a83f113f54bc72cbb6f32b2ca1d15e672"
   ],
-  "candidate_disposition": "STRUCTURAL_CANDIDATE_PUBLISHED_INDEPENDENT_REVIEW_PASS_AWAITING_PRINCIPAL_ARCHITECT_ACCEPTANCE",
+  "candidate_disposition": "T1_ACCEPTED_FROZEN_BY_RUL009_AND_MERGED_NORMALLY_INTO_DESIGNATED_INTEGRATION_BRANCH",
   "final_candidate": {
     "commit": "27c94f249cb012dcc900402b9aad54a92a9c4b28",
     "tree": "df57f9610704b1896229e1c8ce4ed9380cf14bf9",
@@ -47,10 +49,21 @@
     "fixtures_changed": false
   },
   "execution": {
-    "binding_directive": "VIP-UI04-D6-RUL-008",
-    "T1": "STRUCTURAL_CANDIDATE_PUBLISHED_REVIEW_PASS_AWAITING_PRINCIPAL_ARCHITECT_ACCEPTANCE",
+    "binding_directive": "VIP-UI04-D6-RUL-009",
+    "T1": "ACCEPTED_FROZEN_7eac95181f1f7275e9ae2333da4643dbf3bd962f",
     "repair_budget_after_generation": 0,
-    "T2_T10": "HELD_PENDING_T1_FINAL_CONTRACT_ACCEPTANCE",
+    "T2": "ACTIVE_WRITER_LEASED_SYNTHETIC_ONLY_UNDER_RUL010",
+    "T3": "ACTIVE_WRITER_LEASED",
+    "T4": "ACTIVE_WRITER_LEASED",
+    "T8": "ACTIVE_WRITER_LEASED",
+    "T5_T7_T9_T10": "HELD_BY_DEPENDENCY",
+    "T1_integration_merge": {
+      "commit": "b324659c72f359855fa69d374d5e8a03a0fa6379",
+      "tree": "ce4886866ee3e4a524bfaac3e8c22fa24414ff15",
+      "candidate_ancestor": true,
+      "all_seven_source_test_blobs_match_candidate": true,
+      "remote_readback": "PENDING"
+    },
     "real_media_model_provider_archive": "NOT_AUTHORIZED",
     "historical_EX143_goal_reactivation": "PROHIBITED",
     "structural_problem_id": "UI04-D6-T1-STRUCTURAL-CONTRACT-003",
@@ -117,19 +130,14 @@
     "non_authorized_activity": "No real media, model, provider, archive or product runtime activity"
   },
   "open_problem_ids": [
-    "UI04-D6-T1-SWIFT-001",
-    "UI04-D6-T1-INTEGER-PARITY-001",
-    "UI04-D6-T1-NUMERIC-METADATA-002",
-    "UI04-D6-T1-STRUCTURAL-CONTRACT-003",
-    "UI04-D6-T2-AUTHORITY-001",
-    "UI04-D6-LEDGER-001"
+    "UI04-D6-T2-AUTHORITY-001"
   ],
   "missing_historical_details": [
     "No timestamps reconstructed beyond dated directive/current work context",
     "Native Goal runtime object was not found",
     "No prior committed D6 ledger found in verified refs"
   ],
-  "binding_directive": "VIP-UI04-D6-RUL-008",
+  "binding_directive": "VIP-UI04-D6-RUL-009",
   "complete_candidate_audit": {
     "range": "3c914d2e760be46a855ce36c493197def2b53920..27c94f249cb012dcc900402b9aad54a92a9c4b28",
     "commit_count": 5,
@@ -150,5 +158,25 @@
     "toolchain": "Xcode 27.2 / Swift 6.4.2",
     "candidate_remote_readback": "EXACT_SHA",
     "attribution": "Python suites rerun by Orchestrator; Swift full target reported by worker; reviewer did not run tests"
+  },
+  "RUL009_current_frontier": {
+    "accepted_t1": {
+      "commit": "7eac95181f1f7275e9ae2333da4643dbf3bd962f",
+      "tree": "34e66678659bb5be7a03d39da4ade322bcc91a28",
+      "branch": "codex/vip-ui04-d6-t1-structural-correction-20261215",
+      "remote_readback": "EXACT_SHA",
+      "status": "ACCEPTED_FROZEN"
+    },
+    "native_roots": [
+      {"task":"T2","thread_id":"01a27791-a938-7cf0-abbd-62e13bde64b0","model":"gpt-6-luna","reasoning":"medium","host":"local","worktree":"/Users/yusuf/.codex/worktrees/b1c4/video-intelligence-pipeline","branch":"codex/vip-ui04-d6-t2-media-admission-20261215","base":"7eac95181f1f7275e9ae2333da4643dbf3bd962f","tree":"34e66678659bb5be7a03d39da4ade322bcc91a28","state":"ACTIVE_EXACT_FOUR_PATH_LEASE_SYNTHETIC_ONLY"},
+      {"task":"T3","thread_id":"01a27791-ab51-7ac0-a3a4-5fe7a1ba9bdb","model":"gpt-6-luna","reasoning":"medium","host":"local","worktree":"/Users/yusuf/.codex/worktrees/3741/video-intelligence-pipeline","branch":"codex/vip-ui04-d6-t3-catalog-projection-20261215","base":"7eac95181f1f7275e9ae2333da4643dbf3bd962f","tree":"34e66678659bb5be7a03d39da4ade322bcc91a28","state":"ACTIVE_EXACT_TWO_PATH_LEASE"},
+      {"task":"T4","thread_id":"01a27791-ab06-7473-af5c-051e2b5f4219","model":"gpt-6-luna","reasoning":"medium","host":"local","worktree":"/Users/yusuf/.codex/worktrees/e946/video-intelligence-pipeline","branch":"codex/vip-ui04-d6-t4-native-presentation-20261215","base":"7eac95181f1f7275e9ae2333da4643dbf3bd962f","tree":"34e66678659bb5be7a03d39da4ade322bcc91a28","state":"ACTIVE_EXACT_FIVE_PATH_LEASE"},
+      {"task":"T8","thread_id":"01a27791-a938-7cf0-abbd-62da70110500","model":"gpt-6-luna","reasoning":"medium","host":"local","worktree":"/Users/yusuf/.codex/worktrees/4e5e/video-intelligence-pipeline","branch":"codex/vip-ui04-d6-t8-window-collections-20261215","base":"7eac95181f1f7275e9ae2333da4643dbf3bd962f","tree":"34e66678659bb5be7a03d39da4ade322bcc91a28","state":"CANDIDATE_COMMITTED_LEASE_RELEASE_CONFIRMATION_PENDING","candidate":"6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089","candidate_tree":"bff83ea25b00a3ab4bfff7a61b40d9089ff9a72f"},
+      {"task":"T8_REVIEW","thread_id":"01a2779c-0fa9-7cd1-bc02-69c2baa1b59a","model":"gpt-6-luna","reasoning":"medium","host":"local","worktree":"/Users/yusuf/.codex/worktrees/a1a2/video-intelligence-pipeline","branch":"codex/vip-ui04-d6-t8-review-20261215","candidate":"6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089","state":"ACTIVE_READ_ONLY_REVIEW"}
+    ],
+    "T2_contract": "RUL-010 reaffirmed RUL-004 and supplied VerifiedMediaPresentationAuthority, nine mandatory bindings, controlled synthetic-only issuance and at-use enforcement. Full contract is in UI04-D6-T2-AUTHORITY-001.json.",
+    "T8_candidate": {"commit":"6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089","tree":"bff83ea25b00a3ab4bfff7a61b40d9089ff9a72f","signature":"VERIFIED","changed_paths":["src/vip_fvs/collections.py","tests/vip_fvs/unit/test_media_window_collections.py"],"focused_tests":"13 passed; independently rerun by Orchestrator","independent_review":"IN_PROGRESS","publication":"AUTHORIZED_AFTER_REVIEW_PASS_AND_SECURITY_CHECKS","final_acceptance":"PRINCIPAL_ARCHITECT"},
+    "native_goal_object": "NOT_OBSERVED",
+    "restricted_activity": "No real media/archive/model/provider/app/VM/operational attempt/canonical-main activity"
   }
 }
