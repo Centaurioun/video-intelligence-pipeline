@@ -177,18 +177,41 @@ struct CollectionsWorkspaceView: View {
                     }
                     Text("Saved occurrence, revision, content digest, stream and native PTS remain unchanged when source or index availability changes.")
                         .font(.caption).foregroundStyle(.secondary)
-                    List(model.savedSelections) { selection in
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("PTS \(selection.pts) · timebase \(selection.timebase_num)/\(selection.timebase_den) · stream \(selection.stream_index)")
-                                .font(.subheadline.weight(.medium))
-                            Text("Source \(selection.source_availability ?? "NOT_OBSERVED") · saved identity \(selection.current_identity_state ?? "NOT_OBSERVED") · index \(selection.index_evidence_state ?? "NOT_OBSERVED")")
-                                .font(.caption).foregroundStyle(.secondary)
-                            Button("Remove from collection", systemImage: "bookmark.slash") {
-                                model.removeSelection(selection)
+                    List {
+                        Section("Saved WINDOW references · historical") {
+                            ForEach(model.savedWindowReferences) { reference in
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text("\(reference.original_query) · rank \(reference.original_rank) · score \(reference.score)")
+                                        .font(.subheadline.weight(.medium))
+                                    Text("Occurrence \(reference.hit_key.occurrenceID) · revision \(reference.hit_key.sourceRevisionID) · SHA-256 \(reference.hit_key.sourceSHA256) · stream \(reference.hit_key.streamIndex)")
+                                        .font(.caption.monospaced()).textSelection(.enabled)
+                                    Text("PTS \(reference.hit_key.startPTS)..<\(reference.hit_key.endPTSExclusive) · timebase \(reference.hit_key.timebaseNum)/\(reference.hit_key.timebaseDen) · \(reference.evidence_class)")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                    Text("Historical source identity; current availability and seek eligibility are not established.")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                    Button("Remove saved WINDOW reference", systemImage: "bookmark.slash") {
+                                        model.removeWindowReference(reference)
+                                    }
+                                    .buttonStyle(.borderless).disabled(model.isWorking)
+                                }
+                                .padding(.vertical, 5)
                             }
-                            .buttonStyle(.borderless).disabled(model.isWorking)
                         }
-                        .padding(.vertical, 5)
+                        Section("Point selections") {
+                            ForEach(model.savedSelections) { selection in
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text("PTS \(selection.pts) · timebase \(selection.timebase_num)/\(selection.timebase_den) · stream \(selection.stream_index)")
+                                        .font(.subheadline.weight(.medium))
+                                    Text("Source \(selection.source_availability ?? "NOT_OBSERVED") · saved identity \(selection.current_identity_state ?? "NOT_OBSERVED") · index \(selection.index_evidence_state ?? "NOT_OBSERVED")")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                    Button("Remove from collection", systemImage: "bookmark.slash") {
+                                        model.removeSelection(selection)
+                                    }
+                                    .buttonStyle(.borderless).disabled(model.isWorking)
+                                }
+                                .padding(.vertical, 5)
+                            }
+                        }
                     }
                 } else {
                     ContentUnavailableView("Open a collection", systemImage: "rectangle.stack", description: Text("Create a collection or select one to reopen its saved evidence."))

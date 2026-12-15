@@ -19,6 +19,29 @@ private final class LockedExchangeToken: @unchecked Sendable {
     }
 }
 
+private actor AsyncResponseGate {
+    private var releaseContinuation: CheckedContinuation<Void, Never>?
+    private var arrivalContinuation: CheckedContinuation<Void, Never>?
+
+    func block() async {
+        await withCheckedContinuation { continuation in
+            releaseContinuation = continuation
+            arrivalContinuation?.resume()
+            arrivalContinuation = nil
+        }
+    }
+
+    func waitUntilBlocked() async {
+        if releaseContinuation != nil { return }
+        await withCheckedContinuation { arrivalContinuation = $0 }
+    }
+
+    func release() {
+        releaseContinuation?.resume()
+        releaseContinuation = nil
+    }
+}
+
 private final class ControlledBridgeChild: BridgeChildController, @unchecked Sendable {
     private let lock = NSLock()
     private let exchangeEntered = DispatchSemaphore(value: 0)
@@ -37,6 +60,7 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
     private var exchangedRequests: [[String: Any]] = []
     private var responseChunks: [Data] = []
     private var nextResponseChunks: [Data]?
+    private var responseSequence: [[Data]] = []
     private var nextQueryDigestOverride: String?
     private var failNextWriteAfterAccepting = false
     private var failNextReadAsNotRunning = false
@@ -72,7 +96,11 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
     func releaseReadAfterInterrupt() { postInterruptReadRelease.signal() }
 
     func setNextResponseChunks(_ chunks: [Data]) {
-        lock.lock(); nextResponseChunks = chunks; lock.unlock()
+        lock.lock(); responseSequence = []; nextResponseChunks = chunks; lock.unlock()
+    }
+
+    func setResponseSequence(_ responses: [[Data]]) {
+        lock.lock(); responseSequence = responses; nextResponseChunks = nil; lock.unlock()
     }
 
     func setNextQueryDigestOverride(_ digest: String) {
@@ -109,8 +137,15 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
         blockCurrentRead = blocks
         let queryDigestOverride = nextQueryDigestOverride
         nextQueryDigestOverride = nil
-        if let nextResponseChunks {
-            responseChunks = nextResponseChunks.map { chunk in
+        let responseOverride: [Data]?
+        if !responseSequence.isEmpty {
+            responseOverride = responseSequence.removeFirst()
+        } else {
+            responseOverride = nextResponseChunks
+            nextResponseChunks = nil
+        }
+        if let responseOverride {
+            responseChunks = responseOverride.map { chunk in
                 let marker = Data("\"__VIP_REQUEST_ID__\"".utf8)
                 let replacement = Data("\"\(requestID)\"".utf8)
                 guard let range = chunk.range(of: marker) else { return chunk }
@@ -118,7 +153,6 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
                 bytes.replaceSubrange(range, with: replacement)
                 return bytes
             }
-            self.nextResponseChunks = nil
         } else {
             var payload: [String: Any] = ["status": "OK", "operation": operation, "configuration": config.executable]
             switch operation {
@@ -137,9 +171,10 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
             case "library": payload["sources"] = []; payload["total"] = 0; payload["offset"] = 0
             case "collection_list": payload["collections"] = []
             case "collection_detail": payload["collection"] = [:]; payload["selections"] = []
+            case "collection_list_references": payload["references"] = []
             case "collection_create", "collection_rename": payload["collection"] = [:]
             case "collection_add_candidate": payload["selection"] = [:]
-            case "collection_remove_selection": break
+            case "collection_remove_selection", "collection_remove_window": break
             case "index_manager":
                 payload["index_evidence_state"] = "NOT_VERIFIED"; payload["source_count"] = 0
                 payload["activation_state"] = "STATUS_ONLY"; payload["mutation_capability"] = "UNAVAILABLE"
@@ -465,6 +500,78 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     private func collectionListFrame(_ collections: Any) throws -> Data {
         try wireFrame(["status": "OK", "collections": collections])
+    }
+
+    private func collectionReferencesFrame(_ references: Any) throws -> Data {
+        try wireFrame(["status": "OK", "references": references])
+    }
+
+    private func savedWindowReferenceRecord(
+        selectionID: String = "selection-window-1",
+        collectionID: String = "collection-window-1"
+    ) -> [String: Any] {
+        let query = "saved dance phrase"
+        let querySHA256 = SHA256.hash(data: Data(query.utf8)).map { String(format: "%02x", $0) }.joined()
+        return [
+            "selection_id": selectionID,
+            "collection_id": collectionID,
+            "hit_key": [
+                "query_id": "query-original-1", "query_sha256": querySHA256,
+                "snapshot_sha256": String(repeating: "b", count: 64),
+                "compatibility_sha256": String(repeating: "c", count: 64),
+                "generation_id": "generation-1", "revision_id": "index-revision-1",
+                "row_id": 17, "expected_ordinal": 3,
+                "window_fingerprint": String(repeating: "d", count: 64),
+                "occurrence_id": "occurrence-original-1", "source_revision_id": "source-revision-1",
+                "source_sha256": String(repeating: "a", count: 64), "stream_index": 2,
+                "start_pts": 9_007_199_254_740_993, "end_pts_exclusive": 9_007_199_254_741_993,
+                "timebase_num": 1001, "timebase_den": 30000,
+            ],
+            "original_query": query, "original_rank": 4, "score": 0.8125,
+            "evidence_class": "MATCHED", "created_at": "2026-12-14T12:00:00Z",
+        ]
+    }
+
+    private func collectionDetailFrame(collectionID: String = "collection-window-1",
+                                       title: String = "Saved moments",
+                                       selections: [[String: Any]] = []) throws -> Data {
+        try wireFrame(["status": "OK", "collection": [
+            "collection_id": collectionID, "title": title,
+            "created_at": "2026-12-14T00:00:00Z", "updated_at": "2026-12-14T00:00:00Z",
+        ], "selections": selections])
+    }
+
+    private func pointSelectionRecord(selectionID: String = "point-selection-1",
+                                      collectionID: String = "collection-window-1") -> [String: Any] {
+        [
+            "selection_id": selectionID, "collection_id": collectionID,
+            "occurrence_id": "occurrence-point", "revision_id": "revision-point",
+            "source_sha256": String(repeating: "e", count: 64), "stream_index": 0,
+            "pts": 9001, "timebase_num": 1, "timebase_den": 30,
+            "generation_id": NSNull(), "semantic_space_id": NSNull(),
+            "source_availability": "UNKNOWN", "current_identity_state": "NOT_OBSERVED",
+            "index_evidence_state": "NOT_OBSERVED",
+        ]
+    }
+
+    private func pointCandidateFrame(representation: String? = "POINT", candidateType: String? = "POINT") throws -> Data {
+        var candidate: [String: Any] = ["candidate_ref": "point-candidate-1", "query": "plié", "rank": 1]
+        if let candidateType { candidate["candidate_type"] = candidateType }
+        var result: [String: Any] = ["status": "OK", "candidates": [candidate]]
+        if let representation { result["representation_kind"] = representation }
+        return try wireFrame(result)
+    }
+
+    @MainActor
+    private func acceptPointCandidate(_ model: DiscoveryModel, representation: String? = "POINT",
+                                      candidateType: String? = "POINT") throws {
+        model.query = "plié"
+        let submission = try XCTUnwrap(model.beginSearchSubmission())
+        let response = try JSONDecoder().decode(BridgeEnvelope.self,
+                                                from: pointCandidateFrame(representation: representation,
+                                                                          candidateType: candidateType))
+        XCTAssertTrue(model.applySearchResponse(response, submission: submission, settings: model.startupSettings))
+        model.selectedCandidate = model.candidates.first
     }
 
     private func libraryFrame(revision: String, total: Int, knownEntryCount: Int?, includeScope: Bool = true) throws -> Data {
@@ -1093,6 +1200,425 @@ final class BridgeEnvelopeTests: XCTestCase {
             requestID: "vip-pair", operation: "source_identity_playback",
             arguments: ["occurrence_id": "occ-1", "source_revision_id": "rev-1"]
         ))
+    }
+
+    func testWindowReferenceOperationsHaveTypedRequestContracts() throws {
+        XCTAssertNoThrow(try BridgeRequestContract.encode(
+            requestID: "vip-window-list", operation: "collection_list_references",
+            arguments: ["collection_id": "collection-1", "limit": 50, "offset": 0]
+        ))
+        XCTAssertNoThrow(try BridgeRequestContract.encode(
+            requestID: "vip-window-remove", operation: "collection_remove_window",
+            arguments: ["collection_id": "collection-1", "selection_id": "selection-1"]
+        ))
+        XCTAssertThrowsError(try BridgeRequestContract.encode(
+            requestID: "vip-window-list", operation: "collection_list_references", arguments: [:]
+        ))
+        XCTAssertThrowsError(try BridgeRequestContract.encode(
+            requestID: "vip-window-remove", operation: "collection_remove_window",
+            arguments: ["collection_id": "collection-1"]
+        ))
+        XCTAssertThrowsError(try BridgeRequestContract.encode(
+            requestID: "vip-window-list", operation: "collection_list_references",
+            arguments: ["collection_id": "collection-1", "limit": 101, "offset": 0]
+        ))
+        XCTAssertThrowsError(try BridgeRequestContract.encode(
+            requestID: "vip-window-list", operation: "collection_list_references",
+            arguments: ["collection_id": "collection-1", "limit": 50, "offset": -1]
+        ))
+    }
+
+    func testSavedWindowReferenceDecoderPreservesExactOriginalIdentityAndRejectsQueryMismatch() throws {
+        let record = savedWindowReferenceRecord()
+        let data = try JSONSerialization.data(withJSONObject: record)
+        let reference = try JSONDecoder().decode(BridgeSavedWindowReference.self, from: data)
+        XCTAssertEqual(reference.selection_id, "selection-window-1")
+        XCTAssertEqual(reference.original_query, "saved dance phrase")
+        XCTAssertEqual(reference.original_rank, 4)
+        XCTAssertEqual(reference.evidence_class, "MATCHED")
+        XCTAssertEqual(reference.hit_key.startPTS, 9_007_199_254_740_993)
+        XCTAssertEqual(reference.hit_key.endPTSExclusive, 9_007_199_254_741_993)
+        XCTAssertEqual(reference.hit_key.streamIndex, 2)
+        XCTAssertEqual(reference.hit_key.sourceSHA256, String(repeating: "a", count: 64))
+
+        var invalid = record
+        invalid["original_query"] = "a different query"
+        XCTAssertThrowsError(try JSONDecoder().decode(
+            BridgeSavedWindowReference.self,
+            from: JSONSerialization.data(withJSONObject: invalid)
+        ))
+    }
+
+    @MainActor
+    func testOpeningCollectionLoadsHistoricalWindowReferencesAndPreservesPointSelections() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try collectionDetailFrame(selections: [pointSelectionRecord()])],
+            [try collectionReferencesFrame([savedWindowReferenceRecord()])],
+        ])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let collection = BridgeCollection(
+            collection_id: "collection-window-1", title: "Saved moments",
+            created_at: "2026-12-14T00:00:00Z", updated_at: "2026-12-14T00:00:00Z"
+        )
+
+        model.openCollection(collection)
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.savedWindowReferences.count, 1)
+        XCTAssertEqual(model.savedSelections.map(\.selection_id), ["point-selection-1"])
+        XCTAssertEqual(model.savedWindowReferences[0].hit_key.occurrenceID, "occurrence-original-1")
+        XCTAssertEqual(model.savedWindowReferences[0].hit_key.sourceRevisionID, "source-revision-1")
+        XCTAssertEqual(model.savedWindowReferences[0].hit_key.timebaseDen, 30000)
+        XCTAssertTrue(model.status.contains("historical records"))
+        XCTAssertTrue(model.status.contains("total coverage not reported"))
+        XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String }, [
+            "collection_detail", "collection_list_references",
+        ])
+        let listRequest = try XCTUnwrap(child.requests.last)
+        let arguments = try XCTUnwrap(listRequest["arguments"] as? [String: Any])
+        XCTAssertEqual(arguments["collection_id"] as? String, "collection-window-1")
+        XCTAssertEqual(arguments["limit"] as? Int, 50)
+        XCTAssertEqual(arguments["offset"] as? Int, 0)
+    }
+
+    @MainActor
+    func testFailedCollectionOpenKeepsPriorSelectedIdentityTitleAndRowsTogether() async throws {
+        let scenarios: [([String: Any], [[String: Any]])] = [
+            (pointSelectionRecord(selectionID: "point-b", collectionID: "collection-b"),
+             [savedWindowReferenceRecord(selectionID: "window-b", collectionID: "collection-b")]),
+            (pointSelectionRecord(selectionID: "point-foreign", collectionID: "collection-a"),
+             [savedWindowReferenceRecord(selectionID: "window-b", collectionID: "collection-b")]),
+            (pointSelectionRecord(selectionID: "point-b", collectionID: "collection-b"),
+             [savedWindowReferenceRecord(selectionID: "window-foreign", collectionID: "collection-a")]),
+        ]
+
+        for (index, scenario) in scenarios.enumerated() {
+            let child = ControlledBridgeChild()
+            let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+            let collectionA = BridgeCollection(collection_id: "collection-a", title: "Collection A",
+                                               created_at: "now", updated_at: "now")
+            let collectionB = BridgeCollection(collection_id: "collection-b", title: "Collection B",
+                                               created_at: "now", updated_at: "now")
+            child.setResponseSequence([
+                [try collectionDetailFrame(collectionID: "collection-a", title: "Collection A",
+                                           selections: [pointSelectionRecord(selectionID: "point-a", collectionID: "collection-a")])],
+                [try collectionReferencesFrame([savedWindowReferenceRecord(selectionID: "window-a", collectionID: "collection-a")])],
+            ])
+            model.openCollection(collectionA)
+            await waitForModelIdle(model)
+            XCTAssertEqual(model.selectedCollection?.collection_id, "collection-a")
+            XCTAssertEqual(model.collectionTitle, "Collection A")
+
+            let detailCollectionID = index == 0 ? "collection-a" : "collection-b"
+            child.setResponseSequence([
+                [try collectionDetailFrame(collectionID: detailCollectionID, title: "Collection B", selections: [scenario.0])],
+                [try collectionReferencesFrame(scenario.1)],
+            ])
+            model.openCollection(collectionB)
+            await waitForModelIdle(model)
+
+            XCTAssertEqual(model.selectedCollection?.collection_id, "collection-a")
+            XCTAssertEqual(model.collectionTitle, "Collection A")
+            XCTAssertEqual(model.savedSelections.map(\.selection_id), ["point-a"])
+            XCTAssertEqual(model.savedWindowReferences.map(\.selection_id), ["window-a"])
+        }
+    }
+
+    @MainActor
+    func testCollectionIdentityDoesNotSwitchUntilBothBRowsAreAccepted() async throws {
+        let child = ControlledBridgeChild()
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let collectionA = BridgeCollection(collection_id: "collection-a", title: "Collection A",
+                                           created_at: "now", updated_at: "now")
+        let collectionB = BridgeCollection(collection_id: "collection-b", title: "Collection B",
+                                           created_at: "now", updated_at: "now")
+        child.setResponseSequence([
+            [try collectionDetailFrame(collectionID: "collection-a", title: "Collection A",
+                                       selections: [pointSelectionRecord(selectionID: "point-a", collectionID: "collection-a")])],
+            [try collectionReferencesFrame([savedWindowReferenceRecord(selectionID: "window-a", collectionID: "collection-a")])],
+        ])
+        model.openCollection(collectionA)
+        await waitForModelIdle(model)
+
+        let barrier = AsyncResponseGate()
+        model.collectionResponseBarrierForTesting = { await barrier.block() }
+        child.setResponseSequence([
+            [try collectionDetailFrame(collectionID: "collection-b", title: "Collection B",
+                                       selections: [pointSelectionRecord(selectionID: "point-b", collectionID: "collection-b")])],
+            [try collectionReferencesFrame([savedWindowReferenceRecord(selectionID: "window-b", collectionID: "collection-b")])],
+        ])
+        model.openCollection(collectionB)
+        await barrier.waitUntilBlocked()
+        XCTAssertEqual(model.selectedCollection?.collection_id, "collection-a")
+        XCTAssertEqual(model.collectionTitle, "Collection A")
+        XCTAssertEqual(model.savedSelections.map(\.selection_id), ["point-a"])
+        XCTAssertEqual(model.savedWindowReferences.map(\.selection_id), ["window-a"])
+
+        model.collectionResponseBarrierForTesting = nil
+        await barrier.release()
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.selectedCollection?.collection_id, "collection-b")
+        XCTAssertEqual(model.collectionTitle, "Collection B")
+        XCTAssertEqual(model.savedSelections.map(\.selection_id), ["point-b"])
+        XCTAssertEqual(model.savedWindowReferences.map(\.selection_id), ["window-b"])
+    }
+
+    @MainActor
+    func testRemovingWindowReferenceUsesItsCollectionAndSelectionIDsOnly() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try collectionDetailFrame()],
+            [try collectionReferencesFrame([savedWindowReferenceRecord()])],
+        ])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let collection = BridgeCollection(
+            collection_id: "collection-window-1", title: "Saved moments",
+            created_at: "2026-12-14T00:00:00Z", updated_at: "2026-12-14T00:00:00Z"
+        )
+        model.openCollection(collection)
+        await waitForModelIdle(model)
+        child.setResponseSequence([
+            [try wireFrame(["status": "OK"])],
+            [try collectionReferencesFrame([])],
+        ])
+
+        model.removeWindowReference(try XCTUnwrap(model.savedWindowReferences.first))
+        await waitForModelIdle(model)
+
+        XCTAssertTrue(model.savedWindowReferences.isEmpty)
+        let operations = child.requests.compactMap { $0["operation"] as? String }
+        XCTAssertEqual(operations, [
+            "collection_detail", "collection_list_references", "collection_remove_window", "collection_list_references",
+        ])
+        let removal = child.requests[2]
+        let arguments = try XCTUnwrap(removal["arguments"] as? [String: Any])
+        XCTAssertEqual(arguments["collection_id"] as? String, "collection-window-1")
+        XCTAssertEqual(arguments["selection_id"] as? String, "selection-window-1")
+    }
+
+    @MainActor
+    func testWindowRemovalRefreshCannotRestoreRecordsAfterStartupContextReplacement() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try collectionDetailFrame(collectionID: "collection-window-1", title: "Saved",
+                                       selections: [pointSelectionRecord(collectionID: "collection-window-1")])],
+            [try collectionReferencesFrame([savedWindowReferenceRecord()])],
+        ])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let collection = BridgeCollection(collection_id: "collection-window-1", title: "Saved",
+                                          created_at: "now", updated_at: "now")
+        model.openCollection(collection)
+        await waitForModelIdle(model)
+        let reference = try XCTUnwrap(model.savedWindowReferences.first)
+        XCTAssertEqual(model.savedSelections.count, 1)
+
+        child.setResponseSequence([
+            [try wireFrame(["status": "OK"])],
+            [try collectionReferencesFrame([])],
+        ])
+        let reloadGate = AsyncResponseGate()
+        var responseCount = 0
+        model.collectionResponseBarrierForTesting = {
+            responseCount += 1
+            if responseCount == 2 { await reloadGate.block() }
+        }
+        model.removeWindowReference(reference)
+        await reloadGate.waitUntilBlocked()
+
+        model.projectRoot = "/replacement-context"
+        XCTAssertNil(model.selectedCollection)
+        XCTAssertTrue(model.savedSelections.isEmpty)
+        XCTAssertTrue(model.savedWindowReferences.isEmpty)
+        model.status = "Current context status"
+
+        let replacementGate = AsyncResponseGate()
+        model.collectionResponseBarrierForTesting = { await replacementGate.block() }
+        child.setResponseSequence([
+            [try collectionDetailFrame(collectionID: "collection-current", title: "Current")],
+            [try collectionReferencesFrame([savedWindowReferenceRecord(selectionID: "window-current",
+                                                                         collectionID: "collection-current")])],
+        ])
+        model.openCollection(BridgeCollection(collection_id: "collection-current", title: "Current",
+                                              created_at: "now", updated_at: "now"))
+        await replacementGate.waitUntilBlocked()
+
+        await reloadGate.release()
+        for _ in 0..<10_000 where model.isWorking { await Task.yield() }
+        XCTAssertTrue(model.isWorking, "Stale removal/reload completion must not clear the replacement open operation.")
+        XCTAssertNil(model.selectedCollection)
+        XCTAssertTrue(model.savedSelections.isEmpty)
+        XCTAssertTrue(model.savedWindowReferences.isEmpty)
+        XCTAssertEqual(model.status, "Current context status")
+
+        model.collectionResponseBarrierForTesting = nil
+        await replacementGate.release()
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.selectedCollection?.collection_id, "collection-current")
+        XCTAssertEqual(model.savedWindowReferences.map(\.selection_id), ["window-current"])
+    }
+
+    @MainActor
+    func testSaveCurrentCandidateAllowsOnlyExplicitLegacyPointProvenance() async throws {
+        let pointChild = ControlledBridgeChild()
+        let pointModel = DiscoveryModel(bridge: PythonBridge(controller: pointChild))
+        pointModel.selectedCollection = BridgeCollection(collection_id: "collection-1", title: "Saved",
+                                                         created_at: "now", updated_at: "now")
+        try acceptPointCandidate(pointModel)
+        pointModel.saveCurrentCandidate()
+        await waitForModelIdle(pointModel)
+        XCTAssertEqual(pointChild.requests.compactMap { $0["operation"] as? String },
+                       ["collection_add_candidate", "collection_detail"])
+
+        let legacyChild = ControlledBridgeChild()
+        let legacyModel = DiscoveryModel(bridge: PythonBridge(controller: legacyChild))
+        legacyModel.selectedCollection = BridgeCollection(collection_id: "collection-1", title: "Saved",
+                                                          created_at: "now", updated_at: "now")
+        try acceptPointCandidate(legacyModel, representation: nil, candidateType: "POINT")
+        legacyModel.selectedCandidate = legacyModel.candidates.first
+        legacyModel.saveCurrentCandidate()
+        await waitForModelIdle(legacyModel)
+        XCTAssertEqual(legacyChild.requests.first?["operation"] as? String, "collection_add_candidate")
+
+        for (representation, candidateType) in [(Optional("VIDEO_WINDOW"), Optional("POINT")),
+                                                 (Optional("POINT"), Optional<String>.none),
+                                                 (Optional<String>.none, Optional<String>.none)] {
+            let child = ControlledBridgeChild()
+            let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+            model.selectedCollection = BridgeCollection(collection_id: "collection-1", title: "Saved",
+                                                         created_at: "now", updated_at: "now")
+            try acceptPointCandidate(model, representation: representation, candidateType: candidateType)
+            model.saveCurrentCandidate()
+            await waitForModelIdle(model)
+            XCTAssertTrue(child.requests.isEmpty, "Unverified or non-POINT candidates must not be saved.")
+        }
+    }
+
+    @MainActor
+    func testHistoricalWindowReferenceDoesNotTriggerLiveSaveSearchOrMedia() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try collectionDetailFrame()],
+            [try collectionReferencesFrame([savedWindowReferenceRecord()])],
+        ])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let collection = BridgeCollection(collection_id: "collection-window-1", title: "Saved",
+                                          created_at: "now", updated_at: "now")
+        model.openCollection(collection)
+        await waitForModelIdle(model)
+        model.saveCurrentCandidate()
+        await waitForModelIdle(model)
+        XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String },
+                       ["collection_detail", "collection_list_references"])
+        XCTAssertEqual(model.savedWindowReferences.count, 1)
+    }
+
+    @MainActor
+    func testCollectionListRejectsSuccessAfterStartupContextABAAndPreservesNewOperationOwnership() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try collectionListFrame([["collection_id": "stale", "title": "Stale",
+                                                               "created_at": "now", "updated_at": "now"]])])
+        child.blockNextExchange()
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.collections = [BridgeCollection(collection_id: "current", title: "Current",
+                                              created_at: "now", updated_at: "now")]
+        model.status = "Current status"
+        model.loadCollections()
+        let firstExchangeEntered = await Task.detached { child.waitForExchange(timeout: 5) }.value
+        XCTAssertTrue(firstExchangeEntered)
+
+        model.projectRoot = "/context-b"
+        model.projectRoot = ""
+        model.status = "Current status"
+        XCTAssertFalse(model.isWorking, "Startup-context invalidation must release the old collection operation.")
+        child.setNextResponseChunks([try collectionListFrame([])])
+        child.blockNextExchange()
+        model.loadCollections()
+        let secondExchangeEntered = await Task.detached { child.waitForExchange(timeout: 5) }.value
+        XCTAssertTrue(secondExchangeEntered)
+
+        child.releaseBlockedExchange()
+        for _ in 0..<10_000 where child.requestConfigurations.count < 2 { await Task.yield() }
+        XCTAssertTrue(model.isWorking, "A stale completion must not clear the newer collection operation's working state.")
+        XCTAssertTrue(model.collections.isEmpty, "Startup-context replacement retires the old list while the new response is pending.")
+        XCTAssertEqual(model.status, "Current status")
+        child.releaseBlockedExchange()
+        await waitForModelIdle(model)
+        XCTAssertTrue(model.collections.isEmpty)
+        XCTAssertTrue(model.status.contains("Showing 0 collections"))
+    }
+
+    @MainActor
+    func testStaleSuccessfulCollectionResponseCannotOverwriteNewContextOrOperation() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try collectionListFrame([[
+            "collection_id": "stale", "title": "Stale", "created_at": "now", "updated_at": "now",
+        ]])])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.collections = [BridgeCollection(collection_id: "preserved", title: "Preserved",
+                                              created_at: "now", updated_at: "now")]
+        model.status = "Before context change"
+        let barrier = AsyncResponseGate()
+        model.collectionResponseBarrierForTesting = { await barrier.block() }
+
+        model.loadCollections()
+        await barrier.waitUntilBlocked()
+        model.projectRoot = "/context-b"
+        model.projectRoot = ""
+        let selected = BridgeCollection(collection_id: "new-selection", title: "New selection",
+                                        created_at: "now", updated_at: "now")
+        model.selectedCollection = selected
+        model.status = "Current response pending"
+        model.collectionResponseBarrierForTesting = nil
+
+        child.setNextResponseChunks([try collectionListFrame([[
+            "collection_id": "current", "title": "Current", "created_at": "now", "updated_at": "now",
+        ]])])
+        child.blockNextExchange()
+        model.loadCollections()
+        let currentExchangeEntered = await Task.detached { child.waitForExchange(timeout: 5) }.value
+        XCTAssertTrue(currentExchangeEntered)
+
+        await barrier.release()
+        for _ in 0..<10_000 where model.isWorking { await Task.yield() }
+        XCTAssertTrue(model.isWorking, "Stale completion must not release the current collection operation.")
+        XCTAssertTrue(model.collections.isEmpty, "A stale completion cannot restore retired collection rows.")
+        XCTAssertEqual(model.selectedCollection?.collection_id, "new-selection")
+        XCTAssertEqual(model.status, "Current response pending")
+
+        child.releaseBlockedExchange()
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.collections.map(\.collection_id), ["current"])
+        XCTAssertEqual(model.selectedCollection?.collection_id, "new-selection")
+        XCTAssertTrue(model.status.contains("Showing 1 collection"))
+    }
+
+    @MainActor
+    func testCollectionOpenRejectsStaleErrorAfterStartupContextChange() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([Data("not-json".utf8)])
+        child.blockNextExchange()
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.status = "Current status"
+        let collection = BridgeCollection(collection_id: "old", title: "Old",
+                                          created_at: "now", updated_at: "now")
+        model.openCollection(collection)
+        let exchangeEntered = await Task.detached { child.waitForExchange(timeout: 5) }.value
+        XCTAssertTrue(exchangeEntered)
+        model.projectRoot = "/new-context"
+        let current = BridgeCollection(collection_id: "current", title: "Current",
+                                       created_at: "now", updated_at: "now")
+        model.selectedCollection = current
+        model.savedSelections = [BridgeSavedSelection(selection_id: "preserved", collection_id: "current",
+            occurrence_id: "occ", revision_id: "rev", source_sha256: String(repeating: "a", count: 64),
+            stream_index: 0, pts: 1, timebase_num: 1, timebase_den: 30, generation_id: nil,
+            semantic_space_id: nil, source_availability: nil, current_identity_state: nil, index_evidence_state: nil)]
+        model.status = "Current status"
+        child.releaseBlockedExchange()
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.selectedCollection?.collection_id, "current")
+        XCTAssertEqual(model.savedSelections.map(\.selection_id), ["preserved"])
+        XCTAssertEqual(model.status, "Current status")
     }
 
     func testPythonBridgeBoundsAggregateCoalescedResponseBuffer() throws {
