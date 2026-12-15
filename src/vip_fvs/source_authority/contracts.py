@@ -285,6 +285,99 @@ _ORDINARY_V2_BUILD_FIELDS = frozenset({
     "status_snapshot_sha256", "max_model_loads", "max_encoded_inputs", "max_wall_clock_seconds",
     "max_rss_bytes", "max_mps_driver_bytes", "max_temp_bytes",
 })
+
+
+_MEDIA_PRESENTATION_FIELDS = frozenset({
+    "schema_id", "occurrence_id", "startup_identity_sha256", "completion_sha256",
+    "terminal_commitment_sha256", "workload_sha256", "pts_timebase_evidence_sha256",
+    "source_id", "source_revision", "source_sha256", "stream_index", "window_fingerprints",
+    "prepared_frame_ids", "prepared_root", "prepared_root_device", "prepared_root_inode",
+    "derivative_cache_root", "derivative_cache_root_device", "derivative_cache_root_inode",
+    "status_snapshot_sha256", "profiles", "max_encoded_bytes", "max_decoded_pixels",
+    "max_parent_bytes", "max_decode_tasks", "evidence_domain",
+})
+
+
+@dataclass(frozen=True)
+class MediaPresentationScope:
+    """Closed synthetic media grant scope; it conveys no runtime capability by itself."""
+
+    schema_id: str
+    occurrence_id: str
+    startup_identity_sha256: str
+    completion_sha256: str
+    terminal_commitment_sha256: str
+    workload_sha256: str
+    pts_timebase_evidence_sha256: str
+    source_id: str
+    source_revision: str
+    source_sha256: str
+    stream_index: int
+    window_fingerprints: tuple[str, ...]
+    prepared_frame_ids: tuple[str, ...]
+    prepared_root: str
+    prepared_root_device: int
+    prepared_root_inode: int
+    derivative_cache_root: str
+    derivative_cache_root_device: int
+    derivative_cache_root_inode: int
+    status_snapshot_sha256: str
+    profiles: tuple[str, ...]
+    max_encoded_bytes: int
+    max_decoded_pixels: int
+    max_parent_bytes: int
+    max_decode_tasks: int
+    evidence_domain: str
+
+    def __post_init__(self) -> None:
+        if self.schema_id != "vip_fvs.media-presentation.v1":
+            raise GrantContractError("unsupported media presentation scope schema")
+        for name in ("occurrence_id", "source_id", "source_revision"):
+            _text(getattr(self, name), f"media_presentation.{name}")
+        for name in ("startup_identity_sha256", "completion_sha256", "terminal_commitment_sha256",
+                     "workload_sha256", "pts_timebase_evidence_sha256", "source_sha256", "status_snapshot_sha256"):
+            _validate_sha256(getattr(self, name), f"media_presentation.{name}")
+        if type(self.stream_index) is not int or self.stream_index < 0:
+            raise GrantContractError("media presentation stream_index must be a non-negative integer")
+        if (not isinstance(self.window_fingerprints, tuple) or not self.window_fingerprints
+                or not isinstance(self.prepared_frame_ids, tuple) or not self.prepared_frame_ids):
+            raise GrantContractError("media presentation windows and frames must be non-empty tuples")
+        for digest in self.window_fingerprints:
+            _validate_sha256(digest, "media_presentation.window_fingerprints")
+        for frame_id in self.prepared_frame_ids:
+            _text(frame_id, "media_presentation.prepared_frame_ids")
+        if (len(set(self.window_fingerprints)) != len(self.window_fingerprints)
+                or len(set(self.prepared_frame_ids)) != len(self.prepared_frame_ids)):
+            raise GrantContractError("media presentation window and frame identities must be unique")
+        roots = (self.prepared_root, self.derivative_cache_root)
+        for root in roots:
+            if (type(root) is not str or not Path(root).is_absolute() or str(Path(root)) != root
+                    or any(part in {".", ".."} for part in Path(root).parts)):
+                raise GrantContractError("media presentation roots must be canonical absolute paths")
+        if self.prepared_root == self.derivative_cache_root:
+            raise GrantContractError("prepared and derivative cache roots must be distinct")
+        for name in ("prepared_root_device", "prepared_root_inode", "derivative_cache_root_device", "derivative_cache_root_inode"):
+            value = getattr(self, name)
+            if type(value) is not int or value < 0:
+                raise GrantContractError(f"{name} must be a non-negative integer")
+        if ((self.prepared_root_device, self.prepared_root_inode)
+                == (self.derivative_cache_root_device, self.derivative_cache_root_inode)):
+            raise GrantContractError("prepared and derivative cache root identities must be distinct")
+        if not isinstance(self.profiles, tuple) or not self.profiles or len(set(self.profiles)) != len(self.profiles):
+            raise GrantContractError("media presentation profiles must be a non-empty unique tuple")
+        if tuple(sorted(self.profiles)) != self.profiles or set(self.profiles) - {"CARD", "SELECTED"}:
+            raise GrantContractError("media presentation profiles must be canonical bounded profiles")
+        limits = {"max_encoded_bytes": (1, 40_960), "max_decoded_pixels": (1, 1_000_000),
+                  "max_parent_bytes": (1, 20 * 1024 * 1024), "max_decode_tasks": (1, 2)}
+        for name, (minimum, maximum) in limits.items():
+            value = getattr(self, name)
+            if type(value) is not int or not minimum <= value <= maximum:
+                raise GrantContractError(f"{name} exceeds the fixed media presentation bound")
+        if self.evidence_domain not in {"SYNTHETIC_FIXTURE", "REAL"}:
+            raise GrantContractError("unsupported media presentation evidence domain")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {name: getattr(self, name) for name in _MEDIA_PRESENTATION_FIELDS}
 _BUILD_DIGEST_FIELDS = frozenset({
     "source_sha256", "source_rights_grant_sha256", "workload_sha256", "pts_timebase_evidence_sha256",
     "effective_modality_config_sha256", "point_profile_fingerprint", "video_profile_fingerprint",
@@ -467,12 +560,14 @@ _PURPOSE_OPS = {
     "ORDINARY_V2_SOURCE_RIGHTS": ("ORDINARY_V2_SOURCE_RIGHTS",),
     "ORDINARY_V2_OUTPUT_ATTESTATION": ("ORDINARY_V2_OUTPUT_ATTESTATION",),
     "ORDINARY_V2_BUILD": ("ORDINARY_V2_BUILD",),
+    "MEDIA_PRESENTATION": ("MEDIA_PRESENTATION_READ",),
 }
 _PURPOSE_SCOPE = {
     "DISCOVER": DiscoverScope, "PROCESS": ProcessScope, "CACHE_READ": CacheReadScope, "PROJECTION_READ": ProjectionReadScope,
     "LOCAL_V2_SERVING": LocalV2ServingScope, "ORDINARY_V2_SOURCE_RIGHTS": OrdinaryV2SourceRightsScope,
     "ORDINARY_V2_OUTPUT_ATTESTATION": OrdinaryV2OutputAttestationScope,
     "ORDINARY_V2_BUILD": OrdinaryV2BuildScope,
+    "MEDIA_PRESENTATION": MediaPresentationScope,
 }
 
 
@@ -544,7 +639,17 @@ def _validate_payload_permissions(payload: GrantPayload) -> None:
         allowed_scope_types = (_PURPOSE_SCOPE[payload.purpose],)
     if type(payload.scope) not in allowed_scope_types:
         raise GrantContractError("purpose and typed scope do not match")
-    if payload.operations != _PURPOSE_OPS[payload.purpose]:
+    if payload.purpose == "MEDIA_PRESENTATION":
+        allowed_operations = {
+            ("MEDIA_PRESENTATION_READ",),
+            ("MEDIA_DERIVATIVE_PUBLISH",),
+            ("MEDIA_DERIVATIVE_PUBLISH", "MEDIA_PRESENTATION_READ"),
+        }
+        if payload.operations not in allowed_operations:
+            raise GrantContractError("operations do not match exact media presentation permissions")
+        if payload.artifact_types != ("media_presentation",):
+            raise GrantContractError("media presentation artifact_types must be exact")
+    elif payload.operations != _PURPOSE_OPS[payload.purpose]:
         raise GrantContractError("operations do not match exact purpose permissions")
 
 
@@ -564,7 +669,7 @@ class GrantPayload:
     retention_scope: str
     scope: (DiscoverScope | ProcessScope | CacheReadScope | ProjectionReadScope | LocalV2ServingScope
             | LocalV2ServingExactQueryScope | OrdinaryV2SourceRightsScope | OrdinaryV2OutputAttestationScope
-            | OrdinaryV2BuildScope)
+            | OrdinaryV2BuildScope | MediaPresentationScope)
 
     def __post_init__(self) -> None:
         _validate_payload_identity(self)
@@ -604,7 +709,7 @@ class ExpectedGrantScope:
     retention_scope: str
     scope: (DiscoverScope | ProcessScope | CacheReadScope | ProjectionReadScope | LocalV2ServingScope
             | LocalV2ServingExactQueryScope | OrdinaryV2SourceRightsScope
-            | OrdinaryV2OutputAttestationScope | OrdinaryV2BuildScope)
+            | OrdinaryV2OutputAttestationScope | OrdinaryV2BuildScope | MediaPresentationScope)
 
 
 @dataclass(frozen=True)
@@ -649,12 +754,13 @@ _SCOPE_FIELDS = {
     "ORDINARY_V2_SOURCE_RIGHTS": _SOURCE_RIGHTS_FIELDS,
     "ORDINARY_V2_OUTPUT_ATTESTATION": _OUTPUT_ATTESTATION_FIELDS,
     "ORDINARY_V2_BUILD": _ORDINARY_V2_BUILD_FIELDS,
+    "MEDIA_PRESENTATION": _MEDIA_PRESENTATION_FIELDS,
 }
 
 
 def _tuple_scope_fields(values: dict[str, Any]) -> dict[str, Any]:
     for field in ("revision_scope", "output_scope", "projection_scope", "permitted_operations",
-                  "window_fingerprints", "prepared_frame_ids"):
+                  "window_fingerprints", "prepared_frame_ids", "profiles"):
         if field in values:
             if not isinstance(values[field], list):
                 raise GrantContractError(f"{field} must be an array")
