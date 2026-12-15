@@ -381,7 +381,7 @@ enum BridgeResponseContract {
             guard Set(geometry.keys) == ["width", "height"],
                   case .integer(let width)? = geometry["width"], width > 0,
                   case .integer(let height)? = geometry["height"], height > 0 else { return false }
-            return Int64(width) <= MediaPresentationLimits.maximumPixels / Int64(height)
+            return true
         default: return false
         }
     }

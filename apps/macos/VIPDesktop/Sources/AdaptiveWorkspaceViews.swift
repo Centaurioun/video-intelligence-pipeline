@@ -97,6 +97,18 @@ struct WorkspaceItems<Item: Identifiable, Card: View, Row: View>: View {
                 }
                 .padding(12)
             }
+        } else if display == .filmstrip {
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(items) { item in card(item).frame(width: 240) }
+                }.padding(12)
+            }
+        } else if display == .contactSheet {
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), alignment: .leading, spacing: 12) {
+                    ForEach(items) { item in card(item) }
+                }.padding(12)
+            }
         } else {
             List(items) { item in row(item) }
                 .listStyle(.plain)
@@ -109,6 +121,8 @@ struct LibrarySourcePresentation: View {
     let isSelected: Bool
     let isWorking: Bool
     let display: WorkspaceDisplay
+    let preview: NSImage?
+    let previewLabel: String
     let onSelect: () -> Void
     let onPreview: () -> Void
     let onPlay: () -> Void
@@ -117,12 +131,18 @@ struct LibrarySourcePresentation: View {
         VStack(alignment: .leading, spacing: 9) {
             Button(action: onSelect) {
                 VStack(alignment: .leading, spacing: 8) {
-                    if display == .cards {
-                        Label("No source thumbnail loaded", systemImage: "photo")
+                    if display != .list {
+                        if let preview {
+                            Image(nsImage: preview).resizable().scaledToFit()
+                                .frame(maxWidth: .infinity, maxHeight: 112)
+                                .accessibilityLabel(previewLabel)
+                        } else {
+                            Label("Source preview not loaded", systemImage: "photo")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, minHeight: 72)
                             .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                        }
                     }
                     Text("Revision \(source.revision_id)")
                         .font(.subheadline.weight(.medium))

@@ -163,6 +163,8 @@ enum WorkspaceLayout: String, CaseIterable, Identifiable {
 enum WorkspaceDisplay: String, CaseIterable, Identifiable {
     case cards = "Cards"
     case list = "List"
+    case filmstrip = "Filmstrip"
+    case contactSheet = "Contact sheet"
 
     var id: String { rawValue }
 }

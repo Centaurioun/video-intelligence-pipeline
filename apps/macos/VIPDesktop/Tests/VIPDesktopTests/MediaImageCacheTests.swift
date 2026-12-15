@@ -31,6 +31,63 @@ final class MediaImageCacheTests: XCTestCase {
         CGImage(width: 1, height: 1, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: CGDataProvider(data: Data(repeating: 0, count: 4) as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
     }
 
+    private func sourceKey(from hit: HitKey, occurrenceID: String? = nil) -> SourceKey {
+        let value: [String: Any] = [
+            "catalog_sha256": hit.snapshotSHA256,
+            "occurrence_id": occurrenceID ?? hit.occurrenceID,
+            "source_revision_id": hit.sourceRevisionID,
+            "source_sha256": hit.sourceSHA256,
+            "stream_index": hit.streamIndex,
+        ]
+        return try! JSONDecoder().decode(SourceKey.self, from: JSONSerialization.data(withJSONObject: value))
+    }
+
+    func testTypedSourceAndWindowIdentitiesRemainDistinctAndComplete() async throws {
+        let (hit, sample, _) = try payload()
+        let source = sourceKey(from: hit)
+        let sameBytesWindow = MediaImageRequestIdentity(hit: hit, sample: sample, generation: 7)
+        let sameBytesSource = MediaImageRequestIdentity(source: source, sample: sample, generation: 7)
+        XCTAssertNotEqual(sameBytesSource, sameBytesWindow)
+
+        let secondOccurrence = MediaImageRequestIdentity(
+            source: sourceKey(from: hit, occurrenceID: "another-occurrence"), sample: sample, generation: 7)
+        XCTAssertNotEqual(sameBytesSource, secondOccurrence)
+
+        let root = (0..<6).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+        let fixture = try Data(contentsOf: root.appendingPathComponent("tests/contracts/bridge_wire/ui04_media_manifest_ready.json"))
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: fixture) as? [String: Any])
+        var scope = try XCTUnwrap(object["scope"] as? [String: Any])
+        var hitObject = try XCTUnwrap(scope["hit"] as? [String: Any])
+        hitObject["query_id"] = "different-query"
+        scope["hit"] = hitObject
+        object["scope"] = scope
+        let secondHit = try JSONDecoder().decode(HitKey.self, from: JSONSerialization.data(withJSONObject: hitObject))
+        XCTAssertNotEqual(sameBytesWindow, MediaImageRequestIdentity(hit: secondHit, sample: sample, generation: 7))
+    }
+
+    func testLateWindowDecodeCannotBecomeSelectedAfterSourceSwitch() async throws {
+        let (hit, sample, png) = try payload()
+        let descriptor = MediaImageDescriptor(sample: sample)
+        let decoded = image()
+        let gate = DecodeGate()
+        let cache = await MainActor.run {
+            MediaImageCache(decodeImage: { _, _, _, _ in gate.enterAndWait(); return decoded })
+        }
+        let window = MediaImageRequestIdentity(hit: hit, sample: sample, generation: 1)
+        let source = MediaImageRequestIdentity(source: sourceKey(from: hit), sample: sample, generation: 1)
+        await cache.select(window)
+        let pending = Task { await cache.image(for: window, descriptor: descriptor, data: png) }
+        await gate.waitForEntries(1)
+        await cache.select(source)
+        gate.open(1)
+        let result = await pending.value
+        let selected = await cache.selectedIdentity
+        let count = await cache.cachedCount
+        XCTAssertNil(result)
+        XCTAssertEqual(selected, source)
+        XCTAssertEqual(count, 0)
+    }
+
     func testRejectsIdentityDigestAndOversizedPayloadBeforeDecoder() async throws {
         let (key, sample, png) = try payload(mismatchedDigest: true)
         let descriptor = MediaImageDescriptor(sample: sample)

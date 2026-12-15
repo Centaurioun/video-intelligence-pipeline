@@ -12,6 +12,16 @@ private final class BridgeIOWorkBox<Value>: @unchecked Sendable {
     init(_ work: @escaping () throws -> Value) { self.work = work }
 }
 
+struct BridgeCorrelatedExchange: Sendable {
+    let requestID: String
+    let data: Data
+}
+
+private final class BridgeRequestArgumentsBox: @unchecked Sendable {
+    let arguments: [String: Any]
+    init(_ arguments: [String: Any]) { self.arguments = arguments }
+}
+
 struct BridgeStartupSettings: Equatable, Sendable {
     var pythonPath: String = ""
     var projectRoot: String = ""
@@ -30,6 +40,8 @@ struct BridgeStartupSettings: Equatable, Sendable {
     var localV2Selected: Bool = false
     var localV2ConfigPath: String = ""
     var expectedLocalV2ConfigSHA256: String = ""
+    var mediaPresentationConfigPath: String = ""
+    var expectedMediaPresentationConfigSHA256: String = ""
     var personalLocalLibrarySearchConfiguration: PersonalLocalLibrarySearchStartupConfiguration?
 }
 
@@ -153,6 +165,11 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
     if !settings.expectedLocalV2ConfigSHA256.isEmpty {
         arguments += ["--expected-local-v2-config-sha256", settings.expectedLocalV2ConfigSHA256]
     }
+    if !settings.mediaPresentationConfigPath.isEmpty,
+       isValidSHA256(settings.expectedMediaPresentationConfigSHA256) {
+        arguments += ["--media-presentation-config", settings.mediaPresentationConfigPath,
+                      "--expected-media-presentation-config-sha256", settings.expectedMediaPresentationConfigSHA256]
+    }
     if let personalLocalLibrarySearch = settings.personalLocalLibrarySearchConfiguration {
         for (name, value) in personalLocalLibrarySearch.arguments { arguments += [name, value] }
     }
@@ -192,6 +209,28 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
     return BridgeLaunchConfiguration(executable: settings.pythonPath, arguments: arguments, environment: environment)
 }
 
+struct MediaPresentationStartupConfiguration: Equatable, Sendable {
+    let configPath: String
+    let configSHA256: String
+
+    static func parse(arguments: [String]) -> MediaPresentationStartupConfiguration? {
+        let pathFlag = "--media-presentation-config"
+        let digestFlag = "--expected-media-presentation-config-sha256"
+        var values: [String: String] = [:]
+        var index = 0
+        while index < arguments.count {
+            let flag = arguments[index]
+            guard flag == pathFlag || flag == digestFlag else { index += 1; continue }
+            guard index + 1 < arguments.count, !arguments[index + 1].hasPrefix("--"), values[flag] == nil else { return nil }
+            values[flag] = arguments[index + 1]
+            index += 2
+        }
+        guard values.count == 2, let path = values[pathFlag], !path.isEmpty,
+              let digest = values[digestFlag], isValidSHA256(digest) else { return nil }
+        return MediaPresentationStartupConfiguration(configPath: path, configSHA256: digest)
+    }
+}
+
 func makeBridgeLaunchConfiguration(python: String, projectRoot: String, manifest: String,
                                    indexRoot: String, modelProfile: String,
                                    hybridConfigPath: String = "",
@@ -217,6 +256,52 @@ struct BridgeEnvelope: Decodable {
     let status: String
     let error_code: String?
     let result: BridgeResult?
+}
+
+private struct RawMediaEnvelope: Decodable {
+    let protocol_version: Int
+    let request_id: String?
+    let status: String
+    let result: JSONValue?
+}
+
+private struct MediaAckPayload: Decodable {
+    let status: String
+    let query_id: String?
+    let accepted_hit_count: Int?
+}
+
+private struct MediaManifestPayload: Decodable {
+    let status: String
+    let scope: MediaScope
+    let samples: [MediaSample]
+    let manifest_commitment_sha256: String
+    let physical_sample_count: Int?
+    let rendition_count: Int?
+    let limit: Int?
+    let offset: Int?
+    let next_offset: Int?
+}
+
+private struct MediaCatalogItemPayload: Decodable {
+    let source_key: SourceKey?
+}
+
+private struct MediaCatalogPayload: Decodable {
+    let status: String
+    let items: [MediaCatalogItemPayload]
+    let filtered_count: Int
+    let offset: Int
+    let next_offset: Int?
+}
+
+private struct MediaImagePayload: Decodable {
+    let status: String
+    let scope: MediaScope
+    let sample: MediaSample
+    let manifest_commitment_sha256: String
+    let image_bytes_base64: String
+    let image_byte_length: Int
 }
 
 struct RawBridgeTransportEnvelope: Decodable {
@@ -619,6 +704,7 @@ struct PersonalLocalSearchAcceptance: Equatable {
     let compatibilitySHA256: String
     let querySHA256: String
     let topK: Int
+    let hitCount: Int
     let requestID: String?
     let startupContextID: UUID
     let configuration: PersonalLocalLibrarySearchStartupConfiguration
@@ -781,6 +867,12 @@ final class PythonBridge: @unchecked Sendable {
 
     func run(settings: BridgeStartupSettings, operation: String, arguments: [String: Any]) throws -> Data {
         try withConfigurationBoundExchange(settings: settings, operation: operation, arguments: arguments).data
+    }
+
+    func runCorrelated(settings: BridgeStartupSettings, operation: String,
+                       arguments: [String: Any]) throws -> BridgeCorrelatedExchange {
+        let exchange = try withConfigurationBoundExchange(settings: settings, operation: operation, arguments: arguments)
+        return BridgeCorrelatedExchange(requestID: exchange.requestID, data: exchange.data)
     }
 
     func search(query: String, topK: Int) throws -> Data {
@@ -1316,6 +1408,14 @@ final class DiscoveryModel: ObservableObject {
     @Published private(set) var personalLocalStatus = "Personal Local session is not connected."
     @Published private(set) var selectedPersonalLocalHit: PersonalLocalSearchHit?
     @Published private(set) var personalLocalAcceptance: PersonalLocalSearchAcceptance?
+    @Published private(set) var personalLocalMediaImages: [String: CGImage] = [:]
+    @Published private(set) var personalLocalMediaSamples: [String: [MediaSample]] = [:]
+    @Published private(set) var personalLocalMediaSelectionIndex: [String: Int] = [:]
+    @Published private(set) var personalLocalMediaStatus = "Visual preview unavailable until a local media presentation configuration is admitted."
+    @Published private(set) var sourceMediaImages: [String: CGImage] = [:]
+    @Published private(set) var sourceMediaSamples: [String: [MediaSample]] = [:]
+    @Published private(set) var sourceMediaSelectionIndex: [String: Int] = [:]
+    @Published private(set) var sourceMediaStatus = "Select a source to request an admitted visual."
     @Published var hybridTerminology: BridgeTerminology?
     @Published var hybridLexicalState: String?
     @Published var activeRepresentationKind = "POINT"
@@ -1323,6 +1423,7 @@ final class DiscoveryModel: ObservableObject {
     @Published private(set) var resultOrigin: DiscoveryResultOrigin?
     private let bridge: PythonBridge
     private var personalLocalLibrarySearchStartupConfiguration: PersonalLocalLibrarySearchStartupConfiguration?
+    private var mediaPresentationStartupConfiguration: MediaPresentationStartupConfiguration?
     private var activeLibraryRequestID: UUID?
     private var startupContextID = UUID()
     private(set) var activePersonalLocalSearchID: UUID?
@@ -1330,6 +1431,9 @@ final class DiscoveryModel: ObservableObject {
     private var activePersonalLocalPlaybackID: UUID?
     private var discoverModeContextID = UUID()
     private let makePlaybackPlayer: (URL) -> AVPlayer
+    private let mediaImageCache = MediaImageCache()
+    private var mediaRequestGeneration: UInt64 = 0
+    private var sourceMediaRequestGeneration: UInt64 = 0
     private var activeSearchSubmissionID: UUID?
     private var activeSimilarityRequestID: UUID?
     private var activeDiscoveryOperationID: UUID?
@@ -1342,6 +1446,7 @@ final class DiscoveryModel: ObservableObject {
         self.makePlaybackPlayer = makePlaybackPlayer
         personalLocalLibrarySearchCapability = PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: launcherArguments)
         personalLocalLibrarySearchStartupConfiguration = personalLocalLibrarySearchCapability.startupConfiguration
+        mediaPresentationStartupConfiguration = MediaPresentationStartupConfiguration.parse(arguments: launcherArguments)
     }
 
     var discoveryOperationContextID: UUID { startupContextID }
@@ -1423,6 +1528,8 @@ final class DiscoveryModel: ObservableObject {
             localV2Selected: localV2Selected,
             localV2ConfigPath: localV2ConfigPath,
             expectedLocalV2ConfigSHA256: expectedLocalV2ConfigSHA256,
+            mediaPresentationConfigPath: mediaPresentationStartupConfiguration?.configPath ?? "",
+            expectedMediaPresentationConfigSHA256: mediaPresentationStartupConfiguration?.configSHA256 ?? "",
             personalLocalLibrarySearchConfiguration: personalLocalLibrarySearchStartupConfiguration
         )
     }
@@ -1482,12 +1589,11 @@ final class DiscoveryModel: ObservableObject {
 
     private func invalidatePersonalLocalResultsForQueryChange() {
         discoverModeContextID = UUID()
+        mediaRequestGeneration &+= 1
         revokePersonalLocalPresentationAcceptance()
-        personalLocalHits = []
-        selectedPersonalLocalHit = nil
-        personalLocalAcceptance = nil
-        clearPlayer()
-        if !isWorking { personalLocalStatus = "Run search to query the current text." }
+        if !isWorking { personalLocalStatus = personalLocalHits.isEmpty
+            ? "Run search to query the current text."
+            : "Showing accepted results for: \(personalLocalAcceptance?.query ?? "previous query") · submit to replace." }
     }
 
     private func revokePersonalLocalPresentationAcceptance() {
@@ -1524,11 +1630,9 @@ final class DiscoveryModel: ObservableObject {
         let modeContextID = discoverModeContextID
         let settings = startupSettings
         activePersonalLocalPresentationID = presentationID
-        selectedPersonalLocalHit = nil
-        personalLocalHits = []
-        personalLocalAcceptance = nil
-        clearPlayer()
-        personalLocalStatus = "Searching Personal Local index…"
+        personalLocalStatus = personalLocalHits.isEmpty
+            ? "Searching Personal Local index…"
+            : "Searching Personal Local index… · showing accepted results for: \(personalLocalAcceptance?.query ?? "previous query")"
         isWorking = true
         defer {
             if activePersonalLocalPresentationID == presentationID {
@@ -1545,15 +1649,16 @@ final class DiscoveryModel: ObservableObject {
                   discoverModeContextID == modeContextID,
                   personalLocalQuery == submittedQuery, personalLocalTopK == submittedTopK,
                   discoverSearchMode == .personalLocal else { return }
+            var acceptedMediaSnapshot: PersonalLocalSearchAcceptance?
             if response.status == "OK" || response.status == "NO_MATCH" {
                 guard let queryID = response.query_id, !queryID.isEmpty,
                       let snapshot = response.snapshot_sha256, !snapshot.isEmpty,
                       let compatibility = response.compatibility_sha256, !compatibility.isEmpty,
                       (response.query == nil || response.query == submittedQuery),
                       response.query_sha256 == querySHA256(submittedQuery) else {
-                    personalLocalHits = []
-                    personalLocalAcceptance = nil
-                    personalLocalStatus = "Personal Local response did not match the submitted query or snapshot."
+                    personalLocalStatus = personalLocalHits.isEmpty
+                        ? "Personal Local response did not match the submitted query or snapshot."
+                        : "Showing previous accepted results. The new response did not match the submitted query or snapshot."
                     return
                 }
                 let requestID: String?
@@ -1564,44 +1669,64 @@ final class DiscoveryModel: ObservableObject {
                     requestID = nil
                 }
                 if let configuration = personalLocalLibrarySearchStartupConfiguration {
-                    personalLocalAcceptance = PersonalLocalSearchAcceptance(
+                    acceptedMediaSnapshot = PersonalLocalSearchAcceptance(
                         query: submittedQuery,
                         queryID: queryID,
                         snapshotSHA256: snapshot,
                         compatibilitySHA256: compatibility,
                         querySHA256: response.query_sha256 ?? "",
                         topK: submittedTopK,
+                        hitCount: response.hits.count,
                         requestID: requestID,
                         startupContextID: contextID,
                         configuration: configuration
                     )
                 }
+                if mediaPresentationStartupConfiguration != nil {
+                    guard let acceptedMediaSnapshot,
+                          await acknowledgeMediaSnapshot(acceptedMediaSnapshot, settings: settings, contextID: contextID) else {
+                        personalLocalStatus = "Showing previous accepted results. Visual snapshot acknowledgement failed."
+                        return
+                    }
+                }
+                selectedPersonalLocalHit = nil
+                clearPlayer()
+                personalLocalAcceptance = acceptedMediaSnapshot
+                mediaRequestGeneration &+= 1
+                personalLocalMediaImages = [:]
+                personalLocalMediaSamples = [:]
+                personalLocalMediaSelectionIndex = [:]
             } else {
-                personalLocalAcceptance = nil
+                // Keep the prior accepted search and its visuals until a complete, valid replacement arrives.
             }
             switch response.status {
             case "OK":
                 personalLocalHits = response.hits
                 personalLocalStatus = "Found \(response.hits.count) source-attributed result(s)."
+                if let acceptedMediaSnapshot, mediaPresentationStartupConfiguration != nil {
+                    await requestVisibleMedia(for: response.hits, acceptance: acceptedMediaSnapshot,
+                                              settings: settings, contextID: contextID)
+                }
             case "NO_MATCH":
                 personalLocalHits = []
+                personalLocalMediaImages = [:]
+                personalLocalMediaSamples = [:]
+                personalLocalMediaSelectionIndex = [:]
+                personalLocalMediaStatus = "No matching moments have visual samples."
                 personalLocalStatus = "No matching moments were found."
             case "UNAVAILABLE", "ERROR":
-                personalLocalHits = []
-                personalLocalAcceptance = nil
-                personalLocalStatus = response.error_code ?? "Personal Local search is unavailable."
+                let message = response.error_code ?? "Personal Local search is unavailable."
+                personalLocalStatus = personalLocalHits.isEmpty ? message : "Showing previous accepted results. \(message)"
             default:
-                personalLocalHits = []
-                personalLocalAcceptance = nil
-                personalLocalStatus = "Unexpected Personal Local response: \(response.status)."
+                let message = "Unexpected Personal Local response: \(response.status)."
+                personalLocalStatus = personalLocalHits.isEmpty ? message : "Showing previous accepted results. \(message)"
             }
         } catch {
             guard activePersonalLocalPresentationID == presentationID,
                   startupContextID == contextID, discoverModeContextID == modeContextID,
                   discoverSearchMode == .personalLocal else { return }
-            personalLocalHits = []
-            personalLocalAcceptance = nil
-            personalLocalStatus = "Personal Local search failed: \(error.localizedDescription)"
+            let message = "Personal Local search failed: \(error.localizedDescription)"
+            personalLocalStatus = personalLocalHits.isEmpty ? message : "Showing previous accepted results. \(message)"
         }
     }
 
@@ -1615,6 +1740,156 @@ final class DiscoveryModel: ObservableObject {
         selectedVideoHit = nil
         clearPlayer()
         previewStatus = "Original playback not requested."
+        if let acceptance = personalLocalAcceptance, mediaPresentationStartupConfiguration != nil {
+            let sampleID = personalLocalMediaSamples[currentHit.id]?.first(where: { $0.profile == "SELECTED" })?.sampleID
+            Task { await requestSelectedMedia(for: currentHit, acceptance: acceptance, sampleID: sampleID) }
+        }
+    }
+
+    func selectPersonalLocalSample(_ index: Int, for hit: PersonalLocalSearchHit) {
+        guard selectedPersonalLocalHit == hit,
+              let samples = personalLocalMediaSamples[hit.id]?.filter({ $0.profile == "SELECTED" }),
+              samples.indices.contains(index), let acceptance = personalLocalAcceptance else { return }
+        personalLocalMediaSelectionIndex[hit.id] = index
+        Task { await requestSelectedMedia(for: hit, acceptance: acceptance, sampleID: samples[index].sampleID) }
+    }
+
+    private func mediaScope(for hit: PersonalLocalSearchHit, acceptance: PersonalLocalSearchAcceptance) throws -> MediaScope {
+        let identity: [String: Any] = [
+            "query_id": acceptance.queryID, "query_sha256": acceptance.querySHA256,
+            "snapshot_sha256": acceptance.snapshotSHA256, "compatibility_sha256": acceptance.compatibilitySHA256,
+            "generation_id": hit.generation_id, "revision_id": hit.revision_id,
+            "row_id": hit.row_id, "expected_ordinal": hit.expected_ordinal,
+            "window_fingerprint": hit.window_fingerprint, "occurrence_id": hit.occurrence_id,
+            "source_revision_id": hit.source_revision_id, "source_sha256": hit.source_sha256,
+            "stream_index": hit.stream_index, "start_pts": hit.start_pts,
+            "end_pts_exclusive": hit.end_pts_exclusive, "timebase_num": hit.timebase_num,
+            "timebase_den": hit.timebase_den,
+        ]
+        let keyData = try JSONSerialization.data(withJSONObject: identity, options: [.sortedKeys])
+        return .window(try JSONDecoder().decode(HitKey.self, from: keyData))
+    }
+
+    private func acknowledgeMediaSnapshot(_ acceptance: PersonalLocalSearchAcceptance,
+                                          settings: BridgeStartupSettings, contextID: UUID) async -> Bool {
+        guard let configuration = mediaPresentationStartupConfiguration,
+              contextID == startupContextID, settings == startupSettings else { return false }
+        do {
+            let envelope = try await mediaExchange("media_accept_snapshot", arguments: [
+                "query_id": acceptance.queryID, "query_sha256": acceptance.querySHA256,
+                "snapshot_sha256": acceptance.snapshotSHA256,
+                "compatibility_sha256": acceptance.compatibilitySHA256,
+            ], settings: settings, as: MediaAckPayload.self)
+            guard envelope.status == "OK", envelope.result?.status == "OK",
+                  envelope.result?.query_id == acceptance.queryID,
+                  let acceptedCount = envelope.result?.accepted_hit_count,
+                  acceptedCount == acceptance.hitCount, acceptance.requestID?.isEmpty == false,
+                  mediaPresentationStartupConfiguration == configuration,
+                  contextID == startupContextID else { return false }
+            return true
+        } catch { return false }
+    }
+
+    private func mediaExchange<Result: Decodable>(_ operation: String, arguments: [String: Any],
+                               settings: BridgeStartupSettings, as resultType: Result.Type) async throws
+        -> (status: String, requestID: String, result: Result?) {
+        let bridge = self.bridge
+        let argumentBox = BridgeRequestArgumentsBox(arguments)
+        let exchange = try await Task.detached {
+            try await bridge.performOnIOWorker {
+                try bridge.runCorrelated(settings: settings, operation: operation, arguments: argumentBox.arguments)
+            }
+        }.value
+        let envelope = try JSONDecoder().decode(RawMediaEnvelope.self, from: exchange.data)
+        guard envelope.protocol_version == 1, envelope.request_id == exchange.requestID,
+              let requestID = envelope.request_id, !requestID.isEmpty else {
+            throw BridgeError.invalidPayload
+        }
+        let result: Result?
+        if let wireResult = envelope.result {
+            let resultData = try JSONEncoder().encode(wireResult)
+            result = try JSONDecoder().decode(Result.self, from: resultData)
+        } else { result = nil }
+        return (envelope.status, requestID, result)
+    }
+
+    private func requestVisibleMedia(for hits: [PersonalLocalSearchHit],
+                                     acceptance: PersonalLocalSearchAcceptance,
+                                     settings: BridgeStartupSettings, contextID: UUID) async {
+        guard mediaPresentationStartupConfiguration != nil else { return }
+        mediaRequestGeneration &+= 1
+        let generation = mediaRequestGeneration
+        let visibleHits = Array(hits.prefix(8))
+        personalLocalMediaStatus = "Loading cached visuals for visible ranked results…"
+        for hit in visibleHits {
+            guard generation == mediaRequestGeneration, contextID == startupContextID,
+                  settings == startupSettings, personalLocalAcceptance == acceptance,
+                  personalLocalHits.contains(where: { $0.id == hit.id }) else { return }
+            await loadMedia(for: hit, acceptance: acceptance, settings: settings,
+                            contextID: contextID, generation: generation, profile: "CARD")
+        }
+        if generation == mediaRequestGeneration {
+            personalLocalMediaStatus = personalLocalMediaImages.isEmpty
+                ? "Ranked source-window results are preserved; cached visual media is unavailable."
+                : "Cached visuals are bound to each accepted source window."
+        }
+    }
+
+    private func requestSelectedMedia(for hit: PersonalLocalSearchHit,
+                                      acceptance: PersonalLocalSearchAcceptance, sampleID: String? = nil) async {
+        guard mediaPresentationStartupConfiguration != nil else { return }
+        mediaRequestGeneration &+= 1
+        await loadMedia(for: hit, acceptance: acceptance, settings: startupSettings,
+                        contextID: startupContextID, generation: mediaRequestGeneration,
+                        profile: "SELECTED", sampleID: sampleID)
+    }
+
+    private func loadMedia(for hit: PersonalLocalSearchHit, acceptance: PersonalLocalSearchAcceptance,
+                           settings: BridgeStartupSettings, contextID: UUID, generation: UInt64,
+                           profile: String, sampleID: String? = nil) async {
+        do {
+            let scope = try mediaScope(for: hit, acceptance: acceptance)
+            let scopeData = try JSONEncoder().encode(scope)
+            let scopeObject = try JSONSerialization.jsonObject(with: scopeData)
+            let manifest = try await mediaExchange("media_manifest", arguments: [
+                "scope": scopeObject, "limit": 8, "offset": 0,
+            ], settings: settings, as: MediaManifestPayload.self)
+            guard manifest.status == "OK", manifest.result?.status == "OK",
+                  manifest.result?.scope == scope, let samples = manifest.result?.samples,
+                  generation == mediaRequestGeneration, contextID == startupContextID,
+                  settings == startupSettings, personalLocalAcceptance == acceptance else { return }
+            let admittedSamples = samples.filter { $0.profile == "CARD" || $0.profile == "SELECTED" }
+            for sample in admittedSamples {
+                try sample.validate(for: scope)
+            }
+            personalLocalMediaSamples[hit.id] = admittedSamples
+            if personalLocalMediaSelectionIndex[hit.id] == nil { personalLocalMediaSelectionIndex[hit.id] = 0 }
+            guard let sample = admittedSamples.first(where: {
+                $0.profile == profile && $0.mediaState == .ready && (sampleID == nil || $0.sampleID == sampleID)
+            }),
+                  let derivativeID = sample.derivativeID else { return }
+            let imageResponse = try await mediaExchange("media_image", arguments: [
+                "scope": scopeObject, "derivative_id": derivativeID,
+            ], settings: settings, as: MediaImagePayload.self)
+            guard imageResponse.status == "OK", imageResponse.result?.status == "OK",
+                  imageResponse.result?.scope == scope, imageResponse.result?.sample == sample,
+                  let encoded = imageResponse.result?.image_bytes_base64,
+                  let data = Data(base64Encoded: encoded), let expectedLength = sample.byteLength,
+                  Int64(data.count) == expectedLength,
+                  imageResponse.result?.image_byte_length == data.count,
+                  generation == mediaRequestGeneration, contextID == startupContextID,
+                  settings == startupSettings, personalLocalAcceptance == acceptance,
+                  personalLocalHits.contains(where: { $0.id == hit.id }) else { return }
+            guard case .window(let key) = scope else { return }
+            let identity = MediaImageRequestIdentity(hit: key, sample: sample, generation: generation)
+            mediaImageCache.select(identity)
+            if let image = await mediaImageCache.image(for: identity, descriptor: MediaImageDescriptor(sample: sample), data: data),
+               generation == mediaRequestGeneration, contextID == startupContextID {
+                personalLocalMediaImages[hit.id] = image
+            }
+        } catch {
+            // Visual delivery is independent of the already accepted ranked hit.
+        }
     }
 
     func playPersonalLocalSource(
@@ -1676,6 +1951,13 @@ final class DiscoveryModel: ObservableObject {
     func handleStartupSettingsChange() {
         bridge.invalidatePresentation()
         startupContextID = UUID()
+        sourceMediaRequestGeneration &+= 1
+        sourceMediaScopeKeys.removeAll()
+        sourceMediaImages.removeAll()
+        sourceMediaSamples.removeAll()
+        sourceMediaSelectionIndex.removeAll()
+        sourceMediaStatus = "Select a source to request an admitted visual."
+        mediaImageCache.select(nil)
         activePersonalLocalSearchID = nil
         personalLocalHits = []
         selectedPersonalLocalHit = nil
@@ -2395,7 +2677,123 @@ final class DiscoveryModel: ObservableObject {
 
     func selectLibrarySource(_ source: BridgeSource) {
         guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) else { return }
+        sourceMediaRequestGeneration &+= 1
+        sourceMediaScopeKeys[source.id] = nil
+        mediaImageCache.select(nil)
         selectedSource = source
+        sourceMediaImages[source.id] = nil
+        sourceMediaSamples[source.id] = nil
+        sourceMediaSelectionIndex[source.id] = nil
+        sourceMediaStatus = "Requesting admitted source visual…"
+        if mediaPresentationStartupConfiguration != nil {
+            Task { await requestSourceMedia(for: source) }
+        }
+    }
+
+    func selectSourceMediaSample(_ index: Int, for source: BridgeSource) {
+        guard selectedSource?.presentationIdentity == source.presentationIdentity,
+              let samples = sourceMediaSamples[source.id], samples.indices.contains(index) else { return }
+        sourceMediaSelectionIndex[source.id] = index
+        sourceMediaImages[source.id] = nil
+        sourceMediaStatus = "Loading source sample at PTS \(samples[index].pts)…"
+        Task { await loadSourceMediaImage(source: source, sample: samples[index],
+                                           scope: sourceMediaScopeKeys[source.id],
+                                           generation: sourceMediaRequestGeneration,
+                                           contextID: startupContextID, settings: startupSettings) }
+    }
+
+    private var sourceMediaScopeKeys: [String: SourceKey] = [:]
+
+    private func requestSourceMedia(for source: BridgeSource) async {
+        guard mediaPresentationStartupConfiguration != nil,
+              source.occurrence_identity_state == "VERIFIED",
+              selectedSource?.presentationIdentity == source.presentationIdentity else { return }
+        let generation = sourceMediaRequestGeneration
+        let contextID = startupContextID
+        let settings = startupSettings
+        do {
+            var matchingKey: SourceKey?
+            var offset = 0
+            repeat {
+                let page = try await mediaExchange("media_catalog", arguments: [
+                    "filter": [:], "limit": 50, "offset": offset,
+                ], settings: settings, as: MediaCatalogPayload.self)
+                guard page.status == "OK", page.result?.status == "OK",
+                      generation == sourceMediaRequestGeneration, contextID == startupContextID,
+                      settings == startupSettings,
+                      selectedSource?.presentationIdentity == source.presentationIdentity,
+                      let result = page.result else { return }
+                matchingKey = result.items.compactMap(\.source_key).first(where: {
+                    $0.occurrenceID == source.occurrence_id &&
+                    $0.sourceRevisionID == source.revision_id &&
+                    $0.sourceSHA256 == source.source_sha256 &&
+                    $0.streamIndex == Int64(source.stream_index)
+                })
+                guard matchingKey == nil, let next = result.next_offset else { break }
+                offset = next
+            } while offset < 1_000_000
+            guard let key = matchingKey else {
+                sourceMediaStatus = "No verified SOURCE identity was available for this source."
+                return
+            }
+            sourceMediaScopeKeys[source.id] = key
+            let scope = MediaScope.source(key)
+            let scopeObject = try JSONSerialization.jsonObject(with: JSONEncoder().encode(scope))
+            let manifest = try await mediaExchange("media_manifest", arguments: [
+                "scope": scopeObject, "limit": 8, "offset": 0,
+            ], settings: settings, as: MediaManifestPayload.self)
+            guard manifest.status == "OK", manifest.result?.status == "OK",
+                  manifest.result?.scope == scope,
+                  generation == sourceMediaRequestGeneration, contextID == startupContextID,
+                  settings == startupSettings, selectedSource?.presentationIdentity == source.presentationIdentity,
+                  let samples = manifest.result?.samples else { return }
+            let ordered = samples.filter { $0.profile == "SELECTED" }
+            for sample in ordered { try sample.validate(for: scope) }
+            sourceMediaSamples[source.id] = ordered
+            guard !ordered.isEmpty else {
+                sourceMediaStatus = "No selected source samples are available."
+                return
+            }
+            sourceMediaSelectionIndex[source.id] = 0
+            await loadSourceMediaImage(source: source, sample: ordered[0], scope: key,
+                                       generation: generation, contextID: contextID, settings: settings)
+        } catch {
+            guard generation == sourceMediaRequestGeneration, contextID == startupContextID else { return }
+            sourceMediaStatus = "Admitted source visual unavailable: \(error.localizedDescription)"
+        }
+    }
+
+    private func loadSourceMediaImage(source: BridgeSource, sample: MediaSample, scope key: SourceKey?,
+                                      generation: UInt64, contextID: UUID, settings: BridgeStartupSettings) async {
+        guard let key, generation == sourceMediaRequestGeneration,
+              selectedSource?.presentationIdentity == source.presentationIdentity,
+              sample.mediaState == .ready, let derivativeID = sample.derivativeID else { return }
+        do {
+            let scope = MediaScope.source(key)
+            let scopeObject = try JSONSerialization.jsonObject(with: JSONEncoder().encode(scope))
+            let response = try await mediaExchange("media_image", arguments: [
+                "scope": scopeObject, "derivative_id": derivativeID,
+            ], settings: settings, as: MediaImagePayload.self)
+            guard response.status == "OK", response.result?.status == "OK",
+                  response.result?.scope == scope, response.result?.sample == sample,
+                  let encoded = response.result?.image_bytes_base64,
+                  let bytes = Data(base64Encoded: encoded), let length = sample.byteLength,
+                  Int64(bytes.count) == length, response.result?.image_byte_length == bytes.count,
+                  generation == sourceMediaRequestGeneration, contextID == startupContextID,
+                  settings == startupSettings, selectedSource?.presentationIdentity == source.presentationIdentity else { return }
+            let identity = MediaImageRequestIdentity(source: key, sample: sample, generation: generation)
+            mediaImageCache.select(identity)
+            guard let image = await mediaImageCache.image(
+                for: identity, descriptor: MediaImageDescriptor(sample: sample), data: bytes
+            ), generation == sourceMediaRequestGeneration,
+                  contextID == startupContextID, selectedSource?.presentationIdentity == source.presentationIdentity else { return }
+            sourceMediaImages[source.id] = image
+            let index = sourceMediaSamples[source.id]?.firstIndex(of: sample) ?? 0
+            sourceMediaSelectionIndex[source.id] = index
+            sourceMediaStatus = "Admitted source visual · SOURCE_NATIVE_PTS · PTS \(sample.pts)"
+        } catch {
+            sourceMediaStatus = "Admitted source image unavailable: \(error.localizedDescription)"
+        }
     }
 
     func beginLibraryPreviewRequest(for source: BridgeSource, kind: String = "CONTACT_SHEET") -> LibraryPreviewRequest? {
@@ -2752,6 +3150,7 @@ struct DiscoveryView: View {
         PersonalLocalHitPresentation(
             hit: hit,
             display: model.workspacePresentation.display,
+            image: model.personalLocalMediaImages[hit.id],
             isSelected: model.selectedPersonalLocalHit?.id == hit.id,
             isWorking: model.isWorking,
             onSelect: { model.selectPersonalLocalHit(hit) }
@@ -2761,6 +3160,10 @@ struct DiscoveryView: View {
     @ViewBuilder private func personalLocalDetailPanel(_ hit: PersonalLocalSearchHit) -> some View {
         PersonalLocalHitDetailPanel(
             hit: hit,
+            selectedImage: model.personalLocalMediaImages[hit.id],
+            samples: model.personalLocalMediaSamples[hit.id]?.filter { $0.profile == "SELECTED" } ?? [],
+            selectedSampleIndex: model.personalLocalMediaSelectionIndex[hit.id] ?? 0,
+            onSelectSample: { model.selectPersonalLocalSample($0, for: hit) },
             playbackStatus: model.previewStatus,
             player: model.player,
             playerIsOwned: model.ownsPlayer(for: .candidate("personal-local:\(hit.id)")),
