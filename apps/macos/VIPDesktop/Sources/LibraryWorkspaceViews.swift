@@ -8,7 +8,8 @@ struct LibraryWorkspaceView: View {
         VStack(spacing: 0) {
             WorkspacePresentationControls(presentation: $model.workspacePresentation)
             AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
-                VStack(alignment: .leading, spacing: 10) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text("Video Library").font(.title2.weight(.semibold))
                         Spacer()
@@ -24,6 +25,14 @@ struct LibraryWorkspaceView: View {
                             .disabled(model.isWorking)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(model.mediaStatusSummary).font(.caption).foregroundStyle(.secondary)
+                            if !model.mediaStatusPresenceCounts.isEmpty || model.mediaStatusSummary.contains("0 declared") {
+                                Text("Presence: \(formattedCounts(model.mediaStatusPresenceCounts))")
+                                    .font(.caption2.monospaced()).foregroundStyle(.secondary)
+                                Text("Index: \(formattedCounts(model.mediaStatusIndexCounts))")
+                                    .font(.caption2.monospaced()).foregroundStyle(.secondary)
+                                Text("Preview: \(formattedCounts(model.mediaStatusPreviewCounts))")
+                                    .font(.caption2.monospaced()).foregroundStyle(.secondary)
+                            }
                             if !model.mediaOperationEligibility.isEmpty {
                                 ForEach(model.mediaOperationEligibility.keys.sorted(), id: \.self) { operation in
                                     Text("\(operation): \(model.mediaOperationEligibility[operation] ?? "UNAVAILABLE")")
@@ -67,11 +76,13 @@ struct LibraryWorkspaceView: View {
                         Text(model.libraryPage.rangeLabel)
                             .font(.caption).foregroundStyle(.secondary)
                     }
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
-                .padding(14)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } inspection: {
-                VStack(alignment: .leading, spacing: 14) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
                     Text("Inspector").font(.title3.weight(.semibold))
                     Text("Visual preview").font(.headline)
                     if model.selectedSource.map({ !filter.matches($0) }) == true {
@@ -83,27 +94,43 @@ struct LibraryWorkspaceView: View {
                         Text("Source \(source.source_availability) · index \(source.index_evidence_state)")
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    if let source = model.selectedSource, let image = model.sourceMediaImage(for: source) {
-                        Image(decorative: image, scale: 1).resizable().scaledToFit()
-                            .accessibilityLabel("Admitted visual for the exact SOURCE catalog identity")
+                    if let source = model.selectedSource {
+                        if let image = model.sourceMediaImage(for: source) {
+                            Image(decorative: image, scale: 1).resizable().scaledToFit()
+                                .accessibilityLabel("Admitted visual for the exact SOURCE catalog identity")
+                        } else if model.sourceMediaStatus.hasPrefix("Requesting")
+                                    || model.sourceMediaStatus.hasPrefix("Loading") {
+                            ProgressView(model.sourceMediaStatus)
+                        } else {
+                            ContentUnavailableView("Admitted SOURCE imagery unavailable", systemImage: "photo",
+                                                  description: Text(model.sourceMediaStatus))
+                        }
                         if let samples = model.sourceMediaSamples[source.id], !samples.isEmpty {
                             let index = model.sourceMediaSelectionIndex[source.id] ?? 0
-                            HStack {
-                                Button("Previous sample") { model.selectSourceMediaSample(index - 1, for: source) }
-                                    .disabled(index == 0 || model.isWorking)
-                                Text("PTS \(samples[index].pts) · timebase \(samples[index].timebaseNum)/\(samples[index].timebaseDen)")
-                                    .font(.caption.monospacedDigit())
-                                Button("Next sample") { model.selectSourceMediaSample(index + 1, for: source) }
-                                    .disabled(index + 1 >= samples.count || model.isWorking)
+                            sourceSampleOverview(source: source, samples: samples, selectedIndex: index)
+                            if samples.indices.contains(index) {
+                                HStack {
+                                    Button("Previous sample") { model.selectSourceMediaSample(index - 1, for: source) }
+                                        .disabled(index == 0 || model.isWorking)
+                                    Text("PTS \(samples[index].pts) · timebase \(samples[index].timebaseNum)/\(samples[index].timebaseDen)")
+                                        .font(.caption.monospacedDigit())
+                                    Button("Next sample") { model.selectSourceMediaSample(index + 1, for: source) }
+                                        .disabled(index + 1 >= samples.count || model.isWorking)
+                                }
+                            }
+                            if model.sourceMediaHasMoreSamples(for: source) {
+                                Button(model.sourceMediaLoadingMore ? "Loading next samples…" : "Load next 8 SOURCE samples") {
+                                    model.loadMoreSourceMediaSamples(for: source)
+                                }
+                                .disabled(model.sourceMediaLoadingMore || model.isWorking)
                             }
                         }
                         Text(model.sourceMediaStatus).font(.caption).foregroundStyle(.secondary)
-                    } else if model.selectedSource != nil, model.sourceMediaStatus.hasPrefix("Requesting") {
-                        ProgressView(model.sourceMediaStatus)
-                    } else if let image = model.libraryPreviewImage {
+                    }
+                    if let image = model.libraryPreviewImage {
                         Image(nsImage: image).resizable().scaledToFit()
                             .accessibilityLabel("Cached visual preview; requested offsets are not native PTS")
-                    } else {
+                    } else if model.selectedSource == nil {
                         ContentUnavailableView("No cached preview", systemImage: "photo", description: Text("A preview appears only when the selected source revision has an admitted cache."))
                     }
                     if let metadata = model.libraryPreviewPresentation.metadata {
@@ -125,8 +152,10 @@ struct LibraryWorkspaceView: View {
                         Text("Playback not requested for this source.").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
-                .padding(16)
             }
         }
     }
@@ -151,11 +180,60 @@ struct LibraryWorkspaceView: View {
         )
     }
 
+    @ViewBuilder
+    private func sourceSampleOverview(source: BridgeSource, samples: [MediaSample], selectedIndex: Int) -> some View {
+        let visible = Array(samples.prefix(8).enumerated())
+        if model.workspacePresentation.display == .contactSheet {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
+                ForEach(visible, id: \.element.sampleID) { index, sample in
+                    sourceSampleButton(source: source, sample: sample, index: index, selectedIndex: selectedIndex)
+                }
+            }
+            .accessibilityLabel("Chronological admitted SOURCE sample contact sheet")
+        } else {
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(visible, id: \.element.sampleID) { index, sample in
+                        sourceSampleButton(source: source, sample: sample, index: index, selectedIndex: selectedIndex)
+                    }
+                }
+            }
+            .accessibilityLabel("Chronological admitted SOURCE sample filmstrip")
+        }
+    }
+
+    private func sourceSampleButton(source: BridgeSource, sample: MediaSample, index: Int,
+                                    selectedIndex: Int) -> some View {
+        Button { model.selectSourceMediaSample(index, for: source) } label: {
+            VStack(spacing: 4) {
+                if let image = model.sourceMediaThumbnail(for: source, sample: sample) {
+                    Image(decorative: image, scale: 1).resizable().scaledToFit().frame(height: 58)
+                } else {
+                    Label("Unavailable", systemImage: "photo")
+                        .font(.caption2).frame(maxWidth: .infinity, minHeight: 58)
+                }
+                Text("PTS \(sample.pts) · \(sample.timebaseNum)/\(sample.timebaseDen)")
+                    .font(.caption2.monospacedDigit())
+            }
+            .padding(5)
+            .overlay(RoundedRectangle(cornerRadius: 5)
+                .stroke(index == selectedIndex ? Color.accentColor : Color.clear, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("SOURCE sample PTS \(sample.pts), timebase \(sample.timebaseNum) over \(sample.timebaseDen)")
+        .accessibilityAddTraits(index == selectedIndex ? .isSelected : [])
+        .disabled(sample.mediaState != .ready || model.isWorking)
+    }
+
     private func availabilityMenu(_ title: String, selection: Binding<String?>, values: [String]) -> some View {
         Menu("\(title) \(selection.wrappedValue ?? "All")") {
             Button("All") { selection.wrappedValue = nil }
             ForEach(values, id: \.self) { value in Button(value) { selection.wrappedValue = value } }
         }
+    }
+
+    private func formattedCounts(_ counts: [String: Int]) -> String {
+        counts.isEmpty ? "0" : counts.keys.sorted().map { "\($0)=\(counts[$0] ?? 0)" }.joined(separator: " · ")
     }
 }
 
@@ -251,15 +329,16 @@ struct IndexManagerWorkspaceView: View {
             Text(model.indexSummary).textSelection(.enabled)
             Label("Reconciliation preview is read-only. Disconnected or unverified sources are not removals.", systemImage: "info.circle")
                 .foregroundStyle(.secondary)
-            if model.indexMutationCapability == "AUTHORIZED_SYNTHETIC_RECOVERY" {
+            if model.indexReconciliationAuthorizedAtStartup
+                && model.indexMutationCapability == "AUTHORIZED_SYNTHETIC_RECOVERY" {
                 Button("Run authorized synthetic reconcile / resume", systemImage: "arrow.triangle.2.circlepath") {
                     model.reconcileIndex()
                 }
                 .disabled(model.isWorking)
             } else {
-                Label("Synthetic reconcile/recovery execution is unavailable without valid trusted startup authorization.", systemImage: "lock.circle")
+                Label("Status is informational; reconciliation remains unavailable without independently validated startup authorization.", systemImage: "lock.circle")
                     .foregroundStyle(.secondary)
-                Text("Set VIP_FVS_SYNTHETIC_RECOVERY_CONFIG before launch. It binds the previous/current manifests, recovery plan, journal and permitted index root.")
+                Text("Index counts and capabilities never grant permission to mutate the index.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Label("Activation and rollback are status-only.", systemImage: "checkmark.shield")

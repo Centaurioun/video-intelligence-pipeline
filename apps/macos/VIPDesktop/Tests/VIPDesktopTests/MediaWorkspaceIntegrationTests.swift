@@ -38,6 +38,7 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         private var imageFailureKinds = Set<String>()
         private var corruptImageKinds = Set<String>()
         private var missingSelectedSampleIDs = Set<String>()
+        private var paginatedSourceManifest = false
         private var operations: [String] = []
         private var nextSearchStatus = "OK"
         private var noMatchQueryIDs = Set<String>()
@@ -107,6 +108,10 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
 
         func markSelectedSampleMissing(_ sampleID: String) {
             lock.lock(); missingSelectedSampleIDs.insert(sampleID); lock.unlock()
+        }
+
+        func enablePaginatedSourceManifest() {
+            lock.lock(); paginatedSourceManifest = true; lock.unlock()
         }
 
         func blockNextImageResponse() {
@@ -200,11 +205,23 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                       let kind = scope["kind"] as? String else { throw BridgeError.invalidEnvelope }
                 let scopeKey = try Self.canonicalKey(scope)
                 let commitment = Self.digest(Data("manifest-\(scopeKey)".utf8))
-                var samples = kind == "SOURCE" ? [] : [makeSample(id: "card-0", derivative: "derivative-card", pts: 0, profile: "CARD", commitment: commitment)]
-                samples += [
-                    makeSample(id: "selected-0", derivative: "derivative-selected-0", pts: 0, profile: "SELECTED", commitment: commitment),
-                    makeSample(id: "selected-1", derivative: "derivative-selected-1", pts: 1, profile: "SELECTED", commitment: commitment),
-                ]
+                var allSamples = kind == "SOURCE" ? [] : [makeSample(id: "card-0", derivative: "derivative-card", pts: 0, profile: "CARD", commitment: commitment)]
+                let selectedCount = kind == "SOURCE" && paginatedSourceManifest ? 4 : 2
+                allSamples += (0..<selectedCount).map { index in
+                    makeSample(id: "selected-\(index)", derivative: "derivative-selected-\(index)",
+                               pts: index, profile: "SELECTED", commitment: commitment)
+                }
+                let offset = nextManifestOffset ?? (arguments["offset"] as? Int ?? 0)
+                let limit = nextManifestLimit ?? (arguments["limit"] as? Int ?? 8)
+                nextManifestOffset = nil
+                nextManifestLimit = nil
+                let pageSamples: [[String: Any]]
+                if kind == "SOURCE" && paginatedSourceManifest {
+                    pageSamples = Array(allSamples.dropFirst(offset).prefix(2))
+                } else {
+                    pageSamples = allSamples
+                }
+                var samples = pageSamples
                 samples = samples.map { sample in
                     guard missingSelectedSampleIDs.contains(sample["sample_id"] as? String ?? "") else { return sample }
                     var missing = sample
@@ -218,15 +235,13 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                     return missing
                 }
                 manifestCommitments[scopeKey] = commitment
-                samplesByScope[scopeKey] = samples
-                let offset = nextManifestOffset ?? (arguments["offset"] as? Int ?? 0)
-                let limit = nextManifestLimit ?? (arguments["limit"] as? Int ?? 8)
-                nextManifestOffset = nil
-                nextManifestLimit = nil
+                samplesByScope[scopeKey] = allSamples
+                let nextOffset: Any = kind == "SOURCE" && paginatedSourceManifest && offset + pageSamples.count < allSamples.count
+                    ? offset + pageSamples.count : NSNull()
                 result = [
                     "status": "OK", "scope": scope, "samples": samples,
                     "manifest_commitment_sha256": commitment, "physical_sample_count": 1, "rendition_count": 1,
-                    "limit": limit, "offset": offset, "next_offset": NSNull(),
+                    "limit": limit, "offset": offset, "next_offset": nextOffset,
                 ]
             case "media_image":
                 guard let scope = arguments["scope"] as? [String: Any],
@@ -889,11 +904,17 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         model.selectLibrarySource(source)
         for _ in 0..<100 where !model.sourceMediaStatus.contains("Admitted source visual") { try? await Task.sleep(for: .milliseconds(2)) }
         XCTAssertEqual(model.sourceMediaSelectionIndex[source.id], 0)
+        let admittedSamples = try XCTUnwrap(model.sourceMediaSamples[source.id])
+        XCTAssertTrue(admittedSamples.prefix(8).allSatisfy {
+            model.sourceMediaThumbnail(for: source, sample: $0) != nil
+        }, "The bounded chronological SOURCE overview uses only images admitted to MediaImageCache.")
 
+        model.forgetSourceSampleImageForTesting(admittedSamples[1], source: source)
         child.blockNextImageResponse()
         model.selectSourceMediaSample(1, for: source)
         let firstEntered = await Task.detached { child.waitForImage() }.value
         XCTAssertTrue(firstEntered)
+        model.forgetSourceSampleImageForTesting(admittedSamples[0], source: source)
         child.blockNextImageResponse()
         model.selectSourceMediaSample(0, for: source)
         child.releaseImage()
@@ -909,6 +930,35 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         for _ in 0..<100 where !model.sourceMediaStatus.contains("Admitted source visual") { try? await Task.sleep(for: .milliseconds(2)) }
         XCTAssertEqual(model.sourceMediaSelectionIndex[source.id], 0)
         XCTAssertTrue(model.sourceMediaStatus.contains("PTS 0"))
+    }
+
+    func testSourceFilmstripLoadsManifestPagesOnDemandWithCommittedChronologicalSamples() async throws {
+        let child = makeChild()
+        child.enablePaginatedSourceManifest()
+        let model = configuredModel(child: child)
+        let source = try makeSource()
+
+        model.selectLibrarySource(source)
+        for _ in 0..<200 where !model.sourceMediaStatus.contains("Admitted source visual") { try? await Task.sleep(for: .milliseconds(2)) }
+        XCTAssertEqual(model.sourceMediaSamples[source.id]?.map(\.pts), [0, 1])
+        XCTAssertTrue(model.sourceMediaHasMoreSamples(for: source))
+        XCTAssertTrue((model.sourceMediaSamples[source.id] ?? []).allSatisfy {
+            model.sourceMediaThumbnail(for: source, sample: $0) != nil
+        })
+
+        model.loadMoreSourceMediaSamples(for: source)
+        for _ in 0..<200 where !model.sourceMediaStatus.contains("Loaded 2 more") { try? await Task.sleep(for: .milliseconds(2)) }
+
+        XCTAssertEqual(model.sourceMediaSamples[source.id]?.map(\.pts), [0, 1, 2, 3])
+        XCTAssertFalse(model.sourceMediaHasMoreSamples(for: source))
+        XCTAssertEqual(child.operationCount("media_manifest"), 2)
+        XCTAssertEqual(child.operationCount("media_image"), 4,
+                       "Each visible admitted sample must use the page commitment and source identity. Observed: \(child.observedOperations); status: \(model.sourceMediaStatus)")
+        XCTAssertTrue((model.sourceMediaSamples[source.id] ?? []).allSatisfy {
+            model.sourceMediaThumbnail(for: source, sample: $0) != nil
+        })
+        XCTAssertFalse(child.observedOperations.contains("search_personal_local_library"))
+        XCTAssertFalse(child.observedOperations.contains("media_prepare"))
     }
 
     func testSourceManifestLimitAndOffsetMustMatchRequestedPage() async throws {
@@ -934,11 +984,13 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         model.selectLibrarySource(source)
         for _ in 0..<100 where !model.sourceMediaStatus.contains("Admitted source visual") { try? await Task.sleep(for: .milliseconds(2)) }
 
+        model.forgetSourceSampleImageForTesting(try XCTUnwrap(model.sourceMediaSamples[source.id]?[1]), source: source)
         child.blockNextImageResponse()
         child.corruptNextImage(for: "SOURCE")
         model.selectSourceMediaSample(1, for: source)
         let firstEntered = await Task.detached { child.waitForImage() }.value
         XCTAssertTrue(firstEntered)
+        model.forgetSourceSampleImageForTesting(try XCTUnwrap(model.sourceMediaSamples[source.id]?[0]), source: source)
         child.blockNextImageResponse()
         model.selectSourceMediaSample(0, for: source)
         child.releaseImage()

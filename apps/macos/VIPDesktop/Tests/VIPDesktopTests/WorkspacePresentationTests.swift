@@ -188,6 +188,45 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertFalse(libraryOwner.owns(candidateOwner))
     }
 
+    func testWorkspacePreferenceStoreRoundTripsOnlyValidatedUISettings() throws {
+        let suite = "WorkspacePreferenceStoreTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = WorkspacePreferenceStore(defaults: defaults)
+        let expected = WorkspacePresentation(layout: .gallery, display: .filmstrip, inspectorOpen: false,
+                                             appearance: .dark, density: .compact)
+
+        store.save(expected)
+
+        XCTAssertEqual(store.load(), expected)
+        let data = try XCTUnwrap(defaults.data(forKey: WorkspacePreferenceStore.key))
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(Set(object.keys), ["version", "appearance", "layout", "display", "density", "inspectorOpen"])
+    }
+
+    func testWorkspacePreferenceStoreDefaultsMalformedAndUnknownVersionData() throws {
+        let suite = "WorkspacePreferenceStoreInvalidTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = WorkspacePreferenceStore(defaults: defaults)
+        let defaultPresentation = WorkspacePresentation()
+
+        defaults.set(Data(repeating: 0x41, count: 513), forKey: WorkspacePreferenceStore.key)
+        XCTAssertEqual(store.load(), defaultPresentation)
+        defaults.set(Data("{invalid".utf8), forKey: WorkspacePreferenceStore.key)
+        XCTAssertEqual(store.load(), defaultPresentation)
+        defaults.set(try JSONSerialization.data(withJSONObject: [
+            "version": 2, "appearance": "Dark", "layout": "Gallery", "display": "List",
+            "density": "Compact", "inspectorOpen": false,
+        ]), forKey: WorkspacePreferenceStore.key)
+        XCTAssertEqual(store.load(), defaultPresentation)
+        defaults.set(try JSONSerialization.data(withJSONObject: [
+            "version": 1, "appearance": "Dark", "layout": "Gallery", "display": "List",
+            "density": "Compact", "inspectorOpen": false, "startup_authorization": "/private/session.json",
+        ]), forKey: WorkspacePreferenceStore.key)
+        XCTAssertEqual(store.load(), defaultPresentation, "Unknown fields must not admit session or authority data.")
+    }
+
     func testBusyStateBlocksIdentityChangesButAllowsPresentationPreferences() throws {
         XCTAssertFalse(WorkspaceInteractionPolicy.canChangeIdentity(isWorking: true))
         XCTAssertTrue(WorkspaceInteractionPolicy.canChangeIdentity(isWorking: false))
@@ -613,6 +652,17 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertEqual(WorkspacePresentation().leadingPaneWidth(availableWidth: -10), 0)
         XCTAssertEqual(WorkspacePresentation().leadingPaneWidth(availableWidth: .infinity), 0)
         XCTAssertEqual(WorkspacePresentation().leadingPaneWidth(availableWidth: .nan), 0)
+    }
+
+    func testMinimumWindowRemainsAt900By620AndWorkspacePanesRemainReachable() {
+        XCTAssertEqual(WorkspacePresentation.minimumWindowWidth, 900)
+        XCTAssertEqual(WorkspacePresentation.minimumWindowHeight, 620)
+        for layout in WorkspaceLayout.allCases {
+            let presentation = WorkspacePresentation(layout: layout, inspectorOpen: true)
+            let leading = presentation.leadingPaneWidth(availableWidth: WorkspacePresentation.minimumWindowWidth)
+            XCTAssertGreaterThan(leading, 0)
+            XCTAssertLessThan(leading, WorkspacePresentation.minimumWindowWidth)
+        }
     }
 
     func testPresentationSwitchesPreserveSourcePageAndSelection() throws {

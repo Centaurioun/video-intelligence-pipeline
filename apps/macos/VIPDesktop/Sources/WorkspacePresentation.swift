@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 struct LibraryPageFilter: Equatable {
     var text = ""
@@ -40,7 +41,7 @@ struct LibraryPreviewMetadata: Equatable {
     }
 }
 
-struct LibrarySourcePresentationIdentity: Equatable {
+struct LibrarySourcePresentationIdentity: Equatable, Hashable {
     let occurrenceID: String?
     let occurrenceIdentityState: String?
     let revisionID: String
@@ -152,7 +153,7 @@ enum WorkspaceInteractionPolicy {
     static func canChangeIdentity(isWorking: Bool) -> Bool { !isWorking }
 }
 
-enum WorkspaceLayout: String, CaseIterable, Identifiable {
+enum WorkspaceLayout: String, CaseIterable, Codable, Identifiable {
     case gallery = "Gallery"
     case discovery = "Discovery"
     case research = "Research"
@@ -160,7 +161,7 @@ enum WorkspaceLayout: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-enum WorkspaceDisplay: String, CaseIterable, Identifiable {
+enum WorkspaceDisplay: String, CaseIterable, Codable, Identifiable {
     case cards = "Cards"
     case list = "List"
     case filmstrip = "Filmstrip"
@@ -169,10 +170,30 @@ enum WorkspaceDisplay: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum WorkspaceAppearance: String, CaseIterable, Codable, Identifiable {
+    case system = "System"
+    case light = "Light"
+    case dark = "Dark"
+    var id: String { rawValue }
+    var colorScheme: ColorScheme? {
+        switch self { case .system: nil; case .light: .light; case .dark: .dark }
+    }
+}
+
+enum WorkspaceDensity: String, CaseIterable, Codable, Identifiable {
+    case comfortable = "Comfortable"
+    case compact = "Compact"
+    var id: String { rawValue }
+}
+
 struct WorkspacePresentation: Equatable {
+    static let minimumWindowWidth = 900.0
+    static let minimumWindowHeight = 620.0
     var layout: WorkspaceLayout = .discovery
     var display: WorkspaceDisplay = .cards
     var inspectorOpen = true
+    var appearance: WorkspaceAppearance = .system
+    var density: WorkspaceDensity = .comfortable
 
     func leadingPaneWidth(availableWidth: Double) -> Double {
         guard availableWidth.isFinite, availableWidth > 0 else { return 0 }
@@ -185,6 +206,70 @@ struct WorkspacePresentation: Equatable {
         case .research: 0.36
         }
         return min(max(availableWidth * fraction, 320), availableWidth - 320)
+    }
+}
+
+struct WorkspacePreferenceRecord: Codable, Equatable {
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case version, appearance, layout, display, density, inspectorOpen
+    }
+    static let currentVersion = 1
+    let version: Int
+    let appearance: WorkspaceAppearance
+    let layout: WorkspaceLayout
+    let display: WorkspaceDisplay
+    let density: WorkspaceDensity
+    let inspectorOpen: Bool
+
+    init(_ presentation: WorkspacePresentation) {
+        version = Self.currentVersion
+        appearance = presentation.appearance
+        layout = presentation.layout
+        display = presentation.display
+        density = presentation.density
+        inspectorOpen = presentation.inspectorOpen
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        guard Set(container.allKeys) == Set(CodingKeys.allCases) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
+                                                     debugDescription: "Unexpected preference fields"))
+        }
+        version = try container.decode(Int.self, forKey: .version)
+        appearance = try container.decode(WorkspaceAppearance.self, forKey: .appearance)
+        layout = try container.decode(WorkspaceLayout.self, forKey: .layout)
+        display = try container.decode(WorkspaceDisplay.self, forKey: .display)
+        density = try container.decode(WorkspaceDensity.self, forKey: .density)
+        inspectorOpen = try container.decode(Bool.self, forKey: .inspectorOpen)
+    }
+
+    var presentation: WorkspacePresentation {
+        WorkspacePresentation(layout: layout, display: display, inspectorOpen: inspectorOpen,
+                             appearance: appearance, density: density)
+    }
+}
+
+final class WorkspacePreferenceStore {
+    static let key = "vip.desktop.ui-preferences.v1"
+    private let defaults: UserDefaults?
+    private var transientData: Data?
+    init(defaults: UserDefaults? = nil) { self.defaults = defaults }
+
+    func load() -> WorkspacePresentation {
+        guard let data = (defaults?.data(forKey: Self.key) ?? transientData), data.count <= 512,
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              Set(object.keys) == Set(["version", "appearance", "layout", "display", "density", "inspectorOpen"]),
+              let record = try? JSONDecoder().decode(WorkspacePreferenceRecord.self, from: data),
+              record.version == WorkspacePreferenceRecord.currentVersion else { return WorkspacePresentation() }
+        return record.presentation
+    }
+
+    func save(_ presentation: WorkspacePresentation) {
+        let record = WorkspacePreferenceRecord(presentation)
+        guard let data = try? JSONEncoder().encode(record), data.count <= 512 else { return }
+        if let defaults { defaults.set(data, forKey: Self.key) }
+        else { transientData = data }
     }
 }
 

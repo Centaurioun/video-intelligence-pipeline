@@ -25,9 +25,24 @@ struct WorkspacePresentationControls: View {
             }
             .toggleStyle(.button)
             .accessibilityValue(presentation.inspectorOpen ? "Shown" : "Hidden")
+
+            Picker("Appearance", selection: $presentation.appearance) {
+                ForEach(WorkspaceAppearance.allCases) { appearance in
+                    Text(appearance.rawValue).tag(appearance)
+                }
+            }
+            .pickerStyle(.menu)
+
+            Picker("Density", selection: $presentation.density) {
+                ForEach(WorkspaceDensity.allCases) { density in
+                    Text(density.rawValue).tag(density)
+                }
+            }
+            .pickerStyle(.menu)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
+        .environment(\.controlSize, presentation.density == .compact ? .small : .regular)
     }
 }
 
