@@ -31,7 +31,8 @@ _OPERATIONS = {
     "candidate_detail", "source_playback", "cached_preview", "similarity",
     "library", "source_identity_playback", "cached_preview_identity", "collection_list", "collection_detail",
     "collection_create", "collection_rename", "collection_add_candidate",
-    "collection_remove_selection", "collection_add_window", "collection_list_references", "index_manager",
+    "collection_remove_selection", "collection_add_window", "collection_list_references",
+    "collection_remove_window", "index_manager",
     "index_manager_reconcile",
     "search_personal_local",
     "search_personal_local_library",
@@ -335,6 +336,7 @@ class BridgeServer:
             "collection_remove_selection": {"collection_id", "selection_id"},
             "collection_add_window": {"collection_id", "hit"},
             "collection_list_references": {"collection_id", "limit", "offset"},
+            "collection_remove_window": {"collection_id", "selection_id"},
             "index_manager": set(),
             "index_manager_reconcile": set(),
             "media_accept_snapshot": _MEDIA_SNAPSHOT_FIELDS,
@@ -365,6 +367,7 @@ class BridgeServer:
             "collection_remove_selection": {"collection_id", "selection_id"},
             "collection_add_window": {"collection_id", "hit"},
             "collection_list_references": {"collection_id"},
+            "collection_remove_window": {"collection_id", "selection_id"},
             "library": set(), "collection_list": set(), "index_manager": set(),
             "index_manager_reconcile": set(),
             "media_accept_snapshot": _MEDIA_SNAPSHOT_FIELDS,
@@ -565,6 +568,9 @@ class BridgeServer:
             return self._desktop(lambda ws: ws.list_window_references(
                 arguments["collection_id"], limit=arguments.get("limit", 50),
                 offset=arguments.get("offset", 0)))
+        if operation == "collection_remove_window":
+            return self._desktop(lambda ws: ws.remove_window_reference(
+                arguments["collection_id"], arguments["selection_id"]))
         if operation == "collection_remove_selection":
             return self._desktop(lambda ws: _remove_selection(ws, arguments))
         if operation == "index_manager":
