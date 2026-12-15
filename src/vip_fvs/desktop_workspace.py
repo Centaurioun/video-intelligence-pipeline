@@ -102,9 +102,12 @@ def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 class DesktopWorkspace:
     def __init__(self, context: object, collections_path: str | Path,
-                 recovery_startup: dict[str, Any] | None = None) -> None:
+                 recovery_startup: dict[str, Any] | None = None, *,
+                 window_reference_verifier: object | None = None) -> None:
         self.context = context
-        self.collections = CollectionStore(collections_path)
+        self.collections = CollectionStore(
+            collections_path, window_reference_verifier=window_reference_verifier,
+        )
         self.recovery_startup = recovery_startup
 
     def close(self) -> None:

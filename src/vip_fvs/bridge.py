@@ -90,7 +90,8 @@ class BridgeServer:
                  personal_local_session: object | None = None,
                  personal_local_library_search_session: object | None = None,
                  personal_local_library_search_executor: object | None = None,
-                 media_presentation_service: object | None = None) -> None:
+                 media_presentation_service: object | None = None,
+                 window_reference_verifier: object | None = None) -> None:
         from dataclasses import replace
         from .mcp_tools import build_visual_evidence_tool
         from .visual_rag_evidence import load_server_visual_rag_context
@@ -190,7 +191,10 @@ class BridgeServer:
         self._workspace = None
         if collections_path is not None:
             from .desktop_workspace import DesktopWorkspace
-            self._workspace = DesktopWorkspace(context, collections_path, recovery_startup)
+            self._workspace = DesktopWorkspace(
+                context, collections_path, recovery_startup,
+                window_reference_verifier=window_reference_verifier,
+            )
 
     def close(self) -> None:
         if self._workspace is not None:
