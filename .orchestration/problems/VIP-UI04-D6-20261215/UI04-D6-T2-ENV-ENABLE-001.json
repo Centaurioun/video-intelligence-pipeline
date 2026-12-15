@@ -1,0 +1,58 @@
+{
+  "problem_id": "UI04-D6-T2-ENV-ENABLE-001",
+  "status": "TARGETED_SPAWN_QUALIFICATION_PASS_ON_BASE_AND_CANDIDATE",
+  "authorization": "VIP-UI04-D6-RUL-027",
+  "scope": "source-clean ENV_ENABLE only; no production or test source changes",
+  "revisions": {
+    "base": {
+      "commit": "133422fa07592cae42b0957a70b7103bc19e504a",
+      "tree": "8c679a3c01204214b123d43e8b7dc41d7551c08a"
+    },
+    "candidate": {
+      "commit": "efcb1e9277db69f69947b59c674ac3d12ae2a5f2",
+      "tree": "37299e4ab04120f70769540c09cf42ab2a307f5c"
+    }
+  },
+  "environment": {
+    "host": "macOS 27.0.1 arm64",
+    "python": "3.13.18",
+    "pytest": "8.3.3",
+    "pillow": "13.0.0",
+    "runner": "uv run --offline --no-project --python <pinned-python> --with pytest==8.3.3 --with pillow==13.0.0 pytest",
+    "controls": [
+      "PYTHONNOUSERSITE=1",
+      "HF_HUB_OFFLINE=1",
+      "TRANSFORMERS_OFFLINE=1",
+      "repository root, src, tests, tests/vip_fvs/unit, and experiments on PYTHONPATH",
+      "pytest default import mode; no --import-mode=importlib"
+    ]
+  },
+  "results": {
+    "contention_test": "tests/vip_fvs/unit/test_ordinary_v2_build_authority.py::test_build_reservation_is_single_winner_under_two_process_contention",
+    "contention_base": "1 passed",
+    "contention_candidate": "1 passed",
+    "related_spawn_tests": [
+      "tests/vip_fvs/unit/test_ordinary_v2_build.py::test_spawn_supervisor_accepts_only_bounded_provisional_result_after_clean_reap",
+      "tests/vip_fvs/unit/test_ordinary_v2_build.py::test_spawned_private_build_fixture_completes_only_as_test_only_unadmitted",
+      "tests/vip_fvs/unit/test_ordinary_v2_build.py::test_spawn_supervisor_terminates_and_reaps_blocking_child_without_late_success",
+      "tests/vip_fvs/unit/test_ordinary_v2_build.py::test_spawn_supervisor_kills_sigterm_resistant_group_helper_after_primary_exit",
+      "tests/vip_fvs/unit/test_ordinary_v2_build.py::test_spawned_worker_reconstructs_test_only_proofs_and_refuses_before_production_reservation"
+    ],
+    "related_base": "5 passed",
+    "related_candidate": "5 passed",
+    "process_model": "Python multiprocessing spawn and real child processes",
+    "disposition": "Targeted reservation and child-supervisor qualification passed on both immutable revisions. The broader 22 inherited failures remain recorded separately and open; this does not establish full wider-suite qualification or production authority."
+  },
+  "recovery_notes": [
+    "Direct pinned interpreter invocation stopped before collection because pytest was absent.",
+    "First uv invocation omitted PYTHONPATH and stopped during gate0 import.",
+    "Corrected offline overlay invocation completed successfully on base and candidate."
+  ],
+  "activity_limits": {
+    "repository_source_or_test_edits": "NONE",
+    "shared_environment_mutation": "NONE",
+    "network_model_media_provider_archive_app_activity": "NONE",
+    "mocked_outcomes_assertion_weakening_start_method_change_authority_bypass_clock_manipulation": "NONE"
+  },
+  "review_and_acceptance": "Independent full-contract T2 review pending; no candidate acceptance or publication claimed."
+}
