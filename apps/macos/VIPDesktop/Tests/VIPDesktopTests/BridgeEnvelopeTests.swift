@@ -37,6 +37,7 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
     private var exchangedRequests: [[String: Any]] = []
     private var responseChunks: [Data] = []
     private var nextResponseChunks: [Data]?
+    private var responseSequence: [[Data]] = []
     private var nextQueryDigestOverride: String?
     private var failNextWriteAfterAccepting = false
     private var failNextReadAsNotRunning = false
@@ -72,7 +73,11 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
     func releaseReadAfterInterrupt() { postInterruptReadRelease.signal() }
 
     func setNextResponseChunks(_ chunks: [Data]) {
-        lock.lock(); nextResponseChunks = chunks; lock.unlock()
+        lock.lock(); responseSequence = []; nextResponseChunks = chunks; lock.unlock()
+    }
+
+    func setResponseSequence(_ responses: [[Data]]) {
+        lock.lock(); responseSequence = responses; nextResponseChunks = nil; lock.unlock()
     }
 
     func setNextQueryDigestOverride(_ digest: String) {
@@ -109,8 +114,15 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
         blockCurrentRead = blocks
         let queryDigestOverride = nextQueryDigestOverride
         nextQueryDigestOverride = nil
-        if let nextResponseChunks {
-            responseChunks = nextResponseChunks.map { chunk in
+        let responseOverride: [Data]?
+        if !responseSequence.isEmpty {
+            responseOverride = responseSequence.removeFirst()
+        } else {
+            responseOverride = nextResponseChunks
+            nextResponseChunks = nil
+        }
+        if let responseOverride {
+            responseChunks = responseOverride.map { chunk in
                 let marker = Data("\"__VIP_REQUEST_ID__\"".utf8)
                 let replacement = Data("\"\(requestID)\"".utf8)
                 guard let range = chunk.range(of: marker) else { return chunk }
@@ -118,7 +130,6 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
                 bytes.replaceSubrange(range, with: replacement)
                 return bytes
             }
-            self.nextResponseChunks = nil
         } else {
             var payload: [String: Any] = ["status": "OK", "operation": operation, "configuration": config.executable]
             switch operation {
@@ -137,9 +148,10 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
             case "library": payload["sources"] = []; payload["total"] = 0; payload["offset"] = 0
             case "collection_list": payload["collections"] = []
             case "collection_detail": payload["collection"] = [:]; payload["selections"] = []
+            case "collection_list_references": payload["references"] = []
             case "collection_create", "collection_rename": payload["collection"] = [:]
             case "collection_add_candidate": payload["selection"] = [:]
-            case "collection_remove_selection": break
+            case "collection_remove_selection", "collection_remove_window": break
             case "index_manager":
                 payload["index_evidence_state"] = "NOT_VERIFIED"; payload["source_count"] = 0
                 payload["activation_state"] = "STATUS_ONLY"; payload["mutation_capability"] = "UNAVAILABLE"
@@ -465,6 +477,55 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     private func collectionListFrame(_ collections: Any) throws -> Data {
         try wireFrame(["status": "OK", "collections": collections])
+    }
+
+    private func collectionReferencesFrame(_ references: Any) throws -> Data {
+        try wireFrame(["status": "OK", "references": references])
+    }
+
+    private func savedWindowReferenceRecord(
+        selectionID: String = "selection-window-1",
+        collectionID: String = "collection-window-1"
+    ) -> [String: Any] {
+        let query = "saved dance phrase"
+        let querySHA256 = SHA256.hash(data: Data(query.utf8)).map { String(format: "%02x", $0) }.joined()
+        return [
+            "selection_id": selectionID,
+            "collection_id": collectionID,
+            "hit_key": [
+                "query_id": "query-original-1", "query_sha256": querySHA256,
+                "snapshot_sha256": String(repeating: "b", count: 64),
+                "compatibility_sha256": String(repeating: "c", count: 64),
+                "generation_id": "generation-1", "revision_id": "index-revision-1",
+                "row_id": 17, "expected_ordinal": 3,
+                "window_fingerprint": String(repeating: "d", count: 64),
+                "occurrence_id": "occurrence-original-1", "source_revision_id": "source-revision-1",
+                "source_sha256": String(repeating: "a", count: 64), "stream_index": 2,
+                "start_pts": 9_007_199_254_740_993, "end_pts_exclusive": 9_007_199_254_741_993,
+                "timebase_num": 1001, "timebase_den": 30000,
+            ],
+            "original_query": query, "original_rank": 4, "score": 0.8125,
+            "evidence_class": "MATCHED", "created_at": "2026-12-14T12:00:00Z",
+        ]
+    }
+
+    private func collectionDetailFrame(selections: [[String: Any]] = []) throws -> Data {
+        try wireFrame(["status": "OK", "collection": [
+            "collection_id": "collection-window-1", "title": "Saved moments",
+            "created_at": "2026-12-14T00:00:00Z", "updated_at": "2026-12-14T00:00:00Z",
+        ], "selections": selections])
+    }
+
+    private func pointSelectionRecord() -> [String: Any] {
+        [
+            "selection_id": "point-selection-1", "collection_id": "collection-window-1",
+            "occurrence_id": "occurrence-point", "revision_id": "revision-point",
+            "source_sha256": String(repeating: "e", count: 64), "stream_index": 0,
+            "pts": 9001, "timebase_num": 1, "timebase_den": 30,
+            "generation_id": NSNull(), "semantic_space_id": NSNull(),
+            "source_availability": "UNKNOWN", "current_identity_state": "NOT_OBSERVED",
+            "index_evidence_state": "NOT_OBSERVED",
+        ]
     }
 
     private func libraryFrame(revision: String, total: Int, knownEntryCount: Int?, includeScope: Bool = true) throws -> Data {
@@ -1093,6 +1154,119 @@ final class BridgeEnvelopeTests: XCTestCase {
             requestID: "vip-pair", operation: "source_identity_playback",
             arguments: ["occurrence_id": "occ-1", "source_revision_id": "rev-1"]
         ))
+    }
+
+    func testWindowReferenceOperationsHaveTypedRequestContracts() throws {
+        XCTAssertNoThrow(try BridgeRequestContract.encode(
+            requestID: "vip-window-list", operation: "collection_list_references",
+            arguments: ["collection_id": "collection-1", "limit": 50, "offset": 0]
+        ))
+        XCTAssertNoThrow(try BridgeRequestContract.encode(
+            requestID: "vip-window-remove", operation: "collection_remove_window",
+            arguments: ["collection_id": "collection-1", "selection_id": "selection-1"]
+        ))
+        XCTAssertThrowsError(try BridgeRequestContract.encode(
+            requestID: "vip-window-list", operation: "collection_list_references", arguments: [:]
+        ))
+        XCTAssertThrowsError(try BridgeRequestContract.encode(
+            requestID: "vip-window-remove", operation: "collection_remove_window",
+            arguments: ["collection_id": "collection-1"]
+        ))
+        XCTAssertThrowsError(try BridgeRequestContract.encode(
+            requestID: "vip-window-list", operation: "collection_list_references",
+            arguments: ["collection_id": "collection-1", "limit": 101, "offset": 0]
+        ))
+        XCTAssertThrowsError(try BridgeRequestContract.encode(
+            requestID: "vip-window-list", operation: "collection_list_references",
+            arguments: ["collection_id": "collection-1", "limit": 50, "offset": -1]
+        ))
+    }
+
+    func testSavedWindowReferenceDecoderPreservesExactOriginalIdentityAndRejectsQueryMismatch() throws {
+        let record = savedWindowReferenceRecord()
+        let data = try JSONSerialization.data(withJSONObject: record)
+        let reference = try JSONDecoder().decode(BridgeSavedWindowReference.self, from: data)
+        XCTAssertEqual(reference.selection_id, "selection-window-1")
+        XCTAssertEqual(reference.original_query, "saved dance phrase")
+        XCTAssertEqual(reference.original_rank, 4)
+        XCTAssertEqual(reference.evidence_class, "MATCHED")
+        XCTAssertEqual(reference.hit_key.startPTS, 9_007_199_254_740_993)
+        XCTAssertEqual(reference.hit_key.endPTSExclusive, 9_007_199_254_741_993)
+        XCTAssertEqual(reference.hit_key.streamIndex, 2)
+        XCTAssertEqual(reference.hit_key.sourceSHA256, String(repeating: "a", count: 64))
+
+        var invalid = record
+        invalid["original_query"] = "a different query"
+        XCTAssertThrowsError(try JSONDecoder().decode(
+            BridgeSavedWindowReference.self,
+            from: JSONSerialization.data(withJSONObject: invalid)
+        ))
+    }
+
+    @MainActor
+    func testOpeningCollectionLoadsHistoricalWindowReferencesAndPreservesPointSelections() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try collectionDetailFrame(selections: [pointSelectionRecord()])],
+            [try collectionReferencesFrame([savedWindowReferenceRecord()])],
+        ])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let collection = BridgeCollection(
+            collection_id: "collection-window-1", title: "Saved moments",
+            created_at: "2026-12-14T00:00:00Z", updated_at: "2026-12-14T00:00:00Z"
+        )
+
+        model.openCollection(collection)
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.savedWindowReferences.count, 1)
+        XCTAssertEqual(model.savedSelections.map(\.selection_id), ["point-selection-1"])
+        XCTAssertEqual(model.savedWindowReferences[0].hit_key.occurrenceID, "occurrence-original-1")
+        XCTAssertEqual(model.savedWindowReferences[0].hit_key.sourceRevisionID, "source-revision-1")
+        XCTAssertEqual(model.savedWindowReferences[0].hit_key.timebaseDen, 30000)
+        XCTAssertTrue(model.status.contains("historical records"))
+        XCTAssertTrue(model.status.contains("total coverage not reported"))
+        XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String }, [
+            "collection_detail", "collection_list_references",
+        ])
+        let listRequest = try XCTUnwrap(child.requests.last)
+        let arguments = try XCTUnwrap(listRequest["arguments"] as? [String: Any])
+        XCTAssertEqual(arguments["collection_id"] as? String, "collection-window-1")
+        XCTAssertEqual(arguments["limit"] as? Int, 50)
+        XCTAssertEqual(arguments["offset"] as? Int, 0)
+    }
+
+    @MainActor
+    func testRemovingWindowReferenceUsesItsCollectionAndSelectionIDsOnly() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try collectionDetailFrame()],
+            [try collectionReferencesFrame([savedWindowReferenceRecord()])],
+        ])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let collection = BridgeCollection(
+            collection_id: "collection-window-1", title: "Saved moments",
+            created_at: "2026-12-14T00:00:00Z", updated_at: "2026-12-14T00:00:00Z"
+        )
+        model.openCollection(collection)
+        await waitForModelIdle(model)
+        child.setResponseSequence([
+            [try wireFrame(["status": "OK"])],
+            [try collectionReferencesFrame([])],
+        ])
+
+        model.removeWindowReference(try XCTUnwrap(model.savedWindowReferences.first))
+        await waitForModelIdle(model)
+
+        XCTAssertTrue(model.savedWindowReferences.isEmpty)
+        let operations = child.requests.compactMap { $0["operation"] as? String }
+        XCTAssertEqual(operations, [
+            "collection_detail", "collection_list_references", "collection_remove_window", "collection_list_references",
+        ])
+        let removal = child.requests[2]
+        let arguments = try XCTUnwrap(removal["arguments"] as? [String: Any])
+        XCTAssertEqual(arguments["collection_id"] as? String, "collection-window-1")
+        XCTAssertEqual(arguments["selection_id"] as? String, "selection-window-1")
     }
 
     func testPythonBridgeBoundsAggregateCoalescedResponseBuffer() throws {

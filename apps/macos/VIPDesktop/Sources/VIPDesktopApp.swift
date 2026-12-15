@@ -653,6 +653,7 @@ struct BridgeResult: Decodable {
     let collections: [BridgeCollection]?
     let collection: BridgeCollection?
     let selections: [BridgeSavedSelection]?
+    let references: [BridgeSavedWindowReference]?
     let total: Int?
     let offset: Int?
     let scope: BridgeLibraryScope?
@@ -758,6 +759,44 @@ struct BridgeSavedSelection: Decodable, Identifiable {
     let current_identity_state: String?
     let index_evidence_state: String?
     var id: String { selection_id }
+}
+
+struct BridgeSavedWindowReference: Decodable, Identifiable {
+    let selection_id: String
+    let collection_id: String
+    let hit_key: HitKey
+    let original_query: String
+    let original_rank: Int
+    let score: Double
+    let evidence_class: String
+    let created_at: String
+
+    var id: String { selection_id }
+
+    private enum CodingKeys: String, CodingKey {
+        case selection_id, collection_id, hit_key, original_query, original_rank, score, evidence_class, created_at
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        selection_id = try container.decode(String.self, forKey: .selection_id)
+        collection_id = try container.decode(String.self, forKey: .collection_id)
+        hit_key = try container.decode(HitKey.self, forKey: .hit_key)
+        original_query = try container.decode(String.self, forKey: .original_query)
+        original_rank = try container.decode(Int.self, forKey: .original_rank)
+        score = try container.decode(Double.self, forKey: .score)
+        evidence_class = try container.decode(String.self, forKey: .evidence_class)
+        created_at = try container.decode(String.self, forKey: .created_at)
+
+        let evidenceClasses = ["MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE"]
+        guard !selection_id.isEmpty, !collection_id.isEmpty,
+              !original_query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              original_rank > 0, score.isFinite, evidenceClasses.contains(evidence_class), !created_at.isEmpty,
+              SHA256.hash(data: Data(original_query.utf8)).map({ String(format: "%02x", $0) }).joined() == hit_key.querySHA256 else {
+            throw DecodingError.dataCorruptedError(forKey: .hit_key, in: container,
+                debugDescription: "Saved window reference provenance does not match its exact hit identity.")
+        }
+    }
 }
 
 struct BridgeCandidate: Decodable, Identifiable {
@@ -941,6 +980,20 @@ final class PythonBridge: @unchecked Sendable {
 
     func collectionRemoveSelection(collectionID: String, selectionID: String) throws -> Data {
         try exchange(operation: "collection_remove_selection", arguments: [
+            "collection_id": collectionID, "selection_id": selectionID,
+        ])
+    }
+
+    func collectionListReferences(settings: BridgeStartupSettings, collectionID: String,
+                                  limit: Int, offset: Int) throws -> Data {
+        try run(settings: settings, operation: BridgeOperation.collection_list_references.rawValue, arguments: [
+            "collection_id": collectionID, "limit": limit, "offset": offset,
+        ])
+    }
+
+    func collectionRemoveWindow(settings: BridgeStartupSettings, collectionID: String,
+                                selectionID: String) throws -> Data {
+        try run(settings: settings, operation: BridgeOperation.collection_remove_window.rawValue, arguments: [
             "collection_id": collectionID, "selection_id": selectionID,
         ])
     }
@@ -1389,6 +1442,7 @@ final class DiscoveryModel: ObservableObject {
     @Published var collections: [BridgeCollection] = []
     @Published var selectedCollection: BridgeCollection?
     @Published var savedSelections: [BridgeSavedSelection] = []
+    @Published private(set) var savedWindowReferences: [BridgeSavedWindowReference] = []
     @Published var collectionTitle = ""
     @Published var indexSummary = "Index status not checked."
     @Published var indexMutationCapability = "UNAVAILABLE_WITHOUT_TRUSTED_SYNTHETIC_AUTHORIZATION"
@@ -2676,16 +2730,41 @@ final class DiscoveryModel: ObservableObject {
         let settings = startupSettings
         Task {
             do {
-                let data = try await Task.detached { [bridge] in
+                let detailData = try await Task.detached { [bridge] in
                     return try await bridge.performOnIOWorker {
                         try bridge.run(settings: settings, operation: "collection_detail", arguments: ["collection_id": collection.collection_id])
                     }
                 }.value
-                savedSelections = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result?.selections ?? []
-                status = "Saved evidence reopened; current source and index states are shown separately."
+                let detail = try JSONDecoder().decode(BridgeEnvelope.self, from: detailData)
+                guard detail.status == "OK", let result = detail.result,
+                      result.status == "OK", let pointSelections = result.selections else {
+                    throw BridgeError.invalidPayload
+                }
+                let windowReferences = try await fetchWindowReferences(collectionID: collection.collection_id, settings: settings)
+                savedSelections = pointSelections
+                savedWindowReferences = windowReferences
+                status = "Saved evidence reopened · historical records · bounded reference page; total coverage not reported."
             } catch { status = error.localizedDescription }
             isWorking = false
         }
+    }
+
+    private func fetchWindowReferences(collectionID: String,
+                                       settings: BridgeStartupSettings) async throws -> [BridgeSavedWindowReference] {
+        let bridge = self.bridge
+        let data = try await Task.detached { [bridge] in
+            try await bridge.performOnIOWorker {
+                try bridge.collectionListReferences(settings: settings, collectionID: collectionID,
+                                                    limit: 50, offset: 0)
+            }
+        }.value
+        let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+        guard envelope.status == "OK", let result = envelope.result,
+              result.status == "OK", let references = result.references,
+              references.allSatisfy({ $0.collection_id == collectionID }) else {
+            throw BridgeError.invalidPayload
+        }
+        return references
     }
 
     func createCollection() {
@@ -2767,6 +2846,33 @@ final class DiscoveryModel: ObservableObject {
             } catch { status = error.localizedDescription }
             isWorking = false
             openCollection(collection)
+        }
+    }
+
+    func removeWindowReference(_ reference: BridgeSavedWindowReference) {
+        guard let collection = selectedCollection,
+              reference.collection_id == collection.collection_id, !isWorking else { return }
+        isWorking = true
+        let settings = startupSettings
+        Task {
+            do {
+                let data = try await Task.detached { [bridge] in
+                    try await bridge.performOnIOWorker {
+                        try bridge.collectionRemoveWindow(settings: settings,
+                                                         collectionID: collection.collection_id,
+                                                         selectionID: reference.selection_id)
+                    }
+                }.value
+                let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                guard envelope.status == "OK", envelope.result?.status == "OK" else {
+                    throw BridgeError.invalidPayload
+                }
+                savedWindowReferences = try await fetchWindowReferences(
+                    collectionID: collection.collection_id, settings: settings
+                )
+                status = "Historical saved WINDOW reference removed · bounded reference page; total coverage not reported."
+            } catch { status = error.localizedDescription }
+            isWorking = false
         }
     }
 
