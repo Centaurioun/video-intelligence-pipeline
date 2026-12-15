@@ -9,7 +9,7 @@ enum BridgeOperation: String, CaseIterable {
     case collection_add_candidate, collection_remove_selection
     case index_manager, index_manager_reconcile
     case search_personal_local, search_personal_local_library
-    case media_accept_snapshot, media_accept_catalog, media_accept_manifest, media_accept_image
+    case media_accept_snapshot, media_catalog, media_manifest, media_image
 
     var allowedArguments: Set<String> {
         switch self {
@@ -32,9 +32,9 @@ enum BridgeOperation: String, CaseIterable {
         case .collection_remove_selection: ["collection_id", "selection_id"]
         case .index_manager, .index_manager_reconcile: []
         case .media_accept_snapshot: ["query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256"]
-        case .media_accept_catalog: ["scope"]
-        case .media_accept_manifest: ["scope", "limit", "offset"]
-        case .media_accept_image: ["scope", "derivative_id"]
+        case .media_catalog: ["filter", "limit", "offset"]
+        case .media_manifest: ["scope", "limit", "offset"]
+        case .media_image: ["scope", "derivative_id"]
         }
     }
 
@@ -57,7 +57,9 @@ enum BridgeOperation: String, CaseIterable {
         case .collection_remove_selection: ["collection_id", "selection_id"]
         case .library, .collection_list, .index_manager, .index_manager_reconcile: []
         case .media_accept_snapshot: ["query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256"]
-        case .media_accept_catalog, .media_accept_manifest, .media_accept_image: ["scope"]
+        case .media_catalog: ["filter", "limit", "offset"]
+        case .media_manifest: ["scope", "limit", "offset"]
+        case .media_image: ["scope", "derivative_id"]
         }
     }
 
@@ -95,25 +97,26 @@ enum BridgeOperation: String, CaseIterable {
             [["operation": .string, "query_id": .string, "snapshot_sha256": .string,
               "query_sha256": .string, "compatibility_sha256": .string, "hits": .array]]
         case .media_accept_snapshot: [["query_id": .string, "accepted_hit_count": .integer]]
-        case .media_accept_catalog: [["scope": .object, "summary": .object, "media_source_metadata": .object],
-                                     ["scope": .object, "availability": .string,
-                                      "sample_count": .integer, "rendition_count": .integer,
-                                      "media_source_metadata": .object]]
-        case .media_accept_manifest: [["scope": .object, "samples": .array,
-                                       "manifest_commitment_sha256": .string]]
-        case .media_accept_image: [["scope": .object, "sample": .object,
-                                    "image_bytes_base64": .string, "image_byte_length": .integer]]
+        case .media_catalog: [["items": .array, "declared_count": .integer,
+                               "presence_counts": .object, "index_counts": .object, "preview_counts": .object,
+                               "scope": .object, "coverage_state": .string, "filtered_count": .integer,
+                               "limit": .integer, "offset": .integer, "next_offset": .nullableInteger]]
+        case .media_manifest: [["scope": .object, "samples": .array,
+                                "manifest_commitment_sha256": .string]]
+        case .media_image: [["scope": .object, "sample": .object,
+                             "image_bytes_base64": .string, "image_byte_length": .integer]]
         }
     }
 }
 
 enum BridgePayloadValueKind {
-    case array, object, string, integer, nullableString
+    case array, object, string, integer, nullableString, nullableInteger
 
     func accepts(_ value: PersonalLocalJSONValue?) -> Bool {
         switch (self, value) {
         case (.array, .array?), (.object, .object?), (.string, .string?), (.integer, .integer?),
-             (.nullableString, .string?), (.nullableString, .null?): true
+             (.nullableString, .string?), (.nullableString, .null?),
+             (.nullableInteger, .integer?), (.nullableInteger, .null?): true
         default: false
         }
     }
@@ -134,9 +137,11 @@ enum BridgeRequestContract {
                   !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw BridgeError.invalidArguments }
         }
         for key in ["top_k", "per_query_top_k", "limit"] where keys.contains(key) {
-            guard let value = arguments[key] as? Int, (1...100).contains(value) else { throw BridgeError.invalidArguments }
+            guard let value = arguments[key] as? Int else { throw BridgeError.invalidArguments }
+            let maximum = operation == .media_catalog && key == "limit" ? 50 : 100
+            guard (1...maximum).contains(value) else { throw BridgeError.invalidArguments }
         }
-        if operation == .media_accept_manifest, let limit = arguments["limit"] as? Int, !(1...8).contains(limit) {
+        if operation == .media_manifest, let limit = arguments["limit"] as? Int, !(1...8).contains(limit) {
             throw BridgeError.invalidArguments
         }
         if keys.contains("offset") {
@@ -150,6 +155,23 @@ enum BridgeRequestContract {
         }
         if keys.contains("metadata_filter"), !(arguments["metadata_filter"] is [String: Any]) {
             throw BridgeError.invalidArguments
+        }
+        if operation == .media_catalog {
+            guard let filter = arguments["filter"] as? [String: Any],
+                  Set(filter.keys).isSubset(of: ["text", "presence", "index_state", "preview_state"]) else {
+                throw BridgeError.invalidArguments
+            }
+            for (key, value) in filter {
+                if value is NSNull { continue }
+                guard let text = value as? String else { throw BridgeError.invalidArguments }
+                let allowed: Set<String>? = switch key {
+                case "presence": ["PRESENT", "MISSING", "UNKNOWN"]
+                case "index_state": ["INDEXED", "UNINDEXED", "NOT_INDEXED", "STALE", "INCOMPATIBLE", "UNVERIFIED", "UNKNOWN"]
+                case "preview_state": ["READY", "UNAVAILABLE", "NOT_OBSERVED", "UNKNOWN"]
+                default: nil
+                }
+                if let allowed, !allowed.contains(text) { throw BridgeError.invalidArguments }
+            }
         }
         if let candidates = arguments["candidates"] {
             guard let records = candidates as? [[String: Any]], (1...4).contains(records.count) else {
@@ -216,28 +238,38 @@ enum BridgeResponseContract {
         switch operation {
         case .media_accept_snapshot:
             expected = ["status", "query_id", "accepted_hit_count"]
-        case .media_accept_catalog:
-            let source = Set(["status", "scope", "summary", "media_source_metadata"])
-            let window = Set(["status", "scope", "availability", "sample_count", "rendition_count", "media_source_metadata"])
-            guard Set(object.keys) == source || Set(object.keys) == window else { throw BridgeError.invalidPayload }
-            expected = nil
-        case .media_accept_manifest:
+        case .media_catalog:
+            expected = ["status", "items", "declared_count", "presence_counts", "index_counts", "preview_counts",
+                        "scope", "coverage_state", "filtered_count", "limit", "offset", "next_offset"]
+        case .media_manifest:
             expected = ["status", "scope", "samples", "manifest_commitment_sha256", "physical_sample_count",
                         "rendition_count", "limit", "offset", "next_offset"]
-        case .media_accept_image:
+        case .media_image:
             expected = ["status", "scope", "sample", "manifest_commitment_sha256",
                         "image_bytes_base64", "image_byte_length"]
         default:
             return
         }
         if let expected, Set(object.keys) != expected { throw BridgeError.invalidPayload }
+        if operation == .media_accept_snapshot {
+            guard case .string(let queryID)? = object["query_id"], !queryID.isEmpty,
+                  case .integer(let accepted)? = object["accepted_hit_count"], accepted >= 0 else {
+                throw BridgeError.invalidPayload
+            }
+            return
+        }
+        if operation == .media_catalog {
+            try validateCatalogPayload(object)
+            return
+        }
         guard let scopeValue = object["scope"] else {
             if operation == .media_accept_snapshot { return }
             throw BridgeError.invalidPayload
         }
         guard validMediaScope(scopeValue) else { throw BridgeError.invalidPayload }
-        if operation == .media_accept_manifest {
+        if operation == .media_manifest {
             guard case .array(let values)? = object["samples"],
+                  case .string(let commitment)? = object["manifest_commitment_sha256"], validDigest(commitment),
                   case .integer(let limit)? = object["limit"], (1...8).contains(limit),
                   case .integer(let offset)? = object["offset"], offset >= 0,
                   case .integer(let physical)? = object["physical_sample_count"], physical >= 0,
@@ -253,15 +285,104 @@ enum BridgeResponseContract {
                 guard case .object(let sample) = value else { return false }
                 return validMediaSample(sample)
             }) else { throw BridgeError.invalidPayload }
-        } else if operation == .media_accept_image {
+        } else if operation == .media_image {
             guard let sampleValue = object["sample"], case .integer(let length)? = object["image_byte_length"],
                   length > 0, length <= MediaPresentationLimits.maximumBytes,
                   case .string(let encoded)? = object["image_bytes_base64"],
-                  let bytes = Data(base64Encoded: encoded), bytes.count == length else {
+                  let bytes = Data(base64Encoded: encoded), bytes.count == length,
+                  case .string(let commitment)? = object["manifest_commitment_sha256"], validDigest(commitment) else {
                 throw BridgeError.invalidPayload
             }
             guard case .object(let sample) = sampleValue, validMediaSample(sample),
                   case .string("READY")? = sample["media_state"] else { throw BridgeError.invalidPayload }
+        }
+    }
+
+    private static func validateCatalogPayload(_ object: [String: PersonalLocalJSONValue]) throws {
+        guard case .array(let items)? = object["items"], items.allSatisfy(validCatalogItem),
+              case .integer(let declared)? = object["declared_count"], declared >= 0,
+              case .integer(let filtered)? = object["filtered_count"], filtered >= 0, filtered <= declared,
+              case .integer(let limit)? = object["limit"], (1...50).contains(limit),
+              case .integer(let offset)? = object["offset"], offset >= 0,
+              case .string("UNKNOWN")? = object["coverage_state"],
+              case .object(let scope)? = object["scope"],
+              Set(scope.keys) == ["basis", "declared_entry_count", "archive_coverage_state"],
+              case .string("CURRENT_MANIFEST")? = scope["basis"],
+              case .integer(let scopeCount)? = scope["declared_entry_count"], scopeCount == declared,
+              case .string("NOT_OBSERVED")? = scope["archive_coverage_state"],
+              validCatalogCounts(object["presence_counts"], states: ["PRESENT", "MISSING", "UNKNOWN"], total: declared),
+              validCatalogCounts(object["index_counts"], states: ["INDEXED", "UNINDEXED", "NOT_INDEXED", "STALE", "INCOMPATIBLE", "UNVERIFIED", "UNKNOWN"], total: declared),
+              validCatalogCounts(object["preview_counts"], states: ["READY", "UNAVAILABLE", "NOT_OBSERVED", "UNKNOWN"], total: declared) else {
+            throw BridgeError.invalidPayload
+        }
+        guard items.count <= limit, filtered >= items.count else { throw BridgeError.invalidPayload }
+        let (candidateNext, overflow) = offset.addingReportingOverflow(items.count)
+        guard !overflow else { throw BridgeError.invalidPayload }
+        let expectedNext = candidateNext < filtered ? candidateNext : nil
+        switch (object["next_offset"], expectedNext) {
+        case (.null?, nil): break
+        case (.integer(let actual)?, .some(let expected)) where actual == expected: break
+        default: throw BridgeError.invalidPayload
+        }
+    }
+
+    private static func validCatalogCounts(_ value: PersonalLocalJSONValue?, states: Set<String>, total: Int) -> Bool {
+        guard case .object(let counts)? = value else {
+            return false
+        }
+        let valid = counts.allSatisfy { entry in
+            guard states.contains(entry.key), case .integer(let count) = entry.value else { return false }
+            return count >= 0
+        }
+        guard valid else { return false }
+        var sum = 0
+        for value in counts.values {
+            guard case .integer(let count) = value else { return false }
+            let (next, overflow) = sum.addingReportingOverflow(count)
+            guard !overflow else { return false }
+            sum = next
+        }
+        return sum == total
+    }
+
+    private static func validCatalogItem(_ value: PersonalLocalJSONValue) -> Bool {
+        guard case .object(let item) = value,
+              Set(item.keys) == ["source_key", "label", "presence_state", "identity_state", "index_state",
+                                 "preview_state", "duration_seconds", "time_basis", "geometry"],
+              case .string(let label)? = item["label"], !label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              case .string(let presence)? = item["presence_state"], ["PRESENT", "MISSING", "UNKNOWN"].contains(presence),
+              case .string(let identity)? = item["identity_state"], ["VERIFIED", "AMBIGUOUS", "UNKNOWN"].contains(identity),
+              case .string(let index)? = item["index_state"],
+                ["INDEXED", "UNINDEXED", "NOT_INDEXED", "STALE", "INCOMPATIBLE", "UNVERIFIED", "UNKNOWN"].contains(index),
+              case .string(let preview)? = item["preview_state"], ["READY", "UNAVAILABLE", "NOT_OBSERVED", "UNKNOWN"].contains(preview) else {
+            return false
+        }
+        switch item["source_key"] {
+        case .null?: break
+        case .object(let source)?:
+            guard validMediaScope(PersonalLocalJSONValue.object([
+                "kind": .string("SOURCE"), "source": .object(source),
+            ])) else { return false }
+        default: return false
+        }
+        switch item["duration_seconds"] {
+        case .null?: break
+        case .integer(let duration)? where duration >= 0: break
+        case .number(let duration)? where duration.isFinite && duration >= 0: break
+        default: return false
+        }
+        switch item["time_basis"] {
+        case .null?, .string?: break
+        default: return false
+        }
+        switch item["geometry"] {
+        case .null?: return true
+        case .object(let geometry)?:
+            guard Set(geometry.keys) == ["width", "height"],
+                  case .integer(let width)? = geometry["width"], width > 0,
+                  case .integer(let height)? = geometry["height"], height > 0 else { return false }
+            return Int64(width) <= MediaPresentationLimits.maximumPixels / Int64(height)
+        default: return false
         }
     }
 

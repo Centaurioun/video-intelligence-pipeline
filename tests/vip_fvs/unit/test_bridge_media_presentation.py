@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 
 from vip_fvs.bridge import MAX_LINE_BYTES, MediaAcceptedHitRegistry
 
@@ -16,40 +17,47 @@ def _hit():
     }
 
 
-def _response(query_id: str, hit=None):
-    return {"protocol_version": 1, "request_id": "q", "status": "OK", "result": {
-        "status": "OK", "query_id": query_id, "query_sha256": "c" * 64,
+_QUERY = "submitted second query"
+_QUERY_SHA = hashlib.sha256(_QUERY.encode()).hexdigest()
+
+
+def _response(query_id: str, hit=None, *, query=_QUERY, status="OK"):
+    hits = [] if hit == [] else [_hit() if hit is None else hit]
+    return {"protocol_version": 1, "request_id": "q", "status": status, "result": {
+        "status": status, "operation": "personal-local-library-search", "query_id": query_id,
+        "query_sha256": hashlib.sha256(query.encode()).hexdigest(),
         "snapshot_sha256": "d" * 64, "compatibility_sha256": "e" * 64,
-        "hits": [_hit() if hit is None else hit],
+        "hits": hits,
     }}
 
 
-def _stage(registry, response):
-    registry.stage_response(response, json.dumps(response, separators=(",", ":")).encode() + b"\n")
+def _stage(registry, response, query="submitted second query"):
+    wire = json.dumps(response, separators=(",", ":")).encode() + b"\n"
+    registry.stage_response(response, wire, query=query)
 
 
 def test_acknowledged_registry_replaces_only_after_exact_ack():
     registry = MediaAcceptedHitRegistry()
     a = _response("A")
     _stage(registry, a)
-    assert registry.acknowledge("A", "c" * 64, "d" * 64, "e" * 64)["accepted_hit_count"] == 1
-    identity_a = next(iter(registry._acknowledged[("A", "c" * 64)].values()))
+    assert registry.acknowledge("A", _QUERY_SHA, "d" * 64, "e" * 64)["accepted_hit_count"] == 1
+    identity_a = next(iter(registry._acknowledged[("A", _QUERY_SHA)]["hits"].values()))["identity"]
     assert registry.resolve_hit(type("K", (), {"to_dict": lambda self: identity_a})())
     b = _response("B")
     _stage(registry, b)
     assert registry.resolve_hit(type("K", (), {"to_dict": lambda self: identity_a})())
-    identity_b = next(iter(registry._staged[("B", "c" * 64)].values()))
+    identity_b = next(iter(registry._staged[("B", _QUERY_SHA)]["hits"].values()))["identity"]
     key_a = type("K", (), {"to_dict": lambda self: identity_a})()
     key_b = type("K", (), {"to_dict": lambda self: identity_b})()
     assert not registry.resolve_hit(key_b)
     try:
-        registry.acknowledge("B", "c" * 64, "0" * 64, "e" * 64)
+        registry.acknowledge("B", _QUERY_SHA, "0" * 64, "e" * 64)
     except ValueError:
         pass
     else:
         raise AssertionError("wrong acknowledgement accepted")
     assert registry.resolve_hit(type("K", (), {"to_dict": lambda self: identity_a})())
-    registry.acknowledge("B", "c" * 64, "d" * 64, "e" * 64)
+    registry.acknowledge("B", _QUERY_SHA, "d" * 64, "e" * 64)
     assert not registry.resolve_hit(key_a)
     assert registry.resolve_hit(key_b)
 
@@ -58,10 +66,10 @@ def test_registry_does_not_stage_error_or_oversized_wire_result():
     registry = MediaAcceptedHitRegistry()
     response = _response("A")
     wire = json.dumps(response).encode() + b"\n"
-    registry.stage_response(response, wire)
-    registry.stage_response(response, b"x" * (MAX_LINE_BYTES + 1))
-    registry.acknowledge("A", "c" * 64, "d" * 64, "e" * 64)
-    registry.stage_response({**response, "status": "ERROR"}, wire)
+    registry.stage_response(response, wire, query=_QUERY)
+    registry.stage_response(response, b"x" * (MAX_LINE_BYTES + 1), query=_QUERY)
+    registry.acknowledge("A", _QUERY_SHA, "d" * 64, "e" * 64)
+    registry.stage_response({**response, "status": "ERROR"}, wire, query=_QUERY)
     assert not registry._staged
 
 
@@ -70,13 +78,13 @@ def test_oversize_encoder_fallback_and_unacknowledged_search_keep_prior_hit():
     registry = MediaAcceptedHitRegistry()
     a = _response("A")
     _stage(registry, a)
-    registry.acknowledge("A", "c" * 64, "d" * 64, "e" * 64)
-    prior = next(iter(registry._acknowledged[("A", "c" * 64)].values()))
+    registry.acknowledge("A", _QUERY_SHA, "d" * 64, "e" * 64)
+    prior = next(iter(registry._acknowledged[("A", _QUERY_SHA)]["hits"].values()))["identity"]
     b = _response("B")
     oversized = dict(b)
     oversized["result"] = {**b["result"], "unused": "z" * MAX_LINE_BYTES}
     wire_fallback = BridgeServer._encode(oversized)
-    registry.stage_response(oversized, wire_fallback)
+    registry.stage_response(oversized, wire_fallback, query=_QUERY)
     _stage(registry, b)  # delivery happened; cancellation before ack leaves A active
     assert registry.resolve_hit(type("K", (), {"to_dict": lambda self: prior})())
     assert not any(key[0] == "B" for key in registry._acknowledged)
@@ -87,12 +95,117 @@ def test_late_ack_for_older_delivered_search_is_rejected():
     _stage(registry, _response("A"))
     _stage(registry, _response("B"))
     try:
-        registry.acknowledge("A", "c" * 64, "d" * 64, "e" * 64)
+        registry.acknowledge("A", _QUERY_SHA, "d" * 64, "e" * 64)
     except ValueError:
         pass
     else:
         raise AssertionError("late acknowledgement promoted an older response")
     assert not registry._acknowledged
+
+
+def test_registry_holds_exactly_one_staged_result():
+    registry = MediaAcceptedHitRegistry()
+    first = _response("first")
+    second = _response("second")
+    _stage(registry, first)
+    _stage(registry, second)
+    assert len(registry._staged) == 1
+
+
+def test_staged_result_preserves_original_query_and_full_hit_provenance():
+    registry = MediaAcceptedHitRegistry()
+    second = _response("second")
+    _stage(registry, second)
+    staged = next(iter(registry._staged.values()))
+    assert staged.get("query") == "submitted second query"
+    assert "hits" in staged
+    hit = next(iter(staged["hits"].values()))
+    assert hit["identity"]["query_id"] == "second"
+    assert hit["provenance"] == _hit()
+
+
+def test_no_match_empty_snapshot_ack_and_wrong_ack_preserve_previous_result():
+    registry = MediaAcceptedHitRegistry()
+    _stage(registry, _response("A"))
+    registry.acknowledge("A", _QUERY_SHA, "d" * 64, "e" * 64)
+    prior = _window_scope("A").hit
+    assert registry.resolve_hit(prior)
+    no_match_query = "no match query"
+    no_match_sha = hashlib.sha256(no_match_query.encode()).hexdigest()
+    no_match = _response("B", hit=[], query=no_match_query, status="NO_MATCH")
+    no_match["result"]["snapshot_sha256"] = "2" * 64
+    no_match["result"]["compatibility_sha256"] = "3" * 64
+    _stage(registry, no_match, query=no_match_query)
+    assert len(registry._staged) == 1
+    try:
+        registry.acknowledge("B", no_match_sha, "9" * 64, "3" * 64)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("wrong empty-result acknowledgement accepted")
+    assert registry.resolve_hit(prior)
+    registry.acknowledge("B", no_match_sha, "2" * 64, "3" * 64)
+    assert len(registry._acknowledged) == 1
+    accepted = next(iter(registry._acknowledged.values()))
+    assert accepted["query_id"] == "B" and accepted["hits"] == {}
+    assert not registry.resolve_hit(prior)
+
+
+def test_bridge_advertises_only_frozen_media_operation_names():
+    from vip_fvs.bridge import BridgeServer
+    server = BridgeServer.__new__(BridgeServer)
+    server._local_v2_session = None
+    server._search_by_video = None
+    server._personal_local_library_search_session = None
+    server._media_presentation = object()
+    names = {name for name in server.operations if "media_" in name}
+    assert names == {"media_accept_snapshot", "media_catalog", "media_manifest", "media_image"}
+
+
+def test_desktop_media_catalog_filters_full_t3_scope_before_page():
+    from types import SimpleNamespace
+    from vip_fvs.desktop_workspace import DesktopWorkspace
+    entries = tuple(SimpleNamespace(
+        occurrence_id=f"occ-{i:03}", occurrence_identity_state="VERIFIED", revision_id=f"r-{i:03}",
+        source_sha256=f"{i+1:064x}", selected_stream_index=0, source_path=None,
+        display_name=f"source-{i:03}.mp4") for i in range(101))
+    context = SimpleNamespace(manifest=SimpleNamespace(entries=entries, manifest_digest="a" * 64))
+    workspace = DesktopWorkspace.__new__(DesktopWorkspace)
+    workspace.context = context
+    workspace._media_metadata_lookup = lambda _context, entry: {
+        "match_state": "MATCHED", "occurrence_id": entry.occurrence_id, "revision_id": entry.revision_id,
+        "source_sha256": entry.source_sha256, "stream_index": 0,
+        "index_state": "INDEXED" if entry is entries[-1] else "UNINDEXED"}
+    workspace._media_preview_summary = lambda _context: {}
+    catalog = getattr(workspace, "media_catalog", None)
+    assert callable(catalog)
+    result = catalog(filter={"index_state": "INDEXED"}, limit=1, offset=0)
+    assert result["declared_count"] == 101 and result["filtered_count"] == 1
+    assert result["items"][0]["label"] == "source-100.mp4"
+    assert result["next_offset"] is None and result["coverage_state"] == "UNKNOWN"
+
+
+def test_startup_media_config_is_paired_and_requires_verifier_issued_synthetic_authority(tmp_path):
+    import hashlib
+    import pytest
+    from test_media_presentation import _fixture
+    import vip_fvs.bridge as bridge
+
+    loader = getattr(bridge, "_load_media_presentation_startup", None)
+    assert callable(loader)
+    assert loader(None, None, None) is None
+    with pytest.raises(ValueError, match="MEDIA_CONFIG_FLAGS_INCOMPLETE"):
+        loader("config.json", None, None)
+    service, authority, config_raw, *_ = _fixture(tmp_path)
+    path = tmp_path / "media-config.json"
+    path.write_bytes(config_raw)
+    digest = hashlib.sha256(config_raw).hexdigest()
+    with pytest.raises(ValueError, match="MEDIA_AUTHORITY_UNVERIFIED"):
+        loader(path, digest, None)
+    with pytest.raises(ValueError, match="MEDIA_CONFIG_DIGEST_MISMATCH"):
+        loader(path, "0" * 64, authority)
+    configured = loader(path, digest, authority)
+    assert configured.source_key.to_dict() == service.source_key.to_dict()
 
 
 def _window_scope(query_id="A"):
@@ -189,6 +302,8 @@ def test_desktop_metadata_callback_uses_manifest_without_source_bytes():
 def test_unconfigured_media_operations_are_not_advertised_and_old_wire_works():
     from vip_fvs.bridge import BridgeServer
     server = BridgeServer(object())
-    assert not any(name.startswith("media_accept_") for name in server.operations)
+    assert "search" in server.operations and "library" in server.operations
+    assert not any(name in server.operations for name in
+                    ("media_accept_snapshot", "media_catalog", "media_manifest", "media_image"))
     reply = json.loads(server.handle_line(b'{"protocol_version":1,"request_id":"x","operation":"media_accept_catalog","arguments":{"scope":{}}}'))
     assert reply["error_code"] == "BRIDGE_OPERATION_UNSUPPORTED"

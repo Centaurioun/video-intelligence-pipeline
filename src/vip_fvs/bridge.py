@@ -5,6 +5,7 @@ import json
 import argparse
 import base64
 import hashlib
+import math
 import os
 import re
 import sys
@@ -48,9 +49,10 @@ _CACHED_PREVIEW_FIELDS = {"candidate_ref", "preview_kind"}
 _SIMILARITY_FIELDS = {"candidate_ref", "mode", "top_k"}
 _PAGED_FIELDS = {"limit", "offset"}
 _MEDIA_SNAPSHOT_FIELDS = {"query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256"}
-_MEDIA_SCOPE_FIELDS = {"scope"}
+_MEDIA_CATALOG_FIELDS = {"filter", "limit", "offset"}
 _MEDIA_MANIFEST_FIELDS = {"scope", "limit", "offset"}
 _MEDIA_IMAGE_FIELDS = {"scope", "derivative_id"}
+_MEDIA_OPERATIONS = {"media_accept_snapshot", "media_catalog", "media_manifest", "media_image"}
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -207,8 +209,7 @@ class BridgeServer:
             (_OPERATIONS - ({"search_video_v2"} if self._local_v2_session is None else set()))
             | ({"search_by_video"} if self._search_by_video is not None else set())
             | ({"search_personal_local_library"} if self._personal_local_library_search_session is not None else set())
-            | ({"media_accept_snapshot", "media_accept_catalog", "media_accept_manifest", "media_accept_image"}
-               if self._media_presentation is not None else set())
+            | (_MEDIA_OPERATIONS if self._media_presentation is not None else set())
         )
 
     def set_media_presentation_service(self, service: object | None) -> None:
@@ -237,7 +238,7 @@ class BridgeServer:
             if type(request["protocol_version"]) is not int or request["protocol_version"] != PROTOCOL_VERSION:
                 raise ValueError("BRIDGE_PROTOCOL_VERSION_UNSUPPORTED")
             operation, arguments = request["operation"], request["arguments"]
-            if type(operation) is str and not operation.startswith("media_accept_"):
+            if type(operation) is str and operation not in _MEDIA_OPERATIONS:
                 arguments = _legacy_json_numbers(arguments)
             if type(operation) is not str or operation not in self.operations or type(arguments) is not dict:
                 raise ValueError("BRIDGE_OPERATION_UNSUPPORTED")
@@ -297,8 +298,10 @@ class BridgeServer:
                         handler.discard_session_history()
                 except Exception:
                     handler.discard_session_history()
-        if isinstance(locals().get("request"), dict) and locals()["request"].get("operation") == "search_personal_local_library":
-            self._accepted_media_hits.stage_response(response, encoded)
+        if (isinstance(locals().get("request"), dict)
+                and locals()["request"].get("operation") == "search_personal_local_library"):
+            self._accepted_media_hits.stage_response(
+                response, encoded, query=locals()["request"].get("arguments", {}).get("query"))
         return encoded
 
 
@@ -329,9 +332,9 @@ class BridgeServer:
             "index_manager": set(),
             "index_manager_reconcile": set(),
             "media_accept_snapshot": _MEDIA_SNAPSHOT_FIELDS,
-            "media_accept_catalog": _MEDIA_SCOPE_FIELDS,
-            "media_accept_manifest": _MEDIA_MANIFEST_FIELDS,
-            "media_accept_image": _MEDIA_IMAGE_FIELDS,
+            "media_catalog": _MEDIA_CATALOG_FIELDS,
+            "media_manifest": _MEDIA_MANIFEST_FIELDS,
+            "media_image": _MEDIA_IMAGE_FIELDS,
         }[operation]
         if set(arguments) - fields:
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
@@ -357,13 +360,13 @@ class BridgeServer:
             "library": set(), "collection_list": set(), "index_manager": set(),
             "index_manager_reconcile": set(),
             "media_accept_snapshot": _MEDIA_SNAPSHOT_FIELDS,
-            "media_accept_catalog": _MEDIA_SCOPE_FIELDS,
-            "media_accept_manifest": _MEDIA_SCOPE_FIELDS,
-            "media_accept_image": _MEDIA_IMAGE_FIELDS,
+            "media_catalog": _MEDIA_CATALOG_FIELDS,
+            "media_manifest": _MEDIA_MANIFEST_FIELDS,
+            "media_image": _MEDIA_IMAGE_FIELDS,
         }[operation]
         if not required_fields <= set(arguments):
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-        if operation.startswith("media_accept_"):
+        if operation in _MEDIA_OPERATIONS:
             return self._media_dispatch(operation, arguments)
         if operation == "search":
             if not {"query"} <= set(arguments):
@@ -587,27 +590,18 @@ class BridgeServer:
                     arguments["query_id"], arguments["query_sha256"], arguments["snapshot_sha256"],
                     arguments["compatibility_sha256"])
                 return {"status": "OK", **accepted}
+            if operation == "media_catalog":
+                if self._workspace is None:
+                    return {"status": "UNAVAILABLE", "error_code": "DESKTOP_WORKSPACE_UNAVAILABLE"}
+                return self._workspace.media_catalog(
+                    filter=arguments["filter"], limit=arguments["limit"], offset=arguments["offset"])
             scope = MediaScope.from_dict(arguments["scope"])
             if scope.kind == "WINDOW" and not self._accepted_media_hits.resolve_hit(scope.hit):
                 raise ValueError("MEDIA_HIT_UNACKNOWLEDGED")
-            if operation == "media_accept_catalog":
-                source_key = scope.source if scope.kind == "SOURCE" else self._media_presentation.source_key
-                metadata = (self._workspace.media_source_metadata(source_key) if self._workspace is not None
-                            else {"source_key": source_key.to_dict(), "source_bytes_read": False,
-                                  "metadata_authority": "T2_ADMITTED_SOURCE"})
-                if scope.kind == "SOURCE":
-                    summary = self._media_presentation.summary(scope.source)
-                    return {"status": "OK", "scope": scope.to_dict(), "summary": summary,
-                            "media_source_metadata": metadata}
-                manifest = self._media_presentation.manifest(scope, 8, 0)
-                return {"status": "OK", "scope": scope.to_dict(),
-                        "availability": "READY" if any(row["media_state"] == "READY" for row in manifest["samples"])
-                        else "UNAVAILABLE", "sample_count": manifest["physical_sample_count"],
-                        "rendition_count": manifest["rendition_count"], "media_source_metadata": metadata}
-            if operation == "media_accept_manifest":
+            if operation == "media_manifest":
                 return {"status": "OK", **self._media_presentation.manifest(
                     scope, arguments.get("limit", 8), arguments.get("offset", 0))}
-            if operation == "media_accept_image":
+            if operation == "media_image":
                 derivative_id = arguments["derivative_id"]
                 if type(derivative_id) is not str or not derivative_id:
                     raise ValueError("MEDIA_DERIVATIVE_ID_INVALID")
@@ -657,33 +651,52 @@ class BridgeServer:
 
 
 class MediaAcceptedHitRegistry:
-    """Exact staged/acknowledged search-hit identities for media admission."""
+    """One staged and one acknowledged aggregate result, with exact media identities."""
     def __init__(self) -> None:
-        self._acknowledged: dict[tuple[str, str], dict[str, dict[str, Any]]] = {}
-        self._staged: dict[tuple[str, str], dict[str, dict[str, Any]]] = {}
-        self._latest_staged_key: tuple[str, str] | None = None
+        self._acknowledged: dict[tuple[str, str], dict[str, Any]] = {}
+        self._staged: dict[tuple[str, str], dict[str, Any]] = {}
 
-    def stage_response(self, response: dict[str, Any], encoded: bytes) -> None:
+    def stage_response(self, response: dict[str, Any], encoded: bytes, *, query: object) -> None:
         try:
             if (type(encoded) is not bytes or len(encoded) > MAX_LINE_BYTES or not encoded.endswith(b"\n")
-                    or response.get("status") != "OK"):
+                    or type(query) is not str or type(response) is not dict
+                    or response.get("status") not in {"OK", "NO_MATCH"}):
                 return
             if json.loads(encoded[:-1].decode("utf-8")) != response:
                 return
-            result = response.get("result")
-            if type(result) is not dict or result.get("status") != "OK":
+            if (set(response) != {"protocol_version", "request_id", "status", "result"}
+                    or response["protocol_version"] != PROTOCOL_VERSION
+                    or type(response["request_id"]) is not str or not response["request_id"]):
                 return
-            query_id, query_sha, snapshot, compatibility = (result.get("query_id"), result.get("query_sha256"),
-                                                             result.get("snapshot_sha256"), result.get("compatibility_sha256"))
+            result = response.get("result")
+            expected_inner = {"OK"} if response["status"] == "OK" else {"NO_MATCH", "ABSTAIN"}
+            if (type(result) is not dict or set(result) != {
+                    "status", "operation", "query_id", "query_sha256", "snapshot_sha256",
+                    "compatibility_sha256", "hits"}
+                    or result.get("status") not in expected_inner
+                    or result.get("operation") != "personal-local-library-search"):
+                return
+            query_id, query_sha, snapshot, compatibility = (
+                result.get("query_id"), result.get("query_sha256"), result.get("snapshot_sha256"),
+                result.get("compatibility_sha256"))
             hits = result.get("hits")
             if (type(query_id) is not str or not query_id or any(type(item) is not str or
                     len(item) != 64 or any(ch not in "0123456789abcdef" for ch in item)
                     for item in (query_sha, snapshot, compatibility)) or type(hits) is not list or len(hits) > 100):
                 return
+            if hashlib.sha256(query.encode("utf-8")).hexdigest() != query_sha:
+                return
+            if result["status"] in {"NO_MATCH", "ABSTAIN"} and hits:
+                return
             from .media_presentation_contracts import HitKey
-            staged: dict[str, dict[str, Any]] = {}
+            staged_hits: dict[str, dict[str, Any]] = {}
             for hit in hits:
                 if type(hit) is not dict:
+                    return
+                expected_fields = (HitKey.FIELDS - {"query_id", "query_sha256", "snapshot_sha256",
+                    "compatibility_sha256"}) | {"rank", "score", "processor_receipt", "policy",
+                    "evidence_class", "binding_eligible"}
+                if set(hit) != expected_fields:
                     return
                 envelope = {"query_id": query_id, "query_sha256": query_sha,
                             "snapshot_sha256": snapshot, "compatibility_sha256": compatibility}
@@ -693,15 +706,23 @@ class MediaAcceptedHitRegistry:
                     name: hit[name] for name in HitKey.FIELDS - envelope.keys()
                 }})
                 canonical_identity = json.dumps(identity.to_dict(), sort_keys=True, separators=(",", ":"))
-                if canonical_identity in staged:
+                if canonical_identity in staged_hits:
                     return
-                staged[canonical_identity] = identity.to_dict()
+                if (type(hit.get("rank")) is not int or hit["rank"] < 1
+                        or type(hit.get("score")) not in (int, float)
+                        or not math.isfinite(hit["score"])
+                        or type(hit.get("processor_receipt")) is not dict
+                        or type(hit.get("policy")) is not dict
+                        or type(hit.get("evidence_class")) is not str
+                        or type(hit.get("binding_eligible")) is not bool):
+                    return
+                staged_hits[canonical_identity] = {"identity": identity.to_dict(), "provenance": dict(hit)}
+            if response["status"] == "NO_MATCH" and hits:
+                return
             key = (query_id, query_sha)
-            self._staged.pop(key, None)
-            if len(self._staged) >= 8:
-                self._staged.pop(next(iter(self._staged)))
-            self._staged[key] = staged
-            self._latest_staged_key = key
+            self._staged = {key: {"query_id": query_id, "query_sha256": query_sha,
+                "snapshot_sha256": snapshot, "compatibility_sha256": compatibility,
+                "query": query, "status": response["status"], "hits": staged_hits}}
         except (ValueError, TypeError, KeyError):
             return
 
@@ -713,20 +734,21 @@ class MediaAcceptedHitRegistry:
             raise ValueError("MEDIA_ACK_INVALID")
         key = (query_id, query_sha)
         staged = self._staged.get(key)
-        if key != self._latest_staged_key or staged is None or any(hit["snapshot_sha256"] != snapshot or
-                                 hit["compatibility_sha256"] != compatibility for hit in staged.values()):
+        if (staged is None or staged["snapshot_sha256"] != snapshot
+                or staged["compatibility_sha256"] != compatibility):
             raise ValueError("MEDIA_ACK_NOT_STAGED")
         self._acknowledged = {key: staged}
-        del self._staged[key]
-        self._latest_staged_key = None
-        return {"query_id": query_id, "accepted_hit_count": len(staged)}
+        self._staged = {}
+        return {"query_id": query_id, "accepted_hit_count": len(staged["hits"])}
 
     def resolve_hit(self, identity: object) -> bool:
         try:
             value = identity.to_dict()
             key = (value["query_id"], value["query_sha256"])
             canonical_identity = json.dumps(value, sort_keys=True, separators=(",", ":"))
-            return self._acknowledged.get(key, {}).get(canonical_identity) == value
+            record = self._acknowledged.get(key)
+            hit = record["hits"].get(canonical_identity) if record is not None else None
+            return hit is not None and hit["identity"] == value
         except (AttributeError, KeyError, TypeError):
             return False
 
@@ -1065,7 +1087,25 @@ def _open_personal_local_library_search_from_transport_args(args: object):
         raise
 
 
-def _build_server(args: argparse.Namespace) -> BridgeServer:
+def _load_media_presentation_startup(config_path: str | Path | None,
+                                     expected_sha256: str | None,
+                                     authority: object | None) -> object | None:
+    """Load the optional paired config only against independently issued authority."""
+    if config_path is None and expected_sha256 is None:
+        return None
+    if config_path is None or expected_sha256 is None:
+        raise ValueError("MEDIA_CONFIG_FLAGS_INCOMPLETE")
+    if authority is None:
+        raise ValueError("MEDIA_AUTHORITY_UNVERIFIED")
+    from .cli import _validate_cli_input_file_nofollow
+    from .source_adapter import _read_regular_file_bytes
+    _validate_cli_input_file_nofollow(Path(config_path), "MEDIA_PRESENTATION_CONFIG")
+    raw = _read_regular_file_bytes(Path(config_path), code_prefix="MEDIA_PRESENTATION_CONFIG")
+    from .media_presentation import load_media_presentation
+    return load_media_presentation(raw, expected_sha256=expected_sha256, authority=authority)
+
+
+def _build_server(args: argparse.Namespace, *, media_presentation_authority: object | None = None) -> BridgeServer:
     """Construct an explicitly synthetic bridge without loading any model."""
     from .cli import (
         _product_runtime,
@@ -1208,6 +1248,11 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
     )
     if args.synthetic_recovery_config is not None and recovery_startup is None:
         raise ValueError("SYNTHETIC_RECOVERY_CONFIG_REJECTED")
+    media_presentation_service = _load_media_presentation_startup(
+        getattr(args, "media_presentation_config", None),
+        getattr(args, "expected_media_presentation_config_sha256", None),
+        media_presentation_authority,
+    )
     from .local_v2_session import open_local_v2_from_transport_args
     local_v2_session = open_local_v2_from_transport_args(args)
     personal_local_session = None
@@ -1230,6 +1275,7 @@ def _build_server(args: argparse.Namespace) -> BridgeServer:
             personal_local_session=personal_local_session,
             personal_local_library_search_session=personal_local_library_search_session,
             personal_local_library_search_executor=personal_local_library_search_executor,
+            media_presentation_service=media_presentation_service,
         )
     except Exception:
         for session in (personal_local_session, local_v2_session, personal_local_library_search_session):
@@ -1261,6 +1307,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="explicit synthetic collection database path under the index root")
     parser.add_argument("--synthetic-recovery-config",
                         help="explicit synthetic-only startup recovery configuration")
+    parser.add_argument("--media-presentation-config", default=None,
+                        help="paired local media presentation configuration")
+    parser.add_argument("--expected-media-presentation-config-sha256", default=None,
+                        help="independently pinned media presentation configuration digest")
     parser.add_argument("--model-profile-json", help="trusted local synthetic profile used to bind the index")
     parser.add_argument("--hybrid-config-json", help="explicit trusted hybrid point metadata snapshot config")
     parser.add_argument("--video-config-json", help="explicit trusted synthetic ordered-video config")
