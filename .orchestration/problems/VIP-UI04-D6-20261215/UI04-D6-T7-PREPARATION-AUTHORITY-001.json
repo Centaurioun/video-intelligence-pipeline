@@ -1,0 +1,26 @@
+{
+  "problem_id": "UI04-D6-T7-PREPARATION-AUTHORITY-001",
+  "status": "BLOCKED_PENDING_ARCHITECTURAL_RESOLUTION",
+  "cached_overview_status": "INTEGRATED_CACHED_OVERVIEW",
+  "severity": "HIGH",
+  "frontier_impact": "DOES_NOT_BLOCK_CACHED_OVERVIEW_OR_FIRST_T6_VISUAL_MILESTONE; BLOCKS_COMPLETE_SOURCE_PREPARATION_ACCEPTANCE",
+  "directive": "VIP-UI04-D6-RUL-037",
+  "accepted_cached_overview_candidate": "281062bd5a6f51b589d39cf285911cb1ddc1f86c",
+  "accepted_tree": "ce74505506b60edb012512debac5ad94595b3308",
+  "integration_branch": "codex/vip-ui-04-native-visual-media-20261215",
+  "missing_capabilities": [
+    "independently verified source-native frame preparation authority",
+    "admission of newly prepared frames into the existing T2 service implementation"
+  ],
+  "implementation_release": "NONE",
+  "blocks_cached_overview": false,
+  "blocks_first_t6_visual_milestone": false,
+  "blocks_complete_source_preparation_acceptance": true,
+  "resolution_timing": "DEFER_UNTIL_AFTER_FIRST_T6_MOUNTED_SYNTHETIC_VISUAL_MILESTONE",
+  "constraints": [
+    "Do not reopen T2 under this gap record.",
+    "Do not introduce an independent derivative publisher.",
+    "Full-source coverage remains NOT_ESTABLISHED.",
+    "No new frame admission or extraction is authorized."
+  ]
+}
