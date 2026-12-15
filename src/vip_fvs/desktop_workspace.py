@@ -181,6 +181,55 @@ class DesktopWorkspace:
                 "scope": {"basis": "CURRENT_MANIFEST", "known_entry_count": known_entry_count,
                           "archive_coverage_state": "NOT_OBSERVED"}}
 
+    def media_source_metadata(self, source_key: object) -> dict[str, Any]:
+        """Return current T3 manifest metadata without checking or reading source bytes."""
+        from .media_presentation_contracts import SourceKey
+        if type(source_key) is not SourceKey:
+            raise ValueError("MEDIA_SOURCE_KEY_INVALID")
+        matches = [entry for entry in self.context.manifest.entries
+                   if entry.occurrence_id == source_key.occurrence_id
+                   and entry.revision_id == source_key.source_revision_id
+                   and entry.source_sha256 == source_key.source_sha256
+                   and entry.selected_stream_index == source_key.stream_index]
+        if len(matches) != 1:
+            raise ValueError("MEDIA_SOURCE_METADATA_UNAVAILABLE")
+        entry = matches[0]
+        index_state, generation, space = self._index_state(entry)
+        return {"source_key": source_key.to_dict(), "occurrence_identity_state": entry.occurrence_identity_state,
+                "index_evidence_state": index_state, "generation_id": generation,
+                "semantic_space_id": space, "source_bytes_read": False}
+
+    def _media_metadata_lookup(self, context: object, entry: object) -> dict[str, Any] | None:
+        """Trusted metadata callback for the accepted T3 media catalog projection."""
+        if context is not self.context or not any(candidate is entry for candidate in self.context.manifest.entries):
+            return None
+        index_state, _generation, _space = self._index_state(entry)
+        return {
+            "match_state": "MATCHED",
+            "occurrence_id": entry.occurrence_id,
+            "revision_id": entry.revision_id,
+            "source_sha256": entry.source_sha256,
+            "stream_index": entry.selected_stream_index,
+            "index_state": index_state,
+        }
+
+    @staticmethod
+    def _media_preview_summary(_context: object) -> dict[tuple[object, ...], str]:
+        # No accepted metadata-only preview catalog is currently exposed here.
+        # Do not call resolve_cached_preview: it reads preview artifact bytes.
+        return {}
+
+    def media_catalog(self, *, filter: dict[str, Any], limit: int, offset: int) -> dict[str, Any]:
+        from .media_catalog_projection import project_media_catalog
+        return project_media_catalog(
+            self.context,
+            metadata_lookup=self._media_metadata_lookup,
+            preview_summary=self._media_preview_summary,
+            filter=filter,
+            limit=limit,
+            offset=offset,
+        )
+
     def collections_page(self, *, limit: int = 50, offset: int = 0) -> dict[str, Any]:
         return {"status": "OK", "collections": [c.__dict__ for c in self.collections.list_collections(limit=limit, offset=offset)]}
 
