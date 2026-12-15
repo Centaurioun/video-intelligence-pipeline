@@ -1,0 +1,84 @@
+{
+  "problem_id": "UI04-D6-SECURITY-LEGACY-001",
+  "status": "TRIAGE_COMPLETE_NO_CONFIRMED_CREDENTIAL_EXPOSURE",
+  "severity": "INFORMATIONAL",
+  "frontier_impact": "NON_BLOCKING",
+  "source": "Repository-wide Gitleaks generic-api-key scan run while verifying the RUL-008 ledger update",
+  "raw_match_count": 27,
+  "confirmed_credentials": 0,
+  "classification_method": "Read-only contextual inspection of each matched line and nearby context. Match values were redacted in reports and were not copied into the ledger. No credential authentication, transmission, modification, or rotation was attempted.",
+  "classification_summary": {
+    "docs/agent-runs/2026-10-24-deepseek-pr-convergence/B/AUTHORITY_ANALYSIS.md": {
+      "matches": 2,
+      "classification": "FALSE_POSITIVE_COMMIT_IDENTIFIERS",
+      "basis": "Labeled commit/tree identities; not credential material."
+    },
+    "docs/agent-runs/2026-12-06-wp-nt3-final-certification/cli_stateless_response.json": {
+      "matches": 1,
+      "classification": "FALSE_POSITIVE_SCHEMA_FIELDS",
+      "basis": "JSON response-budget property names; values are numeric limits."
+    },
+    "docs/agent-runs/2026-12-06-wp-nt3-final-certification/bridge_e2e_trace.jsonl": {
+      "matches": 4,
+      "classification": "FALSE_POSITIVE_SYNTHETIC_IDENTIFIERS_AND_SCHEMA",
+      "basis": "Synthetic protocol trace fields and identifier/hash-shaped values; no credential syntax or authentication material observed."
+    },
+    "docs/agent-runs/2026-12-06-wp-nt3-final-certification/mcp_e2e_trace.json": {
+      "matches": 3,
+      "classification": "FALSE_POSITIVE_SYNTHETIC_IDENTIFIERS",
+      "basis": "Point keys in recorded synthetic retrieval traces; identifier fields, not authentication credentials."
+    },
+    "docs/agent-runs/2026-12-06-wp-nt3-integrated-qualification/bridge_response.jsonl": {
+      "matches": 1,
+      "classification": "FALSE_POSITIVE_SCHEMA_FIELDS",
+      "basis": "Synthetic bridge response schema and budget fields."
+    },
+    "docs/agent-runs/2026-12-06-wp-nt3-integrated-qualification/cli_response.json": {
+      "matches": 1,
+      "classification": "FALSE_POSITIVE_SCHEMA_FIELDS",
+      "basis": "JSON response-budget property names; values are numeric limits."
+    },
+    "docs/agent-runs/2026-12-06-wp-nt3-integrated-qualification/mcp_response.json": {
+      "matches": 1,
+      "classification": "FALSE_POSITIVE_SYNTHETIC_IDENTIFIERS",
+      "basis": "Synthetic semantic-space and point identifiers in recorded response."
+    },
+    "docs/agent-runs/2026-12-07-wp-nt5-p5-point-098b/supplementary_freeze.md": {
+      "matches": 1,
+      "classification": "FALSE_POSITIVE_DIGEST_AND_SYNTHETIC_POINT_ID",
+      "basis": "Documented digest and synthetic POINT key."
+    },
+    "docs/agent-runs/run-20260912-issue11-remediation/lanes/envelope.md": {
+      "matches": 1,
+      "classification": "FALSE_POSITIVE_PROTOCOL_TERMINOLOGY",
+      "basis": "Generic matcher triggered by prose describing protocol validation."
+    },
+    "docs/agent-runs/run-20260912-gate0-execution-review/lanes/policy-provenance.md": {
+      "matches": 1,
+      "classification": "FALSE_POSITIVE_SCHEMA_TERMINOLOGY",
+      "basis": "Generic matcher triggered by idempotency-key terminology in design review prose."
+    },
+    "docs/agent-runs/run-20261025-g0-1-4-git-anchor-portability/evidence/probe-raw/probe-run.log": {
+      "matches": 2,
+      "classification": "FALSE_POSITIVE_GIT_IDENTIFIERS",
+      "basis": "Measurements count hexadecimal tokens and commit identifiers."
+    },
+    "experiments/persistent_local_index/tests/test_model_space.py": {
+      "matches": 7,
+      "classification": "FALSE_POSITIVE_MODEL_TOKENIZER_FILE_NAMES",
+      "basis": "Test fixture lists tokenizer/model artifact filenames; no model data or credentials."
+    },
+    "src/gate0/config_freeze.py": {
+      "matches": 1,
+      "classification": "FALSE_POSITIVE_CONFIGURATION_KEY_TERMINOLOGY",
+      "basis": "Matcher triggered on prose about unknown configuration keys."
+    },
+    "tests/vip_fvs/adversarial/test_source_snapshot_temporal_safety.py": {
+      "matches": 1,
+      "classification": "FALSE_POSITIVE_SYNTHETIC_IDEMPOTENCY_VALUE",
+      "basis": "Test uses explicit synthetic value idempotency-1."
+    }
+  },
+  "limitations": "Bounded static triage of the observed generic-api-key matches only; this does not establish that all repository credentials are absent or that no historical credential was ever valid. No historical record was modified.",
+  "directive": "VIP-UI04-D6-RUL-008"
+}

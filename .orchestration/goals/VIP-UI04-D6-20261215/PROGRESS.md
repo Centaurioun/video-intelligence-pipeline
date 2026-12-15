@@ -69,3 +69,8 @@ No EX-143 reactivation, old allocations, real/protected archive operations, real
 - Fresh Luna/medium worker `01a27782-646d-78b1-9682-21f313162829`, local host, project `1c15c3b9-5df2-46fb-9d3b-285b8c2189ee`, bound to branch `codex/vip-ui04-d6-t1-structural-correction-20261215` at exact base/tree. Exclusive seven-path lease released.
 - T1 final contract acceptance remains held until correction, qualification and one consolidated independent review. T2/T3/T4/T8 remain held. No real media/model/provider/archive or runtime operation.
 - `UI04-D6-LEDGER-001` is `RESOLVED_VERIFIED`; native Goal object remains `NOT_OBSERVED`. Published predecessor records remain preserved.
+
+## RUL-008 legacy secret-pattern triage
+
+- A repository-wide Gitleaks run observed 27 historical `generic-api-key` pattern matches. A bounded, read-only inspection classified all 27 as schema terminology, synthetic identifiers, digests/commit metadata, tokenizer filenames, or other documented false positives. No confirmed credential exposure was identified; matched values were redacted and not recorded.
+- Problem `UI04-D6-SECURITY-LEGACY-001` records per-path counts and redacted classifications. No historical files were changed, credentials were not authenticated/transmitted/rotated, and this targeted triage does not certify repository-wide credential absence.
