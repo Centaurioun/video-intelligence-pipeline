@@ -24,6 +24,30 @@ FINGERPRINT = "a" * 64
 PROPOSAL_DIGEST = "b" * 64
 MANIFEST_DIGEST = "c" * 64
 GENERATION_DIGEST = "d" * 64
+MEDIA_DIGEST = "e" * 64
+
+
+def media_presentation_scope(**changes):
+    from vip_fvs.source_authority.contracts import MediaPresentationScope
+
+    values = {
+        "schema_id": "vip_fvs.media-presentation.v1",
+        "occurrence_id": "occurrence-1", "startup_identity_sha256": "1" * 64,
+        "completion_sha256": "2" * 64, "terminal_commitment_sha256": "3" * 64,
+        "workload_sha256": "4" * 64, "pts_timebase_evidence_sha256": "5" * 64,
+        "source_id": "source-1", "source_revision": "revision-1", "source_sha256": MEDIA_DIGEST,
+        "stream_index": 0, "window_fingerprints": ("6" * 64,),
+        "prepared_frame_ids": ("frame-1",),
+        "prepared_root": "/synthetic/prepared", "prepared_root_device": 10, "prepared_root_inode": 101,
+        "derivative_cache_root": "/synthetic/cache", "derivative_cache_root_device": 10,
+        "derivative_cache_root_inode": 102,
+        "status_snapshot_sha256": "7" * 64,
+        "profiles": ("CARD", "SELECTED"), "max_encoded_bytes": 40960,
+        "max_decoded_pixels": 1_000_000, "max_parent_bytes": 20 * 1024 * 1024,
+        "max_decode_tasks": 2, "evidence_domain": "SYNTHETIC_FIXTURE",
+    }
+    values.update(changes)
+    return MediaPresentationScope(**values)
 
 
 def discover_payload(**changes) -> GrantPayload:
@@ -97,6 +121,121 @@ def test_all_four_permission_purposes_have_distinct_typed_scope_contracts(purpos
     assert payload.to_dict()["purpose"] == purpose
     assert tuple(payload.to_dict()["operations"]) == operations
     assert payload.scope == scope
+
+
+@pytest.mark.parametrize("operations", [
+    ("MEDIA_PRESENTATION_READ",), ("MEDIA_DERIVATIVE_PUBLISH",),
+    ("MEDIA_DERIVATIVE_PUBLISH", "MEDIA_PRESENTATION_READ"),
+])
+def test_media_presentation_has_closed_versioned_scope_and_separate_read_write_permissions(operations):
+    from vip_fvs.source_authority.contracts import MediaPresentationScope
+
+    scope = media_presentation_scope()
+    payload = discover_payload(
+        purpose="MEDIA_PRESENTATION", operations=operations,
+        artifact_types=("media_presentation",), retention_scope="MEDIA_PRESENTATION_LOCAL", scope=scope,
+    )
+    parsed = parse_envelope(GrantEnvelope(ALGORITHM, payload, b"test-only-signature").to_bytes())
+    assert type(parsed.payload.scope) is MediaPresentationScope
+    assert parsed.payload.scope == scope
+    assert tuple(parsed.payload.operations) == operations
+    assert parsed.payload.to_signing_bytes() == payload.to_signing_bytes()
+
+
+def test_media_presentation_rejects_wrong_purpose_operation_and_evidence_domain():
+    from vip_fvs.source_authority.contracts import GrantContractError
+
+    scope = media_presentation_scope()
+    base = {"purpose": "MEDIA_PRESENTATION", "scope": scope,
+            "operations": ("MEDIA_PRESENTATION_READ",), "artifact_types": ("media_presentation",),
+            "retention_scope": "MEDIA_PRESENTATION_LOCAL"}
+    for change in (
+        {"purpose": "CACHE_READ"}, {"operations": ("CACHE_READ",)},
+        {"operations": ("MEDIA_PRESENTATION_READ", "MEDIA_DERIVATIVE_PUBLISH",)},
+        {"artifact_types": ("media_presentation", "arbitrary_output")},
+    ):
+        with pytest.raises(GrantContractError):
+            discover_payload(**(base | change))
+    with pytest.raises(GrantContractError):
+        media_presentation_scope(evidence_domain="UNCLASSIFIED")
+
+
+def test_media_presentation_closed_scope_rejects_missing_extra_and_invalid_roots_or_caps():
+    from vip_fvs.source_authority.contracts import GrantContractError
+
+    good = media_presentation_scope()
+    document = good.to_dict()
+    document.pop("source_sha256")
+    raw_payload = discover_payload(purpose="MEDIA_PRESENTATION", operations=("MEDIA_PRESENTATION_READ",),
+                                   artifact_types=("media_presentation",), retention_scope="MEDIA_PRESENTATION_LOCAL",
+                                   scope=good).to_dict()
+    raw_payload["scope"] = document
+    raw = json.dumps({"algorithm": ALGORITHM, "payload": raw_payload, "signature": "dGVzdC1zaWduYXR1cmU="},
+                     sort_keys=True, separators=(",", ":")).encode()
+    with pytest.raises(GrantContractError, match="scope fields"):
+        parse_envelope(raw)
+    for field, value in (("prepared_root", "relative/path"), ("derivative_cache_root", "/tmp/../escape"),
+                         ("derivative_cache_root", "/synthetic/prepared"),
+                         ("prepared_root_device", True), ("max_decode_tasks", 3),
+                         ("max_encoded_bytes", 40961), ("profiles", ("UNBOUNDED",))):
+        with pytest.raises((GrantContractError, TypeError)):
+            media_presentation_scope(**{field: value})
+
+
+def test_media_presentation_test_verification_is_exact_expiring_and_never_production_authority():
+    from dataclasses import replace
+    import hashlib
+    import hmac
+
+    from vip_fvs.source_authority.contracts import (
+        ExpectedGrantScope, TrustAnchor, fingerprint_public_key,
+    )
+    from vip_fvs.source_authority.signature_check import TrustStore
+    from vip_fvs.source_authority.verification_policy import VerificationDenied
+    from vip_fvs.source_authority.verify import verify_grant
+
+    class TestOnlyVerifier:
+        @staticmethod
+        def make_signature(key, message):
+            return b"TEST_ONLY:" + hashlib.sha256(b"not-p256\x00" + key + message).digest()
+
+        def verify(self, key, message, signature):
+            return hmac.compare_digest(signature, self.make_signature(key, message))
+
+    key = b"synthetic-media-presentation-test-key"
+    verifier = TestOnlyVerifier()
+    scope = media_presentation_scope()
+    payload = discover_payload(
+        purpose="MEDIA_PRESENTATION", operations=("MEDIA_PRESENTATION_READ",),
+        artifact_types=("media_presentation",), retention_scope="MEDIA_PRESENTATION_LOCAL", scope=scope,
+        issuer_ref="test-media", issuer_fingerprint=fingerprint_public_key(key),
+        expires_at="2026-12-15T14:00:00Z",
+    )
+    expected_scope = ExpectedGrantScope(
+        purpose=payload.purpose, operations=payload.operations, artifact_types=payload.artifact_types,
+        retention_scope=payload.retention_scope, scope=scope,
+    )
+    envelope = GrantEnvelope(ALGORITHM, payload, verifier.make_signature(key, payload.to_signing_bytes()))
+    fingerprint = fingerprint_public_key(key)
+    trust = TrustStore({"test-media": TrustAnchor("test-media", fingerprint, key)}, verifier)
+    verified = verify_grant(envelope.to_bytes(), trust, "2026-12-15T13:00:00Z", expected_scope)
+    assert verified.signature_verified is True
+    assert verified.authority_status == "UNAUTHENTICATED_TEST_OR_INJECTED_VERIFIER"
+    assert verified.payload.scope.evidence_domain == "SYNTHETIC_FIXTURE"
+
+    real_expected = replace(expected_scope, scope=replace(scope, evidence_domain="REAL"))
+    with pytest.raises(VerificationDenied, match="scope"):
+        verify_grant(envelope.to_bytes(), trust, "2026-12-15T13:00:00Z", real_expected)
+
+    wrong_issuer_store = TrustStore({"test-media": TrustAnchor("test-media", "f" * 64, key)}, verifier)
+    with pytest.raises(VerificationDenied, match="fingerprint"):
+        verify_grant(envelope.to_bytes(), wrong_issuer_store, "2026-12-15T13:00:00Z", expected_scope)
+    with pytest.raises(VerificationDenied, match="expired"):
+        verify_grant(envelope.to_bytes(), trust, "2026-12-15T14:00:00Z", expected_scope)
+    wrong_scope = replace(scope, occurrence_id="different-occurrence")
+    wrong_expected = replace(expected_scope, scope=wrong_scope)
+    with pytest.raises(VerificationDenied, match="scope"):
+        verify_grant(envelope.to_bytes(), trust, "2026-12-15T13:00:00Z", wrong_expected)
 
 
 def _local_v2_scope_values():
