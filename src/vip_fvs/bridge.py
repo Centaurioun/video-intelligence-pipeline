@@ -588,6 +588,8 @@ class BridgeServer:
                     arguments["compatibility_sha256"])
                 return {"status": "OK", **accepted}
             scope = MediaScope.from_dict(arguments["scope"])
+            if scope.kind == "WINDOW" and not self._accepted_media_hits.resolve_hit(scope.hit):
+                raise ValueError("MEDIA_HIT_UNACKNOWLEDGED")
             if operation == "media_accept_catalog":
                 source_key = scope.source if scope.kind == "SOURCE" else self._media_presentation.source_key
                 metadata = (self._workspace.media_source_metadata(source_key) if self._workspace is not None
@@ -597,8 +599,6 @@ class BridgeServer:
                     summary = self._media_presentation.summary(scope.source)
                     return {"status": "OK", "scope": scope.to_dict(), "summary": summary,
                             "media_source_metadata": metadata}
-                if scope.kind == "WINDOW" and not self._accepted_media_hits.resolve_hit(scope.hit):
-                    raise ValueError("MEDIA_HIT_UNACKNOWLEDGED")
                 manifest = self._media_presentation.manifest(scope, 8, 0)
                 return {"status": "OK", "scope": scope.to_dict(),
                         "availability": "READY" if any(row["media_state"] == "READY" for row in manifest["samples"])
@@ -624,8 +624,6 @@ class BridgeServer:
                 if len(matches) != 1 or matches[0]["media_state"] != "READY":
                     raise ValueError("MEDIA_RENDITION_UNAVAILABLE")
                 match = matches[0]
-                if scope.kind == "WINDOW" and not self._accepted_media_hits.resolve_hit(scope.hit):
-                    raise ValueError("MEDIA_HIT_UNACKNOWLEDGED")
                 delivered = self._media_presentation.image(scope, match["sample_id"], match["profile"], commitment)
                 raw = delivered["image_bytes"]
                 if type(raw) is not bytes or len(raw) > 40 * 1024:
@@ -967,20 +965,24 @@ def run_stdio(server: BridgeServer, *, stdin: BinaryIO | None = None,
     """Serve bounded newline-terminated requests without writing diagnostics to stdout."""
     source, sink = stdin or sys.stdin.buffer, stdout or sys.stdout.buffer
     while True:
-        line = source.readline(MAX_LINE_BYTES + 2)
+        line = source.readline(MAX_LINE_BYTES + 1)
         if not line:
             return
         if not line.endswith(b"\n"):
             overlong = len(line) > MAX_LINE_BYTES
             if overlong:
                 while line and not line.endswith(b"\n"):
-                    line = source.readline(MAX_LINE_BYTES + 2)
+                    line = source.readline(MAX_LINE_BYTES + 1)
             response = server._error(None, "BRIDGE_REQUEST_TOO_LARGE" if overlong
                                      else "BRIDGE_REQUEST_INVALID")
             sink.write(server._encode(response))
             sink.flush()
             if not line:
                 return
+            continue
+        if len(line) > MAX_LINE_BYTES:
+            sink.write(server._encode(server._error(None, "BRIDGE_REQUEST_TOO_LARGE")))
+            sink.flush()
             continue
         request = line[:-1]
         if request.endswith(b"\r"):

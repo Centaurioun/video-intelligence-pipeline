@@ -56,3 +56,59 @@ run_stdio(server)
     process.stdin.close()
     process.wait(timeout=10)
     assert process.returncode == 0, process.stderr.read().decode(errors="replace")
+
+
+def test_stdio_enforces_full_line_boundary_drains_overlong_and_continues(tmp_path: Path):
+    root = Path(__file__).resolve().parents[3]
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join((str(root / "src"), str(root / "experiments")))
+    code = r'''
+import json, sys
+from vip_fvs.bridge import BridgeServer, run_stdio
+server = BridgeServer(object(), personal_local_library_search_session=object())
+server.calls = 0
+def dispatch(operation, arguments):
+    server.calls += 1
+    query_id = {"z": "Z", "b": "B", "c": "C"}[arguments["query"][0]]
+    return {"status": "OK", "query_id": query_id, "query_sha256": "c" * 64,
+            "snapshot_sha256": "d" * 64, "compatibility_sha256": "e" * 64, "hits": []}
+server._dispatch = dispatch
+run_stdio(server)
+staged = ",".join(sorted(key[0] for key in server._accepted_media_hits._staged))
+print("dispatches=" + str(server.calls) + ";staged=" + staged, file=sys.stderr)
+'''
+    process = subprocess.Popen([sys.executable, "-c", code], cwd=root, env=env,
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    assert process.stdin is not None and process.stdout is not None
+
+    def line_of_size(request_id: str, total_payload_bytes: int, query_char: str) -> bytes:
+        envelope = {"protocol_version": 1, "request_id": request_id,
+                    "operation": "search_personal_local_library", "arguments": {"query": ""}}
+        prefix = json.dumps(envelope, separators=(",", ":")).encode()
+        padding = total_payload_bytes - len(prefix)
+        assert padding >= 0
+        envelope["arguments"]["query"] = query_char * padding
+        payload = json.dumps(envelope, separators=(",", ":")).encode()
+        assert len(payload) == total_payload_bytes
+        return payload + b"\n"
+
+    accepted = line_of_size("limit", 65_535, "z")
+    rejected = line_of_size("over", 65_536, "b")
+    valid = json.dumps({"protocol_version": 1, "request_id": "after",
+                        "operation": "search_personal_local_library", "arguments": {"query": "c"}},
+                       separators=(",", ":")).encode() + b"\n"
+    responses = []
+    for request in (accepted, rejected, valid):
+        process.stdin.write(request)
+        process.stdin.flush()
+        response_line = process.stdout.readline()
+        assert response_line, process.stderr.read().decode(errors="replace")
+        responses.append(json.loads(response_line))
+    process.stdin.close()
+    process.wait(timeout=10)
+    stderr = process.stderr.read().decode(errors="replace")
+    assert process.returncode == 0, stderr
+    assert responses[0]["request_id"] == "limit" and responses[0]["status"] == "OK"
+    assert responses[1]["status"] == "ERROR" and responses[1]["error_code"] == "BRIDGE_REQUEST_TOO_LARGE"
+    assert responses[2]["request_id"] == "after" and responses[2]["status"] == "OK"
+    assert stderr.strip() == "dispatches=2;staged=C,Z"

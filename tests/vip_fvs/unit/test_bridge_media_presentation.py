@@ -38,6 +38,10 @@ def test_acknowledged_registry_replaces_only_after_exact_ack():
     b = _response("B")
     _stage(registry, b)
     assert registry.resolve_hit(type("K", (), {"to_dict": lambda self: identity_a})())
+    identity_b = next(iter(registry._staged[("B", "c" * 64)].values()))
+    key_a = type("K", (), {"to_dict": lambda self: identity_a})()
+    key_b = type("K", (), {"to_dict": lambda self: identity_b})()
+    assert not registry.resolve_hit(key_b)
     try:
         registry.acknowledge("B", "c" * 64, "0" * 64, "e" * 64)
     except ValueError:
@@ -46,7 +50,8 @@ def test_acknowledged_registry_replaces_only_after_exact_ack():
         raise AssertionError("wrong acknowledgement accepted")
     assert registry.resolve_hit(type("K", (), {"to_dict": lambda self: identity_a})())
     registry.acknowledge("B", "c" * 64, "d" * 64, "e" * 64)
-    assert not registry.resolve_hit(type("K", (), {"to_dict": lambda self: identity_a})())
+    assert not registry.resolve_hit(key_a)
+    assert registry.resolve_hit(key_b)
 
 
 def test_registry_does_not_stage_error_or_oversized_wire_result():
@@ -88,6 +93,82 @@ def test_late_ack_for_older_delivered_search_is_rejected():
     else:
         raise AssertionError("late acknowledgement promoted an older response")
     assert not registry._acknowledged
+
+
+def _window_scope(query_id="A"):
+    from vip_fvs.media_presentation_contracts import HitKey, MediaScope
+    response = _response(query_id)
+    hit = _hit()
+    identity = {**{name: response["result"][name] for name in
+                   ("query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256")},
+                **{name: hit[name] for name in (
+                    "generation_id", "revision_id", "row_id", "expected_ordinal", "window_fingerprint",
+                    "occurrence_id", "source_revision_id", "source_sha256", "stream_index", "start_pts",
+                    "end_pts_exclusive", "timebase_num", "timebase_den")}}
+    return MediaScope("WINDOW", hit=HitKey.from_dict(identity))
+
+
+def test_all_window_media_operations_require_ack_before_any_service_access():
+    from vip_fvs.bridge import BridgeServer
+
+    class Service:
+        def __init__(self):
+            self.calls = []
+
+        def manifest(self, *args):
+            self.calls.append("manifest")
+            return {"samples": [{"derivative_id": "d", "media_state": "READY", "sample_id": "s",
+                                  "profile": "CARD"}], "physical_sample_count": 1, "rendition_count": 1,
+                    "next_offset": None, "manifest_commitment_sha256": "f" * 64}
+
+        def summary(self, *args):
+            self.calls.append("summary")
+            return {}
+
+        @property
+        def source_key(self):
+            return type("Source", (), {"to_dict": lambda self: {}})()
+
+    service = Service()
+    server = BridgeServer.__new__(BridgeServer)
+    server._media_presentation = service
+    server._accepted_media_hits = MediaAcceptedHitRegistry()
+    server._workspace = type("Workspace", (), {"media_source_metadata": lambda *_: {}})()
+    scope = _window_scope().to_dict()
+    operations = (
+        ("media_accept_catalog", {"scope": scope}),
+        ("media_accept_manifest", {"scope": scope, "limit": 8, "offset": 0}),
+        ("media_accept_image", {"scope": scope, "derivative_id": "d"}),
+    )
+    for operation, arguments in operations:
+        response = server._media_dispatch(operation, arguments)
+        assert response.get("error_code") == "MEDIA_HIT_UNACKNOWLEDGED", (operation, response)
+    assert service.calls == []
+
+
+def test_matching_but_unacknowledged_hit_is_denied_before_manifest_service(tmp_path):
+    from vip_fvs.bridge import BridgeServer
+    from test_media_presentation import _fixture
+    from vip_fvs.media_presentation_contracts import HitKey, MediaScope
+    service, _, _, admitted, *_ = _fixture(tmp_path)
+    admitted_window = admitted["windows"][0]
+    physical = admitted_window["window"]
+    scope = MediaScope("WINDOW", hit=HitKey(
+        query_id="unacknowledged", query_sha256="a" * 64, snapshot_sha256="b" * 64,
+        compatibility_sha256="c" * 64, generation_id="g", revision_id="r", row_id=0,
+        expected_ordinal=0, window_fingerprint=admitted_window["window_fingerprint"],
+        occurrence_id=service.source_key.occurrence_id,
+        source_revision_id=service.source_key.source_revision_id,
+        source_sha256=service.source_key.source_sha256, stream_index=physical["stream_index"],
+        start_pts=physical["start_pts"], end_pts_exclusive=physical["end_pts_exclusive"],
+        timebase_num=physical["timebase_num"], timebase_den=physical["timebase_den"]))
+    assert service.manifest(scope, 8, 0)["scope"] == scope.to_dict()
+    server = BridgeServer.__new__(BridgeServer)
+    server._media_presentation = service
+    server._accepted_media_hits = MediaAcceptedHitRegistry()
+    server._workspace = None
+    result = server._media_dispatch("media_accept_manifest", {"scope": scope.to_dict()})
+    assert result["error_code"] == "MEDIA_HIT_UNACKNOWLEDGED"
 
 
 def test_desktop_metadata_callback_uses_manifest_without_source_bytes():
