@@ -233,6 +233,14 @@ class DesktopWorkspace:
             offset=offset,
         )
 
+    def media_catalog_summary(self) -> dict[str, Any]:
+        from .media_catalog_projection import summarize_media_catalog
+        return summarize_media_catalog(
+            self.context,
+            metadata_lookup=self._media_metadata_lookup,
+            preview_summary=self._media_preview_summary,
+        )
+
     def collections_page(self, *, limit: int = 50, offset: int = 0) -> dict[str, Any]:
         return {"status": "OK", "collections": [c.__dict__ for c in self.collections.list_collections(limit=limit, offset=offset)]}
 
@@ -314,14 +322,19 @@ class DesktopWorkspace:
     def index_manager(self) -> dict[str, Any]:
         from .multi_source_lifecycle import plan_multi_source_reconciliation
         plan = plan_multi_source_reconciliation(self.context.manifest, self.context.manifest)
-        states = self.library()["sources"]
+        summary = self.media_catalog_summary()
         binding = self._index_binding()
+        declared_count = summary["declared_count"]
+        index_counts = summary["index_counts"]
+        all_indexed = (declared_count > 0 and index_counts == {"INDEXED": declared_count})
+        binding_current = (binding is not None
+                           and binding.get("manifest_digest") == self.context.manifest.manifest_digest)
         return {
             "status": "OK",
-            "index_evidence_state": "BOUND" if binding and all(s["index_evidence_state"] == "INDEXED" for s in states) else "NOT_VERIFIED",
+            "index_evidence_state": "BOUND" if binding_current and all_indexed else "NOT_VERIFIED",
             "generation_id": binding.get("generation_id") if binding else None,
             "semantic_space_id": binding.get("space_id") if binding else None,
-            "source_count": len(states),
+            "source_count": declared_count,
             "reconciliation_preview": [{"kind": op.kind} for op in plan.operations],
             "mutation_capability": ("AUTHORIZED_SYNTHETIC_RECOVERY" if self.recovery_startup
                                     else "UNAVAILABLE_WITHOUT_TRUSTED_SYNTHETIC_AUTHORIZATION"),
