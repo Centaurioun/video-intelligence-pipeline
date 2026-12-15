@@ -5,6 +5,23 @@ import XCTest
 @testable import VIPDesktop
 
 final class MediaImageCacheTests: XCTestCase {
+    func testCachedPresentationLookupUsesBoundedCacheAndDefaultBudgetIs64MiB() async throws {
+        let (key, sample, png) = try payload()
+        let cache = await MainActor.run { MediaImageCache() }
+        let identity = MediaImageRequestIdentity(hit: key, sample: sample, generation: 1)
+        await cache.select(identity)
+        let decoded = await cache.image(for: identity, descriptor: MediaImageDescriptor(sample: sample), data: png)
+        let lookedUp = await cache.cachedImage(for: identity)
+        let count = await cache.cachedCount
+        let cost = await cache.cachedCost
+        XCTAssertNotNil(decoded)
+        XCTAssertTrue(decoded === lookedUp)
+        XCTAssertEqual(count, 1, "Presentation lookup must not create a second retained image entry")
+        XCTAssertLessThanOrEqual(cost, 64 * 1024 * 1024)
+        let defaultLimit = await MainActor.run { MediaImageCache.defaultCostLimit }
+        XCTAssertEqual(defaultLimit, 64 * 1024 * 1024)
+    }
+
     private func payload(width: Int = 1, mismatchedDigest: Bool = false) throws -> (HitKey, MediaSample, Data) {
         let root = (0..<6).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
         let data = try Data(contentsOf: root.appendingPathComponent("tests/contracts/bridge_wire/ui04_media_manifest_ready.json"))

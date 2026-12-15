@@ -68,7 +68,7 @@ struct LibraryWorkspaceView: View {
                         Text("Source \(source.source_availability) · index \(source.index_evidence_state)")
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    if let source = model.selectedSource, let image = model.sourceMediaImages[source.id] {
+                    if let source = model.selectedSource, let image = model.sourceMediaImage(for: source) {
                         Image(decorative: image, scale: 1).resizable().scaledToFit()
                             .accessibilityLabel("Admitted visual for the exact SOURCE catalog identity")
                         if let samples = model.sourceMediaSamples[source.id], !samples.isEmpty {
@@ -117,7 +117,7 @@ struct LibraryWorkspaceView: View {
     }
 
     private func sourcePresentation(_ source: BridgeSource) -> LibrarySourcePresentation {
-        let sourceImage = model.sourceMediaImages[source.id]
+        let sourceImage = model.sourceMediaImage(for: source)
             .map { NSImage(cgImage: $0, size: .zero) }
         let legacyPreview = model.selectedSource?.presentationIdentity == source.presentationIdentity
             ? model.libraryPreviewImage : nil

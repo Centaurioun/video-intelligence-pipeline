@@ -30,17 +30,22 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         private var generation: UUID?
         private var nextFrame = Data()
         private var blockNextAcknowledgement = false
-        private var blockNextImage = false
+        private var blockedImageResponses = 0
         private var nextAckResponseQueryID: String?
         private var nextManifestOffset: Int?
+        private var nextManifestLimit: Int?
         private var imageCommitmentMismatchKinds = Set<String>()
+        private var imageFailureKinds = Set<String>()
+        private var corruptImageKinds = Set<String>()
+        private var missingSelectedSampleIDs = Set<String>()
         private var operations: [String] = []
         private var nextSearchStatus = "OK"
         private var noMatchQueryIDs = Set<String>()
         private var acknowledgedQueryIDs: [String] = []
         private var acceptedQueryID: String?
         private var manifestCommitments: [String: String] = [:]
-        private var samplesByScope: [String: [String: Any]] = [:]
+        private var samplesByScope: [String: [[String: Any]]] = [:]
+        private var imageBytesByDerivative: [String: Data] = [:]
 
         init(imageData: Data) { self.imageData = imageData }
 
@@ -84,12 +89,28 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
             lock.lock(); nextManifestOffset = offset; lock.unlock()
         }
 
+        func setNextManifestLimit(_ limit: Int) {
+            lock.lock(); nextManifestLimit = limit; lock.unlock()
+        }
+
         func mismatchNextImageCommitment(for kind: String) {
             lock.lock(); imageCommitmentMismatchKinds.insert(kind); lock.unlock()
         }
 
+        func failNextImage(for kind: String) {
+            lock.lock(); imageFailureKinds.insert(kind); lock.unlock()
+        }
+
+        func corruptNextImage(for kind: String) {
+            lock.lock(); corruptImageKinds.insert(kind); lock.unlock()
+        }
+
+        func markSelectedSampleMissing(_ sampleID: String) {
+            lock.lock(); missingSelectedSampleIDs.insert(sampleID); lock.unlock()
+        }
+
         func blockNextImageResponse() {
-            lock.lock(); blockNextImage = true; lock.unlock()
+            lock.lock(); blockedImageResponses += 1; lock.unlock()
         }
 
         func waitForImage(timeout: TimeInterval = 2) -> Bool {
@@ -179,36 +200,55 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                       let kind = scope["kind"] as? String else { throw BridgeError.invalidEnvelope }
                 let scopeKey = try Self.canonicalKey(scope)
                 let commitment = Self.digest(Data("manifest-\(scopeKey)".utf8))
-                let profile = kind == "SOURCE" ? "SELECTED" : "CARD"
-                let sample: [String: Any] = [
-                    "sample_id": "sample-1", "pts": 0, "timebase_num": 1, "timebase_den": 1000,
-                    "timing_basis": "SOURCE_NATIVE_PTS", "requested_position": NSNull(), "media_state": "READY",
-                    "derivative_id": "derivative-1", "profile": profile,
-                    "artifact_sha256": Self.digest(imageData), "mime": "image/png", "byte_length": imageData.count,
-                    "width": 1, "height": 1, "parent_commitment_sha256": commitment,
+                var samples = kind == "SOURCE" ? [] : [makeSample(id: "card-0", derivative: "derivative-card", pts: 0, profile: "CARD", commitment: commitment)]
+                samples += [
+                    makeSample(id: "selected-0", derivative: "derivative-selected-0", pts: 0, profile: "SELECTED", commitment: commitment),
+                    makeSample(id: "selected-1", derivative: "derivative-selected-1", pts: 1, profile: "SELECTED", commitment: commitment),
                 ]
+                samples = samples.map { sample in
+                    guard missingSelectedSampleIDs.contains(sample["sample_id"] as? String ?? "") else { return sample }
+                    var missing = sample
+                    missing["media_state"] = "MISSING"
+                    missing["derivative_id"] = NSNull()
+                    missing["artifact_sha256"] = NSNull()
+                    missing["mime"] = NSNull()
+                    missing["byte_length"] = NSNull()
+                    missing["width"] = NSNull()
+                    missing["height"] = NSNull()
+                    return missing
+                }
                 manifestCommitments[scopeKey] = commitment
-                samplesByScope[scopeKey] = sample
+                samplesByScope[scopeKey] = samples
                 let offset = nextManifestOffset ?? (arguments["offset"] as? Int ?? 0)
+                let limit = nextManifestLimit ?? (arguments["limit"] as? Int ?? 8)
                 nextManifestOffset = nil
+                nextManifestLimit = nil
                 result = [
-                    "status": "OK", "scope": scope, "samples": [sample],
+                    "status": "OK", "scope": scope, "samples": samples,
                     "manifest_commitment_sha256": commitment, "physical_sample_count": 1, "rendition_count": 1,
-                    "limit": arguments["limit"] as? Int ?? 8, "offset": offset, "next_offset": NSNull(),
+                    "limit": limit, "offset": offset, "next_offset": NSNull(),
                 ]
             case "media_image":
                 guard let scope = arguments["scope"] as? [String: Any],
                       let kind = scope["kind"] as? String else { throw BridgeError.invalidEnvelope }
+                if corruptImageKinds.remove(kind) != nil {
+                    nextFrame = Data("not-json".utf8)
+                    return
+                }
                 let scopeKey = try Self.canonicalKey(scope)
-                guard let sample = samplesByScope[scopeKey], let commitment = manifestCommitments[scopeKey] else {
+                guard let requestedDerivative = arguments["derivative_id"] as? String,
+                      let sample = samplesByScope[scopeKey]?.first(where: { $0["derivative_id"] as? String == requestedDerivative }),
+                      let commitment = manifestCommitments[scopeKey] else {
                     throw BridgeError.invalidPayload
                 }
+                let bytes = imageBytesByDerivative[requestedDerivative] ?? imageData
                 let responseCommitment = imageCommitmentMismatchKinds.remove(kind) == nil
                     ? commitment : Self.digest(Data("wrong-manifest".utf8))
+                let status = imageFailureKinds.remove(kind) == nil ? "OK" : "ERROR"
                 result = [
-                    "status": "OK", "scope": scope, "sample": sample,
+                    "status": status, "scope": scope, "sample": sample,
                     "manifest_commitment_sha256": responseCommitment,
-                    "image_bytes_base64": imageData.base64EncodedString(), "image_byte_length": imageData.count,
+                    "image_bytes_base64": bytes.base64EncodedString(), "image_byte_length": bytes.count,
                 ]
             default:
                 result = ["status": "OK"]
@@ -225,8 +265,8 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
             nextFrame = Data()
             let shouldBlockAcknowledgement = blockNextAcknowledgement && operations.last == "media_accept_snapshot"
             if shouldBlockAcknowledgement { blockNextAcknowledgement = false }
-            let shouldBlockImage = blockNextImage && operations.last == "media_image"
-            if shouldBlockImage { blockNextImage = false }
+            let shouldBlockImage = blockedImageResponses > 0 && operations.last == "media_image"
+            if shouldBlockImage { blockedImageResponses -= 1 }
             lock.unlock()
             if shouldBlockAcknowledgement {
                 acknowledgementEntered.signal()
@@ -265,6 +305,32 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
             String(decoding: try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]), as: UTF8.self)
         }
 
+        private func makeSample(id: String, derivative: String, pts: Int, profile: String,
+                                commitment: String) -> [String: Any] {
+            let color: UInt8 = profile == "CARD" ? 48 : (pts == 0 ? 128 : 208)
+            let bytes = sampleImage(color: color)
+            imageBytesByDerivative[derivative] = bytes
+            return ["sample_id": id, "pts": pts, "timebase_num": 1, "timebase_den": 1000,
+             "timing_basis": "SOURCE_NATIVE_PTS", "requested_position": NSNull(), "media_state": "READY",
+             "derivative_id": derivative, "profile": profile,
+             "artifact_sha256": Self.digest(bytes), "mime": "image/png", "byte_length": bytes.count,
+             "width": 1, "height": 1, "parent_commitment_sha256": commitment]
+        }
+
+        private func sampleImage(color: UInt8) -> Data {
+            let pixel = Data([color, UInt8(255 &- color), 64, 255])
+            let bitmap = CGImage(width: 1, height: 1, bitsPerComponent: 8, bitsPerPixel: 32,
+                bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                provider: CGDataProvider(data: pixel as CFData)!, decode: nil,
+                shouldInterpolate: false, intent: .defaultIntent)!
+            let output = NSMutableData()
+            let destination = CGImageDestinationCreateWithData(output, "public.png" as CFString, 1, nil)!
+            CGImageDestinationAddImage(destination, bitmap, nil)
+            precondition(CGImageDestinationFinalize(destination))
+            return output as Data
+        }
+
         private static func digest(_ data: Data) -> String {
             SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         }
@@ -289,6 +355,16 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
 
     private func makeChild() -> AcknowledgementBarrierChild {
         AcknowledgementBarrierChild(imageData: imageFixture())
+    }
+
+    private func makeSource(stream: Int = 0, occurrence: String = "source-occurrence") throws -> BridgeSource {
+        try JSONDecoder().decode(BridgeSource.self, from: JSONSerialization.data(withJSONObject: [
+            "occurrence_id": occurrence, "occurrence_identity_state": "VERIFIED",
+            "revision_id": "source-revision", "source_sha256": String(repeating: "9", count: 64),
+            "stream_index": stream, "source_availability": "PRESENT", "index_evidence_state": "INDEXED",
+            "generation_id": NSNull(), "semantic_space_id": NSNull(), "preview_availability": "NOT_OBSERVED",
+            "playback_state": "NOT_REQUESTED",
+        ]))
     }
 
     private func hit() -> PersonalLocalSearchHit {
@@ -381,6 +457,25 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         XCTAssertEqual(model.personalLocalAcceptance, acceptedSnapshot)
         XCTAssertEqual(child.operationCount("media_manifest"), manifestsBefore)
         XCTAssertTrue(model.personalLocalStatus.contains("Showing accepted results for: A"))
+    }
+
+    func testEmptyPendingAcknowledgementABADoesNotLeaveSearchingStatus() async throws {
+        let child = makeChild()
+        let model = configuredModel(child: child)
+        model.personalLocalQuery = "B"
+        child.blockNextAcknowledgementResponse()
+        let pending = Task { await model.searchPersonalLocal() }
+        let entered = await Task.detached { child.waitForAcknowledgement() }.value
+        XCTAssertTrue(entered)
+        model.personalLocalQuery = "C"
+        model.personalLocalQuery = "B"
+        child.releaseAcknowledgement()
+        await pending.value
+
+        XCTAssertFalse(model.isWorking)
+        XCTAssertNotEqual(model.personalLocalStatus, "Searching Personal Local index…")
+        XCTAssertTrue(model.personalLocalStatus.contains("context changed"))
+        XCTAssertTrue(model.personalLocalHits.isEmpty)
     }
 
     func testExactCurrentAcknowledgementAcceptsReplacementSnapshot() async {
@@ -487,7 +582,7 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         XCTAssertTrue(child.observedOperations.contains("media_image"))
         XCTAssertEqual(child.operationCount("media_manifest"), 1)
         XCTAssertEqual(child.operationCount("media_image"), 1)
-        XCTAssertNotNil(model.personalLocalMediaImages[model.personalLocalHits.first?.id ?? ""],
+        XCTAssertNotNil(model.personalLocalHits.first.map { model.personalLocalCardImage(for: $0) } ?? nil,
                         "The valid image must be decoded and admitted")
     }
 
@@ -515,6 +610,39 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         for _ in 0..<100 where child.operationCount("media_manifest") == initialManifestCount { try? await Task.sleep(for: .milliseconds(2)) }
         XCTAssertEqual(child.operationCount("media_manifest"), initialManifestCount,
                        "B's server-side ACK must not make historical A live for WINDOW media requests")
+    }
+
+    func testRevokedAcceptanceCannotMutateSelectedSampleOrCacheState() async throws {
+        let child = makeChild()
+        let model = configuredModel(child: child)
+        model.personalLocalQuery = "A"
+        await model.searchPersonalLocal()
+        let hit = try XCTUnwrap(model.personalLocalHits.first)
+        model.selectPersonalLocalHit(hit)
+        for _ in 0..<100 where model.selectedPersonalLocalImageIdentity == nil {
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        let displayedIdentity = try XCTUnwrap(model.selectedPersonalLocalImageIdentity)
+        let displayedImage = try XCTUnwrap(model.selectedPersonalLocalImage(for: hit))
+        let cache = try XCTUnwrap(Mirror(reflecting: model).children
+            .first(where: { $0.label == "mediaImageCache" })?.value as? MediaImageCache)
+        let selectedCacheIdentity = cache.selectedIdentity
+        let displayedIndex = model.personalLocalMediaSelectionIndex[hit.id]
+
+        model.personalLocalQuery = "B"
+        let historicalStatus = model.personalLocalMediaStatus
+        let mediaOperations = child.observedOperations.filter { $0 == "media_manifest" || $0 == "media_image" }
+        model.selectPersonalLocalSample(1, for: hit)
+        try? await Task.sleep(for: .milliseconds(40))
+
+        XCTAssertEqual(model.selectedPersonalLocalImageIdentity, displayedIdentity)
+        XCTAssertTrue(model.selectedPersonalLocalImage(for: hit) === displayedImage)
+        XCTAssertEqual(model.personalLocalMediaSelectionIndex[hit.id], displayedIndex)
+        XCTAssertEqual(cache.selectedIdentity, selectedCacheIdentity,
+                       "A revoked historical request cannot clear the currently admitted cache selection")
+        XCTAssertEqual(model.personalLocalMediaStatus, historicalStatus,
+                       "A request that cannot execute must not publish a misleading loading status")
+        XCTAssertEqual(child.observedOperations.filter { $0 == "media_manifest" || $0 == "media_image" }, mediaOperations)
     }
 
     func testUncertainAcknowledgementDoesNotPromoteHistoricalHitToLiveWindow() async {
@@ -546,7 +674,7 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         let hitID = model.personalLocalHits.first?.id ?? ""
         XCTAssertTrue(child.observedOperations.contains("media_manifest"))
         XCTAssertTrue(child.observedOperations.contains("media_image"))
-        XCTAssertNil(model.personalLocalMediaImages[hitID],
+        XCTAssertNil(model.personalLocalHits.first(where: { $0.id == hitID }).flatMap { model.personalLocalCardImage(for: $0) },
                      "An image with a different accepted-manifest commitment cannot enter cache/display state")
     }
 
@@ -559,7 +687,18 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         let hitID = model.personalLocalHits.first?.id ?? ""
         XCTAssertFalse(child.observedOperations.contains("media_image"),
                        "A response for a different page identity must be refused before image fetch")
-        XCTAssertNil(model.personalLocalMediaImages[hitID])
+        XCTAssertNil(model.personalLocalHits.first(where: { $0.id == hitID }).flatMap { model.personalLocalCardImage(for: $0) })
+    }
+
+    func testWindowManifestLimitMismatchIsRefusedBeforeImageRequest() async {
+        let child = makeChild()
+        child.setNextManifestLimit(7)
+        let model = configuredModel(child: child)
+        model.personalLocalQuery = "A"
+        await model.searchPersonalLocal()
+        XCTAssertTrue(child.observedOperations.contains("media_manifest"))
+        XCTAssertFalse(child.observedOperations.contains("media_image"),
+                       "A manifest from a different requested limit is not the expected page")
     }
 
     func testContextChangeDuringImageDeliveryCannotPublishStaleWindowVisual() async throws {
@@ -574,20 +713,164 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         child.releaseImage()
         await search.value
         let hitID = model.personalLocalHits.first?.id ?? ""
-        XCTAssertNil(model.personalLocalMediaImages[hitID], "A stale delivery cannot publish after context generation changes")
+        XCTAssertNil(model.personalLocalHits.first(where: { $0.id == hitID }).flatMap { model.personalLocalCardImage(for: $0) }, "A stale delivery cannot publish after context generation changes")
+    }
+
+    func testSelectedSampleDoesNotChangePTSLabelBeforeImageAdmission() async throws {
+        let child = makeChild()
+        let model = configuredModel(child: child)
+        model.personalLocalQuery = "A"
+        await model.searchPersonalLocal()
+        let hit = try XCTUnwrap(model.personalLocalHits.first)
+        let initialImageCalls = child.operationCount("media_image")
+        child.blockNextImageResponse()
+        model.selectPersonalLocalHit(hit)
+        let entered = await Task.detached { child.waitForImage() }.value
+        XCTAssertTrue(entered)
+        model.selectPersonalLocalSample(1, for: hit)
+        XCTAssertEqual(model.personalLocalMediaSelectionIndex[hit.id] ?? 0, 0,
+                       "Displayed sample index must track the admitted image, not the pending request")
+        XCTAssertEqual(child.operationCount("media_image"), initialImageCalls + 1)
+        child.releaseImage()
+        for _ in 0..<100 where (model.personalLocalMediaSelectionIndex[hit.id] ?? 0) != 1 {
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        XCTAssertEqual(model.personalLocalMediaSelectionIndex[hit.id], 1)
+        let selected = try XCTUnwrap(model.selectedPersonalLocalImageIdentity)
+        XCTAssertEqual(selected.sampleID, "selected-1")
+        XCTAssertEqual(selected.profile, "SELECTED")
+        let selectedSample = try XCTUnwrap(model.personalLocalMediaSamples[hit.id]?.filter { $0.profile == "SELECTED" }[1])
+        XCTAssertEqual(selectedSample.pts, 1)
+        XCTAssertEqual(selectedSample.sampleID, selected.sampleID)
+    }
+
+    func testCardImageRemainsIndependentFromSelectedSampleImage() async throws {
+        let child = makeChild()
+        let model = configuredModel(child: child)
+        model.personalLocalQuery = "A"
+        await model.searchPersonalLocal()
+        let hit = try XCTUnwrap(model.personalLocalHits.first)
+        let cardImage = try XCTUnwrap(model.personalLocalCardImage(for: hit))
+
+        model.selectPersonalLocalHit(hit)
+        for _ in 0..<100 where child.operationCount("media_image") < 2 { try? await Task.sleep(for: .milliseconds(2)) }
+        for _ in 0..<100 where model.personalLocalMediaSelectionIndex[hit.id] == nil { try? await Task.sleep(for: .milliseconds(2)) }
+
+        XCTAssertTrue(model.personalLocalCardImage(for: hit) === cardImage,
+                      "SELECTED media must not replace the CARD presentation slot")
+        XCTAssertEqual(model.personalLocalCardImageIdentities[hit.id]?.profile, "CARD")
+        XCTAssertEqual(model.selectedPersonalLocalImageIdentity?.profile, "SELECTED")
+        XCTAssertEqual(model.personalLocalMediaSamples[hit.id]?.filter { $0.profile == "SELECTED" }.first?.pts, 0)
+    }
+
+    func testFailedSelectedSampleRetainsLastAdmittedImageAndPTS() async throws {
+        let child = makeChild()
+        let model = configuredModel(child: child)
+        model.personalLocalQuery = "A"
+        await model.searchPersonalLocal()
+        let hit = try XCTUnwrap(model.personalLocalHits.first)
+        model.selectPersonalLocalHit(hit)
+        for _ in 0..<100 where model.selectedPersonalLocalImageIdentity == nil { try? await Task.sleep(for: .milliseconds(2)) }
+        let acceptedIdentity = try XCTUnwrap(model.selectedPersonalLocalImageIdentity)
+        let acceptedImage = try XCTUnwrap(model.selectedPersonalLocalImage(for: hit))
+        let acceptedIndex = model.personalLocalMediaSelectionIndex[hit.id]
+
+        child.failNextImage(for: "WINDOW")
+        model.selectPersonalLocalSample(1, for: hit)
+        for _ in 0..<100 where model.personalLocalMediaStatus.contains("Loading") { try? await Task.sleep(for: .milliseconds(2)) }
+
+        XCTAssertEqual(model.selectedPersonalLocalImageIdentity, acceptedIdentity)
+        XCTAssertTrue(model.selectedPersonalLocalImage(for: hit) === acceptedImage)
+        XCTAssertEqual(model.personalLocalMediaSelectionIndex[hit.id], acceptedIndex)
+        XCTAssertTrue(model.personalLocalMediaStatus.localizedCaseInsensitiveContains("unavailable"))
+    }
+
+    func testRapidWindowSampleSelectionRejectsLateOlderImageAndStatus() async throws {
+        let child = makeChild()
+        let model = configuredModel(child: child)
+        model.personalLocalQuery = "A"
+        await model.searchPersonalLocal()
+        let hit = try XCTUnwrap(model.personalLocalHits.first)
+        model.selectPersonalLocalHit(hit)
+        for _ in 0..<100 where model.selectedPersonalLocalImageIdentity == nil { try? await Task.sleep(for: .milliseconds(2)) }
+
+        child.blockNextImageResponse()
+        model.selectPersonalLocalSample(1, for: hit)
+        let firstEntered = await Task.detached { child.waitForImage() }.value
+        XCTAssertTrue(firstEntered)
+        child.blockNextImageResponse()
+        model.selectPersonalLocalSample(0, for: hit)
+        child.releaseImage()
+        let secondEntered = await Task.detached { child.waitForImage() }.value
+        XCTAssertTrue(secondEntered)
+        try? await Task.sleep(for: .milliseconds(40))
+
+        XCTAssertEqual(model.personalLocalMediaSelectionIndex[hit.id], 0)
+        XCTAssertTrue(model.personalLocalMediaStatus.contains("Loading selected sample at PTS 0"))
+        child.releaseImage()
+        for _ in 0..<100 where !model.personalLocalMediaStatus.contains("Admitted selected visual") {
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        XCTAssertEqual(model.selectedPersonalLocalImageIdentity?.sampleID, "selected-0")
+        XCTAssertEqual(model.personalLocalMediaSelectionIndex[hit.id], 0)
+        XCTAssertTrue(model.personalLocalMediaStatus.contains("PTS 0"))
+    }
+
+    func testStaleWindowFailureCannotReplaceNewSampleLoadingStatus() async throws {
+        let child = makeChild()
+        let model = configuredModel(child: child)
+        model.personalLocalQuery = "A"
+        await model.searchPersonalLocal()
+        let hit = try XCTUnwrap(model.personalLocalHits.first)
+        model.selectPersonalLocalHit(hit)
+        for _ in 0..<100 where model.selectedPersonalLocalImageIdentity == nil { try? await Task.sleep(for: .milliseconds(2)) }
+
+        child.blockNextImageResponse()
+        child.corruptNextImage(for: "WINDOW")
+        model.selectPersonalLocalSample(1, for: hit)
+        let firstEntered = await Task.detached { child.waitForImage() }.value
+        XCTAssertTrue(firstEntered)
+        child.blockNextImageResponse()
+        model.selectPersonalLocalSample(0, for: hit)
+        child.releaseImage()
+        let secondEntered = await Task.detached { child.waitForImage() }.value
+        XCTAssertTrue(secondEntered)
+        try? await Task.sleep(for: .milliseconds(40))
+
+        XCTAssertTrue(model.personalLocalMediaStatus.contains("Loading selected sample at PTS 0"))
+        child.releaseImage()
+        for _ in 0..<100 where !model.personalLocalMediaStatus.contains("Admitted selected visual") {
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        XCTAssertEqual(model.selectedPersonalLocalImageIdentity?.sampleID, "selected-0")
+        XCTAssertTrue(model.personalLocalMediaStatus.contains("PTS 0"))
+    }
+
+    func testMissingSelectedSampleRetainsDisplayedSampleAttribution() async throws {
+        let child = makeChild()
+        child.markSelectedSampleMissing("selected-1")
+        let model = configuredModel(child: child)
+        model.personalLocalQuery = "A"
+        await model.searchPersonalLocal()
+        let hit = try XCTUnwrap(model.personalLocalHits.first)
+        model.selectPersonalLocalHit(hit)
+        for _ in 0..<100 where child.operationCount("media_image") < 2 { try? await Task.sleep(for: .milliseconds(2)) }
+        let selectedImage = model.selectedPersonalLocalImage(for: hit)
+        let selectedIndex = model.personalLocalMediaSelectionIndex[hit.id] ?? 0
+
+        model.selectPersonalLocalSample(1, for: hit)
+        for _ in 0..<100 where model.personalLocalMediaStatus.contains("Loading") { try? await Task.sleep(for: .milliseconds(2)) }
+
+        XCTAssertEqual(model.personalLocalMediaSelectionIndex[hit.id] ?? 0, selectedIndex)
+        XCTAssertTrue(model.selectedPersonalLocalImage(for: hit) === selectedImage)
+        XCTAssertTrue(model.personalLocalMediaStatus.localizedCaseInsensitiveContains("unavailable"))
     }
 
     func testSourceImageWithDifferentManifestCommitmentIsNotAdmitted() async throws {
         let child = makeChild()
         child.mismatchNextImageCommitment(for: "SOURCE")
         let model = configuredModel(child: child)
-        let source = try JSONDecoder().decode(BridgeSource.self, from: JSONSerialization.data(withJSONObject: [
-            "occurrence_id": "source-occurrence", "occurrence_identity_state": "VERIFIED",
-            "revision_id": "source-revision", "source_sha256": String(repeating: "9", count: 64),
-            "stream_index": 0, "source_availability": "PRESENT", "index_evidence_state": "INDEXED",
-            "generation_id": NSNull(), "semantic_space_id": NSNull(), "preview_availability": "NOT_OBSERVED",
-            "playback_state": "NOT_REQUESTED",
-        ]))
+        let source = try makeSource()
 
         model.selectLibrarySource(source)
         for _ in 0..<100 where !child.observedOperations.contains("media_image") { try? await Task.sleep(for: .milliseconds(2)) }
@@ -595,8 +878,86 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         XCTAssertTrue(child.observedOperations.contains("media_catalog"))
         XCTAssertTrue(child.observedOperations.contains("media_manifest"))
         XCTAssertTrue(child.observedOperations.contains("media_image"))
-        XCTAssertNil(model.sourceMediaImages[source.id],
+        XCTAssertNil(model.sourceMediaImage(for: source),
                      "SOURCE image commitment must match its exact admitted manifest commitment")
+    }
+
+    func testSourceSampleSelectionOwnsGenerationAtEachUserAction() async throws {
+        let child = makeChild()
+        let model = configuredModel(child: child)
+        let source = try makeSource()
+        model.selectLibrarySource(source)
+        for _ in 0..<100 where !model.sourceMediaStatus.contains("Admitted source visual") { try? await Task.sleep(for: .milliseconds(2)) }
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source.id], 0)
+
+        child.blockNextImageResponse()
+        model.selectSourceMediaSample(1, for: source)
+        let firstEntered = await Task.detached { child.waitForImage() }.value
+        XCTAssertTrue(firstEntered)
+        child.blockNextImageResponse()
+        model.selectSourceMediaSample(0, for: source)
+        child.releaseImage()
+        let secondEntered = await Task.detached { child.waitForImage() }.value
+        XCTAssertTrue(secondEntered)
+        try? await Task.sleep(for: .milliseconds(40))
+
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source.id], 0,
+                       "The late sample-1 response must not change the currently selected PTS")
+        XCTAssertTrue(model.sourceMediaStatus.contains("Loading source sample at PTS 0"),
+                       "The late response must not replace the current selection's loading status")
+        child.releaseImage()
+        for _ in 0..<100 where !model.sourceMediaStatus.contains("Admitted source visual") { try? await Task.sleep(for: .milliseconds(2)) }
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source.id], 0)
+        XCTAssertTrue(model.sourceMediaStatus.contains("PTS 0"))
+    }
+
+    func testSourceManifestLimitAndOffsetMustMatchRequestedPage() async throws {
+        for mismatch in [("offset", 8), ("limit", 7)] {
+            let child = makeChild()
+            if mismatch.0 == "offset" { child.setNextManifestOffset(mismatch.1) }
+            else { child.setNextManifestLimit(mismatch.1) }
+            let model = configuredModel(child: child)
+            let source = try makeSource()
+            model.selectLibrarySource(source)
+            for _ in 0..<100 where !child.observedOperations.contains("media_manifest") { try? await Task.sleep(for: .milliseconds(2)) }
+            XCTAssertTrue(child.observedOperations.contains("media_manifest"))
+            XCTAssertFalse(child.observedOperations.contains("media_image"),
+                           "SOURCE manifest \(mismatch.0) mismatch must be refused")
+            XCTAssertNil(model.sourceMediaImage(for: source))
+        }
+    }
+
+    func testStaleSourceFailureCannotReplaceNewSampleLoadingStatus() async throws {
+        let child = makeChild()
+        let model = configuredModel(child: child)
+        let source = try makeSource()
+        model.selectLibrarySource(source)
+        for _ in 0..<100 where !model.sourceMediaStatus.contains("Admitted source visual") { try? await Task.sleep(for: .milliseconds(2)) }
+
+        child.blockNextImageResponse()
+        child.corruptNextImage(for: "SOURCE")
+        model.selectSourceMediaSample(1, for: source)
+        let firstEntered = await Task.detached { child.waitForImage() }.value
+        XCTAssertTrue(firstEntered)
+        child.blockNextImageResponse()
+        model.selectSourceMediaSample(0, for: source)
+        child.releaseImage()
+        let secondEntered = await Task.detached { child.waitForImage() }.value
+        XCTAssertTrue(secondEntered)
+        try? await Task.sleep(for: .milliseconds(40))
+
+        XCTAssertTrue(model.sourceMediaStatus.contains("Loading source sample at PTS 0"),
+                      "A stale decode failure must not replace the latest selection status")
+        child.releaseImage()
+        for _ in 0..<100 where !model.sourceMediaStatus.contains("Admitted source visual") { try? await Task.sleep(for: .milliseconds(2)) }
+        XCTAssertTrue(model.sourceMediaStatus.contains("Admitted source visual"))
+        XCTAssertTrue(model.sourceMediaStatus.contains("PTS 0"))
+    }
+
+    func testSourcePresentationIdentityIncludesStreamIndex() throws {
+        let source0 = try makeSource(stream: 0)
+        let source1 = try makeSource(stream: 1)
+        XCTAssertNotEqual(source0.presentationIdentity, source1.presentationIdentity)
     }
 
     private var personalLocalArguments: [String] { [
