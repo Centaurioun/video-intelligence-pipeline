@@ -163,7 +163,8 @@ def test_stdio_saves_acknowledged_window_and_lists_without_search(tmp_path: Path
     identity_path = tmp_path / "identity.json"
     identity_path.write_bytes(b"synthetic test identity")
     auth_value = _authorization(_root=state_root, _direct_path=identity_path,
-                                expires_at="2027-01-01T00:00:00Z")
+                                expires_at="2027-01-01T00:00:00Z",
+                                query_budget=3, constructor_budget=3)
     auth_bytes = canonical_bytes(auth_value)
     auth = PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(
         auth_bytes, expected_sha256=hashlib.sha256(auth_bytes).hexdigest())
@@ -171,7 +172,10 @@ def test_stdio_saves_acknowledged_window_and_lists_without_search(tmp_path: Path
         authorization=auth, directory=tmp_path / "sessions" / "library", initialize=True)
 
     class Executor:
+        calls = 0
+
         def execute(self, lease):
+            self.calls += 1
             lease.construction_gate.claim_constructor()
             lease.construction_gate.record_constructor_completion()
             lease.record_outcome("COMPLETED", constructor_entries=1,
@@ -214,9 +218,10 @@ def test_stdio_saves_acknowledged_window_and_lists_without_search(tmp_path: Path
                 candidate.original_rank, candidate.score, candidate.evidence_class)
 
     verifier = SyntheticRetentionVerifier()
+    executor = Executor()
     server = BridgeServer(object(), collections_path=tmp_path / "collections.sqlite3",
         personal_local_library_search_session=session,
-        personal_local_library_search_executor=Executor(), media_presentation_service=service,
+        personal_local_library_search_executor=executor, media_presentation_service=service,
         window_reference_verifier=verifier)
 
     def exchange(request_id, operation, arguments):
@@ -252,20 +257,58 @@ def test_stdio_saves_acknowledged_window_and_lists_without_search(tmp_path: Path
         listed = exchange("list", "collection_list_references", {
             "collection_id": collection_id, "limit": 50, "offset": 0})
         assert listed["status"] == "OK" and listed["result"]["references"] == [record]
+        assert executor.calls == 1
         again = exchange("save-again", "collection_add_window", {"collection_id": second_id, "hit": identity})
         assert again["status"] == "OK", again
+        removed = exchange("remove-window", "collection_remove_window", {
+            "collection_id": second_id, "selection_id": again["result"]["reference"]["selection_id"]})
+        assert removed["status"] == "OK", removed
+        after_remove = exchange("list-after-remove", "collection_list_references", {
+            "collection_id": second_id, "limit": 50, "offset": 0})
+        assert after_remove["status"] == "OK" and after_remove["result"]["references"] == []
+        assert executor.calls == 1
+        missing_remove = exchange("remove-missing-window", "collection_remove_window", {
+            "collection_id": second_id, "selection_id": again["result"]["reference"]["selection_id"]})
+        assert missing_remove["status"] == "ERROR"
+        assert missing_remove["result"]["error_code"] == "COLLECTION_WINDOW_REFERENCE_NOT_FOUND", missing_remove
+        readded = exchange("save-after-remove", "collection_add_window", {
+            "collection_id": second_id, "hit": identity})
+        assert readded["status"] == "OK", readded
+        assert executor.calls == 1
 
         spoofed = dict(identity, row_id=identity["row_id"] + 1)
         rejected = exchange("spoof", "collection_add_window", {"collection_id": collection_id, "hit": spoofed})
         assert rejected["status"] == "ERROR"
         assert rejected["result"]["error_code"] == "COLLECTION_WINDOW_HIT_UNACKNOWLEDGED"
 
+        newer_search = exchange("newer-search", "search_personal_local_library",
+                                {"query": "synthetic ballet search", "top_k": 1})
+        assert newer_search["status"] == "OK", newer_search
+        newer_result, newer_hit = newer_search["result"], newer_search["result"]["hits"][0]
+        newer_identity = {name: newer_result[name] for name in (
+            "query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256")}
+        newer_identity.update({name: newer_hit[name] for name in (
+            "generation_id", "revision_id", "row_id", "expected_ordinal", "window_fingerprint",
+            "occurrence_id", "source_revision_id", "source_sha256", "stream_index", "start_pts",
+            "end_pts_exclusive", "timebase_num", "timebase_den")})
+        newer_ack = exchange("newer-ack", "media_accept_snapshot", {name: newer_result[name] for name in (
+            "query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256")})
+        assert newer_ack["status"] == "OK" and newer_ack["result"]["accepted_hit_count"] == 1, newer_ack
+        stale = exchange("stale-after-newer-ack", "collection_add_window", {
+            "collection_id": collection_id, "hit": identity})
+        assert stale["status"] == "ERROR"
+        assert stale["result"]["error_code"] == "COLLECTION_WINDOW_HIT_UNACKNOWLEDGED", stale
+        saved_newer = exchange("save-newer", "collection_add_window", {
+            "collection_id": second_id, "hit": newer_identity})
+        assert saved_newer["status"] == "OK", saved_newer
+
         # Expiry stops new retention decisions; the saved row remains historical and listable.
         verifier.now = verifier.expires_at
         historical = exchange("historical-list", "collection_list_references", {
             "collection_id": collection_id, "limit": 50, "offset": 0})
         assert historical["status"] == "OK" and historical["result"]["references"] == [record]
-        expired = exchange("expired-save", "collection_add_window", {"collection_id": second_id, "hit": identity})
+        expired = exchange("expired-save", "collection_add_window", {
+            "collection_id": second_id, "hit": newer_identity})
         assert expired["status"] == "ERROR"
         assert expired["result"]["error_code"] == "COLLECTION_WINDOW_RETENTION_DENIED"
 

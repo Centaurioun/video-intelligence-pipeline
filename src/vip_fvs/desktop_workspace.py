@@ -307,6 +307,10 @@ class DesktopWorkspace:
             self._window_reference_record(reference) for reference in references
         ]}
 
+    def remove_window_reference(self, collection_id: str, selection_id: str) -> dict[str, Any]:
+        self.collections.remove_window_reference(collection_id, selection_id)
+        return {"status": "OK"}
+
     def index_manager(self) -> dict[str, Any]:
         from .multi_source_lifecycle import plan_multi_source_reconciliation
         plan = plan_multi_source_reconciliation(self.context.manifest, self.context.manifest)
