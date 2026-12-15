@@ -49,6 +49,11 @@ struct LibrarySourcePresentationIdentity: Equatable, Hashable {
     let streamIndex: Int
 }
 
+struct LibrarySourceSamplePresentationIdentity: Hashable {
+    let source: LibrarySourcePresentationIdentity
+    let sampleID: String
+}
+
 struct LibraryPreviewRequest: Equatable {
     let requestID: UUID
     let sourceIdentity: LibrarySourcePresentationIdentity

@@ -39,6 +39,7 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         private var corruptImageKinds = Set<String>()
         private var missingSelectedSampleIDs = Set<String>()
         private var paginatedSourceManifest = false
+        private var streamAwareSourceFixture = false
         private var operations: [String] = []
         private var nextSearchStatus = "OK"
         private var noMatchQueryIDs = Set<String>()
@@ -114,6 +115,10 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
             lock.lock(); paginatedSourceManifest = true; lock.unlock()
         }
 
+        func enableStreamAwareSourceFixture() {
+            lock.lock(); streamAwareSourceFixture = true; lock.unlock()
+        }
+
         func blockNextImageResponse() {
             lock.lock(); blockedImageResponses += 1; lock.unlock()
         }
@@ -182,21 +187,26 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                 nextFrame = frame
                 return
             case "media_catalog":
-                let key: [String: Any] = [
-                    "catalog_sha256": Self.digest(Data("catalog".utf8)), "occurrence_id": "source-occurrence",
-                    "source_revision_id": "source-revision", "source_sha256": String(repeating: "9", count: 64),
-                    "stream_index": 0,
-                ]
-                result = [
-                    "status": "OK", "items": [[
-                        "source_key": key, "label": "synthetic-source", "presence_state": "PRESENT",
+                let streamIndices = streamAwareSourceFixture ? [0, 1] : [0]
+                let items = streamIndices.map { stream in
+                    let key: [String: Any] = [
+                        "catalog_sha256": Self.digest(Data("catalog".utf8)), "occurrence_id": "source-occurrence",
+                        "source_revision_id": "source-revision", "source_sha256": String(repeating: "9", count: 64),
+                        "stream_index": stream,
+                    ]
+                    return [
+                        "source_key": key, "label": "synthetic-source-\(stream)", "presence_state": "PRESENT",
                         "identity_state": "VERIFIED", "index_state": "INDEXED", "preview_state": "NOT_OBSERVED",
                         "duration_seconds": NSNull(), "time_basis": NSNull(), "geometry": NSNull(),
-                    ]], "declared_count": 1, "presence_counts": ["PRESENT": 1], "index_counts": ["INDEXED": 1],
-                    "preview_counts": ["NOT_OBSERVED": 1],
-                    "scope": ["basis": "CURRENT_MANIFEST", "declared_entry_count": 1,
+                    ] as [String: Any]
+                }
+                result = [
+                    "status": "OK", "items": items, "declared_count": items.count,
+                    "presence_counts": ["PRESENT": items.count], "index_counts": ["INDEXED": items.count],
+                    "preview_counts": ["NOT_OBSERVED": items.count],
+                    "scope": ["basis": "CURRENT_MANIFEST", "declared_entry_count": items.count,
                               "archive_coverage_state": "NOT_OBSERVED"],
-                    "coverage_state": "UNKNOWN", "filtered_count": 1,
+                    "coverage_state": "UNKNOWN", "filtered_count": items.count,
                     "limit": arguments["limit"] as? Int ?? 50, "offset": arguments["offset"] as? Int ?? 0,
                     "next_offset": NSNull(),
                 ]
@@ -205,11 +215,16 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                       let kind = scope["kind"] as? String else { throw BridgeError.invalidEnvelope }
                 let scopeKey = try Self.canonicalKey(scope)
                 let commitment = Self.digest(Data("manifest-\(scopeKey)".utf8))
-                var allSamples = kind == "SOURCE" ? [] : [makeSample(id: "card-0", derivative: "derivative-card", pts: 0, profile: "CARD", commitment: commitment)]
+                let stream = (scope["source"] as? [String: Any])?["stream_index"] as? Int ?? 0
+                let cardID = streamAwareSourceFixture ? "card-\(stream)" : "card-0"
+                let cardDerivative = streamAwareSourceFixture ? "derivative-card-\(stream)" : "derivative-card"
+                var allSamples = kind == "SOURCE" ? [] : [makeSample(id: cardID, derivative: cardDerivative, pts: stream * 10, profile: "CARD", commitment: commitment)]
                 let selectedCount = kind == "SOURCE" && paginatedSourceManifest ? 4 : 2
                 allSamples += (0..<selectedCount).map { index in
-                    makeSample(id: "selected-\(index)", derivative: "derivative-selected-\(index)",
-                               pts: index, profile: "SELECTED", commitment: commitment)
+                    let sampleID = streamAwareSourceFixture ? "selected-\(stream)-\(index)" : "selected-\(index)"
+                    let derivativeID = streamAwareSourceFixture ? "derivative-selected-\(stream)-\(index)" : "derivative-selected-\(index)"
+                    return makeSample(id: sampleID, derivative: derivativeID,
+                               pts: stream * 10 + index, profile: "SELECTED", commitment: commitment)
                 }
                 let offset = nextManifestOffset ?? (arguments["offset"] as? Int ?? 0)
                 let limit = nextManifestLimit ?? (arguments["limit"] as? Int ?? 8)
@@ -903,8 +918,8 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         let source = try makeSource()
         model.selectLibrarySource(source)
         for _ in 0..<100 where !model.sourceMediaStatus.contains("Admitted source visual") { try? await Task.sleep(for: .milliseconds(2)) }
-        XCTAssertEqual(model.sourceMediaSelectionIndex[source.id], 0)
-        let admittedSamples = try XCTUnwrap(model.sourceMediaSamples[source.id])
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source.presentationIdentity], 0)
+        let admittedSamples = try XCTUnwrap(model.sourceMediaSamples[source.presentationIdentity])
         XCTAssertTrue(admittedSamples.prefix(8).allSatisfy {
             model.sourceMediaThumbnail(for: source, sample: $0) != nil
         }, "The bounded chronological SOURCE overview uses only images admitted to MediaImageCache.")
@@ -922,13 +937,13 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         XCTAssertTrue(secondEntered)
         try? await Task.sleep(for: .milliseconds(40))
 
-        XCTAssertEqual(model.sourceMediaSelectionIndex[source.id], 0,
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source.presentationIdentity], 0,
                        "The late sample-1 response must not change the currently selected PTS")
         XCTAssertTrue(model.sourceMediaStatus.contains("Loading source sample at PTS 0"),
                        "The late response must not replace the current selection's loading status")
         child.releaseImage()
         for _ in 0..<100 where !model.sourceMediaStatus.contains("Admitted source visual") { try? await Task.sleep(for: .milliseconds(2)) }
-        XCTAssertEqual(model.sourceMediaSelectionIndex[source.id], 0)
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source.presentationIdentity], 0)
         XCTAssertTrue(model.sourceMediaStatus.contains("PTS 0"))
     }
 
@@ -939,26 +954,72 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         let source = try makeSource()
 
         model.selectLibrarySource(source)
-        for _ in 0..<200 where !model.sourceMediaStatus.contains("Admitted source visual") { try? await Task.sleep(for: .milliseconds(2)) }
-        XCTAssertEqual(model.sourceMediaSamples[source.id]?.map(\.pts), [0, 1])
+        for _ in 0..<200 where !(model.sourceMediaStatus.contains("Admitted source visual") && model.sourceMediaStatus.contains("PTS 0")) { try? await Task.sleep(for: .milliseconds(2)) }
+        XCTAssertEqual(model.sourceMediaSamples[source.presentationIdentity]?.map(\.pts), [0, 1])
         XCTAssertTrue(model.sourceMediaHasMoreSamples(for: source))
-        XCTAssertTrue((model.sourceMediaSamples[source.id] ?? []).allSatisfy {
+        XCTAssertTrue((model.sourceMediaSamples[source.presentationIdentity] ?? []).allSatisfy {
             model.sourceMediaThumbnail(for: source, sample: $0) != nil
         })
 
         model.loadMoreSourceMediaSamples(for: source)
         for _ in 0..<200 where !model.sourceMediaStatus.contains("Loaded 2 more") { try? await Task.sleep(for: .milliseconds(2)) }
 
-        XCTAssertEqual(model.sourceMediaSamples[source.id]?.map(\.pts), [0, 1, 2, 3])
+        XCTAssertEqual(model.sourceMediaSamples[source.presentationIdentity]?.map(\.pts), [0, 1, 2, 3])
         XCTAssertFalse(model.sourceMediaHasMoreSamples(for: source))
         XCTAssertEqual(child.operationCount("media_manifest"), 2)
         XCTAssertEqual(child.operationCount("media_image"), 4,
                        "Each visible admitted sample must use the page commitment and source identity. Observed: \(child.observedOperations); status: \(model.sourceMediaStatus)")
-        XCTAssertTrue((model.sourceMediaSamples[source.id] ?? []).allSatisfy {
+        XCTAssertTrue((model.sourceMediaSamples[source.presentationIdentity] ?? []).allSatisfy {
             model.sourceMediaThumbnail(for: source, sample: $0) != nil
         })
         XCTAssertFalse(child.observedOperations.contains("search_personal_local_library"))
         XCTAssertFalse(child.observedOperations.contains("media_prepare"))
+    }
+
+    func testSourcePresentationStateIsIsolatedByStreamAndRejectsLatePriorStreamImage() async throws {
+        let child = makeChild()
+        child.enableStreamAwareSourceFixture()
+        let model = configuredModel(child: child)
+        let source0 = try makeSource(stream: 0)
+        let source1 = try makeSource(stream: 1)
+        XCTAssertEqual(source0.id, source1.id)
+        XCTAssertNotEqual(source0.presentationIdentity, source1.presentationIdentity)
+
+        child.blockNextImageResponse()
+        model.selectLibrarySource(source0)
+        let firstImageEntered = await Task.detached { child.waitForImage() }.value
+        XCTAssertTrue(firstImageEntered)
+
+        model.selectLibrarySource(source1)
+        child.releaseImage()
+        for _ in 0..<200 where !(model.sourceMediaStatus.contains("Admitted source visual") && model.sourceMediaStatus.contains("PTS 10")) { try? await Task.sleep(for: .milliseconds(2)) }
+        XCTAssertTrue(model.sourceMediaStatus.contains("PTS 10"), "The late stream-0 image must not become stream 1's selection. Status: \(model.sourceMediaStatus); operations: \(child.observedOperations)")
+        guard case .source(let stream1Key)? = model.sourceMediaImageIdentity?.scope else {
+            return XCTFail("Stream 1 must own the visible admitted image. Status: \(model.sourceMediaStatus); operations: \(child.observedOperations)")
+        }
+        XCTAssertEqual(stream1Key.streamIndex, 1)
+        XCTAssertNotNil(model.sourceMediaImage(for: source1))
+        XCTAssertEqual(model.sourceMediaSamples[source1.presentationIdentity]?.map(\.pts), [10, 11])
+        model.selectSourceMediaSample(1, for: source1)
+        XCTAssertTrue(model.sourceMediaStatus.contains("PTS 11"))
+
+        let manifestsBeforeReturning = child.operationCount("media_manifest")
+        model.selectLibrarySource(source0)
+        for _ in 0..<200 where !(model.sourceMediaStatus.contains("Admitted source visual") && model.sourceMediaStatus.contains("PTS 0")) { try? await Task.sleep(for: .milliseconds(2)) }
+        XCTAssertTrue(model.sourceMediaStatus.contains("PTS 0"), "Returning to stream 0 restores its own selected sample.")
+        XCTAssertEqual(model.sourceMediaSamples[source0.presentationIdentity]?.map(\.pts), [0, 1])
+        XCTAssertEqual(model.sourceMediaSamples[source1.presentationIdentity]?.map(\.pts), [10, 11])
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source0.presentationIdentity], 0)
+        XCTAssertEqual(model.sourceMediaSelectionIndex[source1.presentationIdentity], 1)
+        XCTAssertEqual(child.operationCount("media_manifest"), manifestsBeforeReturning,
+                       "Returning to stream 0 uses its own retained manifest state without relabeling stream 1 data.")
+        guard case .source(let stream0Key)? = model.sourceMediaImageIdentity?.scope else {
+            return XCTFail("Returning to stream 0 must restore its own admitted image.")
+        }
+        XCTAssertEqual(stream0Key.streamIndex, 0)
+        XCTAssertNotEqual(model.sourceMediaImageIdentities[source0.presentationIdentity],
+                          model.sourceMediaImageIdentities[source1.presentationIdentity])
+        XCTAssertNotNil(model.sourceMediaImage(for: source0))
     }
 
     func testSourceManifestLimitAndOffsetMustMatchRequestedPage() async throws {
@@ -984,13 +1045,13 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         model.selectLibrarySource(source)
         for _ in 0..<100 where !model.sourceMediaStatus.contains("Admitted source visual") { try? await Task.sleep(for: .milliseconds(2)) }
 
-        model.forgetSourceSampleImageForTesting(try XCTUnwrap(model.sourceMediaSamples[source.id]?[1]), source: source)
+        model.forgetSourceSampleImageForTesting(try XCTUnwrap(model.sourceMediaSamples[source.presentationIdentity]?[1]), source: source)
         child.blockNextImageResponse()
         child.corruptNextImage(for: "SOURCE")
         model.selectSourceMediaSample(1, for: source)
         let firstEntered = await Task.detached { child.waitForImage() }.value
         XCTAssertTrue(firstEntered)
-        model.forgetSourceSampleImageForTesting(try XCTUnwrap(model.sourceMediaSamples[source.id]?[0]), source: source)
+        model.forgetSourceSampleImageForTesting(try XCTUnwrap(model.sourceMediaSamples[source.presentationIdentity]?[0]), source: source)
         child.blockNextImageResponse()
         model.selectSourceMediaSample(0, for: source)
         child.releaseImage()

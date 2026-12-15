@@ -1501,10 +1501,9 @@ final class DiscoveryModel: ObservableObject {
     @Published private(set) var personalLocalMediaSamples: [String: [MediaSample]] = [:]
     @Published private(set) var personalLocalMediaSelectionIndex: [String: Int] = [:]
     @Published private(set) var personalLocalMediaStatus = "Visual preview unavailable until a local media presentation configuration is admitted."
-    @Published private(set) var sourceMediaImageIdentity: MediaImageRequestIdentity?
-    @Published private(set) var sourceMediaSamples: [String: [MediaSample]] = [:]
-    @Published private(set) var sourceMediaSelectionIndex: [String: Int] = [:]
-    @Published private(set) var sourceMediaLoadingMore = false
+    @Published private(set) var sourceMediaImageIdentities: [LibrarySourcePresentationIdentity: MediaImageRequestIdentity] = [:]
+    @Published private(set) var sourceMediaSamples: [LibrarySourcePresentationIdentity: [MediaSample]] = [:]
+    @Published private(set) var sourceMediaSelectionIndex: [LibrarySourcePresentationIdentity: Int] = [:]
     @Published private(set) var sourceMediaStatus = "Select a source to request an admitted visual."
     @Published var hybridTerminology: BridgeTerminology?
     @Published var hybridLexicalState: String?
@@ -1544,6 +1543,16 @@ final class DiscoveryModel: ObservableObject {
     private var sourceMediaNextOffsets: [LibrarySourcePresentationIdentity: Int] = [:]
     private var sourceMediaScopeKeys: [LibrarySourcePresentationIdentity: SourceKey] = [:]
     private var sourceMediaPendingSelectionIndex: [LibrarySourcePresentationIdentity: Int] = [:]
+    private var sourceMediaLoadingMoreIdentity: LibrarySourcePresentationIdentity?
+
+    var sourceMediaImageIdentity: MediaImageRequestIdentity? {
+        guard let identity = selectedSource?.presentationIdentity else { return nil }
+        return sourceMediaImageIdentities[identity]
+    }
+
+    var sourceMediaLoadingMore: Bool {
+        sourceMediaLoadingMoreIdentity == selectedSource?.presentationIdentity
+    }
 
     func personalLocalCardImage(for hit: PersonalLocalSearchHit) -> CGImage? {
         guard let identity = personalLocalCardImageIdentities[hit.id] else { return nil }
@@ -2288,7 +2297,8 @@ final class DiscoveryModel: ObservableObject {
         sourceMediaSampleImageIdentities.removeAll()
         sourceMediaNextOffsets.removeAll()
         sourceMediaPendingSelectionIndex.removeAll()
-        sourceMediaImageIdentity = nil
+        sourceMediaImageIdentities.removeAll()
+        sourceMediaLoadingMoreIdentity = nil
         personalLocalCardImageIdentities.removeAll()
         selectedPersonalLocalImageIdentity = nil
         selectedPersonalLocalImageHitID = nil
@@ -3405,28 +3415,44 @@ final class DiscoveryModel: ObservableObject {
         guard selectedSource?.presentationIdentity != source.presentationIdentity else { return }
         mediaRequestGeneration &+= 1
         sourceMediaRequestGeneration &+= 1
+        sourceMediaLoadingMoreIdentity = nil
         mediaImageCache.select(nil)
         selectedSource = source
-        sourceMediaImageIdentity = nil
-        if let samples = sourceMediaSamples[source.id],
-           let priorIndex = sourceMediaSelectionIndex[source.id], samples.indices.contains(priorIndex),
-           let identity = sourceMediaSampleImageIdentities[source.presentationIdentity]?[samples[priorIndex].sampleID],
+        let presentationIdentity = source.presentationIdentity
+        if let samples = sourceMediaSamples[presentationIdentity],
+           let priorIndex = sourceMediaSelectionIndex[presentationIdentity], samples.indices.contains(priorIndex),
+           let identity = sourceMediaSampleImageIdentities[presentationIdentity]?[samples[priorIndex].sampleID],
            mediaImageCache.cachedImage(for: identity) != nil {
             mediaImageCache.select(identity)
-            sourceMediaImageIdentity = identity
+            sourceMediaImageIdentities[presentationIdentity] = identity
             sourceMediaStatus = "Admitted source visual · SOURCE_NATIVE_PTS · PTS \(samples[priorIndex].pts) · timebase \(samples[priorIndex].timebaseNum)/\(samples[priorIndex].timebaseDen)"
             return
         }
-        sourceMediaPendingSelectionIndex[source.presentationIdentity] = sourceMediaSelectionIndex[source.id] ?? 0
+        mediaImageCache.select(sourceMediaImageIdentities[presentationIdentity])
+        let priorIndex = sourceMediaSelectionIndex[presentationIdentity] ?? 0
+        sourceMediaPendingSelectionIndex[presentationIdentity] = priorIndex
         sourceMediaStatus = "Requesting admitted source visual…"
-        if mediaPresentationStartupConfiguration != nil {
+        if let samples = sourceMediaSamples[presentationIdentity], samples.indices.contains(priorIndex),
+           let key = sourceMediaScopeKeys[presentationIdentity],
+           let commitment = sourceMediaManifestCommitments[presentationIdentity],
+           mediaPresentationStartupConfiguration != nil {
+            let generation = sourceMediaRequestGeneration
+            let contextID = startupContextID
+            let settings = startupSettings
+            sourceMediaStatus = "Loading source sample at PTS \(samples[priorIndex].pts)…"
+            Task {
+                await loadSourceMediaImage(source: source, sample: samples[priorIndex], sampleIndex: priorIndex,
+                                           scope: key, manifestCommitment: commitment,
+                                           generation: generation, contextID: contextID, settings: settings)
+            }
+        } else if mediaPresentationStartupConfiguration != nil {
             Task { await requestSourceMedia(for: source) }
         }
     }
 
     func selectSourceMediaSample(_ index: Int, for source: BridgeSource) {
         guard selectedSource?.presentationIdentity == source.presentationIdentity,
-              let samples = sourceMediaSamples[source.id], samples.indices.contains(index) else {
+              let samples = sourceMediaSamples[source.presentationIdentity], samples.indices.contains(index) else {
             sourceMediaStatus = "Selected source sample is unavailable; previous admitted image remains selected."
             return
         }
@@ -3439,8 +3465,8 @@ final class DiscoveryModel: ObservableObject {
            mediaImageCache.cachedImage(for: identity) != nil {
             sourceMediaRequestGeneration &+= 1
             mediaImageCache.select(identity)
-            sourceMediaImageIdentity = identity
-            sourceMediaSelectionIndex[source.id] = index
+            sourceMediaImageIdentities[presentationIdentity] = identity
+            sourceMediaSelectionIndex[presentationIdentity] = index
             sourceMediaStatus = "Admitted source visual · SOURCE_NATIVE_PTS · PTS \(samples[index].pts) · timebase \(samples[index].timebaseNum)/\(samples[index].timebaseDen)"
             return
         }
@@ -3463,16 +3489,17 @@ final class DiscoveryModel: ObservableObject {
               let offset = sourceMediaNextOffsets[presentationIdentity],
               let key = sourceMediaScopeKeys[presentationIdentity],
               let commitment = sourceMediaManifestCommitments[presentationIdentity],
-              !sourceMediaLoadingMore, !isWorking else { return }
-        sourceMediaLoadingMore = true
+              sourceMediaLoadingMoreIdentity == nil, !isWorking else { return }
+        sourceMediaLoadingMoreIdentity = presentationIdentity
         sourceMediaRequestGeneration &+= 1
         let generation = sourceMediaRequestGeneration
         let contextID = startupContextID
         let settings = startupSettings
         Task {
             defer {
-                if generation == sourceMediaRequestGeneration, contextID == startupContextID {
-                    sourceMediaLoadingMore = false
+                if generation == sourceMediaRequestGeneration, contextID == startupContextID,
+                   sourceMediaLoadingMoreIdentity == presentationIdentity {
+                    sourceMediaLoadingMoreIdentity = nil
                 }
             }
             do {
@@ -3499,7 +3526,7 @@ final class DiscoveryModel: ObservableObject {
                     return
                 }
                 let selected = records.filter { $0.profile == "SELECTED" }
-                let current = sourceMediaSamples[source.id] ?? []
+                let current = sourceMediaSamples[presentationIdentity] ?? []
                 guard selected.allSatisfy({ $0.parentCommitmentSHA256 == commitment }),
                       Set((current + selected).map(\.sampleID)).count == current.count + selected.count,
                       selected.first.map({ first in current.last.map { $0.pts <= first.pts } ?? true }) ?? true,
@@ -3509,7 +3536,7 @@ final class DiscoveryModel: ObservableObject {
                     return
                 }
                 for sample in selected { try sample.validate(for: scope) }
-                sourceMediaSamples[source.id] = current + selected
+                sourceMediaSamples[presentationIdentity] = current + selected
                 sourceMediaNextOffsets[presentationIdentity] = page.result?.next_offset
                 for (index, sample) in selected.enumerated() {
                     await loadSourceMediaImage(source: source, sample: sample,
@@ -3601,7 +3628,7 @@ final class DiscoveryModel: ObservableObject {
                 return
             }
             for sample in ordered { try sample.validate(for: scope) }
-            sourceMediaSamples[source.id] = ordered
+            sourceMediaSamples[presentationIdentity] = ordered
             guard !ordered.isEmpty else {
                 sourceMediaStatus = "No selected source samples are available."
                 return
@@ -3614,7 +3641,10 @@ final class DiscoveryModel: ObservableObject {
                                            generation: generation, contextID: contextID, settings: settings,
                                            publishStatus: false)
             }
-            if sourceMediaImageIdentity != nil, sourceMediaSelectionIndex[source.id] == 0 {
+            guard generation == sourceMediaRequestGeneration, contextID == startupContextID,
+                  settings == startupSettings, selectedSource?.presentationIdentity == presentationIdentity else { return }
+            mediaImageCache.select(sourceMediaImageIdentities[presentationIdentity])
+            if sourceMediaImageIdentity != nil, sourceMediaSelectionIndex[presentationIdentity] == 0 {
                 let sample = ordered[0]
                 sourceMediaStatus = "Admitted source visual · SOURCE_NATIVE_PTS · PTS \(sample.pts) · timebase \(sample.timebaseNum)/\(sample.timebaseDen)"
             } else {
@@ -3670,8 +3700,9 @@ final class DiscoveryModel: ObservableObject {
             }
             sourceMediaSampleImageIdentities[source.presentationIdentity, default: [:]][sample.sampleID] = identity
             if sourceMediaPendingSelectionIndex[source.presentationIdentity] == sampleIndex {
-                sourceMediaImageIdentity = identity
-                sourceMediaSelectionIndex[source.id] = sampleIndex
+                mediaImageCache.select(identity)
+                sourceMediaImageIdentities[source.presentationIdentity] = identity
+                sourceMediaSelectionIndex[source.presentationIdentity] = sampleIndex
                 sourceMediaPendingSelectionIndex[source.presentationIdentity] = nil
                 if publishStatus {
                     sourceMediaStatus = "Admitted source visual · SOURCE_NATIVE_PTS · PTS \(sample.pts) · timebase \(sample.timebaseNum)/\(sample.timebaseDen)"

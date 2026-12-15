@@ -2077,6 +2077,9 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(model.indexMutationCapability, "AUTHORIZED_SYNTHETIC_RECOVERY")
         XCTAssertFalse(model.indexReconciliationAuthorizedAtStartup,
                        "A displayed capability is informational and cannot grant a mutation path.")
+        model.reconcileIndex()
+        XCTAssertFalse(child.requests.contains { $0["operation"] as? String == "index_manager_reconcile" },
+                       "Normal native startup has no recovery binding, so status cannot dispatch mutation.")
     }
 
     @MainActor

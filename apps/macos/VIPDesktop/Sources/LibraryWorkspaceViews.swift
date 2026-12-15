@@ -1,5 +1,14 @@
 import SwiftUI
 
+private struct LibrarySourceSampleViewModel: Identifiable {
+    let sourceIdentity: LibrarySourcePresentationIdentity
+    let index: Int
+    let sample: MediaSample
+    var id: LibrarySourceSamplePresentationIdentity {
+        LibrarySourceSamplePresentationIdentity(source: sourceIdentity, sampleID: sample.sampleID)
+    }
+}
+
 struct LibraryWorkspaceView: View {
     @ObservedObject var model: DiscoveryModel
     @State private var filter = LibraryPageFilter()
@@ -64,6 +73,7 @@ struct LibraryWorkspaceView: View {
                         WorkspaceItems(
                             items: filteredSources,
                             display: model.workspacePresentation.display,
+                            identity: { AnyHashable($0.presentationIdentity) },
                             card: { sourcePresentation($0) },
                             row: { sourcePresentation($0) }
                         )
@@ -105,8 +115,8 @@ struct LibraryWorkspaceView: View {
                             ContentUnavailableView("Admitted SOURCE imagery unavailable", systemImage: "photo",
                                                   description: Text(model.sourceMediaStatus))
                         }
-                        if let samples = model.sourceMediaSamples[source.id], !samples.isEmpty {
-                            let index = model.sourceMediaSelectionIndex[source.id] ?? 0
+                        if let samples = model.sourceMediaSamples[source.presentationIdentity], !samples.isEmpty {
+                            let index = model.sourceMediaSelectionIndex[source.presentationIdentity] ?? 0
                             sourceSampleOverview(source: source, samples: samples, selectedIndex: index)
                             if samples.indices.contains(index) {
                                 HStack {
@@ -182,19 +192,21 @@ struct LibraryWorkspaceView: View {
 
     @ViewBuilder
     private func sourceSampleOverview(source: BridgeSource, samples: [MediaSample], selectedIndex: Int) -> some View {
-        let visible = Array(samples.prefix(8).enumerated())
+        let visible = samples.prefix(8).enumerated().map {
+            LibrarySourceSampleViewModel(sourceIdentity: source.presentationIdentity, index: $0.offset, sample: $0.element)
+        }
         if model.workspacePresentation.display == .contactSheet {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
-                ForEach(visible, id: \.element.sampleID) { index, sample in
-                    sourceSampleButton(source: source, sample: sample, index: index, selectedIndex: selectedIndex)
+                ForEach(visible) { item in
+                    sourceSampleButton(source: source, sample: item.sample, index: item.index, selectedIndex: selectedIndex)
                 }
             }
             .accessibilityLabel("Chronological admitted SOURCE sample contact sheet")
         } else {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 8) {
-                    ForEach(visible, id: \.element.sampleID) { index, sample in
-                        sourceSampleButton(source: source, sample: sample, index: index, selectedIndex: selectedIndex)
+                    ForEach(visible) { item in
+                        sourceSampleButton(source: source, sample: item.sample, index: item.index, selectedIndex: selectedIndex)
                     }
                 }
             }

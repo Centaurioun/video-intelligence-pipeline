@@ -86,15 +86,25 @@ struct AdaptiveWorkspaceSplit<Leading: View, Inspection: View>: View {
     }
 }
 
-struct WorkspaceItems<Item: Identifiable, Card: View, Row: View>: View {
+private struct WorkspaceIdentifiedItem<Value>: Identifiable {
+    let id: AnyHashable
+    let value: Value
+}
+
+struct WorkspaceItems<Item: Identifiable, Card: View, Row: View>: View where Item.ID: Hashable {
     let items: [Item]
     let display: WorkspaceDisplay
     private let card: (Item) -> Card
     private let row: (Item) -> Row
+    private let identity: (Item) -> AnyHashable
+    private var identifiedItems: [WorkspaceIdentifiedItem<Item>] {
+        items.map { WorkspaceIdentifiedItem(id: identity($0), value: $0) }
+    }
 
     init(
         items: [Item],
         display: WorkspaceDisplay,
+        identity: ((Item) -> AnyHashable)? = nil,
         @ViewBuilder card: @escaping (Item) -> Card,
         @ViewBuilder row: @escaping (Item) -> Row
     ) {
@@ -102,30 +112,31 @@ struct WorkspaceItems<Item: Identifiable, Card: View, Row: View>: View {
         self.display = display
         self.card = card
         self.row = row
+        self.identity = identity ?? { AnyHashable($0.id) }
     }
 
     var body: some View {
         if display == .cards {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], alignment: .leading, spacing: 12) {
-                    ForEach(items) { item in card(item) }
+                    ForEach(identifiedItems) { item in card(item.value) }
                 }
                 .padding(12)
             }
         } else if display == .filmstrip {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 12) {
-                    ForEach(items) { item in card(item).frame(width: 240) }
+                    ForEach(identifiedItems) { item in card(item.value).frame(width: 240) }
                 }.padding(12)
             }
         } else if display == .contactSheet {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), alignment: .leading, spacing: 12) {
-                    ForEach(items) { item in card(item) }
+                    ForEach(identifiedItems) { item in card(item.value) }
                 }.padding(12)
             }
         } else {
-            List(items) { item in row(item) }
+            List(identifiedItems) { item in row(item.value) }
                 .listStyle(.plain)
         }
     }
