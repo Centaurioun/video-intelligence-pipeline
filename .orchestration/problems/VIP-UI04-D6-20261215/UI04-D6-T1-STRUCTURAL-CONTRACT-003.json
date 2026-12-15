@@ -1,0 +1,55 @@
+{
+  "problem_id": "UI04-D6-T1-STRUCTURAL-CONTRACT-003",
+  "status": "OPEN_IN_PROGRESS",
+  "severity": "HIGH",
+  "frontier_impact": "GOAL_BLOCKER",
+  "classification": "PRODUCER_SCHEMA_AND_SERIALIZATION_MISMATCH",
+  "root_cause_state": "CONFIRMED_BY_PRINCIPAL_ARCHITECT_EXACT_CANDIDATE_REVIEW",
+  "correction_base": {
+    "commit": "27c94f249cb012dcc900402b9aad54a92a9c4b28",
+    "tree": "df57f9610704b1896229e1c8ce4ed9380cf14bf9"
+  },
+  "numeric_repair_reopened": false,
+  "structural_repair_generations_authorized": 1,
+  "write_scope": "EXISTING_SEVEN_T1_PATHS",
+  "findings": [
+    {
+      "severity": "HIGH",
+      "issue": "row_id wire type mismatches producer: must be nonnegative Int64, not string; update shared fixtures and add producer-shaped regression."
+    },
+    {
+      "severity": "HIGH",
+      "issue": "Swift nullable fields must serialize as explicit JSON null so required sample keys round-trip for READY and non-READY."
+    },
+    {
+      "severity": "MEDIUM",
+      "issue": "Sample and hit timebases must match exactly before half-open PTS validation; no implicit conversion."
+    },
+    {
+      "severity": "MEDIUM",
+      "issue": "Requested-position encoded-size validation must apply identically across media states."
+    },
+    {
+      "severity": "HIGH",
+      "issue": "RETAINED_WINDOW must remain unavailable/non-actionable before T9 under the frozen plan."
+    }
+  ],
+  "worker": {
+    "thread_id": "01a27782-646d-78b1-9682-21f313162829",
+    "host_id": "local",
+    "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+    "model": "gpt-6-luna",
+    "reasoning": "medium",
+    "branch": "codex/vip-ui04-d6-t1-structural-correction-20261215",
+    "worktree": "/Users/yusuf/.codex/worktrees/486a/video-intelligence-pipeline",
+    "lease_status": "RELEASED_FOR_EXACT_SEVEN_PATHS"
+  },
+  "required_completion": "Genuine RED; minimal correction; complete existing qualification suites; consolidated independent review against producer, frozen D6 plan and full cross-language serialization contract; no publication until parent checks.",
+  "constraints": [
+    "No numeric algorithm changes",
+    "No writes outside the seven T1 paths",
+    "No app, media, model, provider or archive operation",
+    "No T2/T3/T4/T8 implementation until T1 final contract acceptance"
+  ],
+  "created_by_directive": "VIP-UI04-D6-RUL-008"
+}

@@ -1,6 +1,6 @@
 {
   "problem_id": "UI04-D6-T1-NUMERIC-METADATA-002",
-  "status": "OPEN",
+  "status": "RESOLVED_AT_DTO_LEVEL_WITH_TRANSPORT_OBLIGATION",
   "severity": "HIGH",
   "frontier_impact": "GOAL_BLOCKER",
   "root_cause_state": "CONFIRMED_FOR_CURRENT_REPAIR",
@@ -35,6 +35,8 @@
   },
   "repair_generation": 3,
   "repair_budget_after_generation": 0,
+  "resolved_by_directive": "VIP-UI04-D6-RUL-008",
+  "transport_obligation": "Raw numeric-token validation before Codable decoding remains mandatory at T5/T6; DTO-level acceptance does not satisfy this transport boundary.",
   "failed_approaches": [
     "Initial Int64 candidate did not preserve exact numeric parity",
     "Converting non-integral Decimal to float and checking only finite/non-integral status loses precision"
@@ -53,5 +55,5 @@
     "No second raw JSON parser or global Bridge serializer change",
     "Raw numeric-token validation remains a T5/T6 transport-level obligation"
   ],
-  "next_action": "R3 is signed and published; independent review PASS; exact-candidate focused suites pass; worker custody and write lease are released. Await Principal Architect disposition. Repair budget is zero; if a material defect remains, park T1 and dependent frontier. No fourth repair."
+  "next_action": "No further numeric repair is authorized. Preserve the R3 candidate as historical evidence; raw numeric-token validation remains mandatory at T5/T6."
 }

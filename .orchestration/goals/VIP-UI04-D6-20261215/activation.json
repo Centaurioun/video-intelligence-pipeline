@@ -1,7 +1,7 @@
 {
   "schema_version": "vip-ui04-d6-activation.v1",
   "record_status": "INITIAL_ACTIVATION_SNAPSHOT_RECONCILED_BY_RECONSTRUCTED_HANDOFF",
-  "superseded_current_routing_by": "VIP-UI04-D6-RUL-007",
+  "superseded_current_routing_by": "VIP-UI04-D6-RUL-008",
   "goal_id": "VIP-UI04-D6-20261215",
   "directive_id": "VIP-UI04-D6-ACT-001",
   "orchestrator_thread_id": "01a274f7-d43d-7682-b447-848ef17494a0",
@@ -25,7 +25,7 @@
   "current_disposition": {
     "goal": "AUTHORIZED_LOGICAL_EXECUTION_MILESTONE; NATIVE_RUNTIME_GOAL_OBJECT_NOT_OBSERVED",
     "initial_ready_task": "T1",
-    "T1": "FINAL_BOUNDED_REPAIR_GENERATION_3_ACTIVE; SOURCE_WRITE_LEASE_TO_01a2776e-8dd5-7cb2-8c4d-92d3b8c6f787",
+    "T1": "R3_NUMERIC_REPAIR_ACCEPTED; STRUCTURAL_CONTRACT_CORRECTION_GENERATION_1_ACTIVE; SOURCE_WRITE_LEASE_TO_01a27782-646d-78b1-9682-21f313162829",
     "T2_T10": "HELD_BY_DEPENDENCY",
     "real_archive_model_provider_operations": "NOT_AUTHORIZED",
     "canonical_main_integration": false,

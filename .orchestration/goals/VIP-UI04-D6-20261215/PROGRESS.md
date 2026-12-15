@@ -1,7 +1,7 @@
 # VIP-UI04-D6-20261215 — execution ledger
 
-**Disposition:** ACTIVE / T1_FINAL_BOUNDED_REPAIR_AUTHORIZED / T2-T10_HELD.
-**Current binding directive:** `VIP-UI04-D6-RUL-007` (supersedes initial T1 worker routing in ACT-001).
+**Disposition:** ACTIVE / R3_NUMERIC_REPAIR_ACCEPTED / T1_STRUCTURAL_CORRECTION_GENERATION_1_ACTIVE / T2-T10_HELD.
+**Current binding directive:** `VIP-UI04-D6-RUL-008` (numeric repair accepted; final T1 contract acceptance held pending bounded structural correction).
 **Orchestrator:** `01a274f7-d43d-7682-b447-848ef17494a0` (GPT-6 Luna / medium, local VIP project).
 **Execution base:** `3c914d2e760be46a855ce36c493197def2b53920` (`88080960f8ac5ba477e5ff4c119cd70ae8179be4`).
 **Governance:** `041b2f891b93fb51246619dbaf7aa6503d83f06a`.
@@ -11,8 +11,8 @@
 
 | Task | State | Owner / boundary |
 |---|---|---|
-| T1 cross-language media contracts | FINAL_R3_CANDIDATE_PUBLISHED_AWAITING_ARCHITECT_DISPOSITION | Signed candidate `27c94f249cb012dcc900402b9aad54a92a9c4b28`, tree `df57f9610704b1896229e1c8ce4ed9380cf14bf9`, parent `45ad3e5a83f113f54bc72cbb6f32b2ca1d15e672`; remote readback exact. Independent review PASS; Orchestrator reran Python 15/15, Swift media 8/8, BridgeEnvelope 93/93. No self-acceptance. All writer leases released; worker/reviewer terminal/inactive. Repair budget remaining 0. |
-| T2–T10 | HELD_BY_DEPENDENCY | Existing D6 DAG; no dispatch until T1 contract is accepted |
+| T1 cross-language media contracts | R3_NUMERIC_REPAIR_ACCEPTED; STRUCTURAL_CORRECTION_GENERATION_1_ACTIVE | Signed candidate `27c94f249cb012dcc900402b9aad54a92a9c4b28`, tree `df57f9610704b1896229e1c8ce4ed9380cf14bf9`, parent `45ad3e5a83f113f54bc72cbb6f32b2ca1d15e672`; remote readback exact. Independent review PASS; Orchestrator reran Python 15/15, Swift media 8/8, BridgeEnvelope 93/93. No self-acceptance. RUL-008 structural correction worker `01a27782-646d-78b1-9682-21f313162829` has exclusive seven-path lease on `codex/vip-ui04-d6-t1-structural-correction-20261215`; numeric repair budget remains 0 and is closed. |
+| T2–T10 | HELD_BY_DEPENDENCY | Existing D6 DAG; no implementation until T1 final contract is accepted |
 
 ## Reconstructed custody and current evidence (2026-12-15)
 
@@ -60,3 +60,12 @@ This section is reconstructed from prior native-thread receipts, the RUL-007 Arc
 ## Constraints
 
 No EX-143 reactivation, old allocations, real/protected archive operations, real model inference or download, provider/cloud call, unrelated network activity, source mutation, destructive cleanup, editing/export, canonical-main change, production activity, Gate promotion or MCP expansion. Preserve unresolved historical leases; reconcile before any corresponding writer assignment.
+
+## RUL-008 current checkpoint (2026-12-15)
+
+- Numeric candidate `27c94f249cb012dcc900402b9aad54a92a9c4b28` is accepted for the DTO-level numeric repair; `UI04-D6-T1-NUMERIC-METADATA-002` is resolved at DTO level. No numeric repair generation remains. Raw numeric-token validation before Codable remains mandatory at T5/T6.
+- Complete audit over five commits from `3c914d2e760be46a855ce36c493197def2b53920` through `27c94f249cb012dcc900402b9aad54a92a9c4b28`: all five signatures verified; Gitleaks PASS with no matches.
+- `UI04-D6-T1-STRUCTURAL-CONTRACT-003` is a separate HIGH / GOAL_BLOCKER issue. Architect authorized exactly one correction generation on the existing seven paths from base `27c94f2`; no numeric changes.
+- Fresh Luna/medium worker `01a27782-646d-78b1-9682-21f313162829`, local host, project `1c15c3b9-5df2-46fb-9d3b-285b8c2189ee`, bound to branch `codex/vip-ui04-d6-t1-structural-correction-20261215` at exact base/tree. Exclusive seven-path lease released.
+- T1 final contract acceptance remains held until correction, qualification and one consolidated independent review. T2/T3/T4/T8 remain held. No real media/model/provider/archive or runtime operation.
+- `UI04-D6-LEDGER-001` is `RESOLVED_VERIFIED`; native Goal object remains `NOT_OBSERVED`. Published predecessor records remain preserved.

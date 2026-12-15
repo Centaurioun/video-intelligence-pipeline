@@ -30,7 +30,7 @@
     "3f94bba3120e305259c98108541269a4d032bfab",
     "45ad3e5a83f113f54bc72cbb6f32b2ca1d15e672"
   ],
-  "candidate_disposition": "R3_PUBLISHED_INDEPENDENT_REVIEW_PASS_AWAITING_PRINCIPAL_ARCHITECT_DISPOSITION",
+  "candidate_disposition": "R3_NUMERIC_REPAIR_ACCEPTED__T1_FINAL_CONTRACT_ACCEPTANCE_HELD_PENDING_STRUCTURAL_CORRECTION",
   "final_candidate": {
     "commit": "27c94f249cb012dcc900402b9aad54a92a9c4b28",
     "tree": "df57f9610704b1896229e1c8ce4ed9380cf14bf9",
@@ -47,20 +47,22 @@
     "fixtures_changed": false
   },
   "execution": {
-    "binding_directive": "VIP-UI04-D6-RUL-007",
-    "T1": "FINAL_BOUNDED_REPAIR_GENERATION_3_COMPLETE_CANDIDATE_AWAITING_ARCHITECT_DISPOSITION",
+    "binding_directive": "VIP-UI04-D6-RUL-008",
+    "T1": "R3_NUMERIC_REPAIR_ACCEPTED; STRUCTURAL_CORRECTION_GENERATION_1_IN_PROGRESS",
     "repair_budget_after_generation": 0,
-    "T2_T10": "HELD_PENDING_T1_ACCEPTANCE",
+    "T2_T10": "HELD_PENDING_T1_FINAL_CONTRACT_ACCEPTANCE",
     "real_media_model_provider_archive": "NOT_AUTHORIZED",
-    "historical_EX143_goal_reactivation": "PROHIBITED"
+    "historical_EX143_goal_reactivation": "PROHIBITED",
+    "structural_problem_id": "UI04-D6-T1-STRUCTURAL-CONTRACT-003",
+    "structural_correction_generation_budget": 1
   },
   "writer_custody": {
     "previous_worker": "01a2775a-9c65-74d3-8ca4-d10b6e8594cc",
     "previous_worker_status": "TERMINAL_INACTIVE_LEASE_RELEASED",
-    "new_investigator": "01a2776e-8dd5-7cb2-8c4d-92d3b8c6f787",
-    "new_worker_status": "TERMINAL_INACTIVE_LEASE_RELEASED; EXACT_CANDIDATE_COMMITTED_AND_PUBLISHED",
-    "new_worker_branch": "codex/vip-ui04-d6-t1-decimal-roundtrip-r3-native-20261215",
-    "new_worker_worktree": "/Users/yusuf/.codex/worktrees/99e4/video-intelligence-pipeline",
+    "new_investigator": "01a27782-646d-78b1-9682-21f313162829",
+    "new_worker_status": "ACTIVE_STRUCTURAL_CORRECTION_GENERATION_1",
+    "new_worker_branch": "codex/vip-ui04-d6-t1-structural-correction-20261215",
+    "new_worker_worktree": "/Users/yusuf/.codex/worktrees/486a/video-intelligence-pipeline",
     "exclusive_scope": "Existing seven T1 paths only"
   },
   "obligations": [
@@ -106,6 +108,7 @@
     "UI04-D6-T1-SWIFT-001",
     "UI04-D6-T1-INTEGER-PARITY-001",
     "UI04-D6-T1-NUMERIC-METADATA-002",
+    "UI04-D6-T1-STRUCTURAL-CONTRACT-003",
     "UI04-D6-T2-AUTHORITY-001",
     "UI04-D6-LEDGER-001"
   ],
@@ -113,5 +116,12 @@
     "No timestamps reconstructed beyond dated directive/current work context",
     "Native Goal runtime object was not found",
     "No prior committed D6 ledger found in verified refs"
-  ]
+  ],
+  "binding_directive": "VIP-UI04-D6-RUL-008",
+  "complete_candidate_audit": {
+    "range": "3c914d2e760be46a855ce36c493197def2b53920..27c94f249cb012dcc900402b9aad54a92a9c4b28",
+    "commit_count": 5,
+    "signatures": "ALL_FIVE_VERIFIED",
+    "gitleaks": "PASS_NO_MATCHES_ACROSS_ALL_FIVE_COMMITS"
+  }
 }
