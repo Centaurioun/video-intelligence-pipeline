@@ -4,15 +4,22 @@ from __future__ import annotations
 from dataclasses import dataclass
 from contextlib import contextmanager
 from datetime import datetime, timezone
+import json
+import math
 import re
 import sqlite3
 from pathlib import Path
 from uuid import UUID, uuid4
 
-SCHEMA_VERSION = 1
+from .media_presentation_contracts import HitKey
+
+SCHEMA_VERSION = 2
 MAX_TITLE_CHARS = 200
 MAX_PAGE_SIZE = 100
+MAX_WINDOW_QUERY_CHARS = 4096
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
+_EVIDENCE_CLASSES = frozenset({"MATCHED", "MEASURED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE"})
+_VERIFICATION_SEAL = object()
 
 
 @dataclass(frozen=True)
@@ -36,6 +43,123 @@ class SavedSelection:
     timebase_den: int
     generation_id: str | None
     semantic_space_id: str | None
+
+
+@dataclass(frozen=True, init=False)
+class VerifiedWindowReference:
+    """Typed, validated input issued by the accepted-hit verifier boundary.
+
+    Construct only through the verifier's internal issuer. The synthetic issuer
+    below exists for storage tests and makes no claim about live retention rights.
+    """
+
+    hit_key: HitKey
+    original_query: str
+    original_rank: int
+    score: float
+    evidence_class: str
+
+    def __init__(self, hit_key: HitKey, original_query: str, original_rank: int,
+                 score: float, evidence_class: str, *, _seal: object = None) -> None:
+        if _seal is not _VERIFICATION_SEAL:
+            raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
+        _validate_window_reference_fields(hit_key, original_query, original_rank, score, evidence_class)
+        object.__setattr__(self, "hit_key", hit_key)
+        object.__setattr__(self, "original_query", original_query)
+        object.__setattr__(self, "original_rank", original_rank)
+        object.__setattr__(self, "score", float(score))
+        object.__setattr__(self, "evidence_class", evidence_class)
+
+
+@dataclass(frozen=True)
+class SavedWindowReference:
+    selection_id: str
+    collection_id: str
+    hit_key: HitKey
+    original_query: str
+    original_rank: int
+    score: float
+    evidence_class: str
+    created_at: str
+
+
+def _validate_window_reference_fields(hit_key: object, original_query: object, original_rank: object,
+                                      score: object, evidence_class: object) -> None:
+    if type(hit_key) is not HitKey:
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+    if (type(original_query) is not str or not original_query.strip()
+            or len(original_query) > MAX_WINDOW_QUERY_CHARS or "\x00" in original_query):
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+    if type(original_rank) is not int or not 1 <= original_rank <= (1 << 63) - 1:
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+    try:
+        finite_score = math.isfinite(float(score)) if type(score) in (int, float) else False
+    except (OverflowError, ValueError):
+        finite_score = False
+    if not finite_score:
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+    if type(evidence_class) is not str or evidence_class not in _EVIDENCE_CLASSES:
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+
+
+def make_synthetic_verified_window_reference(*, hit_key: HitKey, original_query: str,
+                                             original_rank: int, score: float,
+                                             evidence_class: str) -> VerifiedWindowReference:
+    """Synthetic-only test seam; does not provide production retention authority."""
+    return VerifiedWindowReference(hit_key, original_query, original_rank, score,
+                                   evidence_class, _seal=_VERIFICATION_SEAL)
+
+
+def _create_v1_tables(db: sqlite3.Connection) -> None:
+    db.execute("CREATE TABLE collections (collection_id TEXT PRIMARY KEY, title TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)")
+    db.execute("CREATE TABLE selections (selection_id TEXT PRIMARY KEY, collection_id TEXT NOT NULL REFERENCES collections(collection_id) ON DELETE CASCADE, occurrence_id TEXT NOT NULL, revision_id TEXT NOT NULL, source_sha256 TEXT NOT NULL, stream_index INTEGER NOT NULL, pts INTEGER NOT NULL, timebase_num INTEGER NOT NULL, timebase_den INTEGER NOT NULL, generation_id TEXT, semantic_space_id TEXT, UNIQUE(collection_id, occurrence_id, revision_id, source_sha256, stream_index, pts, timebase_num, timebase_den))")
+
+
+def _create_window_references_table(db: sqlite3.Connection) -> None:
+    db.execute(
+        "CREATE TABLE window_references ("
+        "selection_id TEXT PRIMARY KEY, collection_id TEXT NOT NULL "
+        "REFERENCES collections(collection_id) ON DELETE CASCADE, hit_key_json TEXT NOT NULL, "
+        "original_query TEXT NOT NULL, original_rank INTEGER NOT NULL, score REAL NOT NULL, "
+        "evidence_class TEXT NOT NULL, created_at TEXT NOT NULL, "
+        "UNIQUE(collection_id, hit_key_json, original_query))"
+    )
+
+
+def _table_names(db: sqlite3.Connection) -> set[str]:
+    rows = db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall()
+    return {row[0] for row in rows}
+
+
+def _validate_table_columns(db: sqlite3.Connection, table: str, expected: tuple[str, ...]) -> None:
+    actual = tuple(row[1] for row in db.execute(f"PRAGMA table_info({table})"))
+    if actual != expected:
+        raise ValueError("COLLECTION_SCHEMA_INVALID")
+
+
+def _validate_store_schema(db: sqlite3.Connection, version: int) -> None:
+    expected_tables = {"collections", "selections"} | ({"window_references"} if version == 2 else set())
+    objects = db.execute("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").fetchall()
+    if (_table_names(db) != expected_tables
+            or any(kind != "table" and not (kind == "index" and sql is None)
+                   for kind, _name, sql in objects)):
+        raise ValueError("COLLECTION_SCHEMA_INVALID")
+    expected_sql = {
+        "collections": "CREATE TABLE collections (collection_id TEXT PRIMARY KEY, title TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
+        "selections": "CREATE TABLE selections (selection_id TEXT PRIMARY KEY, collection_id TEXT NOT NULL REFERENCES collections(collection_id) ON DELETE CASCADE, occurrence_id TEXT NOT NULL, revision_id TEXT NOT NULL, source_sha256 TEXT NOT NULL, stream_index INTEGER NOT NULL, pts INTEGER NOT NULL, timebase_num INTEGER NOT NULL, timebase_den INTEGER NOT NULL, generation_id TEXT, semantic_space_id TEXT, UNIQUE(collection_id, occurrence_id, revision_id, source_sha256, stream_index, pts, timebase_num, timebase_den))",
+        "window_references": "CREATE TABLE window_references (selection_id TEXT PRIMARY KEY, collection_id TEXT NOT NULL REFERENCES collections(collection_id) ON DELETE CASCADE, hit_key_json TEXT NOT NULL, original_query TEXT NOT NULL, original_rank INTEGER NOT NULL, score REAL NOT NULL, evidence_class TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(collection_id, hit_key_json, original_query))",
+    }
+    actual_sql = {name: sql for kind, name, sql in objects if kind == "table"}
+    normalize = lambda value: "".join(value.lower().split())
+    for table in expected_tables:
+        if actual_sql.get(table) is None or normalize(actual_sql[table]) != normalize(expected_sql[table]):
+            raise ValueError("COLLECTION_SCHEMA_INVALID")
+    _validate_table_columns(db, "collections", ("collection_id", "title", "created_at", "updated_at"))
+    _validate_table_columns(db, "selections", ("selection_id", "collection_id", "occurrence_id", "revision_id", "source_sha256", "stream_index", "pts", "timebase_num", "timebase_den", "generation_id", "semantic_space_id"))
+    if version == 2:
+        _validate_table_columns(db, "window_references", ("selection_id", "collection_id", "hit_key_json", "original_query", "original_rank", "score", "evidence_class", "created_at"))
+    if db.execute("PRAGMA foreign_key_check").fetchone() is not None:
+        raise ValueError("COLLECTION_DATABASE_CORRUPT")
 
 
 def _now() -> str:
@@ -70,43 +194,48 @@ class CollectionStore:
         try:
             self._db.execute("PRAGMA foreign_keys=ON")
             if existed:
-                result = self._db.execute("PRAGMA integrity_check").fetchone()
+                try:
+                    result = self._db.execute("PRAGMA integrity_check").fetchone()
+                except sqlite3.DatabaseError:
+                    raise ValueError("COLLECTION_DATABASE_CORRUPT") from None
                 if result != ("ok",):
                     raise ValueError("COLLECTION_DATABASE_CORRUPT")
             version = self._db.execute("PRAGMA user_version").fetchone()[0]
-            if version not in (0, SCHEMA_VERSION):
+            if version not in (0, 1, SCHEMA_VERSION):
                 raise ValueError("COLLECTION_SCHEMA_UNSUPPORTED")
-            if version == 0 and existed and self._db.execute(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
-            ).fetchone():
+            if version == 0 and existed and _table_names(self._db):
                 raise ValueError("COLLECTION_SCHEMA_UNSUPPORTED")
-            if version == 0:
+            if version == 1:
+                _validate_store_schema(self._db, 1)
+                self._migrate_v1_to_v2()
+            elif version == 0:
                 self._db.execute("BEGIN IMMEDIATE")
                 try:
-                    self._db.execute(
-                        "CREATE TABLE collections ("
-                        "collection_id TEXT PRIMARY KEY, title TEXT NOT NULL, "
-                        "created_at TEXT NOT NULL, updated_at TEXT NOT NULL)"
-                    )
-                    self._db.execute(
-                        "CREATE TABLE selections ("
-                        "selection_id TEXT PRIMARY KEY, collection_id TEXT NOT NULL "
-                        "REFERENCES collections(collection_id) ON DELETE CASCADE, "
-                        "occurrence_id TEXT NOT NULL, revision_id TEXT NOT NULL, "
-                        "source_sha256 TEXT NOT NULL, stream_index INTEGER NOT NULL, "
-                        "pts INTEGER NOT NULL, timebase_num INTEGER NOT NULL, "
-                        "timebase_den INTEGER NOT NULL, generation_id TEXT, "
-                        "semantic_space_id TEXT, UNIQUE(collection_id, occurrence_id, revision_id, "
-                        "source_sha256, stream_index, pts, timebase_num, timebase_den))"
-                    )
+                    _create_v1_tables(self._db)
+                    _create_window_references_table(self._db)
                     self._db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                     self._db.execute("COMMIT")
                 except Exception:
                     if self._db.in_transaction:
                         self._db.execute("ROLLBACK")
                     raise
+                _validate_store_schema(self._db, SCHEMA_VERSION)
+            else:
+                _validate_store_schema(self._db, SCHEMA_VERSION)
         except Exception:
             self._db.close()
+            raise
+
+    def _migrate_v1_to_v2(self) -> None:
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            _create_window_references_table(self._db)
+            self._db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+            _validate_store_schema(self._db, SCHEMA_VERSION)
+            self._db.execute("COMMIT")
+        except Exception:
+            if self._db.in_transaction:
+                self._db.execute("ROLLBACK")
             raise
 
     def close(self) -> None:
@@ -214,3 +343,63 @@ class CollectionStore:
             )
             if cursor.rowcount != 1:
                 raise ValueError("COLLECTION_SELECTION_NOT_FOUND")
+
+    def add_window_reference(self, collection_id: str,
+                             reference: VerifiedWindowReference) -> SavedWindowReference:
+        key = _uuid(collection_id, "COLLECTION_NOT_FOUND")
+        if type(reference) is not VerifiedWindowReference:
+            raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
+        _validate_window_reference_fields(reference.hit_key, reference.original_query,
+                                          reference.original_rank, reference.score,
+                                          reference.evidence_class)
+        selection_id, created_at = str(uuid4()), _now()
+        hit_json = json.dumps(reference.hit_key.to_dict(), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        try:
+            with self._transaction():
+                self._db.execute(
+                    "INSERT INTO window_references VALUES (?,?,?,?,?,?,?,?)",
+                    (selection_id, key, hit_json, reference.original_query,
+                     reference.original_rank, reference.score, reference.evidence_class, created_at),
+                )
+                self._db.execute("UPDATE collections SET updated_at=? WHERE collection_id=?", (created_at, key))
+        except sqlite3.IntegrityError as exc:
+            if "FOREIGN KEY" in str(exc):
+                raise ValueError("COLLECTION_NOT_FOUND") from None
+            raise ValueError("COLLECTION_WINDOW_REFERENCE_DUPLICATE") from None
+        return SavedWindowReference(selection_id, key, reference.hit_key, reference.original_query,
+                                    reference.original_rank, reference.score,
+                                    reference.evidence_class, created_at)
+
+    def list_window_references(self, collection_id: str, *, limit: int = 50,
+                               offset: int = 0) -> tuple[SavedWindowReference, ...]:
+        key = _uuid(collection_id, "COLLECTION_NOT_FOUND")
+        if type(limit) is not int or not 1 <= limit <= MAX_PAGE_SIZE or type(offset) is not int or offset < 0:
+            raise ValueError("COLLECTION_PAGE_INVALID")
+        self.get(key)
+        rows = self._db.execute(
+            "SELECT selection_id,collection_id,hit_key_json,original_query,original_rank,score,evidence_class,created_at "
+            "FROM window_references WHERE collection_id=? ORDER BY rowid LIMIT ? OFFSET ?",
+            (key, limit, offset),
+        ).fetchall()
+        results = []
+        for selection_id, collection_id, hit_json, query, rank, score, evidence_class, created_at in rows:
+            try:
+                hit_record = json.loads(hit_json)
+                hit = HitKey.from_dict(hit_record)
+                _validate_window_reference_fields(hit, query, rank, score, evidence_class)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                raise ValueError("COLLECTION_DATABASE_CORRUPT") from None
+            results.append(SavedWindowReference(selection_id, collection_id, hit, query,
+                                                rank, score, evidence_class, created_at))
+        return tuple(results)
+
+    def remove_window_reference(self, collection_id: str, selection_id: str) -> None:
+        key = _uuid(collection_id, "COLLECTION_WINDOW_REFERENCE_NOT_FOUND")
+        selection = _uuid(selection_id, "COLLECTION_WINDOW_REFERENCE_NOT_FOUND")
+        with self._transaction():
+            cursor = self._db.execute(
+                "DELETE FROM window_references WHERE collection_id=? AND selection_id=?",
+                (key, selection),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("COLLECTION_WINDOW_REFERENCE_NOT_FOUND")
