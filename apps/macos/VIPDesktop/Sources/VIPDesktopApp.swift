@@ -1874,7 +1874,8 @@ final class DiscoveryModel: ObservableObject {
     func selectPersonalLocalSample(_ index: Int, for hit: PersonalLocalSearchHit) {
         guard selectedPersonalLocalHit == hit,
               let samples = personalLocalMediaSamples[hit.id]?.filter({ $0.profile == "SELECTED" }),
-              samples.indices.contains(index), let acceptance = personalLocalAcceptance else { return }
+              samples.indices.contains(index), let acceptance = personalLocalAcceptance,
+              livePersonalLocalMediaAcceptance == acceptance else { return }
         guard samples[index].mediaState == .ready else {
             personalLocalMediaStatus = "Selected visual sample is unavailable; previous admitted image remains selected."
             return

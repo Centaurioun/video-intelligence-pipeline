@@ -612,6 +612,39 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                        "B's server-side ACK must not make historical A live for WINDOW media requests")
     }
 
+    func testRevokedAcceptanceCannotMutateSelectedSampleOrCacheState() async throws {
+        let child = makeChild()
+        let model = configuredModel(child: child)
+        model.personalLocalQuery = "A"
+        await model.searchPersonalLocal()
+        let hit = try XCTUnwrap(model.personalLocalHits.first)
+        model.selectPersonalLocalHit(hit)
+        for _ in 0..<100 where model.selectedPersonalLocalImageIdentity == nil {
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        let displayedIdentity = try XCTUnwrap(model.selectedPersonalLocalImageIdentity)
+        let displayedImage = try XCTUnwrap(model.selectedPersonalLocalImage(for: hit))
+        let cache = try XCTUnwrap(Mirror(reflecting: model).children
+            .first(where: { $0.label == "mediaImageCache" })?.value as? MediaImageCache)
+        let selectedCacheIdentity = cache.selectedIdentity
+        let displayedIndex = model.personalLocalMediaSelectionIndex[hit.id]
+
+        model.personalLocalQuery = "B"
+        let historicalStatus = model.personalLocalMediaStatus
+        let mediaOperations = child.observedOperations.filter { $0 == "media_manifest" || $0 == "media_image" }
+        model.selectPersonalLocalSample(1, for: hit)
+        try? await Task.sleep(for: .milliseconds(40))
+
+        XCTAssertEqual(model.selectedPersonalLocalImageIdentity, displayedIdentity)
+        XCTAssertTrue(model.selectedPersonalLocalImage(for: hit) === displayedImage)
+        XCTAssertEqual(model.personalLocalMediaSelectionIndex[hit.id], displayedIndex)
+        XCTAssertEqual(cache.selectedIdentity, selectedCacheIdentity,
+                       "A revoked historical request cannot clear the currently admitted cache selection")
+        XCTAssertEqual(model.personalLocalMediaStatus, historicalStatus,
+                       "A request that cannot execute must not publish a misleading loading status")
+        XCTAssertEqual(child.observedOperations.filter { $0 == "media_manifest" || $0 == "media_image" }, mediaOperations)
+    }
+
     func testUncertainAcknowledgementDoesNotPromoteHistoricalHitToLiveWindow() async {
         let child = makeChild()
         let model = configuredModel(child: child)
