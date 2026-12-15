@@ -2,11 +2,131 @@ from __future__ import annotations
 
 import hashlib
 import io
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from PIL import Image
 
 from test_media_presentation import _fixture
+
+
+def test_concurrent_distinct_publications_keep_both_catalog_entries(tmp_path, monkeypatch):
+    from vip_fvs import media_derivatives
+
+    service, _, _, _, payload, *_ = _fixture(tmp_path)
+    from vip_fvs.media_presentation import MediaPresentationService
+    other_instance = MediaPresentationService(service.authority)
+    original_catalog = media_derivatives._catalog
+    both_read_old_catalog = threading.Barrier(2)
+
+    def synchronized_catalog(authority):
+        result = original_catalog(authority)
+        try:
+            both_read_old_catalog.wait(timeout=0.1)
+        except threading.BrokenBarrierError:
+            pass
+        return result
+
+    monkeypatch.setattr(media_derivatives, "_catalog", synchronized_catalog)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        card = pool.submit(service.publish_derivative, "frame-0", "CARD", payload)
+        selected = pool.submit(other_instance.publish_derivative, "frame-0", "SELECTED", payload)
+        assert card.result(timeout=10) != selected.result(timeout=10)
+
+    monkeypatch.setattr(media_derivatives, "_catalog", original_catalog)
+    import json
+    entries = json.loads(service.catalog_bytes())["entries"]
+    assert len(entries) == 2
+
+
+def test_concurrent_same_identity_publication_is_deterministic_and_intact(tmp_path):
+    import json
+    from vip_fvs import media_derivatives
+
+    service, _, _, _, payload, *_ = _fixture(tmp_path)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(service.publish_derivative, "frame-0", "CARD", payload)
+        second = pool.submit(service.publish_derivative, "frame-0", "CARD", payload)
+        first_id, second_id = first.result(timeout=10), second.result(timeout=10)
+    assert first_id == second_id
+    assert list(json.loads(service.catalog_bytes())["entries"]) == [first_id]
+    assert service.image(service.default_scope, first_id) == service.image(service.default_scope, second_id)
+
+
+def test_authority_is_revalidated_after_waiting_for_catalog_writer_lock(tmp_path, monkeypatch):
+    import fcntl
+    import os
+    from vip_fvs import media_derivatives, media_presentation
+
+    service, authority, _, _, payload, *_ = _fixture(tmp_path)
+    before = service.catalog_bytes()
+    parent = service.parent_commitment("frame-0")
+    lock_path = tmp_path / "derivatives" / ".media-catalog.lock"
+    lock_fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+    real_flock = fcntl.flock
+    real_validate = media_presentation._validate_authority
+    waiting = threading.Event()
+    calls = 0
+
+    def observe_flock(fd, operation):
+        if operation == fcntl.LOCK_EX:
+            waiting.set()
+        return real_flock(fd, operation)
+
+    def expire_after_wait(candidate, *, purpose):
+        nonlocal calls
+        calls += 1
+        if calls > 2:
+            raise media_presentation.MediaPresentationDenied("MEDIA_AUTHORITY_EXPIRED")
+        return real_validate(candidate, purpose=purpose)
+
+    try:
+        real_flock(lock_fd, fcntl.LOCK_EX)
+        monkeypatch.setattr(media_derivatives.fcntl, "flock", observe_flock)
+        monkeypatch.setattr(media_presentation, "_validate_authority", expire_after_wait)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            publication = pool.submit(media_derivatives.publish_derivative, authority, "frame-0", "CARD",
+                                      payload, parent)
+            assert waiting.wait(timeout=5)
+            assert not publication.done()
+            real_flock(lock_fd, fcntl.LOCK_UN)
+            with pytest.raises(media_derivatives.DerivativeDenied, match="PUBLICATION_FAILED"):
+                publication.result(timeout=5)
+    finally:
+        real_flock(lock_fd, fcntl.LOCK_UN)
+        os.close(lock_fd)
+    monkeypatch.setattr(media_presentation, "_validate_authority", real_validate)
+    assert service.catalog_bytes() == before
+
+
+def test_reader_observes_complete_old_or_new_catalog_during_publish(tmp_path, monkeypatch):
+    from vip_fvs import media_derivatives
+
+    service, _, _, _, payload, *_ = _fixture(tmp_path)
+    service.publish_derivative("frame-0", "CARD", payload)
+    old = service.catalog_bytes()
+    original_rename = media_derivatives.os.rename
+    at_catalog_publish = threading.Event()
+    resume_publish = threading.Event()
+
+    def pause_catalog_rename(source, target, *, src_dir_fd, dst_dir_fd):
+        if target == "catalog.json":
+            at_catalog_publish.set()
+            assert resume_publish.wait(timeout=5)
+        return original_rename(source, target, src_dir_fd=src_dir_fd, dst_dir_fd=dst_dir_fd)
+
+    monkeypatch.setattr(media_derivatives.os, "rename", pause_catalog_rename)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        publish = pool.submit(service.publish_derivative, "frame-0", "SELECTED", payload)
+        assert at_catalog_publish.wait(timeout=5)
+        during = service.catalog_bytes()
+        resume_publish.set()
+        publish.result(timeout=5)
+    new = service.catalog_bytes()
+    assert during == old
+    assert new != old
+    assert media_derivatives._catalog(service.authority)[1]["entries"]
 
 
 def test_derivative_limits_mime_geometry_and_parent_binding(tmp_path):

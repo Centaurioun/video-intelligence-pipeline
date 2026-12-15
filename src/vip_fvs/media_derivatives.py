@@ -5,9 +5,12 @@ import hashlib
 import io
 import json
 import os
+from contextlib import contextmanager
+import fcntl
 from pathlib import Path
 import secrets
 from dataclasses import dataclass
+import stat
 
 from PIL import Image, ImageOps
 from gate0.canonical_json import canonical_bytes
@@ -103,6 +106,37 @@ def _atomic_write(authority: object, name: str, raw: bytes) -> None:
         os.close(root_fd)
 
 
+@contextmanager
+def _catalog_writer_lock(authority: object):
+    """Serialize catalog read-modify-publish across instances and local processes."""
+    from .media_presentation import _open_admitted_root, _validate_authority
+
+    _validate_authority(authority, purpose="PUBLISH_DERIVATIVE")
+    root_fd = _open_admitted_root(authority, "cache")
+    lock_fd = -1
+    try:
+        lock_flags = os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            lock_fd = os.open(".media-catalog.lock", lock_flags | os.O_CREAT | os.O_EXCL, 0o600,
+                              dir_fd=root_fd)
+        except FileExistsError:
+            lock_fd = os.open(".media-catalog.lock", lock_flags, dir_fd=root_fd)
+        lock_stat = os.fstat(lock_fd)
+        if not stat.S_ISREG(lock_stat.st_mode) or lock_stat.st_nlink != 1:
+            raise DerivativeDenied("MEDIA_CATALOG_LOCK_INVALID")
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        # Authority may expire or the admitted root may change while waiting.
+        _validate_authority(authority, purpose="PUBLISH_DERIVATIVE")
+        yield
+    finally:
+        if lock_fd >= 0:
+            try:
+                fcntl.flock(lock_fd, fcntl.LOCK_UN)
+            finally:
+                os.close(lock_fd)
+        os.close(root_fd)
+
+
 def _read_cache_file(authority: object, name: str, *, max_bytes: int) -> bytes:
     from .media_presentation import _open_admitted_root
     if Path(name).name != name:
@@ -156,14 +190,15 @@ def publish_derivative(authority: object, frame_id: str, profile: str, raw: byte
                 "profile": profile, "render": {k: metadata[k] for k in ("mime", "width", "height", "artifact_sha256")}}
     derivative_id = hashlib.sha256(canonical_bytes(identity)).hexdigest()
     try:
-        _atomic_write(authority, f"{derivative_id}.jpg", derivative)
-        _, body = _catalog(authority)
-        entries = dict(body["entries"])
-        entries[derivative_id] = {**identity, **metadata, "relative_path": f"{derivative_id}.jpg",
-            "evidence_domain": authority.evidence_domain, "expires_at": authority.expires_at}
-        new_body = {"schema_id": body["schema_id"], "entries": entries}
-        envelope = {**new_body, "seal_sha256": hashlib.sha256(canonical_bytes(new_body)).hexdigest()}
-        _atomic_write(authority, "catalog.json", canonical_bytes(envelope))
+        with _catalog_writer_lock(authority):
+            _atomic_write(authority, f"{derivative_id}.jpg", derivative)
+            _, body = _catalog(authority)
+            entries = dict(body["entries"])
+            entries[derivative_id] = {**identity, **metadata, "relative_path": f"{derivative_id}.jpg",
+                "evidence_domain": authority.evidence_domain, "expires_at": authority.expires_at}
+            new_body = {"schema_id": body["schema_id"], "entries": entries}
+            envelope = {**new_body, "seal_sha256": hashlib.sha256(canonical_bytes(new_body)).hexdigest()}
+            _atomic_write(authority, "catalog.json", canonical_bytes(envelope))
     except Exception as exc:
         raise DerivativeDenied("MEDIA_DERIVATIVE_PUBLICATION_FAILED") from exc
     return derivative_id
