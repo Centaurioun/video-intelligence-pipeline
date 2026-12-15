@@ -24,6 +24,7 @@ _PROFILE_LONG_EDGE_LIMITS = {"CARD": 320, "SELECTED": 960}
 _MAX_BYTES = 40_960
 _MAX_PIXELS = 1_000_000
 _MAX_PARENT_BYTES = 20 * 1024 * 1024
+_MAX_DECODE_TASKS = 2
 
 
 def _profile_allows_dimensions(profile: object, width: object, height: object) -> bool:
@@ -39,15 +40,31 @@ class DerivativeResult:
     metadata: dict[str, object]
 
 
-def render_derivative(raw: bytes, profile: str, parent: str) -> DerivativeResult:
-    if (type(raw) is not bytes or len(raw) > _MAX_PARENT_BYTES or type(profile) is not str
+@contextmanager
+def _decode_slot(authority: object):
+    semaphore = getattr(authority, "decode_semaphore", None)
+    if semaphore is None or not semaphore.acquire(blocking=False):
+        raise DerivativeDenied("MEDIA_DECODE_CONCURRENCY_LIMIT")
+    try:
+        yield
+    finally:
+        semaphore.release()
+
+
+def render_derivative(raw: bytes, profile: str, parent: str, *, max_parent_bytes: int = _MAX_PARENT_BYTES,
+                      max_encoded_bytes: int = _MAX_BYTES,
+                      max_decoded_pixels: int = _MAX_PIXELS) -> DerivativeResult:
+    if (type(max_parent_bytes) is not int or type(max_encoded_bytes) is not int
+            or type(max_decoded_pixels) is not int or not 1 <= max_parent_bytes <= _MAX_PARENT_BYTES
+            or not 1 <= max_encoded_bytes <= _MAX_BYTES or not 1 <= max_decoded_pixels <= _MAX_PIXELS
+            or type(raw) is not bytes or len(raw) > max_parent_bytes or type(profile) is not str
             or profile not in _PROFILE_LONG_EDGE_LIMITS
             or type(parent) is not str or len(parent) != 64
             or any(char not in "0123456789abcdef" for char in parent)):
         raise DerivativeDenied("MEDIA_DERIVATIVE_INPUT_INVALID")
     try:
         with Image.open(io.BytesIO(raw)) as image:
-            if image.format not in {"PNG", "JPEG"} or image.width * image.height > _MAX_PIXELS:
+            if image.format not in {"PNG", "JPEG"} or image.width * image.height > max_decoded_pixels:
                 raise DerivativeDenied("MEDIA_DERIVATIVE_INPUT_INVALID")
             image.load()
             image = ImageOps.exif_transpose(image).convert("RGB")
@@ -60,7 +77,7 @@ def render_derivative(raw: bytes, profile: str, parent: str) -> DerivativeResult
     except Exception as exc:
         raise DerivativeDenied("MEDIA_DERIVATIVE_DECODE_FAILED") from exc
     result = output.getvalue()
-    if len(result) > _MAX_BYTES or image.width * image.height > _MAX_PIXELS:
+    if len(result) > max_encoded_bytes or image.width * image.height > max_decoded_pixels:
         raise DerivativeDenied("MEDIA_DERIVATIVE_LIMIT_EXCEEDED")
     return DerivativeResult(result, {"mime": "image/jpeg", "width": image.width, "height": image.height,
                     "byte_length": len(result), "artifact_sha256": hashlib.sha256(result).hexdigest(),
@@ -186,7 +203,12 @@ def publish_derivative(authority: object, frame_id: str, profile: str, raw: byte
     authority = _validate_authority(authority, purpose="PUBLISH_DERIVATIVE")
     if profile not in authority.profiles:
         raise DerivativeDenied("MEDIA_PROFILE_NOT_AUTHORIZED")
-    rendered = render_derivative(raw, profile, parent)
+    with _decode_slot(authority):
+        rendered = render_derivative(
+            raw, profile, parent, max_parent_bytes=authority.max_parent_bytes,
+            max_encoded_bytes=authority.max_encoded_bytes,
+            max_decoded_pixels=authority.max_decoded_pixels,
+        )
     derivative, metadata = rendered.raw, rendered.metadata
     frame = next((f for row in authority.workload.manifest["windows"] for f in row["frames"]
                   if f["frame_id"] == frame_id), None)
@@ -252,22 +274,24 @@ def read_derivative(authority: object, derivative_id: str, scope: object) -> byt
             or target_name != f"{derivative_id}.jpg"):
         raise DerivativeDenied("MEDIA_DERIVATIVE_PATH_INVALID")
     try:
-        raw = _read_cache_file(authority, target_name, max_bytes=_MAX_BYTES)
+        raw = _read_cache_file(authority, target_name, max_bytes=authority.max_encoded_bytes)
     except Exception as exc:
         raise DerivativeDenied("MEDIA_DERIVATIVE_UNAVAILABLE") from exc
-    if (len(raw) != entry.get("byte_length") or len(raw) > _MAX_BYTES
+    if (len(raw) != entry.get("byte_length") or len(raw) > authority.max_encoded_bytes
             or hashlib.sha256(raw).hexdigest() != entry.get("artifact_sha256")):
         raise DerivativeDenied("MEDIA_DERIVATIVE_DIGEST_MISMATCH")
     try:
-        with Image.open(io.BytesIO(raw)) as image:
-            if (image.format != "JPEG" or entry.get("mime") != "image/jpeg"
-                    or image.size != (entry.get("width"), entry.get("height"))
-                    or image.width * image.height > _MAX_PIXELS
-                    or not _profile_allows_dimensions(entry.get("profile"), image.width, image.height)):
-                raise ValueError
-            image.load()
+        with _decode_slot(authority):
+            with Image.open(io.BytesIO(raw)) as image:
+                if (image.format != "JPEG" or entry.get("mime") != "image/jpeg"
+                        or image.size != (entry.get("width"), entry.get("height"))
+                        or image.width * image.height > authority.max_decoded_pixels
+                        or not _profile_allows_dimensions(entry.get("profile"), image.width, image.height)):
+                    raise ValueError
+                image.load()
     except Exception as exc:
         raise DerivativeDenied("MEDIA_DERIVATIVE_METADATA_MISMATCH") from exc
+    _validate_authority(authority, purpose="READ_DERIVATIVE")
     return raw
 
 

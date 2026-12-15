@@ -256,6 +256,186 @@ def test_synthetic_authority_binds_real_catalog_projection_and_verified_workload
     assert authority.workload.pts_timebase_evidence_sha256 == ordinary_v2_pts_timebase_sha256(mapping)
 
 
+def _signed_media_presentation_grant(authority, operations, *, limits=None,
+                                    evidence_domain="SYNTHETIC_FIXTURE", scope_changes=None,
+                                    issuer_ref="synthetic-media-test-issuer"):
+    import hmac
+    from dataclasses import replace
+    from datetime import datetime, timezone
+
+    from vip_fvs.source_authority.contracts import (
+        ALGORITHM, GrantEnvelope, GrantPayload, MediaPresentationScope, TrustAnchor,
+        fingerprint_public_key,
+    )
+    from vip_fvs.source_authority.signature_check import TrustStore
+
+    class TestVerifier:
+        @staticmethod
+        def make_signature(key, message):
+            return b"TEST_ONLY:" + hashlib.sha256(b"not-p256\x00" + key + message).digest()
+
+        def verify(self, key, message, signature):
+            return hmac.compare_digest(signature, self.make_signature(key, message))
+
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    expiry = datetime.fromtimestamp(authority.expires_at, timezone.utc).replace(microsecond=0)
+    manifest = authority.workload.manifest
+    source = manifest["source_identity"]
+    windows = manifest["windows"]
+    frames = tuple(frame["frame_id"] for row in windows for frame in row["frames"])
+    scope_limits = limits or {
+        "profiles": ("CARD", "SELECTED"), "max_encoded_bytes": 40_960,
+        "max_decoded_pixels": 1_000_000, "max_parent_bytes": 20 * 1024 * 1024,
+        "max_decode_tasks": 2,
+    }
+    scope = MediaPresentationScope(
+        schema_id="vip_fvs.media-presentation.v1", occurrence_id=authority.source_key.occurrence_id,
+        startup_identity_sha256=authority.startup_identity_sha256,
+        completion_sha256=authority.completion_sha256,
+        terminal_commitment_sha256=authority.terminal_record_sha256,
+        workload_sha256=authority.workload.sha256,
+        pts_timebase_evidence_sha256=authority.workload.pts_timebase_evidence_sha256,
+        source_id=source["source_id"], source_revision=source["source_revision_id"],
+        source_sha256=authority.source_key.source_sha256, stream_index=authority.source_key.stream_index,
+        window_fingerprints=tuple(row["window_fingerprint"] for row in windows),
+        prepared_frame_ids=frames, prepared_root=authority.prepared_root,
+        prepared_root_device=authority.prepared_identity[0], prepared_root_inode=authority.prepared_identity[1],
+        derivative_cache_root=authority.cache_root, derivative_cache_root_device=authority.cache_identity[0],
+        derivative_cache_root_inode=authority.cache_identity[1],
+        status_snapshot_sha256=authority.status_snapshot_sha256, evidence_domain=evidence_domain, **scope_limits,
+    )
+    if scope_changes:
+        scope = replace(scope, **scope_changes)
+    key = b"synthetic-media-grant-key"
+    verifier = TestVerifier()
+    fingerprint = fingerprint_public_key(key)
+    payload = GrantPayload(
+        schema_version="vip_fvs.source_authority.grant.v1",
+        signature_domain="vip-source-authority/grant/v1", grant_id="synthetic-media-grant-1",
+        issuer_ref=issuer_ref, issuer_fingerprint=fingerprint,
+        issued_at=now.strftime("%Y-%m-%dT%H:%M:%SZ"), expires_at=expiry.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        purpose="MEDIA_PRESENTATION", operations=operations, artifact_types=("media_presentation",),
+        boundary="LOCAL_ONLY", retention_scope="MEDIA_PRESENTATION_LOCAL", scope=scope,
+    )
+    envelope = GrantEnvelope(ALGORITHM, payload, verifier.make_signature(key, payload.to_signing_bytes()))
+    trust_store = TrustStore({"synthetic-media-test-issuer": TrustAnchor(
+        "synthetic-media-test-issuer", fingerprint, key)}, verifier)
+    return envelope.to_bytes(), trust_store, now.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_media_grant_read_only_adapter_cannot_publish_derivatives(tmp_path):
+    import time
+    from vip_fvs.media_presentation import (
+        MediaPresentationDenied, _load_synthetic_media_presentation_grant_for_test,
+    )
+
+    service, authority, *_ = _fixture(tmp_path, expiry=int(time.time()) + 120)
+    grant, trust, now = _signed_media_presentation_grant(authority, ("MEDIA_PRESENTATION_READ",))
+    admitted = _load_synthetic_media_presentation_grant_for_test(
+        authority=authority, grant_envelope_bytes=grant, trust_store=trust, now=now)
+    assert admitted.authority.allowed_operations == ("MANIFEST", "READ_DERIVATIVE", "SUMMARY")
+    admitted.manifest(admitted.default_scope, 8, 0)
+    with pytest.raises(MediaPresentationDenied, match="OPERATION_DENIED"):
+        admitted.publish_derivative("frame-0", "CARD", Path(authority.prepared_root, "frames/frame-0.png").read_bytes())
+    assert service is not None
+
+
+def test_media_grant_requires_both_read_and_publish_and_enforces_granted_caps(tmp_path):
+    import time
+    from vip_fvs.media_presentation import MediaPresentationDenied, _load_synthetic_media_presentation_grant_for_test
+
+    service, authority, *_ = _fixture(tmp_path, expiry=int(time.time()) + 120)
+    write_only, trust, now = _signed_media_presentation_grant(authority, ("MEDIA_DERIVATIVE_PUBLISH",))
+    with pytest.raises(MediaPresentationDenied, match="READ_PERMISSION_REQUIRED"):
+        _load_synthetic_media_presentation_grant_for_test(
+            authority=authority, grant_envelope_bytes=write_only, trust_store=trust, now=now)
+
+    grant, trust, now = _signed_media_presentation_grant(
+        authority, ("MEDIA_DERIVATIVE_PUBLISH", "MEDIA_PRESENTATION_READ"),
+        limits={"profiles": ("CARD",), "max_encoded_bytes": 1,
+                "max_decoded_pixels": 100, "max_parent_bytes": 1_000_000, "max_decode_tasks": 1},
+    )
+    admitted = _load_synthetic_media_presentation_grant_for_test(
+        authority=authority, grant_envelope_bytes=grant, trust_store=trust, now=now)
+    assert admitted.authority.allowed_operations[-1] == "PUBLISH_DERIVATIVE"
+    with pytest.raises(ValueError, match="PROFILE_NOT_AUTHORIZED"):
+        admitted.publish_derivative("frame-0", "SELECTED", Path(authority.prepared_root, "frames/frame-0.png").read_bytes())
+    with pytest.raises((MediaPresentationDenied, ValueError)):
+        admitted.publish_derivative("frame-0", "CARD", Path(authority.prepared_root, "frames/frame-0.png").read_bytes())
+
+
+def test_media_grant_adapter_rejects_real_evidence_domain(tmp_path):
+    import time
+    from vip_fvs.media_presentation import MediaPresentationDenied, _load_synthetic_media_presentation_grant_for_test
+
+    _, authority, *_ = _fixture(tmp_path, expiry=int(time.time()) + 120)
+    grant, trust, now = _signed_media_presentation_grant(
+        authority, ("MEDIA_PRESENTATION_READ",), evidence_domain="REAL")
+    with pytest.raises(MediaPresentationDenied, match="REAL_AUTHORITY_UNAVAILABLE"):
+        _load_synthetic_media_presentation_grant_for_test(
+            authority=authority, grant_envelope_bytes=grant, trust_store=trust, now=now)
+
+
+@pytest.mark.parametrize("limits,expected_error", [
+    ({"profiles": ("CARD",), "max_encoded_bytes": 40_960, "max_decoded_pixels": 1,
+      "max_parent_bytes": 1_000_000, "max_decode_tasks": 1}, "MEDIA_DERIVATIVE_INPUT_INVALID"),
+    ({"profiles": ("CARD",), "max_encoded_bytes": 40_960, "max_decoded_pixels": 1_000_000,
+      "max_parent_bytes": 1, "max_decode_tasks": 1}, "MEDIA_SAMPLE_UNAVAILABLE"),
+])
+def test_media_grant_decoded_and_parent_byte_caps_apply_at_use(tmp_path, limits, expected_error):
+    import time
+    from vip_fvs.media_presentation import _load_synthetic_media_presentation_grant_for_test
+
+    _, authority, _, _, payload, *_ = _fixture(tmp_path, expiry=int(time.time()) + 120)
+    grant, trust, now = _signed_media_presentation_grant(
+        authority, ("MEDIA_DERIVATIVE_PUBLISH", "MEDIA_PRESENTATION_READ"), limits=limits)
+    admitted = _load_synthetic_media_presentation_grant_for_test(
+        authority=authority, grant_envelope_bytes=grant, trust_store=trust, now=now)
+    with pytest.raises(ValueError, match=expected_error):
+        admitted.publish_derivative("frame-0", "CARD", payload)
+
+
+@pytest.mark.parametrize("scope_changes", [
+    {"occurrence_id": "other-occurrence"}, {"startup_identity_sha256": "f" * 64},
+    {"completion_sha256": "f" * 64}, {"terminal_commitment_sha256": "f" * 64},
+    {"workload_sha256": "f" * 64}, {"pts_timebase_evidence_sha256": "f" * 64},
+    {"source_id": "other-source"}, {"source_revision": "other-revision"},
+    {"source_sha256": "f" * 64}, {"stream_index": 1},
+    {"window_fingerprints": ("f" * 64,)}, {"prepared_frame_ids": ("other-frame",)},
+    {"prepared_root": "/synthetic/other-prepared"}, {"prepared_root_inode": 999},
+    {"derivative_cache_root": "/synthetic/other-cache"}, {"derivative_cache_root_device": 999},
+    {"status_snapshot_sha256": "f" * 64},
+])
+def test_media_grant_adapter_rejects_signed_identity_binding_mismatches(tmp_path, scope_changes):
+    import time
+    from vip_fvs.media_presentation import MediaPresentationDenied, _load_synthetic_media_presentation_grant_for_test
+
+    _, authority, *_ = _fixture(tmp_path, expiry=int(time.time()) + 120)
+    grant, trust, now = _signed_media_presentation_grant(
+        authority, ("MEDIA_PRESENTATION_READ",), scope_changes=scope_changes)
+    with pytest.raises(MediaPresentationDenied, match="SCOPE_MISMATCH"):
+        _load_synthetic_media_presentation_grant_for_test(
+            authority=authority, grant_envelope_bytes=grant, trust_store=trust, now=now)
+
+
+def test_media_grant_adapter_rejects_unknown_issuer_and_expiry_at_use(tmp_path):
+    import time
+    from datetime import datetime, timezone
+    from vip_fvs.media_presentation import MediaPresentationDenied, _load_synthetic_media_presentation_grant_for_test
+
+    _, authority, *_ = _fixture(tmp_path, expiry=int(time.time()) + 120)
+    grant, trust, now = _signed_media_presentation_grant(
+        authority, ("MEDIA_PRESENTATION_READ",), issuer_ref="unlisted-test-issuer")
+    with pytest.raises(MediaPresentationDenied, match="VERIFICATION_FAILED"):
+        _load_synthetic_media_presentation_grant_for_test(
+            authority=authority, grant_envelope_bytes=grant, trust_store=trust, now=now)
+    grant, trust, _ = _signed_media_presentation_grant(authority, ("MEDIA_PRESENTATION_READ",))
+    expiry = datetime.fromtimestamp(authority.expires_at, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with pytest.raises(MediaPresentationDenied, match="VERIFICATION_FAILED"):
+        _load_synthetic_media_presentation_grant_for_test(
+            authority=authority, grant_envelope_bytes=grant, trust_store=trust, now=expiry)
+
+
 @pytest.mark.parametrize("mismatch", ["occurrence", "revision", "source_digest", "stream", "digest"])
 def test_synthetic_authority_rejects_catalog_identity_mismatch_before_issue(tmp_path, mismatch):
     from vip_fvs.media_presentation import MediaPresentationDenied, _issue_synthetic_fixture_authority_for_test
