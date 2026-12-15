@@ -1,5 +1,6 @@
 import XCTest
 import CryptoKit
+import Combine
 @testable import VIPDesktop
 
 private final class LockedExchangeToken: @unchecked Sendable {
@@ -42,6 +43,22 @@ private actor AsyncResponseGate {
     }
 }
 
+private final class ControlledExchangeReadBarrier: @unchecked Sendable {
+    private let entered = DispatchSemaphore(value: 0)
+    private let released = DispatchSemaphore(value: 0)
+
+    func waitUntilEntered(timeout: TimeInterval = 5) -> Bool {
+        entered.wait(timeout: .now() + timeout) == .success
+    }
+
+    func blockRead(timeout: TimeInterval = 10) {
+        entered.signal()
+        _ = released.wait(timeout: .now() + timeout)
+    }
+
+    func release() { released.signal() }
+}
+
 private final class ControlledBridgeChild: BridgeChildController, @unchecked Sendable {
     private let lock = NSLock()
     private let exchangeEntered = DispatchSemaphore(value: 0)
@@ -51,6 +68,8 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
     private var config: BridgeLaunchConfiguration?
     private var generation: UUID?
     private var shouldBlockNextExchange = false
+    private var queuedReadBarriers: [ControlledExchangeReadBarrier] = []
+    private var currentReadBarrier: ControlledExchangeReadBarrier?
     private var exitOnInterrupt = true
     private var holdReadAfterInterrupt = false
     private var blockCurrentRead = false
@@ -83,6 +102,12 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
 
     func blockNextExchange() {
         lock.lock(); shouldBlockNextExchange = true; lock.unlock()
+    }
+
+    func enqueueReadBarrier() -> ControlledExchangeReadBarrier {
+        let barrier = ControlledExchangeReadBarrier()
+        lock.lock(); queuedReadBarriers.append(barrier); lock.unlock()
+        return barrier
     }
 
     func waitForExchange(timeout: TimeInterval = 1) -> Bool { exchangeEntered.wait(timeout: .now() + timeout) == .success }
@@ -134,7 +159,8 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
         failNextWriteAfterAccepting = false
         let blocks = shouldBlockNextExchange
         shouldBlockNextExchange = false
-        blockCurrentRead = blocks
+        currentReadBarrier = queuedReadBarriers.isEmpty ? nil : queuedReadBarriers.removeFirst()
+        blockCurrentRead = blocks || currentReadBarrier != nil
         let queryDigestOverride = nextQueryDigestOverride
         nextQueryDigestOverride = nil
         let responseOverride: [Data]?
@@ -222,10 +248,16 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
         lock.lock()
         let shouldBlock = blockCurrentRead
         blockCurrentRead = false
+        let readBarrier = currentReadBarrier
+        currentReadBarrier = nil
         lock.unlock()
         if shouldBlock {
-            exchangeEntered.signal()
-            _ = exchangeRelease.wait(timeout: .now() + 2)
+            if let readBarrier {
+                readBarrier.blockRead()
+            } else {
+                exchangeEntered.signal()
+                _ = exchangeRelease.wait(timeout: .now() + 2)
+            }
             lock.lock(); let holdAfterInterrupt = holdReadAfterInterrupt; lock.unlock()
             if holdAfterInterrupt { _ = postInterruptReadRelease.wait(timeout: .now() + 2) }
         }
@@ -2646,7 +2678,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     }
 
     @MainActor
-    func testStaleAggregateCompletionCannotPromoteAndDuplicateCompletionIsIgnored() async throws {
+    func testObsoleteAggregateCompletionCannotPromoteWhileNewerResponseIsBlocked() async throws {
         let config = PersonalLocalLibrarySearchStartupConfiguration(
             authorizationRecord: "/trusted/record", authorizationSHA256: String(repeating: "a", count: 64),
             modelRoot: "/trusted/model", modelRevision: "revision-7", weightsSHA256: String(repeating: "b", count: 64),
@@ -2662,25 +2694,48 @@ final class BridgeEnvelopeTests: XCTestCase {
         let child = ControlledBridgeChild()
         let model = DiscoveryModel(launcherArguments: args, bridge: PythonBridge(controller: child))
         let client = model.personalLocalDiscoveryClient
-        child.blockNextExchange()
+        let firstResponseBarrier = child.enqueueReadBarrier()
+        let secondResponseBarrier = child.enqueueReadBarrier()
         let first = Task { _ = try? await client.searchPersonalLocalLibrary(query: "first", topK: 1) }
-        let entered = await Task.detached { child.waitForExchange() }.value
-        XCTAssertTrue(entered)
+        let firstResponseEntered = await Task.detached { firstResponseBarrier.waitUntilEntered() }.value
+        XCTAssertTrue(firstResponseEntered, "The first Bridge response must be held at its read boundary.")
         let firstOperationID = try XCTUnwrap(model.activePersonalLocalSearchID)
+        let secondStarted = expectation(description: "the second search owns capability promotion")
+        secondStarted.assertForOverFulfill = false
+        let activeSearchObservation = model.objectWillChange.sink {
+            if model.activePersonalLocalSearchID != firstOperationID { secondStarted.fulfill() }
+        }
         let second = Task { _ = try? await client.searchPersonalLocalLibrary(query: "second", topK: 1) }
-        for _ in 0..<10 where model.activePersonalLocalSearchID == firstOperationID { await Task.yield() }
+        await fulfillment(of: [secondStarted], timeout: 5)
         let secondOperationID = try XCTUnwrap(model.activePersonalLocalSearchID)
         XCTAssertNotEqual(firstOperationID, secondOperationID)
-        child.releaseBlockedExchange()
+
+        firstResponseBarrier.release()
+        let secondResponseEntered = await Task.detached { secondResponseBarrier.waitUntilEntered() }.value
+        XCTAssertTrue(secondResponseEntered, "The second request must reach and block its own response.")
+        let exchangedRequests = child.requests
+        XCTAssertEqual(exchangedRequests.count, 2)
+        XCTAssertEqual(exchangedRequests.compactMap { ($0["arguments"] as? [String: Any])?["query"] as? String }, ["first", "second"])
         await first.value
+        activeSearchObservation.cancel()
+        XCTAssertEqual(model.activePersonalLocalSearchID, secondOperationID)
         XCTAssertEqual(model.personalLocalLibrarySearchCapability, .configured(config),
-                       "An older completion cannot promote while the newer operation is pending.")
+                       "The obsolete first completion must not promote while the second response is demonstrably blocked.")
+
+        secondResponseBarrier.release()
         await second.value
         let digest = SHA256.hash(data: Data("second".utf8)).map { String(format: "%02x", $0) }.joined()
         guard case let .operationallyAccepted(_, _, _, acceptedDigest) = model.personalLocalLibrarySearchCapability else {
             return XCTFail("The latest validated request should be accepted.")
         }
         XCTAssertEqual(acceptedDigest, digest)
+        let acceptedRequestID = try XCTUnwrap(child.requests.last?["request_id"] as? String)
+        guard case let .operationallyAccepted(_, acceptedID, acceptedContext, acceptedQueryDigest) = model.personalLocalLibrarySearchCapability else {
+            return XCTFail("The second request's accepted identity should remain available.")
+        }
+        XCTAssertEqual(acceptedID, acceptedRequestID)
+        XCTAssertEqual(acceptedContext, model.discoveryOperationContextID)
+        XCTAssertEqual(acceptedQueryDigest, digest)
 
     }
 
