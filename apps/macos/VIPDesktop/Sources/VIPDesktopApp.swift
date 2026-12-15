@@ -2203,6 +2203,11 @@ final class DiscoveryModel: ObservableObject {
             activeCollectionOperationID = nil
             isWorking = false
         }
+        collections = []
+        selectedCollection = nil
+        collectionTitle = ""
+        savedSelections = []
+        savedWindowReferences = []
         mediaRequestGeneration &+= 1
         sourceMediaRequestGeneration &+= 1
         sourceMediaScopeKeys.removeAll()
@@ -2749,8 +2754,6 @@ final class DiscoveryModel: ObservableObject {
         let operationID = UUID()
         let contextID = startupContextID
         activeCollectionOperationID = operationID
-        selectedCollection = collection
-        collectionTitle = collection.title
         isWorking = true
         let settings = startupSettings
         Task {
@@ -2765,11 +2768,17 @@ final class DiscoveryModel: ObservableObject {
                 guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
                 let detail = try JSONDecoder().decode(BridgeEnvelope.self, from: detailData)
                 guard detail.status == "OK", let result = detail.result,
-                      result.status == "OK", let pointSelections = result.selections else {
+                      result.status == "OK",
+                      let returnedCollection = result.collection,
+                      returnedCollection.collection_id == collection.collection_id,
+                      let pointSelections = result.selections,
+                      pointSelections.allSatisfy({ $0.collection_id == collection.collection_id }) else {
                     throw BridgeError.invalidPayload
                 }
                 let windowReferences = try await fetchWindowReferences(collectionID: collection.collection_id, settings: settings)
                 guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                selectedCollection = returnedCollection
+                collectionTitle = returnedCollection.title
                 savedSelections = pointSelections
                 savedWindowReferences = windowReferences
                 status = "Saved evidence reopened · historical records · bounded reference page; total coverage not reported."
@@ -2914,10 +2923,18 @@ final class DiscoveryModel: ObservableObject {
 
     func removeWindowReference(_ reference: BridgeSavedWindowReference) {
         guard let collection = selectedCollection,
-              reference.collection_id == collection.collection_id, !isWorking else { return }
+              reference.collection_id == collection.collection_id,
+              savedWindowReferences.contains(where: {
+                  $0.selection_id == reference.selection_id && $0.collection_id == collection.collection_id
+              }),
+              !isWorking else { return }
+        let operationID = UUID()
+        let contextID = startupContextID
+        activeCollectionOperationID = operationID
         isWorking = true
         let settings = startupSettings
         Task {
+            defer { finishCollectionOperation(operationID) }
             do {
                 let data = try await Task.detached { [bridge] in
                     try await bridge.performOnIOWorker {
@@ -2926,16 +2943,23 @@ final class DiscoveryModel: ObservableObject {
                                                          selectionID: reference.selection_id)
                     }
                 }.value
+                await pauseCollectionResponseForTesting()
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
                 let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 guard envelope.status == "OK", envelope.result?.status == "OK" else {
                     throw BridgeError.invalidPayload
                 }
-                savedWindowReferences = try await fetchWindowReferences(
+                let refreshedReferences = try await fetchWindowReferences(
                     collectionID: collection.collection_id, settings: settings
                 )
+                await pauseCollectionResponseForTesting()
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                savedWindowReferences = refreshedReferences
                 status = "Historical saved WINDOW reference removed · bounded reference page; total coverage not reported."
-            } catch { status = error.localizedDescription }
-            isWorking = false
+            } catch {
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                status = error.localizedDescription
+            }
         }
     }
 
