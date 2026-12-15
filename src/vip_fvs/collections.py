@@ -197,7 +197,10 @@ class CollectionStore:
             version = self._db.execute("PRAGMA user_version").fetchone()[0]
             if version not in (0, 1, SCHEMA_VERSION):
                 raise ValueError("COLLECTION_SCHEMA_UNSUPPORTED")
-            if version == 0 and existed and _table_names(self._db):
+            if (version == 0 and existed
+                    and self._db.execute(
+                        "SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' LIMIT 1"
+                    ).fetchone() is not None):
                 raise ValueError("COLLECTION_SCHEMA_UNSUPPORTED")
             if version == 1:
                 _validate_store_schema(self._db, 1)
@@ -208,12 +211,12 @@ class CollectionStore:
                     _create_v1_tables(self._db)
                     _create_window_references_table(self._db)
                     self._db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+                    _validate_store_schema(self._db, SCHEMA_VERSION)
                     self._db.execute("COMMIT")
                 except Exception:
                     if self._db.in_transaction:
                         self._db.execute("ROLLBACK")
                     raise
-                _validate_store_schema(self._db, SCHEMA_VERSION)
             else:
                 _validate_store_schema(self._db, SCHEMA_VERSION)
         except Exception:

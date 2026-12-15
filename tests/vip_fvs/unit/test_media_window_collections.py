@@ -63,6 +63,46 @@ def _query_reference(query: str):
     )
 
 
+def test_existing_v0_database_with_view_is_refused_without_mutation(tmp_path):
+    path = tmp_path / "v0-with-view.sqlite3"
+    db = sqlite3.connect(path)
+    db.execute("CREATE VIEW unexpected_view AS SELECT 1 AS value")
+    db.commit()
+    db.close()
+
+    before_bytes = path.read_bytes()
+    before = sqlite3.connect(path)
+    before_schema = before.execute(
+        "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name"
+    ).fetchall()
+    before_version = before.execute("PRAGMA user_version").fetchone()
+    before.close()
+
+    with pytest.raises(ValueError) as refusal:
+        CollectionStore(path)
+
+    assert path.read_bytes() == before_bytes
+    check = sqlite3.connect(path)
+    assert check.execute(
+        "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name"
+    ).fetchall() == before_schema
+    assert check.execute("PRAGMA user_version").fetchone() == before_version == (0,)
+    check.close()
+    assert str(refusal.value) == "COLLECTION_SCHEMA_UNSUPPORTED"
+
+
+def test_existing_empty_v0_database_initializes(tmp_path):
+    path = tmp_path / "empty-v0.sqlite3"
+    sqlite3.connect(path).close()
+
+    store = CollectionStore(path)
+    assert store._db.execute("PRAGMA user_version").fetchone() == (SCHEMA_VERSION,)
+    assert store._db.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+    ).fetchall() == [("collections",), ("selections",), ("window_references",)]
+    store.close()
+
+
 class SyntheticVerifier:
     """Test verifier injected as trusted store-construction configuration."""
 
