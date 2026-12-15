@@ -22,17 +22,33 @@
     "integration_branch": "codex/vip-ui-04-native-visual-media-20261215",
     "integration_base": "3c914d2e760be46a855ce36c493197def2b53920",
     "integration_worktree": "/Users/yusuf/.codex/worktrees/vip-ui04-d6-integration/video-intelligence-pipeline",
-    "integration_remote_tip": "NOT_PUBLISHED; fresh ls-remote returned no matching ref"
+    "integration_remote_tip": "be9fb74e6f22f60ddf79110ff3bbd9b505b10e84",
+    "integration_remote_readback": "be9fb74e6f22f60ddf79110ff3bbd9b505b10e84"
   },
   "candidate_lineage": [
     "5b4d61a85d2694fc2cbd2781307023b13e77a016",
     "3f94bba3120e305259c98108541269a4d032bfab",
     "45ad3e5a83f113f54bc72cbb6f32b2ca1d15e672"
   ],
-  "candidate_disposition": "WITHDRAWN_UNPUBLISHED_PENDING_FINAL_BOUNDED_R3_REPAIR_AND_REVIEW",
+  "candidate_disposition": "R3_PUBLISHED_INDEPENDENT_REVIEW_PASS_AWAITING_PRINCIPAL_ARCHITECT_DISPOSITION",
+  "final_candidate": {
+    "commit": "27c94f249cb012dcc900402b9aad54a92a9c4b28",
+    "tree": "df57f9610704b1896229e1c8ce4ed9380cf14bf9",
+    "parent": "45ad3e5a83f113f54bc72cbb6f32b2ca1d15e672",
+    "branch": "codex/vip-ui04-d6-t1-decimal-roundtrip-r3-native-20261215",
+    "remote_readback": "27c94f249cb012dcc900402b9aad54a92a9c4b28",
+    "signature_verified": true,
+    "changed_paths": [
+      "src/vip_fvs/media_presentation_contracts.py",
+      "apps/macos/VIPDesktop/Sources/MediaPresentationContracts.swift",
+      "tests/vip_fvs/unit/test_media_presentation_contracts.py",
+      "apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaPresentationContractsTests.swift"
+    ],
+    "fixtures_changed": false
+  },
   "execution": {
     "binding_directive": "VIP-UI04-D6-RUL-007",
-    "T1": "FINAL_BOUNDED_REPAIR_GENERATION_3_READ_ONLY_INVESTIGATION",
+    "T1": "FINAL_BOUNDED_REPAIR_GENERATION_3_COMPLETE_CANDIDATE_AWAITING_ARCHITECT_DISPOSITION",
     "repair_budget_after_generation": 0,
     "T2_T10": "HELD_PENDING_T1_ACCEPTANCE",
     "real_media_model_provider_archive": "NOT_AUTHORIZED",
@@ -42,7 +58,7 @@
     "previous_worker": "01a2775a-9c65-74d3-8ca4-d10b6e8594cc",
     "previous_worker_status": "TERMINAL_INACTIVE_LEASE_RELEASED",
     "new_investigator": "01a2776e-8dd5-7cb2-8c4d-92d3b8c6f787",
-    "new_worker_status": "R3_SOURCE_WRITE_RELEASED_AFTER_READ_ONLY_DIAGNOSIS_AND_BRANCH_REBIND",
+    "new_worker_status": "TERMINAL_INACTIVE_LEASE_RELEASED; EXACT_CANDIDATE_COMMITTED_AND_PUBLISHED",
     "new_worker_branch": "codex/vip-ui04-d6-t1-decimal-roundtrip-r3-native-20261215",
     "new_worker_worktree": "/Users/yusuf/.codex/worktrees/99e4/video-intelligence-pipeline",
     "exclusive_scope": "Existing seven T1 paths only"
@@ -60,7 +76,31 @@
     "python_contract_and_bridge_fixtures": "13 passed (independently rerun by Orchestrator)",
     "swift_media_contract": "8 passed (independently rerun by Orchestrator)",
     "swift_bridge_envelope": "93 passed (independently rerun by Orchestrator)",
-    "limitation": "Passing suites do not resolve the independent review finding"
+    "limitation": "These pre-R3 passing suites did not resolve the independent review finding; final R3 evidence is separately recorded"
+  },
+  "final_candidate_verification": {
+    "python_environment": {
+      "path": "/tmp/vip-ui04-d6-t1-pytest-20261215/bin/python",
+      "python": "3.13.18",
+      "pytest": "8.3.3",
+      "numpy": "2.5.5",
+      "pillow": "13.0.0"
+    },
+    "python_media_contract_and_bridge_fixture_tests": "15 passed",
+    "swift_toolchain": "Xcode 27.2 / Swift 6.4.2",
+    "swift_media_presentation_contract_tests": "8 passed",
+    "swift_bridge_envelope_tests": "93 passed",
+    "independent_review": {
+      "thread_id": "01a27778-85e8-73c1-91b5-a038a44c3a73",
+      "result": "PASS_NO_MATERIAL_FINDINGS",
+      "test_execution": "NONE_STATIC_REVIEW_ONLY"
+    },
+    "publication_checks": {
+      "workspace_verifier": "PASS_WITH_ONE_REFERENCE_PACK_SOURCE_MAP_CHECK_SKIPPED_NOT_OBSERVED",
+      "gitleaks": "PASS_NO_MATCHES",
+      "remote_readback": "EXACT_CANDIDATE_SHA"
+    },
+    "non_authorized_activity": "No real media, model, provider, archive or product runtime activity"
   },
   "open_problem_ids": [
     "UI04-D6-T1-SWIFT-001",

@@ -1,6 +1,6 @@
 {
   "problem_id": "UI04-D6-T1-NUMERIC-METADATA-002",
-  "status": "REPAIRING",
+  "status": "OPEN",
   "severity": "HIGH",
   "frontier_impact": "GOAL_BLOCKER",
   "root_cause_state": "CONFIRMED_FOR_CURRENT_REPAIR",
@@ -9,9 +9,20 @@
   "observed": "Independent review found Decimal('0.123456789012345678901') projects to a different still-fractional Python float and is accepted.",
   "reproduction": "Feed nested requested_position JSON number 0.123456789012345678901 through Python json.loads(parse_float=Decimal) and MediaSample.from_dict; compare emitted JSON numeric value with original exact Decimal and Swift Codable Decimal behavior.",
   "evidence": {
-    "candidate_commit": "45ad3e5a83f113f54bc72cbb6f32b2ca1d15e672",
-    "independent_review": "NEEDS_CHANGES, high finding in src/vip_fvs/media_presentation_contracts.py around line 66",
-    "candidate_tests_independently_rerun": {
+    "rejected_candidate_commit": "45ad3e5a83f113f54bc72cbb6f32b2ca1d15e672",
+    "prior_independent_review": "NEEDS_CHANGES, high finding in src/vip_fvs/media_presentation_contracts.py around line 66",
+    "final_candidate_commit": "27c94f249cb012dcc900402b9aad54a92a9c4b28",
+    "final_independent_review": {
+      "thread_id": "01a27778-85e8-73c1-91b5-a038a44c3a73",
+      "result": "PASS_NO_MATERIAL_FINDINGS",
+      "scope": "Static exact-commit review; reviewer ran no tests"
+    },
+    "final_tests_independently_rerun_by_orchestrator": {
+      "python_media_and_bridge_fixture": "15/15",
+      "swift_media": "8/8",
+      "swift_bridge_envelope": "93/93"
+    },
+    "tests_on_pre_r3_candidate": {
       "python": "13/13",
       "swift_media": "8/8",
       "swift_bridge_envelope": "93/93"
@@ -42,5 +53,5 @@
     "No second raw JSON parser or global Bridge serializer change",
     "Raw numeric-token validation remains a T5/T6 transport-level obligation"
   ],
-  "next_action": "RUL-007 R3 source-write lease released after diagnosis; enforce common lossless JSON decimal-value round-trip acceptance in both languages. If R3 review fails, park T1 and dependent frontier. No fourth repair."
+  "next_action": "R3 is signed and published; independent review PASS; exact-candidate focused suites pass; worker custody and write lease are released. Await Principal Architect disposition. Repair budget is zero; if a material defect remains, park T1 and dependent frontier. No fourth repair."
 }
