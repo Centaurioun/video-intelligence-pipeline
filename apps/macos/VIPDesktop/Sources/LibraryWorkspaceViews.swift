@@ -19,6 +19,21 @@ struct LibraryWorkspaceView: View {
                         .font(.caption).foregroundStyle(.secondary)
                     Text(model.librarySnapshot.scope.disclosure)
                         .font(.caption).foregroundStyle(.secondary)
+                    HStack(alignment: .top) {
+                        Button("Check media status", systemImage: "info.circle") { model.loadMediaStatus() }
+                            .disabled(model.isWorking)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(model.mediaStatusSummary).font(.caption).foregroundStyle(.secondary)
+                            if !model.mediaOperationEligibility.isEmpty {
+                                ForEach(model.mediaOperationEligibility.keys.sorted(), id: \.self) { operation in
+                                    Text("\(operation): \(model.mediaOperationEligibility[operation] ?? "UNAVAILABLE")")
+                                        .font(.caption2.monospaced()).foregroundStyle(.secondary)
+                                }
+                                Text("Eligibility describes metadata capability only; it does not initiate source access, preparation, search or playback.")
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                     TextField("Filter current page by occurrence or revision", text: $filter.text)
                         .textFieldStyle(.roundedBorder)
                     HStack {

@@ -10,7 +10,7 @@ enum BridgeOperation: String, CaseIterable {
     case collection_list_references, collection_remove_window
     case index_manager, index_manager_reconcile
     case search_personal_local, search_personal_local_library
-    case media_accept_snapshot, media_catalog, media_manifest, media_image
+    case media_status, media_accept_snapshot, media_catalog, media_manifest, media_image
 
     var allowedArguments: Set<String> {
         switch self {
@@ -35,6 +35,7 @@ enum BridgeOperation: String, CaseIterable {
         case .collection_remove_window: ["collection_id", "selection_id"]
         case .index_manager, .index_manager_reconcile: []
         case .media_accept_snapshot: ["query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256"]
+        case .media_status: []
         case .media_catalog: ["filter", "limit", "offset"]
         case .media_manifest: ["scope", "limit", "offset"]
         case .media_image: ["scope", "derivative_id"]
@@ -62,6 +63,7 @@ enum BridgeOperation: String, CaseIterable {
         case .collection_remove_window: ["collection_id", "selection_id"]
         case .library, .collection_list, .index_manager, .index_manager_reconcile: []
         case .media_accept_snapshot: ["query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256"]
+        case .media_status: []
         case .media_catalog: ["filter", "limit", "offset"]
         case .media_manifest: ["scope", "limit", "offset"]
         case .media_image: ["scope", "derivative_id"]
@@ -104,6 +106,10 @@ enum BridgeOperation: String, CaseIterable {
             [["operation": .string, "query_id": .string, "snapshot_sha256": .string,
               "query_sha256": .string, "compatibility_sha256": .string, "hits": .array]]
         case .media_accept_snapshot: [["query_id": .string, "accepted_hit_count": .integer]]
+        case .media_status: [["declared_count": .integer, "presence_counts": .object,
+                              "index_counts": .object, "preview_counts": .object,
+                              "scope": .object, "coverage_state": .string,
+                              "operation_eligibility": .object]]
         case .media_catalog: [["items": .array, "declared_count": .integer,
                                "presence_counts": .object, "index_counts": .object, "preview_counts": .object,
                                "scope": .object, "coverage_state": .string, "filtered_count": .integer,
@@ -197,6 +203,10 @@ enum BridgeRequestContract {
 
 enum BridgeResponseContract {
     static func validate(_ envelope: RawBridgeTransportEnvelope, operation: BridgeOperation? = nil) throws {
+        if operation == .media_status {
+            try validateMediaStatus(envelope)
+            return
+        }
         guard envelope.error_code == nil || envelope.status == "ERROR" || envelope.status == "UNAVAILABLE" else {
             throw BridgeError.invalidEnvelope
         }
@@ -236,6 +246,51 @@ enum BridgeResponseContract {
                 guard payloadOperation == expectedOperation else { throw BridgeError.invalidPayload }
             }
             try validateMediaPayload(operation, object)
+        }
+    }
+
+    private static func validateMediaStatus(_ envelope: RawBridgeTransportEnvelope) throws {
+        guard ["OK", "ERROR", "UNAVAILABLE"].contains(envelope.status) else {
+            throw BridgeError.invalidEnvelope
+        }
+        if envelope.status != "OK" {
+            if let code = envelope.error_code {
+                guard !code.isEmpty, envelope.result == nil || envelope.result == .null else {
+                    throw BridgeError.invalidEnvelope
+                }
+                return
+            }
+            guard case .object(let object)? = envelope.result,
+                  Set(object.keys) == ["status", "error_code"],
+                  case .string(let status)? = object["status"], status == envelope.status,
+                  case .string(let code)? = object["error_code"], !code.isEmpty else {
+                throw BridgeError.invalidPayload
+            }
+            return
+        }
+
+        guard envelope.error_code == nil,
+              case .object(let object)? = envelope.result,
+              Set(object.keys) == ["status", "declared_count", "presence_counts", "index_counts",
+                                   "preview_counts", "scope", "coverage_state", "operation_eligibility"],
+              case .string("OK")? = object["status"],
+              case .integer(let declared)? = object["declared_count"], declared >= 0,
+              case .string("UNKNOWN")? = object["coverage_state"],
+              case .object(let scope)? = object["scope"],
+              Set(scope.keys) == ["basis", "declared_entry_count", "archive_coverage_state"],
+              case .string("CURRENT_MANIFEST")? = scope["basis"],
+              case .integer(let scopeCount)? = scope["declared_entry_count"], scopeCount == declared,
+              case .string("NOT_OBSERVED")? = scope["archive_coverage_state"],
+              validCatalogCounts(object["presence_counts"], states: ["PRESENT", "MISSING", "UNKNOWN"], total: declared),
+              validCatalogCounts(object["index_counts"], states: ["INDEXED", "UNINDEXED", "NOT_INDEXED", "STALE", "INCOMPATIBLE", "UNVERIFIED", "UNKNOWN"], total: declared),
+              validCatalogCounts(object["preview_counts"], states: ["READY", "UNAVAILABLE", "NOT_OBSERVED", "UNKNOWN"], total: declared),
+              case .object(let eligibility)? = object["operation_eligibility"],
+              eligibility == [
+                "media_status": .string("AVAILABLE"), "media_catalog": .string("AVAILABLE"),
+                "media_manifest": .string("CONDITIONAL"), "media_image": .string("CONDITIONAL"),
+                "media_prepare": .string("UNAVAILABLE"),
+              ] else {
+            throw BridgeError.invalidPayload
         }
     }
 

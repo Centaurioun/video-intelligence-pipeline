@@ -674,6 +674,31 @@ struct BridgeResult: Decodable {
     let terminology: BridgeTerminology?
     let queries: [String]?
     let hits: [BridgeVideoHit]?
+    let selection: BridgeSavedSelection?
+}
+
+private struct MediaStatusBridgeEnvelope: Decodable {
+    let status: String
+    let error_code: String?
+    let result: MediaStatusBridgeResult?
+}
+
+private struct MediaStatusBridgeResult: Decodable {
+    let status: String
+    let error_code: String?
+    let declared_count: Int?
+    let presence_counts: [String: Int]?
+    let index_counts: [String: Int]?
+    let preview_counts: [String: Int]?
+    let scope: MediaStatusScope?
+    let coverage_state: String?
+    let operation_eligibility: [String: String]?
+}
+
+private struct MediaStatusScope: Decodable {
+    let basis: String
+    let declared_entry_count: Int
+    let archive_coverage_state: String
 }
 
 enum WorkspaceSection: String, CaseIterable, Identifiable {
@@ -1444,6 +1469,8 @@ final class DiscoveryModel: ObservableObject {
     @Published var savedSelections: [BridgeSavedSelection] = []
     @Published private(set) var savedWindowReferences: [BridgeSavedWindowReference] = []
     @Published var collectionTitle = ""
+    @Published private(set) var mediaStatusSummary = "Media metadata status has not been checked."
+    @Published private(set) var mediaOperationEligibility: [String: String] = [:]
     @Published var indexSummary = "Index status not checked."
     @Published var indexMutationCapability = "UNAVAILABLE_WITHOUT_TRUSTED_SYNTHETIC_AUTHORIZATION"
     @Published var retrievalMode: RetrievalMode = .dense { didSet { if oldValue != retrievalMode { handleRetrievalModeChange() } } }
@@ -1483,8 +1510,10 @@ final class DiscoveryModel: ObservableObject {
     private var mediaPresentationStartupConfiguration: MediaPresentationStartupConfiguration?
     private var activeLibraryRequestID: UUID?
     private var activeCollectionOperationID: UUID?
+    private var activeMediaStatusRequestID: UUID?
 #if DEBUG
     var collectionResponseBarrierForTesting: (() async -> Void)?
+    var mediaStatusResponseBarrierForTesting: (() async -> Void)?
 #endif
     private var startupContextID = UUID()
     private(set) var activePersonalLocalSearchID: UUID?
@@ -2199,8 +2228,9 @@ final class DiscoveryModel: ObservableObject {
     func handleStartupSettingsChange() {
         bridge.invalidatePresentation()
         startupContextID = UUID()
-        if activeCollectionOperationID != nil {
+        if activeCollectionOperationID != nil || activeMediaStatusRequestID != nil {
             activeCollectionOperationID = nil
+            activeMediaStatusRequestID = nil
             isWorking = false
         }
         collections = []
@@ -2208,6 +2238,8 @@ final class DiscoveryModel: ObservableObject {
         collectionTitle = ""
         savedSelections = []
         savedWindowReferences = []
+        mediaStatusSummary = "Media metadata status has not been checked."
+        mediaOperationEligibility = [:]
         mediaRequestGeneration &+= 1
         sourceMediaRequestGeneration &+= 1
         sourceMediaScopeKeys.removeAll()
@@ -2749,6 +2781,56 @@ final class DiscoveryModel: ObservableObject {
         }
     }
 
+    func loadMediaStatus() {
+        guard !isWorking else { return }
+        let requestID = UUID()
+        let contextID = startupContextID
+        let settings = startupSettings
+        activeMediaStatusRequestID = requestID
+        isWorking = true
+        mediaStatusSummary = "Checking metadata-only media status…"
+        mediaOperationEligibility = [:]
+        Task {
+            defer {
+                if activeMediaStatusRequestID == requestID {
+                    activeMediaStatusRequestID = nil
+                    isWorking = false
+                }
+            }
+            do {
+                let data = try await Task.detached { [bridge] in
+                    try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "media_status", arguments: [:])
+                    }
+                }.value
+#if DEBUG
+                await mediaStatusResponseBarrierForTesting?()
+#endif
+                guard activeMediaStatusRequestID == requestID,
+                      startupContextID == contextID, startupSettings == settings else { return }
+                let envelope = try JSONDecoder().decode(MediaStatusBridgeEnvelope.self, from: data)
+                if envelope.status == "OK", let result = envelope.result, result.status == "OK",
+                   let declared = result.declared_count, let scope = result.scope,
+                   scope.basis == "CURRENT_MANIFEST", scope.declared_entry_count == declared,
+                   scope.archive_coverage_state == "NOT_OBSERVED",
+                   let eligibility = result.operation_eligibility {
+                    mediaStatusSummary = "Media status AVAILABLE · \(declared) declared source entries · archive coverage not observed."
+                    mediaOperationEligibility = eligibility
+                } else {
+                    let status = envelope.result?.status ?? envelope.status
+                    let code = envelope.result?.error_code ?? envelope.error_code ?? "MEDIA_STATUS_INVALID"
+                    mediaStatusSummary = "Media status \(status) · \(code)."
+                    mediaOperationEligibility = [:]
+                }
+            } catch {
+                guard activeMediaStatusRequestID == requestID,
+                      startupContextID == contextID, startupSettings == settings else { return }
+                mediaStatusSummary = "Media status ERROR · response rejected or unavailable (\(error.localizedDescription))."
+                mediaOperationEligibility = [:]
+            }
+        }
+    }
+
     func openCollection(_ collection: BridgeCollection) {
         guard !isWorking else { return }
         let operationID = UUID()
@@ -2794,6 +2876,16 @@ final class DiscoveryModel: ObservableObject {
         activeCollectionOperationID == operationID && startupContextID == contextID && startupSettings == settings
     }
 
+    private func beginCollectionOperation() -> (operationID: UUID, contextID: UUID, settings: BridgeStartupSettings)? {
+        guard !isWorking else { return nil }
+        let operationID = UUID()
+        let contextID = startupContextID
+        let settings = startupSettings
+        activeCollectionOperationID = operationID
+        isWorking = true
+        return (operationID, contextID, settings)
+    }
+
     private func finishCollectionOperation(_ operationID: UUID) {
         guard activeCollectionOperationID == operationID else { return }
         activeCollectionOperationID = nil
@@ -2824,46 +2916,142 @@ final class DiscoveryModel: ObservableObject {
         return references
     }
 
+    private func refreshCollections(operationID: UUID, contextID: UUID, settings: BridgeStartupSettings,
+                                    requiring requiredCollection: BridgeCollection? = nil) async throws -> Bool {
+        let bridge = self.bridge
+        let data = try await Task.detached { [bridge] in
+            try await bridge.performOnIOWorker {
+                try bridge.run(settings: settings, operation: "collection_list", arguments: ["limit": 100, "offset": 0])
+            }
+        }.value
+        await pauseCollectionResponseForTesting()
+        guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return false }
+        let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+        guard envelope.status == "OK", let result = envelope.result,
+              result.status == "OK", let responseCollections = result.collections else {
+            throw BridgeError.invalidPayload
+        }
+        if let requiredCollection {
+            guard let listed = responseCollections.first(where: { $0.collection_id == requiredCollection.collection_id }),
+                  listed.title == requiredCollection.title else { throw BridgeError.invalidPayload }
+        }
+        collections = responseCollections
+        return true
+    }
+
+    private func refreshSelectedCollectionEvidence(_ collection: BridgeCollection,
+                                                  operationID: UUID,
+                                                  contextID: UUID,
+                                                  settings: BridgeStartupSettings,
+                                                  requiringSelectionID: String? = nil,
+                                                  excludingSelectionID: String? = nil) async throws -> Bool {
+        let bridge = self.bridge
+        let detailData = try await Task.detached { [bridge] in
+            try await bridge.performOnIOWorker {
+                try bridge.run(settings: settings, operation: "collection_detail",
+                               arguments: ["collection_id": collection.collection_id])
+            }
+        }.value
+        await pauseCollectionResponseForTesting()
+        guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return false }
+        let detail = try JSONDecoder().decode(BridgeEnvelope.self, from: detailData)
+        guard detail.status == "OK", let result = detail.result, result.status == "OK",
+              let returnedCollection = result.collection,
+              returnedCollection.collection_id == collection.collection_id,
+              let pointSelections = result.selections,
+              pointSelections.allSatisfy({ $0.collection_id == collection.collection_id }),
+              requiringSelectionID.map({ id in pointSelections.contains(where: { $0.selection_id == id }) }) ?? true,
+              excludingSelectionID.map({ id in !pointSelections.contains(where: { $0.selection_id == id }) }) ?? true else {
+            throw BridgeError.invalidPayload
+        }
+        let windowReferences = try await fetchWindowReferences(collectionID: collection.collection_id, settings: settings)
+        await pauseCollectionResponseForTesting()
+        guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return false }
+        guard windowReferences.allSatisfy({ $0.collection_id == collection.collection_id }) else {
+            throw BridgeError.invalidPayload
+        }
+        selectedCollection = returnedCollection
+        collectionTitle = returnedCollection.title
+        savedSelections = pointSelections
+        savedWindowReferences = windowReferences
+        return true
+    }
+
     func createCollection() {
-        guard !isWorking else { return }
+        guard let operation = beginCollectionOperation() else { return }
         let title = collectionTitle
-        isWorking = true
-        let settings = startupSettings
+        let (operationID, contextID, settings) = operation
         Task {
+            defer { finishCollectionOperation(operationID) }
+            var mutationAccepted = false
             do {
                 let data = try await Task.detached { [bridge] in
                     return try await bridge.performOnIOWorker {
                         try bridge.run(settings: settings, operation: "collection_create", arguments: ["title": title])
                     }
                 }.value
-                let item = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result?.collection
-                if let item { selectedCollection = item; collectionTitle = item.title }
-                status = item == nil ? "Collection could not be created." : "Collection saved locally."
-            } catch { status = error.localizedDescription }
-            isWorking = false
-            loadCollections()
+                await pauseCollectionResponseForTesting()
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                guard envelope.status == "OK", let item = envelope.result?.collection,
+                      !item.collection_id.isEmpty,
+                      !item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    throw BridgeError.invalidPayload
+                }
+                mutationAccepted = true
+                selectedCollection = item
+                collectionTitle = item.title
+                savedSelections = []
+                savedWindowReferences = []
+                guard try await refreshCollections(operationID: operationID, contextID: contextID,
+                                                   settings: settings, requiring: item) else { return }
+                status = "Collection created; collection list refreshed."
+            } catch {
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                status = mutationAccepted
+                    ? "Collection created; mutation accepted, refresh unsuccessful."
+                    : "Collection could not be created: \(error.localizedDescription)"
+            }
         }
     }
 
     func renameCollection() {
         guard let selectedCollection, !isWorking else { return }
         let title = collectionTitle
-        isWorking = true
-        let settings = startupSettings
+        guard let operation = beginCollectionOperation() else { return }
+        let (operationID, contextID, settings) = operation
+        let collectionID = selectedCollection.collection_id
         Task {
+            defer { finishCollectionOperation(operationID) }
+            var mutationAccepted = false
             do {
                 let data = try await Task.detached { [bridge] in
                     return try await bridge.performOnIOWorker {
                         try bridge.run(settings: settings, operation: "collection_rename", arguments: [
-                            "collection_id": selectedCollection.collection_id, "title": title,
+                            "collection_id": collectionID, "title": title,
                         ])
                     }
                 }.value
-                self.selectedCollection = try JSONDecoder().decode(BridgeEnvelope.self, from: data).result?.collection
-                status = "Collection renamed."
-            } catch { status = error.localizedDescription }
-            isWorking = false
-            loadCollections()
+                await pauseCollectionResponseForTesting()
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                guard envelope.status == "OK", let returned = envelope.result?.collection,
+                      returned.collection_id == collectionID,
+                      !returned.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    throw BridgeError.invalidPayload
+                }
+                mutationAccepted = true
+                self.selectedCollection = returned
+                self.collectionTitle = returned.title
+                guard try await refreshCollections(operationID: operationID, contextID: contextID,
+                                                   settings: settings, requiring: returned) else { return }
+                status = "Collection renamed; collection list refreshed."
+            } catch {
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                status = mutationAccepted
+                    ? "Collection renamed; mutation accepted, refresh unsuccessful."
+                    : "Collection rename failed: \(error.localizedDescription)"
+            }
         }
     }
 
@@ -2884,9 +3072,11 @@ final class DiscoveryModel: ObservableObject {
               canSaveCurrentCandidate(candidate),
               let ref = candidate.candidate_ref,
               !isWorking else { return }
-        isWorking = true
-        let settings = startupSettings
+        guard let operation = beginCollectionOperation() else { return }
+        let (operationID, contextID, settings) = operation
         Task {
+            defer { finishCollectionOperation(operationID) }
+            var mutationAccepted = false
             do {
                 let data = try await Task.detached { [bridge] in
                     return try await bridge.performOnIOWorker {
@@ -2895,29 +3085,61 @@ final class DiscoveryModel: ObservableObject {
                         ])
                     }
                 }.value
-                status = try JSONDecoder().decode(BridgeEnvelope.self, from: data).status == "OK" ? "Native source timing saved to collection." : "Selection could not be saved."
-            } catch { status = error.localizedDescription }
-            isWorking = false
-            openCollection(collection)
+                await pauseCollectionResponseForTesting()
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                guard envelope.status == "OK", let selection = envelope.result?.selection,
+                      selection.collection_id == collection.collection_id else { throw BridgeError.invalidPayload }
+                mutationAccepted = true
+                guard try await refreshSelectedCollectionEvidence(collection, operationID: operationID,
+                                                                   contextID: contextID, settings: settings,
+                                                                   requiringSelectionID: selection.selection_id) else { return }
+                status = "Native source timing saved to collection."
+            } catch {
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                status = mutationAccepted
+                    ? "Selection saved; mutation accepted, refresh unsuccessful."
+                    : "Selection could not be saved: \(error.localizedDescription)"
+            }
         }
     }
 
     func removeSelection(_ selection: BridgeSavedSelection) {
-        guard let collection = selectedCollection, !isWorking else { return }
-        isWorking = true
-        let settings = startupSettings
+        guard let collection = selectedCollection, !isWorking,
+              selection.collection_id == collection.collection_id,
+              savedSelections.contains(where: {
+                  $0.selection_id == selection.selection_id && $0.collection_id == collection.collection_id
+              }) else { return }
+        guard let operation = beginCollectionOperation() else { return }
+        let (operationID, contextID, settings) = operation
         Task {
+            defer { finishCollectionOperation(operationID) }
+            var mutationAccepted = false
             do {
-                let _ = try await Task.detached { [bridge] in
+                let data = try await Task.detached { [bridge] in
                     return try await bridge.performOnIOWorker {
                         try bridge.run(settings: settings, operation: "collection_remove_selection", arguments: [
                             "collection_id": collection.collection_id, "selection_id": selection.selection_id,
                         ])
                     }
                 }.value
-            } catch { status = error.localizedDescription }
-            isWorking = false
-            openCollection(collection)
+                await pauseCollectionResponseForTesting()
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                guard envelope.status == "OK", envelope.result?.status == "OK" else {
+                    throw BridgeError.invalidPayload
+                }
+                mutationAccepted = true
+                guard try await refreshSelectedCollectionEvidence(collection, operationID: operationID,
+                                                                   contextID: contextID, settings: settings,
+                                                                   excludingSelectionID: selection.selection_id) else { return }
+                status = "Point selection removed; collection evidence refreshed."
+            } catch {
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                status = mutationAccepted
+                    ? "Point selection removed; mutation accepted, refresh unsuccessful."
+                    : "Point selection removal failed: \(error.localizedDescription)"
+            }
         }
     }
 

@@ -502,6 +502,31 @@ final class BridgeEnvelopeTests: XCTestCase {
         try wireFrame(["status": "OK", "collections": collections])
     }
 
+    private func collectionMutationFrame(collectionID: String, title: String) throws -> Data {
+        try wireFrame(["status": "OK", "collection": collectionRecord(collectionID: collectionID, title: title)])
+    }
+
+    private func mediaStatusFrame(declaredCount: Int) throws -> Data {
+        try wireFrame([
+            "status": "OK", "declared_count": declaredCount,
+            "presence_counts": [String: Int](), "index_counts": [String: Int](),
+            "preview_counts": [String: Int](),
+            "scope": ["basis": "CURRENT_MANIFEST", "declared_entry_count": declaredCount,
+                      "archive_coverage_state": "NOT_OBSERVED"],
+            "coverage_state": "UNKNOWN",
+            "operation_eligibility": ["media_status": "AVAILABLE", "media_catalog": "AVAILABLE",
+                "media_manifest": "CONDITIONAL", "media_image": "CONDITIONAL", "media_prepare": "UNAVAILABLE"],
+        ])
+    }
+
+    private func mediaStatusFailureFrame(status: String, code: String) throws -> Data {
+        try wireFrame(["status": status, "error_code": code], envelopeStatus: status)
+    }
+
+    private func collectionRecord(collectionID: String, title: String) -> [String: String] {
+        ["collection_id": collectionID, "title": title, "created_at": "now", "updated_at": "now"]
+    }
+
     private func collectionReferencesFrame(_ references: Any) throws -> Data {
         try wireFrame(["status": "OK", "references": references])
     }
@@ -1461,6 +1486,12 @@ final class BridgeEnvelopeTests: XCTestCase {
     @MainActor
     func testSaveCurrentCandidateAllowsOnlyExplicitLegacyPointProvenance() async throws {
         let pointChild = ControlledBridgeChild()
+        pointChild.setResponseSequence([
+            [try wireFrame(["status": "OK", "selection": pointSelectionRecord(collectionID: "collection-1")])],
+            [try collectionDetailFrame(collectionID: "collection-1", title: "Saved",
+                                       selections: [pointSelectionRecord(collectionID: "collection-1")])],
+            [try collectionReferencesFrame([])],
+        ])
         let pointModel = DiscoveryModel(bridge: PythonBridge(controller: pointChild))
         pointModel.selectedCollection = BridgeCollection(collection_id: "collection-1", title: "Saved",
                                                          created_at: "now", updated_at: "now")
@@ -1468,7 +1499,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         pointModel.saveCurrentCandidate()
         await waitForModelIdle(pointModel)
         XCTAssertEqual(pointChild.requests.compactMap { $0["operation"] as? String },
-                       ["collection_add_candidate", "collection_detail"])
+                       ["collection_add_candidate", "collection_detail", "collection_list_references"])
 
         let legacyChild = ControlledBridgeChild()
         let legacyModel = DiscoveryModel(bridge: PythonBridge(controller: legacyChild))
@@ -1619,6 +1650,329 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(model.selectedCollection?.collection_id, "current")
         XCTAssertEqual(model.savedSelections.map(\.selection_id), ["preserved"])
         XCTAssertEqual(model.status, "Current status")
+    }
+
+    @MainActor
+    func testCreateCollectionDoesNotReassignPreviousRowsToNewCollection() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try collectionDetailFrame(collectionID: "previous", title: "Previous",
+                                       selections: [pointSelectionRecord(collectionID: "previous")])],
+            [try collectionReferencesFrame([savedWindowReferenceRecord(collectionID: "previous")])],
+        ])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.openCollection(BridgeCollection(collection_id: "previous", title: "Previous",
+                                               created_at: "now", updated_at: "now"))
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.savedSelections.count, 1)
+        XCTAssertEqual(model.savedWindowReferences.count, 1)
+        child.setResponseSequence([
+            [try collectionMutationFrame(collectionID: "created", title: "New collection")],
+            [try collectionListFrame([collectionRecord(collectionID: "created", title: "New collection")])],
+        ])
+        model.collectionTitle = "New collection"
+
+        model.createCollection()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.selectedCollection?.collection_id, "created")
+        XCTAssertEqual(model.collectionTitle, "New collection")
+        XCTAssertTrue(model.savedSelections.isEmpty)
+        XCTAssertTrue(model.savedWindowReferences.isEmpty)
+        XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String },
+                       ["collection_detail", "collection_list_references", "collection_create", "collection_list"])
+    }
+
+    @MainActor
+    func testRenameRejectsReturnedIdentityMismatchAndPreservesBoundRows() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try collectionMutationFrame(collectionID: "wrong", title: "Renamed")])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.selectedCollection = BridgeCollection(collection_id: "current", title: "Current",
+                                                     created_at: "now", updated_at: "now")
+        model.savedSelections = [BridgeSavedSelection(selection_id: "owned", collection_id: "current",
+            occurrence_id: "occ", revision_id: "rev", source_sha256: String(repeating: "a", count: 64),
+            stream_index: 0, pts: 1, timebase_num: 1, timebase_den: 30, generation_id: nil,
+            semantic_space_id: nil, source_availability: nil, current_identity_state: nil, index_evidence_state: nil)]
+        model.collectionTitle = "Renamed"
+
+        model.renameCollection()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.selectedCollection?.collection_id, "current")
+        XCTAssertEqual(model.selectedCollection?.title, "Current")
+        XCTAssertEqual(model.savedSelections.map(\.selection_id), ["owned"])
+        XCTAssertEqual(model.collectionTitle, "Renamed")
+        XCTAssertNotEqual(model.status, "Collection renamed.")
+    }
+
+    @MainActor
+    func testRenameAcceptedIdentityPreservesRowsBoundToSameCollection() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try collectionMutationFrame(collectionID: "current", title: "Renamed")],
+            [try collectionListFrame([collectionRecord(collectionID: "current", title: "Renamed")])],
+        ])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.selectedCollection = BridgeCollection(collection_id: "current", title: "Current",
+                                                     created_at: "now", updated_at: "now")
+        model.savedSelections = [BridgeSavedSelection(selection_id: "owned", collection_id: "current",
+            occurrence_id: "occ", revision_id: "rev", source_sha256: String(repeating: "a", count: 64),
+            stream_index: 0, pts: 1, timebase_num: 1, timebase_den: 30, generation_id: nil,
+            semantic_space_id: nil, source_availability: nil, current_identity_state: nil, index_evidence_state: nil)]
+        model.collectionTitle = "Renamed"
+
+        model.renameCollection()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.selectedCollection?.collection_id, "current")
+        XCTAssertEqual(model.selectedCollection?.title, "Renamed")
+        XCTAssertEqual(model.savedSelections.map(\.selection_id), ["owned"])
+        XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String }, ["collection_rename", "collection_list"])
+        XCTAssertTrue(model.status.contains("collection list refreshed"))
+    }
+
+    @MainActor
+    func testPointRemovalRequiresSelectionOwnedByCurrentCollection() async throws {
+        let child = ControlledBridgeChild()
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.selectedCollection = BridgeCollection(collection_id: "current", title: "Current",
+                                                     created_at: "now", updated_at: "now")
+        let foreign = BridgeSavedSelection(selection_id: "foreign", collection_id: "other",
+            occurrence_id: "occ", revision_id: "rev", source_sha256: String(repeating: "a", count: 64),
+            stream_index: 0, pts: 1, timebase_num: 1, timebase_den: 30, generation_id: nil,
+            semantic_space_id: nil, source_availability: nil, current_identity_state: nil, index_evidence_state: nil)
+
+        model.removeSelection(foreign)
+        await waitForModelIdle(model)
+
+        XCTAssertTrue(child.requests.isEmpty)
+    }
+
+    @MainActor
+    func testPointRemovalAcceptsOnlyCurrentOwnedRowAndRefreshesEvidence() async throws {
+        let child = ControlledBridgeChild()
+        let current = pointSelectionRecord(selectionID: "owned", collectionID: "current")
+        child.setResponseSequence([
+            [try wireFrame(["status": "OK"])],
+            [try collectionDetailFrame(collectionID: "current", title: "Current")],
+            [try collectionReferencesFrame([])],
+        ])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.selectedCollection = BridgeCollection(collection_id: "current", title: "Current",
+                                                     created_at: "now", updated_at: "now")
+        let selection = try JSONDecoder().decode(BridgeSavedSelection.self,
+            from: JSONSerialization.data(withJSONObject: current))
+        model.savedSelections = [selection]
+
+        model.removeSelection(selection)
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String },
+                       ["collection_remove_selection", "collection_detail", "collection_list_references"])
+        XCTAssertTrue(model.savedSelections.isEmpty)
+        XCTAssertTrue(model.status.contains("evidence refreshed"))
+    }
+
+    @MainActor
+    func testCreateCompletionAfterStartupContextReplacementCannotSelectOldContextCollection() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try collectionMutationFrame(collectionID: "stale", title: "Stale")])
+        child.blockNextExchange()
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.collectionTitle = "Stale"
+        model.status = "Before"
+
+        model.createCollection()
+        let entered = await Task.detached { child.waitForExchange(timeout: 5) }.value
+        XCTAssertTrue(entered)
+        model.projectRoot = "/replacement-context"
+        model.projectRoot = ""
+        model.status = "Replacement status"
+        child.releaseBlockedExchange()
+        for _ in 0..<10_000 { await Task.yield() }
+
+        XCTAssertNil(model.selectedCollection)
+        XCTAssertTrue(model.collections.isEmpty)
+        XCTAssertTrue(model.savedSelections.isEmpty)
+        XCTAssertTrue(model.savedWindowReferences.isEmpty)
+        XCTAssertEqual(model.status, "Replacement status")
+        XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String }, ["collection_create"])
+    }
+
+    @MainActor
+    func testStaleRenameSuccessAfterStartupContextABACannotReplaceCurrentCollection() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try collectionMutationFrame(collectionID: "old", title: "Renamed")])
+        child.blockNextExchange()
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.selectedCollection = BridgeCollection(collection_id: "old", title: "Old",
+                                                     created_at: "now", updated_at: "now")
+        model.collectionTitle = "Renamed"
+        model.renameCollection()
+        let entered = await Task.detached { child.waitForExchange(timeout: 5) }.value
+        XCTAssertTrue(entered)
+
+        model.projectRoot = "/context-b"
+        model.projectRoot = ""
+        let current = BridgeCollection(collection_id: "current", title: "Current",
+                                       created_at: "now", updated_at: "now")
+        model.selectedCollection = current
+        model.collectionTitle = "Current"
+        model.status = "Current context status"
+        child.releaseBlockedExchange()
+        for _ in 0..<10_000 { await Task.yield() }
+
+        XCTAssertEqual(model.selectedCollection?.collection_id, "current")
+        XCTAssertEqual(model.collectionTitle, "Current")
+        XCTAssertEqual(model.status, "Current context status")
+        XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String }, ["collection_rename"])
+    }
+
+    @MainActor
+    func testStalePointRemovalFailureAfterContextReplacementCannotOverwriteCurrentState() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([Data("not-json".utf8)])
+        child.blockNextExchange()
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let oldCollection = BridgeCollection(collection_id: "old", title: "Old",
+                                             created_at: "now", updated_at: "now")
+        model.selectedCollection = oldCollection
+        let oldSelection = BridgeSavedSelection(selection_id: "old-selection", collection_id: "old",
+            occurrence_id: "old-occ", revision_id: "old-rev", source_sha256: String(repeating: "a", count: 64),
+            stream_index: 0, pts: 1, timebase_num: 1, timebase_den: 30, generation_id: nil,
+            semantic_space_id: nil, source_availability: nil, current_identity_state: nil, index_evidence_state: nil)
+        model.savedSelections = [oldSelection]
+        model.removeSelection(oldSelection)
+        let entered = await Task.detached { child.waitForExchange(timeout: 5) }.value
+        XCTAssertTrue(entered)
+
+        model.projectRoot = "/new-context"
+        model.selectedCollection = BridgeCollection(collection_id: "current", title: "Current",
+                                                     created_at: "now", updated_at: "now")
+        let currentSelection = BridgeSavedSelection(selection_id: "current-selection", collection_id: "current",
+            occurrence_id: "current-occ", revision_id: "current-rev", source_sha256: String(repeating: "b", count: 64),
+            stream_index: 0, pts: 2, timebase_num: 1, timebase_den: 30, generation_id: nil,
+            semantic_space_id: nil, source_availability: nil, current_identity_state: nil, index_evidence_state: nil)
+        model.savedSelections = [currentSelection]
+        model.status = "Current context status"
+        child.releaseBlockedExchange()
+        for _ in 0..<10_000 { await Task.yield() }
+
+        XCTAssertEqual(model.selectedCollection?.collection_id, "current")
+        XCTAssertEqual(model.savedSelections.map(\.selection_id), ["current-selection"])
+        XCTAssertEqual(model.status, "Current context status")
+        XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String }, ["collection_remove_selection"])
+    }
+
+    @MainActor
+    func testStalePointSaveSuccessAfterStartupContextABAIsIgnored() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try wireFrame(["status": "OK",
+            "selection": pointSelectionRecord(collectionID: "old")])])
+        child.blockNextExchange()
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.selectedCollection = BridgeCollection(collection_id: "old", title: "Old",
+                                                     created_at: "now", updated_at: "now")
+        try acceptPointCandidate(model)
+        model.saveCurrentCandidate()
+        let entered = await Task.detached { child.waitForExchange(timeout: 5) }.value
+        XCTAssertTrue(entered)
+
+        model.projectRoot = "/context-b"
+        model.projectRoot = ""
+        model.selectedCollection = BridgeCollection(collection_id: "current", title: "Current",
+                                                     created_at: "now", updated_at: "now")
+        model.collectionTitle = "Current"
+        model.status = "Current context status"
+        child.releaseBlockedExchange()
+        for _ in 0..<10_000 { await Task.yield() }
+
+        XCTAssertEqual(model.selectedCollection?.collection_id, "current")
+        XCTAssertEqual(model.collectionTitle, "Current")
+        XCTAssertEqual(model.status, "Current context status")
+        XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String }, ["collection_add_candidate"])
+    }
+
+    @MainActor
+    func testAcceptedCreateWithFailedRefreshKeepsNewEmptyCollectionAndReportsPartialOutcome() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try collectionMutationFrame(collectionID: "created", title: "New collection")],
+            [try wireFrame(["status": "OK", "collections": "malformed"])],
+        ])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.collectionTitle = "New collection"
+
+        model.createCollection()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.selectedCollection?.collection_id, "created")
+        XCTAssertEqual(model.collectionTitle, "New collection")
+        XCTAssertTrue(model.savedSelections.isEmpty)
+        XCTAssertTrue(model.savedWindowReferences.isEmpty)
+        XCTAssertTrue(model.status.contains("mutation accepted, refresh unsuccessful"))
+    }
+
+    @MainActor
+    func testMediaStatusShowsMetadataEligibilityAndValidZeroCounts() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try mediaStatusFrame(declaredCount: 0)])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+
+        model.loadMediaStatus()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(child.requests.first?["operation"] as? String, "media_status")
+        XCTAssertEqual(child.requests.count, 1, "Metadata status must not fan out into catalog, source media, search or playback operations.")
+        XCTAssertEqual((child.requests.first?["arguments"] as? [String: Any])?.count, 0)
+        XCTAssertTrue(model.mediaStatusSummary.contains("AVAILABLE"))
+        XCTAssertTrue(model.mediaStatusSummary.contains("0 declared"))
+        XCTAssertEqual(model.mediaOperationEligibility["media_status"], "AVAILABLE")
+        XCTAssertEqual(model.mediaOperationEligibility["media_catalog"], "AVAILABLE")
+        XCTAssertEqual(model.mediaOperationEligibility["media_manifest"], "CONDITIONAL")
+        XCTAssertEqual(model.mediaOperationEligibility["media_image"], "CONDITIONAL")
+        XCTAssertEqual(model.mediaOperationEligibility["media_prepare"], "UNAVAILABLE")
+    }
+
+    @MainActor
+    func testMediaStatusUnavailableAndExpiredAuthorityDoNotAppearAsZeroCounts() async throws {
+        for (status, code, expected) in [("UNAVAILABLE", "MEDIA_PRESENTATION_UNCONFIGURED", "UNAVAILABLE"),
+                                         ("ERROR", "MEDIA_AUTHORITY_EXPIRED", "ERROR")] {
+            let child = ControlledBridgeChild()
+            child.setNextResponseChunks([try mediaStatusFailureFrame(status: status, code: code)])
+            let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+
+            model.loadMediaStatus()
+            await waitForModelIdle(model)
+
+            XCTAssertTrue(model.mediaStatusSummary.contains(expected))
+            XCTAssertTrue(model.mediaStatusSummary.contains(code))
+            XCTAssertFalse(model.mediaStatusSummary.contains("0 declared"))
+            XCTAssertTrue(model.mediaOperationEligibility.isEmpty)
+        }
+    }
+
+    @MainActor
+    func testStaleMediaStatusResponseAfterContextReplacementIsIgnored() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try mediaStatusFrame(declaredCount: 0)])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let gate = AsyncResponseGate()
+        model.mediaStatusResponseBarrierForTesting = { await gate.block() }
+
+        model.loadMediaStatus()
+        await gate.waitUntilBlocked()
+        model.projectRoot = "/replacement-context"
+        XCTAssertEqual(model.mediaStatusSummary, "Media metadata status has not been checked.")
+        model.status = "Current context"
+        model.mediaStatusResponseBarrierForTesting = nil
+        await gate.release()
+        for _ in 0..<10_000 { await Task.yield() }
+
+        XCTAssertEqual(model.mediaStatusSummary, "Media metadata status has not been checked.")
+        XCTAssertTrue(model.mediaOperationEligibility.isEmpty)
+        XCTAssertEqual(model.status, "Current context")
     }
 
     func testPythonBridgeBoundsAggregateCoalescedResponseBuffer() throws {
