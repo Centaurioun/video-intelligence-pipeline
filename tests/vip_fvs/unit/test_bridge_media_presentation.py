@@ -11,6 +11,8 @@ def _hit():
         "window_fingerprint": "a" * 64, "occurrence_id": "o", "source_revision_id": "sr",
         "source_sha256": "b" * 64, "stream_index": 0, "start_pts": 0,
         "end_pts_exclusive": 100, "timebase_num": 1, "timebase_den": 1000,
+        "rank": 1, "score": 0.8, "processor_receipt": {"processor_id": "fixture"},
+        "policy": {"policy_id": "fixture"}, "evidence_class": "MATCHED", "binding_eligible": False,
     }
 
 

@@ -687,8 +687,13 @@ class MediaAcceptedHitRegistry:
             for hit in hits:
                 if type(hit) is not dict:
                     return
-                identity = HitKey.from_dict({**hit, "query_id": query_id, "query_sha256": query_sha,
-                    "snapshot_sha256": snapshot, "compatibility_sha256": compatibility})
+                envelope = {"query_id": query_id, "query_sha256": query_sha,
+                            "snapshot_sha256": snapshot, "compatibility_sha256": compatibility}
+                if any(name not in hit for name in HitKey.FIELDS - envelope.keys()):
+                    return
+                identity = HitKey.from_dict({**envelope, **{
+                    name: hit[name] for name in HitKey.FIELDS - envelope.keys()
+                }})
                 canonical_identity = json.dumps(identity.to_dict(), sort_keys=True, separators=(",", ":"))
                 if canonical_identity in staged:
                     return
