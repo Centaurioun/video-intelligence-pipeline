@@ -1,0 +1,133 @@
+import Foundation
+
+enum MediaPresentationLimits {
+    static let maximumBytes = 40_960
+    static let maximumPixels = 1_000_000
+}
+
+private struct DynamicCodingKey: CodingKey {
+    let stringValue: String
+    let intValue: Int? = nil
+    init?(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { return nil }
+}
+
+private func requireExactKeys(_ decoder: Decoder, _ keys: Set<String>) throws {
+    let container = try decoder.container(keyedBy: DynamicCodingKey.self)
+    guard Set(container.allKeys.map(\.stringValue)) == keys else {
+        throw DecodingError.dataCorrupted(.init(codingPath: container.codingPath, debugDescription: "Unexpected or missing media contract fields"))
+    }
+}
+
+private func validText(_ value: String, _ name: String, maximum: Int = 256) throws -> String {
+    guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, value.count <= maximum, !value.contains("\0") else {
+        throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Invalid \(name)"))
+    }
+    return value
+}
+
+private func validDigest(_ value: String) throws -> String {
+    guard value.count == 64, value.allSatisfy({ ("0"..."9").contains(String($0)) || ("a"..."f").contains(String($0)) }) else {
+        throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Invalid SHA-256"))
+    }
+    return value
+}
+
+struct SourceKey: Codable, Equatable, Hashable {
+    let catalogSHA256: String
+    let occurrenceID: String
+    let sourceRevisionID: String
+    let sourceSHA256: String
+    let streamIndex: Int
+
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case catalogSHA256 = "catalog_sha256", occurrenceID = "occurrence_id", sourceRevisionID = "source_revision_id", sourceSHA256 = "source_sha256", streamIndex = "stream_index"
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        try requireExactKeys(decoder, Set(CodingKeys.allCases.map(\.stringValue)))
+        catalogSHA256 = try validDigest(c.decode(String.self, forKey: .catalogSHA256))
+        occurrenceID = try validText(c.decode(String.self, forKey: .occurrenceID), "occurrence_id")
+        sourceRevisionID = try validText(c.decode(String.self, forKey: .sourceRevisionID), "source_revision_id")
+        sourceSHA256 = try validDigest(c.decode(String.self, forKey: .sourceSHA256))
+        streamIndex = try c.decode(Int.self, forKey: .streamIndex)
+        guard streamIndex >= 0 else { throw DecodingError.dataCorruptedError(forKey: .streamIndex, in: c, debugDescription: "Negative stream index") }
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(catalogSHA256, forKey: .catalogSHA256); try c.encode(occurrenceID, forKey: .occurrenceID)
+        try c.encode(sourceRevisionID, forKey: .sourceRevisionID); try c.encode(sourceSHA256, forKey: .sourceSHA256); try c.encode(streamIndex, forKey: .streamIndex)
+    }
+}
+
+struct HitKey: Codable, Equatable, Hashable {
+    let queryID: String; let querySHA256: String; let snapshotSHA256: String; let compatibilitySHA256: String
+    let generationID: String; let revisionID: String; let rowID: String; let expectedOrdinal: Int
+    let windowFingerprint: String; let occurrenceID: String; let sourceRevisionID: String; let sourceSHA256: String
+    var streamIndex: Int; let startPTS: Int64; let endPTSExclusive: Int64; let timebaseNum: Int64; let timebaseDen: Int64
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case queryID = "query_id", querySHA256 = "query_sha256", snapshotSHA256 = "snapshot_sha256", compatibilitySHA256 = "compatibility_sha256", generationID = "generation_id", revisionID = "revision_id", rowID = "row_id", expectedOrdinal = "expected_ordinal", windowFingerprint = "window_fingerprint", occurrenceID = "occurrence_id", sourceRevisionID = "source_revision_id", sourceSHA256 = "source_sha256", streamIndex = "stream_index", startPTS = "start_pts", endPTSExclusive = "end_pts_exclusive", timebaseNum = "timebase_num", timebaseDen = "timebase_den"
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self); try requireExactKeys(decoder, Set(CodingKeys.allCases.map(\.stringValue)))
+        queryID = try validText(c.decode(String.self, forKey: .queryID), "query_id"); querySHA256 = try validDigest(c.decode(String.self, forKey: .querySHA256))
+        snapshotSHA256 = try validDigest(c.decode(String.self, forKey: .snapshotSHA256)); compatibilitySHA256 = try validDigest(c.decode(String.self, forKey: .compatibilitySHA256))
+        generationID = try validText(c.decode(String.self, forKey: .generationID), "generation_id"); revisionID = try validText(c.decode(String.self, forKey: .revisionID), "revision_id")
+        rowID = try validText(c.decode(String.self, forKey: .rowID), "row_id"); expectedOrdinal = try c.decode(Int.self, forKey: .expectedOrdinal)
+        windowFingerprint = try validDigest(c.decode(String.self, forKey: .windowFingerprint)); occurrenceID = try validText(c.decode(String.self, forKey: .occurrenceID), "occurrence_id")
+        sourceRevisionID = try validText(c.decode(String.self, forKey: .sourceRevisionID), "source_revision_id"); sourceSHA256 = try validDigest(c.decode(String.self, forKey: .sourceSHA256))
+        streamIndex = try c.decode(Int.self, forKey: .streamIndex); startPTS = try c.decode(Int64.self, forKey: .startPTS); endPTSExclusive = try c.decode(Int64.self, forKey: .endPTSExclusive)
+        timebaseNum = try c.decode(Int64.self, forKey: .timebaseNum); timebaseDen = try c.decode(Int64.self, forKey: .timebaseDen)
+        guard expectedOrdinal >= 0, streamIndex >= 0, endPTSExclusive > startPTS, timebaseNum > 0, timebaseDen > 0 else { throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Invalid window identity")) }
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(queryID, forKey: .queryID); try c.encode(querySHA256, forKey: .querySHA256); try c.encode(snapshotSHA256, forKey: .snapshotSHA256); try c.encode(compatibilitySHA256, forKey: .compatibilitySHA256); try c.encode(generationID, forKey: .generationID); try c.encode(revisionID, forKey: .revisionID); try c.encode(rowID, forKey: .rowID); try c.encode(expectedOrdinal, forKey: .expectedOrdinal); try c.encode(windowFingerprint, forKey: .windowFingerprint); try c.encode(occurrenceID, forKey: .occurrenceID); try c.encode(sourceRevisionID, forKey: .sourceRevisionID); try c.encode(sourceSHA256, forKey: .sourceSHA256); try c.encode(streamIndex, forKey: .streamIndex); try c.encode(startPTS, forKey: .startPTS); try c.encode(endPTSExclusive, forKey: .endPTSExclusive); try c.encode(timebaseNum, forKey: .timebaseNum); try c.encode(timebaseDen, forKey: .timebaseDen)
+    }
+}
+
+enum MediaScopeKind: String, Codable { case source = "SOURCE", window = "WINDOW", retainedWindow = "RETAINED_WINDOW" }
+enum MediaScope: Codable, Equatable, Hashable {
+    case source(SourceKey), window(HitKey), retainedWindow(String)
+    var kind: MediaScopeKind { switch self { case .source: .source; case .window: .window; case .retainedWindow: .retainedWindow } }
+    enum Keys: String, CodingKey, CaseIterable { case kind, source, hit, selectionID = "selection_id" }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self); let kind = try c.decode(MediaScopeKind.self, forKey: .kind)
+        switch kind {
+        case .source: try requireExactKeys(decoder, ["kind", "source"]); self = .source(try c.decode(SourceKey.self, forKey: .source))
+        case .window: try requireExactKeys(decoder, ["kind", "hit"]); self = .window(try c.decode(HitKey.self, forKey: .hit))
+        case .retainedWindow: try requireExactKeys(decoder, ["kind", "selection_id"]); self = .retainedWindow(try validText(c.decode(String.self, forKey: .selectionID), "selection_id"))
+        }
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        switch self { case .source(let v): try c.encode(MediaScopeKind.source, forKey: .kind); try c.encode(v, forKey: .source); case .window(let v): try c.encode(MediaScopeKind.window, forKey: .kind); try c.encode(v, forKey: .hit); case .retainedWindow(let v): try c.encode(MediaScopeKind.retainedWindow, forKey: .kind); try c.encode(v, forKey: .selectionID) }
+    }
+}
+
+enum MediaState: String, Codable { case ready = "READY", pending = "PENDING", missing = "MISSING", evicted = "EVICTED", stale = "STALE", corrupt = "CORRUPT", withheld = "WITHHELD", unavailable = "UNAVAILABLE" }
+struct MediaSample: Codable, Equatable, Hashable {
+    let sampleID: String; let pts: Int64; let timebaseNum: Int64; let timebaseDen: Int64; let timingBasis: String
+    let requestedPosition: [String: JSONValue]?; let mediaState: MediaState; let derivativeID: String?; let profile: String
+    let artifactSHA256: String?; let mime: String?; let byteLength: Int?; let width: Int?; let height: Int?; let parentCommitmentSHA256: String
+    enum CodingKeys: String, CodingKey, CaseIterable { case sampleID = "sample_id", pts, timebaseNum = "timebase_num", timebaseDen = "timebase_den", timingBasis = "timing_basis", requestedPosition = "requested_position", mediaState = "media_state", derivativeID = "derivative_id", profile, artifactSHA256 = "artifact_sha256", mime, byteLength = "byte_length", width, height, parentCommitmentSHA256 = "parent_commitment_sha256" }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self); try requireExactKeys(decoder, Set(CodingKeys.allCases.map(\.stringValue)))
+        sampleID = try validText(c.decode(String.self, forKey: .sampleID), "sample_id"); pts = try c.decode(Int64.self, forKey: .pts)
+        timebaseNum = try c.decode(Int64.self, forKey: .timebaseNum); timebaseDen = try c.decode(Int64.self, forKey: .timebaseDen)
+        timingBasis = try c.decode(String.self, forKey: .timingBasis); requestedPosition = try c.decodeIfPresent([String: JSONValue].self, forKey: .requestedPosition)
+        mediaState = try c.decode(MediaState.self, forKey: .mediaState); derivativeID = try c.decodeIfPresent(String.self, forKey: .derivativeID); profile = try validText(c.decode(String.self, forKey: .profile), "profile")
+        artifactSHA256 = try c.decodeIfPresent(String.self, forKey: .artifactSHA256); mime = try c.decodeIfPresent(String.self, forKey: .mime); byteLength = try c.decodeIfPresent(Int.self, forKey: .byteLength); width = try c.decodeIfPresent(Int.self, forKey: .width); height = try c.decodeIfPresent(Int.self, forKey: .height); parentCommitmentSHA256 = try validDigest(c.decode(String.self, forKey: .parentCommitmentSHA256))
+        guard timebaseNum > 0, timebaseDen > 0, timingBasis == "SOURCE_NATIVE_PTS" else { throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Invalid media timing")) }
+        let ready = mediaState == .ready; let hasPayload = derivativeID != nil && artifactSHA256 != nil && mime != nil && byteLength != nil && width != nil && height != nil
+        guard ready == hasPayload, (ready || (derivativeID == nil && artifactSHA256 == nil && mime == nil && byteLength == nil && width == nil && height == nil)), ["CARD", "SELECTED"].contains(profile), (mime == nil || ["image/png", "image/jpeg"].contains(mime!)) else { throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Invalid ready media metadata")) }
+        if ready { guard let bytes = byteLength, let w = width, let h = height, bytes > 0 && bytes <= MediaPresentationLimits.maximumBytes && w > 0 && h > 0 && w <= MediaPresentationLimits.maximumPixels / h else { throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Media limits exceeded")) }; _ = try validDigest(artifactSHA256!); if let requestedPosition, try JSONEncoder().encode(requestedPosition).count > 1024 { throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Requested position too large")) } }
+    }
+    func encode(to encoder: Encoder) throws { var c = encoder.container(keyedBy: CodingKeys.self); try c.encode(sampleID, forKey: .sampleID); try c.encode(pts, forKey: .pts); try c.encode(timebaseNum, forKey: .timebaseNum); try c.encode(timebaseDen, forKey: .timebaseDen); try c.encode(timingBasis, forKey: .timingBasis); try c.encodeIfPresent(requestedPosition, forKey: .requestedPosition); try c.encode(mediaState, forKey: .mediaState); try c.encodeIfPresent(derivativeID, forKey: .derivativeID); try c.encode(profile, forKey: .profile); try c.encodeIfPresent(artifactSHA256, forKey: .artifactSHA256); try c.encodeIfPresent(mime, forKey: .mime); try c.encodeIfPresent(byteLength, forKey: .byteLength); try c.encodeIfPresent(width, forKey: .width); try c.encodeIfPresent(height, forKey: .height); try c.encode(parentCommitmentSHA256, forKey: .parentCommitmentSHA256) }
+    func validate(for scope: MediaScope) throws { if case .window(let hit) = scope, !(hit.startPTS <= pts && pts < hit.endPTSExclusive) { throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Sample outside window")) } }
+}
+
+enum JSONValue: Codable, Equatable, Hashable { case string(String), number(Double), bool(Bool), object([String: JSONValue]), array([JSONValue]), null
+    init(from decoder: Decoder) throws { let c = try decoder.singleValueContainer(); if c.decodeNil() { self = .null } else if let b = try? c.decode(Bool.self) { self = .bool(b) } else if let n = try? c.decode(Double.self) { self = .number(n) } else if let s = try? c.decode(String.self) { self = .string(s) } else if let a = try? c.decode([JSONValue].self) { self = .array(a) } else { self = .object(try c.decode([String: JSONValue].self)) } }
+    func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); switch self { case .string(let v): try c.encode(v); case .number(let v): try c.encode(v); case .bool(let v): try c.encode(v); case .object(let v): try c.encode(v); case .array(let v): try c.encode(v); case .null: try c.encodeNil() } }
+}
