@@ -1,0 +1,25 @@
+{
+  "problem_id": "UI04-D6-T4-CANCELLATION-001",
+  "status": "BOUNDED_CORRECTION_ACTIVE",
+  "severity": "MEDIUM",
+  "frontier_impact": "TASK_BLOCKER",
+  "root_cause_state": "CONFIRMED_BY_INDEPENDENT_REVIEW_AND_ACCEPTED_RUL012",
+  "symptom": "Canceled image decode tasks can retain encoded Data without a bound while waiting for one of the two decode permits.",
+  "expected": "Pending decode request count and retained bytes remain bounded independently of active decode permits; cancellation promptly removes waiters and releases bytes without corrupting permit/coalescing lifecycle.",
+  "directive": "VIP-UI04-D6-RUL-012",
+  "correction_base": "4e3e2faf551c94c76eee2a965b0e67b87ae7430e",
+  "correction_base_tree": "ee40711e29d82aad7c69ecc531672ba359f04bc2",
+  "authorized_repair_generations": 1,
+  "worker_thread": "01a277aa-4a76-73e1-b44d-60c4522dd7d5",
+  "branch": "codex/vip-ui04-d6-t4-cancellation-correction-20261215",
+  "worktree": "/Users/yusuf/.codex/worktrees/19c7/video-intelligence-pipeline",
+  "lease_status": "ACTIVE_EXACT_FIVE_PATHS",
+  "authorized_paths": [
+    "apps/macos/VIPDesktop/Sources/MediaPresentationState.swift",
+    "apps/macos/VIPDesktop/Sources/MediaImageCache.swift",
+    "apps/macos/VIPDesktop/Sources/MediaPresentationViews.swift",
+    "apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaPresentationStateTests.swift",
+    "apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaImageCacheTests.swift"
+  ],
+  "required_verification": "Deterministic synchronized RED/GREEN tests for both permits occupied, bounded pending count/bytes, cleanup before acquire and handoff races, coalesced consumer semantics, permit recovery, subsequent decode, and existing T4/affected legacy Swift suites."
+}

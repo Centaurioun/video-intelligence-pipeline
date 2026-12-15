@@ -1,7 +1,7 @@
 {
   "schema_version": "vip-goal-handoff.v1",
   "goal_id": "VIP-UI04-D6-20261215",
-  "record_status": "RUL009_CURRENT_HANDOFF_UPDATED_FROM_VERIFIED_NATIVE_BINDINGS_AND_GIT_EVIDENCE",
+  "record_status": "RUL013_CURRENT_HANDOFF_UPDATED_FROM_ARCHITECT_ACCEPTANCE_INTEGRATION_AND_CORRECTION_CUSTODY",
   "native_goal_object": "NOT_OBSERVED",
   "orchestrator": {
     "thread_id": "01a274f7-d43d-7682-b447-848ef17494a0",
@@ -22,10 +22,10 @@
     "integration_branch": "codex/vip-ui-04-native-visual-media-20261215",
     "integration_base": "6ebee5e935f6e76916f26a0070b57054fe1e27a5",
     "integration_worktree": "/Users/yusuf/.codex/worktrees/vip-ui04-d6-integration/video-intelligence-pipeline",
-    "integration_local_tip": "b324659c72f359855fa69d374d5e8a03a0fa6379",
-    "integration_tree": "ce4886866ee3e4a524bfaac3e8c22fa24414ff15",
-    "integration_remote_tip": "NOT_YET_PUBLISHED",
-    "integration_remote_readback": "NOT_OBSERVED"
+    "integration_local_tip": "1acca366b71b4227ea090d19844e2fb1e96da6ca",
+    "integration_tree": "83f40fd8e41baf46cc7e8eeda56557489c7afc38",
+    "integration_remote_tip": "1acca366b71b4227ea090d19844e2fb1e96da6ca",
+    "integration_remote_readback": "EXACT_LOCAL_SHA_1acca366b71b4227ea090d19844e2fb1e96da6ca"
   },
   "candidate_lineage": [
     "5b4d61a85d2694fc2cbd2781307023b13e77a016",
@@ -49,20 +49,20 @@
     "fixtures_changed": false
   },
   "execution": {
-    "binding_directive": "VIP-UI04-D6-RUL-009",
+    "binding_directive": "VIP-UI04-D6-RUL-013",
     "T1": "ACCEPTED_FROZEN_7eac95181f1f7275e9ae2333da4643dbf3bd962f",
     "repair_budget_after_generation": 0,
-    "T2": "ACTIVE_WRITER_LEASED_SYNTHETIC_ONLY_UNDER_RUL010",
-    "T3": "ACTIVE_WRITER_LEASED",
-    "T4": "ACTIVE_WRITER_LEASED",
-    "T8": "ACTIVE_WRITER_LEASED",
+    "T2": "CANDIDATE_PENDING_INDEPENDENT_REVIEW_AND_ARCHITECT_ADJUDICATION_SYNTHETIC_ONLY",
+    "T3": "ACCEPTED_INTEGRATED_1acca366b71b4227ea090d19844e2fb1e96da6ca",
+    "T4": "BOUNDED_CORRECTION_ACTIVE",
+    "T8": "BOUNDED_CORRECTION_ACTIVE",
     "T5_T7_T9_T10": "HELD_BY_DEPENDENCY",
     "T1_integration_merge": {
       "commit": "b324659c72f359855fa69d374d5e8a03a0fa6379",
       "tree": "ce4886866ee3e4a524bfaac3e8c22fa24414ff15",
       "candidate_ancestor": true,
       "all_seven_source_test_blobs_match_candidate": true,
-      "remote_readback": "PENDING"
+      "remote_readback": "23092516486b810e57818b30117614b9ede9c7f4"
     },
     "real_media_model_provider_archive": "NOT_AUTHORIZED",
     "historical_EX143_goal_reactivation": "PROHIBITED",
@@ -88,7 +88,37 @@
       "tests/vip_fvs/unit/test_media_presentation_contracts.py"
     ],
     "candidate_remote_readback": "7eac95181f1f7275e9ae2333da4643dbf3bd962f",
-    "candidate_branch": "codex/vip-ui04-d6-t1-structural-correction-20261215"
+    "candidate_branch": "codex/vip-ui04-d6-t1-structural-correction-20261215",
+    "T2_status": "ACTIVE_WRITER_LEASED_SYNTHETIC_ONLY",
+    "T3": {
+      "thread_id": "01a27791-ab51-7ac0-a3a4-5fe7a1ba9bdb",
+      "status": "TERMINAL_INACTIVE_LEASE_RELEASED_CANDIDATE_COMMITTED",
+      "branch": "codex/vip-ui04-d6-t3-catalog-projection-20261215",
+      "worktree": "/Users/yusuf/.codex/worktrees/3741/video-intelligence-pipeline",
+      "commit": "dd70c548bd628d11feac1b59a81cffe74c29b2f5",
+      "tree": "a2a0bf6dccc5d719ea184432359d74e7571862fd",
+      "review_thread_id": "01a277a2-e6d1-7090-92f1-059cbc9ee2ad",
+      "review_status": "ACTIVE_READ_ONLY"
+    },
+    "T4": {
+      "thread_id": "01a27791-ab06-7473-af5c-051e2b5f4219",
+      "status": "TERMINAL_INACTIVE_LEASE_RELEASED_CANDIDATE_COMMITTED",
+      "branch": "codex/vip-ui04-d6-t4-native-presentation-20261215",
+      "worktree": "/Users/yusuf/.codex/worktrees/e946/video-intelligence-pipeline",
+      "commit": "4e3e2faf551c94c76eee2a965b0e67b87ae7430e",
+      "tree": "ee40711e29d82aad7c69ecc531672ba359f04bc2",
+      "review_thread_id": "01a277a2-e6d1-7090-92f1-056c15c821a6",
+      "review_status": "ACTIVE_READ_ONLY"
+    },
+    "T8": {
+      "thread_id": "01a27791-a938-7cf0-abbd-62da70110500",
+      "status": "TERMINAL_INACTIVE_LEASE_RELEASED_CANDIDATE_PUBLISHED",
+      "branch": "codex/vip-ui04-d6-t8-window-collections-20261215",
+      "worktree": "/Users/yusuf/.codex/worktrees/4e5e/video-intelligence-pipeline",
+      "commit": "6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089",
+      "tree": "bff83ea25b00a3ab4bfff7a61b40d9089ff9a72f",
+      "remote_readback": "EXACT_SHA"
+    }
   },
   "obligations": [
     {
@@ -130,14 +160,16 @@
     "non_authorized_activity": "No real media, model, provider, archive or product runtime activity"
   },
   "open_problem_ids": [
-    "UI04-D6-T2-AUTHORITY-001"
+    "UI04-D6-T2-AUTHORITY-001",
+    "UI04-D6-T4-CANCELLATION-001",
+    "UI04-D6-T8-CONTRACT-001"
   ],
   "missing_historical_details": [
     "No timestamps reconstructed beyond dated directive/current work context",
     "Native Goal runtime object was not found",
     "No prior committed D6 ledger found in verified refs"
   ],
-  "binding_directive": "VIP-UI04-D6-RUL-009",
+  "binding_directive": "VIP-UI04-D6-RUL-013",
   "complete_candidate_audit": {
     "range": "3c914d2e760be46a855ce36c493197def2b53920..27c94f249cb012dcc900402b9aad54a92a9c4b28",
     "commit_count": 5,
@@ -168,15 +200,200 @@
       "status": "ACCEPTED_FROZEN"
     },
     "native_roots": [
-      {"task":"T2","thread_id":"01a27791-a938-7cf0-abbd-62e13bde64b0","model":"gpt-6-luna","reasoning":"medium","host":"local","worktree":"/Users/yusuf/.codex/worktrees/b1c4/video-intelligence-pipeline","branch":"codex/vip-ui04-d6-t2-media-admission-20261215","base":"7eac95181f1f7275e9ae2333da4643dbf3bd962f","tree":"34e66678659bb5be7a03d39da4ade322bcc91a28","state":"ACTIVE_EXACT_FOUR_PATH_LEASE_SYNTHETIC_ONLY"},
-      {"task":"T3","thread_id":"01a27791-ab51-7ac0-a3a4-5fe7a1ba9bdb","model":"gpt-6-luna","reasoning":"medium","host":"local","worktree":"/Users/yusuf/.codex/worktrees/3741/video-intelligence-pipeline","branch":"codex/vip-ui04-d6-t3-catalog-projection-20261215","base":"7eac95181f1f7275e9ae2333da4643dbf3bd962f","tree":"34e66678659bb5be7a03d39da4ade322bcc91a28","state":"ACTIVE_EXACT_TWO_PATH_LEASE"},
-      {"task":"T4","thread_id":"01a27791-ab06-7473-af5c-051e2b5f4219","model":"gpt-6-luna","reasoning":"medium","host":"local","worktree":"/Users/yusuf/.codex/worktrees/e946/video-intelligence-pipeline","branch":"codex/vip-ui04-d6-t4-native-presentation-20261215","base":"7eac95181f1f7275e9ae2333da4643dbf3bd962f","tree":"34e66678659bb5be7a03d39da4ade322bcc91a28","state":"ACTIVE_EXACT_FIVE_PATH_LEASE"},
-      {"task":"T8","thread_id":"01a27791-a938-7cf0-abbd-62da70110500","model":"gpt-6-luna","reasoning":"medium","host":"local","worktree":"/Users/yusuf/.codex/worktrees/4e5e/video-intelligence-pipeline","branch":"codex/vip-ui04-d6-t8-window-collections-20261215","base":"7eac95181f1f7275e9ae2333da4643dbf3bd962f","tree":"34e66678659bb5be7a03d39da4ade322bcc91a28","state":"CANDIDATE_COMMITTED_LEASE_RELEASE_CONFIRMATION_PENDING","candidate":"6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089","candidate_tree":"bff83ea25b00a3ab4bfff7a61b40d9089ff9a72f"},
-      {"task":"T8_REVIEW","thread_id":"01a2779c-0fa9-7cd1-bc02-69c2baa1b59a","model":"gpt-6-luna","reasoning":"medium","host":"local","worktree":"/Users/yusuf/.codex/worktrees/a1a2/video-intelligence-pipeline","branch":"codex/vip-ui04-d6-t8-review-20261215","candidate":"6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089","state":"ACTIVE_READ_ONLY_REVIEW"}
+      {
+        "task": "T2",
+        "thread_id": "01a27791-a938-7cf0-abbd-62e13bde64b0",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "host": "local",
+        "worktree": "/Users/yusuf/.codex/worktrees/b1c4/video-intelligence-pipeline",
+        "branch": "codex/vip-ui04-d6-t2-media-admission-20261215",
+        "state": "ACTIVE_EXACT_FOUR_PATH_LEASE_SYNTHETIC_ONLY"
+      },
+      {
+        "task": "T3",
+        "thread_id": "01a27791-ab51-7ac0-a3a4-5fe7a1ba9bdb",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "host": "local",
+        "worktree": "/Users/yusuf/.codex/worktrees/3741/video-intelligence-pipeline",
+        "branch": "codex/vip-ui04-d6-t3-catalog-projection-20261215",
+        "candidate": "dd70c548bd628d11feac1b59a81cffe74c29b2f5",
+        "state": "TERMINAL_INACTIVE_LEASE_RELEASED_REVIEW_ACTIVE"
+      },
+      {
+        "task": "T4",
+        "thread_id": "01a27791-ab06-7473-af5c-051e2b5f4219",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "host": "local",
+        "worktree": "/Users/yusuf/.codex/worktrees/e946/video-intelligence-pipeline",
+        "branch": "codex/vip-ui04-d6-t4-native-presentation-20261215",
+        "candidate": "4e3e2faf551c94c76eee2a965b0e67b87ae7430e",
+        "state": "TERMINAL_INACTIVE_LEASE_RELEASED_REVIEW_ACTIVE"
+      },
+      {
+        "task": "T8",
+        "thread_id": "01a27791-a938-7cf0-abbd-62da70110500",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "host": "local",
+        "worktree": "/Users/yusuf/.codex/worktrees/4e5e/video-intelligence-pipeline",
+        "branch": "codex/vip-ui04-d6-t8-window-collections-20261215",
+        "candidate": "6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089",
+        "state": "TERMINAL_INACTIVE_LEASE_RELEASED_PUBLISHED_REVIEW_PASS_ARCHITECT_ACCEPTANCE_PENDING"
+      },
+      {
+        "task": "T3_REVIEW",
+        "thread_id": "01a277a2-e6d1-7090-92f1-059cbc9ee2ad",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "host": "local",
+        "worktree": "/Users/yusuf/.codex/worktrees/34e5/video-intelligence-pipeline",
+        "branch": "codex/vip-ui04-d6-t3-catalog-projection-20261215",
+        "state": "ACTIVE_READ_ONLY_REVIEW"
+      },
+      {
+        "task": "T4_REVIEW",
+        "thread_id": "01a277a2-e6d1-7090-92f1-056c15c821a6",
+        "model": "gpt-6-luna",
+        "reasoning": "medium",
+        "host": "local",
+        "worktree": "/Users/yusuf/.codex/worktrees/0ebc/video-intelligence-pipeline",
+        "branch": "codex/vip-ui04-d6-t4-native-presentation-20261215",
+        "state": "ACTIVE_READ_ONLY_REVIEW"
+      }
     ],
     "T2_contract": "RUL-010 reaffirmed RUL-004 and supplied VerifiedMediaPresentationAuthority, nine mandatory bindings, controlled synthetic-only issuance and at-use enforcement. Full contract is in UI04-D6-T2-AUTHORITY-001.json.",
-    "T8_candidate": {"commit":"6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089","tree":"bff83ea25b00a3ab4bfff7a61b40d9089ff9a72f","signature":"VERIFIED","changed_paths":["src/vip_fvs/collections.py","tests/vip_fvs/unit/test_media_window_collections.py"],"focused_tests":"13 passed; independently rerun by Orchestrator","independent_review":"IN_PROGRESS","publication":"AUTHORIZED_AFTER_REVIEW_PASS_AND_SECURITY_CHECKS","final_acceptance":"PRINCIPAL_ARCHITECT"},
+    "T8_candidate": {
+      "commit": "6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089",
+      "tree": "bff83ea25b00a3ab4bfff7a61b40d9089ff9a72f",
+      "signature": "VERIFIED",
+      "changed_paths": [
+        "src/vip_fvs/collections.py",
+        "tests/vip_fvs/unit/test_media_window_collections.py"
+      ],
+      "focused_tests": "13 passed; independently rerun by Orchestrator",
+      "independent_review": "PASS_STATIC_ONLY",
+      "publication": {
+        "branch": "codex/vip-ui04-d6-t8-window-collections-20261215",
+        "remote_readback": "6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089",
+        "workspace_verifier": "PASS_WITH_ONE_REFERENCE_PACK_SOURCE_MAP_CHECK_SKIPPED_NOT_OBSERVED",
+        "gitleaks": "PASS_NO_MATCHES",
+        "worker_lease": "RELEASED",
+        "final_acceptance": "PENDING_PRINCIPAL_ARCHITECT"
+      },
+      "final_acceptance": "PRINCIPAL_ARCHITECT"
+    },
     "native_goal_object": "NOT_OBSERVED",
-    "restricted_activity": "No real media/archive/model/provider/app/VM/operational attempt/canonical-main activity"
+    "restricted_activity": "No real media/archive/model/provider/app/VM/operational attempt/canonical-main activity",
+    "T3_candidate": {
+      "commit": "dd70c548bd628d11feac1b59a81cffe74c29b2f5",
+      "tree": "a2a0bf6dccc5d719ea184432359d74e7571862fd",
+      "focused_tests": "26 passed parent-rerun",
+      "review_thread": "01a277a2-e6d1-7090-92f1-059cbc9ee2ad",
+      "status": "INDEPENDENT_REVIEW_ACTIVE"
+    },
+    "T4_candidate": {
+      "commit": "4e3e2faf551c94c76eee2a965b0e67b87ae7430e",
+      "tree": "ee40711e29d82aad7c69ecc531672ba359f04bc2",
+      "focused_tests": "47 passed parent-rerun Xcode 27.2 Swift 6.4.2",
+      "review_thread": "01a277a2-e6d1-7090-92f1-056c15c821a6",
+      "status": "INDEPENDENT_REVIEW_ACTIVE"
+    },
+    "integration_security_scan": {
+      "reachable_commits": 8,
+      "gitleaks_non_merge_commits_scanned": 7,
+      "no_leaks": true,
+      "merge_introduces_unique_unscanned_blobs": false,
+      "architect_reconciled": true
+    }
+  },
+  "RUL010_current_frontier": {
+    "T2": {
+      "thread_id": "01a27791-a938-7cf0-abbd-62e13bde64b0",
+      "status": "ACTIVE_SYNTHETIC_ONLY_RUL010"
+    },
+    "T3": {
+      "candidate": "dd70c548bd628d11feac1b59a81cffe74c29b2f5",
+      "tree": "a2a0bf6dccc5d719ea184432359d74e7571862fd",
+      "focused_tests": "26 passed parent-rerun",
+      "review_thread": "01a277a2-e6d1-7090-92f1-059cbc9ee2ad",
+      "review_status": "ACTIVE_READ_ONLY",
+      "publication": "AUTHORIZED_AFTER_REVIEW_PASS_AND_REQUIRED_CHECKS"
+    },
+    "T4": {
+      "candidate": "4e3e2faf551c94c76eee2a965b0e67b87ae7430e",
+      "tree": "ee40711e29d82aad7c69ecc531672ba359f04bc2",
+      "focused_tests": "47 passed parent-rerun Xcode 27.2 Swift 6.4.2",
+      "review_thread": "01a277a2-e6d1-7090-92f1-056c15c821a6",
+      "review_status": "ACTIVE_READ_ONLY",
+      "publication": "AUTHORIZED_AFTER_REVIEW_PASS_AND_REQUIRED_CHECKS"
+    },
+    "T8": {
+      "candidate": "6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089",
+      "tree": "bff83ea25b00a3ab4bfff7a61b40d9089ff9a72f",
+      "focused_tests": "13 passed parent-rerun",
+      "review_thread": "01a2779c-0fa9-7cd1-bc02-69c2baa1b59a",
+      "review_status": "PASS_STATIC_ONLY",
+      "publication_branch": "codex/vip-ui04-d6-t8-window-collections-20261215",
+      "remote_readback": "EXACT_SHA",
+      "final_acceptance": "PENDING_PRINCIPAL_ARCHITECT",
+      "integration": "NOT_AUTHORIZED_UNTIL_ACCEPTANCE"
+    },
+    "integration_security_scan": {
+      "reachable_commit_count": 8,
+      "gitleaks_non_merge_commits_scanned": 7,
+      "result": "NO_LEAKS",
+      "merge_commit_unique_unscanned_blobs": false
+    },
+    "canonical_main": "8b726fdb38835b808deddf6a654b22575abb3889",
+    "restricted_activity": "NONE"
+  },
+  "RUL013_current_frontier": {
+    "Architect_disposition": "T3_ACCEPTED_INTEGRATION_AUTHORIZED",
+    "T3": {
+      "commit": "dd70c548bd628d11feac1b59a81cffe74c29b2f5",
+      "status": "ACCEPTED_INTEGRATED",
+      "merge_commit": "1acca366b71b4227ea090d19844e2fb1e96da6ca",
+      "remote_readback": "EXACT_SHA"
+    },
+    "T2": {
+      "thread_id": "01a27791-a938-7cf0-abbd-62e13bde64b0",
+      "commit": "7220012d584e1f96e8c295b2e52b74a7cc8e4620",
+      "tree": "2b6535ee274dbb1284ace4c39736177732610ce4",
+      "status": "CANDIDATE_PENDING_REVIEW_AND_ARCHITECT_ADJUDICATION",
+      "worker_reported_tests": 101,
+      "scope": "EXACT_FOUR_PATHS",
+      "authority": "SYNTHETIC_ONLY_REAL_NOT_ESTABLISHED"
+    },
+    "T4_correction": {
+      "thread_id": "01a277aa-4a76-73e1-b44d-60c4522dd7d5",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "host": "local",
+      "worktree": "/Users/yusuf/.codex/worktrees/19c7/video-intelligence-pipeline",
+      "branch": "codex/vip-ui04-d6-t4-cancellation-correction-20261215",
+      "base": "4e3e2faf551c94c76eee2a965b0e67b87ae7430e",
+      "tree": "ee40711e29d82aad7c69ecc531672ba359f04bc2",
+      "lease": "ACTIVE_EXACT_FIVE_PATHS"
+    },
+    "T8_correction": {
+      "thread_id": "01a277aa-5665-7a21-932d-74fffab8502f",
+      "model": "gpt-6-luna",
+      "reasoning": "medium",
+      "host": "local",
+      "worktree": "/Users/yusuf/.codex/worktrees/8673/video-intelligence-pipeline",
+      "branch": "codex/vip-ui04-d6-t8-contract-correction-20261215",
+      "base": "6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089",
+      "tree": "bff83ea25b00a3ab4bfff7a61b40d9089ff9a72f",
+      "lease": "ACTIVE_EXACT_TWO_PATHS"
+    },
+    "problems": {
+      "T4": "UI04-D6-T4-CANCELLATION-001",
+      "T8": "UI04-D6-T8-CONTRACT-001"
+    },
+    "canonical_main": "8b726fdb38835b808deddf6a654b22575abb3889",
+    "restricted_activity": "NONE"
   }
 }

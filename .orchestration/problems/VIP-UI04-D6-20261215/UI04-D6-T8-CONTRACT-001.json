@@ -1,0 +1,22 @@
+{
+  "problem_id": "UI04-D6-T8-CONTRACT-001",
+  "status": "BOUNDED_CORRECTION_ACTIVE",
+  "severity": "HIGH",
+  "frontier_impact": "TASK_BLOCKER",
+  "root_cause_state": "ARCHITECT_NEEDS_CHANGES_RUL011",
+  "symptom": "The published window-collection candidate must strengthen transactional/migration rollback and authorization/noninterference qualification before acceptance.",
+  "expected": "Preserve frozen API and POINT compatibility; additive WINDOW storage retains full HitKey context, rejects unverified references, and fails closed on corrupt/future/invalid databases.",
+  "directive": "VIP-UI04-D6-RUL-011",
+  "correction_base": "6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089",
+  "correction_base_tree": "bff83ea25b00a3ab4bfff7a61b40d9089ff9a72f",
+  "authorized_repair_generations": 1,
+  "worker_thread": "01a277aa-5665-7a21-932d-74fffab8502f",
+  "branch": "codex/vip-ui04-d6-t8-contract-correction-20261215",
+  "worktree": "/Users/yusuf/.codex/worktrees/8673/video-intelligence-pipeline",
+  "lease_status": "ACTIVE_EXACT_TWO_PATHS",
+  "authorized_paths": [
+    "src/vip_fvs/collections.py",
+    "tests/vip_fvs/unit/test_media_window_collections.py"
+  ],
+  "required_verification": "Genuine RED against published candidate; unchanged POINT schema/serialization after migration; injected post-migration fault rollback to original v1; WINDOW close/reopen with full context; fabricated valid hit denied; POINT/WINDOW list/remove isolation; corrupt/future/FK-invalid DB fail closed; rerun CollectionStore and legacy response regressions."
+}

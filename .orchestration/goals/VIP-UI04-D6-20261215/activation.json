@@ -1,7 +1,7 @@
 {
   "schema_version": "vip-ui04-d6-activation.v1",
   "record_status": "INITIAL_ACTIVATION_SNAPSHOT_RECONCILED_BY_RECONSTRUCTED_HANDOFF",
-  "superseded_current_routing_by": "VIP-UI04-D6-RUL-009",
+  "superseded_current_routing_by": "VIP-UI04-D6-RUL-013",
   "goal_id": "VIP-UI04-D6-20261215",
   "directive_id": "VIP-UI04-D6-ACT-001",
   "orchestrator_thread_id": "01a274f7-d43d-7682-b447-848ef17494a0",
@@ -26,10 +26,10 @@
     "goal": "AUTHORIZED_LOGICAL_EXECUTION_MILESTONE; NATIVE_RUNTIME_GOAL_OBJECT_NOT_OBSERVED",
     "initial_ready_task": "T1",
     "T1": "ACCEPTED_FROZEN_AT_7eac95181f1f7275e9ae2333da4643dbf3bd962f",
-    "T2": "RELEASED_ACTIVE_NATIVE_WRITER_SYNTHETIC_ONLY_AFTER_RUL010",
-    "T3": "RELEASED_ACTIVE_NATIVE_WRITER",
-    "T4": "RELEASED_ACTIVE_NATIVE_WRITER",
-    "T8": "CANDIDATE_UNDER_INDEPENDENT_REVIEW_COMMIT_6dd1cdfd4ecbbd27ceddfd1144b3d555b6c7a089",
+    "T2": "CANDIDATE_COMMITTED_SYNTHETIC_ONLY_PENDING_REVIEW_AND_ARCHITECT_ADJUDICATION_7220012d584e1f96e8c295b2e52b74a7cc8e4620",
+    "T3": "ACCEPTED_AND_INTEGRATED_1acca366b71b4227ea090d19844e2fb1e96da6ca",
+    "T4": "BOUNDED_SINGLE_GENERATION_CORRECTION_ACTIVE",
+    "T8": "BOUNDED_SINGLE_GENERATION_CORRECTION_ACTIVE",
     "T8_reviewer_thread": "01a2779c-0fa9-7cd1-bc02-69c2baa1b59a",
     "T5_T7_T9_T10": "HELD_BY_DEPENDENCY",
     "integration_merge": "b324659c72f359855fa69d374d5e8a03a0fa6379",
@@ -40,12 +40,27 @@
     "native_goal_object": "NOT_OBSERVED",
     "real_archive_model_provider_operations": "NOT_AUTHORIZED",
     "canonical_main_integration": false,
-    "gate_promotion": false
+    "gate_promotion": false,
+    "T3_acceptance": "VIP-UI04-D6-RUL-013",
+    "T4_problem": "UI04-D6-T4-CANCELLATION-001",
+    "T8_problem": "UI04-D6-T8-CONTRACT-001"
   },
   "prior_campaign": {
     "VIP-EX-143": "STOPPED_CLOSED_EX174",
     "old_query_allocations": 0,
     "old_model_executions": 0,
     "old_native_launches": 0
+  },
+  "latest_checkpoint": {
+    "directive": "VIP-UI04-D6-RUL-013",
+    "integration_commit": "1acca366b71b4227ea090d19844e2fb1e96da6ca",
+    "integration_tree": "83f40fd8e41baf46cc7e8eeda56557489c7afc38",
+    "integration_remote_readback": "EXACT_SHA",
+    "T2": "CANDIDATE_PENDING_ADJUDICATION",
+    "T2_commit": "7220012d584e1f96e8c295b2e52b74a7cc8e4620",
+    "T3": "ACCEPTED_INTEGRATED",
+    "T4": "BOUNDED_CORRECTION_ACTIVE_01a277aa-4a76-73e1-b44d-60c4522dd7d5",
+    "T8": "BOUNDED_CORRECTION_ACTIVE_01a277aa-5665-7a21-932d-74fffab8502f",
+    "canonical_main": "8b726fdb38835b808deddf6a654b22575abb3889"
   }
 }
