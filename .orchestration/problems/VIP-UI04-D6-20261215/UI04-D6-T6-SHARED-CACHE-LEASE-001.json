@@ -1,0 +1,67 @@
+{
+  "problem_id": "UI04-D6-T6-SHARED-CACHE-LEASE-001",
+  "status": "RECONCILED_T4_TERMINAL_T6_EXTENSION_ACTIVE",
+  "severity": "MEDIUM",
+  "frontier_impact": "T6_SHARED_PATH_TEMPORARY_HOLD_RESOLVED",
+  "root_cause_state": "STALE_T4_QUALIFICATION_LEASE_RECORD_RECONCILED_BY_NATIVE_LIFECYCLE_AND_WORKTREE_INSPECTION",
+  "directive": "VIP-UI04-D6-RUL-054",
+  "affected_paths": [
+    "apps/macos/VIPDesktop/Sources/MediaImageCache.swift",
+    "apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaImageCacheTests.swift"
+  ],
+  "lease_history": {
+    "RUL-052": "T6 extension authorized for the two exact paths and typed SOURCE/WINDOW identity only.",
+    "collision_response": "T6 instructed to stop further edits pending verification; both worktrees preserved.",
+    "T4_historical_problem_record": ".orchestration/problems/VIP-UI04-D6-20261215/UI04-D6-T4-CANCELLATION-001.json contained a stale active-lease entry.",
+    "RUL-054": "Restore RUL-052 after native T4 terminal state and exact worktree are verified; preserve both sets of changes and reconcile test hunks."
+  },
+  "T4_qualification_custody": {
+    "thread_id": "01a277c6-02ec-7fb3-a263-3c0912137db2",
+    "native_status": "IDLE_TERMINAL",
+    "branch": "codex/vip-ui04-d6-t4-lifetime-qualification-native-20261215",
+    "head": "6fbe4e28d9a84d5e4c398e6fb64159b0b1a9770e",
+    "tree": "1df0d16468702d2e83ad253ebe46938ca6ecbe34",
+    "working_tree": "CLEAN",
+    "commands_or_tests_active": false,
+    "changed_path": "apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaImageCacheTests.swift",
+    "distinct_test_hunk": "The test named testCancelledQueuedPayloadIsReleasedWhileBothDecodePermitsRemainOccupied and its PayloadReleaseProbe/ownedData helpers are already present in the integrated d9 base blob 63f4196bb0e0ef1a7a73b424aa1f85204a042f4b. Qualification commit 6fbe4e28 is from stale parent d1b8 and has no missing T4-only test hunk against d9.",
+    "lease": "RELEASED_BY_TERMINAL_WORKER; no edits after status request"
+  },
+  "T6_current_custody": {
+    "thread_id": "01a278b6-c6b4-7d93-89e0-07d4ea58cdd4",
+    "branch": "codex/vip-ui04-d6-t6-native-visual-20261215",
+    "base": "d9ba1a9f0e51c9d4836a36e35f02e310a529b18b",
+    "tree": "dda3636719d6c80ed5c4006f43623f9ba3e6e643",
+    "reported_changes": [
+      "apps/macos/VIPDesktop/Sources/MediaImageCache.swift",
+      "apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaImageCacheTests.swift"
+    ],
+    "reported_focused_tests": "11 passed before the temporary hold; preliminary evidence only",
+    "cache_paths": "NO_FURTHER_EDITS_DURING_HOLD"
+  },
+  "comparison": {
+    "integrated_baseline_cache_test_blob": "63f4196bb0e0ef1a7a73b424aa1f85204a042f4b",
+    "T6_test_delta_from_baseline": "Two RUL-052 SOURCE/WINDOW identity and late-decode tests plus sourceKey helper; the integrated baseline already contains the T4 lifetime test and helpers.",
+    "T4_distinct_evidence": "T4 lifetime test and PayloadReleaseProbe/ownedData helpers are already present in the accepted d9 base; no transplant is required or allowed.",
+    "integrated_existing_cache_tests": 9,
+    "expected_reconciled_test_count": 11,
+    "semantic_conflict": "NONE_OBSERVED; baseline retains all nine integrated tests including T4 lifetime behavior, and T6 adds two tests."
+  },
+  "restored_lease": {
+    "owner": "T6",
+    "thread_id": "01a278b6-c6b4-7d93-89e0-07d4ea58cdd4",
+    "paths": [
+      "apps/macos/VIPDesktop/Sources/MediaImageCache.swift",
+      "apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaImageCacheTests.swift"
+    ],
+    "scope": "Typed SOURCE/WINDOW cache identity plus necessary regression coverage; preserve all nine integrated tests, T4 lifetime evidence and T6 isolation/cancellation tests; no unrelated refactor.",
+    "status": "ACTIVE_AFTER_T4_TERMINAL_CUSTODY_VERIFIED",
+    "required_verification": "Complete reconciled MediaImageCacheTests, affected T4 regressions, and T6 mounted integration tests using qualified Xcode 27.2 / Swift 6.4.2."
+  },
+  "preservation": {
+    "T4_worktree_or_commit_deleted": false,
+    "T6_changes_reverted": false,
+    "force_or_destructive_git_operation": false,
+    "canonical_main_changed": false
+  }
+}

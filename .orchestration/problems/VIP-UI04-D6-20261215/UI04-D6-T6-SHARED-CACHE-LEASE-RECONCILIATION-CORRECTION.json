@@ -1,0 +1,23 @@
+{
+  "record_id": "UI04-D6-T6-SHARED-CACHE-LEASE-RECONCILIATION-CORRECTION",
+  "supersedes_field_in": ".orchestration/problems/VIP-UI04-D6-20261215/UI04-D6-T6-SHARED-CACHE-LEASE-001.json",
+  "directive": "VIP-UI04-D6-RUL-054",
+  "correction": "The T4 lifetime test was incorrectly described as an unintegrated test hunk in the initial reconciliation record. Exact inspection shows the test and its PayloadReleaseProbe/ownedData helpers are already present in the T6 base d9ba1a9f0e51c9d4836a36e35f02e310a529b18b (MediaImageCacheTests.swift blob 63f4196bb0e0ef1a7a73b424aa1f85204a042f4b) and retained in the current T6 working file. T4 qualification commit 6fbe4e28d9a84d5e4c398e6fb64159b0b1a9770e is based on stale d1b8be6b443740fef963c10343931fba28af8731 and its test-file delta also changes older API call sites. No T4 test hunk is missing from d9 and none should be transplanted or duplicated.",
+  "preserved_T4_evidence": {
+    "thread_id": "01a277c6-02ec-7fb3-a263-3c0912137db2",
+    "status": "IDLE_TERMINAL",
+    "commit": "6fbe4e28d9a84d5e4c398e6fb64159b0b1a9770e",
+    "tree": "1df0d16468702d2e83ad253ebe46938ca6ecbe34",
+    "working_tree": "CLEAN",
+    "result": "The existing integrated base already contains the lifetime test and helpers; preserve the T4 commit/worktree as historical evidence without transplanting its file."
+  },
+  "T6_cache_test_accounting": {
+    "integrated_tests": 9,
+    "new_T6_tests": 2,
+    "expected_combined_count": 11,
+    "reported_focused_result": "11/11 passed before/after comparison; full reconciled suite still required."
+  },
+  "lease": "T4 terminal custody verified; RUL-052 T6 two-path lease restored under RUL-054.",
+  "destructive_actions": false,
+  "canonical_main_changed": false
+}

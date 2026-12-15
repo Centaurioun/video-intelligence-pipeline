@@ -1,0 +1,50 @@
+{
+  "schema_version": "vip-ui04-d6-rul053-t8-publication.v1",
+  "directive_id": "VIP-UI04-D6-RUL-053",
+  "recorded_at": "2026-12-15",
+  "disposition": "T8_CORRECTION_CANDIDATE_PUBLISHED_COMPONENT_ACCEPTANCE_HELD_BY_RUL055",
+  "candidate": {
+    "branch": "codex/vip-ui04-d6-t8-window-collections-rul049-20261215",
+    "commit": "9f2a6912b620a15f4bfcbd1453b1e9fdc23811ea",
+    "tree": "abf8f759c57701c2a5254558176158e8a73b37ea",
+    "parent": "b159d5aabbc736c8abbc27aab8ecd1047685d871",
+    "original_base": "d9ba1a9f0e51c9d4836a36e35f02e310a529b18b",
+    "cumulative_signatures": "GOOD_BOTH_COMMITS",
+    "cumulative_paths": [
+      "src/vip_fvs/collections.py",
+      "tests/vip_fvs/unit/test_media_window_collections.py"
+    ]
+  },
+  "independent_review": {
+    "thread_id": "01a278c7-b009-7742-88b0-902b081bff22",
+    "disposition": "PASS_STATIC_ONLY",
+    "principal_architect_acceptance": "RUL-053_REVIEW_PASS_ACCEPTED"
+  },
+  "pre_push_checks": {
+    "diff_check": "PASS",
+    "workspace_verifier": "PASS_WITH_ONE_REFERENCE_PACK_SOURCE_MAP_CHECK_SKIPPED_NOT_OBSERVED",
+    "development_source_authorization": "DISABLED_BY_OWNER",
+    "gitleaks": "8.30.1_TWO_COMMITS_SCANNED_NO_LEAKS",
+    "tests_rerun_for_publication": "NOT_RUN_REDUNDANT_RERUN_NOT_REQUIRED_BY_RUL053"
+  },
+  "publication": {
+    "method": "NORMAL_NON_FORCE_PUSH",
+    "remote_ref": "refs/heads/codex/vip-ui04-d6-t8-window-collections-rul049-20261215",
+    "remote_readback": "EXACT_COMMIT_9f2a6912b620a15f4bfcbd1453b1e9fdc23811ea",
+    "canonical_main_observed": "8b726fdb38835b808deddf6a654b22575abb3889",
+    "canonical_main_changed": false
+  },
+  "new_finding": {
+    "directive": "VIP-UI04-D6-RUL-055",
+    "problem_id": "UI04-D6-T8-V0-INITIALIZATION-001",
+    "status": "ONE_NARROW_CORRECTIVE_GENERATION_ACTIVE",
+    "symptom": "Existing user_version=0 SQLite database with unsupported views may be modified before schema rejection.",
+    "authorized_paths": [
+      "src/vip_fvs/collections.py",
+      "tests/vip_fvs/unit/test_media_window_collections.py"
+    ],
+    "worker_thread": "01a278d3-8d30-7a11-9870-d59363776148",
+    "candidate_publication": "HELD",
+    "component_acceptance": "HELD"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "schema_version": "vip-ui04-d6-rul055-frontier.v1",
+  "directive_id": "VIP-UI04-D6-RUL-055",
+  "recorded_at": "2026-12-15",
+  "canonical_main_observation": "8b726fdb38835b808deddf6a654b22575abb3889",
+  "execution_branch_observation": "codex/vip-ui-04-native-visual-media-20261215@1b95f0051a3c683d9415b96f7dfd5c7c7f774243",
+  "lanes": {
+    "T6": {
+      "thread_id": "01a278b6-c6b4-7d93-89e0-07d4ea58cdd4",
+      "branch": "codex/vip-ui04-d6-t6-native-visual-20261215",
+      "base": "d9ba1a9f0e51c9d4836a36e35f02e310a529b18b",
+      "status": "ACTIVE_CRITICAL_PATH",
+      "RUL051": "TEST_LAUNCHER_AUTHORIZED_SYNTHETIC_ONLY",
+      "RUL052": "TWO_PATH_CACHE_IDENTITY_LEASE_RESTORED_AFTER_RUL054_CUSTODY_RECONCILIATION",
+      "RUL054": "T4_WORKER_TERMINAL; BASE_ALREADY_CONTAINS_LIFETIME_TEST; NO_HUNK_TRANSPLANT",
+      "RUL055": {
+        "A17_S": "PRIORITIZE_ACTUAL_MOUNTED_SOURCE_BROWSING_WITH_AGGREGATE_ARGS_ABSENT",
+        "label": "NATIVE_SYNTHETIC_SOURCE_VISUAL_PASS",
+        "A17_W": "AUTHORIZED_ACTUAL_BRIDGESERVER_CONSTRUCTOR_SESSION_AND_EXECUTOR_SEAM_WITH_REAL_ACK_MEDIA_STDIO",
+        "label_A17_W": "NATIVE_SYNTHETIC_WINDOW_VISUAL_PASS_WITH_CONSTRUCTOR_SEAM",
+        "A17_F": "BLOCKED_NOT_ESTABLISHED_ORDINARY_AGGREGATE_STARTUP_AND_PRODUCTION_AUTHORITY"
+      },
+      "last_reported_preliminary_tests": "230_PASSED_7_SKIPPED; reconciled cache suite 11/11 and focused state+mounted suite 7/7",
+      "native_app_launch": "NOT_OBSERVED",
+      "chronological_red": "NOT_OBSERVED"
+    },
+    "T8_V0_PRESERVATION": {
+      "thread_id": "01a278d3-8d30-7a11-9870-d59363776148",
+      "branch": "codex/vip-ui04-d6-t8-v0-preservation-r1-20261215",
+      "base": "9f2a6912b620a15f4bfcbd1453b1e9fdc23811ea",
+      "status": "ACTIVE_PREREQUISITE_RECOVERY_BEFORE_BEHAVIORAL_RED",
+      "authorized_generations": 1,
+      "paths": [
+        "src/vip_fvs/collections.py",
+        "tests/vip_fvs/unit/test_media_window_collections.py"
+      ],
+      "test_only_file_change": "RED_REGRESSION_ADDED",
+      "behavioral_red": "NOT_OBSERVED",
+      "source_changes": "NONE",
+      "publication": "HELD"
+    }
+  },
+  "scope": {
+    "real_model_execution": false,
+    "production_bridge_changes": false,
+    "protected_archive_access": false,
+    "canonical_main_mutation": false,
+    "gate_promotion": false
+  }
+}
