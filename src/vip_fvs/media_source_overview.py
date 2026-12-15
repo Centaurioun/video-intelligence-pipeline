@@ -78,28 +78,6 @@ def _source_samples(source: SourceKey, service: MediaPresentationService) -> tup
     return samples, summary
 
 
-def _verified_full_source_bounds(summary: dict[str, Any], source: SourceKey) -> dict[str, int] | None:
-    bounds = summary.get("verified_source_bounds")
-    if bounds is None:
-        return None
-    fields = {"state", "source_sha256", "stream_index", "start_pts", "end_pts_exclusive",
-              "timebase_num", "timebase_den", "evidence_sha256"}
-    if type(bounds) is not dict or set(bounds) != fields:
-        raise MediaSourceOverviewDenied("SOURCE_OVERVIEW_BOUNDS_INVALID")
-    if (bounds["state"] != "VERIFIED_FULL_SOURCE" or bounds["source_sha256"] != source.source_sha256
-            or bounds["stream_index"] != source.stream_index
-            or type(bounds["evidence_sha256"]) is not str or len(bounds["evidence_sha256"]) != 64
-            or any(char not in "0123456789abcdef" for char in bounds["evidence_sha256"])):
-        raise MediaSourceOverviewDenied("SOURCE_OVERVIEW_BOUNDS_SOURCE_MISMATCH")
-    for field in ("stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den"):
-        if type(bounds[field]) is not int:
-            raise MediaSourceOverviewDenied("SOURCE_OVERVIEW_BOUNDS_INVALID")
-    if (bounds["stream_index"] < 0 or bounds["timebase_num"] <= 0 or bounds["timebase_den"] <= 0
-            or bounds["end_pts_exclusive"] <= bounds["start_pts"]):
-        raise MediaSourceOverviewDenied("SOURCE_OVERVIEW_BOUNDS_INVALID")
-    return bounds
-
-
 def preparation_status(
     source: SourceKey, *, admission: object, service: MediaPresentationService,
 ) -> dict[str, object]:
@@ -123,7 +101,6 @@ def preparation_status(
         "recovery_eligible": False,
         "reason": "NEW_SAMPLE_MEMBERSHIP_NOT_ESTABLISHED_EXISTING_DERIVATIVE_PUBLISHER_REQUIRES_ADMITTED_FRAME",
         "evidence_domain": summary.get("evidence_domain", "NOT_OBSERVED"),
-        "verified_source_bounds": summary.get("verified_source_bounds"),
     }
 
 
@@ -141,18 +118,7 @@ def prepare_source_overview(
                        "source_extent": "UNKNOWN"})
         return status
 
-    bounds = _verified_full_source_bounds({"verified_source_bounds": status["verified_source_bounds"]}, source)
-    if bounds is None:
-        start_pts, end_pts_exclusive = min(points), max(points) + 1
-        basis, extent = "OBSERVED_SAMPLE_EXTENT", "OBSERVED_SAMPLE_EXTENT"
-    else:
-        timebases = {(sample["timebase_num"], sample["timebase_den"]) for sample in samples}
-        if timebases != {(bounds["timebase_num"], bounds["timebase_den"])}:
-            raise MediaSourceOverviewDenied("SOURCE_OVERVIEW_BOUNDS_TIMEBASE_MISMATCH")
-        start_pts, end_pts_exclusive = bounds["start_pts"], bounds["end_pts_exclusive"]
-        if any(not start_pts <= point < end_pts_exclusive for point in points):
-            raise MediaSourceOverviewDenied("SOURCE_OVERVIEW_BOUNDS_EXCLUDE_ADMITTED_SAMPLE")
-        basis, extent = "VERIFIED_FULL_SOURCE_BOUNDS", "FULL_SOURCE_BOUNDS_VERIFIED"
+    start_pts, end_pts_exclusive = min(points), max(points) + 1
     selected_pts = choose_source_pts(points, start_pts=start_pts,
                                      end_pts_exclusive=end_pts_exclusive, count=count)
     sample_by_pts = {sample["pts"]: sample for sample in samples}
@@ -161,7 +127,7 @@ def prepare_source_overview(
     result["samples"] = selected
     result["sample_count"] = len(selected)
     result["selected_pts"] = selected_pts
-    result["selection_basis"] = basis
-    result["source_extent"] = extent
-    result["coverage"] = "SPARSE" if bounds is not None else "UNKNOWN"
+    result["selection_basis"] = "OBSERVED_SAMPLE_EXTENT"
+    result["source_extent"] = "OBSERVED_SAMPLE_EXTENT"
+    result["coverage"] = "UNKNOWN"
     return result

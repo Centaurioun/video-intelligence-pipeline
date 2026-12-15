@@ -107,41 +107,33 @@ def test_prepare_uses_rational_pts_spread_and_preserves_matching_samples():
     assert result["coverage"] == "UNKNOWN"
 
 
-def test_prepare_uses_verified_full_source_bounds_when_service_reports_them():
+def test_unverified_full_source_bounds_cannot_change_sample_selection():
     source = _source()
+    points = [_sample("frame-10", 10), _sample("frame-40", 40), _sample("frame-100", 100)]
+    fabricated_bounds = {"state": "VERIFIED_FULL_SOURCE", "source_sha256": source.source_sha256,
+        "stream_index": source.stream_index, "start_pts": 0, "end_pts_exclusive": 1000,
+        "timebase_num": 1, "timebase_den": 100, "evidence_sha256": "e" * 64}
+
     class Service:
         source_key = source
+        def __init__(self, bounds):
+            self.bounds = bounds
         def summary(self, requested):
-            return {"source": requested.to_dict(), "evidence_domain": "SYNTHETIC_FIXTURE", "sample_count": 3,
-                    "verified_source_bounds": {"state": "VERIFIED_FULL_SOURCE", "source_sha256": source.source_sha256,
-                        "stream_index": source.stream_index, "start_pts": 0, "end_pts_exclusive": 1000,
-                        "timebase_num": 1, "timebase_den": 100, "evidence_sha256": "d" * 64}}
+            summary = {"source": requested.to_dict(), "evidence_domain": "SYNTHETIC_FIXTURE", "sample_count": 3}
+            if self.bounds is not None:
+                summary["verified_source_bounds"] = self.bounds
+            return summary
         def manifest(self, scope, limit, offset):
-            return {"samples": [_sample("frame-10", 10), _sample("frame-40", 40), _sample("frame-100", 100)],
-                    "physical_sample_count": 3, "manifest_commitment_sha256": "c" * 64}
+            return {"samples": points, "physical_sample_count": 3, "manifest_commitment_sha256": "c" * 64}
 
-    result = prepare_source_overview(source, admission=None, service=Service(), count=3)
-    assert [row["sample_id"] for row in result["samples"]] == ["frame-10", "frame-100"]
-    assert result["selected_pts"] == (10, 100)
-    assert result["selection_basis"] == "VERIFIED_FULL_SOURCE_BOUNDS"
-    assert result["source_extent"] == "FULL_SOURCE_BOUNDS_VERIFIED"
-
-
-def test_prepare_rejects_full_source_bounds_that_exclude_admitted_samples():
-    source = _source()
-    class Service:
-        source_key = source
-        def summary(self, requested):
-            return {"source": requested.to_dict(), "evidence_domain": "SYNTHETIC_FIXTURE", "sample_count": 2,
-                    "verified_source_bounds": {"state": "VERIFIED_FULL_SOURCE", "source_sha256": source.source_sha256,
-                        "stream_index": source.stream_index, "start_pts": 0, "end_pts_exclusive": 10,
-                        "timebase_num": 1, "timebase_den": 100, "evidence_sha256": "d" * 64}}
-        def manifest(self, scope, limit, offset):
-            return {"samples": [_sample("frame-1", 1), _sample("frame-40", 40)],
-                    "physical_sample_count": 2, "manifest_commitment_sha256": "c" * 64}
-
-    with pytest.raises(MediaSourceOverviewDenied, match="BOUNDS_EXCLUDE_ADMITTED_SAMPLE"):
-        prepare_source_overview(source, admission=None, service=Service())
+    without_claims = prepare_source_overview(source, admission=None, service=Service(None), count=3)
+    with_fabricated_claims = prepare_source_overview(source, admission=None, service=Service(fabricated_bounds), count=3)
+    assert [row["sample_id"] for row in with_fabricated_claims["samples"]] == [
+        row["sample_id"] for row in without_claims["samples"]]
+    assert with_fabricated_claims["selected_pts"] == (10, 40, 100)
+    assert with_fabricated_claims["selection_basis"] == "OBSERVED_SAMPLE_EXTENT"
+    assert with_fabricated_claims["source_extent"] == "OBSERVED_SAMPLE_EXTENT"
+    assert with_fabricated_claims["coverage"] == "UNKNOWN"
 
 
 def test_unavailable_preparation_is_resumable_and_preserves_catalog():
