@@ -68,7 +68,7 @@ private struct TestRunRoot {
                 let fixtureValues = Array(values.dropFirst())
                 switch fixture {
                 case "echo":
-                    guard fixtureValues.count <= 64 else { throw TestFailure.assertion("echo fixture argument limit exceeded") }
+                    guard fixtureValues.count == 4 else { throw TestFailure.assertion("echo fixture requires exactly four literal values") }
                 case "exit", "sleep", "ignore-term":
                     guard fixtureValues.count == 1 else { throw TestFailure.assertion("fixture requires exactly one value") }
                 case "consume":
@@ -224,6 +224,8 @@ private func runIsolationContractChecks() throws {
     try expectThrows({ try TestRunRoot.validateStartup(malformedReuse) }, "accepted a misplaced fixture selector after run-root reuse")
     let trailingFixtureArg = try TestRunRoot.parse(["runner", "--test-root", authorizedOuterRoot, "--run-id", validRunID, "--reuse-run-root", "--rul157-fixture", "no-output", "unexpected"])
     try expectThrows({ try TestRunRoot.validateStartup(trailingFixtureArg) }, "accepted surplus fixture arguments")
+    let surplusEchoArg = try TestRunRoot.parse(["runner", "--test-root", authorizedOuterRoot, "--run-id", validRunID, "--reuse-run-root", "--rul155-fixture", "echo", "a", "b", "c", "d", "e"])
+    try expectThrows({ try TestRunRoot.validateStartup(surplusEchoArg) }, "accepted surplus echo fixture arguments")
     try expect(testRootPath == authorizedOuterRoot + "/" + TestRunRoot.current!.runID, "run output root is not the admitted private child")
     try expect(TestRunRoot.current!.runID != validRunID, "active run collided with the existing-child rejection fixture")
     try expectThrows({ try TestRunRoot.admit(["runner", "--test-root", authorizedOuterRoot, "--run-id", TestRunRoot.current!.runID], create: true) }, "reused an existing run child")
@@ -698,6 +700,7 @@ private struct Stage2ExecutionHarnessTests {
         let values = Array(arguments.dropFirst())
         switch mode {
         case "echo":
+            guard values.count == 4 else { return 90 }
             guard let data = try? JSONSerialization.data(withJSONObject: values) else { return 91 }
             FileHandle.standardOutput.write(data)
             return 0
