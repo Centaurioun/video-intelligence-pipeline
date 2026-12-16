@@ -57,10 +57,37 @@ private struct TestRunRoot {
     }
 
     static func validateStartup(_ parsed: (root: String, runID: String, reuse: Bool, remaining: [String])) throws -> String? {
-        let fixtureModes = ["--rul155-fixture", "--rul156-inert-fixture", "--rul157-fixture"]
         if parsed.reuse {
-            guard let mode = parsed.remaining.first, fixtureModes.contains(mode) else {
+            guard let mode = parsed.remaining.first else {
                 throw TestFailure.assertion("run-root reuse requires an explicit fixture selector")
+            }
+            let values = Array(parsed.remaining.dropFirst())
+            switch mode {
+            case "--rul155-fixture":
+                guard let fixture = values.first else { throw TestFailure.assertion("RUL-155 fixture selector missing") }
+                let fixtureValues = Array(values.dropFirst())
+                switch fixture {
+                case "echo":
+                    guard fixtureValues.count <= 64 else { throw TestFailure.assertion("echo fixture argument limit exceeded") }
+                case "exit", "sleep", "ignore-term":
+                    guard fixtureValues.count == 1 else { throw TestFailure.assertion("fixture requires exactly one value") }
+                case "consume":
+                    guard fixtureValues.count == 2 else { throw TestFailure.assertion("consume fixture requires exactly two values") }
+                case "rul156-inert-fixture":
+                    guard fixtureValues.count == 1 else { throw TestFailure.assertion("RUL-156 inert fixture requires exactly one payload") }
+                default: throw TestFailure.assertion("unknown RUL-155 fixture selector")
+                }
+            case "--rul157-fixture":
+                guard let fixture = values.first else { throw TestFailure.assertion("RUL-157 fixture selector missing") }
+                let fixtureValues = Array(values.dropFirst())
+                switch fixture {
+                case "emit-bytes":
+                    guard fixtureValues.count == 1 else { throw TestFailure.assertion("emit-bytes fixture requires exactly one length") }
+                case "no-output", "long-lived":
+                    guard fixtureValues.isEmpty else { throw TestFailure.assertion("fixture accepts no additional values") }
+                default: throw TestFailure.assertion("unknown RUL-157 fixture selector")
+                }
+            default: throw TestFailure.assertion("unknown fixture entrypoint")
             }
             return mode
         }
@@ -195,6 +222,8 @@ private func runIsolationContractChecks() throws {
     try rejected(["runner", "--test-root", authorizedOuterRoot, "--run-id", validRunID, "--reuse-run-root", "--run-id", validRunID], "duplicate run-id option")
     let malformedReuse = try TestRunRoot.parse(["runner", "--test-root", authorizedOuterRoot, "--run-id", validRunID, "--reuse-run-root", "unknown", "--rul157-fixture", "no-output"])
     try expectThrows({ try TestRunRoot.validateStartup(malformedReuse) }, "accepted a misplaced fixture selector after run-root reuse")
+    let trailingFixtureArg = try TestRunRoot.parse(["runner", "--test-root", authorizedOuterRoot, "--run-id", validRunID, "--reuse-run-root", "--rul157-fixture", "no-output", "unexpected"])
+    try expectThrows({ try TestRunRoot.validateStartup(trailingFixtureArg) }, "accepted surplus fixture arguments")
     try expect(testRootPath == authorizedOuterRoot + "/" + TestRunRoot.current!.runID, "run output root is not the admitted private child")
     try expect(TestRunRoot.current!.runID != validRunID, "active run collided with the existing-child rejection fixture")
     try expectThrows({ try TestRunRoot.admit(["runner", "--test-root", authorizedOuterRoot, "--run-id", TestRunRoot.current!.runID], create: true) }, "reused an existing run child")
@@ -209,18 +238,17 @@ private func runIsolationContractChecks() throws {
 @main
 private struct Stage2ExecutionHarnessTests {
     static func main() throws {
-        let admission = try TestRunRoot.admit(CommandLine.arguments, create: true)
-        TestRunRoot.current = admission
         let parsed = try TestRunRoot.parse(CommandLine.arguments)
         let remaining = parsed.remaining
-        let fixtureModes = ["--rul155-fixture", "--rul156-inert-fixture", "--rul157-fixture"]
         let startupMode = try TestRunRoot.validateStartup(parsed)
+        let admission = try TestRunRoot.admit(CommandLine.arguments, create: true)
+        TestRunRoot.current = admission
         if remaining.first == "--rul159-isolation-tests-only" {
             try runIsolationContractChecks()
             print("RUL159_ISOLATION_CONTRACT_CHECKS_PASSED")
             return
         }
-        if startupMode.map({ fixtureModes.contains($0) }) == true {
+        if startupMode == "--rul155-fixture" || startupMode == "--rul157-fixture" {
             exit(runFixture(Array(remaining.dropFirst())))
         }
         var count = 0
