@@ -78,4 +78,6 @@ The required Superpowers workflows were unavailable in the session skill catalog
 Candidate source commit: `7a3b43e3f840ffea8c76f7a21bb160ce804945cc`
 Candidate source tree: `c90e129b53bb39bb518fc675f851104680cc4d8b`
 Independent review: complete; no material defect found.
-Receipt commit, qualification branch remote readback, and final canonical-main observation: to be completed after signed receipt publication and fresh readback.
+Signed receipt publication commit: `3c45fec20b83e5f3e0041cef9696ffc9f5c4f023`
+Qualification branch remote readback: verified at `3c45fec20b83e5f3e0041cef9696ffc9f5c4f023` after push.
+Canonical main observation: local and remote `main` both `8b726fdb38835b808deddf6a654b22575abb3889`; unchanged.
