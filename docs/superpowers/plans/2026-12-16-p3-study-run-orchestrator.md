@@ -1,0 +1,40 @@
+# P3 Study Run Orchestrator Implementation Plan
+
+**Directive:** VIP-RUL-141
+**Base:** `9be8dfe6eb1f2346290d889a79c28e45b3fb9d45`
+**Product write scope:** `src/vip_fvs/retrieval_study_run.py`, `tests/vip_fvs/unit/test_retrieval_study_run.py`
+
+## Goal
+
+Add a deterministic, pure coordinator that composes the existing retrieval study adapter for a frozen query-by-arm study. It records every planned pair, distinguishes completed results, completed-empty, explicit abstention, failed, not-run, and missing work, produces disjoint blinded/public and private artifacts, and recomputes frozen-label metrics without invoking retrieval, models, media, providers, or filesystem/network operations.
+
+## Design boundaries
+
+- Preserve the existing adapter's ranking, candidate conversion, clustering, blinding resolver, and metric semantics.
+- Keep the primary `semantic` versus `metadata` (`MATCHES_ONLY`) comparison independent of the `metadata_forced_top_k_sensitivity` arm. Compute K=5 and K=10 separately.
+- Report frozen-universe counts and actually completed paired counts distinctly; rely on adapter denominators and expose coverage rather than silently filtering to complete cases.
+- Use private run-seed-derived deterministic ordering for public judge rows. Public records contain only adapter allowlisted fields and disclose no arm, rank, score, source identity, locator, or PTS/timebase. Keep labels out of the initial export.
+- Preserve query, arm, source snapshot, retrieval configuration, model/tool identity, and source-native temporal provenance exactly as immutable values.
+- No callback or pluggable executor is accepted; all inputs are already-produced records.
+
+## TDD implementation sequence
+
+1. Add coordinator tests for immutable/frozen spec validation, exact pair-universe validation, duplicate/unknown pairs, and deterministic row ordering. Run the focused tests to record RED.
+2. Implement frozen study/arm/pair data types and stable validation in the new module; rerun focused tests.
+3. Add tests for all execution states, result/status consistency, missing pair materialization, and exact provenance/timebase preservation. Implement ledger assembly and adapter input mapping.
+4. Add tests for blinded public/private separation, initial label-free export, stable seeded pseudorandom public order, and sensitivity-arm noninterference. Implement artifact assembly and deterministic ordering.
+5. Add tests for frozen-label recomputation, independent K=5/K=10 calls, explicit no-match/abstention distinction, incomplete-pair coverage, and the accepted numerical oracle. Implement metrics composition and immutable output.
+6. Run focused coordinator tests, adapter tests, and the four RUL-136 regression suites using the authorized isolated task environment. Run workspace verifier and scoped secret audit; inspect exact diff and candidate identities.
+
+## Adversarial cases
+
+- Duplicate, missing, and unknown query-arm keys; duplicate candidate IDs; candidates outside the declared pair; invalid ranks, statuses, and source/configuration identities.
+- Failed, not-run, or missing pairs with candidates; completed-empty confused with abstention; partial pairs counted as paired success.
+- Forced-top-k sensitivity rows altering primary arms, paired denominator, or K=5/K=10 results.
+- Public artifacts exposing private fields through keys or order; public ordering revealing arm/rank/source; labels present before adjudication.
+- Metric recomputation mutating frozen inputs or producing unstable serialized values.
+- Temporal evidence altered, converted, or detached from exact occurrence/revision/stream/timebase and half-open PTS interval.
+
+## Verification and handoff
+
+Record exact commands, interpreter identity, test exit codes/counts, workspace-verifier exceptions, secret-scan result, independent review dispositions, signed commit/tree, remote readback, and unchanged main observation. Publish only to the authorized candidate branch with a fast-forward-safe non-force push. Engineering integration, D3 implementation/execution, RUL-130B, product acceptance, Gate promotion, and canonical-main mutation remain held.

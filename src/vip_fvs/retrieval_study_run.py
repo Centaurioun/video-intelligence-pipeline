@@ -1,0 +1,312 @@
+"""Pure orchestration for frozen, human-judged retrieval study runs.
+
+This module accepts already-produced retrieval records. It never executes retrieval,
+loads a model, accesses media, or reads/writes files or network resources.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+import hmac
+from types import MappingProxyType
+from typing import Any, Mapping, Sequence
+
+if __package__:
+    from .retrieval_study_adapter import (
+        JudgmentBundles, StudyQuery, TemporalCandidate, VideoCandidate,
+        build_judgment_bundles, cluster_moments, freeze_study_labels, recompute_metrics,
+    )
+else:  # direct-module test import avoids unrelated package initialization
+    from retrieval_study_adapter import (
+        JudgmentBundles, StudyQuery, TemporalCandidate, VideoCandidate,
+        build_judgment_bundles, cluster_moments, freeze_study_labels, recompute_metrics,
+    )
+
+
+@dataclass(frozen=True)
+class ArmSpec:
+    arm_id: str
+    role: str
+
+
+@dataclass(frozen=True)
+class StudyRunSpec:
+    study_id: str
+    queries: tuple[StudyQuery, ...]
+    arms: tuple[ArmSpec, ...]
+    source_snapshot_digest: str
+    corpus_manifest_digest: str
+    retrieval_config_digests: tuple[tuple[str, str], ...]
+    model_tool_identity: str
+    query_answerability: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class PairResult:
+    query_id: str
+    arm_id: str
+    execution_status: str
+    video_candidates: tuple[VideoCandidate, ...] = ()
+    temporal_candidates: tuple[TemporalCandidate, ...] = ()
+    explicit_abstention: bool = False
+    failure_code: str | None = None
+
+
+@dataclass(frozen=True)
+class PairLedgerRow:
+    query_id: str
+    arm_id: str
+    status: str
+    execution_status: str
+    candidate_count: int
+    explicit_abstention: bool
+    failure_code: str | None
+
+
+@dataclass(frozen=True)
+class StudyRunResult:
+    study_id: str
+    provenance: Mapping[str, Any]
+    ledger: tuple[PairLedgerRow, ...]
+    coverage: Mapping[str, int]
+    public_judgments: tuple[Mapping[str, Any], ...]
+    private_resolvers: tuple[Mapping[str, Any], ...]
+    private_rankings: tuple[Mapping[str, Any], ...]
+    primary_metrics_k5: Mapping[str, Any]
+    primary_metrics_k10: Mapping[str, Any]
+    sensitivity_metrics_k5: Mapping[str, Any]
+    sensitivity_metrics_k10: Mapping[str, Any]
+
+
+_ALLOWED_ARMS = {
+    "semantic": "PRIMARY",
+    "metadata": "PRIMARY",
+    "metadata_forced_top_k_sensitivity": "SENSITIVITY",
+}
+_DIGEST_LENGTH = 64
+
+
+def _text(value: Any, name: str) -> str:
+    if type(value) is not str or not value.strip() or "\0" in value:
+        raise ValueError(f"INVALID_{name.upper()}")
+    return value
+
+
+def _validate_spec(spec: StudyRunSpec) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    if not isinstance(spec, StudyRunSpec):
+        raise ValueError("INVALID_STUDY_SPEC")
+    _text(spec.study_id, "study_id")
+    for field in ("source_snapshot_digest", "corpus_manifest_digest"):
+        value = getattr(spec, field)
+        if type(value) is not str or len(value) != _DIGEST_LENGTH or any(c not in "0123456789abcdef" for c in value):
+            raise ValueError(f"INVALID_{field.upper()}")
+    _text(spec.model_tool_identity, "model_tool_identity")
+    if type(spec.queries) is not tuple or not spec.queries or any(not isinstance(q, StudyQuery) for q in spec.queries):
+        raise ValueError("INVALID_QUERY_UNIVERSE")
+    for query in spec.queries:
+        _text(query.query_id, "query_id")
+        _text(query.text, "query_text")
+        if type(query.confirmed_no_match) is not bool:
+            raise ValueError("INVALID_NO_MATCH_STATUS")
+    query_ids = tuple(q.query_id for q in spec.queries)
+    if len(set(query_ids)) != len(query_ids):
+        raise ValueError("DUPLICATE_QUERY")
+    if type(spec.arms) is not tuple or not spec.arms or any(not isinstance(a, ArmSpec) for a in spec.arms):
+        raise ValueError("INVALID_ARM_UNIVERSE")
+    arm_ids = tuple(a.arm_id for a in spec.arms)
+    if (len(set(arm_ids)) != len(arm_ids) or set(arm_ids) != set(_ALLOWED_ARMS)
+            or any(_ALLOWED_ARMS.get(a.arm_id) != a.role for a in spec.arms)):
+        raise ValueError("INVALID_ARM_UNIVERSE")
+    if not {"semantic", "metadata"}.issubset(arm_ids):
+        raise ValueError("PRIMARY_ARMS_REQUIRED")
+    if type(spec.retrieval_config_digests) is not tuple:
+        raise ValueError("INVALID_CONFIG_DIGEST_UNIVERSE")
+    configs = dict(spec.retrieval_config_digests)
+    if len(configs) != len(spec.retrieval_config_digests) or set(configs) != set(arm_ids):
+        raise ValueError("INVALID_CONFIG_DIGEST_UNIVERSE")
+    if any(type(d) is not str or len(d) != _DIGEST_LENGTH or any(c not in "0123456789abcdef" for c in d)
+           for d in configs.values()):
+        raise ValueError("INVALID_CONFIG_DIGEST")
+    if type(spec.query_answerability) is not tuple:
+        raise ValueError("INVALID_QUERY_ANSWERABILITY")
+    answerability = dict(spec.query_answerability)
+    if (len(answerability) != len(spec.query_answerability) or set(answerability) - set(query_ids)
+            or any(value not in {"ANSWERABLE", "CONFIRMED_NO_MATCH", "UNKNOWN_OR_NOT_EVALUABLE"}
+                   for value in answerability.values())):
+        raise ValueError("INVALID_QUERY_ANSWERABILITY")
+    if any(q.confirmed_no_match and answerability.get(q.query_id, "CONFIRMED_NO_MATCH") != "CONFIRMED_NO_MATCH"
+           for q in spec.queries):
+        raise ValueError("CONFLICTING_QUERY_ANSWERABILITY")
+    return query_ids, arm_ids
+
+
+def _validate_pair(pair: PairResult, query_id: str, arm_id: str) -> int:
+    if not isinstance(pair, PairResult) or (pair.query_id, pair.arm_id) != (query_id, arm_id):
+        raise ValueError("PAIR_IDENTITY_MISMATCH")
+    if pair.execution_status not in {"COMPLETED", "FAILED", "NOT_RUN"}:
+        raise ValueError("INVALID_EXECUTION_STATUS")
+    if pair.execution_status == "FAILED":
+        if (type(pair.failure_code) is not str or not 1 <= len(pair.failure_code) <= 64
+                or any(c not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_" for c in pair.failure_code)):
+            raise ValueError("INVALID_FAILURE_CODE")
+    elif pair.failure_code is not None:
+        raise ValueError("UNEXPECTED_FAILURE_CODE")
+    if type(pair.video_candidates) is not tuple or type(pair.temporal_candidates) is not tuple:
+        raise ValueError("MUTABLE_CANDIDATE_COLLECTION")
+    if type(pair.explicit_abstention) is not bool:
+        raise ValueError("INVALID_ABSTENTION_STATUS")
+    candidates: tuple[Any, ...] = (*pair.video_candidates, *pair.temporal_candidates)
+    if pair.execution_status != "COMPLETED" and (candidates or pair.explicit_abstention):
+        raise ValueError("RESULTS_WITH_NONCOMPLETED_STATUS")
+    if pair.explicit_abstention and candidates:
+        raise ValueError("INVALID_ABSTENTION_EXECUTION_STATE")
+    for item in pair.video_candidates:
+        if not isinstance(item, VideoCandidate):
+            raise ValueError("INVALID_VIDEO_CANDIDATE")
+    for item in pair.temporal_candidates:
+        if not isinstance(item, TemporalCandidate):
+            raise ValueError("INVALID_TEMPORAL_CANDIDATE")
+    if any(item.query_id != query_id or item.arm_id != arm_id for item in candidates):
+        raise ValueError("CANDIDATE_PAIR_MISMATCH")
+    ids = [_text(item.candidate_id, "candidate_id") for item in candidates]
+    if len(ids) != len(set(ids)):
+        raise ValueError("DUPLICATE_CANDIDATE_ID")
+    ranks = [item.rank for item in candidates]
+    if any(type(rank) is not int or rank < 1 or rank > 10 for rank in ranks):
+        raise ValueError("INVALID_CANDIDATE_RANK")
+    if len(pair.video_candidates) > 10 or len(pair.temporal_candidates) > 10:
+        raise ValueError("CANDIDATE_LIMIT_EXCEEDED")
+    for rows in (pair.video_candidates, pair.temporal_candidates):
+        if len({item.rank for item in rows}) != len(rows):
+            raise ValueError("DUPLICATE_CANDIDATE_RANK")
+    return len(candidates)
+
+
+def run_study(
+    spec: StudyRunSpec,
+    pair_results: Sequence[PairResult],
+    *,
+    run_seed: str,
+    adjudicated_labels: Mapping[str, Mapping[str, Any]] | None = None,
+) -> StudyRunResult:
+    """Assemble blinded artifacts and fixed-universe metrics from frozen inputs."""
+    query_ids, arm_ids = _validate_spec(spec)
+    if type(run_seed) is not str or len(run_seed.encode("utf-8")) < 32:
+        raise ValueError("INVALID_RUN_SEED")
+    query_by_id = {q.query_id: q for q in spec.queries}
+    expected = {(q, a) for q in query_ids for a in arm_ids}
+    provided: dict[tuple[str, str], PairResult] = {}
+    all_candidate_ids: set[str] = set()
+    for pair in pair_results:
+        key = (getattr(pair, "query_id", None), getattr(pair, "arm_id", None))
+        if key not in expected:
+            raise ValueError("UNKNOWN_PAIR")
+        if key in provided:
+            raise ValueError("DUPLICATE_PAIR")
+        _validate_pair(pair, *key)
+        candidate_ids = {item.candidate_id for item in (*pair.video_candidates, *pair.temporal_candidates)}
+        if all_candidate_ids.intersection(candidate_ids):
+            raise ValueError("DUPLICATE_STUDY_CANDIDATE_ID")
+        all_candidate_ids.update(candidate_ids)
+        provided[key] = pair
+
+    ledger: list[PairLedgerRow] = []
+    videos: list[VideoCandidate] = []
+    moments: list[TemporalCandidate] = []
+    statuses: dict[tuple[str, str], str] = {}
+    abstentions: set[tuple[str, str]] = set()
+    for qid in query_ids:
+        for aid in arm_ids:
+            pair = provided.get((qid, aid))
+            if pair is None:
+                state, execution, count, abstained, failure_code = "MISSING", "MISSING", 0, False, None
+            else:
+                execution = pair.execution_status
+                count = len(pair.video_candidates) + len(pair.temporal_candidates)
+                abstained = pair.explicit_abstention
+                failure_code = pair.failure_code
+                state = ("FAILED" if execution == "FAILED" else "NOT_RUN" if execution == "NOT_RUN" else
+                         "EXPLICIT_ABSTENTION" if abstained else "COMPLETED_WITH_RESULTS" if count else "COMPLETED_EMPTY")
+                videos.extend(pair.video_candidates)
+                moments.extend(pair.temporal_candidates)
+            ledger.append(PairLedgerRow(qid, aid, state, execution, count, abstained, failure_code))
+            statuses[(qid, aid)] = "COMPLETED" if execution == "COMPLETED" else execution
+            if abstained:
+                abstentions.add((qid, aid))
+
+    # Pool judgments separately per frozen query, then HMAC-shuffle only public presentation.
+    public_rows: list[Mapping[str, Any]] = []
+    private_resolvers: list[Mapping[str, Any]] = []
+    private_rankings: list[Mapping[str, Any]] = []
+    for qid in query_ids:
+        query_videos = tuple(v for v in videos if v.query_id == qid)
+        query_moments = tuple(m for m in moments if m.query_id == qid)
+        clusters = cluster_moments(query_moments)
+        bundle: JudgmentBundles = build_judgment_bundles(query_by_id[qid], query_videos, clusters, run_seed=run_seed)
+        public_rows.extend(bundle.public_records)
+        private_resolvers.extend(bundle.private_resolvers)
+        private_rankings.extend(bundle.private_rankings)
+    seed = run_seed.encode("utf-8")
+    public_rows.sort(key=lambda row: hmac.new(seed, (row["judge_id"] + "\0public-order").encode(), hashlib.sha256).digest())
+    public_frozen = tuple(MappingProxyType(dict(row)) for row in public_rows)
+    resolver_frozen = tuple(MappingProxyType(dict(row)) for row in private_resolvers)
+    ranking_frozen = tuple(MappingProxyType(dict(row)) for row in private_rankings)
+
+    labels = dict(adjudicated_labels or {})
+    known_judges = {row["judge_id"] for row in resolver_frozen}
+    if set(labels) - known_judges:
+        raise ValueError("UNKNOWN_ADJUDICATED_LABEL")
+    frozen_labels = freeze_study_labels({}, labels).adjudicated
+    labels_by_candidate: dict[str, Mapping[str, Any]] = {}
+    video_judgments: dict[str, Mapping[str, Any]] = {}
+    for row in ranking_frozen:
+        label = frozen_labels.get(row["judge_id"])
+        if label is None:
+            continue
+        if row["kind"] == "video":
+            video_judgments[row["judge_id"]] = label
+        else:
+            labels_by_candidate[row["candidate_id"]] = label
+
+    def metrics(k: int, selected_arms: tuple[str, ...]):
+        video_rows = tuple(r for r in ranking_frozen if r["kind"] == "video" and r["arm_id"] in selected_arms and r["rank"] <= k)
+        slot_rows = tuple({"query_id": m.query_id, "arm_id": m.arm_id, "candidate_id": m.candidate_id}
+                          for m in moments if m.arm_id in selected_arms and m.rank <= k)
+        pair_status = {(q, a): statuses.get((q, a), "MISSING") for q in query_ids for a in selected_arms}
+        return recompute_metrics(
+            top_k=k, slots=slot_rows, labels=labels_by_candidate,
+            video_rankings=video_rows, video_judgments=video_judgments,
+            queries=spec.queries, arms=selected_arms, execution_statuses=pair_status,
+            query_answerability=dict(spec.query_answerability),
+            abstentions=frozenset(pair for pair in abstentions if pair[1] in selected_arms),
+            metadata_has_moment_localization=False,
+        )
+
+    primary_arms = ("semantic", "metadata")
+    sensitivity_arms = ("metadata_forced_top_k_sensitivity",)
+    primary_k5 = metrics(5, primary_arms)
+    primary_k10 = metrics(10, primary_arms)
+    sensitivity_k5 = metrics(5, sensitivity_arms)
+    sensitivity_k10 = metrics(10, sensitivity_arms)
+    primary_rows = [row for row in ledger if row.arm_id in primary_arms]
+    coverage = MappingProxyType({
+        "frozen_pair_count": len(ledger),
+        "primary_pair_universe": len(query_ids) * len(primary_arms),
+        "completed_primary_pairs": sum(row.execution_status == "COMPLETED" for row in primary_rows),
+        "completed_primary_query_pairs": sum(
+            statuses.get((q, a)) == "COMPLETED" for q in query_ids for a in primary_arms
+        ),
+        "completed_paired_queries": sum(
+            statuses.get((q, "semantic")) == statuses.get((q, "metadata")) == "COMPLETED" for q in query_ids
+        ),
+    })
+    provenance = MappingProxyType({
+        "source_snapshot_digest": spec.source_snapshot_digest,
+        "corpus_manifest_digest": spec.corpus_manifest_digest,
+        "retrieval_config_digests": MappingProxyType(dict(spec.retrieval_config_digests)),
+        "model_tool_identity": spec.model_tool_identity,
+        "query_answerability": MappingProxyType(dict(spec.query_answerability)),
+    })
+    return StudyRunResult(spec.study_id, provenance, tuple(ledger), coverage, public_frozen, resolver_frozen,
+                          ranking_frozen, primary_k5, primary_k10, sensitivity_k5, sensitivity_k10)
