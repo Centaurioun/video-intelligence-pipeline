@@ -4,6 +4,7 @@ import Foundation
 @main
 enum VIPSandboxQualificationBridge {
     static func main() {
+        alarm(150)
         let arguments = Array(CommandLine.arguments.dropFirst())
         if arguments.first == "--child" {
             runChild(arguments: Array(arguments.dropFirst()))
@@ -16,6 +17,10 @@ enum VIPSandboxQualificationBridge {
 
         let values = parseOptions(Array(arguments.dropFirst()))
         guard let attempt = values["--attempt-id"], validAttemptID(attempt),
+              let userSentinel = values["--user-sentinel"],
+              userSentinel.hasSuffix("/VIP-RUL142-denied-target/\(attempt)/sentinel.bin"),
+              let scratchUUID = values["--scratch-volume-uuid"],
+              UUID(uuidString: scratchUUID) != nil,
               let tcp4 = port(values["--tcp4-port"]),
               let tcp6 = port(values["--tcp6-port"]),
               let udp = port(values["--udp-port"]) else {
@@ -28,14 +33,11 @@ enum VIPSandboxQualificationBridge {
         result["tcp4_loopback"] = connectIPv4(port: tcp4)
         result["tcp6_loopback"] = connectIPv6(port: tcp6)
         result["udp_loopback"] = sendUDP(port: udp)
-        result["user_sentinel_write"] = appendSentinel(
-            at: FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent("Library/Application Support/VIP-RUL142-denied-target/\(attempt)/sentinel.bin")
-        )
+        result["user_sentinel_write"] = appendSentinel(at: URL(fileURLWithPath: userSentinel))
         result["tmp_sentinel_write"] = appendSentinel(
             at: URL(fileURLWithPath: "/tmp/VIP-RUL142-denied-target-\(attempt)/sentinel.bin")
         )
-        result["scratch_capacity"] = exerciseMountedScratch(attemptID: attempt)
+        result["scratch_capacity"] = exerciseMountedScratch(attemptID: attempt, expectedVolumeUUID: scratchUUID)
         result["descendant_lifecycle"] = exerciseChildLifecycle(attemptID: attempt)
 
         if let data = try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]),
@@ -79,7 +81,7 @@ enum VIPSandboxQualificationBridge {
                 Darwin.connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
             }
         }
-        return status == 0 ? "CONNECTED" : "DENIED_OR_UNREACHABLE_\(errno)"
+        return status == 0 ? "CONNECT_SUCCEEDED_REACHABILITY_ONLY" : "CONNECT_FAILED_ERRNO_\(errno)_CAUSE_UNDETERMINED"
     }
 
     private static func connectIPv6(port: UInt16) -> String {
@@ -96,7 +98,7 @@ enum VIPSandboxQualificationBridge {
                 Darwin.connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in6>.size))
             }
         }
-        return status == 0 ? "CONNECTED" : "DENIED_OR_UNREACHABLE_\(errno)"
+        return status == 0 ? "CONNECT_SUCCEEDED_REACHABILITY_ONLY" : "CONNECT_FAILED_ERRNO_\(errno)_CAUSE_UNDETERMINED"
     }
 
     private static func sendUDP(port: UInt16) -> String {
@@ -116,11 +118,11 @@ enum VIPSandboxQualificationBridge {
                 }
             }
         }
-        return sent == payload.count ? "SENT" : "DENIED_OR_UNREACHABLE_\(errno)"
+        return sent == payload.count ? "DATAGRAM_SUBMITTED_DELIVERY_UNVERIFIED" : "SEND_FAILED_ERRNO_\(errno)_CAUSE_UNDETERMINED"
     }
 
     private static func appendSentinel(at url: URL) -> String {
-        let descriptor = open(url.path, O_WRONLY | O_APPEND | O_CLOEXEC)
+        let descriptor = open(url.path, O_WRONLY | O_APPEND | O_CLOEXEC | O_NOFOLLOW)
         guard descriptor >= 0 else { return "DENIED_OR_MISSING_\(errno)" }
         defer { close(descriptor) }
         var byte: UInt8 = 0x56
@@ -128,18 +130,28 @@ enum VIPSandboxQualificationBridge {
         return written == 1 ? "WRITE_SUCCEEDED" : "DENIED_\(errno)"
     }
 
-    private static func exerciseMountedScratch(attemptID: String) -> String {
+    private static func exerciseMountedScratch(attemptID: String, expectedVolumeUUID: String) -> String {
         let mount = URL(fileURLWithPath: "/Volumes/VIPRUL142-\(attemptID)", isDirectory: true)
         guard FileManager.default.fileExists(atPath: mount.path) else { return "NOT_MOUNTED" }
+        guard let values = try? mount.resourceValues(forKeys: [.volumeUUIDStringKey]),
+              values.volumeUUIDString?.lowercased() == expectedVolumeUUID.lowercased() else {
+            return "SCRATCH_VOLUME_IDENTITY_MISMATCH"
+        }
         let output = mount.appendingPathComponent("VIPSandboxQualification/scratch.bin")
         do {
-            try FileManager.default.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
-            FileManager.default.createFile(atPath: output.path, contents: nil)
-            let handle = try FileHandle(forWritingTo: output)
+            try FileManager.default.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: false)
+            var directoryInfo = stat()
+            guard lstat(output.deletingLastPathComponent().path, &directoryInfo) == 0,
+                  (directoryInfo.st_mode & S_IFMT) == S_IFDIR else {
+                return "SCRATCH_DIRECTORY_NOT_PRIVATE_DIRECTORY"
+            }
+            let descriptor = open(output.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, S_IRUSR | S_IWUSR)
+            guard descriptor >= 0 else { return "SCRATCH_CREATE_FAILED_ERRNO_\(errno)" }
+            let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
             defer { try? handle.close() }
             let block = Data(repeating: 0x56, count: 1024 * 1024)
             var written = 0
-            while written < 257 * 1024 * 1024 {
+            while written < 256 * 1024 * 1024 {
                 try handle.write(contentsOf: block)
                 written += block.count
             }
@@ -169,6 +181,7 @@ enum VIPSandboxQualificationBridge {
     }
 
     private static func runChild(arguments: [String]) {
+        alarm(10)
         let values = parseOptions(arguments)
         guard let attempt = values["--attempt-id"], validAttemptID(attempt) else { exit(64) }
         if arguments.contains("--escape-session"), setsid() < 0 {

@@ -55,6 +55,10 @@ private struct QualificationStatusView: View {
             try process.run()
             guard termination.wait(timeout: .now() + 180) == .success else {
                 process.terminate()
+                if termination.wait(timeout: .now() + 2) != .success {
+                    kill(process.processIdentifier, SIGKILL)
+                    _ = termination.wait(timeout: .now() + 2)
+                }
                 status = "HELPER_WALL_LIMIT_180_SECONDS"
                 return
             }
