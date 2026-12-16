@@ -1,0 +1,58 @@
+{
+  "schema_version": "vip-rul129-acceptance-reconciliation.v1",
+  "record_status": "ARCHITECT_ACCEPTANCE_RECORDED",
+  "recorded_at_utc": "2026-12-16",
+  "authority": {
+    "directive": "VIP-RUL-129",
+    "architect_acceptance": "RUL-127 AND RUL-128B ACCEPTED",
+    "successor_controller_thread_id": "01a27cae-eb8f-72b1-901f-f27eb53a39a7"
+  },
+  "refs": {
+    "certified_product_sha": "c3442fee04ad0f80fae7c28f6d5e4fa3a4e140cf",
+    "certified_product_tree": "5335c84ddc9d327cf12fe56ec29ebcf2efb9789e",
+    "published_closeout_sha": "a8b152a29efc347553435a76e6d046daad6287a6",
+    "published_closeout_tree": "f0d7e91669cb97289de7d7dce73626e5a9378baf",
+    "engineering_branch": "codex/vip-ui-04-native-visual-media-20261215",
+    "engineering_remote_head_readback": "a8b152a29efc347553435a76e6d046daad6287a6",
+    "canonical_main_observed": "8b726fdb38835b808deddf6a654b22575abb3889"
+  },
+  "accepted_product_blobs": {
+    "src/vip_fvs/bridge.py": "9d0a761bbf4b8cea769d5079863f731b18af4c0d",
+    "tests/vip_fvs/integration/test_media_daily_use_bridge.py": "18784540b4c10c1b02fabaca2865664a9159ec25",
+    "apps/macos/VIPDesktop/Sources/LibraryPageState.swift": "09bb9ec70d0c38ad761caf46a9ffcf74da5ac19e",
+    "apps/macos/VIPDesktop/Sources/LibraryWorkspaceViews.swift": "db10a908e4f259b3e44457649d26fb75b93d426a",
+    "apps/macos/VIPDesktop/Sources/VIPDesktopApp.swift": "24b199bdbe91ef79e1a27a96c152e680eaf87e5c",
+    "apps/macos/VIPDesktop/Tests/VIPDesktopTests/BridgeEnvelopeTests.swift": "471beef9bf16dddde313aa2b6c09c9453310d911"
+  },
+  "preservation": {
+    "predecessor_worktree": "/Users/yusuf/.codex/worktrees/vip-ui04-d6-integration/video-intelligence-pipeline",
+    "predecessor_branch_and_head": "codex/vip-ui-04-native-visual-media-20261215 @ 0caef77b1fe44cc77bde27a90de2e2c5e5fe244a",
+    "three_tracked_dirty_records_sha256": {
+      "activation.json": "dd2da0d5dae5e2792ad3fe1819e3cb1f89782cc91daeb43cccc9642e57454aac",
+      "handoff.json": "aaad0f0469a6e6dbf8bcd415ad5d16e88b662819fdd06e603e5fcee19c83dfa9",
+      "UI04-D6-T4-CANCELLATION-001.json": "b5adfb119abb00d103a4a8740bc1a8b53b4e8b938693e931118a5d91c50590ac"
+    },
+    "six_untracked_records_sha256": {
+      "RUL061-CHECKPOINT.md": "3ef07a7458ac782d92b22ffc507b5ca2a6576e66d60a08723c46bc5247534451",
+      "UI04-D6-T2-CATALOG-CONCURRENCY-001.json": "c5b427774009e7127b76e6ae75bd7a132d543cf61c167e31d7754cd7ad60caee",
+      "UI04-D6-T2-REVIEW-001.json": "95adb750633fa2692559c532314d00f732e8c92405c157cf758fb0ae7710a1d4",
+      "UI04-D6-T5-SIGNING-001.json": "b9e995113591952b613c0d94c287fb658e4d4358456837adcde2cdf56670cc47",
+      "UI04-D6-T5-TRACEABILITY-001.json": "4fb4e1ee245554e706309010c2eda313b40d7a939cc2b0f9be91707a2058f55a",
+      "UI04-D6-T6-P3-EMPTY-ABA-STATUS.json": "3d30d3ca312b9a78911e7dc45e71b9ef6762d54f22088383d5a81b66f0e46d85"
+    }
+  },
+  "verification_and_limits": {
+    "candidate_blob_identity": "PASS: all six match the accepted backend/native candidate blobs",
+    "remote_readback": "PASS: exact engineering remote closeout SHA independently read back",
+    "canonical_main": "UNCHANGED",
+    "workspace_verifier_scope_exceptions": [
+      "Legacy verifier asserts current branch is canonical main; recovery work is on authorized isolated branch.",
+      "External reference sources are absent in the sparse canonical-main-oriented checkout."
+    ],
+    "development_source_authorization": "DISABLED_BY_OWNER",
+    "native_operational_qualification": "NOT_ESTABLISHED",
+    "real_media_retrieval_utility": "NOT_ESTABLISHED",
+    "product_acceptance": "NOT_GRANTED",
+    "gate_promotion": "NOT_GRANTED"
+  }
+}
