@@ -6,9 +6,12 @@ loads a model, accesses media, or reads/writes files or network resources.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 import hashlib
 import hmac
+import json
+import math
+from fractions import Fraction
 from types import MappingProxyType
 from typing import Any, Mapping, Sequence
 
@@ -77,6 +80,7 @@ class StudyRunResult:
     primary_metrics_k10: Mapping[str, Any]
     sensitivity_metrics_k5: Mapping[str, Any]
     sensitivity_metrics_k10: Mapping[str, Any]
+    artifact_digest: str
 
 
 _ALLOWED_ARMS = {
@@ -85,6 +89,47 @@ _ALLOWED_ARMS = {
     "metadata_forced_top_k_sensitivity": "SENSITIVITY",
 }
 _DIGEST_LENGTH = 64
+
+
+def _freeze(value: Any) -> Any:
+    """Recursively copy mutable containers into immutable result values."""
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _freeze(item) for key, item in value.items()})
+    if isinstance(value, (tuple, list)):
+        return tuple(_freeze(item) for item in value)
+    if isinstance(value, (set, frozenset)):
+        return frozenset(_freeze(item) for item in value)
+    return value
+
+
+def _canonical_value(value: Any) -> Any:
+    """Convert result values to deterministic JSON-compatible data."""
+    if is_dataclass(value) and not isinstance(value, type):
+        return {field.name: _canonical_value(getattr(value, field.name)) for field in fields(value)}
+    if isinstance(value, Mapping):
+        if any(type(key) is not str for key in value):
+            raise ValueError("NON_TEXT_ARTIFACT_KEY")
+        return {key: _canonical_value(value[key]) for key in sorted(value)}
+    if isinstance(value, Fraction):
+        return {"$fraction": [value.numerator, value.denominator]}
+    if isinstance(value, (tuple, list)):
+        return [_canonical_value(item) for item in value]
+    if isinstance(value, (set, frozenset)):
+        normalized = [_canonical_value(item) for item in value]
+        return sorted(normalized, key=lambda item: json.dumps(item, sort_keys=True, separators=(",", ":")))
+    if value is None or type(value) in {str, int, bool}:
+        return value
+    if type(value) is float:
+        if not math.isfinite(value):
+            raise ValueError("NONFINITE_ARTIFACT_NUMBER")
+        return value
+    raise ValueError("UNSUPPORTED_ARTIFACT_VALUE")
+
+
+def _artifact_digest(payload: Mapping[str, Any]) -> str:
+    canonical = json.dumps(_canonical_value(payload), ensure_ascii=False, allow_nan=False,
+                           sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
 
 
 def _text(value: Any, name: str) -> str:
@@ -257,9 +302,9 @@ def run_study(
         private_rankings.extend(bundle.private_rankings)
     public_rows.sort(key=lambda row: hmac.new(
         order_key, (row["judge_id"] + "\0public-order-v1").encode(), hashlib.sha256).digest())
-    public_frozen = tuple(MappingProxyType(dict(row)) for row in public_rows)
-    resolver_frozen = tuple(MappingProxyType(dict(row)) for row in private_resolvers)
-    ranking_frozen = tuple(MappingProxyType(dict(row)) for row in private_rankings)
+    public_frozen = _freeze(tuple(public_rows))
+    resolver_frozen = _freeze(tuple(private_resolvers))
+    ranking_frozen = _freeze(tuple(private_rankings))
 
     labels = dict(adjudicated_labels or {})
     known_judges = {row["judge_id"] for row in resolver_frozen}
@@ -293,12 +338,12 @@ def run_study(
 
     primary_arms = ("semantic", "metadata")
     sensitivity_arms = ("metadata_forced_top_k_sensitivity",)
-    primary_k5 = metrics(5, primary_arms)
-    primary_k10 = metrics(10, primary_arms)
-    sensitivity_k5 = metrics(5, sensitivity_arms)
-    sensitivity_k10 = metrics(10, sensitivity_arms)
+    primary_k5 = _freeze(metrics(5, primary_arms))
+    primary_k10 = _freeze(metrics(10, primary_arms))
+    sensitivity_k5 = _freeze(metrics(5, sensitivity_arms))
+    sensitivity_k10 = _freeze(metrics(10, sensitivity_arms))
     primary_rows = [row for row in ledger if row.arm_id in primary_arms]
-    coverage = MappingProxyType({
+    coverage = _freeze({
         "frozen_pair_count": len(ledger),
         "primary_pair_universe": len(query_ids) * len(primary_arms),
         "completed_primary_pairs": sum(row.execution_status == "COMPLETED" for row in primary_rows),
@@ -309,12 +354,27 @@ def run_study(
             statuses.get((q, "semantic")) == statuses.get((q, "metadata")) == "COMPLETED" for q in query_ids
         ),
     })
-    provenance = MappingProxyType({
+    provenance = _freeze({
         "source_snapshot_digest": spec.source_snapshot_digest,
         "corpus_manifest_digest": spec.corpus_manifest_digest,
-        "retrieval_config_digests": MappingProxyType(dict(spec.retrieval_config_digests)),
+        "retrieval_config_digests": dict(spec.retrieval_config_digests),
         "model_tool_identity": spec.model_tool_identity,
-        "query_answerability": MappingProxyType(dict(spec.query_answerability)),
+        "query_answerability": dict(spec.query_answerability),
     })
-    return StudyRunResult(spec.study_id, provenance, tuple(ledger), coverage, public_frozen, resolver_frozen,
-                          ranking_frozen, primary_k5, primary_k10, sensitivity_k5, sensitivity_k10)
+    ledger_frozen = _freeze(tuple(ledger))
+    artifact_payload = {
+        "study_id": spec.study_id,
+        "provenance": provenance,
+        "ledger": ledger_frozen,
+        "coverage": coverage,
+        "public_judgments": public_frozen,
+        "private_resolvers": resolver_frozen,
+        "private_rankings": ranking_frozen,
+        "primary_metrics_k5": primary_k5,
+        "primary_metrics_k10": primary_k10,
+        "sensitivity_metrics_k5": sensitivity_k5,
+        "sensitivity_metrics_k10": sensitivity_k10,
+    }
+    digest = _artifact_digest(artifact_payload)
+    return StudyRunResult(spec.study_id, provenance, ledger_frozen, coverage, public_frozen, resolver_frozen,
+                          ranking_frozen, primary_k5, primary_k10, sensitivity_k5, sensitivity_k10, digest)

@@ -1,7 +1,7 @@
 # VIP-RUL-141 Track B — D3 macOS/MPS containment decision
 
-**Status:** `DESIGN_ONLY / HOST_CAPABILITIES_NOT_OBSERVED / D3_HELD`  
-**Design base:** `9be8dfe6eb1f2346290d889a79c28e45b3fb9d45`  
+**Status:** `DESIGN_ONLY / HOST_CAPABILITIES_NOT_OBSERVED / D3_HELD`
+**Design base:** `9be8dfe6eb1f2346290d889a79c28e45b3fb9d45`
 **Scope:** Static project evidence plus current official Apple documentation. No host inspection, launch, probe, test, model/runtime execution, media access, entitlement/security change, VM/user provisioning, or implementation.
 
 ## Decision

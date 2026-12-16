@@ -1,7 +1,9 @@
 import sys
 import unittest
-from dataclasses import replace
+from dataclasses import fields, is_dataclass, replace
 from fractions import Fraction
+from types import MappingProxyType
+from collections.abc import Mapping
 from pathlib import Path
 
 # Import the pure modules directly; package initialization imports unrelated runtimes.
@@ -30,6 +32,36 @@ def _pair(arm, status="COMPLETED", videos=(), moments=(), abstained=False, failu
 
 
 class RetrievalStudyRunTests(unittest.TestCase):
+    def test_result_artifact_digest_binds_content_and_nested_values_are_frozen(self):
+        pairs = (_pair("semantic", videos=(VideoCandidate("sv", "semantic", "q1", "v1", "r1", 1),)),
+                 _pair("metadata"))
+        result = run_study(_spec(), pairs, run_seed=b"D" * 32)
+        repeated = run_study(_spec(), pairs, run_seed=b"D" * 32)
+        changed = run_study(_spec(), (_pair("semantic"), _pair("metadata")), run_seed=b"D" * 32)
+        self.assertRegex(result.artifact_digest, r"^[0-9a-f]{64}$")
+        self.assertEqual(result.artifact_digest, repeated.artifact_digest)
+        self.assertNotEqual(result.artifact_digest, changed.artifact_digest)
+
+        def assert_frozen(value):
+            if is_dataclass(value):
+                self.assertTrue(value.__dataclass_params__.frozen)
+                for field in fields(value):
+                    assert_frozen(getattr(value, field.name))
+            elif isinstance(value, Mapping):
+                self.assertIsInstance(value, MappingProxyType)
+                for item in value.values():
+                    assert_frozen(item)
+            elif isinstance(value, (tuple, list)):
+                self.assertIsInstance(value, tuple)
+                for item in value:
+                    assert_frozen(item)
+            elif isinstance(value, (set, frozenset)):
+                self.assertIsInstance(value, frozenset)
+                for item in value:
+                    assert_frozen(item)
+
+        assert_frozen(result)
+
     def test_secret_seed_is_fixed_length_bytes_and_never_returned(self):
         with self.assertRaisesRegex(ValueError, "INVALID_RUN_SEED"):
             run_study(_spec(), (), run_seed="guessable-seed" * 4)
