@@ -1,6 +1,6 @@
 # VIP-RUL-136 Final Adapter Correctness Receipt
 
-**Status:** F07–F09 remediation implemented in the authorized two-file scope; focused synthetic suite passes; independent final review found no blocking findings. Dependency-relevant pytest regression remains blocked on explicit Owner authorization. Engineering integration remains HELD pending that hard gate and Architect adjudication.
+**Status:** `PRODUCT_CANDIDATE_PREPARED`; `FOCUSED_SYNTHETIC_VERIFICATION_PASS` (42/42); `INDEPENDENT_STATIC_REVIEW_PASS`; `CANDIDATE_PUBLICATION_VERIFIED`. Dependency regression is `PENDING_OWNER_AUTHORIZATION`; engineering integration is `HELD` pending the hard gate and Architect adjudication.
 
 **Controller:** `01a27cae-eb8f-72b1-901f-f27eb53a39a7`
 
@@ -12,9 +12,11 @@
 
 **Corrected RUL-136 candidate:** `626c18648c9c066a4aa131735ca743707a378843`; tree `1d54be47b914ab9af2c0491bb5e3a43cb2d96578`; signed Good. Parent: `06a71942ec3f76ffe875efb857083272719a5b97`.
 
+**Publication state:** Signed receipt checkpoint `44d6269b33571bda01f93087fea93d2f6a71d2f7` was pushed by normal fast-forward to `codex/vip-rul134-retrieval-study-adapter-20261216`. Direct `git ls-remote` and fresh fetch both read back that exact tip; both the reviewed product candidate and receipt checkpoint are ancestors of the remote tip. Canonical `main` remained `8b726fdb38835b808deddf6a654b22575abb3889`; engineering branch remained `0f852384564bb9090fdcf56e55c5e124f67d9d5d`. No push was made to either branch. Candidate publication is not engineering integration.
+
 ## Track A — publication reconciliation
 
-Fresh `git fetch origin codex/vip-rul134-retrieval-study-adapter-20261216` and direct `git ls-remote` readback both identified branch tip `b1288234ea15009d86b6ef8a64fb15121cb7af6a`. The commit exists locally, is a descendant of candidate `85392f53f3e2f9dc6f7305ed90fbc0651466e8c4`, and `git show --show-signature` reports a Good signature. The prior HTTP 404 did not reproduce; no Git history or refs were rewritten.
+The signed `b1288234ea15009d86b6ef8a64fb15121cb7af6a` closeout remains preserved on the candidate lineage as a descendant of `85392f53f3e2f9dc6f7305ed90fbc0651466e8c4`. A fresh pre-publication fetch and direct `git ls-remote` verified candidate branch HEAD `b1288234…` was an ancestor of intended receipt checkpoint `44d6269…`. After normal fast-forward publication, direct `git ls-remote` and fresh fetch read back candidate branch tip `44d6269b33571bda01f93087fea93d2f6a71d2f7`; the reviewed candidate and signed receipt checkpoint are its ancestors and signatures verify Good. Canonical main and engineering branch readbacks remained unchanged. No history rewrite occurred.
 
 ## Track B — F07–F09 implementation
 
