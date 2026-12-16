@@ -7,6 +7,7 @@
 > All execution, product, evidence, and safety boundaries remain governed by
 > their existing authorities.
 
+> **2026-12-16 — RUL-132 pilot enablement.** Tracks A–C are read-only complete; historical EG2 artifact/runtime evidence is reconciled, protocol corrections are specified, and model-only inventory is awaiting exact-root Owner authorization. RUL-130B remains NO-GO. See the [RUL-132 checkpoint](agent-runs/2026-12-16-rul132-parallel-pilot-enablement.md).
 > **2026-12-16 — RUL-130A pilot readiness.** The paired retrieval-utility pilot
 > is prepared for adjudication, but execution is blocked on explicit corpus,
 > model/runtime, human-judgment, resource, retention, and network-boundary
