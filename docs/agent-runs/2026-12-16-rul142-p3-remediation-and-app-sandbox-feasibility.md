@@ -18,6 +18,8 @@
 
 Tests cover wrong source snapshot, corpus manifest, arm configuration, model/tool identity, study/run identity, and absent provenance. These checks establish equality with the frozen caller-supplied specification; they do **not** authenticate caller claims, source rights, or actual model execution. Digests alone are not authenticity evidence.
 
+**RED/GREEN evidence:** A two-assertion contract check was run against the frozen pre-remediation implementation at `86413c543041b699f40e96043d0633f7803b608f`. Both assertions failed as expected: the old coordinator accepted pairs without execution provenance, and it did not emit a semantic-versus-forced-top-K paired metric. The final implementation's focused suite passes. The chronological pre-implementation test run was `NOT_OBSERVED` in this turn; the red behavior was reproduced against the immutable base after implementation, so this is comparative baseline evidence, not a claim that the first run preceded the source edit.
+
 ### F11 — paired sensitivity comparison
 
 Sensitivity results now add `paired_video_by_query_semantic_vs_forced_top_k`, `paired_video_difference_semantic_vs_forced_top_k`, and `paired_semantic_forced_top_k_coverage` at K=5 and K=10. They use the existing adapter's per-query `video_useful_lower`, `video_useful_upper`, and `video_judgment_incomplete` values. The comparison includes only queries with completed semantic and forced-top-K pairs; uncertain bounds are composed as semantic-lower minus forced-upper and semantic-upper minus forced-lower. Coverage states the frozen query count, completed paired queries, and non-evaluable queries.
@@ -26,8 +28,8 @@ Primary semantic-vs-MATCHES_ONLY results remain separate and unchanged. No new a
 
 ### Verification and review
 
-- Command: `PYTHONPATH=src:experiments:scripts /Users/yusuf/.codex/task-envs/vip-rul136-pytest/bin/python -m pytest -q tests/vip_fvs/unit/test_retrieval_study_run.py tests/vip_fvs/unit/test_retrieval_study_adapter.py tests/vip_fvs/unit/test_pilot_retrieval.py tests/vip_fvs/unit/test_source_snapshot_provenance_hardening.py tests/vip_fvs/unit/test_temporal_handles.py`
-- Result: exit `0`; `89 passed`.
+- Command: `PYTHONPATH=src:experiments:scripts /Users/yusuf/.codex/task-envs/vip-rul136-pytest/bin/python -m pytest -q tests/vip_fvs/unit/test_retrieval_study_run.py tests/vip_fvs/unit/test_retrieval_study_adapter.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_pilot_retrieval.py tests/vip_fvs/unit/test_source_snapshot_provenance_hardening.py tests/vip_fvs/unit/test_temporal_handles.py`
+- Result: exit `0`; `93 passed` across the study-run, study-adapter, and four designated dependency regression suites.
 - `git diff --check`: exit `0`.
 - Independent review: `READY`; confirmed required run identity, pair provenance checks, sensitivity coverage, bound direction, primary metric isolation, and no adapter changes. Review was read-only.
 - Environment: existing Python `3.14.9` task environment; no packages installed.
