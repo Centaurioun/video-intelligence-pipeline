@@ -77,7 +77,7 @@ mkdir -p "$OUT/tmp" "$OUT/clang-module-cache" "$OUT/VIPSandboxQualification.app/
 plutil -lint "$QUAL_ROOT/Info.plist" "$QUAL_ROOT/Entitlements/App.entitlements" "$QUAL_ROOT/Entitlements/Helper.entitlements"
 /usr/bin/xcrun --sdk macosx swiftc -parse-as-library -target arm64-apple-macosx13.0 -sdk "$SDK" -module-cache-path "$OUT/swift-module-cache" -framework SwiftUI -framework Foundation -framework Metal -framework MetalPerformanceShaders -o "$OUT/VIPSandboxQualification.app/Contents/MacOS/VIPSandboxQualification" "$QUAL_ROOT/Sources/App/VIPSandboxQualificationApp.swift"
 /usr/bin/xcrun --sdk macosx swiftc -parse-as-library -target arm64-apple-macosx13.0 -sdk "$SDK" -module-cache-path "$OUT/swift-module-cache" -framework Foundation -o "$OUT/VIPSandboxQualification.app/Contents/Helpers/VIPSandboxQualificationBridge" "$QUAL_ROOT/Sources/Bridge/VIPSandboxQualificationBridge.swift"
-/usr/bin/cp "$QUAL_ROOT/Info.plist" "$OUT/VIPSandboxQualification.app/Contents/Info.plist"
+/bin/cp "$QUAL_ROOT/Info.plist" "$OUT/VIPSandboxQualification.app/Contents/Info.plist"
 /usr/bin/codesign --force --sign - --identifier org.centaurioun.vip.sandbox-qualification.bridge --entitlements "$QUAL_ROOT/Entitlements/Helper.entitlements" "$OUT/VIPSandboxQualification.app/Contents/Helpers/VIPSandboxQualificationBridge"
 /usr/bin/codesign --force --sign - --identifier org.centaurioun.vip.sandbox-qualification --entitlements "$QUAL_ROOT/Entitlements/App.entitlements" "$OUT/VIPSandboxQualification.app"
 /usr/bin/codesign --verify --strict --verbose=2 "$OUT/VIPSandboxQualification.app/Contents/Helpers/VIPSandboxQualificationBridge"
