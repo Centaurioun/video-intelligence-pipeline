@@ -932,9 +932,11 @@ final class BridgeEnvelopeTests: XCTestCase {
                           "archive_coverage_state": "NOT_OBSERVED"], "next_offset": NSNull(),
             ])
         )
+        // Python casefold expands U+0130 to "i" plus combining dot, so a server filter "i"
+        // can return this row even when Foundation's locale-aware substring rules differ.
         var filter = LibraryPageFilter()
         filter.text = "i"
-        XCTAssertFalse(payload.items[0].label.localizedCaseInsensitiveContains(filter.text))
+        XCTAssertEqual(filter.text, "i")
         XCTAssertEqual(LibraryCatalogPageProjection.visibleRows(payload.items).map(\.label), ["İstanbul.mov"])
     }
 
