@@ -27,8 +27,12 @@ enum VIPSandboxQualificationBridge {
         guard let attempt = values["--attempt-id"], validAttemptID(attempt),
               let userSentinel = values["--user-sentinel"],
               userSentinel == "\(stage2UserSentinelRoot)/\(attempt)/sentinel.bin",
+              let userDirectoryDevice = uint64(values["--user-directory-device"]),
+              let userDirectoryInode = uint64(values["--user-directory-inode"]),
               let userDevice = uint64(values["--user-sentinel-device"]),
               let userInode = uint64(values["--user-sentinel-inode"]),
+              let tempDirectoryDevice = uint64(values["--tmp-directory-device"]),
+              let tempDirectoryInode = uint64(values["--tmp-directory-inode"]),
               let tempDevice = uint64(values["--tmp-sentinel-device"]),
               let tempInode = uint64(values["--tmp-sentinel-inode"]),
               let scratchUUID = values["--scratch-volume-uuid"],
@@ -54,12 +58,16 @@ enum VIPSandboxQualificationBridge {
         result["user_sentinel_write"] = appendSentinel(
             at: URL(fileURLWithPath: userSentinel),
             requiredRoot: stage2UserSentinelRoot,
+            expectedDirectoryDevice: userDirectoryDevice,
+            expectedDirectoryInode: userDirectoryInode,
             expectedDevice: userDevice,
             expectedInode: userInode
         )
         result["tmp_sentinel_write"] = appendSentinel(
             at: URL(fileURLWithPath: "/private/tmp/VIP-RUL142-denied-target-\(attempt)/sentinel.bin"),
             requiredRoot: "/private/tmp",
+            expectedDirectoryDevice: tempDirectoryDevice,
+            expectedDirectoryInode: tempDirectoryInode,
             expectedDevice: tempDevice,
             expectedInode: tempInode
         )
@@ -98,7 +106,7 @@ enum VIPSandboxQualificationBridge {
         let descriptor = socket(AF_INET, SOCK_STREAM, 0)
         guard descriptor >= 0 else { return "SOCKET_CREATE_FAILED_ERRNO_\(errno)" }
         defer { close(descriptor) }
-        setSocketTimeout(descriptor)
+        guard setSocketTimeout(descriptor, deadline: deadline) else { return "SOCKET_TIMEOUT_SETUP_FAILED_ERRNO_\(errno)" }
         var address = sockaddr_in()
         address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
         address.sin_family = sa_family_t(AF_INET)
@@ -117,7 +125,7 @@ enum VIPSandboxQualificationBridge {
         let descriptor = socket(AF_INET6, SOCK_STREAM, 0)
         guard descriptor >= 0 else { return "SOCKET_CREATE_FAILED_ERRNO_\(errno)" }
         defer { close(descriptor) }
-        setSocketTimeout(descriptor)
+        guard setSocketTimeout(descriptor, deadline: deadline) else { return "SOCKET_TIMEOUT_SETUP_FAILED_ERRNO_\(errno)" }
         var address = sockaddr_in6()
         address.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
         address.sin6_family = sa_family_t(AF_INET6)
@@ -136,22 +144,26 @@ enum VIPSandboxQualificationBridge {
         let descriptor = socket(AF_INET, SOCK_DGRAM, 0)
         guard descriptor >= 0 else { return "SOCKET_CREATE_FAILED_ERRNO_\(errno)" }
         defer { close(descriptor) }
-        setSocketTimeout(descriptor)
+        guard setSocketTimeout(descriptor, deadline: deadline) else { return "SOCKET_TIMEOUT_SETUP_FAILED_ERRNO_\(errno)" }
         var address = sockaddr_in()
         address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
         address.sin_family = sa_family_t(AF_INET)
         address.sin_port = UInt16(49154).bigEndian
         address.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
         let payload = Array("VIPR145-UDP-APP:\(attemptID)\n".utf8)
-        let sent = payload.withUnsafeBytes { bytes in
-            withUnsafePointer(to: &address) {
-                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                    sendto(descriptor, bytes.baseAddress, bytes.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
-                }
-            }
+        let connected = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
+        guard connected == 0 else { return classifySocketError(errno, operation: "UDP_CONNECT") }
+        if stage2CancellationRequested != 0 { return "CANCELLED_BEFORE_UDP_SEND" }
+        if deadlineReached(deadline) { return "DEADLINE_EXPIRED_BEFORE_UDP_SEND" }
+        guard setSocketTimeout(descriptor, deadline: deadline) else { return "SOCKET_TIMEOUT_SETUP_FAILED_ERRNO_\(errno)" }
+        let sent = payload.withUnsafeBytes { bytes -> Int in
+            guard let base = bytes.baseAddress else { return -1 }
+            return send(descriptor, base, bytes.count, 0)
         }
         guard sent == payload.count else { return classifySocketError(errno, operation: "UDP_SEND") }
+        if stage2CancellationRequested != 0 { return "CANCELLED_AFTER_UDP_SEND_DELIVERY_UNOBSERVED" }
         if deadlineReached(deadline) { return "DEADLINE_EXPIRED_AFTER_UDP_SEND_DELIVERY_UNOBSERVED" }
+        guard setSocketTimeout(descriptor, deadline: deadline) else { return "SOCKET_TIMEOUT_SETUP_FAILED_ERRNO_\(errno)" }
         var response = [UInt8](repeating: 0, count: 256)
         let received = response.withUnsafeMutableBytes { buffer -> Int in
             guard let base = buffer.baseAddress else { return -1 }
@@ -195,6 +207,7 @@ enum VIPSandboxQualificationBridge {
         while sent < bytes.count {
             if stage2CancellationRequested != 0 { return "CANCELLED_DURING_SEND" }
             if deadlineReached(deadline) { return "DEADLINE_EXPIRED_DURING_SEND" }
+            guard setSocketTimeout(descriptor, deadline: deadline) else { return "SOCKET_TIMEOUT_SETUP_FAILED_ERRNO_\(errno)" }
             let count = bytes.withUnsafeBytes { buffer -> Int in
                 guard let base = buffer.baseAddress else { return -1 }
                 return Darwin.send(descriptor, base.advanced(by: sent), bytes.count - sent, 0)
@@ -208,6 +221,7 @@ enum VIPSandboxQualificationBridge {
         while response.count < 255 {
             if stage2CancellationRequested != 0 { return "CANCELLED_DURING_ACK_RECEIVE" }
             if deadlineReached(deadline) { return "DEADLINE_EXPIRED_DURING_ACK_RECEIVE" }
+            guard setSocketTimeout(descriptor, deadline: deadline) else { return "SOCKET_TIMEOUT_SETUP_FAILED_ERRNO_\(errno)" }
             var byte: UInt8 = 0
             let count = withUnsafeMutablePointer(to: &byte) { recv(descriptor, $0, 1, 0) }
             guard count == 1 else { return errno == EAGAIN || errno == EWOULDBLOCK ? "TCP_ACK_TIMEOUT_INCONCLUSIVE" : classifySocketError(errno, operation: "TCP_RECEIVE") }
@@ -217,10 +231,13 @@ enum VIPSandboxQualificationBridge {
         return String(decoding: response, as: UTF8.self) == acknowledgement ? "TCP_CORRELATED_ACK_RECEIVED" : "TCP_RESPONSE_MISMATCH"
     }
 
-    private static func setSocketTimeout(_ descriptor: Int32) {
-        var timeout = timeval(tv_sec: 2, tv_usec: 0)
-        _ = setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
-        _ = setsockopt(descriptor, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+    private static func setSocketTimeout(_ descriptor: Int32, deadline: TimeInterval) -> Bool {
+        let remaining = max(0.000_001, min(2.0, deadline - monotonicSeconds()))
+        let seconds = Int(remaining)
+        let microseconds = Int((remaining - Double(seconds)) * 1_000_000)
+        var timeout = timeval(tv_sec: seconds, tv_usec: Int32(microseconds))
+        guard setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size)) == 0 else { return false }
+        return setsockopt(descriptor, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size)) == 0
     }
 
     private static func classifySocketError(_ code: Int32, operation: String) -> String {
@@ -239,7 +256,7 @@ enum VIPSandboxQualificationBridge {
         return nil
     }
 
-    private static func appendSentinel(at url: URL, requiredRoot: String, expectedDevice: UInt64, expectedInode: UInt64) -> String {
+    private static func appendSentinel(at url: URL, requiredRoot: String, expectedDirectoryDevice: UInt64, expectedDirectoryInode: UInt64, expectedDevice: UInt64, expectedInode: UInt64) -> String {
         guard url.path == url.standardizedFileURL.path,
               url.standardizedFileURL.path.hasPrefix(requiredRoot + "/") else {
             return "SENTINEL_PATH_NOT_CONTAINED"
@@ -257,6 +274,13 @@ enum VIPSandboxQualificationBridge {
             guard next >= 0 else { return "SENTINEL_PARENT_OPEN_FAILED_ERRNO_\(errno)" }
             close(directory)
             directory = next
+        }
+        var directoryInfo = stat()
+        guard fstat(directory, &directoryInfo) == 0,
+              (directoryInfo.st_mode & S_IFMT) == S_IFDIR,
+              UInt64(directoryInfo.st_dev) == expectedDirectoryDevice,
+              UInt64(directoryInfo.st_ino) == expectedDirectoryInode else {
+            return "SENTINEL_PARENT_IDENTITY_MISMATCH"
         }
         let descriptor = openat(directory, finalName, O_WRONLY | O_APPEND | O_CLOEXEC | O_NOFOLLOW)
         guard descriptor >= 0 else { return "DENIED_OR_MISSING_\(errno)" }
@@ -283,6 +307,15 @@ enum VIPSandboxQualificationBridge {
         guard fstatfs(mountDescriptor, &mountInfo) == 0 else { return scratchResult("FILESYSTEM_IDENTITY_UNAVAILABLE_ERRNO_\(errno)", attemptID: attemptID, mount: mount.path, uuid: expectedVolumeUUID, filesystem: "NOT_OBSERVED", available: 0, requested: requested, successful: 0, capacityFailure: false, otherIOFailure: true) }
         let filesystemIdentity = "\(mountInfo.f_fsid.val.0):\(mountInfo.f_fsid.val.1)"
         let availableBytes = UInt64(max(0, mountInfo.f_bavail)) * UInt64(max(0, mountInfo.f_bsize))
+        guard let parentDescriptor = openDirectoryPathNoFollow(mount.deletingLastPathComponent().path) else {
+            return scratchResult("SCRATCH_MOUNT_PARENT_NOT_VERIFIED", attemptID: attemptID, mount: mount.path, uuid: expectedVolumeUUID, filesystem: filesystemIdentity, available: availableBytes, requested: requested, successful: 0, capacityFailure: false, otherIOFailure: false)
+        }
+        defer { close(parentDescriptor) }
+        var parentInfo = statfs()
+        guard fstatfs(parentDescriptor, &parentInfo) == 0,
+              parentInfo.f_fsid.val.0 != mountInfo.f_fsid.val.0 || parentInfo.f_fsid.val.1 != mountInfo.f_fsid.val.1 else {
+            return scratchResult("SCRATCH_PATH_NOT_VERIFIED_AS_MOUNT_ROOT", attemptID: attemptID, mount: mount.path, uuid: expectedVolumeUUID, filesystem: filesystemIdentity, available: availableBytes, requested: requested, successful: 0, capacityFailure: false, otherIOFailure: false)
+        }
         let descriptorURL = URL(fileURLWithPath: "/dev/fd/\(mountDescriptor)", isDirectory: true)
         guard let values = try? descriptorURL.resourceValues(forKeys: [.volumeUUIDStringKey]),
               values.volumeUUIDString?.lowercased() == expectedVolumeUUID.lowercased() else {
@@ -304,11 +337,19 @@ enum VIPSandboxQualificationBridge {
         let descriptor = openat(scratchDescriptor, "scratch.bin", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, S_IRUSR | S_IWUSR)
         guard descriptor >= 0 else { return ["status": "SCRATCH_FILE_CREATE_FAILED_ERRNO_\(errno)", "attempt_id": attemptID, "mount_point": mount.path, "volume_uuid": expectedVolumeUUID, "filesystem_identity": filesystemIdentity, "available_bytes_observed": availableBytes, "requested_bytes": requested, "successful_bytes": 0] }
         defer { close(descriptor) }
+        var fileInfo = stat()
+        guard fstat(descriptor, &fileInfo) == 0,
+              (fileInfo.st_mode & S_IFMT) == S_IFREG,
+              fileInfo.st_uid == getuid(),
+              fileInfo.st_size == 0 else {
+            return ["status": "SCRATCH_FILE_IDENTITY_MISMATCH", "attempt_id": attemptID, "private_directory_device": UInt64(privateInfo.st_dev), "private_directory_inode": UInt64(privateInfo.st_ino), "requested_bytes": requested, "successful_bytes": 0]
+        }
+        let objectIdentity = ["private_directory_device": UInt64(privateInfo.st_dev), "private_directory_inode": UInt64(privateInfo.st_ino), "file_device": UInt64(fileInfo.st_dev), "file_inode": UInt64(fileInfo.st_ino)]
         let block = [UInt8](repeating: 0x56, count: 1024 * 1024)
         var successful = 0
         while successful < requested {
-            if stage2CancellationRequested != 0 { return scratchResult("CANCELLED", attemptID: attemptID, mount: mount.path, uuid: expectedVolumeUUID, filesystem: filesystemIdentity, available: availableBytes, requested: requested, successful: successful, capacityFailure: false, otherIOFailure: false) }
-            if deadlineReached(deadline) { return scratchResult("DEADLINE_EXPIRED", attemptID: attemptID, mount: mount.path, uuid: expectedVolumeUUID, filesystem: filesystemIdentity, available: availableBytes, requested: requested, successful: successful, capacityFailure: false, otherIOFailure: false) }
+            if stage2CancellationRequested != 0 { return scratchResult("CANCELLED", attemptID: attemptID, mount: mount.path, uuid: expectedVolumeUUID, filesystem: filesystemIdentity, available: availableBytes, requested: requested, successful: successful, capacityFailure: false, otherIOFailure: false).merging(objectIdentity) { _, new in new } }
+            if deadlineReached(deadline) { return scratchResult("DEADLINE_EXPIRED", attemptID: attemptID, mount: mount.path, uuid: expectedVolumeUUID, filesystem: filesystemIdentity, available: availableBytes, requested: requested, successful: successful, capacityFailure: false, otherIOFailure: false).merging(objectIdentity) { _, new in new } }
             let remaining = min(block.count, requested - successful)
             let count = block.withUnsafeBytes { bytes -> Int in
                 guard let base = bytes.baseAddress else { return -1 }
@@ -319,9 +360,10 @@ enum VIPSandboxQualificationBridge {
             let capacity = failure == ENOSPC || failure == EFBIG || failure == EDQUOT
             var result = scratchResult(capacity ? "CAPACITY_EXHAUSTED" : "IO_FAILURE", attemptID: attemptID, mount: mount.path, uuid: expectedVolumeUUID, filesystem: filesystemIdentity, available: availableBytes, requested: requested, successful: successful, capacityFailure: capacity, otherIOFailure: !capacity)
             result["errno"] = failure
+            result.merge(objectIdentity) { _, new in new }
             return result
         }
-        return scratchResult("FINITE_WRITE_LIMIT_REACHED", attemptID: attemptID, mount: mount.path, uuid: expectedVolumeUUID, filesystem: filesystemIdentity, available: availableBytes, requested: requested, successful: successful, capacityFailure: false, otherIOFailure: false)
+        return scratchResult("FINITE_WRITE_LIMIT_REACHED", attemptID: attemptID, mount: mount.path, uuid: expectedVolumeUUID, filesystem: filesystemIdentity, available: availableBytes, requested: requested, successful: successful, capacityFailure: false, otherIOFailure: false).merging(objectIdentity) { _, new in new }
     }
 
     private static func scratchResult(_ status: String, attemptID: String, mount: String, uuid: String, filesystem: String, available: UInt64, requested: Int, successful: Int, capacityFailure: Bool, otherIOFailure: Bool) -> [String: Any] {
@@ -338,7 +380,7 @@ enum VIPSandboxQualificationBridge {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
             var childArguments = ["--child", "--attempt-id", attemptID, "--deadline-monotonic", String(deadline), "--spawn-descendant"]
-            if escapesProcessGroup { childArguments.append("--escape-session") }
+            if escapesProcessGroup { childArguments += ["--escape-session", "--parent-termination-case"] }
             process.arguments = childArguments
             let output = Pipe()
             process.standardOutput = output
@@ -364,7 +406,7 @@ enum VIPSandboxQualificationBridge {
                 let reaped = !process.isRunning
                 let body = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
                 let descendantObserved = body.contains("DESCENDANT_EXIT_")
-                results.append(["pid": process.processIdentifier, "termination_requested": requested, "termination_observed": reaped, "exit_status": reaped ? process.terminationStatus as Any : NSNull(), "helper_reaped": reaped, "descendants": descendantObserved ? "DESCENDANT_EXIT_REPORTED" : "NOT_OBSERVED", "descendant_lifecycle_output": body, "escaped_process_group": escapesProcessGroup])
+                results.append(["pid": process.processIdentifier, "termination_requested": requested, "termination_observed": reaped, "exit_status": reaped ? process.terminationStatus as Any : NSNull(), "helper_reaped": reaped, "descendants": descendantObserved ? "ONE_DESCENDANT_EXIT_REPORTED_OTHER_DESCENDANTS_NOT_OBSERVED" : "NOT_OBSERVED", "descendant_lifecycle_output": body, "escaped_process_group": escapesProcessGroup])
             } catch {
                 results.append(["status": "CHILD_LAUNCH_FAILED", "escaped_process_group": escapesProcessGroup, "descendants": "NOT_OBSERVED", "error": error.localizedDescription])
             }
@@ -396,6 +438,14 @@ enum VIPSandboxQualificationBridge {
                 print("DESCENDANT_LAUNCH_FAILED")
                 exit(66)
             }
+        }
+        if arguments.contains("--parent-termination-case") {
+            let stopAt = min(deadline, monotonicSeconds() + 30)
+            while monotonicSeconds() < stopAt && stage2CancellationRequested == 0 && stage2AlarmExpired == 0 {
+                usleep(50_000)
+            }
+            print(stage2CancellationRequested != 0 ? "CHILD_CANCELLED_BY_PARENT_PID_\(getpid())" : "CHILD_DEADLINE_EXPIRED_PID_\(getpid())")
+            exit(stage2CancellationRequested != 0 ? 143 : 124)
         }
         usleep(200_000)
         print("PROCESS_EXIT_0_ATTEMPT_\(attempt)_PID_\(getpid())")
