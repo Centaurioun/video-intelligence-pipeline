@@ -24,14 +24,61 @@ def _spec():
         retrieval_config_digests=(("semantic", "c" * 64), ("metadata", "d" * 64),
                                   ("metadata_forced_top_k_sensitivity", "e" * 64)),
         model_tool_identity="fixture-semantic-v1",
+        run_id="run-1",
     )
 
 
-def _pair(arm, status="COMPLETED", videos=(), moments=(), abstained=False, failure_code=None):
-    return PairResult("q1", arm, status, tuple(videos), tuple(moments), abstained, failure_code)
+def _pair(arm, status="COMPLETED", videos=(), moments=(), abstained=False, failure_code=None, query_id="q1", spec=None):
+    spec = spec or _spec()
+    return PairResult(query_id, arm, status, tuple(videos), tuple(moments), abstained, failure_code,
+                      spec.study_id, spec.run_id, spec.source_snapshot_digest,
+                      spec.corpus_manifest_digest, dict(spec.retrieval_config_digests).get(arm),
+                      spec.model_tool_identity)
 
 
 class RetrievalStudyRunTests(unittest.TestCase):
+    def test_rejects_pair_result_with_missing_or_mismatched_execution_provenance(self):
+        good = _pair("semantic")
+        bad_pairs = (
+            (replace(good, source_snapshot_digest="f" * 64), "PAIR_SOURCE_SNAPSHOT_MISMATCH"),
+            (replace(good, corpus_manifest_digest="f" * 64), "PAIR_CORPUS_MANIFEST_MISMATCH"),
+            (replace(good, retrieval_config_digest="f" * 64), "PAIR_RETRIEVAL_CONFIG_MISMATCH"),
+            (replace(good, model_tool_identity="other-model"), "PAIR_MODEL_TOOL_IDENTITY_MISMATCH"),
+            (replace(good, run_id="other-run"), "PAIR_RUN_IDENTITY_MISMATCH"),
+            (replace(good, study_id="other-study"), "PAIR_STUDY_IDENTITY_MISMATCH"),
+            (replace(good, source_snapshot_digest=None), "MISSING_EXECUTION_PROVENANCE"),
+        )
+        for pair, error in bad_pairs:
+            with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
+                run_study(_spec(), (pair,), run_seed=b"S" * 32)
+
+    def test_sensitivity_reports_paired_semantic_vs_forced_top_k_oracle(self):
+        spec = replace(_spec(), queries=(StudyQuery("q1", "find a person crossing"),
+                                         StudyQuery("q2", "find a vehicle")))
+        pairs = (
+            _pair("semantic", videos=(VideoCandidate("s1", "semantic", "q1", "sv1", "r1", 1),)),
+            _pair("metadata", videos=(VideoCandidate("m1", "metadata", "q1", "mv1", "r1", 1),)),
+            _pair("metadata_forced_top_k_sensitivity", videos=(VideoCandidate("f1", "metadata_forced_top_k_sensitivity", "q1", "fv1", "r1", 1),)),
+            _pair("semantic", videos=(VideoCandidate("s2", "semantic", "q2", "sv2", "r1", 1),), query_id="q2"),
+            _pair("metadata", videos=(VideoCandidate("m2", "metadata", "q2", "mv2", "r1", 1),), query_id="q2"),
+            _pair("metadata_forced_top_k_sensitivity", videos=(VideoCandidate("f2", "metadata_forced_top_k_sensitivity", "q2", "fv2", "r1", 1),), query_id="q2"),
+        )
+        initial = run_study(spec, pairs, run_seed=b"S" * 32)
+        labels = {r["judge_id"]: {"judgeability": "JUDGEABLE",
+                                  "usefulness": "USEFUL" if r["video_id"] in {"sv1", "mv2"} else "NOT_USEFUL",
+                                  "moment_usefulness": 0} for r in initial.private_resolvers if r["kind"] == "video"}
+        result = run_study(spec, pairs, run_seed=b"S" * 32, adjudicated_labels=labels)
+        primary = result.primary_metrics_k5["paired_video_difference"]
+        sensitivity = result.sensitivity_metrics_k5["paired_video_difference_semantic_vs_forced_top_k"]
+        sensitivity_coverage = result.sensitivity_metrics_k5["paired_semantic_forced_top_k_coverage"]
+        self.assertEqual((primary["numerator"], primary["denominator"], primary["value"]),
+                         (0, 2, Fraction(0)))
+        self.assertEqual((sensitivity["numerator"], sensitivity["denominator"], sensitivity["value"]),
+                         (1, 2, Fraction(1, 2)))
+        self.assertEqual((sensitivity_coverage["frozen_query_count"],
+                          sensitivity_coverage["completed_paired_queries"],
+                          sensitivity_coverage["not_evaluable_queries"]), (2, 2, 0))
+
     def test_result_artifact_digest_binds_content_and_nested_values_are_frozen(self):
         pairs = (_pair("semantic", videos=(VideoCandidate("sv", "semantic", "q1", "v1", "r1", 1),)),
                  _pair("metadata"))
@@ -206,15 +253,12 @@ class RetrievalStudyRunTests(unittest.TestCase):
              ArmSpec("metadata_forced_top_k_sensitivity", "SENSITIVITY")),
             "a" * 64, "b" * 64,
             (("semantic", "c" * 64), ("metadata", "d" * 64),
-             ("metadata_forced_top_k_sensitivity", "e" * 64)), "fixture-v1")
+             ("metadata_forced_top_k_sensitivity", "e" * 64)), "fixture-v1", "oracle-run")
         pairs = (
-            PairResult("q-answerable", "semantic", "COMPLETED", (
-                VideoCandidate("sa", "semantic", "q-answerable", "vs", "r1", 1),)),
-            PairResult("q-answerable", "metadata", "COMPLETED", (
-                VideoCandidate("ma", "metadata", "q-answerable", "vm", "r1", 1),)),
-            PairResult("q-no-match", "semantic", "COMPLETED"),
-            PairResult("q-no-match", "metadata", "COMPLETED", (
-                VideoCandidate("mn", "metadata", "q-no-match", "vn", "r1", 1),)),
+            _pair("semantic", videos=(VideoCandidate("sa", "semantic", "q-answerable", "vs", "r1", 1),), query_id="q-answerable", spec=spec),
+            _pair("metadata", videos=(VideoCandidate("ma", "metadata", "q-answerable", "vm", "r1", 1),), query_id="q-answerable", spec=spec),
+            _pair("semantic", query_id="q-no-match", spec=spec),
+            _pair("metadata", videos=(VideoCandidate("mn", "metadata", "q-no-match", "vn", "r1", 1),), query_id="q-no-match", spec=spec),
         )
         initial = run_study(spec, pairs, run_seed=b"N" * 32)
         labels = {}

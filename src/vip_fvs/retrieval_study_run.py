@@ -42,6 +42,7 @@ class StudyRunSpec:
     corpus_manifest_digest: str
     retrieval_config_digests: tuple[tuple[str, str], ...]
     model_tool_identity: str
+    run_id: str
     query_answerability: tuple[tuple[str, str], ...] = ()
 
 
@@ -54,6 +55,12 @@ class PairResult:
     temporal_candidates: tuple[TemporalCandidate, ...] = ()
     explicit_abstention: bool = False
     failure_code: str | None = None
+    study_id: str | None = None
+    run_id: str | None = None
+    source_snapshot_digest: str | None = None
+    corpus_manifest_digest: str | None = None
+    retrieval_config_digest: str | None = None
+    model_tool_identity: str | None = None
 
 
 @dataclass(frozen=True)
@@ -142,6 +149,7 @@ def _validate_spec(spec: StudyRunSpec) -> tuple[tuple[str, ...], tuple[str, ...]
     if not isinstance(spec, StudyRunSpec):
         raise ValueError("INVALID_STUDY_SPEC")
     _text(spec.study_id, "study_id")
+    _text(spec.run_id, "run_id")
     for field in ("source_snapshot_digest", "corpus_manifest_digest"):
         value = getattr(spec, field)
         if type(value) is not str or len(value) != _DIGEST_LENGTH or any(c not in "0123456789abcdef" for c in value):
@@ -186,9 +194,25 @@ def _validate_spec(spec: StudyRunSpec) -> tuple[tuple[str, ...], tuple[str, ...]
     return query_ids, arm_ids
 
 
-def _validate_pair(pair: PairResult, query_id: str, arm_id: str) -> int:
+def _validate_pair(pair: PairResult, query_id: str, arm_id: str, spec: StudyRunSpec) -> int:
     if not isinstance(pair, PairResult) or (pair.query_id, pair.arm_id) != (query_id, arm_id):
         raise ValueError("PAIR_IDENTITY_MISMATCH")
+    provenance = (pair.study_id, pair.run_id, pair.source_snapshot_digest, pair.corpus_manifest_digest,
+                  pair.retrieval_config_digest, pair.model_tool_identity)
+    if any(value is None for value in provenance):
+        raise ValueError("MISSING_EXECUTION_PROVENANCE")
+    if pair.study_id != spec.study_id:
+        raise ValueError("PAIR_STUDY_IDENTITY_MISMATCH")
+    if pair.run_id != spec.run_id:
+        raise ValueError("PAIR_RUN_IDENTITY_MISMATCH")
+    if pair.source_snapshot_digest != spec.source_snapshot_digest:
+        raise ValueError("PAIR_SOURCE_SNAPSHOT_MISMATCH")
+    if pair.corpus_manifest_digest != spec.corpus_manifest_digest:
+        raise ValueError("PAIR_CORPUS_MANIFEST_MISMATCH")
+    if pair.retrieval_config_digest != dict(spec.retrieval_config_digests)[arm_id]:
+        raise ValueError("PAIR_RETRIEVAL_CONFIG_MISMATCH")
+    if pair.model_tool_identity != spec.model_tool_identity:
+        raise ValueError("PAIR_MODEL_TOOL_IDENTITY_MISMATCH")
     if pair.execution_status not in {"COMPLETED", "FAILED", "NOT_RUN"}:
         raise ValueError("INVALID_EXECUTION_STATUS")
     if pair.execution_status == "FAILED":
@@ -256,7 +280,7 @@ def run_study(
             raise ValueError("UNKNOWN_PAIR")
         if key in provided:
             raise ValueError("DUPLICATE_PAIR")
-        _validate_pair(pair, *key)
+        _validate_pair(pair, *key, spec)
         candidate_ids = {item.candidate_id for item in (*pair.video_candidates, *pair.temporal_candidates)}
         if all_candidate_ids.intersection(candidate_ids):
             raise ValueError("DUPLICATE_STUDY_CANDIDATE_ID")
@@ -342,6 +366,54 @@ def run_study(
     primary_k10 = _freeze(metrics(10, primary_arms))
     sensitivity_k5 = _freeze(metrics(5, sensitivity_arms))
     sensitivity_k10 = _freeze(metrics(10, sensitivity_arms))
+    def sensitivity_pair(k: int, sensitivity_metrics: Mapping[str, Any]) -> Mapping[str, Any]:
+        semantic_metrics = metrics(k, ("semantic",))
+        semantic_queries = semantic_metrics["arm_metrics"]["semantic"]["per_query"]
+        forced_queries = sensitivity_metrics["arm_metrics"]["metadata_forced_top_k_sensitivity"]["per_query"]
+        rows: dict[str, Mapping[str, Any]] = {}
+        deltas: list[int] = []
+        lower_deltas: list[int] = []
+        upper_deltas: list[int] = []
+        uncertain = False
+        for qid in sorted(query_ids):
+            if statuses.get((qid, "semantic")) != "COMPLETED" or statuses.get(
+                    (qid, "metadata_forced_top_k_sensitivity")) != "COMPLETED":
+                rows[qid] = MappingProxyType({"status": "NOT_EVALUABLE",
+                    "reason": "INCOMPLETE_PAIRED_EXECUTION", "difference": None})
+                continue
+            sem = semantic_queries[qid]
+            forced = forced_queries[qid]
+            delta = sem["video_useful_lower"] - forced["video_useful_lower"]
+            low = sem["video_useful_lower"] - forced["video_useful_upper"]
+            high = sem["video_useful_upper"] - forced["video_useful_lower"]
+            is_uncertain = bool(sem["video_judgment_incomplete"] or forced["video_judgment_incomplete"])
+            uncertain = uncertain or is_uncertain
+            deltas.append(delta)
+            lower_deltas.append(low)
+            upper_deltas.append(high)
+            rows[qid] = MappingProxyType({"status": "EVALUABLE_WITH_UNCERTAINTY" if is_uncertain else "EVALUABLE",
+                "semantic_success": sem["video_useful_lower"], "forced_top_k_success": forced["video_useful_lower"],
+                "difference": delta, "difference_lower": low, "difference_upper": high,
+                "judgment_incomplete": is_uncertain})
+        count = len(deltas)
+        return _freeze({
+            "paired_video_by_query_semantic_vs_forced_top_k": rows,
+            "paired_semantic_forced_top_k_coverage": {
+                "frozen_query_count": len(query_ids),
+                "completed_paired_queries": count,
+                "not_evaluable_queries": len(query_ids) - count,
+            },
+            "paired_video_difference_semantic_vs_forced_top_k": {
+                "status": ("EVALUABLE_WITH_UNCERTAINTY" if uncertain else "EVALUABLE") if count else "NOT_EVALUABLE",
+                "numerator": sum(deltas), "denominator": count,
+                "numerator_unit": "paired_query_video_success_difference_semantic_minus_forced_top_k",
+                "denominator_unit": "queries_with_semantic_and_forced_top_k_completed",
+                "lower_numerator": sum(lower_deltas), "upper_numerator": sum(upper_deltas),
+                "value": Fraction(sum(deltas), count) if count else None,
+            },
+        })
+    sensitivity_k5 = _freeze({**dict(sensitivity_k5), **dict(sensitivity_pair(5, sensitivity_k5))})
+    sensitivity_k10 = _freeze({**dict(sensitivity_k10), **dict(sensitivity_pair(10, sensitivity_k10))})
     primary_rows = [row for row in ledger if row.arm_id in primary_arms]
     coverage = _freeze({
         "frozen_pair_count": len(ledger),
@@ -355,6 +427,7 @@ def run_study(
         ),
     })
     provenance = _freeze({
+        "run_id": spec.run_id,
         "source_snapshot_digest": spec.source_snapshot_digest,
         "corpus_manifest_digest": spec.corpus_manifest_digest,
         "retrieval_config_digests": dict(spec.retrieval_config_digests),
