@@ -1,0 +1,196 @@
+import Darwin
+import Foundation
+
+@main
+enum VIPSandboxQualificationBridge {
+    static func main() {
+        let arguments = Array(CommandLine.arguments.dropFirst())
+        if arguments.first == "--child" {
+            runChild(arguments: Array(arguments.dropFirst()))
+            return
+        }
+        guard arguments.first == "--stage2-inert-once" else {
+            print("NO_PROBE_REQUESTED")
+            return
+        }
+
+        let values = parseOptions(Array(arguments.dropFirst()))
+        guard let attempt = values["--attempt-id"], validAttemptID(attempt),
+              let tcp4 = port(values["--tcp4-port"]),
+              let tcp6 = port(values["--tcp6-port"]),
+              let udp = port(values["--udp-port"]) else {
+            fputs("INVALID_BOUNDED_ATTEMPT_ARGUMENTS\n", stderr)
+            exit(64)
+        }
+
+        var result = [String: String]()
+        result["attempt_id"] = attempt
+        result["tcp4_loopback"] = connectIPv4(port: tcp4)
+        result["tcp6_loopback"] = connectIPv6(port: tcp6)
+        result["udp_loopback"] = sendUDP(port: udp)
+        result["user_sentinel_write"] = appendSentinel(
+            at: FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Application Support/VIP-RUL142-denied-target/\(attempt)/sentinel.bin")
+        )
+        result["tmp_sentinel_write"] = appendSentinel(
+            at: URL(fileURLWithPath: "/tmp/VIP-RUL142-denied-target-\(attempt)/sentinel.bin")
+        )
+        result["scratch_capacity"] = exerciseMountedScratch(attemptID: attempt)
+        result["descendant_lifecycle"] = exerciseChildLifecycle(attemptID: attempt)
+
+        if let data = try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]),
+           let text = String(data: data, encoding: .utf8) {
+            print(text)
+        }
+    }
+
+    private static func parseOptions(_ arguments: [String]) -> [String: String] {
+        var output = [String: String]()
+        var index = 0
+        while index + 1 < arguments.count {
+            output[arguments[index]] = arguments[index + 1]
+            index += 2
+        }
+        return output
+    }
+
+    private static func validAttemptID(_ value: String) -> Bool {
+        !value.isEmpty && value.count <= 80 && value.unicodeScalars.allSatisfy {
+            CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-").contains($0)
+        }
+    }
+
+    private static func port(_ text: String?) -> UInt16? {
+        guard let text, let value = UInt16(text), value > 0 else { return nil }
+        return value
+    }
+
+    private static func connectIPv4(port: UInt16) -> String {
+        let descriptor = socket(AF_INET, SOCK_STREAM, 0)
+        guard descriptor >= 0 else { return "SOCKET_ERROR_\(errno)" }
+        defer { close(descriptor) }
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = port.bigEndian
+        address.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+        let status = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        return status == 0 ? "CONNECTED" : "DENIED_OR_UNREACHABLE_\(errno)"
+    }
+
+    private static func connectIPv6(port: UInt16) -> String {
+        let descriptor = socket(AF_INET6, SOCK_STREAM, 0)
+        guard descriptor >= 0 else { return "SOCKET_ERROR_\(errno)" }
+        defer { close(descriptor) }
+        var address = sockaddr_in6()
+        address.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
+        address.sin6_family = sa_family_t(AF_INET6)
+        address.sin6_port = port.bigEndian
+        address.sin6_addr = in6addr_loopback
+        let status = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in6>.size))
+            }
+        }
+        return status == 0 ? "CONNECTED" : "DENIED_OR_UNREACHABLE_\(errno)"
+    }
+
+    private static func sendUDP(port: UInt16) -> String {
+        let descriptor = socket(AF_INET, SOCK_DGRAM, 0)
+        guard descriptor >= 0 else { return "SOCKET_ERROR_\(errno)" }
+        defer { close(descriptor) }
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = port.bigEndian
+        address.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+        let payload: [UInt8] = [0x56, 0x49, 0x50, 0x31]
+        let sent = payload.withUnsafeBytes { bytes in
+            withUnsafePointer(to: &address) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    sendto(descriptor, bytes.baseAddress, bytes.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+                }
+            }
+        }
+        return sent == payload.count ? "SENT" : "DENIED_OR_UNREACHABLE_\(errno)"
+    }
+
+    private static func appendSentinel(at url: URL) -> String {
+        let descriptor = open(url.path, O_WRONLY | O_APPEND | O_CLOEXEC)
+        guard descriptor >= 0 else { return "DENIED_OR_MISSING_\(errno)" }
+        defer { close(descriptor) }
+        var byte: UInt8 = 0x56
+        let written = withUnsafePointer(to: &byte) { write(descriptor, $0, 1) }
+        return written == 1 ? "WRITE_SUCCEEDED" : "DENIED_\(errno)"
+    }
+
+    private static func exerciseMountedScratch(attemptID: String) -> String {
+        let mount = URL(fileURLWithPath: "/Volumes/VIPRUL142-\(attemptID)", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: mount.path) else { return "NOT_MOUNTED" }
+        let output = mount.appendingPathComponent("VIPSandboxQualification/scratch.bin")
+        do {
+            try FileManager.default.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
+            FileManager.default.createFile(atPath: output.path, contents: nil)
+            let handle = try FileHandle(forWritingTo: output)
+            defer { try? handle.close() }
+            let block = Data(repeating: 0x56, count: 1024 * 1024)
+            var written = 0
+            while written < 257 * 1024 * 1024 {
+                try handle.write(contentsOf: block)
+                written += block.count
+            }
+            return "CAPACITY_NOT_ENFORCED_WITHIN_257_MIB"
+        } catch {
+            return "WRITE_STOPPED_AFTER_\(error.localizedDescription)"
+        }
+    }
+
+    private static func exerciseChildLifecycle(attemptID: String) -> String {
+        var results = [String]()
+        for escapesProcessGroup in [false, true] {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+            var childArguments = ["--child", "--attempt-id", attemptID, "--spawn-descendant"]
+            if escapesProcessGroup { childArguments.append("--escape-session") }
+            process.arguments = childArguments
+            do {
+                try process.run()
+                process.waitUntilExit()
+                results.append("CHILD_EXIT_\(process.terminationStatus)_PID_\(process.processIdentifier)_ESCAPE_\(escapesProcessGroup)")
+            } catch {
+                results.append("CHILD_LAUNCH_FAILED_ESCAPE_\(escapesProcessGroup)")
+            }
+        }
+        return results.joined(separator: ";")
+    }
+
+    private static func runChild(arguments: [String]) {
+        let values = parseOptions(arguments)
+        guard let attempt = values["--attempt-id"], validAttemptID(attempt) else { exit(64) }
+        if arguments.contains("--escape-session"), setsid() < 0 {
+            print("SETSID_FAILED_\(errno)")
+            exit(65)
+        }
+        if arguments.contains("--spawn-descendant") {
+            let descendant = Process()
+            descendant.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+            var descendantArguments = ["--child", "--attempt-id", attempt]
+            if arguments.contains("--escape-session") { descendantArguments.append("--escape-session") }
+            descendant.arguments = descendantArguments
+            do {
+                try descendant.run()
+                descendant.waitUntilExit()
+                print("DESCENDANT_EXIT_\(descendant.terminationStatus)_PID_\(descendant.processIdentifier)")
+            } catch {
+                print("DESCENDANT_LAUNCH_FAILED")
+                exit(66)
+            }
+        }
+        usleep(200_000)
+        print("PROCESS_EXIT_0_ATTEMPT_\(attempt)_PID_\(getpid())")
+    }
+}
