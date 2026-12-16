@@ -56,6 +56,20 @@ private struct TestRunRoot {
         return TestRunRoot(childPath: parsed.root + "/" + parsed.runID, runID: parsed.runID)
     }
 
+    static func validateStartup(_ parsed: (root: String, runID: String, reuse: Bool, remaining: [String])) throws -> String? {
+        let fixtureModes = ["--rul155-fixture", "--rul156-inert-fixture", "--rul157-fixture"]
+        if parsed.reuse {
+            guard let mode = parsed.remaining.first, fixtureModes.contains(mode) else {
+                throw TestFailure.assertion("run-root reuse requires an explicit fixture selector")
+            }
+            return mode
+        }
+        guard parsed.remaining.isEmpty || parsed.remaining == ["--rul159-isolation-tests-only"] else {
+            throw TestFailure.assertion("top-level runner received an ambiguous or unsupported startup mode")
+        }
+        return parsed.remaining.first
+    }
+
     static func openValidatedPrivateDirectory(_ path: String) throws -> Int32 {
         guard path.hasPrefix("/"), !path.split(separator: "/").contains("..") else { throw TestFailure.assertion("invalid absolute test root") }
         var fd = Darwin.open("/", O_RDONLY | O_DIRECTORY)
@@ -178,6 +192,9 @@ private func runIsolationContractChecks() throws {
         try rejected(["runner", "--test-root", legacy, "--run-id", validRunID], "historical, Stage 2, or external root")
     }
     try rejected(["runner", "--test-root", authorizedOuterRoot, "--run-id", "rul159-run-not-a-uuid"], "malformed run id")
+    try rejected(["runner", "--test-root", authorizedOuterRoot, "--run-id", validRunID, "--reuse-run-root", "--run-id", validRunID], "duplicate run-id option")
+    let malformedReuse = try TestRunRoot.parse(["runner", "--test-root", authorizedOuterRoot, "--run-id", validRunID, "--reuse-run-root", "unknown", "--rul157-fixture", "no-output"])
+    try expectThrows({ try TestRunRoot.validateStartup(malformedReuse) }, "accepted a misplaced fixture selector after run-root reuse")
     try expect(testRootPath == authorizedOuterRoot + "/" + TestRunRoot.current!.runID, "run output root is not the admitted private child")
     try expect(TestRunRoot.current!.runID != validRunID, "active run collided with the existing-child rejection fixture")
     try expectThrows({ try TestRunRoot.admit(["runner", "--test-root", authorizedOuterRoot, "--run-id", TestRunRoot.current!.runID], create: true) }, "reused an existing run child")
@@ -197,15 +214,13 @@ private struct Stage2ExecutionHarnessTests {
         let parsed = try TestRunRoot.parse(CommandLine.arguments)
         let remaining = parsed.remaining
         let fixtureModes = ["--rul155-fixture", "--rul156-inert-fixture", "--rul157-fixture"]
-        guard !parsed.reuse || remaining.first.map({ fixtureModes.contains($0) }) == true else {
-            throw TestFailure.assertion("reuse of a run root is permitted only for explicit fixture child processes")
-        }
+        let startupMode = try TestRunRoot.validateStartup(parsed)
         if remaining.first == "--rul159-isolation-tests-only" {
             try runIsolationContractChecks()
             print("RUL159_ISOLATION_CONTRACT_CHECKS_PASSED")
             return
         }
-        if remaining.first.map({ fixtureModes.contains($0) }) == true {
+        if startupMode.map({ fixtureModes.contains($0) }) == true {
             exit(runFixture(Array(remaining.dropFirst())))
         }
         var count = 0
@@ -659,13 +674,14 @@ private struct Stage2ExecutionHarnessTests {
             FileHandle.standardOutput.write(data)
             return 0
         case "exit":
-            guard let value = values.first, let status = Int32(value) else { return 92 }
+            guard values.count == 1, let value = values.first, let status = Int32(value) else { return 92 }
             return status
         case "sleep":
-            guard let value = values.first, let ms = UInt32(value) else { return 93 }
+            guard values.count == 1, let value = values.first, let ms = UInt32(value) else { return 93 }
             usleep(ms * 1_000)
             return 0
         case "ignore-term":
+            guard values.count == 1 else { return 95 }
             _ = Darwin.signal(SIGTERM, SIG_IGN)
             usleep(5_000_000)
             return 0
@@ -681,7 +697,7 @@ private struct Stage2ExecutionHarnessTests {
                 return 95
             }
         case "rul156-inert-fixture":
-            guard let payload = values.first,
+            guard values.count == 1, let payload = values.first,
                   let data = payload.data(using: .utf8),
                   let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let operation = object["operation"] as? String,
@@ -702,8 +718,9 @@ private struct Stage2ExecutionHarnessTests {
                 guard values.count == 2, let length = Int(values[1]), (0...1_000_000).contains(length) else { return 100 }
                 FileHandle.standardOutput.write(Data(repeating: 0x78, count: length))
                 return 0
-            case "no-output": return 0
+            case "no-output": return values.count == 1 ? 0 : 102
             case "long-lived":
+                guard values.count == 1 else { return 103 }
                 FileHandle.standardOutput.write(Data("RUL157_READY\n".utf8))
                 while true { usleep(5_000) }
             default: return 101
