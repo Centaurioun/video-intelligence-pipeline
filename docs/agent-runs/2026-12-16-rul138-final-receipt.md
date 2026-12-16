@@ -4,8 +4,8 @@
 **Controller:** `01a27cae-eb8f-72b1-901f-f27eb53a39a7`
 **Engineering branch:** `codex/vip-ui-04-native-visual-media-20261215`
 **Published integration candidate:** `a0cef258ff5adeb64cc5b61ae56c17d3ac1489cd`
-**Candidate tree:** `4e19cb8d738073015fed6bb83514c814ab6fab71`
-**Direct engineering-remote readback:** `VERIFIED`; remote branch resolved to the exact candidate above after push.
+**Candidate tree:** `dbc669f0e773efa55c4e7f97348e602f5d29faf0`
+**Direct engineering-remote readback:** `VERIFIED`; remote branch resolved to `a0cef258ff5adeb64cc5b61ae56c17d3ac1489cd` before publication of this receipt. This receipt was then published by signed commit `4734d7010b61e77234542c9fe218e8dc9b9a4e6b`; its post-push direct remote readback matched exactly.
 **Canonical main observation:** local `main` and `origin/main` both `8b726fdb38835b808deddf6a654b22575abb3889`; unchanged.
 **Signature:** all RUL-138 integration commits verify `Good` with the configured signing key. The merge commit is `b6345fa503d61571a5ae685cc23163c625af66ed`; it has first parent engineering base `0f852384564bb9090fdcf56e55c5e124f67d9d5d` and second parent accepted A1 evidence commit `8317b00b9684c6b4fb837622750c17f20403b1f0`.
 
