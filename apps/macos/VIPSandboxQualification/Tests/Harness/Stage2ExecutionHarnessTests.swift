@@ -8,6 +8,7 @@ private var testRootPath: String {
     return root
 }
 private var rehearsalRootPath: String { testRootPath }
+private enum TestRootContractFailure: Error { case rejected(String) }
 
 private struct TestRunRoot {
     let childPath: String
@@ -16,19 +17,19 @@ private struct TestRunRoot {
 
     static func parse(_ arguments: [String]) throws -> (root: String, runID: String, reuse: Bool, remaining: [String]) {
         guard arguments.count >= 5, arguments[1] == "--test-root", arguments[3] == "--run-id" else {
-            throw TestFailure.assertion("required --test-root and --run-id contract missing")
+            throw TestRootContractFailure.rejected("required --test-root and --run-id contract missing")
         }
         let root = arguments[2]
         let runID = arguments[4]
-        guard root == authorizedOuterRoot else { throw TestFailure.assertion("test root is not the exact authorized RUL-157 root") }
+        guard root == authorizedOuterRoot else { throw TestRootContractFailure.rejected("test root is not the exact authorized RUL-157 root") }
         guard runID.range(of: #"^rul159-run-[a-f0-9]{32}$"#, options: .regularExpression) != nil else {
-            throw TestFailure.assertion("run id is malformed")
+            throw TestRootContractFailure.rejected("run id is malformed")
         }
         let tail = Array(arguments.dropFirst(5))
         let reuse = tail.first == "--reuse-run-root"
         guard !tail.contains("--test-root"), !tail.contains("--run-id"),
               tail.filter({ $0 == "--reuse-run-root" }).count == (reuse ? 1 : 0) else {
-            throw TestFailure.assertion("duplicate or misplaced root contract argument")
+            throw TestRootContractFailure.rejected("duplicate or misplaced root contract argument")
         }
         return (root, runID, reuse, reuse ? Array(tail.dropFirst()) : tail)
     }
@@ -40,17 +41,17 @@ private struct TestRunRoot {
         let childFD: Int32
         if create && !parsed.reuse {
             let made = parsed.runID.withCString { Darwin.mkdirat(outerFD, $0, mode_t(S_IRWXU)) }
-            guard made == 0 else { throw TestFailure.assertion("fresh run directory already exists or could not be created") }
+            guard made == 0 else { throw TestRootContractFailure.rejected("fresh run directory already exists or could not be created") }
         }
         childFD = parsed.runID.withCString { Darwin.openat(outerFD, $0, O_RDONLY | O_DIRECTORY | O_NOFOLLOW) }
-        guard childFD >= 0 else { throw TestFailure.assertion("run directory is missing or unsafe") }
+        guard childFD >= 0 else { throw TestRootContractFailure.rejected("run directory is missing or unsafe") }
         var info = stat()
         guard Darwin.fstat(childFD, &info) == 0,
               (info.st_mode & S_IFMT) == S_IFDIR,
               info.st_uid == getuid(),
               (info.st_mode & 0o777) == 0o700 else {
             _ = Darwin.close(childFD)
-            throw TestFailure.assertion("run directory ownership, type, or mode is invalid")
+            throw TestRootContractFailure.rejected("run directory ownership, type, or mode is invalid")
         }
         _ = Darwin.close(childFD)
         return TestRunRoot(childPath: parsed.root + "/" + parsed.runID, runID: parsed.runID)
@@ -59,59 +60,59 @@ private struct TestRunRoot {
     static func validateStartup(_ parsed: (root: String, runID: String, reuse: Bool, remaining: [String])) throws -> String? {
         if parsed.reuse {
             guard let mode = parsed.remaining.first else {
-                throw TestFailure.assertion("run-root reuse requires an explicit fixture selector")
+                throw TestRootContractFailure.rejected("run-root reuse requires an explicit fixture selector")
             }
             let values = Array(parsed.remaining.dropFirst())
             switch mode {
             case "--rul155-fixture":
-                guard let fixture = values.first else { throw TestFailure.assertion("RUL-155 fixture selector missing") }
+                guard let fixture = values.first else { throw TestRootContractFailure.rejected("RUL-155 fixture selector missing") }
                 let fixtureValues = Array(values.dropFirst())
                 switch fixture {
                 case "echo":
-                    guard fixtureValues.count == 4 else { throw TestFailure.assertion("echo fixture requires exactly four literal values") }
+                    guard fixtureValues.count == 4 else { throw TestRootContractFailure.rejected("echo fixture requires exactly four literal values") }
                 case "exit", "sleep", "ignore-term":
-                    guard fixtureValues.count == 1 else { throw TestFailure.assertion("fixture requires exactly one value") }
+                    guard fixtureValues.count == 1 else { throw TestRootContractFailure.rejected("fixture requires exactly one value") }
                 case "consume":
-                    guard fixtureValues.count == 2 else { throw TestFailure.assertion("consume fixture requires exactly two values") }
+                    guard fixtureValues.count == 2 else { throw TestRootContractFailure.rejected("consume fixture requires exactly two values") }
                 case "rul156-inert-fixture":
-                    guard fixtureValues.count == 1 else { throw TestFailure.assertion("RUL-156 inert fixture requires exactly one payload") }
-                default: throw TestFailure.assertion("unknown RUL-155 fixture selector")
+                    guard fixtureValues.count == 1 else { throw TestRootContractFailure.rejected("RUL-156 inert fixture requires exactly one payload") }
+                default: throw TestRootContractFailure.rejected("unknown RUL-155 fixture selector")
                 }
             case "--rul157-fixture":
-                guard let fixture = values.first else { throw TestFailure.assertion("RUL-157 fixture selector missing") }
+                guard let fixture = values.first else { throw TestRootContractFailure.rejected("RUL-157 fixture selector missing") }
                 let fixtureValues = Array(values.dropFirst())
                 switch fixture {
                 case "emit-bytes":
-                    guard fixtureValues.count == 1 else { throw TestFailure.assertion("emit-bytes fixture requires exactly one length") }
+                    guard fixtureValues.count == 1 else { throw TestRootContractFailure.rejected("emit-bytes fixture requires exactly one length") }
                 case "no-output", "long-lived":
-                    guard fixtureValues.isEmpty else { throw TestFailure.assertion("fixture accepts no additional values") }
-                default: throw TestFailure.assertion("unknown RUL-157 fixture selector")
+                    guard fixtureValues.isEmpty else { throw TestRootContractFailure.rejected("fixture accepts no additional values") }
+                default: throw TestRootContractFailure.rejected("unknown RUL-157 fixture selector")
                 }
-            default: throw TestFailure.assertion("unknown fixture entrypoint")
+            default: throw TestRootContractFailure.rejected("unknown fixture entrypoint")
             }
             return mode
         }
         guard parsed.remaining.isEmpty || parsed.remaining == ["--rul159-isolation-tests-only"] else {
-            throw TestFailure.assertion("top-level runner received an ambiguous or unsupported startup mode")
+            throw TestRootContractFailure.rejected("top-level runner received an ambiguous or unsupported startup mode")
         }
         return parsed.remaining.first
     }
 
     static func openValidatedPrivateDirectory(_ path: String) throws -> Int32 {
-        guard path.hasPrefix("/"), !path.split(separator: "/").contains("..") else { throw TestFailure.assertion("invalid absolute test root") }
+        guard path.hasPrefix("/"), !path.split(separator: "/").contains("..") else { throw TestRootContractFailure.rejected("invalid absolute test root") }
         var fd = Darwin.open("/", O_RDONLY | O_DIRECTORY)
-        guard fd >= 0 else { throw TestFailure.assertion("cannot open filesystem root") }
+        guard fd >= 0 else { throw TestRootContractFailure.rejected("cannot open filesystem root") }
         for component in path.split(separator: "/") {
             let next = String(component).withCString { Darwin.openat(fd, $0, O_RDONLY | O_DIRECTORY | O_NOFOLLOW) }
             _ = Darwin.close(fd)
-            guard next >= 0 else { throw TestFailure.assertion("test root path contains a missing or symlink component") }
+            guard next >= 0 else { throw TestRootContractFailure.rejected("test root path contains a missing or symlink component") }
             fd = next
         }
         var info = stat()
         guard Darwin.fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR,
               info.st_uid == getuid(), (info.st_mode & 0o777) == 0o700 else {
             _ = Darwin.close(fd)
-            throw TestFailure.assertion("outer test root ownership, type, or mode is invalid")
+            throw TestRootContractFailure.rejected("outer test root ownership, type, or mode is invalid")
         }
         return fd
     }
