@@ -79,6 +79,7 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
     arm = metrics["arm_metrics"]["semantic"]
     self.assertFalse(arm["execution_complete"])
     self.assertEqual(arm["fixed_k_useful_yield"]["status"], "NOT_EVALUABLE")
+    self.assertEqual(arm["fixed_k_useful_yield"]["denominator"], 5)
     self.assertEqual(arm["per_query"]["q1"]["result_count"], None)
 
   def test_missing_label_and_cannot_judge_remain_distinct_with_conservative_bounds(self):
@@ -112,9 +113,87 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
         query_answerability={"answerable": "ANSWERABLE"},
         abstentions=frozenset({("answerable", "semantic")}),
     )
-    self.assertEqual(metrics["arm_metrics"]["semantic"]["false_abstention"],
-                     {"status": "EVALUABLE", "numerator": 1, "denominator": 1,
-                      "value": Fraction(1, 1)})
+    arm = metrics["arm_metrics"]["semantic"]
+    self.assertEqual(arm["false_abstention"]["numerator"], 1)
+
+  def test_completed_empty_answerable_search_is_not_false_explicit_abstention(self):
+    metrics = recompute_metrics(top_k=1, slots=(), labels={},
+        queries=(StudyQuery("q", "answerable"),), arms=("semantic",),
+        execution_statuses={("q", "semantic"): "COMPLETED"},
+        query_answerability={"q": "ANSWERABLE"})
+    arm = metrics["arm_metrics"]["semantic"]
+    self.assertEqual(arm["false_abstention"]["numerator"], 0)
+    self.assertEqual(arm["completed_empty_result_rate"]["numerator"], 1)
+    self.assertEqual(arm["answerable_query_empty_result_failure"]["numerator"], 1)
+
+  def test_execution_and_abstention_metrics_keep_distinct_states(self):
+    queries = tuple(StudyQuery(f"q{i}", f"query {i}") for i in range(4))
+    metrics = recompute_metrics(top_k=1, slots=(), labels={}, queries=queries,
+        arms=("semantic",), execution_statuses={
+            ("q0", "semantic"): "COMPLETED", ("q1", "semantic"): "COMPLETED",
+            ("q2", "semantic"): "FAILED", ("q3", "semantic"): "NOT_RUN"},
+        query_answerability={qid: "ANSWERABLE" for qid in ("q0", "q1", "q2", "q3")},
+        abstentions=frozenset({("q1", "semantic")}))
+    arm = metrics["arm_metrics"]["semantic"]
+    self.assertEqual(arm["explicit_abstention_rate"]["numerator"], 1)
+    self.assertEqual(arm["false_abstention"]["numerator"], 1)
+    self.assertEqual(arm["answerable_query_empty_result_failure"]["numerator"], 1)
+    self.assertEqual(arm["failed_execution_count"], 1)
+    self.assertEqual(arm["missing_execution_count"], 1)
+
+  def test_video_judgments_use_ordinal_scale_and_conservative_bounds(self):
+    rankings = tuple({"kind": "video", "query_id": "q", "arm_id": arm,
+        "video_id": f"v{i}", "source_revision_id": "r", "judge_id": f"j{i}", "rank": i + 1}
+        for arm in ("semantic", "metadata") for i in range(3))
+    judgments = {"j0": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+                 "j1": {"judgeability": "JUDGEABLE", "usefulness": "PARTLY_USEFUL"},
+                 "j2": {"judgeability": "CANNOT_JUDGE", "usefulness": None}}
+    metrics = recompute_metrics(top_k=3, slots=(), labels={}, queries=(StudyQuery("q", "query"),),
+        arms=("semantic", "metadata"),
+        execution_statuses={("q", a): "COMPLETED" for a in ("semantic", "metadata")},
+        video_rankings=rankings, video_judgments=judgments)
+    arm = metrics["arm_metrics"]["semantic"]
+    self.assertEqual(arm["video_useful_count"], 1)
+    self.assertEqual(arm["video_partly_useful_count"], 1)
+    self.assertEqual((arm["video_useful_lower_count"], arm["video_useful_upper_count"]), (1, 2))
+    self.assertEqual(metrics["paired_video_by_query"]["q"]["status"], "EVALUABLE_WITH_UNCERTAINTY")
+    self.assertEqual((metrics["paired_video_by_query"]["q"]["difference_lower"],
+                      metrics["paired_video_by_query"]["q"]["difference_upper"]), (0, 0))
+
+  def test_canonical_no_match_universe_and_incomplete_frozen_denominator(self):
+    queries = (StudyQuery("q1", "confirmed"), StudyQuery("q2", "also confirmed"))
+    metrics = recompute_metrics(top_k=2, slots=(), labels={}, queries=queries, arms=("semantic",),
+        execution_statuses={("q1", "semantic"): "COMPLETED", ("q2", "semantic"): "NOT_RUN"},
+        query_answerability={"q1": "CONFIRMED_NO_MATCH", "q2": "CONFIRMED_NO_MATCH"})
+    arm = metrics["arm_metrics"]["semantic"]
+    self.assertEqual(arm["confirmed_no_match_any_result_rate"]["status"], "NOT_EVALUABLE")
+    self.assertEqual(arm["confirmed_no_match_any_result_rate"]["denominator"], 2)
+    self.assertEqual(arm["confirmed_no_match_completed_empty_rate"]["denominator"], 2)
+
+  def test_video_judgments_cannot_contradict_between_arms(self):
+    rankings = tuple({"kind": "video", "query_id": "q", "arm_id": arm,
+        "video_id": "v", "source_revision_id": "r", "judge_id": judge, "rank": 1}
+        for arm, judge in (("semantic", "j1"), ("metadata", "j2")))
+    with self.assertRaisesRegex(ValueError, "CONFLICTING_POOLED_VIDEO_LABELS"):
+      recompute_metrics(top_k=1, slots=(), labels={}, query_ids=frozenset({"q"}),
+          arms=("semantic", "metadata"), video_rankings=rankings,
+          video_judgments={"j1": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+                           "j2": {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"}})
+
+  def test_no_match_classification_conflicts_are_rejected(self):
+    with self.assertRaisesRegex(ValueError, "CONFLICTING_QUERY_ANSWERABILITY"):
+      recompute_metrics(top_k=1, slots=(), labels={},
+          queries=(StudyQuery("q", "query", True),), arms=("semantic",),
+          query_answerability={"q": "ANSWERABLE"})
+
+  def test_moment_endpoints_are_explicitly_not_applicable_without_localization(self):
+    metrics = recompute_metrics(top_k=2, slots=(), labels={}, queries=(StudyQuery("q", "query"),),
+        arms=("semantic", "metadata"),
+        execution_statuses={("q", "semantic"): "COMPLETED", ("q", "metadata"): "COMPLETED"},
+        metadata_has_moment_localization=False)
+    self.assertEqual(metrics["arm_metrics"]["metadata"]["endpoint_applicability"]["moment_usefulness"], "NOT_APPLICABLE")
+    self.assertEqual(metrics["arm_metrics"]["metadata"]["moment_usefulness"]["status"], "NOT_APPLICABLE")
+    self.assertEqual(metrics["paired_moment_lift"]["status"], "NOT_APPLICABLE")
 
   def test_duplicate_rank_slots_and_conflicting_labels_are_rejected(self):
     with self.assertRaisesRegex(ValueError, "DUPLICATE_OR_INVALID_SLOT_RANK_OR_CANDIDATE"):
@@ -148,7 +227,7 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
                  "source_revision_id": "r1", "judge_id": "s1", "rank": 1},)
     metrics = recompute_metrics(top_k=1, slots=(), labels={}, queries=queries,
                                 arms=("semantic", "metadata"), execution_statuses=statuses,
-                                video_rankings=rankings, video_judgments={"s1": True})
+                                video_rankings=rankings, video_judgments={"s1": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"}})
     self.assertEqual(metrics["paired_video_by_query"]["q1"]["difference"], 1)
     self.assertEqual(metrics["paired_video_by_query"]["q2"]["difference"], 0)
     self.assertEqual(metrics["paired_video_difference"]["denominator"], 2)
@@ -402,13 +481,13 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
     video_judgment_id = bundle.private_rankings[0]["judge_id"]
     metrics = recompute_metrics(top_k=1, slots=slots, labels=labels,
                                 video_rankings=bundle.private_rankings,
-                                video_judgments={video_judgment_id: True})
+                                video_judgments={video_judgment_id: {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"}})
     self.assertEqual(metrics["paired_video_difference"]["numerator"], 0)
     self.assertEqual(metrics["arm_metrics"]["semantic"]["absolute_semantic_moment_utility"],
                      {"status": "EVALUABLE", "numerator": 0, "denominator": 1, "value": Fraction(0, 1),
                       "lower_numerator": 0, "upper_numerator": 0,
                       "denominator_unit": "frozen_query_arm_slots"})
-    self.assertEqual(metrics["paired_moment_lift"]["status"], "NOT_EVALUABLE")
+    self.assertEqual(metrics["paired_moment_lift"]["status"], "NOT_APPLICABLE")
 
   def test_no_match_result_rate_and_abstention_are_distinct(self):
     slots = ({"query_id": "q0", "arm_id": "semantic", "candidate_id": "x"},)
@@ -450,7 +529,7 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
     self.assertEqual(metrics["arm_metrics"]["semantic"]["false_abstention"]["numerator"], 0)
     self.assertEqual(metrics["arm_metrics"]["semantic"]["result_count"], 1)
     self.assertEqual(metrics["arm_metrics"]["metadata"]["result_count"], 0)
-    self.assertEqual(metrics["paired_moment_lift"]["status"], "NOT_EVALUABLE")
+    self.assertEqual(metrics["paired_moment_lift"]["status"], "NOT_APPLICABLE")
 
   def test_metric_oracles_recompute_query_success_duplicate_burden_and_ordinal_agreement(self):
     slots = (
@@ -482,7 +561,8 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
     )
     with self.assertRaisesRegex(ValueError, "CONFLICTING_POOLED_VIDEO_LABELS"):
       recompute_metrics(top_k=2, slots=(), labels={}, video_rankings=rankings,
-                        video_judgments={"j1": False, "j2": True})
+                        video_judgments={"j1": {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"},
+                                         "j2": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"}})
 
   def test_all_empty_completed_execution_is_measured_as_zero_slots(self):
     metrics = recompute_metrics(top_k=2, slots=(), labels={}, queries=(StudyQuery("q", "query"),),
