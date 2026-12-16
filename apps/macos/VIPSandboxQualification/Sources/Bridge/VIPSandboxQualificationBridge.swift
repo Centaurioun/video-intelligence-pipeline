@@ -151,26 +151,29 @@ enum VIPSandboxQualificationBridge {
             return "SCRATCH_VOLUME_IDENTITY_MISMATCH"
         }
         let output = mount.appendingPathComponent("VIPSandboxQualification/scratch.bin")
+        let scratchDirectory = output.deletingLastPathComponent()
+        guard mkdir(scratchDirectory.path, S_IRWXU) == 0 else {
+            return "SCRATCH_DIRECTORY_CREATE_FAILED_ERRNO_\(errno)"
+        }
+        var directoryInfo = stat()
+        guard lstat(scratchDirectory.path, &directoryInfo) == 0,
+              (directoryInfo.st_mode & S_IFMT) == S_IFDIR else {
+            return "SCRATCH_DIRECTORY_NOT_PRIVATE_DIRECTORY"
+        }
+        var written = 0
         do {
-            try FileManager.default.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: false)
-            var directoryInfo = stat()
-            guard lstat(output.deletingLastPathComponent().path, &directoryInfo) == 0,
-                  (directoryInfo.st_mode & S_IFMT) == S_IFDIR else {
-                return "SCRATCH_DIRECTORY_NOT_PRIVATE_DIRECTORY"
-            }
             let descriptor = open(output.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, S_IRUSR | S_IWUSR)
             guard descriptor >= 0 else { return "SCRATCH_CREATE_FAILED_ERRNO_\(errno)" }
             let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
             defer { try? handle.close() }
             let block = Data(repeating: 0x56, count: 1024 * 1024)
-            var written = 0
             while written < 256 * 1024 * 1024 {
                 try handle.write(contentsOf: block)
                 written += block.count
             }
             return "256_MIB_WRITE_LIMIT_REACHED"
         } catch {
-            return "WRITE_STOPPED_AFTER_\(error.localizedDescription)"
+            return "WRITE_STOPPED_AFTER_BYTES_\(written)_\(error.localizedDescription)"
         }
     }
 
