@@ -30,11 +30,20 @@ def _pair(arm, status="COMPLETED", videos=(), moments=(), abstained=False, failu
 
 
 class RetrievalStudyRunTests(unittest.TestCase):
+    def test_secret_seed_is_fixed_length_bytes_and_never_returned(self):
+        with self.assertRaisesRegex(ValueError, "INVALID_RUN_SEED"):
+            run_study(_spec(), (), run_seed="guessable-seed" * 4)
+        with self.assertRaisesRegex(ValueError, "INVALID_RUN_SEED"):
+            run_study(_spec(), (), run_seed=b"short")
+        secret = bytes(range(32))
+        result = run_study(_spec(), (), run_seed=secret)
+        self.assertNotIn(repr(secret), repr(result))
+
     def test_materializes_complete_pair_universe_and_keeps_missing_distinct(self):
         result = run_study(_spec(), (
             _pair("semantic", videos=(VideoCandidate("s1", "semantic", "q1", "v1", "r1", 1, .9),)),
             _pair("metadata", "COMPLETED"),
-        ), run_seed="S" * 32)
+        ), run_seed=b"S" * 32)
         self.assertEqual(tuple((r.query_id, r.arm_id, r.status) for r in result.ledger), (
             ("q1", "semantic", "COMPLETED_WITH_RESULTS"),
             ("q1", "metadata", "COMPLETED_EMPTY"),
@@ -45,18 +54,18 @@ class RetrievalStudyRunTests(unittest.TestCase):
 
     def test_rejects_duplicate_unknown_and_inconsistent_pairs(self):
         with self.assertRaisesRegex(ValueError, "DUPLICATE_PAIR"):
-            run_study(_spec(), (_pair("semantic"), _pair("semantic")), run_seed="S" * 32)
+            run_study(_spec(), (_pair("semantic"), _pair("semantic")), run_seed=b"S" * 32)
         with self.assertRaisesRegex(ValueError, "UNKNOWN_PAIR"):
-            run_study(_spec(), (_pair("ghost"),), run_seed="S" * 32)
+            run_study(_spec(), (_pair("ghost"),), run_seed=b"S" * 32)
         with self.assertRaisesRegex(ValueError, "RESULTS_WITH_NONCOMPLETED_STATUS"):
             run_study(_spec(), (_pair("semantic", "FAILED", videos=(
                 VideoCandidate("s1", "semantic", "q1", "v1", "r1", 1),),
-                failure_code="RETRIEVAL_ERROR"),), run_seed="S" * 32)
+                failure_code="RETRIEVAL_ERROR"),), run_seed=b"S" * 32)
         with self.assertRaisesRegex(ValueError, "DUPLICATE_STUDY_CANDIDATE_ID"):
             run_study(_spec(), (
                 _pair("semantic", videos=(VideoCandidate("shared", "semantic", "q1", "v1", "r1", 1),)),
                 _pair("metadata", videos=(VideoCandidate("shared", "metadata", "q1", "v2", "r2", 1),)),
-            ), run_seed="S" * 32)
+            ), run_seed=b"S" * 32)
 
     def test_failed_not_run_and_explicit_abstention_remain_distinct(self):
         confirmed_no_match_spec = replace(_spec(), queries=(StudyQuery("q1", "confirmed absent", True),))
@@ -64,7 +73,7 @@ class RetrievalStudyRunTests(unittest.TestCase):
             _pair("semantic", "FAILED", failure_code="RETRIEVAL_ERROR"),
             _pair("metadata", "COMPLETED", abstained=True),
             _pair("metadata_forced_top_k_sensitivity", "NOT_RUN"),
-        ), run_seed="S" * 32)
+        ), run_seed=b"S" * 32)
         self.assertEqual(tuple(row.status for row in result.ledger),
                          ("FAILED", "EXPLICIT_ABSTENTION", "NOT_RUN"))
         self.assertEqual(result.ledger[0].failure_code, "RETRIEVAL_ERROR")
@@ -76,7 +85,7 @@ class RetrievalStudyRunTests(unittest.TestCase):
         result = run_study(spec, (
             _pair("semantic", "COMPLETED"),
             _pair("metadata", "COMPLETED", abstained=True),
-        ), run_seed="S" * 32)
+        ), run_seed=b"S" * 32)
         self.assertEqual(result.primary_metrics_k5["arm_metrics"]["metadata"]["false_abstention"]["numerator"], 1)
 
     def test_public_judgment_export_is_blinded_and_seeded_order_is_deterministic(self):
@@ -86,8 +95,8 @@ class RetrievalStudyRunTests(unittest.TestCase):
         )
         pairs = (_pair("semantic", videos=(VideoCandidate("s1v", "semantic", "q1", "v1", "r1", 1, .9),),
                        moments=moments), _pair("metadata"))
-        first = run_study(_spec(), pairs, run_seed="S" * 32)
-        again = run_study(_spec(), pairs, run_seed="S" * 32)
+        first = run_study(_spec(), pairs, run_seed=b"S" * 32)
+        again = run_study(_spec(), pairs, run_seed=b"S" * 32)
         self.assertEqual(first.public_judgments, again.public_judgments)
         self.assertTrue(first.public_judgments)
         forbidden = {"arm_id", "rank", "score", "video_id", "source_revision_id", "locator",
@@ -117,30 +126,30 @@ class RetrievalStudyRunTests(unittest.TestCase):
             with self.subTest(expected_error=expected_error):
                 with self.assertRaisesRegex(ValueError, expected_error):
                     run_study(_spec(), (_pair("semantic", moments=(invalid,)), _pair("metadata")),
-                              run_seed="S" * 32)
+                              run_seed=b"S" * 32)
 
     def test_sensitivity_does_not_change_primary_denominator_or_metrics(self):
         base = (_pair("semantic"), _pair("metadata"))
         extra = (*base, _pair("metadata_forced_top_k_sensitivity", videos=(
             VideoCandidate("forced", "metadata_forced_top_k_sensitivity", "q1", "v2", "r2", 1, .1),)))
-        a = run_study(_spec(), base, run_seed="S" * 32)
-        b = run_study(_spec(), extra, run_seed="S" * 32)
+        a = run_study(_spec(), base, run_seed=b"S" * 32)
+        b = run_study(_spec(), extra, run_seed=b"S" * 32)
         self.assertEqual(a.primary_metrics_k5, b.primary_metrics_k5)
         self.assertEqual(a.coverage["primary_pair_universe"], b.coverage["primary_pair_universe"])
 
     def test_accepts_frozen_adjudicated_labels_and_is_reproducible(self):
         initial = run_study(_spec(), (_pair("semantic", videos=(
             VideoCandidate("sv", "semantic", "q1", "v1", "r1", 1, .9),)), _pair("metadata")),
-            run_seed="S" * 32)
+            run_seed=b"S" * 32)
         labels = {row["judge_id"]: {"judgeability": "JUDGEABLE", "usefulness": "USEFUL",
                                     "moment_usefulness": 1}
                   for row in initial.private_resolvers if row["kind"] == "video"}
         first = run_study(_spec(), (_pair("semantic", videos=(
             VideoCandidate("sv", "semantic", "q1", "v1", "r1", 1, .9),)), _pair("metadata")),
-            run_seed="S" * 32, adjudicated_labels=labels)
+            run_seed=b"S" * 32, adjudicated_labels=labels)
         again = run_study(_spec(), (_pair("semantic", videos=(
             VideoCandidate("sv", "semantic", "q1", "v1", "r1", 1, .9),)), _pair("metadata")),
-            run_seed="S" * 32, adjudicated_labels=labels)
+            run_seed=b"S" * 32, adjudicated_labels=labels)
         self.assertEqual(first.primary_metrics_k5, again.primary_metrics_k5)
         self.assertNotEqual(initial.primary_metrics_k5, first.primary_metrics_k5)
 
@@ -162,7 +171,7 @@ class RetrievalStudyRunTests(unittest.TestCase):
             PairResult("q-no-match", "metadata", "COMPLETED", (
                 VideoCandidate("mn", "metadata", "q-no-match", "vn", "r1", 1),)),
         )
-        initial = run_study(spec, pairs, run_seed="N" * 32)
+        initial = run_study(spec, pairs, run_seed=b"N" * 32)
         labels = {}
         for resolver in initial.private_resolvers:
             labels[resolver["judge_id"]] = {
@@ -170,7 +179,7 @@ class RetrievalStudyRunTests(unittest.TestCase):
                 "usefulness": "NOT_USEFUL" if resolver["video_id"] in {"vm", "vn"} else "USEFUL",
                 "moment_usefulness": 0,
             }
-        result = run_study(spec, pairs, run_seed="N" * 32, adjudicated_labels=labels)
+        result = run_study(spec, pairs, run_seed=b"N" * 32, adjudicated_labels=labels)
         paired = result.primary_metrics_k5["paired_video_difference"]
         self.assertEqual((paired["numerator"], paired["denominator"], paired["value"]), (1, 2, Fraction(1, 2)))
         semantic = result.primary_metrics_k5["arm_metrics"]["semantic"]

@@ -187,13 +187,20 @@ def run_study(
     spec: StudyRunSpec,
     pair_results: Sequence[PairResult],
     *,
-    run_seed: str,
+    run_seed: bytes,
     adjudicated_labels: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> StudyRunResult:
-    """Assemble blinded artifacts and fixed-universe metrics from frozen inputs."""
+    """Assemble blinded artifacts and fixed-universe metrics from frozen inputs.
+
+    ``run_seed`` must be a unique 32-byte CSPRNG secret supplied by the caller;
+    it is never returned or persisted. Domain-separated HMAC keys isolate public
+    judge identifiers from public presentation ordering.
+    """
     query_ids, arm_ids = _validate_spec(spec)
-    if type(run_seed) is not str or len(run_seed.encode("utf-8")) < 32:
+    if type(run_seed) is not bytes or len(run_seed) != 32:
         raise ValueError("INVALID_RUN_SEED")
+    judge_seed = hmac.new(run_seed, b"vip-study-judge-id-v1", hashlib.sha256).hexdigest()
+    order_key = hmac.new(run_seed, b"vip-study-public-order-v1", hashlib.sha256).digest()
     query_by_id = {q.query_id: q for q in spec.queries}
     expected = {(q, a) for q in query_ids for a in arm_ids}
     provided: dict[tuple[str, str], PairResult] = {}
@@ -243,12 +250,13 @@ def run_study(
         query_videos = tuple(v for v in videos if v.query_id == qid)
         query_moments = tuple(m for m in moments if m.query_id == qid)
         clusters = cluster_moments(query_moments)
-        bundle: JudgmentBundles = build_judgment_bundles(query_by_id[qid], query_videos, clusters, run_seed=run_seed)
+        bundle: JudgmentBundles = build_judgment_bundles(query_by_id[qid], query_videos, clusters,
+                                                          run_seed=judge_seed)
         public_rows.extend(bundle.public_records)
         private_resolvers.extend(bundle.private_resolvers)
         private_rankings.extend(bundle.private_rankings)
-    seed = run_seed.encode("utf-8")
-    public_rows.sort(key=lambda row: hmac.new(seed, (row["judge_id"] + "\0public-order").encode(), hashlib.sha256).digest())
+    public_rows.sort(key=lambda row: hmac.new(
+        order_key, (row["judge_id"] + "\0public-order-v1").encode(), hashlib.sha256).digest())
     public_frozen = tuple(MappingProxyType(dict(row)) for row in public_rows)
     resolver_frozen = tuple(MappingProxyType(dict(row)) for row in private_resolvers)
     ranking_frozen = tuple(MappingProxyType(dict(row)) for row in private_rankings)

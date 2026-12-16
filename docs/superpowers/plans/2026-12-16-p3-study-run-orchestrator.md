@@ -14,6 +14,7 @@ Add a deterministic, pure coordinator that composes the existing retrieval study
 - Keep the primary `semantic` versus `metadata` (`MATCHES_ONLY`) comparison independent of the `metadata_forced_top_k_sensitivity` arm. Compute K=5 and K=10 separately.
 - Report frozen-universe counts and actually completed paired counts distinctly; rely on adapter denominators and expose coverage rather than silently filtering to complete cases.
 - Use private run-seed-derived deterministic ordering for public judge rows. Public records contain only adapter allowlisted fields and disclose no arm, rank, score, source identity, locator, or PTS/timebase. Keep labels out of the initial export.
+- Require a caller-supplied unique 32-byte CSPRNG secret; derive distinct domain-separated HMAC keys for judge IDs and public ordering. Never return or persist the root secret in result artifacts or Git.
 - Preserve query, arm, source snapshot, retrieval configuration, model/tool identity, and source-native temporal provenance exactly as immutable values.
 - No callback or pluggable executor is accepted; all inputs are already-produced records.
 
@@ -38,3 +39,11 @@ Add a deterministic, pure coordinator that composes the existing retrieval study
 ## Verification and handoff
 
 Record exact commands, interpreter identity, test exit codes/counts, workspace-verifier exceptions, secret-scan result, independent review dispositions, signed commit/tree, remote readback, and unchanged main observation. Publish only to the authorized candidate branch with a fast-forward-safe non-force push. Engineering integration, D3 implementation/execution, RUL-130B, product acceptance, Gate promotion, and canonical-main mutation remain held.
+
+### Current candidate evidence
+
+- Secret-seed contract TDD RED: at pre-hardening commit `be9e6d5e4aa8f050299d0342d5f216bea7821cdd`, the new test `test_secret_seed_is_fixed_length_bytes_and_never_returned` failed because a guessable string seed did not raise `INVALID_RUN_SEED` (exit 1; `1 failed, 9 deselected`). The test file alone was copied into a separate detached worktree; the candidate worktree was not modified by this check.
+- GREEN/regression command: `PYTHONPATH=src:experiments:scripts /Users/yusuf/.codex/task-envs/vip-rul136-pytest/bin/python -m pytest -q tests/vip_fvs/unit/test_retrieval_study_run.py tests/vip_fvs/unit/test_retrieval_study_adapter.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_pilot_retrieval.py tests/vip_fvs/unit/test_source_snapshot_provenance_hardening.py tests/vip_fvs/unit/test_temporal_handles.py` (exit 0; `90 passed`). Interpreter: existing task environment, Python 3.14.9.
+- Workspace command: `bash scripts/verify-workspace.sh --feature-worktree` (exit 0; one reference-pack source/map integrity check `SKIPPED / NOT_OBSERVED` because external sources are unavailable in the isolated worktree; tracked-file secret scan clean; development source authorization `DISABLED_BY_OWNER`).
+- `git diff --check` passed before recording these results. Independent review of the final privacy-hardening candidate, signed commit/tree, remote readback, and final canonical-main observation are pending.
+- This evidence establishes synthetic unit/regression behavior and workspace structure only. It does not establish runtime, media, model, native application, or Gate readiness.
