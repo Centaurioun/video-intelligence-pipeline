@@ -1,5 +1,17 @@
 # Project Reading Order
 
+> **2026-12-16 — RUL-131 continuous Orchestrator coordination.** Task and
+> milestone completion are checkpoints, not authority to terminate the
+> Orchestrator turn. Follow the current [RUL-131 coordination policy](architecture/RUL131_PERMANENT_CONTINUOUS_COORDINATION.md)
+> and its application in the [throughput-first development protocol](architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md#341-rul-131--continuous-architectorchestrator-coordination-2026-12-16).
+> All execution, product, evidence, and safety boundaries remain governed by
+> their existing authorities.
+
+> **2026-12-16 — RUL-130A pilot readiness.** The paired retrieval-utility pilot
+> is prepared for adjudication, but execution is blocked on explicit corpus,
+> model/runtime, human-judgment, resource, retention, and network-boundary
+> approvals. See the [RUL-130A readiness packet](agent-runs/2026-12-16-rul130a-retrieval-utility-readiness.md).
+
 > **CURRENT EMBEDDINGGEMMA 2 RESEARCH REFERENCE — 2026-12-01.** Read the [Cookbook capability and fine-tuning research pack](research/embeddinggemma2-cookbook-2026-12-01/README.md) before the next EG2 + MediaPipe spike or AI-first retrieval planning. Includes 18 source-only pinned notebooks, source/Colab catalogue, six-cycle refinement, bounded FT experiment protocol and prioritized reuse opportunities. Existing AI clients replace generative Gemma 4 demo role. Documentation only; no operational or Gate authority.
 
 > **CURRENT PRODUCT SCOPE — 2026-12-01.** Start with the [consolidated AI-first MCP video discovery design](superpowers/specs/2026-12-01-vip-ai-first-mcp-retrieval-design.md), [PRODUCT.md](../PRODUCT.md), [Charter](project/00_PROJECT_CHARTER.md) and [current handoff](project/01_CURRENT_STATE_AND_HANDOFF.md). AI-first natural-language retrieval, quality-first indexing, independent MCP and visual desktop library are the active product goal. Earlier Reels, automated cutting, montage, edit-plan, NLE, render/export and output-QC scope is **DEFERRED / PRESERVED, NOT REMOVED**; Gate 3 is parked without maturity change. The 2026-11-22/23 product roadmap and pilot remain historical and are not the current finish line. No new execution, private-data sharing or Gate authority follows. All dated records below retain their original snapshot meaning.

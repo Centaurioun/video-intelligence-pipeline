@@ -710,6 +710,44 @@ Return for:
 - technical exhaustion with no useful independent frontier;
 - genuine higher-level architecture/product decision.
 
+### 34.1 RUL-131 — continuous Architect–Orchestrator coordination (2026-12-16)
+
+**Current lifecycle rule:** completing a task, milestone, verification, review,
+or receipt is a checkpoint in the active Orchestrator assignment. It does not,
+by itself, authorize the controller to voluntarily end its execution turn.
+After a checkpoint that needs adjudication, transition to
+`AWAITING_ARCHITECT_RESPONSE`, submit the evidence-backed receipt to the
+designated Principal Architect conversation through the supported channel, and
+request the next bounded directive. Continue after inspecting the response and
+validating its authority. A task-level instruction to stop implementation is
+not a turn-termination instruction.
+
+The permitted controller states are:
+`ACTIVE_EXECUTION`, `ACTIVE_VERIFICATION`, `ACTIVE_CONSOLIDATION`,
+`AWAITING_ARCHITECT_RESPONSE`, `AWAITING_OWNER_AUTHORIZATION`,
+`BLOCKED_PENDING_ADJUDICATION`, `PLATFORM_INTERRUPTED`, and
+`ARCHITECT_AUTHORIZED_TERMINATION`. A blocked task does not stop unrelated,
+already-authorized work. When no such work remains, wait using an available
+supported mechanism; do not manufacture work, poll aggressively, or keep
+unneeded workers/resources alive. Preserve controller custody and durable
+state while waiting.
+
+Only the explicit instruction
+`ARCHITECT_DIRECTIVE: TERMINATE_ORCHESTRATOR_TURN`, an equivalent unambiguous
+Principal Architect instruction, or a higher-authority Owner instruction
+permits voluntary turn termination. Platform limits, unavailable coordination,
+mandatory safety stops, and technical failure can interrupt continuity; record
+the exact resumable checkpoint as `PLATFORM_INTERRUPTED` and do not describe it
+as project completion. Continuous coordination does not imply a persistent
+background scheduler or guarantee uninterrupted execution.
+
+This RUL-131 rule supersedes only earlier process wording that treats milestone
+completion, Architect adjudication, or an Owner-return boundary as a reason to
+end the Orchestrator turn. It does not alter task authority, product scope,
+canonical-main restrictions, verification requirements, resource leases,
+or safety boundaries. The attributable supersession record is
+[`RUL-131 permanent coordination ruling`](RUL131_PERMANENT_CONTINUOUS_COORDINATION.md).
+
 ## 35. Invariants
 
 1. execution-first until major remaining executable work is complete;
