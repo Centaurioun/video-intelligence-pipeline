@@ -47,9 +47,12 @@ An independent read-only Code Reviewer lane returned no blocking findings on the
 
 ## Git and authority disposition
 
-- Worktree HEAD is the frozen base 0f852384564bb9090fdcf56e55c5e124f67d9d5d; the candidate diff is uncommitted at receipt creation.
+- Exact implementation base: 0f852384564bb9090fdcf56e55c5e124f67d9d5d.
+- Signed implementation candidate: 920bc794ab23f723b90cce4d35c2208724ff22cf; exact parent is the base above and exact tree is 1244037eb3a9cc8e7e1decf9e47ddfbaf581b88c.
+- git show --show-signature reports Good; commit signature uses the configured SSH signing key.
+- The implementation candidate changes exactly the two authorized product/test paths plus the plan and controller-owned receipt.
 - origin/codex/vip-ui-04-native-visual-media-20261215 currently reads b72afd3820d4c739a567d8fecb5c9ec543a4a1b1, an ancestor of the frozen base, while origin/main reads 8b726fdb38835b808deddf6a654b22575abb3889. The candidate remains isolated and will not update either branch.
-- Candidate signature, commit SHA/tree and candidate remote readback are not yet established.
+- Candidate remote readback is pending. No merge into the designated engineering branch or canonical main is authorized.
 - RUL-132 D1 remains AWAITING_OWNER_AUTHORIZATION; D2, D3 and RUL-130B remain unauthorized. T10-B1 remains HELD. RUL-059/RUL-060 remain unresolved.
 - RUL-134 does not establish local model/runtime identity, trust deployment, containment, source rights, operational qualification, real-media retrieval utility, Gate promotion or product acceptance.
 
