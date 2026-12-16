@@ -1447,6 +1447,17 @@ final class DiscoveryModel: ObservableObject {
     @Published var status = "Configure a synthetic manifest and index to begin."
     @Published var isWorking = false
     @Published private(set) var libraryPresentation = LibraryPagePresentation<BridgeSource, NSImage>()
+    @Published private(set) var libraryCatalogItems: [LibraryCatalogRow] = []
+    @Published private(set) var libraryCatalogPage: LibraryPageState = .initial
+    @Published private(set) var libraryCatalogDeclaredCount: Int?
+    @Published private(set) var libraryCatalogFilteredCount: Int?
+    @Published private(set) var libraryCatalogFilter = LibraryPageFilter()
+    @Published private(set) var selectedLibraryCatalogKey: SourceKey?
+    @Published private(set) var libraryCatalogScope: LibraryScopeDisclosure = .unobserved
+#if DEBUG
+    var libraryCatalogResponseBarrierForTesting: (() async -> Void)?
+#endif
+    @Published private(set) var libraryCatalogNextOffset: Int?
     @Published private(set) var libraryPreviewPresentation = LibraryPreviewPresentation<NSImage>()
     var librarySnapshot: LibraryPageSnapshot<BridgeSource> { libraryPresentation.snapshot }
     var sources: [BridgeSource] { librarySnapshot.items }
@@ -1516,6 +1527,7 @@ final class DiscoveryModel: ObservableObject {
     private var personalLocalLibrarySearchStartupConfiguration: PersonalLocalLibrarySearchStartupConfiguration?
     private var mediaPresentationStartupConfiguration: MediaPresentationStartupConfiguration?
     private var activeLibraryRequestID: UUID?
+    private var activeLibraryCatalogRequestID: UUID?
     private var activeCollectionOperationID: UUID?
     private var activeMediaStatusRequestID: UUID?
     private var activeIndexManagerRequestID: UUID?
@@ -2390,10 +2402,12 @@ final class DiscoveryModel: ObservableObject {
         startupContextID = UUID()
         sourceMediaInteractionRevision &+= 1
         hoveredSourceSampleIdentity = nil
-        if activeCollectionOperationID != nil || activeMediaStatusRequestID != nil || activeIndexManagerRequestID != nil {
+        if activeCollectionOperationID != nil || activeMediaStatusRequestID != nil || activeIndexManagerRequestID != nil
+            || activeLibraryCatalogRequestID != nil {
             activeCollectionOperationID = nil
             activeMediaStatusRequestID = nil
             activeIndexManagerRequestID = nil
+            activeLibraryCatalogRequestID = nil
             isWorking = false
         }
         collections = []
@@ -2440,6 +2454,14 @@ final class DiscoveryModel: ObservableObject {
         }
         invalidateDiscoveryRequestState()
         activeLibraryRequestID = nil
+        activeLibraryCatalogRequestID = nil
+        libraryCatalogItems = []
+        libraryCatalogPage = .initial
+        libraryCatalogDeclaredCount = nil
+        libraryCatalogFilteredCount = nil
+        libraryCatalogNextOffset = nil
+        libraryCatalogScope = .unobserved
+        selectedLibraryCatalogKey = nil
         libraryPresentation.invalidateForContextChange()
         libraryPreviewPresentation.invalidateForStartupContextChange()
         clearPresentationAndSelection()
@@ -2918,6 +2940,86 @@ final class DiscoveryModel: ObservableObject {
                 if activeLibraryRequestID == requestID { status = error.localizedDescription }
             }
         }
+    }
+
+    func loadLibraryCatalog(filter requestedFilter: LibraryPageFilter? = nil,
+                            direction requestedDirection: LibraryPageDirection = .first) {
+        if isWorking && activeLibraryCatalogRequestID == nil { return }
+        let filter = requestedFilter ?? libraryCatalogFilter
+        let direction: LibraryPageDirection = filter == libraryCatalogFilter ? requestedDirection : .first
+        guard let offset = libraryCatalogPage.requestedOffset(direction) else {
+            status = "No additional filtered catalog page is available."
+            return
+        }
+        libraryCatalogFilter = filter
+        let requestID = UUID()
+        activeLibraryCatalogRequestID = requestID
+        isWorking = true
+        let contextID = startupContextID
+        let settings = startupSettings
+        var catalogFilter: [String: Any] = [:]
+        let text = filter.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty { catalogFilter["text"] = text }
+        if let presence = filter.sourceAvailability { catalogFilter["presence"] = presence }
+        if let index = filter.indexEvidenceState { catalogFilter["index_state"] = index }
+        if let preview = filter.contactSheetAvailability { catalogFilter["preview_state"] = preview }
+
+        Task {
+            defer {
+                if activeLibraryCatalogRequestID == requestID, startupContextID == contextID {
+                    activeLibraryCatalogRequestID = nil
+                    isWorking = false
+                }
+            }
+            do {
+                let response = try await mediaExchange("media_catalog", arguments: [
+                    "filter": catalogFilter, "limit": 50, "offset": offset,
+                ], settings: settings, as: LibraryCatalogPayload.self)
+#if DEBUG
+                await libraryCatalogResponseBarrierForTesting?()
+#endif
+                guard activeLibraryCatalogRequestID == requestID,
+                      startupContextID == contextID, startupSettings == settings,
+                      libraryCatalogFilter == filter else { return }
+                guard response.status == "OK", response.result?.status == "OK",
+                      let result = response.result, result.offset == offset, result.limit == 50,
+                      result.declared_count >= 0, result.filtered_count >= 0,
+                      result.filtered_count <= result.declared_count,
+                      result.scope.basis == "CURRENT_MANIFEST",
+                      result.scope.declared_entry_count == result.declared_count,
+                      result.scope.archive_coverage_state == "NOT_OBSERVED",
+                      let acceptedPage = libraryCatalogPage.accepting(
+                        requestedOffset: offset, returnedOffset: result.offset, total: result.filtered_count,
+                        count: result.items.count
+                      ),
+                      result.next_offset == (offset + result.items.count < result.filtered_count
+                                             ? offset + result.items.count : nil) else {
+                    status = "Media catalog page or CURRENT_MANIFEST scope was invalid; previous catalog page retained."
+                    return
+                }
+                libraryCatalogItems = result.items.enumerated().map { index, row in
+                    row.assignedRowID(offset + index)
+                }
+                libraryCatalogPage = acceptedPage
+                libraryCatalogDeclaredCount = result.declared_count
+                libraryCatalogFilteredCount = result.filtered_count
+                libraryCatalogNextOffset = result.next_offset
+                libraryCatalogScope = .currentManifest(knownEntryCount: result.scope.declared_entry_count)
+                selectedLibraryCatalogKey = nil
+                selectedSource = nil
+                libraryPreviewPresentation.select(nil)
+                status = "Media catalog · \(acceptedPage.rangeLabel) filtered · \(result.declared_count) CURRENT_MANIFEST entries · archive coverage NOT_OBSERVED · metadata only"
+            } catch {
+                guard activeLibraryCatalogRequestID == requestID,
+                      startupContextID == contextID, startupSettings == settings else { return }
+                status = "Media catalog unavailable; legacy library fallback is disabled: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    func selectLibraryCatalogRow(_ row: LibraryCatalogRow) {
+        guard row.isActionable, let key = row.source_key else { return }
+        selectedLibraryCatalogKey = key
     }
 
     func loadCollections() {
@@ -4013,7 +4115,7 @@ struct DiscoveryView: View {
         guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: model.isWorking) else { return }
         switch section.entryAction {
         case .none: break
-        case .loadLibrary: model.loadLibrary()
+        case .loadLibrary: model.loadLibraryCatalog()
         case .loadCollections: model.loadCollections()
         case .loadIndexStatus: model.loadIndexManager()
         }

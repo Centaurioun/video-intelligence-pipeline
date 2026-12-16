@@ -43,6 +43,15 @@ private actor AsyncResponseGate {
     }
 }
 
+private actor AsyncResponseGateQueue {
+    private var gates: [AsyncResponseGate]
+    init(_ gates: [AsyncResponseGate]) { self.gates = gates }
+    func blockNext() async {
+        guard !gates.isEmpty else { return }
+        await gates.removeFirst().block()
+    }
+}
+
 private final class ControlledExchangeReadBarrier: @unchecked Sendable {
     private let entered = DispatchSemaphore(value: 0)
     private let released = DispatchSemaphore(value: 0)
@@ -651,6 +660,32 @@ final class BridgeEnvelopeTests: XCTestCase {
         return try wireFrame(result)
     }
 
+    private func mediaCatalogFrame(itemCount: Int, declaredCount: Int? = nil, offset: Int = 0,
+                                   ambiguousIndices: Set<Int> = [], labelPrefix: String = "clip-",
+                                   sharedSourceIdentity: Bool = false) throws -> Data {
+        let declared = declaredCount ?? itemCount
+        let items: [[String: Any]] = (0..<itemCount).map { index in
+            ["source_key": ambiguousIndices.contains(index) ? NSNull() as Any : [
+                "catalog_sha256": String(repeating: "a", count: 64),
+                "occurrence_id": sharedSourceIdentity ? "shared-occ" : "occ-\(index)",
+                "source_revision_id": sharedSourceIdentity ? "shared-rev" : "rev-\(index)",
+                "source_sha256": String(repeating: "b", count: 64), "stream_index": index % 2,
+            ] as Any, "label": "\(labelPrefix)\(index).mov", "presence_state": "PRESENT",
+             "identity_state": ambiguousIndices.contains(index) ? "AMBIGUOUS" : "VERIFIED",
+             "index_state": "INDEXED", "preview_state": "UNKNOWN",
+             "duration_seconds": NSNull(), "time_basis": NSNull(), "geometry": NSNull()]
+        }
+        return try wireFrame([
+            "status": "OK", "items": items, "declared_count": declared,
+            "presence_counts": ["PRESENT": declared], "index_counts": ["INDEXED": declared],
+            "preview_counts": ["UNKNOWN": declared],
+            "scope": ["basis": "CURRENT_MANIFEST", "declared_entry_count": declared,
+                      "archive_coverage_state": "NOT_OBSERVED"],
+            "coverage_state": "UNKNOWN", "filtered_count": declared, "limit": 50,
+            "offset": offset, "next_offset": offset + itemCount < declared ? offset + itemCount : NSNull(),
+        ])
+    }
+
     @MainActor
     private func waitForModelIdle(_ model: DiscoveryModel) async {
         for _ in 0..<10_000 {
@@ -736,6 +771,190 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertTrue(model.status.contains("CURRENT_MANIFEST"))
         XCTAssertTrue(model.status.contains("1"))
         XCTAssertTrue(model.status.localizedCaseInsensitiveContains("archive coverage not observed"))
+    }
+
+    @MainActor
+    func testMountedLibraryUsesMetadataCatalogWithoutMediaPresentationConfiguration() async throws {
+        let child = ControlledBridgeChild()
+        let catalogResponse = try mediaCatalogFrame(itemCount: 50, declaredCount: 60)
+        do {
+            let envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: catalogResponse) as? [String: Any])
+            let result = try XCTUnwrap(envelope["result"])
+            _ = try JSONDecoder().decode(LibraryCatalogPayload.self, from: JSONSerialization.data(withJSONObject: result))
+        } catch { XCTFail("catalog fixture decode failed: \(error)") }
+        child.setNextResponseChunks([catalogResponse])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.section = .library
+
+        model.loadLibraryCatalog()
+        await waitForModelIdle(model)
+
+        XCTAssertTrue(model.status.contains("metadata only"), model.status)
+        XCTAssertEqual(child.requests.map { $0["operation"] as? String }, ["media_catalog"],
+                       "Library browsing must use the metadata catalog even when image authority is absent.")
+        XCTAssertEqual(model.libraryCatalogItems.count, 50)
+        XCTAssertEqual(model.libraryCatalogDeclaredCount, 60)
+        XCTAssertEqual(model.libraryCatalogFilteredCount, 60)
+        XCTAssertEqual(model.libraryCatalogNextOffset, 50)
+        XCTAssertEqual(model.libraryCatalogItems.first?.source_key?.streamIndex, 0)
+        XCTAssertFalse(child.launchConfigurations.contains { configuration in
+            configuration.arguments.contains("--media-presentation-config")
+        })
+        XCTAssertFalse(child.requests.contains { ["media_manifest", "media_image", "media_accept_snapshot"].contains($0["operation"] as? String ?? "") })
+    }
+
+    @MainActor
+    func testCatalogKeepsAmbiguousRowsVisibleButDoesNotSelectThem() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try mediaCatalogFrame(itemCount: 2, ambiguousIndices: [1])])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+
+        model.loadLibraryCatalog()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.libraryCatalogItems.map(\.identity_state), ["VERIFIED", "AMBIGUOUS"])
+        XCTAssertFalse(model.libraryCatalogItems[1].isActionable)
+        model.selectLibraryCatalogRow(model.libraryCatalogItems[1])
+        XCTAssertNil(model.selectedLibraryCatalogKey)
+        XCTAssertNil(model.selectedSource)
+        XCTAssertEqual(child.requests.map { $0["operation"] as? String }, ["media_catalog"])
+    }
+
+    @MainActor
+    func testCatalogSelectionRetainsCompleteStreamAwareSourceKey() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try mediaCatalogFrame(itemCount: 2, sharedSourceIdentity: true)])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.loadLibraryCatalog()
+        await waitForModelIdle(model)
+
+        let first = try XCTUnwrap(model.libraryCatalogItems.first)
+        let second = try XCTUnwrap(model.libraryCatalogItems.last)
+        let firstKey = try XCTUnwrap(first.source_key)
+        let secondKey = try XCTUnwrap(second.source_key)
+        XCTAssertEqual(firstKey.occurrenceID, secondKey.occurrenceID)
+        XCTAssertEqual(firstKey.sourceRevisionID, secondKey.sourceRevisionID)
+        XCTAssertEqual(firstKey.sourceSHA256, secondKey.sourceSHA256)
+        XCTAssertEqual(firstKey.catalogSHA256, secondKey.catalogSHA256)
+        XCTAssertNotEqual(firstKey.streamIndex, secondKey.streamIndex)
+
+        model.selectLibraryCatalogRow(first)
+        XCTAssertEqual(model.selectedLibraryCatalogKey, firstKey)
+        model.selectLibraryCatalogRow(second)
+        XCTAssertEqual(model.selectedLibraryCatalogKey, secondKey)
+        XCTAssertEqual(child.requests.map { $0["operation"] as? String }, ["media_catalog"])
+    }
+
+    @MainActor
+    func testCatalogFilterResetsOffsetAndUsesDisplayNameOnly() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try mediaCatalogFrame(itemCount: 50, declaredCount: 60)],
+            [try mediaCatalogFrame(itemCount: 10, declaredCount: 60, offset: 50)],
+            [try mediaCatalogFrame(itemCount: 1, declaredCount: 1, labelPrefix: "clip-7-")],
+        ])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.loadLibraryCatalog()
+        await waitForModelIdle(model)
+        model.loadLibraryCatalog(direction: .next)
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.libraryCatalogPage.offset, 50)
+
+        var filter = LibraryPageFilter()
+        filter.text = "clip-7"
+        model.loadLibraryCatalog(filter: filter)
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.libraryCatalogPage.offset, 0)
+        XCTAssertEqual(model.libraryCatalogItems.first?.label, "clip-7-0.mov")
+        let request = try XCTUnwrap(child.requests.last)
+        XCTAssertEqual(request["operation"] as? String, "media_catalog")
+        XCTAssertEqual((request["arguments"] as? [String: Any])?["offset"] as? Int, 0)
+        XCTAssertEqual(((request["arguments"] as? [String: Any])?["filter"] as? [String: String])?["text"], "clip-7")
+        XCTAssertEqual(child.requests.count, 3)
+    }
+
+    @MainActor
+    func testStaleCatalogCompletionCannotReplaceNewFilterOrClearWorkingState() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try mediaCatalogFrame(itemCount: 1, labelPrefix: "accepted-")])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.loadLibraryCatalog()
+        await waitForModelIdle(model)
+        let acceptedKey = try XCTUnwrap(model.libraryCatalogItems.first?.source_key)
+        model.selectLibraryCatalogRow(try XCTUnwrap(model.libraryCatalogItems.first))
+        XCTAssertEqual(model.selectedLibraryCatalogKey, acceptedKey)
+
+        child.setResponseSequence([
+            [try mediaCatalogFrame(itemCount: 1, labelPrefix: "stale-")],
+            [try mediaCatalogFrame(itemCount: 1, labelPrefix: "new-filter-")],
+        ])
+        let oldGate = AsyncResponseGate()
+        let newGate = AsyncResponseGate()
+        let gates = AsyncResponseGateQueue([oldGate, newGate])
+        model.libraryCatalogResponseBarrierForTesting = { await gates.blockNext() }
+
+        var oldFilter = LibraryPageFilter()
+        oldFilter.text = "stale"
+        model.loadLibraryCatalog(filter: oldFilter)
+        await oldGate.waitUntilBlocked()
+        var filter = LibraryPageFilter()
+        filter.text = "new-filter"
+        model.loadLibraryCatalog(filter: filter)
+        await newGate.waitUntilBlocked()
+
+        await oldGate.release()
+        for _ in 0..<10_000 { await Task.yield() }
+        XCTAssertTrue(model.isWorking, "The stale completion cannot clear the replacement catalog request state.")
+        XCTAssertEqual(model.libraryCatalogItems.map(\.label), ["accepted-0.mov"])
+        XCTAssertEqual(model.libraryCatalogDeclaredCount, 1)
+        XCTAssertEqual(model.libraryCatalogFilteredCount, 1)
+        XCTAssertEqual(model.selectedLibraryCatalogKey, acceptedKey)
+
+        await newGate.release()
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.libraryCatalogFilter.text, "new-filter")
+        XCTAssertEqual(model.libraryCatalogItems.map(\.label), ["new-filter-0.mov"])
+        XCTAssertNil(model.selectedLibraryCatalogKey)
+        XCTAssertTrue(model.status.contains("metadata only"))
+    }
+
+    @MainActor
+    func testCatalogFailureDoesNotFallBackToLegacyLibrary() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try wireFrame(
+            ["status": "ERROR", "error_code": "CATALOG_UNAVAILABLE"], envelopeStatus: "ERROR"
+        )])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+
+        model.loadLibraryCatalog()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(child.requests.map { $0["operation"] as? String }, ["media_catalog"])
+        XCTAssertTrue(model.status.contains("fallback is disabled"))
+        XCTAssertTrue(model.libraryCatalogItems.isEmpty)
+    }
+
+    @MainActor
+    func testCatalogResponseAfterStartupContextChangeIsDiscarded() async throws {
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try mediaCatalogFrame(itemCount: 1)])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let gate = AsyncResponseGate()
+        model.libraryCatalogResponseBarrierForTesting = { await gate.block() }
+
+        model.loadLibraryCatalog()
+        await gate.waitUntilBlocked()
+        model.projectRoot = "/replacement-catalog-context"
+        model.status = "Current startup context"
+        await gate.release()
+        await waitForModelIdle(model)
+
+        XCTAssertTrue(model.libraryCatalogItems.isEmpty)
+        XCTAssertNil(model.libraryCatalogDeclaredCount)
+        XCTAssertNil(model.selectedLibraryCatalogKey)
+        XCTAssertEqual(model.status, "Current startup context")
+        XCTAssertEqual(child.requests.map { $0["operation"] as? String }, ["media_catalog"])
     }
 
     @MainActor

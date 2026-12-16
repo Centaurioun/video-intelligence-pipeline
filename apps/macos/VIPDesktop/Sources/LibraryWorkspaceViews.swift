@@ -3,7 +3,15 @@ import SwiftUI
 struct LibraryWorkspaceView: View {
     @ObservedObject var model: DiscoveryModel
     @State private var filter = LibraryPageFilter()
-    private var filteredSources: [BridgeSource] { model.sources.filter(filter.matches) }
+    private var filteredCatalogRows: [LibraryCatalogRow] {
+        let query = filter.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return model.libraryCatalogItems.filter { row in
+            (query.isEmpty || row.label.localizedCaseInsensitiveContains(query))
+                && (filter.sourceAvailability == nil || row.presence_state == filter.sourceAvailability)
+                && (filter.indexEvidenceState == nil || row.index_state == filter.indexEvidenceState)
+                && (filter.contactSheetAvailability == nil || row.preview_state == filter.contactSheetAvailability)
+        }
+    }
     var body: some View {
         VStack(spacing: 0) {
             WorkspacePresentationControls(presentation: $model.workspacePresentation)
@@ -13,12 +21,12 @@ struct LibraryWorkspaceView: View {
                     HStack {
                         Text("Video Library").font(.title2.weight(.semibold))
                         Spacer()
-                        Button("Refresh", systemImage: "arrow.clockwise") { model.loadLibrary() }
+                        Button("Refresh", systemImage: "arrow.clockwise") { model.loadLibraryCatalog(filter: filter) }
                             .disabled(model.isWorking)
                     }
-                    Text("Manifest-backed browsing works independently of AI search.")
+                    Text("Metadata catalog browsing is independent of AI search and does not request media imagery.")
                         .font(.caption).foregroundStyle(.secondary)
-                    Text(model.librarySnapshot.scope.disclosure)
+                    Text(model.libraryCatalogScope.disclosure)
                         .font(.caption).foregroundStyle(.secondary)
                     HStack(alignment: .top) {
                         Button("Check media status", systemImage: "info.circle") { model.loadMediaStatus() }
@@ -43,38 +51,38 @@ struct LibraryWorkspaceView: View {
                             }
                         }
                     }
-                    TextField("Filter current page by occurrence or revision", text: $filter.text)
+                    TextField("Filter catalog display name", text: $filter.text)
                         .textFieldStyle(.roundedBorder)
                     HStack {
-                        availabilityMenu("Source", selection: $filter.sourceAvailability, values: Array(Set(model.sources.map(\.source_availability))).sorted())
-                        availabilityMenu("Index", selection: $filter.indexEvidenceState, values: Array(Set(model.sources.map(\.index_evidence_state))).sorted())
-                        availabilityMenu("Cached contact sheet", selection: $filter.contactSheetAvailability, values: Array(Set(model.sources.map(\.preview_availability))).sorted())
+                        availabilityMenu("Presence", selection: $filter.sourceAvailability, values: ["PRESENT", "MISSING", "UNKNOWN"])
+                        availabilityMenu("Index", selection: $filter.indexEvidenceState, values: ["INDEXED", "UNINDEXED", "NOT_INDEXED", "STALE", "INCOMPATIBLE", "UNVERIFIED", "UNKNOWN"])
+                        availabilityMenu("Preview metadata", selection: $filter.contactSheetAvailability, values: ["READY", "UNAVAILABLE", "NOT_OBSERVED", "UNKNOWN"])
                         Button("Clear filters") { filter = LibraryPageFilter() }.disabled(filter.isEmpty)
                         Spacer()
-                        Text("\(filteredSources.count) of \(model.sources.count) rows on this page")
+                        Text("\(filteredCatalogRows.count) shown · \(model.libraryCatalogFilteredCount.map(String.init) ?? "unknown") filtered · \(model.libraryCatalogDeclaredCount.map(String.init) ?? "unknown") declared")
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    if filteredSources.isEmpty {
+                    if filteredCatalogRows.isEmpty {
                         ContentUnavailableView(
-                            filter.isEmpty ? "No sources on this page" : "No sources match current page filters",
+                            filter.isEmpty ? "No catalog entries on this page" : "No catalog entries match the filter",
                             systemImage: "line.3.horizontal.decrease.circle",
-                            description: Text("Filters apply only to the currently loaded page.")
+                            description: Text("Text filtering matches catalog display names only. Counts describe the declared current manifest, not archive coverage.")
                         )
                     } else {
                         WorkspaceItems(
-                            items: filteredSources,
+                            items: filteredCatalogRows,
                             display: model.workspacePresentation.display,
-                            identity: { AnyHashable($0.presentationIdentity) },
-                            card: { sourcePresentation($0) },
-                            row: { sourcePresentation($0) }
+                            identity: { AnyHashable($0.id) },
+                            card: { catalogRowPresentation($0) },
+                            row: { catalogRowPresentation($0) }
                         )
                     }
                     HStack {
-                        Button("Previous") { model.loadLibrary(direction: .previous) }
-                            .disabled(model.libraryPage.requestedOffset(.previous) == nil || model.isWorking)
-                        Button("Next") { model.loadLibrary(direction: .next) }
-                            .disabled(model.libraryPage.requestedOffset(.next) == nil || model.isWorking)
-                        Text(model.libraryPage.rangeLabel)
+                        Button("Previous") { model.loadLibraryCatalog(filter: filter, direction: .previous) }
+                            .disabled(model.libraryCatalogPage.requestedOffset(.previous) == nil || model.isWorking)
+                        Button("Next") { model.loadLibraryCatalog(filter: filter, direction: .next) }
+                            .disabled(model.libraryCatalogPage.requestedOffset(.next) == nil || model.isWorking)
+                        Text(model.libraryCatalogPage.rangeLabel)
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     }
@@ -84,96 +92,21 @@ struct LibraryWorkspaceView: View {
             } inspection: {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                    Text("Inspector").font(.title3.weight(.semibold))
-                    Text("Visual preview").font(.headline)
-                    if model.selectedSource.map({ !filter.matches($0) }) == true {
-                        Text("Selected source is outside current page filter")
+                    Text("Inspector · metadata only").font(.title3.weight(.semibold))
+                    if let key = model.selectedLibraryCatalogKey,
+                       let row = model.libraryCatalogItems.first(where: { $0.source_key == key }) {
+                        Text(row.label).font(.headline).textSelection(.enabled)
+                        Text("Occurrence \(key.occurrenceID) · revision \(key.sourceRevisionID) · stream \(key.streamIndex)")
+                            .font(.caption.monospaced()).textSelection(.enabled)
+                        Text("Source presence \(row.presence_state) · index \(row.index_state) · preview metadata \(row.preview_state)")
                             .font(.caption).foregroundStyle(.secondary)
-                    }
-                    if let source = model.selectedSource {
-                        Text("Revision \(source.revision_id)").font(.caption).textSelection(.enabled)
-                        Text("Source \(source.source_availability) · index \(source.index_evidence_state)")
+                        Text("Catalog identity \(key.catalogSHA256) · source digest \(key.sourceSHA256)")
+                            .font(.caption2.monospaced()).textSelection(.enabled)
+                        Text("Preview imagery, image manifests, and playback are not requested from this metadata browser.")
                             .font(.caption).foregroundStyle(.secondary)
-                    }
-                    if let source = model.selectedSource {
-                        if let display = model.sourceMediaDisplayPresentation(for: source) {
-                            Image(decorative: display.image, scale: 1).resizable().scaledToFit()
-                                .accessibilityLabel("Admitted visual for the exact SOURCE catalog identity")
-                            if display.isHover, let sample = display.sample {
-                                Text("Hover preview · PTS \(sample.pts) · timebase \(sample.timebaseNum)/\(sample.timebaseDen) · committed selection unchanged")
-                                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                            }
-                        } else if model.sourceMediaStatus.hasPrefix("Requesting")
-                                    || model.sourceMediaStatus.hasPrefix("Loading") {
-                            ProgressView(model.sourceMediaStatus)
-                        } else {
-                            ContentUnavailableView("Admitted SOURCE imagery unavailable", systemImage: "photo",
-                                                  description: Text(model.sourceMediaStatus))
-                        }
-                        if let samples = model.sourceMediaSamples[source.presentationIdentity], !samples.isEmpty {
-                            let index = model.sourceMediaSelectionIndex[source.presentationIdentity] ?? 0
-                            let groupIndex = model.sourceMediaVisibleGroup(for: source)
-                            let groupRevision = model.sourceMediaVisibleGroupRevision(for: source)
-                            let interactionRevision = model.sourceMediaInteractionRevision
-                            let visibleTiles = model.sourceMediaVisibleTiles(for: source)
-                            sourceSampleOverview(source: source, tiles: visibleTiles,
-                                                 selectedIdentity: model.selectedSourceMediaSampleIdentity(for: source),
-                                                 groupIndex: groupIndex, groupRevision: groupRevision,
-                                                 interactionRevision: interactionRevision)
-                            let groupCount = model.sourceMediaGroupCount(for: source)
-                            if groupCount > 1 {
-                                HStack {
-                                    Button("Previous sample group") { model.moveSourceMediaGroup(-1, for: source) }
-                                        .disabled(groupIndex == 0)
-                                    let range = LibrarySourceSampleGroups.visibleRange(sampleCount: samples.count, groupIndex: groupIndex)
-                                    Text("Samples \(range.lowerBound + 1)…\(range.upperBound) of \(samples.count)")
-                                        .font(.caption.monospacedDigit())
-                                    Button("Next sample group") { model.moveSourceMediaGroup(1, for: source) }
-                                        .disabled(groupIndex + 1 >= groupCount)
-                                }
-                            }
-                            if samples.indices.contains(index) {
-                                HStack {
-                                    Button("Previous sample") { model.selectSourceMediaSample(index - 1, for: source) }
-                                        .disabled(index == 0 || model.isWorking)
-                                    Text("PTS \(samples[index].pts) · timebase \(samples[index].timebaseNum)/\(samples[index].timebaseDen)")
-                                        .font(.caption.monospacedDigit())
-                                    Button("Next sample") { model.selectSourceMediaSample(index + 1, for: source) }
-                                        .disabled(index + 1 >= samples.count || model.isWorking)
-                                }
-                            }
-                            if model.sourceMediaHasMoreSamples(for: source) {
-                                Button(model.sourceMediaLoadingMore ? "Loading next samples…" : "Load next 8 SOURCE samples") {
-                                    model.loadMoreSourceMediaSamples(for: source)
-                                }
-                                .disabled(model.sourceMediaLoadingMore || model.isWorking)
-                            }
-                        }
-                        Text(model.sourceMediaStatus).font(.caption).foregroundStyle(.secondary)
-                    }
-                    if let image = model.libraryPreviewImage {
-                        Image(nsImage: image).resizable().scaledToFit()
-                            .accessibilityLabel("Cached visual preview; requested offsets are not native PTS")
-                    } else if model.selectedSource == nil {
-                        ContentUnavailableView("No cached preview", systemImage: "photo", description: Text("A preview appears only when the selected source revision has an admitted cache."))
-                    }
-                    if let metadata = model.libraryPreviewPresentation.metadata {
-                        Text("\(metadata.kind == "FILMSTRIP" ? "Filmstrip" : "Contact sheet") · requested offsets: \(metadata.requestedOffsets.map { String(format: "%.2f", $0) }.joined(separator: ", ")) s · not native PTS")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    Text(model.libraryPreviewStatus).font(.caption).foregroundStyle(.secondary)
-                    HStack {
-                        Button("Contact sheet") { if let source = model.selectedSource { model.loadLibraryPreview(source, kind: "CONTACT_SHEET") } }
-                            .disabled(model.isWorking || model.selectedSource?.occurrence_id == nil || model.selectedSource?.occurrence_identity_state != "VERIFIED")
-                        Button("Filmstrip") { if let source = model.selectedSource { model.loadLibraryPreview(source, kind: "FILMSTRIP") } }
-                            .disabled(model.isWorking || model.selectedSource?.occurrence_id == nil || model.selectedSource?.occurrence_identity_state != "VERIFIED")
-                    }
-                    if let source = model.selectedSource,
-                       model.ownsPlayer(for: .library(source.presentationIdentity)) {
-                        if let player = model.player { NativePlayerView(player: player).frame(minHeight: 220) }
-                        Text(model.previewStatus).font(.caption).foregroundStyle(.secondary)
                     } else {
-                        Text("Playback not requested for this source.").font(.caption).foregroundStyle(.secondary)
+                        ContentUnavailableView("Select a verified catalog identity", systemImage: "checkmark.circle",
+                                              description: Text("Rows with ambiguous or unknown identity remain visible but cannot be selected for identity-bound actions."))
                     }
                     Spacer()
                     }
@@ -182,6 +115,45 @@ struct LibraryWorkspaceView: View {
                 }
             }
         }
+        .onAppear {
+            if model.libraryCatalogDeclaredCount == nil { model.loadLibraryCatalog(filter: filter) }
+        }
+        .onChange(of: filter) { _, value in model.loadLibraryCatalog(filter: value) }
+    }
+
+    private func catalogRowPresentation(_ row: LibraryCatalogRow) -> some View {
+        Button {
+            model.selectLibraryCatalogRow(row)
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(row.label).font(.subheadline.weight(.medium))
+                Text("Presence \(row.presence_state) · identity \(row.identity_state) · index \(row.index_state) · preview metadata \(row.preview_state)")
+                    .font(.caption).foregroundStyle(.secondary)
+                if let key = row.source_key {
+                    Text("Occurrence \(key.occurrenceID) · revision \(key.sourceRevisionID) · stream \(key.streamIndex)")
+                        .font(.caption2.monospaced()).foregroundStyle(.secondary)
+                } else {
+                    Text("No unique source identity; metadata only")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                if let duration = row.duration_seconds {
+                    Text("Declared duration \(duration) s\(row.time_basis.map { " · \($0)" } ?? "")")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                if let geometry = row.geometry {
+                    Text("Declared geometry \(geometry.width) × \(geometry.height)")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .overlay(RoundedRectangle(cornerRadius: 8)
+                .stroke(row.source_key == model.selectedLibraryCatalogKey ? Color.accentColor : Color.clear, lineWidth: 2))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!row.isActionable || model.isWorking)
+        .accessibilityAddTraits(row.source_key == model.selectedLibraryCatalogKey ? .isSelected : [])
     }
 
     private func sourcePresentation(_ source: BridgeSource) -> LibrarySourcePresentation {
