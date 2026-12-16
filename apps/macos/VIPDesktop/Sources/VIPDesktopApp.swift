@@ -2951,10 +2951,12 @@ final class DiscoveryModel: ObservableObject {
             status = "No additional filtered catalog page is available."
             return
         }
-        libraryCatalogFilter = filter
         let requestID = UUID()
         activeLibraryCatalogRequestID = requestID
         isWorking = true
+        if filter != libraryCatalogFilter {
+            status = "Catalog filter update pending; the previously accepted page remains visible."
+        }
         let contextID = startupContextID
         let settings = startupSettings
         var catalogFilter: [String: Any] = [:]
@@ -2979,8 +2981,7 @@ final class DiscoveryModel: ObservableObject {
                 await libraryCatalogResponseBarrierForTesting?()
 #endif
                 guard activeLibraryCatalogRequestID == requestID,
-                      startupContextID == contextID, startupSettings == settings,
-                      libraryCatalogFilter == filter else { return }
+                      startupContextID == contextID, startupSettings == settings else { return }
                 guard response.status == "OK", response.result?.status == "OK",
                       let result = response.result, result.offset == offset, result.limit == 50,
                       result.declared_count >= 0, result.filtered_count >= 0,
@@ -3000,6 +3001,7 @@ final class DiscoveryModel: ObservableObject {
                 libraryCatalogItems = result.items.enumerated().map { index, row in
                     row.assignedRowID(offset + index)
                 }
+                libraryCatalogFilter = filter
                 libraryCatalogPage = acceptedPage
                 libraryCatalogDeclaredCount = result.declared_count
                 libraryCatalogFilteredCount = result.filtered_count

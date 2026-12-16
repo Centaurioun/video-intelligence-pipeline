@@ -942,21 +942,32 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testFailedCatalogFilterKeepsPreviouslyAcceptedServerPageVisible() async throws {
         let child = ControlledBridgeChild()
         child.setResponseSequence([
-            [try mediaCatalogFrame(itemCount: 1, labelPrefix: "İstanbul")],
+            [try mediaCatalogFrame(itemCount: 50, declaredCount: 60, labelPrefix: "İstanbul")],
             [try wireFrame(["status": "ERROR", "error_code": "CATALOG_UNAVAILABLE"], envelopeStatus: "ERROR")],
+            [try mediaCatalogFrame(itemCount: 1, declaredCount: 1, labelPrefix: "filtered-")],
         ])
         let model = DiscoveryModel(bridge: PythonBridge(controller: child))
         model.loadLibraryCatalog()
         await waitForModelIdle(model)
-        XCTAssertEqual(model.libraryCatalogItems.map(\.label), ["İstanbul0.mov"])
+        XCTAssertEqual(model.libraryCatalogItems.map(\.label).count, 50)
+        XCTAssertEqual(model.libraryCatalogPage.offset, 0)
 
         var filter = LibraryPageFilter()
         filter.text = "does-not-match"
         model.loadLibraryCatalog(filter: filter)
         await waitForModelIdle(model)
 
-        XCTAssertEqual(model.libraryCatalogItems.map(\.label), ["İstanbul0.mov"])
-        XCTAssertEqual(LibraryCatalogPageProjection.visibleRows(model.libraryCatalogItems).map(\.label), ["İstanbul0.mov"])
+        XCTAssertEqual(model.libraryCatalogItems.map(\.label).count, 50)
+        XCTAssertEqual(LibraryCatalogPageProjection.visibleRows(model.libraryCatalogItems).map(\.label).count, 50)
+        XCTAssertEqual(model.libraryCatalogFilter, LibraryPageFilter(), "The failed filter must not become the accepted page scope.")
+
+        model.loadLibraryCatalog(filter: filter, direction: .next)
+        await waitForModelIdle(model)
+        let nextRequest = try XCTUnwrap(child.requests.last)
+        XCTAssertEqual((nextRequest["arguments"] as? [String: Any])?["offset"] as? Int, 0)
+        XCTAssertEqual(((nextRequest["arguments"] as? [String: Any])?["filter"] as? [String: String])?["text"], "does-not-match")
+        XCTAssertEqual(model.libraryCatalogItems.map(\.label), ["filtered-0.mov"])
+        XCTAssertEqual(model.libraryCatalogFilter, filter)
     }
 
     @MainActor
