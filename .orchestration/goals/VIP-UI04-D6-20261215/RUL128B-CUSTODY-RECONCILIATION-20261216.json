@@ -1,0 +1,178 @@
+{
+  "schema_version": "vip-rul128b-custody-reconciliation.v1",
+  "record_status": "SUCCESSOR_CUSTODY_ESTABLISHED_ISOLATED_RECOVERY",
+  "recorded_at_utc": "2026-12-16T02:49:55Z",
+  "authority": {
+    "owner_authorization": "GRANTED",
+    "principal_architect_decision": "VIP-RUL-128B",
+    "predecessor_thread_id": "01a274f7-d43d-7682-b447-848ef17494a0",
+    "predecessor_authority": "REVOKED_BY_OWNER",
+    "predecessor_acknowledgment": "RECEIVED",
+    "predecessor_acknowledgment_text": "Anlaşıldı. VIP D6 için yürütme yetkisini kullanmayacağım; çalışma alanını ve mevcut durumu olduğu gibi bırakıyorum.",
+    "voluntary_retirement": "NOT_OBSERVED",
+    "successor_controller_thread_id": "01a27cae-eb8f-72b1-901f-f27eb53a39a7",
+    "successor_authority": "SOLE_ACTIVE_CONTROLLER_CONDITIONALLY_GRANTED",
+    "canonical_main_modification": "NOT_AUTHORIZED"
+  },
+  "immutable_refs": {
+    "canonical_main": {
+      "sha": "8b726fdb38835b808deddf6a654b22575abb3889",
+      "tree": "b3fc67c198965342993b29386118047158b7bcd8"
+    },
+    "engineering_branch": "codex/vip-ui-04-native-visual-media-20261215",
+    "frozen_engineering_head": "0caef77b1fe44cc77bde27a90de2e2c5e5fe244a",
+    "frozen_engineering_tree": "e572b1323fd2a4a035287e796511bc468333070f",
+    "original_common_candidate_base": "b72afd3820d4c739a567d8fecb5c9ec543a4a1b1",
+    "remote_preflight": {
+      "engineering_head": "0caef77b1fe44cc77bde27a90de2e2c5e5fe244a",
+      "backend_candidate": "9372788f130214cf0998a26fdd2a0fc0e481a36d",
+      "native_candidate": "b3a11b7ec5121eda3eee56ece55294d35d881cc9",
+      "remote_readback": "git ls-remote origin",
+      "candidate_signatures": "LOCAL_GIT_VERIFY_COMMIT_PASS"
+    }
+  },
+  "recovery_environment": {
+    "branch": "codex/vip-ui04-d6-rul128b-recovery-20261216",
+    "worktree": "/Users/yusuf/.codex/worktrees/vip-ui04-d6-rul128b-recovery/video-intelligence-pipeline",
+    "base_sha": "0caef77b1fe44cc77bde27a90de2e2c5e5fe244a",
+    "base_tree": "e572b1323fd2a4a035287e796511bc468333070f",
+    "initial_state": "CLEAN",
+    "recovery_worktree_created": "2026-12-16T02:46:00Z",
+    "predecessor_worktree": "/Users/yusuf/.codex/worktrees/vip-ui04-d6-integration/video-intelligence-pipeline",
+    "predecessor_worktree_action": "READ_ONLY_PRESERVED"
+  },
+  "preservation_manifest": {
+    "predecessor_head": "0caef77b1fe44cc77bde27a90de2e2c5e5fe244a",
+    "predecessor_branch": "codex/vip-ui-04-native-visual-media-20261215",
+    "index": "CLEAN",
+    "tracked_changes": [
+      {
+        "path": ".orchestration/goals/VIP-UI04-D6-20261215/activation.json",
+        "head_blob": "515eaf1b743bdc24fb6ac5ea337e816d0b87cb43",
+        "working_blob": "2a901524c63ebf957769255703decdfc3b793669",
+        "working_sha256": "dd2da0d5dae5e2792ad3fe1819e3cb1f89782cc91daeb43cccc9642e57454aac",
+        "diff_sha256": "9d189f12291459dc3c0f7aa1e20859ce3bd43b8e52763094280ec1b6f6031f3a"
+      },
+      {
+        "path": ".orchestration/goals/VIP-UI04-D6-20261215/handoff.json",
+        "head_blob": "1ac3e246ab50c9b3efba70db5258ed04acbb52f2",
+        "working_blob": "44c96cda28d7427f93a46feabf40fecb3ee532e3",
+        "working_sha256": "aaad0f0469a6e6dbf8bcd415ad5d16e88b662819fdd06e603e5fcee19c83dfa9",
+        "diff_sha256": "8e16d60b50757104b47e5ff73d3e73d128d5e4a364315809e5ea5b5b3f713ef6"
+      },
+      {
+        "path": ".orchestration/problems/VIP-UI04-D6-20261215/UI04-D6-T4-CANCELLATION-001.json",
+        "head_blob": "521947bc03de7f149656662edad0f8591a284f6a",
+        "working_blob": "9c247ac0f0db998dc91e85df29ea525876063d20",
+        "working_sha256": "b5adfb119abb00d103a4a8740bc1a8b53b4e8b938693e931118a5d91c50590ac",
+        "diff_sha256": "16171ef73b00e9af2f79d980086d9db1f623cf27f4ae97e554c1e2b2967f2489"
+      }
+    ],
+    "untracked_records": [
+      {
+        "path": ".orchestration/goals/VIP-UI04-D6-20261215/RUL061-CHECKPOINT.md",
+        "sha256": "3ef07a7458ac782d92b22ffc507b5ca2a6576e66d60a08723c46bc5247534451"
+      },
+      {
+        "path": ".orchestration/problems/VIP-UI04-D6-20261215/UI04-D6-T2-CATALOG-CONCURRENCY-001.json",
+        "sha256": "c5b427774009e7127b76e6ae75bd7a132d543cf61c167e31d7754cd7ad60caee"
+      },
+      {
+        "path": ".orchestration/problems/VIP-UI04-D6-20261215/UI04-D6-T2-REVIEW-001.json",
+        "sha256": "95adb750633fa2692559c532314d00f732e8c92405c157cf758fb0ae7710a1d4"
+      },
+      {
+        "path": ".orchestration/problems/VIP-UI04-D6-20261215/UI04-D6-T5-SIGNING-001.json",
+        "sha256": "b9e995113591952b613c0d94c287fb658e4d4358456837adcde2cdf56670cc47"
+      },
+      {
+        "path": ".orchestration/problems/VIP-UI04-D6-20261215/UI04-D6-T5-TRACEABILITY-001.json",
+        "sha256": "4fb4e1ee245554e706309010c2eda313b40d7a939cc2b0f9be91707a2058f55a"
+      },
+      {
+        "path": ".orchestration/problems/VIP-UI04-D6-20261215/UI04-D6-T6-P3-EMPTY-ABA-STATUS.json",
+        "sha256": "3d30d3ca312b9a78911e7dc45e71b9ef6762d54f22088383d5a81b66f0e46d85"
+      }
+    ],
+    "preservation_rule": "Do not stage, stash, copy, restore, delete, rewrite, or include these nine records in integration commits. Reverify all identities before closeout."
+  },
+  "lease_reconciliation": {
+    "t4_original_record": {
+      "path": ".orchestration/problems/VIP-UI04-D6-20261215/UI04-D6-T4-CANCELLATION-001.json",
+      "observed_qualification_lease": "ACTIVE_EXACT_ONE_TEST_PATH",
+      "observed_qualification_status": "IN_PROGRESS",
+      "record_preserved_unchanged": true
+    },
+    "t4_worker": {
+      "thread_id": "01a277c6-02ec-7fb3-a263-3c0912137db2",
+      "reported_state": "TERMINAL",
+      "branch": "codex/vip-ui04-d6-t4-lifetime-qualification-native-20261215",
+      "head": "6fbe4e28d9a84d5e4c398e6fb64159b0b1a9770e",
+      "tree": "1df0d16468702d2e83ad253ebe46938ca6ecbe34",
+      "worktree": "/Users/yusuf/.codex/worktrees/dc9e/video-intelligence-pipeline",
+      "worktree_state": "CLEAN",
+      "reported_running_command": "NONE"
+    },
+    "process_observation": {
+      "matching_product_or_test_process": "NONE_OBSERVED",
+      "xcodebuildmcp_services": "OBSERVED_INFRASTRUCTURE; NO_D6_TASK_LINK_OBSERVED"
+    },
+    "effective_disposition": "HISTORICAL_LEASE_STALE_NOT_EFFECTIVE",
+    "basis": [
+      "qualification worker thread completed and reports terminal with no running command",
+      "registered qualification worktree is at the reported commit and has no tracked or untracked changes",
+      "no matching D6 test/build/app/Bridge process was observed",
+      "Owner-approved RUL-128B revokes predecessor execution authority"
+    ],
+    "uncertainty": "Worker did not separately acknowledge a formal lease-release event in the inspected terminal message; no live work, process, or dirty lane state was observed.",
+    "other_effective_d6_leases": "NONE_OBSERVED",
+    "custody_state": "SUCCESSOR_EXCLUSIVE_RECOVERY_AND_PUBLICATION_LEASE"
+  },
+  "worker_and_process_reconciliation": {
+    "backend_worker_thread_id": "01a27a2d-6931-7660-95fc-c35a8fb22af2",
+    "backend_state": "IDLE_TERMINAL",
+    "backend_candidate": "9372788f130214cf0998a26fdd2a0fc0e481a36d",
+    "backend_lease": "RELEASED_REPORTED",
+    "native_worker_thread_id": "01a278b6-c6b4-7d93-89e0-07d4ea58cdd4",
+    "native_state": "IDLE_TERMINAL",
+    "native_candidate_checkpoint": "07e0e5255d1b523ed1ab80f923890fd77d5033bb",
+    "native_accepted_candidate": "b3a11b7ec5121eda3eee56ece55294d35d881cc9",
+    "native_candidate_relation": "ARCHITECT_VERIFIED_THREE_COMMITS_AHEAD_ZERO_BEHIND",
+    "relevant_runtime_processes": "NONE_OBSERVED"
+  },
+  "integration_scope": {
+    "backend_candidate": {
+      "sha": "9372788f130214cf0998a26fdd2a0fc0e481a36d",
+      "tree": "3511c0e2110f602c549e28c15d3fadef7148523d",
+      "paths": [
+        "src/vip_fvs/bridge.py",
+        "tests/vip_fvs/integration/test_media_daily_use_bridge.py"
+      ]
+    },
+    "native_candidate": {
+      "sha": "b3a11b7ec5121eda3eee56ece55294d35d881cc9",
+      "tree": "0d006f2e9eb8de0051737ded01d322cb58f22747",
+      "paths": [
+        "apps/macos/VIPDesktop/Sources/LibraryPageState.swift",
+        "apps/macos/VIPDesktop/Sources/LibraryWorkspaceViews.swift",
+        "apps/macos/VIPDesktop/Sources/VIPDesktopApp.swift",
+        "apps/macos/VIPDesktop/Tests/VIPDesktopTests/BridgeEnvelopeTests.swift"
+      ]
+    },
+    "dirty_records_path_overlap": "NONE",
+    "product_changed_path_budget": 6,
+    "authorized_documentation_paths": [
+      ".orchestration/goals/VIP-UI04-D6-20261215/RUL128B-CUSTODY-RECONCILIATION-20261216.json",
+      ".orchestration/goals/VIP-UI04-D6-20261215/PROGRESS.md",
+      ".orchestration/goals/VIP-UI04-D6-20261215/RUL127-TERMINAL-INTEGRATION-RECEIPT.md"
+    ]
+  },
+  "git_operation_observations": {
+    "predecessor_incomplete_operation": "NONE_OBSERVED",
+    "predecessor_index": "CLEAN",
+    "predecessor_tracked_state": "THREE_UNSTAGED_MODIFICATIONS",
+    "recovery_worktree_initial_state": "CLEAN",
+    "candidate_git_signatures": "VERIFIED",
+    "canonical_main_write": "PROHIBITED"
+  }
+}
