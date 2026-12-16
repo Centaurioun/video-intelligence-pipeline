@@ -1,6 +1,6 @@
 # VIP-RUL-136 Final Adapter Correctness Receipt
 
-**Status:** F07–F09 remediation implemented in the authorized two-file scope; focused synthetic suite passes. Dependency-relevant pytest regression remains blocked on explicit Owner authorization. Independent final review and integration adjudication are pending.
+**Status:** F07–F09 remediation implemented in the authorized two-file scope; focused synthetic suite passes; independent final review found no blocking findings. Dependency-relevant pytest regression remains blocked on explicit Owner authorization. Engineering integration remains HELD pending that hard gate and Architect adjudication.
 
 **Controller:** `01a27cae-eb8f-72b1-901f-f27eb53a39a7`
 
@@ -9,6 +9,8 @@
 **Worktree:** `/Users/yusuf/.codex/worktrees/vip-rul134-retrieval-study-adapter-20261216/video-intelligence-pipeline`
 
 **Frozen RUL-135 product candidate:** `85392f53f3e2f9dc6f7305ed90fbc0651466e8c4`; tree `ac23346ad1e71c01e16720d1e17445a9bbb226c1`.
+
+**Corrected RUL-136 candidate:** `626c18648c9c066a4aa131735ca743707a378843`; tree `1d54be47b914ab9af2c0491bb5e3a43cb2d96578`; signed Good. Parent: `06a71942ec3f76ffe875efb857083272719a5b97`.
 
 ## Track A — publication reconciliation
 
@@ -37,7 +39,7 @@ F09 exposes endpoint applicability. Metadata without temporal localization repor
 - Syntax: `python3.14 -m py_compile src/vip_fvs/retrieval_study_adapter.py tests/vip_fvs/unit/test_retrieval_study_adapter.py` — passed.
 - Whitespace: `git diff --check` — passed.
 - Dependency regressions: not run. Architect authorized repository-only dependency inspection and withheld package acquisition. The four suites require pytest, NumPy and Pillow through direct imports and the `vip_fvs` → coordinator/local-semantic → persistent-local-index import closure. The only relevant test fixture is `tests/vip_fvs/conftest.py`; no `pytest.ini`, `pyproject.toml`, `setup.cfg` or `tox.ini` is present. `requirements/gate0.lock` pins pytest 8.3.3; the exercised CI workflow supports Python 3.14 and declares `numpy>=2.3,<3` and `pillow>=11.1,<13`. Repository-only `uv pip compile --offline` resolved an exact minimal set for Python 3.14: `pytest==8.3.3`, `numpy==2.5.5`, `pillow==12.3.0`, `iniconfig==2.3.1`, `packaging==26.4`, and `pluggy==1.7.0`. Those package artifacts are not locally installed/cached as usable wheels; external PyPI access will be required. No package installation or external package access has occurred. A corrected exact Owner authorization request is pending.
-- Independent final review: pending corrected immutable candidate SHA; previous review of `06a719…` was incomplete and found no production defect, while identifying the missing pooled-label coverage addressed above.
+- Independent final review: completed read-only on exact candidate `626c18648c9c066a4aa131735ca743707a378843` / tree `1d54be47b914ab9af2c0491bb5e3a43cb2d96578` in a clean detached worktree. Reviewer found no blocking issue in the inspected F07–F09 behavior, verified unknown no-match IDs are rejected and missing-then-judged pooled identity conflicts raise `CONFLICTING_POOLED_VIDEO_LABELS`. Reviewer did not run tests or inspect external integrations; focused 42/42 result remains parent-run evidence.
 - Workspace verifier and secret audit: pending before publication.
 
 ## Six-cycle refinement record
@@ -47,7 +49,7 @@ F09 exposes endpoint applicability. Metadata without temporal localization repor
 3. RED: add focused counterexamples and observe the old implementation fail.
 4. Implement only the assigned adapter and its focused unit test.
 5. GREEN: rerun the entire focused adapter suite and static syntax/whitespace checks.
-6. Freeze and independently review the signed candidate after authorized regressions and repository checks complete.
+6. Freeze signed candidate `626c186…` and obtain independent read-only review. Dependency regression and publication checks remain pending and separate from this review.
 
 ## Authority and remaining gates
 
