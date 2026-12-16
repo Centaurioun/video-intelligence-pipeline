@@ -17,7 +17,7 @@
 
 Before any future D3: (a) separately authorize resolving the exact Python executable symlink chain and hashing/version-checking the target; (b) freeze the exact current-candidate loader/processor path and prove compatibility by static contract review; (c) identify an existing OS-enforced egress-denied environment and its evidence; (d) name exact synthetic input digests and scratch/cache roots; (e) approve one attempt and an abort owner. No security setting changes or provisioning are included.
 
-If those prerequisites are separately satisfied, proposed maximum envelope for a later directive: one model construction; at most three synthetic inputs (one text, two images); 120 seconds wall time; sampled process RSS 4 GiB; MPS driver allocation 6 GiB; scratch 256 MiB. These are proposed caps, not qualified limits. Because current tracker sampling is operation-bound, a later protocol needs an independent watchdog and enforceable scratch quota or must abort before execution. Any identity mismatch, missing observation, unexpected egress, exceeded cap, source/media access, or unapproved artifact is an immediate abort; no retry.
+The current tracker defaults are 16 text inputs, 2 image inputs, 2 video inputs, 6 GiB RSS, 8 GiB MPS driver allocation, and 64 MiB scratch; these are operation-bound samples/checks, not continuously enforced quotas. If prerequisites are separately satisfied, proposed maximum envelope for a later directive is one model construction and at most three synthetic inputs (one text, two images), with no video input; 120 seconds wall time; sampled process RSS 4 GiB; MPS driver allocation 6 GiB; scratch 256 MiB. These proposed caps are not currently configured or qualified limits. Because current tracker sampling is operation-bound, a later protocol needs an independent watchdog and enforceable scratch quota or must abort before execution. Any identity mismatch, missing observation, unexpected egress, exceeded cap, source/media access, or unapproved artifact is an immediate abort; no retry.
 
 ## Current decision fields
 
@@ -29,6 +29,6 @@ If those prerequisites are separately satisfied, proposed maximum envelope for a
 - `RESOURCE_ENFORCEMENT`: sampled checks observed; continuous guard/quota `NOT_OBSERVED`.
 - `D2_REQUIRED`: `NO` for currently matching artifact reuse; no acquisition authority.
 - `D3_READINESS`: `NOT_READY`.
-- `D3_OWNER_REQUEST`: decide whether to authorize only symlink-target identity inspection and static loader-compatibility investigation as a prerequisite packet. Do not authorize execution until containment and watchdog/scratch enforcement evidence is attached.
+- `D3_OWNER_REQUEST`: first decide whether to authorize only symlink-target identity inspection and static loader-compatibility investigation as a separate prerequisite packet. This does not authorize D3 execution. A later, separate execution grant must wait until containment and watchdog/scratch enforcement evidence is attached and reviewed.
 
 **Limit:** this packet does not establish authenticity, operational qualification, useful retrieval, or product/Gate acceptance.
