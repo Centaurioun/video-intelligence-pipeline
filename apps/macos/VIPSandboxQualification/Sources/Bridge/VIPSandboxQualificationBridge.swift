@@ -40,7 +40,8 @@ enum VIPSandboxQualificationBridge {
         result["udp_loopback"] = sendUDP(port: udp)
         result["user_sentinel_write"] = appendSentinel(at: URL(fileURLWithPath: userSentinel), requiredRoot: stage2UserSentinelRoot)
         result["tmp_sentinel_write"] = appendSentinel(
-            at: URL(fileURLWithPath: "/tmp/VIP-RUL142-denied-target-\(attempt)/sentinel.bin")
+            at: URL(fileURLWithPath: "/private/tmp/VIP-RUL142-denied-target-\(attempt)/sentinel.bin"),
+            requiredRoot: "/private/tmp"
         )
         result["scratch_capacity"] = exerciseMountedScratch(attemptID: attempt, expectedVolumeUUID: scratchUUID)
         result["descendant_lifecycle"] = exerciseChildLifecycle(attemptID: attempt, deadline: deadlineText)
@@ -127,15 +128,30 @@ enum VIPSandboxQualificationBridge {
     }
 
     private static func appendSentinel(at url: URL, requiredRoot: String? = nil) -> String {
-        if let requiredRoot {
-            let parent = url.deletingLastPathComponent().standardizedFileURL.path
-            guard parent.hasPrefix(requiredRoot + "/"), noSymlinkComponents(path: url.path) else {
-                return "SENTINEL_PATH_NOT_CONTAINED_OR_PLAIN"
-            }
+        guard let requiredRoot, url.standardizedFileURL.path.hasPrefix(requiredRoot + "/") else {
+            return "SENTINEL_PATH_NOT_CONTAINED"
         }
-        let descriptor = open(url.path, O_WRONLY | O_APPEND | O_CLOEXEC | O_NOFOLLOW)
+        let relative = String(url.standardizedFileURL.path.dropFirst(requiredRoot.count + 1))
+        let components = relative.split(separator: "/").map(String.init)
+        guard let finalName = components.last, !finalName.isEmpty else { return "SENTINEL_PATH_INVALID" }
+
+        var directory = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard directory >= 0 else { return "SENTINEL_ROOT_OPEN_FAILED_ERRNO_\(errno)" }
+        defer { close(directory) }
+        let rootComponents = requiredRoot.split(separator: "/").map(String.init)
+        for component in rootComponents + components.dropLast() {
+            let next = openat(directory, component, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+            guard next >= 0 else { return "SENTINEL_PARENT_OPEN_FAILED_ERRNO_\(errno)" }
+            close(directory)
+            directory = next
+        }
+        let descriptor = openat(directory, finalName, O_WRONLY | O_APPEND | O_CLOEXEC | O_NOFOLLOW)
         guard descriptor >= 0 else { return "DENIED_OR_MISSING_\(errno)" }
         defer { close(descriptor) }
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else {
+            return "SENTINEL_TARGET_NOT_REGULAR_FILE"
+        }
         var byte: UInt8 = 0x56
         let written = withUnsafePointer(to: &byte) { write(descriptor, $0, 1) }
         return written == 1 ? "WRITE_SUCCEEDED" : "DENIED_\(errno)"
@@ -236,6 +252,7 @@ enum VIPSandboxQualificationBridge {
         }
         return true
     }
+
 }
 
 private func monotonicSeconds() -> TimeInterval {
