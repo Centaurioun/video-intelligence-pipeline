@@ -1,0 +1,26 @@
+{
+  "schema_version": "vip-rul127-integration-receipt.v1",
+  "receipt_status": "INTEGRATED_CANDIDATE_VERIFIED_PENDING_AUTHORIZED_PUBLICATION",
+  "authority": "VIP-RUL-128B",
+  "recovery_branch": "codex/vip-ui04-d6-rul128b-recovery-20261216",
+  "frozen_base_sha": "0caef77b1fe44cc77bde27a90de2e2c5e5fe244a",
+  "backend_candidate_sha": "9372788f130214cf0998a26fdd2a0fc0e481a36d",
+  "native_candidate_sha": "b3a11b7ec5121eda3eee56ece55294d35d881cc9",
+  "integrated_candidate_sha": "c3442fee04ad0f80fae7c28f6d5e4fa3a4e140cf",
+  "integrated_candidate_tree": "5335c84ddc9d327cf12fe56ec29ebcf2efb9789e",
+  "checks": {
+    "python_synthetic_regressions": "PASS: 26 passed",
+    "swift_focused_regressions": "PASS: 195 passed, 0 failures",
+    "diff_check": "PASS",
+    "candidate_signatures": "PASS",
+    "candidate_blobs_and_paths": "PASS: exact accepted six product paths",
+    "scoped_gitleaks": "PASS: 6 commits, 41.58 KB, no leaks",
+    "independent_read_only_review": "PASS: no blocking findings",
+    "workspace_verifier": "2 expected failures: non-main branch assertion; external reference checkouts absent; remaining checks pass"
+  },
+  "canonical_main_observed_sha": "8b726fdb38835b808deddf6a654b22575abb3889",
+  "engineering_remote_observed_sha": "0caef77b1fe44cc77bde27a90de2e2c5e5fe244a",
+  "publication": "NOT_YET_PERFORMED",
+  "operational_qualification": "NOT_AUTHORIZED_OR_ESTABLISHED",
+  "architect_acceptance": "PENDING"
+}
