@@ -136,6 +136,8 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
         abstentions=frozenset({("q1", "semantic")}))
     arm = metrics["arm_metrics"]["semantic"]
     self.assertEqual(arm["explicit_abstention_rate"]["numerator"], 1)
+    self.assertEqual(arm["explicit_abstention_rate"]["status"], "NOT_EVALUABLE")
+    self.assertEqual(arm["explicit_abstention_rate"]["denominator"], 4)
     self.assertEqual(arm["false_abstention"]["numerator"], 1)
     self.assertEqual(arm["answerable_query_empty_result_failure"]["numerator"], 1)
     self.assertEqual(arm["failed_execution_count"], 1)

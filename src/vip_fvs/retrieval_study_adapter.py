@@ -675,7 +675,7 @@ def recompute_metrics(
         pooled_video_labels[video_identity] = canonical_relevance
         arm_results = video_results.setdefault((qid, arm), {})
         existing = arm_results.get(video_identity)
-        if existing is not None and existing != relevance:
+        if video_identity in arm_results and existing != canonical_relevance:
             raise ValueError("CONFLICTING_POOLED_VIDEO_LABELS")
         arm_results[video_identity] = canonical_relevance
     paired_rows: dict[str, Mapping[str, Any]] = {}
@@ -938,8 +938,10 @@ def recompute_metrics(
             "query_success_upper_numerator": query_success_upper,
             "false_abstention": incomplete_ratio(false_abs, len(answerable_query_universe), answerable_complete),
             "abstention": incomplete_ratio(no_match_abstain, len(no_match_query_universe), no_match_complete),
-            "explicit_abstention_rate": ratio(len(abstain_pairs & set(completed_query_pairs)), len(completed_query_pairs)),
-            "completed_empty_result_rate": ratio(len(completed_empty_pairs), len(completed_query_pairs)),
+            "explicit_abstention_rate": incomplete_ratio(
+                len(abstain_pairs & set(completed_query_pairs)), len(expected_pairs), all_complete),
+            "completed_empty_result_rate": incomplete_ratio(
+                len(completed_empty_pairs), len(expected_pairs), all_complete),
             "answerable_query_empty_result_failure": incomplete_ratio(len(answerable_empty_pairs), len(answerable_query_universe), answerable_complete),
             "failed_execution_count": sum(statuses[pair] == "FAILED" for pair in expected_pairs),
             "missing_execution_count": sum(statuses[pair] in {"NOT_RUN", "MISSING"} for pair in expected_pairs),
