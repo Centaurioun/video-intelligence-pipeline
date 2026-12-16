@@ -251,8 +251,11 @@ private struct Stage2ExecutionHarnessTests {
             print("RUL159_ISOLATION_CONTRACT_CHECKS_PASSED")
             return
         }
-        if startupMode == "--rul155-fixture" || startupMode == "--rul157-fixture" {
+        if startupMode == "--rul155-fixture" {
             exit(runFixture(Array(remaining.dropFirst())))
+        }
+        if startupMode == "--rul157-fixture" {
+            exit(runFixture(["rul157-fixture"] + Array(remaining.dropFirst())))
         }
         var count = 0
         func test(_ name: String, _ body: () throws -> Void) {
