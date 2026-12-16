@@ -3,6 +3,7 @@ import Metal
 import MetalPerformanceShaders
 import SwiftUI
 import Dispatch
+import Darwin
 
 @main
 struct VIPSandboxQualificationApp: App {
@@ -34,7 +35,18 @@ private struct QualificationStatusView: View {
             return
         }
 
-        let matrixResult = SyntheticMPSProbe.run()
+        let deadline = monotonicSeconds() + 180
+        let matrixResultBox = MPSResultBox()
+        let matrixFinished = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            matrixResultBox.set(SyntheticMPSProbe.run())
+            matrixFinished.signal()
+        }
+        let matrixWait = max(0, deadline - monotonicSeconds())
+        guard matrixFinished.wait(timeout: .now() + matrixWait) == .success else {
+            exit(124)
+        }
+        let matrixResult = matrixResultBox.get()
         guard matrixResult == "PASS" else {
             status = "MPS fixture: \(matrixResult); helper was not started."
             return
@@ -45,6 +57,7 @@ private struct QualificationStatusView: View {
         let process = Process()
         process.executableURL = helper
         process.arguments = Array(CommandLine.arguments.dropFirst(mode))
+            + ["--deadline-monotonic", String(deadline)]
         let output = Pipe()
         process.standardOutput = output
         process.standardError = output
@@ -53,7 +66,8 @@ private struct QualificationStatusView: View {
 
         do {
             try process.run()
-            guard termination.wait(timeout: .now() + 180) == .success else {
+            let remaining = max(0, deadline - monotonicSeconds())
+            guard termination.wait(timeout: .now() + remaining) == .success else {
                 process.terminate()
                 if termination.wait(timeout: .now() + 2) != .success {
                     kill(process.processIdentifier, SIGKILL)
@@ -68,6 +82,29 @@ private struct QualificationStatusView: View {
         } catch {
             status = "Helper launch failed: \(error.localizedDescription)"
         }
+    }
+}
+
+private func monotonicSeconds() -> TimeInterval {
+    var value = timespec()
+    clock_gettime(CLOCK_MONOTONIC, &value)
+    return TimeInterval(value.tv_sec) + TimeInterval(value.tv_nsec) / 1_000_000_000
+}
+
+private final class MPSResultBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var result = "NOT_OBSERVED"
+
+    func set(_ value: String) {
+        lock.lock()
+        result = value
+        lock.unlock()
+    }
+
+    func get() -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        return result
     }
 }
 

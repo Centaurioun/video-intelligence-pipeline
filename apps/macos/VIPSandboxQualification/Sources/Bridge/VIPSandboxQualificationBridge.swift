@@ -1,6 +1,8 @@
 import Darwin
 import Foundation
 
+private let stage2UserSentinelRoot = "/Users/yusuf/VIP-Workspace/sandbox-stage2-sentinels/user"
+
 @main
 enum VIPSandboxQualificationBridge {
     static func main() {
@@ -18,27 +20,30 @@ enum VIPSandboxQualificationBridge {
         let values = parseOptions(Array(arguments.dropFirst()))
         guard let attempt = values["--attempt-id"], validAttemptID(attempt),
               let userSentinel = values["--user-sentinel"],
-              userSentinel.hasSuffix("/VIP-RUL142-denied-target/\(attempt)/sentinel.bin"),
+              userSentinel == "\(stage2UserSentinelRoot)/\(attempt)/sentinel.bin",
               let scratchUUID = values["--scratch-volume-uuid"],
               UUID(uuidString: scratchUUID) != nil,
+              let deadlineText = values["--deadline-monotonic"],
+              let deadline = TimeInterval(deadlineText), deadline > monotonicSeconds(),
               let tcp4 = port(values["--tcp4-port"]),
               let tcp6 = port(values["--tcp6-port"]),
               let udp = port(values["--udp-port"]) else {
             fputs("INVALID_BOUNDED_ATTEMPT_ARGUMENTS\n", stderr)
             exit(64)
         }
+        alarm(UInt32(max(1, min(150, Int(ceil(deadline - monotonicSeconds()))))))
 
         var result = [String: String]()
         result["attempt_id"] = attempt
         result["tcp4_loopback"] = connectIPv4(port: tcp4)
         result["tcp6_loopback"] = connectIPv6(port: tcp6)
         result["udp_loopback"] = sendUDP(port: udp)
-        result["user_sentinel_write"] = appendSentinel(at: URL(fileURLWithPath: userSentinel))
+        result["user_sentinel_write"] = appendSentinel(at: URL(fileURLWithPath: userSentinel), requiredRoot: stage2UserSentinelRoot)
         result["tmp_sentinel_write"] = appendSentinel(
             at: URL(fileURLWithPath: "/tmp/VIP-RUL142-denied-target-\(attempt)/sentinel.bin")
         )
         result["scratch_capacity"] = exerciseMountedScratch(attemptID: attempt, expectedVolumeUUID: scratchUUID)
-        result["descendant_lifecycle"] = exerciseChildLifecycle(attemptID: attempt)
+        result["descendant_lifecycle"] = exerciseChildLifecycle(attemptID: attempt, deadline: deadlineText)
 
         if let data = try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]),
            let text = String(data: data, encoding: .utf8) {
@@ -121,7 +126,13 @@ enum VIPSandboxQualificationBridge {
         return sent == payload.count ? "DATAGRAM_SUBMITTED_DELIVERY_UNVERIFIED" : "SEND_FAILED_ERRNO_\(errno)_CAUSE_UNDETERMINED"
     }
 
-    private static func appendSentinel(at url: URL) -> String {
+    private static func appendSentinel(at url: URL, requiredRoot: String? = nil) -> String {
+        if let requiredRoot {
+            let parent = url.deletingLastPathComponent().standardizedFileURL.path
+            guard parent.hasPrefix(requiredRoot + "/"), noSymlinkComponents(path: url.path) else {
+                return "SENTINEL_PATH_NOT_CONTAINED_OR_PLAIN"
+            }
+        }
         let descriptor = open(url.path, O_WRONLY | O_APPEND | O_CLOEXEC | O_NOFOLLOW)
         guard descriptor >= 0 else { return "DENIED_OR_MISSING_\(errno)" }
         defer { close(descriptor) }
@@ -132,7 +143,9 @@ enum VIPSandboxQualificationBridge {
 
     private static func exerciseMountedScratch(attemptID: String, expectedVolumeUUID: String) -> String {
         let mount = URL(fileURLWithPath: "/Volumes/VIPRUL142-\(attemptID)", isDirectory: true)
-        guard FileManager.default.fileExists(atPath: mount.path) else { return "NOT_MOUNTED" }
+        guard FileManager.default.fileExists(atPath: mount.path), noSymlinkComponents(path: mount.path) else {
+            return "NOT_MOUNTED_OR_PATH_NOT_PLAIN"
+        }
         guard let values = try? mount.resourceValues(forKeys: [.volumeUUIDStringKey]),
               values.volumeUUIDString?.lowercased() == expectedVolumeUUID.lowercased() else {
             return "SCRATCH_VOLUME_IDENTITY_MISMATCH"
@@ -155,18 +168,18 @@ enum VIPSandboxQualificationBridge {
                 try handle.write(contentsOf: block)
                 written += block.count
             }
-            return "CAPACITY_NOT_ENFORCED_WITHIN_257_MIB"
+            return "256_MIB_WRITE_LIMIT_REACHED"
         } catch {
             return "WRITE_STOPPED_AFTER_\(error.localizedDescription)"
         }
     }
 
-    private static func exerciseChildLifecycle(attemptID: String) -> String {
+    private static func exerciseChildLifecycle(attemptID: String, deadline: String) -> String {
         var results = [String]()
         for escapesProcessGroup in [false, true] {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
-            var childArguments = ["--child", "--attempt-id", attemptID, "--spawn-descendant"]
+            var childArguments = ["--child", "--attempt-id", attemptID, "--deadline-monotonic", deadline, "--spawn-descendant"]
             if escapesProcessGroup { childArguments.append("--escape-session") }
             process.arguments = childArguments
             do {
@@ -181,9 +194,11 @@ enum VIPSandboxQualificationBridge {
     }
 
     private static func runChild(arguments: [String]) {
-        alarm(10)
         let values = parseOptions(arguments)
-        guard let attempt = values["--attempt-id"], validAttemptID(attempt) else { exit(64) }
+        guard let attempt = values["--attempt-id"], validAttemptID(attempt),
+              let deadlineText = values["--deadline-monotonic"],
+              let deadline = TimeInterval(deadlineText), deadline > monotonicSeconds() else { exit(64) }
+        alarm(UInt32(max(1, min(10, Int(ceil(deadline - monotonicSeconds()))))))
         if arguments.contains("--escape-session"), setsid() < 0 {
             print("SETSID_FAILED_\(errno)")
             exit(65)
@@ -191,7 +206,7 @@ enum VIPSandboxQualificationBridge {
         if arguments.contains("--spawn-descendant") {
             let descendant = Process()
             descendant.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
-            var descendantArguments = ["--child", "--attempt-id", attempt]
+            var descendantArguments = ["--child", "--attempt-id", attempt, "--deadline-monotonic", values["--deadline-monotonic"] ?? ""]
             if arguments.contains("--escape-session") { descendantArguments.append("--escape-session") }
             descendant.arguments = descendantArguments
             do {
@@ -206,4 +221,22 @@ enum VIPSandboxQualificationBridge {
         usleep(200_000)
         print("PROCESS_EXIT_0_ATTEMPT_\(attempt)_PID_\(getpid())")
     }
+
+    private static func noSymlinkComponents(path: String) -> Bool {
+        let components = URL(fileURLWithPath: path).standardizedFileURL.pathComponents
+        var current = ""
+        for (index, component) in components.enumerated() {
+            current = index == 0 ? component : URL(fileURLWithPath: current).appendingPathComponent(component).path
+            var info = stat()
+            guard lstat(current, &info) == 0, (info.st_mode & S_IFMT) != S_IFLNK else { return false }
+            if index < components.count - 1 && (info.st_mode & S_IFMT) != S_IFDIR { return false }
+        }
+        return true
+    }
+}
+
+private func monotonicSeconds() -> TimeInterval {
+    var value = timespec()
+    clock_gettime(CLOCK_MONOTONIC, &value)
+    return TimeInterval(value.tv_sec) + TimeInterval(value.tv_nsec) / 1_000_000_000
 }
