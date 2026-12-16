@@ -919,6 +919,46 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertTrue(model.status.contains("metadata only"))
     }
 
+    func testCatalogPageKeepsServerMatchedUnicodeRowWithoutLocalRefiltering() throws {
+        let payload = try JSONDecoder().decode(
+            LibraryCatalogPayload.self,
+            from: JSONSerialization.data(withJSONObject: [
+                "status": "OK", "items": [[
+                    "source_key": NSNull(), "label": "İstanbul.mov", "presence_state": "PRESENT",
+                    "identity_state": "AMBIGUOUS", "index_state": "UNKNOWN", "preview_state": "UNKNOWN",
+                    "duration_seconds": NSNull(), "time_basis": NSNull(), "geometry": NSNull(),
+                ]], "declared_count": 1, "filtered_count": 1, "offset": 0, "limit": 50,
+                "scope": ["basis": "CURRENT_MANIFEST", "declared_entry_count": 1,
+                          "archive_coverage_state": "NOT_OBSERVED"], "next_offset": NSNull(),
+            ])
+        )
+        var filter = LibraryPageFilter()
+        filter.text = "i"
+        XCTAssertFalse(payload.items[0].label.localizedCaseInsensitiveContains(filter.text))
+        XCTAssertEqual(LibraryCatalogPageProjection.visibleRows(payload.items).map(\.label), ["İstanbul.mov"])
+    }
+
+    @MainActor
+    func testFailedCatalogFilterKeepsPreviouslyAcceptedServerPageVisible() async throws {
+        let child = ControlledBridgeChild()
+        child.setResponseSequence([
+            [try mediaCatalogFrame(itemCount: 1, labelPrefix: "İstanbul")],
+            [try wireFrame(["status": "ERROR", "error_code": "CATALOG_UNAVAILABLE"], envelopeStatus: "ERROR")],
+        ])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        model.loadLibraryCatalog()
+        await waitForModelIdle(model)
+        XCTAssertEqual(model.libraryCatalogItems.map(\.label), ["İstanbul0.mov"])
+
+        var filter = LibraryPageFilter()
+        filter.text = "does-not-match"
+        model.loadLibraryCatalog(filter: filter)
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.libraryCatalogItems.map(\.label), ["İstanbul0.mov"])
+        XCTAssertEqual(LibraryCatalogPageProjection.visibleRows(model.libraryCatalogItems).map(\.label), ["İstanbul0.mov"])
+    }
+
     @MainActor
     func testCatalogFailureDoesNotFallBackToLegacyLibrary() async throws {
         let child = ControlledBridgeChild()

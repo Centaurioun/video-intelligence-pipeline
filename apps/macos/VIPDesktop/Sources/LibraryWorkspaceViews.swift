@@ -1,16 +1,18 @@
 import SwiftUI
 
+enum LibraryCatalogPageProjection {
+    // The catalog operation applies filters across the complete manifest before pagination.
+    // Re-filtering this page locally can change server semantics and hide previously accepted rows.
+    static func visibleRows(_ serverAcceptedPage: [LibraryCatalogRow]) -> [LibraryCatalogRow] {
+        serverAcceptedPage
+    }
+}
+
 struct LibraryWorkspaceView: View {
     @ObservedObject var model: DiscoveryModel
     @State private var filter = LibraryPageFilter()
     private var filteredCatalogRows: [LibraryCatalogRow] {
-        let query = filter.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return model.libraryCatalogItems.filter { row in
-            (query.isEmpty || row.label.localizedCaseInsensitiveContains(query))
-                && (filter.sourceAvailability == nil || row.presence_state == filter.sourceAvailability)
-                && (filter.indexEvidenceState == nil || row.index_state == filter.indexEvidenceState)
-                && (filter.contactSheetAvailability == nil || row.preview_state == filter.contactSheetAvailability)
-        }
+        LibraryCatalogPageProjection.visibleRows(model.libraryCatalogItems)
     }
     var body: some View {
         VStack(spacing: 0) {
