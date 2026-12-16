@@ -181,13 +181,15 @@ def _validate_candidate(candidate: TemporalCandidate) -> None:
 
 def rank_metadata_videos(
     query: str, videos: Sequence[MetadataVideo], *, top_k: int,
+    zero_match_policy: str = "MATCHES_ONLY",
 ) -> tuple[tuple[str, str, int, int], ...]:
     """Rank by count of distinct query-token matches in frozen text fields.
 
     Returns ``(video_id, revision_id, 1-based rank, matched-token-count)``.
     Semantic scores are deliberately ignored.
     """
-    if type(query) is not str or not query.strip() or not _positive_int(top_k):
+    if (type(query) is not str or not query.strip() or not _positive_int(top_k)
+            or zero_match_policy not in {"FORCED_TOP_K", "MATCHES_ONLY"}):
         raise ValueError("INVALID_METADATA_QUERY_OR_TOP_K")
     query_tokens = _tokenize(query)
     if not query_tokens:
@@ -208,6 +210,8 @@ def rank_metadata_videos(
             raise ValueError("INVALID_FROZEN_METADATA_FIELDS")
         tokens = _tokenize(" ".join((video.title, video.description, *video.tags)))
         scored.append((video_id, revision_id, len(query_tokens & tokens)))
+    if zero_match_policy == "MATCHES_ONLY":
+        scored = [item for item in scored if item[2] > 0]
     scored.sort(key=lambda item: (-item[2], item[0], item[1]))
     return tuple((vid, rev, rank, score) for rank, (vid, rev, score) in enumerate(scored[:top_k], 1))
 
@@ -215,20 +219,25 @@ def rank_metadata_videos(
 def video_candidates_from_metadata_ranking(
     query: StudyQuery,
     ranked_rows: Sequence[tuple[str, str, int, int]],
+    *, arm_id: str = "metadata",
 ) -> tuple[VideoCandidate, ...]:
     """Convert lexical rank output into the shared video judgment pool."""
     if not isinstance(query, StudyQuery):
         raise ValueError("INVALID_STUDY_QUERY")
     _required_text(query.query_id, "query_id")
     _required_text(query.text, "query_text")
+    _required_text(arm_id, "arm_id")
     if type(query.confirmed_no_match) is not bool:
         raise ValueError("INVALID_NO_MATCH_STATUS")
     candidates: list[VideoCandidate] = []
     seen: set[tuple[str, str]] = set()
+    seen_ranks: set[int] = set()
     for row in ranked_rows:
         if (not isinstance(row, tuple) or len(row) != 4
-                or not _positive_int(row[2]) or type(row[3]) is not int or row[3] < 0):
+                or not _positive_int(row[2]) or row[2] in seen_ranks
+                or type(row[3]) is not int or row[3] < 0):
             raise ValueError("INVALID_METADATA_RANKING_ROW")
+        seen_ranks.add(row[2])
         video_id = _required_text(row[0], "video_id")
         revision_id = _required_text(row[1], "source_revision_id")
         identity = (video_id, revision_id)
@@ -238,7 +247,7 @@ def video_candidates_from_metadata_ranking(
         candidate_id = "metadata:" + hashlib.sha256(
             f"{query.query_id}\0{video_id}\0{revision_id}".encode("utf-8")
         ).hexdigest()
-        candidates.append(VideoCandidate(candidate_id, "metadata", query.query_id, video_id,
+        candidates.append(VideoCandidate(candidate_id, arm_id, query.query_id, video_id,
                                          revision_id, row[2], row[3]))
     return tuple(candidates)
 
@@ -375,7 +384,7 @@ def build_judgment_bundles(
     query_text = _required_text(query.text, "query_text")
     if type(query.confirmed_no_match) is not bool:
         raise ValueError("INVALID_NO_MATCH_STATUS")
-    if type(run_seed) is not str or not run_seed:
+    if type(run_seed) is not str or len(run_seed.encode("utf-8")) < 32:
         raise ValueError("INVALID_RUN_SEED")
     seed = run_seed.encode("utf-8")
 
@@ -471,7 +480,7 @@ def localization_overlap(
     if reference is None:
         return {"status": "NOT_EVALUABLE", "reason": "NO_INDEPENDENT_REFERENCE"}
     _validate_candidate(reference)
-    compatible = (_candidate_key(candidate)[1:] == _candidate_key(reference)[1:])
+    compatible = _candidate_key(candidate) == _candidate_key(reference)
     if not compatible:
         return {"status": "NOT_EVALUABLE", "reason": "INCOMPATIBLE_SOURCE_TIMEBASE"}
     intersection = max(0, min(candidate.end_pts_exclusive, reference.end_pts_exclusive)
@@ -492,12 +501,21 @@ def recompute_metrics(
     video_judgments: Mapping[str, bool] | None = None,
     top_k: int,
     queries: Sequence[StudyQuery] = (),
+    arms: Sequence[str] = (),
+    execution_statuses: Mapping[tuple[str, str], str] | None = None,
+    query_answerability: Mapping[str, str] | None = None,
+    abstentions: frozenset[tuple[str, str]] = frozenset(),
     confirmed_no_match_queries: frozenset[str] = frozenset(),
     abstained_queries: frozenset[str] = frozenset(),
     query_ids: frozenset[str] = frozenset(),
     metadata_has_moment_localization: bool = False,
 ) -> Mapping[str, Any]:
-    """Recompute conservative retrieval metrics from fixed slots and frozen labels."""
+    """Recompute per-arm metrics over an explicit query × arm × fixed-K universe.
+
+    An absent execution record is MISSING, never a completed empty result. Callers
+    must record COMPLETED explicitly for every query-arm pair whose empty output is
+    intended to count as zero-filled slots.
+    """
     if not _positive_int(top_k):
         raise ValueError("INVALID_TOP_K")
     frozen_query_ids: set[str] = set()
@@ -517,63 +535,76 @@ def recompute_metrics(
     if any(type(query_id) is not str or not query_id.strip()
            for query_id in confirmed_no_match_queries | abstained_queries | query_ids):
         raise ValueError("INVALID_QUERY_SET")
+    if (any(not isinstance(slot, Mapping) for slot in slots)
+            or any(not isinstance(row, Mapping) for row in video_rankings)):
+        raise ValueError("INVALID_RESULT_RECORD")
+    observed_arms = {slot.get("arm_id") for slot in slots}
+    observed_arms.update(row.get("arm_id") for row in video_rankings)
+    if any(type(arm) is not str or not arm.strip() for arm in observed_arms):
+        raise ValueError("INVALID_OBSERVED_ARM_ID")
+    arm_ids = tuple(arms) if arms else tuple(sorted(observed_arms))
+    if (any(type(arm) is not str or not arm.strip() for arm in arm_ids)
+            or len(set(arm_ids)) != len(arm_ids)):
+        raise ValueError("INVALID_OR_DUPLICATE_ARM_UNIVERSE")
+    frozen_query_ids.update(query_ids)
+    frozen_query_ids.update(confirmed_no_match_queries)
+    frozen_query_ids.update(abstained_queries)
+    result_query_ids = [row.get("query_id") for row in video_rankings]
+    result_query_ids.extend(slot.get("query_id") for slot in slots)
+    if any(type(qid) is not str or not qid.strip() for qid in result_query_ids):
+        raise ValueError("INVALID_RESULT_QUERY_ID")
+    frozen_query_ids.update(result_query_ids)
+    if not frozen_query_ids:
+        frozen_query_ids.update(slot.get("query_id") for slot in slots)
+    if (arm_ids and not frozen_query_ids) or any(type(qid) is not str or not qid.strip() for qid in frozen_query_ids):
+        raise ValueError("EMPTY_OR_INVALID_QUERY_UNIVERSE")
+    pairs = {(qid, arm) for qid in frozen_query_ids for arm in arm_ids}
     grouped: dict[tuple[str, str], list[Mapping[str, Any]]] = {}
     for slot in slots:
         qid, arm = slot.get("query_id"), slot.get("arm_id")
-        if type(qid) is not str or type(arm) is not str:
+        if type(qid) is not str or type(arm) is not str or (qid, arm) not in pairs:
             raise ValueError("INVALID_SLOT_IDENTITY")
         grouped.setdefault((qid, arm), []).append(slot)
     if any(len(rows) > top_k for rows in grouped.values()):
         raise ValueError("MORE_THAN_FIXED_K_SLOTS")
-    total_slots = len(grouped) * top_k
-    filled = sum(len(rows) for rows in grouped.values())
-    useful = 0
-    judgeable = 0
-    cannot_judge = 0
-    lower_useful = 0
-    upper_useful = 0
-    duplicate_burden = 0
-    semantic_values: list[int] = []
-    contradiction = 0
-    no_match_result = 0
-    query_success = 0
-    useful_query_ids: set[str] = set()
-    no_match_result_queries: set[str] = set()
-    for (qid, _arm), rows in grouped.items():
-        has_useful = False
-        for slot in rows:
-            cid = slot.get("candidate_id")
-            label = labels.get(cid, {})
-            state = label.get("judgeability", "JUDGEABLE")
-            value = label.get("moment_usefulness")
-            useful_label = label.get("useful")
-            if state == "CANNOT_JUDGE":
-                cannot_judge += 1
-                upper_useful += 1
-            elif (state == "JUDGEABLE" and type(useful_label) is bool
-                  and type(value) is int and value in (1, 2, 3, 4, 5)):
-                judgeable += 1
-                positive = useful_label
-                useful += int(positive)
-                lower_useful += int(positive)
-                upper_useful += int(positive)
-                has_useful = has_useful or positive
-                if positive:
-                    useful_query_ids.add(qid)
-                if slot.get("arm_id") == "semantic":
-                    semantic_values.append(value)
-                if qid in confirmed_no_match_queries and positive:
-                    contradiction += 1
-            else:
-                raise ValueError("INVALID_USEFULNESS_LABEL")
-            duplicate_burden += int(slot.get("duplicate_burden", 0))
-            if type(slot.get("duplicate_burden", 0)) is not int or slot.get("duplicate_burden", 0) < 0:
-                raise ValueError("INVALID_DUPLICATE_BURDEN")
-        query_success += int(has_useful)
-        if qid in confirmed_no_match_queries:
-            if rows:
-                no_match_result_queries.add(qid)
-    no_match_result = len(no_match_result_queries)
+    statuses = dict(execution_statuses or {})
+    if execution_statuses is not None and set(statuses) != pairs:
+        raise ValueError("INCOMPLETE_EXECUTION_UNIVERSE")
+    for pair in pairs:
+        has_video_rows = any(row.get("query_id") == pair[0] and row.get("arm_id") == pair[1]
+                             for row in video_rankings)
+        statuses.setdefault(pair, "COMPLETED" if grouped.get(pair) or has_video_rows else "MISSING")
+    if any(state not in {"COMPLETED", "FAILED", "NOT_RUN", "MISSING"} for state in statuses.values()):
+        raise ValueError("INVALID_EXECUTION_STATUS")
+    if any(grouped.get(pair) and statuses[pair] != "COMPLETED" for pair in pairs):
+        raise ValueError("RESULTS_WITH_INCOMPLETE_EXECUTION")
+    if any(any(row.get("query_id") == pair[0] and row.get("arm_id") == pair[1]
+               for row in video_rankings) and statuses[pair] != "COMPLETED" for pair in pairs):
+        raise ValueError("VIDEO_RESULTS_WITH_INCOMPLETE_EXECUTION")
+    def has_any_result(pair: tuple[str, str]) -> bool:
+        return bool(grouped.get(pair)) or any(row.get("query_id") == pair[0] and row.get("arm_id") == pair[1]
+                                               for row in video_rankings)
+    answerability = dict(query_answerability or {})
+    for qid in confirmed_no_match_queries:
+        answerability.setdefault(qid, "CONFIRMED_NO_MATCH")
+    if any(qid not in frozen_query_ids for qid in answerability):
+        raise ValueError("ANSWERABILITY_UNKNOWN_QUERY")
+    if any(value not in {"ANSWERABLE", "CONFIRMED_NO_MATCH", "UNKNOWN_OR_NOT_EVALUABLE"}
+           for value in answerability.values()):
+        raise ValueError("INVALID_QUERY_ANSWERABILITY")
+    if any(answerability.get(qid) not in (None, "CONFIRMED_NO_MATCH") for qid in confirmed_no_match_queries):
+        raise ValueError("CONFLICTING_QUERY_ANSWERABILITY")
+    if any(qid not in frozen_query_ids for qid in confirmed_no_match_queries):
+        raise ValueError("NO_MATCH_UNKNOWN_QUERY")
+    abstain_pairs = set(abstentions)
+    if abstained_queries:
+        if len(arm_ids) != 1:
+            raise ValueError("AMBIGUOUS_LEGACY_ABSTENTION_ARM")
+        abstain_pairs.update((qid, arm_ids[0]) for qid in abstained_queries)
+    if any(pair not in pairs for pair in abstain_pairs):
+        raise ValueError("ABSTENTION_UNKNOWN_QUERY_ARM")
+    if any(statuses[pair] != "COMPLETED" or has_any_result(pair) for pair in abstain_pairs):
+        raise ValueError("INVALID_ABSTENTION_EXECUTION_STATE")
 
     def ratio(numerator: int, denominator: int) -> Mapping[str, Any]:
         return ({"status": "EVALUABLE", "numerator": numerator, "denominator": denominator,
@@ -582,16 +613,31 @@ def recompute_metrics(
 
     video_judgments = video_judgments or {}
     video_results: dict[tuple[str, str], dict[tuple[str, str], bool]] = {}
+    video_ranks: set[tuple[str, str, int]] = set()
+    video_candidate_ids: set[tuple[str, str, str]] = set()
     for ranking in video_rankings:
         if ranking.get("kind") != "video":
             continue
         qid, arm = ranking.get("query_id"), ranking.get("arm_id")
         video_identity = (ranking.get("video_id"), ranking.get("source_revision_id"))
         judge_id = ranking.get("judge_id")
+        rank = ranking.get("rank")
         if (type(qid) is not str or type(arm) is not str
                 or any(type(value) is not str or not value for value in video_identity)
-                or type(judge_id) is not str):
+                or type(judge_id) is not str or (qid, arm) not in pairs
+                or not _positive_int(rank) or rank > top_k):
             raise ValueError("INVALID_VIDEO_RANKING")
+        rank_key = (qid, arm, rank)
+        candidate_id = ranking.get("candidate_id")
+        if candidate_id is not None:
+            _required_text(candidate_id, "candidate_id")
+            candidate_key = (qid, arm, candidate_id)
+            if candidate_key in video_candidate_ids:
+                raise ValueError("DUPLICATE_VIDEO_CANDIDATE_ID")
+            video_candidate_ids.add(candidate_key)
+        if rank_key in video_ranks:
+            raise ValueError("DUPLICATE_VIDEO_RANK_SLOT")
+        video_ranks.add(rank_key)
         relevance = video_judgments.get(judge_id)
         if type(relevance) is not bool:
             raise ValueError("MISSING_POOLED_VIDEO_JUDGMENT")
@@ -600,28 +646,65 @@ def recompute_metrics(
         if existing is not None and existing != relevance:
             raise ValueError("CONFLICTING_POOLED_VIDEO_LABELS")
         arm_results[video_identity] = relevance
-    paired_diffs: list[int] = []
-    video_query_ids = {qid for qid, _arm in video_results} | set(query_ids)
-    for qid in sorted(video_query_ids):
-        semantic_relevant = sum(video_results.get((qid, "semantic"), {}).values())
-        metadata_relevant = sum(video_results.get((qid, "metadata"), {}).values())
-        if (qid, "semantic") in video_results or (qid, "metadata") in video_results:
-            paired_diffs.append(semantic_relevant - metadata_relevant)
+    paired_rows: dict[str, Mapping[str, Any]] = {}
+    paired_deltas: list[int] = []
+    if {"semantic", "metadata"}.issubset(set(arm_ids)):
+        for qid in sorted(frozen_query_ids):
+            semantic_done = statuses[(qid, "semantic")] == "COMPLETED"
+            metadata_done = statuses[(qid, "metadata")] == "COMPLETED"
+            if not semantic_done or not metadata_done:
+                paired_rows[qid] = MappingProxyType({"status": "NOT_EVALUABLE",
+                    "reason": "INCOMPLETE_PAIRED_EXECUTION", "semantic_success": None,
+                    "metadata_success": None, "difference": None})
+                continue
+            arm_success: dict[str, int] = {}
+            for arm in ("semantic", "metadata"):
+                ranked = sorted((row for row in video_rankings
+                                 if row.get("query_id") == qid and row.get("arm_id") == arm),
+                                key=lambda row: row["rank"])
+                distinct: set[tuple[str, str]] = set()
+                useful_found = False
+                for row in ranked:
+                    identity = (row["video_id"], row["source_revision_id"])
+                    if identity in distinct:
+                        continue
+                    distinct.add(identity)
+                    if video_judgments[row["judge_id"]]:
+                        useful_found = True
+                arm_success[arm] = int(useful_found)
+            delta = arm_success["semantic"] - arm_success["metadata"]
+            paired_deltas.append(delta)
+            paired_rows[qid] = MappingProxyType({"status": "EVALUABLE",
+                "semantic_success": arm_success["semantic"],
+                "metadata_success": arm_success["metadata"], "difference": delta})
     judgeability_pairs: list[tuple[str, str]] = []
     ordinal_pairs: list[tuple[int, int]] = []
+    ordinal_contingency = [[0, 0, 0] for _ in range(3)]
+    ordinal_excluded_count = 0
     for label in labels.values():
         j = label.get("judgeability_labels")
         if isinstance(j, (tuple, list)) and len(j) == 2:
+            if any(x not in {"JUDGEABLE", "CANNOT_JUDGE"} for x in j):
+                raise ValueError("INVALID_JUDGEABILITY_PAIR")
             judgeability_pairs.append((str(j[0]), str(j[1])))
         u = label.get("usefulness_labels")
-        if (isinstance(u, (tuple, list)) and len(u) == 2 and isinstance(j, (tuple, list)) and len(j) == 2
-                and all(x == "JUDGEABLE" for x in j)
-                and all(type(x) is int and x in (1, 2, 3, 4, 5) for x in u)):
-            ordinal_pairs.append((u[0], u[1]))
-    no_match_count = len(confirmed_no_match_queries)
-    all_query_ids = ({qid for qid, _arm in grouped} | set(confirmed_no_match_queries)
-                     | set(abstained_queries) | set(query_ids))
-    false_abstention = len(abstained_queries & useful_query_ids)
+        ordinal_map = {"NOT_USEFUL": 0, "PARTLY_USEFUL": 1, "USEFUL": 2}
+        if isinstance(u, (tuple, list)) and len(u) == 2:
+            if not isinstance(j, (tuple, list)) or len(j) != 2:
+                raise ValueError("ORDINAL_LABEL_WITHOUT_JUDGEABILITY_PAIR")
+            if all(x == "JUDGEABLE" for x in j):
+                if not all(x in ordinal_map for x in u):
+                    raise ValueError("INVALID_THREE_LEVEL_ORDINAL_LABEL")
+                ordinal_pairs.append((ordinal_map[u[0]], ordinal_map[u[1]]))
+                ordinal_contingency[ordinal_map[u[0]]][ordinal_map[u[1]]] += 1
+            elif any(state == "CANNOT_JUDGE" and value is not None for state, value in zip(j, u)):
+                raise ValueError("ORDINAL_LABEL_ON_UNJUDGEABLE_PAIR")
+            elif any(state == "JUDGEABLE" and value not in ordinal_map for state, value in zip(j, u)):
+                raise ValueError("INVALID_THREE_LEVEL_ORDINAL_LABEL")
+            else:
+                ordinal_excluded_count += 1
+        else:
+            ordinal_excluded_count += 1
     paired_moment_differences: list[Fraction] = []
     if metadata_has_moment_localization:
         moment_by_query_arm: dict[tuple[str, str], list[int]] = {}
@@ -629,9 +712,10 @@ def recompute_metrics(
             for row in rows:
                 label = labels.get(row.get("candidate_id"), {})
                 value = label.get("moment_usefulness")
-                if (label.get("judgeability", "JUDGEABLE") == "JUDGEABLE"
-                        and type(value) is int and value in (1, 2, 3, 4, 5)):
-                    moment_by_query_arm.setdefault((qid, arm), []).append(value)
+                ordinal_map = {"NOT_USEFUL": 0, "PARTLY_USEFUL": 1, "USEFUL": 2}
+                score = ordinal_map.get(value) if type(value) is str else value if type(value) is int and value in (0, 1, 2) else None
+                if label.get("judgeability", "JUDGEABLE") == "JUDGEABLE" and score is not None:
+                    moment_by_query_arm.setdefault((qid, arm), []).append(score)
         for qid in sorted({key[0] for key in moment_by_query_arm}):
             semantic_values_for_query = moment_by_query_arm.get((qid, "semantic"), [])
             metadata_values_for_query = moment_by_query_arm.get((qid, "metadata"), [])
@@ -639,47 +723,216 @@ def recompute_metrics(
                 semantic_mean = Fraction(sum(semantic_values_for_query), len(semantic_values_for_query))
                 metadata_mean = Fraction(sum(metadata_values_for_query), len(metadata_values_for_query))
                 paired_moment_differences.append(semantic_mean - metadata_mean)
-    no_match_judgeable_count = sum(
-        1 for (qid, _arm), rows in grouped.items() if qid in confirmed_no_match_queries for row in rows
-        if labels.get(row.get("candidate_id"), {}).get("judgeability", "JUDGEABLE") == "JUDGEABLE"
-        and type(labels.get(row.get("candidate_id"), {}).get("useful")) is bool
-    )
-    any_result_rate = dict(ratio(no_match_result, no_match_count))
-    any_result_rate.update(numerator_unit="confirmed_no_match_queries_with_any_result",
-                           denominator_unit="confirmed_no_match_queries")
-    useful_contradiction_rate = dict(ratio(contradiction, no_match_judgeable_count))
-    useful_contradiction_rate.update(numerator_unit="judgeable_no_match_candidate_slots_labeled_useful",
-                                     denominator_unit="judgeable_no_match_candidate_slots")
-    return {
-        "fixed_k_useful_yield": {**ratio(useful, total_slots), "lower_numerator": lower_useful,
-                                 "upper_numerator": upper_useful},
-        "judgeable_useful_fraction": ratio(useful, judgeable),
-        "filled_slots": {**ratio(filled, total_slots)},
-        "unfilled_slots": {**ratio(total_slots - filled, total_slots)},
-        "judgeable_count": judgeable,
-        "unjudgeable_count": cannot_judge,
-        "query_success": ratio(query_success, len(grouped)),
-        "paired_video_difference": {
-            "status": "EVALUABLE" if paired_diffs else "NOT_EVALUABLE",
-            "numerator": sum(paired_diffs), "denominator": len(paired_diffs),
-            "numerator_unit": "relevant_video_count_semantic_minus_metadata",
-            "denominator_unit": "queries_with_video_results",
-            "value": Fraction(sum(paired_diffs), len(paired_diffs)) if paired_diffs else None,
-        },
-        "absolute_semantic_moment_utility": ratio(sum(semantic_values), len(semantic_values)),
-        "duplicate_burden": {"numerator": duplicate_burden, "denominator": filled},
-        "no_match_any_result_rate": any_result_rate,
-        "no_match_useful_contradiction_rate": useful_contradiction_rate,
-        "abstention": ratio(len(abstained_queries), len(all_query_ids)),
-        "false_abstention": ratio(false_abstention, len(abstained_queries)),
+    arm_metrics: dict[str, Mapping[str, Any]] = {}
+    for arm in arm_ids:
+        completed_pairs = [(qid, arm) for qid in frozen_query_ids if statuses[(qid, arm)] == "COMPLETED"]
+        expected_pairs = [(qid, arm) for qid in frozen_query_ids]
+        denominator = len(expected_pairs) * top_k
+        filled_count = useful_count = judgeable_count = cannot_count = missing_label_count = 0
+        lower = upper = query_success_count = query_success_upper = duplicate_burden = 0
+        partial_useful_count = inclusive_useful_count = 0
+        answerable_pairs = [(qid, arm) for qid in frozen_query_ids
+                            if answerability.get(qid) == "ANSWERABLE" and statuses[(qid, arm)] == "COMPLETED"]
+        false_abs = sum(1 for pair in answerable_pairs
+                        if pair in abstain_pairs or not has_any_result(pair))
+        completed_no_match_pairs = [(qid, arm) for qid in frozen_query_ids
+                                    if answerability.get(qid) == "CONFIRMED_NO_MATCH"
+                                    and statuses[(qid, arm)] == "COMPLETED"]
+        no_match_abstain = sum(pair in abstain_pairs for pair in completed_no_match_pairs)
+        no_match_empty = sum(not has_any_result(pair) for pair in completed_no_match_pairs)
+        per_query: dict[str, Mapping[str, Any]] = {}
+        no_match_any = 0
+        no_match_judged_useful = 0
+        no_match_den = 0
+        video_success_count = 0
+        query_success_den = 0
+        for qid in sorted(frozen_query_ids):
+            pair = (qid, arm)
+            rows = grouped.get(pair, [])
+            if statuses[pair] != "COMPLETED":
+                per_query[qid] = MappingProxyType({"execution_status": statuses[pair], "result_count": None,
+                    "filled_slots": None, "unfilled_slots": None, "useful_lower": None, "useful_upper": None})
+                continue
+            filled_count += len(rows)
+            q_lower = q_upper = 0
+            q_has_known_useful = False
+            q_has_uncertain = False
+            seen_candidate: set[str] = set()
+            seen_rank: set[int] = set()
+            for index, slot in enumerate(rows):
+                cid = _required_text(slot.get("candidate_id"), "candidate_id")
+                rank = slot.get("rank", index + 1)
+                if not _positive_int(rank) or rank > top_k or rank in seen_rank or cid in seen_candidate:
+                    raise ValueError("DUPLICATE_OR_INVALID_SLOT_RANK_OR_CANDIDATE")
+                seen_rank.add(rank)
+                seen_candidate.add(cid)
+                label = labels.get(cid)
+                if label is None:
+                    missing_label_count += 1
+                    q_upper += 1
+                    q_has_uncertain = True
+                else:
+                    state = label.get("judgeability", "JUDGEABLE")
+                    value = label.get("moment_usefulness")
+                    ordinal_map = {"NOT_USEFUL": 0, "PARTLY_USEFUL": 1, "USEFUL": 2}
+                    score = ordinal_map.get(value) if type(value) is str else value if type(value) is int and value in (0, 1, 2) else None
+                    useful_label = label.get("useful")
+                    if state == "CANNOT_JUDGE":
+                        cannot_count += 1
+                        q_upper += 1
+                        q_has_uncertain = True
+                    elif state == "JUDGEABLE" and type(useful_label) is bool and score is not None:
+                        expected_useful = score == 2
+                        partial_useful_count += int(score == 1)
+                        inclusive_useful_count += int(score >= 1)
+                        if useful_label != expected_useful:
+                            raise ValueError("CONFLICTING_USEFULNESS_BOOLEAN_AND_ORDINAL")
+                        judgeable_count += 1
+                        q_lower += int(expected_useful)
+                        q_upper += int(expected_useful)
+                        q_has_known_useful = q_has_known_useful or expected_useful
+                        if qid in confirmed_no_match_queries and expected_useful:
+                            no_match_judged_useful += 1
+                    else:
+                        raise ValueError("INVALID_USEFULNESS_LABEL")
+                burden = slot.get("duplicate_burden", 0)
+                if type(burden) is not int or burden < 0:
+                    raise ValueError("INVALID_DUPLICATE_BURDEN")
+                duplicate_burden += burden
+            lower += q_lower
+            upper += q_upper + max(0, top_k - len(rows)) * 0
+            success_possible = q_has_known_useful or q_has_uncertain
+            if answerability.get(qid) == "ANSWERABLE":
+                query_success_den += 1
+                query_success_count += int(q_has_known_useful)
+                query_success_upper += int(success_possible)
+            if qid in confirmed_no_match_queries:
+                no_match_den += 1
+                no_match_any += int(has_any_result(pair))
+            ranked_videos = sorted((row for row in video_rankings
+                                    if row.get("query_id") == qid and row.get("arm_id") == arm),
+                                   key=lambda row: row["rank"])
+            distinct_videos: set[tuple[str, str]] = set()
+            video_success = False
+            for ranking in ranked_videos:
+                identity = (ranking["video_id"], ranking["source_revision_id"])
+                if identity in distinct_videos:
+                    continue
+                distinct_videos.add(identity)
+                if video_judgments[ranking["judge_id"]]:
+                    video_success = True
+            video_success_count += int(video_success)
+            per_query[qid] = MappingProxyType({"execution_status": "COMPLETED", "result_count": len(rows),
+                "result_count_by_level": MappingProxyType({"moment": len(rows),
+                    "video": len({(item["video_id"], item["source_revision_id"]) for item in ranked_videos})}),
+                "filled_slots": len(rows), "unfilled_slots": top_k - len(rows),
+                "useful_lower": q_lower, "useful_upper": q_upper,
+                "query_success_lower": int(q_has_known_useful),
+                "query_success_upper": int(success_possible),
+                "judgment_missing": q_has_uncertain})
+        all_complete = len(completed_pairs) == len(expected_pairs)
+        slots_den = denominator if all_complete else 0
+        rates = {
+            "arm_id": arm,
+            "top_k": top_k,
+            "frozen_query_count": len(frozen_query_ids),
+            "fixed_k_useful_yield": {**ratio(lower, slots_den), "lower_numerator": lower,
+                                      "upper_numerator": upper, "denominator_unit": "frozen_query_arm_slots"},
+            "judgeable_useful_fraction": ratio(sum(
+                int(labels[row["candidate_id"]]["useful"]) for pair in completed_pairs
+                for row in grouped.get(pair, []) if row["candidate_id"] in labels
+                and labels[row["candidate_id"]].get("judgeability", "JUDGEABLE") == "JUDGEABLE"
+                and type(labels[row["candidate_id"]].get("useful")) is bool), judgeable_count),
+            "filled_slots": ratio(filled_count, slots_den),
+            "unfilled_slots": ratio(denominator - filled_count, slots_den) if all_complete else
+                              {"status": "NOT_EVALUABLE", "numerator": None, "denominator": denominator, "value": None},
+            "judgeable_count": judgeable_count, "unjudgeable_count": cannot_count,
+            "partly_useful_count": partial_useful_count,
+            "inclusive_useful_count": inclusive_useful_count,
+            "missing_label_count": missing_label_count,
+            "duplicate_burden": {"numerator": duplicate_burden, "denominator": filled_count},
+            "query_success": ratio(query_success_count, query_success_den),
+            "query_success_lower_numerator": query_success_count,
+            "query_success_upper_numerator": query_success_upper,
+            "false_abstention": ratio(false_abs, len(answerable_pairs)),
+            "abstention": ratio(no_match_abstain, len(completed_no_match_pairs)),
+            "confirmed_no_match_completed_empty_rate": ratio(no_match_empty, len(completed_no_match_pairs)),
+            "false_abstention_numerator_unit": "answerable_completed_query_arm_pairs_with_no_candidate_or_explicit_abstention",
+            "false_abstention_denominator_unit": "answerable_completed_query_arm_pairs",
+            "confirmed_no_match_any_result_rate": ratio(no_match_any, no_match_den),
+            "confirmed_no_match_judged_useful_slot_count": no_match_judged_useful,
+            "confirmed_no_match_judged_useful_rate": ratio(no_match_judged_useful, sum(
+                1 for qid in frozen_query_ids if qid in confirmed_no_match_queries
+                and statuses[(qid, arm)] == "COMPLETED" for row in grouped.get((qid, arm), [])
+                if row.get("candidate_id") in labels
+                and labels[row["candidate_id"]].get("judgeability", "JUDGEABLE") == "JUDGEABLE"
+                and type(labels[row["candidate_id"]].get("useful")) is bool)),
+            "video_discovery_success": ratio(video_success_count, len(completed_pairs)),
+            "per_query": MappingProxyType(per_query),
+            "execution_complete": all_complete,
+            "result_count": filled_count,
+            "absolute_semantic_moment_utility": ({**ratio(lower, slots_den), "lower_numerator": lower,
+                "upper_numerator": upper, "denominator_unit": "frozen_query_arm_slots"} if arm == "semantic" else None),
+        }
+        arm_metrics[arm] = MappingProxyType(rates)
+
+    agreement_weights: dict[str, Mapping[str, Any]] = {}
+    for method in ("LINEAR", "QUADRATIC"):
+        n_categories = 3
+        weight = lambda i, j: (Fraction(1) - Fraction(abs(i - j), n_categories - 1)) if method == "LINEAR" else (Fraction(1) - Fraction((i - j) ** 2, (n_categories - 1) ** 2))
+        if not ordinal_pairs:
+            agreement_weights[method] = {"status": "NOT_EVALUABLE", "weighting": method,
+                "numerator": 0, "denominator": 0, "observed_weighted_agreement": None,
+                "expected_weighted_agreement": None, "weighted_kappa": None}
+        else:
+            n = len(ordinal_pairs)
+            observed = sum((weight(a, b) for a, b in ordinal_pairs), Fraction()) / n
+            left_counts = [sum(a == i for a, _ in ordinal_pairs) for i in (0, 1, 2)]
+            right_counts = [sum(b == i for _, b in ordinal_pairs) for i in (0, 1, 2)]
+            expected = sum((weight(i, j) * left_counts[i] * right_counts[j]
+                            for i in range(3) for j in range(3)), Fraction()) / (n * n)
+            kappa = None if expected == 1 else (observed - expected) / (1 - expected)
+            agreement_weights[method] = {"status": "EVALUABLE" if kappa is not None else "NOT_EVALUABLE",
+                "reason": None if kappa is not None else "DEGENERATE_KAPPA_DENOMINATOR",
+                "weighting": method, "numerator": n, "denominator": n,
+                "observed_weighted_agreement": observed,
+                "expected_weighted_agreement": expected,
+                "weighted_kappa": kappa}
+    paired_result = {"status": "EVALUABLE" if paired_deltas else "NOT_EVALUABLE",
+        "numerator": sum(paired_deltas), "denominator": len(paired_deltas),
+        "numerator_unit": "paired_query_video_success_difference_semantic_minus_metadata",
+        "denominator_unit": "queries_with_both_arms_completed",
+        "value": Fraction(sum(paired_deltas), len(paired_deltas)) if paired_deltas else None}
+    if metadata_has_moment_localization and not {"semantic", "metadata"}.issubset(set(arm_ids)):
+        raise ValueError("MOMENT_LOCALIZATION_REQUIRES_PAIRED_ARMS")
+    if metadata_has_moment_localization:
+        moment_differences = []
+        for qid in sorted(frozen_query_ids):
+            if statuses[(qid, "semantic")] != "COMPLETED" or statuses[(qid, "metadata")] != "COMPLETED":
+                continue
+            semantic_lower = arm_metrics["semantic"]["per_query"][qid]["useful_lower"]
+            metadata_lower = arm_metrics["metadata"]["per_query"][qid]["useful_lower"]
+            moment_differences.append(Fraction(semantic_lower - metadata_lower, top_k))
+        paired_moment_metric = {"status": "EVALUABLE" if moment_differences else "NOT_EVALUABLE",
+            "numerator": sum(moment_differences, Fraction()), "denominator": len(moment_differences),
+            "denominator_unit": "queries_with_both_arms_completed",
+            "value": sum(moment_differences, Fraction()) / len(moment_differences) if moment_differences else None}
+    else:
+        paired_moment_metric = {"status": "NOT_EVALUABLE", "reason": "METADATA_HAS_NO_MOMENT_LOCALIZATION",
+            "numerator": 0, "denominator": 0, "value": None}
+    return {"arm_metrics": MappingProxyType(arm_metrics), "paired_video_by_query": MappingProxyType(paired_rows),
+        "paired_video_difference": paired_result,
         "judgeability_agreement": ratio(sum(a == b for a, b in judgeability_pairs), len(judgeability_pairs)),
-        "ordinal_agreement": ratio(sum(a == b for a, b in ordinal_pairs), len(ordinal_pairs)),
-        "paired_moment_lift": ({
-            "status": "EVALUABLE", "numerator": sum(paired_moment_differences),
-            "denominator": len(paired_moment_differences),
-            "value": sum(paired_moment_differences, Fraction()) / len(paired_moment_differences),
-        } if paired_moment_differences else {
-            "status": "NOT_EVALUABLE", "numerator": 0, "denominator": 0, "value": None,
+        "ordinal_exact_agreement": ratio(sum(a == b for a, b in ordinal_pairs), len(ordinal_pairs)),
+        "ordinal_agreement_counts": MappingProxyType({
+            "categories": ("NOT_USEFUL", "PARTLY_USEFUL", "USEFUL"),
+            "contingency_3x3": tuple(tuple(row) for row in ordinal_contingency),
+            "left_marginals": tuple(sum(row) for row in ordinal_contingency),
+            "right_marginals": tuple(sum(ordinal_contingency[i][j] for i in range(3))
+                                      for j in range(3)),
+            "valid_pair_count": len(ordinal_pairs),
+            "excluded_pair_count": ordinal_excluded_count,
         }),
-        "recall": {"status": "NOT_EVALUABLE", "reason": "RELEVANT_RESULT_UNIVERSE_NOT_ESTABLISHED"},
-    }
+        "ordinal_weighted_agreement": MappingProxyType(agreement_weights),
+        "paired_moment_lift": paired_moment_metric,
+        "recall": {"status": "NOT_EVALUABLE", "reason": "RELEVANT_RESULT_UNIVERSE_NOT_ESTABLISHED"}}

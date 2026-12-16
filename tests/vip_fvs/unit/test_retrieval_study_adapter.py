@@ -1,4 +1,5 @@
 from dataclasses import replace
+from fractions import Fraction
 import unittest
 import sys
 from pathlib import Path
@@ -39,6 +40,154 @@ def _video_candidate(cid, arm, *, rank=1):
 
 
 class RetrievalStudyAdapterTests(unittest.TestCase):
+  def test_frozen_query_universe_counts_completed_empty_queries_in_fixed_k(self):
+    queries = tuple(StudyQuery(f"q{i}", f"query {i}") for i in range(10))
+    metrics = recompute_metrics(
+        top_k=5,
+        slots=tuple({"query_id": "q0", "arm_id": "semantic", "candidate_id": f"c{i}", "rank": i + 1}
+                    for i in range(5)),
+        labels={f"c{i}": {"judgeability": "JUDGEABLE", "useful": True,
+                           "moment_usefulness": 2} for i in range(5)},
+        queries=queries, query_ids=frozenset(q.query_id for q in queries),
+        arms=("semantic",),
+        execution_statuses={(q.query_id, "semantic"): "COMPLETED" for q in queries},
+        query_answerability={q.query_id: "ANSWERABLE" for q in queries},
+    )
+    arm = metrics["arm_metrics"]["semantic"]
+    self.assertEqual((arm["fixed_k_useful_yield"]["numerator"],
+                      arm["fixed_k_useful_yield"]["denominator"]), (5, 50))
+    self.assertEqual((arm["filled_slots"]["numerator"],
+                      arm["unfilled_slots"]["numerator"]), (5, 45))
+    self.assertEqual((arm["query_success"]["numerator"],
+                      arm["query_success"]["denominator"]), (1, 10))
+
+  def test_frozen_query_universe_preserves_all_empty_completed_arm(self):
+    metrics = recompute_metrics(top_k=5, slots=(), labels={},
+                                queries=(StudyQuery("q1", "one"), StudyQuery("q2", "two")),
+                                query_ids=frozenset({"q1", "q2"}), arms=("semantic",),
+                                execution_statuses={("q1", "semantic"): "COMPLETED",
+                                                    ("q2", "semantic"): "COMPLETED"})
+    arm = metrics["arm_metrics"]["semantic"]
+    self.assertEqual(arm["fixed_k_useful_yield"]["denominator"], 10)
+    self.assertEqual(arm["filled_slots"]["numerator"], 0)
+    self.assertEqual(arm["unfilled_slots"]["numerator"], 10)
+
+  def test_missing_execution_is_not_counted_as_completed_zero_result(self):
+    metrics = recompute_metrics(top_k=5, slots=(), labels={},
+                                queries=(StudyQuery("q1", "one"),), arms=("semantic",),
+                                execution_statuses={("q1", "semantic"): "NOT_RUN"})
+    arm = metrics["arm_metrics"]["semantic"]
+    self.assertFalse(arm["execution_complete"])
+    self.assertEqual(arm["fixed_k_useful_yield"]["status"], "NOT_EVALUABLE")
+    self.assertEqual(arm["per_query"]["q1"]["result_count"], None)
+
+  def test_missing_label_and_cannot_judge_remain_distinct_with_conservative_bounds(self):
+    metrics = recompute_metrics(top_k=2,
+        slots=({"query_id": "q", "arm_id": "semantic", "candidate_id": "unjudged"},
+               {"query_id": "q", "arm_id": "semantic", "candidate_id": "opaque"}),
+        labels={"opaque": {"judgeability": "CANNOT_JUDGE", "useful": None,
+                           "moment_usefulness": None}},
+        arms=("semantic",), query_ids=frozenset({"q"}),
+        execution_statuses={("q", "semantic"): "COMPLETED"})
+    arm = metrics["arm_metrics"]["semantic"]
+    self.assertEqual(arm["unjudgeable_count"], 1)
+    self.assertEqual(arm["missing_label_count"], 1)
+    self.assertEqual((arm["fixed_k_useful_yield"]["lower_numerator"],
+                      arm["fixed_k_useful_yield"]["upper_numerator"]), (0, 2))
+
+  def test_abstention_requires_completed_zero_result_execution(self):
+    with self.assertRaisesRegex(ValueError, "INVALID_ABSTENTION_EXECUTION_STATE"):
+      recompute_metrics(top_k=1, slots=(), labels={},
+                        queries=(StudyQuery("q1", "one"),), arms=("semantic",),
+                        execution_statuses={("q1", "semantic"): "FAILED"},
+                        query_answerability={"q1": "ANSWERABLE"},
+                        abstentions=frozenset({("q1", "semantic")}))
+
+  def test_false_abstention_uses_answerable_truth_even_when_no_results_returned(self):
+    metrics = recompute_metrics(
+        top_k=1, slots=(), labels={},
+        queries=(StudyQuery("answerable", "known in corpus"),),
+        arms=("semantic",),
+        execution_statuses={("answerable", "semantic"): "COMPLETED"},
+        query_answerability={"answerable": "ANSWERABLE"},
+        abstentions=frozenset({("answerable", "semantic")}),
+    )
+    self.assertEqual(metrics["arm_metrics"]["semantic"]["false_abstention"],
+                     {"status": "EVALUABLE", "numerator": 1, "denominator": 1,
+                      "value": Fraction(1, 1)})
+
+  def test_duplicate_rank_slots_and_conflicting_labels_are_rejected(self):
+    with self.assertRaisesRegex(ValueError, "DUPLICATE_OR_INVALID_SLOT_RANK_OR_CANDIDATE"):
+      recompute_metrics(top_k=2, arms=("semantic",),
+                        slots=({"query_id": "q", "arm_id": "semantic", "candidate_id": "a", "rank": 1},
+                               {"query_id": "q", "arm_id": "semantic", "candidate_id": "b", "rank": 1}),
+                        labels={"a": {"useful": False, "moment_usefulness": 1},
+                                "b": {"useful": False, "moment_usefulness": 1}})
+    with self.assertRaisesRegex(ValueError, "CONFLICTING_USEFULNESS_BOOLEAN_AND_ORDINAL"):
+      recompute_metrics(top_k=1, arms=("semantic",),
+                        slots=({"query_id": "q", "arm_id": "semantic", "candidate_id": "a"},),
+                        labels={"a": {"useful": True, "moment_usefulness": "PARTLY_USEFUL"}})
+
+  def test_paired_video_endpoint_keeps_queries_with_two_empty_completed_arms(self):
+    metrics = recompute_metrics(
+        top_k=2, slots=(), labels={}, queries=(StudyQuery("q1", "one"),),
+        arms=("semantic", "metadata"),
+        execution_statuses={("q1", "semantic"): "COMPLETED",
+                            ("q1", "metadata"): "COMPLETED"},
+    )
+    pair = metrics["paired_video_by_query"]["q1"]
+    self.assertEqual(pair["status"], "EVALUABLE")
+    self.assertEqual(pair["semantic_success"], 0)
+    self.assertEqual(pair["metadata_success"], 0)
+
+  def test_paired_video_includes_each_frozen_query_and_arm_results_are_separate(self):
+    queries = (StudyQuery("q1", "find one"), StudyQuery("q2", "find two"))
+    statuses = {(query.query_id, arm): "COMPLETED" for query in queries
+                for arm in ("semantic", "metadata")}
+    rankings = ({"kind": "video", "query_id": "q1", "arm_id": "semantic", "video_id": "v1",
+                 "source_revision_id": "r1", "judge_id": "s1", "rank": 1},)
+    metrics = recompute_metrics(top_k=1, slots=(), labels={}, queries=queries,
+                                arms=("semantic", "metadata"), execution_statuses=statuses,
+                                video_rankings=rankings, video_judgments={"s1": True})
+    self.assertEqual(metrics["paired_video_by_query"]["q1"]["difference"], 1)
+    self.assertEqual(metrics["paired_video_by_query"]["q2"]["difference"], 0)
+    self.assertEqual(metrics["paired_video_difference"]["denominator"], 2)
+    self.assertEqual(metrics["arm_metrics"]["semantic"]["per_query"]["q1"]["result_count"], 0)
+    self.assertEqual(metrics["arm_metrics"]["metadata"]["execution_complete"], True)
+
+  def test_approved_three_level_ordinal_scale_and_linear_weighted_agreement(self):
+    labels = {
+        "x": {"judgeability_labels": ("JUDGEABLE", "JUDGEABLE"),
+              "usefulness_labels": ("USEFUL", "PARTLY_USEFUL")},
+        "y": {"judgeability_labels": ("JUDGEABLE", "JUDGEABLE"),
+              "usefulness_labels": ("NOT_USEFUL", "NOT_USEFUL")},
+    }
+    metrics = recompute_metrics(top_k=1, slots=(), labels=labels,
+                                query_ids=frozenset({"q"}), arms=("semantic",), queries=())
+    weighted = metrics["ordinal_weighted_agreement"]["LINEAR"]
+    self.assertEqual(weighted["weighting"], "LINEAR")
+    self.assertEqual(weighted["denominator"], 2)
+    self.assertEqual(weighted["observed_weighted_agreement"], Fraction(3, 4))
+    self.assertEqual(weighted["expected_weighted_agreement"], Fraction(1, 2))
+    self.assertEqual(weighted["weighted_kappa"], Fraction(1, 2))
+    self.assertEqual(metrics["ordinal_weighted_agreement"]["QUADRATIC"]["weighting"], "QUADRATIC")
+    self.assertEqual(metrics["ordinal_agreement_counts"]["contingency_3x3"],
+                     ((1, 0, 0), (0, 0, 0), (0, 1, 0)))
+    self.assertEqual(metrics["ordinal_agreement_counts"]["valid_pair_count"], 2)
+    self.assertEqual(metrics["ordinal_agreement_counts"]["excluded_pair_count"], 0)
+
+  def test_ordinal_kappa_degenerate_denominator_is_not_evaluable_and_excludes_cannot_judge(self):
+    metrics = recompute_metrics(top_k=1, slots=(), labels={
+        "same": {"judgeability_labels": ("JUDGEABLE", "JUDGEABLE"),
+                 "usefulness_labels": ("USEFUL", "USEFUL")},
+        "excluded": {"judgeability_labels": ("CANNOT_JUDGE", "JUDGEABLE"),
+                     "usefulness_labels": (None, "PARTLY_USEFUL")},
+    }, query_ids=frozenset({"q"}), arms=("semantic",))
+    self.assertEqual(metrics["ordinal_weighted_agreement"]["LINEAR"]["status"], "NOT_EVALUABLE")
+    self.assertEqual(metrics["ordinal_weighted_agreement"]["LINEAR"]["weighted_kappa"], None)
+    self.assertEqual(metrics["ordinal_agreement_counts"]["valid_pair_count"], 1)
+    self.assertEqual(metrics["ordinal_agreement_counts"]["excluded_pair_count"], 1)
+
   def test_metadata_ranking_is_deterministic_and_ignores_semantic_scores(self):
     videos = (
         MetadataVideo("v2", "r1", title="A dancer in rehearsal", semantic_score=1000.0),
@@ -56,7 +205,27 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
     query = StudyQuery("q1", "DANCER", False)
     lexical = video_candidates_from_metadata_ranking(query, expected)
     self.assertTrue(all(row.arm_id == "metadata" and row.query_id == "q1" for row in lexical))
-    self.assertEqual(len(lexical), 3)
+    self.assertEqual(len(lexical), 2)
+    no_match_videos = (MetadataVideo("a", "r1", title="Dancing"), MetadataVideo("b", "r1", title="Kitchen"))
+    primary_empty = rank_metadata_videos("astronomy", no_match_videos, top_k=2)
+    forced = rank_metadata_videos("astronomy", no_match_videos, top_k=2,
+                                  zero_match_policy="FORCED_TOP_K")
+    matches_only = rank_metadata_videos("astronomy", no_match_videos, top_k=2,
+                                        zero_match_policy="MATCHES_ONLY")
+    self.assertEqual(primary_empty, ())
+    self.assertEqual([row[3] for row in forced], [0, 0])
+    self.assertEqual(matches_only, ())
+    sensitivity = video_candidates_from_metadata_ranking(
+        query, forced, arm_id="metadata_forced_top_k_sensitivity")
+    self.assertTrue(all(row.arm_id == "metadata_forced_top_k_sensitivity" for row in sensitivity))
+    with self.assertRaisesRegex(ValueError, "INVALID_METADATA_RANKING_ROW"):
+      video_candidates_from_metadata_ranking(query, (("a", "r", 1, 1), ("b", "r", 1, 1)))
+    fewer_than_k = rank_metadata_videos("rehearsal dancer", videos, top_k=5)
+    more_than_k = rank_metadata_videos("dancer", videos + (
+        MetadataVideo("v4", "r1", title="Dancer rehearsal"),
+        MetadataVideo("v5", "r1", title="Dancer performance")), top_k=2)
+    self.assertLess(len(fewer_than_k), 5)
+    self.assertEqual(len(more_than_k), 2)
 
 
   def test_complete_link_does_not_collapse_nontransitive_abc_chain(self):
@@ -127,7 +296,7 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
     query = StudyQuery("q1", "find a dancer", False)
     bundles = build_judgment_bundles(query, (_video_candidate("video-sem", "semantic"),
                                               _video_candidate("video-meta", "metadata", rank=2)), clusters,
-                                     run_seed="run-A")
+                                     run_seed="A" * 32)
     self.assertEqual(len(bundles.public_records), 2)  # one video label and one exact moment label
     self.assertNotEqual(bundles.public_records[0]["judge_id"], bundles.public_records[1]["judge_id"])
     for record in bundles.public_records:
@@ -149,9 +318,9 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
     merged = cluster_moments((_candidate("a", 0, 10, rank=1), _candidate("b", 5, 15, rank=2)))
     self.assertEqual((merged[0].start_pts, merged[0].end_pts_exclusive), (0, 15))
     query = StudyQuery("q1", "find a dancer", False)
-    single_id = next(r["judge_id"] for r in build_judgment_bundles(query, (), singleton, run_seed="same").public_records
+    single_id = next(r["judge_id"] for r in build_judgment_bundles(query, (), singleton, run_seed="S" * 32).public_records
                      if r["kind"] == "moment")
-    merged_id = next(r["judge_id"] for r in build_judgment_bundles(query, (), merged, run_seed="same").public_records
+    merged_id = next(r["judge_id"] for r in build_judgment_bundles(query, (), merged, run_seed="S" * 32).public_records
                      if r["kind"] == "moment")
     self.assertEqual(single_id, merged_id)
 
@@ -160,10 +329,12 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
     clusters = cluster_moments((_candidate("a", 0, 10),))
     videos = (_video_candidate("video-sem", "semantic"), _video_candidate("video-meta", "metadata", rank=2))
     query = StudyQuery("q1", "find a dancer", False)
-    a = build_judgment_bundles(query, videos, clusters, run_seed="A")
-    self.assertEqual(a, build_judgment_bundles(query, videos, clusters, run_seed="A"))
-    b = build_judgment_bundles(query, videos, clusters, run_seed="B")
+    a = build_judgment_bundles(query, videos, clusters, run_seed="A" * 32)
+    self.assertEqual(a, build_judgment_bundles(query, videos, clusters, run_seed="A" * 32))
+    b = build_judgment_bundles(query, videos, clusters, run_seed="B" * 32)
     self.assertTrue({r["judge_id"] for r in a.public_records}.isdisjoint(r["judge_id"] for r in b.public_records))
+    with self.assertRaisesRegex(ValueError, "INVALID_RUN_SEED"):
+      build_judgment_bundles(query, videos, clusters, run_seed="guessable")
 
 
   def test_zero_denominators_fixed_k_and_cannot_judge_are_reported_truthfully(self):
@@ -174,23 +345,27 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
                                 labels={
                                     "a": {"judgeability": "CANNOT_JUDGE", "usefulness": None,
                                           "judgeability_labels": ("CANNOT_JUDGE", "JUDGEABLE"),
-                                          "usefulness_labels": (4, 5)},
-                                    "b": {"judgeability": "JUDGEABLE", "useful": False, "moment_usefulness": 3,
+                                          "usefulness_labels": (None, "USEFUL")},
+                                    "b": {"judgeability": "JUDGEABLE", "useful": False, "moment_usefulness": 1,
                                           "judgeability_labels": ("JUDGEABLE", "JUDGEABLE"),
-                                          "usefulness_labels": (3, 3)},
+                                          "usefulness_labels": ("NOT_USEFUL", "NOT_USEFUL")},
                                 },
                                 confirmed_no_match_queries=frozenset({"q2"}),
-                                abstained_queries=frozenset({"q2"}))
-    self.assertEqual((metrics["filled_slots"]["numerator"], metrics["filled_slots"]["denominator"]), (2, 3))
-    self.assertEqual((metrics["unfilled_slots"]["numerator"], metrics["unfilled_slots"]["denominator"]), (1, 3))
-    self.assertEqual(metrics["judgeable_useful_fraction"]["denominator"], 1)
-    self.assertEqual((metrics["ordinal_agreement"]["numerator"], metrics["ordinal_agreement"]["denominator"]),
+                                abstained_queries=frozenset({"q2"}), arms=("semantic",),
+                                query_ids=frozenset({"q1", "q2"}),
+                                execution_statuses={("q1", "semantic"): "COMPLETED",
+                                                    ("q2", "semantic"): "COMPLETED"})
+    arm = metrics["arm_metrics"]["semantic"]
+    self.assertEqual((arm["filled_slots"]["numerator"], arm["filled_slots"]["denominator"]), (2, 6))
+    self.assertEqual((arm["unfilled_slots"]["numerator"], arm["unfilled_slots"]["denominator"]), (4, 6))
+    self.assertEqual(arm["judgeable_useful_fraction"]["denominator"], 1)
+    self.assertEqual((metrics["ordinal_exact_agreement"]["numerator"], metrics["ordinal_exact_agreement"]["denominator"]),
                      (1, 1))
     self.assertEqual(metrics["paired_moment_lift"]["status"], "NOT_EVALUABLE")
-    self.assertEqual(metrics["no_match_any_result_rate"]["numerator"], 0)
-    self.assertEqual(metrics["abstention"]["numerator"], 1)
-    self.assertEqual(metrics["fixed_k_useful_yield"]["lower_numerator"], 0)
-    self.assertEqual(metrics["fixed_k_useful_yield"]["upper_numerator"], 1)
+    self.assertEqual(arm["confirmed_no_match_any_result_rate"]["numerator"], 0)
+    self.assertEqual(arm["false_abstention"]["numerator"], 0)
+    self.assertEqual(arm["fixed_k_useful_yield"]["lower_numerator"], 0)
+    self.assertEqual(arm["fixed_k_useful_yield"]["upper_numerator"], 1)
 
   def test_localization_requires_independent_compatible_reference(self):
     candidate = _candidate("a", 10, 20)
@@ -202,6 +377,8 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
     self.assertEqual(result["iou"].denominator, 3)
     self.assertEqual(localization_overlap(candidate, replace(reference, source_revision_id="rev2"))["status"],
                      "NOT_EVALUABLE")
+    self.assertEqual(localization_overlap(candidate, replace(reference, query_id="another-query"))["status"],
+                     "NOT_EVALUABLE")
 
   def test_video_relevance_is_paired_separately_from_semantic_moment_utility(self):
     slots = (
@@ -209,52 +386,64 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
         {"query_id": "q", "arm_id": "metadata", "candidate_id": "m"},
     )
     labels = {"s": {"useful": False, "moment_usefulness": 1, "video_relevance": True},
-              "m": {"useful": True, "moment_usefulness": 3, "video_relevance": True}}
+              "m": {"useful": True, "moment_usefulness": 2, "video_relevance": True}}
     bundle = build_judgment_bundles(
         StudyQuery("q", "find", False),
         (VideoCandidate("vs", "semantic", "q", "v", "r", 1, .8),
          VideoCandidate("vm", "metadata", "q", "v", "r", 1, 0)),
-        (), run_seed="seed")
+        (), run_seed="S" * 32)
     video_judgment_id = bundle.private_rankings[0]["judge_id"]
     metrics = recompute_metrics(top_k=1, slots=slots, labels=labels,
                                 video_rankings=bundle.private_rankings,
                                 video_judgments={video_judgment_id: True})
     self.assertEqual(metrics["paired_video_difference"]["numerator"], 0)
-    self.assertEqual(metrics["absolute_semantic_moment_utility"], {"status": "EVALUABLE", "numerator": 1,
-                                                                    "denominator": 1, "value": 1})
+    self.assertEqual(metrics["arm_metrics"]["semantic"]["absolute_semantic_moment_utility"],
+                     {"status": "EVALUABLE", "numerator": 0, "denominator": 1, "value": Fraction(0, 1),
+                      "lower_numerator": 0, "upper_numerator": 0,
+                      "denominator_unit": "frozen_query_arm_slots"})
     self.assertEqual(metrics["paired_moment_lift"]["status"], "NOT_EVALUABLE")
 
   def test_no_match_result_rate_and_abstention_are_distinct(self):
     slots = ({"query_id": "q0", "arm_id": "semantic", "candidate_id": "x"},)
     metrics = recompute_metrics(top_k=1, slots=slots, labels={"x": {"useful": False, "moment_usefulness": 1}},
                                 queries=(StudyQuery("q0", "find nothing", True),
-                                         StudyQuery("q1", "find nothing else", True)),
-                                abstained_queries=frozenset({"q1"}))
-    self.assertEqual((metrics["no_match_any_result_rate"]["numerator"],
-                      metrics["no_match_any_result_rate"]["denominator"]), (1, 2))
-    self.assertEqual((metrics["abstention"]["numerator"], metrics["abstention"]["denominator"]), (1, 2))
-    self.assertEqual(metrics["false_abstention"]["numerator"], 0)
-    self.assertEqual(metrics["no_match_any_result_rate"]["numerator_unit"],
-                     "confirmed_no_match_queries_with_any_result")
+                                         StudyQuery("q1", "find nothing else", True),
+                                         StudyQuery("q2", "still nothing", True)),
+                                abstentions=frozenset({("q1", "semantic")}), arms=("semantic",),
+                                execution_statuses={("q0", "semantic"): "COMPLETED",
+                                                    ("q1", "semantic"): "COMPLETED",
+                                                    ("q2", "semantic"): "COMPLETED"})
+    arm = metrics["arm_metrics"]["semantic"]
+    self.assertEqual((arm["confirmed_no_match_any_result_rate"]["numerator"],
+                      arm["confirmed_no_match_any_result_rate"]["denominator"]), (1, 3))
+    self.assertEqual((arm["abstention"]["numerator"], arm["abstention"]["denominator"]), (1, 3))
+    self.assertEqual((arm["confirmed_no_match_completed_empty_rate"]["numerator"],
+                      arm["confirmed_no_match_completed_empty_rate"]["denominator"]), (2, 3))
+    self.assertEqual(arm["false_abstention"]["numerator"], 0)
 
   def test_confirmed_no_match_useful_contradiction_has_explicit_denominator(self):
     slots = ({"query_id": "q", "arm_id": "semantic", "candidate_id": "x"},)
-    metrics = recompute_metrics(top_k=1, slots=slots, labels={"x": {"useful": True, "moment_usefulness": 5}},
+    metrics = recompute_metrics(top_k=1, slots=slots, labels={"x": {"useful": True, "moment_usefulness": 2}},
                                 confirmed_no_match_queries=frozenset({"q"}))
-    self.assertEqual((metrics["no_match_useful_contradiction_rate"]["numerator"],
-                      metrics["no_match_useful_contradiction_rate"]["denominator"]), (1, 1))
+    self.assertEqual(metrics["arm_metrics"]["semantic"]["confirmed_no_match_judged_useful_slot_count"], 1)
 
   def test_false_abstention_is_separate_and_paired_moment_lift_requires_capability(self):
     slots = (
         {"query_id": "q", "arm_id": "semantic", "candidate_id": "s"},
         {"query_id": "q", "arm_id": "metadata", "candidate_id": "m"},
     )
-    labels = {"s": {"useful": True, "moment_usefulness": 4},
-              "m": {"useful": False, "moment_usefulness": 2}}
-    metrics = recompute_metrics(top_k=1, slots=slots, labels=labels, abstained_queries=frozenset({"q"}),
-                                metadata_has_moment_localization=True)
-    self.assertEqual(metrics["false_abstention"]["numerator"], 1)
-    self.assertEqual(metrics["paired_moment_lift"]["value"], 2)
+    labels = {"s": {"useful": True, "moment_usefulness": 2}}
+    metrics = recompute_metrics(top_k=1, slots=(slots[0],), labels=labels,
+                                query_ids=frozenset({"q"}), arms=("semantic", "metadata"),
+                                execution_statuses={("q", "semantic"): "COMPLETED",
+                                                    ("q", "metadata"): "COMPLETED"},
+                                query_answerability={"q": "ANSWERABLE"},
+                                abstentions=frozenset({("q", "metadata")}))
+    self.assertEqual(metrics["arm_metrics"]["metadata"]["false_abstention"]["numerator"], 1)
+    self.assertEqual(metrics["arm_metrics"]["semantic"]["false_abstention"]["numerator"], 0)
+    self.assertEqual(metrics["arm_metrics"]["semantic"]["result_count"], 1)
+    self.assertEqual(metrics["arm_metrics"]["metadata"]["result_count"], 0)
+    self.assertEqual(metrics["paired_moment_lift"]["status"], "NOT_EVALUABLE")
 
   def test_metric_oracles_recompute_query_success_duplicate_burden_and_ordinal_agreement(self):
     slots = (
@@ -262,41 +451,50 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
         {"query_id": "q", "arm_id": "metadata", "candidate_id": "m", "duplicate_burden": 0},
     )
     labels = {
-        "s": {"useful": True, "moment_usefulness": 4, "judgeability_labels": ("JUDGEABLE", "JUDGEABLE"),
-              "usefulness_labels": (4, 4)},
-        "m": {"useful": False, "moment_usefulness": 2, "judgeability_labels": ("JUDGEABLE", "JUDGEABLE"),
-              "usefulness_labels": (2, 3)},
+        "s": {"useful": True, "moment_usefulness": 2, "judgeability_labels": ("JUDGEABLE", "JUDGEABLE"),
+              "usefulness_labels": ("USEFUL", "USEFUL")},
+        "m": {"useful": False, "moment_usefulness": 1, "judgeability_labels": ("JUDGEABLE", "JUDGEABLE"),
+              "usefulness_labels": ("PARTLY_USEFUL", "USEFUL")},
     }
-    metrics = recompute_metrics(top_k=1, slots=slots, labels=labels)
-    self.assertEqual((metrics["query_success"]["numerator"], metrics["query_success"]["denominator"]), (1, 2))
-    self.assertEqual((metrics["duplicate_burden"]["numerator"], metrics["duplicate_burden"]["denominator"]),
-                     (2, 2))
-    self.assertEqual((metrics["ordinal_agreement"]["numerator"], metrics["ordinal_agreement"]["denominator"]),
+    metrics = recompute_metrics(top_k=1, slots=slots, labels=labels,
+                                query_answerability={"q": "ANSWERABLE"}, arms=("semantic", "metadata"))
+    self.assertEqual((metrics["arm_metrics"]["semantic"]["query_success"]["numerator"],
+                      metrics["arm_metrics"]["semantic"]["query_success"]["denominator"]), (1, 1))
+    self.assertEqual((metrics["arm_metrics"]["semantic"]["duplicate_burden"]["numerator"],
+                      metrics["arm_metrics"]["semantic"]["duplicate_burden"]["denominator"]),
+                     (2, 1))
+    self.assertEqual((metrics["ordinal_exact_agreement"]["numerator"], metrics["ordinal_exact_agreement"]["denominator"]),
                      (1, 2))
 
   def test_pooled_video_label_conflict_is_rejected(self):
     rankings = (
         {"kind": "video", "query_id": "q", "arm_id": "semantic", "video_id": "v",
-         "source_revision_id": "r", "judge_id": "j1"},
+         "source_revision_id": "r", "judge_id": "j1", "rank": 1},
         {"kind": "video", "query_id": "q", "arm_id": "semantic", "video_id": "v",
-         "source_revision_id": "r", "judge_id": "j2"},
+         "source_revision_id": "r", "judge_id": "j2", "rank": 2},
     )
     with self.assertRaisesRegex(ValueError, "CONFLICTING_POOLED_VIDEO_LABELS"):
-      recompute_metrics(top_k=1, slots=(), labels={}, video_rankings=rankings,
+      recompute_metrics(top_k=2, slots=(), labels={}, video_rankings=rankings,
                         video_judgments={"j1": False, "j2": True})
 
-  def test_all_empty_metric_denominators_are_not_evaluable(self):
-    metrics = recompute_metrics(top_k=2, slots=(), labels={})
-    for key in ("fixed_k_useful_yield", "judgeable_useful_fraction", "filled_slots", "unfilled_slots",
-                "query_success", "paired_video_difference", "absolute_semantic_moment_utility",
-                "no_match_any_result_rate", "no_match_useful_contradiction_rate", "abstention",
-                "false_abstention", "judgeability_agreement", "ordinal_agreement", "paired_moment_lift"):
+  def test_all_empty_completed_execution_is_measured_as_zero_slots(self):
+    metrics = recompute_metrics(top_k=2, slots=(), labels={}, queries=(StudyQuery("q", "query"),),
+                                arms=("semantic",), execution_statuses={("q", "semantic"): "COMPLETED"})
+    arm = metrics["arm_metrics"]["semantic"]
+    self.assertEqual(arm["fixed_k_useful_yield"]["status"], "EVALUABLE")
+    self.assertEqual((arm["fixed_k_useful_yield"]["numerator"],
+                      arm["fixed_k_useful_yield"]["denominator"]), (0, 2))
+    self.assertEqual(arm["filled_slots"]["numerator"], 0)
+    self.assertEqual(arm["unfilled_slots"]["numerator"], 2)
+    for key in ("judgeable_useful_fraction", "query_success", "false_abstention",
+                "confirmed_no_match_any_result_rate"):
       with self.subTest(metric=key):
-        self.assertEqual(metrics[key]["status"], "NOT_EVALUABLE")
+        self.assertEqual(arm[key]["status"], "NOT_EVALUABLE")
+    self.assertEqual(metrics["paired_moment_lift"]["status"], "NOT_EVALUABLE")
 
   def test_private_arm_rank_score_and_locator_are_not_in_public_schema(self):
     cluster = cluster_moments((_candidate("a", 0, 10, arm="semantic", rank=3),))[0]
-    bundle = build_judgment_bundles(StudyQuery("q1", "find a dancer", False), (), (cluster,), run_seed="seed")
+    bundle = build_judgment_bundles(StudyQuery("q1", "find a dancer", False), (), (cluster,), run_seed="S" * 32)
     self.assertEqual((bundle.private_rankings[0]["arm_id"], bundle.private_rankings[0]["rank"],
                       bundle.private_rankings[0]["score"]), ("semantic", 3, 0.99))
     self.assertIn("secret/a", bundle.private_resolvers[0]["candidate_locators"].values())
