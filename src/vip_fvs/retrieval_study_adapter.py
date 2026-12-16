@@ -219,7 +219,7 @@ def rank_metadata_videos(
 def video_candidates_from_metadata_ranking(
     query: StudyQuery,
     ranked_rows: Sequence[tuple[str, str, int, int]],
-    *, arm_id: str = "metadata",
+    *, arm_id: str = "metadata", zero_match_policy: str = "MATCHES_ONLY",
 ) -> tuple[VideoCandidate, ...]:
     """Convert lexical rank output into the shared video judgment pool."""
     if not isinstance(query, StudyQuery):
@@ -227,6 +227,12 @@ def video_candidates_from_metadata_ranking(
     _required_text(query.query_id, "query_id")
     _required_text(query.text, "query_text")
     _required_text(arm_id, "arm_id")
+    if zero_match_policy not in {"MATCHES_ONLY", "FORCED_TOP_K"}:
+        raise ValueError("INVALID_METADATA_ZERO_MATCH_POLICY")
+    if zero_match_policy == "FORCED_TOP_K" and arm_id != "metadata_forced_top_k_sensitivity":
+        raise ValueError("FORCED_TOP_K_REQUIRES_SENSITIVITY_ARM_ID")
+    if zero_match_policy == "MATCHES_ONLY" and arm_id != "metadata":
+        raise ValueError("MATCHES_ONLY_REQUIRES_PRIMARY_METADATA_ARM_ID")
     if type(query.confirmed_no_match) is not bool:
         raise ValueError("INVALID_NO_MATCH_STATUS")
     candidates: list[VideoCandidate] = []
@@ -244,6 +250,8 @@ def video_candidates_from_metadata_ranking(
         if identity in seen:
             raise ValueError("DUPLICATE_METADATA_RANKING_IDENTITY")
         seen.add(identity)
+        if zero_match_policy == "MATCHES_ONLY" and row[3] == 0:
+            raise ValueError("ZERO_SCORE_IN_MATCHES_ONLY_RANKING")
         candidate_id = "metadata:" + hashlib.sha256(
             f"{query.query_id}\0{video_id}\0{revision_id}".encode("utf-8")
         ).hexdigest()
@@ -538,6 +546,8 @@ def recompute_metrics(
     if (any(not isinstance(slot, Mapping) for slot in slots)
             or any(not isinstance(row, Mapping) for row in video_rankings)):
         raise ValueError("INVALID_RESULT_RECORD")
+    if any(row.get("kind") != "video" for row in video_rankings):
+        raise ValueError("INVALID_VIDEO_RANKING_KIND")
     observed_arms = {slot.get("arm_id") for slot in slots}
     observed_arms.update(row.get("arm_id") for row in video_rankings)
     if any(type(arm) is not str or not arm.strip() for arm in observed_arms):
@@ -934,5 +944,8 @@ def recompute_metrics(
             "excluded_pair_count": ordinal_excluded_count,
         }),
         "ordinal_weighted_agreement": MappingProxyType(agreement_weights),
+        "ordinal_agreement_designation": MappingProxyType({
+            "primary": "LINEAR", "sensitivity": ("QUADRATIC",),
+        }),
         "paired_moment_lift": paired_moment_metric,
         "recall": {"status": "NOT_EVALUABLE", "reason": "RELEVANT_RESULT_UNIVERSE_NOT_ESTABLISHED"}}

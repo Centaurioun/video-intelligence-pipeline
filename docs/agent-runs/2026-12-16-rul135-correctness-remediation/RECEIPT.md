@@ -27,11 +27,11 @@ The designated Principal Architect conversation issued a binding interim ruling 
 - F03: primary retrieval metrics are explicitly keyed by arm and include `arm_id`, K, query count, per-query records and execution completeness.
 - F04: paired video success is query-specific, uses a common frozen query universe, counts two completed empty arms as paired zero/zero, excludes incomplete pairs, and deduplicates by `(video_id, source_revision_id)` with unique ranks.
 - F05: implemented according to the Architect ruling above. Synthetic independent calculation expects linear observed agreement `3/4`, expected agreement `1/2`, and kappa `1/2` on the two-pair oracle; degenerate expected-agreement-one returns `NOT_EVALUABLE`.
-- F06: primary default is now `MATCHES_ONLY`; forced Top-K must be requested explicitly and converted into an explicitly named sensitivity arm. Zero-positive-match output is empty; fewer than K matches leave unfilled fixed-K slots.
+- F06: primary default is now `MATCHES_ONLY`; forced Top-K must be requested explicitly and converted into the exactly named `metadata_forced_top_k_sensitivity` arm. The conversion helper rejects policy/arm mismatches and zero-score rows in the primary arm. Zero-positive-match output is empty; fewer than K matches leave unfilled fixed-K slots.
 
 ## Additional validation addressed
 
-Validation rejects duplicate candidate IDs/ranks, invalid or unknown query-arm identities, duplicate/invalid execution universes, result rows paired with incomplete execution, missing labels distinct from `CANNOT_JUDGE`, conflicting boolean and ordinal labels, malformed no-match/abstention states, short run seeds, incompatible query-specific localization references, and public records containing private rank/locator data. All six findings have focused regression coverage.
+Validation rejects duplicate candidate IDs/ranks, invalid or unknown query-arm identities, duplicate/invalid execution universes, result rows paired with incomplete execution, missing labels distinct from `CANNOT_JUDGE`, conflicting boolean and ordinal labels, malformed no-match/abstention states, short run seeds, incompatible query-specific localization references, unknown video-ranking kinds, and public records containing private rank/locator data. Explicit abstention counts are separate from completed-empty-result counts. All six findings have focused regression coverage.
 
 ## Six-cycle refinement record
 
@@ -40,7 +40,7 @@ Validation rejects duplicate candidate IDs/ranks, invalid or unknown query-arm i
 3. **RED:** old candidate was exercised through an isolated import of the immutable `920bc…` source. Counterexamples observed: F01 used denominator 5 rather than 50 for ten queries at K=5; F02 false abstention was 0/1 rather than 1/1 for a completed empty answerable search; F03 omitted arm metrics; F04 discarded completed empty paired queries; F05 had no weighted agreement and admitted a nonapproved five-level path. F06 was escalated for architectural adjudication rather than treated as a code defect.
 4. **Implement:** changes are confined to the adapter and its focused unit test. The F05/F06 ruling is now reflected without changing the original receipt.
 5. **GREEN / adversarial check:** focused `unittest` suite passes 33 tests; `py_compile` and `git diff --check` pass. The suite includes empty, missing, failed, zero-match, under-K and over-K cases, exact/adjacent/opposite ordinal differences, CANNOT_JUDGE exclusion, degenerate kappa and an independent rational oracle.
-6. **Review / freeze:** independent reviewers must inspect the same final immutable SHA using separate numerical and identity/blinding/temporal lenses. No integration, product acceptance, pilot execution or Gate claim follows from this receipt.
+6. **Review / freeze:** on interim immutable SHA `c87316d4735fd14d1210c0836fc67f044e60a9bd`, the independent numerical reviewer and source/timebase reviewer reported no findings; the identity/blinding reviewer correctly stopped before code review because its verified checkout was detached. Subsequent hardening changes remain unreviewed. Independent review must be repeated on the final exact candidate SHA using separate numerical and identity/blinding/temporal lenses. No integration, product acceptance, pilot execution or Gate claim follows from this receipt.
 
 ## Environment and verification limits
 

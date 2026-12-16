@@ -175,6 +175,8 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
                      ((1, 0, 0), (0, 0, 0), (0, 1, 0)))
     self.assertEqual(metrics["ordinal_agreement_counts"]["valid_pair_count"], 2)
     self.assertEqual(metrics["ordinal_agreement_counts"]["excluded_pair_count"], 0)
+    self.assertEqual(metrics["ordinal_agreement_designation"],
+                     {"primary": "LINEAR", "sensitivity": ("QUADRATIC",)})
 
   def test_ordinal_kappa_degenerate_denominator_is_not_evaluable_and_excludes_cannot_judge(self):
     metrics = recompute_metrics(top_k=1, slots=(), labels={
@@ -216,8 +218,13 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
     self.assertEqual([row[3] for row in forced], [0, 0])
     self.assertEqual(matches_only, ())
     sensitivity = video_candidates_from_metadata_ranking(
-        query, forced, arm_id="metadata_forced_top_k_sensitivity")
+        query, forced, arm_id="metadata_forced_top_k_sensitivity",
+        zero_match_policy="FORCED_TOP_K")
     self.assertTrue(all(row.arm_id == "metadata_forced_top_k_sensitivity" for row in sensitivity))
+    with self.assertRaisesRegex(ValueError, "FORCED_TOP_K_REQUIRES_SENSITIVITY_ARM_ID"):
+      video_candidates_from_metadata_ranking(query, forced, zero_match_policy="FORCED_TOP_K")
+    with self.assertRaisesRegex(ValueError, "ZERO_SCORE_IN_MATCHES_ONLY_RANKING"):
+      video_candidates_from_metadata_ranking(query, forced[:1])
     with self.assertRaisesRegex(ValueError, "INVALID_METADATA_RANKING_ROW"):
       video_candidates_from_metadata_ranking(query, (("a", "r", 1, 1), ("b", "r", 1, 1)))
     fewer_than_k = rank_metadata_videos("rehearsal dancer", videos, top_k=5)
