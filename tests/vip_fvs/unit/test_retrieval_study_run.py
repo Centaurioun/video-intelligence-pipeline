@@ -36,8 +36,17 @@ class RetrievalStudyRunTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "INVALID_RUN_SEED"):
             run_study(_spec(), (), run_seed=b"short")
         secret = bytes(range(32))
-        result = run_study(_spec(), (), run_seed=secret)
-        self.assertNotIn(repr(secret), repr(result))
+        pairs = (_pair("semantic", videos=(VideoCandidate("sv", "semantic", "q1", "v1", "r1", 1),)),
+                 _pair("metadata"))
+        result = run_study(_spec(), pairs, run_seed=secret)
+        rendered_result = repr(result)
+        self.assertNotIn(repr(secret), rendered_result)
+        self.assertNotIn(secret.hex(), rendered_result)
+        other_seed_result = run_study(_spec(), pairs, run_seed=bytes(reversed(range(32))))
+        self.assertNotEqual(
+            tuple(row["judge_id"] for row in result.public_judgments),
+            tuple(row["judge_id"] for row in other_seed_result.public_judgments),
+        )
 
     def test_materializes_complete_pair_universe_and_keeps_missing_distinct(self):
         result = run_study(_spec(), (
@@ -99,6 +108,10 @@ class RetrievalStudyRunTests(unittest.TestCase):
         again = run_study(_spec(), pairs, run_seed=b"S" * 32)
         self.assertEqual(first.public_judgments, again.public_judgments)
         self.assertTrue(first.public_judgments)
+        # Query text is intentionally visible so judges can assess relevance;
+        # the study blinds arm, rank, score, source identity, and locator.
+        self.assertEqual({row["query_id"] for row in first.public_judgments}, {"q1"})
+        self.assertEqual({row["query"] for row in first.public_judgments}, {"find a person crossing"})
         forbidden = {"arm_id", "rank", "score", "video_id", "source_revision_id", "locator",
                      "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den", "labels"}
         for row in first.public_judgments:
