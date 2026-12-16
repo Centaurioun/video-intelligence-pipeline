@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import CryptoKit
 
 public enum HarnessError: Error, Equatable {
     case invalidDuration
@@ -13,6 +14,120 @@ public enum HarnessError: Error, Equatable {
     case incompleteMarker(Int)
     case invalidManifest
     case unauthorizedRehearsal
+    case invalidArtifact
+    case missingToolIdentity
+    case preflightRejected
+    case authorityRejected
+    case sessionNotReady
+}
+
+public struct SystemToolIdentity: Decodable, Equatable {
+    public let path: String
+    public let sha256: String?
+}
+
+public struct SystemToolIdentityContract: Decodable {
+    public let mode: String
+    public let paths: [SystemToolIdentity]
+
+    public static let requiredPaths = ["/usr/bin/codesign", "/usr/bin/shasum", "/bin/mkdir", "/usr/bin/hdiutil",
+                                       "/usr/sbin/diskutil", "/usr/libexec/PlistBuddy", "/bin/df", "/usr/bin/stat"]
+
+    public func validateBaseline() throws {
+        guard mode == "exact-path-sha256-required-before-admission",
+              paths.map(\.path) == Self.requiredPaths,
+              paths.allSatisfy({ tool in
+                  guard let digest = tool.sha256 else { return false }
+                  return digest.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil
+              }) else { throw HarnessError.missingToolIdentity }
+    }
+}
+
+/// Rebuilds the accepted RUL-147 manifest bytes from the bundle tree without following
+/// symlinks. This is a read-only identity operation; it never launches bundle contents.
+public enum CanonicalBundleManifest {
+    public static let acceptedSHA256 = "1da17c68fde6fa405a90d64ae8525cc87141facfeaf722b444a346dc10006ce4"
+    private static let header = "VIP-RUL-147-CANONICAL-BUNDLE-MANIFEST\t1\n"
+
+    public static func bytes(rootPath: String) throws -> Data {
+        guard rootPath.hasPrefix("/"), URL(fileURLWithPath: rootPath).lastPathComponent == "VIPSandboxQualification.app" else {
+            throw HarnessError.invalidArtifact
+        }
+        var records: [String] = []
+        try appendEntry(path: rootPath, relative: "VIPSandboxQualification.app", records: &records)
+        records.sort {
+            let left = $0.split(separator: "\t", omittingEmptySubsequences: false)[3]
+            let right = $1.split(separator: "\t", omittingEmptySubsequences: false)[3]
+            return Array(left.utf8).lexicographicallyPrecedes(Array(right.utf8))
+        }
+        return Data((header + records.joined()).utf8)
+    }
+
+    public static func sha256(rootPath: String) throws -> String {
+        digest(try bytes(rootPath: rootPath))
+    }
+
+    public static func digest(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    public static func matchesAcceptedBundle(rootPath: String) throws -> Bool {
+        try sha256(rootPath: rootPath) == acceptedSHA256
+    }
+
+    private static func appendEntry(path: String, relative: String, records: inout [String]) throws {
+        guard Self.safeASCII(relative) else { throw HarnessError.invalidArtifact }
+        var info = stat()
+        guard Darwin.lstat(path, &info) == 0 else { throw HarnessError.invalidArtifact }
+        let kind = info.st_mode & S_IFMT
+        if kind == S_IFDIR {
+            records.append("D\t0\t-\t\(relative)\n")
+            let names = try FileManager.default.contentsOfDirectory(atPath: path).sorted { Array($0.utf8).lexicographicallyPrecedes(Array($1.utf8)) }
+            for name in names {
+                guard Self.safeASCII(name) else { throw HarnessError.invalidArtifact }
+                try appendEntry(path: path + "/" + name, relative: relative + "/" + name, records: &records)
+            }
+        } else if kind == S_IFREG {
+            let data = try readRegularFile(path: path, expected: info)
+            records.append("F\t\(data.count)\t\(digest(data))\t\(relative)\n")
+        } else if kind == S_IFLNK {
+            var target = [CChar](repeating: 0, count: Int(PATH_MAX))
+            let count = path.withCString { Darwin.readlink($0, &target, target.count) }
+            guard count > 0 else { throw HarnessError.invalidArtifact }
+            let targetData = Data(target.prefix(count).map { UInt8(bitPattern: $0) })
+            guard let literal = String(data: targetData, encoding: .ascii), Self.safeASCII(literal) else { throw HarnessError.invalidArtifact }
+            records.append("L\t\(targetData.count)\t\(digest(targetData))\t\(relative)\t\(literal)\n")
+        } else {
+            throw HarnessError.invalidArtifact
+        }
+    }
+
+    private static func readRegularFile(path: String, expected: stat) throws -> Data {
+        let fd = path.withCString { Darwin.open($0, O_RDONLY | O_CLOEXEC | O_NOFOLLOW) }
+        guard fd >= 0 else { throw HarnessError.invalidArtifact }
+        defer { _ = Darwin.close(fd) }
+        var opened = stat()
+        guard Darwin.fstat(fd, &opened) == 0, (opened.st_mode & S_IFMT) == S_IFREG,
+              opened.st_dev == expected.st_dev, opened.st_ino == expected.st_ino else { throw HarnessError.invalidArtifact }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+        while true {
+            let amount = Darwin.read(fd, &buffer, buffer.count)
+            if amount == 0 { break }
+            guard amount > 0, data.count <= 64 * 1024 * 1024 - amount else { throw HarnessError.invalidArtifact }
+            data.append(contentsOf: buffer.prefix(amount))
+        }
+        var after = stat()
+        guard Darwin.fstat(fd, &after) == 0, after.st_dev == opened.st_dev, after.st_ino == opened.st_ino,
+              after.st_size == opened.st_size, data.count == opened.st_size else { throw HarnessError.invalidArtifact }
+        return data
+    }
+
+    private static func safeASCII(_ value: String) -> Bool {
+        guard !value.isEmpty, value.utf8.allSatisfy({ $0 >= 0x20 && $0 <= 0x7e }) else { return false }
+        let components = value.split(separator: "/", omittingEmptySubsequences: false)
+        return !value.contains("\t") && !value.contains("\r") && !value.contains("\n") && !components.contains(".") && !components.contains("..")
+    }
 }
 
 /// Operational descriptors are data only. This decoder never creates a ProcessInvocation
@@ -193,7 +308,7 @@ public struct InertRehearsalAdapter {
     }
 
     /// Produces fixture-only invocations. The manifest executable is retained as inert data.
-    public func fixtureInvocations() throws -> [ProcessInvocation] {
+    public func fixtureInvocations(rootContractArguments: [String] = []) throws -> [ProcessInvocation] {
         try manifest.operations.filter { $0.id != "optional-exact-volume-detach" }.map { operation in
             let encoded = try JSONEncoder().encode(operation.argv)
             let data = try JSONSerialization.data(withJSONObject: ["operation": operation.id,
@@ -202,7 +317,7 @@ public struct InertRehearsalAdapter {
                                                                    "argv": String(data: encoded, encoding: .utf8) ?? "[]"])
             guard let payload = String(data: data, encoding: .utf8), !payload.contains("\0") else { throw HarnessError.invalidManifest }
             return try ProcessInvocation(executable: fixtureExecutable,
-                                         arguments: ["--rul155-fixture", "rul156-inert-fixture", payload],
+                                         arguments: rootContractArguments + ["--rul155-fixture", "rul156-inert-fixture", payload],
                                          timeout: DurationBudget(nanoseconds: min(operation.localBudgetNs, manifest.globalBudgetNs)))
         }
     }
@@ -210,13 +325,13 @@ public struct InertRehearsalAdapter {
     /// Consumes only a fresh rehearsal identity before any bounded test-runner process starts.
     /// No operation descriptor executable is ever used as a Process executable.
     public func rehearse(attemptID: String, writer: DescriptorRelativeWriter,
-                         executor: InertProcessExecutor) throws -> [InertProcessRecord] {
+                         executor: InertProcessExecutor, rootContractArguments: [String] = []) throws -> [InertProcessRecord] {
         guard attemptID.hasPrefix("rul156-test-"),
               attemptID != manifest.proposedAttemptId,
               attemptID != manifest.consumedAttemptId else { throw HarnessError.unauthorizedRehearsal }
         try AttemptRegistry(writer: writer).consume(attemptID)
         var records: [InertProcessRecord] = []
-        for invocation in try fixtureInvocations() {
+        for invocation in try fixtureInvocations(rootContractArguments: rootContractArguments) {
             let record = executor.execute(invocation)
             records.append(record)
             guard record.completion == .exited(0), record.lifecycle.directChildReaped else { break }
@@ -323,14 +438,16 @@ public struct ProcessInvocation: Equatable {
     public let executable: String
     public let arguments: [String]
     public let timeout: DurationBudget
+    public let requiresOutputEvidence: Bool
 
-    public init(executable: String, arguments: [String], timeout: DurationBudget) throws {
+    public init(executable: String, arguments: [String], timeout: DurationBudget, requiresOutputEvidence: Bool = false) throws {
         guard executable.hasPrefix("/"), !executable.contains("\0"), !arguments.contains(where: { $0.contains("\0") }) else {
             throw HarnessError.invalidCommand
         }
         self.executable = executable
         self.arguments = arguments
         self.timeout = timeout
+        self.requiresOutputEvidence = requiresOutputEvidence
     }
 }
 
@@ -380,13 +497,20 @@ public struct InertProcessLimits {
     public let terminationGrace: DurationBudget
     public let reapGrace: DurationBudget
     public let pollIntervalNanoseconds: UInt64
+    public let maximumCapturedOutputBytes: Int
+    public let outputDrainTimeout: DurationBudget
 
     public init(maximumRuntime: DurationBudget = try! DurationBudget(argument: "10s"),
                 terminationGrace: DurationBudget = try! DurationBudget(argument: "5s"),
                 reapGrace: DurationBudget = try! DurationBudget(argument: "10s"),
-                pollIntervalNanoseconds: UInt64 = 5_000_000) throws {
+                pollIntervalNanoseconds: UInt64 = 5_000_000,
+                maximumCapturedOutputBytes: Int = 65_536,
+                outputDrainTimeout: DurationBudget = try! DurationBudget(argument: "0.25s")) throws {
         guard pollIntervalNanoseconds > 0,
               pollIntervalNanoseconds <= 100_000_000,
+              maximumCapturedOutputBytes > 0,
+              maximumCapturedOutputBytes <= 1_048_576,
+              outputDrainTimeout.nanoseconds <= 1_000_000_000,
               maximumRuntime.nanoseconds <= 30_000_000_000,
               terminationGrace.nanoseconds <= 5_000_000_000,
               reapGrace.nanoseconds <= 10_000_000_000 else { throw HarnessError.invalidDeadlineContract }
@@ -394,6 +518,8 @@ public struct InertProcessLimits {
         self.terminationGrace = terminationGrace
         self.reapGrace = reapGrace
         self.pollIntervalNanoseconds = pollIntervalNanoseconds
+        self.maximumCapturedOutputBytes = maximumCapturedOutputBytes
+        self.outputDrainTimeout = outputDrainTimeout
     }
 }
 
@@ -412,7 +538,69 @@ public struct InertProcessRecord: Equatable {
     public let monotonicCompletion: UInt64
     public let completion: InertProcessCompletion
     public let standardOutput: Data
+    public let outputCaptureStatus: OutputCaptureStatus
     public let effectiveTimeout: DurationBudget
+}
+
+public enum OutputCaptureStatus: Equatable {
+    case full
+    case truncated
+    case limitReached
+    case deadlineExceeded
+    case channelStillOpen
+    case missingEvidence
+}
+
+private final class NonblockingOutputCapture {
+    private let fileDescriptor: Int32
+    private let maximumBytes: Int
+    private(set) var data = Data()
+    private(set) var reachedLimit = false
+    private(set) var observedOverflow = false
+    private(set) var reachedEOF = false
+    private(set) var readFailed = false
+
+    init(fileDescriptor: Int32, maximumBytes: Int) {
+        self.fileDescriptor = fileDescriptor
+        self.maximumBytes = maximumBytes
+        let flags = fcntl(fileDescriptor, F_GETFL)
+        if flags < 0 || fcntl(fileDescriptor, F_SETFL, flags | O_NONBLOCK) < 0 { readFailed = true }
+    }
+
+    func drainAvailable() {
+        guard !readFailed, !reachedEOF else { return }
+        var buffer = [UInt8](repeating: 0, count: 16 * 1024)
+        // Bound work per poll so a continuously writing child cannot starve deadline checks.
+        for _ in 0..<8 {
+            let count = Darwin.read(fileDescriptor, &buffer, buffer.count)
+            if count > 0 {
+                let amount = Int(count)
+                let remaining = max(0, maximumBytes - data.count)
+                if remaining > 0 { data.append(contentsOf: buffer.prefix(min(remaining, amount))) }
+                if amount > remaining { observedOverflow = true; reachedLimit = true }
+                if data.count == maximumBytes { reachedLimit = true }
+            } else if count == 0 {
+                reachedEOF = true
+                return
+            } else if errno == EAGAIN || errno == EWOULDBLOCK {
+                return
+            } else if errno == EINTR {
+                continue
+            } else {
+                readFailed = true
+                return
+            }
+        }
+    }
+
+    func status(deadlineReached: Bool, requiresEvidence: Bool) -> OutputCaptureStatus {
+        if readFailed { return .deadlineExceeded }
+        if observedOverflow && reachedEOF { return .truncated }
+        if observedOverflow { return .limitReached }
+        if !reachedEOF { return deadlineReached ? .channelStillOpen : .deadlineExceeded }
+        if requiresEvidence && data.isEmpty { return .missingEvidence }
+        return .full
+    }
 }
 
 /// Runs only an explicitly allowlisted inert executable; it has no shell or PATH dispatch.
@@ -455,20 +643,27 @@ public final class InertProcessExecutor: CommandExecutor {
             outputPipe.fileHandleForWriting.closeFile()
             return record(invocation, start: start, completion: .failedToLaunch, lifecycle: LifecycleObservation(launchRequested: true, launchObserved: false, terminationRequested: false, terminationObserved: false, exitStatus: nil, directChildReaped: false), output: Data(), effectiveTimeout: invocation.timeout)
         }
+        outputPipe.fileHandleForWriting.closeFile()
+        let outputCapture = NonblockingOutputCapture(fileDescriptor: outputPipe.fileHandleForReading.fileDescriptor,
+                                                     maximumBytes: limits.maximumCapturedOutputBytes)
 
         var terminationRequested = false
         var terminationObserved = false
-        while process.isRunning && clock.now < deadline { pause() }
+        while process.isRunning && clock.now < deadline {
+            outputCapture.drainAvailable()
+            pause()
+        }
+        outputCapture.drainAvailable()
         let runtimeExpired = clock.now >= deadline
         if process.isRunning && runtimeExpired {
             terminationRequested = true
             process.terminate()
             let termDeadline = add(clock.now, limits.terminationGrace.nanoseconds)
-            while process.isRunning && clock.now < termDeadline { pause() }
+            while process.isRunning && clock.now < termDeadline { outputCapture.drainAvailable(); pause() }
             if process.isRunning {
                 _ = Darwin.kill(process.processIdentifier, SIGKILL)
                 let reapDeadline = add(clock.now, limits.reapGrace.nanoseconds)
-                while process.isRunning && clock.now < reapDeadline { pause() }
+                while process.isRunning && clock.now < reapDeadline { outputCapture.drainAvailable(); pause() }
             }
             terminationObserved = !process.isRunning
         }
@@ -487,16 +682,22 @@ public final class InertProcessExecutor: CommandExecutor {
             let lifecycle = LifecycleObservation(launchRequested: true, launchObserved: true,
                                                  terminationRequested: terminationRequested, terminationObserved: terminationObserved,
                                                  exitStatus: nil, directChildReaped: false, descendant: .notObserved)
-            return record(invocation, start: start, completion: .notReaped, lifecycle: lifecycle, output: Data(),
+            return record(invocation, start: start, completion: .notReaped, lifecycle: lifecycle, output: outputCapture.data,
+                          outputStatus: outputCapture.status(deadlineReached: true, requiresEvidence: invocation.requiresOutputEvidence),
                           effectiveTimeout: try! DurationBudget(nanoseconds: runtime), completionTime: processCompletionTime)
         }
-        let output = outputPipe.fileHandleForReading.readDataToEndOfFile()
+        let outputDrainDeadline = add(clock.now, limits.outputDrainTimeout.nanoseconds)
+        while !outputCapture.reachedEOF && clock.now < outputDrainDeadline { outputCapture.drainAvailable(); pause() }
+        outputCapture.drainAvailable()
+        let outputStatus = outputCapture.status(deadlineReached: clock.now >= outputDrainDeadline,
+                                                requiresEvidence: invocation.requiresOutputEvidence)
         outputPipe.fileHandleForReading.closeFile()
         outputPipe.fileHandleForWriting.closeFile()
         let lifecycle = LifecycleObservation(launchRequested: true, launchObserved: true,
                                              terminationRequested: terminationRequested, terminationObserved: terminationObserved,
                                              exitStatus: status, directChildReaped: reaped, descendant: .notObserved)
-        return record(invocation, start: start, completion: completion, lifecycle: lifecycle, output: output,
+        return record(invocation, start: start, completion: completion, lifecycle: lifecycle, output: outputCapture.data,
+                      outputStatus: outputStatus,
                       effectiveTimeout: try! DurationBudget(nanoseconds: runtime), completionTime: processCompletionTime)
     }
 
@@ -515,11 +716,119 @@ public final class InertProcessExecutor: CommandExecutor {
     }
 
     private func record(_ invocation: ProcessInvocation, start: UInt64, completion: InertProcessCompletion,
-                        lifecycle: LifecycleObservation, output: Data, effectiveTimeout: DurationBudget,
+                        lifecycle: LifecycleObservation, output: Data, outputStatus: OutputCaptureStatus = .full,
+                        effectiveTimeout: DurationBudget,
                         completionTime: UInt64? = nil) -> InertProcessRecord {
         InertProcessRecord(invocation: invocation, lifecycle: lifecycle, monotonicStart: start,
                            monotonicCompletion: completionTime ?? clock.now, completion: completion,
-                           standardOutput: output, effectiveTimeout: effectiveTimeout)
+                           standardOutput: output, outputCaptureStatus: outputStatus, effectiveTimeout: effectiveTimeout)
+    }
+}
+
+/// Owns one explicitly allowlisted inert child across a bounded readiness/dependent-work/stop interval.
+/// It exposes only direct-child liveness and never infers descendant termination.
+public final class InertProcessSession {
+    private let invocation: ProcessInvocation
+    private let process: Process
+    private let pipe: Pipe
+    private let output: NonblockingOutputCapture
+    private let limits: InertProcessLimits
+    private let clock = SystemMonotonicClock()
+    private let start: UInt64
+    private let deadline: UInt64
+    private let readinessToken: Data
+    private var stopped = false
+
+    public init(invocation: ProcessInvocation, readinessToken: String,
+                allowedExecutables: Set<String>, limits: InertProcessLimits = try! InertProcessLimits()) throws {
+        guard allowedExecutables.contains(invocation.executable), Self.isRegularExecutable(invocation.executable),
+              !readinessToken.isEmpty, !readinessToken.contains("\0"),
+              invocation.timeout.nanoseconds <= limits.maximumRuntime.nanoseconds else { throw HarnessError.invalidCommand }
+        self.invocation = invocation
+        self.process = Process()
+        self.pipe = Pipe()
+        self.limits = limits
+        self.start = clock.now
+        let deadlineResult = self.start.addingReportingOverflow(invocation.timeout.nanoseconds)
+        guard !deadlineResult.overflow else { throw HarnessError.invalidDeadlineContract }
+        self.deadline = deadlineResult.partialValue
+        self.readinessToken = Data(readinessToken.utf8)
+        process.executableURL = URL(fileURLWithPath: invocation.executable)
+        process.arguments = invocation.arguments
+        process.environment = ["PATH": "/usr/bin:/bin"]
+        process.standardOutput = pipe
+        process.standardError = pipe
+        try process.run()
+        pipe.fileHandleForWriting.closeFile()
+        self.output = NonblockingOutputCapture(fileDescriptor: pipe.fileHandleForReading.fileDescriptor,
+                                               maximumBytes: limits.maximumCapturedOutputBytes)
+        while clock.now < self.deadline {
+            output.drainAvailable()
+            if output.data.range(of: self.readinessToken) != nil, process.isRunning { return }
+            if !process.isRunning { break }
+            Thread.sleep(forTimeInterval: Double(limits.pollIntervalNanoseconds) / 1_000_000_000)
+        }
+        stop()
+        throw HarnessError.sessionNotReady
+    }
+
+    public func isReadyAndAlive() -> Bool {
+        output.drainAvailable()
+        return !stopped && clock.now < deadline && process.isRunning && output.data.range(of: readinessToken) != nil
+    }
+
+    public func requireReadyAndAlive() throws {
+        guard isReadyAndAlive() else {
+            _ = stop()
+            throw HarnessError.sessionNotReady
+        }
+    }
+
+    @discardableResult
+    public func stop() -> LifecycleObservation {
+        guard !stopped else {
+            return LifecycleObservation(launchRequested: true, launchObserved: true, terminationRequested: false,
+                                        terminationObserved: !process.isRunning, exitStatus: process.isRunning ? nil : process.terminationStatus,
+                                        directChildReaped: !process.isRunning)
+        }
+        stopped = true
+        var terminationRequested = false
+        if process.isRunning {
+            terminationRequested = true
+            process.terminate()
+            let termDeadline = Self.add(clock.now, limits.terminationGrace.nanoseconds)
+            while process.isRunning && clock.now < termDeadline { output.drainAvailable(); Thread.sleep(forTimeInterval: Double(limits.pollIntervalNanoseconds) / 1_000_000_000) }
+            if process.isRunning {
+                _ = Darwin.kill(process.processIdentifier, SIGKILL)
+                let reapDeadline = Self.add(clock.now, limits.reapGrace.nanoseconds)
+                while process.isRunning && clock.now < reapDeadline { output.drainAvailable(); Thread.sleep(forTimeInterval: Double(limits.pollIntervalNanoseconds) / 1_000_000_000) }
+            }
+        }
+        let reaped = !process.isRunning
+        if reaped { process.waitUntilExit() }
+        let drainDeadline = Self.add(clock.now, limits.outputDrainTimeout.nanoseconds)
+        while !output.reachedEOF && clock.now < drainDeadline { output.drainAvailable(); Thread.sleep(forTimeInterval: Double(limits.pollIntervalNanoseconds) / 1_000_000_000) }
+        output.drainAvailable()
+        pipe.fileHandleForReading.closeFile()
+        let status: Int32? = reaped ? process.terminationStatus : nil
+        return LifecycleObservation(launchRequested: true, launchObserved: true, terminationRequested: terminationRequested,
+                                    terminationObserved: terminationRequested && reaped, exitStatus: status,
+                                    directChildReaped: reaped, descendant: .notObserved)
+    }
+
+    public var capturedOutput: Data { output.data }
+    public var outputStatus: OutputCaptureStatus {
+        output.status(deadlineReached: !output.reachedEOF, requiresEvidence: invocation.requiresOutputEvidence)
+    }
+
+    private static func isRegularExecutable(_ path: String) -> Bool {
+        var info = stat()
+        return Darwin.lstat(path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFREG && access(path, X_OK) == 0
+    }
+
+    private static func add(_ now: UInt64, _ duration: UInt64) -> UInt64 {
+        let (value, overflow) = now.addingReportingOverflow(duration)
+        return overflow ? UInt64.max : value
     }
 }
 
@@ -747,6 +1056,29 @@ public final class AttemptRegistry {
         case .ioFailure(let code): throw HarnessError.writeFailure(code)
         case .partialWrite(let count): throw HarnessError.incompleteMarker(count)
         }
+    }
+}
+
+public struct AttemptAdmissionReceipt: Equatable {
+    public let attemptID: String
+    public let monotonicStart: UInt64
+}
+
+/// Enforces the non-operational preparation ordering: read-only preflight, authority
+/// validation, durable one-time admission, monotonic clock start, then first mutation.
+public enum AttemptAdmissionSequence {
+    public static func admit(attemptID: String,
+                             readOnlyPreflight: () throws -> Bool,
+                             authorityValidation: () throws -> Bool,
+                             registry: AttemptRegistry,
+                             clock: MonotonicClock,
+                             firstAttemptMutation: (UInt64) throws -> Void) throws -> AttemptAdmissionReceipt {
+        guard try readOnlyPreflight() else { throw HarnessError.preflightRejected }
+        guard try authorityValidation() else { throw HarnessError.authorityRejected }
+        try registry.consume(attemptID)
+        let start = clock.now
+        try firstAttemptMutation(start)
+        return AttemptAdmissionReceipt(attemptID: attemptID, monotonicStart: start)
     }
 }
 
