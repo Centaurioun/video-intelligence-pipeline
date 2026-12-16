@@ -1,4 +1,12 @@
 import Foundation
+import Darwin
+
+private let testRootPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    .appendingPathComponent("apps/macos/VIPSandboxQualification/.build/rul155-harness-tests", isDirectory: true).path
+
+private func createSymlink(target: String, path: String) -> Int32 {
+    target.withCString { targetPointer in path.withCString { pathPointer in Darwin.symlink(targetPointer, pathPointer) } }
+}
 
 private enum TestFailure: Error { case assertion(String) }
 
@@ -48,21 +56,46 @@ private final class MemorySink: EvidenceSink {
     let clock: FakeClock
     let tickPerAppend: UInt64
     init(clock: FakeClock, tickPerAppend: UInt64 = 0) { self.clock = clock; self.tickPerAppend = tickPerAppend }
-    func append(_ record: String, before deadline: UInt64) -> Bool {
-        guard clock.now < deadline else { return false }
+    func append(_ record: String, before deadline: UInt64) -> EvidenceAppendResult {
+        guard clock.now < deadline else { return .deadlineExhausted }
         records.append(record)
         clock.tick(tickPerAppend)
-        return true
+        return .appended
     }
+}
+
+private struct FailingEvidenceSink: EvidenceSink {
+    func append(_ record: String, before deadline: UInt64) -> EvidenceAppendResult { .ioFailure(5) }
+}
+
+private struct PartialEvidenceSink: EvidenceSink {
+    func append(_ record: String, before deadline: UInt64) -> EvidenceAppendResult { .partialWrite(bytesWritten: 3) }
 }
 
 private func ok() -> LifecycleObservation {
     LifecycleObservation(launchRequested: true, launchObserved: true, terminationRequested: false, terminationObserved: false, exitStatus: 0, directChildReaped: true)
 }
 
+private func inertExecutor(graceMilliseconds: UInt64 = 50) throws -> InertProcessExecutor {
+    let termGrace = try DurationBudget(nanoseconds: graceMilliseconds * 1_000_000)
+    let reapGrace = try DurationBudget(argument: "1s")
+    let maximumRuntime = try DurationBudget(argument: "3s")
+    let limits = try InertProcessLimits(maximumRuntime: maximumRuntime, terminationGrace: termGrace, reapGrace: reapGrace, pollIntervalNanoseconds: 1_000_000)
+    let executable = URL(fileURLWithPath: CommandLine.arguments[0], relativeTo: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)).standardizedFileURL.path
+    return InertProcessExecutor(allowedExecutables: [executable], limits: limits)
+}
+
+private func processInvocation(_ arguments: [String], timeout: String) throws -> ProcessInvocation {
+    let executable = URL(fileURLWithPath: CommandLine.arguments[0], relativeTo: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)).standardizedFileURL.path
+    return try ProcessInvocation(executable: executable, arguments: arguments, timeout: DurationBudget(argument: timeout))
+}
+
 @main
 private struct Stage2ExecutionHarnessTests {
     static func main() throws {
+        if CommandLine.arguments.count > 1 && CommandLine.arguments[1] == "--rul155-fixture" {
+            exit(runFixture(Array(CommandLine.arguments.dropFirst(2))))
+        }
         var count = 0
         func test(_ name: String, _ body: () throws -> Void) {
             do { try body(); print("PASS \(name)"); count += 1 }
@@ -82,11 +115,12 @@ private struct Stage2ExecutionHarnessTests {
             try expectThrows({ try DurationBudget(nanoseconds: 0) }, "accepted zero budget")
         }
 
-        test("timeout invocation uses an explicit exact argv") {
+        test("direct process invocation preserves exact argv and numeric budget") {
             let command = try HarnessCommand(executable: "/usr/bin/true", arguments: ["--flag", "value"], localBudget: DurationBudget(argument: "30s"))
-            let invocation = try InvocationBuilder.build(timeoutExecutable: "/opt/homebrew/bin/timeout", command: command, budget: DurationBudget(argument: "20s"))
-            try expect(invocation.executable == "/opt/homebrew/bin/timeout", "timeout executable mismatch")
-            try expect(invocation.arguments == ["--foreground", "--signal=TERM", "--kill-after=5s", "20s", "/usr/bin/true", "--flag", "value"], "argv was not preserved exactly")
+            let invocation = try ProcessInvocation(executable: command.executable, arguments: command.arguments, timeout: DurationBudget(argument: "20s"))
+            try expect(invocation.executable == "/usr/bin/true", "target executable mismatch")
+            try expect(invocation.arguments == ["--flag", "value"], "argv was not preserved exactly")
+            try expect(invocation.timeout.argument == "20s", "numeric timeout did not reach the executor contract")
         }
 
         test("command rejects relative executable and NUL arguments") {
@@ -107,7 +141,7 @@ private struct Stage2ExecutionHarnessTests {
             let contract = DeadlineContract(globalDeadline: 1_000, phaseDeadline: 700, stopReapReserve: 100, evidenceDeadline: 1_100, detachDeadline: 1_200)
             let executor = FakeExecutor(results: [ok()])
             let command = try HarnessCommand(executable: "/usr/bin/true", arguments: [], localBudget: DurationBudget(argument: "1s"))
-            let result = ExecutionSequence(clock: clock, deadlines: contract, executor: executor, timeoutExecutable: "/opt/homebrew/bin/timeout").run([command])
+            let result = ExecutionSequence(clock: clock, deadlines: contract, executor: executor).run([command])
             try expect(result.aborted && executor.invocations.isEmpty, "dispatched after deadline exhaustion")
         }
 
@@ -120,9 +154,38 @@ private struct Stage2ExecutionHarnessTests {
                 HarnessCommand(executable: "/usr/bin/true", arguments: ["first"], localBudget: DurationBudget(argument: "2s")),
                 HarnessCommand(executable: "/usr/bin/true", arguments: ["second"], localBudget: DurationBudget(argument: "2s"))
             ]
-            let result = ExecutionSequence(clock: clock, deadlines: contract, executor: executor, timeoutExecutable: "/opt/homebrew/bin/timeout").run(commands)
+            let result = ExecutionSequence(clock: clock, deadlines: contract, executor: executor).run(commands)
             try expect(result.aborted && executor.invocations.count == 1, "continued after first failed command")
             try expect(result.outcomes.first?.exitStatus == 7, "failure status was not preserved")
+        }
+
+        test("final zero exit after operation deadline is not sequence success") {
+            let clock = FakeClock(100)
+            let contract = DeadlineContract(globalDeadline: 5_000, phaseDeadline: 4_000, stopReapReserve: 1_000, evidenceDeadline: 6_000, detachDeadline: 7_000)
+            let executor = FakeExecutor(results: [ok()], clock: clock, tickAfterRun: 4_000)
+            let command = try HarnessCommand(executable: "/usr/bin/true", arguments: [], localBudget: DurationBudget(argument: "3s"))
+            let result = ExecutionSequence(clock: clock, deadlines: contract, executor: executor).run([command])
+            try expect(result.aborted, "late exit-zero final command was reported as success")
+            try expect(result.outcomes.first?.exitStatus == 0, "actual late exit status was not preserved")
+        }
+
+        test("nonfinal late zero exit aborts before next dispatch") {
+            let clock = FakeClock(100)
+            let contract = DeadlineContract(globalDeadline: 5_000, phaseDeadline: 4_000, stopReapReserve: 1_000, evidenceDeadline: 6_000, detachDeadline: 7_000)
+            let executor = FakeExecutor(results: [ok(), ok()], clock: clock, tickAfterRun: 4_000)
+            let first = try HarnessCommand(executable: "/usr/bin/true", arguments: ["first"], localBudget: DurationBudget(argument: "3s"))
+            let second = try HarnessCommand(executable: "/usr/bin/true", arguments: ["second"], localBudget: DurationBudget(argument: "3s"))
+            let result = ExecutionSequence(clock: clock, deadlines: contract, executor: executor).run([first, second])
+            try expect(result.status == .lateSuccessfulExit, "late first command was not classified as late success")
+            try expect(executor.invocations.count == 1, "dispatched after late first completion")
+        }
+
+        test("deadline contract rejects inconsistent ordering") {
+            let invalid = DeadlineContract(globalDeadline: 1_000, phaseDeadline: 1_100, stopReapReserve: 100, evidenceDeadline: 900, detachDeadline: 800)
+            try expect(!invalid.isValid, "accepted phase/evidence/detach deadlines outside parent ordering")
+            try expect(invalid.operationBudget(now: 0, localBudget: try DurationBudget(nanoseconds: 10)) == nil, "dispatched with an invalid deadline contract")
+            try expect(invalid.evidenceBudget(now: 0, localBudget: try DurationBudget(nanoseconds: 10)) == nil, "captured evidence with invalid deadline ordering")
+            try expect(invalid.detachBudget(now: 0, localBudget: try DurationBudget(nanoseconds: 10)) == nil, "detached with invalid deadline ordering")
         }
 
         test("budget is recomputed after every operation using the same clock") {
@@ -130,15 +193,128 @@ private struct Stage2ExecutionHarnessTests {
             let contract = DeadlineContract(globalDeadline: 5_000, phaseDeadline: 4_000, stopReapReserve: 1_000, evidenceDeadline: 6_000, detachDeadline: 7_000)
             let executor = FakeExecutor(results: [ok(), ok()], clock: clock, tickAfterRun: 1_500)
             let command = try HarnessCommand(executable: "/usr/bin/true", arguments: [], localBudget: DurationBudget(argument: "3s"))
-            _ = ExecutionSequence(clock: clock, deadlines: contract, executor: executor, timeoutExecutable: "/opt/homebrew/bin/timeout").run([command, command])
+            _ = ExecutionSequence(clock: clock, deadlines: contract, executor: executor).run([command, command])
             try expect(executor.invocations.map(\.timeout.nanoseconds) == [3_900, 2_400], "remaining budget was not recomputed after operation duration")
         }
 
         test("attempt identity is consumed once and cannot be reused") {
-            let registry = AttemptRegistry()
-            try registry.consume("rul153-test-a")
-            try expectThrows({ try registry.consume("rul153-test-a") }, "reused consumed attempt identity")
+            let registry = AttemptRegistry(writer: try DescriptorRelativeWriter(rootPath: testRootPath))
+            let id = "rul155-\(UUID().uuidString.lowercased())"
+            try registry.consume(id)
+            try expectThrows({ try registry.consume(id) }, "reused consumed attempt identity")
             try expectThrows({ try registry.consume("bad/../attempt") }, "accepted malformed attempt identity")
+        }
+
+        test("attempt identity remains consumed after registry reconstruction") {
+            let id = "rul155-\(UUID().uuidString.lowercased())"
+            try AttemptRegistry(writer: DescriptorRelativeWriter(rootPath: testRootPath)).consume(id)
+            try expectThrows({ try AttemptRegistry(writer: DescriptorRelativeWriter(rootPath: testRootPath)).consume(id) }, "fresh registry forgot durable attempt consumption")
+        }
+
+        test("attempt identity remains consumed across a fresh synthetic process") {
+            let id = "rul155-\(UUID().uuidString.lowercased())"
+            try AttemptRegistry(writer: DescriptorRelativeWriter(rootPath: testRootPath)).consume(id)
+            let invocation = try processInvocation(["--rul155-fixture", "consume", id, testRootPath], timeout: "2s")
+            let record = try inertExecutor().execute(invocation)
+            try expect(record.completion == .exited(43), "fresh process did not observe durable consumption")
+            try expect(String(data: record.standardOutput, encoding: .utf8) == "already-consumed", "fresh process returned unexpected consumption result")
+            try expect(record.lifecycle.directChildReaped, "consumption fixture child was not reaped")
+        }
+
+        test("ambiguous attempt marker fails closed") {
+            let id = "rul155-\(UUID().uuidString.lowercased())"
+            let writer = try DescriptorRelativeWriter(rootPath: testRootPath)
+            try expect(writer.writeNewFile(relativePath: "attempt-\(id).consumed", contents: Data("incomplete".utf8)) == .written, "could not seed ambiguous synthetic marker")
+            try expectThrows({ try AttemptRegistry(writer: DescriptorRelativeWriter(rootPath: testRootPath)).consume(id) }, "reopened attempt with an ambiguous preexisting marker")
+        }
+
+        test("descriptor writer exclusively creates and refuses overwrite") {
+            let writer = try DescriptorRelativeWriter(rootPath: testRootPath)
+            let path = "exclusive-\(UUID().uuidString.lowercased()).txt"
+            try expect(writer.writeNewFile(relativePath: path, contents: Data("first".utf8)) == .written, "exclusive file was not created")
+            try expect(writer.writeNewFile(relativePath: path, contents: Data("second".utf8)) == .existingTarget, "existing file was overwritten")
+        }
+
+        test("descriptor evidence sink writes complete records and reports I/O failure distinctly") {
+            let writer = try DescriptorRelativeWriter(rootPath: testRootPath)
+            let prefix = "evidence-test-\(UUID().uuidString.lowercased())"
+            let firstSink = DescriptorRelativeEvidenceSink(writer: writer, clock: SystemMonotonicClock(), recordPrefix: prefix)
+            let first = EvidenceCapture(clock: SystemMonotonicClock(), deadline: DispatchTime.now().uptimeNanoseconds + 5_000_000_000, sink: firstSink).capture(["durable-record"])
+            try expect(first.status == .completed && first.captured == ["durable-record"], "descriptor evidence write did not complete")
+            let duplicateSink = DescriptorRelativeEvidenceSink(writer: writer, clock: SystemMonotonicClock(), recordPrefix: prefix)
+            let second = EvidenceCapture(clock: SystemMonotonicClock(), deadline: DispatchTime.now().uptimeNanoseconds + 5_000_000_000, sink: duplicateSink).capture(["duplicate"])
+            try expect(second.status == .writeFailed(EEXIST), "existing destination was not classified as an I/O failure")
+        }
+
+        test("descriptor writer rejects nested symlink redirection") {
+            let real = "target-\(UUID().uuidString.lowercased())"
+            let link = "link-\(UUID().uuidString.lowercased())"
+            try expect(Darwin.mkdir((testRootPath + "/" + real), mode_t(S_IRWXU)) == 0, "could not create synthetic target directory")
+            let linkResult = createSymlink(target: real, path: testRootPath + "/" + link)
+            try expect(linkResult == 0, "could not create synthetic symlink")
+            let writer = try DescriptorRelativeWriter(rootPath: testRootPath)
+            let result = writer.writeNewFile(relativePath: link + "/blocked.txt", contents: Data("x".utf8))
+            try expect(result != .written, "followed a nested symlink")
+        }
+
+        test("descriptor writer rejects symlinked root ancestor") {
+            let link = "root-link-\(UUID().uuidString.lowercased())"
+            let result = createSymlink(target: testRootPath, path: testRootPath + "/" + link)
+            try expect(result == 0, "could not create synthetic root symlink")
+            try expectThrows({ try DescriptorRelativeWriter(rootPath: testRootPath + "/" + link + "/child") }, "accepted symlink in root path")
+        }
+
+        test("descriptor-relative create resists controlled parent replacement") {
+            let id = UUID().uuidString.lowercased()
+            let parent = "race-parent-\(id)"
+            let moved = "race-original-\(id)"
+            let alternate = "race-alternate-\(id)"
+            for name in [parent, alternate] {
+                try expect(Darwin.mkdir((testRootPath + "/" + name), mode_t(S_IRWXU)) == 0, "could not create synthetic race directory")
+            }
+            let writer = try DescriptorRelativeWriter(rootPath: testRootPath) {
+                _ = Darwin.rename(testRootPath + "/" + parent, testRootPath + "/" + moved)
+                _ = createSymlink(target: alternate, path: testRootPath + "/" + parent)
+            }
+            try expect(writer.writeNewFile(relativePath: parent + "/evidence.txt", contents: Data("safe".utf8)) == .written, "descriptor-relative write failed after parent replacement")
+            var info = stat()
+            let originalHasFile = Darwin.lstat(testRootPath + "/" + moved + "/evidence.txt", &info) == 0
+            try expect(originalHasFile, "write did not remain attached to the validated directory descriptor")
+            try expect(Darwin.lstat(testRootPath + "/" + alternate + "/evidence.txt", &info) != 0, "write was redirected to replacement directory")
+        }
+
+        test("concrete inert process preserves actual argv and exits successfully") {
+            let args = ["--rul155-fixture", "echo", "value with spaces", "$literal", "semi;colon", "quote\"x"]
+            let record = try inertExecutor().execute(processInvocation(args, timeout: "2s"))
+            let echoed = try JSONSerialization.jsonObject(with: record.standardOutput) as? [String]
+            try expect(record.completion == .exited(0), "inert child did not exit successfully")
+            try expect(echoed == Array(args.dropFirst(2)), "actual argv transport changed literal arguments")
+            try expect(record.lifecycle.launchRequested && record.lifecycle.launchObserved && record.lifecycle.directChildReaped, "launch/reap lifecycle was incomplete")
+            try expect(record.lifecycle.descendant == .notObserved, "descendant state was inferred")
+        }
+
+        test("concrete inert process preserves nonzero exit status") {
+            let record = try inertExecutor().execute(processInvocation(["--rul155-fixture", "exit", "23"], timeout: "2s"))
+            try expect(record.completion == .exited(23) && record.lifecycle.exitStatus == 23, "nonzero child status was not preserved")
+        }
+
+        test("concrete inert process enforces numeric timeout and reaps direct child") {
+            let timeout = try DurationBudget(argument: "0.1s")
+            let invocation = try processInvocation(["--rul155-fixture", "ignore-term", "5000"], timeout: timeout.argument)
+            let record = try inertExecutor(graceMilliseconds: 50).execute(invocation)
+            try expect(record.invocation.timeout == timeout, "numeric timeout changed before execution")
+            try expect(record.effectiveTimeout == timeout, "effective numeric timeout changed at execution boundary")
+            try expect(record.completion == .timedOut(SIGKILL), "bounded timeout did not kill nonresponsive fixture")
+            try expect(record.lifecycle.terminationRequested && record.lifecycle.terminationObserved, "termination lifecycle was not observed")
+            try expect(record.lifecycle.directChildReaped, "timed-out direct child was not reaped")
+            try expect(record.lifecycle.descendant == .notObserved, "descendant cleanup was inferred")
+            try expect(record.monotonicCompletion >= record.monotonicStart, "monotonic process interval was invalid")
+        }
+
+        test("concrete synthetic executor rejects nonallowlisted executable") {
+            let invocation = try ProcessInvocation(executable: "/usr/bin/true", arguments: [], timeout: DurationBudget(argument: "1s"))
+            let record = try inertExecutor().execute(invocation)
+            try expect(record.completion == .rejectedExecutable && !record.lifecycle.launchRequested, "nonallowlisted executable reached Process.run")
         }
 
         test("attempt-root path guard accepts a new contained file") {
@@ -180,6 +356,19 @@ private struct Stage2ExecutionHarnessTests {
             try expect(result.stoppedAtDeadline, "capture did not stop after crossing deadline")
         }
 
+        test("evidence sink I/O failure is distinct from deadline exhaustion") {
+            let clock = FakeClock(0)
+            let result = EvidenceCapture(clock: clock, deadline: 10, sink: FailingEvidenceSink()).capture(["not-written"])
+            try expect(result.status == .writeFailed(5), "sink write failure was mislabeled as deadline exhaustion")
+        }
+
+        test("partial evidence write is represented distinctly") {
+            let clock = FakeClock(0)
+            let result = EvidenceCapture(clock: clock, deadline: 10, sink: PartialEvidenceSink()).capture(["record"])
+            try expect(result.status == .partialWrite(bytesWritten: 3), "partial write was misclassified")
+            try expect(result.partialBytes == Data("rec".utf8), "partial byte prefix was not preserved exactly")
+        }
+
         test("descendant state remains not observed after direct child reap") {
             let outcome = ok()
             try expect(outcome.directChildReaped && outcome.exitStatus == 0, "direct-child result missing")
@@ -191,11 +380,45 @@ private struct Stage2ExecutionHarnessTests {
             let contract = DeadlineContract(globalDeadline: 9_000_000_000, phaseDeadline: 8_000_000_000, stopReapReserve: 1_000_000_000, evidenceDeadline: 10_000_000_000, detachDeadline: 11_000_000_000)
             let executor = FakeExecutor(results: [ok()])
             let command = try HarnessCommand(executable: "/usr/bin/true", arguments: [], localBudget: DurationBudget(argument: "1s"))
-            _ = ExecutionSequence(clock: clock, deadlines: contract, executor: executor, timeoutExecutable: "/opt/homebrew/bin/timeout").run([command])
+            _ = ExecutionSequence(clock: clock, deadlines: contract, executor: executor).run([command])
             try expect(executor.invocations.count == 1, "fake executor was not used")
             try expect(!executor.invocations.contains(where: { $0.arguments.contains(where: { $0.contains("hdiutil") || $0.contains("diskutil") }) }), "operational command entered synthetic suite")
         }
 
         print("SYNTHETIC_TESTS_PASSED=\(count)")
+    }
+
+    private static func runFixture(_ arguments: [String]) -> Int32 {
+        guard let mode = arguments.first else { return 90 }
+        let values = Array(arguments.dropFirst())
+        switch mode {
+        case "echo":
+            guard let data = try? JSONSerialization.data(withJSONObject: values) else { return 91 }
+            FileHandle.standardOutput.write(data)
+            return 0
+        case "exit":
+            guard let value = values.first, let status = Int32(value) else { return 92 }
+            return status
+        case "sleep":
+            guard let value = values.first, let ms = UInt32(value) else { return 93 }
+            usleep(ms * 1_000)
+            return 0
+        case "ignore-term":
+            _ = Darwin.signal(SIGTERM, SIG_IGN)
+            usleep(5_000_000)
+            return 0
+        case "consume":
+            guard values.count == 2 else { return 94 }
+            do {
+                try AttemptRegistry(writer: DescriptorRelativeWriter(rootPath: values[1])).consume(values[0])
+                return 0
+            } catch HarnessError.consumedAttempt {
+                FileHandle.standardOutput.write(Data("already-consumed".utf8))
+                return 43
+            } catch {
+                return 95
+            }
+        default: return 96
+        }
     }
 }
