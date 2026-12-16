@@ -26,6 +26,10 @@ private struct TestRunRoot {
         }
         let tail = Array(arguments.dropFirst(5))
         let reuse = tail.first == "--reuse-run-root"
+        guard !tail.contains("--test-root"), !tail.contains("--run-id"),
+              tail.filter({ $0 == "--reuse-run-root" }).count == (reuse ? 1 : 0) else {
+            throw TestFailure.assertion("duplicate or misplaced root contract argument")
+        }
         return (root, runID, reuse, reuse ? Array(tail.dropFirst()) : tail)
     }
 
@@ -153,11 +157,11 @@ private func inertExecutor(graceMilliseconds: UInt64 = 50) throws -> InertProces
     return InertProcessExecutor(allowedExecutables: [executable], limits: limits)
 }
 
-private func processInvocation(_ arguments: [String], timeout: String) throws -> ProcessInvocation {
+private func processInvocation(_ arguments: [String], timeout: String, requiresOutputEvidence: Bool = false) throws -> ProcessInvocation {
     let executable = URL(fileURLWithPath: CommandLine.arguments[0], relativeTo: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)).standardizedFileURL.path
     guard let run = TestRunRoot.current else { throw TestFailure.assertion("child process has no admitted test-root contract") }
     let contract = ["--test-root", authorizedOuterRoot, "--run-id", run.runID, "--reuse-run-root"]
-    return try ProcessInvocation(executable: executable, arguments: contract + arguments, timeout: DurationBudget(argument: timeout))
+    return try ProcessInvocation(executable: executable, arguments: contract + arguments, timeout: DurationBudget(argument: timeout), requiresOutputEvidence: requiresOutputEvidence)
 }
 
 private func runIsolationContractChecks() throws {
@@ -190,13 +194,18 @@ private struct Stage2ExecutionHarnessTests {
     static func main() throws {
         let admission = try TestRunRoot.admit(CommandLine.arguments, create: true)
         TestRunRoot.current = admission
-        let remaining = try TestRunRoot.parse(CommandLine.arguments).remaining
+        let parsed = try TestRunRoot.parse(CommandLine.arguments)
+        let remaining = parsed.remaining
+        let fixtureModes = ["--rul155-fixture", "--rul156-inert-fixture", "--rul157-fixture"]
+        guard !parsed.reuse || remaining.first.map({ fixtureModes.contains($0) }) == true else {
+            throw TestFailure.assertion("reuse of a run root is permitted only for explicit fixture child processes")
+        }
         if remaining.first == "--rul159-isolation-tests-only" {
             try runIsolationContractChecks()
             print("RUL159_ISOLATION_CONTRACT_CHECKS_PASSED")
             return
         }
-        if remaining.first.map({ ["--rul155-fixture", "--rul156-inert-fixture", "--rul157-fixture"].contains($0) }) == true {
+        if remaining.first.map({ fixtureModes.contains($0) }) == true {
             exit(runFixture(Array(remaining.dropFirst())))
         }
         var count = 0
@@ -463,7 +472,7 @@ private struct Stage2ExecutionHarnessTests {
                 pollIntervalNanoseconds: 1_000_000, maximumCapturedOutputBytes: 128)
             let runner = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.path
             let executor = InertProcessExecutor(allowedExecutables: [runner], limits: limits)
-            let record = executor.execute(try ProcessInvocation(executable: runner, arguments: ["--rul157-fixture", "emit-bytes", "100000"], timeout: DurationBudget(argument: "2s"), requiresOutputEvidence: true))
+            let record = try executor.execute(processInvocation(["--rul157-fixture", "emit-bytes", "100000"], timeout: "2s", requiresOutputEvidence: true))
             try expect(record.completion == .exited(0), "synthetic output fixture failed")
             try expect(record.standardOutput.count == 128, "output collector exceeded its memory bound")
             try expect(record.outputCaptureStatus == .truncated, "oversized output was not classified as truncated")
@@ -471,8 +480,7 @@ private struct Stage2ExecutionHarnessTests {
         }
 
         test("RUL157 output capture reports missing required evidence") {
-            let runner = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.path
-            let invocation = try ProcessInvocation(executable: runner, arguments: ["--rul157-fixture", "no-output"], timeout: DurationBudget(argument: "2s"), requiresOutputEvidence: true)
+            let invocation = try processInvocation(["--rul157-fixture", "no-output"], timeout: "2s", requiresOutputEvidence: true)
             let record = try inertExecutor().execute(invocation)
             try expect(record.completion == .exited(0) && record.standardOutput.isEmpty, "empty-output fixture was not controlled")
             try expect(record.outputCaptureStatus == .missingEvidence, "empty required evidence was not classified")
@@ -483,8 +491,7 @@ private struct Stage2ExecutionHarnessTests {
             let limits = try InertProcessLimits(maximumRuntime: DurationBudget(argument: "3s"),
                 terminationGrace: DurationBudget(argument: "0.1s"), reapGrace: DurationBudget(argument: "1s"),
                 pollIntervalNanoseconds: 1_000_000, maximumCapturedOutputBytes: 1024)
-            let session = try InertProcessSession(invocation: ProcessInvocation(executable: runner,
-                arguments: ["--rul157-fixture", "long-lived"], timeout: DurationBudget(argument: "2s"), requiresOutputEvidence: true),
+            let session = try InertProcessSession(invocation: processInvocation(["--rul157-fixture", "long-lived"], timeout: "2s", requiresOutputEvidence: true),
                 readinessToken: "RUL157_READY", allowedExecutables: [runner], limits: limits)
             try session.requireReadyAndAlive()
             let dependent = try inertExecutor().execute(processInvocation(["--rul157-fixture", "emit-bytes", "2"], timeout: "2s"))
