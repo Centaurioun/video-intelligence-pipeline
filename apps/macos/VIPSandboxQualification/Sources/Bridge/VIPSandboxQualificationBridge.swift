@@ -159,26 +159,22 @@ enum VIPSandboxQualificationBridge {
 
     private static func exerciseMountedScratch(attemptID: String, expectedVolumeUUID: String) -> String {
         let mount = URL(fileURLWithPath: "/Volumes/VIPRUL142-\(attemptID)", isDirectory: true)
-        guard FileManager.default.fileExists(atPath: mount.path), noSymlinkComponents(path: mount.path) else {
-            return "NOT_MOUNTED_OR_PATH_NOT_PLAIN"
-        }
-        guard let values = try? mount.resourceValues(forKeys: [.volumeUUIDStringKey]),
+        guard let mountDescriptor = openDirectoryPathNoFollow(mount.path) else { return "NOT_MOUNTED_OR_PATH_NOT_PLAIN" }
+        defer { close(mountDescriptor) }
+        let descriptorURL = URL(fileURLWithPath: "/dev/fd/\(mountDescriptor)", isDirectory: true)
+        guard let values = try? descriptorURL.resourceValues(forKeys: [.volumeUUIDStringKey]),
               values.volumeUUIDString?.lowercased() == expectedVolumeUUID.lowercased() else {
             return "SCRATCH_VOLUME_IDENTITY_MISMATCH"
         }
-        let output = mount.appendingPathComponent("VIPSandboxQualification/scratch.bin")
-        let scratchDirectory = output.deletingLastPathComponent()
-        guard mkdir(scratchDirectory.path, S_IRWXU) == 0 else {
+        guard mkdirat(mountDescriptor, "VIPSandboxQualification", S_IRWXU) == 0 else {
             return "SCRATCH_DIRECTORY_CREATE_FAILED_ERRNO_\(errno)"
         }
-        var directoryInfo = stat()
-        guard lstat(scratchDirectory.path, &directoryInfo) == 0,
-              (directoryInfo.st_mode & S_IFMT) == S_IFDIR else {
-            return "SCRATCH_DIRECTORY_NOT_PRIVATE_DIRECTORY"
-        }
+        let scratchDescriptor = openat(mountDescriptor, "VIPSandboxQualification", O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+        guard scratchDescriptor >= 0 else { return "SCRATCH_DIRECTORY_OPEN_FAILED_ERRNO_\(errno)" }
+        defer { close(scratchDescriptor) }
         var written = 0
         do {
-            let descriptor = open(output.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, S_IRUSR | S_IWUSR)
+            let descriptor = openat(scratchDescriptor, "scratch.bin", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, S_IRUSR | S_IWUSR)
             guard descriptor >= 0 else { return "SCRATCH_CREATE_FAILED_ERRNO_\(errno)" }
             let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
             defer { try? handle.close() }
@@ -241,16 +237,20 @@ enum VIPSandboxQualificationBridge {
         print("PROCESS_EXIT_0_ATTEMPT_\(attempt)_PID_\(getpid())")
     }
 
-    private static func noSymlinkComponents(path: String) -> Bool {
-        let components = URL(fileURLWithPath: path).standardizedFileURL.pathComponents
-        var current = ""
-        for (index, component) in components.enumerated() {
-            current = index == 0 ? component : URL(fileURLWithPath: current).appendingPathComponent(component).path
-            var info = stat()
-            guard lstat(current, &info) == 0, (info.st_mode & S_IFMT) != S_IFLNK else { return false }
-            if index < components.count - 1 && (info.st_mode & S_IFMT) != S_IFDIR { return false }
+    private static func openDirectoryPathNoFollow(_ path: String) -> Int32? {
+        let components = URL(fileURLWithPath: path).standardizedFileURL.pathComponents.dropFirst()
+        var directory = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard directory >= 0 else { return nil }
+        for component in components {
+            let next = openat(directory, component, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+            guard next >= 0 else {
+                close(directory)
+                return nil
+            }
+            close(directory)
+            directory = next
         }
-        return true
+        return directory
     }
 
 }
