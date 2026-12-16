@@ -1,6 +1,6 @@
 # VIP-RUL-135 Correctness Remediation Receipt
 
-**Status:** Remediation candidate in progress; independent review and integration adjudication pending.
+**Status:** Remediated candidate frozen and published for Architect adjudication. Broader pytest regression remains blocked pending Owner authorization; integration remains unauthorized.
 
 **Controller:** 01a27cae-eb8f-72b1-901f-f27eb53a39a7
 
@@ -40,16 +40,25 @@ Validation rejects duplicate candidate IDs/ranks, invalid or unknown query-arm i
 3. **RED:** old candidate was exercised through an isolated import of the immutable `920bc…` source. Counterexamples observed: F01 used denominator 5 rather than 50 for ten queries at K=5; F02 false abstention was 0/1 rather than 1/1 for a completed empty answerable search; F03 omitted arm metrics; F04 discarded completed empty paired queries; F05 had no weighted agreement and admitted a nonapproved five-level path. F06 was escalated for architectural adjudication rather than treated as a code defect.
 4. **Implement:** changes are confined to the adapter and its focused unit test. The F05/F06 ruling is now reflected without changing the original receipt.
 5. **GREEN / adversarial check:** focused `unittest` suite passes 33 tests; `py_compile` and `git diff --check` pass. The suite includes empty, missing, failed, zero-match, under-K and over-K cases, exact/adjacent/opposite ordinal differences, CANNOT_JUDGE exclusion, degenerate kappa and an independent rational oracle.
-6. **Review / freeze:** on interim immutable SHA `c87316d4735fd14d1210c0836fc67f044e60a9bd`, the independent numerical reviewer and source/timebase reviewer reported no findings; the identity/blinding reviewer correctly stopped before code review because its verified checkout was detached. Subsequent hardening changes remain unreviewed. Independent review must be repeated on the final exact candidate SHA using separate numerical and identity/blinding/temporal lenses. No integration, product acceptance, pilot execution or Gate claim follows from this receipt.
+6. **Review / freeze:** exact final product candidate SHA `85392f53f3e2f9dc6f7305ed90fbc0651466e8c4` (tree `ac23346ad1e71c01e16720d1e17445a9bbb226c1`) received three independent read-only reviews on that SHA: numerical denominator/agreement, public/private identity and blinding, and lexical ranking/source PTS/timebase. All reported no findings with their static-only limitations. Reviewers confirmed their isolated checkouts at the exact candidate SHA; no reviewer changed source or ran product code. No integration, product acceptance, pilot execution or Gate claim follows from these reviews.
 
 ## Environment and verification limits
 
 - `python -m unittest discover -s tests/vip_fvs/unit -p 'test_retrieval_study_adapter.py' -v`: 33 passed.
 - `python -m py_compile src/vip_fvs/retrieval_study_adapter.py tests/vip_fvs/unit/test_retrieval_study_adapter.py`: passed.
 - `git diff --check`: passed.
-- `pytest` is unavailable in existing Python 3.12, 3.13 and 3.14 environments, and there is no checkout-local virtual environment. No dependency install was attempted. Broader pytest regressions remain unrun; request only a narrow pytest-environment authorization if those checks remain required.
+- `pytest` is unavailable in existing Python 3.12, 3.13 and 3.14 environments, and there is no checkout-local virtual environment. No dependency install was attempted. An explicit Owner request for a task-scoped pytest-only environment/install is pending. Broader pytest regressions remain unrun until that authorization is answered.
 - No app/Bridge launch, media access, model execution/acquisition, provider request, security/host change, or canonical-main operation occurred.
 
 ## State and authority
 
-This is not a RUL-135 terminal receipt yet: reviewers, final source audit, workspace verifier/secret scan, signed remediation commits, non-force candidate-branch publication and fresh remote readback remain outstanding. The historical RUL-134 receipt is preserved unchanged. Candidate integration is not authorized. D1 remains pending explicit Owner authorization; D2, D3 and RUL-130B remain unauthorized; T10-B1 remains HELD; RUL-059/RUL-060 remain unresolved.
+## Frozen candidate and publication
+
+- Immutable remediated product candidate: `85392f53f3e2f9dc6f7305ed90fbc0651466e8c4`; tree `ac23346ad1e71c01e16720d1e17445a9bbb226c1`; direct parent `c87316d4735fd14d1210c0836fc67f044e60a9bd`.
+- The candidate and its remediation ancestors are signed; `git show --show-signature` reports Good.
+- Non-force fast-forward publication to the existing authorized candidate branch succeeded. Direct `git ls-remote` readback returned `85392f53f3e2f9dc6f7305ed90fbc0651466e8c4`.
+- Engineering remote remains `0f852384564bb9090fdcf56e55c5e124f67d9d5d`; canonical local `main`, `origin/main` and direct remote `main` remain `8b726fdb38835b808deddf6a654b22575abb3889`.
+- Configured `remote.origin.fetch` only tracks `codex/vip07-evidence-first-discovery`. The engineering remote-tracking ref had remained at ancestor `b72afd3820d4c739a567d8fecb5c9ec543a4a1b1`; direct remote readback proved this was stale tracking state. An explicit non-force fetch fast-forwarded only that tracking ref to `0f852…`. No branch/worktree reset, prune, delete, restore, or rebind occurred; the predecessor worktree and original RUL-134 receipt remain preserved.
+- `scripts/verify-workspace.sh --feature-worktree` passed with one external reference-pack integrity check `SKIPPED / NOT_OBSERVED`. The tracked-file secret scan found no matches; development source authorization reports `DISABLED_BY_OWNER`.
+
+RUL-135 is **READY_FOR_ARCHITECT_ADJUDICATION**, with broader pytest regressions pending explicit Owner authorization. The historical RUL-134 receipt is preserved unchanged. Candidate integration is not authorized. D1 remains pending explicit Owner authorization; D2, D3 and RUL-130B remain unauthorized; T10-B1 remains HELD; RUL-059/RUL-060 remain unresolved.
