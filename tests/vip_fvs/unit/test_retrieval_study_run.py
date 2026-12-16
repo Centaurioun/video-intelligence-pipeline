@@ -107,6 +107,18 @@ class RetrievalStudyRunTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             first.private_resolvers[0]["video_id"] = "rewritten"
 
+    def test_invalid_source_timebase_and_pts_interval_are_rejected(self):
+        base = TemporalCandidate("bad", "semantic", "q1", "v1", "occ1", "r1", "stream-0",
+                                 1, 25, 250, 300, 1, .9, "private/locator")
+        for invalid, expected_error in (
+            (replace(base, timebase_den=0), "INVALID_CANONICAL_TIMEBASE"),
+            (replace(base, end_pts_exclusive=250), "INVALID_HALF_OPEN_PTS_INTERVAL"),
+        ):
+            with self.subTest(expected_error=expected_error):
+                with self.assertRaisesRegex(ValueError, expected_error):
+                    run_study(_spec(), (_pair("semantic", moments=(invalid,)), _pair("metadata")),
+                              run_seed="S" * 32)
+
     def test_sensitivity_does_not_change_primary_denominator_or_metrics(self):
         base = (_pair("semantic"), _pair("metadata"))
         extra = (*base, _pair("metadata_forced_top_k_sensitivity", videos=(
