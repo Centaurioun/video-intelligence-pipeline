@@ -62,25 +62,35 @@ private struct QualificationStatusView: View {
         process.standardOutput = output
         process.standardError = output
         let termination = DispatchSemaphore(value: 0)
-        process.terminationHandler = { _ in termination.signal() }
+        let terminationState = HelperTerminationState()
+        process.terminationHandler = { process in
+            terminationState.observe(process.terminationStatus, reason: process.terminationReason)
+            termination.signal()
+        }
 
         do {
             try process.run()
             let remaining = max(0, deadline - monotonicSeconds())
             guard termination.wait(timeout: .now() + remaining) == .success else {
+                terminationState.requestTermination()
                 process.terminate()
                 if termination.wait(timeout: .now() + 2) != .success {
+                    terminationState.requestEscalation()
                     kill(process.processIdentifier, SIGKILL)
                     _ = termination.wait(timeout: .now() + 2)
                 }
-                status = "HELPER_WALL_LIMIT_180_SECONDS"
+                process.waitUntilExit()
+                let state = terminationState.snapshot(reaped: !process.isRunning)
+                status = "HELPER_DEADLINE_EXPIRED termination_requested=\(state.requested) escalation_requested=\(state.escalated) termination_observed=\(state.observed) termination_reason=\(state.reason) helper_exit_status=\(state.exitStatus) helper_reaped=\(state.reaped) descendants=NOT_OBSERVED"
                 return
             }
+            process.waitUntilExit()
             let data = output.fileHandleForReading.readDataToEndOfFile()
-            status = "MPS fixture: PASS; helper exit \(process.terminationStatus): "
-                + String(decoding: data, as: UTF8.self)
+            let state = terminationState.snapshot(reaped: !process.isRunning)
+            let body = String(decoding: data, as: UTF8.self)
+            status = "MPS fixture: PASS; termination_observed=\(state.observed) termination_reason=\(state.reason) helper_exit_status=\(state.exitStatus) helper_reaped=\(state.reaped) " + body
         } catch {
-            status = "Helper launch failed: \(error.localizedDescription)"
+            status = "HELPER_LAUNCH_FAILED descendants=NOT_OBSERVED error=\(error.localizedDescription)"
         }
     }
 }
@@ -105,6 +115,37 @@ private final class MPSResultBox: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return result
+    }
+}
+
+private final class HelperTerminationState: @unchecked Sendable {
+    private let lock = NSLock()
+    private var requested = false
+    private var escalated = false
+    private var observed = false
+    private var exitStatus: Int32 = -1
+    private var reason = "NOT_OBSERVED"
+
+    func requestTermination() {
+        lock.lock(); defer { lock.unlock() }
+        requested = true
+    }
+
+    func requestEscalation() {
+        lock.lock(); defer { lock.unlock() }
+        escalated = true
+    }
+
+    func observe(_ status: Int32, reason terminationReason: Process.TerminationReason) {
+        lock.lock(); defer { lock.unlock() }
+        observed = true
+        exitStatus = status
+        reason = String(describing: terminationReason)
+    }
+
+    func snapshot(reaped: Bool) -> (requested: Bool, escalated: Bool, observed: Bool, exitStatus: Int32, reaped: Bool, reason: String) {
+        lock.lock(); defer { lock.unlock() }
+        return (requested, escalated, observed, exitStatus, reaped, reason)
     }
 }
 

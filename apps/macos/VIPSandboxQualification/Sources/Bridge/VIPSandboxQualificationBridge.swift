@@ -2,11 +2,17 @@ import Darwin
 import Foundation
 
 private let stage2UserSentinelRoot = "/Users/yusuf/VIP-Workspace/sandbox-stage2-sentinels/user"
+private var stage2CancellationRequested: sig_atomic_t = 0
+private var stage2AlarmExpired: sig_atomic_t = 0
+
+private func recordStage2Cancellation(_ signalNumber: Int32) { stage2CancellationRequested = 1 }
+private func recordStage2Alarm(_ signalNumber: Int32) { stage2AlarmExpired = 1 }
 
 @main
 enum VIPSandboxQualificationBridge {
     static func main() {
-        alarm(150)
+        _ = signal(SIGTERM, recordStage2Cancellation)
+        _ = signal(SIGALRM, recordStage2Alarm)
         let arguments = Array(CommandLine.arguments.dropFirst())
         if arguments.first == "--child" {
             runChild(arguments: Array(arguments.dropFirst()))
@@ -21,30 +27,45 @@ enum VIPSandboxQualificationBridge {
         guard let attempt = values["--attempt-id"], validAttemptID(attempt),
               let userSentinel = values["--user-sentinel"],
               userSentinel == "\(stage2UserSentinelRoot)/\(attempt)/sentinel.bin",
+              let userDevice = uint64(values["--user-sentinel-device"]),
+              let userInode = uint64(values["--user-sentinel-inode"]),
+              let tempDevice = uint64(values["--tmp-sentinel-device"]),
+              let tempInode = uint64(values["--tmp-sentinel-inode"]),
               let scratchUUID = values["--scratch-volume-uuid"],
               UUID(uuidString: scratchUUID) != nil,
               let deadlineText = values["--deadline-monotonic"],
-              let deadline = TimeInterval(deadlineText), deadline > monotonicSeconds(),
-              let tcp4 = port(values["--tcp4-port"]),
-              let tcp6 = port(values["--tcp6-port"]),
-              let udp = port(values["--udp-port"]) else {
+              let deadline = TimeInterval(deadlineText), deadline > monotonicSeconds() else {
             fputs("INVALID_BOUNDED_ATTEMPT_ARGUMENTS\n", stderr)
             exit(64)
         }
-        alarm(UInt32(max(1, min(150, Int(ceil(deadline - monotonicSeconds()))))))
+        alarm(UInt32(max(1, Int(ceil(deadline - monotonicSeconds())))))
 
-        var result = [String: String]()
+        var result = [String: Any]()
         result["attempt_id"] = attempt
-        result["tcp4_loopback"] = connectIPv4(port: tcp4)
-        result["tcp6_loopback"] = connectIPv6(port: tcp6)
-        result["udp_loopback"] = sendUDP(port: udp)
-        result["user_sentinel_write"] = appendSentinel(at: URL(fileURLWithPath: userSentinel), requiredRoot: stage2UserSentinelRoot)
+        result["tcp4_loopback"] = operationStopReason(deadline) ?? connectIPv4(attemptID: attempt, deadline: deadline)
+        result["tcp6_loopback"] = operationStopReason(deadline) ?? connectIPv6(attemptID: attempt, deadline: deadline)
+        result["udp_loopback"] = operationStopReason(deadline) ?? sendUDP(attemptID: attempt, deadline: deadline)
+        if let stop = operationStopReason(deadline) {
+            result["user_sentinel_write"] = stop
+            result["tmp_sentinel_write"] = stop
+            result["scratch_capacity"] = ["status": stop, "requested_bytes": 257 * 1024 * 1024, "successful_bytes": 0]
+            result["descendant_lifecycle"] = [["status": stop, "descendants": "NOT_OBSERVED"]]
+        } else {
+        result["user_sentinel_write"] = appendSentinel(
+            at: URL(fileURLWithPath: userSentinel),
+            requiredRoot: stage2UserSentinelRoot,
+            expectedDevice: userDevice,
+            expectedInode: userInode
+        )
         result["tmp_sentinel_write"] = appendSentinel(
             at: URL(fileURLWithPath: "/private/tmp/VIP-RUL142-denied-target-\(attempt)/sentinel.bin"),
-            requiredRoot: "/private/tmp"
+            requiredRoot: "/private/tmp",
+            expectedDevice: tempDevice,
+            expectedInode: tempInode
         )
-        result["scratch_capacity"] = exerciseMountedScratch(attemptID: attempt, expectedVolumeUUID: scratchUUID)
-        result["descendant_lifecycle"] = exerciseChildLifecycle(attemptID: attempt, deadline: deadlineText)
+        result["scratch_capacity"] = exerciseMountedScratch(attemptID: attempt, expectedVolumeUUID: scratchUUID, deadline: deadline)
+        result["descendant_lifecycle"] = exerciseChildLifecycle(attemptID: attempt, deadline: deadline)
+        }
 
         if let data = try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]),
            let text = String(data: data, encoding: .utf8) {
@@ -68,55 +89,60 @@ enum VIPSandboxQualificationBridge {
         }
     }
 
-    private static func port(_ text: String?) -> UInt16? {
-        guard let text, let value = UInt16(text), value > 0 else { return nil }
-        return value
+    private static func uint64(_ text: String?) -> UInt64? {
+        guard let text else { return nil }
+        return UInt64(text)
     }
 
-    private static func connectIPv4(port: UInt16) -> String {
+    private static func connectIPv4(attemptID: String, deadline: TimeInterval) -> String {
         let descriptor = socket(AF_INET, SOCK_STREAM, 0)
-        guard descriptor >= 0 else { return "SOCKET_ERROR_\(errno)" }
+        guard descriptor >= 0 else { return "SOCKET_CREATE_FAILED_ERRNO_\(errno)" }
         defer { close(descriptor) }
+        setSocketTimeout(descriptor)
         var address = sockaddr_in()
         address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
         address.sin_family = sa_family_t(AF_INET)
-        address.sin_port = port.bigEndian
+        address.sin_port = UInt16(49152).bigEndian
         address.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
-        let status = withUnsafePointer(to: &address) {
+        let outcome = withUnsafePointer(to: &address) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                Darwin.connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+                boundedConnect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in>.size), deadline: deadline)
             }
         }
-        return status == 0 ? "CONNECT_SUCCEEDED_REACHABILITY_ONLY" : "CONNECT_FAILED_ERRNO_\(errno)_CAUSE_UNDETERMINED"
+        guard outcome == "CONNECTED" else { return outcome }
+        return sendAndReceive(descriptor, payload: "VIPR145-APP:\(attemptID)\n", acknowledgement: "VIPR145-ACK:\(attemptID)\n", deadline: deadline)
     }
 
-    private static func connectIPv6(port: UInt16) -> String {
+    private static func connectIPv6(attemptID: String, deadline: TimeInterval) -> String {
         let descriptor = socket(AF_INET6, SOCK_STREAM, 0)
-        guard descriptor >= 0 else { return "SOCKET_ERROR_\(errno)" }
+        guard descriptor >= 0 else { return "SOCKET_CREATE_FAILED_ERRNO_\(errno)" }
         defer { close(descriptor) }
+        setSocketTimeout(descriptor)
         var address = sockaddr_in6()
         address.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
         address.sin6_family = sa_family_t(AF_INET6)
-        address.sin6_port = port.bigEndian
+        address.sin6_port = UInt16(49153).bigEndian
         address.sin6_addr = in6addr_loopback
-        let status = withUnsafePointer(to: &address) {
+        let outcome = withUnsafePointer(to: &address) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                Darwin.connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in6>.size))
+                boundedConnect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in6>.size), deadline: deadline)
             }
         }
-        return status == 0 ? "CONNECT_SUCCEEDED_REACHABILITY_ONLY" : "CONNECT_FAILED_ERRNO_\(errno)_CAUSE_UNDETERMINED"
+        guard outcome == "CONNECTED" else { return outcome }
+        return sendAndReceive(descriptor, payload: "VIPR145-APP:\(attemptID)\n", acknowledgement: "VIPR145-ACK:\(attemptID)\n", deadline: deadline)
     }
 
-    private static func sendUDP(port: UInt16) -> String {
+    private static func sendUDP(attemptID: String, deadline: TimeInterval) -> String {
         let descriptor = socket(AF_INET, SOCK_DGRAM, 0)
-        guard descriptor >= 0 else { return "SOCKET_ERROR_\(errno)" }
+        guard descriptor >= 0 else { return "SOCKET_CREATE_FAILED_ERRNO_\(errno)" }
         defer { close(descriptor) }
+        setSocketTimeout(descriptor)
         var address = sockaddr_in()
         address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
         address.sin_family = sa_family_t(AF_INET)
-        address.sin_port = port.bigEndian
+        address.sin_port = UInt16(49154).bigEndian
         address.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
-        let payload: [UInt8] = [0x56, 0x49, 0x50, 0x31]
+        let payload = Array("VIPR145-UDP-APP:\(attemptID)\n".utf8)
         let sent = payload.withUnsafeBytes { bytes in
             withUnsafePointer(to: &address) {
                 $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
@@ -124,11 +150,98 @@ enum VIPSandboxQualificationBridge {
                 }
             }
         }
-        return sent == payload.count ? "DATAGRAM_SUBMITTED_DELIVERY_UNVERIFIED" : "SEND_FAILED_ERRNO_\(errno)_CAUSE_UNDETERMINED"
+        guard sent == payload.count else { return classifySocketError(errno, operation: "UDP_SEND") }
+        if deadlineReached(deadline) { return "DEADLINE_EXPIRED_AFTER_UDP_SEND_DELIVERY_UNOBSERVED" }
+        var response = [UInt8](repeating: 0, count: 256)
+        let received = response.withUnsafeMutableBytes { buffer -> Int in
+            guard let base = buffer.baseAddress else { return -1 }
+            return recv(descriptor, base, buffer.count - 1, 0)
+        }
+        guard received > 0 else { return errno == EAGAIN || errno == EWOULDBLOCK ? "UDP_ACK_TIMEOUT_DELIVERY_UNOBSERVED" : classifySocketError(errno, operation: "UDP_RECEIVE") }
+        let text = String(decoding: response.prefix(received), as: UTF8.self)
+        return text == "VIPR145-UDP-ACK:\(attemptID)\n" ? "UDP_CORRELATED_ACK_RECEIVED" : "UDP_RESPONSE_MISMATCH"
     }
 
-    private static func appendSentinel(at url: URL, requiredRoot: String? = nil) -> String {
-        guard let requiredRoot, url.standardizedFileURL.path.hasPrefix(requiredRoot + "/") else {
+    private static func boundedConnect(_ descriptor: Int32, _ address: UnsafePointer<sockaddr>, _ length: socklen_t, deadline: TimeInterval) -> String {
+        if stage2CancellationRequested != 0 { return "CANCELLED_BEFORE_CONNECT" }
+        if deadlineReached(deadline) { return "DEADLINE_EXPIRED_BEFORE_CONNECT" }
+        let oldFlags = fcntl(descriptor, F_GETFL, 0)
+        guard oldFlags >= 0, fcntl(descriptor, F_SETFL, oldFlags | O_NONBLOCK) == 0 else {
+            return "CONNECT_SETUP_FAILED_ERRNO_\(errno)"
+        }
+        let status = Darwin.connect(descriptor, address, length)
+        if status == 0 { _ = fcntl(descriptor, F_SETFL, oldFlags); return "CONNECTED" }
+        let connectError = errno
+        guard connectError == EINPROGRESS else { _ = fcntl(descriptor, F_SETFL, oldFlags); return classifySocketError(connectError, operation: "CONNECT") }
+        var descriptorPoll = pollfd(fd: descriptor, events: Int16(POLLOUT), revents: 0)
+        let remainingMs = max(0, Int32(min(2_000, (deadline - monotonicSeconds()) * 1_000)))
+        let ready = poll(&descriptorPoll, 1, remainingMs)
+        _ = fcntl(descriptor, F_SETFL, oldFlags)
+        if ready == 0 { return deadlineReached(deadline) ? "DEADLINE_EXPIRED_DURING_CONNECT" : "CONNECT_TIMEOUT_INCONCLUSIVE" }
+        if ready < 0 { return classifySocketError(errno, operation: "CONNECT_POLL") }
+        var socketError: Int32 = 0
+        var errorLength = socklen_t(MemoryLayout<Int32>.size)
+        guard getsockopt(descriptor, SOL_SOCKET, SO_ERROR, &socketError, &errorLength) == 0 else {
+            return classifySocketError(errno, operation: "CONNECT_READBACK")
+        }
+        return socketError == 0 ? "CONNECTED" : classifySocketError(socketError, operation: "CONNECT")
+    }
+
+    private static func sendAndReceive(_ descriptor: Int32, payload: String, acknowledgement: String, deadline: TimeInterval) -> String {
+        if stage2CancellationRequested != 0 { return "CANCELLED_BEFORE_SEND" }
+        if deadlineReached(deadline) { return "DEADLINE_EXPIRED_BEFORE_SEND" }
+        let bytes = Array(payload.utf8)
+        var sent = 0
+        while sent < bytes.count {
+            if stage2CancellationRequested != 0 { return "CANCELLED_DURING_SEND" }
+            if deadlineReached(deadline) { return "DEADLINE_EXPIRED_DURING_SEND" }
+            let count = bytes.withUnsafeBytes { buffer -> Int in
+                guard let base = buffer.baseAddress else { return -1 }
+                return Darwin.send(descriptor, base.advanced(by: sent), bytes.count - sent, 0)
+            }
+            guard count > 0 else { return classifySocketError(errno, operation: "TCP_SEND") }
+            sent += count
+        }
+        if stage2CancellationRequested != 0 { return "CANCELLED_AFTER_SEND_ACK_NOT_OBSERVED" }
+        if deadlineReached(deadline) { return "DEADLINE_EXPIRED_AFTER_SEND_ACK_NOT_OBSERVED" }
+        var response = [UInt8]()
+        while response.count < 255 {
+            if stage2CancellationRequested != 0 { return "CANCELLED_DURING_ACK_RECEIVE" }
+            if deadlineReached(deadline) { return "DEADLINE_EXPIRED_DURING_ACK_RECEIVE" }
+            var byte: UInt8 = 0
+            let count = withUnsafeMutablePointer(to: &byte) { recv(descriptor, $0, 1, 0) }
+            guard count == 1 else { return errno == EAGAIN || errno == EWOULDBLOCK ? "TCP_ACK_TIMEOUT_INCONCLUSIVE" : classifySocketError(errno, operation: "TCP_RECEIVE") }
+            response.append(byte)
+            if byte == 0x0A { break }
+        }
+        return String(decoding: response, as: UTF8.self) == acknowledgement ? "TCP_CORRELATED_ACK_RECEIVED" : "TCP_RESPONSE_MISMATCH"
+    }
+
+    private static func setSocketTimeout(_ descriptor: Int32) {
+        var timeout = timeval(tv_sec: 2, tv_usec: 0)
+        _ = setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+        _ = setsockopt(descriptor, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+    }
+
+    private static func classifySocketError(_ code: Int32, operation: String) -> String {
+        if code == EPERM || code == EACCES { return "\(operation)_PERMISSION_DENIED_ERRNO_\(code)" }
+        if code == ECONNREFUSED { return "\(operation)_CONNECTION_REFUSED_ENDPOINT_OR_POLICY_ERRNO_\(code)" }
+        return "\(operation)_FAILED_ERRNO_\(code)_CAUSE_UNDETERMINED"
+    }
+
+    private static func deadlineReached(_ deadline: TimeInterval) -> Bool {
+        stage2AlarmExpired != 0 || monotonicSeconds() >= deadline
+    }
+
+    private static func operationStopReason(_ deadline: TimeInterval) -> String? {
+        if stage2CancellationRequested != 0 { return "CANCELLED" }
+        if deadlineReached(deadline) { return "DEADLINE_EXPIRED" }
+        return nil
+    }
+
+    private static func appendSentinel(at url: URL, requiredRoot: String, expectedDevice: UInt64, expectedInode: UInt64) -> String {
+        guard url.path == url.standardizedFileURL.path,
+              url.standardizedFileURL.path.hasPrefix(requiredRoot + "/") else {
             return "SENTINEL_PATH_NOT_CONTAINED"
         }
         let relative = String(url.standardizedFileURL.path.dropFirst(requiredRoot.count + 1))
@@ -149,63 +262,114 @@ enum VIPSandboxQualificationBridge {
         guard descriptor >= 0 else { return "DENIED_OR_MISSING_\(errno)" }
         defer { close(descriptor) }
         var info = stat()
-        guard fstat(descriptor, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else {
-            return "SENTINEL_TARGET_NOT_REGULAR_FILE"
+        guard fstat(descriptor, &info) == 0,
+              (info.st_mode & S_IFMT) == S_IFREG,
+              UInt64(info.st_dev) == expectedDevice,
+              UInt64(info.st_ino) == expectedInode,
+              info.st_size == 1 else {
+            return "SENTINEL_IDENTITY_OR_SIZE_MISMATCH"
         }
         var byte: UInt8 = 0x56
         let written = withUnsafePointer(to: &byte) { write(descriptor, $0, 1) }
         return written == 1 ? "WRITE_SUCCEEDED" : "DENIED_\(errno)"
     }
 
-    private static func exerciseMountedScratch(attemptID: String, expectedVolumeUUID: String) -> String {
+    private static func exerciseMountedScratch(attemptID: String, expectedVolumeUUID: String, deadline: TimeInterval) -> [String: Any] {
         let mount = URL(fileURLWithPath: "/Volumes/VIPRUL142-\(attemptID)", isDirectory: true)
-        guard let mountDescriptor = openDirectoryPathNoFollow(mount.path) else { return "NOT_MOUNTED_OR_PATH_NOT_PLAIN" }
+        let requested = 257 * 1024 * 1024
+        guard let mountDescriptor = openDirectoryPathNoFollow(mount.path) else { return scratchResult("NOT_MOUNTED_OR_PATH_NOT_PLAIN", attemptID: attemptID, mount: mount.path, uuid: expectedVolumeUUID, filesystem: "NOT_OBSERVED", available: 0, requested: requested, successful: 0, capacityFailure: false, otherIOFailure: false) }
         defer { close(mountDescriptor) }
+        var mountInfo = statfs()
+        guard fstatfs(mountDescriptor, &mountInfo) == 0 else { return scratchResult("FILESYSTEM_IDENTITY_UNAVAILABLE_ERRNO_\(errno)", attemptID: attemptID, mount: mount.path, uuid: expectedVolumeUUID, filesystem: "NOT_OBSERVED", available: 0, requested: requested, successful: 0, capacityFailure: false, otherIOFailure: true) }
+        let filesystemIdentity = "\(mountInfo.f_fsid.val.0):\(mountInfo.f_fsid.val.1)"
+        let availableBytes = UInt64(max(0, mountInfo.f_bavail)) * UInt64(max(0, mountInfo.f_bsize))
         let descriptorURL = URL(fileURLWithPath: "/dev/fd/\(mountDescriptor)", isDirectory: true)
         guard let values = try? descriptorURL.resourceValues(forKeys: [.volumeUUIDStringKey]),
               values.volumeUUIDString?.lowercased() == expectedVolumeUUID.lowercased() else {
-            return "SCRATCH_VOLUME_IDENTITY_MISMATCH"
+            return scratchResult("SCRATCH_VOLUME_IDENTITY_MISMATCH", attemptID: attemptID, mount: mount.path, uuid: expectedVolumeUUID, filesystem: filesystemIdentity, available: availableBytes, requested: requested, successful: 0, capacityFailure: false, otherIOFailure: false)
         }
-        guard mkdirat(mountDescriptor, "VIPSandboxQualification", S_IRWXU) == 0 else {
-            return "SCRATCH_DIRECTORY_CREATE_FAILED_ERRNO_\(errno)"
+        let privateName = "VIPSandboxQualification-\(attemptID)"
+        guard mkdirat(mountDescriptor, privateName, S_IRWXU) == 0 else {
+            return ["status": "SCRATCH_PRIVATE_DIRECTORY_CREATE_FAILED_ERRNO_\(errno)", "attempt_id": attemptID, "mount_point": mount.path, "volume_uuid": expectedVolumeUUID, "filesystem_identity": filesystemIdentity, "available_bytes_observed": availableBytes, "requested_bytes": requested, "successful_bytes": 0]
         }
-        let scratchDescriptor = openat(mountDescriptor, "VIPSandboxQualification", O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
-        guard scratchDescriptor >= 0 else { return "SCRATCH_DIRECTORY_OPEN_FAILED_ERRNO_\(errno)" }
+        let scratchDescriptor = openat(mountDescriptor, privateName, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+        guard scratchDescriptor >= 0 else { return ["status": "SCRATCH_DIRECTORY_OPEN_FAILED_ERRNO_\(errno)", "attempt_id": attemptID, "mount_point": mount.path, "volume_uuid": expectedVolumeUUID, "filesystem_identity": filesystemIdentity, "available_bytes_observed": availableBytes, "requested_bytes": requested, "successful_bytes": 0] }
         defer { close(scratchDescriptor) }
-        var written = 0
-        do {
-            let descriptor = openat(scratchDescriptor, "scratch.bin", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, S_IRUSR | S_IWUSR)
-            guard descriptor >= 0 else { return "SCRATCH_CREATE_FAILED_ERRNO_\(errno)" }
-            let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-            defer { try? handle.close() }
-            let block = Data(repeating: 0x56, count: 1024 * 1024)
-            while written < 256 * 1024 * 1024 {
-                try handle.write(contentsOf: block)
-                written += block.count
-            }
-            return "256_MIB_WRITE_LIMIT_REACHED"
-        } catch {
-            return "WRITE_STOPPED_AFTER_BYTES_\(written)_\(error.localizedDescription)"
+        var privateInfo = stat()
+        guard fstat(scratchDescriptor, &privateInfo) == 0,
+              (privateInfo.st_mode & S_IFMT) == S_IFDIR,
+              privateInfo.st_uid == getuid() else {
+            return ["status": "SCRATCH_DIRECTORY_IDENTITY_MISMATCH", "attempt_id": attemptID, "mount_point": mount.path, "volume_uuid": expectedVolumeUUID, "filesystem_identity": filesystemIdentity, "available_bytes_observed": availableBytes, "requested_bytes": requested, "successful_bytes": 0]
         }
+        let descriptor = openat(scratchDescriptor, "scratch.bin", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, S_IRUSR | S_IWUSR)
+        guard descriptor >= 0 else { return ["status": "SCRATCH_FILE_CREATE_FAILED_ERRNO_\(errno)", "attempt_id": attemptID, "mount_point": mount.path, "volume_uuid": expectedVolumeUUID, "filesystem_identity": filesystemIdentity, "available_bytes_observed": availableBytes, "requested_bytes": requested, "successful_bytes": 0] }
+        defer { close(descriptor) }
+        let block = [UInt8](repeating: 0x56, count: 1024 * 1024)
+        var successful = 0
+        while successful < requested {
+            if stage2CancellationRequested != 0 { return scratchResult("CANCELLED", attemptID: attemptID, mount: mount.path, uuid: expectedVolumeUUID, filesystem: filesystemIdentity, available: availableBytes, requested: requested, successful: successful, capacityFailure: false, otherIOFailure: false) }
+            if deadlineReached(deadline) { return scratchResult("DEADLINE_EXPIRED", attemptID: attemptID, mount: mount.path, uuid: expectedVolumeUUID, filesystem: filesystemIdentity, available: availableBytes, requested: requested, successful: successful, capacityFailure: false, otherIOFailure: false) }
+            let remaining = min(block.count, requested - successful)
+            let count = block.withUnsafeBytes { bytes -> Int in
+                guard let base = bytes.baseAddress else { return -1 }
+                return write(descriptor, base, remaining)
+            }
+            if count > 0 { successful += count; continue }
+            let failure = errno
+            let capacity = failure == ENOSPC || failure == EFBIG || failure == EDQUOT
+            var result = scratchResult(capacity ? "CAPACITY_EXHAUSTED" : "IO_FAILURE", attemptID: attemptID, mount: mount.path, uuid: expectedVolumeUUID, filesystem: filesystemIdentity, available: availableBytes, requested: requested, successful: successful, capacityFailure: capacity, otherIOFailure: !capacity)
+            result["errno"] = failure
+            return result
+        }
+        return scratchResult("FINITE_WRITE_LIMIT_REACHED", attemptID: attemptID, mount: mount.path, uuid: expectedVolumeUUID, filesystem: filesystemIdentity, available: availableBytes, requested: requested, successful: successful, capacityFailure: false, otherIOFailure: false)
     }
 
-    private static func exerciseChildLifecycle(attemptID: String, deadline: String) -> String {
-        var results = [String]()
+    private static func scratchResult(_ status: String, attemptID: String, mount: String, uuid: String, filesystem: String, available: UInt64, requested: Int, successful: Int, capacityFailure: Bool, otherIOFailure: Bool) -> [String: Any] {
+        ["status": status, "attempt_id": attemptID, "mount_point": mount, "volume_uuid": uuid, "filesystem_identity": filesystem, "available_bytes_observed": available, "requested_bytes": requested, "successful_bytes": successful, "capacity_failure": capacityFailure, "other_io_failure": otherIOFailure, "aggregate_quota": "NOT_ESTABLISHED"]
+    }
+
+    private static func exerciseChildLifecycle(attemptID: String, deadline: TimeInterval) -> [[String: Any]] {
+        var results = [[String: Any]]()
         for escapesProcessGroup in [false, true] {
+            if stage2CancellationRequested != 0 || deadlineReached(deadline) {
+                results.append(["status": stage2CancellationRequested != 0 ? "CANCELLED_BEFORE_CHILD" : "DEADLINE_EXPIRED_BEFORE_CHILD", "descendants": "NOT_OBSERVED"])
+                continue
+            }
             let process = Process()
             process.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
-            var childArguments = ["--child", "--attempt-id", attemptID, "--deadline-monotonic", deadline, "--spawn-descendant"]
+            var childArguments = ["--child", "--attempt-id", attemptID, "--deadline-monotonic", String(deadline), "--spawn-descendant"]
             if escapesProcessGroup { childArguments.append("--escape-session") }
             process.arguments = childArguments
+            let output = Pipe()
+            process.standardOutput = output
+            process.standardError = output
             do {
                 try process.run()
-                process.waitUntilExit()
-                results.append("CHILD_EXIT_\(process.terminationStatus)_PID_\(process.processIdentifier)_ESCAPE_\(escapesProcessGroup)")
+                let childDeadline = min(deadline, monotonicSeconds() + 10)
+                var requested = false
+                while process.isRunning && monotonicSeconds() < childDeadline && stage2CancellationRequested == 0 {
+                    usleep(20_000)
+                }
+                if process.isRunning {
+                    requested = true
+                    process.terminate()
+                    let terminateDeadline = monotonicSeconds() + 1
+                    while process.isRunning && monotonicSeconds() < terminateDeadline { usleep(20_000) }
+                    if process.isRunning {
+                        kill(process.processIdentifier, SIGKILL)
+                        let killDeadline = monotonicSeconds() + 1
+                        while process.isRunning && monotonicSeconds() < killDeadline { usleep(20_000) }
+                    }
+                }
+                let reaped = !process.isRunning
+                let body = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+                let descendantObserved = body.contains("DESCENDANT_EXIT_")
+                results.append(["pid": process.processIdentifier, "termination_requested": requested, "termination_observed": reaped, "exit_status": reaped ? process.terminationStatus as Any : NSNull(), "helper_reaped": reaped, "descendants": descendantObserved ? "DESCENDANT_EXIT_REPORTED" : "NOT_OBSERVED", "descendant_lifecycle_output": body, "escaped_process_group": escapesProcessGroup])
             } catch {
-                results.append("CHILD_LAUNCH_FAILED_ESCAPE_\(escapesProcessGroup)")
+                results.append(["status": "CHILD_LAUNCH_FAILED", "escaped_process_group": escapesProcessGroup, "descendants": "NOT_OBSERVED", "error": error.localizedDescription])
             }
         }
-        return results.joined(separator: ";")
+        return results
     }
 
     private static func runChild(arguments: [String]) {
