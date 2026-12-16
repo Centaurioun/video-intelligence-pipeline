@@ -68,10 +68,17 @@ enum VIPSandboxQualificationLoopbackControl {
     }
 
     private static func serveTCP(fd: Int32, family: Int32) {
+        var positiveControlObserved = false
         for _ in 0..<2 {
             var pollDescriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
-            guard poll(&pollDescriptor, 1, 180_000) > 0 else {
-                emit(["event": "APP_OR_CONTROL_NOT_OBSERVED", "protocol": family == AF_INET ? "tcp4" : "tcp6", "attempt": attempt])
+            let timeout: Int32 = positiveControlObserved ? 20_000 : 30_000
+            let readiness = poll(&pollDescriptor, 1, timeout)
+            if readiness < 0 {
+                emit(["event": "POLL_FAILED", "protocol": family == AF_INET ? "tcp4" : "tcp6", "attempt": attempt, "errno": errno])
+                return
+            }
+            guard readiness > 0 else {
+                emit(["event": positiveControlObserved ? "APP_PROBE_NOT_OBSERVED_WITHIN_WINDOW" : "POSITIVE_CONTROL_NOT_OBSERVED_WITHIN_WINDOW", "protocol": family == AF_INET ? "tcp4" : "tcp6", "attempt": attempt, "timeout_ms": Int(timeout)])
                 return
             }
             let client = accept(fd, nil, nil)
@@ -85,6 +92,7 @@ enum VIPSandboxQualificationLoopbackControl {
             let app = message == "VIPR145-APP:\(attempt)\n"
             if control || app {
                 _ = sendAll(fd: client, text: "VIPR145-ACK:\(attempt)\n")
+                if control { positiveControlObserved = true }
                 emit(["event": control ? "CONTROL_RECEIVED" : "APP_PROBE_RECEIVED", "protocol": family == AF_INET ? "tcp4" : "tcp6", "attempt": attempt, "correlation": attempt])
             } else {
                 emit(["event": "UNKNOWN_OR_MISMATCHED_TCP_PAYLOAD", "protocol": family == AF_INET ? "tcp4" : "tcp6", "attempt": attempt])
@@ -94,10 +102,17 @@ enum VIPSandboxQualificationLoopbackControl {
     }
 
     private static func serveUDP(fd: Int32) {
+        var positiveControlObserved = false
         for _ in 0..<2 {
             var pollDescriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
-            guard poll(&pollDescriptor, 1, 180_000) > 0 else {
-                emit(["event": "APP_OR_CONTROL_NOT_OBSERVED", "protocol": "udp4", "attempt": attempt])
+            let timeout: Int32 = positiveControlObserved ? 20_000 : 30_000
+            let readiness = poll(&pollDescriptor, 1, timeout)
+            if readiness < 0 {
+                emit(["event": "POLL_FAILED", "protocol": "udp4", "attempt": attempt, "errno": errno])
+                return
+            }
+            guard readiness > 0 else {
+                emit(["event": positiveControlObserved ? "APP_PROBE_NOT_OBSERVED_WITHIN_WINDOW" : "POSITIVE_CONTROL_NOT_OBSERVED_WITHIN_WINDOW", "protocol": "udp4", "attempt": attempt, "correlation": attempt, "timeout_ms": Int(timeout)])
                 return
             }
             var peer = sockaddr_in()
@@ -124,6 +139,7 @@ enum VIPSandboxQualificationLoopbackControl {
                     }
                 }
                 emit(["event": control ? "CONTROL_RECEIVED" : "APP_PROBE_RECEIVED", "protocol": "udp4", "attempt": attempt, "correlation": attempt])
+                if control { positiveControlObserved = true }
             } else {
                 emit(["event": "UNKNOWN_OR_MISMATCHED_UDP_PAYLOAD", "attempt": attempt])
             }
