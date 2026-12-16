@@ -52,7 +52,9 @@ An independent read-only Code Reviewer lane returned no blocking findings on the
 - git show --show-signature reports Good; commit signature uses the configured SSH signing key.
 - The implementation candidate changes exactly the two authorized product/test paths plus the plan and controller-owned receipt.
 - origin/codex/vip-ui-04-native-visual-media-20261215 currently reads b72afd3820d4c739a567d8fecb5c9ec543a4a1b1, an ancestor of the frozen base, while origin/main reads 8b726fdb38835b808deddf6a654b22575abb3889. The candidate remains isolated and will not update either branch.
-- Candidate remote readback is pending. No merge into the designated engineering branch or canonical main is authorized.
+- Post-push remote readback: origin/codex/vip-rul134-retrieval-study-adapter-20261216 = 0bf2986bf94d43cadb0ba0d781745e9a68bf8b17. The signed implementation candidate 920bc794ab23f723b90cce4d35c2208724ff22cf is an ancestor of that fetched remote tip.
+- The designated engineering branch remains at its fetched observation b72afd3820d4c739a567d8fecb5c9ec543a4a1b1; canonical main and origin/main remain 8b726fdb38835b808deddf6a654b22575abb3889.
+- No merge into the designated engineering branch or canonical main is authorized.
 - RUL-132 D1 remains AWAITING_OWNER_AUTHORIZATION; D2, D3 and RUL-130B remain unauthorized. T10-B1 remains HELD. RUL-059/RUL-060 remain unresolved.
 - RUL-134 does not establish local model/runtime identity, trust deployment, containment, source rights, operational qualification, real-media retrieval utility, Gate promotion or product acceptance.
 
