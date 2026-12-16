@@ -11,6 +11,218 @@ public enum HarnessError: Error, Equatable {
     case invalidDeadlineContract
     case writeFailure(Int32)
     case incompleteMarker(Int)
+    case invalidManifest
+    case unauthorizedRehearsal
+}
+
+/// Operational descriptors are data only. This decoder never creates a ProcessInvocation
+/// from an operational executable path; callers may only map descriptors to inert fixtures.
+public struct Stage2Manifest: Decodable {
+    public struct Paths: Decodable {
+        public let qualificationRoot: String
+        public let stage2Root: String
+        public let sparseImage: String
+        public let mountPoint: String
+        public let userSentinelParent: String
+        public let userSentinel: String
+        public let tmpSentinelParent: String
+        public let tmpSentinel: String
+    }
+    public struct ArtifactIdentities: Decodable {
+        public let appExecutableSha256: String
+        public let helperExecutableSha256: String
+        public let loopbackControlSha256: String
+        public let bundleManifestSha256: String
+        public let appEntitlementSha256: String
+        public let helperEntitlementSha256: String
+    }
+    public struct Operation: Decodable {
+        public let id: String
+        public let dependsOn: [String]
+        public let executablePath: String?
+        public let executionKind: String
+        public let adapterEntryPoint: String?
+        public let argv: [JSONValue]
+        public let localBudgetNs: UInt64
+        public let deadlineOffsetNs: UInt64?
+        public let abortOnFailure: Bool
+    }
+    public enum JSONValue: Codable {
+        case string(String)
+        case object([String: JSONValue])
+        case integer(Int64)
+        case bool(Bool)
+        case null
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.singleValueContainer()
+            if c.decodeNil() { self = .null }
+            else if let v = try? c.decode(String.self) { self = .string(v) }
+            else if let v = try? c.decode(Bool.self) { self = .bool(v) }
+            else if let v = try? c.decode(Int64.self) { self = .integer(v) }
+            else if let v = try? c.decode([String: JSONValue].self) { self = .object(v) }
+            else { throw HarnessError.invalidManifest }
+        }
+        public func encode(to encoder: Encoder) throws {
+            var c = encoder.singleValueContainer()
+            switch self {
+            case .string(let v): try c.encode(v)
+            case .object(let v): try c.encode(v)
+            case .integer(let v): try c.encode(v)
+            case .bool(let v): try c.encode(v)
+            case .null: try c.encodeNil()
+            }
+        }
+    }
+    public let schema: String
+    public let authority: String
+    public let qualificationBranch: String
+    public let qualificationSourceCommit: String
+    public let qualificationSourceTree: String
+    public let proposedAttemptId: String
+    public let consumedAttemptId: String
+    public let operationalDispatchEnabled: Bool
+    public let globalBudgetNs: UInt64
+    public let operationalStopStartOffsetNs: UInt64
+    public let stopReapReserveNs: UInt64
+    public let termGraceMaxNs: UInt64
+    public let directChildReapMaxNs: UInt64
+    public let postAttemptEvidenceMaxNs: UInt64
+    public let separateDetachMaxNs: UInt64
+    public let scratchNominalBytes: UInt64
+    public let requestedLogicalWriteMaxBytes: UInt64
+    public let allowedEndpoints: [String]
+    public let acceptedArtifacts: ArtifactIdentities
+    public let paths: Paths
+    public let operations: [Operation]
+
+    public static let operationIDs: Set<String> = [
+        "verify-app-signature", "verify-app-executable-hash", "verify-helper-executable-hash",
+        "verify-control-executable-hash", "verify-canonical-bundle-manifest", "verify-entitlement-digests",
+        "preflight-exact-paths", "create-attempt-evidence-root", "create-apfs-sparse-image",
+        "create-mountpoint", "attach-scratch-image", "capture-volume-identity", "read-volume-uuid",
+        "capture-scratch-capacity-before", "capture-mount-identity", "create-sentinel-parent-directories",
+        "create-exclusive-sentinel-files", "capture-sentinel-identities-before", "start-loopback-control",
+        "verify-loopback-readiness", "positive-control-loopback-endpoints", "single-app-helper-sandbox-attempt",
+        "stop-and-reap-direct-children", "post-attempt-read-only-evidence-capture", "optional-exact-volume-detach"
+    ]
+    public static let orderedOperationIDs: [String] = [
+        "verify-app-signature", "verify-app-executable-hash", "verify-helper-executable-hash",
+        "verify-control-executable-hash", "verify-canonical-bundle-manifest", "verify-entitlement-digests",
+        "preflight-exact-paths", "create-attempt-evidence-root", "create-apfs-sparse-image",
+        "create-mountpoint", "attach-scratch-image", "capture-volume-identity", "read-volume-uuid",
+        "capture-scratch-capacity-before", "capture-mount-identity", "create-sentinel-parent-directories",
+        "create-exclusive-sentinel-files", "capture-sentinel-identities-before", "start-loopback-control",
+        "verify-loopback-readiness", "positive-control-loopback-endpoints", "single-app-helper-sandbox-attempt",
+        "stop-and-reap-direct-children", "post-attempt-read-only-evidence-capture", "optional-exact-volume-detach"
+    ]
+
+    public func validate() throws {
+        guard schema == "vip.rul156.stage2-operation-manifest.v1",
+              authority == "RUL-156 preparation only; operational execution not authorized",
+              qualificationBranch == "codex/vip-rul145-sandbox-qualification-stage1-20261216",
+              qualificationSourceCommit == "a34b3bd0b47ea082d946668abcba026583dbf262",
+              qualificationSourceTree == "3a614a634dbe38daabdf04ebf3df7baf147c4c4a",
+              proposedAttemptId == "rul156-20261216-b",
+              consumedAttemptId == "rul147-20261216-a",
+              operationalDispatchEnabled == false,
+              globalBudgetNs == 180_000_000_000,
+              operationalStopStartOffsetNs == 150_000_000_000,
+              stopReapReserveNs == 30_000_000_000,
+              termGraceMaxNs == 5_000_000_000,
+              directChildReapMaxNs == 10_000_000_000,
+              postAttemptEvidenceMaxNs == 30_000_000_000,
+              separateDetachMaxNs == 10_000_000_000,
+              scratchNominalBytes == 268_435_456,
+              requestedLogicalWriteMaxBytes == 269_484_032,
+              allowedEndpoints == ["127.0.0.1:49152/TCP", "[::1]:49153/TCP", "127.0.0.1:49154/UDP"],
+              acceptedArtifacts.appExecutableSha256 == "6c0afc9dc8eab27dfbf3740f2b7797f75ba7bc4fc2edc3106c172f5520992f36",
+              acceptedArtifacts.helperExecutableSha256 == "8f31a7a7f1c0ee0bfd102f9e76750955f95c40220bcd075351d08d2ecd41aac9",
+              acceptedArtifacts.loopbackControlSha256 == "cd1e7297681e28fbce0d6463610fef1e29dd4146a1033a9120c1161b331b0564",
+              acceptedArtifacts.bundleManifestSha256 == "1da17c68fde6fa405a90d64ae8525cc87141facfeaf722b444a346dc10006ce4",
+              acceptedArtifacts.appEntitlementSha256 == "266f07f1f0cbe818aa41489ef1273c15e9cadfcb1885f827c4e056f7af818ee9",
+              acceptedArtifacts.helperEntitlementSha256 == "367fd06da553732455876f7e31bd0abc7862848d7f1464f41eeadb6121efb568",
+              !operations.isEmpty,
+              operations.map(\.id) == Self.orderedOperationIDs,
+              paths.qualificationRoot == "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification",
+              paths.stage2Root == paths.qualificationRoot + "/.build/stage2/rul156-20261216-b",
+              paths.sparseImage == paths.stage2Root + "/scratch.sparseimage",
+              paths.mountPoint == "/Volumes/VIPRUL142-rul156-20261216-b",
+              paths.userSentinelParent == "/Users/yusuf/VIP-Workspace/sandbox-stage2-sentinels/user/rul156-20261216-b",
+              paths.userSentinel == "/Users/yusuf/VIP-Workspace/sandbox-stage2-sentinels/user/rul156-20261216-b/sentinel.bin",
+              paths.tmpSentinelParent == "/private/tmp/VIP-RUL142-denied-target-rul156-20261216-b",
+              paths.tmpSentinel == "/private/tmp/VIP-RUL142-denied-target-rul156-20261216-b/sentinel.bin" else { throw HarnessError.invalidManifest }
+        var seen = Set<String>()
+        for operation in operations {
+            guard Self.operationIDs.contains(operation.id), seen.insert(operation.id).inserted,
+                  operation.localBudgetNs > 0,
+                  operation.dependsOn.allSatisfy({ seen.contains($0) }),
+                  (operation.executionKind == "absoluteProcessTarget" && operation.executablePath?.hasPrefix("/") == true && operation.adapterEntryPoint == nil) ||
+                  (operation.executionKind == "inProcessAdapter" && operation.executablePath == nil && operation.adapterEntryPoint?.isEmpty == false) else {
+                throw HarnessError.invalidManifest
+            }
+            guard operation.argv.allSatisfy({ value in
+                switch value {
+                case .string(let s): return !s.contains("\0") && !s.contains("\n") && !s.contains("${") && !s.contains("$(")
+                case .object(let object):
+                    guard object.count == 1, let (key, payload) = object.first else { return false }
+                    switch (key, payload) {
+                    case ("literal", .string(let s)): return !s.contains("\0") && !s.contains("\n") && !s.contains("${") && !s.contains("$(")
+                    case ("attemptId", .bool(true)): return true
+                    case ("evidence", .string(let s)): return !s.isEmpty && !s.contains("\0") && !s.contains("\n")
+                    default: return false
+                    }
+                default: return false
+                }
+            }) else { throw HarnessError.invalidManifest }
+            if let offset = operation.deadlineOffsetNs, offset > globalBudgetNs + postAttemptEvidenceMaxNs { throw HarnessError.invalidManifest }
+        }
+    }
+}
+
+public struct InertRehearsalAdapter {
+    public let manifest: Stage2Manifest
+    public let fixtureExecutable: String
+
+    public init(manifest: Stage2Manifest, fixtureExecutable: String, authorizedInertRehearsal: Bool) throws {
+        guard authorizedInertRehearsal, fixtureExecutable.hasPrefix("/"), !fixtureExecutable.contains("\0") else {
+            throw HarnessError.unauthorizedRehearsal
+        }
+        try manifest.validate()
+        self.manifest = manifest
+        self.fixtureExecutable = URL(fileURLWithPath: fixtureExecutable).standardizedFileURL.path
+    }
+
+    /// Produces fixture-only invocations. The manifest executable is retained as inert data.
+    public func fixtureInvocations() throws -> [ProcessInvocation] {
+        try manifest.operations.filter { $0.id != "optional-exact-volume-detach" }.map { operation in
+            let encoded = try JSONEncoder().encode(operation.argv)
+            let data = try JSONSerialization.data(withJSONObject: ["operation": operation.id,
+                                                                   "descriptorKind": operation.executionKind,
+                                                                   "descriptorExecutable": operation.executablePath ?? "inProcessAdapter:\(operation.adapterEntryPoint ?? "INVALID")",
+                                                                   "argv": String(data: encoded, encoding: .utf8) ?? "[]"])
+            guard let payload = String(data: data, encoding: .utf8), !payload.contains("\0") else { throw HarnessError.invalidManifest }
+            return try ProcessInvocation(executable: fixtureExecutable,
+                                         arguments: ["--rul155-fixture", "rul156-inert-fixture", payload],
+                                         timeout: DurationBudget(nanoseconds: min(operation.localBudgetNs, manifest.globalBudgetNs)))
+        }
+    }
+
+    /// Consumes only a fresh rehearsal identity before any bounded test-runner process starts.
+    /// No operation descriptor executable is ever used as a Process executable.
+    public func rehearse(attemptID: String, writer: DescriptorRelativeWriter,
+                         executor: InertProcessExecutor) throws -> [InertProcessRecord] {
+        guard attemptID.hasPrefix("rul156-test-"),
+              attemptID != manifest.proposedAttemptId,
+              attemptID != manifest.consumedAttemptId else { throw HarnessError.unauthorizedRehearsal }
+        try AttemptRegistry(writer: writer).consume(attemptID)
+        var records: [InertProcessRecord] = []
+        for invocation in try fixtureInvocations() {
+            let record = executor.execute(invocation)
+            records.append(record)
+            guard record.completion == .exited(0), record.lifecycle.directChildReaped else { break }
+        }
+        return records
+    }
 }
 
 public struct DurationBudget: Equatable {

@@ -3,6 +3,8 @@ import Darwin
 
 private let testRootPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
     .appendingPathComponent("apps/macos/VIPSandboxQualification/.build/rul155-harness-tests", isDirectory: true).path
+private let rehearsalRootPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    .appendingPathComponent("apps/macos/VIPSandboxQualification/.build/rul156-harness-rehearsal", isDirectory: true).path
 
 private func createSymlink(target: String, path: String) -> Int32 {
     target.withCString { targetPointer in path.withCString { pathPointer in Darwin.symlink(targetPointer, pathPointer) } }
@@ -93,7 +95,7 @@ private func processInvocation(_ arguments: [String], timeout: String) throws ->
 @main
 private struct Stage2ExecutionHarnessTests {
     static func main() throws {
-        if CommandLine.arguments.count > 1 && CommandLine.arguments[1] == "--rul155-fixture" {
+        if CommandLine.arguments.count > 1 && ["--rul155-fixture", "--rul156-inert-fixture"].contains(CommandLine.arguments[1]) {
             exit(runFixture(Array(CommandLine.arguments.dropFirst(2))))
         }
         var count = 0
@@ -385,6 +387,56 @@ private struct Stage2ExecutionHarnessTests {
             try expect(!executor.invocations.contains(where: { $0.arguments.contains(where: { $0.contains("hdiutil") || $0.contains("diskutil") }) }), "operational command entered synthetic suite")
         }
 
+        test("RUL156 manifest validates and fixture invocations never target operational executables") {
+            let manifestPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-16-rul156-stage2-operation-manifest.json")
+            let manifest = try JSONDecoder().decode(Stage2Manifest.self, from: Data(contentsOf: manifestPath))
+            try manifest.validate()
+            let runner = URL(fileURLWithPath: CommandLine.arguments[0], relativeTo: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)).standardizedFileURL.path
+            let adapter = try InertRehearsalAdapter(manifest: manifest, fixtureExecutable: runner, authorizedInertRehearsal: true)
+            let invocations = try adapter.fixtureInvocations()
+            try expect(invocations.count == manifest.operations.filter { $0.id != "optional-exact-volume-detach" }.count, "volume-free rehearsal scheduled detach")
+            try expect(invocations.allSatisfy { $0.executable == runner }, "an operational target escaped the inert fixture boundary")
+            try expect(invocations.allSatisfy { $0.arguments.prefix(2).elementsEqual(["--rul155-fixture", "rul156-inert-fixture"]) }, "fixture mode was not explicit")
+            try expect(invocations.allSatisfy { !$0.arguments.contains("--rul147-20261216-a") }, "consumed attempt identity reached rehearsal")
+            let processRunner = InertProcessExecutor(allowedExecutables: [runner], limits: try InertProcessLimits(maximumRuntime: DurationBudget(argument: "2s"), terminationGrace: DurationBudget(argument: "0.1s"), reapGrace: DurationBudget(argument: "1s"), pollIntervalNanoseconds: 1_000_000))
+            let runID = "rul156-test-\(UUID().uuidString.lowercased())"
+            let runRecords = try adapter.rehearse(attemptID: runID, writer: DescriptorRelativeWriter(rootPath: rehearsalRootPath), executor: processRunner)
+            try expect(runRecords.count == invocations.count, "rehearsal stopped before completing all fixture descriptors")
+            for record in runRecords {
+                try expect(record.completion == .exited(0) && record.lifecycle.directChildReaped, "bounded inert subprocess failed for a manifest fixture: \(record.completion), reaped=\(record.lifecycle.directChildReaped)")
+                let output = try JSONSerialization.jsonObject(with: record.standardOutput) as? [String: String]
+                try expect(output?["attemptAuthority"] == "NOT_AUTHORIZED", "fixture success widened authority")
+                try expect(output?["denialInference"] == "NOT_ESTABLISHED", "inert positive control implied an operational denial")
+            }
+            let app = manifest.operations.first(where: { $0.id == "single-app-helper-sandbox-attempt" })
+            try expect(app?.abortOnFailure == true, "app/helper failure does not abort")
+            try expect(manifest.operations.filter { $0.executionKind == "inProcessAdapter" }.allSatisfy { $0.executablePath == nil && $0.adapterEntryPoint != nil }, "in-process operation was ambiguously represented as an executable")
+            let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: manifestPath)) as? [String: Any]
+            let operations = raw?["operations"] as? [[String: Any]] ?? []
+            let positive = operations.first(where: { ($0["id"] as? String) == "positive-control-loopback-endpoints" })
+            try expect(positive?["denialInferenceAllowedWithoutEvidence"] as? Bool == false && positive?["requiredPositiveEvidenceCount"] as? Int == 3, "missing positive controls could permit a denial claim")
+            let deadlines = DeadlineContract(globalDeadline: 180_000_000_000, phaseDeadline: 180_000_000_000, stopReapReserve: 30_000_000_000, evidenceDeadline: 210_000_000_000, detachDeadline: 220_000_000_000)
+            try expect(deadlines.operationBudget(now: 149_999_999_999, localBudget: DurationBudget(nanoseconds: 5_000_000_000))?.nanoseconds == 1, "operation budget did not preserve the 150-second stop boundary")
+            try expect(deadlines.operationBudget(now: 150_000_000_000, localBudget: DurationBudget(nanoseconds: 5_000_000_000)) == nil, "operation dispatched into the 30-second stop/reap reserve")
+            try expectThrows({ try InertRehearsalAdapter(manifest: manifest, fixtureExecutable: runner, authorizedInertRehearsal: false) }, "constructed rehearsal adapter without explicit inert authority")
+            try expectThrows({ try adapter.rehearse(attemptID: runID, writer: DescriptorRelativeWriter(rootPath: rehearsalRootPath), executor: processRunner) }, "synthetic identity was reusable")
+            try expectThrows({ try adapter.rehearse(attemptID: manifest.proposedAttemptId, writer: DescriptorRelativeWriter(rootPath: rehearsalRootPath), executor: processRunner) }, "proposed operational identity entered inert rehearsal")
+            try expectThrows({ try adapter.rehearse(attemptID: manifest.consumedAttemptId, writer: DescriptorRelativeWriter(rootPath: rehearsalRootPath), executor: processRunner) }, "historically consumed operational identity entered inert rehearsal")
+        }
+
+        test("RUL156 manifest rejects operational enablement and unknown operations") {
+            let path = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-16-rul156-stage2-operation-manifest.json")
+            let original = try Data(contentsOf: path)
+            let enabled = String(decoding: original, as: UTF8.self).replacingOccurrences(of: "\"operationalDispatchEnabled\": false", with: "\"operationalDispatchEnabled\": true")
+            let enabledManifest = try JSONDecoder().decode(Stage2Manifest.self, from: Data(enabled.utf8))
+            try expectThrows({ try enabledManifest.validate() }, "accepted operational dispatch")
+            let unknown = String(decoding: original, as: UTF8.self).replacingOccurrences(of: "verify-app-signature", with: "unknown-operation")
+            let unknownManifest = try JSONDecoder().decode(Stage2Manifest.self, from: Data(unknown.utf8))
+            try expectThrows({ try unknownManifest.validate() }, "accepted unknown operation")
+        }
+
         print("SYNTHETIC_TESTS_PASSED=\(count)")
     }
 
@@ -418,6 +470,21 @@ private struct Stage2ExecutionHarnessTests {
             } catch {
                 return 95
             }
+        case "rul156-inert-fixture":
+            guard let payload = values.first,
+                  let data = payload.data(using: .utf8),
+                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let operation = object["operation"] as? String,
+                  let argv = object["argv"] as? String,
+                  let descriptorExecutable = object["descriptorExecutable"] as? String,
+                  Stage2Manifest.operationIDs.contains(operation),
+                  !descriptorExecutable.isEmpty else { return 97 }
+            let output = ["attemptAuthority": "NOT_AUTHORIZED", "operation": operation,
+                          "descriptorExecutable": descriptorExecutable, "argv": argv,
+                          "denialInference": "NOT_ESTABLISHED", "descendant": "NOT_OBSERVED"]
+            guard let result = try? JSONSerialization.data(withJSONObject: output) else { return 98 }
+            FileHandle.standardOutput.write(result)
+            return 0
         default: return 96
         }
     }

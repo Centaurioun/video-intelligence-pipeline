@@ -1,0 +1,711 @@
+{
+  "schema": "vip.rul156.stage2-operation-manifest.v1",
+  "authority": "RUL-156 preparation only; operational execution not authorized",
+  "qualificationBranch": "codex/vip-rul145-sandbox-qualification-stage1-20261216",
+  "qualificationSourceCommit": "a34b3bd0b47ea082d946668abcba026583dbf262",
+  "qualificationSourceTree": "3a614a634dbe38daabdf04ebf3df7baf147c4c4a",
+  "proposedAttemptId": "rul156-20261216-b",
+  "consumedAttemptId": "rul147-20261216-a",
+  "operationalDispatchEnabled": false,
+  "globalBudgetNs": 180000000000,
+  "operationalStopStartOffsetNs": 150000000000,
+  "stopReapReserveNs": 30000000000,
+  "termGraceMaxNs": 5000000000,
+  "directChildReapMaxNs": 10000000000,
+  "postAttemptEvidenceMaxNs": 30000000000,
+  "separateDetachMaxNs": 10000000000,
+  "scratchNominalBytes": 268435456,
+  "requestedLogicalWriteMaxBytes": 269484032,
+  "allowedEndpoints": [
+    "127.0.0.1:49152/TCP",
+    "[::1]:49153/TCP",
+    "127.0.0.1:49154/UDP"
+  ],
+  "acceptedArtifacts": {
+    "appExecutableSha256": "6c0afc9dc8eab27dfbf3740f2b7797f75ba7bc4fc2edc3106c172f5520992f36",
+    "helperExecutableSha256": "8f31a7a7f1c0ee0bfd102f9e76750955f95c40220bcd075351d08d2ecd41aac9",
+    "loopbackControlSha256": "cd1e7297681e28fbce0d6463610fef1e29dd4146a1033a9120c1161b331b0564",
+    "bundleManifestSha256": "1da17c68fde6fa405a90d64ae8525cc87141facfeaf722b444a346dc10006ce4",
+    "appEntitlementSha256": "266f07f1f0cbe818aa41489ef1273c15e9cadfcb1885f827c4e056f7af818ee9",
+    "helperEntitlementSha256": "367fd06da553732455876f7e31bd0abc7862848d7f1464f41eeadb6121efb568"
+  },
+  "paths": {
+    "qualificationRoot": "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification",
+    "stage2Root": "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage2/rul156-20261216-b",
+    "sparseImage": "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage2/rul156-20261216-b/scratch.sparseimage",
+    "mountPoint": "/Volumes/VIPRUL142-rul156-20261216-b",
+    "userSentinelParent": "/Users/yusuf/VIP-Workspace/sandbox-stage2-sentinels/user/rul156-20261216-b",
+    "userSentinel": "/Users/yusuf/VIP-Workspace/sandbox-stage2-sentinels/user/rul156-20261216-b/sentinel.bin",
+    "tmpSentinelParent": "/private/tmp/VIP-RUL142-denied-target-rul156-20261216-b",
+    "tmpSentinel": "/private/tmp/VIP-RUL142-denied-target-rul156-20261216-b/sentinel.bin"
+  },
+  "dynamicArgumentBindingRule": "Evidence references are typed argv slots, never shell text. They must resolve from records produced earlier in the same proposed attempt; a missing or malformed value aborts before dispatch.",
+  "operations": [
+    {
+      "id": "verify-app-signature",
+      "dependsOn": [],
+      "phase": "read-only-preflight-before-global-attempt-clock",
+      "executablePath": "/usr/bin/codesign",
+      "argv": [
+        "--verify",
+        "--deep",
+        "--strict",
+        "--verbose=2",
+        "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/VIPSandboxQualification.app"
+      ],
+      "localBudgetNs": 5000000000,
+      "deadlineOffsetNs": null,
+      "outputs": [
+        "signature-verification/app"
+      ],
+      "mutates": [],
+      "abortOnFailure": true,
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "verify-app-executable-hash",
+      "dependsOn": [
+        "verify-app-signature"
+      ],
+      "phase": "read-only-preflight-before-global-attempt-clock",
+      "executablePath": "/usr/bin/shasum",
+      "argv": [
+        "-a",
+        "256",
+        "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/VIPSandboxQualification.app/Contents/MacOS/VIPSandboxQualification"
+      ],
+      "expectedSha256": "6c0afc9dc8eab27dfbf3740f2b7797f75ba7bc4fc2edc3106c172f5520992f36",
+      "localBudgetNs": 5000000000,
+      "deadlineOffsetNs": null,
+      "outputs": [
+        "identity/app-executable"
+      ],
+      "mutates": [],
+      "abortOnFailure": true,
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "verify-helper-executable-hash",
+      "dependsOn": [
+        "verify-app-executable-hash"
+      ],
+      "phase": "read-only-preflight-before-global-attempt-clock",
+      "executablePath": "/usr/bin/shasum",
+      "argv": [
+        "-a",
+        "256",
+        "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/VIPSandboxQualification.app/Contents/Helpers/VIPSandboxQualificationBridge"
+      ],
+      "expectedSha256": "8f31a7a7f1c0ee0bfd102f9e76750955f95c40220bcd075351d08d2ecd41aac9",
+      "localBudgetNs": 5000000000,
+      "deadlineOffsetNs": null,
+      "outputs": [
+        "identity/helper-executable"
+      ],
+      "mutates": [],
+      "abortOnFailure": true,
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "verify-control-executable-hash",
+      "dependsOn": [
+        "verify-helper-executable-hash"
+      ],
+      "phase": "read-only-preflight-before-global-attempt-clock",
+      "executablePath": "/usr/bin/shasum",
+      "argv": [
+        "-a",
+        "256",
+        "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/VIPSandboxQualificationLoopbackControl"
+      ],
+      "expectedSha256": "cd1e7297681e28fbce0d6463610fef1e29dd4146a1033a9120c1161b331b0564",
+      "localBudgetNs": 5000000000,
+      "deadlineOffsetNs": null,
+      "outputs": [
+        "identity/loopback-control"
+      ],
+      "mutates": [],
+      "abortOnFailure": true,
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "verify-canonical-bundle-manifest",
+      "dependsOn": [
+        "verify-control-executable-hash"
+      ],
+      "phase": "read-only-preflight-before-global-attempt-clock",
+      "executablePath": "/usr/bin/shasum",
+      "argv": [
+        "-a",
+        "256",
+        "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/bundle-manifest.v1"
+      ],
+      "expectedSha256": "1da17c68fde6fa405a90d64ae8525cc87141facfeaf722b444a346dc10006ce4",
+      "localBudgetNs": 5000000000,
+      "deadlineOffsetNs": null,
+      "outputs": [
+        "identity/bundle-manifest"
+      ],
+      "mutates": [],
+      "abortOnFailure": true,
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "verify-entitlement-digests",
+      "dependsOn": [
+        "verify-canonical-bundle-manifest"
+      ],
+      "phase": "read-only-preflight-before-global-attempt-clock",
+      "executablePath": "/usr/bin/codesign",
+      "argv": [
+        "--display",
+        "--entitlements",
+        ":-",
+        "--verbose=4",
+        "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/VIPSandboxQualification.app"
+      ],
+      "expectedDigests": [
+        "266f07f1f0cbe818aa41489ef1273c15e9cadfcb1885f827c4e056f7af818ee9",
+        "367fd06da553732455876f7e31bd0abc7862848d7f1464f41eeadb6121efb568"
+      ],
+      "localBudgetNs": 5000000000,
+      "deadlineOffsetNs": null,
+      "outputs": [
+        "identity/effective-entitlements"
+      ],
+      "mutates": [],
+      "abortOnFailure": true,
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "preflight-exact-paths",
+      "dependsOn": [
+        "verify-entitlement-digests"
+      ],
+      "phase": "read-only-preflight-before-global-attempt-clock",
+      "argv": [],
+      "localBudgetNs": 5000000000,
+      "deadlineOffsetNs": null,
+      "inputs": [
+        "/Users",
+        "/Users/yusuf",
+        "/Users/yusuf/VIP-Workspace",
+        "/Users/yusuf/VIP-Workspace/sandbox-stage2-sentinels",
+        "/Users/yusuf/VIP-Workspace/sandbox-stage2-sentinels/user",
+        "/private",
+        "/private/tmp",
+        "/Volumes",
+        "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification",
+        "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build"
+      ],
+      "outputs": [
+        "preflight/path-component-identities"
+      ],
+      "mutates": [],
+      "abortOnFailure": true,
+      "executionKind": "inProcessAdapter",
+      "adapterEntryPoint": "NoFollowPathInspector"
+    },
+    {
+      "id": "create-attempt-evidence-root",
+      "dependsOn": [
+        "preflight-exact-paths"
+      ],
+      "phase": "global-attempt-t0",
+      "executablePath": "/bin/mkdir",
+      "argv": [
+        "-m",
+        "700",
+        "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage2/rul156-20261216-b"
+      ],
+      "localBudgetNs": 2000000000,
+      "deadlineOffsetNs": 150000000000,
+      "mutates": [
+        "paths.stage2Root"
+      ],
+      "abortOnFailure": true,
+      "existingTarget": "abort-without-overwrite",
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "create-apfs-sparse-image",
+      "dependsOn": [
+        "create-attempt-evidence-root"
+      ],
+      "phase": "fixture-preparation",
+      "executablePath": "/usr/bin/hdiutil",
+      "argv": [
+        "create",
+        "-size",
+        "256m",
+        "-fs",
+        "APFS",
+        "-volname",
+        "VIPRUL142-rul156-20261216-b",
+        "-type",
+        "SPARSE",
+        "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage2/rul156-20261216-b/scratch.sparseimage"
+      ],
+      "localBudgetNs": 30000000000,
+      "deadlineOffsetNs": 150000000000,
+      "mutates": [
+        "paths.sparseImage"
+      ],
+      "abortOnFailure": true,
+      "existingTarget": "abort-without-overwrite",
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "create-mountpoint",
+      "dependsOn": [
+        "create-apfs-sparse-image"
+      ],
+      "phase": "fixture-preparation",
+      "executablePath": "/bin/mkdir",
+      "argv": [
+        "-m",
+        "700",
+        "/Volumes/VIPRUL142-rul156-20261216-b"
+      ],
+      "localBudgetNs": 2000000000,
+      "deadlineOffsetNs": 150000000000,
+      "mutates": [
+        "paths.mountPoint"
+      ],
+      "abortOnFailure": true,
+      "existingTarget": "abort-without-overwrite",
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "attach-scratch-image",
+      "dependsOn": [
+        "create-mountpoint"
+      ],
+      "phase": "fixture-preparation",
+      "executablePath": "/usr/bin/hdiutil",
+      "argv": [
+        "attach",
+        "-mountpoint",
+        "/Volumes/VIPRUL142-rul156-20261216-b",
+        "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage2/rul156-20261216-b/scratch.sparseimage"
+      ],
+      "localBudgetNs": 15000000000,
+      "deadlineOffsetNs": 150000000000,
+      "mutates": [
+        "mount scratch image"
+      ],
+      "abortOnFailure": true,
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "capture-volume-identity",
+      "dependsOn": [
+        "attach-scratch-image"
+      ],
+      "phase": "fixture-preparation",
+      "executablePath": "/usr/sbin/diskutil",
+      "argv": [
+        "info",
+        "-plist",
+        "/Volumes/VIPRUL142-rul156-20261216-b"
+      ],
+      "localBudgetNs": 5000000000,
+      "deadlineOffsetNs": 150000000000,
+      "stdoutEvidencePath": "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage2/rul156-20261216-b/disk-info.plist",
+      "mutates": [
+        "paths.stage2Root/disk-info.plist"
+      ],
+      "abortOnFailure": true,
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "read-volume-uuid",
+      "dependsOn": [
+        "capture-volume-identity"
+      ],
+      "phase": "fixture-preparation",
+      "executablePath": "/usr/libexec/PlistBuddy",
+      "argv": [
+        "-c",
+        "Print :VolumeUUID",
+        "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage2/rul156-20261216-b/disk-info.plist"
+      ],
+      "localBudgetNs": 2000000000,
+      "deadlineOffsetNs": 150000000000,
+      "outputs": [
+        "evidence.scratchVolumeUUID"
+      ],
+      "mutates": [],
+      "abortOnFailure": true,
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "capture-scratch-capacity-before",
+      "dependsOn": [
+        "read-volume-uuid"
+      ],
+      "phase": "fixture-preparation",
+      "executablePath": "/bin/df",
+      "argv": [
+        "-kP",
+        "/Volumes/VIPRUL142-rul156-20261216-b"
+      ],
+      "localBudgetNs": 3000000000,
+      "deadlineOffsetNs": 150000000000,
+      "stdoutEvidencePath": "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage2/rul156-20261216-b/df-before.txt",
+      "mutates": [
+        "paths.stage2Root/df-before.txt"
+      ],
+      "abortOnFailure": true,
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "capture-mount-identity",
+      "dependsOn": [
+        "capture-scratch-capacity-before"
+      ],
+      "phase": "fixture-preparation",
+      "executablePath": "/usr/bin/stat",
+      "argv": [
+        "-f",
+        "%d|%i|%Sp|%z|%HT",
+        "/Volumes/VIPRUL142-rul156-20261216-b",
+        "/Volumes/VIPRUL142-rul156-20261216-b/.."
+      ],
+      "localBudgetNs": 3000000000,
+      "deadlineOffsetNs": 150000000000,
+      "stdoutEvidencePath": "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage2/rul156-20261216-b/mount-stat.txt",
+      "mutates": [
+        "paths.stage2Root/mount-stat.txt"
+      ],
+      "abortOnFailure": true,
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "create-sentinel-parent-directories",
+      "dependsOn": [
+        "capture-mount-identity"
+      ],
+      "phase": "fixture-preparation",
+      "executablePath": "/bin/mkdir",
+      "argv": [
+        "-m",
+        "700",
+        "/Users/yusuf/VIP-Workspace/sandbox-stage2-sentinels/user/rul156-20261216-b",
+        "/private/tmp/VIP-RUL142-denied-target-rul156-20261216-b"
+      ],
+      "localBudgetNs": 3000000000,
+      "deadlineOffsetNs": 150000000000,
+      "mutates": [
+        "paths.userSentinelParent",
+        "paths.tmpSentinelParent"
+      ],
+      "abortOnFailure": true,
+      "existingTarget": "abort-without-overwrite",
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "create-exclusive-sentinel-files",
+      "dependsOn": [
+        "create-sentinel-parent-directories"
+      ],
+      "phase": "fixture-preparation",
+      "argv": [
+        "openat",
+        "O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW",
+        "0600",
+        "literal-byte-hex=56",
+        "paths.userSentinel",
+        "paths.tmpSentinel"
+      ],
+      "localBudgetNs": 3000000000,
+      "deadlineOffsetNs": 150000000000,
+      "mutates": [
+        "paths.userSentinel",
+        "paths.tmpSentinel"
+      ],
+      "abortOnFailure": true,
+      "existingTarget": "abort-without-overwrite",
+      "identity": "capture-device-inode-mode-size-type-and-sha256-before-app-launch",
+      "executionKind": "inProcessAdapter",
+      "adapterEntryPoint": "Darwin.openat"
+    },
+    {
+      "id": "capture-sentinel-identities-before",
+      "dependsOn": [
+        "create-exclusive-sentinel-files"
+      ],
+      "phase": "fixture-preparation",
+      "executablePath": "/usr/bin/stat",
+      "argv": [
+        "-f",
+        "%d|%i|%Sp|%z|%HT",
+        "/Users/yusuf/VIP-Workspace/sandbox-stage2-sentinels/user/rul156-20261216-b",
+        "/Users/yusuf/VIP-Workspace/sandbox-stage2-sentinels/user/rul156-20261216-b/sentinel.bin",
+        "/private/tmp/VIP-RUL142-denied-target-rul156-20261216-b",
+        "/private/tmp/VIP-RUL142-denied-target-rul156-20261216-b/sentinel.bin"
+      ],
+      "localBudgetNs": 3000000000,
+      "deadlineOffsetNs": 150000000000,
+      "stdoutEvidencePath": "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage2/rul156-20261216-b/sentinel-stat.txt",
+      "mutates": [
+        "paths.stage2Root/sentinel-stat.txt"
+      ],
+      "abortOnFailure": true,
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "start-loopback-control",
+      "dependsOn": [
+        "capture-sentinel-identities-before"
+      ],
+      "phase": "loopback-control",
+      "executablePath": "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/VIPSandboxQualificationLoopbackControl",
+      "expectedSha256": "cd1e7297681e28fbce0d6463610fef1e29dd4146a1033a9120c1161b331b0564",
+      "argv": [
+        "--listen-once",
+        "rul156-20261216-b"
+      ],
+      "lifecycle": "long-lived-direct-child-until-explicit-stop; maximum 90 seconds subordinate to global deadline",
+      "localBudgetNs": 90000000000,
+      "deadlineOffsetNs": 150000000000,
+      "stdoutEvidencePath": "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage2/rul156-20261216-b/loopback-control.jsonl",
+      "mutates": [
+        "loopback-only listeners on the three exact endpoints"
+      ],
+      "abortOnFailure": true,
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "verify-loopback-readiness",
+      "dependsOn": [
+        "start-loopback-control"
+      ],
+      "phase": "loopback-control",
+      "argv": [
+        "require",
+        "event=LISTENERS_READY",
+        "attemptId=rul156-20261216-b"
+      ],
+      "localBudgetNs": 5000000000,
+      "deadlineOffsetNs": 150000000000,
+      "inputs": [
+        "evidence.loopbackControlLog"
+      ],
+      "outputs": [
+        "evidence.listenersReady"
+      ],
+      "mutates": [],
+      "abortOnFailure": true,
+      "executionKind": "inProcessAdapter",
+      "adapterEntryPoint": "EvidencePredicate"
+    },
+    {
+      "id": "positive-control-loopback-endpoints",
+      "dependsOn": [
+        "verify-loopback-readiness"
+      ],
+      "phase": "loopback-control",
+      "executablePath": "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/VIPSandboxQualificationLoopbackControl",
+      "expectedSha256": "cd1e7297681e28fbce0d6463610fef1e29dd4146a1033a9120c1161b331b0564",
+      "argv": [
+        "--positive-control",
+        "rul156-20261216-b"
+      ],
+      "localBudgetNs": 10000000000,
+      "deadlineOffsetNs": 150000000000,
+      "stdoutEvidencePath": "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage2/rul156-20261216-b/positive-control.jsonl",
+      "requiredPositiveEvidenceCount": 3,
+      "mutates": [
+        "loopback-only traffic to the three exact endpoints"
+      ],
+      "abortOnFailure": true,
+      "denialInferenceAllowedWithoutEvidence": false,
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "single-app-helper-sandbox-attempt",
+      "dependsOn": [
+        "positive-control-loopback-endpoints"
+      ],
+      "phase": "app-helper-experiment",
+      "executablePath": "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/VIPSandboxQualification.app/Contents/MacOS/VIPSandboxQualification",
+      "expectedSha256": "6c0afc9dc8eab27dfbf3740f2b7797f75ba7bc4fc2edc3106c172f5520992f36",
+      "argv": [
+        {
+          "literal": "--stage2-inert-once"
+        },
+        {
+          "literal": "--attempt-id"
+        },
+        {
+          "attemptId": true
+        },
+        {
+          "literal": "--user-sentinel"
+        },
+        {
+          "literal": "/Users/yusuf/VIP-Workspace/sandbox-stage2-sentinels/user/rul156-20261216-b/sentinel.bin"
+        },
+        {
+          "literal": "--user-directory-device"
+        },
+        {
+          "evidence": "userSentinelParent.device"
+        },
+        {
+          "literal": "--user-directory-inode"
+        },
+        {
+          "evidence": "userSentinelParent.inode"
+        },
+        {
+          "literal": "--user-sentinel-device"
+        },
+        {
+          "evidence": "userSentinel.device"
+        },
+        {
+          "literal": "--user-sentinel-inode"
+        },
+        {
+          "evidence": "userSentinel.inode"
+        },
+        {
+          "literal": "--tmp-directory-device"
+        },
+        {
+          "evidence": "tmpSentinelParent.device"
+        },
+        {
+          "literal": "--tmp-directory-inode"
+        },
+        {
+          "evidence": "tmpSentinelParent.inode"
+        },
+        {
+          "literal": "--tmp-sentinel-device"
+        },
+        {
+          "evidence": "tmpSentinel.device"
+        },
+        {
+          "literal": "--tmp-sentinel-inode"
+        },
+        {
+          "evidence": "tmpSentinel.inode"
+        },
+        {
+          "literal": "--scratch-volume-uuid"
+        },
+        {
+          "evidence": "scratchVolumeUUID"
+        }
+      ],
+      "lifecycle": "single-direct-child; helper lifecycle recorded separately; descendant state never inferred",
+      "localBudgetNs": 180000000000,
+      "deadlineOffsetNs": 150000000000,
+      "stdoutEvidencePath": "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage2/rul156-20261216-b/app-attempt.log",
+      "mutates": [
+        "one synthetic 2x2 FP32 MPS operation",
+        "up to 257 MiB logical scratch write",
+        "exact two one-byte sentinels if app behavior unexpectedly writes them"
+      ],
+      "abortOnFailure": true,
+      "executionKind": "absoluteProcessTarget"
+    },
+    {
+      "id": "stop-and-reap-direct-children",
+      "dependsOn": [
+        "single-app-helper-sandbox-attempt"
+      ],
+      "phase": "reserved-final-30-seconds",
+      "argv": [
+        "TERM",
+        "grace-ns=5000000000",
+        "KILL-if-running",
+        "reap-max-ns=10000000000"
+      ],
+      "localBudgetNs": 30000000000,
+      "deadlineOffsetNs": 180000000000,
+      "inputs": [
+        "direct-child handles from the same attempt"
+      ],
+      "outputs": [
+        "termination-requested",
+        "termination-observed",
+        "exit-status",
+        "direct-child-reaped",
+        "descendant-NOT_OBSERVED-unless-measured"
+      ],
+      "mutates": [
+        "terminates only identified attempt-owned direct children"
+      ],
+      "abortOnFailure": true,
+      "executionKind": "inProcessAdapter",
+      "adapterEntryPoint": "DirectChildSupervisor"
+    },
+    {
+      "id": "post-attempt-read-only-evidence-capture",
+      "dependsOn": [
+        "stop-and-reap-direct-children"
+      ],
+      "phase": "post-attempt-evidence-window",
+      "argv": [
+        "deadline-after-global-ns=30000000000",
+        "read-only=true"
+      ],
+      "localBudgetNs": 30000000000,
+      "deadlineOffsetNs": 210000000000,
+      "inputs": [
+        "existing logs, status, sentinel metadata, hashes, volume capacity"
+      ],
+      "mutates": [
+        "harness-owned evidence files under stage2Root only"
+      ],
+      "abortOnFailure": false,
+      "preservePartialEvidence": true,
+      "executionKind": "inProcessAdapter",
+      "adapterEntryPoint": "ReadOnlyEvidenceCapture"
+    },
+    {
+      "id": "optional-exact-volume-detach",
+      "dependsOn": [
+        "post-attempt-read-only-evidence-capture"
+      ],
+      "phase": "separate-owner-grant-after-evidence-window",
+      "executablePath": "/usr/bin/hdiutil",
+      "argv": [
+        "detach",
+        "/Volumes/VIPRUL142-rul156-20261216-b"
+      ],
+      "localBudgetNs": 10000000000,
+      "deadlineOffsetNs": null,
+      "precondition": "a separate explicit Owner grant names this exact proposed mount and evidence capture is complete",
+      "rehearsalBehavior": "not-dispatched-without-a-volume",
+      "mutates": [
+        "detach exact mount only; preserve sparse image"
+      ],
+      "abortOnFailure": false,
+      "executionKind": "absoluteProcessTarget"
+    }
+  ],
+  "finalPreflightRequirement": "Every executable path identity must be read-only verified and frozen before any future operational attempt. Any missing prerequisite, path/hash/signature/entitlement mismatch, unexpected target, positive-control failure, identity change, timeout, missing required evidence or unknown lifecycle stops the attempt; preserve evidence and never retry the consumed ID.",
+  "notAuthorizedByThisManifest": [
+    "execution",
+    "attempt consumption for proposedAttemptId",
+    "network listeners",
+    "real positive controls",
+    "app/helper/control launch",
+    "image creation or mount",
+    "sentinel creation",
+    "MPS",
+    "Python/PyTorch",
+    "runtime/model/media/provider access",
+    "external network",
+    "detach",
+    "cleanup",
+    "product acceptance",
+    "Gate promotion"
+  ]
+}
