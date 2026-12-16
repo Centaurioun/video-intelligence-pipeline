@@ -6,9 +6,73 @@ enum LibraryPageDirection {
     case next
 }
 
+struct LibraryCatalogGeometry: Decodable, Equatable {
+    let width: Int
+    let height: Int
+}
+
+struct LibraryCatalogRow: Decodable, Identifiable, Equatable {
+    let source_key: SourceKey?
+    let label: String
+    let presence_state: String
+    let identity_state: String
+    let index_state: String
+    let preview_state: String
+    let duration_seconds: Double?
+    let time_basis: String?
+    let geometry: LibraryCatalogGeometry?
+    var rowID: Int = 0
+    var id: Int { rowID }
+
+    private enum CodingKeys: String, CodingKey {
+        case source_key, label, presence_state, identity_state, index_state, preview_state
+        case duration_seconds, time_basis, geometry
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        source_key = try values.decodeIfPresent(SourceKey.self, forKey: .source_key)
+        label = try values.decode(String.self, forKey: .label)
+        presence_state = try values.decode(String.self, forKey: .presence_state)
+        identity_state = try values.decode(String.self, forKey: .identity_state)
+        index_state = try values.decode(String.self, forKey: .index_state)
+        preview_state = try values.decode(String.self, forKey: .preview_state)
+        duration_seconds = try values.decodeIfPresent(Double.self, forKey: .duration_seconds)
+        time_basis = try values.decodeIfPresent(String.self, forKey: .time_basis)
+        geometry = try values.decodeIfPresent(LibraryCatalogGeometry.self, forKey: .geometry)
+        rowID = 0
+    }
+
+    var isActionable: Bool { identity_state == "VERIFIED" && source_key != nil }
+    var displayName: String { label }
+
+    func assignedRowID(_ rowID: Int) -> LibraryCatalogRow {
+        var copy = self
+        copy.rowID = rowID
+        return copy
+    }
+}
+
+struct LibraryCatalogPayload: Decodable {
+    let status: String
+    let items: [LibraryCatalogRow]
+    let declared_count: Int
+    let filtered_count: Int
+    let offset: Int
+    let limit: Int
+    let scope: MediaCatalogScope
+    let next_offset: Int?
+}
+
 struct BridgeLibraryScope: Decodable, Equatable {
     let basis: String
     let known_entry_count: Int
+    let archive_coverage_state: String
+}
+
+struct MediaCatalogScope: Decodable, Equatable {
+    let basis: String
+    let declared_entry_count: Int
     let archive_coverage_state: String
 }
 
