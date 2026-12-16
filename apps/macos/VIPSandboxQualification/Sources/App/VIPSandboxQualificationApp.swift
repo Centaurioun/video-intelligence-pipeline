@@ -44,11 +44,13 @@ private struct QualificationStatusView: View {
         }
         let matrixWait = max(0, deadline - monotonicSeconds())
         guard matrixFinished.wait(timeout: .now() + matrixWait) == .success else {
+            fputs("APP_MPS_DEADLINE_EXPIRED\n", stdout)
+            fflush(stdout)
             exit(124)
         }
         let matrixResult = matrixResultBox.get()
         guard matrixResult == "PASS" else {
-            status = "MPS fixture: \(matrixResult); helper was not started."
+            recordStatus("MPS fixture: \(matrixResult); helper was not started.")
             return
         }
 
@@ -81,17 +83,23 @@ private struct QualificationStatusView: View {
                 }
                 process.waitUntilExit()
                 let state = terminationState.snapshot(reaped: !process.isRunning)
-                status = "HELPER_DEADLINE_EXPIRED termination_requested=\(state.requested) escalation_requested=\(state.escalated) termination_observed=\(state.observed) termination_reason=\(state.reason) helper_exit_status=\(state.exitStatus) helper_reaped=\(state.reaped) descendants=NOT_OBSERVED"
+                recordStatus("HELPER_DEADLINE_EXPIRED termination_requested=\(state.requested) escalation_requested=\(state.escalated) termination_observed=\(state.observed) termination_reason=\(state.reason) helper_exit_status=\(state.exitStatus) helper_reaped=\(state.reaped) descendants=NOT_OBSERVED")
                 return
             }
             process.waitUntilExit()
             let data = output.fileHandleForReading.readDataToEndOfFile()
             let state = terminationState.snapshot(reaped: !process.isRunning)
             let body = String(decoding: data, as: UTF8.self)
-            status = "MPS fixture: PASS; termination_observed=\(state.observed) termination_reason=\(state.reason) helper_exit_status=\(state.exitStatus) helper_reaped=\(state.reaped) " + body
+            recordStatus("MPS fixture: PASS; termination_observed=\(state.observed) termination_reason=\(state.reason) helper_exit_status=\(state.exitStatus) helper_reaped=\(state.reaped) " + body)
         } catch {
-            status = "HELPER_LAUNCH_FAILED descendants=NOT_OBSERVED error=\(error.localizedDescription)"
+            recordStatus("HELPER_LAUNCH_FAILED descendants=NOT_OBSERVED error=\(error.localizedDescription)")
         }
+    }
+
+    private func recordStatus(_ value: String) {
+        status = value
+        fputs(value + "\n", stdout)
+        fflush(stdout)
     }
 }
 

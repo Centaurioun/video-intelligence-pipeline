@@ -46,7 +46,7 @@ All explicit build outputs, module caches, and temporary files are confined belo
 - Host architecture: `arm64`.
 - Xcode: `27.3 (27C47)`.
 - macOS SDK: `27.3`, resolved from `/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.3.sdk`.
-- Swift compiler: `/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc`, Swift `6.3.3`.
+- Swift compiler: `/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc`, Swift `6.4.4` (as reported by the selected `/Applications/Xcode.app` toolchain).
 - Build tool: `/usr/bin/xcrun`, Xcode `27.3`.
 - Deployment target: `macOS 13.0`, architecture `arm64`.
 - Sign/verify tool: `/usr/bin/codesign`. Its `--version` option is unsupported; the tool path and supported command syntax are recorded instead.
