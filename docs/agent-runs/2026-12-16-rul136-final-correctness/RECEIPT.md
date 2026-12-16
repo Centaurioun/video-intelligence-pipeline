@@ -30,11 +30,14 @@ F09 exposes endpoint applicability. Metadata without temporal localization repor
 ## Verification
 
 - Behavioral RED: the new regression cases failed against the pre-change candidate for completed-empty false abstention, missing execution/explicit-rate fields, Boolean-only video judgments, absent moment applicability, cross-arm contradiction and canonical no-match denominator behavior.
-- Focused GREEN: `python3.14 -m unittest discover -s tests/vip_fvs/unit -p 'test_retrieval_study_adapter.py'` — 40 passed.
+- Focused GREEN before this additive correction: `python3.14 -m unittest discover -s tests/vip_fvs/unit -p 'test_retrieval_study_adapter.py'` — 40 passed on candidate `06a71942ec3f76ffe875efb857083272719a5b97`.
+- Additive F09 regression: unknown explicit confirmed-no-match ID `ghost` was accepted on `06a719…` (RED: test failed because no `ValueError` was raised). The adapter now validates the classification against the declared query universe before constructing result metrics. The same test passes with `NO_MATCH_UNKNOWN_QUERY` on the corrected working tree.
+- Additive pooled-label coverage: a missing judgment followed by a judged duplicate `(video_id, source_revision_id)` is now explicitly covered; the expected `CONFLICTING_POOLED_VIDEO_LABELS` behavior passes.
+- Corrected focused GREEN: `python3.14 -m unittest discover -s tests/vip_fvs/unit -p 'test_retrieval_study_adapter.py'` — 42 passed.
 - Syntax: `python3.14 -m py_compile src/vip_fvs/retrieval_study_adapter.py tests/vip_fvs/unit/test_retrieval_study_adapter.py` — passed.
 - Whitespace: `git diff --check` — passed.
-- Dependency regressions: not run. Owner authorization is pending for a task-scoped Python 3.14.9 environment with only pinned `pytest==8.3.3` and `numpy==2.5.4`, followed by four named test files (retrieval adapter, pilot retrieval, source snapshot provenance hardening, and temporal handles). No package installation or external package access has occurred.
-- Independent final review: pending exact immutable candidate SHA.
+- Dependency regressions: not run. Architect authorized repository-only dependency inspection and withheld package acquisition. The four suites require pytest, NumPy and Pillow through direct imports and the `vip_fvs` → coordinator/local-semantic → persistent-local-index import closure. The only relevant test fixture is `tests/vip_fvs/conftest.py`; no `pytest.ini`, `pyproject.toml`, `setup.cfg` or `tox.ini` is present. `requirements/gate0.lock` pins pytest 8.3.3; the exercised CI workflow supports Python 3.14 and declares `numpy>=2.3,<3` and `pillow>=11.1,<13`. Repository-only `uv pip compile --offline` resolved an exact minimal set for Python 3.14: `pytest==8.3.3`, `numpy==2.5.5`, `pillow==12.3.0`, `iniconfig==2.3.1`, `packaging==26.4`, and `pluggy==1.7.0`. Those package artifacts are not locally installed/cached as usable wheels; external PyPI access will be required. No package installation or external package access has occurred. A corrected exact Owner authorization request is pending.
+- Independent final review: pending corrected immutable candidate SHA; previous review of `06a719…` was incomplete and found no production defect, while identifying the missing pooled-label coverage addressed above.
 - Workspace verifier and secret audit: pending before publication.
 
 ## Six-cycle refinement record

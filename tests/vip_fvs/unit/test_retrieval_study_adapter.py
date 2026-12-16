@@ -515,6 +515,11 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
                                 confirmed_no_match_queries=frozenset({"q"}))
     self.assertEqual(metrics["arm_metrics"]["semantic"]["confirmed_no_match_judged_useful_slot_count"], 1)
 
+  def test_unknown_confirmed_no_match_query_is_rejected(self):
+    with self.assertRaisesRegex(ValueError, "NO_MATCH_UNKNOWN_QUERY"):
+      recompute_metrics(top_k=1, slots=(), labels={}, arms=("semantic",),
+                        confirmed_no_match_queries=frozenset({"ghost"}))
+
   def test_false_abstention_is_separate_and_paired_moment_lift_requires_capability(self):
     slots = (
         {"query_id": "q", "arm_id": "semantic", "candidate_id": "s"},
@@ -565,6 +570,18 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
       recompute_metrics(top_k=2, slots=(), labels={}, video_rankings=rankings,
                         video_judgments={"j1": {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"},
                                          "j2": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"}})
+
+  def test_missing_then_judged_duplicate_pooled_video_identity_is_conflict(self):
+    rankings = (
+        {"kind": "video", "query_id": "q", "arm_id": "semantic", "video_id": "v",
+         "source_revision_id": "r", "judge_id": "j-missing", "rank": 1},
+        {"kind": "video", "query_id": "q", "arm_id": "semantic", "video_id": "v",
+         "source_revision_id": "r", "judge_id": "j-judged", "rank": 2},
+    )
+    with self.assertRaisesRegex(ValueError, "CONFLICTING_POOLED_VIDEO_LABELS"):
+      recompute_metrics(top_k=2, slots=(), labels={}, video_rankings=rankings,
+                        video_judgments={"j-judged": {"judgeability": "JUDGEABLE",
+                                                       "usefulness": "USEFUL"}})
 
   def test_all_empty_completed_execution_is_measured_as_zero_slots(self):
     metrics = recompute_metrics(top_k=2, slots=(), labels={}, queries=(StudyQuery("q", "query"),),

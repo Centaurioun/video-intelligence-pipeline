@@ -557,7 +557,6 @@ def recompute_metrics(
             or len(set(arm_ids)) != len(arm_ids)):
         raise ValueError("INVALID_OR_DUPLICATE_ARM_UNIVERSE")
     frozen_query_ids.update(query_ids)
-    frozen_query_ids.update(confirmed_no_match_queries)
     frozen_query_ids.update(abstained_queries)
     result_query_ids = [row.get("query_id") for row in video_rankings]
     result_query_ids.extend(slot.get("query_id") for slot in slots)
@@ -566,6 +565,8 @@ def recompute_metrics(
     frozen_query_ids.update(result_query_ids)
     if not frozen_query_ids:
         frozen_query_ids.update(slot.get("query_id") for slot in slots)
+    if any(qid not in frozen_query_ids for qid in confirmed_no_match_queries):
+        raise ValueError("NO_MATCH_UNKNOWN_QUERY")
     if (arm_ids and not frozen_query_ids) or any(type(qid) is not str or not qid.strip() for qid in frozen_query_ids):
         raise ValueError("EMPTY_OR_INVALID_QUERY_UNIVERSE")
     pairs = {(qid, arm) for qid in frozen_query_ids for arm in arm_ids}
