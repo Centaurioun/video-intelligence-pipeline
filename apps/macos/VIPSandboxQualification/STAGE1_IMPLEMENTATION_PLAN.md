@@ -39,7 +39,7 @@ Expected signed artifacts (local, ignored, never committed):
 - `.../Contents/Helpers/VIPSandboxQualificationBridge`
 - `.../.build/stage1/VIPSandboxQualificationLoopbackControl` (local control utility, never executed in Stage 1)
 
-All explicit build outputs, module caches, and temporary files are confined below `apps/macos/VIPSandboxQualification/.build/stage1/`. No Xcode project/package resolution is used; the existing Swift compiler and SDK compile the two source files directly. No signing identity, certificate, keychain, or provisioning profile is required.
+All explicit build outputs, module caches, and temporary files are confined below `apps/macos/VIPSandboxQualification/.build/stage1/`. No Xcode project/package resolution is used; the existing Swift compiler and SDK compile the three Swift source files directly. No signing identity, certificate, keychain, or provisioning profile is required.
 
 ## Frozen host/toolchain selection
 
