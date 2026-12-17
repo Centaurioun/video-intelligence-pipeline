@@ -23,12 +23,15 @@ def require_directory_chain_without_symlinks(path: Path) -> None:
 
 
 def inspect(path: Path) -> dict[str, object]:
-    if path.parent != BUILD_ROOT or not path.name.startswith("VIPStage2OperationalLauncher"):
+    if (path.parent.parent != BUILD_ROOT or
+            not path.parent.name.startswith("rul168-operational-launcher-") or
+            not path.name.startswith("VIPStage2OperationalLauncher")):
         raise ValueError("artifact is outside the RUL-168 synthetic build root")
     require_directory_chain_without_symlinks(REPO)
     require_directory_chain_without_symlinks(BUILD_ROOT)
-    if path.parent.resolve() != BUILD_ROOT:
-        raise ValueError("artifact parent does not resolve to the exact authorized build root")
+    require_directory_chain_without_symlinks(path.parent)
+    if path.parent.parent.resolve() != BUILD_ROOT:
+        raise ValueError("artifact output directory is not contained by the exact authorized build root")
     descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
     digest = hashlib.sha256()
     prefix = b""
