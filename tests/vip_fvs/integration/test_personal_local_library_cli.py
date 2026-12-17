@@ -666,3 +666,283 @@ def test_generated_batch_reuses_completed_member_and_restarts_interrupted_source
     ))
     assert total_authorized_work == row_b["preview"].encoding_budget
     search_session.close()
+
+
+def _resume_generated_batch_in_fresh_process(config_path):
+    """Rebuild only generated test inputs/runtime, then resume persisted batch state."""
+    import base64
+    import hashlib
+    import json
+    from pathlib import Path
+    from unittest.mock import patch
+
+    import numpy as np
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.cli_personal_local_library import run_personal_local_batch
+    from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
+    from vip_fvs.eg2_runtime import (
+        EG2ResourceSnapshot, ProcessorReceipt, VideoEmbeddingBatch,
+        ordered_video_window_fingerprint,
+    )
+    from vip_fvs.local_semantic import CheckedSyntheticEG2Runtime, DirectModalityEG2Identity
+    from vip_fvs.ordinary_v2_build import load_ordinary_v2_prepared_workload
+    from vip_fvs.personal_local_library_artifacts import read_library_snapshot
+    from vip_fvs.personal_local_library_search import (
+        PersonalLocalLibrarySearchExecutor,
+        current_personal_local_library_implementation_sha256,
+        current_personal_local_library_search_implementation_sha256,
+    )
+    from vip_fvs.personal_local_library_session import (
+        PersonalLocalLibrarySearchSession, PersonalLocalLibrarySearchSessionAuthorization,
+    )
+    from vip_fvs.personal_local_library_snapshot import PersonalLocalLibraryPreparationBounds
+    from vip_fvs.personal_local_video import (
+        PersonalLocalBatchGrant, PersonalLocalStartupConfig, PersonalLocalWorkloadPreview,
+    )
+
+    config = json.loads(Path(config_path).read_text())
+    grant_raw = base64.b64decode(config["grant_b64"], validate=True)
+    grant_sha256 = hashlib.sha256(grant_raw).hexdigest()
+    grant = PersonalLocalBatchGrant.from_canonical_bytes(
+        grant_raw, expected_sha256=grant_sha256,
+    )
+    rows = []
+    for item in config["members"]:
+        startup_raw = base64.b64decode(item["startup_b64"], validate=True)
+        preview_raw = base64.b64decode(item["preview_b64"], validate=True)
+        workload_raw = base64.b64decode(item["workload_b64"], validate=True)
+        startup = PersonalLocalStartupConfig.from_canonical_bytes(
+            startup_raw, expected_sha256=hashlib.sha256(startup_raw).hexdigest(),
+        )
+        preview = PersonalLocalWorkloadPreview.from_canonical_bytes(
+            preview_raw, expected_sha256=hashlib.sha256(preview_raw).hexdigest(),
+        )
+        workload = load_ordinary_v2_prepared_workload(
+            workload_raw, expected_workload_sha256=hashlib.sha256(workload_raw).hexdigest(),
+            expected_pts_timebase_evidence_sha256=item["pts_timebase_sha256"],
+        )
+        identity = DirectModalityEG2Identity(**item["direct_modality_identity"])
+        rows.append({
+            "startup": startup, "startup_sha256": startup.sha256,
+            "preview": preview, "preview_sha256": preview.sha256,
+            "workload": workload, "pts_timebase_sha256": item["pts_timebase_sha256"],
+            "direct_modality_identity": identity, "artifact_root": item["artifact_root"],
+        })
+    rows = tuple(rows)
+    _, profile = _build_direct_modality_eg2_profiles(rows[0]["direct_modality_identity"])
+
+    def video_encoder(windows):
+        receipts = tuple(ProcessorReceipt(
+            ordered_video_window_fingerprint(window),
+            tuple(frame.frame_id for frame in window.frames),
+            tuple(frame.decoded_input_sha256 for frame in window.frames), len(window.frames),
+            tuple(frame.frame_id for frame in window.frames), "preflight", None, None,
+        ) for window in windows)
+        vectors = np.zeros((len(windows), profile.dimension), dtype=np.float32)
+        vectors[:, 0] = 1.0
+        return VideoEmbeddingBatch(vectors, receipts)
+
+    runtime = CheckedSyntheticEG2Runtime(
+        profile=profile,
+        text_encoder=lambda queries: np.pad(
+            np.ones((len(queries), 1), dtype=np.float32),
+            ((0, 0), (0, profile.dimension - 1)),
+        ),
+        video_encoder=video_encoder,
+    )
+    bounds = PersonalLocalLibraryPreparationBounds(
+        max_members=2, max_manifest_bytes=100_000, max_member_artifact_bytes=2_000_000,
+        max_total_artifact_bytes=4_000_000, max_window_rows=5,
+        max_result_candidates=5, max_vector_bytes=2_000_000,
+    )
+    observed = []
+    with patch("vip_fvs.ordinary_v2_build._verify_build_model_inventory", lambda *_args: None), \
+            patch("vip_fvs.eg2_model_loader.sample_local_mps_resources",
+                  lambda *_args: EG2ResourceSnapshot(0.1, 1, None, None, 0)):
+        reopened = run_personal_local_batch(
+            grant=grant, expected_grant_sha256=grant.sha256, members=rows,
+            preparation_bounds=bounds, _synthetic_test_runtime=runtime,
+            on_event=observed.append,
+        )
+    assert any(event["event"] == "MEMBER_REUSED"
+               and event["source_identity"] == rows[0]["preview"].source_identity
+               for event in observed)
+    assert any(event["event"] == "SUCCEEDED"
+               and event["source_identity"] == rows[1]["preview"].source_identity
+               and event["attempt_id"] == grant.members[1]["attempt_ids"][1]
+               for event in observed)
+    assert not any(event["event"] == "SUCCEEDED"
+                   and event["source_identity"] == rows[0]["preview"].source_identity
+                   for event in observed)
+    persisted = read_library_snapshot(
+        state_root=Path(rows[0]["startup"].output_root),
+        expected_snapshot_sha256=reopened.sha256, preparation_bounds=bounds,
+    )
+    assert persisted.sha256 == reopened.sha256 and len(persisted.members) == 2
+
+    from test_personal_local_library_session import _authorization
+    identity_path = Path(config["identity_path"])
+    identity_path.write_bytes(canonical_bytes(rows[0]["direct_modality_identity"].canonical_record()))
+    authorization_value = _authorization(
+        _root=Path(rows[0]["startup"].output_root), _direct_path=identity_path,
+    )
+    authorization_value.update({
+        "snapshot_sha256": reopened.sha256,
+        "members": [member.to_dict() for member in reopened.members],
+        "compatibility_sha256": reopened.compatibility.sha256,
+        "runtime_identity": rows[0]["preview"].runtime_identity,
+        "max_artifact_bytes": 2_000_000, "max_member_artifact_bytes": 2_000_000,
+        "max_vector_bytes": 2_000_000,
+        "query_implementation_sha256": current_personal_local_library_search_implementation_sha256(),
+        "library_implementation_sha256": current_personal_local_library_implementation_sha256(),
+    })
+    authorization_raw = canonical_bytes(authorization_value)
+    authorization = PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(
+        authorization_raw, expected_sha256=hashlib.sha256(authorization_raw).hexdigest(),
+    )
+    search_session = PersonalLocalLibrarySearchSession(
+        authorization=authorization, directory=Path(config["search_session_path"]), initialize=True,
+    )
+
+    def deterministic_search_loader(**kwargs):
+        gate = kwargs["personal_local_library_search_gate"]
+        gate.claim_constructor()
+        gate.record_constructor_completion()
+        return runtime, runtime
+
+    executor = PersonalLocalLibrarySearchExecutor(
+        state_root=Path(rows[0]["startup"].output_root),
+        loader_request={
+            "direct_modality_identity": rows[0]["direct_modality_identity"],
+            "model_root": rows[0]["preview"].model_root,
+            "model_revision": rows[0]["direct_modality_identity"].model_revision,
+            "weights_sha256": rows[0]["direct_modality_identity"].weights_sha256,
+            "processor_digest": rows[0]["direct_modality_identity"].processor_digest,
+        },
+        runtime_loader=deterministic_search_loader,
+        resource_sampler=lambda *_args: EG2ResourceSnapshot(0.1, 1, None, None, 0),
+    )
+    result = search_session.execute_authorized_query("find the generated frame", top_k=2, executor=executor)
+    assert result.snapshot_sha256 == reopened.sha256 and len(result.hits) == 2
+    assert {hit.occurrence_id for hit in result.hits} == {
+        rows[0]["preview"].source_identity, rows[1]["preview"].source_identity,
+    }
+    assert result.hits[0].occurrence_id == rows[0]["preview"].source_identity
+    assert result.hits[0].source_revision_id == rows[0]["preview"].source_revision_id
+    assert result.hits[0].stream_index == 0
+    assert (result.hits[0].start_pts, result.hits[0].end_pts_exclusive,
+            result.hits[0].timebase_num, result.hits[0].timebase_den) == (0, 2, 1, 30)
+    search_session.close()
+
+
+def test_generated_batch_recovery_reconstructs_in_a_separate_process(monkeypatch, tmp_path):
+    import base64
+    import hashlib
+    import json
+    import os
+    import subprocess
+    import sys
+    from datetime import datetime, timezone
+    from pathlib import Path
+
+    import pytest
+    from test_personal_local_video import _pinned
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.cli_personal_local_library import run_personal_local_batch
+    from vip_fvs.personal_local_video import PersonalLocalBatchGrant
+    from vip_fvs.personal_local_library_snapshot import PersonalLocalLibraryPreparationBounds
+
+    calls = {"video": 0}
+
+    def fail_second_source_once():
+        calls["video"] += 1
+        return calls["video"] == 2
+
+    row_a, runtime = _generated_batch_member(
+        monkeypatch, tmp_path, "process-source-A", fail_encoder=fail_second_source_once,
+    )
+    row_b, _ = _generated_batch_member(monkeypatch, tmp_path, "process-source-B", encoding_budget=3)
+    rows = (row_a, row_b)
+    profiles = [dict(row["preview"].technical_commitments["modality_profile"]) for row in rows]
+    limits = [{
+        "output_root": row["startup"].output_root,
+        "resource_ceilings": dict(row["startup"].resource_ceilings),
+        "max_wall_clock_seconds": row["startup"].max_wall_clock_seconds,
+        "encoding_budget": row["preview"].encoding_budget,
+        "retention_policy": dict(row["startup"].retention_policy),
+    } for row in rows]
+    proposal = {
+        "schema_id": "vip.personal-local.batch-proposal.v1",
+        "profile_sha256": hashlib.sha256(canonical_bytes(profiles[0])).hexdigest(),
+        "limits_sha256": hashlib.sha256(canonical_bytes(limits)).hexdigest(),
+        "members": [{
+            "source_identity": row["preview"].source_identity,
+            "source_revision_id": row["preview"].source_revision_id,
+            "source_sha256": row["preview"].source_sha256,
+            "preview_sha256": row["preview"].sha256,
+            "attempt_ids": [f"process-attempt-{index}-first", f"process-attempt-{index}-restart"],
+        } for index, row in enumerate(rows)],
+    }
+    proposal_sha256 = hashlib.sha256(canonical_bytes(proposal)).hexdigest()
+    grant = _pinned(PersonalLocalBatchGrant, {
+        "schema_id": PersonalLocalBatchGrant.SCHEMA_ID, "grant_id": "generated-process-grant",
+        "proposal_sha256": proposal_sha256,
+        "profile_sha256": proposal["profile_sha256"], "limits_sha256": proposal["limits_sha256"],
+        "accepted_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "active_session_id": "generated-process-session", "accepted": True,
+        "members": proposal["members"],
+    })
+    bounds = PersonalLocalLibraryPreparationBounds(
+        max_members=2, max_manifest_bytes=100_000, max_member_artifact_bytes=2_000_000,
+        max_total_artifact_bytes=4_000_000, max_window_rows=5,
+        max_result_candidates=5, max_vector_bytes=2_000_000,
+    )
+    first_events = []
+    with pytest.raises(KeyboardInterrupt):
+        run_personal_local_batch(
+            grant=grant, expected_grant_sha256=grant.sha256, members=rows,
+            preparation_bounds=bounds, _synthetic_test_runtime=runtime, on_event=first_events.append,
+        )
+    assert calls["video"] == 2
+    assert [event["event"] for event in first_events].count("SUCCEEDED") == 1
+    assert [event["event"] for event in first_events].count("INTERRUPTED") == 1
+    assert not (Path(row_b["startup"].output_root) / "library-snapshot-v1.json").exists()
+
+    config_path = tmp_path / "fresh-process-resume.json"
+    identity_path = tmp_path / "fresh-process-direct-modality.json"
+    config = {
+        "grant_b64": base64.b64encode(grant.to_canonical_bytes()).decode("ascii"),
+        "identity_path": str(identity_path),
+        "search_session_path": str(tmp_path / "fresh-process-search-session"),
+        "members": [{
+            "startup_b64": base64.b64encode(row["startup"].to_canonical_bytes()).decode("ascii"),
+            "preview_b64": base64.b64encode(row["preview"].to_canonical_bytes()).decode("ascii"),
+            "workload_b64": base64.b64encode(row["workload"]._raw).decode("ascii"),
+            "pts_timebase_sha256": row["pts_timebase_sha256"],
+            "direct_modality_identity": row["direct_modality_identity"].canonical_record(),
+            "artifact_root": str(row["artifact_root"]),
+        } for row in rows],
+    }
+    config_path.write_bytes(canonical_bytes(config))
+    repo_root = Path.cwd()
+    env = {
+        **os.environ,
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONPATH": os.pathsep.join(str(repo_root / part) for part in (
+            "src", "experiments", "scripts", "tests/vip_fvs/unit", "tests/vip_fvs/integration",
+        )),
+    }
+    test_file = Path(__file__).resolve()
+    script = (
+        "import runpy,sys; "
+        "namespace=runpy.run_path(sys.argv[1]); "
+        "namespace['_resume_generated_batch_in_fresh_process'](sys.argv[2])"
+    )
+    resumed = subprocess.run(
+        [sys.executable, "-c", script, str(test_file), str(config_path)],
+        cwd=repo_root, env=env, capture_output=True, text=True, check=False,
+    )
+    assert resumed.returncode == 0, (
+        f"separate-process recovery failed (exit {resumed.returncode})\n"
+        f"stdout:\n{resumed.stdout}\nstderr:\n{resumed.stderr}"
+    )
