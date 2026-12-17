@@ -22,6 +22,25 @@ CANDIDATE = "50589cf5bd56f240ad3303724a958ee94f9c6858"  # replace only with froz
 def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
 
+candidate = git("rev-parse", f"{CANDIDATE}^{{commit}}")
+candidate_tree = git("rev-parse", f"{candidate}^{{tree}}")
+print(f"candidate={candidate} tree={candidate_tree}")
+
+expected_final = {
+    "src/vip_fvs/mcp_tools.py": "3ee0732f0dae7c9bf9bca04d7636a017fd19e15c",
+    "src/vip_fvs/semantic_index.py": "14b347d14f51085b18fca2a9cdcb52b6865b4893",
+}
+for path, expected_blob in expected_final.items():
+    actual_blob = git("rev-parse", f"{candidate}:{path}")
+    if actual_blob != expected_blob:
+        raise SystemExit(f"candidate overlay mismatch {path}: expected {expected_blob}, got {actual_blob}")
+accepted_e12 = git("rev-parse", "3213050daeef45defc88079d99455b74bfd07e8e:src/vip_fvs/mcp_tools.py")
+candidate_e12 = subprocess.check_output(["git", "show", f"{candidate}:src/vip_fvs/mcp_tools.py"])
+accepted_e12_bytes = subprocess.check_output(["git", "show", "3213050daeef45defc88079d99455b74bfd07e8e:src/vip_fvs/mcp_tools.py"])
+if accepted_e12 != "515ab9d27359fba21753850eda852285d334f560" or candidate_e12 + b"\n" != accepted_e12_bytes:
+    raise SystemExit("E12-C2 content relationship or exact one-LF difference changed")
+git("cat-file", "-e", "0d7f19c0bb899ee4a38ee8d11277b425bf3208e7:docs/agent-runs/2026-12-17-vip-fin-26/E12/RECEIPT.md")
+
 rows = []
 project_rows = []
 for line_no, line in enumerate(MANIFEST.read_text().splitlines(), 1):
@@ -62,10 +81,12 @@ Expected counts for this corrected manifest are **157 PROJECT rows** and **155 u
 
 ## 3. Verify final overlays and candidate-tree mapping
 
-For each row under **Final-tree overlay and acceptance closure**, run `git rev-parse <candidate>:<path>` and compare it with the stated final blob. The current accepted overlays are:
+For each row under **Final-tree overlay and acceptance closure**, run `git rev-parse <candidate>:<path>` and compare it with the stated final blob. The current final-tree identities are:
 
-- `src/vip_fvs/mcp_tools.py` → E12-C2 blob `515ab9d27359fba21753850eda852285d334f560`.
+- `src/vip_fvs/mcp_tools.py` → F23 blob `3ee0732f0dae7c9bf9bca04d7636a017fd19e15c`; accepted E12-C2 source blob `515ab9d27359fba21753850eda852285d334f560` differs only by one trailing LF. Verify `git show <candidate>:src/vip_fvs/mcp_tools.py` plus one LF equals the accepted source bytes.
 - `src/vip_fvs/semantic_index.py` → accepted A11-C3 blob `14b347d14f51085b18fca2a9cdcb52b6865b4893`.
+
+The E12 acceptance receipt is available as immutable commit/path `0d7f19c0bb899ee4a38ee8d11277b425bf3208e7:docs/agent-runs/2026-12-17-vip-fin-26/E12/RECEIPT.md`, blob `610a5a41f7b467383ede3bf51e81a2f0e4c661f4`.
 
 For all other paths with multiple source rows, compare the exact candidate tree blob and record whether the final bytes are an accepted source projection, unchanged F23 parent bytes, or an explicit replacement/exclusion. Do not infer the selected blob from row order. For excluded, deleted, or replaced paths, record the path, source identity, candidate-tree result, reason, and governing acceptance/ruling; absent evidence is `NOT_OBSERVED`.
 
