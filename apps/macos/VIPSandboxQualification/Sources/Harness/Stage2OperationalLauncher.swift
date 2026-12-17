@@ -188,6 +188,24 @@ public enum Stage2OperationalLauncher {
         default: return 70
         }
     }
+
+    public static func exitCode(for sequence: Stage2SequenceResult) -> Int32 {
+        guard let failed = sequence.completed.last(where: { !$0.passed }), let failure = failed.failure else { return 20 }
+        switch failure {
+        case .predicateFailed, .requiredOutputIncomplete: return 65
+        case .processExited(let status): return status > 0 && status < 126 ? status : 70
+        case .deadlineExceeded: return 124
+        case .operationRejected: return 70
+        }
+    }
+
+    public static func failureSummary(for sequence: Stage2SequenceResult) -> String {
+        let operation = sequence.stoppedAt?.rawValue ?? "unknown"
+        guard let failed = sequence.completed.last(where: { !$0.passed }) else {
+            return "operation=\(operation) failure=NOT_RECORDED"
+        }
+        return "operation=\(failed.operation.rawValue) failure=\(String(describing: failed.failure ?? .requiredOutputIncomplete))"
+    }
 }
 
 private enum Stage2OperationalInputReader {
@@ -279,7 +297,10 @@ private struct Stage2OperationalLauncherMain {
                 activation: context.validatedActivation)
             let outcome = try Stage2OperationalLauncher.execute(context, backend: backend, admission: admission,
                 detachHandler: backend)
-            guard outcome.sequence.succeeded else { exit(20) }
+            guard outcome.sequence.succeeded else {
+                fputs("VIP_STAGE2_OPERATIONAL_LAUNCHER_FAILURE exit_code=\(Stage2OperationalLauncher.exitCode(for: outcome.sequence)) \(Stage2OperationalLauncher.failureSummary(for: outcome.sequence))\n", stderr)
+                exit(Stage2OperationalLauncher.exitCode(for: outcome.sequence))
+            }
             if let detach = outcome.detach, !detach.passed { exit(21) }
             exit(0)
         } catch {

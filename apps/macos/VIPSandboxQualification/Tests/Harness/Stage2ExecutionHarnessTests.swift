@@ -743,8 +743,11 @@ private struct Stage2ExecutionHarnessTests {
             let backend = Stage2RecordingBackend(manifest: validatedManifest.manifest,
                 failingOperation: .verifyAppSignature)
             let failed = try Stage2OperationalLauncher.execute(context, backend: backend, admission: admission)
-            try expect(!failed.sequence.succeeded && admission.calls == 0,
-                "a failed read-only preflight admitted the attempt")
+            try expect(!failed.sequence.succeeded && admission.calls == 0 &&
+                Stage2OperationalLauncher.exitCode(for: failed.sequence) == 70 &&
+                Stage2OperationalLauncher.failureSummary(for: failed.sequence).contains("verify-app-signature") &&
+                Stage2OperationalLauncher.failureSummary(for: failed.sequence).contains("synthetic_failure"),
+                "failed read-only preflight admission ordering or failure/exit attribution was lost")
             let passingAdmission = Stage2TestAdmissionBackend()
             let passingBackend = Stage2RecordingBackend(manifest: validatedManifest.manifest)
             let passed = try Stage2OperationalLauncher.execute(context, backend: passingBackend, admission: passingAdmission)
