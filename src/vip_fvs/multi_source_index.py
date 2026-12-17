@@ -16,7 +16,11 @@ import stat
 import tempfile
 from typing import Callable, Mapping, Sequence, Any
 
-from .semantic_index import ImageEmbedder, SemanticIndexEngine, SemanticSpace
+from persistent_local_index.media import probe_stream
+
+from .semantic_index import (
+    ImageEmbedder, PersistentLocalSemanticIndexEngine, SemanticIndexEngine, SemanticSpace,
+)
 from .source_adapter import (
     MultiSourceManifest,
     SourceManifestEntry,
@@ -369,6 +373,19 @@ def _digest_file(path: Path) -> str:
     return digest
 
 
+def _stream_selection_error(entry: SourceManifestEntry, engine: SemanticIndexEngine) -> str | None:
+    """Fail closed when the persistent producer would index another video stream."""
+    if not isinstance(engine, PersistentLocalSemanticIndexEngine):
+        return None
+    try:
+        observed = probe_stream(entry.source_path)
+    except Exception as exc:  # noqa: BLE001 - an unknown stream cannot authorize indexing
+        return f"SOURCE_STREAM_PROBE_FAILED:{type(exc).__name__}"
+    if observed.stream_index != entry.selected_stream_index:
+        return "SOURCE_STREAM_SELECTION_MISMATCH"
+    return None
+
+
 def _entry_result(
     entry: SourceManifestEntry,
     disposition: str,
@@ -427,6 +444,7 @@ def index_multi_source_manifest(
         raise ValueError("engine must provide generation and single-source indexing")
     _manifest_binding(manifest)
     _validate_index_root_nofollow(index_root)
+    _check_manifest_binding(index_root, manifest)
 
     opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
     if opted_in:
@@ -456,6 +474,10 @@ def index_multi_source_manifest(
     for entry in manifest.entries:
         if opted_in:
             # Authorization and digest checks were completed for the whole batch.
+            stream_error = _stream_selection_error(entry, engine)
+            if stream_error is not None:
+                results.append(_entry_result(entry, "FAILED", error=stream_error))
+                continue
             try:
                 summary = engine.index_source(Path(entry.source_path), Path(index_root), spec, image_embedder)
                 indexed = _summary_entry(summary)
@@ -503,6 +525,11 @@ def index_multi_source_manifest(
             continue
         if actual_digest != entry.source_sha256:
             results.append(_entry_result(entry, "REFUSED", error="SOURCE_DIGEST_MISMATCH"))
+            continue
+
+        stream_error = _stream_selection_error(entry, engine)
+        if stream_error is not None:
+            results.append(_entry_result(entry, "FAILED", error=stream_error))
             continue
 
         try:
