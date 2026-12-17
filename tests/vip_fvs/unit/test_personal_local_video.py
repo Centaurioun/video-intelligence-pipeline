@@ -7,6 +7,7 @@ import json
 import pytest
 
 from vip_fvs.personal_local_video import (
+    PersonalLocalBatchGrant,
     PersonalLocalConsentRecord,
     PersonalLocalCompletionReceipt,
     PersonalLocalContractError,
@@ -65,6 +66,51 @@ def _preview_payload():
                              "retain_vectors": True, "retain_debug_artifacts": False,
                              "expires_after_days": 30},
     }
+
+
+def test_batch_grant_derives_only_its_pinned_member_attempt_consent():
+    preview = _pinned(PersonalLocalWorkloadPreview, _preview_payload())
+    grant_payload = {
+        "schema_id": PersonalLocalBatchGrant.SCHEMA_ID,
+        "grant_id": "one-folder-consent",
+        "proposal_sha256": "f" * 64,
+        "profile_sha256": "9" * 64,
+        "limits_sha256": "8" * 64,
+        "accepted_at": "2026-12-17T12:00:00Z",
+        "active_session_id": "session-a",
+        "accepted": True,
+        "members": [{
+            "source_identity": preview.source_identity,
+            "source_revision_id": preview.source_revision_id,
+            "source_sha256": preview.source_sha256,
+            "preview_sha256": preview.sha256,
+            "attempt_ids": ["attempt-A", "attempt-A-restart"],
+        }, {
+            "source_identity": "source-B",
+            "source_revision_id": "source-rev-B",
+            "source_sha256": "1" * 64,
+            "preview_sha256": "2" * 64,
+            "attempt_ids": ["attempt-B", "attempt-B-restart"],
+        }],
+    }
+    grant = _pinned(PersonalLocalBatchGrant, grant_payload)
+    consent = grant.derive_member_consent(
+        preview=preview, attempt_id="attempt-A", authorized_at="2026-12-17T12:01:00Z",
+    )
+    assert consent.schema_id == PersonalLocalConsentRecord.DELEGATED_SCHEMA_ID
+    assert consent.preview_sha256 == preview.sha256
+    assert consent.attempt_id == "attempt-A"
+    assert consent.authorization_reference == f"personal-local-batch-sha256:{grant.sha256}"
+    with pytest.raises(PersonalLocalContractError, match="BATCH_MEMBER_NOT_AUTHORIZED"):
+        grant.derive_member_consent(
+            preview=preview, attempt_id="attempt-B", authorized_at="2026-12-17T12:01:00Z",
+        )
+    changed = dict(_preview_payload(), source_revision_id="changed-revision")
+    changed_preview = _pinned(PersonalLocalWorkloadPreview, changed)
+    with pytest.raises(PersonalLocalContractError, match="BATCH_MEMBER_NOT_AUTHORIZED"):
+        grant.derive_member_consent(
+            preview=changed_preview, attempt_id="attempt-A", authorized_at="2026-12-17T12:01:00Z",
+        )
 
 
 def test_preview_is_closed_canonical_and_independently_pinned():

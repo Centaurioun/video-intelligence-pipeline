@@ -367,6 +367,76 @@ class PersonalLocalConsentRecord(_PinnedRecord):
             raise PersonalLocalContractError("PERSONAL_LOCAL_DELEGATED_AUTHORIZATION_ATTEMPT_MISMATCH")
 
 
+class PersonalLocalBatchGrant(_PinnedRecord):
+    """One immutable batch approval from which bounded existing consents derive."""
+
+    SCHEMA_ID = "vip.personal-local.batch-grant.v1"
+    FIELDS = frozenset({"schema_id", "grant_id", "proposal_sha256", "profile_sha256",
+                        "limits_sha256", "accepted_at", "active_session_id", "accepted",
+                        "members"})
+
+    @classmethod
+    def _validate(cls, d: dict[str, Any]) -> None:
+        for key in ("grant_id", "active_session_id", "accepted_at"):
+            if type(d[key]) is not str or not d[key].strip():
+                raise PersonalLocalContractError(f"PERSONAL_LOCAL_BATCH_{key.upper()}_INVALID")
+        for key in ("proposal_sha256", "profile_sha256", "limits_sha256"):
+            if type(d[key]) is not str or _SHA256.fullmatch(d[key]) is None:
+                raise PersonalLocalContractError(f"PERSONAL_LOCAL_BATCH_{key.upper()}_INVALID")
+        if d["accepted"] is not True:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_BATCH_NOT_ACCEPTED")
+        try:
+            accepted_at = datetime.fromisoformat(d["accepted_at"].replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_BATCH_TIME_INVALID") from exc
+        if accepted_at.tzinfo is None or accepted_at.utcoffset() is None:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_BATCH_TIME_INVALID")
+        members = d["members"]
+        fields = {"source_identity", "source_revision_id", "source_sha256", "preview_sha256", "attempt_ids"}
+        if type(members) is not list or not members:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_BATCH_MEMBERS_INVALID")
+        source_ids: set[str] = set()
+        attempts: set[str] = set()
+        for member in members:
+            if (type(member) is not dict or set(member) != fields
+                    or any(type(member[key]) is not str or not member[key]
+                           for key in ("source_identity", "source_revision_id"))
+                    or any(type(member[key]) is not str or _SHA256.fullmatch(member[key]) is None
+                           for key in ("source_sha256", "preview_sha256"))
+                    or type(member["attempt_ids"]) is not list or not member["attempt_ids"]
+                    or any(type(attempt_id) is not str or _ATTEMPT_ID.fullmatch(attempt_id) is None
+                           for attempt_id in member["attempt_ids"])
+                    or len(member["attempt_ids"]) != len(set(member["attempt_ids"]))
+                    or member["source_identity"] in source_ids
+                    or any(attempt_id in attempts for attempt_id in member["attempt_ids"])):
+                raise PersonalLocalContractError("PERSONAL_LOCAL_BATCH_MEMBER_INVALID")
+            source_ids.add(member["source_identity"])
+            attempts.update(member["attempt_ids"])
+
+    def derive_member_consent(
+        self, *, preview: PersonalLocalWorkloadPreview, attempt_id: str, authorized_at: str,
+    ) -> "PersonalLocalConsentRecord":
+        self.validate_independently(expected_sha256=self.sha256)
+        match = next((m for m in self.members
+                      if m["source_identity"] == preview.source_identity
+                      and m["source_revision_id"] == preview.source_revision_id
+                      and m["source_sha256"] == preview.source_sha256
+                      and m["preview_sha256"] == preview.sha256
+                      and attempt_id in m["attempt_ids"]), None)
+        if match is None:
+            raise PersonalLocalContractError("PERSONAL_LOCAL_BATCH_MEMBER_NOT_AUTHORIZED")
+        reference = f"personal-local-batch-sha256:{self.sha256}"
+        consent = PersonalLocalConsentRecord.create_delegated(
+            authorization_id=f"{self.grant_id}:{attempt_id}",
+            authorization_reference=reference, preview_sha256=preview.sha256,
+            attempt_id=attempt_id, authorized_at=authorized_at,
+        )
+        consent.validate_independently(expected_sha256=consent.sha256)
+        consent.require_preview(preview)
+        consent.require_attempt(attempt_id)
+        return consent
+
+
 class PersonalLocalAttemptRecord(_PinnedRecord):
     SCHEMA_ID = "vip.personal-local.attempt.v1"
     FIELDS = frozenset({"schema_id", "attempt_id", "preview_sha256", "consent_sha256", "output_namespace",
@@ -866,7 +936,10 @@ def publish_personal_local_failure_evidence(
     expected_startup_sha256: str, expected_attempt_sha256: str,
 ) -> None:
     """Persist bounded failure context and consumed counters before FAILED terminal state."""
-    if failure_phase != "PUBLIC_RESULT_PROJECTION" or failure_code != "PUBLIC_RESULT_PROJECTION_REJECTED":
+    if (failure_phase, failure_code) not in {
+        ("PUBLIC_RESULT_PROJECTION", "PUBLIC_RESULT_PROJECTION_REJECTED"),
+        ("PRODUCER", "FAILED"), ("PRODUCER", "INTERRUPTED"),
+    }:
         raise PersonalLocalContractError("PERSONAL_LOCAL_FAILURE_EVIDENCE_CLASSIFICATION_INVALID")
     required_accounting = {
         "physical_constructor_entries", "build_encoding_attempts", "build_encoding_successes",
@@ -1580,12 +1653,15 @@ def run_personal_local_video_workflow(
     attempt_id: str, created_at: str, direct_modality_identity: object,
     expected_workload_sha256: str, expected_pts_timebase_evidence_sha256: str,
     expected_startup_sha256: str, expected_preview_sha256: str,
-    expected_consent_sha256: str,
+    expected_consent_sha256: str, on_event: object = None,
+    _synthetic_test_runtime: object = None,
 ) -> tuple[object, PersonalLocalCompletionReceipt]:
     """Run one consented local BUILD, persist, reopen, query and publish workflow.
 
-    The controlled EG2 loader is the only constructor path. Callers provide
-    pinned records and verified prepared-input provenance, never a model factory.
+    Ordinary execution uses the controlled EG2 loader. A type-checked
+    ``CheckedSyntheticEG2Runtime`` may substitute only in generated tests and
+    still consumes the one-constructor gate. Callers provide pinned records
+    and verified prepared-input provenance, never a model factory.
     """
     import uuid
     from dataclasses import replace
@@ -1597,6 +1673,7 @@ def run_personal_local_video_workflow(
         video_revision_paths,
     )
     from .eg2_model_loader import load_controlled_local_eg2_runtime
+    from .local_semantic import CheckedSyntheticEG2Runtime
     from .ordinary_v2_build import prepare_personal_local_video_inputs
     from .ordinary_v2_output_evidence import (
         personal_local_prepared_input_commitments, require_personal_local_preview_identity,
@@ -1606,6 +1683,8 @@ def run_personal_local_video_workflow(
             or type(preview) is not PersonalLocalWorkloadPreview
             or type(consent) is not PersonalLocalConsentRecord):
         raise PersonalLocalContractError("PERSONAL_LOCAL_WORKFLOW_INPUT_TYPE_INVALID")
+    if on_event is not None and not callable(on_event):
+        raise PersonalLocalContractError("PERSONAL_LOCAL_EVENT_OBSERVER_INVALID")
     startup.validate_independently(expected_sha256=expected_startup_sha256)
     preview.validate_independently(expected_sha256=expected_preview_sha256)
     consent.validate_independently(expected_sha256=expected_consent_sha256)
@@ -1624,6 +1703,8 @@ def run_personal_local_video_workflow(
         model_root=preview.model_root,
     )
     accounting = PersonalLocalExecutionAccounting()
+    persisted_window_count = 0
+    failure_evidence_published = False
     gate, reservation = open_personal_local_construction_gate(
         startup=startup, preview=preview, consent=consent, attempt_id=attempt_id,
         created_at=created_at, expected_startup_sha256=expected_startup_sha256,
@@ -1631,6 +1712,17 @@ def run_personal_local_video_workflow(
         accounting=accounting,
     )
     try:
+        def observe(event: str, *, completed_windows: int | None = None,
+                    total_windows: int | None = None) -> None:
+            if on_event is not None:
+                on_event({
+                    "event": event, "source_identity": preview.source_identity,
+                    "source_revision_id": preview.source_revision_id, "attempt_id": attempt_id,
+                    "phase": "BUILD", "completed_windows": completed_windows,
+                    "total_windows": total_windows,
+                })
+
+        observe("STARTED")
         spec, windows = prepare_personal_local_video_inputs(
             workload, expected_workload_sha256=expected_workload_sha256,
             expected_pts_timebase_evidence_sha256=expected_pts_timebase_evidence_sha256,
@@ -1653,27 +1745,35 @@ def run_personal_local_video_workflow(
             raise PersonalLocalContractError("PERSONAL_LOCAL_PREVIEW_COMMITMENT_MISMATCH")
         constructor_observations: list[dict[str, object]] = []
         processor_observations: list[dict[str, object]] = []
-        _, runtime = load_controlled_local_eg2_runtime(
-            model_root=preview.model_root, model_revision=tech["model"]["revision"],
-            weights_sha256=tech["model"]["weights_sha256"],
-            processor_digest=tech["processor"]["artifact_inventory_sha256"],
-            artifact_inventory_sha256=tech["model"]["artifact_inventory_sha256"],
-            representation_version="direct-modality-v2", direct_modality_identity=direct_modality_identity,
-            expected_profile_fingerprints=(modality["point_fingerprint"], modality["video_fingerprint"]),
-            personal_local_gate=gate,
-            personal_local_application_identity=tech["application"]["identity"],
-            personal_local_application_version=tech["application"]["version"],
-            personal_local_application_implementation_sha256=tech["application"]["implementation_sha256"],
-            processor_observations_out=processor_observations,
-            model_entry_observations_out=constructor_observations,
-        )
-        if (type(runtime.profile).__name__ not in ("RealEG2Profile",)
+        if _synthetic_test_runtime is not None:
+            if type(_synthetic_test_runtime) is not CheckedSyntheticEG2Runtime:
+                raise PersonalLocalContractError("PERSONAL_LOCAL_TEST_RUNTIME_INVALID")
+            # The generated test runtime substitutes only the protected model
+            # constructor; it still consumes the existing one-constructor gate.
+            gate.claim_constructor()
+            runtime = _synthetic_test_runtime
+        else:
+            _, runtime = load_controlled_local_eg2_runtime(
+                model_root=preview.model_root, model_revision=tech["model"]["revision"],
+                weights_sha256=tech["model"]["weights_sha256"],
+                processor_digest=tech["processor"]["artifact_inventory_sha256"],
+                artifact_inventory_sha256=tech["model"]["artifact_inventory_sha256"],
+                representation_version="direct-modality-v2", direct_modality_identity=direct_modality_identity,
+                expected_profile_fingerprints=(modality["point_fingerprint"], modality["video_fingerprint"]),
+                personal_local_gate=gate,
+                personal_local_application_identity=tech["application"]["identity"],
+                personal_local_application_version=tech["application"]["version"],
+                personal_local_application_implementation_sha256=tech["application"]["implementation_sha256"],
+                processor_observations_out=processor_observations,
+                model_entry_observations_out=constructor_observations,
+            )
+        if ((_synthetic_test_runtime is None and type(runtime.profile).__name__ != "RealEG2Profile")
                 or runtime.profile.profile_fingerprint != modality["video_fingerprint"]):
             raise PersonalLocalContractError("PERSONAL_LOCAL_CONTROLLED_RUNTIME_MISMATCH")
         root = _attempt_directory(startup, attempt_id)
         paths = video_revision_paths(root, identity.video_generation_id, identity.video_revision_id)
         with open_video_revision(paths, identity, create=True) as store:
-            for window in windows:
+            for window_index, window in enumerate(windows, 1):
                 if time.monotonic() - accounting.started_monotonic > preview.max_wall_clock_seconds:
                     raise PersonalLocalContractError("PERSONAL_LOCAL_WORKFLOW_DEADLINE_EXCEEDED")
                 accounting.reserve_build_encoding(budget=preview.encoding_budget)
@@ -1689,6 +1789,8 @@ def run_personal_local_video_workflow(
                                 if item["window_fingerprint"] == batch.receipts[0].window_fingerprint)
                 append_video_window(store, window, batch.receipts[0], expected["occurrence_bindings"],
                                     batch.vectors[0])
+                persisted_window_count += 1
+                observe("WINDOW_COMPLETED", completed_windows=window_index, total_windows=len(windows))
             begin_video_finalization(store)
         resume_video_finalization(paths, identity)
         session = open_personal_local_video_session(
@@ -1717,6 +1819,7 @@ def run_personal_local_video_workflow(
                 expected_startup_sha256=expected_startup_sha256,
                 expected_attempt_sha256=reservation.sha256,
             )
+            failure_evidence_published = True
             raise
         observed = session._verified_output
         from .eg2_model_loader import sample_local_mps_resources
@@ -1762,13 +1865,29 @@ def run_personal_local_video_workflow(
             expected_attempt_sha256=reservation.sha256,
         ) != "SUCCEEDED":
             raise PersonalLocalContractError("PERSONAL_LOCAL_SUCCESS_TERMINAL_READBACK_FAILED")
+        observe("SUCCEEDED", completed_windows=len(windows), total_windows=len(windows))
         return result, completion
     except BaseException as exc:
+        if on_event is not None:
+            on_event({
+                "event": "INTERRUPTED" if isinstance(exc, KeyboardInterrupt) else "FAILED",
+                "source_identity": preview.source_identity,
+                "source_revision_id": preview.source_revision_id, "attempt_id": attempt_id,
+                "phase": "BUILD", "completed_windows": None, "total_windows": None,
+            })
         try:
             if get_personal_local_attempt_state(
                 startup=startup, attempt_id=attempt_id, expected_startup_sha256=expected_startup_sha256,
                 expected_attempt_sha256=reservation.sha256,
             ) == "RESERVED":
+                if not failure_evidence_published:
+                    snapshot = accounting.completion_snapshot(persisted_window_count=persisted_window_count)
+                    publish_personal_local_failure_evidence(
+                        startup=startup, attempt_id=attempt_id, failure_phase="PRODUCER",
+                        failure_code="INTERRUPTED" if isinstance(exc, KeyboardInterrupt) else "FAILED",
+                        execution_accounting=snapshot, expected_startup_sha256=expected_startup_sha256,
+                        expected_attempt_sha256=reservation.sha256,
+                    )
                 finish_personal_local_attempt(
                     startup=startup, attempt_id=attempt_id,
                     disposition="INTERRUPTED" if isinstance(exc, KeyboardInterrupt) else "FAILED",

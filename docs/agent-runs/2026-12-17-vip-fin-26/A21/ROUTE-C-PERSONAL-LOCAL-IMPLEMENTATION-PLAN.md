@@ -1,12 +1,12 @@
 # VIP-FIN-26 A21 Route C Personal Local implementation plan
 
-**Status:** docs-only plan; conditional release is limited to generated fixtures and deterministic/model-free doubles. No source implementation has started. Live folder-to-producer operation remains blocked by missing batch-consent binding, producer progress events, and resume capability.
+**Status:** A21 baseline implementation exists; VIP-RUL-205 activates A21-C2 within a bounded generated/model-free scope. Acceptance remains pending actual producer-path evidence. No EG2 runtime, protected model asset, real source, provider, or operational execution is authorized or used.
 
 **Task/run/lane:** VIP-FIN-26 / A21 / CLI multi-source operator mapping. Native existing A21 thread `01a283dc-f0d4-76c3-ad85-fd1f83a30b25`.
 
 **Base:** branch `codex/vipfin26-a21-20261217`, commit `f0f2238a063a93f9da214907b0abcf28aef00896`, tree `ce1215cff5d84610b30f021184eeadf0d40f01bb`.
 
-**Authority:** RUL-197 permits this amendment and plan, then conditional A21 work only within the bounded generated/model-free scope. It does not authorize real-source, model/provider, runtime, production, or operational execution. No A11 conversion, shared contract edit, dual-index, or authorization inheritance is permitted.
+**Authority:** VIP-RUL-205 authorizes the bounded A21-C2 implementation and generated/model-free actual-producer verification. It does not authorize protected EG2 runtime, real-source, provider, production, or operational execution. No A11 conversion, shared contract edit, dual-index, or implicit authorization inheritance is permitted.
 
 ## Outcome and architecture
 
@@ -14,18 +14,18 @@ Provide a bounded Personal Local Route C operator contract for one declared libr
 
 The index route is `PERSONAL_LOCAL_VIDEO_WINDOW` only. A11 semantic generations and Personal Local video-window snapshots remain different contracts. Do not transfer generation identity, membership, authorization, query scores, or evidence between them. One library context has one route. Reprocessing is disclosed and counted; no A11 index reuse is claimed.
 
-For the authorized A21 implementation slice, all sources/producers are generated fixtures and deterministic/model-free doubles. A minimal file-backed batch proposal/result under the operator-selected output destination may preserve the frozen scope and observed receipts; it is not a queue, database, scheduler, or authority record. Any resume path must first revalidate all pinned bounds. Added/rebuilt sources, profile changes, or invalid limits require a revised proposal and fresh explicit consent.
+For the authorized A21-C2 acceptance slice, generated sources pass through the actual Personal Local producer using a deterministic test-only runtime/encoder seam. One pinned batch grant and the existing per-attempt reservation/completion/failure records provide continuity; no separate database, queue, scheduler, or generic workflow engine is introduced. Complete preflight validates all ordered source-to-preview identities, temporal/stream evidence, profile and limits before any producer starts. Continuation revalidates identity and authorization immediately before use, reuses completed members, accounts for prior durable encoding attempts against the original budget, and restarts an interrupted source under a fresh attempt only while the unchanged grant still covers it.
 
 ## Existing contract seams and hard gaps
 
 - **Source proposal:** `source-select` in `src/vip_fvs/cli.py` records literal locators but does not inspect a folder. `source_adapter.py` preserves inventory/source identity but does not supply the complete batch operator flow.
-- **Producer:** `personal-local-preview` and `personal-local-run` in `src/vip_fvs/cli.py` execute one prepared workload. Its consent is pinned to that preview and one attempt. Its output includes terminal success/refusal summaries but no progress event stream and no exposed resume command.
+- **Producer:** `run_personal_local_video_workflow` in `src/vip_fvs/personal_local_video.py` executes one prepared workload. The extension derives existing delegated per-attempt consent from one immutable batch grant, reports observed lifecycle/window events, and preserves the ordinary controlled runtime path. Recovery means batch continuation with completed-member reuse and a safe per-source restart, not mid-source encoding continuation.
 - **Member publication and query:** `publish`, `inspect`, `preview`, and `query` in `src/vip_fvs/cli_personal_local_library.py` use A12-verified Personal Local member records, immutable snapshot identity, and a separately snapshot/runtime-bound query authorization.
-- **Hard gap H1 — batch consent:** one consent per batch with each producer invocation demonstrably covered cannot be represented by the existing one-preview/one-attempt consent contract. Do not synthesize consent children or treat an operator click as unbounded authorization. The generated implementation must fail closed on missing batch-to-attempt binding.
-- **Hard gap H2 — observed producer lifecycle:** the existing producer provides no intermediate progress stream or resume API. Report `PROGRESS_NOT_OBSERVED`; do not fabricate percentages. The generated implementation may test observed start/return/interruption events from a fake producer. Do not advertise connected live progress or resume.
-- **Hard gap H3 — live folder inspection and estimate:** the A21 CLI seam has no proven safe folder scanner, format eligibility inventory, or aggregate cost estimator. Generated fixtures can test deterministic candidate statuses and honest estimates, but cannot establish real-source behavior.
+- **Resolved gap H1 — batch consent:** a canonical batch grant binds proposal digest, ordered source preview identities, distinct attempt IDs, producer profile and limits. Per-source invocation derives `PersonalLocalConsentRecord.create_delegated(...)`; the ordinary attempt reservation still consumes and validates it.
+- **Resolved gap H2 — observed lifecycle/recovery:** a producer callback reports actual start, per-window completion and terminal events, attributed to source/revision/attempt. Completed-member reuse requires independent terminal and completion verification. An interrupted source gets a new attempt under the still-valid grant; no partial-window continuation is claimed.
+- **Remaining qualification gap H3 — live folder inspection and estimate:** the A21 CLI seam has no proven safe folder scanner, format eligibility inventory, or aggregate cost estimator. Generated fixtures can test deterministic candidate statuses and honest estimates, but cannot establish real-source behavior. This does not block the RUL-205 generated/model-free producer acceptance slice.
 
-These gaps block a usable live folder-to-search product route. Resolving them may require a separately authorized consent/event/recovery contract and may stale descendants. A21 will not edit those shared contracts.
+The generated acceptance does not qualify real folder inspection, estimates, or operational product use. No new shared contract is edited.
 
 ## Alternatives and disposition
 
@@ -34,43 +34,61 @@ These gaps block a usable live folder-to-search product route. Resolving them ma
 | Direct A11 semantic-generation reuse as A12 Personal Local members | Reject | Generation, compatibility, artifact, temporal, completion and authorization contracts differ. Reopen only after a verified common member/generation contract preserves both identities and evidence. |
 | Evidence-preserving adapter from A11 output | Reject | A11 cannot establish A12's Personal Local attempt, window, completion, seal, retention or authorization evidence. Reopen only with a separately approved, verifiable derivation contract. |
 | A11 plus Personal Local dual indexing or score fusion | Reject | Repeats decode/embed/index work and joins incomparable score/generation semantics. Reopen only under explicit product decision and measured cost/quality evidence. |
-| Treat one `personal-local-run` as complete folder onboarding | Reject | It handles one workload, does not provide exact folder coverage/cost, and pins consent to one preview/attempt. Reopen if product scope is expressly narrowed to one source per library context and per-run consent. |
-| Personal Local only per library context | Select | Keeps one explicit producer and evidence model, with repeat processing disclosed. Live operation stays blocked until H1–H3 are resolved. |
+| Treat one `personal-local-run` as complete folder onboarding | Reject | It handles one workload and does not provide aggregate folder coverage/cost. The bounded operator invokes the same producer for each member under one pinned grant. |
+| Personal Local only per library context | Select | Keeps one explicit producer and evidence model, with repeat processing disclosed. RUL-205 closes H1/H2 for generated/model-free acceptance; real folder operation remains unqualified on H3. |
 
 ## Exact implementation and test paths
 
-Only these exclusive A21 paths may be changed after the parent activates implementation:
+The original A21 packet owns the earlier paths; VIP-RUL-205 adds these exclusive A21-C2 paths:
 
-- Orchestration and generated operator flow: `src/vip_fvs/cli_multi_source.py`.
-- Existing Personal Local snapshot publication/inspect/preview/query operator mapping: `src/vip_fvs/cli_personal_local_library.py`.
-- Generated operator tests: `tests/vip_fvs/integration/test_multi_source_operator.py`.
-- Personal Local CLI tests: `tests/vip_fvs/integration/test_personal_local_library_cli.py`.
+- Existing Personal Local producer and event seam: `src/vip_fvs/personal_local_video.py`.
+- Batch consent orchestration and verified library consumer: `src/vip_fvs/cli_personal_local_library.py`.
+- Generated actual-producer acceptance: `tests/vip_fvs/integration/test_personal_local_library_cli.py`.
+- Producer contract unit coverage: `tests/vip_fvs/unit/test_personal_local_video.py`.
 
 Do not modify `src/vip_fvs/cli.py`, A11/A12 implementation or tests, shared schemas/contracts, desktop Bridge/Swift, MCP startup, dependencies, runtime/provider/model files, or product plans. Do not add a queue, database, general scheduler, background service, or cross-route adapter. No concurrent writer may touch these same paths.
 
-## Implementation tasks (only after parent releases the candidate)
+## Implementation tasks authorized by VIP-RUL-205
 
 1. **Freeze a generated batch proposal.** Add deterministic request validation for one route, chosen fixture set, inventory revision, profile, output destination, limits and retention. Reject malformed, duplicate, unsupported, unavailable, or unbounded inputs without invoking a producer. Preserve each fixture occurrence as its own source identity.
 2. **Inspect and preview.** Produce explicit per-fixture status and reason, exact included/excluded coverage, expected repeated processing, and an estimate bound to the proposal digest. The result is a preview, not a measured receipt. Any scope/profile/destination/limit/retention change invalidates it.
-3. **Gate consent.** Test refusal before producer invocation. Accept consent only when it is explicitly pinned to the entire bounded proposal. If no approved verifiable batch-to-attempt mapping is available, return a stable missing-capability refusal. Do not manufacture one-attempt Personal Local consent records from a batch click.
-4. **Observe generated producer doubles.** Drive a sequence of deterministic fake producer events and record their actual states, attempts, per-source terminal outcomes and interruptions. Report progress only at observed member/event boundaries. Interruption yields an actionable recovery state and no automatic retry. Resume tests must reject invalid limits or changed profile/source scope; no live resume is wired without existing producer support.
+3. **Gate consent.** Pin one affirmative grant to the entire bounded proposal and ordered previews. Derive existing delegated consent records with distinct attempt IDs and the batch grant digest in the authorization reference. Preserve the ordinary per-source attempt reservation and consent checks.
+4. **Observe the actual producer.** Call `run_personal_local_video_workflow` with a test-only checked synthetic runtime in generated acceptance. Report only actual producer start/window completion/terminal events. Interruption between sources leaves an incomplete attempt; continuation verifies the original grant, reuses only verified completed members, and starts the interrupted source with a new grant-covered attempt.
 5. **Verify and publish accepted members.** Feed only generated test member records through the existing A12 verifier/publisher. Preserve accepted/rejected dispositions and missing coverage. Do not fabricate A12 member records from A11 output.
 6. **Reopen and query.** Exercise the existing Personal Local snapshot inspect/preview/query consumer using generated records and doubles. Assert snapshot and query digests, exact source bindings, source-native PTS/timebase, evidence class and binding eligibility. No rebuild on reopen.
-7. **Review boundary and stop.** Run the assigned focused test command, inspect only the four authorized paths, and report synthetic vs unobserved behavior. Stop at generated/model-free qualification; no runtime inference or real-source operation follows.
+7. **Review boundary and stop.** Run the assigned focused producer-unit and CLI integration tests with the existing shared read-only interpreter and local import path. Inspect only the authorized paths and report generated vs unobserved behavior. No protected runtime or real-source operation follows.
 
 The assigned focused command is:
 
 ```sh
-PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:scripts /tmp/vipfin26-a11-py313/bin/python -m pytest -q -p no:cacheprovider tests/vip_fvs/integration/test_multi_source_operator.py tests/vip_fvs/integration/test_personal_local_library_cli.py
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:scripts:tests/vip_fvs/unit:tests/vip_fvs/integration /Users/yusuf/.codex/worktrees/211e/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib -q -p no:cacheprovider tests/vip_fvs/integration/test_personal_local_library_cli.py tests/vip_fvs/unit/test_personal_local_video.py
 ```
 
-Tests have not been run for this docs-only plan.
+Focused unit and CLI integration tests have been run during implementation; the current result is recorded in the execution receipt. The actual multi-source producer acceptance is still pending until its end-to-end generated test traverses the producer, interruption/restart, verified publication, reopen, and search.
 
 ## Acceptance and stop conditions
 
-The limited A21 candidate can pass only if generated tests prove: deterministic batch proposal identity; exact source/inventory/profile/destination/limits/retention binding; explicit eligible/unsupported/unavailable statuses; honest coverage/cost/reuse and progress reporting; no producer call on refusal or stale scope; each observed fake invocation maps to the explicit batch consent or fails closed; interruptions do not publish success or trigger retry; resume refuses invalid bounds; A12 verifies every published member; reopen/search preserves snapshot identity, evidence class and PTS/timebase; and A11 conversion, dual index, implicit auth inheritance, score equivalence and background scheduling are absent.
+The limited A21 candidate can pass only if generated tests prove the actual Personal Local producer path for at least two generated sources: one explicit batch grant, distinct attributed attempts, observed producer progress, interruption between sources, validated grant on restart, completed member reuse without re-encoding, safe new attempt for interrupted member, verified publication, persistent reopen/search, and refusal on stale source/profile/limits. A11 conversion, dual index, implicit auth inheritance, score equivalence and background scheduling remain absent.
 
-Stop and return a contract delta if implementation requires a new shared consent schema, producer event API, live resume API, A11/A12 mapping, change to A12 validation, source/runtime/model/provider operation, writes outside the four paths, or any authority not listed above. No partial test result can qualify the live folder workflow. Descendants that consumed a changed contract must be marked `STALE_IN_FLIGHT` and reconciled before integration.
+Stop and return a contract delta if implementation requires a new shared schema or persistence system, A11/A12 mapping, a change to A12 validation, protected runtime/source/provider execution, writes outside the exact authorized paths, or any authority not listed above. No partial test result qualifies real folder operation. Descendants that consumed a changed contract must be marked `STALE_IN_FLIGHT` and reconciled before integration.
+
+## VIP-RUL-205 A21-C2 executable extension plan
+
+**Frozen architecture:** keep the existing Personal Local video-window producer and A12 verified publisher. One frozen batch proposal is approved once. Its consent binds the exact source/revision/occurrence set, producer profile and preview, resource/output limits, distinct per-source attempts, and continuation/reuse conditions. Derive per-source authorization through the existing `PersonalLocalConsentRecord` checks; never bypass the per-source construction gate. Expose only observed producer start/window-completion/terminal events. Deterministic encoder injection is for generated tests and may not change the ordinary controlled runtime default or permit silent substitution.
+
+**Recovery:** completed source members are required to be revalidated and reused without re-encoding. Batch continuation after a later source interruption is required under the original valid proposal/grant and remaining limits. The interrupted source may restart safely under a new attributable attempt where existing producer attempt rules permit; do not label that as mid-source resume. Mid-source per-window continuation is conditional on existing durable support. Keep `resume_video_finalization` limited to its existing post-build role; do not add a checkpoint engine or parallel journal.
+
+**Exact implementation ownership under RUL-205:** production writes are limited to `src/vip_fvs/personal_local_video.py` and `src/vip_fvs/cli_personal_local_library.py`; integration writes to `tests/vip_fvs/integration/test_personal_local_library_cli.py`; focused unit writes may use the already recorded exact file `tests/vip_fvs/unit/test_personal_local_video.py`. No other file is authorized by this extension.
+
+**TDD sequence:**
+
+1. Add failing contract tests for immutable proposal/consent binding, distinct source attempts, event identity, changed proposal/profile/limits refusal, completed-member reuse, and terminal publication admission.
+2. Add a generated integration test that traverses first-use proposal, one explicit consent, at least two calls through `run_personal_local_video_workflow`, actual observed progress, interruption between sources, process restart, first-source reuse, second-source safe restart under a distinct attempt, verified publish, reopen and query.
+3. Add the narrow producer event callback and test-only deterministic runtime injection to the existing producer. Keep the default controlled EG2 loader unchanged. Exercise generated integration only through the checked synthetic runtime; never load/run EG2.
+4. Implement only the operator orchestration and existing admission/persistence reuse needed for that test. Refuse invalid/stale bounds and inconsistent attempt/completion records before publication. Do not add new persistence unless existing artifacts are insufficient; return an exact path delta for adjudication in that case.
+5. Re-run the focused producer unit and CLI integration suites with the shared read-only interpreter and worktree-local import path; verify imported module `__file__` values, `git diff --check`, receipt and exact candidate.
+
+**Acceptance evidence:** actual existing Personal Local producer function calls (not an injected fake producer), generated sources, deterministic encoder injection, one consent, separate attributed attempts, real producer observations, process interruption between sources, reuse of a completed source without a second encoding, safe restart of the interrupted source, and A12 verified publication/reopen/query. Per-window progress may be emitted only for observed producer-completed windows. Keep unsupported finer recovery explicit.
 
 ## Dependencies and downstream handoffs
 

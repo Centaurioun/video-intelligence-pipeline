@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import pytest
 
 from test_personal_local_library_artifacts import _persistent_reader_inputs
 
@@ -126,3 +127,542 @@ def test_cli_query_requires_digest_bound_existing_authorization(monkeypatch, tmp
     ]) == 2
     assert "LIBRARY_AUTHORIZATION_DIGEST_MISMATCH" in capsys.readouterr().err
     assert not (root / "library-search-sessions-v1").exists()
+
+
+def test_cli_batch_run_refuses_missing_consent_event_and_resume_capabilities(capsys):
+    from vip_fvs.cli_personal_local_library import main
+
+    assert main(["batch-run", "--proposal-sha256", "a" * 64]) == 2
+    output = json.loads(capsys.readouterr().out)
+    assert output["status"] == "REFUSED"
+    assert output["error_code"] == "PERSONAL_LOCAL_BATCH_CAPABILITY_UNAVAILABLE"
+    assert output["missing_capabilities"] == [
+        "BATCH_CONSENT_TO_ATTEMPT_BINDING", "OBSERVED_PRODUCER_PROGRESS_EVENTS",
+        "VERIFIED_PRODUCER_RESUME",
+    ]
+    assert "No build was started" in output["action"]
+
+
+def test_cli_batch_run_rejects_invalid_proposal_digest(capsys):
+    from vip_fvs.cli_personal_local_library import main
+
+    assert main(["batch-run", "--proposal-sha256", "not-a-digest"]) == 2
+    output = json.loads(capsys.readouterr().out)
+    assert output["error_code"] == "PERSONAL_LOCAL_BATCH_PROPOSAL_DIGEST_INVALID"
+    assert output["status"] == "REFUSED"
+
+
+def test_later_source_binding_is_preflighted_before_any_producer_call(monkeypatch, tmp_path):
+    import hashlib
+    from test_personal_local_video import _pinned, _preview_payload
+    from gate0.canonical_json import canonical_bytes
+    from persistent_local_index.video_persistence import VideoBuildSpec
+    from vip_fvs.cli_personal_local_library import run_personal_local_batch
+    from vip_fvs.personal_local_library_snapshot import PersonalLocalLibraryPreparationBounds
+    from vip_fvs.personal_local_video import (
+        PersonalLocalBatchGrant, PersonalLocalStartupConfig, PersonalLocalWorkloadPreview,
+    )
+
+    preview_payloads = []
+    startups = []
+    for index, source in enumerate(("source-A", "source-B")):
+        payload = _preview_payload()
+        payload.update({
+            "preview_id": f"preview-{index}", "source_identity": source,
+            "source_revision_id": f"revision-{index}",
+            "output_root": str(tmp_path / "state"),
+            "model_root": str(tmp_path / "model"),
+        })
+        preview = _pinned(PersonalLocalWorkloadPreview, payload)
+        startup = _pinned(PersonalLocalStartupConfig, {
+            "schema_id": PersonalLocalStartupConfig.SCHEMA_ID,
+            "workload_manifest_sha256": preview.workload_manifest_sha256,
+            "application_identity": preview.application_identity,
+            "runtime_identity": preview.runtime_identity,
+            "technical_commitments": payload["technical_commitments"],
+            "model_root": preview.model_root, "output_root": preview.output_root,
+            "attempt_namespace": preview.attempt_namespace,
+            "max_wall_clock_seconds": preview.max_wall_clock_seconds,
+            "resource_ceilings": payload["resource_ceilings"],
+            "retention_policy": payload["retention_policy"],
+        })
+        preview_payloads.append((preview, payload))
+        startups.append(startup)
+
+    # Source B's consented revision is stale while the first source remains valid.
+    grant_members = [{
+        "source_identity": preview.source_identity, "source_revision_id": preview.source_revision_id,
+        "source_sha256": preview.source_sha256, "preview_sha256": preview.sha256,
+        "attempt_ids": [f"attempt-{index}-1", f"attempt-{index}-2"],
+    } for index, (preview, _payload) in enumerate(preview_payloads)]
+    profile = preview_payloads[0][1]["technical_commitments"]["modality_profile"]
+    limits = [{
+        "output_root": startup.output_root,
+        "resource_ceilings": dict(startup.resource_ceilings),
+        "max_wall_clock_seconds": startup.max_wall_clock_seconds,
+        "encoding_budget": preview.encoding_budget,
+        "retention_policy": dict(startup.retention_policy),
+    } for (preview, _payload), startup in zip(preview_payloads, startups, strict=True)]
+    grant = _pinned(PersonalLocalBatchGrant, {
+        "schema_id": PersonalLocalBatchGrant.SCHEMA_ID, "grant_id": "grant-1",
+        "proposal_sha256": "a" * 64,
+        "profile_sha256": hashlib.sha256(canonical_bytes(profile)).hexdigest(),
+        "limits_sha256": hashlib.sha256(canonical_bytes(limits)).hexdigest(),
+        "accepted_at": "2026-12-17T12:00:00Z", "active_session_id": "session-1",
+        "accepted": True, "members": grant_members,
+    })
+    stale_payload = dict(preview_payloads[1][1])
+    stale_payload["source_revision_id"] = "changed-after-consent"
+    stale_raw = canonical_bytes(stale_payload)
+    stale_preview = PersonalLocalWorkloadPreview.from_canonical_bytes(
+        stale_raw, expected_sha256=hashlib.sha256(stale_raw).hexdigest(),
+    )
+    rows = tuple({
+        "startup": startup, "startup_sha256": startup.sha256,
+        "preview": (preview if index == 0 else stale_preview),
+        "preview_sha256": (preview.sha256 if index == 0 else stale_preview.sha256),
+        "workload": object(), "pts_timebase_sha256": "e" * 64,
+        "direct_modality_identity": None, "artifact_root": tmp_path / f"artifacts-{index}",
+    } for index, ((preview, _payload), startup) in enumerate(zip(preview_payloads, startups, strict=True)))
+
+    prepared = []
+    from vip_fvs import ordinary_v2_build, ordinary_v2_output_evidence
+    monkeypatch.setattr(ordinary_v2_build, "prepare_personal_local_video_inputs",
+                        lambda *args, **kwargs: (prepared.append(kwargs) or VideoBuildSpec.synthetic_fixture(), (object(),)))
+    monkeypatch.setattr(ordinary_v2_output_evidence, "require_personal_local_preview_identity", lambda *args: None)
+    from vip_fvs import personal_local_video
+    monkeypatch.setattr(personal_local_video, "run_personal_local_video_workflow",
+                        lambda **kwargs: pytest.fail("producer invoked before complete batch preflight"))
+    bounds = PersonalLocalLibraryPreparationBounds(
+        max_members=2, max_manifest_bytes=100_000, max_member_artifact_bytes=2_000_000,
+        max_total_artifact_bytes=4_000_000, max_window_rows=5,
+        max_result_candidates=5, max_vector_bytes=2_000_000,
+    )
+    with pytest.raises(ValueError, match="ORDER_OR_SCOPE_MISMATCH"):
+        run_personal_local_batch(
+            grant=grant, expected_grant_sha256=grant.sha256, members=rows,
+            preparation_bounds=bounds,
+        )
+    assert len(prepared) == 1
+
+
+def _generated_batch_member(monkeypatch, tmp_path, source_name, *, fail_encoder=None, encoding_budget=4):
+    import hashlib
+    import importlib.metadata
+    import io
+    import sys
+    from pathlib import Path
+
+    import numpy as np
+    from PIL import Image
+    from persistent_local_index.video_persistence import VideoBuildSpec, temporal_binding_sha256
+    from test_ordinary_v2_build import _prepared_workload_mapping
+    from test_personal_local_video import _pinned
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.eg2_runtime import (
+        EG2ResourceSnapshot, ProcessorReceipt, VideoEmbeddingBatch,
+        ordered_video_window_fingerprint,
+    )
+    from vip_fvs.local_semantic import (
+        CheckedSyntheticEG2Runtime, DirectModalityEG2Identity,
+    )
+    from vip_fvs.ordinary_v2_build import (
+        load_ordinary_v2_prepared_workload, ordinary_v2_pts_timebase_sha256,
+    )
+    from vip_fvs.personal_local_video import (
+        PERSONAL_LOCAL_APPLICATION_IDENTITY, PERSONAL_LOCAL_APPLICATION_VERSION,
+        PersonalLocalStartupConfig, PersonalLocalWorkloadPreview,
+        current_personal_local_application_implementation_sha256,
+        preview_personal_local_video_workload,
+    )
+
+    artifact_root = tmp_path / f"{source_name}-prepared"
+    (artifact_root / "frames").mkdir(parents=True)
+    image_bytes = io.BytesIO()
+    Image.new("RGB", (2, 2), (17, 31, 47)).save(image_bytes, format="PNG")
+    frame_raw = image_bytes.getvalue()
+    (artifact_root / "frames" / "frame-0.png").write_bytes(frame_raw)
+    manifest = _prepared_workload_mapping(frame_artifact_bytes=frame_raw)
+    revision = f"revision-{source_name}"
+    occurrence = f"occurrence-{source_name}"
+    authorization = f"authorization-{source_name}"
+    manifest["source_identity"].update({"source_id": source_name, "source_revision_id": revision})
+    manifest["declared_inventory"][0].update({
+        "occurrence_id": occurrence, "source_revision_id": revision, "authorization_ref": authorization,
+    })
+    build = manifest["video_build_spec"]
+    build["declared_inventory"][0].update({
+        "occurrence_id": occurrence, "source_revision_id": revision, "authorization_ref": authorization,
+    })
+    coverage = build["expected_coverage"][0]
+    binding = coverage["occurrence_bindings"][0]
+    binding.update({"occurrence_id": occurrence, "source_revision_id": revision,
+                    "authorization_ref": authorization})
+    window = manifest["windows"][0]["window"]
+    binding["temporal_binding_sha256"] = temporal_binding_sha256(
+        window_fingerprint=manifest["windows"][0]["window_fingerprint"],
+        occurrence_id=occurrence, source_revision_id=revision,
+        source_sha256=window["source_sha256"], authorization_ref=authorization,
+        stream_index=window["stream_index"], start_pts=window["start_pts"],
+        end_pts_exclusive=window["end_pts_exclusive"],
+        timebase_num=window["timebase_num"], timebase_den=window["timebase_den"],
+    )
+    manifest["occurrence_bindings"] = [dict(binding)]
+    runtime_config = json.loads(Path("config/runtime/eg2-mps-py313-darwin-arm64-v2.json").read_text())
+    runtime_record = runtime_config["runtime"]
+    package_set = {}
+    for distribution in importlib.metadata.distributions():
+        name = distribution.metadata.get("Name")
+        if name:
+            package_set[name.lower().replace("_", "-")] = distribution.version
+    package_set_sha256 = hashlib.sha256(json.dumps(
+        package_set, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
+    ).encode()).hexdigest()
+    direct_identity = DirectModalityEG2Identity(
+        "vip07-real-eg2-point-direct-modality-v2", 2, "synthetic-model-revision",
+        "1" * 64, "2" * 64, "synthetic-processor", "3" * 64, "4" * 64,
+        "5" * 64, runtime_record["lock_sha256"], runtime_record["id"], package_set_sha256,
+        hashlib.sha256(Path(sys.executable).absolute().read_bytes()).hexdigest(),
+        "synthetic-point-contract", "6" * 64, "synthetic-prompt", "search", "query",
+        "synthetic-route", "synthetic-preprocess", "POINT",
+    )
+    from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
+    point_profile, profile = _build_direct_modality_eg2_profiles(direct_identity)
+    # Keep the prepared source identity intact while binding its generated
+    # workload to the established RealEG2 profile contract. The producer below
+    # still uses only the deterministic generated encoder seam.
+    build["space"].update({
+        "model_identity": profile.model_identity, "processor_identity": profile.processor_identity,
+        "encoder_contract_id": profile.encoder_contract_id, "dimension": profile.dimension,
+        "normalization_tolerance": profile.normalization_tolerance,
+        "d01_fingerprint": "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176",
+    })
+    build["policy"].update({
+        "preprocessing_id": profile.preprocessing_id,
+        "sampling_policy_id": profile.sampling_policy_id,
+        "sampling_policy_version": profile.sampling_policy_version,
+        "window_construction_id": profile.window_construction_id,
+        "stream_selection_policy_id": profile.stream_selection_policy_id,
+        "source_time_policy_id": profile.source_time_policy_id,
+    })
+    build["runtime_identity"] = profile.profile_fingerprint
+    coverage.update({
+        "construction_id": profile.window_construction_id,
+        "sampling_policy_id": profile.sampling_policy_id,
+        "sampling_policy_version": profile.sampling_policy_version,
+    })
+    window.update({
+        "construction_id": profile.window_construction_id,
+        "sampling_policy_id": profile.sampling_policy_id,
+        "sampling_policy_version": profile.sampling_policy_version,
+    })
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
+    profiled_window = OrderedVideoWindow(
+        window["source_sha256"], window["stream_index"], window["start_pts"],
+        window["end_pts_exclusive"], window["timebase_num"], window["timebase_den"],
+        window["construction_id"], window["sampling_policy_id"], window["sampling_policy_version"],
+        tuple(OrderedVideoFrame(frame["frame_id"], frame["pts"], frame["decoded_input_sha256"], None)
+              for frame in manifest["windows"][0]["frames"]),
+    )
+    fingerprint = ordered_video_window_fingerprint(profiled_window)
+    manifest["windows"][0]["window_fingerprint"] = fingerprint
+    coverage["window_fingerprint"] = fingerprint
+    binding["temporal_binding_sha256"] = temporal_binding_sha256(
+        window_fingerprint=fingerprint, occurrence_id=occurrence, source_revision_id=revision,
+        source_sha256=window["source_sha256"], authorization_ref=authorization,
+        stream_index=window["stream_index"], start_pts=window["start_pts"],
+        end_pts_exclusive=window["end_pts_exclusive"], timebase_num=window["timebase_num"],
+        timebase_den=window["timebase_den"],
+    )
+    coverage["occurrence_bindings"] = [dict(binding)]
+    manifest["occurrence_bindings"] = [dict(binding)]
+    workload_raw = canonical_bytes(manifest)
+    workload_sha256 = hashlib.sha256(workload_raw).hexdigest()
+    pts_sha256 = ordinary_v2_pts_timebase_sha256(manifest)
+    workload = load_ordinary_v2_prepared_workload(
+        workload_raw, expected_workload_sha256=workload_sha256,
+        expected_pts_timebase_evidence_sha256=pts_sha256,
+    )
+    model_root = tmp_path / "generated-model-root"
+    model_root.mkdir(exist_ok=True)
+    output_root = tmp_path / "generated-batch-state"
+    technical = {
+        "model": {"identity": direct_identity.representation_id, "revision": direct_identity.model_revision,
+                  "weights_sha256": direct_identity.weights_sha256,
+                  "artifact_inventory_sha256": direct_identity.model_inventory_sha256},
+        "processor": {"identity": direct_identity.processor_identity, "revision": "synthetic-r1",
+                       "artifact_inventory_sha256": direct_identity.processor_digest},
+        "runtime": {"identity": direct_identity.runtime_identity, "version": sys.version.split()[0],
+                     "runtime_lock_sha256": direct_identity.runtime_lock_sha256,
+                     "implementation_sha256": hashlib.sha256(Path("src/vip_fvs/eg2_model_loader.py").read_bytes()).hexdigest(),
+                     "package_set_sha256": package_set_sha256},
+        "application": {"identity": PERSONAL_LOCAL_APPLICATION_IDENTITY,
+                        "version": PERSONAL_LOCAL_APPLICATION_VERSION,
+                        "implementation_sha256": current_personal_local_application_implementation_sha256()},
+        "modality_profile": {"identity": direct_identity.representation_id,
+                              "point_fingerprint": point_profile.profile_fingerprint,
+                              "video_fingerprint": profile.profile_fingerprint},
+    }
+    startup = _pinned(PersonalLocalStartupConfig, {
+        "schema_id": PersonalLocalStartupConfig.SCHEMA_ID,
+        "workload_manifest_sha256": workload_sha256,
+        "application_identity": PERSONAL_LOCAL_APPLICATION_IDENTITY,
+        "runtime_identity": direct_identity.runtime_identity, "technical_commitments": technical,
+        "model_root": str(model_root), "output_root": str(output_root),
+        "attempt_namespace": "attempts", "max_wall_clock_seconds": 60,
+        "resource_ceilings": {"max_rss_bytes": 10**12, "max_mps_driver_bytes": 10**12,
+                              "max_temp_bytes": 10**12, "max_encoded_inputs": encoding_budget,
+                              "max_constructors": 1},
+        "retention_policy": {"retain_source_media": True, "retain_prepared_inputs": False,
+                             "retain_vectors": True, "retain_debug_artifacts": False,
+                             "expires_after_days": 1},
+    })
+    preview = preview_personal_local_video_workload(
+        workload=workload, artifact_root=artifact_root, startup=startup,
+        expected_workload_sha256=workload_sha256,
+        expected_pts_timebase_evidence_sha256=pts_sha256,
+        query="find the generated frame", top_k=1, preview_id=f"preview-{source_name}",
+        expected_startup_sha256=startup.sha256,
+    )
+
+    def video_encoder(windows):
+        if fail_encoder is not None and fail_encoder():
+            raise KeyboardInterrupt("generated interruption")
+        receipts = tuple(ProcessorReceipt(
+            ordered_video_window_fingerprint(window),
+            tuple(frame.frame_id for frame in window.frames),
+            tuple(frame.decoded_input_sha256 for frame in window.frames), len(window.frames),
+            tuple(frame.frame_id for frame in window.frames), "preflight", None, None,
+        ) for window in windows)
+        vectors = np.zeros((len(windows), profile.dimension), dtype=np.float32)
+        vectors[:, 0] = 1.0
+        return VideoEmbeddingBatch(vectors, receipts)
+
+    runtime = CheckedSyntheticEG2Runtime(
+        profile=profile,
+        text_encoder=lambda queries: np.pad(
+            np.ones((len(queries), 1), dtype=np.float32),
+            ((0, 0), (0, profile.dimension - 1)),
+        ),
+        video_encoder=video_encoder,
+    )
+    monkeypatch.setattr("vip_fvs.ordinary_v2_build._verify_build_model_inventory", lambda *_args: None)
+    monkeypatch.setattr("vip_fvs.eg2_model_loader.sample_local_mps_resources",
+                        lambda *_args: EG2ResourceSnapshot(0.1, 1, None, None, 0))
+    row = {
+        "startup": startup, "startup_sha256": startup.sha256,
+        "preview": preview, "preview_sha256": preview.sha256,
+        "workload": workload, "pts_timebase_sha256": pts_sha256,
+        "direct_modality_identity": direct_identity, "artifact_root": artifact_root,
+    }
+    return row, runtime
+
+
+def test_generated_batch_reuses_completed_member_and_restarts_interrupted_source(monkeypatch, tmp_path):
+    import hashlib
+    from datetime import datetime, timezone
+    from pathlib import Path
+    from test_personal_local_video import _pinned
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs.cli_personal_local_library import run_personal_local_batch
+    from vip_fvs.personal_local_library_artifacts import read_library_snapshot
+    from vip_fvs.personal_local_library_snapshot import PersonalLocalLibraryPreparationBounds
+    from vip_fvs.personal_local_video import PersonalLocalBatchGrant
+
+    calls = {"video": 0, "text": 0}
+    should_interrupt = {"enabled": True}
+
+    def fail_second_source_once():
+        calls["video"] += 1
+        if should_interrupt["enabled"] and calls["video"] == 2:
+            return True
+        return False
+
+    row_a, runtime = _generated_batch_member(monkeypatch, tmp_path, "source-A",
+                                               fail_encoder=fail_second_source_once)
+    row_b, _ = _generated_batch_member(monkeypatch, tmp_path, "source-B", encoding_budget=3)
+    rows = (row_a, row_b)
+    profiles = [dict(row["preview"].technical_commitments["modality_profile"]) for row in rows]
+    limits = [{
+        "output_root": row["startup"].output_root,
+        "resource_ceilings": dict(row["startup"].resource_ceilings),
+        "max_wall_clock_seconds": row["startup"].max_wall_clock_seconds,
+        "encoding_budget": row["preview"].encoding_budget,
+        "retention_policy": dict(row["startup"].retention_policy),
+    } for row in rows]
+    proposal = {
+        "schema_id": "vip.personal-local.batch-proposal.v1",
+        "profile_sha256": hashlib.sha256(canonical_bytes(profiles[0])).hexdigest(),
+        "limits_sha256": hashlib.sha256(canonical_bytes(limits)).hexdigest(),
+        "members": [{
+            "source_identity": row["preview"].source_identity,
+            "source_revision_id": row["preview"].source_revision_id,
+            "source_sha256": row["preview"].source_sha256,
+            "preview_sha256": row["preview"].sha256,
+            "attempt_ids": [f"attempt-{index}-first", f"attempt-{index}-restart"],
+        } for index, row in enumerate(rows)],
+    }
+    proposal_sha256 = hashlib.sha256(canonical_bytes(proposal)).hexdigest()
+    grant = _pinned(PersonalLocalBatchGrant, {
+        "schema_id": PersonalLocalBatchGrant.SCHEMA_ID, "grant_id": "generated-batch-grant",
+        "proposal_sha256": proposal_sha256,
+        "profile_sha256": proposal["profile_sha256"], "limits_sha256": proposal["limits_sha256"],
+        "accepted_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "active_session_id": "generated-session", "accepted": True,
+        "members": proposal["members"],
+    })
+    bounds = PersonalLocalLibraryPreparationBounds(
+        max_members=2, max_manifest_bytes=100_000, max_member_artifact_bytes=2_000_000,
+        max_total_artifact_bytes=4_000_000, max_window_rows=5,
+        max_result_candidates=5, max_vector_bytes=2_000_000,
+    )
+    grant_document = json.loads(grant.to_canonical_bytes())
+    for changed_field, expected_error in (
+        ("profile_sha256", "PROFILE_OR_LIMITS_GRANT_MISMATCH"),
+        ("limits_sha256", "PROFILE_OR_LIMITS_GRANT_MISMATCH"),
+        ("proposal_sha256", "PROPOSAL_DIGEST_MISMATCH"),
+    ):
+        changed_document = {**grant_document, changed_field: "e" * 64}
+        changed_raw = canonical_bytes(changed_document)
+        changed_grant = PersonalLocalBatchGrant.from_canonical_bytes(
+            changed_raw, expected_sha256=hashlib.sha256(changed_raw).hexdigest(),
+        )
+        with pytest.raises(ValueError, match=expected_error):
+            run_personal_local_batch(
+                grant=changed_grant, expected_grant_sha256=changed_grant.sha256,
+                members=rows, preparation_bounds=bounds, _synthetic_test_runtime=runtime,
+            )
+    assert calls["video"] == 0
+    observed = []
+    with pytest.raises(KeyboardInterrupt):
+        run_personal_local_batch(
+            grant=grant, expected_grant_sha256=grant.sha256, members=rows,
+            preparation_bounds=bounds, _synthetic_test_runtime=runtime,
+            on_event=observed.append,
+        )
+    assert calls["video"] == 2
+    assert [event["event"] for event in observed].count("SUCCEEDED") == 1
+    assert [event["event"] for event in observed].count("INTERRUPTED") == 1
+    assert not (Path(row_b["startup"].output_root) / "library-snapshot-v1.json").exists()
+
+    # Reload every immutable grant/member record from canonical bytes to model
+    # a fresh coordinator invocation with no retained batch state.
+    fresh_grant = PersonalLocalBatchGrant.from_canonical_bytes(
+        grant.to_canonical_bytes(), expected_sha256=grant.sha256,
+    )
+    fresh_rows = tuple({
+        **row,
+        "startup": type(row["startup"]).from_canonical_bytes(
+            row["startup"].to_canonical_bytes(), expected_sha256=row["startup_sha256"],
+        ),
+        "preview": type(row["preview"]).from_canonical_bytes(
+            row["preview"].to_canonical_bytes(), expected_sha256=row["preview_sha256"],
+        ),
+    } for row in rows)
+    should_interrupt["enabled"] = False
+    observed_after_restart = []
+    reopened = run_personal_local_batch(
+        grant=fresh_grant, expected_grant_sha256=fresh_grant.sha256, members=fresh_rows,
+        preparation_bounds=bounds, _synthetic_test_runtime=runtime,
+        on_event=observed_after_restart.append,
+    )
+    assert calls["video"] == 3  # A was not re-encoded; B received one new attempt.
+    assert reopened.sha256
+    assert len(reopened.members) == 2
+    assert any(event["event"] == "MEMBER_REUSED" for event in observed_after_restart)
+    persisted = read_library_snapshot(
+        state_root=Path(row_a["startup"].output_root),
+        expected_snapshot_sha256=reopened.sha256, preparation_bounds=bounds,
+    )
+    assert persisted.sha256 == reopened.sha256
+
+    from test_personal_local_library_session import _authorization
+    from vip_fvs.eg2_runtime import EG2ResourceSnapshot
+    from vip_fvs.personal_local_library_search import (
+        PersonalLocalLibrarySearchExecutor,
+        current_personal_local_library_implementation_sha256,
+        current_personal_local_library_search_implementation_sha256,
+    )
+    from vip_fvs.personal_local_library_session import (
+        PersonalLocalLibrarySearchDenied, PersonalLocalLibrarySearchSession,
+        PersonalLocalLibrarySearchSessionAuthorization,
+    )
+    from vip_fvs.local_semantic import SyntheticEG2Profile
+    from vip_fvs.personal_local_library_search import _validate_runtime_compatibility
+    identity_path = tmp_path / "direct-modality.json"
+    identity_path.write_bytes(canonical_bytes(row_a["direct_modality_identity"].canonical_record()))
+    authorization_value = _authorization(
+        _root=Path(row_a["startup"].output_root), _direct_path=identity_path,
+    )
+    authorization_value.update({
+        "snapshot_sha256": reopened.sha256,
+        "members": [member.to_dict() for member in reopened.members],
+        "compatibility_sha256": reopened.compatibility.sha256,
+        "runtime_identity": row_a["preview"].runtime_identity,
+        "max_artifact_bytes": 2_000_000,
+        "max_member_artifact_bytes": 2_000_000,
+        "max_vector_bytes": 2_000_000,
+        "query_implementation_sha256": current_personal_local_library_search_implementation_sha256(),
+        "library_implementation_sha256": current_personal_local_library_implementation_sha256(),
+    })
+    authorization_raw = canonical_bytes(authorization_value)
+    authorization = PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(
+        authorization_raw, expected_sha256=hashlib.sha256(authorization_raw).hexdigest(),
+    )
+    search_session = PersonalLocalLibrarySearchSession(
+        authorization=authorization, directory=tmp_path / "search-session", initialize=True,
+    )
+    # The existing profile builder and compatibility validator remain active;
+    # only protected model execution is replaced by deterministic generated data.
+    def deterministic_search_loader(**kwargs):
+        gate = kwargs["personal_local_library_search_gate"]
+        gate.claim_constructor()
+        gate.record_constructor_completion()
+        return runtime, runtime
+
+    executor = PersonalLocalLibrarySearchExecutor(
+        state_root=Path(row_a["startup"].output_root),
+        loader_request={
+            "direct_modality_identity": row_a["direct_modality_identity"],
+            "model_root": row_a["preview"].model_root,
+            "model_revision": row_a["direct_modality_identity"].model_revision,
+            "weights_sha256": row_a["direct_modality_identity"].weights_sha256,
+            "processor_digest": row_a["direct_modality_identity"].processor_digest,
+        },
+        runtime_loader=deterministic_search_loader,
+        resource_sampler=lambda *_args: EG2ResourceSnapshot(0.1, 1, None, None, 0),
+    )
+    search_result = search_session.execute_authorized_query(
+        "find the generated frame", top_k=2, executor=executor,
+    )
+    assert search_result.snapshot_sha256 == reopened.sha256
+    assert len(search_result.hits) == 2
+    assert {hit.occurrence_id for hit in search_result.hits} == {
+        row_a["preview"].source_identity, row_b["preview"].source_identity,
+    }
+    assert search_result.hits[0].occurrence_id == row_a["preview"].source_identity
+    assert search_result.hits[0].source_revision_id == row_a["preview"].source_revision_id
+    assert search_result.hits[0].stream_index == 0
+    assert (search_result.hits[0].start_pts, search_result.hits[0].end_pts_exclusive,
+            search_result.hits[0].timebase_num, search_result.hits[0].timebase_den) == (0, 2, 1, 30)
+    with pytest.raises(PersonalLocalLibrarySearchDenied, match="LIBRARY_RUNTIME_PROFILE_INVALID"):
+        _validate_runtime_compatibility(persisted, SyntheticEG2Profile(
+            "unsupported-test-profile", "synthetic-model", "synthetic-processor",
+            "synthetic-contract", "synthetic-preprocess", 2, 1e-6,
+        ))
+    from vip_fvs.personal_local_video import _attempt_directory
+    interrupted_dir = _attempt_directory(
+        row_b["startup"], grant.members[1]["attempt_ids"][0],
+    )
+    restarted_dir = _attempt_directory(
+        row_b["startup"], grant.members[1]["attempt_ids"][1],
+    )
+    interrupted_accounting = json.loads((interrupted_dir / "failure.json").read_text())["execution_accounting"]
+    restarted_accounting = json.loads((restarted_dir / "completion.json").read_text())["execution_accounting"]
+    total_authorized_work = sum(interrupted_accounting[key] for key in (
+        "build_encoding_attempts", "query_encoding_attempts",
+    )) + sum(restarted_accounting[key] for key in (
+        "build_encoding_attempts", "query_encoding_attempts",
+    ))
+    assert total_authorized_work == row_b["preview"].encoding_budget
+    search_session.close()
