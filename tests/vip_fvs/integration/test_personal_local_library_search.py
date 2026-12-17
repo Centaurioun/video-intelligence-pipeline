@@ -268,7 +268,7 @@ def test_cli_composes_two_sealed_members_and_reopens_one_durable_search_session(
     direct_path.write_bytes(canonical_bytes(identity.canonical_record()))
     direct_sha = hashlib.sha256(direct_path.read_bytes()).hexdigest()
     value = _authorization(_root=root, _direct_path=direct_path,
-                           query_budget=3, constructor_budget=3)
+                           query_budget=4, constructor_budget=4)
     value.update({
         "members": [member.to_dict() for member in members],
         "snapshot_sha256": snapshot.sha256,
@@ -303,6 +303,7 @@ def test_cli_composes_two_sealed_members_and_reopens_one_durable_search_session(
 
     runtime = RuntimeDouble()
     constructor_calls = []
+    executor_requests = []
 
     def loader(**request):
         constructor_calls.append(request)
@@ -312,6 +313,7 @@ def test_cli_composes_two_sealed_members_and_reopens_one_durable_search_session(
         return object(), runtime
 
     def executor_factory(*, state_root, loader_request):
+        executor_requests.append(dict(loader_request))
         return PersonalLocalLibrarySearchExecutor(
             state_root=state_root, loader_request=loader_request, runtime_loader=loader,
             resource_sampler=lambda *_args: SimpleNamespace(
@@ -385,6 +387,22 @@ def test_cli_composes_two_sealed_members_and_reopens_one_durable_search_session(
     assert cli.main(["query", *common, "--query", "unseen song", "--top-k", "2"]) == 0
     no_match_control = json.loads(capsys.readouterr().out)
 
+    # Exercise the MCP adapter against the same generated snapshot, verified
+    # profile and exact original query as the direct CLI result above.
+    from vip_fvs.mcp_tools import build_personal_local_library_search_tool
+    from vip_fvs.personal_local_library_session import open_existing_authorized_library_session
+
+    parity_session = open_existing_authorized_library_session(
+        stable_authorization_record=auth_raw, expected_authorization_sha256=auth_sha,
+    )
+    parity_executor = executor_factory(
+        state_root=root, loader_request=executor_requests[0],
+    )
+    mcp_search = build_personal_local_library_search_tool(parity_session, parity_executor)
+    mcp_parity = mcp_search(query="blue door", top_k=2)
+    parity_session.close()
+    stale_handle = mcp_search(query="blue door", top_k=2)
+
     assert [hit["occurrence_id"] for hit in first["hits"]] == ["occurrence-m4-a", "occurrence-m4-b"]
     assert [
         (hit["expected_ordinal"], hit["window_fingerprint"])
@@ -419,11 +437,28 @@ def test_cli_composes_two_sealed_members_and_reopens_one_durable_search_session(
     assert len({hit["source_revision_id"] for hit in first["hits"]}) == 2
     assert all(hit["evidence_class"] == "MATCHED" and not hit["binding_eligible"] for hit in first["hits"])
     assert first["query_sha256"] == hashlib.sha256(b"blue door").hexdigest()
+    assert mcp_parity["status"] == "OK", mcp_parity
+    assert mcp_parity["snapshot_sha256"] == first["snapshot_sha256"] == snapshot.sha256
+    assert mcp_parity["compatibility_sha256"] == first["compatibility_sha256"] == compatibility.sha256
+    assert mcp_parity["query_sha256"] == first["query_sha256"]
+    assert stale_handle["status"] == "ERROR"
+    assert stale_handle["error_code"] == "PERSONAL_LOCAL_LIBRARY_SEARCH_DENIED"
+    parity_fields = (
+        "rank", "score", "generation_id", "revision_id", "row_id", "expected_ordinal",
+        "window_fingerprint", "occurrence_id", "source_revision_id", "source_sha256",
+        "stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den",
+        "processor_receipt", "policy", "evidence_class", "binding_eligible",
+    )
+    mcp_hits_json = json.loads(json.dumps(mcp_parity["hits"], allow_nan=False))
+    assert [tuple(hit[field] for field in parity_fields) for hit in mcp_hits_json] == [
+        tuple(hit[field] for field in parity_fields) for hit in first["hits"]
+    ]
+    assert str(tmp_path) not in json.dumps(mcp_parity)
     assert second["query_sha256"] == hashlib.sha256(b"blue door again").hexdigest()
     assert [item for item in runtime.queries] == [
-        ("blue door",), ("blue door again",), ("unseen song",),
+        ("blue door",), ("blue door again",), ("unseen song",), ("blue door",),
     ]
-    assert len(constructor_calls) == 3
+    assert len(constructor_calls) == 4
     events = [json.loads(line)["event"] for line in (session_dir / "debits.jsonl").read_text().splitlines()]
-    assert events.count("RESERVED") == 3
-    assert events.count("OUTCOME") == 3
+    assert events.count("RESERVED") == 4
+    assert events.count("OUTCOME") == 4
