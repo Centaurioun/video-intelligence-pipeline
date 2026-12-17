@@ -1,6 +1,6 @@
 # A12 — Persistent Personal Local Snapshot Session
 
-**Status:** CANDIDATE — revised portable artifact handoff pending exact-candidate review
+**Status:** COMPONENT_VERIFIED — independent portable handoff reproduction passed
 **Packet:** VIP-FIN-26 / A12 — Session  
 **Base:** `5db57b9943684772422ea3cc10d851a8c1b4a93b`  
 **Base tree:** `4737f60ac14a819b878da285fc12482097549dbc`  
@@ -60,8 +60,10 @@ The worktree-local Python 3.13.18 environment was provisioned with `uv` from the
 
 Evidence is generated-fixture test evidence only. It establishes no real-media behavior, production session durability, runtime/model qualification, retrieval quality, operational qualification, or Gate promotion. A first isolated-root probe under a world-writable `/tmp` ancestor was rejected by the production path safety check; rerunning beneath a private pytest temp parent passed (**1 passed**) and generated both member DB/vector artifacts and the snapshot. B22 should consume the output from that successful run or regenerate it in its own private root with the recipe above.
 
-## Independent exact-candidate review
+## Independent exact-candidate review and handoff disposition
 
-Read-only review of exact candidate `10dda837e7edfdc3d8efc3ca49af5b5bc2d18348` (tree `768c6ce9a7334328781e47715baf0271130cf864`) returned **PASS**. The reviewer confirmed the clean signed candidate and its three authorized paths, legitimate generated Personal Local producer/admission path, stable persisted snapshot/member identities after close/reopen, separated source/query counters, zero source re-encoding/rebuilding after reopen, explicit stale/profile refusal before runtime construction, and the hash-bound manifest artifact. The reviewer independently reproduced the focused A12 integration test: **3 passed**. The orchestrator's exact focused selection passed **57 tests**. No real media/model/production qualification was claimed.
+Read-only review of exact candidate `f3c6cf944649cc32fefd1554fa423e0bb8eb5d38` (tree `2c489d3376f397e9919d4503603f73d88acb261d`, parent `10dda837e7edfdc3d8efc3ca49af5b5bc2d18348`) returned **PASS**. The candidate signature verified and its worktree was clean at review. The reviewer independently regenerated and consumed the complete Personal Local artifact set in a different private `--basetemp` root: **1 passed**. It confirmed the same two member generation IDs and artifact inventory digests, plus a correctly new root-bound snapshot digest, without access to the original pytest output root. The A12 journey itself verifies supported producer/admission, snapshot publish/read, close/reopen, distinct queries, zero source re-encoding/index rebuilding after reopen, and stale/profile refusal before runtime construction.
 
-The original implementation/evidence candidate remains immutable at `10dda837e7edfdc3d8efc3ca49af5b5bc2d18348`; this revision changes the test handoff projection and receipt, so exact-candidate review is required again. The successful isolated-root generation produced the same two member generation IDs and inventory digests while correctly binding a new snapshot digest to its own storage path. No push, publication, canonical-main integration, or operational activity was performed.
+The orchestrator's focused selection on this candidate passed **57 tests**. The independent reviewer reproduced the focused A12 integration journey and portable handoff (**1 passed**) and did not rerun the 57-test selection. Therefore the exact-candidate and consumer-handoff acceptance criteria are **COMPONENT_VERIFIED** under RUL193/RUL194 delegated acceptance. BA12 is satisfied. The frozen golden expectation is `golden-snapshot.json`, SHA-256 `dc6dad7f7e140f33ecf87c142294e6bff0da19b439809d53d2047e13fd243c5e`; member identities/profile/inventory expectations are fixed while each consumer run uses its own generated snapshot manifest and root-bound digest. No real media/model/production qualification is claimed.
+
+This acceptance is limited to generated-fixture component behavior and handoff. No push, publication, canonical-main integration, operational activity, or Gate promotion was performed.
