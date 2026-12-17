@@ -1,0 +1,339 @@
+"""Shared read-only product service for genuine hybrid POINT retrieval."""
+from __future__ import annotations
+
+from dataclasses import replace
+import re
+from pathlib import Path
+from typing import Any, Mapping
+
+from .discovery_service import (
+    DiscoveryExecutionContext,
+    _resolve_candidate_reference,
+)
+from .hybrid_retrieval import (
+    DensePointHit,
+    HybridCandidate,
+    HybridUnavailable,
+    fuse_hybrid,
+)
+from .lexical_sidecar import (
+    LexicalScope,
+    LexicalSearchResult,
+    LexicalSidecar,
+    PointIdentity,
+    SidecarState,
+)
+from .local_semantic import (
+    CheckedLocalSemanticRuntime,
+    CheckedRealEG2Runtime,
+    CheckedSyntheticEG2Runtime,
+    is_controlled_real_runtime,
+    real_eg2_point_local_runtime,
+    semantic_space_for_real_eg2_profile,
+)
+from .multi_query import discover_with_terminology
+from .point_metadata_snapshot import (
+    REAL_EG2_QUALIFICATION_V1,
+    SYNTHETIC_QUALIFICATION_V1,
+    PointMetadataSnapshot,
+    _runtime_identity,
+    validate_derived_storage_separation,
+    verify_canonical_point_evidence,
+    verify_point_metadata_snapshot,
+)
+from .video_serving import _validate_index_root
+
+_SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
+_SAFE_PUBLIC_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
+
+
+def _validate_public_token(value: str) -> str:
+    if type(value) is not str or _SAFE_PUBLIC_TOKEN.fullmatch(value) is None:
+        raise ValueError("HYBRID_PUBLIC_RESPONSE_UNSAFE_IDENTIFIER")
+    return value
+
+
+def search_admitted_points_hybrid(
+    *,
+    query: str,
+    context: DiscoveryExecutionContext,
+    sidecar_path: Path | None = None,
+    sidecar_storage_root: Path | None = None,
+    expected_snapshot_sha256: str | None = None,
+    snapshot: PointMetadataSnapshot | None = None,
+    top_k: int = 10,
+    per_query_top_k: int = 10,
+    metadata_filter: Any = None,
+    _allow_test_double_control_flow: bool = False,
+) -> Mapping[str, Any]:
+    """Run dense terminology-expanded retrieval + FTS5 lexical sidecar + RRF K=60."""
+    if type(query) is not str or not query.strip():
+        raise ValueError("INVALID_HYBRID_QUERY")
+    if type(top_k) is not int or not 1 <= top_k <= 1000:
+        raise ValueError("INVALID_HYBRID_TOP_K")
+    if type(per_query_top_k) is not int or not 1 <= per_query_top_k <= 1000:
+        raise ValueError("INVALID_HYBRID_TOP_K")
+    if not isinstance(context, DiscoveryExecutionContext):
+        raise TypeError("DISCOVERY_CONTEXT_REQUIRED")
+    if metadata_filter is not None:
+        raise ValueError("HYBRID_METADATA_FILTER_UNSUPPORTED")
+    if context.activation_catalog is not None or context.activation_slot_id is not None:
+        raise HybridUnavailable("HYBRID_DYNAMIC_ACTIVATION_CATALOG_UNSUPPORTED")
+    effective_context = context
+    expected_qualification = SYNTHETIC_QUALIFICATION_V1
+    if isinstance(context.runtime, CheckedRealEG2Runtime):
+        if not _allow_test_double_control_flow and not is_controlled_real_runtime(context.runtime):
+            raise ValueError("REAL_EG2_CONTROLLED_RUNTIME_REQUIRED")
+        if context.runtime.profile.representation_kind != "POINT":
+            raise ValueError("REAL_EG2_POINT_PROFILE_REQUIRED")
+        if context.semantic_space != semantic_space_for_real_eg2_profile(context.runtime.profile):
+            raise ValueError("HYBRID_RUNTIME_SEMANTIC_SPACE_MISMATCH")
+        expected_qualification = REAL_EG2_QUALIFICATION_V1
+        effective_context = replace(context, runtime=real_eg2_point_local_runtime(context.runtime))
+    elif isinstance(context.runtime, (CheckedLocalSemanticRuntime, CheckedSyntheticEG2Runtime)):
+        if isinstance(context.runtime, CheckedLocalSemanticRuntime) and not context.runtime.fake:
+            raise ValueError("HYBRID_SYNTHETIC_RUNTIME_REQUIRED")
+        if getattr(context.runtime, "semantic_space", None) != context.semantic_space:
+            raise ValueError("HYBRID_RUNTIME_SEMANTIC_SPACE_MISMATCH")
+    else:
+        raise ValueError("HYBRID_CHECKED_RUNTIME_REQUIRED")
+    _validate_index_root(Path(context.index_root))
+
+    trusted_snapshot = snapshot if snapshot is not None else getattr(context, "point_metadata_snapshot", None)
+    trusted_digest = expected_snapshot_sha256 or getattr(context, "expected_point_snapshot_sha256", None)
+    if type(trusted_digest) is not str or _SHA256_RE.fullmatch(trusted_digest) is None:
+        raise ValueError("INVALID_EXPECTED_METADATA_SNAPSHOT")
+    if not isinstance(trusted_snapshot, PointMetadataSnapshot):
+        raise ValueError("POINT_METADATA_SNAPSHOT_REQUIRED")
+
+    effective_sidecar = sidecar_path if sidecar_path is not None else getattr(context, "point_sidecar_path", None)
+    effective_derived_root = (
+        sidecar_storage_root if sidecar_storage_root is not None else getattr(context, "derived_storage_root", None)
+    )
+    if effective_sidecar is not None:
+        validate_derived_storage_separation(
+            Path(effective_sidecar),
+            effective_derived_root,
+            index_root=Path(context.index_root),
+        )
+
+    entries = tuple(getattr(context.manifest, "entries", ()))
+    if len(entries) != 1:
+        raise ValueError("HYBRID_SINGLE_SOURCE_REVISION_REQUIRED")
+    entry = entries[0]
+
+    spec = (
+        getattr(context, "active_generation_spec", None)
+        or context.engine.build_generation_spec(context.semantic_space)
+    )
+    runtime_id = _runtime_identity(context.runtime)
+    expected_scope = LexicalScope(
+        generation_id=spec.generation_id,
+        revision_id=entry.revision_id,
+        representation="POINT",
+        semantic_space_id=spec.space_id,
+        runtime_identity=runtime_id,
+    )
+
+    verified_snapshot = verify_point_metadata_snapshot(
+        trusted_snapshot,
+        expected_snapshot_sha256=trusted_digest,
+        expected_scope=expected_scope,
+        expected_manifest_digest=context.manifest.manifest_digest,
+        expected_attestation_sha256=getattr(context, "expected_attestation_sha256", None),
+        expected_synthetic_qualification=expected_qualification,
+    )
+    for rec in verified_snapshot.records:
+        _validate_public_token(rec.source_revision_id)
+        _validate_public_token(rec.occurrence_id)
+
+    term_result = discover_with_terminology(
+        query,
+        context=effective_context,
+        top_k=per_query_top_k,
+        per_query_top_k=per_query_top_k,
+        metadata_filter=None,
+    )
+    retrieval = term_result.retrieval
+    if retrieval.status == "ABSTAIN":
+        return {
+            "operation": "query-point-hybrid",
+            "status": "ABSTAIN",
+            "error_code": retrieval.error_code,
+            "lexical_state": SidecarState.ABSENT.value,
+            "metadata_snapshot_id": trusted_digest,
+            "original_query": term_result.original_query,
+            "terminology": {
+                "lookup_key": term_result.terminology.lookup_key,
+                "canonical_terms": list(term_result.terminology.canonical_terms),
+                "status": term_result.terminology.status.value,
+            },
+            "queries": list(retrieval.queries),
+            "representation_kind": "POINT",
+            "candidates": [],
+        }
+
+    dense_hits: list[DensePointHit] = []
+    for fused in retrieval.candidates:
+        binding = _resolve_candidate_reference(context, fused.candidate.candidate_ref)
+        internal = binding.candidate
+        if (
+            binding.generation_id != spec.generation_id
+            or binding.semantic_space_id != spec.space_id
+            or binding.source_revision_id != entry.revision_id
+        ):
+            raise HybridUnavailable("HYBRID_ACTIVE_CONTEXT_MISMATCH")
+        if (
+            not isinstance(binding.source_occurrence_id, str)
+            or getattr(internal, "occurrence_identity_state", None) != "VERIFIED"
+            or getattr(internal, "stream_attribution_state", None) != "VERIFIED"
+            or type(getattr(internal, "selected_stream_index", None)) is not int
+        ):
+            raise HybridUnavailable("HYBRID_DENSE_IDENTITY_UNVERIFIED")
+        identity = PointIdentity(
+            generation_id=binding.generation_id,
+            source_revision_id=binding.source_revision_id,
+            representation="POINT",
+            semantic_space_id=binding.semantic_space_id,
+            runtime_identity=runtime_id,
+            occurrence_id=binding.source_occurrence_id,
+            source_sample_pts=internal.source_sample_pts,
+            source_timebase_num=internal.source_timebase_num,
+            source_timebase_den=internal.source_timebase_den,
+            selected_stream_index=internal.selected_stream_index,
+            occurrence_identity_state="VERIFIED",
+            stream_attribution_state="VERIFIED",
+        )
+        matched_query = fused.query_scores[0].query if fused.query_scores else term_result.original_query
+        hit = DensePointHit(
+            identity=identity,
+            rank=fused.rank,
+            payload={
+                "fused_score": fused.fused_score,
+                "dense_rank": fused.candidate.rank,
+                "dense_score": fused.candidate.score,
+                "evidence_class": fused.candidate.evidence_class,
+                "binding_eligible": False,
+                "source_availability": fused.candidate.source_availability,
+                "preview_availability": fused.candidate.preview_availability,
+            },
+            query=matched_query,
+        )
+        dense_hits.append(hit)
+
+    exact_terms: tuple[str, ...] = ()
+    exact_term_provenance: str | None = None
+    term_status = term_result.terminology.status.value
+    if term_status in {"CANONICAL", "ALIAS"} and term_result.terminology.canonical_terms:
+        exact_terms = tuple(term_result.terminology.canonical_terms[:4])
+        exact_term_provenance = f"terminology:{term_status}:{term_result.terminology.lookup_key}"
+
+    if effective_sidecar is None or not Path(effective_sidecar).exists():
+        lexical_result = LexicalSearchResult(
+            SidecarState.ABSENT,
+            expected_scope,
+            trusted_digest,
+            term_result.original_query,
+            (),
+        )
+    else:
+        sidecar = LexicalSidecar(
+            effective_sidecar,
+            expected_scope,
+            trusted_digest,
+            storage_root=effective_derived_root,
+        )
+        trusted_lexical_records = [
+            record.to_lexical_source_record(expected_scope)
+            for record in verified_snapshot.records
+        ]
+        lexical_result = sidecar.search(
+            term_result.original_query,
+            limit=per_query_top_k,
+            exact_terms=exact_terms,
+            exact_term_provenance=exact_term_provenance,
+            expected_metadata_snapshot_id=trusted_digest,
+            expected_records=trusted_lexical_records,
+        )
+        if lexical_result.state is SidecarState.UNAVAILABLE:
+            raise HybridUnavailable(lexical_result.error_code or "LEXICAL_SIDECAR_UNAVAILABLE")
+
+    if lexical_result.hits:
+        digest_by_key = {
+            stable_key: record.source_digest
+            for record in verified_snapshot.records
+            for stable_key in (record.to_lexical_source_record(expected_scope).point_key,)
+        }
+        try:
+            verify_canonical_point_evidence(
+                context.index_root,
+                spec.generation_id,
+                context.manifest,
+                expected_revision_id=entry.revision_id,
+                identities=[hit.identity for hit in lexical_result.hits],
+                spec=spec,
+                engine=context.engine,
+                expected_attestation_sha256=getattr(context, "expected_attestation_sha256", None),
+                source_digests=[digest_by_key[hit.point_key] for hit in lexical_result.hits],
+                inventory_payloads=context.inventory_payloads,
+                source_manifest_paths=context.source_manifest_paths,
+                allowed_inventory_root=context.allowed_inventory_root,
+            )
+        except Exception as exc:
+            raise HybridUnavailable("LEXICAL_CANONICAL_MATERIALIZATION_FAILED") from exc
+
+    hybrid_result = fuse_hybrid(
+        dense_hits,
+        lexical_result,
+        expected_scope=expected_scope,
+        expected_metadata_snapshot_id=trusted_digest,
+        top_k=top_k,
+    )
+
+    return {
+        "operation": "query-point-hybrid",
+        "status": hybrid_result.status.value,
+        "error_code": None,
+        "lexical_state": hybrid_result.lexical_state.value,
+        "metadata_snapshot_id": hybrid_result.metadata_snapshot_id,
+        "original_query": term_result.original_query,
+        "terminology": {
+            "lookup_key": term_result.terminology.lookup_key,
+            "canonical_terms": list(term_result.terminology.canonical_terms),
+            "status": term_result.terminology.status.value,
+        },
+        "queries": list(retrieval.queries),
+        "representation_kind": "POINT",
+        "candidates": [_serialize_candidate(cand) for cand in hybrid_result.candidates],
+    }
+
+
+def _serialize_candidate(cand: HybridCandidate) -> dict[str, Any]:
+    channels = dict(cand.channel_ranks)
+    dense_payload = cand.dense_payload if isinstance(cand.dense_payload, Mapping) else None
+    return {
+        "rank": cand.rank,
+        "score": cand.score,
+        "point_key": cand.point_key,
+        "channel_ranks": [[channel, rank] for channel, rank in cand.channel_ranks],
+        "query_provenance": [[channel, q] for channel, q in cand.query_provenance],
+        "has_dense_evidence": "DENSE" in channels,
+        "has_lexical_evidence": "LEXICAL_FTS5" in channels,
+        "dense_score": dense_payload.get("dense_score") if dense_payload is not None else None,
+        "exact_term_matches": list(cand.exact_term_matches),
+        "exact_term_provenance": [[term, prov] for term, prov in cand.exact_term_provenance],
+        "source_revision_id": _validate_public_token(cand.identity.source_revision_id),
+        "occurrence_id": _validate_public_token(cand.identity.occurrence_id),
+        "source_sample_pts": cand.identity.source_sample_pts,
+        "source_timebase_num": cand.identity.source_timebase_num,
+        "source_timebase_den": cand.identity.source_timebase_den,
+        "selected_stream_index": cand.identity.selected_stream_index,
+        "occurrence_identity_state": cand.identity.occurrence_identity_state,
+        "stream_attribution_state": cand.identity.stream_attribution_state,
+        "evidence_class": "MATCHED",
+        "binding_eligible": False,
+        "location_kind": "POINT",
+    }
+
+
+__all__ = ["search_admitted_points_hybrid"]
