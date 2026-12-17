@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, Sequence
+from typing import Callable, Literal, Sequence
 from persistent_local_index.search import MetadataFilter
 
 from .discovery_service import (
@@ -195,12 +195,27 @@ def discover_with_terminology(
     query: str, *, context: DiscoveryExecutionContext,
     top_k: int = 5, per_query_top_k: int = 5,
     metadata_filter: MetadataFilter | None = None,
+    assisted_expander: Callable[[str, MetadataFilter | None], Sequence[str]] | None = None,
 ) -> TerminologySearchResult:
-    """Keep the exact original query and add bounded catalog variants."""
+    """Keep the exact original query and add bounded local or assisted variants.
+
+    Assistance is an optional injected seam. Invalid, empty, or unavailable
+    assistance falls back to the deterministic local terminology variants.
+    Retrieval still applies the caller's metadata filter to every query.
+    """
     terminology = resolve_terminology(query)
     # Whitespace normalization is only a comparison key here. The exact
     # original string remains the first search variant and in the result.
     proposed = terminology.query_variants or (query,)
+    if assisted_expander is not None:
+        try:
+            assisted = assisted_expander(query, metadata_filter)
+            if (isinstance(assisted, Sequence) and not isinstance(assisted, (str, bytes))
+                    and assisted
+                    and all(isinstance(item, str) and item.strip() for item in assisted)):
+                proposed = tuple(assisted)
+        except Exception:
+            pass
     queries = [query]
     seen = {" ".join(query.split())}
     for variant in proposed:
