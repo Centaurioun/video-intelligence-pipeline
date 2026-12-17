@@ -6,8 +6,8 @@
     "lane": "D21",
     "branch": "codex/vipfin26-d21-20261217",
     "base_sha": "99e4e3778196a4e8f14a40edab3633f4dcd4b839",
-    "candidate_commit": "05cc4fc5714d1a5a65eefe252d2f5627c4d77bb7",
-    "candidate_tree": "906d267a24dbb21fecb00e94513867f9e1468e5e",
+    "candidate_commit": "874a5b815ca75a14bc853cc3787f4cffdaf37bbf",
+    "candidate_tree": "84c928121ec87a8926bf221e1c4111c584f22a54",
     "receipt": "../D21/RECEIPT.md"
   },
   "transport": {
@@ -74,7 +74,7 @@
   "persistence": {
     "point_and_window": "Selections retain their typed source identity and native timing coordinates across collection close/reopen.",
     "offline_source": "Saved selections remain visible and report UNAVAILABLE when the original source is absent; previously cached preview bytes may remain AVAILABLE.",
-    "refresh": "NOT_PROVIDED by the D21 Bridge contract; preserve the D13 UI refresh obligation for the consuming lane.",
+    "refresh": "NOT_PROVIDED by the D21 Bridge contract; the outstanding D13 UI refresh obligation is transferred to D22.",
     "seek": {
       "operation": "collection_seek_request",
       "request": {"collection_id": "string", "selection_id": "string"},

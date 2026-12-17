@@ -2,9 +2,9 @@
 
 - **Packet:** D21 · Desktop bridge daily-use integration
 - **Base:** `99e4e3778196a4e8f14a40edab3633f4dcd4b839`
-- **Candidate commit:** `05cc4fc5714d1a5a65eefe252d2f5627c4d77bb7` (tree `906d267a24dbb21fecb00e94513867f9e1468e5e`)
+- **D21-C1 candidate:** `874a5b815ca75a14bc853cc3787f4cffdaf37bbf` (tree `84c928121ec87a8926bf221e1c4111c584f22a54`, parent `4f7f940a8d6337dc1f87a0b98135d1557989147c`)
 - **Branch:** `codex/vipfin26-d21-20261217`
-- **State:** D21-C1 seek repair implemented; focused generated Bridge verification passed. Delegated component acceptance remains subject to exact-candidate review and final register accounting.
+- **State:** `COMPONENT_VERIFIED` under delegated VIP-RUL-205 acceptance; BD21 released. D22 remains held pending SA21.
 - **Scope:** `src/vip_fvs/desktop_workspace.py`, `tests/vip_fvs/integration/test_personal_local_bridge.py`, and this D21/D22 handoff documentation. No protected EG2 runtime, real media, model/provider activity, production operation, push, or canonical-main integration.
 
 ## Work and regression evidence
@@ -13,7 +13,7 @@ The generated Bridge journey covers catalog listing, POINT search, fail-closed s
 
 The initial generated regression exposed `COLLECTION_SELECTION_IDENTITY_INVALID` at `collection_add_candidate`: a v1 manifest entry omitted `occurrence_id`, although the admitted `InventoryPayload` could resolve it. The repair delegates occurrence recovery to the existing `resolve_manifest_occurrence_ids` verifier, using the current discovery context's payloads and source-manifest constraints. The same resolver is used when reopening persisted selections. No second identity parser was added. The regression now passes with the repaired implementation.
 
-The new journey was appended to the existing accepted test file; existing test bodies remain in place. Current delta: `tests/vip_fvs/integration/test_personal_local_bridge.py` +247 lines, 0 removed; `src/vip_fvs/desktop_workspace.py` +18/-4. The test changes provide durable generated lifecycle coverage; no temporary print, debugger, or instrumentation statements remain. Existing acceptance assertions were not removed or relaxed.
+The new journey was appended to the existing accepted test file; existing test bodies remain in place. The D21-C1 delta adds the Bridge operation and dispatch contract, saved-selection seek resolver, matrix assertions and handoff updates. It preserves existing acceptance assertions and introduces no player/playback implementation.
 
 ## Verification
 
@@ -21,22 +21,23 @@ Read-only environment audit selected an already-existing compatible shared engin
 
 The same interpreter imported `vip_fvs.bridge` and `gate0.canonical_json` from this D21 worktree, confirmed by their absolute `__file__` paths.
 
-Focused verification on the pre-repair D21 candidate passed **16 tests** across the original targets. The D21-C1 repair run passed **14 tests** across `test_personal_local_bridge.py` and `test_media_daily_use_bridge.py`; E12-C1's exact candidate independently passed **6 tests** in the same shared interpreter. The D21 seek regression includes valid POINT/WINDOW requests, authorization refusal, reopen, changed bytes, offline source, and removed selection. `git diff --check` passed. The reported earlier interpreter/import mismatch was environmental: the shared Python 3.13 interpreter plus worktree-local `PYTHONPATH` resolved it; no package or environment was changed.
+The original frozen D21 candidate passed **16 tests** across its four focused targets. D21-C1 passed **15 tests** across `test_personal_local_bridge.py`, `test_media_daily_use_bridge.py`, and `test_bridge_discovery.py`; the matrix includes valid POINT/WINDOW, ambiguous occurrence, changed revision/source bytes, offline source, missing authority, removed selection, invalid timebase and locator exclusion. The earlier interpreter/import mismatch was resolved through explicit shared-interpreter selection and worktree-local `PYTHONPATH`; no package or environment changed.
 
-Independent exact-candidate review returned **no release-blocking finding**; the reviewer reproduced the three personal-local Bridge tests. Root reran the four focused targets at the committed candidate and observed **16 passed**. See [REVIEW.md](REVIEW.md); its non-blocking note concerns repeated per-entry occurrence resolution if collection sizes grow materially.
+Independent exact-candidate review of `874a5b815ca75a14bc853cc3787f4cffdaf37bbf` returned **no release-blocking finding** and reproduced **14 passed** across the focused Bridge and daily-use suites. `git verify-commit` reported a good signature. The earlier review of `05cc4fc5714d1a5a65eefe252d2f5627c4d77bb7` remains historical evidence in [REVIEW.md](REVIEW.md); its non-blocking per-entry occurrence-resolution observation remains applicable to collection detail, not the new seek path.
 
 ## Limits and handoff
 
-This is generated-fixture evidence only. Source playback and seek resolution are refused without applicable authorization and return no locator. A seek request proves resolution and authorization at that instant; it is not perpetual authorization. Cached preview availability is separate from original-source availability. The Bridge still exposes no desktop refresh operation; the D13 refresh obligation is carried in [the versioned D22 consumer contract](../D22/CONSUMER_CONTRACT.json). No UI refresh, mounted playback, actual playback, or real source availability qualification is claimed.
+This is generated-fixture evidence only. Source playback and seek resolution are refused without applicable authorization and return no locator. A seek request proves resolution and authorization at that instant; it is not perpetual authorization. Cached preview availability is separate from original-source availability. The Bridge still exposes no desktop refresh operation; the outstanding D13 refresh obligation is transferred to D22 in [the versioned consumer contract](../D22/CONSUMER_CONTRACT.json). No UI refresh, mounted playback, actual playback, or real source availability qualification is claimed.
 
 Availability semantics follow the shared E12-C1 contract: known original-source states may be `AVAILABLE` or `UNAVAILABLE`; missing or `NOT_OBSERVED` evidence is public `UNKNOWN`, with evidence state preserved separately. A cached preview does not prove the original is available.
 
 ## Changed paths
 
 - `src/vip_fvs/desktop_workspace.py`
+- `src/vip_fvs/bridge.py`
 - `tests/vip_fvs/integration/test_personal_local_bridge.py`
 - `docs/agent-runs/2026-12-17-vip-fin-26/D21/RECEIPT.md`
 - `docs/agent-runs/2026-12-17-vip-fin-26/D21/REVIEW.md`
 - `docs/agent-runs/2026-12-17-vip-fin-26/D22/CONSUMER_CONTRACT.json`
 
-No push or main integration performed. Component review passed; this does not claim Architect acceptance, UI completion, or operational qualification.
+Delegated D21/D21-C1 component acceptance is `COMPONENT_VERIFIED` and BD21 is released under VIP-RUL-205/206. No canonical-main integration or operational qualification is claimed. D22 remains held pending SA21.
