@@ -27,6 +27,7 @@ a missing thumbnail is a regenerable cache defect, not evidence rollback.
 from __future__ import annotations
 
 import os
+import inspect
 import shutil
 import traceback
 import uuid
@@ -185,6 +186,42 @@ def _source_stat_fingerprint(video: Path) -> tuple[int, int, int, int, int]:
     )
 
 
+def _probe_expected_stream(snapshot: Path, stream_index: int):
+    """Probe a selected stream while retaining the legacy one-argument seam."""
+    try:
+        parameters = inspect.signature(probe_stream).parameters.values()
+        supports_selection = any(
+            parameter.name == "stream_index"
+            or parameter.kind is inspect.Parameter.VAR_KEYWORD
+            for parameter in parameters
+        )
+    except (TypeError, ValueError):
+        supports_selection = True
+    if supports_selection:
+        return probe_stream(snapshot, stream_index=stream_index)
+    return probe_stream(snapshot)
+
+
+def _sample_expected_stream(snapshot: Path, interval, staging: Path, stream_index: int):
+    """Use stream-aware sampling, or allow only the legacy default-stream seam."""
+    try:
+        parameters = inspect.signature(sample_one_pass).parameters.values()
+        supports_selection = any(
+            parameter.name == "stream_index"
+            or parameter.kind is inspect.Parameter.VAR_KEYWORD
+            for parameter in parameters
+        )
+    except (TypeError, ValueError):
+        supports_selection = True
+    if supports_selection:
+        return sample_one_pass(
+            snapshot, interval, staging, stream_index=stream_index
+        )
+    if stream_index != 0:
+        raise ValueError("STREAM_AWARE_SAMPLER_UNAVAILABLE")
+    return sample_one_pass(snapshot, interval, staging)
+
+
 def _copy_source_snapshot(
     locator: Path, snapshot: Path
 ) -> tuple[_LocatorObservation, tuple[int, int, int, int, int]]:
@@ -260,6 +297,15 @@ def index_one_source(
                 and source_sha256 != expected_source_sha256):
             raise ValueError("SOURCE_SNAPSHOT_DIGEST_MISMATCH")
 
+        # A manifest-bound request must validate the copied snapshot even when
+        # a digest-keyed COMPLETE object may be reused. Digest identity alone
+        # does not establish which stream produced that object's vectors.
+        stream = None
+        if expected_stream_index is not None:
+            stream = _probe_expected_stream(snapshot, expected_stream_index)
+            if stream.stream_index != expected_stream_index:
+                raise ValueError("SOURCE_SNAPSHOT_STREAM_MISMATCH")
+
         conn = connect_db(
             generation,
             _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
@@ -274,6 +320,16 @@ def index_one_source(
                 (source_sha256,),
             ).fetchone()
             if existing is not None and existing["state"] == "COMPLETE":
+                if expected_stream_index is not None:
+                    persisted = conn.execute(
+                        "SELECT stream_index FROM source_objects WHERE source_sha256=?",
+                        (source_sha256,),
+                    ).fetchone()
+                    indexed_stream = persisted["stream_index"] if persisted else None
+                    if type(indexed_stream) is not int or indexed_stream < 0:
+                        raise ValueError("SOURCE_INDEX_STREAM_UNKNOWN")
+                    if indexed_stream != expected_stream_index:
+                        raise ValueError("SOURCE_INDEX_STREAM_MISMATCH")
                 disposition = (
                     "REUSED_DUPLICATE"
                     if _is_new_location(conn, video, source_sha256)
@@ -291,17 +347,15 @@ def index_one_source(
         finally:
             conn.close()
 
-        stream = (
-            probe_stream(snapshot, stream_index=expected_stream_index)
-            if expected_stream_index is not None else probe_stream(snapshot)
-        )
+        if stream is None:
+            stream = probe_stream(snapshot)
         if (expected_stream_index is not None
                 and stream.stream_index != expected_stream_index):
             raise ValueError("SOURCE_SNAPSHOT_STREAM_MISMATCH")
         frames = (
-            sample_one_pass(
+            _sample_expected_stream(
                 snapshot, spec.sampling_interval_seconds, staging / "frames",
-                stream_index=stream.stream_index,
+                stream.stream_index,
             )
             if expected_stream_index is not None else
             sample_one_pass(snapshot, spec.sampling_interval_seconds, staging / "frames")
