@@ -298,6 +298,7 @@ def test_two_member_snapshot_session_reopens_without_rebuilding_and_refuses_stal
     golden = {
         "schema_id": "vip.fin26.a12.generated-golden-snapshot.v1",
         "snapshot_sha256": snapshot.sha256,
+        "snapshot_sha256_scope": "observed producer run; includes generated-root path binding",
         "snapshot_manifest": json.loads(snapshot.canonical_bytes),
         "profile_fingerprint": profile.profile_fingerprint,
         "members": [
@@ -314,6 +315,25 @@ def test_two_member_snapshot_session_reopens_without_rebuilding_and_refuses_stal
         "additional_index_builds_after_reopen": 0,
         "refusals": ["COMMITMENT_MISMATCH", "LIBRARY_VIDEO_WINDOW_RUNTIME_INCOMPATIBLE"],
     }
+
+    # Keep the checked-in identity contract portable. The actual producer
+    # manifest binds its generated root into the snapshot hash, so retain the
+    # observed digest above while replacing only host-specific paths in this
+    # handoff projection. Consumers regenerate and validate the real artifacts
+    # through this supported producer path in their own isolated root.
+    generated_root = str(tmp_path)
+
+    def normalize_generated_paths(value):
+        if isinstance(value, str) and value.startswith(generated_root):
+            return "<generated-root>" + value[len(generated_root):]
+        if isinstance(value, list):
+            return [normalize_generated_paths(item) for item in value]
+        if isinstance(value, dict):
+            return {key: normalize_generated_paths(item) for key, item in value.items()}
+        return value
+
+    golden["snapshot_manifest"] = normalize_generated_paths(golden["snapshot_manifest"])
     golden_raw = canonical_bytes(golden)
     assert json.loads(golden_raw)["snapshot_sha256"] == hashlib.sha256(snapshot.canonical_bytes).hexdigest()
+    assert generated_root.encode() not in golden_raw
     (tmp_path / "golden-snapshot.json").write_bytes(golden_raw)
