@@ -1,0 +1,89 @@
+{
+  "schema_id": "vip.fin26.d22-desktop-consumer-contract.v1",
+  "contract_version": "1.0.0",
+  "status": "DEVELOPMENT_HANDOFF_PENDING_D21_REVIEW",
+  "producer": {
+    "lane": "D21",
+    "branch": "codex/vipfin26-d21-20261217",
+    "base_sha": "99e4e3778196a4e8f14a40edab3633f4dcd4b839",
+    "receipt": "../D21/RECEIPT.md"
+  },
+  "transport": {
+    "protocol_version": 1,
+    "operations": [
+      "media_catalog",
+      "search",
+      "candidate_detail",
+      "source_playback",
+      "cached_preview",
+      "search_personal_local_library",
+      "media_accept_snapshot",
+      "collection_create",
+      "collection_add_candidate",
+      "collection_add_window",
+      "collection_detail",
+      "collection_list_references"
+    ],
+    "query_unknown_operation": "UNAVAILABLE"
+  },
+  "identity_and_time": {
+    "point": [
+      "occurrence_id",
+      "revision_id",
+      "source_sha256",
+      "stream_index",
+      "pts",
+      "timebase_num",
+      "timebase_den"
+    ],
+    "window": [
+      "generation_id",
+      "revision_id",
+      "occurrence_id",
+      "source_revision_id",
+      "source_sha256",
+      "stream_index",
+      "start_pts",
+      "end_pts_exclusive",
+      "timebase_num",
+      "timebase_den",
+      "window_fingerprint"
+    ],
+    "interval_semantics": "Source-native integer PTS and rational seconds-per-tick timebase; window intervals are half-open. Do not infer frame-accurate seek or cut points from semantic time or requested preview offsets."
+  },
+  "availability": {
+    "source_availability_public_values": ["AVAILABLE", "UNAVAILABLE", "UNKNOWN"],
+    "evidence_values": ["AVAILABLE", "UNAVAILABLE", "NOT_OBSERVED"],
+    "mapping": {
+      "AVAILABLE": "AVAILABLE",
+      "UNAVAILABLE": "UNAVAILABLE",
+      "NOT_OBSERVED_or_absent": "UNKNOWN"
+    },
+    "independence": "Source availability does not change discovery membership, ranking, binding eligibility, or cached-preview availability. Cached previews do not establish original-source availability."
+  },
+  "authority_and_refusal": {
+    "source_playback": "Requires the existing applicable playback authorization. When unavailable or unauthorized, return an unavailable/refusal state and no source locator.",
+    "preview": "Only verified cached preview bytes may be returned. Preview timing must disclose requested-offset versus source-native timing basis.",
+    "stale_handles": "Transient candidate and session handles are scoped to their owning active context; expired or stale references fail closed.",
+    "private_locators": "Do not place private filesystem locators in public discovery or MCP responses.",
+    "original_media": "Original source files remain immutable. No export, render, or automated edit is implied."
+  },
+  "persistence": {
+    "point_and_window": "Selections retain their typed source identity and native timing coordinates across collection close/reopen.",
+    "offline_source": "Saved selections remain visible and report UNAVAILABLE when the original source is absent; previously cached preview bytes may remain AVAILABLE.",
+    "refresh": "NOT_PROVIDED by the D21 Bridge contract; preserve the D13 UI refresh obligation for the consuming lane.",
+    "seek": "NOT_PROVIDED as a Bridge operation; any future consumer must use an explicitly authorized playback integration and preserve source-native timing."
+  },
+  "verification_scope": {
+    "evidence": "Generated fixtures and focused integration tests only.",
+    "not_established": [
+      "real-media behavior",
+      "mounted playback",
+      "frame-accurate seeking",
+      "UI refresh behavior",
+      "production availability",
+      "operational qualification",
+      "Gate promotion"
+    ]
+  }
+}

@@ -113,6 +113,20 @@ class DesktopWorkspace:
     def close(self) -> None:
         self.collections.close()
 
+    def _occurrence_id(self, entry: object) -> str | None:
+        from .source_adapter import MultiSourceManifest, resolve_manifest_occurrence_ids
+        manifest = self.context.manifest
+        single = MultiSourceManifest((entry,), manifest.manifest_digest, manifest.schema_version)
+        try:
+            return resolve_manifest_occurrence_ids(
+                single,
+                inventory_payloads=self.context.inventory_payloads,
+                source_manifest_paths=self.context.source_manifest_paths,
+                allowed_root=self.context.allowed_inventory_root,
+            ).get((entry.revision_id, str(entry.source_path)))
+        except ValueError:
+            return None
+
     def _index_binding(self) -> dict[str, str] | None:
         try:
             from .multi_source_index import _read_manifest_binding
@@ -250,7 +264,7 @@ class DesktopWorkspace:
         sources = self.context.manifest.entries
         selections = []
         for item in saved:
-            matches = [e for e in sources if e.occurrence_id == item.occurrence_id
+            matches = [e for e in sources if self._occurrence_id(e) == item.occurrence_id
                        and e.revision_id == item.revision_id and e.source_sha256 == item.source_sha256
                        and e.selected_stream_index == item.stream_index]
             entry = matches[0] if len(matches) == 1 else None
@@ -268,14 +282,14 @@ class DesktopWorkspace:
         candidate = binding.candidate
         entry = next((e for e in self.context.manifest.entries
                       if e.revision_id == binding.source_revision_id
-                      and e.occurrence_id == binding.source_occurrence_id
+                      and self._occurrence_id(e) == binding.source_occurrence_id
                       and e.source_sha256 == getattr(candidate, "source_sha256", None)), None)
-        if (entry is None or entry.occurrence_identity_state != "VERIFIED"
+        if (entry is None
                 or getattr(candidate, "stream_attribution_state", None) != "VERIFIED"
                 or getattr(candidate, "selected_stream_index", None) != entry.selected_stream_index):
             raise ValueError("COLLECTION_SELECTION_IDENTITY_INVALID")
         selection = self.collections.add_selection(collection_id, {
-            "occurrence_id": entry.occurrence_id,
+            "occurrence_id": binding.source_occurrence_id,
             "revision_id": entry.revision_id,
             "source_sha256": entry.source_sha256,
             "stream_index": entry.selected_stream_index,
