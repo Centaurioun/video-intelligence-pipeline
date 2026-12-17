@@ -61,3 +61,12 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/src:$PWD/experiments:$PWD/scripts:$PW
 ```
 
 - Evidence is generated-fixture local integration only. It does not establish production filesystem availability, current revision identity from availability alone, hosted MCP client behavior, real-media operation, or production playback authority. No real media, provider/model, or protected runtime was used. Candidate commit and independent exact-candidate review are pending; therefore E12-C2, E12 and VE12 are not yet accepted or satisfied.
+
+## VIP-RUL-222 delegated E12-C2 acceptance
+
+- **Exact candidate:** `3213050daeef45defc88079d99455b74bfd07e8e` (tree `84630ca3fec86dcc074a78bf32ad065af6ebce99`), sole parent `6d56b4323f703cd7ac4beafae9864e7b2f694412`; exact authorized four-path ownership verified.
+- **Independent exact-candidate review:** PASS, thread `01a28566-15e5-7c60-8f09-f0d7c61024dc`. Reviewer confirmed matching playback authorization before probing, unique preserved manifest binding, generated missing-source observation, no-follow regular single-link stat/open/fstat and metadata stability, nonblocking open, unchanged retrieval/rank/native timing, direct/MCP projection parity, separate availability and currentness, cached preview independence, no public path/playback disclosure, and safe fixture preservation.
+- **Independent reproduction:** focused parity/discovery tests **30 passed in 0.42s** using the explicit shared read-only Python 3.13.18 interpreter, worktree-local imports, bytecode disabled and pytest cache disabled. Reviewer verified imports resolve inside its exact-candidate checkout and `git diff --check HEAD^ HEAD` passes.
+- **Disposition under delegated authority:** E12-C2 `COMPONENT_VERIFIED`; E12 `COMPONENT_VERIFIED`; VE12 `SATISFIED`.
+- **Evidence boundary:** generated fixtures only. No real media, model/provider, protected runtime, hosted MCP client, production operation or playback authority was exercised or established.
+- **Publication:** this signed receipt update records the delegated disposition. It does not authorize canonical-main integration.
