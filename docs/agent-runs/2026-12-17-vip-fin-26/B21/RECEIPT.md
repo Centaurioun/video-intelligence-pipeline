@@ -23,3 +23,11 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:scripts /tmp/vipfin26-a11-p
 Result: `23 passed, 8 subtests passed in 0.17s`. `git diff --check` passed.
 
 No provider/model calls, media access, runtime or operational activity, package installation, push, or main integration occurred. The assistance seam is dependency-injected only; provider behavior and relevance quality remain unverified. Independent review is pending.
+
+## Independent disposition
+
+- Accepted immutable implementation candidate: `78ba95cccd4068e99cb6e3b1c12ee17b1a5d7bb2` (parent `f0f2238a063a93f9da214907b0abcf28aef00896`, tree `7719c977429d8ebed387f01d6bd648a3f911fb2e`).
+- Independent review: PASS on the exact candidate; independent reproduction: `23 passed, 8 subtests passed`; `git diff --check` clean.
+- Principal Architect disposition under VIP-RUL-187: `COMPONENT_VERIFIED`. B22 may consume the accepted B21 contract once its A12 artifact dependency is satisfied.
+- This verifies the bounded local/injected behavior only; real-provider behavior, operational model compatibility and retrieval effectiveness remain unverified.
+- This receipt-only successor records the acceptance; the accepted implementation candidate remains unchanged. No publication or main integration.
