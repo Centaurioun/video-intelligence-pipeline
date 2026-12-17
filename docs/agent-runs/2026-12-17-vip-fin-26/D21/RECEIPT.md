@@ -2,8 +2,9 @@
 
 - **Packet:** D21 · Desktop bridge daily-use integration
 - **Base:** `99e4e3778196a4e8f14a40edab3633f4dcd4b839`
+- **Candidate commit:** `05cc4fc5714d1a5a65eefe252d2f5627c4d77bb7` (tree `906d267a24dbb21fecb00e94513867f9e1468e5e`)
 - **Branch:** `codex/vipfin26-d21-20261217`
-- **State:** Candidate implementation and generated regression coverage; independent exact-candidate review and reproduction pending.
+- **State:** Generated component review/reproduction complete; final acceptance disposition remains with the Architect.
 - **Scope:** `src/vip_fvs/desktop_workspace.py`, `tests/vip_fvs/integration/test_personal_local_bridge.py`, and this D21/D22 handoff documentation. No protected EG2 runtime, real media, model/provider activity, production operation, push, or canonical-main integration.
 
 ## Work and regression evidence
@@ -22,6 +23,8 @@ The same interpreter imported `vip_fvs.bridge` and `gate0.canonical_json` from t
 
 Focused verification passed: **16 passed** across `test_personal_local_bridge.py`, `test_media_daily_use_bridge.py`, the ordinary bridge subprocess journey, and the explicit unconfigured-bridge availability case. `git diff --check` passed.
 
+Independent exact-candidate review returned **no release-blocking finding**; the reviewer reproduced the three personal-local Bridge tests. Root reran the four focused targets at the committed candidate and observed **16 passed**. See [REVIEW.md](REVIEW.md); its non-blocking note concerns repeated per-entry occurrence resolution if collection sizes grow materially.
+
 ## Limits and handoff
 
 This is generated-fixture evidence only. Source playback is refused without the applicable authorization and returns no locator. Cached preview availability is separate from original-source availability. The Bridge exposes no desktop refresh operation and no explicit seek operation; those gaps and the existing D13 refresh obligation are carried in [the versioned D22 consumer contract](../D22/CONSUMER_CONTRACT.json). No UI refresh, mounted playback, frame-accurate seeking, or real source availability qualification is claimed.
@@ -33,6 +36,7 @@ Availability semantics follow the shared E12-C1 contract: known original-source 
 - `src/vip_fvs/desktop_workspace.py`
 - `tests/vip_fvs/integration/test_personal_local_bridge.py`
 - `docs/agent-runs/2026-12-17-vip-fin-26/D21/RECEIPT.md`
+- `docs/agent-runs/2026-12-17-vip-fin-26/D21/REVIEW.md`
 - `docs/agent-runs/2026-12-17-vip-fin-26/D22/CONSUMER_CONTRACT.json`
 
-No push or main integration performed. No acceptance disposition is recorded until independent exact-candidate review and reproduction finish.
+No push or main integration performed. Component review passed; this does not claim Architect acceptance, UI completion, or operational qualification.

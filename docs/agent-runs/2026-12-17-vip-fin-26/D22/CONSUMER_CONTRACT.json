@@ -6,6 +6,8 @@
     "lane": "D21",
     "branch": "codex/vipfin26-d21-20261217",
     "base_sha": "99e4e3778196a4e8f14a40edab3633f4dcd4b839",
+    "candidate_commit": "05cc4fc5714d1a5a65eefe252d2f5627c4d77bb7",
+    "candidate_tree": "906d267a24dbb21fecb00e94513867f9e1468e5e",
     "receipt": "../D21/RECEIPT.md"
   },
   "transport": {
