@@ -36,8 +36,7 @@ public final class Stage2DarwinOperationalEffects: Stage2OperationalEffects {
 
     public func validateLauncherIdentity(expectedSHA256: String) throws {
         guard expectedSHA256.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil,
-              let executable = Bundle.main.executableURL?.standardizedFileURL.path,
-              executable.hasPrefix("/"), try Self.sha256RegularFileNoFollow(executable) == expectedSHA256 else {
+              try Stage2OperationalLauncher.currentExecutableSHA256() == expectedSHA256 else {
             throw HarnessError.authorityRejected
         }
     }

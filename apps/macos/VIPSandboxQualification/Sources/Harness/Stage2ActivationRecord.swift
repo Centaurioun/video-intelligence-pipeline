@@ -64,6 +64,7 @@ public struct Stage2ActivationContract: Equatable {
     public let successorManifestSHA256: String
     public let operationalSourceCommit: String
     public let operationalSourceTree: String
+    public let buildInputCommitmentSHA256: String
     public let compiledLauncherSHA256: String
     public let acceptedArtifacts: [String: String]
     public let systemToolIdentities: [Stage2SystemToolActivationIdentity]
@@ -77,7 +78,7 @@ public struct Stage2ActivationContract: Equatable {
 
     private init(attemptID: String, architectDirectiveID: String, ownerApprovalEvidenceReference: String,
                 successorManifestSHA256: String, operationalSourceCommit: String, operationalSourceTree: String,
-                compiledLauncherSHA256: String, acceptedArtifacts: [String: String],
+                buildInputCommitmentSHA256: String, compiledLauncherSHA256: String, acceptedArtifacts: [String: String],
                 systemToolIdentities: [Stage2SystemToolActivationIdentity], durableAdmissionMarkerPath: String,
                 allowedOperations: [String], filesystemMutationScope: [String], loopbackEndpoints: [String],
                 deadlines: [String: UInt64], abortAndPreservationRules: [String], optionalDetachAuthorized: Bool) {
@@ -87,6 +88,7 @@ public struct Stage2ActivationContract: Equatable {
         self.successorManifestSHA256 = successorManifestSHA256
         self.operationalSourceCommit = operationalSourceCommit
         self.operationalSourceTree = operationalSourceTree
+        self.buildInputCommitmentSHA256 = buildInputCommitmentSHA256
         self.compiledLauncherSHA256 = compiledLauncherSHA256
         self.acceptedArtifacts = acceptedArtifacts
         self.systemToolIdentities = systemToolIdentities
@@ -101,6 +103,7 @@ public struct Stage2ActivationContract: Equatable {
 
     public static func bind(validatedManifest: Stage2ValidatedSuccessorManifest,
                             operationalSourceCommit: String, operationalSourceTree: String,
+                            buildInputCommitmentSHA256: String,
                             compiledLauncherSHA256: String, architectDirectiveID: String,
                             ownerApprovalEvidenceReference: String, optionalDetachAuthorized: Bool) throws -> Stage2ActivationContract {
         let manifest = validatedManifest.manifest
@@ -111,6 +114,7 @@ public struct Stage2ActivationContract: Equatable {
               successorManifestSHA256.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil,
               operationalSourceCommit.range(of: #"^[0-9a-f]{40}$"#, options: .regularExpression) != nil,
               operationalSourceTree.range(of: #"^[0-9a-f]{40}$"#, options: .regularExpression) != nil,
+              buildInputCommitmentSHA256.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil,
               compiledLauncherSHA256.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil,
               architectDirectiveID.range(of: #"^VIP-RUL-[0-9]{3}$"#, options: .regularExpression) != nil,
               !ownerApprovalEvidenceReference.isEmpty, ownerApprovalEvidenceReference.count <= 512 else { throw HarnessError.invalidActivationRecord }
@@ -131,6 +135,7 @@ public struct Stage2ActivationContract: Equatable {
         return Stage2ActivationContract(attemptID: manifest.proposedAttemptId, architectDirectiveID: architectDirectiveID,
             ownerApprovalEvidenceReference: ownerApprovalEvidenceReference, successorManifestSHA256: successorManifestSHA256,
             operationalSourceCommit: operationalSourceCommit, operationalSourceTree: operationalSourceTree,
+            buildInputCommitmentSHA256: buildInputCommitmentSHA256,
             compiledLauncherSHA256: compiledLauncherSHA256, acceptedArtifacts: artifacts,
             systemToolIdentities: Stage2SystemToolBaseline.ordered.map { .init(path: $0.path, sha256: $0.sha256) },
             durableAdmissionMarkerPath: marker, allowedOperations: operations, filesystemMutationScope: mutationScope,
@@ -167,7 +172,7 @@ public struct Stage2ValidatedActivationRecord: Equatable {
 public enum Stage2ActivationRecordValidator {
     private static let topKeys: Set<String> = [
         "schema", "attemptId", "architectDirectiveId", "ownerApprovalEvidenceReference",
-        "successorManifestSHA256", "operationalSourceCommit", "operationalSourceTree",
+        "successorManifestSHA256", "operationalSourceCommit", "operationalSourceTree", "buildInputCommitmentSHA256",
         "compiledLauncherSHA256", "acceptedArtifacts", "systemToolIdentities",
         "durableAdmissionMarkerPath", "allowedOperations", "filesystemMutationScope",
         "loopbackEndpoints", "deadlines", "abortAndPreservationRules", "optionalDetachAuthorized",
@@ -178,13 +183,14 @@ public enum Stage2ActivationRecordValidator {
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               Set(root.keys) == topKeys,
               let canonical = canonicalJSON(root), canonical == data,
-              string(root, "schema") == "vip.rul164.stage2.activation-record.v1",
+              string(root, "schema") == "vip.rul168.stage2.activation-record.v2",
               string(root, "attemptId") == expected.attemptID,
               string(root, "architectDirectiveId") == expected.architectDirectiveID,
               string(root, "ownerApprovalEvidenceReference") == expected.ownerApprovalEvidenceReference,
               string(root, "successorManifestSHA256") == expected.successorManifestSHA256,
               string(root, "operationalSourceCommit") == expected.operationalSourceCommit,
               string(root, "operationalSourceTree") == expected.operationalSourceTree,
+              string(root, "buildInputCommitmentSHA256") == expected.buildInputCommitmentSHA256,
               string(root, "compiledLauncherSHA256") == expected.compiledLauncherSHA256,
               string(root, "durableAdmissionMarkerPath") == expected.durableAdmissionMarkerPath,
               stringArray(root, "allowedOperations") == expected.allowedOperations,
@@ -193,7 +199,8 @@ public enum Stage2ActivationRecordValidator {
               stringArray(root, "abortAndPreservationRules") == expected.abortAndPreservationRules,
               bool(root, "optionalDetachAuthorized") == expected.optionalDetachAuthorized,
               trustModelIsExact(root["trustModel"]),
-              validSHA256(expected.successorManifestSHA256), validSHA256(expected.compiledLauncherSHA256),
+              validSHA256(expected.successorManifestSHA256), validSHA256(expected.buildInputCommitmentSHA256),
+              validSHA256(expected.compiledLauncherSHA256),
               expected.attemptID == "rul156-20261216-b", expected.architectDirectiveID.range(of: #"^VIP-RUL-[0-9]{3}$"#, options: .regularExpression) != nil,
               !expected.ownerApprovalEvidenceReference.isEmpty, expected.ownerApprovalEvidenceReference.count <= 512,
               expected.operationalSourceCommit.range(of: #"^[0-9a-f]{40}$"#, options: .regularExpression) != nil,

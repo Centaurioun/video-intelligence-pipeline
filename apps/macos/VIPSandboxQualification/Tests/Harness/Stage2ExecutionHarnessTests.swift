@@ -547,6 +547,7 @@ private struct Stage2ExecutionHarnessTests {
             let abortRules = ["one attempt only", "stop on missing prerequisite or mismatched identity", "preserve all evidence", "no retry"]
             let contract = try Stage2ActivationContract.bind(validatedManifest: validatedManifest,
                 operationalSourceCommit: String(repeating: "a", count: 40), operationalSourceTree: String(repeating: "b", count: 40),
+                buildInputCommitmentSHA256: String(repeating: "d", count: 64),
                 compiledLauncherSHA256: String(repeating: "c", count: 64), architectDirectiveID: "VIP-RUL-150",
                 ownerApprovalEvidenceReference: "synthetic-owner-approval-reference", optionalDetachAuthorized: false)
             try expect(contract.acceptedArtifacts == artifacts && contract.allowedOperations == operations &&
@@ -554,10 +555,11 @@ private struct Stage2ExecutionHarnessTests {
                 contract.deadlines == deadlines && contract.abortAndPreservationRules == abortRules,
                 "activation contract builder diverged from the frozen manifest")
             let toolRecords = toolIdentities.map { ["path": $0.path, "sha256": $0.sha256] }
-            let record: [String: Any] = ["schema": "vip.rul164.stage2.activation-record.v1", "attemptId": contract.attemptID,
+            let record: [String: Any] = ["schema": "vip.rul168.stage2.activation-record.v2", "attemptId": contract.attemptID,
                 "architectDirectiveId": contract.architectDirectiveID, "ownerApprovalEvidenceReference": contract.ownerApprovalEvidenceReference,
                 "successorManifestSHA256": contract.successorManifestSHA256, "operationalSourceCommit": contract.operationalSourceCommit,
-                "operationalSourceTree": contract.operationalSourceTree, "compiledLauncherSHA256": contract.compiledLauncherSHA256,
+                "operationalSourceTree": contract.operationalSourceTree, "buildInputCommitmentSHA256": contract.buildInputCommitmentSHA256,
+                "compiledLauncherSHA256": contract.compiledLauncherSHA256,
                 "acceptedArtifacts": artifacts, "systemToolIdentities": toolRecords, "durableAdmissionMarkerPath": contract.durableAdmissionMarkerPath,
                 "allowedOperations": operations, "filesystemMutationScope": filesystemScope, "loopbackEndpoints": endpoints,
                 "deadlines": deadlines, "abortAndPreservationRules": abortRules, "optionalDetachAuthorized": false,
@@ -596,6 +598,211 @@ private struct Stage2ExecutionHarnessTests {
             try expect(!Stage2BuildMode.operationalDispatchAvailable,
                 "development/test executable was compiled with operational dispatch enabled")
         }
+
+#if VIP_STAGE2_OPERATIONAL_BUILD
+        test("VIP-RUL-168 launcher accepts only the fixed invocation and rejects duplicates") {
+            let fixed = Stage2OperationalArgumentParser.fixedActivationRecordPath
+            let parsed = try Stage2OperationalArgumentParser.parse(["--activation-record", fixed])
+            try expect(parsed.activationRecordPath == fixed && !parsed.requestSeparateDetach,
+                "did not preserve the fixed activation input contract")
+            try expect(try Stage2OperationalArgumentParser.parse(["--activation-record", fixed, "--detach-after-evidence"]).requestSeparateDetach,
+                "did not parse the one separately authorized detach request")
+            for args in [
+                [String](), ["--unknown"], ["--activation-record", "/tmp/activation.json"],
+                ["--activation-record", fixed, "--unknown"],
+                ["--activation-record", fixed, "--detach-after-evidence", "--detach-after-evidence"],
+                ["--activation-record", fixed, "--activation-record", fixed],
+            ] {
+                try expectThrows({ try Stage2OperationalArgumentParser.parse(args) }, "accepted malformed, duplicate, or caller-selected invocation data")
+            }
+        }
+
+        test("VIP-RUL-168 bounded activation input rejects missing and oversized bytes") {
+            try expectThrows({ try Stage2OperationalLauncher.validateBoundedActivation(nil) }, "accepted a missing activation record")
+            try expectThrows({ try Stage2OperationalLauncher.validateBoundedActivation(
+                Data(repeating: 0x41, count: Stage2OperationalLauncher.maximumActivationRecordBytes + 1)) },
+                "accepted an activation record larger than the frozen input limit")
+            try expect(Stage2OperationalLauncher.exitCode(for: Stage2OperationalLauncherError.activationRecordMissing) == 66,
+                "missing activation rejection lost its attributable exit code")
+        }
+
+        test("VIP-RUL-168 activation binds source, manifest, build input, and actual launcher identities") {
+            let path = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-17-rul164-stage2-operation-manifest-v2.json")
+            let manifestBytes = try Data(contentsOf: path)
+            let validatedManifest = try Stage2ValidatedSuccessorManifest.load(manifestBytes)
+            let buildIdentity = Stage2OperationalBuildIdentity(sourceCommit: String(repeating: "a", count: 40),
+                sourceTree: String(repeating: "b", count: 40), manifestSHA256: validatedManifest.sha256,
+                buildInputCommitmentSHA256: String(repeating: "d", count: 64))
+            let launcherSHA256 = String(repeating: "c", count: 64)
+            let directive = "VIP-RUL-168"
+            let approvalReference = "synthetic-external-owner-attestation-reference"
+            let contract = try Stage2ActivationContract.bind(validatedManifest: validatedManifest,
+                operationalSourceCommit: buildIdentity.sourceCommit, operationalSourceTree: buildIdentity.sourceTree,
+                buildInputCommitmentSHA256: buildIdentity.buildInputCommitmentSHA256,
+                compiledLauncherSHA256: launcherSHA256, architectDirectiveID: directive,
+                ownerApprovalEvidenceReference: approvalReference, optionalDetachAuthorized: false)
+            let record: [String: Any] = [
+                "schema": "vip.rul168.stage2.activation-record.v2", "attemptId": contract.attemptID,
+                "architectDirectiveId": directive, "ownerApprovalEvidenceReference": approvalReference,
+                "successorManifestSHA256": contract.successorManifestSHA256,
+                "operationalSourceCommit": contract.operationalSourceCommit,
+                "operationalSourceTree": contract.operationalSourceTree,
+                "buildInputCommitmentSHA256": contract.buildInputCommitmentSHA256,
+                "compiledLauncherSHA256": contract.compiledLauncherSHA256,
+                "acceptedArtifacts": contract.acceptedArtifacts,
+                "systemToolIdentities": contract.systemToolIdentities.map { ["path": $0.path, "sha256": $0.sha256] },
+                "durableAdmissionMarkerPath": contract.durableAdmissionMarkerPath,
+                "allowedOperations": contract.allowedOperations,
+                "filesystemMutationScope": contract.filesystemMutationScope,
+                "loopbackEndpoints": contract.loopbackEndpoints,
+                "deadlines": contract.deadlines,
+                "abortAndPreservationRules": contract.abortAndPreservationRules,
+                "optionalDetachAuthorized": false,
+                "trustModel": ["humanOwnerAuthentication": "EXTERNAL_TO_LAUNCHER",
+                    "localExecutionContractValidation": "REQUIRED",
+                    "selfAssertedRecordIsNotIndependentOwnerAuthentication": true],
+            ]
+            let activationBytes = try JSONSerialization.data(withJSONObject: record, options: [.sortedKeys, .withoutEscapingSlashes])
+            let args = try Stage2OperationalArgumentParser.parse(["--activation-record", Stage2OperationalArgumentParser.fixedActivationRecordPath])
+            let context = try Stage2OperationalLauncher.prepare(manifestBytes: manifestBytes,
+                activationBytes: activationBytes, arguments: args, buildIdentity: buildIdentity,
+                observedLauncherSHA256: launcherSHA256, architectDirectiveID: directive,
+                ownerApprovalEvidenceReference: approvalReference)
+            try expect(context.validatedActivation.digest.count == 64 &&
+                context.validatedActivation.contract.buildInputCommitmentSHA256 == buildIdentity.buildInputCommitmentSHA256,
+                "activation digest or build input commitment was not bound")
+
+            for (field, badValue) in [("operationalSourceCommit", String(repeating: "e", count: 40)),
+                                      ("operationalSourceTree", String(repeating: "f", count: 40)),
+                                      ("buildInputCommitmentSHA256", String(repeating: "0", count: 64)),
+                                      ("compiledLauncherSHA256", String(repeating: "1", count: 64))] {
+                var changed = record
+                changed[field] = badValue
+                let tampered = try JSONSerialization.data(withJSONObject: changed, options: [.sortedKeys, .withoutEscapingSlashes])
+                try expectThrows({ try Stage2OperationalLauncher.prepare(manifestBytes: manifestBytes,
+                    activationBytes: tampered, arguments: args, buildIdentity: buildIdentity,
+                    observedLauncherSHA256: launcherSHA256, architectDirectiveID: directive,
+                    ownerApprovalEvidenceReference: approvalReference) }, "accepted mismatched \(field)")
+            }
+            let wrongManifestIdentity = Stage2OperationalBuildIdentity(sourceCommit: buildIdentity.sourceCommit,
+                sourceTree: buildIdentity.sourceTree, manifestSHA256: String(repeating: "0", count: 64),
+                buildInputCommitmentSHA256: buildIdentity.buildInputCommitmentSHA256)
+            try expectThrows({ try Stage2OperationalLauncher.prepare(manifestBytes: manifestBytes,
+                activationBytes: activationBytes, arguments: args, buildIdentity: wrongManifestIdentity,
+                observedLauncherSHA256: launcherSHA256, architectDirectiveID: directive,
+                ownerApprovalEvidenceReference: approvalReference) }, "accepted a successor manifest identity mismatch")
+            try expectThrows({ try Stage2OperationalLauncher.prepare(manifestBytes: manifestBytes,
+                activationBytes: activationBytes, arguments: args, buildIdentity: buildIdentity,
+                observedLauncherSHA256: String(repeating: "9", count: 64), architectDirectiveID: directive,
+                ownerApprovalEvidenceReference: approvalReference) }, "accepted a runtime executable digest mismatch")
+        }
+
+        test("VIP-RUL-168 shared sequence keeps preflight before admission and carries activation digest") {
+            let manifestPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-17-rul164-stage2-operation-manifest-v2.json")
+            let manifestBytes = try Data(contentsOf: manifestPath)
+            let validatedManifest = try Stage2ValidatedSuccessorManifest.load(manifestBytes)
+            let buildIdentity = Stage2OperationalBuildIdentity(sourceCommit: String(repeating: "a", count: 40),
+                sourceTree: String(repeating: "b", count: 40), manifestSHA256: validatedManifest.sha256,
+                buildInputCommitmentSHA256: String(repeating: "d", count: 64))
+            let binarySHA = String(repeating: "c", count: 64)
+            let directive = "VIP-RUL-168", approvalReference = "synthetic-external-owner-attestation-reference"
+            let contract = try Stage2ActivationContract.bind(validatedManifest: validatedManifest,
+                operationalSourceCommit: buildIdentity.sourceCommit, operationalSourceTree: buildIdentity.sourceTree,
+                buildInputCommitmentSHA256: buildIdentity.buildInputCommitmentSHA256, compiledLauncherSHA256: binarySHA,
+                architectDirectiveID: directive, ownerApprovalEvidenceReference: approvalReference,
+                optionalDetachAuthorized: false)
+            let record: [String: Any] = [
+                "schema": "vip.rul168.stage2.activation-record.v2", "attemptId": contract.attemptID,
+                "architectDirectiveId": directive, "ownerApprovalEvidenceReference": approvalReference,
+                "successorManifestSHA256": contract.successorManifestSHA256,
+                "operationalSourceCommit": contract.operationalSourceCommit,
+                "operationalSourceTree": contract.operationalSourceTree,
+                "buildInputCommitmentSHA256": contract.buildInputCommitmentSHA256,
+                "compiledLauncherSHA256": contract.compiledLauncherSHA256,
+                "acceptedArtifacts": contract.acceptedArtifacts,
+                "systemToolIdentities": contract.systemToolIdentities.map { ["path": $0.path, "sha256": $0.sha256] },
+                "durableAdmissionMarkerPath": contract.durableAdmissionMarkerPath,
+                "allowedOperations": contract.allowedOperations,
+                "filesystemMutationScope": contract.filesystemMutationScope,
+                "loopbackEndpoints": contract.loopbackEndpoints, "deadlines": contract.deadlines,
+                "abortAndPreservationRules": contract.abortAndPreservationRules,
+                "optionalDetachAuthorized": false,
+                "trustModel": ["humanOwnerAuthentication": "EXTERNAL_TO_LAUNCHER",
+                    "localExecutionContractValidation": "REQUIRED",
+                    "selfAssertedRecordIsNotIndependentOwnerAuthentication": true],
+            ]
+            let activationBytes = try JSONSerialization.data(withJSONObject: record, options: [.sortedKeys, .withoutEscapingSlashes])
+            let args = try Stage2OperationalArgumentParser.parse(["--activation-record", Stage2OperationalArgumentParser.fixedActivationRecordPath])
+            let context = try Stage2OperationalLauncher.prepare(manifestBytes: manifestBytes,
+                activationBytes: activationBytes, arguments: args, buildIdentity: buildIdentity,
+                observedLauncherSHA256: binarySHA, architectDirectiveID: directive,
+                ownerApprovalEvidenceReference: approvalReference)
+            let admission = Stage2TestAdmissionBackend()
+            let backend = Stage2RecordingBackend(manifest: validatedManifest.manifest,
+                failingOperation: .verifyAppSignature)
+            let failed = try Stage2OperationalLauncher.execute(context, backend: backend, admission: admission)
+            try expect(!failed.sequence.succeeded && admission.calls == 0,
+                "a failed read-only preflight admitted the attempt")
+            let passingAdmission = Stage2TestAdmissionBackend()
+            let passingBackend = Stage2RecordingBackend(manifest: validatedManifest.manifest)
+            let passed = try Stage2OperationalLauncher.execute(context, backend: passingBackend, admission: passingAdmission)
+            try expect(passed.sequence.succeeded && passingAdmission.activationRecordDigest == context.validatedActivation.digest,
+                "shared sequence did not bind the validated activation digest at admission")
+        }
+
+        test("VIP-RUL-168 wrong proposed attempt and unauthorized detach fail closed") {
+            let path = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-17-rul164-stage2-operation-manifest-v2.json")
+            let bytes = try Data(contentsOf: path)
+            var wrong = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
+            wrong["proposedAttemptId"] = Stage2OperationalLauncher.consumedAttemptID
+            let wrongBytes = try JSONSerialization.data(withJSONObject: wrong, options: [.sortedKeys, .withoutEscapingSlashes])
+            try expectThrows({ try Stage2ValidatedSuccessorManifest.load(wrongBytes) },
+                "accepted the permanently consumed original attempt as the proposed one")
+            let detachArgs = try Stage2OperationalArgumentParser.parse(["--activation-record",
+                Stage2OperationalArgumentParser.fixedActivationRecordPath, "--detach-after-evidence"])
+            let validated = try Stage2ValidatedSuccessorManifest.load(bytes)
+            let identity = Stage2OperationalBuildIdentity(sourceCommit: String(repeating: "a", count: 40),
+                sourceTree: String(repeating: "b", count: 40), manifestSHA256: validated.sha256,
+                buildInputCommitmentSHA256: String(repeating: "d", count: 64))
+            let contract = try Stage2ActivationContract.bind(validatedManifest: validated,
+                operationalSourceCommit: identity.sourceCommit, operationalSourceTree: identity.sourceTree,
+                buildInputCommitmentSHA256: identity.buildInputCommitmentSHA256,
+                compiledLauncherSHA256: String(repeating: "c", count: 64), architectDirectiveID: "VIP-RUL-168",
+                ownerApprovalEvidenceReference: "synthetic-external-owner-attestation-reference",
+                optionalDetachAuthorized: false)
+            let record: [String: Any] = [
+                "schema": "vip.rul168.stage2.activation-record.v2", "attemptId": contract.attemptID,
+                "architectDirectiveId": contract.architectDirectiveID,
+                "ownerApprovalEvidenceReference": contract.ownerApprovalEvidenceReference,
+                "successorManifestSHA256": contract.successorManifestSHA256,
+                "operationalSourceCommit": contract.operationalSourceCommit,
+                "operationalSourceTree": contract.operationalSourceTree,
+                "buildInputCommitmentSHA256": contract.buildInputCommitmentSHA256,
+                "compiledLauncherSHA256": contract.compiledLauncherSHA256,
+                "acceptedArtifacts": contract.acceptedArtifacts,
+                "systemToolIdentities": contract.systemToolIdentities.map { ["path": $0.path, "sha256": $0.sha256] },
+                "durableAdmissionMarkerPath": contract.durableAdmissionMarkerPath,
+                "allowedOperations": contract.allowedOperations,
+                "filesystemMutationScope": contract.filesystemMutationScope,
+                "loopbackEndpoints": contract.loopbackEndpoints, "deadlines": contract.deadlines,
+                "abortAndPreservationRules": contract.abortAndPreservationRules,
+                "optionalDetachAuthorized": false,
+                "trustModel": ["humanOwnerAuthentication": "EXTERNAL_TO_LAUNCHER",
+                    "localExecutionContractValidation": "REQUIRED",
+                    "selfAssertedRecordIsNotIndependentOwnerAuthentication": true],
+            ]
+            let activation = try JSONSerialization.data(withJSONObject: record, options: [.sortedKeys, .withoutEscapingSlashes])
+            try expectThrows({ try Stage2OperationalLauncher.prepare(manifestBytes: bytes,
+                activationBytes: activation, arguments: detachArgs, buildIdentity: identity,
+                observedLauncherSHA256: String(repeating: "c", count: 64),
+                architectDirectiveID: "VIP-RUL-168",
+                ownerApprovalEvidenceReference: "synthetic-external-owner-attestation-reference") },
+                "accepted detach without its separate activation grant")
+        }
+#endif
 
         test("RUL161 shared operation sequence is typed, ordered, and omits separately authorized detach") {
             let manifestPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)

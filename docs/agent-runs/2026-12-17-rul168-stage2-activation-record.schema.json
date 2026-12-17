@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vip.rul168.stage2.activation-record.v2",
+  "title": "VIP RUL-168 Stage 2 Activation Record",
+  "description": "Local execution-contract binding only. It is not cryptographic proof of human Owner identity or approval.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "attemptId", "architectDirectiveId", "ownerApprovalEvidenceReference",
+    "successorManifestSHA256", "operationalSourceCommit", "operationalSourceTree", "buildInputCommitmentSHA256",
+    "compiledLauncherSHA256", "acceptedArtifacts", "systemToolIdentities",
+    "durableAdmissionMarkerPath", "allowedOperations", "filesystemMutationScope",
+    "loopbackEndpoints", "deadlines", "abortAndPreservationRules", "optionalDetachAuthorized", "trustModel"
+  ],
+  "properties": {
+    "schema": { "const": "vip.rul168.stage2.activation-record.v2" },
+    "attemptId": { "const": "rul156-20261216-b" },
+    "architectDirectiveId": { "type": "string", "pattern": "^VIP-RUL-[0-9]{3}$" },
+    "ownerApprovalEvidenceReference": { "type": "string", "minLength": 1, "maxLength": 512 },
+    "successorManifestSHA256": { "$ref": "#/$defs/sha256" },
+    "operationalSourceCommit": { "$ref": "#/$defs/gitObjectId" },
+    "operationalSourceTree": { "$ref": "#/$defs/gitObjectId" },
+    "buildInputCommitmentSHA256": { "$ref": "#/$defs/sha256" },
+    "compiledLauncherSHA256": { "$ref": "#/$defs/sha256" },
+    "acceptedArtifacts": {
+      "type": "object", "additionalProperties": false,
+      "required": ["app", "helper", "control", "bundleManifest", "appEntitlements", "helperEntitlements"],
+      "properties": {
+        "app": { "$ref": "#/$defs/sha256" },
+        "helper": { "$ref": "#/$defs/sha256" },
+        "control": { "$ref": "#/$defs/sha256" },
+        "bundleManifest": { "$ref": "#/$defs/sha256" },
+        "appEntitlements": { "$ref": "#/$defs/sha256" },
+        "helperEntitlements": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "systemToolIdentities": {
+      "type": "array", "minItems": 8, "maxItems": 8,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["path", "sha256"],
+        "properties": {
+          "path": { "type": "string", "enum": ["/usr/bin/codesign", "/usr/bin/shasum", "/bin/mkdir", "/usr/bin/hdiutil", "/usr/sbin/diskutil", "/usr/libexec/PlistBuddy", "/bin/df", "/usr/bin/stat"] },
+          "sha256": { "$ref": "#/$defs/sha256" }
+        }
+      }
+    },
+    "durableAdmissionMarkerPath": { "const": "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage2/attempt-rul156-20261216-b.consumed" },
+    "allowedOperations": { "type": "array", "uniqueItems": true, "minItems": 24, "maxItems": 24, "items": { "type": "string" } },
+    "filesystemMutationScope": { "type": "array", "uniqueItems": true, "minItems": 1, "items": { "type": "string" } },
+    "loopbackEndpoints": { "const": ["127.0.0.1:49152/TCP", "[::1]:49153/TCP", "127.0.0.1:49154/UDP"] },
+    "deadlines": {
+      "type": "object", "additionalProperties": false,
+      "required": ["globalBudgetNs", "operationalStopStartOffsetNs", "stopReapReserveNs", "termGraceMaxNs", "directChildReapMaxNs", "postAttemptEvidenceMaxNs", "separateDetachMaxNs"],
+      "properties": {
+        "globalBudgetNs": { "const": 180000000000 },
+        "operationalStopStartOffsetNs": { "const": 150000000000 },
+        "stopReapReserveNs": { "const": 30000000000 },
+        "termGraceMaxNs": { "const": 5000000000 },
+        "directChildReapMaxNs": { "const": 10000000000 },
+        "postAttemptEvidenceMaxNs": { "const": 30000000000 },
+        "separateDetachMaxNs": { "const": 10000000000 }
+      }
+    },
+    "abortAndPreservationRules": { "type": "array", "uniqueItems": true, "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+    "optionalDetachAuthorized": { "type": "boolean" }
+    ,"trustModel": {
+      "type": "object", "additionalProperties": false,
+      "required": ["humanOwnerAuthentication", "localExecutionContractValidation", "selfAssertedRecordIsNotIndependentOwnerAuthentication"],
+      "properties": {
+        "humanOwnerAuthentication": { "const": "EXTERNAL_TO_LAUNCHER" },
+        "localExecutionContractValidation": { "const": "REQUIRED" },
+        "selfAssertedRecordIsNotIndependentOwnerAuthentication": { "const": true }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "gitObjectId": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+  },
+  "trustModel": {
+    "humanOwnerAuthentication": "EXTERNAL_TO_LAUNCHER",
+    "localExecutionContractValidation": "REQUIRED",
+    "selfAssertedRecordIsNotIndependentOwnerAuthentication": true,
+    "canonicalForm": "UTF-8 JSON with lexicographically sorted object keys and compact separators; exact canonical bytes required"
+  }
+}
