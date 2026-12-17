@@ -686,6 +686,9 @@ public struct Stage2OperationResult: Equatable {
     /// Declared outputs that could not be produced or interpreted because the
     /// operation failed. Kept explicit so a missing record cannot disappear.
     public let unavailableOutputIDs: [String]
+    /// Per-channel capture facts for process-backed effects. Empty for effects
+    /// that do not collect process output.
+    public let outputCaptureAttribution: [String: String]
     /// A failed result must retain its measured failure cause. Observations may
     /// still be success-shaped when a separate execution condition failed, so
     /// the cause is recorded independently instead of erasing valid evidence.
@@ -693,10 +696,12 @@ public struct Stage2OperationResult: Equatable {
     public let passed: Bool
 
     public init(operation: Stage2OperationID, evidence: [Stage2EvidenceAssertion],
-                unavailableOutputIDs: [String] = [], failure: Failure? = nil, passed: Bool) {
+                unavailableOutputIDs: [String] = [], outputCaptureAttribution: [String: String] = [:],
+                failure: Failure? = nil, passed: Bool) {
         self.operation = operation
         self.evidence = evidence
         self.unavailableOutputIDs = unavailableOutputIDs
+        self.outputCaptureAttribution = outputCaptureAttribution
         self.failure = failure
         self.passed = passed
     }
@@ -1149,6 +1154,143 @@ public protocol CommandExecutor {
 public struct SystemMonotonicClock: MonotonicClock {
     public init() {}
     public var now: UInt64 { DispatchTime.now().uptimeNanoseconds }
+}
+
+enum Stage2OutputChannelStatus: Equatable {
+    case complete
+    case truncated
+    case limitExceeded
+    case deadlineExpired
+    case channelStillOpen
+    case readFailed(Int32)
+
+    var description: String {
+        switch self {
+        case .complete: return "complete"
+        case .truncated: return "truncated"
+        case .limitExceeded: return "limit-exceeded"
+        case .deadlineExpired: return "deadline-expired"
+        case .channelStillOpen: return "channel-still-open"
+        case .readFailed(let code): return "read-failed-\(code)"
+        }
+    }
+}
+
+struct Stage2OutputChannelResult: Equatable {
+    let bytes: Data
+    let discardedByteCount: UInt64
+    let eofObserved: Bool
+    let deadlineExpired: Bool
+    let channelStillOpen: Bool
+    let status: Stage2OutputChannelStatus
+
+    func satisfiesRequiredOutput(_ required: Bool) -> Bool {
+        !required || status == .complete
+    }
+
+    func attribution(prefix: String, channel: String) -> [String: String] {
+        let key = "\(prefix).\(channel)"
+        return ["\(key).status": status.description,
+                "\(key).retainedBytes": String(bytes.count),
+                "\(key).discardedBytes": String(discardedByteCount),
+                "\(key).eofObserved": String(eofObserved),
+                "\(key).deadlineExpired": String(deadlineExpired),
+                "\(key).channelStillOpen": String(channelStillOpen)]
+    }
+}
+
+/// Bounded nonblocking pipe reader shared by synthetic tests and the gated
+/// operational adapter. It never owns or closes the descriptor.
+final class Stage2BoundedOutputChannel {
+    private let fileDescriptor: Int32
+    private let maximumBytes: Int
+    private(set) var bytes = Data()
+    private(set) var discardedByteCount: UInt64 = 0
+    private(set) var eofObserved = false
+    private(set) var readError: Int32?
+    private var overflowObserved = false
+
+    init(fileDescriptor: Int32, maximumBytes: Int) {
+        self.fileDescriptor = fileDescriptor
+        self.maximumBytes = max(0, maximumBytes)
+        let flags = fcntl(fileDescriptor, F_GETFL)
+        if flags < 0 || fcntl(fileDescriptor, F_SETFL, flags | O_NONBLOCK) < 0 {
+            readError = errno
+        }
+    }
+
+    var isTerminal: Bool { eofObserved || readError != nil }
+
+    /// Performs bounded work so a continuously-writing peer cannot starve
+    /// process deadline checks. Excess bytes are drained and counted.
+    func drainAvailable(maximumReadCalls: Int = 8) {
+        guard readError == nil, !eofObserved else { return }
+        var buffer = [UInt8](repeating: 0, count: 16 * 1024)
+        for _ in 0..<max(1, maximumReadCalls) {
+            let count = buffer.withUnsafeMutableBytes { rawBuffer in
+                Darwin.read(fileDescriptor, rawBuffer.baseAddress, rawBuffer.count)
+            }
+            if count > 0 {
+                let amount = Int(count)
+                let remaining = max(0, maximumBytes - bytes.count)
+                let retained = min(remaining, amount)
+                if retained > 0 { bytes.append(contentsOf: buffer.prefix(retained)) }
+                if amount > retained {
+                    overflowObserved = true
+                    let (total, overflow) = discardedByteCount.addingReportingOverflow(UInt64(amount - retained))
+                    discardedByteCount = overflow ? UInt64.max : total
+                }
+            } else if count == 0 {
+                eofObserved = true
+                return
+            } else if errno == EINTR {
+                continue
+            } else if errno == EAGAIN || errno == EWOULDBLOCK {
+                return
+            } else {
+                readError = errno
+                return
+            }
+        }
+    }
+
+    func finalize(until deadline: UInt64, clock: MonotonicClock) -> Stage2OutputChannelResult {
+        while !eofObserved, readError == nil, clock.now < deadline {
+            let beforeBytes = bytes.count
+            let beforeDiscarded = discardedByteCount
+            drainAvailable()
+            if !eofObserved, readError == nil, bytes.count == beforeBytes,
+               discardedByteCount == beforeDiscarded {
+                Thread.sleep(forTimeInterval: 0.001)
+            }
+        }
+        // One final bounded poll captures bytes that became readable at the
+        // deadline without ever waiting synchronously for EOF.
+        drainAvailable()
+        let expired = !eofObserved && readError == nil && clock.now >= deadline
+        let open = !eofObserved && readError == nil
+        let status: Stage2OutputChannelStatus
+        if let readError { status = .readFailed(readError) }
+        else if eofObserved { status = overflowObserved ? .truncated : .complete }
+        else if overflowObserved { status = .limitExceeded }
+        else if expired { status = .deadlineExpired }
+        else { status = .channelStillOpen }
+        return Stage2OutputChannelResult(bytes: bytes, discardedByteCount: discardedByteCount,
+            eofObserved: eofObserved, deadlineExpired: expired, channelStillOpen: open, status: status)
+    }
+
+    func snapshot(deadlineExpired: Bool = false) -> Stage2OutputChannelResult {
+        let open = !eofObserved && readError == nil
+        let status: Stage2OutputChannelStatus
+        if let readError { status = .readFailed(readError) }
+        else if eofObserved { status = overflowObserved ? .truncated : .complete }
+        else if overflowObserved { status = .limitExceeded }
+        else if deadlineExpired { status = .deadlineExpired }
+        else { status = .channelStillOpen }
+        return Stage2OutputChannelResult(bytes: bytes, discardedByteCount: discardedByteCount,
+            eofObserved: eofObserved, deadlineExpired: deadlineExpired && open,
+            channelStillOpen: open, status: status)
+    }
 }
 
 public struct InertProcessLimits {

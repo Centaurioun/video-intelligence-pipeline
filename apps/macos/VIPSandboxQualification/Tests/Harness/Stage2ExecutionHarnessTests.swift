@@ -1312,6 +1312,85 @@ private struct Stage2ExecutionHarnessTests {
             try expect(record.outputCaptureStatus == .missingEvidence, "empty required evidence was not classified")
         }
 
+        test("RUL171 shared bounded channel capture completes both pipe EOF and bytes") {
+            var stdout = [Int32](repeating: -1, count: 2)
+            var stderr = [Int32](repeating: -1, count: 2)
+            try expect(Darwin.pipe(&stdout) == 0 && Darwin.pipe(&stderr) == 0, "could not create inert pipe pair")
+            defer { _ = Darwin.close(stdout[0]); _ = Darwin.close(stdout[1]); _ = Darwin.close(stderr[0]); _ = Darwin.close(stderr[1]) }
+            let outCapture = Stage2BoundedOutputChannel(fileDescriptor: stdout[0], maximumBytes: 32)
+            let errCapture = Stage2BoundedOutputChannel(fileDescriptor: stderr[0], maximumBytes: 32)
+            let outBytes = Data("stdout-complete".utf8), errBytes = Data("stderr-complete".utf8)
+            let outWritten = outBytes.withUnsafeBytes { Darwin.write(stdout[1], $0.baseAddress, $0.count) }
+            let errWritten = errBytes.withUnsafeBytes { Darwin.write(stderr[1], $0.baseAddress, $0.count) }
+            try expect(outWritten == outBytes.count && errWritten == errBytes.count, "could not write inert pipe payloads")
+            _ = Darwin.close(stdout[1]); stdout[1] = -1
+            _ = Darwin.close(stderr[1]); stderr[1] = -1
+            outCapture.drainAvailable(maximumReadCalls: 8); errCapture.drainAvailable(maximumReadCalls: 8)
+            let out = outCapture.snapshot(), err = errCapture.snapshot()
+            try expect(out.status == .complete && out.eofObserved && out.bytes == outBytes, "stdout EOF or bytes were not captured completely")
+            try expect(err.status == .complete && err.eofObserved && err.bytes == errBytes, "stderr EOF or bytes were not captured completely")
+        }
+
+        test("RUL171 bounded channel capture attributes overflow without losing its prefix") {
+            var descriptors = [Int32](repeating: -1, count: 2)
+            try expect(Darwin.pipe(&descriptors) == 0, "could not create inert overflow pipe")
+            defer { _ = Darwin.close(descriptors[0]); _ = Darwin.close(descriptors[1]) }
+            let capture = Stage2BoundedOutputChannel(fileDescriptor: descriptors[0], maximumBytes: 8)
+            let payload = Data("0123456789abcdef".utf8)
+            let written = payload.withUnsafeBytes { Darwin.write(descriptors[1], $0.baseAddress, $0.count) }
+            try expect(written == payload.count, "could not write inert overflow payload")
+            capture.drainAvailable(maximumReadCalls: 8)
+            let openResult = capture.snapshot()
+            try expect(openResult.status == .limitExceeded && openResult.channelStillOpen,
+                       "overflow before EOF was not attributed as limit-exceeded")
+            try expect(openResult.bytes == Data("01234567".utf8) && openResult.discardedByteCount == 8,
+                       "bounded collector did not retain its prefix and count discarded bytes")
+            try expect(!openResult.satisfiesRequiredOutput(true), "incomplete required output was accepted")
+            _ = Darwin.close(descriptors[1]); descriptors[1] = -1
+            capture.drainAvailable(maximumReadCalls: 8)
+            let closedResult = capture.snapshot()
+            try expect(closedResult.status == .truncated && closedResult.eofObserved,
+                       "overflow followed by EOF was not classified as truncated")
+        }
+
+        test("RUL171 retained pipe writer returns channel-open state with partial bytes") {
+            var descriptors = [Int32](repeating: -1, count: 2)
+            try expect(Darwin.pipe(&descriptors) == 0, "could not create inert retained-writer pipe")
+            defer { _ = Darwin.close(descriptors[0]); _ = Darwin.close(descriptors[1]) }
+            let capture = Stage2BoundedOutputChannel(fileDescriptor: descriptors[0], maximumBytes: 64)
+            let requiredPrefix = Data("REQUIRED-VALUE".utf8)
+            let written = requiredPrefix.withUnsafeBytes { Darwin.write(descriptors[1], $0.baseAddress, $0.count) }
+            try expect(written == requiredPrefix.count, "could not write inert retained-writer prefix")
+            capture.drainAvailable(maximumReadCalls: 8)
+            let partial = capture.snapshot()
+            try expect(partial.status == .channelStillOpen && partial.channelStillOpen, "open writer was mistaken for EOF")
+            try expect(partial.bytes == requiredPrefix && !partial.satisfiesRequiredOutput(true), "partial required bytes were accepted as complete evidence")
+            let rejected = Stage2OperationResult(operation: .readVolumeUUID, evidence: [],
+                unavailableOutputIDs: ["evidence.scratchVolumeUUID"],
+                outputCaptureAttribution: partial.attribution(prefix: "read-volume-uuid", channel: "stdout"),
+                failure: .requiredOutputIncomplete, passed: false)
+            try expect(!rejected.passed && rejected.failure == .requiredOutputIncomplete,
+                       "incomplete required output was promoted to operation success")
+            try expect(rejected.outputCaptureAttribution["read-volume-uuid.stdout.status"] == "channel-still-open",
+                       "operation result did not retain incomplete channel attribution")
+        }
+
+        test("RUL171 exhausted finalization deadline preserves partial bytes and reports expiry") {
+            var descriptors = [Int32](repeating: -1, count: 2)
+            try expect(Darwin.pipe(&descriptors) == 0, "could not create inert deadline pipe")
+            defer { _ = Darwin.close(descriptors[0]); _ = Darwin.close(descriptors[1]) }
+            let capture = Stage2BoundedOutputChannel(fileDescriptor: descriptors[0], maximumBytes: 64)
+            let payload = Data("partial-before-deadline".utf8)
+            let written = payload.withUnsafeBytes { Darwin.write(descriptors[1], $0.baseAddress, $0.count) }
+            try expect(written == payload.count, "could not write inert deadline payload")
+            capture.drainAvailable(maximumReadCalls: 8)
+            let deadlineClock = FakeClock(0)
+            let result = capture.finalize(until: 0, clock: deadlineClock)
+            try expect(result.status == .deadlineExpired && result.deadlineExpired && result.channelStillOpen,
+                       "open channel at deadline was not explicitly classified")
+            try expect(result.bytes == payload && !result.satisfiesRequiredOutput(true), "partial deadline evidence was lost or accepted")
+        }
+
         test("RUL157 long-lived inert process remains alive through dependent work then stops and reaps") {
             let runner = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.path
             let limits = try InertProcessLimits(maximumRuntime: DurationBudget(argument: "3s"),
