@@ -276,6 +276,80 @@ class DesktopWorkspace:
             })
         return {"status": "OK", "collection": collection.__dict__, "selections": selections}
 
+    def collection_seek_request(self, collection_id: str, selection_id: str) -> dict[str, Any]:
+        """Resolve one saved point/window to current authorized native seek coordinates."""
+        from .discovery_service import _resolve_source_entry_playback
+
+        denied = {"status": "UNAVAILABLE", "error_code": "SOURCE_SEEK_UNAVAILABLE",
+                  "source_locator": None}
+        try:
+            self.collections.get(collection_id)
+            points = []
+            offset = 0
+            while True:
+                page = self.collections.list_selections(collection_id, limit=100, offset=offset)
+                points.extend(item for item in page if item.selection_id == selection_id)
+                if len(page) < 100 or len(points) > 1:
+                    break
+                offset += len(page)
+            windows = []
+            offset = 0
+            while True:
+                page = self.collections.list_window_references(collection_id, limit=100, offset=offset)
+                windows.extend(item for item in page if item.selection_id == selection_id)
+                if len(page) < 100 or len(windows) > 1:
+                    break
+                offset += len(page)
+            if len(points) + len(windows) != 1:
+                return denied
+
+            if points:
+                item = points[0]
+                kind, occurrence_id = "POINT", item.occurrence_id
+                revision_id, digest, stream_index = item.revision_id, item.source_sha256, item.stream_index
+                target_pts, end_pts = item.pts, None
+                timebase_num, timebase_den = item.timebase_num, item.timebase_den
+            else:
+                item = windows[0].hit_key
+                kind, occurrence_id = "WINDOW", item.occurrence_id
+                revision_id, digest, stream_index = (
+                    item.source_revision_id, item.source_sha256, item.stream_index,
+                )
+                target_pts, end_pts = item.start_pts, item.end_pts_exclusive
+                timebase_num, timebase_den = item.timebase_num, item.timebase_den
+
+            if (type(target_pts) is not int or type(timebase_num) is not int or timebase_num <= 0
+                    or type(timebase_den) is not int or timebase_den <= 0
+                    or (end_pts is not None and (type(end_pts) is not int or end_pts <= target_pts))):
+                return denied
+            occurrence_matches = [entry for entry in self.context.manifest.entries
+                                  if self._occurrence_id(entry) == occurrence_id]
+            if len(occurrence_matches) != 1:
+                return denied
+            matches = [entry for entry in occurrence_matches
+                       if entry.revision_id == revision_id and entry.source_sha256 == digest
+                       and entry.selected_stream_index == stream_index]
+            if len(matches) != 1:
+                return denied
+            entry = matches[0]
+            # This existing resolver rechecks playback policy, current bytes and
+            # occurrence identity. Its path is deliberately discarded here.
+            current_path = _resolve_source_entry_playback(self.context, entry)
+            if current_path.resolve(strict=True) != entry.source_path.resolve(strict=True):
+                return denied
+            seek = {
+                "selection_kind": kind, "occurrence_id": occurrence_id,
+                "source_revision_id": revision_id, "source_sha256": digest,
+                "stream_index": stream_index, "target_pts": target_pts,
+                "timebase_num": timebase_num, "timebase_den": timebase_den,
+            }
+            if end_pts is not None:
+                seek["end_pts_exclusive"] = end_pts
+            return {"status": "OK", "seek_request": seek,
+                    "resolution_state": "AUTHORIZED_AT_RESOLUTION_TIME"}
+        except (OSError, RuntimeError, TypeError, ValueError, KeyError):
+            return denied
+
     def add_candidate(self, collection_id: str, candidate_ref: str) -> dict[str, Any]:
         from .discovery_service import _resolve_candidate_reference
         binding = _resolve_candidate_reference(self.context, candidate_ref)

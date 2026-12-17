@@ -1,7 +1,7 @@
 {
   "schema_id": "vip.fin26.d22-desktop-consumer-contract.v1",
-  "contract_version": "1.0.0",
-  "status": "DEVELOPMENT_HANDOFF_PENDING_D21_REVIEW",
+  "contract_version": "1.1.0",
+  "status": "DEVELOPMENT_HANDOFF_PENDING_SA21",
   "producer": {
     "lane": "D21",
     "branch": "codex/vipfin26-d21-20261217",
@@ -24,7 +24,8 @@
       "collection_add_candidate",
       "collection_add_window",
       "collection_detail",
-      "collection_list_references"
+      "collection_list_references",
+      "collection_seek_request"
     ],
     "query_unknown_operation": "UNAVAILABLE"
   },
@@ -74,14 +75,24 @@
     "point_and_window": "Selections retain their typed source identity and native timing coordinates across collection close/reopen.",
     "offline_source": "Saved selections remain visible and report UNAVAILABLE when the original source is absent; previously cached preview bytes may remain AVAILABLE.",
     "refresh": "NOT_PROVIDED by the D21 Bridge contract; preserve the D13 UI refresh obligation for the consuming lane.",
-    "seek": "NOT_PROVIDED as a Bridge operation; any future consumer must use an explicitly authorized playback integration and preserve source-native timing."
+    "seek": {
+      "operation": "collection_seek_request",
+      "request": {"collection_id": "string", "selection_id": "string"},
+      "resolution": "Resolve exactly one persisted selection; validate occurrence, revision, source digest, stream and integer PTS/rational timebase; revalidate current source bytes and playback authority through the existing resolver.",
+      "point": "Return the exact saved point PTS.",
+      "window": "Return start PTS as the default target and preserve end_pts_exclusive separately.",
+      "refusal": "Missing/ambiguous/stale/removed selection, changed revision or bytes, offline source, invalid time evidence, or missing playback authority fails closed with no locator.",
+      "authority_lifetime": "The request records successful resolution at that time only. Consumers must revalidate current identity and authorization when playback occurs.",
+      "side_effects": "No playback is executed and no private source locator is returned."
+    }
   },
   "verification_scope": {
     "evidence": "Generated fixtures and focused integration tests only.",
     "not_established": [
       "real-media behavior",
       "mounted playback",
-      "frame-accurate seeking",
+      "native UI seek action",
+      "actual playback",
       "UI refresh behavior",
       "production availability",
       "operational qualification",

@@ -108,7 +108,7 @@ def test_personal_local_bridge_keeps_session_refusal_and_no_match_states():
     assert session.calls == [("nothing", 10), ("refused", 10)]
 
 
-def test_desktop_bridge_generated_discovery_preview_and_selection_lifecycle(tmp_path):
+def test_desktop_bridge_generated_discovery_preview_and_selection_lifecycle(tmp_path, monkeypatch):
     """Exercise one generated catalog/search/inspect/save/reopen/seek-ready journey."""
     import base64
     import io
@@ -124,6 +124,7 @@ def test_desktop_bridge_generated_discovery_preview_and_selection_lifecycle(tmp_
     from vip_fvs.collections import VerifiedWindowReference
     from vip_fvs.discovery_service import DiscoveryExecutionContext
     from vip_fvs.preview_catalog import preview_configuration
+    from vip_fvs.source_playback_policy import SourcePlaybackAuthorization
     from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
     from vip_fvs.personal_local_library_search import (
         PersonalLocalLibrarySearchHit, PersonalLocalLibrarySearchResult,
@@ -184,12 +185,23 @@ def test_desktop_bridge_generated_discovery_preview_and_selection_lifecycle(tmp_
         "catalog_sha256": hashlib.sha256(canonical_bytes(preview_body)).hexdigest(),
     })
     (cache_root / "catalog.json").write_bytes(catalog_bytes)
+    playback_authorization = SourcePlaybackAuthorization(
+        "playback-policy-ballet", (source.revision_id,), "SOURCE_PLAYBACK", "SYNTHETIC",
+        ("source_media",), "LOCAL_ONLY", "SOURCE_REFERENCE", "2030-01-01T00:00:00Z",
+        None, "f" * 64, "ALLOW", True,
+    )
+    playback_authorized = {"enabled": False}
     context = DiscoveryExecutionContext(
         index_root=fx["index_root"], manifest=manifest, runtime=runtime,
         semantic_space=runtime.semantic_space, engine=PersistentLocalSemanticIndexEngine(),
         allow_verified_multi_occurrence_attribution=True,
         inventory_payloads=(inventory,),
         preview_cache_root=cache_root,
+        source_playback_policy_resolver=lambda revision_id: (
+            playback_authorization
+            if playback_authorized["enabled"] and revision_id == source.revision_id else None
+        ),
+        source_playback_egress_manifest_digest="f" * 64,
     )
 
     state_root = tmp_path / "library-state"
@@ -280,6 +292,23 @@ def test_desktop_bridge_generated_discovery_preview_and_selection_lifecycle(tmp_
             point_candidate["source_sample_pts"], point_candidate["source_timebase_num"],
             point_candidate["source_timebase_den"],
         )
+        unauthorized_seek = exchange("point-seek-denied", "collection_seek_request", {
+            "collection_id": collection_id, "selection_id": point["selection_id"],
+        })
+        assert unauthorized_seek["status"] == "UNAVAILABLE"
+        assert unauthorized_seek["result"]["error_code"] == "SOURCE_SEEK_UNAVAILABLE"
+        playback_authorized["enabled"] = True
+        seek_point = exchange("point-seek", "collection_seek_request", {
+            "collection_id": collection_id, "selection_id": point["selection_id"],
+        })
+        assert seek_point["status"] == "OK", seek_point
+        assert seek_point["result"]["seek_request"] == {
+            "selection_kind": "POINT", "occurrence_id": occurrence_id,
+            "source_revision_id": source.revision_id, "source_sha256": source.source_sha256,
+            "stream_index": source.selected_stream_index, "target_pts": point["pts"],
+            "timebase_num": point["timebase_num"], "timebase_den": point["timebase_den"],
+        }
+        assert str(source.source_path) not in json.dumps(seek_point)
 
         preview = exchange("preview", "cached_preview", {
             "candidate_ref": point_candidate["candidate_ref"], "preview_kind": "CONTACT_SHEET",
@@ -315,6 +344,17 @@ def test_desktop_bridge_generated_discovery_preview_and_selection_lifecycle(tmp_
                 window["hit_key"]["timebase_num"], window["hit_key"]["timebase_den"]) == (
             1001, 2003, 1001, 30000,
         )
+        seek_window = exchange("window-seek", "collection_seek_request", {
+            "collection_id": collection_id, "selection_id": window["selection_id"],
+        })
+        assert seek_window["status"] == "OK", seek_window
+        assert seek_window["result"]["seek_request"] == {
+            "selection_kind": "WINDOW", "occurrence_id": occurrence_id,
+            "source_revision_id": source.revision_id, "source_sha256": source.source_sha256,
+            "stream_index": source.selected_stream_index, "target_pts": 1001,
+            "end_pts_exclusive": 2003, "timebase_num": 1001, "timebase_den": 30000,
+        }
+        assert str(source.source_path) not in json.dumps(seek_window)
 
         server.close()
         server = BridgeServer(
@@ -331,7 +371,60 @@ def test_desktop_bridge_generated_discovery_preview_and_selection_lifecycle(tmp_
         })["result"]["references"]
         assert saved_point["current_identity_state"] == "MATCHED"
         assert saved_point["source_availability"] == "AVAILABLE"
+        assert exchange("seek-after-reopen", "collection_seek_request", {
+            "collection_id": collection_id, "selection_id": point["selection_id"],
+        })["status"] == "OK"
         assert saved_window == [window]
+
+        from dataclasses import replace
+        workspace = server._workspace
+        original_list_selections = workspace.collections.list_selections
+        monkeypatch.setattr(workspace.collections, "list_selections", lambda cid, *, limit=50, offset=0: [
+            replace(row, timebase_num=0) if row.selection_id == point["selection_id"] else row
+            for row in original_list_selections(cid, limit=limit, offset=offset)
+        ])
+        invalid_time = exchange("seek-invalid-timebase", "collection_seek_request", {
+            "collection_id": collection_id, "selection_id": point["selection_id"],
+        })
+        assert invalid_time["status"] == "UNAVAILABLE"
+        assert invalid_time["result"]["source_locator"] is None
+        monkeypatch.setattr(workspace.collections, "list_selections", original_list_selections)
+
+        original_manifest = workspace.context.manifest
+        duplicate_entry = original_manifest.entries[0]
+        ambiguous_entries = tuple(sorted((
+            duplicate_entry,
+            replace(duplicate_entry, revision_id="other-revision",
+                    source_path=duplicate_entry.source_path.with_name("other-source.mp4")),
+        ), key=lambda entry: (entry.revision_id.encode(), str(entry.source_path).encode())))
+        workspace.context = replace(
+            workspace.context,
+            manifest=replace(original_manifest, entries=ambiguous_entries),
+        )
+        original_occurrence_id = workspace._occurrence_id
+        monkeypatch.setattr(workspace, "_occurrence_id", lambda _entry: occurrence_id)
+        ambiguous = exchange("seek-ambiguous-occurrence", "collection_seek_request", {
+            "collection_id": collection_id, "selection_id": point["selection_id"],
+        })
+        assert ambiguous["status"] == "UNAVAILABLE"
+        workspace.context = replace(
+            workspace.context,
+            manifest=replace(original_manifest, entries=(replace(duplicate_entry, revision_id="changed-revision"),)),
+        )
+        changed_identity = exchange("seek-changed-revision", "collection_seek_request", {
+            "collection_id": collection_id, "selection_id": point["selection_id"],
+        })
+        assert changed_identity["status"] == "UNAVAILABLE"
+        monkeypatch.setattr(workspace, "_occurrence_id", original_occurrence_id)
+        workspace.context = replace(workspace.context, manifest=original_manifest)
+
+        original_source_bytes = source.source_path.read_bytes()
+        source.source_path.write_bytes(original_source_bytes + b"changed-after-save")
+        changed_bytes_seek = exchange("seek-changed-bytes", "collection_seek_request", {
+            "collection_id": collection_id, "selection_id": point["selection_id"],
+        })
+        assert changed_bytes_seek["status"] == "UNAVAILABLE"
+        source.source_path.write_bytes(original_source_bytes)
 
         source.source_path.rename(source.source_path.with_suffix(".offline"))
         offline = exchange("offline-catalog", "media_catalog", {
@@ -342,6 +435,20 @@ def test_desktop_bridge_generated_discovery_preview_and_selection_lifecycle(tmp_
         assert still_saved["status"] == "OK"
         assert len(still_saved["result"]["selections"]) == 1
         assert still_saved["result"]["selections"][0]["source_availability"] == "UNAVAILABLE"
+        denied_seek = exchange("seek-offline", "collection_seek_request", {
+            "collection_id": collection_id, "selection_id": point["selection_id"],
+        })
+        assert denied_seek["status"] == "UNAVAILABLE"
+        assert denied_seek["result"]["error_code"] == "SOURCE_SEEK_UNAVAILABLE"
+        assert denied_seek["result"]["source_locator"] is None
+        removed = exchange("remove-point", "collection_remove_selection", {
+            "collection_id": collection_id, "selection_id": point["selection_id"],
+        })
+        assert removed["status"] == "OK"
+        removed_seek = exchange("seek-removed", "collection_seek_request", {
+            "collection_id": collection_id, "selection_id": point["selection_id"],
+        })
+        assert removed_seek["status"] == "UNAVAILABLE"
         still_cached = exchange("offline-preview", "cached_preview", {
             "candidate_ref": point_candidate["candidate_ref"], "preview_kind": "CONTACT_SHEET",
         })

@@ -30,7 +30,7 @@ _OPERATIONS = {
     "search_by_image",
     "candidate_detail", "source_playback", "cached_preview", "similarity",
     "library", "source_identity_playback", "cached_preview_identity", "collection_list", "collection_detail",
-    "collection_create", "collection_rename", "collection_add_candidate",
+    "collection_create", "collection_rename", "collection_add_candidate", "collection_seek_request",
     "collection_remove_selection", "collection_add_window", "collection_list_references",
     "collection_remove_window", "index_manager",
     "index_manager_reconcile",
@@ -334,6 +334,7 @@ class BridgeServer:
             "cached_preview_identity": {"occurrence_id", "preview_kind"},
             "collection_list": _PAGED_FIELDS,
             "collection_detail": {"collection_id"},
+            "collection_seek_request": {"collection_id", "selection_id"},
             "collection_create": {"title"},
             "collection_rename": {"collection_id", "title"},
             "collection_add_candidate": {"collection_id", "candidate_ref"},
@@ -367,6 +368,7 @@ class BridgeServer:
             "source_identity_playback": {"occurrence_id"},
             "cached_preview_identity": {"occurrence_id", "preview_kind"},
             "collection_detail": {"collection_id"}, "collection_create": {"title"},
+            "collection_seek_request": {"collection_id", "selection_id"},
             "collection_rename": {"collection_id", "title"},
             "collection_add_candidate": {"collection_id", "candidate_ref"},
             "collection_remove_selection": {"collection_id", "selection_id"},
@@ -568,6 +570,12 @@ class BridgeServer:
             return self._desktop(lambda ws: ws.collections_page(**_page_arguments(arguments)))
         if operation == "collection_detail":
             return self._desktop(lambda ws: ws.collection_detail(arguments["collection_id"]))
+        if operation == "collection_seek_request":
+            if (type(arguments["collection_id"]) is not str or not arguments["collection_id"]
+                    or type(arguments["selection_id"]) is not str or not arguments["selection_id"]):
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            return self._desktop(lambda ws: ws.collection_seek_request(
+                arguments["collection_id"], arguments["selection_id"]))
         if operation == "collection_create":
             return self._desktop(lambda ws: {"status": "OK", "collection": ws.collections.create(arguments["title"]).__dict__})
         if operation == "collection_rename":
