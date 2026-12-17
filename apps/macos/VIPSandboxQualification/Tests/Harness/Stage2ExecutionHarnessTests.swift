@@ -771,7 +771,7 @@ private struct Stage2ExecutionHarnessTests {
             integrity["canonicalPayloadSHA256"] = ""
             wrong["integrity"] = integrity
             let payload = try JSONSerialization.data(withJSONObject: wrong, options: [.sortedKeys, .withoutEscapingSlashes])
-            let recomputedDigest = SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
+            let recomputedDigest = try Stage2SuccessorManifestIntegrity.canonicalPayloadDigest(payload)
             integrity["canonicalPayloadSHA256"] = recomputedDigest
             wrong["integrity"] = integrity
             let wrongBytes = try JSONSerialization.data(withJSONObject: wrong, options: [.sortedKeys, .withoutEscapingSlashes])

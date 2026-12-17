@@ -32,12 +32,10 @@ private enum Stage2CanonicalJSON: Codable {
 
 public enum Stage2SuccessorManifestIntegrity {
     public static let canonicalization = "UTF-8 JSON, lexicographically sorted object keys, compact separators, non-ASCII preserved; hash the document with integrity.canonicalPayloadSHA256 set to the empty string."
-    public static func validate(_ data: Data) throws -> String {
+    public static func canonicalPayloadDigest(_ data: Data) throws -> String {
         guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               var integrity = object["integrity"] as? [String: Any],
-              integrity["canonicalization"] as? String == canonicalization,
-              let expected = integrity["canonicalPayloadSHA256"] as? String,
-              expected.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil else { throw HarnessError.invalidManifest }
+              integrity["canonicalization"] as? String == canonicalization else { throw HarnessError.invalidManifest }
         integrity["canonicalPayloadSHA256"] = ""
         object["integrity"] = integrity
         let raw = try JSONSerialization.data(withJSONObject: object)
@@ -45,7 +43,15 @@ public enum Stage2SuccessorManifestIntegrity {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         let canonical = try encoder.encode(value)
-        let observed = SHA256.hash(data: canonical).map { String(format: "%02x", $0) }.joined()
+        return SHA256.hash(data: canonical).map { String(format: "%02x", $0) }.joined()
+    }
+
+    public static func validate(_ data: Data) throws -> String {
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let integrity = object["integrity"] as? [String: Any],
+              let expected = integrity["canonicalPayloadSHA256"] as? String,
+              expected.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil else { throw HarnessError.invalidManifest }
+        let observed = try canonicalPayloadDigest(data)
         guard observed == expected else { throw HarnessError.invalidManifest }
         return observed
     }
