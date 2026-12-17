@@ -767,7 +767,16 @@ private struct Stage2ExecutionHarnessTests {
             let bytes = try Data(contentsOf: path)
             var wrong = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
             wrong["proposedAttemptId"] = Stage2OperationalLauncher.consumedAttemptID
+            var integrity = wrong["integrity"] as! [String: Any]
+            integrity["canonicalPayloadSHA256"] = ""
+            wrong["integrity"] = integrity
+            let payload = try JSONSerialization.data(withJSONObject: wrong, options: [.sortedKeys, .withoutEscapingSlashes])
+            let recomputedDigest = SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
+            integrity["canonicalPayloadSHA256"] = recomputedDigest
+            wrong["integrity"] = integrity
             let wrongBytes = try JSONSerialization.data(withJSONObject: wrong, options: [.sortedKeys, .withoutEscapingSlashes])
+            try expect(try Stage2SuccessorManifestIntegrity.validate(wrongBytes) == recomputedDigest,
+                "consumed-attempt rejection fixture does not carry a valid successor manifest digest")
             try expectThrows({ try Stage2ValidatedSuccessorManifest.load(wrongBytes) },
                 "accepted the permanently consumed original attempt as the proposed one")
             let detachArgs = try Stage2OperationalArgumentParser.parse(["--activation-record",
