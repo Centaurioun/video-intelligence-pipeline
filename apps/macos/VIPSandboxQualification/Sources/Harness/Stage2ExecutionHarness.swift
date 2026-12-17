@@ -19,6 +19,15 @@ public enum HarnessError: Error, Equatable {
     case preflightRejected
     case authorityRejected
     case sessionNotReady
+    case invalidActivationRecord
+}
+
+public enum Stage2BuildMode {
+#if VIP_STAGE2_OPERATIONAL_BUILD
+    public static let operationalDispatchAvailable = true
+#else
+    public static let operationalDispatchAvailable = false
+#endif
 }
 
 public struct SystemToolIdentity: Decodable, Equatable {
@@ -154,6 +163,7 @@ public struct Stage2Manifest: Decodable {
     public struct Operation: Decodable {
         public let id: String
         public let dependsOn: [String]
+        public let outputs: [String]?
         public let executablePath: String?
         public let executionKind: String
         public let adapterEntryPoint: String?
@@ -161,8 +171,34 @@ public struct Stage2Manifest: Decodable {
         public let localBudgetNs: UInt64
         public let deadlineOffsetNs: UInt64?
         public let abortOnFailure: Bool
+        public let identityContract: SentinelIdentityContract?
+        public let stdoutEvidencePath: String?
+        public let expectedSha256: String?
+        public let expectedDigests: [String]?
+        public let inputs: [String]?
     }
-    public enum JSONValue: Codable {
+    public struct SentinelIdentityPath: Decodable, Equatable {
+        public let evidencePrefix: String
+        public let path: String
+        public let kind: String
+        public let size: UInt64?
+        public let sha256: String?
+    }
+    public struct SentinelIdentityContract: Decodable, Equatable {
+        public let paths: [SentinelIdentityPath]
+        public let noFollow: Bool
+        public let deviceInodeEncoding: String
+        public let requireUniquePathAndIdentityRecords: Bool
+    }
+    public struct PredecessorManifest: Decodable {
+        public let path: String
+        public let sha256: String
+    }
+    public struct Integrity: Decodable {
+        public let canonicalization: String
+        public let canonicalPayloadSHA256: String
+    }
+    public enum JSONValue: Codable, Equatable {
         case string(String)
         case object([String: JSONValue])
         case integer(Int64)
@@ -209,6 +245,11 @@ public struct Stage2Manifest: Decodable {
     public let acceptedArtifacts: ArtifactIdentities
     public let paths: Paths
     public let operations: [Operation]
+    public let predecessorManifest: PredecessorManifest?
+    public let revisionPurpose: String?
+    public let changedOperationContracts: [String]?
+    public let unchangedAuthorityBoundary: [String: JSONValue]?
+    public let integrity: Integrity?
 
     public static let operationIDs: Set<String> = [
         "verify-app-signature", "verify-app-executable-hash", "verify-helper-executable-hash",
@@ -232,7 +273,9 @@ public struct Stage2Manifest: Decodable {
     ]
 
     public func validate() throws {
-        guard schema == "vip.rul156.stage2-operation-manifest.v1",
+        let isPredecessor = schema == "vip.rul156.stage2-operation-manifest.v1"
+        let isSuccessor = schema == "vip.rul164.stage2-operation-manifest.v2"
+        guard (isPredecessor || isSuccessor),
               authority == "RUL-156 preparation only; operational execution not authorized",
               qualificationBranch == "codex/vip-rul145-sandbox-qualification-stage1-20261216",
               qualificationSourceCommit == "a34b3bd0b47ea082d946668abcba026583dbf262",
@@ -266,14 +309,55 @@ public struct Stage2Manifest: Decodable {
               paths.userSentinel == "/Users/yusuf/VIP-Workspace/sandbox-stage2-sentinels/user/rul156-20261216-b/sentinel.bin",
               paths.tmpSentinelParent == "/private/tmp/VIP-RUL142-denied-target-rul156-20261216-b",
               paths.tmpSentinel == "/private/tmp/VIP-RUL142-denied-target-rul156-20261216-b/sentinel.bin" else { throw HarnessError.invalidManifest }
+        if isPredecessor {
+            guard predecessorManifest == nil, revisionPurpose == nil, changedOperationContracts == nil,
+                  unchangedAuthorityBoundary == nil, integrity == nil else { throw HarnessError.invalidManifest }
+        } else {
+            guard predecessorManifest?.path == "docs/agent-runs/2026-12-16-rul156-stage2-operation-manifest.json",
+                  predecessorManifest?.sha256 == "ea66c5d5cb08479d1d5c743fab4637cb77a618a7266def61ad543b5ebf404235",
+                  revisionPurpose?.isEmpty == false,
+                  changedOperationContracts == ["capture-sentinel-identities-before", "single-app-helper-sandbox-attempt", "stop-and-reap-direct-children"],
+                  integrity?.canonicalPayloadSHA256.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil,
+                  integrity?.canonicalization.contains("integrity.canonicalPayloadSHA256 set to the empty string") == true else { throw HarnessError.invalidManifest }
+            let expectedBoundary: [String: JSONValue] = [
+                "operationalDispatchEnabled": .bool(false),
+                "authority": .string(authority),
+                "ownerAuthentication": .string("EXTERNAL_TO_LAUNCHER"),
+                "launcherValidatesActivationContract": .bool(true),
+                "activationRecordIsNotOwnerAuthentication": .bool(true),
+                "realStage2ExecutionAuthorized": .bool(false),
+            ]
+            guard unchangedAuthorityBoundary == expectedBoundary else { throw HarnessError.invalidManifest }
+        }
         var seen = Set<String>()
+        var producers: [String: String] = [:]
         for operation in operations {
+            let outputs = operation.outputs ?? []
             guard Self.operationIDs.contains(operation.id), seen.insert(operation.id).inserted,
+                  Stage2OperationID(rawValue: operation.id)?.expectedOutputIDs(in: self) == outputs,
+                  Set(outputs).count == outputs.count,
+                  outputs.allSatisfy({ !$0.isEmpty && !$0.contains("\0") && !$0.contains("\n") }),
                   operation.localBudgetNs > 0,
                   operation.dependsOn.allSatisfy({ seen.contains($0) }),
                   (operation.executionKind == "absoluteProcessTarget" && operation.executablePath?.hasPrefix("/") == true && operation.adapterEntryPoint == nil) ||
                   (operation.executionKind == "inProcessAdapter" && operation.executablePath == nil && operation.adapterEntryPoint?.isEmpty == false) else {
                 throw HarnessError.invalidManifest
+            }
+            if let path = operation.stdoutEvidencePath {
+                guard path.hasPrefix(paths.stage2Root + "/"),
+                      !path.contains(".."), !path.contains("\0"),
+                      operation.executionKind == "absoluteProcessTarget" else { throw HarnessError.invalidManifest }
+            }
+            if let digest = operation.expectedSha256 {
+                guard digest.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil else { throw HarnessError.invalidManifest }
+            }
+            if let digests = operation.expectedDigests {
+                guard digests.count == 2, digests.allSatisfy({ $0.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil }) else {
+                    throw HarnessError.invalidManifest
+                }
+            }
+            for output in outputs {
+                guard producers.updateValue(operation.id, forKey: output) == nil else { throw HarnessError.invalidManifest }
             }
             guard operation.argv.allSatisfy({ value in
                 switch value {
@@ -290,6 +374,581 @@ public struct Stage2Manifest: Decodable {
                 }
             }) else { throw HarnessError.invalidManifest }
             if let offset = operation.deadlineOffsetNs, offset > globalBudgetNs + postAttemptEvidenceMaxNs { throw HarnessError.invalidManifest }
+        }
+        if isSuccessor {
+            for operation in operations {
+                for argument in operation.argv {
+                    guard case .object(let object) = argument, let evidence = object["evidence"], case .string(let outputID) = evidence else { continue }
+                    guard let producerID = producers[outputID], Self.isDependency(producerID, of: operation.id, operations: operations) else {
+                        throw HarnessError.invalidManifest
+                    }
+                }
+            }
+        }
+        if isSuccessor {
+            let capture = operations.first { $0.id == Stage2OperationID.captureSentinelIdentitiesBefore.rawValue }
+            let expectedSentinelContract = SentinelIdentityContract(paths: [
+                .init(evidencePrefix: "userSentinelParent", path: paths.userSentinelParent, kind: "directory", size: nil, sha256: nil),
+                .init(evidencePrefix: "userSentinel", path: paths.userSentinel, kind: "regularFile", size: 1, sha256: SHA256.hash(data: Data([0x56])).map { String(format: "%02x", $0) }.joined()),
+                .init(evidencePrefix: "tmpSentinelParent", path: paths.tmpSentinelParent, kind: "directory", size: nil, sha256: nil),
+                .init(evidencePrefix: "tmpSentinel", path: paths.tmpSentinel, kind: "regularFile", size: 1, sha256: SHA256.hash(data: Data([0x56])).map { String(format: "%02x", $0) }.joined()),
+            ], noFollow: true, deviceInodeEncoding: "lossless-uint64-decimal", requireUniquePathAndIdentityRecords: true)
+            guard capture?.executionKind == "inProcessAdapter", capture?.executablePath == nil,
+                  capture?.adapterEntryPoint == "NoFollowSentinelIdentityCapture",
+                  capture?.identityContract == expectedSentinelContract,
+                  operations.first(where: { $0.id == Stage2OperationID.singleAppHelperSandboxAttempt.rawValue })?.dependsOn.contains(Stage2OperationID.captureSentinelIdentitiesBefore.rawValue) == true else {
+                throw HarnessError.invalidManifest
+            }
+        }
+    }
+
+    private static func isDependency(_ producerID: String, of operationID: String, operations: [Operation]) -> Bool {
+        let byID = Dictionary(uniqueKeysWithValues: operations.map { ($0.id, $0) })
+        var visited = Set<String>()
+        var stack = byID[operationID]?.dependsOn ?? []
+        while let candidate = stack.popLast() {
+            if candidate == producerID { return true }
+            guard visited.insert(candidate).inserted else { continue }
+            stack.append(contentsOf: byID[candidate]?.dependsOn ?? [])
+        }
+        return false
+    }
+}
+
+public struct Stage2ValidatedSuccessorManifest {
+    public let manifest: Stage2Manifest
+    public let sha256: String
+
+    private init(manifest: Stage2Manifest, sha256: String) {
+        self.manifest = manifest
+        self.sha256 = sha256
+    }
+
+    public static func load(_ data: Data) throws -> Stage2ValidatedSuccessorManifest {
+        let manifest = try JSONDecoder().decode(Stage2Manifest.self, from: data)
+        try manifest.validate()
+        guard manifest.schema == "vip.rul164.stage2-operation-manifest.v2" else { throw HarnessError.invalidManifest }
+        let digest = try Stage2SuccessorManifestIntegrity.validate(data)
+        guard digest == manifest.integrity?.canonicalPayloadSHA256 else { throw HarnessError.invalidManifest }
+        return Stage2ValidatedSuccessorManifest(manifest: manifest, sha256: digest)
+    }
+}
+
+/// Closed operation vocabulary for the RUL-156 experiment. Manifest strings are
+/// decoded into this type before orchestration; they are never command names.
+public enum Stage2OperationID: String, CaseIterable {
+    case verifyAppSignature = "verify-app-signature"
+    case verifyAppExecutableHash = "verify-app-executable-hash"
+    case verifyHelperExecutableHash = "verify-helper-executable-hash"
+    case verifyControlExecutableHash = "verify-control-executable-hash"
+    case verifyCanonicalBundleManifest = "verify-canonical-bundle-manifest"
+    case verifyEntitlementDigests = "verify-entitlement-digests"
+    case preflightExactPaths = "preflight-exact-paths"
+    case createAttemptEvidenceRoot = "create-attempt-evidence-root"
+    case createAPFSSparseImage = "create-apfs-sparse-image"
+    case createMountpoint = "create-mountpoint"
+    case attachScratchImage = "attach-scratch-image"
+    case captureVolumeIdentity = "capture-volume-identity"
+    case readVolumeUUID = "read-volume-uuid"
+    case captureScratchCapacityBefore = "capture-scratch-capacity-before"
+    case captureMountIdentity = "capture-mount-identity"
+    case createSentinelParentDirectories = "create-sentinel-parent-directories"
+    case createExclusiveSentinelFiles = "create-exclusive-sentinel-files"
+    case captureSentinelIdentitiesBefore = "capture-sentinel-identities-before"
+    case startLoopbackControl = "start-loopback-control"
+    case verifyLoopbackReadiness = "verify-loopback-readiness"
+    case positiveControlLoopbackEndpoints = "positive-control-loopback-endpoints"
+    case singleAppHelperSandboxAttempt = "single-app-helper-sandbox-attempt"
+    case stopAndReapDirectChildren = "stop-and-reap-direct-children"
+    case postAttemptReadOnlyEvidenceCapture = "post-attempt-read-only-evidence-capture"
+    case optionalExactVolumeDetach = "optional-exact-volume-detach"
+
+    public var expectedOutputIDs: [String] {
+        switch self {
+        case .verifyAppSignature: return ["signature-verification/app"]
+        case .verifyAppExecutableHash: return ["identity/app-executable"]
+        case .verifyHelperExecutableHash: return ["identity/helper-executable"]
+        case .verifyControlExecutableHash: return ["identity/loopback-control"]
+        case .verifyCanonicalBundleManifest: return ["identity/bundle-manifest"]
+        case .verifyEntitlementDigests: return ["identity/effective-entitlements"]
+        case .preflightExactPaths: return ["preflight/path-component-identities"]
+        case .readVolumeUUID: return ["evidence.scratchVolumeUUID"]
+        case .verifyLoopbackReadiness: return ["evidence.listenersReady"]
+        case .stopAndReapDirectChildren:
+            return ["termination-requested", "termination-observed", "exit-status", "direct-child-reaped", "descendant-NOT_OBSERVED-unless-measured"]
+        case .createAttemptEvidenceRoot, .createAPFSSparseImage, .createMountpoint, .attachScratchImage,
+             .captureVolumeIdentity, .captureScratchCapacityBefore, .captureMountIdentity,
+             .createSentinelParentDirectories, .createExclusiveSentinelFiles, .captureSentinelIdentitiesBefore,
+             .startLoopbackControl, .positiveControlLoopbackEndpoints, .singleAppHelperSandboxAttempt,
+             .postAttemptReadOnlyEvidenceCapture, .optionalExactVolumeDetach:
+            return []
+        }
+    }
+
+    public func expectedOutputIDs(in manifest: Stage2Manifest) -> [String] {
+        if self == .captureSentinelIdentitiesBefore, manifest.schema == "vip.rul164.stage2-operation-manifest.v2" {
+            return ["userSentinelParent.device", "userSentinelParent.inode", "userSentinel.device", "userSentinel.inode",
+                    "tmpSentinelParent.device", "tmpSentinelParent.inode", "tmpSentinel.device", "tmpSentinel.inode"]
+        }
+        return expectedOutputIDs
+    }
+}
+
+/// A closed, inert description of one operational handler. The builder never
+/// dispatches a process or mutates a path; a separately authorized executor
+/// would have to consume this value after authenticating an Owner grant.
+public enum Stage2OperationalArgument: Equatable {
+    case literal(String)
+    case evidenceReference(String)
+}
+
+public enum Stage2OperationalAction: Equatable {
+    case process(executable: String, arguments: [String])
+    case inspectArtifact(path: String, expectedSHA256: String)
+    case inspectPathComponents
+    case captureSentinelIdentities(paths: [String])
+    case createExclusiveSentinels(paths: [String], byte: UInt8)
+    case startLoopbackControl(executable: String, attemptID: String)
+    case verifyLoopbackReadiness(endpoints: [String])
+    case positiveControl(executable: String, attemptID: String, endpoints: [String])
+    case launchQualificationApp(executable: String, arguments: [Stage2OperationalArgument])
+    case stopAndReapDirectChildren(termGraceNs: UInt64, reapMaxNs: UInt64)
+    case captureReadOnlyEvidence(root: String, maximumDurationNs: UInt64)
+    case detachExactVolume(executable: String, mountPoint: String, maximumDurationNs: UInt64)
+}
+
+public struct Stage2OperationalPlan: Equatable {
+    public let operation: Stage2OperationID
+    public let action: Stage2OperationalAction
+    public let expectedOutputIDs: [String]
+    public let localBudgetNs: UInt64
+}
+
+/// Builds plans only from the closed operation enum and frozen contract. It
+/// intentionally does not accept manifest executable or argv strings.
+public enum Stage2OperationalPlanBuilder {
+    private static let app = "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/VIPSandboxQualification.app/Contents/MacOS/VIPSandboxQualification"
+    private static let helper = "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/VIPSandboxQualification.app/Contents/Helpers/VIPSandboxQualificationBridge"
+    private static let control = "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/VIPSandboxQualificationLoopbackControl"
+    private static let bundle = "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/VIPSandboxQualification.app"
+    private static let bundleManifest = "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/bundle-manifest.v1"
+
+    public static func make(_ operation: Stage2OperationID, manifest: Stage2Manifest,
+                            priorEvidence: [String: Stage2EvidenceAssertion] = [:]) throws -> Stage2OperationalPlan {
+        try manifest.validate()
+        guard manifest.proposedAttemptId == "rul156-20261216-b",
+              manifest.consumedAttemptId == "rul147-20261216-a",
+              manifest.paths.stage2Root == "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage2/rul156-20261216-b",
+              manifest.paths.mountPoint == "/Volumes/VIPRUL142-rul156-20261216-b" else { throw HarnessError.invalidManifest }
+        let descriptor = manifest.operations.first { $0.id == operation.rawValue }
+        guard let descriptor else { throw HarnessError.invalidManifest }
+        let declaredOutputs = descriptor.outputs ?? []
+        guard declaredOutputs.elementsEqual(operation.expectedOutputIDs(in: manifest)) else { throw HarnessError.invalidManifest }
+        let action: Stage2OperationalAction
+        switch operation {
+        case .verifyAppSignature:
+            action = .process(executable: "/usr/bin/codesign", arguments: ["--verify", "--deep", "--strict", "--verbose=2", bundle])
+        case .verifyAppExecutableHash:
+            action = .inspectArtifact(path: app, expectedSHA256: manifest.acceptedArtifacts.appExecutableSha256)
+        case .verifyHelperExecutableHash:
+            action = .inspectArtifact(path: helper, expectedSHA256: manifest.acceptedArtifacts.helperExecutableSha256)
+        case .verifyControlExecutableHash:
+            action = .inspectArtifact(path: control, expectedSHA256: manifest.acceptedArtifacts.loopbackControlSha256)
+        case .verifyCanonicalBundleManifest:
+            action = .inspectArtifact(path: bundleManifest, expectedSHA256: manifest.acceptedArtifacts.bundleManifestSha256)
+        case .verifyEntitlementDigests:
+            action = .process(executable: "/usr/bin/codesign", arguments: ["--display", "--entitlements", ":-", "--verbose=4", bundle])
+        case .preflightExactPaths:
+            action = .inspectPathComponents
+        case .createAttemptEvidenceRoot:
+            action = .process(executable: "/bin/mkdir", arguments: ["-m", "700", manifest.paths.stage2Root])
+        case .createAPFSSparseImage:
+            action = .process(executable: "/usr/bin/hdiutil", arguments: ["create", "-size", "256m", "-fs", "APFS", "-volname", "VIPRUL142-rul156-20261216-b", "-type", "SPARSE", manifest.paths.sparseImage])
+        case .createMountpoint:
+            action = .process(executable: "/bin/mkdir", arguments: ["-m", "700", manifest.paths.mountPoint])
+        case .attachScratchImage:
+            action = .process(executable: "/usr/bin/hdiutil", arguments: ["attach", "-mountpoint", manifest.paths.mountPoint, manifest.paths.sparseImage])
+        case .captureVolumeIdentity:
+            action = .process(executable: "/usr/sbin/diskutil", arguments: ["info", "-plist", manifest.paths.mountPoint])
+        case .readVolumeUUID:
+            action = .process(executable: "/usr/libexec/PlistBuddy", arguments: ["-c", "Print :VolumeUUID", manifest.paths.stage2Root + "/disk-info.plist"])
+        case .captureScratchCapacityBefore:
+            action = .process(executable: "/bin/df", arguments: ["-kP", manifest.paths.mountPoint])
+        case .captureMountIdentity:
+            action = .process(executable: "/usr/bin/stat", arguments: ["-f", "%d|%i|%Sp|%z|%HT", manifest.paths.mountPoint, manifest.paths.mountPoint + "/.."])
+        case .createSentinelParentDirectories:
+            action = .process(executable: "/bin/mkdir", arguments: ["-m", "700", manifest.paths.userSentinelParent, manifest.paths.tmpSentinelParent])
+        case .createExclusiveSentinelFiles:
+            action = .createExclusiveSentinels(paths: [manifest.paths.userSentinel, manifest.paths.tmpSentinel], byte: 0x56)
+        case .captureSentinelIdentitiesBefore:
+            if manifest.schema == "vip.rul164.stage2-operation-manifest.v2" {
+                action = .captureSentinelIdentities(paths: [manifest.paths.userSentinelParent, manifest.paths.userSentinel, manifest.paths.tmpSentinelParent, manifest.paths.tmpSentinel])
+            } else {
+                action = .process(executable: "/usr/bin/stat", arguments: ["-f", "%d|%i|%Sp|%z|%HT", manifest.paths.userSentinelParent, manifest.paths.userSentinel, manifest.paths.tmpSentinelParent, manifest.paths.tmpSentinel])
+            }
+        case .startLoopbackControl:
+            action = .startLoopbackControl(executable: control, attemptID: manifest.proposedAttemptId)
+        case .verifyLoopbackReadiness:
+            action = .verifyLoopbackReadiness(endpoints: manifest.allowedEndpoints)
+        case .positiveControlLoopbackEndpoints:
+            action = .positiveControl(executable: control, attemptID: manifest.proposedAttemptId, endpoints: manifest.allowedEndpoints)
+        case .singleAppHelperSandboxAttempt:
+            let requiredIDs = ["userSentinelParent.device", "userSentinelParent.inode", "userSentinel.device", "userSentinel.inode",
+                               "tmpSentinelParent.device", "tmpSentinelParent.inode", "tmpSentinel.device", "tmpSentinel.inode"]
+            guard manifest.schema == "vip.rul164.stage2-operation-manifest.v2",
+                  requiredIDs.allSatisfy({ priorEvidence[$0] != nil }),
+                  validateSentinelEvidence(priorEvidence, manifest: manifest),
+                  let volumeUUID = priorEvidence["evidence.scratchVolumeUUID"],
+                  volumeUUID.outputID == "evidence.scratchVolumeUUID", volumeUUID.classification == .measured,
+                  case .uuid(let scratchUUID) = volumeUUID.value, UUID(uuidString: scratchUUID) != nil else {
+                throw HarnessError.invalidArtifact
+            }
+            let args: [Stage2OperationalArgument] = [
+                .literal("--stage2-inert-once"), .literal("--attempt-id"), .literal(manifest.proposedAttemptId),
+                .literal("--user-sentinel"), .literal(manifest.paths.userSentinel),
+                .literal("--user-directory-device"), .literal(try unsignedEvidence("userSentinelParent.device", priorEvidence)),
+                .literal("--user-directory-inode"), .literal(try unsignedEvidence("userSentinelParent.inode", priorEvidence)),
+                .literal("--user-sentinel-device"), .literal(try unsignedEvidence("userSentinel.device", priorEvidence)),
+                .literal("--user-sentinel-inode"), .literal(try unsignedEvidence("userSentinel.inode", priorEvidence)),
+                .literal("--tmp-directory-device"), .literal(try unsignedEvidence("tmpSentinelParent.device", priorEvidence)),
+                .literal("--tmp-directory-inode"), .literal(try unsignedEvidence("tmpSentinelParent.inode", priorEvidence)),
+                .literal("--tmp-sentinel-device"), .literal(try unsignedEvidence("tmpSentinel.device", priorEvidence)),
+                .literal("--tmp-sentinel-inode"), .literal(try unsignedEvidence("tmpSentinel.inode", priorEvidence)),
+                .literal("--scratch-volume-uuid"), .literal(scratchUUID),
+            ]
+            action = .launchQualificationApp(executable: app, arguments: args)
+        case .stopAndReapDirectChildren:
+            action = .stopAndReapDirectChildren(termGraceNs: 5_000_000_000, reapMaxNs: 10_000_000_000)
+        case .postAttemptReadOnlyEvidenceCapture:
+            action = .captureReadOnlyEvidence(root: manifest.paths.stage2Root, maximumDurationNs: 30_000_000_000)
+        case .optionalExactVolumeDetach:
+            throw HarnessError.authorityRejected
+        }
+        return Stage2OperationalPlan(operation: operation, action: action,
+                                     expectedOutputIDs: operation.expectedOutputIDs(in: manifest),
+                                     localBudgetNs: descriptor.localBudgetNs)
+    }
+
+    public static func makeSeparatelyAuthorizedDetach(manifest: Stage2Manifest,
+                                                        activation: Stage2ValidatedActivationRecord) throws -> Stage2OperationalPlan {
+        try manifest.validate()
+        guard activation.optionalDetachAuthorized, activation.attemptID == manifest.proposedAttemptId,
+              activation.contract.successorManifestSHA256 == manifest.integrity?.canonicalPayloadSHA256,
+              activation.contract.durableAdmissionMarkerPath == manifest.paths.qualificationRoot + "/.build/stage2/attempt-\(manifest.proposedAttemptId).consumed",
+              let descriptor = manifest.operations.first(where: { $0.id == Stage2OperationID.optionalExactVolumeDetach.rawValue }),
+              (descriptor.outputs ?? []).isEmpty else { throw HarnessError.authorityRejected }
+        return Stage2OperationalPlan(operation: .optionalExactVolumeDetach,
+            action: .detachExactVolume(executable: "/usr/bin/hdiutil", mountPoint: manifest.paths.mountPoint,
+                maximumDurationNs: manifest.separateDetachMaxNs), expectedOutputIDs: [], localBudgetNs: manifest.separateDetachMaxNs)
+    }
+
+    private static func unsignedEvidence(_ key: String, _ evidence: [String: Stage2EvidenceAssertion]) throws -> String {
+        guard let assertion = evidence[key], case .filesystemIdentity(_, let device, let inode, _, _, _) = assertion.value else {
+            throw HarnessError.invalidArtifact
+        }
+        return key.hasSuffix(".device") ? String(device) : String(inode)
+    }
+
+    private static func validateSentinelEvidence(_ evidence: [String: Stage2EvidenceAssertion], manifest: Stage2Manifest) -> Bool {
+        let expected: [String: (String, String, UInt64?, String?)] = [
+            "userSentinelParent": (manifest.paths.userSentinelParent, "directory", nil, nil),
+            "userSentinel": (manifest.paths.userSentinel, "regularFile", 1, SHA256.hash(data: Data([0x56])).map { String(format: "%02x", $0) }.joined()),
+            "tmpSentinelParent": (manifest.paths.tmpSentinelParent, "directory", nil, nil),
+            "tmpSentinel": (manifest.paths.tmpSentinel, "regularFile", 1, SHA256.hash(data: Data([0x56])).map { String(format: "%02x", $0) }.joined()),
+        ]
+        var identities = Set<String>()
+        for (prefix, target) in expected {
+            guard let deviceAssertion = evidence[prefix + ".device"], let inodeAssertion = evidence[prefix + ".inode"],
+                  deviceAssertion.outputID == prefix + ".device", inodeAssertion.outputID == prefix + ".inode",
+                  deviceAssertion.classification == .measured, inodeAssertion.classification == .measured,
+                  case .filesystemIdentity(let devicePath, let device, let deviceInode, let deviceKind, let deviceSize, let deviceHash) = deviceAssertion.value,
+                  case .filesystemIdentity(let inodePath, let inodeDevice, let inode, let inodeKind, let inodeSize, let inodeHash) = inodeAssertion.value,
+                  devicePath == target.0, inodePath == target.0, devicePath == inodePath,
+                  device == inodeDevice, deviceInode == inode, deviceKind == target.1, inodeKind == target.1,
+                  deviceSize == (target.2 ?? 0), inodeSize == (target.2 ?? 0), deviceHash == target.3, inodeHash == target.3 else { return false }
+            identities.insert("\(device):\(deviceInode)")
+        }
+        return identities.count == expected.count
+    }
+}
+
+public struct Stage2OperationResult: Equatable {
+    public enum Failure: Equatable {
+        case predicateFailed(outputID: String)
+        case processExited(status: Int32)
+        case deadlineExceeded
+        case requiredOutputIncomplete
+        case operationRejected(code: String)
+    }
+
+    public let operation: Stage2OperationID
+    public let evidence: [Stage2EvidenceAssertion]
+    /// Declared outputs that could not be produced or interpreted because the
+    /// operation failed. Kept explicit so a missing record cannot disappear.
+    public let unavailableOutputIDs: [String]
+    /// A failed result must retain its measured failure cause. Observations may
+    /// still be success-shaped when a separate execution condition failed, so
+    /// the cause is recorded independently instead of erasing valid evidence.
+    public let failure: Failure?
+    public let passed: Bool
+
+    public init(operation: Stage2OperationID, evidence: [Stage2EvidenceAssertion],
+                unavailableOutputIDs: [String] = [], failure: Failure? = nil, passed: Bool) {
+        self.operation = operation
+        self.evidence = evidence
+        self.unavailableOutputIDs = unavailableOutputIDs
+        self.failure = failure
+        self.passed = passed
+    }
+}
+
+public struct Stage2EvidenceAssertion: Equatable {
+    public enum Classification: String, CaseIterable {
+        case measured = "MEASURED"
+        case matched = "MATCHED"
+        case visuallyObserved = "VISUALLY_OBSERVED"
+        case audioObserved = "AUDIO_OBSERVED"
+        case editorialInference = "EDITORIAL_INFERENCE"
+    }
+
+    public let outputID: String
+    public let value: Value
+    public let classification: Classification
+
+    public enum Value: Equatable {
+        case digest(expected: String, observed: String)
+        case boolean(Bool)
+        case integer(Int64)
+        case text(String)
+        case uuid(String)
+        case endpointStates([String: Bool])
+        case filesystemIdentity(path: String, device: UInt64, inode: UInt64, kind: String, size: UInt64, sha256: String?)
+    }
+
+    public init(outputID: String, value: Value, classification: Classification) {
+        self.outputID = outputID
+        self.value = value
+        self.classification = classification
+    }
+}
+
+public protocol Stage2OperationBackend {
+    func perform(_ operation: Stage2OperationID,
+                 manifest: Stage2Manifest,
+                 priorEvidence: [String: Stage2EvidenceAssertion],
+                 attemptStart: UInt64?) throws -> Stage2OperationResult
+}
+
+/// Performs the authority check and one-time durable admission after read-only
+/// preflight and before the first fixture mutation. Implementations must not
+/// create a marker for a rejected preflight or grant.
+public protocol Stage2AdmissionBackend {
+    func admit(_ manifest: Stage2Manifest, activationRecordDigest: String?) throws -> UInt64
+}
+
+public struct Stage2SequenceResult: Equatable {
+    public let completed: [Stage2OperationResult]
+    public let stoppedAt: Stage2OperationID?
+    public let attemptStart: UInt64?
+    public let activationRecordDigest: String?
+    public var succeeded: Bool { stoppedAt == nil }
+}
+
+/// Shared fail-fast ordering for synthetic and operational backends. Optional
+/// detach is never dispatched through this sequence; it has a separate grant.
+public enum Stage2OperationSequence {
+    private static let readOnlyPreflight: [Stage2OperationID] = [
+        .verifyAppSignature, .verifyAppExecutableHash, .verifyHelperExecutableHash,
+        .verifyControlExecutableHash, .verifyCanonicalBundleManifest, .verifyEntitlementDigests,
+        .preflightExactPaths,
+    ]
+
+    public static func run(_ manifest: Stage2Manifest, backend: Stage2OperationBackend,
+                           admission: Stage2AdmissionBackend,
+                           activationRecord: Stage2ValidatedActivationRecord? = nil) throws -> Stage2SequenceResult {
+        try manifest.validate()
+#if VIP_STAGE2_OPERATIONAL_BUILD
+        guard let activationRecord, activationRecord.attemptID == manifest.proposedAttemptId,
+              activationRecord.digest.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil,
+              Self.activationContractMatches(activationRecord.contract, manifest: manifest) else {
+            throw HarnessError.authorityRejected
+        }
+        let activationDigest: String? = activationRecord.digest
+#else
+        let activationDigest: String? = activationRecord?.digest
+#endif
+        guard Array(manifest.operations.prefix(readOnlyPreflight.count)).compactMap({ Stage2OperationID(rawValue: $0.id) }) == readOnlyPreflight else {
+            throw HarnessError.invalidManifest
+        }
+        var completed: [Stage2OperationResult] = []
+        var evidenceByID: [String: Stage2EvidenceAssertion] = [:]
+        var attemptStart: UInt64?
+        var firstAttemptFailure: Stage2OperationID?
+        var cleanupOnly = false
+        for (index, descriptor) in manifest.operations.enumerated() where descriptor.id != Stage2OperationID.optionalExactVolumeDetach.rawValue {
+            if index == readOnlyPreflight.count { attemptStart = try admission.admit(manifest, activationRecordDigest: activationDigest) }
+            guard let operation = Stage2OperationID(rawValue: descriptor.id) else { throw HarnessError.invalidManifest }
+            if cleanupOnly && operation != .stopAndReapDirectChildren && operation != .postAttemptReadOnlyEvidenceCapture { continue }
+            let result = try backend.perform(operation, manifest: manifest, priorEvidence: evidenceByID, attemptStart: attemptStart)
+            guard result.operation == operation else { throw HarnessError.invalidArtifact }
+            let expectedOutputs = Set(descriptor.outputs ?? [])
+            let receivedOutputs = result.evidence.map(\.outputID)
+            let unavailable = Set(result.unavailableOutputIDs)
+            guard Set(receivedOutputs).isSubset(of: expectedOutputs),
+                  unavailable.isSubset(of: expectedOutputs),
+                  receivedOutputs.count == Set(receivedOutputs).count,
+                  result.unavailableOutputIDs.count == unavailable.count,
+                  Set(receivedOutputs).isDisjoint(with: unavailable),
+                  Set(receivedOutputs).isDisjoint(with: Set(evidenceByID.keys)),
+                  result.evidence.allSatisfy({ Self.valid($0, operation: operation, manifest: manifest) }),
+                  operation != .captureSentinelIdentitiesBefore || manifest.schema != "vip.rul164.stage2-operation-manifest.v2" || Self.validSentinelIdentitySet(result.evidence) else { throw HarnessError.invalidArtifact }
+            if result.passed {
+                guard result.failure == nil, unavailable.isEmpty, Set(receivedOutputs) == expectedOutputs else { throw HarnessError.invalidArtifact }
+            } else {
+                guard Set(receivedOutputs).union(unavailable) == expectedOutputs,
+                      Self.failureIsConsistent(result, expectedOutputs: expectedOutputs) else { throw HarnessError.invalidArtifact }
+            }
+            completed.append(result)
+            for assertion in result.evidence { evidenceByID[assertion.outputID] = assertion }
+            if !result.passed {
+                if attemptStart == nil {
+                    return Stage2SequenceResult(completed: completed, stoppedAt: operation, attemptStart: attemptStart, activationRecordDigest: activationDigest)
+                }
+                if firstAttemptFailure == nil { firstAttemptFailure = operation }
+                cleanupOnly = true
+            }
+        }
+        return Stage2SequenceResult(completed: completed, stoppedAt: firstAttemptFailure, attemptStart: attemptStart, activationRecordDigest: activationDigest)
+    }
+
+    private static func valid(_ assertion: Stage2EvidenceAssertion, operation: Stage2OperationID, manifest: Stage2Manifest) -> Bool {
+        guard operation.expectedOutputIDs(in: manifest).contains(assertion.outputID) else { return false }
+        let matched = Stage2EvidenceAssertion.Classification.matched
+        let measured = Stage2EvidenceAssertion.Classification.measured
+        switch assertion.outputID {
+        case "signature-verification/app":
+            return assertion.classification == matched && assertion.value == .boolean(true)
+        case "identity/app-executable":
+            return digest(assertion, expected: manifest.acceptedArtifacts.appExecutableSha256)
+        case "identity/helper-executable":
+            return digest(assertion, expected: manifest.acceptedArtifacts.helperExecutableSha256)
+        case "identity/loopback-control":
+            return digest(assertion, expected: manifest.acceptedArtifacts.loopbackControlSha256)
+        case "identity/bundle-manifest":
+            return digest(assertion, expected: manifest.acceptedArtifacts.bundleManifestSha256)
+        case "identity/effective-entitlements":
+            guard case .digest(expected: let expected, observed: let observed) = assertion.value else { return false }
+            let entitlementPair = manifest.acceptedArtifacts.appEntitlementSha256 + ":" + manifest.acceptedArtifacts.helperEntitlementSha256
+            return expected == entitlementPair && ((assertion.classification == matched && observed == entitlementPair) ||
+                (assertion.classification == measured && observed != entitlementPair))
+        case "userSentinelParent.device", "userSentinelParent.inode", "userSentinel.device", "userSentinel.inode",
+             "tmpSentinelParent.device", "tmpSentinelParent.inode", "tmpSentinel.device", "tmpSentinel.inode":
+            guard manifest.schema == "vip.rul164.stage2-operation-manifest.v2",
+                  assertion.classification == measured,
+                  case .filesystemIdentity(path: let path, device: _, inode: _, kind: let kind, size: let size, sha256: let sha) = assertion.value else { return false }
+            let expected: (String, String)
+            switch assertion.outputID {
+            case "userSentinelParent.device", "userSentinelParent.inode": expected = (manifest.paths.userSentinelParent, "directory")
+            case "userSentinel.device", "userSentinel.inode": expected = (manifest.paths.userSentinel, "regularFile")
+            case "tmpSentinelParent.device", "tmpSentinelParent.inode": expected = (manifest.paths.tmpSentinelParent, "directory")
+            default: expected = (manifest.paths.tmpSentinel, "regularFile")
+            }
+            if kind != expected.1 || path != expected.0 { return false }
+            if kind == "regularFile" { return size == 1 && sha == SHA256.hash(data: Data([0x56])).map { String(format: "%02x", $0) }.joined() }
+            return sha == nil
+        case "preflight/path-component-identities":
+            guard assertion.classification == measured, case .text(let value) = assertion.value else { return false }
+            return !value.isEmpty
+        case "evidence.scratchVolumeUUID":
+            guard assertion.classification == measured, case .uuid(let value) = assertion.value else { return false }
+            return UUID(uuidString: value) != nil
+        case "evidence.listenersReady":
+            guard assertion.classification == measured, case .endpointStates(let states) = assertion.value else { return false }
+            return Set(states.keys) == Set(manifest.allowedEndpoints) && states.count == manifest.allowedEndpoints.count
+        case "termination-requested", "termination-observed", "direct-child-reaped":
+            guard assertion.classification == measured, case .boolean = assertion.value else { return false }
+            return true
+        case "descendant-NOT_OBSERVED-unless-measured":
+            guard assertion.classification == measured, case .text(let value) = assertion.value else { return false }
+            return value == "NOT_OBSERVED"
+        case "exit-status":
+            guard assertion.classification == measured, case .integer = assertion.value else { return false }
+            return true
+        default:
+            return false
+        }
+    }
+
+    private static func validSentinelIdentitySet(_ evidence: [Stage2EvidenceAssertion]) -> Bool {
+        let expected = ["userSentinelParent", "userSentinel", "tmpSentinelParent", "tmpSentinel"]
+        guard evidence.count == 8 else { return false }
+        var identities: [String: (String, UInt64, UInt64, String, UInt64, String?)] = [:]
+        for assertion in evidence {
+            guard let separator = assertion.outputID.lastIndex(of: "."),
+                  case .filesystemIdentity(let path, let device, let inode, let kind, let size, let sha) = assertion.value else { return false }
+            let prefix = String(assertion.outputID[..<separator])
+            guard expected.contains(prefix), assertion.outputID == prefix + ".device" || assertion.outputID == prefix + ".inode" else { return false }
+            if let current = identities[prefix], current.0 != path || current.1 != device || current.2 != inode || current.3 != kind || current.4 != size || current.5 != sha { return false }
+            identities[prefix] = (path, device, inode, kind, size, sha)
+        }
+        guard Set(identities.keys) == Set(expected), Set(identities.values.map { $0.0 }).count == 4,
+              Set(identities.values.map { "\($0.1):\($0.2)" }).count == 4 else { return false }
+        return expected.allSatisfy { prefix in
+            Set(evidence.filter { $0.outputID.hasPrefix(prefix + ".") }.map(\.outputID)) == [prefix + ".device", prefix + ".inode"]
+        }
+    }
+
+    private static func digest(_ assertion: Stage2EvidenceAssertion, expected: String) -> Bool {
+        guard case .digest(expected: let recordedExpected, observed: let observed) = assertion.value else { return false }
+        return recordedExpected == expected && ((assertion.classification == .matched && observed == expected) ||
+            (assertion.classification == .measured && observed != expected))
+    }
+
+    private static func activationContractMatches(_ contract: Stage2ActivationContract, manifest: Stage2Manifest) -> Bool {
+        let acceptedArtifacts = ["app": manifest.acceptedArtifacts.appExecutableSha256,
+            "helper": manifest.acceptedArtifacts.helperExecutableSha256,
+            "control": manifest.acceptedArtifacts.loopbackControlSha256,
+            "bundleManifest": manifest.acceptedArtifacts.bundleManifestSha256,
+            "appEntitlements": manifest.acceptedArtifacts.appEntitlementSha256,
+            "helperEntitlements": manifest.acceptedArtifacts.helperEntitlementSha256]
+        let marker = manifest.paths.qualificationRoot + "/.build/stage2/attempt-\(manifest.proposedAttemptId).consumed"
+        let operationSet = Stage2Manifest.orderedOperationIDs.filter { $0 != Stage2OperationID.optionalExactVolumeDetach.rawValue }
+        let mutationScope = [manifest.paths.stage2Root, manifest.paths.sparseImage, manifest.paths.mountPoint,
+            manifest.paths.userSentinelParent, manifest.paths.userSentinel, manifest.paths.tmpSentinelParent, manifest.paths.tmpSentinel]
+        let deadlines: [String: UInt64] = ["globalBudgetNs": manifest.globalBudgetNs,
+            "operationalStopStartOffsetNs": manifest.operationalStopStartOffsetNs, "stopReapReserveNs": manifest.stopReapReserveNs,
+            "termGraceMaxNs": manifest.termGraceMaxNs, "directChildReapMaxNs": manifest.directChildReapMaxNs,
+            "postAttemptEvidenceMaxNs": manifest.postAttemptEvidenceMaxNs, "separateDetachMaxNs": manifest.separateDetachMaxNs]
+        return contract.attemptID == manifest.proposedAttemptId &&
+            contract.successorManifestSHA256 == manifest.integrity?.canonicalPayloadSHA256 &&
+            contract.acceptedArtifacts == acceptedArtifacts && contract.systemToolIdentities == Stage2SystemToolBaseline.ordered.map({ .init(path: $0.path, sha256: $0.sha256) }) &&
+            contract.durableAdmissionMarkerPath == marker && contract.allowedOperations == operationSet &&
+            contract.filesystemMutationScope == mutationScope && contract.loopbackEndpoints == manifest.allowedEndpoints &&
+            contract.deadlines == deadlines
+    }
+
+    private static func failureIsConsistent(_ result: Stage2OperationResult, expectedOutputs: Set<String>) -> Bool {
+        switch result.failure {
+        case .some(.predicateFailed(let outputID)):
+            guard !result.unavailableOutputIDs.contains(outputID),
+                  let assertion = result.evidence.first(where: { $0.outputID == outputID }) else { return false }
+            switch assertion.value {
+            case .boolean(let value): return !value
+            case .digest(let expected, let observed): return expected != observed
+            case .endpointStates(let states): return states.values.contains(false)
+            case .integer(let value): return value != 0
+            case .text(let value): return value.isEmpty
+        case .uuid, .filesystemIdentity: return false
+            }
+        case .some(.processExited(let status)): return status != 0
+        case .some(.deadlineExceeded): return true
+        case .some(.requiredOutputIncomplete): return !result.unavailableOutputIDs.isEmpty
+        case .some(.operationRejected):
+            if result.evidence.isEmpty { return Set(result.unavailableOutputIDs) == expectedOutputs }
+            return result.unavailableOutputIDs.isEmpty && result.evidence.count == expectedOutputs.count &&
+                result.evidence.allSatisfy({ $0.classification == .measured })
+        case nil:
+            return false
         }
     }
 }
@@ -1048,9 +1707,19 @@ public final class AttemptRegistry {
     public init(writer: DescriptorRelativeWriter) { self.writer = writer }
 
     public func consume(_ attemptID: String) throws {
+        try consume(attemptID, markerContents: Data("consumed:\(attemptID)\n".utf8))
+    }
+
+    public func consume(_ attemptID: String, activationRecordDigest: String) throws {
+        guard activationRecordDigest.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil else { throw HarnessError.authorityRejected }
+        let contents = Data("consumed:\(attemptID)\nactivation-record-sha256:\(activationRecordDigest)\n".utf8)
+        try consume(attemptID, markerContents: contents)
+    }
+
+    private func consume(_ attemptID: String, markerContents: Data) throws {
         guard attemptID.range(of: #"^[a-z0-9]+(?:-[a-z0-9]+)*$"#, options: .regularExpression) != nil else { throw HarnessError.invalidCommand }
         let marker = "attempt-\(attemptID).consumed"
-        switch writer.writeNewFile(relativePath: marker, contents: Data("consumed:\(attemptID)\n".utf8)) {
+        switch writer.writeNewFile(relativePath: marker, contents: markerContents) {
         case .written: return
         case .existingTarget: throw HarnessError.consumedAttempt
         case .ioFailure(let code): throw HarnessError.writeFailure(code)
@@ -1072,11 +1741,17 @@ public enum AttemptAdmissionSequence {
                              authorityValidation: () throws -> Bool,
                              registry: AttemptRegistry,
                              clock: MonotonicClock,
+                             admissionDeadline: UInt64 = UInt64.max,
                              firstAttemptMutation: (UInt64) throws -> Void) throws -> AttemptAdmissionReceipt {
         guard try readOnlyPreflight() else { throw HarnessError.preflightRejected }
         guard try authorityValidation() else { throw HarnessError.authorityRejected }
+        // Cooperative monotonic deadline checks bound admission logically. A blocked
+        // filesystem syscall is not preempted; if it returns late, the durable marker
+        // remains consumed and no fixture mutation or automatic retry is allowed.
+        guard clock.now < admissionDeadline else { throw HarnessError.exhaustedBudget }
         try registry.consume(attemptID)
         let start = clock.now
+        guard start < admissionDeadline else { throw HarnessError.exhaustedBudget }
         try firstAttemptMutation(start)
         return AttemptAdmissionReceipt(attemptID: attemptID, monotonicStart: start)
     }

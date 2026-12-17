@@ -118,6 +118,127 @@ private struct TestRunRoot {
     }
 }
 
+private final class Stage2RecordingBackend: Stage2OperationBackend {
+    private(set) var calls: [Stage2OperationID] = []
+    let failingOperation: Stage2OperationID?
+    private let outputsByOperation: [String: [String]]
+    private let manifest: Stage2Manifest
+    private let trace: Stage2SequenceTrace?
+
+    init(manifest: Stage2Manifest, failingOperation: Stage2OperationID? = nil, trace: Stage2SequenceTrace? = nil) {
+        self.failingOperation = failingOperation
+        self.manifest = manifest
+        self.trace = trace
+        self.outputsByOperation = Dictionary(uniqueKeysWithValues: manifest.operations.map { ($0.id, $0.outputs ?? []) })
+    }
+
+    func perform(_ operation: Stage2OperationID, manifest: Stage2Manifest,
+                 priorEvidence: [String: Stage2EvidenceAssertion], attemptStart: UInt64?) throws -> Stage2OperationResult {
+        calls.append(operation)
+        trace?.events.append("operation:\(operation.rawValue)")
+        let expectedOutputIDs = outputsByOperation[operation.rawValue] ?? []
+        let failed = operation == failingOperation
+        let outputIDs = failed ? [] : expectedOutputIDs
+        let evidence = outputIDs.map { syntheticEvidence($0, manifest: manifest) }
+        let unavailable = failed ? expectedOutputIDs : []
+        return Stage2OperationResult(operation: operation, evidence: evidence, unavailableOutputIDs: unavailable,
+                                     failure: failed ? .operationRejected(code: "synthetic_failure") : nil,
+                                     passed: !failed)
+    }
+}
+
+private func syntheticEvidence(_ outputID: String, manifest: Stage2Manifest) -> Stage2EvidenceAssertion {
+    let matched = Stage2EvidenceAssertion.Classification.matched
+    let measured = Stage2EvidenceAssertion.Classification.measured
+    switch outputID {
+    case "signature-verification/app":
+        return Stage2EvidenceAssertion(outputID: outputID, value: .boolean(true), classification: matched)
+    case "identity/app-executable":
+        let digest = manifest.acceptedArtifacts.appExecutableSha256
+        return Stage2EvidenceAssertion(outputID: outputID, value: .digest(expected: digest, observed: digest), classification: matched)
+    case "identity/helper-executable":
+        let digest = manifest.acceptedArtifacts.helperExecutableSha256
+        return Stage2EvidenceAssertion(outputID: outputID, value: .digest(expected: digest, observed: digest), classification: matched)
+    case "identity/loopback-control":
+        let digest = manifest.acceptedArtifacts.loopbackControlSha256
+        return Stage2EvidenceAssertion(outputID: outputID, value: .digest(expected: digest, observed: digest), classification: matched)
+    case "identity/bundle-manifest":
+        let digest = manifest.acceptedArtifacts.bundleManifestSha256
+        return Stage2EvidenceAssertion(outputID: outputID, value: .digest(expected: digest, observed: digest), classification: matched)
+    case "identity/effective-entitlements":
+        let pair = manifest.acceptedArtifacts.appEntitlementSha256 + ":" + manifest.acceptedArtifacts.helperEntitlementSha256
+        return Stage2EvidenceAssertion(outputID: outputID, value: .digest(expected: pair, observed: pair), classification: matched)
+    case "preflight/path-component-identities":
+        return Stage2EvidenceAssertion(outputID: outputID, value: .text("synthetic-path-snapshot"), classification: measured)
+    case "evidence.scratchVolumeUUID":
+        return Stage2EvidenceAssertion(outputID: outputID, value: .uuid("00000000-0000-0000-0000-000000000001"), classification: measured)
+    case "evidence.listenersReady":
+        return Stage2EvidenceAssertion(outputID: outputID,
+            value: .endpointStates(Dictionary(uniqueKeysWithValues: manifest.allowedEndpoints.map { ($0, true) })), classification: measured)
+    case "termination-requested", "termination-observed", "direct-child-reaped":
+        return Stage2EvidenceAssertion(outputID: outputID, value: .boolean(true), classification: measured)
+    case "descendant-NOT_OBSERVED-unless-measured":
+        return Stage2EvidenceAssertion(outputID: outputID, value: .text("NOT_OBSERVED"), classification: measured)
+    case "exit-status":
+        return Stage2EvidenceAssertion(outputID: outputID, value: .integer(0), classification: measured)
+    case "userSentinelParent.device", "userSentinelParent.inode", "userSentinel.device", "userSentinel.inode",
+         "tmpSentinelParent.device", "tmpSentinelParent.inode", "tmpSentinel.device", "tmpSentinel.inode":
+        let prefix = String(outputID.split(separator: ".").dropLast().joined(separator: "."))
+        let path: String, kind: String, size: UInt64, hash: String?
+        switch prefix {
+        case "userSentinelParent": path = manifest.paths.userSentinelParent; kind = "directory"; size = 0; hash = nil
+        case "userSentinel": path = manifest.paths.userSentinel; kind = "regularFile"; size = 1; hash = SHA256.hash(data: Data([0x56])).map { String(format: "%02x", $0) }.joined()
+        case "tmpSentinelParent": path = manifest.paths.tmpSentinelParent; kind = "directory"; size = 0; hash = nil
+        default: path = manifest.paths.tmpSentinel; kind = "regularFile"; size = 1; hash = SHA256.hash(data: Data([0x56])).map { String(format: "%02x", $0) }.joined()
+        }
+        let ordinal: UInt64 = ["userSentinelParent": 1, "userSentinel": 2, "tmpSentinelParent": 3, "tmpSentinel": 4][prefix]!
+        return Stage2EvidenceAssertion(outputID: outputID,
+            value: .filesystemIdentity(path: path, device: ordinal, inode: ordinal + 100, kind: kind, size: size, sha256: hash), classification: measured)
+    default:
+        return Stage2EvidenceAssertion(outputID: outputID, value: .text("unmapped"), classification: measured)
+    }
+}
+
+private struct Stage2SingleResultBackend: Stage2OperationBackend {
+    let result: Stage2OperationResult
+    func perform(_ operation: Stage2OperationID, manifest: Stage2Manifest,
+                 priorEvidence: [String: Stage2EvidenceAssertion], attemptStart: UInt64?) throws -> Stage2OperationResult { result }
+}
+
+private final class Stage2SequenceTrace { var events: [String] = [] }
+
+private final class Stage2TestAdmissionBackend: Stage2AdmissionBackend {
+    private(set) var calls = 0
+    private(set) var activationRecordDigest: String?
+    let start: UInt64
+    private let trace: Stage2SequenceTrace?
+    init(start: UInt64 = 700, trace: Stage2SequenceTrace? = nil) { self.start = start; self.trace = trace }
+    func admit(_ manifest: Stage2Manifest, activationRecordDigest: String?) throws -> UInt64 {
+        calls += 1
+        self.activationRecordDigest = activationRecordDigest
+        trace?.events.append("admission")
+        return start
+    }
+}
+
+private final class Stage2DigestTamperingBackend: Stage2OperationBackend {
+    let manifest: Stage2Manifest
+    init(manifest: Stage2Manifest) { self.manifest = manifest }
+
+    func perform(_ operation: Stage2OperationID, manifest: Stage2Manifest,
+                 priorEvidence: [String: Stage2EvidenceAssertion], attemptStart: UInt64?) throws -> Stage2OperationResult {
+        if operation == .verifyAppExecutableHash {
+            let expected = manifest.acceptedArtifacts.appExecutableSha256
+            let mismatch = String(repeating: "0", count: 64)
+            return Stage2OperationResult(operation: operation,
+                evidence: [Stage2EvidenceAssertion(outputID: "identity/app-executable",
+                    value: .digest(expected: expected, observed: mismatch), classification: .matched)], passed: true)
+        }
+        let outputs = manifest.operations.first { $0.id == operation.rawValue }?.outputs ?? []
+        return Stage2OperationResult(operation: operation, evidence: outputs.map { syntheticEvidence($0, manifest: manifest) }, passed: true)
+    }
+}
+
 private func createSymlink(target: String, path: String) -> Int32 {
     target.withCString { targetPointer in path.withCString { pathPointer in Darwin.symlink(targetPointer, pathPointer) } }
 }
@@ -258,7 +379,9 @@ private struct Stage2ExecutionHarnessTests {
             exit(runFixture(["rul157-fixture"] + Array(remaining.dropFirst())))
         }
         var count = 0
+        let selectedTestSubstring = ProcessInfo.processInfo.environment["VIP_SYNTHETIC_TEST_FILTER"]
         func test(_ name: String, _ body: () throws -> Void) {
+            if let selectedTestSubstring, !name.contains(selectedTestSubstring) { return }
             do { try body(); print("PASS \(name)"); count += 1 }
             catch { fputs("FAIL \(name): \(error)\n", stderr); exit(1) }
         }
@@ -273,6 +396,402 @@ private struct Stage2ExecutionHarnessTests {
             let wrong = SystemToolIdentityContract(mode: "exact-path-sha256-required-before-admission",
                 paths: [SystemToolIdentity(path: "/tmp/not-authorized", sha256: String(repeating: "a", count: 64))])
             try expectThrows({ try wrong.validateBaseline() }, "accepted a non-exact system utility path inventory")
+        }
+
+        test("RUL164 successor manifest digest binds canonical bytes and rejects tampering") {
+            let path = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-17-rul164-stage2-operation-manifest-v2.json")
+            let bytes = try Data(contentsOf: path)
+            let digest = try Stage2SuccessorManifestIntegrity.validate(bytes)
+            try expect(digest == "f5dbf91d3873f393fe1095763070444ebf7932cfa610e623b49c0340f6bb0a9a", "successor manifest canonical digest differs")
+            let validatedManifest = try Stage2ValidatedSuccessorManifest.load(bytes)
+            let manifest = validatedManifest.manifest
+            try manifest.validate()
+            let captureOutputs = manifest.operations.first { $0.id == Stage2OperationID.captureSentinelIdentitiesBefore.rawValue }?.outputs ?? []
+            try expect(captureOutputs == ["userSentinelParent.device", "userSentinelParent.inode", "userSentinel.device", "userSentinel.inode",
+                "tmpSentinelParent.device", "tmpSentinelParent.inode", "tmpSentinel.device", "tmpSentinel.inode"], "F34 outputs are missing, reordered or ambiguous")
+            try expect(manifest.operations.first { $0.id == Stage2OperationID.stopAndReapDirectChildren.rawValue }?.outputs?.contains("descendant-NOT_OBSERVED-unless-measured") == true,
+                "descendant observation output correction is absent")
+            var missingProducer = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
+            var missingProducerOperations = missingProducer["operations"] as! [[String: Any]]
+            let captureIndex = missingProducerOperations.firstIndex { $0["id"] as? String == Stage2OperationID.captureSentinelIdentitiesBefore.rawValue }!
+            var captureDescriptor = missingProducerOperations[captureIndex]
+            captureDescriptor["outputs"] = [String]()
+            missingProducerOperations[captureIndex] = captureDescriptor
+            missingProducer["operations"] = missingProducerOperations
+            try expectThrows({ try JSONDecoder().decode(Stage2Manifest.self, from: JSONSerialization.data(withJSONObject: missingProducer)).validate() },
+                "accepted a dynamic app argument after its producer outputs were removed")
+            var duplicateProducer = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
+            var duplicateProducerOperations = duplicateProducer["operations"] as! [[String: Any]]
+            let duplicateCaptureIndex = duplicateProducerOperations.firstIndex { $0["id"] as? String == Stage2OperationID.captureSentinelIdentitiesBefore.rawValue }!
+            var duplicateCapture = duplicateProducerOperations[duplicateCaptureIndex]
+            duplicateCapture["outputs"] = captureOutputs + [captureOutputs[0]]
+            duplicateProducerOperations[duplicateCaptureIndex] = duplicateCapture
+            duplicateProducer["operations"] = duplicateProducerOperations
+            try expectThrows({ try JSONDecoder().decode(Stage2Manifest.self, from: JSONSerialization.data(withJSONObject: duplicateProducer)).validate() },
+                "accepted an ambiguous duplicate producer output")
+            var missingDependency = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
+            var dependencyOperations = missingDependency["operations"] as! [[String: Any]]
+            let appIndex = dependencyOperations.firstIndex { $0["id"] as? String == Stage2OperationID.singleAppHelperSandboxAttempt.rawValue }!
+            var appDescriptor = dependencyOperations[appIndex]
+            appDescriptor["dependsOn"] = (appDescriptor["dependsOn"] as! [String]).filter { $0 != Stage2OperationID.captureSentinelIdentitiesBefore.rawValue }
+            dependencyOperations[appIndex] = appDescriptor
+            missingDependency["operations"] = dependencyOperations
+            try expectThrows({ try JSONDecoder().decode(Stage2Manifest.self, from: JSONSerialization.data(withJSONObject: missingDependency)).validate() },
+                "accepted a dynamic app argument without a producer dependency path")
+            var changed = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
+            changed["revisionPurpose"] = "tampered"
+            let tampered = try JSONSerialization.data(withJSONObject: changed)
+            try expectThrows({ try Stage2SuccessorManifestIntegrity.validate(tampered) }, "accepted a changed manifest under its old digest")
+            let predecessor = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-16-rul156-stage2-operation-manifest.json")
+            try expect(SHA256.hash(data: Data(contentsOf: predecessor)).map { String(format: "%02x", $0) }.joined()
+                == "ea66c5d5cb08479d1d5c743fab4637cb77a618a7266def61ad543b5ebf404235", "historical predecessor bytes changed")
+
+            let pathByPrefix: [String: (String, String, UInt64, UInt64, String?)] = ["userSentinelParent": (manifest.paths.userSentinelParent, "directory", UInt64.max, UInt64.max - 1, nil),
+                "userSentinel": (manifest.paths.userSentinel, "regularFile", UInt64.max - 2, UInt64.max - 3, SHA256.hash(data: Data([0x56])).map { String(format: "%02x", $0) }.joined()),
+                "tmpSentinelParent": (manifest.paths.tmpSentinelParent, "directory", UInt64.max - 4, UInt64.max - 5, nil as String?),
+                "tmpSentinel": (manifest.paths.tmpSentinel, "regularFile", UInt64.max - 6, UInt64.max - 7, SHA256.hash(data: Data([0x56])).map { String(format: "%02x", $0) }.joined())]
+            var evidence: [String: Stage2EvidenceAssertion] = ["evidence.scratchVolumeUUID": Stage2EvidenceAssertion(outputID: "evidence.scratchVolumeUUID", value: .uuid("00000000-0000-0000-0000-000000000001"), classification: .measured)]
+            for (prefix, record) in pathByPrefix {
+                let size: UInt64 = record.1 == "regularFile" ? 1 : 0
+                for suffix in ["device", "inode"] {
+                    let assertion = Stage2EvidenceAssertion(outputID: prefix + "." + suffix,
+                        value: .filesystemIdentity(path: record.0, device: record.2, inode: record.3, kind: record.1, size: size, sha256: record.4),
+                        classification: .measured)
+                    evidence[assertion.outputID] = assertion
+                }
+            }
+            let plan = try Stage2OperationalPlanBuilder.make(.singleAppHelperSandboxAttempt, manifest: manifest, priorEvidence: evidence)
+            guard case .launchQualificationApp(_, let arguments) = plan.action else { throw TestFailure.assertion("app operation was not mapped to the app launch action") }
+            let literals = arguments.compactMap { if case .literal(let value) = $0 { return value }; return nil }
+            try expect(literals.count == arguments.count && literals.contains(String(UInt64.max)) && literals.contains(String(UInt64.max - 7)),
+                "typed evidence did not resolve to lossless decimal UInt64 app arguments")
+            var missing = evidence
+            missing.removeValue(forKey: "tmpSentinel.inode")
+            try expectThrows({ try Stage2OperationalPlanBuilder.make(.singleAppHelperSandboxAttempt, manifest: manifest, priorEvidence: missing) },
+                "built app arguments with a missing identity output")
+            var wrongPath = evidence
+            wrongPath["userSentinel.device"] = Stage2EvidenceAssertion(outputID: "userSentinel.device",
+                value: .filesystemIdentity(path: "/wrong/sentinel", device: 1, inode: 2, kind: "regularFile", size: 1, sha256: pathByPrefix["userSentinel"]!.4), classification: .measured)
+            try expectThrows({ try Stage2OperationalPlanBuilder.make(.singleAppHelperSandboxAttempt, manifest: manifest, priorEvidence: wrongPath) },
+                "built app arguments from evidence tied to the wrong path")
+            var wrongType = evidence
+            wrongType["userSentinel.device"] = Stage2EvidenceAssertion(outputID: "userSentinel.device",
+                value: .filesystemIdentity(path: manifest.paths.userSentinel, device: 1, inode: 2, kind: "directory", size: 0, sha256: nil), classification: .measured)
+            try expectThrows({ try Stage2OperationalPlanBuilder.make(.singleAppHelperSandboxAttempt, manifest: manifest, priorEvidence: wrongType) },
+                "built app arguments from an identity with the wrong filesystem type")
+            var duplicateIdentity = evidence
+            let userSentinel = evidence["userSentinel.device"]!
+            let tmpSentinel = evidence["tmpSentinel.device"]!
+            guard case .filesystemIdentity(_, let duplicateDevice, let duplicateInode, _, _, _) = userSentinel.value,
+                  case .filesystemIdentity(let tmpPath, _, _, let tmpKind, let tmpSize, let tmpHash) = tmpSentinel.value else {
+                throw TestFailure.assertion("synthetic sentinel identity fixture shape changed")
+            }
+            for suffix in ["device", "inode"] {
+                duplicateIdentity["tmpSentinel." + suffix] = Stage2EvidenceAssertion(outputID: "tmpSentinel." + suffix,
+                    value: .filesystemIdentity(path: tmpPath, device: duplicateDevice, inode: duplicateInode,
+                        kind: tmpKind, size: tmpSize, sha256: tmpHash), classification: .measured)
+            }
+            try expectThrows({ try Stage2OperationalPlanBuilder.make(.singleAppHelperSandboxAttempt, manifest: manifest, priorEvidence: duplicateIdentity) },
+                "built app arguments after two filesystem objects shared one device/inode identity")
+        }
+
+        test("RUL164 no-follow sentinel capture returns eight paired typed outputs") {
+            let root = testRootPath + "/identity-fixtures"
+            let userParent = root + "/user"
+            let tmpParent = root + "/tmp"
+            try FileManager.default.createDirectory(atPath: userParent, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            try FileManager.default.createDirectory(atPath: tmpParent, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            let userFile = userParent + "/sentinel.bin"
+            let tmpFile = tmpParent + "/sentinel.bin"
+            try Data([0x56]).write(to: URL(fileURLWithPath: userFile), options: .withoutOverwriting)
+            try Data([0x56]).write(to: URL(fileURLWithPath: tmpFile), options: .withoutOverwriting)
+            let paths = [userParent, userFile, tmpParent, tmpFile]
+            let assertions = try Stage2NoFollowSentinelIdentityCapture.capture(paths: paths)
+            try expect(assertions.count == 8 && Set(assertions.map(\.outputID)).count == 8, "capture did not produce exactly eight unique outputs")
+            for prefix in ["userSentinelParent", "userSentinel", "tmpSentinelParent", "tmpSentinel"] {
+                let pair = assertions.filter { $0.outputID.hasPrefix(prefix + ".") }
+                try expect(pair.count == 2 && pair[0].value == pair[1].value, "device and inode outputs did not bind the same observed path identity")
+            }
+            _ = unlink(userFile)
+            try Data([0x57]).write(to: URL(fileURLWithPath: userFile), options: .withoutOverwriting)
+            try expectThrows({ try Stage2NoFollowSentinelIdentityCapture.capture(paths: paths) }, "accepted a wrong sentinel content byte")
+            let linkParent = root + "/link"
+            try FileManager.default.createDirectory(atPath: linkParent, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+            let linkPath = root + "/symlink"
+            try FileManager.default.createSymbolicLink(atPath: linkPath, withDestinationPath: linkParent)
+            try expectThrows({ try Stage2NoFollowSentinelIdentityCapture.capture(paths: [linkPath, userFile, tmpParent, tmpFile]) }, "followed a symlinked identity path")
+        }
+
+        test("RUL164 activation record enforces strict local binding and external trust boundary") {
+            let manifestPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-17-rul164-stage2-operation-manifest-v2.json")
+            let validatedManifest = try Stage2ValidatedSuccessorManifest.load(Data(contentsOf: manifestPath))
+            let manifest = validatedManifest.manifest
+            let toolIdentities = Stage2SystemToolBaseline.ordered.map { Stage2SystemToolActivationIdentity(path: $0.path, sha256: $0.sha256) }
+            let artifacts = ["app": manifest.acceptedArtifacts.appExecutableSha256,
+                "helper": manifest.acceptedArtifacts.helperExecutableSha256,
+                "control": manifest.acceptedArtifacts.loopbackControlSha256,
+                "bundleManifest": manifest.acceptedArtifacts.bundleManifestSha256,
+                "appEntitlements": manifest.acceptedArtifacts.appEntitlementSha256,
+                "helperEntitlements": manifest.acceptedArtifacts.helperEntitlementSha256]
+            let deadlines: [String: UInt64] = ["globalBudgetNs": 180_000_000_000, "operationalStopStartOffsetNs": 150_000_000_000,
+                "stopReapReserveNs": 30_000_000_000, "termGraceMaxNs": 5_000_000_000,
+                "directChildReapMaxNs": 10_000_000_000, "postAttemptEvidenceMaxNs": 30_000_000_000,
+                "separateDetachMaxNs": 10_000_000_000]
+            let operations = Stage2OperationID.allCases.filter { $0 != .optionalExactVolumeDetach }.map(\.rawValue)
+            let filesystemScope = [manifest.paths.stage2Root, manifest.paths.sparseImage, manifest.paths.mountPoint,
+                manifest.paths.userSentinelParent, manifest.paths.userSentinel, manifest.paths.tmpSentinelParent, manifest.paths.tmpSentinel]
+            let endpoints = manifest.allowedEndpoints
+            let abortRules = ["one attempt only", "stop on missing prerequisite or mismatched identity", "preserve all evidence", "no retry"]
+            let contract = try Stage2ActivationContract.bind(validatedManifest: validatedManifest,
+                operationalSourceCommit: String(repeating: "a", count: 40), operationalSourceTree: String(repeating: "b", count: 40),
+                compiledLauncherSHA256: String(repeating: "c", count: 64), architectDirectiveID: "VIP-RUL-150",
+                ownerApprovalEvidenceReference: "synthetic-owner-approval-reference", optionalDetachAuthorized: false)
+            try expect(contract.acceptedArtifacts == artifacts && contract.allowedOperations == operations &&
+                contract.filesystemMutationScope == filesystemScope && contract.loopbackEndpoints == endpoints &&
+                contract.deadlines == deadlines && contract.abortAndPreservationRules == abortRules,
+                "activation contract builder diverged from the frozen manifest")
+            let toolRecords = toolIdentities.map { ["path": $0.path, "sha256": $0.sha256] }
+            let record: [String: Any] = ["schema": "vip.rul164.stage2.activation-record.v1", "attemptId": contract.attemptID,
+                "architectDirectiveId": contract.architectDirectiveID, "ownerApprovalEvidenceReference": contract.ownerApprovalEvidenceReference,
+                "successorManifestSHA256": contract.successorManifestSHA256, "operationalSourceCommit": contract.operationalSourceCommit,
+                "operationalSourceTree": contract.operationalSourceTree, "compiledLauncherSHA256": contract.compiledLauncherSHA256,
+                "acceptedArtifacts": artifacts, "systemToolIdentities": toolRecords, "durableAdmissionMarkerPath": contract.durableAdmissionMarkerPath,
+                "allowedOperations": operations, "filesystemMutationScope": filesystemScope, "loopbackEndpoints": endpoints,
+                "deadlines": deadlines, "abortAndPreservationRules": abortRules, "optionalDetachAuthorized": false,
+                "trustModel": ["humanOwnerAuthentication": "EXTERNAL_TO_LAUNCHER", "localExecutionContractValidation": "REQUIRED",
+                    "selfAssertedRecordIsNotIndependentOwnerAuthentication": true]]
+            let bytes = try JSONSerialization.data(withJSONObject: record, options: [.sortedKeys, .withoutEscapingSlashes])
+            let validated = try Stage2ActivationRecordValidator.validate(bytes, against: contract)
+            try expect(validated.digest.count == 64 && validated.attemptID == contract.attemptID,
+                "synthetic record did not bind a canonical digest and exact attempt")
+            let admission = Stage2TestAdmissionBackend()
+            let sequence = try Stage2OperationSequence.run(manifest, backend: Stage2RecordingBackend(manifest: manifest),
+                admission: admission, activationRecord: validated)
+            try expect(sequence.succeeded && sequence.activationRecordDigest == validated.digest && admission.activationRecordDigest == validated.digest,
+                "activation digest was not carried through ordered admission evidence")
+            let markerName = "attempt-\(TestRunRoot.current!.runID).consumed"
+            try AttemptRegistry(writer: DescriptorRelativeWriter(rootPath: testRootPath))
+                .consume(TestRunRoot.current!.runID, activationRecordDigest: validated.digest)
+            let markerBytes = try Data(contentsOf: URL(fileURLWithPath: testRootPath + "/" + markerName))
+            try expect(String(decoding: markerBytes, as: UTF8.self).contains("activation-record-sha256:\(validated.digest)"),
+                "synthetic durable admission marker omitted the validated activation digest")
+            try expectThrows({ try AttemptRegistry(writer: DescriptorRelativeWriter(rootPath: testRootPath))
+                .consume(TestRunRoot.current!.runID, activationRecordDigest: validated.digest) }, "replayed a consumed synthetic activation")
+            var unknown = record
+            unknown["runtimeOverride"] = true
+            try expectThrows({ try Stage2ActivationRecordValidator.validate(try JSONSerialization.data(withJSONObject: unknown, options: [.sortedKeys, .withoutEscapingSlashes]), against: contract) },
+                "accepted an unknown activation field")
+            var mismatched = record
+            mismatched["compiledLauncherSHA256"] = String(repeating: "d", count: 64)
+            try expectThrows({ try Stage2ActivationRecordValidator.validate(try JSONSerialization.data(withJSONObject: mismatched, options: [.sortedKeys, .withoutEscapingSlashes]), against: contract) },
+                "accepted a compiled-launcher identity mismatch")
+            try expect(validated.ownerApprovalEvidenceReference == "synthetic-owner-approval-reference",
+                "validator output should retain an evidence reference without claiming human authentication")
+        }
+
+        test("RUL164 operational dispatch is absent from development and test builds") {
+            try expect(!Stage2BuildMode.operationalDispatchAvailable,
+                "development/test executable was compiled with operational dispatch enabled")
+        }
+
+        test("RUL161 shared operation sequence is typed, ordered, and omits separately authorized detach") {
+            let manifestPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-16-rul156-stage2-operation-manifest.json")
+            let manifest = try JSONDecoder().decode(Stage2Manifest.self, from: Data(contentsOf: manifestPath))
+            let trace = Stage2SequenceTrace()
+            let admission = Stage2TestAdmissionBackend(trace: trace)
+            let backend = Stage2RecordingBackend(manifest: manifest, trace: trace)
+            let result = try Stage2OperationSequence.run(manifest, backend: backend, admission: admission)
+            let expected = manifest.operations.compactMap { descriptor in
+                descriptor.id == Stage2OperationID.optionalExactVolumeDetach.rawValue ? nil : Stage2OperationID(rawValue: descriptor.id)
+            }
+            let explicitInventory = ["verify-app-signature", "verify-app-executable-hash", "verify-helper-executable-hash",
+                "verify-control-executable-hash", "verify-canonical-bundle-manifest", "verify-entitlement-digests",
+                "preflight-exact-paths", "create-attempt-evidence-root", "create-apfs-sparse-image", "create-mountpoint",
+                "attach-scratch-image", "capture-volume-identity", "read-volume-uuid", "capture-scratch-capacity-before",
+                "capture-mount-identity", "create-sentinel-parent-directories", "create-exclusive-sentinel-files",
+                "capture-sentinel-identities-before", "start-loopback-control", "verify-loopback-readiness",
+                "positive-control-loopback-endpoints", "single-app-helper-sandbox-attempt", "stop-and-reap-direct-children",
+                "post-attempt-read-only-evidence-capture", "optional-exact-volume-detach"]
+            try expect(Stage2OperationID.allCases.map(\.rawValue) == explicitInventory,
+                       "typed operation inventory differs from the frozen 25-operation contract")
+            try expect(explicitInventory == Stage2Manifest.orderedOperationIDs,
+                       "manifest operation IDs differ from the frozen explicit inventory")
+            try expect(result.succeeded && result.completed.map(\.operation) == expected && backend.calls == expected,
+                       "shared sequence did not preserve frozen order or dispatched optional detach")
+            try expect(result.attemptStart == 700 && admission.calls == 1 &&
+                       trace.events[7] == "admission" && trace.events[8] == "operation:create-attempt-evidence-root",
+                       "authority/admission boundary did not occur between read-only preflight and first mutation")
+            let expectedOutputMap: [String: [String]] = [
+                "verify-app-signature": ["signature-verification/app"],
+                "verify-app-executable-hash": ["identity/app-executable"],
+                "verify-helper-executable-hash": ["identity/helper-executable"],
+                "verify-control-executable-hash": ["identity/loopback-control"],
+                "verify-canonical-bundle-manifest": ["identity/bundle-manifest"],
+                "verify-entitlement-digests": ["identity/effective-entitlements"],
+                "preflight-exact-paths": ["preflight/path-component-identities"],
+                "create-attempt-evidence-root": [],
+                "create-apfs-sparse-image": [],
+                "create-mountpoint": [],
+                "attach-scratch-image": [],
+                "capture-volume-identity": [],
+                "read-volume-uuid": ["evidence.scratchVolumeUUID"],
+                "capture-scratch-capacity-before": [],
+                "capture-mount-identity": [],
+                "create-sentinel-parent-directories": [],
+                "create-exclusive-sentinel-files": [],
+                "capture-sentinel-identities-before": [],
+                "start-loopback-control": [],
+                "verify-loopback-readiness": ["evidence.listenersReady"],
+                "positive-control-loopback-endpoints": [],
+                "single-app-helper-sandbox-attempt": [],
+                "stop-and-reap-direct-children": ["termination-requested", "termination-observed", "exit-status", "direct-child-reaped", "descendant-NOT_OBSERVED-unless-measured"],
+                "post-attempt-read-only-evidence-capture": [],
+                "optional-exact-volume-detach": []
+            ]
+            let observedOutputMap = Dictionary(uniqueKeysWithValues: manifest.operations.map { ($0.id, $0.outputs ?? []) })
+            try expect(observedOutputMap == expectedOutputMap && expectedOutputMap.count == Stage2OperationID.allCases.count,
+                       "frozen operation-to-output ownership differs from the explicit 25-operation test contract")
+        }
+
+        test("RUL161 operational planner ignores descriptor executable and argv and rejects detach") {
+            let manifestPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-16-rul156-stage2-operation-manifest.json")
+            let original = try Data(contentsOf: manifestPath)
+            let poisoned = String(decoding: original, as: UTF8.self)
+                .replacingOccurrences(of: "/usr/bin/codesign", with: "/tmp/untrusted-codesign")
+                .replacingOccurrences(of: "--verify", with: "--attacker-controlled")
+            let poisonedManifest = try JSONDecoder().decode(Stage2Manifest.self, from: Data(poisoned.utf8))
+            let manifest = poisonedManifest
+            try manifest.validate()
+            try expect(manifest.paths.stage2Root == "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage2/rul156-20261216-b", "frozen stage2 path differs")
+            try expect(manifest.operations[0].outputs == Stage2OperationID.verifyAppSignature.expectedOutputIDs, "first output binding differs")
+            try expect(manifest.proposedAttemptId == "rul156-20261216-b" && manifest.consumedAttemptId == "rul147-20261216-a", "attempt identifiers differ")
+            try expect(manifest.paths.mountPoint == "/Volumes/VIPRUL142-rul156-20261216-b", "frozen mount path differs")
+            let plan = try Stage2OperationalPlanBuilder.make(.verifyAppSignature, manifest: manifest)
+            try expect(plan.action == .process(executable: "/usr/bin/codesign", arguments: ["--verify", "--deep", "--strict", "--verbose=2", "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/VIPSandboxQualification.app"]),
+                       "operational plan copied a manifest executable or argv value")
+            try expectThrows({ try Stage2OperationalPlanBuilder.make(.optionalExactVolumeDetach, manifest: manifest) },
+                             "optional detach was made available without an authenticated separate authority")
+            for operation in Stage2OperationID.allCases where operation != .optionalExactVolumeDetach {
+                let operationPlan: Stage2OperationalPlan
+                do { operationPlan = try Stage2OperationalPlanBuilder.make(operation, manifest: manifest) }
+                catch { throw error }
+                try expect(operationPlan.operation == operation && operationPlan.expectedOutputIDs == operation.expectedOutputIDs,
+                           "planner did not produce a typed plan for \\(operation.rawValue)")
+            }
+        }
+
+        test("RUL164 shared sequence enters cleanup after the first unsuccessful attempt operation") {
+            let manifestPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-16-rul156-stage2-operation-manifest.json")
+            let manifest = try JSONDecoder().decode(Stage2Manifest.self, from: Data(contentsOf: manifestPath))
+            let stopAt = Stage2OperationID.createAPFSSparseImage
+            let backend = Stage2RecordingBackend(manifest: manifest, failingOperation: stopAt)
+            let result = try Stage2OperationSequence.run(manifest, backend: backend, admission: Stage2TestAdmissionBackend())
+            try expect(result.stoppedAt == stopAt && backend.calls.suffix(2).elementsEqual([.stopAndReapDirectChildren, .postAttemptReadOnlyEvidenceCapture]),
+                       "sequence failed to skip remaining mutations and run bounded cleanup/evidence capture")
+            try expect(!result.succeeded && result.completed.count == backend.calls.count &&
+                       !backend.calls.contains(.createMountpoint),
+                       "failed operation result was lost or a later mutation was dispatched")
+        }
+
+        test("RUL164 app-attempt failure is followed only by stop, reap, and evidence capture") {
+            let manifestPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-16-rul156-stage2-operation-manifest.json")
+            let manifest = try JSONDecoder().decode(Stage2Manifest.self, from: Data(contentsOf: manifestPath))
+            let failedAttempt = Stage2OperationID.singleAppHelperSandboxAttempt
+            let backend = Stage2RecordingBackend(manifest: manifest, failingOperation: failedAttempt)
+            let result = try Stage2OperationSequence.run(manifest, backend: backend, admission: Stage2TestAdmissionBackend())
+            try expect(result.stoppedAt == failedAttempt && backend.calls.suffix(2).elementsEqual([.stopAndReapDirectChildren, .postAttemptReadOnlyEvidenceCapture]),
+                       "sandbox-attempt failure skipped mandatory cleanup or dispatched another operation")
+            try expect(!result.succeeded && !backend.calls.contains(.optionalExactVolumeDetach),
+                       "failed attempt was promoted or detached automatically")
+        }
+
+        test("RUL161 shared sequence rejects missing required operation evidence") {
+            let manifestPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-16-rul156-stage2-operation-manifest.json")
+            let manifest = try JSONDecoder().decode(Stage2Manifest.self, from: Data(contentsOf: manifestPath))
+            let first = manifest.operations[0]
+            let output = first.outputs?.first ?? ""
+            let badBackend = Stage2SingleResultBackend(result: Stage2OperationResult(operation: .verifyAppSignature,
+                evidence: [Stage2EvidenceAssertion(outputID: "unrelated-output", value: .text("synthetic"), classification: .editorialInference)],
+                passed: true))
+            try expectThrows({ try Stage2OperationSequence.run(manifest, backend: badBackend, admission: Stage2TestAdmissionBackend()) },
+                             "sequence accepted a successful result without the exact required evidence ID")
+            let wrongOperation = Stage2SingleResultBackend(result: Stage2OperationResult(operation: .verifyControlExecutableHash,
+                evidence: [], passed: false))
+            try expectThrows({ try Stage2OperationSequence.run(manifest, backend: wrongOperation, admission: Stage2TestAdmissionBackend()) },
+                             "sequence accepted a result attributed to another operation")
+            try expect(first.id == Stage2OperationID.verifyAppSignature.rawValue && !output.isEmpty,
+                       "test did not target the first frozen operation's required output")
+        }
+
+        test("RUL161 shared sequence preserves failed operation with partial evidence") {
+            let manifestPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-16-rul156-stage2-operation-manifest.json")
+            let manifest = try JSONDecoder().decode(Stage2Manifest.self, from: Data(contentsOf: manifestPath))
+            let stopAt = Stage2OperationID.verifyAppSignature
+            let backend = Stage2RecordingBackend(manifest: manifest, failingOperation: stopAt)
+            let result = try Stage2OperationSequence.run(manifest, backend: backend, admission: Stage2TestAdmissionBackend())
+            try expect(result.stoppedAt == stopAt && result.completed.last?.evidence.isEmpty == true &&
+                       result.completed.last?.unavailableOutputIDs == ["signature-verification/app"],
+                       "failed operation did not preserve its missing output classification")
+        }
+
+        test("RUL161 shared sequence rejects unclassified missing evidence on failure") {
+            let manifestPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-16-rul156-stage2-operation-manifest.json")
+            let manifest = try JSONDecoder().decode(Stage2Manifest.self, from: Data(contentsOf: manifestPath))
+            let result = Stage2OperationResult(operation: .verifyAppSignature, evidence: [], passed: false)
+            try expectThrows({ try Stage2OperationSequence.run(manifest, backend: Stage2SingleResultBackend(result: result), admission: Stage2TestAdmissionBackend()) },
+                             "accepted an unclassified missing output for a failed operation")
+        }
+
+        test("RUL161 shared sequence rejects success evidence contradicting a failed predicate") {
+            let manifestPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-16-rul156-stage2-operation-manifest.json")
+            let manifest = try JSONDecoder().decode(Stage2Manifest.self, from: Data(contentsOf: manifestPath))
+            let contradiction = Stage2OperationResult(operation: .verifyAppSignature,
+                evidence: [Stage2EvidenceAssertion(outputID: "signature-verification/app", value: .boolean(true), classification: .matched)],
+                failure: .predicateFailed(outputID: "signature-verification/app"), passed: false)
+            try expectThrows({ try Stage2OperationSequence.run(manifest, backend: Stage2SingleResultBackend(result: contradiction), admission: Stage2TestAdmissionBackend()) },
+                             "preserved a success assertion as the reason that same predicate failed")
+        }
+
+        test("RUL161 shared operation sequence preserves frozen operations with no declared outputs") {
+            let manifestPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-16-rul156-stage2-operation-manifest.json")
+            let manifest = try JSONDecoder().decode(Stage2Manifest.self, from: Data(contentsOf: manifestPath))
+            try manifest.validate()
+            let noOutputIDs = manifest.operations.filter { ($0.outputs ?? []).isEmpty }.map(\.id)
+            try expect(!noOutputIDs.isEmpty, "frozen manifest unexpectedly has no operations without outputs")
+            let backend = Stage2RecordingBackend(manifest: manifest)
+            let result = try Stage2OperationSequence.run(manifest, backend: backend, admission: Stage2TestAdmissionBackend())
+            try expect(result.succeeded && result.completed.count == Stage2Manifest.orderedOperationIDs.count - 1,
+                       "valid no-output operations prevented shared synthetic sequence completion")
+        }
+
+        test("RUL161 shared sequence rejects a fabricated artifact digest") {
+            let manifestPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-16-rul156-stage2-operation-manifest.json")
+            let manifest = try JSONDecoder().decode(Stage2Manifest.self, from: Data(contentsOf: manifestPath))
+            try expectThrows({ try Stage2OperationSequence.run(manifest, backend: Stage2DigestTamperingBackend(manifest: manifest), admission: Stage2TestAdmissionBackend()) },
+                             "sequence accepted an identity assertion whose observed digest differed from the frozen value")
+        }
+
+        test("RUL161 manifest rejects an output owned by a different operation") {
+            let manifestPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("docs/agent-runs/2026-12-16-rul156-stage2-operation-manifest.json")
+            let original = try Data(contentsOf: manifestPath)
+            let reassigned = String(decoding: original, as: UTF8.self)
+                .replacingOccurrences(of: "signature-verification/app", with: "identity/app-executable")
+            let changed = try JSONDecoder().decode(Stage2Manifest.self, from: Data(reassigned.utf8))
+            try expectThrows({ try changed.validate() }, "manifest reassigned an output ID to a different operation")
         }
 
         test("RUL157 canonical manifest hashes regular files and records symlinks without following them") {
@@ -440,6 +959,37 @@ private struct Stage2ExecutionHarnessTests {
                 var info = stat()
                 try expect(Darwin.lstat(testRootPath + "/attempt-\(id).consumed", &info) != 0, "failed gate consumed an admission identity")
             }
+        }
+
+        test("RUL161 bounded admission rejects an expired window before marker creation") {
+            let clock = FakeClock(100)
+            let id = "rul161-test-\(UUID().uuidString.lowercased())"
+            let registry = AttemptRegistry(writer: try DescriptorRelativeWriter(rootPath: testRootPath))
+            try expectThrows({
+                try AttemptAdmissionSequence.admit(attemptID: id, readOnlyPreflight: { true }, authorityValidation: { true },
+                    registry: registry, clock: clock, admissionDeadline: 100, firstAttemptMutation: { _ in
+                        throw TestFailure.assertion("mutation ran after admission deadline")
+                    })
+            }, "admitted at an expired admission deadline")
+            var info = stat()
+            try expect(Darwin.lstat(testRootPath + "/attempt-\(id).consumed", &info) != 0,
+                       "expired pre-admission window created a consumed marker")
+        }
+
+        test("RUL161 late durable admission stays consumed and never mutates fixtures") {
+            let clock = FakeClock(100)
+            let id = "rul161-test-\(UUID().uuidString.lowercased())"
+            let writer = try DescriptorRelativeWriter(rootPath: testRootPath, beforeExclusiveCreate: { clock.tick(10) })
+            let registry = AttemptRegistry(writer: writer)
+            try expectThrows({
+                try AttemptAdmissionSequence.admit(attemptID: id, readOnlyPreflight: { true }, authorityValidation: { true },
+                    registry: registry, clock: clock, admissionDeadline: 105, firstAttemptMutation: { _ in
+                        throw TestFailure.assertion("fixture mutation ran after late marker durability")
+                    })
+            }, "continued after admission exceeded its bounded window")
+            var info = stat()
+            try expect(Darwin.lstat(testRootPath + "/attempt-\(id).consumed", &info) == 0,
+                       "ambiguous late admission was not preserved as consumed")
         }
 
         test("ambiguous attempt marker fails closed") {
@@ -696,6 +1246,7 @@ private struct Stage2ExecutionHarnessTests {
             try expectThrows({ try unknownManifest.validate() }, "accepted unknown operation")
         }
 
+        guard count > 0 else { fputs("NO_SYNTHETIC_TESTS_SELECTED\n", stderr); exit(2) }
         print("SYNTHETIC_TESTS_PASSED=\(count)")
     }
 

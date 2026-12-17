@@ -1,0 +1,99 @@
+# VIP-RUL-161 Adapter Progress Checkpoint
+
+**State:** `ACTIVE_CONSOLIDATION`
+**Architect direction:** RUL-163
+**Stage 2 dispatch:** `NOT_AUTHORIZED`
+**Publication:** `DEFERRED`
+
+## Candidate workspace
+
+- Worktree: `/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline`
+- Branch: `codex/vip-rul145-sandbox-qualification-stage1-20261216`
+- Local HEAD/tree: `07f0a6b1b475c764019139230d3b5a183d07f8cb` / `f019a0c8366b502bcf100aa68cfee8409d80423e`; work remains uncommitted.
+- Qualification remote after `git fetch --prune origin`: `aea21c80365b2c0576dbe278f8c77058a4d55230`.
+- Local `main` and `origin/main`: both `8b726fdb38835b808deddf6a654b22575abb3889`.
+- Fetched engineering branch ref: `9be8dfe6eb1f2346290d889a79c28e45b3fb9d45`, which still differs from the Architect's independently observed GitHub value `f0f2238a063a93f9da214907b0abcf28aef00896`; neither branch was changed.
+- Existing signed RUL-160 chain ending at `a2d5f879175319212fde20bf9ec51659039552d2` remains preserved locally and unpublished.
+- Pre-existing untracked `docs/agent-runs/2026-12-17-rul157-final-activation-boundary-plan.md` was left untouched.
+
+## Implemented in the working tree
+
+- Added a closed `Stage2OperationID` to expected-output mapping and fixed the stop/reap contract to account for the manifest's `descendant-NOT_OBSERVED-unless-measured` output.
+- Added typed result failures, explicit unavailable-output accounting, and shared sequence validation for output ownership, failure classification, preflight order and admission placement.
+- Added a typed, exhaustive `Stage2OperationalPlanBuilder` for the 25 frozen operation identifiers. Process actions use fixed executable paths and fixed arguments; manifest executable/argv fields are not copied into a plan. The planner emits inert plan values only. It does not launch processes, inspect Stage 1 artifacts, touch fixtures, or dispatch the Stage 2 sequence.
+- The planner rejects optional detach unconditionally. No boolean option is treated as Owner authorization.
+- Added bounded no-follow static system-tool identity inspection code for the eight RUL-160 commitments. This code was not invoked; accepted identity acquisition was not repeated.
+- Added synthetic coverage for descriptor executable/argv isolation, closed operation planning, detach rejection, result completeness and admission deadline behavior.
+
+## Verification performed
+
+`/usr/bin/xcrun swiftc -parse` and `/usr/bin/xcrun swiftc -typecheck` succeeded for the harness, static identity source and synthetic test source at intermediate checkpoints.
+
+The final focused binary was compiled using the existing Xcode 27.3 SDK for `arm64-apple-macosx13.0` to:
+
+`apps/macos/VIPSandboxQualification/.build/rul157-activation-tests/Stage2ExecutionHarnessTests-rul161-20261217-09`
+
+Two isolated synthetic checks passed, each with a new `rul159-run-*` child beneath the authorized RUL-157 root:
+
+1. `VIP_SYNTHETIC_TEST_FILTER='operational planner ignores descriptor executable and argv' ... --test-root <authorized-root> --run-id rul159-run-a40f9a00eae74c809a0493358e870009` — `SYNTHETIC_TESTS_PASSED=1`.
+2. `VIP_SYNTHETIC_TEST_FILTER='is typed, ordered, and omits separately authorized detach' ... --test-root <authorized-root> --run-id rul159-run-3c821667c0914aa6b88cc25793ff0009` — `SYNTHETIC_TESTS_PASSED=1`.
+
+An earlier focused run failed with `invalidManifest`. Debugging exposed that the manifest declares a descendant-observation output which the typed output map had omitted. The map and synthetic evidence were corrected; the final focused runs passed. No full regression suite has run.
+
+## Blockers to completion
+
+1. **Operational dispatch is not implemented.** The new builder produces inert plans, but there is no concrete operation executor/backend that invokes them. This is deliberate fail-closed progress; RUL-163 prohibits operational dispatch, and RUL-161 design requires a separately authenticated Owner grant. No trusted grant verifier/root exists in this worktree.
+2. **Sentinel identity data is underspecified in the frozen manifest.** The app command declares references to user/tmp directory and sentinel device/inode values, but `capture-sentinel-identities-before` declares no outputs. The typed plan therefore represents these as unresolved evidence references; a runnable adapter needs a versioned, reviewed evidence binding. The original RUL-156 manifest was not modified.
+3. **Independent review is unavailable so far.** Two attempts to create a read-only native Codex review thread returned `create_thread received invalid arguments`. No subagent review was substituted. Per the accepted workflow, the full regression suite remains held until exact-source review and equivalent-source reproduction are completed.
+4. **Final publication verification remains unused.** The RUL-162 single-use verifier grant was withdrawn by RUL-163. No full verifier, additional shasum check, GitHub metadata request, push, or remote readback occurred.
+
+No operational Stage 2 utility, app/helper/control executable, real attempt marker, image, mount, sentinel, listener, network probe, MPS operation, protected runtime, model, media, provider or detach was accessed or executed during this checkpoint.
+
+## Disposition
+
+RUL-161 remains `INCOMPLETE`. Continue only after the exact-source independent review lane is available and the missing authenticated dispatch contract and sentinel evidence binding are resolved within Architect authority. Keep RUL-160 unpublished; do not run the full verifier or push until a fresh exact-candidate authorization is issued.
+
+## RUL-164 additive progress (2026-12-17)
+
+RUL-164 supersedes the open implementation blockers above as follows: F34 is confirmed; a versioned successor manifest and external-owner-authorization/local-contract-binding trust model are approved. The original RUL-156 manifest remains byte-for-byte unchanged. This section supplements the earlier checkpoint and does not rewrite its contemporaneous status.
+
+Implemented since that checkpoint:
+
+- Added `docs/agent-runs/2026-12-17-rul164-stage2-operation-manifest-v2.json` with eight typed sentinel device/inode outputs, exact path/type/content contract, explicit in-process no-follow identity capture, predecessor reference, changed-contract list, unchanged authority boundary and canonical SHA-256.
+- Added the strict `docs/agent-runs/2026-12-17-rul164-stage2-activation-record.schema.json` and a Swift local contract validator. The validator records a canonical activation-record digest and explicitly does not authenticate the Owner.
+- Added descriptor-relative no-follow synthetic sentinel capture, paired typed evidence validation, exact path/type/content checks, and decimal UInt64 argument binding for the sandbox app.
+- Added synthetic activation digest binding to durable test marker contents. Only fresh run-root synthetic markers were used; the real RUL-164 marker was not inspected or created.
+- Added v2 manifest closure regressions for the F34 outputs, the descendant output correction, missing producers and missing app dependency paths.
+- Added a typed dispatcher/backend boundary behind `VIP_STAGE2_OPERATIONAL_BUILD`, plus a separate exact-detach planner that requires a validated activation and successful post-attempt evidence. The development/test build exposes a compile-time `operationalDispatchAvailable == false`; it has no runtime enable switch.
+
+Current focused evidence:
+
+- Swift typecheck passed for default development mode and with `VIP_STAGE2_OPERATIONAL_BUILD` defined.
+- The current development test binary is `.build/rul157-activation-tests/Stage2ExecutionHarnessTests-rul164-20261217-07`.
+- Four fresh-run focused selections passed: successor manifest digest/closure/builder binding; strict activation record plus synthetic digest-carrying admission marker; no-follow synthetic sentinel capture; development/test dispatch exclusion. Each selected one test and reported `SYNTHETIC_TESTS_PASSED=1`.
+- The two RUL-161 focused checks and the earlier failure/fix chronology above remain retained. The full regression is still held.
+
+Still incomplete:
+
+- The typed dispatcher/backend is not yet an end-to-end concrete effects implementation: the per-operation effects implementation (system process handling, listeners, filesystem mutation and evidence readers) remains incomplete. Operational dispatch remains inaccessible in the default development/test binary.
+- No genuine independent review has run. The required final source snapshot packet and final candidate identity are pending because source work is still changing.
+- No source commit, full suite, verifier, `shasum`, GitHub metadata request or push has occurred. The final candidate remains unpublished.
+
+RUL-164 operational restrictions remain in force: no actual activation record, real marker, operation target, app/helper/control launch, image/mount, live sentinel, listener/network probe, MPS operation, detach, protected runtime/model/media/provider access, or host configuration change.
+
+## RUL-164 resume and effects-driver completion work (2026-12-17)
+
+`INTERRUPTION_CAUSE: NOT_OBSERVED`. Existing worktree changes were recovered intact; no unfinished source or historical record was reset, cleaned, or overwritten.
+
+The compile-gated `Stage2DarwinOperationalEffects` now has a concrete handler for every operation action emitted by the closed `Stage2OperationalPlanBuilder`: fixed process actions, artifact digests, no-follow path inspection, sentinel identity capture and exclusive creation, loopback-control lifecycle/readiness/positive control, the single qualification-app launch, direct-child stop/reap, bounded evidence capture, and separately authorized exact detach. The app handler reports failure unless the child exits within budget with status zero; stop/reap now requires that same observed zero status. Utility-process timeout cleanup is included in the operation budget, and cleanup applies the single global stop/reap deadline across the identified direct children. Final no-follow leaf opens are nonblocking to avoid hanging on an unexpected FIFO replacement.
+
+The development/test build still compiles out all operational effects and backend code unless `VIP_STAGE2_OPERATIONAL_BUILD` is explicitly defined. No operational effect method was invoked.
+
+Latest verification after these source edits:
+
+- Default development Swift typecheck: `PASS`.
+- `VIP_STAGE2_OPERATIONAL_BUILD` Swift typecheck: `PASS` (compile-only; not a launch or behavioral qualification).
+- `git diff --check`: `PASS`.
+- No test suite was repeated; the four previously accepted focused synthetic selections remain interim evidence. Full regression remains held until the exact integrated candidate receives an independent `READY` review.
+
+The current source candidate is not yet committed or frozen. Independent review, full regression, independent regression reproduction, publication, and Owner authorization remain pending. No full workspace verifier, `shasum` invocation, GitHub request, push, or Stage 2 operation was run during this continuation.

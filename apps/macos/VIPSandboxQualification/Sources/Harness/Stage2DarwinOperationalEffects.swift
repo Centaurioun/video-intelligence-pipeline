@@ -1,0 +1,626 @@
+import Foundation
+import Darwin
+import CryptoKit
+
+#if VIP_STAGE2_OPERATIONAL_BUILD
+/// Darwin implementation of the frozen RUL-164 effect contract. Construction is
+/// inert. The class is compiled out of the development/test executable and its
+/// methods are reachable only through the separately validated operational
+/// backend. This code was not invoked during RUL-164 implementation.
+public final class Stage2DarwinOperationalEffects: Stage2OperationalEffects {
+    private let validatedManifest: Stage2ValidatedSuccessorManifest
+    private let manifest: Stage2Manifest
+    private let clock: MonotonicClock
+    private var children: [Stage2OperationID: Stage2DirectChild] = [:]
+    private let lock = NSLock()
+    private var listenersReady = false
+    private var positiveControlPassed = false
+    private var beforeSentinelEvidence: [Stage2EvidenceAssertion]?
+    private var scratchVolumeUUID: String?
+    private var lifecycleEvidenceLines: [String] = []
+    public var boundManifestSHA256: String { validatedManifest.sha256 }
+
+    public init(validatedManifest: Stage2ValidatedSuccessorManifest, clock: MonotonicClock = SystemMonotonicClock()) throws {
+        let manifest = validatedManifest.manifest
+        try manifest.validate()
+        guard manifest.schema == "vip.rul164.stage2-operation-manifest.v2",
+              manifest.proposedAttemptId == "rul156-20261216-b",
+              manifest.operationalDispatchEnabled == false else { throw HarnessError.invalidManifest }
+        let observedTools = try Stage2SystemToolInspector.inspectBaseline(clock: clock)
+        guard observedTools.count == Stage2SystemToolBaseline.ordered.count,
+              observedTools.allSatisfy(\.matchesBaseline) else { throw HarnessError.missingToolIdentity }
+        self.validatedManifest = validatedManifest
+        self.manifest = manifest
+        self.clock = clock
+    }
+
+    public func validateLauncherIdentity(expectedSHA256: String) throws {
+        guard expectedSHA256.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil,
+              let executable = Bundle.main.executableURL?.standardizedFileURL.path,
+              executable.hasPrefix("/"), try Self.sha256RegularFileNoFollow(executable) == expectedSHA256 else {
+            throw HarnessError.authorityRejected
+        }
+    }
+
+    public func runFixedProcess(_ operation: Stage2OperationID, executable: String, arguments: [String],
+                               budgetNs: UInt64, attemptStart: UInt64?) throws -> Stage2OperationResult {
+        let plan = try Stage2OperationalPlanBuilder.make(operation, manifest: manifest)
+        guard case .process(let expectedExecutable, let expectedArguments) = plan.action,
+              executable == expectedExecutable, arguments == expectedArguments,
+              Self.allowedProcessPaths.contains(executable) else { throw HarnessError.authorityRejected }
+        let operationStart = clock.now
+        let record = try Stage2DirectChild.run(executable: executable, arguments: arguments,
+                                               budgetNs: effectiveBudget(budgetNs, attemptStart: attemptStart, operationStart: operationStart),
+                                               clock: clock)
+        if operation == .verifyEntitlementDigests {
+            let helper = "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/VIPSandboxQualification.app/Contents/Helpers/VIPSandboxQualificationBridge"
+            let helperRecord = try Stage2DirectChild.run(executable: "/usr/bin/codesign",
+                arguments: ["--display", "--entitlements", ":-", "--verbose=4", helper],
+                budgetNs: effectiveBudget(budgetNs, attemptStart: attemptStart, operationStart: operationStart), clock: clock)
+            let expectedPair = manifest.acceptedArtifacts.appEntitlementSha256 + ":" + manifest.acceptedArtifacts.helperEntitlementSha256
+            let observedPair = CanonicalBundleManifest.digest(record.standardOutput) + ":" + CanonicalBundleManifest.digest(helperRecord.standardOutput)
+            let pass = record.exitStatus == 0 && helperRecord.exitStatus == 0 && !record.timedOut && !helperRecord.timedOut && observedPair == expectedPair
+            let evidence = Stage2EvidenceAssertion(outputID: "identity/effective-entitlements",
+                value: .digest(expected: expectedPair, observed: observedPair), classification: pass ? .matched : .measured)
+            return Stage2OperationResult(operation: operation, evidence: [evidence],
+                failure: pass ? nil : .operationRejected(code: "effective-entitlement-digest-mismatch"), passed: pass)
+        }
+        if let outputPath = manifest.operations.first(where: { $0.id == operation.rawValue })?.stdoutEvidencePath,
+           !record.stdout.isEmpty {
+            try writeEvidence(relativeOrAbsolute: outputPath, bytes: record.stdout)
+        }
+        let expected = operation.expectedOutputIDs(in: manifest)
+        let evidence = try processEvidence(operation: operation, record: record)
+        if operation == .readVolumeUUID, let uuid = evidence.first, case .uuid(let value) = uuid.value {
+            scratchVolumeUUID = value
+        }
+        let seen = Set(evidence.map(\.outputID))
+        let unavailable = expected.filter { !seen.contains($0) }
+        let passed = record.exitStatus == 0 && !record.timedOut && unavailable.isEmpty
+        let failure: Stage2OperationResult.Failure?
+        if passed { failure = nil }
+        else if record.timedOut { failure = .deadlineExceeded }
+        else if let status = record.exitStatus, status != 0 { failure = .processExited(status: status) }
+        else { failure = .operationRejected(code: "required-output-unavailable") }
+        return Stage2OperationResult(operation: operation, evidence: evidence,
+            unavailableOutputIDs: passed ? [] : unavailable,
+            failure: failure, passed: passed)
+    }
+
+    public func inspectArtifact(_ operation: Stage2OperationID, path: String,
+                                expectedSHA256: String) throws -> Stage2OperationResult {
+        let plan = try Stage2OperationalPlanBuilder.make(operation, manifest: manifest)
+        guard case .inspectArtifact(let expectedPath, let expectedDigest) = plan.action,
+              path == expectedPath, expectedSHA256 == expectedDigest else { throw HarnessError.authorityRejected }
+        let observed = try Self.sha256RegularFileNoFollow(path)
+        let assertion = Stage2EvidenceAssertion(outputID: operation.expectedOutputIDs(in: manifest).first!,
+            value: .digest(expected: expectedSHA256, observed: observed),
+            classification: observed == expectedSHA256 ? .matched : .measured)
+        let pass = observed == expectedSHA256
+        return Stage2OperationResult(operation: operation, evidence: [assertion],
+            failure: pass ? nil : .operationRejected(code: "artifact-digest-mismatch"), passed: pass)
+    }
+
+    public func inspectPathComponents(_ operation: Stage2OperationID,
+                                      manifest: Stage2Manifest) throws -> Stage2OperationResult {
+        guard operation == .preflightExactPaths, manifest.paths.stage2Root == self.manifest.paths.stage2Root else {
+            throw HarnessError.authorityRejected
+        }
+        let descriptor = manifest.operations.first { $0.id == operation.rawValue }
+        guard let inputs = descriptor?.inputs, !inputs.isEmpty else { throw HarnessError.invalidManifest }
+        var lines: [String] = []
+        for path in inputs {
+            let identity = try Self.inspectNoFollowPath(path)
+            lines.append("\(path)\t\(identity.kind)\t\(identity.device)\t\(identity.inode)\t\(identity.mode)")
+        }
+        let value = lines.joined(separator: "\n")
+        let assertion = Stage2EvidenceAssertion(outputID: "preflight/path-component-identities",
+            value: .text(value), classification: .measured)
+        return Stage2OperationResult(operation: operation, evidence: [assertion], passed: true)
+    }
+
+    public func captureSentinelIdentities(_ operation: Stage2OperationID,
+                                          paths: [String]) throws -> Stage2OperationResult {
+        guard operation == .captureSentinelIdentitiesBefore,
+              paths == [manifest.paths.userSentinelParent, manifest.paths.userSentinel,
+                        manifest.paths.tmpSentinelParent, manifest.paths.tmpSentinel] else {
+            throw HarnessError.authorityRejected
+        }
+        let values = try Stage2NoFollowSentinelIdentityCapture.capture(paths: paths)
+        beforeSentinelEvidence = values
+        return Stage2OperationResult(operation: operation, evidence: values, passed: true)
+    }
+
+    public func createExclusiveSentinels(_ operation: Stage2OperationID, paths: [String],
+                                         byte: UInt8) throws -> Stage2OperationResult {
+        guard operation == .createExclusiveSentinelFiles,
+              paths == [manifest.paths.userSentinel, manifest.paths.tmpSentinel], byte == 0x56 else {
+            throw HarnessError.authorityRejected
+        }
+        for path in paths { try Self.createExclusiveOneByteFile(path, byte: byte) }
+        return Stage2OperationResult(operation: operation, evidence: [], passed: true)
+    }
+
+    public func startLoopbackControl(_ operation: Stage2OperationID, executable: String, attemptID: String,
+                                     budgetNs: UInt64, attemptStart: UInt64?) throws -> Stage2OperationResult {
+        guard operation == .startLoopbackControl, executable == Self.controlPath,
+              attemptID == manifest.proposedAttemptId, children[operation] == nil,
+              try Self.sha256RegularFileNoFollow(executable) == manifest.acceptedArtifacts.loopbackControlSha256 else {
+            throw HarnessError.authorityRejected
+        }
+        let child = try Stage2DirectChild.start(executable: executable,
+            arguments: ["--listen-once", attemptID], budgetNs: effectiveBudget(budgetNs, attemptStart: attemptStart), clock: clock)
+        lock.lock(); children[operation] = child; lock.unlock()
+        let result = Stage2OperationResult(operation: operation, evidence: [], passed: child.isRunning)
+        return result
+    }
+
+    public func verifyLoopbackReadiness(_ operation: Stage2OperationID, endpoints: [String],
+                                        budgetNs: UInt64) throws -> Stage2OperationResult {
+        guard operation == .verifyLoopbackReadiness, endpoints == manifest.allowedEndpoints,
+              let child = children[.startLoopbackControl] else { throw HarnessError.authorityRejected }
+        let ready = try child.waitForJSONEvent("LISTENERS_READY", attempt: manifest.proposedAttemptId,
+                                               targets: ["127.0.0.1:49152/tcp", "[::1]:49153/tcp", "127.0.0.1:49154/udp"],
+                                               budgetNs: budgetNs, clock: clock)
+        listenersReady = ready
+        let states = Dictionary(uniqueKeysWithValues: endpoints.map { ($0, ready) })
+        let evidence = Stage2EvidenceAssertion(outputID: "evidence.listenersReady",
+            value: .endpointStates(states), classification: .measured)
+        return Stage2OperationResult(operation: operation, evidence: [evidence],
+            failure: ready ? nil : .operationRejected(code: "listeners-not-ready"), passed: ready)
+    }
+
+    public func positiveControl(_ operation: Stage2OperationID, executable: String, attemptID: String,
+                                endpoints: [String], budgetNs: UInt64,
+                                attemptStart: UInt64?) throws -> Stage2OperationResult {
+        guard operation == .positiveControlLoopbackEndpoints, executable == Self.controlPath,
+              attemptID == manifest.proposedAttemptId, endpoints == manifest.allowedEndpoints,
+              listenersReady else {
+            throw HarnessError.authorityRejected
+        }
+        let result = try Stage2DirectChild.run(executable: executable,
+            arguments: ["--positive-control", attemptID],
+            budgetNs: effectiveBudget(budgetNs, attemptStart: attemptStart), clock: clock)
+        let lines = String(decoding: result.stdout, as: UTF8.self).split(separator: "\n")
+        let events: [[String: Any]] = lines.compactMap { line in
+            guard let data = String(line).data(using: .utf8) else { return nil }
+            return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        }
+        let protocols = Set(events.compactMap { $0["protocol"] as? String })
+        let passed = result.exitStatus == 0 && !result.timedOut && events.count == 3 &&
+            protocols == Set(["tcp4", "tcp6", "udp4"]) && events.allSatisfy {
+                $0["event"] as? String == "POSITIVE_CONTROL_PASSED" && $0["attempt"] as? String == attemptID
+            }
+        positiveControlPassed = passed
+        if let outputPath = manifest.operations.first(where: { $0.id == operation.rawValue })?.stdoutEvidencePath {
+            try writeEvidence(relativeOrAbsolute: outputPath, bytes: result.stdout)
+        }
+        return Stage2OperationResult(operation: operation, evidence: [],
+            failure: passed ? nil : .operationRejected(code: "positive-control-failed"), passed: passed)
+    }
+
+    public func launchQualificationApp(_ operation: Stage2OperationID, executable: String, arguments: [String],
+                                       budgetNs: UInt64, attemptStart: UInt64?) throws -> Stage2OperationResult {
+        guard operation == .singleAppHelperSandboxAttempt,
+              executable == Self.appPath,
+              try Self.sha256RegularFileNoFollow(executable) == manifest.acceptedArtifacts.appExecutableSha256,
+              positiveControlPassed,
+              arguments.count == 23,
+              Array(arguments.prefix(4)) == ["--stage2-inert-once", "--attempt-id", manifest.proposedAttemptId, "--user-sentinel"],
+              arguments[4] == manifest.paths.userSentinel,
+              arguments[5] == "--user-directory-device", arguments[7] == "--user-directory-inode",
+              arguments[9] == "--user-sentinel-device", arguments[11] == "--user-sentinel-inode",
+              arguments[13] == "--tmp-directory-device", arguments[15] == "--tmp-directory-inode",
+              arguments[17] == "--tmp-sentinel-device", arguments[19] == "--tmp-sentinel-inode",
+              arguments[21] == "--scratch-volume-uuid",
+              UUID(uuidString: arguments[22]) != nil, arguments[22] == scratchVolumeUUID,
+              exactArgumentsMatchBeforeEvidence(arguments),
+              [6, 8, 10, 12, 14, 16, 18, 20].allSatisfy({ UInt64(arguments[$0]) != nil }) else {
+            throw HarnessError.authorityRejected
+        }
+        let child = try Stage2DirectChild.start(executable: executable, arguments: arguments,
+            budgetNs: effectiveBudget(budgetNs, attemptStart: attemptStart), clock: clock)
+        lock.lock(); children[operation] = child; lock.unlock()
+        let exitedWithinBudget = child.waitForExit(clock: clock)
+        let exitStatus = child.exitStatus
+        let passed = exitedWithinBudget && exitStatus == 0
+        return Stage2OperationResult(operation: operation, evidence: [],
+            failure: passed ? nil : (exitedWithinBudget ? .processExited(status: exitStatus ?? -1) : .deadlineExceeded),
+            passed: passed)
+    }
+
+    public func stopAndReap(_ operation: Stage2OperationID, termGraceNs: UInt64, reapMaxNs: UInt64,
+                            attemptStart: UInt64?) throws -> Stage2OperationResult {
+        guard operation == .stopAndReapDirectChildren,
+              termGraceNs == manifest.termGraceMaxNs, reapMaxNs == manifest.directChildReapMaxNs else {
+            throw HarnessError.authorityRejected
+        }
+        var requested = false, anyTerminationObserved = false, allRequestedObserved = true
+        var reaped = !children.isEmpty
+        var appExitStatus: Int32?
+        let childKeys = [Stage2OperationID.singleAppHelperSandboxAttempt, .startLoopbackControl].filter { children[$0] != nil }
+        let attemptDeadline: UInt64? = try attemptStart.map { start in
+            let (deadline, overflow) = start.addingReportingOverflow(manifest.globalBudgetNs)
+            guard !overflow else { throw HarnessError.invalidDeadlineContract }
+            return deadline
+        }
+        for (index, key) in childKeys.enumerated() {
+            guard let child = children[key] else { continue }
+            let remaining: UInt64
+            if let attemptDeadline {
+                let now = clock.now
+                remaining = now >= attemptDeadline ? 0 : attemptDeadline - now
+            } else { remaining = termGraceNs + reapMaxNs }
+            let remainingChildren = UInt64(childKeys.count - index)
+            let share = remaining / max(1, remainingChildren)
+            let childTermGrace = min(termGraceNs, share / 3)
+            let childReapMax = min(reapMaxNs, share - childTermGrace)
+            let state = child.stop(termGraceNs: childTermGrace, reapMaxNs: childReapMax, clock: clock)
+            requested = requested || state.terminationRequested
+            anyTerminationObserved = anyTerminationObserved || state.terminationObserved
+            allRequestedObserved = allRequestedObserved && (!state.terminationRequested || state.terminationObserved)
+            reaped = reaped && state.directChildReaped
+            if key == .singleAppHelperSandboxAttempt { appExitStatus = state.exitStatus }
+            lifecycleEvidenceLines.append("\(key.rawValue)\ttermination-requested=\(state.terminationRequested)\ttermination-observed=\(state.terminationObserved)\texit-status=\(state.exitStatus.map(String.init) ?? "NOT_OBSERVED")\tdirect-child-reaped=\(state.directChildReaped)\tdescendant=NOT_OBSERVED")
+            try appendChildOutput(child, operation: key)
+        }
+        if lifecycleEvidenceLines.isEmpty { lifecycleEvidenceLines.append("direct-children=NOT_OBSERVED-before-cleanup") }
+        try writeEvidence(relativeOrAbsolute: manifest.paths.stage2Root + "/process-lifecycle.txt",
+                          bytes: Data((lifecycleEvidenceLines.joined(separator: "\n") + "\n").utf8))
+        var evidence = [
+            Stage2EvidenceAssertion(outputID: "termination-requested", value: .boolean(requested), classification: .measured),
+            Stage2EvidenceAssertion(outputID: "termination-observed", value: .boolean(anyTerminationObserved), classification: .measured),
+            Stage2EvidenceAssertion(outputID: "direct-child-reaped", value: .boolean(reaped), classification: .measured),
+            Stage2EvidenceAssertion(outputID: "descendant-NOT_OBSERVED-unless-measured", value: .text("NOT_OBSERVED"), classification: .measured),
+        ]
+        var unavailable: [String] = []
+        if let appExitStatus {
+            evidence.append(Stage2EvidenceAssertion(outputID: "exit-status", value: .integer(Int64(appExitStatus)), classification: .measured))
+        } else { unavailable.append("exit-status") }
+        let passed = allRequestedObserved && reaped && appExitStatus == 0
+        return Stage2OperationResult(operation: operation, evidence: evidence, unavailableOutputIDs: unavailable,
+            failure: passed ? nil : .operationRejected(code: "direct-child-lifecycle-incomplete"), passed: passed)
+    }
+
+    public func captureReadOnlyEvidence(_ operation: Stage2OperationID, root: String,
+                                        maximumDurationNs: UInt64, attemptStart: UInt64?) throws -> Stage2OperationResult {
+        guard operation == .postAttemptReadOnlyEvidenceCapture,
+              root == manifest.paths.stage2Root,
+              maximumDurationNs == manifest.postAttemptEvidenceMaxNs else { throw HarnessError.authorityRejected }
+        let start = clock.now
+        let files = ["disk-info.plist", "df-before.txt", "mount-stat.txt", "loopback-control.jsonl",
+                     "positive-control.jsonl", "app-attempt.log", "process-lifecycle.txt"]
+        var records: [String] = []
+        var observedFiles = Set<String>()
+        for name in files {
+            guard clock.now >= start, clock.now - start <= maximumDurationNs else {
+                return Stage2OperationResult(operation: operation, evidence: [], failure: .deadlineExceeded, passed: false)
+            }
+            let path = root + "/" + name
+            if let digest = try? Self.sha256RegularFileNoFollow(path, clock: clock,
+                deadline: start.addingReportingOverflow(maximumDurationNs).partialValue) {
+                records.append("\(name)\t\(digest)")
+                observedFiles.insert(name)
+            }
+        }
+        let finalSentinels = try Stage2NoFollowSentinelIdentityCapture.capture(paths: [
+            manifest.paths.userSentinelParent, manifest.paths.userSentinel,
+            manifest.paths.tmpSentinelParent, manifest.paths.tmpSentinel,
+        ])
+        guard finalSentinels.count == 8,
+              let beforeSentinelEvidence,
+              Self.sameSentinelIdentities(beforeSentinelEvidence, finalSentinels) else { throw HarnessError.invalidArtifact }
+        for assertion in finalSentinels {
+            guard case .filesystemIdentity(let path, let device, let inode, let kind, let size, let sha) = assertion.value else {
+                throw HarnessError.invalidArtifact
+            }
+            records.append("\(assertion.outputID)\t\(path)\t\(device)\t\(inode)\t\(kind)\t\(size)\t\(sha ?? "-")")
+        }
+        let requiredEvidenceFiles: Set<String> = ["disk-info.plist", "df-before.txt", "mount-stat.txt",
+            "loopback-control.jsonl", "positive-control.jsonl", "app-attempt.log", "process-lifecycle.txt"]
+        guard requiredEvidenceFiles.isSubset(of: observedFiles) else { throw HarnessError.invalidArtifact }
+        let captured = Data(records.joined(separator: "\n").utf8)
+        try writeEvidence(relativeOrAbsolute: root + "/post-attempt-evidence-index.txt", bytes: captured)
+        return Stage2OperationResult(operation: operation, evidence: [], passed: !records.isEmpty)
+    }
+
+    public func detachExactVolume(_ operation: Stage2OperationID, executable: String, mountPoint: String,
+                                  maximumDurationNs: UInt64, attemptStart: UInt64?) throws -> Stage2OperationResult {
+        guard operation == .optionalExactVolumeDetach, executable == "/usr/bin/hdiutil",
+              mountPoint == manifest.paths.mountPoint, maximumDurationNs == manifest.separateDetachMaxNs else {
+            throw HarnessError.authorityRejected
+        }
+        let record = try Stage2DirectChild.run(executable: executable, arguments: ["detach", mountPoint],
+                                               budgetNs: maximumDurationNs, clock: clock)
+        return Stage2OperationResult(operation: operation, evidence: [],
+            failure: record.exitStatus == 0 && !record.timedOut ? nil : .processExited(status: record.exitStatus ?? -1),
+            passed: record.exitStatus == 0 && !record.timedOut)
+    }
+
+    private static let controlPath = "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/VIPSandboxQualificationLoopbackControl"
+    private static let appPath = "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/stage1/VIPSandboxQualification.app/Contents/MacOS/VIPSandboxQualification"
+    private static let allowedProcessPaths: Set<String> = Set(Stage2SystemToolBaseline.ordered.map(\.path).filter { $0 != "/usr/bin/shasum" } + [controlPath, appPath])
+
+    private func effectiveBudget(_ local: UInt64, attemptStart: UInt64?, operationStart: UInt64? = nil) -> UInt64 {
+        let now = clock.now
+        var budget = local
+        if let operationStart {
+            guard now >= operationStart else { return 0 }
+            let elapsed = now - operationStart
+            guard elapsed < budget else { return 0 }
+            budget -= elapsed
+        }
+        if let attemptStart {
+            guard now >= attemptStart else { return 0 }
+            let elapsed = now - attemptStart
+            guard elapsed < manifest.operationalStopStartOffsetNs else { return 0 }
+            budget = min(budget, manifest.operationalStopStartOffsetNs - elapsed)
+        }
+        return budget
+    }
+
+    private func processEvidence(operation: Stage2OperationID, record: Stage2ProcessObservation) throws -> [Stage2EvidenceAssertion] {
+        switch operation {
+        case .verifyAppSignature:
+            guard record.exitStatus == 0, !record.timedOut else { return [] }
+            return [Stage2EvidenceAssertion(outputID: "signature-verification/app", value: .boolean(true), classification: .matched)]
+        case .readVolumeUUID:
+            let uuid = String(decoding: record.stdout, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard record.exitStatus == 0, UUID(uuidString: uuid) != nil else { return [] }
+            return [Stage2EvidenceAssertion(outputID: "evidence.scratchVolumeUUID", value: .uuid(uuid), classification: .measured)]
+        default: return []
+        }
+    }
+
+    private func exactArgumentsMatchBeforeEvidence(_ arguments: [String]) -> Bool {
+        guard arguments.count == 23, let evidence = beforeSentinelEvidence, evidence.count == 8 else { return false }
+        let byID = Dictionary(uniqueKeysWithValues: evidence.map { ($0.outputID, $0.value) })
+        let slots: [(String, Int)] = [
+            ("userSentinelParent.device", 6), ("userSentinelParent.inode", 8),
+            ("userSentinel.device", 10), ("userSentinel.inode", 12),
+            ("tmpSentinelParent.device", 14), ("tmpSentinelParent.inode", 16),
+            ("tmpSentinel.device", 18), ("tmpSentinel.inode", 20),
+        ]
+        for (outputID, index) in slots {
+            guard let value = byID[outputID], case .filesystemIdentity(_, let device, let inode, _, _, _) = value else { return false }
+            let expected = outputID.hasSuffix(".device") ? String(device) : String(inode)
+            guard arguments[index] == expected else { return false }
+        }
+        return arguments[4] == manifest.paths.userSentinel
+    }
+
+    private func writeEvidence(relativeOrAbsolute path: String, bytes: Data) throws {
+        let root = manifest.paths.stage2Root
+        guard path.hasPrefix(root + "/"), !path.contains("..") else { throw HarnessError.unsafePath }
+        let relative = String(path.dropFirst(root.count + 1))
+        let writer = try DescriptorRelativeWriter(rootPath: root)
+        switch writer.writeNewFile(relativePath: relative, contents: bytes) {
+        case .written: return
+        case .existingTarget: throw HarnessError.existingPath
+        case .ioFailure(let code): throw HarnessError.writeFailure(code)
+        case .partialWrite(let count): throw HarnessError.incompleteMarker(count)
+        }
+    }
+
+    private func appendChildOutput(_ child: Stage2DirectChild, operation: Stage2OperationID) throws {
+        guard let path = manifest.operations.first(where: { $0.id == operation.rawValue })?.stdoutEvidencePath else { return }
+        try writeEvidence(relativeOrAbsolute: path, bytes: child.capturedOutput)
+    }
+
+    static func sha256RegularFileNoFollow(_ path: String, clock: MonotonicClock = SystemMonotonicClock(), deadline: UInt64? = nil) throws -> String {
+        let data = try readRegularFileNoFollow(path, maximumBytes: 128 * 1024 * 1024, clock: clock, deadline: deadline)
+        return CanonicalBundleManifest.digest(data)
+    }
+
+    private static func readRegularFileNoFollow(_ path: String, maximumBytes: Int,
+                                                clock: MonotonicClock = SystemMonotonicClock(), deadline: UInt64? = nil) throws -> Data {
+        guard path.hasPrefix("/"), !path.contains("..") else { throw HarnessError.unsafePath }
+        let fd = try Stage2NoFollowSentinelIdentityCapture.openNoFollow(path: path, directory: false)
+        defer { Darwin.close(fd) }
+        var before = stat()
+        guard Darwin.fstat(fd, &before) == 0, before.st_mode & S_IFMT == S_IFREG,
+              before.st_size >= 0, before.st_size <= maximumBytes else { throw HarnessError.invalidArtifact }
+        var data = Data(); var buffer = [UInt8](repeating: 0, count: 32 * 1024)
+        while true {
+            if let deadline, clock.now >= deadline { throw HarnessError.exhaustedBudget }
+            let count = Darwin.read(fd, &buffer, buffer.count)
+            if count == 0 { break }
+            guard count > 0, data.count <= maximumBytes - count else { throw HarnessError.invalidArtifact }
+            data.append(contentsOf: buffer.prefix(count))
+        }
+        var after = stat()
+        guard Darwin.fstat(fd, &after) == 0, before.st_dev == after.st_dev, before.st_ino == after.st_ino,
+              before.st_size == after.st_size, data.count == after.st_size else { throw HarnessError.invalidArtifact }
+        return data
+    }
+
+    private static func sameSentinelIdentities(_ lhs: [Stage2EvidenceAssertion], _ rhs: [Stage2EvidenceAssertion]) -> Bool {
+        guard lhs.count == 8, rhs.count == 8 else { return false }
+        let left = Dictionary(uniqueKeysWithValues: lhs.map { ($0.outputID, $0.value) })
+        let right = Dictionary(uniqueKeysWithValues: rhs.map { ($0.outputID, $0.value) })
+        return left == right
+    }
+
+    private static func inspectNoFollowPath(_ path: String) throws -> (kind: String, device: UInt64, inode: UInt64, mode: UInt16) {
+        guard path.hasPrefix("/"), !path.contains("..") else { throw HarnessError.unsafePath }
+        let fd = try Stage2NoFollowSentinelIdentityCapture.openNoFollow(path: path, directory: false)
+        defer { Darwin.close(fd) }
+        var info = stat()
+        guard Darwin.fstat(fd, &info) == 0 else { throw HarnessError.invalidArtifact }
+        let kind: String
+        switch info.st_mode & S_IFMT {
+        case S_IFDIR: kind = "directory"
+        case S_IFREG: kind = "regularFile"
+        default: throw HarnessError.invalidArtifact
+        }
+        return (kind, UInt64(info.st_dev), UInt64(info.st_ino), UInt16(info.st_mode))
+    }
+
+    private static func createExclusiveOneByteFile(_ path: String, byte: UInt8) throws {
+        guard path.hasPrefix("/"), !path.contains(".."), let slash = path.lastIndex(of: "/") else { throw HarnessError.unsafePath }
+        let parent = String(path[..<slash]); let name = String(path[path.index(after: slash)...])
+        let dir = try Stage2NoFollowSentinelIdentityCapture.openNoFollow(path: parent, directory: true)
+        defer { Darwin.close(dir) }
+        let fd = name.withCString { Darwin.openat(dir, $0, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, mode_t(0o600)) }
+        guard fd >= 0 else { throw errno == EEXIST ? HarnessError.existingPath : HarnessError.writeFailure(errno) }
+        var value = byte
+        let wrote = withUnsafePointer(to: &value) { Darwin.write(fd, $0, 1) }
+        guard wrote == 1, Darwin.fsync(fd) == 0 else { let code = errno; Darwin.close(fd); throw HarnessError.writeFailure(code) }
+        guard Darwin.close(fd) == 0, Darwin.fsync(dir) == 0 else { throw HarnessError.writeFailure(errno) }
+    }
+}
+
+private struct Stage2ProcessObservation {
+    let exitStatus: Int32?
+    let timedOut: Bool
+    let stdout: Data
+    let standardOutput: Data
+}
+
+/// Small synchronous child wrapper used only by the compile-gated operational
+/// adapter. It supervises the direct child, bounds captured output and never
+/// uses a shell, PATH lookup, or process-group signal.
+private final class Stage2DirectChild {
+    private let process: Process
+    private let outputPipe: Pipe
+    private let errorPipe: Pipe
+    private let lock = NSLock()
+    private var output = Data()
+    private var standardOutputData = Data()
+    private var timedOut = false
+    private var finished = false
+    private let startedAt: UInt64
+    private let deadline: UInt64
+
+    private init(process: Process, outputPipe: Pipe, errorPipe: Pipe, startedAt: UInt64, deadline: UInt64) {
+        self.process = process; self.outputPipe = outputPipe; self.errorPipe = errorPipe
+        self.startedAt = startedAt; self.deadline = deadline
+        outputPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in self?.capture(handle, standardOutput: true) }
+        errorPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in self?.capture(handle, standardOutput: false) }
+    }
+
+    static func start(executable: String, arguments: [String], budgetNs: UInt64,
+                      clock: MonotonicClock) throws -> Stage2DirectChild {
+        guard budgetNs > 0, executable.hasPrefix("/"), !arguments.contains(where: { $0.contains("\0") }) else {
+            throw HarnessError.invalidCommand
+        }
+        let (deadline, overflow) = clock.now.addingReportingOverflow(budgetNs)
+        guard !overflow else { throw HarnessError.invalidDeadlineContract }
+        let process = Process(); let outputPipe = Pipe(); let errorPipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = arguments
+        process.environment = ["PATH": "/usr/bin:/bin"]
+        process.standardOutput = outputPipe; process.standardError = errorPipe
+        let child = Stage2DirectChild(process: process, outputPipe: outputPipe, errorPipe: errorPipe,
+                                      startedAt: clock.now, deadline: deadline)
+        do { try process.run() } catch {
+            outputPipe.fileHandleForReading.readabilityHandler = nil
+            errorPipe.fileHandleForReading.readabilityHandler = nil
+            throw HarnessError.invalidCommand
+        }
+        outputPipe.fileHandleForWriting.closeFile(); errorPipe.fileHandleForWriting.closeFile()
+        return child
+    }
+
+    static func run(executable: String, arguments: [String], budgetNs: UInt64,
+                    clock: MonotonicClock) throws -> Stage2ProcessObservation {
+        let child = try start(executable: executable, arguments: arguments, budgetNs: budgetNs, clock: clock)
+        let cleanupReserve = min(budgetNs / 3, 15_000_000_000)
+        let activeBudget = budgetNs - cleanupReserve
+        let activeDeadline = child.startedAt.addingReportingOverflow(activeBudget).partialValue
+        while child.process.isRunning && clock.now < activeDeadline { Thread.sleep(forTimeInterval: 0.005) }
+        if child.process.isRunning {
+            let termGrace = min(5_000_000_000, cleanupReserve / 3)
+            let reapMax = cleanupReserve - termGrace
+            _ = child.stop(termGraceNs: termGrace, reapMaxNs: reapMax, clock: clock)
+        }
+        else { child.process.waitUntilExit(); child.finish() }
+        return Stage2ProcessObservation(exitStatus: child.process.isRunning ? nil : child.process.terminationStatus,
+                                        timedOut: child.timedOut, stdout: child.capturedOutput,
+                                        standardOutput: child.standardOutput)
+    }
+
+    var isRunning: Bool { process.isRunning }
+    var exitStatus: Int32? { process.isRunning ? nil : process.terminationStatus }
+    var capturedOutput: Data { lock.lock(); defer { lock.unlock() }; return output }
+    var standardOutput: Data { lock.lock(); defer { lock.unlock() }; return standardOutputData }
+
+    @discardableResult
+    func waitForExit(clock: MonotonicClock) -> Bool {
+        while process.isRunning && clock.now < deadline { Thread.sleep(forTimeInterval: 0.005) }
+        if process.isRunning {
+            timedOut = true
+            return false
+        }
+        process.waitUntilExit()
+        finish()
+        return true
+    }
+
+    func waitForJSONEvent(_ event: String, attempt: String, targets: [String], budgetNs: UInt64,
+                          clock: MonotonicClock) throws -> Bool {
+        let (localDeadline, overflow) = clock.now.addingReportingOverflow(budgetNs)
+        guard !overflow else { throw HarnessError.invalidDeadlineContract }
+        let until = min(localDeadline, deadline)
+        func found() -> Bool {
+            let lines = String(decoding: capturedOutput, as: UTF8.self).split(separator: "\n")
+            return lines.contains(where: { line in
+                guard let data = String(line).data(using: .utf8),
+                      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+                guard json["event"] as? String == event, json["attempt"] as? String == attempt,
+                      let observedTargets = json["targets"] as? [String] else { return false }
+                return Set(observedTargets) == Set(targets) && observedTargets.count == targets.count
+            })
+        }
+        while clock.now < until && process.isRunning {
+            if found() { return true }
+            Thread.sleep(forTimeInterval: 0.005)
+        }
+        return found()
+    }
+
+    func stop(termGraceNs: UInt64, reapMaxNs: UInt64, clock: MonotonicClock) -> LifecycleObservation {
+        var requested = false
+        if process.isRunning { requested = true; process.terminate() }
+        let termEnd = clock.now.addingReportingOverflow(termGraceNs).partialValue
+        while process.isRunning && clock.now < termEnd { Thread.sleep(forTimeInterval: 0.005) }
+        if process.isRunning { _ = Darwin.kill(process.processIdentifier, SIGKILL) }
+        let reapEnd = clock.now.addingReportingOverflow(reapMaxNs).partialValue
+        while process.isRunning && clock.now < reapEnd { Thread.sleep(forTimeInterval: 0.005) }
+        let reaped = !process.isRunning
+        if reaped { process.waitUntilExit() }
+        timedOut = requested
+        finish()
+        return LifecycleObservation(launchRequested: true, launchObserved: true, terminationRequested: requested,
+            terminationObserved: requested && reaped, exitStatus: reaped ? process.terminationStatus : nil,
+            directChildReaped: reaped, descendant: .notObserved)
+    }
+
+    private func finish() {
+        guard !finished else { return }; finished = true
+        outputPipe.fileHandleForReading.readabilityHandler = nil
+        errorPipe.fileHandleForReading.readabilityHandler = nil
+        let outTail = outputPipe.fileHandleForReading.readDataToEndOfFile()
+        let errTail = errorPipe.fileHandleForReading.readDataToEndOfFile()
+        lock.lock()
+        append(outTail, to: &standardOutputData)
+        append(outTail, to: &output)
+        append(errTail, to: &output)
+        lock.unlock()
+        outputPipe.fileHandleForReading.closeFile(); errorPipe.fileHandleForReading.closeFile()
+    }
+
+    private func capture(_ handle: FileHandle, standardOutput: Bool) {
+        let data = handle.availableData
+        guard !data.isEmpty else { return }
+        lock.lock(); defer { lock.unlock() }
+        if standardOutput { append(data, to: &standardOutputData) }
+        append(data, to: &output)
+    }
+
+    private func append(_ data: Data, to target: inout Data) {
+        guard target.count < 4 * 1024 * 1024 else { return }
+        target.append(data.prefix(4 * 1024 * 1024 - target.count))
+    }
+}
+#endif
