@@ -356,18 +356,13 @@ def test_changed_revision_is_refused_when_reopening_bound_generation(tmp_path: P
     assert engine_calls == []
 
 
-def test_manifest_stream_mismatch_is_refused_before_indexing(tmp_path: Path, monkeypatch):
-    from vip_fvs import multi_source_index as module
+def test_manifest_stream_mismatch_is_refused_before_sampling_or_indexing(tmp_path: Path, monkeypatch):
 
     source = tmp_path / "stream-mismatch.mp4"
     payload = b"generated stream mismatch source"
     source.write_bytes(payload)
     index_root = tmp_path / "index"
     harness = _persistent_harness(monkeypatch, index_root=index_root)
-    monkeypatch.setattr(
-        module, "probe_stream", lambda _path: StreamInfo(0, "synthetic", 16, 16, 1, 1000, 1.0),
-        raising=False,
-    )
     selected = _entry(source, "revision-stream-one", payload)
     selected = type(selected)(
         revision_id=selected.revision_id, content_id=selected.content_id, source_path=selected.source_path,
@@ -378,12 +373,12 @@ def test_manifest_stream_mismatch_is_refused_before_indexing(tmp_path: Path, mon
 
     index_calls = []
     original_index_source = harness[0].index_source
-    harness[0].index_source = lambda *args: index_calls.append(args) or original_index_source(*args)
+    harness[0].index_source = lambda *args, **kwargs: index_calls.append((args, kwargs)) or original_index_source(*args, **kwargs)
     result = _persistent_invoke(_canonical_manifest((selected,)), harness, index_root)
 
     assert result.results[0].disposition == "FAILED"
-    assert result.results[0].error == "SOURCE_STREAM_SELECTION_MISMATCH"
-    assert index_calls == []
+    assert result.results[0].error == "ValueError:SOURCE_SNAPSHOT_STREAM_MISMATCH"
+    assert len(index_calls) == 1
 
 
 def test_multi_source_index_never_queries_refines_renders_or_mutates_source_bytes(tmp_path: Path):
@@ -408,12 +403,12 @@ def _persistent_harness(monkeypatch, *, index_root: Path, on_sample=None):
     def selected_stream_probe(_path):
         return StreamInfo(0, "synthetic", 16, 16, 1, 1000, 1.0)
 
-    def probe(path):
+    def probe(path, **_kwargs):
         path = Path(path)
         observed_media_inputs.append(("probe", path, path.read_bytes()))
         return StreamInfo(0, "synthetic", 16, 16, 1, 1000, 1.0)
 
-    def sample(path, _interval, staging_dir):
+    def sample(path, _interval, staging_dir, **_kwargs):
         path = Path(path)
         payload = path.read_bytes()
         observed_media_inputs.append(("sample", path, payload))

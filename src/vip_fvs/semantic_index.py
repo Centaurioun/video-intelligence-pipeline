@@ -98,8 +98,14 @@ class PersistentLocalSemanticIndexEngine:
     def index_source(
         self, input_path: Path, index_root: Path, spec: GenerationSpec,
         image_embedder: ImageEmbedder,
+        *, expected_source_sha256: str | None = None,
+        expected_stream_index: int | None = None,
     ) -> IndexSummary:
-        return indexer.index_inputs(input_path, index_root, spec, image_embedder)
+        return indexer.index_inputs(
+            input_path, index_root, spec, image_embedder,
+            expected_source_sha256=expected_source_sha256,
+            expected_stream_index=expected_stream_index,
+        )
 
     def query(
         self, index_root: Path, spec: GenerationSpec, texts: Sequence[str],

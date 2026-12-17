@@ -231,6 +231,8 @@ def index_one_source(
     spec: GenerationSpec,
     image_embedder: Callable[[Sequence[Path]], np.ndarray],
     *,
+    expected_source_sha256: str | None = None,
+    expected_stream_index: int | None = None,
     _v2_write_permit: object | None = None,
 ) -> SourceIndexResult:
     """Index one source, or explain why it was skipped/reused/failed."""
@@ -254,6 +256,9 @@ def index_one_source(
         )
         source_sha256 = observation.source_sha256
         snapshot = staging / "source.snapshot"
+        if (expected_source_sha256 is not None
+                and source_sha256 != expected_source_sha256):
+            raise ValueError("SOURCE_SNAPSHOT_DIGEST_MISMATCH")
 
         conn = connect_db(
             generation,
@@ -286,8 +291,21 @@ def index_one_source(
         finally:
             conn.close()
 
-        stream = probe_stream(snapshot)
-        frames = sample_one_pass(snapshot, spec.sampling_interval_seconds, staging / "frames")
+        stream = (
+            probe_stream(snapshot, stream_index=expected_stream_index)
+            if expected_stream_index is not None else probe_stream(snapshot)
+        )
+        if (expected_stream_index is not None
+                and stream.stream_index != expected_stream_index):
+            raise ValueError("SOURCE_SNAPSHOT_STREAM_MISMATCH")
+        frames = (
+            sample_one_pass(
+                snapshot, spec.sampling_interval_seconds, staging / "frames",
+                stream_index=stream.stream_index,
+            )
+            if expected_stream_index is not None else
+            sample_one_pass(snapshot, spec.sampling_interval_seconds, staging / "frames")
+        )
         if not frames:
             raise ValueError("NO_SAMPLES")
 
@@ -534,6 +552,8 @@ def index_inputs(
     spec: GenerationSpec,
     image_embedder: Callable[[Sequence[Path]], np.ndarray] | object,
     *,
+    expected_source_sha256: str | None = None,
+    expected_stream_index: int | None = None,
     base_attestation_sha256: str | None = None,
     execution_authorization_ref: str | None = None,
 ) -> IndexSummary:
@@ -564,9 +584,16 @@ def index_inputs(
         finally:
             conn.close()
 
+        inputs = discover_inputs(input_path)
+        if (expected_source_sha256 is not None or expected_stream_index is not None) and (
+            len(inputs) != 1 or Path(inputs[0]) != Path(input_path)
+        ):
+            raise ValueError("EXPECTED_SOURCE_IDENTITY_REQUIRES_SINGLE_FILE_INPUT")
         results = tuple(
             index_one_source(
                 video, generation, spec, image_embedder,
+                expected_source_sha256=expected_source_sha256,
+                expected_stream_index=expected_stream_index,
                 _v2_write_permit=_V2_WRITE_PERMIT if authentic_v2 else None,
             )
             for video in discover_inputs(input_path)
