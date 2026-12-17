@@ -1353,7 +1353,7 @@ private struct Stage2ExecutionHarnessTests {
                        "overflow followed by EOF was not classified as truncated")
         }
 
-        test("RUL171 retained pipe writer returns channel-open state with partial bytes") {
+        test("RUL173 production finalizer returns by deadline for a retained pipe writer") {
             var descriptors = [Int32](repeating: -1, count: 2)
             try expect(Darwin.pipe(&descriptors) == 0, "could not create inert retained-writer pipe")
             defer { _ = Darwin.close(descriptors[0]); _ = Darwin.close(descriptors[1]) }
@@ -1361,18 +1361,12 @@ private struct Stage2ExecutionHarnessTests {
             let requiredPrefix = Data("REQUIRED-VALUE".utf8)
             let written = requiredPrefix.withUnsafeBytes { Darwin.write(descriptors[1], $0.baseAddress, $0.count) }
             try expect(written == requiredPrefix.count, "could not write inert retained-writer prefix")
-            capture.drainAvailable(maximumReadCalls: 8)
-            let partial = capture.snapshot()
+            let partial = finalizeOutputChannels([capture], until: SystemMonotonicClock().now + 20_000_000,
+                                                 clock: SystemMonotonicClock())[0]
             try expect(partial.status == .channelStillOpen && partial.channelStillOpen, "open writer was mistaken for EOF")
             try expect(partial.bytes == requiredPrefix && !partial.satisfiesRequiredOutput(true), "partial required bytes were accepted as complete evidence")
-            let rejected = Stage2OperationResult(operation: .readVolumeUUID, evidence: [],
-                unavailableOutputIDs: ["evidence.scratchVolumeUUID"],
-                outputCaptureAttribution: partial.attribution(prefix: "read-volume-uuid", channel: "stdout"),
-                failure: .requiredOutputIncomplete, passed: false)
-            try expect(!rejected.passed && rejected.failure == .requiredOutputIncomplete,
-                       "incomplete required output was promoted to operation success")
-            try expect(rejected.outputCaptureAttribution["read-volume-uuid.stdout.status"] == "channel-still-open",
-                       "operation result did not retain incomplete channel attribution")
+            try expect(!requiredOutputCapturePassed([partial]),
+                       "production required-output decision accepted incomplete channel evidence")
         }
 
         test("RUL171 exhausted finalization deadline preserves partial bytes and reports expiry") {
@@ -1385,10 +1379,21 @@ private struct Stage2ExecutionHarnessTests {
             try expect(written == payload.count, "could not write inert deadline payload")
             capture.drainAvailable(maximumReadCalls: 8)
             let deadlineClock = FakeClock(0)
-            let result = capture.finalize(until: 0, clock: deadlineClock)
+            let result = finalizeOutputChannels([capture], until: 0, clock: deadlineClock)[0]
             try expect(result.status == .deadlineExpired && result.deadlineExpired && result.channelStillOpen,
                        "open channel at deadline was not explicitly classified")
             try expect(result.bytes == payload && !result.satisfiesRequiredOutput(true), "partial deadline evidence was lost or accepted")
+        }
+
+        test("RUL173 already expired deadline performs no late output read") {
+            var descriptors = [Int32](repeating: -1, count: 2)
+            try expect(Darwin.pipe(&descriptors) == 0, "could not create inert late-EOF pipe")
+            defer { _ = Darwin.close(descriptors[0]); _ = Darwin.close(descriptors[1]) }
+            let capture = Stage2BoundedOutputChannel(fileDescriptor: descriptors[0], maximumBytes: 64)
+            _ = Darwin.close(descriptors[1]); descriptors[1] = -1
+            let result = finalizeOutputChannels([capture], until: 0, clock: FakeClock(1))[0]
+            try expect(result.status == .deadlineExpired && !result.eofObserved,
+                       "EOF first read after deadline was misclassified as timely completion")
         }
 
         test("RUL157 long-lived inert process remains alive through dependent work then stops and reaps") {

@@ -1202,6 +1202,7 @@ struct Stage2OutputChannelResult: Equatable {
 /// Bounded nonblocking pipe reader shared by synthetic tests and the gated
 /// operational adapter. It never owns or closes the descriptor.
 final class Stage2BoundedOutputChannel {
+    static let totalCaptureBudget = 4 * 1024 * 1024
     private let fileDescriptor: Int32
     private let maximumBytes: Int
     private(set) var bytes = Data()
@@ -1223,10 +1224,13 @@ final class Stage2BoundedOutputChannel {
 
     /// Performs bounded work so a continuously-writing peer cannot starve
     /// process deadline checks. Excess bytes are drained and counted.
-    func drainAvailable(maximumReadCalls: Int = 8) {
-        guard readError == nil, !eofObserved else { return }
+    @discardableResult
+    func drainAvailable(maximumReadCalls: Int = 8, before deadline: UInt64? = nil,
+                        clock: MonotonicClock? = nil) -> Bool {
+        guard readError == nil, !eofObserved else { return false }
         var buffer = [UInt8](repeating: 0, count: 16 * 1024)
         for _ in 0..<max(1, maximumReadCalls) {
+            if let deadline, let clock, clock.now >= deadline { return false }
             let count = buffer.withUnsafeMutableBytes { rawBuffer in
                 Darwin.read(fileDescriptor, rawBuffer.baseAddress, rawBuffer.count)
             }
@@ -1242,41 +1246,17 @@ final class Stage2BoundedOutputChannel {
                 }
             } else if count == 0 {
                 eofObserved = true
-                return
+                return true
             } else if errno == EINTR {
                 continue
             } else if errno == EAGAIN || errno == EWOULDBLOCK {
-                return
+                return true
             } else {
                 readError = errno
-                return
+                return false
             }
         }
-    }
-
-    func finalize(until deadline: UInt64, clock: MonotonicClock) -> Stage2OutputChannelResult {
-        while !eofObserved, readError == nil, clock.now < deadline {
-            let beforeBytes = bytes.count
-            let beforeDiscarded = discardedByteCount
-            drainAvailable()
-            if !eofObserved, readError == nil, bytes.count == beforeBytes,
-               discardedByteCount == beforeDiscarded {
-                Thread.sleep(forTimeInterval: 0.001)
-            }
-        }
-        // One final bounded poll captures bytes that became readable at the
-        // deadline without ever waiting synchronously for EOF.
-        drainAvailable()
-        let expired = !eofObserved && readError == nil && clock.now >= deadline
-        let open = !eofObserved && readError == nil
-        let status: Stage2OutputChannelStatus
-        if let readError { status = .readFailed(readError) }
-        else if eofObserved { status = overflowObserved ? .truncated : .complete }
-        else if overflowObserved { status = .limitExceeded }
-        else if expired { status = .deadlineExpired }
-        else { status = .channelStillOpen }
-        return Stage2OutputChannelResult(bytes: bytes, discardedByteCount: discardedByteCount,
-            eofObserved: eofObserved, deadlineExpired: expired, channelStillOpen: open, status: status)
+        return true
     }
 
     func snapshot(deadlineExpired: Bool = false) -> Stage2OutputChannelResult {
@@ -1291,6 +1271,35 @@ final class Stage2BoundedOutputChannel {
             eofObserved: eofObserved, deadlineExpired: deadlineExpired && open,
             channelStillOpen: open, status: status)
     }
+}
+
+/// Shared production finalization loop. Read work and sleeps are bounded by
+/// the caller's existing absolute deadline; reaching the deadline never polls
+/// again, so a late EOF cannot be promoted to complete evidence.
+func finalizeOutputChannels(_ channels: [Stage2BoundedOutputChannel], until deadline: UInt64,
+                            clock: MonotonicClock,
+                            sleep: (UInt64) -> Void = { interval in
+                                Thread.sleep(forTimeInterval: Double(interval) / 1_000_000_000)
+                            }) -> [Stage2OutputChannelResult] {
+    while channels.contains(where: { !$0.isTerminal }) {
+        let now = clock.now
+        guard now < deadline else { break }
+        let before = channels.map { ($0.bytes.count, $0.discardedByteCount, $0.isTerminal) }
+        for channel in channels { _ = channel.drainAvailable(before: deadline, clock: clock) }
+        guard channels.contains(where: { !$0.isTerminal }) else { break }
+        let after = channels.map { ($0.bytes.count, $0.discardedByteCount, $0.isTerminal) }
+        if zip(before, after).allSatisfy({ pair in
+            pair.0.0 == pair.1.0 && pair.0.1 == pair.1.1 && pair.0.2 == pair.1.2
+        }) {
+            sleep(min(1_000_000, deadline - min(clock.now, deadline)))
+        }
+    }
+    let expired = clock.now >= deadline
+    return channels.map { $0.snapshot(deadlineExpired: expired) }
+}
+
+func requiredOutputCapturePassed(_ required: [Stage2OutputChannelResult]) -> Bool {
+    required.allSatisfy { $0.satisfiesRequiredOutput(true) }
 }
 
 public struct InertProcessLimits {

@@ -58,7 +58,7 @@ public final class Stage2DarwinOperationalEffects: Stage2OperationalEffects {
                 budgetNs: effectiveBudget(budgetNs, attemptStart: attemptStart, operationStart: operationStart), clock: clock)
             let expectedPair = manifest.acceptedArtifacts.appEntitlementSha256 + ":" + manifest.acceptedArtifacts.helperEntitlementSha256
             let observedPair = CanonicalBundleManifest.digest(record.standardOutput) + ":" + CanonicalBundleManifest.digest(helperRecord.standardOutput)
-            let captureComplete = record.stdoutCapture.status == .complete && helperRecord.stdoutCapture.status == .complete
+            let captureComplete = requiredOutputCapturePassed([record.stdoutCapture, helperRecord.stdoutCapture])
             let pass = record.exitStatus == 0 && helperRecord.exitStatus == 0 && !record.timedOut &&
                 !helperRecord.timedOut && captureComplete && observedPair == expectedPair
             let evidence = Stage2EvidenceAssertion(outputID: "identity/effective-entitlements",
@@ -71,7 +71,9 @@ public final class Stage2DarwinOperationalEffects: Stage2OperationalEffects {
             else if !captureComplete { failure = .requiredOutputIncomplete }
             else { failure = .operationRejected(code: "effective-entitlement-digest-mismatch") }
             let captureAttribution = record.stdoutCapture.attribution(prefix: "app", channel: "stdout")
+                .merging(record.stderrCapture.attribution(prefix: "app", channel: "stderr")) { _, new in new }
                 .merging(helperRecord.stdoutCapture.attribution(prefix: "helper", channel: "stdout")) { _, new in new }
+                .merging(helperRecord.stderrCapture.attribution(prefix: "helper", channel: "stderr")) { _, new in new }
             return Stage2OperationResult(operation: operation, evidence: [evidence],
                 outputCaptureAttribution: captureAttribution, failure: failure, passed: pass)
         }
@@ -88,7 +90,7 @@ public final class Stage2DarwinOperationalEffects: Stage2OperationalEffects {
         let unavailable = expected.filter { !seen.contains($0) }
         let stdoutRequired = operation == .readVolumeUUID ||
             manifest.operations.first(where: { $0.id == operation.rawValue })?.stdoutEvidencePath != nil
-        let captureComplete = record.stdoutCapture.satisfiesRequiredOutput(stdoutRequired)
+        let captureComplete = !stdoutRequired || requiredOutputCapturePassed([record.stdoutCapture])
         let passed = record.exitStatus == 0 && !record.timedOut && unavailable.isEmpty && captureComplete
         let failure: Stage2OperationResult.Failure?
         if passed { failure = nil }
@@ -404,7 +406,8 @@ public final class Stage2DarwinOperationalEffects: Stage2OperationalEffects {
     private func processEvidence(operation: Stage2OperationID, record: Stage2ProcessObservation) throws -> [Stage2EvidenceAssertion] {
         switch operation {
         case .verifyAppSignature:
-            guard record.exitStatus == 0, !record.timedOut else { return [] }
+            guard record.exitStatus == 0, !record.timedOut,
+                  record.stdoutCapture.status == .complete else { return [] }
             return [Stage2EvidenceAssertion(outputID: "signature-verification/app", value: .boolean(true), classification: .matched)]
         case .readVolumeUUID:
             let uuid = String(decoding: record.stdout, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -447,7 +450,7 @@ public final class Stage2DarwinOperationalEffects: Stage2OperationalEffects {
 
     private func appendChildOutput(_ child: Stage2DirectChild, operation: Stage2OperationID) throws {
         guard let path = manifest.operations.first(where: { $0.id == operation.rawValue })?.stdoutEvidencePath else { return }
-        try writeEvidence(relativeOrAbsolute: path, bytes: child.capturedOutput)
+        try writeEvidence(relativeOrAbsolute: path, bytes: child.standardOutput)
     }
 
     static func sha256RegularFileNoFollow(_ path: String, clock: MonotonicClock = SystemMonotonicClock(), deadline: UInt64? = nil) throws -> String {
@@ -540,10 +543,11 @@ private final class Stage2DirectChild {
     private init(process: Process, outputPipe: Pipe, errorPipe: Pipe, startedAt: UInt64, deadline: UInt64) {
         self.process = process; self.outputPipe = outputPipe; self.errorPipe = errorPipe
         self.startedAt = startedAt; self.deadline = deadline
+        // Preserve the previous 4 MiB aggregate output ceiling.
         stdoutCapture = Stage2BoundedOutputChannel(fileDescriptor: outputPipe.fileHandleForReading.fileDescriptor,
-                                                   maximumBytes: 4 * 1024 * 1024)
+                                                   maximumBytes: Stage2BoundedOutputChannel.totalCaptureBudget / 2)
         stderrCapture = Stage2BoundedOutputChannel(fileDescriptor: errorPipe.fileHandleForReading.fileDescriptor,
-                                                   maximumBytes: 4 * 1024 * 1024)
+                                                   maximumBytes: Stage2BoundedOutputChannel.totalCaptureBudget / 2)
     }
 
     static func start(executable: String, arguments: [String], budgetNs: UInt64,
@@ -579,7 +583,7 @@ private final class Stage2DirectChild {
         let (activeDeadline, activeOverflow) = child.startedAt.addingReportingOverflow(activeBudget)
         guard !activeOverflow else { throw HarnessError.invalidDeadlineContract }
         while child.process.isRunning && clock.now < activeDeadline {
-            child.drainOutput()
+            child.drainOutput(before: min(activeDeadline, child.deadline), clock: clock)
             Thread.sleep(forTimeInterval: 0.005)
         }
         if child.process.isRunning {
@@ -593,14 +597,14 @@ private final class Stage2DirectChild {
         else { child.process.waitUntilExit(); child.finish(until: child.deadline, clock: clock) }
         let capture = child.outputCaptureResults
         return Stage2ProcessObservation(exitStatus: child.process.isRunning ? nil : child.process.terminationStatus,
-                                        timedOut: child.timedOut, stdout: child.capturedOutput,
+                                        timedOut: child.timedOut, stdout: child.standardOutput,
                                         standardOutput: child.standardOutput,
                                         stdoutCapture: capture.stdout, stderrCapture: capture.stderr)
     }
 
     var isRunning: Bool { process.isRunning }
     var exitStatus: Int32? { process.isRunning ? nil : process.terminationStatus }
-    var capturedOutput: Data { stdoutCapture.bytes + stderrCapture.bytes }
+    /// Diagnostics retain channel separation and make no claim of interleaving.
     var standardOutput: Data { stdoutCapture.bytes }
     var outputCaptureResults: (stdout: Stage2OutputChannelResult, stderr: Stage2OutputChannelResult) {
         finalCapture ?? (stdoutCapture.snapshot(), stderrCapture.snapshot())
@@ -611,15 +615,15 @@ private final class Stage2DirectChild {
             .merging(output.stderr.attribution(prefix: prefix, channel: "stderr")) { _, new in new }
     }
 
-    private func drainOutput() {
-        stdoutCapture.drainAvailable()
-        stderrCapture.drainAvailable()
+    private func drainOutput(before deadline: UInt64, clock: MonotonicClock) {
+        _ = stdoutCapture.drainAvailable(before: deadline, clock: clock)
+        _ = stderrCapture.drainAvailable(before: deadline, clock: clock)
     }
 
     @discardableResult
     func waitForExit(clock: MonotonicClock) -> Bool {
         while process.isRunning && clock.now < deadline {
-            drainOutput()
+            drainOutput(before: deadline, clock: clock)
             Thread.sleep(forTimeInterval: 0.005)
         }
         if process.isRunning {
@@ -637,20 +641,24 @@ private final class Stage2DirectChild {
         guard !overflow else { throw HarnessError.invalidDeadlineContract }
         let until = min(localDeadline, deadline)
         func found() -> Bool {
-            drainOutput()
+            guard clock.now < until, clock.now < deadline else { return false }
+            _ = stdoutCapture.drainAvailable(before: until, clock: clock)
+            _ = stderrCapture.drainAvailable(before: until, clock: clock)
             let lines = String(decoding: standardOutput, as: UTF8.self).split(separator: "\n")
-            return lines.contains(where: { line in
+            let matched = lines.contains(where: { line in
                 guard let data = String(line).data(using: .utf8),
                       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
                 guard json["event"] as? String == event, json["attempt"] as? String == attempt,
                       let observedTargets = json["targets"] as? [String] else { return false }
                 return Set(observedTargets) == Set(targets) && observedTargets.count == targets.count
             })
+            return matched && clock.now < until && clock.now < deadline
         }
         while clock.now < until && process.isRunning {
             if found() { return true }
             Thread.sleep(forTimeInterval: 0.005)
         }
+        guard clock.now < until, clock.now < deadline else { return false }
         return found()
     }
 
@@ -662,7 +670,7 @@ private final class Stage2DirectChild {
         let (proposedTermEnd, termOverflow) = termNow.addingReportingOverflow(termGraceNs)
         let termEnd = min(termOverflow ? UInt64.max : proposedTermEnd, absoluteDeadline)
         while process.isRunning && clock.now < termEnd {
-            drainOutput()
+            drainOutput(before: absoluteDeadline, clock: clock)
             Thread.sleep(forTimeInterval: 0.005)
         }
         if process.isRunning { _ = Darwin.kill(process.processIdentifier, SIGKILL) }
@@ -670,7 +678,7 @@ private final class Stage2DirectChild {
         let (proposedReapEnd, reapOverflow) = reapNow.addingReportingOverflow(reapMaxNs)
         let reapEnd = min(reapOverflow ? UInt64.max : proposedReapEnd, absoluteDeadline)
         while process.isRunning && clock.now < reapEnd {
-            drainOutput()
+            drainOutput(before: absoluteDeadline, clock: clock)
             Thread.sleep(forTimeInterval: 0.005)
         }
         let reaped = !process.isRunning
@@ -684,16 +692,9 @@ private final class Stage2DirectChild {
 
     private func finish(until finalizationDeadline: UInt64, clock: MonotonicClock) {
         guard !finished else { return }
-        while !(stdoutCapture.isTerminal && stderrCapture.isTerminal), clock.now < finalizationDeadline {
-            drainOutput()
-            if !(stdoutCapture.isTerminal && stderrCapture.isTerminal) {
-                Thread.sleep(forTimeInterval: 0.001)
-            }
-        }
-        drainOutput()
-        let expired = clock.now >= finalizationDeadline
-        let stdout = stdoutCapture.snapshot(deadlineExpired: expired)
-        let stderr = stderrCapture.snapshot(deadlineExpired: expired)
+        let results = finalizeOutputChannels([stdoutCapture, stderrCapture], until: finalizationDeadline, clock: clock)
+        let stdout = results[0]
+        let stderr = results[1]
         finalCapture = (stdout, stderr)
         finished = true
         outputPipe.fileHandleForReading.closeFile()
