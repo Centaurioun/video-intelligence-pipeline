@@ -28,6 +28,9 @@ SOURCES = [
     "apps/macos/VIPSandboxQualification/Sources/Harness/Stage2DarwinOperationalEffects.swift",
     "apps/macos/VIPSandboxQualification/Sources/Harness/Stage2OperationalLauncher.swift",
 ]
+BUILD_COMMAND = "scripts/build-vip-rul168-operational-launcher.sh"
+MANIFEST_PATH = "docs/agent-runs/2026-12-17-rul164-stage2-operation-manifest-v2.json"
+BUILD_INPUTS = SOURCES + [MANIFEST_PATH, BUILD_COMMAND, "scripts/vip-rul168-prepare-operational-build.py"]
 
 
 def read_regular_nofollow(path: Path, limit: int) -> bytes:
@@ -48,18 +51,40 @@ def read_regular_nofollow(path: Path, limit: int) -> bytes:
         os.close(fd)
 
 
+def require_directory_chain_without_symlinks(path: Path) -> None:
+    current = Path(path.anchor)
+    for component in path.parts[1:]:
+        current = current / component
+        info = current.lstat()
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+            raise ValueError(f"build path contains a symlink or non-directory component: {current}")
+
+
 def main() -> int:
     if len(sys.argv) != 4:
         print("usage: vip-rul168-prepare-operational-build.py OUT_DIR SOURCE_COMMIT SOURCE_TREE", file=sys.stderr)
         return 64
-    out_dir = Path(sys.argv[1]).absolute()
+    out_dir = Path(os.path.abspath(sys.argv[1]))
     source_commit, source_tree = sys.argv[2:]
     if len(source_commit) != 40 or any(c not in "0123456789abcdef" for c in source_commit):
         raise ValueError("invalid source commit")
     if len(source_tree) != 40 or any(c not in "0123456789abcdef" for c in source_tree):
         raise ValueError("invalid source tree")
-    if not out_dir.is_relative_to(BUILD_ROOT) or not out_dir.name.startswith("rul168-operational-launcher-"):
+    observed_commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO,
+        check=True, capture_output=True, text=True).stdout.strip()
+    observed_tree = subprocess.run(["git", "rev-parse", "HEAD^{tree}"], cwd=REPO,
+        check=True, capture_output=True, text=True).stdout.strip()
+    if (observed_commit, observed_tree) != (source_commit, source_tree):
+        raise ValueError("declared build source identity differs from current committed HEAD/tree")
+    exact_inputs = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", *BUILD_INPUTS], cwd=REPO)
+    if exact_inputs.returncode != 0:
+        raise ValueError("selected source, manifest, or build command differs from committed HEAD")
+    if out_dir.parent != BUILD_ROOT or not out_dir.name.startswith("rul168-operational-launcher-"):
         raise ValueError("output must be a fresh RUL-168 child of the authorized synthetic build root")
+    require_directory_chain_without_symlinks(REPO)
+    require_directory_chain_without_symlinks(BUILD_ROOT)
+    if out_dir.parent.resolve() != BUILD_ROOT:
+        raise ValueError("build output parent does not resolve to the exact authorized build root")
     if out_dir.exists() or out_dir.is_symlink():
         raise ValueError("build output already exists")
     out_dir.mkdir(parents=True, mode=0o700)
@@ -70,9 +95,10 @@ def main() -> int:
         raise ValueError("swiftc link target differs from the frozen Xcode toolchain identity")
     compiler_identity = read_regular_nofollow(SWIFT_FRONTEND, 256 * 1024 * 1024)
     compiler_sha256 = hashlib.sha256(compiler_identity).hexdigest()
-    sdk_settings = plistlib.loads(read_regular_nofollow(SDK / "SDKSettings.plist", 2 * 1024 * 1024))
+    sdk_settings_bytes = read_regular_nofollow(SDK / "SDKSettings.plist", 2 * 1024 * 1024)
+    sdk_settings = plistlib.loads(sdk_settings_bytes)
     sdk_version = str(sdk_settings.get("Version", "NOT_OBSERVED"))
-    manifest = read_regular_nofollow(REPO / "docs/agent-runs/2026-12-17-rul164-stage2-operation-manifest-v2.json", 1_048_576)
+    manifest = read_regular_nofollow(REPO / MANIFEST_PATH, 1_048_576)
     document = json.loads(manifest)
     if document.get("integrity", {}).get("canonicalPayloadSHA256") != MANIFEST_SHA256:
         raise ValueError("committed manifest declaration does not match the frozen digest")
@@ -90,9 +116,12 @@ def main() -> int:
         "compilerVersion": compiler_version,
         "sdkPath": str(SDK),
         "sdkVersion": sdk_version,
+        "sdkSettingsSHA256": hashlib.sha256(sdk_settings_bytes).hexdigest(),
         "target": TARGET,
         "flags": FLAGS,
         "orderedSources": SOURCES,
+        "buildCommand": BUILD_COMMAND,
+        "buildCommandSHA256": hashlib.sha256(read_regular_nofollow(REPO / BUILD_COMMAND, 64 * 1024)).hexdigest(),
         "identityGenerator": "scripts/vip-rul168-prepare-operational-build.py",
     }
     commitment_bytes = json.dumps(commitment, sort_keys=True, separators=(",", ":")).encode("utf-8")

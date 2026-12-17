@@ -164,8 +164,8 @@ public enum Stage2OperationalLauncher {
         let manifest = context.validatedManifest.manifest
         let sequence = try Stage2OperationSequence.run(manifest, backend: backend, admission: admission,
             activationRecord: context.validatedActivation)
-        guard sequence.succeeded || !context.requestSeparateDetach else {
-            throw Stage2OperationalLauncherError.sequenceFailed
+        guard sequence.succeeded else {
+            return Stage2OperationalLaunchOutcome(sequence: sequence, detach: nil)
         }
         guard context.requestSeparateDetach else {
             return Stage2OperationalLaunchOutcome(sequence: sequence, detach: nil)

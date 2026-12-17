@@ -13,9 +13,22 @@ BUILD_ROOT = REPO / "apps/macos/VIPSandboxQualification/.build/rul157-activation
 MAX_BYTES = 512 * 1024 * 1024
 
 
+def require_directory_chain_without_symlinks(path: Path) -> None:
+    current = Path(path.anchor)
+    for component in path.parts[1:]:
+        current = current / component
+        info = current.lstat()
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+            raise ValueError(f"inspection path contains a symlink or non-directory component: {current}")
+
+
 def inspect(path: Path) -> dict[str, object]:
-    if not path.is_relative_to(BUILD_ROOT) or not path.name.startswith("VIPStage2OperationalLauncher"):
+    if path.parent != BUILD_ROOT or not path.name.startswith("VIPStage2OperationalLauncher"):
         raise ValueError("artifact is outside the RUL-168 synthetic build root")
+    require_directory_chain_without_symlinks(REPO)
+    require_directory_chain_without_symlinks(BUILD_ROOT)
+    if path.parent.resolve() != BUILD_ROOT:
+        raise ValueError("artifact parent does not resolve to the exact authorized build root")
     descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
     digest = hashlib.sha256()
     prefix = b""
@@ -62,7 +75,7 @@ def main() -> int:
         print("usage: vip-rul168-static-inspect-launcher.py ARTIFACT", file=sys.stderr)
         return 64
     import json
-    print(json.dumps(inspect(Path(sys.argv[1]).absolute()), sort_keys=True, separators=(",", ":")))
+    print(json.dumps(inspect(Path(os.path.abspath(sys.argv[1]))), sort_keys=True, separators=(",", ":")))
     return 0
 
 

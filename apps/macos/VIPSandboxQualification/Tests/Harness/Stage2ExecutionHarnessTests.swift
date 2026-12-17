@@ -712,7 +712,7 @@ private struct Stage2ExecutionHarnessTests {
                 operationalSourceCommit: buildIdentity.sourceCommit, operationalSourceTree: buildIdentity.sourceTree,
                 buildInputCommitmentSHA256: buildIdentity.buildInputCommitmentSHA256, compiledLauncherSHA256: binarySHA,
                 architectDirectiveID: directive, ownerApprovalEvidenceReference: approvalReference,
-                optionalDetachAuthorized: false)
+                optionalDetachAuthorized: true)
             let record: [String: Any] = [
                 "schema": "vip.rul168.stage2.activation-record.v2", "attemptId": contract.attemptID,
                 "architectDirectiveId": directive, "ownerApprovalEvidenceReference": approvalReference,
@@ -728,7 +728,7 @@ private struct Stage2ExecutionHarnessTests {
                 "filesystemMutationScope": contract.filesystemMutationScope,
                 "loopbackEndpoints": contract.loopbackEndpoints, "deadlines": contract.deadlines,
                 "abortAndPreservationRules": contract.abortAndPreservationRules,
-                "optionalDetachAuthorized": false,
+                "optionalDetachAuthorized": true,
                 "trustModel": ["humanOwnerAuthentication": "EXTERNAL_TO_LAUNCHER",
                     "localExecutionContractValidation": "REQUIRED",
                     "selfAssertedRecordIsNotIndependentOwnerAuthentication": true],
@@ -739,11 +739,17 @@ private struct Stage2ExecutionHarnessTests {
                 activationBytes: activationBytes, arguments: args, buildIdentity: buildIdentity,
                 observedLauncherSHA256: binarySHA, architectDirectiveID: directive,
                 ownerApprovalEvidenceReference: approvalReference)
+            let detachArgs = try Stage2OperationalArgumentParser.parse(["--activation-record",
+                Stage2OperationalArgumentParser.fixedActivationRecordPath, "--detach-after-evidence"])
+            let detachContext = try Stage2OperationalLauncher.prepare(manifestBytes: manifestBytes,
+                activationBytes: activationBytes, arguments: detachArgs, buildIdentity: buildIdentity,
+                observedLauncherSHA256: binarySHA, architectDirectiveID: directive,
+                ownerApprovalEvidenceReference: approvalReference)
             let admission = Stage2TestAdmissionBackend()
             let backend = Stage2RecordingBackend(manifest: validatedManifest.manifest,
                 failingOperation: .verifyAppSignature)
-            let failed = try Stage2OperationalLauncher.execute(context, backend: backend, admission: admission)
-            try expect(!failed.sequence.succeeded && admission.calls == 0 &&
+            let failed = try Stage2OperationalLauncher.execute(detachContext, backend: backend, admission: admission)
+            try expect(!failed.sequence.succeeded && failed.detach == nil && admission.calls == 0 &&
                 Stage2OperationalLauncher.exitCode(for: failed.sequence) == 70 &&
                 Stage2OperationalLauncher.failureSummary(for: failed.sequence).contains("verify-app-signature") &&
                 Stage2OperationalLauncher.failureSummary(for: failed.sequence).contains("synthetic_failure"),

@@ -18,6 +18,22 @@ swiftc_path="/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.
 sdk_path="/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.3.sdk"
 source_commit="$(git rev-parse HEAD)"
 source_tree="$(git rev-parse 'HEAD^{tree}')"
+build_inputs=(
+  apps/macos/VIPSandboxQualification/Sources/Harness/Stage2ExecutionHarness.swift
+  apps/macos/VIPSandboxQualification/Sources/Harness/Stage2ActivationRecord.swift
+  apps/macos/VIPSandboxQualification/Sources/Harness/Stage2SentinelIdentityCapture.swift
+  apps/macos/VIPSandboxQualification/Sources/Harness/Stage2SystemToolIdentity.swift
+  apps/macos/VIPSandboxQualification/Sources/Harness/Stage2OperationalDispatcher.swift
+  apps/macos/VIPSandboxQualification/Sources/Harness/Stage2DarwinOperationalEffects.swift
+  apps/macos/VIPSandboxQualification/Sources/Harness/Stage2OperationalLauncher.swift
+  docs/agent-runs/2026-12-17-rul164-stage2-operation-manifest-v2.json
+  scripts/build-vip-rul168-operational-launcher.sh
+  scripts/vip-rul168-prepare-operational-build.py
+)
+if ! git diff --quiet HEAD -- "${build_inputs[@]}"; then
+  print -u2 -- "refusing build: selected sources, manifest, or build scripts differ from committed HEAD"
+  exit 65
+fi
 
 /usr/bin/python3 "$repo_root/scripts/vip-rul168-prepare-operational-build.py" \
   "$output_dir" "$source_commit" "$source_tree"
