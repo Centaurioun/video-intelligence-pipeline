@@ -17,7 +17,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 MANIFEST = Path("docs/agent-runs/2026-12-17-vip-fin-26/F23/COMPOSITION-MANIFEST.md")
-CANDIDATE = "50589cf5bd56f240ad3303724a958ee94f9c6858"  # replace only with frozen successor after recording it
+CANDIDATE = "1c8f47ba4026c6edb05e5f8d3c6509d71f5a955d"  # replace only after recording a new exact candidate
 
 def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
@@ -39,7 +39,10 @@ candidate_e12 = subprocess.check_output(["git", "show", f"{candidate}:src/vip_fv
 accepted_e12_bytes = subprocess.check_output(["git", "show", "3213050daeef45defc88079d99455b74bfd07e8e:src/vip_fvs/mcp_tools.py"])
 if accepted_e12 != "515ab9d27359fba21753850eda852285d334f560" or candidate_e12 + b"\n" != accepted_e12_bytes:
     raise SystemExit("E12-C2 content relationship or exact one-LF difference changed")
-git("cat-file", "-e", "0d7f19c0bb899ee4a38ee8d11277b425bf3208e7:docs/agent-runs/2026-12-17-vip-fin-26/E12/RECEIPT.md")
+receipt_path = "0d7f19c0bb899ee4a38ee8d11277b425bf3208e7:docs/agent-runs/2026-12-17-vip-fin-26/E12/RECEIPT.md"
+receipt_blob = git("rev-parse", receipt_path)
+if receipt_blob != "610a5a41f7b467383ede3bf51e81a2f0e4c661f4":
+    raise SystemExit(f"E12 receipt blob mismatch: {receipt_blob}")
 
 rows = []
 project_rows = []
