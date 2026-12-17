@@ -676,7 +676,9 @@ private struct Stage2ExecutionHarnessTests {
                        "operational plan copied a manifest executable or argv value")
             try expectThrows({ try Stage2OperationalPlanBuilder.make(.optionalExactVolumeDetach, manifest: manifest) },
                              "optional detach was made available without an authenticated separate authority")
-            for operation in Stage2OperationID.allCases where operation != .optionalExactVolumeDetach {
+            try expectThrows({ try Stage2OperationalPlanBuilder.make(.singleAppHelperSandboxAttempt, manifest: manifest) },
+                "built the v2 evidence-bound app action from the historical v1 manifest")
+            for operation in Stage2OperationID.allCases where operation != .optionalExactVolumeDetach && operation != .singleAppHelperSandboxAttempt {
                 let operationPlan: Stage2OperationalPlan
                 do { operationPlan = try Stage2OperationalPlanBuilder.make(operation, manifest: manifest) }
                 catch { throw error }
