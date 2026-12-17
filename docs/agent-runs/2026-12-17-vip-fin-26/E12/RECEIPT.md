@@ -37,3 +37,12 @@ Evidence is generated-fixture local integration only. It establishes neither rea
 - `tests/vip_fvs/integration/test_mcp_shared_parity.py`
 - `tests/vip_fvs/integration/test_personal_local_mcp.py`
 - `docs/agent-runs/2026-12-17-vip-fin-26/E12/RECEIPT.md`
+
+## VIP-RUL-206 scoped E12-C1 disposition
+
+- **Exact signed candidate:** `1d788a041f32784114a09fb7a88ae2e7a223b009` (tree `13301a94809f1d452cf8e7c2b0a191fa75dc344e`).
+- **Independent review:** PASS; no scoped projection or disclosure issue found.
+- **Independent exact-candidate reproduction:** **6 passed** across `test_mcp_shared_parity.py` and `test_personal_local_mcp.py` using the shared Python 3.13 environment, worktree-local imports, bytecode suppression and disabled pytest cache.
+- **Disposition:** E12-C1 serializer/parity component is `COMPONENT_VERIFIED` for the bounded generated scope.
+
+The reviewer confirmed `AVAILABLE` and `UNAVAILABLE` are preserved, `NOT_OBSERVED` becomes public `UNKNOWN` while retaining evidence state, direct/MCP status-count-rank parity remains stable, and Personal Local MCP retains locator exclusion. This scoped disposition does not close VE12: actual missing-original behavior remains `NOT_OBSERVED`, and no live resolver, real-media behavior, hosted MCP client behavior or production operation is established. No new resolver implementation is authorized or required for this scoped acceptance.
