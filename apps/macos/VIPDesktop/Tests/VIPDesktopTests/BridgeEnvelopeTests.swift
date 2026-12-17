@@ -1814,11 +1814,14 @@ final class BridgeEnvelopeTests: XCTestCase {
     @MainActor
     func testSaveCurrentCandidateAllowsOnlyExplicitLegacyPointProvenance() async throws {
         let pointChild = ControlledBridgeChild()
+        let savedPoint = pointSelectionRecord(selectionID: "saved-point", collectionID: "collection-1")
+        let preexistingPoint = pointSelectionRecord(selectionID: "existing-point", collectionID: "collection-1")
         pointChild.setResponseSequence([
-            [try wireFrame(["status": "OK", "selection": pointSelectionRecord(collectionID: "collection-1")])],
-            [try collectionDetailFrame(collectionID: "collection-1", title: "Saved",
-                                       selections: [pointSelectionRecord(collectionID: "collection-1")])],
-            [try collectionReferencesFrame([])],
+            [try wireFrame(["status": "OK", "selection": savedPoint])],
+            [try collectionDetailFrame(collectionID: "collection-1", title: "Refreshed after save",
+                                       selections: [savedPoint, preexistingPoint])],
+            [try collectionReferencesFrame([savedWindowReferenceRecord(selectionID: "existing-window",
+                                                                         collectionID: "collection-1")])],
         ])
         let pointModel = DiscoveryModel(bridge: PythonBridge(controller: pointChild))
         pointModel.selectedCollection = BridgeCollection(collection_id: "collection-1", title: "Saved",
@@ -1828,6 +1831,12 @@ final class BridgeEnvelopeTests: XCTestCase {
         await waitForModelIdle(pointModel)
         XCTAssertEqual(pointChild.requests.compactMap { $0["operation"] as? String },
                        ["collection_add_candidate", "collection_detail", "collection_list_references"])
+        XCTAssertEqual(pointModel.selectedCollection?.title, "Refreshed after save",
+                       "The collection detail response, rather than the immediate mutation response, must be adopted.")
+        XCTAssertEqual(pointModel.savedSelections.map(\.selection_id), ["saved-point", "existing-point"],
+                       "The full refreshed POINT collection must include the newly saved and preexisting selections.")
+        XCTAssertEqual(pointModel.savedWindowReferences.map(\.selection_id), ["existing-window"],
+                       "The post-save reference refresh must preserve existing WINDOW evidence.")
 
         let legacyChild = ControlledBridgeChild()
         let legacyModel = DiscoveryModel(bridge: PythonBridge(controller: legacyChild))

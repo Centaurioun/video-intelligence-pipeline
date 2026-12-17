@@ -20,6 +20,13 @@
 - `git diff --check` passed before the final broad run; rerun at candidate freeze.
 - Xcode emitted environment warnings about the installed CoreSimulator version and unavailable simulator support; the `platform=macOS` tests nevertheless completed successfully. Some macOS services also logged sandbox communication warnings during tests.
 
+## RUL-216 post-save refresh evidence repair
+
+- Independent review of predecessor `41673dd1f1f86a70c1c82ecf343aadfc952d6058` found that the existing save test asserted only the `collection_add_candidate` → `collection_detail` → `collection_list_references` request order. It did not prove the model adopted distinguishable refreshed state.
+- Under VIP-RUL-216, the test now returns one POINT in the immediate save response, then a distinguishable refreshed collection title, the saved POINT plus another existing POINT, and an existing WINDOW reference. Assertions verify that the model adopts the refreshed title and both refreshed evidence sets. Production source files remain unchanged.
+- The affected verification command selected all `BridgeEnvelopeTests` plus the six saved-seek/stale-context/D13 `MediaWorkspaceIntegrationTests` cases. Result: 141 tests executed, 0 skipped, 0 failures; `TEST SUCCEEDED` on 2026-12-17.
+- The earlier coordinator and independent broad runs apply to this test-only successor because no production Swift or Bridge source changed. A third broad run is not required under RUL-216. This successor still requires independent exact-successor review and focused reproduction before D22 acceptance.
+
 ## Limits and next gate
 
 - No real-source resolution, actual seek/playback, production Bridge behavior, or operational qualification was performed or established. “Resolved” UI text refers only to the generated authorization response at resolution time; any future playback must independently revalidate authorization.
