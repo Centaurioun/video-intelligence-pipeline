@@ -104,15 +104,25 @@ _CANDIDATE_FIELDS = (
     "stream_attribution_state",
     "occurrence_identity_state",
     "source_availability",
+    "source_availability_evidence",
     "preview_availability",
 )
 
 
 def _project_candidate(candidate: object) -> dict[str, object]:
-    return {
+    projected = {
         field: getattr(candidate, field, "UNAVAILABLE" if field == "interval_availability" else None)
         for field in _CANDIDATE_FIELDS
+        if field not in {"source_availability", "source_availability_evidence"}
     }
+    evidence = getattr(candidate, "source_availability", None)
+    if evidence is None:
+        evidence = "NOT_OBSERVED"
+    if evidence not in {"AVAILABLE", "UNAVAILABLE", "NOT_OBSERVED"}:
+        raise ValueError("INVALID_DISCOVERY_AVAILABILITY")
+    projected["source_availability_evidence"] = evidence
+    projected["source_availability"] = "UNKNOWN" if evidence == "NOT_OBSERVED" else evidence
+    return projected
 
 
 def _error_response(exc: Exception) -> dict[str, object]:
@@ -625,6 +635,8 @@ def build_personal_local_library_search_tool(
                     "policy": dict(hit.policy),
                     "evidence_class": hit.evidence_class,
                     "binding_eligible": hit.binding_eligible,
+                    "source_availability": "UNKNOWN",
+                    "source_availability_evidence": "NOT_OBSERVED",
                 }
                 for hit in result.hits
             ]

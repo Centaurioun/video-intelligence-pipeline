@@ -259,6 +259,8 @@ def test_aggregate_library_search_crosses_mcp_boundary_and_closes_shared_session
                 assert result["hits"][0]["window_fingerprint"] == "window-a"
                 assert result["hits"][0]["processor_receipt"] == {"processor_id": "synthetic-processor"}
                 assert result["hits"][0]["policy"] == {"sampling_policy_id": "fixture-policy"}
+                assert result["hits"][0]["source_availability"] == "UNKNOWN"
+                assert result["hits"][0]["source_availability_evidence"] == "NOT_OBSERVED"
                 json.dumps(result, allow_nan=False)
                 assert str(tmp_path) not in json.dumps(result)
                 await client_send.aclose()

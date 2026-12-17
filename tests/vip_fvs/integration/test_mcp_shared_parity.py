@@ -131,6 +131,31 @@ def test_w3_mcp_hybrid_point_parity_with_cli_and_shared_service(monkeypatch, cap
         assert mcp_cand["binding_eligible"] is cli_cand["binding_eligible"] is False
 
 
+def test_search_mcp_projects_availability_evidence_without_changing_retrieval(tmp_path):
+    from vip_fvs.discovery_service import DiscoveryRequest, discover
+    from vip_fvs.mcp_tools import build_search_tool
+
+    context, scope, _records, _paths, _manifest_digest, _attestation = _setup_fixture(
+        tmp_path, schema_version=1,
+    )
+    for evidence, public_state in (
+        ("AVAILABLE", "AVAILABLE"),
+        ("UNAVAILABLE", "UNAVAILABLE"),
+        ("NOT_OBSERVED", "UNKNOWN"),
+    ):
+        evidence_context = replace(
+            context, source_availability_by_revision={scope.revision_id: evidence},
+        )
+        direct = discover(DiscoveryRequest(query="arabesque", top_k=5), context=evidence_context)
+        projected = build_search_tool(evidence_context)("arabesque", top_k=5)
+        assert projected["status"] == direct.status
+        assert len(projected["candidates"]) == len(direct.candidates)
+        for actual, public in zip(direct.candidates, projected["candidates"]):
+            assert public["rank"] == actual.rank
+            assert public["source_availability"] == public_state
+            assert public["source_availability_evidence"] == actual.source_availability == evidence
+
+
 def test_w3_mcp_video_serving_parity_with_cli(capsys, tmp_path):
     import vip_fvs.cli as cli
     from vip_fvs.local_semantic import fake_text_embedder, resolve_synthetic_eg2_runtime

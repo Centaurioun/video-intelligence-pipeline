@@ -7,7 +7,7 @@
 - Starting composed head: `61bbbbd586e3153735942648a1d4cfd5224fd231`, tree `3274280dd6835b64c5268d7d311d28737b9e51fc`.
 - B22 parent: `c85f37ad4ad85fd26051df07e3261bbad12668f7`, tree `66ebce0265340ba4c364f9685ac5431448f92377`.
 - E11 source candidate: `f4ab9da0f95205dee2c9447a3ed674722d272779`; composed via signed cherry-pick commit `61bbbbd586e3153735942648a1d4cfd5224fd231`. The source candidate is therefore not an ancestor; the E11 receipt and test changes are present in the composed tree.
-- Starting worktree was clean. No production source files were changed.
+- Starting worktree was clean. Under VIP-RUL-203, the bounded MCP serializer projection is now changed; no shared retrieval path or live source resolver was added.
 
 ## Changes and observed behavior
 
@@ -15,18 +15,25 @@ Extended `tests/vip_fvs/integration/test_personal_local_library_search.py` to co
 
 The existing B22 generated fixture retains the tied occurrence order and distinct source revisions. Its `unseen song` control still returns nearest candidates with score `0.0`; this API does not define abstention, so the test does not treat zero-score hits as confirmed matches. Existing altered-revision coverage continues to verify refusal before runtime construction.
 
-`source_availability` / missing-source state is **NOT_OBSERVED** for this Personal Local MCP result contract: `build_personal_local_library_search_tool` returns source identity and revision fields but has no explicit availability field. The generated snapshot contains verified member artifacts; this test does not simulate an unavailable original source. An exact response-contract decision is required before adding production behavior. Request: assign the owning source contract/path for representing missing-source availability in Personal Local MCP results (currently implemented in `src/vip_fvs/mcp_tools.py`, `build_personal_local_library_search_tool`) and its direct-search parity contract. No production change was made pending that request.
+Under VIP-RUL-203, Personal Local hits now expose public `source_availability: UNKNOWN` and `source_availability_evidence: NOT_OBSERVED`; no original-source resolver was added. The existing shared search handler maps its already-authorized evidence values `AVAILABLE` and `UNAVAILABLE` directly and maps `NOT_OBSERVED` to public `UNKNOWN`, preserving the raw evidence marker separately. Generated tests compare direct discovery results with the existing MCP search projection for all three evidence states and confirm rank/count do not change. The Personal Local MCP protocol test confirms its absent-evidence state and keeps its existing locator exclusion, identity, ranking, and query behavior assertions.
 
 AI rewrite / B21 assisted-query behavior is a separate trace and was not exercised or conflated with this original-query parity test. No real media, external client, provider/model call, model weights, protected locator, or production operation was used.
 
 ## Verification
 
-Successful focused command, using the existing A12 environment because the E11 task environment lacked Torch:
+Focused commands use the existing compatible Python 3.13.18 environment at `/Users/yusuf/.codex/worktrees/211e/video-intelligence-pipeline/.venv/bin/python` (pytest 8.3.3; NumPy 2.5.5; Pillow 13.0.0; anyio 4.16.0; MCP 2.3.0). The environment was not modified. Worktree-local source/test import paths, bytecode suppression, and disabled pytest cache isolated execution.
 
 ```text
-PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:scripts:tests/vip_fvs/unit:tests/vip_fvs/integration /Users/yusuf/.codex/worktrees/vipfin26-a12-session-20261217/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib -q -p no:cacheprovider tests/vip_fvs/integration/test_personal_local_library_search.py
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/src:$PWD/experiments:$PWD/scripts:$PWD/tests/vip_fvs/unit:$PWD/tests/vip_fvs/integration" /Users/yusuf/.codex/worktrees/211e/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib -q -p no:cacheprovider tests/vip_fvs/integration/test_mcp_shared_parity.py tests/vip_fvs/integration/test_personal_local_mcp.py
 ```
 
-Result: **1 passed in 0.77s**. `git diff --check` passed. The first attempt with `/tmp/vipfin26-e11-py313/bin/python` did not reach test behavior because `torch` was unavailable; no packages were installed.
+Result: **6 passed in 0.66s**. `git diff --check` passed. A preliminary run with the smaller existing A12 environment could not collect the MCP integration because `anyio` was absent; the missing-package result was environmental, no package was installed, and the complete already-existing environment resolved it.
 
-Evidence is generated-fixture local integration only. It establishes neither real-media source availability nor hosted MCP client behavior. No push or canonical-main integration occurred.
+Evidence is generated-fixture local integration only. It establishes neither real-media source availability nor hosted MCP client behavior. Missing direct source-resolution evidence remains `NOT_OBSERVED`/public `UNKNOWN`; no live resolver, source probe, or new production-path owner was added. No push or canonical-main integration occurred.
+
+## Changed paths
+
+- `src/vip_fvs/mcp_tools.py`
+- `tests/vip_fvs/integration/test_mcp_shared_parity.py`
+- `tests/vip_fvs/integration/test_personal_local_mcp.py`
+- `docs/agent-runs/2026-12-17-vip-fin-26/E12/RECEIPT.md`
