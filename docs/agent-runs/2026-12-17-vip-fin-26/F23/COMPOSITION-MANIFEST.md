@@ -27,7 +27,6 @@
 
 | Component group | Required path | Source commit | Blob | Disposition |
 |---|---|---|---|---|
-| A11-C3 | `src/vip_fvs/multi_source_index.py` | `5db57b9943684772422ea3cc10d851a8c1b4a93b` | `d6011bb7ccbfdb03f45543ced74643fa4d77f125` | PROJECT |
 | A11 base reuse | `tests/vip_fvs/integration/test_multi_source_indexing.py` | `4dda87bdc4e90d2b30cfb23280e91827d7b2ae50` | `df65e396450139914376e812ab90d262b29b8ced` | BASE_REUSE |
 | A12 | `src/vip_fvs/personal_local_library_snapshot.py` | `f3c6cf944649cc32fefd1554fa423e0bb8eb5d38` | `2adc12c1a559e4092bd93081fd3009322de8cd3b` | PROJECT |
 | A12 | `src/vip_fvs/personal_local_library_session.py` | `f3c6cf944649cc32fefd1554fa423e0bb8eb5d38` | `ece17a4e5f0699d5eac98caf5b79507af2202611` | PROJECT |
@@ -70,7 +69,6 @@
 | C21 | `tests/vip_fvs/unit/test_retrieval_study_adapter.py` | `c370967e87dd732e24b267807e18c2bfe98f090a` | `d4ed23ca403db0c8cb28c3264da6f9ad0bd362f9` | PROJECT |
 | C21-C1 | `tests/vip_fvs/integration/test_c21_personal_local_retrieval_to_study.py` | `18d491711fba02302275a86172e28134a8d06eb1` | `847b866094aef20d1265d9f1cf5082e8404f8b17` | PROJECT |
 | C21 | `tests/vip_fvs/unit/test_retrieval_study_run.py` | `c370967e87dd732e24b267807e18c2bfe98f090a` | `967b5ae34d39985d5894ec502471e5d946cbeb55` | PROJECT |
-| C21 | `tests/vip_fvs/integration/test_c21_personal_local_retrieval_to_study.py` | `18d491711fba02302275a86172e28134a8d06eb1` | `847b866094aef20d1265d9f1cf5082e8404f8b17` | `PROJECT` |
 | E12-C2 | `src/vip_fvs/discovery_service.py` | `3213050daeef45defc88079d99455b74bfd07e8e` | `0046fb0adc67681b87463a35e8063310a3c6c87e` | PROJECT |
 | E12-C2 | `src/vip_fvs/source_adapter.py` | `3213050daeef45defc88079d99455b74bfd07e8e` | `082a4d1fd5fa6a884a4e30a53a552605cc8b3304` | PROJECT |
 | E12-C2 | `tests/vip_fvs/integration/test_mcp_shared_parity.py` | `3213050daeef45defc88079d99455b74bfd07e8e` | `897efb895db5bccac0a5c586452a2a4ed37df9f9` | PROJECT |
@@ -82,9 +80,7 @@
 | D22 complete Swift target/build | `apps/macos/VIPDesktop/Sources/BridgeLifecycle.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `48c65161febd7f1538903a1980d6a94fe010167b` | PROJECT |
 | D22 complete Swift target/build | `apps/macos/VIPDesktop/Sources/BridgeTransport.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `ab4b5758c0731c7e2f1415cdd15b81bcb2d53fcf` | PROJECT |
 | D22 complete Swift target/build | `apps/macos/VIPDesktop/Sources/DiscoveryQueryPresentation.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `00be1cec6eb2d5238faf72ee92250f0c791c9a87` | PROJECT |
-| D22 complete Swift target/build | `apps/macos/VIPDesktop/Sources/LibraryPageState.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `09bb9ec70d0c38ad761caf46a9ffcf74da5ac19e` | PROJECT |
 | D22 complete Swift target/build | `apps/macos/VIPDesktop/Sources/LibraryWorkspaceViews.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `173c05bcb85c735406e0733ef63950dcf928ab7a` | PROJECT |
-| D22 complete Swift target/build | `apps/macos/VIPDesktop/Sources/MediaImageCache.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `d7b75c3905d61632c93d251ae392d4ea3e3dca09` | PROJECT |
 | D22 complete Swift target/build | `apps/macos/VIPDesktop/Sources/MediaPresentationContracts.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `d11f209a66d4840954a1e08643076ed14ffd279b` | PROJECT |
 | D22 complete Swift target/build | `apps/macos/VIPDesktop/Sources/MediaPresentationState.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `126ef8d4e580f215fecfce95343f25414a2b6fe8` | PROJECT |
 | D22 complete Swift target/build | `apps/macos/VIPDesktop/Sources/MediaPresentationViews.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `d1e0a21d03f61dadbb11c93710478f02d371707a` | PROJECT |
@@ -98,9 +94,7 @@
 | D22 complete Swift target/build | `apps/macos/VIPDesktop/Tests/VIPDesktopTests/BridgeProcessQualificationTests.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `66e895412346e532be78e1d285e112af54504d63` | PROJECT |
 | D22 complete Swift target/build | `apps/macos/VIPDesktop/Tests/VIPDesktopTests/BridgeRecoveryTests.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `a696b9f20f4487d98a15ec6a1a0c064533352dbf` | PROJECT |
 | D22 complete Swift target/build | `apps/macos/VIPDesktop/Tests/VIPDesktopTests/DiscoveryQueryPresentationTests.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `d8eef7e95d431245bf58693c5f80e8925524ebbc` | PROJECT |
-| D22 complete Swift target/build | `apps/macos/VIPDesktop/Tests/VIPDesktopTests/LibraryPageStateTests.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `e2d9e3ffca530fdb78b04a105e2bc024b9062bda` | PROJECT |
 | D22 complete Swift target/build | `apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaBridgeContractTests.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `45a6126307d43ae66c09dd33d0beff353b9b53b5` | PROJECT |
-| D22 complete Swift target/build | `apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaImageCacheTests.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `66de270d8351675f34133eb78b1fd303634871ba` | PROJECT |
 | D22 complete Swift target/build | `apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaPresentationContractsTests.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `288c077df689839dd2b1e57954930cb648e7ab62` | PROJECT |
 | D22 complete Swift target/build | `apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaPresentationStateTests.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `dcaa7fdc9fb5b76e6a8b10d1851c77fb590f4fdc` | PROJECT |
 | D22 complete Swift target/build | `apps/macos/VIPDesktop/Tests/VIPDesktopTests/MediaWorkspaceIntegrationTests.swift` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `46f91124fcf5c5963993fd2b3dd1e60becd2137f` | PROJECT |
@@ -168,10 +162,8 @@
 
 | Component group | Required path | Source commit | Blob | Disposition |
 |---|---|---|---|---|
-| A11-C3 | `src/vip_fvs/multi_source_lifecycle.py` | `5db57b9943684772422ea3cc10d851a8c1b4a93b` | `9b009ab4a3133136e1d4577e328f736945891e37` | PROJECT |
 | F21-C1 consumed recovery dependency | `src/vip_fvs/multi_source_recovery.py` | `7ffc43d043887c9a1a3b1b16dd64af53d11dc313` | `ebac6ae9a455cec61374b3bbdb79e139b0705e0b` | PROJECT |
 | F21-C1 consumed recovery dependency | `src/vip_fvs/multi_source_retrieval.py` | `7ffc43d043887c9a1a3b1b16dd64af53d11dc313` | `f5c86af72d169922860b3cf64aff0d3596cab1ac` | PROJECT |
-| A11-C3 | `src/vip_fvs/real_source_service.py` | `5db57b9943684772422ea3cc10d851a8c1b4a93b` | `4d5ca80ee8527f55077d0aac9fc2cbac4547aa28` | PROJECT |
 | F21-C1 consumed recovery dependency | `src/vip_fvs/semantic_index.py` | `7ffc43d043887c9a1a3b1b16dd64af53d11dc313` | `3b212c327ab2931fef0209590e656f6ba4660009` | PROJECT |
 | F21-C1 consumed recovery dependency | `src/vip_fvs/source_authority/contracts.py` | `7ffc43d043887c9a1a3b1b16dd64af53d11dc313` | `0be949f4833f6fd02e022d6646744f29f82e1e73` | PROJECT |
 | F21-C1 consumed recovery dependency | `src/vip_fvs/source_authority/macos.py` | `7ffc43d043887c9a1a3b1b16dd64af53d11dc313` | `516d732c0714a37614ddc5c62ea1c5669c25c56c` | PROJECT |
@@ -297,4 +289,13 @@
 | D22 shared Bridge wire fixture validator | `tests/vip_fvs/unit/test_bridge_wire_contract_fixtures.py` | `7e3d59fd001966842cc12d5ada2afc0a391c0235` | `2fde72aabc9c208daaf57e4e64c748306c6f0ff2` | PROJECT |
 
 - Missing accepted test dependency resolved: four shared fixture files used by Swift `BridgeEnvelopeTests` had not been projected. The failure was absent fixture data, not an envelope-contract or implementation failure. Each fixture and its Python cross-language validator now comes from the exact accepted D22 tree.
-- Final manifest verification records 164 PROJECT source rows across 155 unique paths; cited commit:path blobs are verified against Git objects. For F21-C1, `7ffc43d043887c9a1a3b1b16dd64af53d11dc313` is the implementation candidate and `65cf7fbd1e521459da9004a8d4d728847d1521a1` is its acceptance receipt successor; this row uses the acceptance successor's tree, which contains the exact cited `video_persistence.py` blob. The two intentional compatibility overlays are separately attributed: `src/vip_fvs/mcp_tools.py` ends at E12-C2 blob `515ab9d27359fba21753850eda852285d334f560`, and `src/vip_fvs/semantic_index.py` ends at accepted A11-C3 blob `14b347d14f51085b18fca2a9cdcb52b6865b4893`; the older D22/F21 blobs remain provenance rows, not the final bytes.
+- The corrected manifest removes redundant identical source attributions, including the duplicate C21-C1 test and repeated A11-C3/D22 path rows, leaving 157 PROJECT source rows across 155 unique paths; cited commit:path blobs are verified against Git objects. For F21-C1, `7ffc43d043887c9a1a3b1b16dd64af53d11dc313` is the implementation candidate and `65cf7fbd1e521459da9004a8d4d728847d1521a1` is its acceptance receipt successor; this row uses the acceptance successor's tree, which contains the exact cited `video_persistence.py` blob. Final-tree overlay closure is recorded below; older D22/F21 blobs remain provenance rows, not the final bytes where an accepted overlay supersedes them.
+
+## Final-tree overlay and acceptance closure
+
+| Path | Accepted overlay source | Exact source blob | Final F23 blob | Acceptance evidence | Disposition |
+|---|---|---|---|---|---|
+| `src/vip_fvs/mcp_tools.py` | E12-C2 `3213050daeef45defc88079d99455b74bfd07e8e` | `515ab9d27359fba21753850eda852285d334f560` | `515ab9d27359fba21753850eda852285d334f560` | E12-C2 acceptance in the frozen E12 evidence chain; whole E12 component-verified under RUL-222 | Accepted final overlay |
+| `src/vip_fvs/semantic_index.py` | A11-C3 `5db57b9943684772422ea3cc10d851a8c1b4a93b` | `14b347d14f51085b18fca2a9cdcb52b6865b4893` | `14b347d14f51085b18fca2a9cdcb52b6865b4893` | Signed A11-C3 acceptance `a0e2f5c68f0a7e7a56eef5d6ea6f46f34e725f9b`; AC-01–AC-07 PASS | Accepted final overlay |
+
+The E12-C2 source acceptance artifact path is **NOT_OBSERVED in this candidate tree**. Its immutable acceptance identity and RUL-222 disposition are cited above; the source receipt bytes must be recovered from the frozen E12 evidence chain for any audit that requires them. No unverified receipt path is asserted. This table records component-source closure, not F23 acceptance, which remains subject to exact-candidate review and acceptance.
