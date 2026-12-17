@@ -199,7 +199,10 @@ def reconcile_multi_source_index(
 ) -> MultiSourceReconciliationResult:
     """Bind reconciliation to the accepted H3-C02 and H3-B02 APIs."""
     from persistent_local_index.indexer import remove_source_location
-    from .multi_source_index import _bind_completed_manifest, index_multi_source_manifest
+    from .multi_source_index import (
+        _ValidatedRecoveryContext, _bind_completed_manifest,
+        _check_manifest_binding, index_multi_source_manifest,
+    )
     from .source_adapter import MultiSourceManifest
 
     opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
@@ -223,6 +226,12 @@ def reconcile_multi_source_index(
         _preflight_source_bytes(current.entries, authorize_source)
 
     spec = engine.build_generation_spec(semantic_space)
+    _check_manifest_binding(index_root, previous, spec.generation_id, spec.space_id)
+    recovery_context = _ValidatedRecoveryContext(
+        index_root=Path(index_root), previous_manifest=previous,
+        current_manifest=current, generation_id=spec.generation_id,
+        space_id=spec.space_id,
+    )
     if opted_in:
         # Generation setup is caller-controlled and may change a bound source.
         # Revalidate the full current batch before indexing or removals begin.
@@ -247,6 +256,7 @@ def reconcile_multi_source_index(
             one, index_root=Path(index_root), engine=engine,
             semantic_space=semantic_space, image_embedder=image_embedder,
             authorize_source=authorize_source, _defer_manifest_binding=True,
+            _recovery_context=recovery_context,
         )
         if len(outcome.results) != 1:
             raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")

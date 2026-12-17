@@ -22,6 +22,7 @@ from persistent_local_index.indexer import (
     index_one_source,
 )
 from persistent_local_index.media import sha256_file
+from persistent_local_index.media import StreamInfo
 from persistent_local_index.model_space import build_generation_spec, load_manifest
 from persistent_local_index.storage import (
     WriterLock,
@@ -42,6 +43,167 @@ from conftest import (  # noqa: E402
 pytestmark = requires_ffmpeg
 
 ROW_WIDTH = 768 * 4
+
+
+def test_expected_snapshot_digest_mismatch_fails_before_probe_or_persistence(
+    index_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    source = synth_video(tmp_path / "media" / "source.mp4", seconds=5.0)
+    original_digest = sha256_file(source)
+    generation = open_or_create_generation(index_root, make_spec())
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("mismatched snapshot must fail before decode")
+
+    monkeypatch.setattr(indexer_module, "probe_stream", forbidden)
+    result = index_one_source(
+        source, generation, make_spec(), make_image_embedder(),
+        expected_source_sha256="0" * 64,
+    )
+
+    conn = connect_db(generation)
+    complete_objects = conn.execute(
+        "SELECT COUNT(*) FROM source_objects WHERE source_sha256=? AND state='COMPLETE'",
+        (original_digest,),
+    ).fetchone()[0]
+    locations = conn.execute("SELECT COUNT(*) FROM source_locations").fetchone()[0]
+    conn.close()
+    assert result.disposition == "FAILED"
+    assert result.error == "ValueError:SOURCE_SNAPSHOT_DIGEST_MISMATCH"
+    assert complete_objects == locations == 0
+    assert sha256_file(source) == original_digest
+
+
+def test_expected_stream_mismatch_fails_before_sampling_or_persistence(
+    index_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    source = synth_video(tmp_path / "media" / "source.mp4", seconds=5.0)
+    generation = open_or_create_generation(index_root, make_spec())
+    monkeypatch.setattr(indexer_module, "probe_stream", lambda _path, **_kwargs: StreamInfo(
+        stream_index=0, codec="h264", width=64, height=64,
+        timebase_num=1, timebase_den=1000, duration_seconds=5.0,
+    ))
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("stream mismatch must fail before sample/embed")
+
+    monkeypatch.setattr(indexer_module, "sample_one_pass", forbidden)
+    result = index_one_source(
+        source, generation, make_spec(), make_image_embedder(),
+        expected_source_sha256=sha256_file(source), expected_stream_index=1,
+    )
+
+    conn = connect_db(generation)
+    complete_objects = conn.execute(
+        "SELECT COUNT(*) FROM source_objects WHERE source_sha256=? AND state='COMPLETE'",
+        (sha256_file(source),),
+    ).fetchone()[0]
+    locations = conn.execute("SELECT COUNT(*) FROM source_locations").fetchone()[0]
+    conn.close()
+    assert result.disposition == "FAILED"
+    assert result.error == "ValueError:SOURCE_SNAPSHOT_STREAM_MISMATCH"
+    assert complete_objects == locations == 0
+
+
+def test_duplicate_reuse_requires_persisted_stream_compatibility(
+    index_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    source = synth_video(tmp_path / "media" / "source.mp4", seconds=5.0)
+    generation = open_or_create_generation(index_root, make_spec())
+    stream0 = StreamInfo(
+        stream_index=0, codec="h264", width=64, height=64,
+        timebase_num=1, timebase_den=1000, duration_seconds=5.0,
+    )
+    monkeypatch.setattr(indexer_module, "probe_stream", lambda *_args, **_kwargs: stream0)
+    first = index_one_source(source, generation, make_spec(), make_image_embedder())
+    assert first.disposition == "INDEXED"
+
+    duplicate = source.with_name("duplicate.mp4")
+    shutil.copy2(source, duplicate)
+    stream1 = replace(stream0, stream_index=1)
+    monkeypatch.setattr(indexer_module, "probe_stream", lambda *_args, **_kwargs: stream1)
+    result = index_one_source(
+        duplicate, generation, make_spec(), make_image_embedder(),
+        expected_source_sha256=sha256_file(duplicate), expected_stream_index=1,
+    )
+
+    conn = connect_db(generation)
+    duplicate_location = conn.execute(
+        "SELECT COUNT(*) FROM source_locations WHERE path=?", (str(duplicate),),
+    ).fetchone()[0]
+    persisted_stream = conn.execute(
+        "SELECT stream_index FROM source_objects WHERE source_sha256=?",
+        (first.source_sha256,),
+    ).fetchone()[0]
+    conn.close()
+    assert result.disposition == "FAILED"
+    assert result.error == "ValueError:SOURCE_INDEX_STREAM_MISMATCH"
+    assert duplicate_location == 0
+    assert persisted_stream == 0
+
+
+def test_duplicate_reuse_with_compatible_stream_preserves_duplicate_handling(
+    index_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    source = synth_video(tmp_path / "media" / "source.mp4", seconds=5.0)
+    duplicate = source.with_name("duplicate.mp4")
+    shutil.copy2(source, duplicate)
+    generation = open_or_create_generation(index_root, make_spec())
+    stream0 = StreamInfo(
+        stream_index=0, codec="h264", width=64, height=64,
+        timebase_num=1, timebase_den=1000, duration_seconds=5.0,
+    )
+    monkeypatch.setattr(indexer_module, "probe_stream", lambda *_args, **_kwargs: stream0)
+    embedder = make_image_embedder()
+    first = index_one_source(source, generation, make_spec(), embedder)
+    calls_before_reuse = len(embedder.calls)
+    reused = index_one_source(
+        duplicate, generation, make_spec(), embedder,
+        expected_source_sha256=sha256_file(duplicate), expected_stream_index=0,
+    )
+    assert first.disposition == "INDEXED"
+    assert reused.disposition == "REUSED_DUPLICATE"
+    assert len(embedder.calls) == calls_before_reuse
+
+
+def test_duplicate_reuse_fails_closed_when_persisted_stream_is_unknown(
+    index_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    source = synth_video(tmp_path / "media" / "source.mp4", seconds=5.0)
+    duplicate = source.with_name("duplicate.mp4")
+    shutil.copy2(source, duplicate)
+    generation = open_or_create_generation(index_root, make_spec())
+    stream0 = StreamInfo(
+        stream_index=0, codec="h264", width=64, height=64,
+        timebase_num=1, timebase_den=1000, duration_seconds=5.0,
+    )
+    monkeypatch.setattr(indexer_module, "probe_stream", lambda *_args, **_kwargs: stream0)
+    first = index_one_source(source, generation, make_spec(), make_image_embedder())
+    conn = connect_db(generation)
+    conn.execute(
+        "UPDATE source_objects SET stream_index=-1 WHERE source_sha256=?",
+        (first.source_sha256,),
+    )
+    conn.commit()
+    conn.close()
+
+    reused = index_one_source(
+        duplicate, generation, make_spec(), make_image_embedder(),
+        expected_source_sha256=sha256_file(duplicate), expected_stream_index=0,
+    )
+    conn = connect_db(generation)
+    duplicate_location = conn.execute(
+        "SELECT COUNT(*) FROM source_locations WHERE path=?", (str(duplicate),),
+    ).fetchone()[0]
+    original_artifact = conn.execute(
+        "SELECT state, stream_index FROM source_objects WHERE source_sha256=?",
+        (first.source_sha256,),
+    ).fetchone()
+    conn.close()
+    assert reused.disposition == "FAILED"
+    assert reused.error == "ValueError:SOURCE_INDEX_STREAM_UNKNOWN"
+    assert duplicate_location == 0
+    assert (original_artifact["state"], original_artifact["stream_index"]) == ("COMPLETE", -1)
 
 
 @pytest.fixture()

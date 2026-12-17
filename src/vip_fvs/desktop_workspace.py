@@ -113,6 +113,20 @@ class DesktopWorkspace:
     def close(self) -> None:
         self.collections.close()
 
+    def _occurrence_id(self, entry: object) -> str | None:
+        from .source_adapter import MultiSourceManifest, resolve_manifest_occurrence_ids
+        manifest = self.context.manifest
+        single = MultiSourceManifest((entry,), manifest.manifest_digest, manifest.schema_version)
+        try:
+            return resolve_manifest_occurrence_ids(
+                single,
+                inventory_payloads=self.context.inventory_payloads,
+                source_manifest_paths=self.context.source_manifest_paths,
+                allowed_root=self.context.allowed_inventory_root,
+            ).get((entry.revision_id, str(entry.source_path)))
+        except ValueError:
+            return None
+
     def _index_binding(self) -> dict[str, str] | None:
         try:
             from .multi_source_index import _read_manifest_binding
@@ -250,7 +264,7 @@ class DesktopWorkspace:
         sources = self.context.manifest.entries
         selections = []
         for item in saved:
-            matches = [e for e in sources if e.occurrence_id == item.occurrence_id
+            matches = [e for e in sources if self._occurrence_id(e) == item.occurrence_id
                        and e.revision_id == item.revision_id and e.source_sha256 == item.source_sha256
                        and e.selected_stream_index == item.stream_index]
             entry = matches[0] if len(matches) == 1 else None
@@ -262,20 +276,94 @@ class DesktopWorkspace:
             })
         return {"status": "OK", "collection": collection.__dict__, "selections": selections}
 
+    def collection_seek_request(self, collection_id: str, selection_id: str) -> dict[str, Any]:
+        """Resolve one saved point/window to current authorized native seek coordinates."""
+        from .discovery_service import _resolve_source_entry_playback
+
+        denied = {"status": "UNAVAILABLE", "error_code": "SOURCE_SEEK_UNAVAILABLE",
+                  "source_locator": None}
+        try:
+            self.collections.get(collection_id)
+            points = []
+            offset = 0
+            while True:
+                page = self.collections.list_selections(collection_id, limit=100, offset=offset)
+                points.extend(item for item in page if item.selection_id == selection_id)
+                if len(page) < 100 or len(points) > 1:
+                    break
+                offset += len(page)
+            windows = []
+            offset = 0
+            while True:
+                page = self.collections.list_window_references(collection_id, limit=100, offset=offset)
+                windows.extend(item for item in page if item.selection_id == selection_id)
+                if len(page) < 100 or len(windows) > 1:
+                    break
+                offset += len(page)
+            if len(points) + len(windows) != 1:
+                return denied
+
+            if points:
+                item = points[0]
+                kind, occurrence_id = "POINT", item.occurrence_id
+                revision_id, digest, stream_index = item.revision_id, item.source_sha256, item.stream_index
+                target_pts, end_pts = item.pts, None
+                timebase_num, timebase_den = item.timebase_num, item.timebase_den
+            else:
+                item = windows[0].hit_key
+                kind, occurrence_id = "WINDOW", item.occurrence_id
+                revision_id, digest, stream_index = (
+                    item.source_revision_id, item.source_sha256, item.stream_index,
+                )
+                target_pts, end_pts = item.start_pts, item.end_pts_exclusive
+                timebase_num, timebase_den = item.timebase_num, item.timebase_den
+
+            if (type(target_pts) is not int or type(timebase_num) is not int or timebase_num <= 0
+                    or type(timebase_den) is not int or timebase_den <= 0
+                    or (end_pts is not None and (type(end_pts) is not int or end_pts <= target_pts))):
+                return denied
+            occurrence_matches = [entry for entry in self.context.manifest.entries
+                                  if self._occurrence_id(entry) == occurrence_id]
+            if len(occurrence_matches) != 1:
+                return denied
+            matches = [entry for entry in occurrence_matches
+                       if entry.revision_id == revision_id and entry.source_sha256 == digest
+                       and entry.selected_stream_index == stream_index]
+            if len(matches) != 1:
+                return denied
+            entry = matches[0]
+            # This existing resolver rechecks playback policy, current bytes and
+            # occurrence identity. Its path is deliberately discarded here.
+            current_path = _resolve_source_entry_playback(self.context, entry)
+            if current_path.resolve(strict=True) != entry.source_path.resolve(strict=True):
+                return denied
+            seek = {
+                "selection_kind": kind, "occurrence_id": occurrence_id,
+                "source_revision_id": revision_id, "source_sha256": digest,
+                "stream_index": stream_index, "target_pts": target_pts,
+                "timebase_num": timebase_num, "timebase_den": timebase_den,
+            }
+            if end_pts is not None:
+                seek["end_pts_exclusive"] = end_pts
+            return {"status": "OK", "seek_request": seek,
+                    "resolution_state": "AUTHORIZED_AT_RESOLUTION_TIME"}
+        except (OSError, RuntimeError, TypeError, ValueError, KeyError):
+            return denied
+
     def add_candidate(self, collection_id: str, candidate_ref: str) -> dict[str, Any]:
         from .discovery_service import _resolve_candidate_reference
         binding = _resolve_candidate_reference(self.context, candidate_ref)
         candidate = binding.candidate
         entry = next((e for e in self.context.manifest.entries
                       if e.revision_id == binding.source_revision_id
-                      and e.occurrence_id == binding.source_occurrence_id
+                      and self._occurrence_id(e) == binding.source_occurrence_id
                       and e.source_sha256 == getattr(candidate, "source_sha256", None)), None)
-        if (entry is None or entry.occurrence_identity_state != "VERIFIED"
+        if (entry is None
                 or getattr(candidate, "stream_attribution_state", None) != "VERIFIED"
                 or getattr(candidate, "selected_stream_index", None) != entry.selected_stream_index):
             raise ValueError("COLLECTION_SELECTION_IDENTITY_INVALID")
         selection = self.collections.add_selection(collection_id, {
-            "occurrence_id": entry.occurrence_id,
+            "occurrence_id": binding.source_occurrence_id,
             "revision_id": entry.revision_id,
             "source_sha256": entry.source_sha256,
             "stream_index": entry.selected_stream_index,

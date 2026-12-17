@@ -6,6 +6,69 @@ from vip_fvs import query_modality as api
 
 
 class QueryTerminologyTests(unittest.TestCase):
+    def test_assisted_expansion_keeps_original_constraints_and_bounds_fanout(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from persistent_local_index.search import MetadataFilter
+        from vip_fvs import multi_query
+
+        original = "DÉGAGÉ, no music"
+        constraints = MetadataFilter(codec="h264")
+        assistance = Mock(return_value=("dégagé ballet extension", original,
+                                        "visual extension", "extra", "overflow"))
+        observed = {}
+
+        def retrieve(queries, **kwargs):
+            observed["queries"] = queries
+            observed["filter"] = kwargs["metadata_filter"]
+            return SimpleNamespace(status="NO_MATCH", candidates=(), queries=queries)
+
+        with patch.object(multi_query, "discover_multi_query", side_effect=retrieve):
+            result = multi_query.discover_with_terminology(
+                original, context=object(), metadata_filter=constraints,
+                assisted_expander=assistance,
+            )
+
+        self.assertEqual(result.original_query, original)
+        self.assertEqual(observed["queries"], (original, "dégagé ballet extension",
+                                               "visual extension", "extra"))
+        self.assertIs(observed["filter"], constraints)
+        assistance.assert_called_once_with(original, constraints)
+
+    def test_empty_invalid_or_unavailable_assistance_uses_local_fallback(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from vip_fvs import multi_query
+
+        query = "arabesk müzik"
+        observed = []
+
+        def retrieve(queries, **kwargs):
+            observed.append((queries, kwargs["metadata_filter"]))
+            return SimpleNamespace(status="NO_MATCH", candidates=(), queries=queries)
+
+        expanders = (
+            lambda *_: (),
+            lambda *_: ("valid", None),
+            lambda *_: (_ for _ in ()).throw(RuntimeError("assistance unavailable")),
+        )
+        expected = tuple(dict.fromkeys((query, *multi_query.resolve_terminology(query).query_variants)))
+        with patch.object(multi_query, "discover_multi_query", side_effect=retrieve):
+            for expander in expanders:
+                result = multi_query.discover_with_terminology(
+                    query, context=object(), assisted_expander=expander,
+                )
+                self.assertEqual(result.original_query, query)
+                self.assertEqual(observed[-1][0], expected)
+                self.assertIsNone(observed[-1][1])
+
+            free_query = "two people rehearse beside a window"
+            result = multi_query.discover_with_terminology(
+                free_query, context=object(), assisted_expander=lambda *_: (),
+            )
+            self.assertEqual(result.original_query, free_query)
+            self.assertEqual(observed[-1][0], (free_query,))
+
     def test_unicode_case_and_accents_normalize_for_lookup(self):
         self.assertEqual(api.normalize_lookup_text("  DÉGAGÉ  "), "degage")
         self.assertEqual(api.normalize_lookup_text("dégagé"), "degage")

@@ -108,9 +108,24 @@ def resume_multi_source_reconciliation(
         authorize_source=authorize_source,
         preflight_output_root=Path(index_root),
     )
+    from .multi_source_index import (
+        _ValidatedRecoveryContext, _bind_completed_manifest,
+        _check_manifest_binding, index_multi_source_manifest,
+    )
+    recovery_context = _ValidatedRecoveryContext(
+        index_root=Path(index_root), previous_manifest=previous_manifest,
+        current_manifest=current_manifest, generation_id=spec.generation_id,
+        space_id=spec.space_id,
+        allow_unbound_initial_generation=(
+            journal.previous_manifest_digest == journal.current_manifest_digest
+        ),
+    )
+    _check_manifest_binding(
+        index_root, previous_manifest, spec.generation_id, spec.space_id,
+        recovery_context=recovery_context,
+    )
     # Delegate each indexed entry through the same accepted one-entry manifest
     # operation used by C03. It performs writer-tail reconciliation itself.
-    from .multi_source_index import _bind_completed_manifest, index_multi_source_manifest
     from .source_adapter import MultiSourceManifest
     import hashlib
     import json
@@ -123,6 +138,7 @@ def resume_multi_source_reconciliation(
             one, index_root=Path(index_root), engine=engine,
             semantic_space=semantic_space, image_embedder=image_embedder,
             authorize_source=authorize_source, _defer_manifest_binding=True,
+            _recovery_context=recovery_context,
         )
         if (result.manifest_digest != one.manifest_digest
                 or result.generation_id != spec.generation_id

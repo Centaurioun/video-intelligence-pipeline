@@ -16,7 +16,9 @@ import stat
 import tempfile
 from typing import Callable, Mapping, Sequence, Any
 
-from .semantic_index import ImageEmbedder, SemanticIndexEngine, SemanticSpace
+from .semantic_index import (
+    ImageEmbedder, PersistentLocalSemanticIndexEngine, SemanticIndexEngine, SemanticSpace,
+)
 from .source_adapter import (
     MultiSourceManifest,
     SourceManifestEntry,
@@ -61,6 +63,18 @@ SourceUseAuthorizer = Callable[[SourceManifestEntry], bool]
 
 _MANIFEST_BINDING = ".vip_fvs_multi_source_binding.json"
 _MANIFEST_BINDING_SCHEMA = "vip_fvs.multi_source_index_binding.v1"
+
+
+@dataclass(frozen=True)
+class _ValidatedRecoveryContext:
+    index_root: Path
+    previous_manifest: Any
+    current_manifest: Any
+    generation_id: str
+    space_id: str
+    allow_unbound_initial_generation: bool = False
+
+
 _O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _O_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
 _O_CLOEXEC = getattr(os, "O_CLOEXEC", 0)
@@ -200,7 +214,41 @@ def _read_manifest_binding(index_root: str | Path) -> dict[str, str] | None:
 
 def _check_manifest_binding(index_root: str | Path, manifest: MultiSourceManifest,
                             generation_id: str | None = None,
-                            space_id: str | None = None) -> None:
+                            space_id: str | None = None,
+                            recovery_context: _ValidatedRecoveryContext | None = None) -> None:
+    if recovery_context is not None:
+        context = recovery_context
+        if (Path(index_root).absolute() != context.index_root.absolute()
+                or generation_id != context.generation_id
+                or space_id != context.space_id
+                or not all(
+                    entry in context.current_manifest.entries
+                    or entry in context.previous_manifest.entries
+                    for entry in manifest.entries
+                )):
+            raise ValueError("MULTI_SOURCE_RECOVERY_CONTEXT_INVALID")
+        existing = _read_manifest_binding(index_root)
+        expected_previous = _manifest_binding(
+            context.previous_manifest, context.generation_id, context.space_id,
+        )
+        if existing is None:
+            generations = Path(index_root) / "generations"
+            has_published_generation = generations.is_dir() and any(
+                (item / "manifest.json").is_file() for item in generations.iterdir()
+            )
+            if not has_published_generation:
+                return
+            if context.allow_unbound_initial_generation and (
+                not context.previous_manifest.entries
+                or context.previous_manifest.manifest_digest
+                == context.current_manifest.manifest_digest
+            ):
+                return
+            raise ValueError("MULTI_SOURCE_INDEX_BINDING_MISSING")
+        if existing != expected_previous:
+            raise ValueError("MULTI_SOURCE_MANIFEST_IDENTITY_MISMATCH")
+        return
+
     existing = _read_manifest_binding(index_root)
     if existing is None:
         generations = Path(index_root) / "generations"
@@ -409,6 +457,7 @@ def index_multi_source_manifest(
     synthetic_attestations: Sequence[Mapping[str, Any]] | None = None,
     synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
     _defer_manifest_binding: bool = False,
+    _recovery_context: _ValidatedRecoveryContext | None = None,
 ) -> MultiSourceIndexResult:
     """Index exactly the authorized, digest-current files in ``manifest``.
 
@@ -427,6 +476,16 @@ def index_multi_source_manifest(
         raise ValueError("engine must provide generation and single-source indexing")
     _manifest_binding(manifest)
     _validate_index_root_nofollow(index_root)
+    if _defer_manifest_binding and _recovery_context is None:
+        raise ValueError("MULTI_SOURCE_RECOVERY_CONTEXT_REQUIRED")
+    if not _defer_manifest_binding and _recovery_context is not None:
+        raise ValueError("MULTI_SOURCE_RECOVERY_CONTEXT_UNEXPECTED")
+    _check_manifest_binding(
+        index_root, manifest,
+        generation_id=_recovery_context.generation_id if _recovery_context else None,
+        space_id=_recovery_context.space_id if _recovery_context else None,
+        recovery_context=_recovery_context,
+    )
 
     opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
     if opted_in:
@@ -457,7 +516,16 @@ def index_multi_source_manifest(
         if opted_in:
             # Authorization and digest checks were completed for the whole batch.
             try:
-                summary = engine.index_source(Path(entry.source_path), Path(index_root), spec, image_embedder)
+                if isinstance(engine, PersistentLocalSemanticIndexEngine):
+                    summary = engine.index_source(
+                        Path(entry.source_path), Path(index_root), spec, image_embedder,
+                        expected_source_sha256=entry.source_sha256,
+                        expected_stream_index=entry.selected_stream_index,
+                    )
+                else:
+                    summary = engine.index_source(
+                        Path(entry.source_path), Path(index_root), spec, image_embedder
+                    )
                 indexed = _summary_entry(summary)
                 disposition = getattr(indexed, "disposition", None)
                 if not isinstance(disposition, str) or not disposition:
@@ -506,9 +574,14 @@ def index_multi_source_manifest(
             continue
 
         try:
-            summary = engine.index_source(
-                path, Path(index_root), spec, image_embedder
-            )
+            if isinstance(engine, PersistentLocalSemanticIndexEngine):
+                summary = engine.index_source(
+                    path, Path(index_root), spec, image_embedder,
+                    expected_source_sha256=entry.source_sha256,
+                    expected_stream_index=entry.selected_stream_index,
+                )
+            else:
+                summary = engine.index_source(path, Path(index_root), spec, image_embedder)
             indexed = _summary_entry(summary)
             disposition = getattr(indexed, "disposition", None)
             if not isinstance(disposition, str) or not disposition:

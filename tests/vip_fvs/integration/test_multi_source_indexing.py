@@ -328,6 +328,59 @@ def test_multi_source_index_returns_one_result_per_manifest_entry_with_generatio
     assert [row.revision_id for row in result.results] == [entry.revision_id for entry in entries]
 
 
+def test_changed_revision_is_refused_when_reopening_bound_generation(tmp_path: Path, monkeypatch):
+    from vip_fvs import multi_source_index as module
+
+    source = tmp_path / "source.mp4"
+    payload = b"generated source bytes"
+    source.write_bytes(payload)
+    index_root = tmp_path / "index"
+    harness = _persistent_harness(monkeypatch, index_root=index_root)
+    monkeypatch.setattr(
+        module, "probe_stream", lambda _path: StreamInfo(0, "synthetic", 16, 16, 1, 1000, 1.0),
+        raising=False,
+    )
+    first = _canonical_manifest((_entry(source, "revision-one", payload),))
+    _persistent_invoke(first, harness, index_root)
+    engine = harness[0]
+    engine_calls = []
+    original_index_source = engine.index_source
+    original_build_generation_spec = engine.build_generation_spec
+    engine.index_source = lambda *args: engine_calls.append(args) or original_index_source(*args)
+    engine.build_generation_spec = lambda *args: engine_calls.append(args) or original_build_generation_spec(*args)
+    second = _canonical_manifest((_entry(source, "revision-two", payload),))
+
+    with pytest.raises(ValueError, match="MULTI_SOURCE_MANIFEST_IDENTITY_MISMATCH"):
+        _persistent_invoke(second, harness, index_root)
+
+    assert engine_calls == []
+
+
+def test_manifest_stream_mismatch_is_refused_before_sampling_or_indexing(tmp_path: Path, monkeypatch):
+
+    source = tmp_path / "stream-mismatch.mp4"
+    payload = b"generated stream mismatch source"
+    source.write_bytes(payload)
+    index_root = tmp_path / "index"
+    harness = _persistent_harness(monkeypatch, index_root=index_root)
+    selected = _entry(source, "revision-stream-one", payload)
+    selected = type(selected)(
+        revision_id=selected.revision_id, content_id=selected.content_id, source_path=selected.source_path,
+        source_sha256=selected.source_sha256, selected_stream_index=1,
+        selection_source=selected.selection_source, inventory_digest=selected.inventory_digest,
+        policy_decision_ref=selected.policy_decision_ref, custody_state=selected.custody_state,
+    )
+
+    index_calls = []
+    original_index_source = harness[0].index_source
+    harness[0].index_source = lambda *args, **kwargs: index_calls.append((args, kwargs)) or original_index_source(*args, **kwargs)
+    result = _persistent_invoke(_canonical_manifest((selected,)), harness, index_root)
+
+    assert result.results[0].disposition == "FAILED"
+    assert result.results[0].error == "ValueError:SOURCE_SNAPSHOT_STREAM_MISMATCH"
+    assert len(index_calls) == 1
+
+
 def test_multi_source_index_never_queries_refines_renders_or_mutates_source_bytes(tmp_path: Path):
     source = tmp_path / "source.bin"
     original = b"immutable generated source"
@@ -347,12 +400,15 @@ def _persistent_harness(monkeypatch, *, index_root: Path, on_sample=None):
     """Run the real indexer with generated source bytes and fake media seams."""
     observed_media_inputs = []
 
-    def probe(path):
+    def selected_stream_probe(_path):
+        return StreamInfo(0, "synthetic", 16, 16, 1, 1000, 1.0)
+
+    def probe(path, **_kwargs):
         path = Path(path)
         observed_media_inputs.append(("probe", path, path.read_bytes()))
         return StreamInfo(0, "synthetic", 16, 16, 1, 1000, 1.0)
 
-    def sample(path, _interval, staging_dir):
+    def sample(path, _interval, staging_dir, **_kwargs):
         path = Path(path)
         payload = path.read_bytes()
         observed_media_inputs.append(("sample", path, payload))
@@ -371,6 +427,8 @@ def _persistent_harness(monkeypatch, *, index_root: Path, on_sample=None):
     monkeypatch.setattr(persistent_indexer, "probe_stream", probe)
     monkeypatch.setattr(persistent_indexer, "sample_one_pass", sample)
     monkeypatch.setattr(persistent_indexer, "make_thumbnail", thumbnail)
+    from vip_fvs import multi_source_index as multi_source_module
+    monkeypatch.setattr(multi_source_module, "probe_stream", selected_stream_probe, raising=False)
     space = SemanticSpace(
         model_identity="generated-fixture", frozen_revision="fixture-v1",
         weights_sha256="1" * 64, processor_digest="2" * 64,

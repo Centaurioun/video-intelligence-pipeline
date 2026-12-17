@@ -22,11 +22,12 @@ def _bounds():
     )
 
 
-def _make_member(monkeypatch, tmp_path, *, attempt_id, occurrence_id, profile, vector):
+def _make_member(monkeypatch, tmp_path, *, attempt_id, occurrence_id, profile, vector,
+                 window_timing=None, original_fixture=None):
     from persistent_local_index.video_persistence import VideoBuildSpec
     from vip_fvs.personal_local_library_artifacts import verify_library_member
 
-    original = VideoBuildSpec.synthetic_fixture
+    original = original_fixture or VideoBuildSpec.synthetic_fixture
     source_revision = "source-revision-" + occurrence_id
     authorization_ref = "authorization-" + occurrence_id
 
@@ -60,6 +61,8 @@ def _make_member(monkeypatch, tmp_path, *, attempt_id, occurrence_id, profile, v
             "sampling_policy_id": profile.sampling_policy_id,
             "sampling_policy_version": profile.sampling_policy_version,
         })
+        if window_timing is not None:
+            coverage.update(window_timing)
         from vip_fvs.eg2_runtime import (
             OrderedVideoFrame, OrderedVideoWindow, ordered_video_window_fingerprint,
         )
@@ -205,6 +208,8 @@ def test_cli_composes_two_sealed_members_and_reopens_one_durable_search_session(
 
     _, model_root, identity, profiles, _, _ = _fixed_fake_runtime_inputs(tmp_path)
     profile = profiles[1]
+    from persistent_local_index.video_persistence import VideoBuildSpec
+    original_fixture = VideoBuildSpec.synthetic_fixture
     vector = np.zeros(profile.dimension, dtype=np.float32)
     vector[0] = 1.0
     root = tmp_path / "output"
@@ -216,6 +221,12 @@ def test_cli_composes_two_sealed_members_and_reopens_one_durable_search_session(
         member, found_compatibility, startup, _completion, _terminal = _make_member(
             monkeypatch, tmp_path, attempt_id=attempt, occurrence_id=occurrence,
             profile=profile, vector=vector,
+            window_timing=(
+                {"start_pts": 1001, "end_pts_exclusive": 2003,
+                 "timebase_num": 1001, "timebase_den": 30000}
+                if occurrence == "occurrence-m4-a" else None
+            ),
+            original_fixture=original_fixture,
         )
         members.append(member)
         startups.append(startup)
@@ -257,7 +268,7 @@ def test_cli_composes_two_sealed_members_and_reopens_one_durable_search_session(
     direct_path.write_bytes(canonical_bytes(identity.canonical_record()))
     direct_sha = hashlib.sha256(direct_path.read_bytes()).hexdigest()
     value = _authorization(_root=root, _direct_path=direct_path,
-                           query_budget=2, constructor_budget=2)
+                           query_budget=3, constructor_budget=3)
     value.update({
         "members": [member.to_dict() for member in members],
         "snapshot_sha256": snapshot.sha256,
@@ -284,6 +295,10 @@ def test_cli_composes_two_sealed_members_and_reopens_one_durable_search_session(
 
         def embed_texts(self, queries):
             self.queries.append(tuple(queries))
+            if tuple(queries) == ("unseen song",):
+                no_match_vector = np.zeros(profile.dimension, dtype=np.float32)
+                no_match_vector[1] = 1.0
+                return no_match_vector.reshape(1, -1)
             return vector.reshape(1, -1)
 
     runtime = RuntimeDouble()
@@ -350,10 +365,25 @@ def test_cli_composes_two_sealed_members_and_reopens_one_durable_search_session(
     assert "LIBRARY_AUTHORIZATION_PREVIEW_MISMATCH" in capsys.readouterr().err
     session_dir = root / "library-search-sessions-v1" / value["session_id"]
     assert not session_dir.exists()
+    stale_revision = dict(value)
+    stale_revision["members"] = [member.to_dict() for member in members]
+    stale_revision["members"][0]["source_revision_id"] = "stale-source-revision"
+    stale_revision_raw = canonical_bytes(stale_revision)
+    stale_revision_path = tmp_path / "stale-revision-authorization.json"
+    stale_revision_path.write_bytes(stale_revision_raw)
+    stale_common = list(common)
+    stale_common[stale_common.index(str(auth_path))] = str(stale_revision_path)
+    stale_common[stale_common.index(auth_sha)] = hashlib.sha256(stale_revision_raw).hexdigest()
+    assert cli.main(["query", *stale_common, "--query", "stale revision", "--top-k", "2", "--initialize"]) == 2
+    assert "LIBRARY_MEMBER_CANONICAL_CONTRACT_INVALID" in capsys.readouterr().err
+    assert not session_dir.exists()
+    assert constructor_calls == []
     assert cli.main(["query", *common, "--query", "blue door", "--top-k", "2", "--initialize"]) == 0
     first = json.loads(capsys.readouterr().out)
     assert cli.main(["query", *common, "--query", "blue door again", "--top-k", "2"]) == 0
     second = json.loads(capsys.readouterr().out)
+    assert cli.main(["query", *common, "--query", "unseen song", "--top-k", "2"]) == 0
+    no_match_control = json.loads(capsys.readouterr().out)
 
     assert [hit["occurrence_id"] for hit in first["hits"]] == ["occurrence-m4-a", "occurrence-m4-b"]
     assert [
@@ -371,14 +401,29 @@ def test_cli_composes_two_sealed_members_and_reopens_one_durable_search_session(
         for hit in shared_results[1].hits
     ]
     assert all(hit["source_sha256"] == members[0].source_sha256 for hit in first["hits"])
-    assert all((hit["stream_index"], hit["start_pts"], hit["end_pts_exclusive"],
-                hit["timebase_num"], hit["timebase_den"]) == (0, 0, 2, 1, 30)
-               for hit in first["hits"])
+    assert first["snapshot_sha256"] == second["snapshot_sha256"] == snapshot.sha256
+    assert first["compatibility_sha256"] == second["compatibility_sha256"] == compatibility.sha256
+    assert compatibility.to_dict()["profile_fingerprint"] == profile.profile_fingerprint
+    assert [hit["rank"] for hit in first["hits"]] == [1, 2]
+    assert [
+        (hit["stream_index"], hit["start_pts"], hit["end_pts_exclusive"],
+         hit["timebase_num"], hit["timebase_den"])
+        for hit in first["hits"]
+    ] == [(0, 1001, 2003, 1001, 30000), (0, 0, 2, 1, 30)]
+    assert [hit["occurrence_id"] for hit in no_match_control["hits"]] == [
+        "occurrence-m4-a", "occurrence-m4-b",
+    ]
+    assert all(hit["score"] == 0.0 for hit in no_match_control["hits"])
+    assert len({hit["source_sha256"] for hit in first["hits"]}) == 1
+    assert len({hit["occurrence_id"] for hit in first["hits"]}) == 2
+    assert len({hit["source_revision_id"] for hit in first["hits"]}) == 2
     assert all(hit["evidence_class"] == "MATCHED" and not hit["binding_eligible"] for hit in first["hits"])
     assert first["query_sha256"] == hashlib.sha256(b"blue door").hexdigest()
     assert second["query_sha256"] == hashlib.sha256(b"blue door again").hexdigest()
-    assert [item for item in runtime.queries] == [("blue door",), ("blue door again",)]
-    assert len(constructor_calls) == 2
+    assert [item for item in runtime.queries] == [
+        ("blue door",), ("blue door again",), ("unseen song",),
+    ]
+    assert len(constructor_calls) == 3
     events = [json.loads(line)["event"] for line in (session_dir / "debits.jsonl").read_text().splitlines()]
-    assert events.count("RESERVED") == 2
-    assert events.count("OUTCOME") == 2
+    assert events.count("RESERVED") == 3
+    assert events.count("OUTCOME") == 3

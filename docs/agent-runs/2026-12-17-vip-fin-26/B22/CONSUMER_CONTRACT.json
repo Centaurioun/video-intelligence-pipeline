@@ -1,0 +1,73 @@
+{
+  "schema_id": "vip.fin26.b22.library-search-consumer-contract.v1",
+  "status": "SYNTHETIC_COMPONENT_CONTRACT",
+  "source_contracts": {
+    "a12_golden_schema": "vip.fin26.a12.generated-golden-snapshot.v1",
+    "a12_golden_sha256": "dc6dad7f7e140f33ecf87c142294e6bff0da19b439809d53d2047e13fd243c5e",
+    "b21_query_contract": "vip_fvs.multi_query.discover_with_terminology"
+  },
+  "query": {
+    "unit": "one exact UTF-8 query string per authorized Personal Local library search",
+    "identity": "sha256(exact UTF-8 query bytes)",
+    "original_query": "Preserved by the B21 caller and sent first, byte-for-byte.",
+    "assisted_queries": "B21 may append bounded variants after the original. Each variant is an independent B22 query; the caller retains the original string, ordered variants, assistance status, and per-query query_sha256 when fusing or presenting results.",
+    "fallback": "When B21 assistance is unavailable or invalid, its deterministic local variants or original-only query set remains authoritative.",
+    "a12_example_queries": [
+      "blue doorway",
+      "blue doorway from another angle"
+    ]
+  },
+  "result": {
+    "snapshot_identity": "snapshot_sha256 from the consumer's own generated root; the manifest digest is path-bound and must not be copied from another run",
+    "hit_identity_fields": [
+      "generation_id",
+      "revision_id",
+      "occurrence_id",
+      "source_revision_id",
+      "source_sha256",
+      "stream_index",
+      "start_pts",
+      "end_pts_exclusive",
+      "timebase_num",
+      "timebase_den",
+      "window_fingerprint"
+    ],
+    "temporal_coordinates": "start_pts and end_pts_exclusive are source-native integers; the interval is half-open [start_pts, end_pts_exclusive) in the rational timebase timebase_num/timebase_den seconds per tick. Never derive PTS from nominal FPS or treat a semantic timestamp as an exact seek/cut boundary.",
+    "profile_identity": "compatibility_sha256 plus the verified profile fingerprint and runtime compatibility record",
+    "rank": "One-based rank after descending normalized inner-product score, then ascending UTF-8 bytes for occurrence_id, source_revision_id, source_sha256, ascending stream_index, exact rational start time, exact rational end time, UTF-8 window_fingerprint, generation_id, revision_id, then expected_ordinal and row_id.",
+    "score": "Raw normalized-vector inner product with provenance; a semantic similarity score, not a probability, confidence, relevance judgment, or evidence class.",
+    "duplicate_policy": "Do not merge hits solely because source_sha256 or window content matches. Preserve distinct occurrence and source revision identities. Consumers may display repeated content as duplicates, but must retain each source attribution."
+  },
+  "expected_synthetic_cases": [
+    {
+      "case": "direct query",
+      "query": "blue door",
+      "expected": "Two deterministic tied hits, occurrence-m4-a before occurrence-m4-b; both share source_sha256 but have different source_revision_id values."
+    },
+    {
+      "case": "wrong source revision",
+      "expected": "A changed member source_revision_id fails canonical member validation with LIBRARY_MEMBER_CANONICAL_CONTRACT_INVALID before runtime construction; no result is published."
+    },
+    {
+      "case": "same-content distinct occurrences",
+      "expected": "Both hits remain present and ordered; same source bytes do not erase either occurrence or revision attribution."
+    },
+    {
+      "case": "variable frame rate timing",
+      "expected": "The first hit keeps (stream_index=0, start_pts=1001, end_pts_exclusive=2003, timebase_num=1001, timebase_den=30000); the second keeps (0, 0, 2, 1, 30). No FPS conversion is applied."
+    },
+    {
+      "case": "no-match control",
+      "query": "unseen song",
+      "expected": "The current B22 route still returns the nearest two ranked candidates with score 0.0. It has no calibrated semantic abstention threshold or explicit NO_MATCH result; callers must not present these candidates as confirmed matches."
+    }
+  ],
+  "capability_limits": [
+    "Synthetic fixtures establish interface behavior only; retrieval relevance and real-media behavior are NOT_OBSERVED.",
+    "B22 exposes exact-query provenance but does not itself perform or certify assisted expansion. B21 owns the original-plus-variants list and fusion provenance.",
+    "A low or zero score does not trigger abstention in the current Personal Local search API.",
+    "MATCHED identifies the retrieval assertion class and does not make a hit binding-eligible or prove a human-relevant moment.",
+    "A source PTS interval is not a frame-accurate cut boundary; original playback and preview require their own supported paths and permissions.",
+    "No real media, model/provider call, model weights, operational qualification, Gate promotion, publication, push, or canonical-main integration is covered."
+  ]
+}
