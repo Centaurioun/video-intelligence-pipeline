@@ -99,7 +99,20 @@ def test_session_authorization_rejects_authority_expansion(changes, reason, tmp_
 
 
 def _session_fixture(monkeypatch, tmp_path, *, query_budget=2, constructor_budget=2):
-    import test_personal_local_search as search_contracts
+    # Pytest may have imported the same file under its package-qualified test
+    # name before adding this directory to sys.path. Resolve the sibling helper
+    # by file path so this fixture always uses the contract helper from this tree.
+    import importlib.util
+    from pathlib import Path
+
+    helper_path = Path(__file__).with_name("test_personal_local_search.py")
+    helper_spec = importlib.util.spec_from_file_location(
+        "vip_test_personal_local_search_contracts", helper_path,
+    )
+    if helper_spec is None or helper_spec.loader is None:
+        raise RuntimeError("PERSONAL_LOCAL_SEARCH_TEST_HELPER_UNAVAILABLE")
+    search_contracts = importlib.util.module_from_spec(helper_spec)
+    helper_spec.loader.exec_module(search_contracts)
     import test_personal_local_video as video_contracts
     from test_ordinary_v2_output_evidence import _personal_local_attempt
     from gate0.canonical_json import canonical_bytes

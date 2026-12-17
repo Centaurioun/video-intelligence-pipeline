@@ -267,7 +267,11 @@ def test_stdio_protocol_exposes_only_bounded_discovery_tools(tmp_path: Path) -> 
                 assert initialized.capabilities.tools is not None
                 tools = await client.list_tools()
                 by_name = {tool.name: tool.model_dump(by_alias=True) for tool in tools.tools}
+                # The stdio product exposes discovery capabilities only.  Actions
+                # owned by the desktop Bridge (preview/playback, saving/reopening,
+                # and index management) must not appear as MCP tools.
                 assert {"search", "search_intelligence", "similarity", "candidate_detail"}.issubset(set(by_name))
+                assert not ({"preview", "play", "save", "reopen", "index", "build_index"} & set(by_name))
                 assert all({key: tool["annotations"][key] for key in
                             ("readOnlyHint", "destructiveHint", "openWorldHint")} == {
                     "readOnlyHint": True, "destructiveHint": False, "openWorldHint": False
