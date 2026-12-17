@@ -1,7 +1,7 @@
 {
   "schema_id": "vip.fin26.d22-desktop-consumer-contract.v1",
   "contract_version": "1.1.0",
-  "status": "DEVELOPMENT_HANDOFF_PENDING_SA21",
+  "status": "DEVELOPMENT_HANDOFF_READY",
   "producer": {
     "lane": "D21",
     "branch": "codex/vipfin26-d21-20261217",
