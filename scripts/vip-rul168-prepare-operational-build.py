@@ -134,7 +134,8 @@ def main() -> int:
         f'        manifestSHA256: "{MANIFEST_SHA256}", buildInputCommitmentSHA256: "{build_input_sha256}")\n'
         "}\n"
     )
-    (out_dir / "Stage2OperationalCompiledBuildIdentity.swift").write_text(swift, encoding="utf-8", newline="\n")
+    with (out_dir / "Stage2OperationalCompiledBuildIdentity.swift").open("w", encoding="utf-8", newline="\n") as stream:
+        stream.write(swift)
     (out_dir / "build-input-commitment.json").write_bytes(commitment_bytes + b"\n")
     print(f"BUILD_INPUT_COMMITMENT_SHA256={build_input_sha256}")
     print(f"GENERATED_BUILD_IDENTITY={out_dir / 'Stage2OperationalCompiledBuildIdentity.swift'}")
