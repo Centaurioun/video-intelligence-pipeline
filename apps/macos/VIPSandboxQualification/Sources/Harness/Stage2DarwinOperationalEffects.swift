@@ -670,7 +670,7 @@ private final class Stage2DirectChild {
         let (proposedTermEnd, termOverflow) = termNow.addingReportingOverflow(termGraceNs)
         let termEnd = min(termOverflow ? UInt64.max : proposedTermEnd, absoluteDeadline)
         while process.isRunning && clock.now < termEnd {
-            drainOutput(before: absoluteDeadline, clock: clock)
+            drainOutput(before: termEnd, clock: clock)
             Thread.sleep(forTimeInterval: 0.005)
         }
         if process.isRunning { _ = Darwin.kill(process.processIdentifier, SIGKILL) }
@@ -678,7 +678,7 @@ private final class Stage2DirectChild {
         let (proposedReapEnd, reapOverflow) = reapNow.addingReportingOverflow(reapMaxNs)
         let reapEnd = min(reapOverflow ? UInt64.max : proposedReapEnd, absoluteDeadline)
         while process.isRunning && clock.now < reapEnd {
-            drainOutput(before: absoluteDeadline, clock: clock)
+            drainOutput(before: reapEnd, clock: clock)
             Thread.sleep(forTimeInterval: 0.005)
         }
         let reaped = !process.isRunning

@@ -2,7 +2,9 @@ import Foundation
 import Darwin
 import CryptoKit
 
-private let authorizedOuterRoot = "/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/rul157-activation-tests"
+private let authorizedOuterRoot = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    .appendingPathComponent("apps/macos/VIPSandboxQualification/.build/vip-fin26-f11", isDirectory: true)
+    .standardizedFileURL.path
 private var testRootPath: String {
     guard let root = TestRunRoot.current?.childPath else { fatalError("test root contract was not admitted") }
     return root
@@ -21,8 +23,8 @@ private struct TestRunRoot {
         }
         let root = arguments[2]
         let runID = arguments[4]
-        guard root == authorizedOuterRoot else { throw TestRootContractFailure.rejected("test root is not the exact authorized RUL-157 root") }
-        guard runID.range(of: #"^rul159-run-[a-f0-9]{32}$"#, options: .regularExpression) != nil else {
+        guard root == authorizedOuterRoot else { throw TestRootContractFailure.rejected("test root is not the exact worktree-local VIP-FIN-26 F11 root") }
+        guard runID.range(of: #"^vipfin26-f11-[a-f0-9]{32}$"#, options: .regularExpression) != nil else {
             throw TestRootContractFailure.rejected("run id is malformed")
         }
         let tail = Array(arguments.dropFirst(5))
@@ -331,7 +333,7 @@ private func runIsolationContractChecks() throws {
     func rejected(_ args: [String], _ label: String) throws {
         try expectThrows({ try TestRunRoot.parse(args) }, "accepted \(label)")
     }
-    let validRunID = "rul159-run-0123456789abcdef0123456789abcdef"
+    let validRunID = "vipfin26-f11-0123456789abcdef0123456789abcdef"
     try rejected(["runner", "--test-root", authorizedOuterRoot], "missing run id")
     try rejected(["runner", "--run-id", validRunID], "missing root contract")
     for legacy in ["/Users/yusuf/.codex/worktrees/vip-rul145-sandbox-qualification-stage1/video-intelligence-pipeline/apps/macos/VIPSandboxQualification/.build/rul155-harness-tests",
@@ -340,7 +342,7 @@ private func runIsolationContractChecks() throws {
                    "/tmp/rul159-external"] {
         try rejected(["runner", "--test-root", legacy, "--run-id", validRunID], "historical, Stage 2, or external root")
     }
-    try rejected(["runner", "--test-root", authorizedOuterRoot, "--run-id", "rul159-run-not-a-uuid"], "malformed run id")
+    try rejected(["runner", "--test-root", authorizedOuterRoot, "--run-id", "vipfin26-f11-not-a-uuid"], "malformed run id")
     try rejected(["runner", "--test-root", authorizedOuterRoot, "--run-id", validRunID, "--reuse-run-root", "--run-id", validRunID], "duplicate run-id option")
     let malformedReuse = try TestRunRoot.parse(["runner", "--test-root", authorizedOuterRoot, "--run-id", validRunID, "--reuse-run-root", "unknown", "--rul157-fixture", "no-output"])
     try expectThrows({ try TestRunRoot.validateStartup(malformedReuse) }, "accepted a misplaced fixture selector after run-root reuse")
@@ -1363,7 +1365,8 @@ private struct Stage2ExecutionHarnessTests {
             try expect(written == requiredPrefix.count, "could not write inert retained-writer prefix")
             let partial = finalizeOutputChannels([capture], until: SystemMonotonicClock().now + 20_000_000,
                                                  clock: SystemMonotonicClock())[0]
-            try expect(partial.status == .channelStillOpen && partial.channelStillOpen, "open writer was mistaken for EOF")
+            try expect(partial.status == .deadlineExpired && partial.deadlineExpired && partial.channelStillOpen,
+                       "deadline expiry and open-channel state were not reported independently")
             try expect(partial.bytes == requiredPrefix && !partial.satisfiesRequiredOutput(true), "partial required bytes were accepted as complete evidence")
             try expect(!requiredOutputCapturePassed([partial]),
                        "production required-output decision accepted incomplete channel evidence")
