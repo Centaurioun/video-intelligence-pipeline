@@ -81,6 +81,23 @@ Still incomplete:
 
 RUL-164 operational restrictions remain in force: no actual activation record, real marker, operation target, app/helper/control launch, image/mount, live sentinel, listener/network probe, MPS operation, detach, protected runtime/model/media/provider access, or host configuration change.
 
+
+## RUL-164 exact-candidate review and regression completion (2026-12-17)
+
+The immutable implementation candidate is signed commit `4897a17fbaa35c93c00fee25e6e9b516d8000d20` / tree `5c240a3f10ed314c080fe4ef8df397a5d6d79dd4`. An independent static review of that exact candidate returned `READY`. Its first complete synthetic regression returned exit 1: six passed and the RUL-161 planner fixture failed because it expected the v2-only app operation to plan against the legacy v1 manifest.
+
+The fixture correction is a separate signed commit `c50f591454ec3317aa26b530921d74549950874c` / tree `90da1c21b0122227bceb0dc73ef409c884b3e882`, changing only `Stage2ExecutionHarnessTests.swift`. It asserts the v1 manifest cannot create the v2 evidence-bound app plan and excludes that operation from the remaining v1 planning loop. The exact changed selection passed using binary `.build/rul157-activation-tests/Stage2ExecutionHarnessTests-rul164-20261217-14`, run ID `rul159-run-68e2fa4b945f42979d8a50c95b6658d1`, exit 0, `SYNTHETIC_TESTS_PASSED=1`.
+
+An independent follow-up static review of exact candidate `c50f591454ec3317aa26b530921d74549950874c` / tree `90da1c21b0122227bceb0dc73ef409c884b3e882` returned `READY`. It confirmed the delta was test-only and that valid v2 app-plan evidence cases remain covered.
+
+The complete synthetic regression then passed at exact candidate `c50f591454ec3317aa26b530921d74549950874c` / tree `90da1c21b0122227bceb0dc73ef409c884b3e882`: binary `Stage2ExecutionHarnessTests-rul164-20261217-15`, run ID `rul159-run-9148d8d90d164ceca7a21c67f85240ba`, test exit 0, 59 passed, 0 failed (`SYNTHETIC_TESTS_PASSED=59`).
+
+An independent fresh worktree at the same exact candidate reproduced the full suite: worktree `/Users/yusuf/.codex/worktrees/1565/video-intelligence-pipeline`, binary `vip-rul164-rul159-run-797a353c9f84482bba131df5c8662189`, run ID `rul159-run-8b960a886e2a4c7a875986f63f6f218a`, test exit 0, 59 passed, 0 failed. The runner emits the passed total but not a separate collected count. One earlier invocation omitted its required run ID and exited before executing tests; the subsequent compliant invocation used a fresh run ID and is the independent reproduction result.
+
+Both regression executions used the default build with no `VIP_STAGE2_OPERATIONAL_BUILD`; the compile-gated operational backend remained absent. These results establish synthetic regression only. No Stage 2 operation, actual app/helper/control launch, real operational tool, protected runtime/model/media/provider access, verifier, `shasum`, GitHub request, push, remote readback, publication, product acceptance or Gate promotion occurred. Interruption cause remains `NOT_OBSERVED`. The source/review/regression receipt is in `docs/agent-runs/2026-12-17-rul164-source-review-packet.md`.
+
+Publication and final Owner authorization remain pending; this evidence does not authorize them.
+
 ## RUL-164 resume and effects-driver completion work (2026-12-17)
 
 `INTERRUPTION_CAUSE: NOT_OBSERVED`. Existing worktree changes were recovered intact; no unfinished source or historical record was reset, cleaned, or overwritten.
