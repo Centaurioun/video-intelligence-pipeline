@@ -8,6 +8,7 @@ enum BridgeOperation: String, CaseIterable {
     case collection_list, collection_detail, collection_create, collection_rename
     case collection_add_candidate, collection_remove_selection
     case collection_list_references, collection_remove_window
+    case collection_seek_request
     case index_manager, index_manager_reconcile
     case search_personal_local, search_personal_local_library
     case media_status, media_accept_snapshot, media_catalog, media_manifest, media_image
@@ -33,6 +34,7 @@ enum BridgeOperation: String, CaseIterable {
         case .collection_remove_selection: ["collection_id", "selection_id"]
         case .collection_list_references: ["collection_id", "limit", "offset"]
         case .collection_remove_window: ["collection_id", "selection_id"]
+        case .collection_seek_request: ["collection_id", "selection_id"]
         case .index_manager, .index_manager_reconcile: []
         case .media_accept_snapshot: ["query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256"]
         case .media_status: []
@@ -61,6 +63,7 @@ enum BridgeOperation: String, CaseIterable {
         case .collection_remove_selection: ["collection_id", "selection_id"]
         case .collection_list_references: ["collection_id"]
         case .collection_remove_window: ["collection_id", "selection_id"]
+        case .collection_seek_request: ["collection_id", "selection_id"]
         case .library, .collection_list, .index_manager, .index_manager_reconcile: []
         case .media_accept_snapshot: ["query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256"]
         case .media_status: []
@@ -98,6 +101,7 @@ enum BridgeOperation: String, CaseIterable {
         case .collection_remove_selection: [[String: BridgePayloadValueKind]()]
         case .collection_list_references: [["references": .array]]
         case .collection_remove_window: [[String: BridgePayloadValueKind]()]
+        case .collection_seek_request: [["status": .string, "resolution_state": .string, "seek_request": .object]]
         case .index_manager: [["index_evidence_state": .string, "source_count": .integer,
                                "activation_state": .string, "mutation_capability": .string]]
         case .index_manager_reconcile: [["operation_count": .integer, "complete_count": .integer,

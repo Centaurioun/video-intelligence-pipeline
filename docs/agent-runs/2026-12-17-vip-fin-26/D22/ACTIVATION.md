@@ -12,6 +12,12 @@
 - **Transferred obligation:** D13 UI refresh remains in D22 scope.
 - **Exclusive ownership:** one D22 Swift composition writer owns `apps/macos/VIPDesktop/Sources/VIPDesktopApp.swift` and D22 journey coverage in `MediaWorkspaceIntegrationTests.swift` and `PersonalLocalDiscoveryTests.swift`. Shared contract/type changes must remain within assigned D22 ownership and be coordinated before editing.
 
+## Exclusive writer transfer — VIP-RUL-214
+
+- Previous D22 root `01a28510-8fbf-7de1-80ae-64b338084238` is idle and its last command completed. Its D22 write lease is revoked; it must not resume writes without explicit reassignment.
+- The coordinator of the primary thread `01a283dc-f0d4-76c3-ad85-fd1f83a30b25` is the sole replacement D22 source, test, and documentation writer in this existing worktree, authorized by Architect VIP-RUL-214.
+- Transfer preflight observed branch `codex/vipfin26-d22-20261217`, HEAD `d42d9548041c002fe5611e25b08ec6fd0727d410`, tree `f88ce9fee12015f4674d60bc1cf809598c49f182`, with remote tracking ref at the same HEAD. The existing four modified candidate paths and two generated output directories were preserved at transfer.
+
 ## Scope and verification boundary
 
 D22 implements the generated, model-free native journey from discovery through inspect, save, reopen, and authorized seek; it covers stale responses after context switches and the transferred refresh behavior. Tests must exercise reachable UI actions rather than only model methods.

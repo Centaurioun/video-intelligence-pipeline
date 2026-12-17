@@ -675,6 +675,8 @@ struct BridgeResult: Decodable {
     let queries: [String]?
     let hits: [BridgeVideoHit]?
     let selection: BridgeSavedSelection?
+    let resolution_state: String?
+    let seek_request: BridgeSeekRequest?
 }
 
 private struct MediaStatusBridgeEnvelope: Decodable {
@@ -784,6 +786,18 @@ struct BridgeSavedSelection: Decodable, Identifiable {
     let current_identity_state: String?
     let index_evidence_state: String?
     var id: String { selection_id }
+}
+
+struct BridgeSeekRequest: Decodable {
+    let selection_kind: String
+    let occurrence_id: String
+    let source_revision_id: String
+    let source_sha256: String
+    let stream_index: Int
+    let target_pts: Int
+    let timebase_num: Int
+    let timebase_den: Int
+    let end_pts_exclusive: Int?
 }
 
 struct BridgeSavedWindowReference: Decodable, Identifiable {
@@ -1013,6 +1027,13 @@ final class PythonBridge: @unchecked Sendable {
                                   limit: Int, offset: Int) throws -> Data {
         try run(settings: settings, operation: BridgeOperation.collection_list_references.rawValue, arguments: [
             "collection_id": collectionID, "limit": limit, "offset": offset,
+        ])
+    }
+
+    func collectionSeekRequest(settings: BridgeStartupSettings, collectionID: String,
+                               selectionID: String) throws -> Data {
+        try run(settings: settings, operation: BridgeOperation.collection_seek_request.rawValue, arguments: [
+            "collection_id": collectionID, "selection_id": selectionID,
         ])
     }
 
@@ -1482,6 +1503,7 @@ final class DiscoveryModel: ObservableObject {
     @Published var savedSelections: [BridgeSavedSelection] = []
     @Published private(set) var savedWindowReferences: [BridgeSavedWindowReference] = []
     @Published var collectionTitle = ""
+    @Published private(set) var collectionSeekStatus: [String: String] = [:]
     @Published private(set) var mediaStatusSummary = "Media metadata status has not been checked."
     @Published private(set) var mediaOperationEligibility: [String: String] = [:]
     @Published private(set) var mediaStatusPresenceCounts: [String: Int] = [:]
@@ -1535,6 +1557,7 @@ final class DiscoveryModel: ObservableObject {
     var collectionResponseBarrierForTesting: (() async -> Void)?
     var mediaStatusResponseBarrierForTesting: (() async -> Void)?
     var indexManagerResponseBarrierForTesting: (() async -> Void)?
+    func setSavedWindowReferencesForTesting(_ references: [BridgeSavedWindowReference]) { savedWindowReferences = references }
     func forgetSourceSampleImageForTesting(_ sample: MediaSample, source: BridgeSource) {
         sourceMediaSampleImageIdentities[source.presentationIdentity]?[sample.sampleID] = nil
     }
@@ -2415,6 +2438,7 @@ final class DiscoveryModel: ObservableObject {
         collectionTitle = ""
         savedSelections = []
         savedWindowReferences = []
+        collectionSeekStatus = [:]
         mediaStatusSummary = "Media metadata status has not been checked."
         mediaOperationEligibility = [:]
         mediaStatusPresenceCounts = [:]
@@ -3409,6 +3433,81 @@ final class DiscoveryModel: ObservableObject {
                 status = mutationAccepted
                     ? "Selection saved; mutation accepted, refresh unsuccessful."
                     : "Selection could not be saved: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    func resolveSeek(_ selection: BridgeSavedSelection) {
+        guard let collection = selectedCollection, collection.collection_id == selection.collection_id,
+              savedSelections.contains(where: { $0.selection_id == selection.selection_id }), !isWorking else { return }
+        let operationID = UUID(), contextID = startupContextID, settings = startupSettings
+        activeCollectionOperationID = operationID; isWorking = true
+        collectionSeekStatus[selection.selection_id] = "Resolving saved source timing…"
+        Task {
+            defer { finishCollectionOperation(operationID) }
+            do {
+                let data = try await Task.detached { [bridge] in
+                    try await bridge.performOnIOWorker {
+                        try bridge.collectionSeekRequest(settings: settings, collectionID: collection.collection_id, selectionID: selection.selection_id)
+                    }
+                }.value
+                await pauseCollectionResponseForTesting()
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings),
+                      selectedCollection?.collection_id == collection.collection_id,
+                      savedSelections.contains(where: { $0.selection_id == selection.selection_id && $0.collection_id == collection.collection_id }) else { return }
+                let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                guard envelope.status == "OK", let result = envelope.result, result.status == "OK",
+                      result.resolution_state == "AUTHORIZED_AT_RESOLUTION_TIME", let seek = result.seek_request,
+                      seek.occurrence_id == selection.occurrence_id, seek.source_revision_id == selection.revision_id,
+                      seek.source_sha256 == selection.source_sha256, seek.stream_index == selection.stream_index,
+                      seek.selection_kind == "POINT", seek.target_pts == selection.pts,
+                      seek.timebase_num == selection.timebase_num, seek.timebase_den == selection.timebase_den,
+                      result.source_locator == nil else { throw BridgeError.invalidPayload }
+                collectionSeekStatus[selection.selection_id] = "Resolved only at this time · PTS \(seek.target_pts) · timebase \(seek.timebase_num)/\(seek.timebase_den). Playback requires fresh authorization; no playback started."
+            } catch {
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                collectionSeekStatus[selection.selection_id] = "Seek resolution unavailable: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    func resolveSavedSeekAction(_ selection: BridgeSavedSelection) -> () -> Void {
+        { [weak self] in self?.resolveSeek(selection) }
+    }
+
+    func resolveSavedSeekAction(_ reference: BridgeSavedWindowReference) -> () -> Void {
+        { [weak self] in self?.resolveSeek(reference) }
+    }
+
+    func resolveSeek(_ reference: BridgeSavedWindowReference) {
+        guard let collection = selectedCollection, collection.collection_id == reference.collection_id,
+              savedWindowReferences.contains(where: { $0.selection_id == reference.selection_id }), !isWorking else { return }
+        let operationID = UUID(), contextID = startupContextID, settings = startupSettings
+        activeCollectionOperationID = operationID; isWorking = true
+        collectionSeekStatus[reference.selection_id] = "Resolving saved WINDOW timing…"
+        Task {
+            defer { finishCollectionOperation(operationID) }
+            do {
+                let data = try await Task.detached { [bridge] in
+                    try await bridge.performOnIOWorker { try bridge.collectionSeekRequest(settings: settings, collectionID: collection.collection_id, selectionID: reference.selection_id) }
+                }.value
+                await pauseCollectionResponseForTesting()
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings),
+                      selectedCollection?.collection_id == collection.collection_id,
+                      savedWindowReferences.contains(where: { $0.selection_id == reference.selection_id && $0.collection_id == collection.collection_id }) else { return }
+                let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                guard envelope.status == "OK", let result = envelope.result, result.status == "OK",
+                      result.resolution_state == "AUTHORIZED_AT_RESOLUTION_TIME", let seek = result.seek_request,
+                      seek.selection_kind == "WINDOW", seek.occurrence_id == reference.hit_key.occurrenceID,
+                      seek.source_revision_id == reference.hit_key.sourceRevisionID, seek.source_sha256 == reference.hit_key.sourceSHA256,
+                      seek.stream_index == reference.hit_key.streamIndex, seek.target_pts == reference.hit_key.startPTS,
+                      let endPTS = seek.end_pts_exclusive, Int64(endPTS) == reference.hit_key.endPTSExclusive,
+                      seek.timebase_num == reference.hit_key.timebaseNum, seek.timebase_den == reference.hit_key.timebaseDen,
+                      result.source_locator == nil else { throw BridgeError.invalidPayload }
+                collectionSeekStatus[reference.selection_id] = "Resolved only at this time · PTS \(seek.target_pts)..<\(seek.end_pts_exclusive ?? seek.target_pts) · timebase \(seek.timebase_num)/\(seek.timebase_den). No playback started."
+            } catch {
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                collectionSeekStatus[reference.selection_id] = "Seek resolution unavailable: \(error.localizedDescription)"
             }
         }
     }

@@ -302,6 +302,9 @@ struct CollectionsWorkspaceView: View {
                                         .font(.caption).foregroundStyle(.secondary)
                                     Text("Historical source identity; current availability and seek eligibility are not established.")
                                         .font(.caption).foregroundStyle(.secondary)
+                                    Button("Resolve saved WINDOW seek", systemImage: "location", action: model.resolveSavedSeekAction(reference)).disabled(model.isWorking)
+                                        .accessibilityIdentifier("collection-window-resolve-seek-\(reference.selection_id)")
+                                    if let seekStatus = model.collectionSeekStatus[reference.selection_id] { Text(seekStatus).font(.caption).foregroundStyle(.secondary) }
                                     Button("Remove saved WINDOW reference", systemImage: "bookmark.slash") {
                                         model.removeWindowReference(reference)
                                     }
@@ -317,6 +320,11 @@ struct CollectionsWorkspaceView: View {
                                         .font(.subheadline.weight(.medium))
                                     Text("Source \(selection.source_availability ?? "NOT_OBSERVED") · saved identity \(selection.current_identity_state ?? "NOT_OBSERVED") · index \(selection.index_evidence_state ?? "NOT_OBSERVED")")
                                         .font(.caption).foregroundStyle(.secondary)
+                                    Button("Resolve saved seek", systemImage: "location", action: model.resolveSavedSeekAction(selection)).disabled(model.isWorking)
+                                        .accessibilityIdentifier("collection-point-resolve-seek-\(selection.selection_id)")
+                                    if let seekStatus = model.collectionSeekStatus[selection.selection_id] {
+                                        Text(seekStatus).font(.caption).foregroundStyle(.secondary)
+                                    }
                                     Button("Remove from collection", systemImage: "bookmark.slash") {
                                         model.removeSelection(selection)
                                     }

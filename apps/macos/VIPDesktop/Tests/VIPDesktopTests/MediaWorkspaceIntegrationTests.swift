@@ -54,6 +54,10 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         private var manifestCommitments: [String: String] = [:]
         private var samplesByScope: [String: [[String: Any]]] = [:]
         private var imageBytesByDerivative: [String: Data] = [:]
+        private var lastCollectionSeekArguments: [String: Any]?
+        var collectionSeekKind = "POINT"
+        var collectionSeekUnavailable = false
+        var observedCollectionSeekArguments: [String: Any]? { lock.lock(); defer { lock.unlock() }; return lastCollectionSeekArguments }
 
         init(imageData: Data) { self.imageData = imageData }
 
@@ -186,6 +190,39 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                     "query_sha256": queryDigest, "compatibility_sha256": String(repeating: "c", count: 64),
                     "hits": hits,
                 ]
+            case "collection_seek_request":
+                lastCollectionSeekArguments = arguments
+                if collectionSeekUnavailable { result = ["status": "UNAVAILABLE", "source_locator": NSNull()] }
+                else {
+                    var request: [String: Any] = ["selection_kind": collectionSeekKind, "occurrence_id": "occ-1",
+                        "source_revision_id": "rev-1", "source_sha256": String(repeating: "a", count: 64),
+                        "stream_index": 2, "target_pts": 9001, "timebase_num": 1001, "timebase_den": 30000]
+                    if collectionSeekKind == "WINDOW" { request["end_pts_exclusive"] = 18001 }
+                    result = ["status": "OK", "resolution_state": "AUTHORIZED_AT_RESOLUTION_TIME", "seek_request": request]
+                }
+            case "collection_remove_selection", "collection_remove_window":
+                result = ["status": "OK"]
+            case "collection_detail":
+                result = ["status": "OK", "collection": [
+                    "collection_id": "c-1", "title": "Synthetic", "created_at": "now", "updated_at": "now",
+                ], "selections": []]
+            case "collection_list_references":
+                result = ["status": "OK", "references": [[
+                    "selection_id": "w-1", "collection_id": "c-1",
+                    "hit_key": [
+                        "query_id": "q", "query_sha256": "8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf",
+                        "snapshot_sha256": String(repeating: "b", count: 64),
+                        "compatibility_sha256": String(repeating: "c", count: 64),
+                        "generation_id": "g-1", "revision_id": "r-1", "row_id": 1,
+                        "expected_ordinal": 0, "window_fingerprint": String(repeating: "d", count: 64),
+                        "occurrence_id": "occ-1", "source_revision_id": "rev-1",
+                        "source_sha256": String(repeating: "a", count: 64), "stream_index": 2,
+                        "start_pts": 9001, "end_pts_exclusive": 18001,
+                        "timebase_num": 1001, "timebase_den": 30000,
+                    ],
+                    "original_query": "q", "original_rank": 1, "score": 0.8,
+                    "evidence_class": "MATCHED", "created_at": "now",
+                ]]]
             case "media_accept_snapshot":
                 guard let queryID = arguments["query_id"] as? String else { throw BridgeError.invalidEnvelope }
                 acknowledgedQueryIDs.append(queryID)
@@ -1393,4 +1430,107 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
             XCTAssertThrowsError(try JSONDecoder().decode(JSONValue.self, from: Data(lossy.utf8)))
         }
     }
+
+    func testSavedSeekResponsesPreservePointAndWindowTimingAndRefuseUnavailable() {
+        XCTAssertEqual(BridgeOperation.collection_seek_request.requiredArguments, ["collection_id", "selection_id"])
+        let point = #"{"protocol_version":1,"status":"OK","result":{"status":"OK","resolution_state":"AUTHORIZED_AT_RESOLUTION_TIME","seek_request":{"selection_kind":"POINT","occurrence_id":"occ-1","source_revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"target_pts":9001,"timebase_num":1001,"timebase_den":30000}}}"#
+        let pointResponse = try! JSONDecoder().decode(BridgeEnvelope.self, from: Data(point.utf8))
+        XCTAssertEqual(pointResponse.result?.seek_request?.target_pts, 9001)
+        XCTAssertNil(pointResponse.result?.source_locator)
+        let window = #"{"protocol_version":1,"status":"OK","result":{"status":"OK","resolution_state":"AUTHORIZED_AT_RESOLUTION_TIME","seek_request":{"selection_kind":"WINDOW","occurrence_id":"occ-1","source_revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"target_pts":9001,"end_pts_exclusive":18001,"timebase_num":1001,"timebase_den":30000}}}"#
+        let windowResponse = try! JSONDecoder().decode(BridgeEnvelope.self, from: Data(window.utf8))
+        XCTAssertEqual(windowResponse.result?.seek_request?.target_pts, 9001)
+        XCTAssertEqual(windowResponse.result?.seek_request?.end_pts_exclusive, 18001)
+        let refused = try! JSONDecoder().decode(BridgeEnvelope.self, from: Data(#"{"protocol_version":1,"status":"ERROR","error_code":"UNAVAILABLE","result":{"status":"UNAVAILABLE","source_locator":null}}"#.utf8))
+        XCTAssertNil(refused.result?.seek_request)
+    }
+
+
+    func testSavedPointSeekButtonActionSendsExactIDsAndPublishesResolution() async throws {
+        let child = AcknowledgementBarrierChild(imageData: Data())
+        let model = configuredModel(child: child)
+        model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+        let selection = try JSONDecoder().decode(BridgeSavedSelection.self, from: Data(#"{"selection_id":"s-1","collection_id":"c-1","occurrence_id":"occ-1","revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"pts":9001,"timebase_num":1001,"timebase_den":30000}"#.utf8))
+        model.savedSelections = [selection]
+        let buttonAction = model.resolveSavedSeekAction(selection)
+        buttonAction()
+        for _ in 0..<200 where model.collectionSeekStatus["s-1"]?.contains("Resolved only") != true { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertEqual(child.observedCollectionSeekArguments?["collection_id"] as? String, "c-1")
+        XCTAssertEqual(child.observedCollectionSeekArguments?["selection_id"] as? String, "s-1")
+        XCTAssertTrue(model.collectionSeekStatus["s-1"]?.contains("PTS 9001") == true)
+    }
+
+
+    func testSavedWindowSeekActionDisplaysExactHalfOpenTiming() async throws {
+        let child = AcknowledgementBarrierChild(imageData: Data()); child.collectionSeekKind = "WINDOW"
+        let model = configuredModel(child: child)
+        model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+        let reference = try JSONDecoder().decode(BridgeSavedWindowReference.self, from: Data(#"{"selection_id":"w-1","collection_id":"c-1","hit_key":{"query_id":"q","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","snapshot_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","compatibility_sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","generation_id":"g-1","revision_id":"r-1","row_id":1,"expected_ordinal":0,"window_fingerprint":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","occurrence_id":"occ-1","source_revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"start_pts":9001,"end_pts_exclusive":18001,"timebase_num":1001,"timebase_den":30000},"original_query":"q","original_rank":1,"score":0.8,"evidence_class":"MATCHED","created_at":"now"}"#.utf8))
+        model.setSavedWindowReferencesForTesting([reference]); model.resolveSavedSeekAction(reference)()
+        for _ in 0..<200 where model.collectionSeekStatus["w-1"]?.contains("Resolved only") != true { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertEqual(child.observedCollectionSeekArguments?["collection_id"] as? String, "c-1")
+        XCTAssertEqual(child.observedCollectionSeekArguments?["selection_id"] as? String, "w-1")
+        XCTAssertTrue(model.collectionSeekStatus["w-1"]?.contains("PTS 9001..<18001 · timebase 1001/30000") == true)
+    }
+
+    func testSavedSeekUnavailableResponseFailsClosed() async throws {
+        let child = AcknowledgementBarrierChild(imageData: Data()); child.collectionSeekUnavailable = true
+        let model = configuredModel(child: child)
+        model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+        let selection = try JSONDecoder().decode(BridgeSavedSelection.self, from: Data(#"{"selection_id":"s-1","collection_id":"c-1","occurrence_id":"occ-1","revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"pts":9001,"timebase_num":1001,"timebase_den":30000}"#.utf8))
+        model.savedSelections = [selection]; model.resolveSavedSeekAction(selection)()
+        for _ in 0..<200 where model.collectionSeekStatus["s-1"]?.contains("unavailable") != true { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertTrue(model.collectionSeekStatus["s-1"]?.contains("unavailable") == true)
+        XCTAssertNil(model.selectedSource)
+    }
+
+    func testSavedSeekResponseIsDiscardedWhenStartupContextChanges() async throws {
+        let child = AcknowledgementBarrierChild(imageData: Data())
+        let model = configuredModel(child: child)
+        model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+        let selection = try JSONDecoder().decode(BridgeSavedSelection.self, from: Data(#"{"selection_id":"s-1","collection_id":"c-1","occurrence_id":"occ-1","revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"pts":9001,"timebase_num":1001,"timebase_den":30000}"#.utf8))
+        model.savedSelections = [selection]
+        let responseReachedBarrier = expectation(description: "seek response reaches the deterministic test barrier")
+        var releaseResponse: CheckedContinuation<Void, Never>?
+        model.collectionResponseBarrierForTesting = {
+            await withCheckedContinuation { continuation in
+                releaseResponse = continuation
+                responseReachedBarrier.fulfill()
+            }
+        }
+
+        model.resolveSavedSeekAction(selection)()
+        await fulfillment(of: [responseReachedBarrier], timeout: 2)
+        XCTAssertEqual(child.observedCollectionSeekArguments?["collection_id"] as? String, "c-1")
+        XCTAssertEqual(child.observedCollectionSeekArguments?["selection_id"] as? String, "s-1")
+        model.indexRoot = "/synthetic/new-context"
+        XCTAssertTrue(model.savedSelections.isEmpty)
+        XCTAssertNil(model.collectionSeekStatus["s-1"])
+        releaseResponse?.resume()
+        for _ in 0..<200 where model.isWorking { try await Task.sleep(for: .milliseconds(5)) }
+
+        XCTAssertNil(model.collectionSeekStatus["s-1"], "A response from the previous startup context must not restore seek status")
+        XCTAssertNil(model.selectedCollection)
+        XCTAssertTrue(child.observedOperations.contains("collection_seek_request"))
+    }
+
+    func testRemovingPointRefreshesSavedPointAndWindowEvidence() async throws {
+        let child = AcknowledgementBarrierChild(imageData: Data())
+        let model = configuredModel(child: child)
+        model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+        let selection = try JSONDecoder().decode(BridgeSavedSelection.self, from: Data(#"{"selection_id":"s-1","collection_id":"c-1","occurrence_id":"occ-1","revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"pts":9001,"timebase_num":1001,"timebase_den":30000}"#.utf8))
+        model.savedSelections = [selection]
+
+        model.removeSelection(selection)
+        for _ in 0..<300 where model.isWorking { try await Task.sleep(for: .milliseconds(5)) }
+
+        XCTAssertTrue(child.observedOperations.contains("collection_remove_selection"))
+        XCTAssertTrue(child.observedOperations.contains("collection_detail"))
+        XCTAssertTrue(child.observedOperations.contains("collection_list_references"))
+        XCTAssertTrue(model.savedSelections.isEmpty)
+        XCTAssertEqual(model.savedWindowReferences.map(\.selection_id), ["w-1"],
+                       "The post-mutation refresh must repopulate retained WINDOW evidence")
+        XCTAssertTrue(model.status.contains("collection evidence refreshed"))
+    }
+
 }
