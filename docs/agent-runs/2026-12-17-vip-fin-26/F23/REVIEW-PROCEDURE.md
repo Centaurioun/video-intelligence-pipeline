@@ -1,6 +1,6 @@
 # F23 read-only composition review procedure
 
-Run from a clean checkout containing the frozen F23 candidate and its source Git objects. This procedure reads Git objects and documentation only; it does not run product tests, build the app, load a model, inspect protected paths, or access media/providers.
+Check out the exact frozen F23 candidate in a clean worktree, confirm its commit/tree/parent, then run the procedure with its source Git objects available. This procedure reads Git objects and documentation only; it does not run product tests, build the app, load a model, inspect protected paths, or access media/providers.
 
 ## 1. Pin the comparison
 
@@ -17,7 +17,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 MANIFEST = Path("docs/agent-runs/2026-12-17-vip-fin-26/F23/COMPOSITION-MANIFEST.md")
-CANDIDATE = "1c8f47ba4026c6edb05e5f8d3c6509d71f5a955d"  # replace only after recording a new exact candidate
+CANDIDATE = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
 
 def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
