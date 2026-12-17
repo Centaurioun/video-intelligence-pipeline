@@ -253,6 +253,44 @@ def _open_parent_dir_nofollow(
     return fd, target.name, resolved_parent / target.name
 
 
+def _observe_source_availability_nofollow(path: Path) -> str:
+    """Observe whether a trusted source path is readable without hashing its bytes."""
+    try:
+        parent_fd, leaf_name, _ = _open_parent_dir_nofollow(path, code_prefix="SOURCE")
+    except (OSError, ValueError):
+        return "NOT_OBSERVED"
+    try:
+        try:
+            before = os.stat(leaf_name, dir_fd=parent_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            return "UNAVAILABLE"
+        except OSError:
+            return "NOT_OBSERVED"
+        if (stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode)
+                or before.st_nlink != 1):
+            return "NOT_OBSERVED"
+        try:
+            source_fd = os.open(
+                leaf_name, os.O_RDONLY | os.O_NONBLOCK | _O_NOFOLLOW | _O_CLOEXEC,
+                dir_fd=parent_fd,
+            )
+        except FileNotFoundError:
+            return "UNAVAILABLE"
+        except OSError:
+            return "NOT_OBSERVED"
+        try:
+            after = os.fstat(source_fd)
+            if (not stat.S_ISREG(after.st_mode) or after.st_nlink != 1
+                    or (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino)
+                    or _stat_identity(before) != _stat_identity(after)):
+                return "NOT_OBSERVED"
+            return "AVAILABLE"
+        finally:
+            os.close(source_fd)
+    finally:
+        os.close(parent_fd)
+
+
 def _read_regular_file_bytes(
     path: str | Path,
     *,

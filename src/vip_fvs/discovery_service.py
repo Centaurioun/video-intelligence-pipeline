@@ -299,6 +299,52 @@ def _preview_availability(candidate: object) -> str:
     return "NOT_OBSERVED"
 
 
+def _observe_candidate_source_availability(
+    context: DiscoveryExecutionContext, candidate: object, revision_id: str,
+) -> str:
+    if revision_id in context.source_availability_by_revision:
+        return _availability(context.source_availability_by_revision[revision_id])
+    policy_resolver = context.source_playback_policy_resolver
+    egress_digest = context.source_playback_egress_manifest_digest
+    if policy_resolver is None or egress_digest is None:
+        return "NOT_OBSERVED"
+    try:
+        from gate0.policy import resolve_policy_use_time
+        from .source_playback_policy import (
+            SourcePlaybackAuthorization,
+            require_source_playback_allow,
+        )
+        policy = policy_resolver(revision_id)
+        if not isinstance(policy, SourcePlaybackAuthorization):
+            return "NOT_OBSERVED"
+        require_source_playback_allow(
+            policy,
+            revision_id=revision_id,
+            artifact_type="source_media",
+            provider_model_boundary="LOCAL_ONLY",
+            retention_class="SOURCE_REFERENCE",
+            now=resolve_policy_use_time(),
+            expected_egress_manifest_digest=egress_digest,
+        )
+    except Exception:
+        return "NOT_OBSERVED"
+
+    occurrence_id = getattr(candidate, "occurrence_id", None)
+    source_digest = getattr(candidate, "source_sha256", None)
+    entries = tuple(
+        entry for entry in context.manifest.entries
+        if entry.revision_id == revision_id
+        and entry.occurrence_id == occurrence_id
+        and entry.source_sha256 == source_digest
+        and entry.custody_state == "PRESERVED"
+        and entry.occurrence_identity_state == "VERIFIED"
+    )
+    if len(entries) != 1:
+        return "NOT_OBSERVED"
+    from .source_adapter import _observe_source_availability_nofollow
+    return _observe_source_availability_nofollow(entries[0].source_path)
+
+
 def _identity_ref(
     identity_refs: dict[tuple[str, str], str], kind: str, value: object
 ) -> str | None:
@@ -338,9 +384,7 @@ def _public_candidate(
     if occurrence_id is not None and (not isinstance(occurrence_id, str) or not occurrence_id):
         raise ValueError("DISCOVERY_CANDIDATE_OCCURRENCE_INVALID")
     candidate_ref = secrets.token_urlsafe(24)
-    source_state = _availability(
-        context.source_availability_by_revision.get(revision_id, "NOT_OBSERVED")
-    )
+    source_state = _observe_candidate_source_availability(context, candidate, revision_id)
     return DiscoveryCandidate(
         candidate_ref=candidate_ref,
         generation_ref=_identity_ref(identity_refs, "generation", generation_id),

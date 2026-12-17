@@ -156,6 +156,121 @@ def test_search_mcp_projects_availability_evidence_without_changing_retrieval(tm
             assert public["source_availability_evidence"] == actual.source_availability == evidence
 
 
+def test_authorized_missing_original_is_observed_without_changing_direct_or_mcp_results(tmp_path):
+    from dataclasses import replace
+    from vip_fvs.discovery_service import DiscoveryRequest, discover, resolve_candidate_reference
+    from vip_fvs.mcp_tools import build_search_tool
+    from vip_fvs.source_playback_policy import SourcePlaybackAuthorization
+
+    context, scope, _records, _paths, _manifest_digest, _attestation = _setup_fixture(
+        tmp_path, schema_version=1,
+    )
+    original = context.manifest.entries[0].source_path
+    retained_generated_source = tmp_path / "retained-generated-source.bin"
+    original.rename(retained_generated_source)
+    assert retained_generated_source.is_file() and not original.exists()
+
+    egress_digest = "2" * 64
+    policy = SourcePlaybackAuthorization(
+        policy_decision_id="synthetic_playback_policy",
+        revision_scope=(scope.revision_id,), purpose="SOURCE_PLAYBACK",
+        sensitivity_consent="SYNTHETIC", allowed_artifact_types=("source_media",),
+        provider_model_boundary="LOCAL_ONLY", retention_class="SOURCE_REFERENCE",
+        expires_at="2099-01-01T00:00:00Z", revocation_ref=None,
+        egress_manifest_digest=egress_digest, decision="ALLOW", effective_at_use=True,
+    )
+    authorized = replace(
+        context,
+        source_playback_policy_resolver=lambda revision_id: policy if revision_id == scope.revision_id else None,
+        source_playback_egress_manifest_digest=egress_digest,
+    )
+    direct = discover(DiscoveryRequest(query="arabesque", top_k=5), context=authorized)
+    projected = build_search_tool(authorized)("arabesque", top_k=5)
+
+    assert direct.candidates
+    assert direct.candidates[0].source_availability == "UNAVAILABLE"
+    assert projected["status"] == direct.status
+    assert len(projected["candidates"]) == len(direct.candidates)
+    for actual, public in zip(direct.candidates, projected["candidates"]):
+        assert public["rank"] == actual.rank
+        assert public["source_availability"] == "UNAVAILABLE"
+        assert public["source_availability_evidence"] == "UNAVAILABLE"
+        direct_hit = resolve_candidate_reference(authorized, actual.candidate_ref).candidate
+        mcp_hit = resolve_candidate_reference(authorized, public["candidate_ref"]).candidate
+        assert (direct_hit.revision_id, direct_hit.occurrence_id, direct_hit.source_sample_pts,
+                direct_hit.source_timebase_num, direct_hit.source_timebase_den,
+                direct_hit.selected_stream_index) == (
+            mcp_hit.revision_id, mcp_hit.occurrence_id, mcp_hit.source_sample_pts,
+            mcp_hit.source_timebase_num, mcp_hit.source_timebase_den,
+            mcp_hit.selected_stream_index,
+        )
+        assert not any("path" in key.lower() or "locator" in key.lower() or "playback" in key.lower()
+                       for key in public)
+    assert retained_generated_source.is_file()
+
+
+def test_authorized_accessibility_does_not_claim_currentness_or_grant_playback(tmp_path):
+    from dataclasses import replace
+    from vip_fvs.discovery_service import DiscoveryRequest, discover, resolve_candidate_source_playback
+    from vip_fvs.source_playback_policy import SourcePlaybackAuthorization
+
+    context, scope, _records, _paths, _manifest_digest, _attestation = _setup_fixture(
+        tmp_path, schema_version=1,
+    )
+    egress_digest = "2" * 64
+    policy = SourcePlaybackAuthorization(
+        policy_decision_id="synthetic_playback_policy",
+        revision_scope=(scope.revision_id,), purpose="SOURCE_PLAYBACK",
+        sensitivity_consent="SYNTHETIC", allowed_artifact_types=("source_media",),
+        provider_model_boundary="LOCAL_ONLY", retention_class="SOURCE_REFERENCE",
+        expires_at="2099-01-01T00:00:00Z", revocation_ref=None,
+        egress_manifest_digest=egress_digest, decision="ALLOW", effective_at_use=True,
+    )
+    authorized = replace(
+        context,
+        source_playback_policy_resolver=lambda revision_id: policy if revision_id == scope.revision_id else None,
+        source_playback_egress_manifest_digest=egress_digest,
+    )
+    first = discover(DiscoveryRequest(query="arabesque", top_k=5), context=authorized)
+    assert first.candidates and first.candidates[0].source_availability == "AVAILABLE"
+    original = context.manifest.entries[0].source_path
+    retained_generated_source = tmp_path / "retained-original-source.bin"
+    original.rename(retained_generated_source)
+    original.write_bytes(b"changed generated source bytes")
+
+    changed = discover(DiscoveryRequest(query="arabesque", top_k=5), context=authorized)
+    assert changed.candidates and changed.candidates[0].source_availability == "AVAILABLE"
+    assert [candidate.rank for candidate in changed.candidates] == [candidate.rank for candidate in first.candidates]
+    assert retained_generated_source.is_file()
+    with pytest.raises(ValueError, match="SOURCE_PLAYBACK_UNAVAILABLE"):
+        resolve_candidate_source_playback(authorized, changed.candidates[0].candidate_ref)
+
+
+def test_unauthorized_source_availability_is_not_probed(tmp_path, monkeypatch):
+    from vip_fvs.discovery_service import DiscoveryRequest, discover
+    from vip_fvs.mcp_tools import build_search_tool
+
+    context, scope, _records, _paths, _manifest_digest, _attestation = _setup_fixture(
+        tmp_path, schema_version=1,
+    )
+    import vip_fvs.source_adapter as source_adapter
+
+    probes = []
+
+    def forbidden_probe(_path):
+        probes.append(_path)
+        raise AssertionError("unauthorized source availability probe")
+
+    monkeypatch.setattr(source_adapter, "_observe_source_availability_nofollow", forbidden_probe)
+    direct = discover(DiscoveryRequest(query="arabesque", top_k=5), context=context)
+    projected = build_search_tool(context)("arabesque", top_k=5)
+
+    assert not probes
+    assert direct.candidates and direct.candidates[0].source_availability == "NOT_OBSERVED"
+    assert projected["candidates"][0]["source_availability"] == "UNKNOWN"
+    assert projected["candidates"][0]["source_availability_evidence"] == "NOT_OBSERVED"
+
+
 def test_w3_mcp_video_serving_parity_with_cli(capsys, tmp_path):
     import vip_fvs.cli as cli
     from vip_fvs.local_semantic import fake_text_embedder, resolve_synthetic_eg2_runtime
