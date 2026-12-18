@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 import hashlib
 import json
+import math
 import os
 import resource
 import sys
@@ -136,6 +137,12 @@ class _AuthorizedInitialResourceGuard:
         if authority_sha256 != self.authority_sha256:
             raise ValueError("EG2_INITIAL_RESOURCE_AUTHORITY_MISMATCH")
         if type(snapshot) is not EG2ResourceSnapshot:
+            raise ValueError("EG2_INITIAL_RESOURCE_LIMIT_EXCEEDED")
+        elapsed = snapshot.elapsed_seconds
+        if (type(elapsed) not in (int, float) or not math.isfinite(elapsed) or elapsed < 0):
+            raise ValueError("EG2_INITIAL_RESOURCE_LIMIT_EXCEEDED")
+        allocated = snapshot.mps_allocated_bytes
+        if allocated is not None and (type(allocated) is not int or allocated < 0):
             raise ValueError("EG2_INITIAL_RESOURCE_LIMIT_EXCEEDED")
         values = (snapshot.peak_rss_bytes, snapshot.mps_driver_bytes, snapshot.temp_bytes)
         limits = (self.max_rss_bytes, self.max_mps_driver_bytes, self.max_temp_bytes)

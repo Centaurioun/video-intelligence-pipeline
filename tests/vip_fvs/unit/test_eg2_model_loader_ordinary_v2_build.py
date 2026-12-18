@@ -324,6 +324,30 @@ def test_library_gate_rejects_callback_override():
             _sentence_transformer_cls=object, _torch_module=object())
 
 
+@pytest.mark.parametrize("field,value", [
+    ("elapsed_seconds", True), ("elapsed_seconds", float("nan")),
+    ("elapsed_seconds", float("inf")), ("elapsed_seconds", "0.1"),
+    ("mps_allocated_bytes", True), ("mps_allocated_bytes", 1.5),
+    ("mps_allocated_bytes", -1),
+])
+def test_initial_resource_guard_rejects_malformed_telemetry(field, value):
+    from dataclasses import replace
+    from vip_fvs.eg2_model_loader import _AuthorizedInitialResourceGuard
+    from vip_fvs.eg2_runtime import EG2ResourceSnapshot
+    sample = EG2ResourceSnapshot(.1, 1, 1, 1, 1)
+    sample = replace(sample, **{field: value})
+    guard = _AuthorizedInitialResourceGuard("a"*64, 10, 10, 10)
+    with pytest.raises(ValueError, match="EG2_INITIAL_RESOURCE_LIMIT_EXCEEDED"):
+        guard.enforce(sample, "a"*64)
+
+
+def test_initial_resource_guard_accepts_unavailable_allocated_telemetry():
+    from vip_fvs.eg2_model_loader import _AuthorizedInitialResourceGuard
+    from vip_fvs.eg2_runtime import EG2ResourceSnapshot
+    guard = _AuthorizedInitialResourceGuard("a"*64, 10, 10, 10)
+    guard.enforce(EG2ResourceSnapshot(.1, 1, None, 1, 1), "a"*64)
+
+
 def test_personal_local_gate_checks_consent_and_identity_before_one_fake_construction(tmp_path):
     from gate0.canonical_json import canonical_bytes
     from vip_fvs import eg2_model_loader
