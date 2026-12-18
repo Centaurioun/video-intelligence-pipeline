@@ -72,7 +72,7 @@ def _record():
 
 
 def _verified_build_for_video_identity(identity):
-    from test_pilot_index import _NOW, _sign
+    from tests.vip_fvs.unit.test_pilot_index import _NOW, _sign
     from gate0.canonical_json import canonical_bytes
     from vip_fvs.pilot_authority import PILOT_PHASE_SCHEMA_VERSION, verify_pilot_build_authority
     from vip_fvs.source_authority.contracts import fingerprint_public_key
