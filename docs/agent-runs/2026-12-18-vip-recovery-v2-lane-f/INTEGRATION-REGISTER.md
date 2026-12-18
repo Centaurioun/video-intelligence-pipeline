@@ -52,3 +52,19 @@ At exact integration commit `33562cca690630fab84825ff5c48b71c64486b3d` (tree `d7
 - **A2 dispatch:** Branch `codex/vip-recovery-v2-runtime-lifecycle` remains available/unclaimed at base `33562cca690630fab84825ff5c48b71c64486b3d`, tree `d7b5bf55a28eade5b73143c4fd199249fb2ef6b6`, with no source changes. Fresh native `create_thread` on the exact branch failed twice with invalid arguments; the earlier preflight-only root is terminal. No alternate executor is authorized. This is a dispatch limitation, not an implementation failure; no integration occurred.
 
 These updates do not change the A22 static reachability finding or its runtime/backend limitations above. Operational and activation holds remain in force.
+
+## RUL-297 current checkpoint and next verification
+
+- **D:** offline generated shutdown test now PASS on candidate `117fe6b235c13b4f25ededd081b29749259e46e6`. This closes the previously blocked generated-test item only; no native application operation is implied.
+- **B:** authorized and integrating on its own branch. No B candidate is asserted by this register update.
+- **A1:** observer preparation is active and repairing one generated stalled-child test error. No protected operation occurred; A1 release remains unactivated.
+- **A2:** authorized fallback subagent attempts failed because repository tools were unavailable; no files changed. **A3:** exact-base worktree is created, but native `create_thread` still returns invalid arguments; no source changes. These are dispatch limits, not implementation results.
+
+| Lane/candidate acceptance | Minimum next verification before branch checkpoint | Separate evidence/hold |
+|---|---|---|
+| A1 observer candidate | Re-run only the repaired generated stalled-child case and directly affected focused tests; confirm exact source/test/artifact hashes, static checks, secret scan, and workspace verifier. Keep independent review separate and tied to exact hashes. | Release remains unactivated; actual B12, protected model/runtime, and MPS execution held. |
+| A2 fallback candidate, if dispatched successfully | Verify exact base and changed paths; focused generated tests for those paths; static review, secret scan, and workspace verifier before checkpoint. | Current fallback attempts made no changes; do not infer implementation or rerun completed parent investigation. |
+| A3 exact-base worktree | After compliant worker binding and source changes, verify exact base/diff, only path-triggered generated tests, static/secret/workspace checks, then independent review on exact candidate. | Thread creation blocker remains; no source candidate exists. |
+| B integration candidate | Once B publishes a tip, verify ancestry, exact changed paths and recorded focused generated suite; run only regressions triggered by changed paths/contracts, then static/secret/workspace checks and independent review separately. | B integration is in progress; do not repeat accepted broad suites. |
+
+No model or MPS execution, media indexing/decoding/retrieval, native app/Bridge operation, provider/network operation, or actual B12 qualification is authorized by this register. Reserved release remains unactivated; canonical-main integration remains held.
