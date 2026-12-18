@@ -68,6 +68,9 @@ struct PersonalLocalHitDetailPanel: View {
     let player: AVPlayer?
     let playerIsOwned: Bool
     let isWorking: Bool
+    let hasSelectedCollection: Bool
+    let canSaveWindow: Bool
+    let onSaveWindow: () -> Void
     let onPlay: () -> Void
 
     var body: some View {
@@ -109,6 +112,10 @@ struct PersonalLocalHitDetailPanel: View {
                 Text("Search results are evidence. Playback independently resolves the exact occurrence and source revision.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if hasSelectedCollection {
+                    Button("Save VIDEO_WINDOW to selected collection", systemImage: "bookmark", action: onSaveWindow)
+                        .disabled(isWorking || !canSaveWindow)
+                }
                 Button("Play original source", systemImage: "play.fill", action: onPlay)
                     .disabled(isWorking || !hit.binding_eligible || hit.uniqueOccurrenceBinding == nil)
                 Text(playbackStatus)

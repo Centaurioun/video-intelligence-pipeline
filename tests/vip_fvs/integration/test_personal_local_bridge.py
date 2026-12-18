@@ -58,6 +58,9 @@ def test_aggregate_library_search_uses_shared_executor_and_closes_session(tmp_pa
     response = json.loads(server.handle_line(request))
     assert response["status"] == "OK"
     result = response["result"]
+    assert set(result) == {"query_id", "snapshot_sha256", "query_sha256", "compatibility_sha256", "hits"}
+    assert response["status"] == "OK"
+    assert "status" not in result and "operation" not in result
     assert result["query_id"] and result["snapshot_sha256"] == auth_value["snapshot_sha256"]
     hit = result["hits"][0]
     assert hit["occurrence_id"] == "occurrence-a"
@@ -71,6 +74,19 @@ def test_aggregate_library_search_uses_shared_executor_and_closes_session(tmp_pa
     assert json.loads(payload)["hits"][0] == hit
     assert "source_path" not in payload and str(tmp_path) not in payload
     assert "search_personal_local_library" in server.operations
+    assert "media_accept_snapshot" in server.operations
+    assert "media_manifest" not in server.operations
+    acknowledgement = json.loads(server.handle_line(json.dumps({
+        "protocol_version": 1, "request_id": "aggregate-ack",
+        "operation": "media_accept_snapshot",
+        "arguments": {key: result[key] for key in (
+            "query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256",
+        )},
+    }).encode()))
+    assert acknowledgement["status"] == "OK"
+    assert acknowledgement["result"] == {
+        "status": "OK", "query_id": result["query_id"], "accepted_hit_count": 1,
+    }
     server.close()
     assert session._closed
 
@@ -251,8 +267,6 @@ def test_desktop_bridge_generated_discovery_preview_and_selection_lifecycle(tmp_
         context, collections_path=collections_path,
         personal_local_library_search_session=search_session,
         personal_local_library_search_executor=Executor(),
-        media_presentation_service=service,
-        window_reference_verifier=WindowVerifier(),
     )
 
     def exchange(request_id, operation, arguments):
