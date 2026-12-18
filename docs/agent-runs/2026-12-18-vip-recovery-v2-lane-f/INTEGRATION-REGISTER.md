@@ -98,4 +98,12 @@ No code, tests, or operations were performed by Lane F for this update. All mode
 
 No implementation, tests, runtime, or media operation was performed by Lane F. Preserve all existing operational, provider, native execution, activation, and canonical-main holds.
 
+## RUL-308 consolidated checkpoint
+
+- **A4/A2/A3:** A4 remains read-only design preparation; implementation/loader modification is held. A2/A3 remain dependency-held. A3 still requires owner-assisted binding at `/Users/yusuf/.codex/worktrees/vip-a3/video-intelligence-pipeline`; no further native dispatch attempts. Preserve `vip-a3` and the stopped `7fdf` worktree/thread. Any future A4 proposal must state identity impact explicitly; do not infer this from the design-only boundary.
+- **B diagnosis and integration:** existing read-only diagnosis remains authorized; source remediation is not. Both unpublished milestones remain preserved: `ece65580238bf01984f769cc5d2cf2b4bead7f08` (2 PASS / 2 FAIL) and `3086cbacd5b69fc5a02c4d977fd075d1c844503c` (3 PASS / 1 FAIL, as reported). B reports the newer result; publication of either milestone remains held. No source repair or publication by Lane F.
+- **A1/B12:** A1 continues RUL-306 preparation. B12 operational activation/execution remains **HELD**.
+
+No code or operational actions were performed. The prior RUL-307 checkpoint remains preserved; this section consolidates the RUL-308 delta without changing earlier evidence.
+
 No model or MPS execution, media indexing/decoding/retrieval, native app/Bridge operation, provider/network operation, or actual B12 qualification is authorized by this register. Reserved release remains unactivated; canonical-main integration remains held.
