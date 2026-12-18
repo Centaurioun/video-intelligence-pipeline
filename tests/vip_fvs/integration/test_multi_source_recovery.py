@@ -899,3 +899,153 @@ def test_desktop_startup_recovery_keeps_changed_source_unavailable_without_journ
     assert not journal_path.exists()
     assert not (index_root / "manifest-binding.json").exists()
     workspace.close()
+
+
+def test_multi_entry_initial_build_interruption_and_resume_binds_without_reindexing_completed_entry(
+    tmp_path, monkeypatch,
+):
+    """Initial multi-entry build (empty previous_manifest) survives interruption and resumes cleanly."""
+    import numpy as np
+    import persistent_local_index.indexer as indexer
+    from persistent_local_index.media import SampledFrame, StreamInfo
+    from persistent_local_index.model_space import SemanticSpace
+    from persistent_local_index.storage import connect_db, open_or_create_generation
+    from vip_fvs.local_semantic import CheckedLocalSemanticRuntime
+    from vip_fvs.multi_source_index import _read_manifest_binding
+    from vip_fvs.multi_source_retrieval import retrieve_multi_source
+    from vip_fvs.real_source_service import resume_multi_source_reconciliation
+    from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+    from vip_fvs.source_adapter import (
+        MultiSourceManifest, SourceManifestEntry, _canonical_manifest_bytes, _manifest_body,
+    )
+
+    sources = []
+    entries = []
+    for idx in (1, 2, 3):
+        src = tmp_path / f"initial-{idx}.bin"
+        src.write_bytes(f"synthetic initial entry {idx}".encode("utf-8"))
+        digest = hashlib.sha256(src.read_bytes()).hexdigest()
+        entry = SourceManifestEntry(
+            revision_id=f"initial-rev-{idx}",
+            content_id=f"content:initial-{idx}",
+            source_path=src,
+            source_sha256=digest,
+            selected_stream_index=0,
+            selection_source="generated-fixture",
+            inventory_digest="1" * 64,
+            policy_decision_ref="fixture-policy",
+            custody_state="PRESERVED",
+        )
+        sources.append(src)
+        entries.append(entry)
+
+    entries_tuple = tuple(entries)
+    current = MultiSourceManifest(
+        entries_tuple,
+        hashlib.sha256(_canonical_manifest_bytes(_manifest_body(entries_tuple))).hexdigest(),
+    )
+    previous = Manifest("empty")
+    assert previous.entries == ()
+    assert previous.manifest_digest != current.manifest_digest
+
+    space = SemanticSpace(
+        model_identity="generated-fixture", frozen_revision="fixture-v1",
+        weights_sha256="1" * 64, processor_digest="2" * 64,
+        image_preprocessing_digest="3" * 64,
+        text_preprocessing_contract="padding=max_length", embedding_dim=768,
+        dtype="float32", normalization="l2",
+    )
+    engine = PersistentLocalSemanticIndexEngine()
+    spec = engine.build_generation_spec(space)
+
+    bytes_to_source = {src.read_bytes(): src for src in sources}
+    sampled: list[Path] = []
+    interrupt_on_second = True
+
+    def sample(path, _interval, staging_dir, **_kwargs):
+        resolved = Path(path)
+        payload = resolved.read_bytes()
+        sampled.append(bytes_to_source[payload])
+        if interrupt_on_second and bytes_to_source[payload] == sources[1]:
+            raise SystemExit("controlled initial-build interruption")
+        staging_dir = Path(staging_dir)
+        staging_dir.mkdir(parents=True, exist_ok=True)
+        frame = staging_dir / "frame.png"
+        frame.write_bytes(payload)
+        return [SampledFrame(0, 0.0, 1, 1000, "00:00:00", frame)]
+
+    def thumbnail(src, dst):
+        Path(dst).parent.mkdir(parents=True, exist_ok=True)
+        Path(dst).write_bytes(Path(src).read_bytes())
+
+    def embed(paths):
+        row = np.zeros((len(paths), 768), dtype=np.float32)
+        row[:, 0] = 1
+        return row
+
+    monkeypatch.setattr(indexer, "probe_stream", lambda _path, **_kwargs: StreamInfo(0, "synthetic", 16, 16, 1, 1000, 1.0))
+    monkeypatch.setattr(indexer, "sample_one_pass", sample)
+    monkeypatch.setattr(indexer, "make_thumbnail", thumbnail)
+
+    journal_path, index_root = tmp_path / "journal.json", tmp_path / "index"
+
+    with pytest.raises(SystemExit, match="controlled initial-build interruption"):
+        resume_multi_source_reconciliation(
+            journal_path, previous, current, index_root=index_root,
+            engine=engine, semantic_space=space, image_embedder=embed,
+            authorize_source=lambda _entry: True,
+        )
+
+    assert sampled == [sources[0], sources[1]]
+    interrupted_ops = json.loads(journal_path.read_text(encoding="utf-8"))["operations"]
+    assert [op["state"] for op in interrupted_ops] == ["COMPLETE", "PENDING", "PENDING"]
+    assert _read_manifest_binding(index_root) is None
+
+    interrupt_on_second = False
+    sampled.clear()
+
+    journal = resume_multi_source_reconciliation(
+        journal_path, previous, current, index_root=index_root,
+        engine=engine, semantic_space=space, image_embedder=embed,
+        authorize_source=lambda _entry: True,
+    )
+
+    assert sampled == [sources[1], sources[2]]
+    assert [op.state for op in journal.operations] == ["COMPLETE", "COMPLETE", "COMPLETE"]
+    assert _read_manifest_binding(index_root) == {
+        "schema_version": "vip_fvs.multi_source_index_binding.v1",
+        "manifest_digest": current.manifest_digest,
+        "generation_id": spec.generation_id,
+        "space_id": spec.space_id,
+    }
+
+    generation = open_or_create_generation(index_root, spec)
+    conn = connect_db(generation)
+    try:
+        rows = conn.execute(
+            "SELECT path, source_sha256 FROM source_locations ORDER BY path"
+        ).fetchall()
+        states = conn.execute(
+            "SELECT source_sha256, state FROM source_objects"
+        ).fetchall()
+    finally:
+        conn.close()
+    assert {Path(r[0]): r[1] for r in rows} == {
+        entry.source_path: entry.source_sha256 for entry in entries_tuple
+    }
+    assert {s[0]: s[1] for s in states} == {
+        entry.source_sha256: "COMPLETE" for entry in entries_tuple
+    }
+
+    runtime = CheckedLocalSemanticRuntime(
+        image_embedder=embed,
+        text_embedder=lambda texts: np.tile(np.eye(1, 768, dtype=np.float32), (len(texts), 1)),
+        semantic_space=space, fake=True,
+    )
+    retrieved = retrieve_multi_source(
+        index_root, current, "generated initial build query", runtime=runtime,
+        semantic_space=space, engine=engine,
+    )
+    assert {item.revision_id for item in retrieved.candidates} == {
+        "initial-rev-1", "initial-rev-2", "initial-rev-3",
+    }
