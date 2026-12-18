@@ -90,4 +90,12 @@ No accepted tests or audits were repeated for this checkpoint. The B merge remai
 
 No code, tests, or operations were performed by Lane F for this update. All model/MPS, media, provider, native app/Bridge operation, B12 activation, and canonical-main integration holds remain in force.
 
+## RUL-307 checkpoint
+
+- **A4:** controlled EG2 initialization boundary is read-only design preparation only. Loader modification and A4 implementation are not authorized. A2/A3 implementation remains dependency-held. A3 requires owner-assisted binding at the exact existing worktree `/Users/yusuf/.codex/worktrees/vip-a3/video-intelligence-pipeline`; no further native dispatch attempts. Preserve `vip-a3` and the stopped `7fdf` worktree/thread.
+- **B / D integration:** local merge `3086cbacd5b69fc5a02c4d977fd075d1c844503c`, tree `d4ad59de573fbc2a18fc07e276580e3dead32d93`, preserves parents B merge `ece65580238bf01984f769cc5d2cf2b4bead7f08` and reviewed D `dc126b35932966359ba99f2eff99a19cc11f621b`. Focused Bridge integration recorded 1 failure / 3 passes; aggregate search acknowledgement returned `ERROR`. Work stopped before verifier/publication; read-only focused diagnosis continues. The merge remains local and unpublished.
+- **A1 / B12:** A1 continues RUL-306 preparation. B12 operational attempt remains uncreated and unconsumed; activation/operation held.
+
+No implementation, tests, runtime, or media operation was performed by Lane F. Preserve all existing operational, provider, native execution, activation, and canonical-main holds.
+
 No model or MPS execution, media indexing/decoding/retrieval, native app/Bridge operation, provider/network operation, or actual B12 qualification is authorized by this register. Reserved release remains unactivated; canonical-main integration remains held.
