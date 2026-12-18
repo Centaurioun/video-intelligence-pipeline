@@ -25,8 +25,65 @@ _SAFE_PREVIEW_OPEN_SUPPORTED = (
     hasattr(os, "O_NOFOLLOW")
     and hasattr(os, "O_DIRECTORY")
     and hasattr(os, "O_NONBLOCK")
+    and hasattr(os, "O_CLOEXEC")
     and os.open in os.supports_dir_fd
+    and os.stat in os.supports_dir_fd
+    and os.stat in os.supports_follow_symlinks
 )
+
+
+def _open_preview_cache_root_nofollow(root: Path) -> int:
+    """Open every cache-root component relative to a verified directory fd."""
+    from .source_adapter import _macos_system_root_parts
+
+    normalized = Path(os.path.normpath(os.path.abspath(os.fspath(root))))
+    parts = _macos_system_root_parts(normalized)
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    fd = os.open(os.sep, directory_flags)
+    owned_fds = {fd}
+    try:
+        for component in parts[1:]:
+            try:
+                before = os.stat(component, dir_fd=fd, follow_symlinks=False)
+            except FileNotFoundError as exc:
+                raise FileNotFoundError("preview cache root is missing") from exc
+            if stat.S_ISLNK(before.st_mode):
+                raise ValueError("PREVIEW_CACHE_ROOT_SYMLINK_REFUSED")
+            if not stat.S_ISDIR(before.st_mode):
+                raise FileNotFoundError("preview cache root is not a directory")
+            try:
+                child_fd = os.open(component, directory_flags, dir_fd=fd)
+            except OSError as exc:
+                if exc.errno in (errno.ELOOP, getattr(errno, "EMLINK", errno.ELOOP)):
+                    raise ValueError("PREVIEW_CACHE_ROOT_SYMLINK_REFUSED") from exc
+                if exc.errno in (errno.ENOENT, errno.ENOTDIR):
+                    try:
+                        raced = os.stat(component, dir_fd=fd, follow_symlinks=False)
+                    except OSError:
+                        raced = None
+                    if raced is not None and stat.S_ISLNK(raced.st_mode):
+                        raise ValueError("PREVIEW_CACHE_ROOT_SYMLINK_REFUSED") from exc
+                    raise FileNotFoundError("preview cache root changed or is missing") from exc
+                raise
+            owned_fds.add(child_fd)
+            after = os.fstat(child_fd)
+            if not stat.S_ISDIR(after.st_mode):
+                raise FileNotFoundError("preview cache root is not a directory")
+            if (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino):
+                raise ValueError("PREVIEW_CACHE_ROOT_CHANGED_DURING_OPEN")
+            previous_fd = fd
+            fd = child_fd
+            os.close(previous_fd)
+            owned_fds.remove(previous_fd)
+        result = fd
+        owned_fds.remove(fd)
+        return result
+    finally:
+        for owned_fd in owned_fds:
+            try:
+                os.close(owned_fd)
+            except OSError:
+                pass
 
 
 def preview_configuration_digest(configuration: Mapping[str, Any]) -> str:
@@ -141,46 +198,56 @@ def resolve_preview_artifact(
     if admission.disposition is not PreviewDisposition.ADMITTED:
         return admission, None
 
-    root = Path(cache_root)
+    raw_root = os.fspath(cache_root)
+    if type(raw_root) is not str:
+        raise ValueError("PREVIEW_CACHE_ROOT_INVALID")
+    if "\x00" in raw_root:
+        raise ValueError("PREVIEW_CACHE_ROOT_NUL_REFUSED")
+    root = Path(raw_root)
     if not root.is_absolute():
         raise ValueError("PREVIEW_CACHE_ROOT_ABSOLUTE_REQUIRED")
-    try:
-        root = root.resolve(strict=True)
-    except FileNotFoundError:
-        return PreviewAdmission(PreviewDisposition.MISSING), None
-    if not root.is_dir():
-        return PreviewAdmission(PreviewDisposition.MISSING), None
+    if ".." in root.parts:
+        raise ValueError("PREVIEW_CACHE_ROOT_PATH_ESCAPE")
     if not _SAFE_PREVIEW_OPEN_SUPPORTED:
         raise ValueError("PREVIEW_SAFE_OPEN_UNAVAILABLE")
     try:
-        root_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        root_fd = _open_preview_cache_root_nofollow(root)
     except FileNotFoundError:
         return PreviewAdmission(PreviewDisposition.MISSING), None
-    except OSError as exc:
-        if exc.errno == errno.ELOOP:
-            raise ValueError("PREVIEW_CACHE_ROOT_SYMLINK_REFUSED") from exc
-        raise
 
     descriptor: int | None = None
     try:
         try:
             descriptor = os.open(
                 admission.preview_ref,
-                os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
                 dir_fd=root_fd,
             )
         except FileNotFoundError:
             return PreviewAdmission(PreviewDisposition.MISSING), None
         except OSError as exc:
-            if exc.errno == errno.ELOOP:
+            if exc.errno in (errno.ELOOP, getattr(errno, "EMLINK", errno.ELOOP)):
                 raise ValueError("PREVIEW_ARTIFACT_SYMLINK_REFUSED") from exc
+            if exc.errno == errno.ENOTDIR:
+                try:
+                    raced = os.stat(admission.preview_ref, dir_fd=root_fd, follow_symlinks=False)
+                except OSError:
+                    raced = None
+                if raced is not None and stat.S_ISLNK(raced.st_mode):
+                    raise ValueError("PREVIEW_ARTIFACT_SYMLINK_REFUSED") from exc
+                return PreviewAdmission(PreviewDisposition.MISSING), None
             raise
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+        opened = os.fstat(descriptor)
+        if not stat.S_ISREG(opened.st_mode):
             return PreviewAdmission(PreviewDisposition.MISSING), None
+        if opened.st_nlink != 1:
+            raise ValueError("PREVIEW_ARTIFACT_HARDLINK_REFUSED")
         preview_file = os.fdopen(descriptor, "rb")
         descriptor = None
         return admission, preview_file
     finally:
-        if descriptor is not None:
-            os.close(descriptor)
-        os.close(root_fd)
+        try:
+            if descriptor is not None:
+                os.close(descriptor)
+        finally:
+            os.close(root_fd)
