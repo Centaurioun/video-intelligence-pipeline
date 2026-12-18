@@ -73,4 +73,13 @@ Merge `ece65580238bf01984f769cc5d2cf2b4bead7f08` remains local and unpublished. 
 
 This diagnosis does not change the A2/A3 worker dispatch blockers above or authorize source repair, operational/model/media/native/provider work, release activation, or canonical-main integration.
 
+## RUL-304 coordination checkpoint
+
+- D resumed on its existing thread for RUL-302 exact-predicate isolation and the conditionally authorized Bridge repair, with exclusive ownership of `bridge.py` and affected generated-only tests. B integration stays paused at unpublished merge `ece65580238bf01984f769cc5d2cf2b4bead7f08`, tree `0fcf7154…`, with 2 PASS / 2 FAIL until D's reviewed successor is available.
+- A1 resumed on its existing thread for final invocation details only; observer generated-scope acceptance stands, while activation and B12 remain held.
+- A2/A3 remain clean at base `33562cca690630fab84825ff5c48b71c64486b3d` on their isolated branches. Prior subagent attempts are terminal and made no edits.
+- Owner instruction currently forbids Orchestrator product-code authorship, conflicting with RUL-304's direct implementation exception. Architect has been informed and reassignment requested. Do not author or integrate the Bridge repair until that ownership conflict is resolved.
+
+No accepted tests or audits were repeated for this checkpoint. The B merge remains unpublished; operational, activation, provider, real-media, native execution, and canonical-main holds remain unchanged.
+
 No model or MPS execution, media indexing/decoding/retrieval, native app/Bridge operation, provider/network operation, or actual B12 qualification is authorized by this register. Reserved release remains unactivated; canonical-main integration remains held.
