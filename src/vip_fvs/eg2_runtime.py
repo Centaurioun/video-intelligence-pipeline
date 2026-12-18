@@ -175,14 +175,17 @@ def _validate_window(window: OrderedVideoWindow) -> str:
         raise ValueError("every item must be an OrderedVideoWindow")
     if not _is_sha256(window.source_sha256):
         raise ValueError("source_sha256 must be a lowercase SHA-256 digest")
-    if type(window.stream_index) is not int or window.stream_index < 0:
-        raise ValueError("stream_index must be a nonnegative integer")
-    if type(window.start_pts) is not int or window.start_pts < 0:
-        raise ValueError("start_pts must be a nonnegative integer")
-    if type(window.end_pts_exclusive) is not int or window.end_pts_exclusive <= window.start_pts:
+    if type(window.stream_index) is not int or not 0 <= window.stream_index <= (1 << 63) - 1:
+        raise ValueError("stream_index must be a nonnegative signed 64-bit integer")
+    if (type(window.start_pts) is not int or not -(1 << 63) <= window.start_pts <= (1 << 63) - 1):
+        raise ValueError("start_pts must be a signed 64-bit integer")
+    if (type(window.end_pts_exclusive) is not int
+            or not -(1 << 63) <= window.end_pts_exclusive <= (1 << 63) - 1
+            or window.end_pts_exclusive <= window.start_pts):
         raise ValueError("window must have a valid nonempty half-open PTS interval")
     if (type(window.timebase_num) is not int or window.timebase_num <= 0
-            or type(window.timebase_den) is not int or window.timebase_den <= 0):
+            or type(window.timebase_den) is not int or window.timebase_den <= 0
+            or window.timebase_num > (1 << 63) - 1 or window.timebase_den > (1 << 63) - 1):
         raise ValueError("timebase must be a positive rational")
     if not _nonempty_text(window.construction_id) or not _nonempty_text(window.sampling_policy_id):
         raise ValueError("construction and sampling policy provenance must be nonempty")
@@ -199,8 +202,8 @@ def _validate_window(window: OrderedVideoWindow) -> str:
         if not _nonempty_text(frame.frame_id) or frame.frame_id in ids:
             raise ValueError("frame IDs must be nonempty and unique")
         ids.add(frame.frame_id)
-        if type(frame.pts) is not int or frame.pts < 0:
-            raise ValueError("frame PTS must be a nonnegative integer")
+        if type(frame.pts) is not int or not -(1 << 63) <= frame.pts <= (1 << 63) - 1:
+            raise ValueError("frame PTS must be a signed 64-bit integer")
         if not _is_sha256(frame.decoded_input_sha256):
             raise ValueError("decoded input identity must be a SHA-256 digest")
         if not window.start_pts <= frame.pts < window.end_pts_exclusive:
