@@ -1145,7 +1145,7 @@ def _build_server(args: argparse.Namespace, *, media_presentation_authority: obj
     for path in source_paths:
         _validate_cli_input_file_nofollow(path, "SOURCE_MANIFEST")
     if args.allowed_inventory_root:
-        _validate_cli_dir_nofollow(args.allowed_inventory_root, "INVENTORY_ROOT")
+        _validate_cli_dir_nofollow(Path(args.allowed_inventory_root), "INVENTORY_ROOT")
     policy_resolver = None
     policy_egress_digest = None
     if args.source_playback_policy:

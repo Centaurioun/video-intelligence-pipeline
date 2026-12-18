@@ -895,3 +895,67 @@ def test_bridge_subprocess_fake_embedder_library_search_accept_save_and_seek_all
         if proc.poll() is None:
             proc.kill()
             proc.wait(timeout=5)
+
+
+def test_bridge_cli_accepts_allowed_inventory_root_directory_and_refuses_symlink(tmp_path):
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    from test_desktop_shared_retrieval import _build_desktop_fixtures
+
+    fixtures = _build_desktop_fixtures(tmp_path / "workspace")
+    inventory_root = fixtures["source_manifest_path"].parent
+    symlink_root = tmp_path / "symlink_inventory_root"
+    symlink_root.symlink_to(inventory_root, target_is_directory=True)
+
+    repo_root = Path(__file__).resolve().parents[3]
+    env = dict(
+        os.environ,
+        PYTHONPATH=f"{repo_root / 'src'}:{repo_root / 'experiments'}",
+        PYTHONDONTWRITEBYTECODE="1",
+    )
+    base_cmd = [
+        sys.executable, "-m", "vip_fvs.bridge",
+        "--manifest", str(fixtures["manifest_path"]),
+        "--source-manifest-json", str(fixtures["source_manifest_path"]),
+        "--attribute-verified-occurrences",
+        "--index-root", str(fixtures["index_root"]),
+        "--collections-db", str(fixtures["collections_db"]),
+        "--fake-embedder",
+    ]
+    request_line = json.dumps({
+        "protocol_version": 1,
+        "request_id": "inv-1",
+        "operation": "media_catalog",
+        "arguments": {"filter": {}, "limit": 10, "offset": 0},
+    }, separators=(",", ":")) + "\n"
+
+    valid = subprocess.run(
+        [*base_cmd, "--allowed-inventory-root", str(inventory_root)],
+        input=request_line,
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=repo_root,
+        timeout=15,
+    )
+    assert valid.returncode == 0, valid.stderr
+    assert valid.stderr == ""
+    response = json.loads(valid.stdout.strip())
+    assert response["status"] == "OK"
+    assert response["result"]["declared_count"] == 1
+
+    symlinked = subprocess.run(
+        [*base_cmd, "--allowed-inventory-root", str(symlink_root)],
+        input=request_line,
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=repo_root,
+        timeout=15,
+    )
+    assert symlinked.returncode == 2
+    assert symlinked.stderr.strip() == "BRIDGE_STARTUP_FAILED:INVENTORY_ROOT_SYMLINK_REFUSED"
+
