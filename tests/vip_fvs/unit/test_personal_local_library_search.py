@@ -223,7 +223,8 @@ def test_default_library_loader_request_binds_direct_modality_contract_without_c
     assert request["artifact_inventory_sha256"] == identity.model_inventory_sha256
 
 
-def test_library_executor_consumes_one_authorized_lease_and_ranks_members_globally(monkeypatch, tmp_path):
+@pytest.mark.parametrize("mps_observation", [None, 0, 10**20])
+def test_library_executor_consumes_one_authorized_lease_and_ranks_members_globally(monkeypatch, tmp_path, mps_observation):
     from test_eg2_candidate_identity import _fixed_fake_runtime_inputs
     from test_personal_local_library_session import _authorization
     from gate0.canonical_json import canonical_bytes
@@ -354,7 +355,7 @@ def test_library_executor_consumes_one_authorized_lease_and_ranks_members_global
             (_ for _ in ()).throw(AssertionError("MPS-aware sampler called before loader"))
             if not loader_entered["value"] else
             (resource_events.append("mps-sample") or SimpleNamespace(
-                peak_rss_bytes=1, mps_driver_bytes=1, temp_bytes=0))
+                peak_rss_bytes=1, mps_driver_bytes=mps_observation, temp_bytes=0))
         ),
         process_resource_sampler=lambda _started, _root: SimpleNamespace(
             peak_rss_bytes=1, temp_bytes=0),
@@ -378,7 +379,18 @@ def test_library_executor_consumes_one_authorized_lease_and_ranks_members_global
     first_outcome = session.read_ledger_for_test()[-1]["payload"]
     assert first_outcome["disposition"] == "FAILED_BEFORE_CONSTRUCTOR"
     assert not loader_calls
+    if mps_observation == 10**20:
+        with pytest.raises(PersonalLocalLibrarySearchDenied, match="LIBRARY_RESOURCE_LIMIT_EXCEEDED"):
+            session.execute_authorized_query("find this", top_k=2, executor=executor)
+        assert len(loader_calls) == 1
+        assert resource_events.index("loader") < resource_events.index("mps-sample")
+        assert resource_events.index("mps-sample") < len(resource_events)
+        return
     result = session.execute_authorized_query("find this", top_k=2, executor=executor)
+    if mps_observation is None:
+        assert mps_observation is None  # unavailable telemetry is not replaced with zero
+    else:
+        assert mps_observation == 0  # measured zero remains an observed value
     assert resource_events[0] == "loader"
     assert resource_events.index("mps-sample") > resource_events.index("loader")
     assert len(loader_calls) == 1
