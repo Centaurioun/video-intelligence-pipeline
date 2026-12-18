@@ -7,6 +7,7 @@
 - Isolated worktree: `/Users/yusuf/.codex/worktrees/ec12/video-intelligence-pipeline`.
 - Branch: `integration/vip-recovery-v2`.
 - Integration base: accepted F23 `78246b60a6dfa66eeadee02918872b866e5f2568`, tree `0ba27c95008c17f5250a130e946b0da582a9825d`; this branch was created at that exact commit, without reconstructing F23.
+- Implementation commit: `b627ceedce17673cdb085645e4049ec94fa64a77`, tree `519342a3377ef8fe29cbe3b2abb014ac884bf242`.
 - Scope: restore the accepted MCP stdio service and focused generated-only tests on F23. No canonical-main integration, real-media operation, provider call, protected model/runtime change, native app/Bridge launch, or PR merge.
 - State: implementation and focused verification complete; private integration-branch publication remains authorized after final remote fast-forward check. `mcp_tools.py` and E12 parity bytes are unchanged from the F23 anchor.
 
@@ -40,7 +41,7 @@ The earlier source commit `9439b27c3253c67a8affb0c7a2517206e29f53bd` was only a 
 
 The two D22 test files are direct test-only imports of the authorized `test_mcp_video_reference_stdio.py` fixture/setup helpers. They are not added as product runtime paths or independently selected test suites.
 
-The B22 canonical result contract remains unchanged. Architect RUL-285 resolves the boundary: B22 remains VIDEO_WINDOW-only with its exact existing envelope/keyset, ranking, and zero-score nearest-candidate behavior; E12 availability remains in its existing separate operations/response schemas. This restoration preserves E12's Personal Local MCP availability fields without adding them to the canonical B22 hit DTO. No shared transport, Bridge, B22 schema, scorer, rank threshold, or source-availability inference was added.
+The B22 canonical result contract remains unchanged. Architect RUL-285 resolves the boundary: B22 remains VIDEO_WINDOW-only with its exact existing envelope/keyset, ranking, and zero-score nearest-candidate behavior; E12 availability remains in its existing separate operations/response schemas. This restoration preserves E12's Personal Local MCP availability fields without adding them to the canonical B22 hit DTO. No shared transport, Bridge, B22 schema, scorer, rank threshold, or source-availability inference was added. Lane C's shared transport implementation remains gated on publication of this verified B convergence successor; it must implement the corrected RUL-285 API without editing B-owned MCP consumers/tests.
 
 ## Verification record
 
