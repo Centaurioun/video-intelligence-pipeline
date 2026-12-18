@@ -121,3 +121,11 @@ No model or MPS execution, media indexing/decoding/retrieval, native app/Bridge 
 ## RUL-312 A4/A2 worker ownership transfer
 
 Prior worker `01a2886e-9387-7502-8406-e7854563863e` relinquished write ownership. The existing `fcd0` worktree identity remains preserved at branch `codex/vip-recovery-v2-runtime-lifecycle`, HEAD `33562cca690630fab84825ff5c48b71c64486b3`, tree `d7b5bf55a28eade5b73143a9214eab8327fad6b6`, clean. One replacement worker is authorized, but exact directory-bound replacement creation is pending Owner-assisted dispatch. No replacement has been created or granted write authority. All operational holds remain.
+
+## RUL-320 A1 generated-engineering closure and B12 disposition
+
+- **A1 engineering:** accepted and frozen. The final manifest SHA-256 is `9f44b5a09dc5f03eea7b3baa77b6ecc47a57d9984fd042d012a4a260a4ec38ff`; the receipt SHA-256 is `c3ad2ae3be42dcdb35f83c84f9a1d07d5bdea685e70b111c56b4570008c2dfef`. Reported generated result: 74 passes (4 executor, 12 observer, 58 supervisor). Independent review of the exact artifacts is `PASS_AS_REPORTED`; it did not rerun tests. Synchronous filesystem operations remain non-preemptible. Frozen private artifacts were not modified.
+- **B12 qualification:** `NOT_ESTABLISHED`. No attempt was created or consumed. New binding is **HELD**; activation is **HELD**; attempts are **PROHIBITED**; automatic retry is prohibited. Do not transfer qualification to the changed A4 loader identity.
+- **RUL-306 lineage:** preserve its binding and derivative as historical artifacts; they are superseded for activation only. This does not alter prior evidence or authorize a replacement binding.
+- **RUL-320 disposition:** a bounded, inert B12 release-readiness reconciliation is **ELIGIBLE**. This entry records A1 closure and the disposition only; no reconciliation result is claimed.
+- All other operational, provider, real-media, native-app/Bridge, publication, canonical-main integration, and cleanup holds remain in force.
