@@ -16,6 +16,7 @@ from .discovery_service import (
     discover_similar,
     resolve_candidate_reference as _resolve_candidate_reference,
 )
+from .personal_local_search_transport import execute_personal_local_library_search
 
 _SAFE_HANDLER_ERROR_CODES = _SAFE_ERROR_CODES | frozenset({
     "INVALID_MULTI_QUERY_SET",
@@ -576,7 +577,6 @@ def build_personal_local_library_search_tool(
     session: object, executor: object,
 ) -> Callable[..., dict[str, object]]:
     """Bind an already-open aggregate session to query-only MCP search."""
-    from .personal_local_library_search import PersonalLocalLibrarySearchResult
     from .personal_local_library_session import (
         PersonalLocalLibrarySearchDenied,
         PersonalLocalLibrarySearchSession,
@@ -589,31 +589,9 @@ def build_personal_local_library_search_tool(
 
     def search_personal_local_library(query: str, top_k: int = 5) -> dict[str, object]:
         try:
-            class SubmittedLeaseExecutor:
-                lease = None
-
-                def execute(self, lease):
-                    self.lease = lease
-                    return executor.execute(lease)
-
-            submitted = SubmittedLeaseExecutor()
-            result = session.execute_authorized_query(query, top_k=top_k, executor=submitted)
-            if type(result) is not PersonalLocalLibrarySearchResult:
-                raise ValueError("LIBRARY_SEARCH_RESULT_INVALID")
-            lease = submitted.lease
-            if lease is None:
-                raise ValueError("LIBRARY_SEARCH_LEASE_MISSING")
-            authorization = session.authorization.to_dict()
-            import hashlib
-
-            if (
-                result.query_id != lease.query_id
-                or result.snapshot_sha256 != authorization["snapshot_sha256"]
-                or result.compatibility_sha256 != authorization["compatibility_sha256"]
-                or result.query_sha256 != hashlib.sha256(query.encode("utf-8")).hexdigest()
-                or len(result.hits) > top_k
-            ):
-                raise ValueError("LIBRARY_SEARCH_RESULT_BINDING_INVALID")
+            result = execute_personal_local_library_search(
+                session, executor, query=query, top_k=top_k,
+            )
             hits = [
                 {
                     "rank": hit.rank,

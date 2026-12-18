@@ -364,67 +364,12 @@ def _build_server(
 
 
 def _open_personal_local_library_search_from_transport_args(args: object):
-    """Reopen only the existing aggregate authorization and its pinned runtime identity."""
-    names = (
-        "personal_local_library_search_authorization_record",
-        "expected_personal_local_library_search_authorization_sha256",
-        "personal_local_library_model_root",
-        "personal_local_library_model_revision",
-        "personal_local_library_weights_sha256",
-        "personal_local_library_processor_digest",
+    """Compatibility wrapper for the shared reopen-only transport opener."""
+    from .personal_local_search_transport import (
+        open_personal_local_library_search_from_transport_args,
     )
-    values = tuple(getattr(args, name, None) for name in names)
-    if all(value is None for value in values):
-        return None, None
-    if any(type(value) is not str or not value for value in values):
-        raise ValueError("PERSONAL_LOCAL_LIBRARY_STARTUP_ARGUMENTS_INCOMPLETE")
-    (authorization_path, authorization_sha256, model_root, model_revision,
-     weights_sha256, processor_digest) = values
-    from .personal_local_search_transport import _read_pinned_file
-    from .personal_local_library_search import PersonalLocalLibrarySearchExecutor
-    from .personal_local_library_session import (
-        PersonalLocalLibrarySearchSessionAuthorization,
-        open_existing_authorized_library_session,
-    )
-    from .local_semantic import DirectModalityEG2Identity
-    from gate0.canonical_json import canonical_bytes
-    import hashlib
 
-    raw = _read_pinned_file(
-        authorization_path, max_bytes=1_048_576, code="PERSONAL_LOCAL_LIBRARY_AUTHORIZATION",
-    )
-    authorization = PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(
-        raw, expected_sha256=authorization_sha256,
-    )
-    value = authorization.to_dict()
-    identity_raw = _read_pinned_file(
-        value["direct_modality_identity_path"], max_bytes=1_048_576,
-        code="PERSONAL_LOCAL_LIBRARY_DIRECT_MODALITY_IDENTITY",
-    )
-    if hashlib.sha256(identity_raw).hexdigest() != value["direct_modality_identity_sha256"]:
-        raise ValueError("PERSONAL_LOCAL_LIBRARY_DIRECT_MODALITY_IDENTITY_MISMATCH")
-    identity_value = json.loads(identity_raw.decode("utf-8"))
-    if type(identity_value) is not dict:
-        raise ValueError("EG2_DIRECT_MODALITY_IDENTITY_REQUIRED")
-    identity = DirectModalityEG2Identity(**identity_value)
-    if canonical_bytes(identity.canonical_record()) != identity_raw:
-        raise ValueError("EG2_DIRECT_MODALITY_IDENTITY_NONCANONICAL")
-    session = open_existing_authorized_library_session(
-        stable_authorization_record=raw, expected_authorization_sha256=authorization_sha256,
-    )
-    try:
-        executor = PersonalLocalLibrarySearchExecutor(
-            state_root=Path(value["state_root_path"]),
-            loader_request={
-                "model_root": Path(model_root), "model_revision": model_revision,
-                "weights_sha256": weights_sha256, "processor_digest": processor_digest,
-                "direct_modality_identity": identity,
-            },
-        )
-        return session, executor
-    except BaseException:
-        session.close()
-        raise
+    return open_personal_local_library_search_from_transport_args(args)
 
 
 async def _serve(server: Server) -> None:
@@ -452,17 +397,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--visual-rag-config-json", default=None)
     from .local_v2_session import add_local_v2_startup_arguments, open_local_v2_from_transport_args
     from .personal_local_search_transport import (
+        add_personal_local_library_search_startup_arguments,
         add_personal_local_search_startup_arguments,
         open_personal_local_search_from_transport_args,
     )
     add_local_v2_startup_arguments(parser)
     add_personal_local_search_startup_arguments(parser)
-    parser.add_argument("--personal-local-library-search-authorization-record", default=None)
-    parser.add_argument("--expected-personal-local-library-search-authorization-sha256", default=None)
-    parser.add_argument("--personal-local-library-model-root", default=None)
-    parser.add_argument("--personal-local-library-model-revision", default=None)
-    parser.add_argument("--personal-local-library-weights-sha256", default=None)
-    parser.add_argument("--personal-local-library-processor-digest", default=None)
+    add_personal_local_library_search_startup_arguments(parser)
     args = parser.parse_args(argv)
     local_v2_session = None
     personal_local_search_session = None
