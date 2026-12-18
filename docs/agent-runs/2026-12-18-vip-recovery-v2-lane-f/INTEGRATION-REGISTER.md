@@ -129,3 +129,9 @@ Prior worker `01a2886e-9387-7502-8406-e7854563863e` relinquished write ownership
 - **RUL-306 lineage:** preserve its binding and derivative as historical artifacts; they are superseded for activation only. This does not alter prior evidence or authorize a replacement binding.
 - **RUL-320 disposition:** a bounded, inert B12 release-readiness reconciliation is **ELIGIBLE**. This entry records A1 closure and the disposition only; no reconciliation result is claimed.
 - All other operational, provider, real-media, native-app/Bridge, publication, canonical-main integration, and cleanup holds remain in force.
+
+## RUL-323 / RUL-324 A2/A3 checkpoint
+
+- **A2 / RUL-323:** successor `4c6cd2782cfb20898e2d4c10eb0c864d616f6c67` (tree `81e42f104b1df523fef2897e9e7428aa2cb79e23`, parent `e5c9e1`) reports generated fail-on-premature-MPS-sampler RED/GREEN evidence and 12 focused passes. Root independently reports 12 focused passes. Exact independent review is **PENDING**; do not treat this candidate as accepted.
+- **A3 / RUL-324:** status **EXECUTION_AT_RISK**. The original writer relinquished ownership without changes at `d9cf7723` (tree `7be8c7a`, clean). Replacement adjudication is pending Architect; no replacement is authorized by this checkpoint.
+- This checkpoint does not change the accepted/frozen A1 disposition or the existing A4 disposition. B12 qualification remains `NOT_ESTABLISHED`; no attempt was created or consumed; new binding and activation remain **HELD**, attempts remain **PROHIBITED**, and no automatic retry is allowed. All other operational, publication, canonical-main integration, and cleanup holds remain in force.
