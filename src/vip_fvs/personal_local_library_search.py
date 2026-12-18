@@ -175,11 +175,13 @@ class PersonalLocalLibrarySearchExecutor:
     """M2 lease executor; runtime construction is delegated to the shared loader once."""
 
     def __init__(self, *, state_root: str | Path, loader_request: Mapping[str, object],
-                 runtime_loader=load_controlled_local_eg2_runtime, resource_sampler=None):
+                 runtime_loader=load_controlled_local_eg2_runtime, resource_sampler=None,
+                 process_resource_sampler=None):
         self._state_root = Path(state_root)
         self._loader_request = dict(loader_request)
         self._runtime_loader = runtime_loader
         self._resource_sampler = resource_sampler
+        self._process_resource_sampler = process_resource_sampler or _sample_process_resources
 
     def _controlled_library_loader_request(
         self, gate: PersonalLocalLibrarySearchConstructionGate,
@@ -292,9 +294,10 @@ class PersonalLocalLibrarySearchExecutor:
         def check_resource_boundary(boundary: str) -> None:
             if time.monotonic() >= lease.monotonic_deadline:
                 raise PersonalLocalLibrarySearchDenied("LIBRARY_QUERY_DEADLINE_EXCEEDED")
-            sampler = self._resource_sampler
+            sampler = self._process_resource_sampler if boundary == "before_constructor" else self._resource_sampler
             if sampler is None:
-                sampler = _sample_process_resources
+                from .eg2_model_loader import sample_local_mps_resources
+                sampler = sample_local_mps_resources
             sample = sampler(time.monotonic(), temp_root)
             values = {
                 "rss_bytes": getattr(sample, "peak_rss_bytes", None),
