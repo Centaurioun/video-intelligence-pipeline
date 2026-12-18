@@ -201,14 +201,22 @@ class BridgeServer:
             )
 
     def close(self) -> None:
-        if self._workspace is not None:
-            self._workspace.close()
-        if self._local_v2_session is not None:
-            self._local_v2_session.close()
-        if self._personal_local_session is not None:
-            self._personal_local_session.close()
-        if self._personal_local_library_search_session is not None:
-            self._personal_local_library_search_session.close()
+        first_error: Exception | None = None
+        for resource in (
+            self._workspace,
+            self._local_v2_session,
+            self._personal_local_session,
+            self._personal_local_library_search_session,
+        ):
+            if resource is None:
+                continue
+            try:
+                resource.close()
+            except Exception as error:
+                if first_error is None:
+                    first_error = error
+        if first_error is not None:
+            raise first_error
 
     @property
     def operations(self) -> frozenset[str]:

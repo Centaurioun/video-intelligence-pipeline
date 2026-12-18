@@ -91,6 +91,38 @@ def test_aggregate_library_search_uses_shared_executor_and_closes_session(tmp_pa
     assert session._closed
 
 
+def test_bridge_close_closes_all_owned_sessions_after_workspace_failure():
+    closed = []
+
+    class Resource:
+        def __init__(self, name, *, error=None):
+            self.name = name
+            self.error = error
+
+        def close(self):
+            closed.append(self.name)
+            if self.error is not None:
+                raise self.error
+
+    workspace_error = RuntimeError("workspace close failed")
+    server = BridgeServer(
+        object(),
+        local_v2_session=Resource("local_v2"),
+        personal_local_session=Resource("personal_local"),
+        personal_local_library_search_session=Resource("library_search"),
+    )
+    server._workspace = Resource("workspace", error=workspace_error)
+
+    try:
+        server.close()
+    except RuntimeError as error:
+        assert error is workspace_error
+    else:
+        raise AssertionError("workspace shutdown failure must remain visible")
+
+    assert closed == ["workspace", "local_v2", "personal_local", "library_search"]
+
+
 def test_personal_local_bridge_keeps_session_refusal_and_no_match_states():
     class AcceptedSession:
         def __init__(self):
