@@ -171,3 +171,205 @@ def test_shared_search_rejects_result_bound_to_another_query(monkeypatch):
 
     with pytest.raises(ValueError, match="LIBRARY_SEARCH_RESULT_BINDING_INVALID"):
         execute_personal_local_library_search(session, Executor(), query=query, top_k=1)
+
+
+def test_opener_rejects_fake_and_real_eg2_mode_ambiguity(tmp_path):
+    with pytest.raises(ValueError, match="FAKE_AND_REAL_EG2_MODE_AMBIGUOUS"):
+        open_personal_local_library_search_from_transport_args(
+            SimpleNamespace(
+                fake_embedder=True,
+                real_eg2_model_root=str(tmp_path / "model"),
+            )
+        )
+    with pytest.raises(ValueError, match="FAKE_AND_REAL_EG2_MODE_AMBIGUOUS"):
+        open_personal_local_library_search_from_transport_args(
+            SimpleNamespace(
+                fake_embedder=True,
+                real_eg2_receipt_json=str(tmp_path / "receipt.json"),
+            )
+        )
+    with pytest.raises(ValueError, match="FAKE_AND_REAL_EG2_MODE_AMBIGUOUS"):
+        open_personal_local_library_search_from_transport_args(
+            SimpleNamespace(
+                fake_embedder=True,
+                expected_real_eg2_receipt_sha256="a" * 64,
+            )
+        )
+
+
+def test_opener_preserves_default_loader_and_sampler_without_fake_embedder(monkeypatch, tmp_path):
+    from gate0.canonical_json import canonical_bytes
+    from test_eg2_candidate_identity import _fixed_fake_runtime_inputs
+    from test_personal_local_library_session import _authorization
+    from vip_fvs.eg2_model_loader import load_controlled_local_eg2_runtime
+
+    _, model_root, identity, _, _, _ = _fixed_fake_runtime_inputs(tmp_path)
+    identity_path = tmp_path / "direct-identity.json"
+    identity_raw = canonical_bytes(identity.canonical_record())
+    identity_path.write_bytes(identity_raw)
+    state_root = tmp_path / "state"
+    state_root.mkdir()
+    auth_value = _authorization(
+        _root=state_root,
+        _direct_path=identity_path,
+        runtime_identity=identity.runtime_identity,
+    )
+    auth_raw = canonical_bytes(auth_value)
+    auth_sha = hashlib.sha256(auth_raw).hexdigest()
+    auth_path = tmp_path / "auth.json"
+    auth_path.write_bytes(auth_raw)
+
+    session = SimpleNamespace(close=lambda: None)
+    monkeypatch.setattr(
+        "vip_fvs.personal_local_library_session.open_existing_authorized_library_session",
+        lambda **_kwargs: session,
+    )
+    args = SimpleNamespace(
+        personal_local_library_search_authorization_record=str(auth_path),
+        expected_personal_local_library_search_authorization_sha256=auth_sha,
+        personal_local_library_model_root=str(model_root),
+        personal_local_library_model_revision=identity.model_revision,
+        personal_local_library_weights_sha256=identity.weights_sha256,
+        personal_local_library_processor_digest=identity.processor_digest,
+        fake_embedder=False,
+    )
+    opened_session, executor = open_personal_local_library_search_from_transport_args(args)
+    assert opened_session is session
+    assert executor._runtime_loader is load_controlled_local_eg2_runtime
+    assert executor._resource_sampler is None
+
+
+def test_opener_with_fake_embedder_binds_synthetic_loader_and_process_sampler(monkeypatch, tmp_path):
+    import sys
+    import numpy as np
+    from gate0.canonical_json import canonical_bytes
+    from test_eg2_candidate_identity import _fixed_fake_runtime_inputs
+    from test_personal_local_library_session import _authorization
+    from vip_fvs.personal_local_library_search import (
+        _sample_process_resources,
+        current_personal_local_library_implementation_sha256,
+        current_personal_local_library_search_implementation_sha256,
+    )
+    from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
+
+    _, model_root, identity, profiles, _, _ = _fixed_fake_runtime_inputs(tmp_path)
+    identity_path = tmp_path / "direct-identity.json"
+    identity_raw = canonical_bytes(identity.canonical_record())
+    identity_path.write_bytes(identity_raw)
+    state_root = tmp_path / "state"
+    state_root.mkdir()
+    auth_value = _authorization(
+        _root=state_root,
+        _direct_path=identity_path,
+        runtime_identity=identity.runtime_identity,
+        query_implementation_sha256=current_personal_local_library_search_implementation_sha256(),
+        library_implementation_sha256=current_personal_local_library_implementation_sha256(),
+    )
+    auth_raw = canonical_bytes(auth_value)
+    auth_sha = hashlib.sha256(auth_raw).hexdigest()
+    auth_path = tmp_path / "auth.json"
+    auth_path.write_bytes(auth_raw)
+    preview = {name: auth_value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    init_session = initialize_new_authorized_library_session(
+        trusted_local_preview=preview,
+        stable_authorization_record=auth_raw,
+        expected_authorization_sha256=auth_sha,
+    )
+    init_session.close()
+
+    args = SimpleNamespace(
+        personal_local_library_search_authorization_record=str(auth_path),
+        expected_personal_local_library_search_authorization_sha256=auth_sha,
+        personal_local_library_model_root=str(model_root),
+        personal_local_library_model_revision=identity.model_revision,
+        personal_local_library_weights_sha256=identity.weights_sha256,
+        personal_local_library_processor_digest=identity.processor_digest,
+        fake_embedder=True,
+    )
+    opened_session, executor = open_personal_local_library_search_from_transport_args(args)
+    try:
+        assert executor._resource_sampler is _sample_process_resources
+        assert executor._runtime_loader is not None
+
+        # Verify loader works without torch/sentence_transformers in sys.modules.
+        monkeypatch.setitem(sys.modules, "torch", None)
+        monkeypatch.setitem(sys.modules, "sentence_transformers", None)
+        captured_runtimes = []
+
+        class ProbeExecutor:
+            def execute(self, active_lease):
+                request = executor._controlled_library_loader_request(active_lease.construction_gate)
+                point_rt, video_rt = executor._runtime_loader(**request)
+                assert point_rt is None
+                assert video_rt.profile == profiles[1]
+                vecs1 = video_rt.embed_texts(("find leap", "second query"))
+                vecs2 = video_rt.embed_texts(("find leap", "second query"))
+                assert vecs1.shape == (2, profiles[1].dimension)
+                assert vecs1.dtype == np.float32
+                assert np.allclose(vecs1, vecs2)
+                norms = np.linalg.norm(vecs1.astype(np.float64), axis=1)
+                assert np.allclose(norms, 1.0, atol=1e-6)
+                captured_runtimes.append(video_rt)
+                active_lease.record_outcome(
+                    "COMPLETED", constructor_entries=1,
+                    query_encoding_attempts=1, query_encoding_successes=1,
+                )
+                return "ok"
+
+        assert opened_session.execute_authorized_query("find leap", top_k=1, executor=ProbeExecutor()) == "ok"
+        assert len(captured_runtimes) == 1
+    finally:
+        opened_session.close()
+
+
+def test_serialize_b22_thaws_frozen_mapping_proxy_and_tuples_for_json_roundtrip():
+    import json
+    from types import MappingProxyType
+
+    frozen_hit = PersonalLocalLibrarySearchHit(
+        rank=1,
+        score=0.5,
+        generation_id="g" * 64,
+        revision_id="video-revision-1",
+        row_id=0,
+        expected_ordinal=0,
+        window_fingerprint="w" * 64,
+        occurrence_id="occ-1",
+        source_revision_id="source-rev-1",
+        source_sha256="s" * 64,
+        stream_index=0,
+        start_pts=1001,
+        end_pts_exclusive=2003,
+        timebase_num=1001,
+        timebase_den=30000,
+        processor_receipt=MappingProxyType({
+            "frame_ids": ("frame-0",),
+            "nested": MappingProxyType({"k": ("v",)}),
+        }),
+        policy=MappingProxyType({
+            "sampling_policy_id": "policy-1",
+            "tags": ("a", "b"),
+        }),
+    )
+    query = "find leap"
+    result = PersonalLocalLibrarySearchResult(
+        query_id="q-1",
+        snapshot_sha256="a" * 64,
+        query_sha256=hashlib.sha256(query.encode("utf-8")).hexdigest(),
+        compatibility_sha256="b" * 64,
+        hits=(frozen_hit,),
+    )
+    payload = serialize_personal_local_library_search_b22(result)
+    assert json.loads(json.dumps(payload)) == payload
+    assert payload["hits"][0]["processor_receipt"] == {
+        "frame_ids": ["frame-0"],
+        "nested": {"k": ["v"]},
+    }
+    assert payload["hits"][0]["policy"] == {
+        "sampling_policy_id": "policy-1",
+        "tags": ["a", "b"],
+    }

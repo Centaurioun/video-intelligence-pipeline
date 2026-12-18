@@ -443,3 +443,57 @@ def test_window_reference_requires_construction_injected_verifier(tmp_path, monk
         trusted.add_window_reference(trusted_collection.collection_id, {"hit_key": candidate.hit_key})
     assert verifier.calls == 1
     trusted.close()
+
+
+@pytest.mark.parametrize("bad_fields", [
+    {"pts": -(1 << 63) - 1},
+    {"pts": 1 << 63},
+    {"stream_index": 1 << 63},
+    {"stream_index": -1},
+    {"timebase_num": 0},
+    {"timebase_num": 1 << 63},
+    {"timebase_den": 0},
+    {"timebase_den": 1 << 63},
+])
+def test_add_selection_rejects_out_of_range_int64_coordinates_with_structured_error(tmp_path, bad_fields):
+    store = CollectionStore(tmp_path / "int64-bounds.sqlite3")
+    collection = store.create("Bounds")
+    evidence = {
+        "occurrence_id": "occ-1",
+        "revision_id": "source-rev-1",
+        "source_sha256": "5" * 64,
+        "stream_index": 0,
+        "pts": 0,
+        "timebase_num": 1,
+        "timebase_den": 30000,
+    }
+    evidence.update(bad_fields)
+    with pytest.raises(ValueError, match="COLLECTION_SELECTION_IDENTITY_INVALID"):
+        store.add_selection(collection.collection_id, evidence)
+    assert store.list_selections(collection.collection_id) == ()
+    store.close()
+
+
+def test_add_selection_accepts_exact_signed_int64_boundaries(tmp_path):
+    store = CollectionStore(tmp_path / "int64-valid-bounds.sqlite3")
+    collection = store.create("ValidBounds")
+    min_pts = store.add_selection(collection.collection_id, {
+        "occurrence_id": "occ-min",
+        "revision_id": "source-rev-min",
+        "source_sha256": "5" * 64,
+        "stream_index": 0,
+        "pts": -(1 << 63),
+        "timebase_num": 1,
+        "timebase_den": 1,
+    })
+    max_all = store.add_selection(collection.collection_id, {
+        "occurrence_id": "occ-max",
+        "revision_id": "source-rev-max",
+        "source_sha256": "6" * 64,
+        "stream_index": (1 << 63) - 1,
+        "pts": (1 << 63) - 1,
+        "timebase_num": (1 << 63) - 1,
+        "timebase_den": (1 << 63) - 1,
+    })
+    assert store.list_selections(collection.collection_id) == (min_pts, max_all)
+    store.close()

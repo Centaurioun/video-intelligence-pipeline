@@ -18,6 +18,8 @@ SCHEMA_VERSION = 2
 MAX_TITLE_CHARS = 200
 MAX_PAGE_SIZE = 100
 MAX_WINDOW_QUERY_CHARS = 4096
+_INT64_MIN = -(1 << 63)
+_INT64_MAX = (1 << 63) - 1
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _EVIDENCE_CLASSES = frozenset({"MATCHED", "MEASURED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE"})
 
@@ -297,7 +299,10 @@ class CollectionStore:
         if (type(occurrence) is not str or not occurrence or type(revision) is not str or not revision
                 or type(digest) is not str or not _SHA256.fullmatch(digest)
                 or any(type(value) is not int for value in ints)
-                or ints[0] < 0 or ints[2] <= 0 or ints[3] <= 0):
+                or not 0 <= ints[0] <= _INT64_MAX
+                or not _INT64_MIN <= ints[1] <= _INT64_MAX
+                or not 1 <= ints[2] <= _INT64_MAX
+                or not 1 <= ints[3] <= _INT64_MAX):
             raise ValueError("COLLECTION_SELECTION_IDENTITY_INVALID")
         generation, space = evidence.get("generation_id"), evidence.get("semantic_space_id")
         if (generation is None) != (space is None) or any(

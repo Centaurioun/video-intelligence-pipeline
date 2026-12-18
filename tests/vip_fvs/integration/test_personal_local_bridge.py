@@ -23,7 +23,7 @@ def test_aggregate_library_search_uses_shared_executor_and_closes_session(tmp_pa
     state_root.mkdir()
     identity_path = tmp_path / "identity.json"
     identity_path.write_bytes(b"fixture")
-    auth_value = _authorization(_root=state_root, _direct_path=identity_path)
+    auth_value = _authorization(_root=state_root, _direct_path=identity_path, query_budget=4, constructor_budget=4)
     raw = canonical_bytes(auth_value)
     auth = PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(
         raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
@@ -271,7 +271,7 @@ def test_desktop_bridge_generated_discovery_preview_and_selection_lifecycle(tmp_
     state_root.mkdir()
     identity_path = tmp_path / "identity.json"
     identity_path.write_bytes(b"generated identity fixture")
-    auth_value = _authorization(_root=state_root, _direct_path=identity_path)
+    auth_value = _authorization(_root=state_root, _direct_path=identity_path, query_budget=4, constructor_budget=4)
     raw_auth = canonical_bytes(auth_value)
     auth = PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(
         raw_auth, expected_sha256=hashlib.sha256(raw_auth).hexdigest(),
@@ -521,3 +521,377 @@ def test_desktop_bridge_generated_discovery_preview_and_selection_lifecycle(tmp_
     finally:
         server.close()
         search_session.close()
+
+
+def test_aggregate_library_search_returns_structured_error_codes_without_leaking_exceptions(tmp_path):
+    from gate0.canonical_json import canonical_bytes
+    from test_personal_local_library_session import _authorization
+    from vip_fvs.personal_local_library_session import (
+        PersonalLocalLibrarySearchDenied,
+        PersonalLocalLibrarySearchSession,
+        PersonalLocalLibrarySearchSessionAuthorization,
+    )
+
+    state_root = tmp_path / "state"
+    state_root.mkdir()
+    identity_path = tmp_path / "identity.json"
+    identity_path.write_bytes(b"fixture")
+    auth_value = _authorization(_root=state_root, _direct_path=identity_path, query_budget=4, constructor_budget=4)
+    raw = canonical_bytes(auth_value)
+    auth = PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(
+        raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
+    )
+    session = PersonalLocalLibrarySearchSession(
+        authorization=auth, directory=tmp_path / "sessions" / "library", initialize=True,
+    )
+
+    class FailingExecutor:
+        def __init__(self):
+            self.exc = ModuleNotFoundError("No module named 'sentence_transformers'")
+
+        def execute(self, _lease):
+            raise self.exc
+
+    executor = FailingExecutor()
+    server = BridgeServer(
+        object(),
+        personal_local_library_search_session=session,
+        personal_local_library_search_executor=executor,
+    )
+
+    def send(request_id, query="find it"):
+        return json.loads(server.handle_line(json.dumps({
+            "protocol_version": 1,
+            "request_id": request_id,
+            "operation": "search_personal_local_library",
+            "arguments": {"query": query, "top_k": 1},
+        }).encode()))
+
+    try:
+        mod_err = send("err-mod")
+        assert mod_err["status"] == "ERROR"
+        assert mod_err["result"] == {
+            "status": "ERROR",
+            "error_code": "PERSONAL_LOCAL_LIBRARY_SEARCH_FAILED",
+            "hits": [],
+        }
+        assert "ModuleNotFoundError" not in json.dumps(mod_err)
+
+        executor.exc = RuntimeError("/private/secret/path")
+        rt_err = send("err-rt")
+        assert rt_err["status"] == "ERROR"
+        assert rt_err["result"] == {
+            "status": "ERROR",
+            "error_code": "PERSONAL_LOCAL_LIBRARY_SEARCH_FAILED",
+            "hits": [],
+        }
+        assert "/private/secret/path" not in json.dumps(rt_err)
+
+        executor.exc = ValueError("freeform lowercase details")
+        val_err = send("err-val")
+        assert val_err["status"] == "ERROR"
+        assert val_err["result"] == {
+            "status": "ERROR",
+            "error_code": "PERSONAL_LOCAL_LIBRARY_SEARCH_FAILED",
+            "hits": [],
+        }
+
+        executor.exc = PersonalLocalLibrarySearchDenied("LIBRARY_RESOURCE_LIMIT_EXCEEDED:rss=999")
+        structured_err = send("err-structured")
+        assert structured_err["status"] == "ERROR"
+        assert structured_err["result"] == {
+            "status": "ERROR",
+            "error_code": "LIBRARY_RESOURCE_LIMIT_EXCEEDED",
+            "hits": [],
+        }
+    finally:
+        server.close()
+
+
+def test_bridge_subprocess_fake_embedder_library_search_accept_save_and_seek_allow_deny(monkeypatch, tmp_path):
+    import os
+    import subprocess
+    import sys
+    from dataclasses import replace
+    from pathlib import Path
+
+    import numpy as np
+
+    from gate0.canonical_json import canonical_bytes
+    from gate0.identity import opaque_id
+    from gate0.inventory import ProbeEvidence, SourceOccurrence, build_inventory
+    from gate0.policy import PolicyDecision
+    from persistent_local_index.video_persistence import VideoBuildSpec
+    from tests.vip_fvs.unit.test_eg2_candidate_identity import _fixed_fake_runtime_inputs
+    from tests.vip_fvs.integration.test_personal_local_library_search import _bounds, _make_member
+    from tests.vip_fvs.unit.test_personal_local_library_session import _authorization
+    from vip_fvs.media_presentation_contracts import HitKey
+    from vip_fvs.personal_local_library_artifacts import publish_library_snapshot
+    from vip_fvs.personal_local_library_search import (
+        current_personal_local_library_implementation_sha256,
+        current_personal_local_library_search_implementation_sha256,
+    )
+    from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
+    from vip_fvs.source_adapter import (
+        MultiSourceManifest,
+        SourceManifestEntry,
+        _canonical_manifest_bytes,
+        _manifest_body,
+    )
+
+    _, model_root, identity, profiles, _, _ = _fixed_fake_runtime_inputs(tmp_path)
+    profile = profiles[1]
+    source_path = tmp_path / "ballet-sample.mp4"
+    source_bytes = b"synthetic-ballet-sample-bytes"
+    source_path.write_bytes(source_bytes)
+    source_sha256 = hashlib.sha256(source_bytes).hexdigest()
+
+    original_fixture = VideoBuildSpec.synthetic_fixture
+
+    def custom_fixture(*, window_start_pts=0):
+        spec = original_fixture(window_start_pts=window_start_pts)
+        return replace(
+            spec,
+            declared_inventory=tuple(dict(row, source_sha256=source_sha256) for row in spec.declared_inventory),
+            expected_coverage=tuple(dict(row, source_sha256=source_sha256) for row in spec.expected_coverage),
+        )
+
+    import test_personal_local_video as video_contracts
+    base_preview = video_contracts._preview_payload()
+    monkeypatch.setattr(video_contracts, "_preview_payload", lambda: {
+        **base_preview,
+        "resource_ceilings": {
+            **base_preview["resource_ceilings"],
+            "max_rss_bytes": 2 * 1024 * 1024 * 1024,
+            "max_mps_driver_bytes": 2 * 1024 * 1024 * 1024,
+            "max_temp_bytes": 64 * 1024 * 1024,
+        },
+        "retention_policy": {
+            **base_preview["retention_policy"],
+            "expires_after_days": 3650,
+        },
+    })
+
+    vector = np.zeros(profile.dimension, dtype=np.float32)
+    vector[0] = 1.0
+    occurrence_id = "occurrence-bridge-a"
+    member, compatibility, _startup, _completion, _terminal = _make_member(
+        monkeypatch, tmp_path, attempt_id="bridge-member-a", occurrence_id=occurrence_id,
+        profile=profile, vector=vector,
+        window_timing={
+            "start_pts": 1001, "end_pts_exclusive": 2003,
+            "timebase_num": 1001, "timebase_den": 30000,
+        },
+        original_fixture=custom_fixture,
+    )
+    library_root = tmp_path / "output"
+    snapshot = publish_library_snapshot(
+        state_root=library_root, members=(member,), compatibility=compatibility,
+        preparation_bounds=_bounds(),
+    )
+    direct_path = tmp_path / "direct-modality.json"
+    direct_path.write_bytes(canonical_bytes(identity.canonical_record()))
+    direct_sha = hashlib.sha256(direct_path.read_bytes()).hexdigest()
+    auth_value = _authorization(
+        _root=library_root,
+        _direct_path=direct_path,
+        query_budget=2,
+        constructor_budget=2,
+    )
+    auth_value.update({
+        "members": [member.to_dict()],
+        "snapshot_sha256": snapshot.sha256,
+        "compatibility_sha256": compatibility.sha256,
+        "runtime_identity": identity.runtime_identity,
+        "expires_at": "2030-01-10T12:02:00Z",
+        "direct_modality_identity_sha256": direct_sha,
+        "query_implementation_sha256": current_personal_local_library_search_implementation_sha256(),
+        "library_implementation_sha256": current_personal_local_library_implementation_sha256(),
+        "max_vector_bytes": 20_000,
+        "max_artifact_bytes": 4_000_000,
+        "max_member_artifact_bytes": 2_000_000,
+        "max_window_rows": 10,
+        "max_result_candidates": 10,
+        "max_top_k": 5,
+        "max_rss_bytes": 2 * 1024 * 1024 * 1024,
+        "max_mps_driver_bytes": 2 * 1024 * 1024 * 1024,
+        "max_temp_bytes": 64 * 1024 * 1024,
+    })
+    auth_raw = canonical_bytes(auth_value)
+    auth_sha = hashlib.sha256(auth_raw).hexdigest()
+    auth_path = tmp_path / "library-auth.json"
+    auth_path.write_bytes(auth_raw)
+    preview = {name: auth_value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    init_session = initialize_new_authorized_library_session(
+        trusted_local_preview=preview,
+        stable_authorization_record=auth_raw,
+        expected_authorization_sha256=auth_sha,
+    )
+    init_session.close()
+
+    # Desktop bridge manifest, source manifest, playback policy, and collections DB
+    desktop_root = tmp_path / "desktop"
+    desktop_root.mkdir()
+    index_root = desktop_root / "indexes"
+    index_root.mkdir()
+    collections_db = index_root / "collections.sqlite3"
+    collections_db.touch()
+
+    discovery_auth = PolicyDecision(
+        "policy-bridge-1", (member.source_revision_id,), "DISCOVER", "SYNTHETIC",
+        ("source_manifest", "discovery_authorization"), "LOCAL_ONLY", "LOCAL",
+        "2030-01-01T00:00:00Z", None, "e" * 64, "ALLOW", True,
+    )
+    inventory = build_inventory(
+        (SourceOccurrence(occurrence_id, member.source_revision_id, "content-bridge-1", source_path),),
+        {member.source_revision_id: ProbeEvidence({"streams": [{"index": 0, "codec_type": "video"}]}, (1, 1000))},
+        discovery_auth,
+        now="2026-12-01T00:00:00Z",
+    )
+    sm_doc = {"records": list(inventory.source_records), "revision_ids": [member.source_revision_id]}
+    sm_bytes = _canonical_manifest_bytes(sm_doc)
+    sm_digest = hashlib.sha256(sm_bytes).hexdigest()
+    sm_path = desktop_root / "source_manifest.json"
+    sm_path.write_bytes(sm_bytes)
+    sm_artifact_id = opaque_id("artifact", {"type": "source_manifest.json", "digest": sm_digest})
+
+    entry = SourceManifestEntry(
+        member.source_revision_id, "content-bridge-1", source_path, source_sha256, 0,
+        "unique_probe", inventory.inventory_digest, discovery_auth.policy_decision_id,
+        "PRESERVED", sm_artifact_id, sm_digest, occurrence_id, "VERIFIED",
+    )
+    manifest_body = _manifest_body((entry,))
+    manifest_body["manifest_digest"] = hashlib.sha256(_canonical_manifest_bytes(manifest_body)).hexdigest()
+    manifest_path = desktop_root / "manifest.json"
+    manifest_path.write_bytes(_canonical_manifest_bytes(manifest_body))
+
+    egress_digest = "f" * 64
+    policy_path = desktop_root / "playback_policy.json"
+
+    def write_policy(decision: str) -> None:
+        policy_path.write_text(json.dumps({
+            "expected_egress_manifest_digest": egress_digest,
+            "decisions": [{
+                "policy_decision_id": f"playback-{decision.lower()}",
+                "revision_scope": [member.source_revision_id],
+                "purpose": "SOURCE_PLAYBACK",
+                "sensitivity_consent": "SYNTHETIC",
+                "allowed_artifact_types": ["source_media"],
+                "provider_model_boundary": "LOCAL_ONLY",
+                "retention_class": "SOURCE_REFERENCE",
+                "expires_at": "2030-01-01T00:00:00Z",
+                "revocation_ref": None,
+                "egress_manifest_digest": egress_digest,
+                "decision": decision,
+                "effective_at_use": True,
+            }],
+        }), encoding="utf-8")
+
+    write_policy("ALLOW")
+
+    repo_root = Path(__file__).resolve().parents[3]
+    env = dict(
+        os.environ,
+        PYTHONPATH=f"{repo_root / 'src'}:{repo_root / 'experiments'}",
+        PYTHONDONTWRITEBYTECODE="1",
+    )
+    proc = subprocess.Popen(
+        [
+            sys.executable, "-m", "vip_fvs.bridge",
+            "--manifest", str(manifest_path),
+            "--source-manifest-json", str(sm_path),
+            "--attribute-verified-occurrences",
+            "--source-playback-policy", str(policy_path),
+            "--index-root", str(index_root),
+            "--collections-db", str(collections_db),
+            "--fake-embedder",
+            "--personal-local-library-search-authorization-record", str(auth_path),
+            "--expected-personal-local-library-search-authorization-sha256", auth_sha,
+            "--personal-local-library-model-root", str(model_root),
+            "--personal-local-library-model-revision", identity.model_revision,
+            "--personal-local-library-weights-sha256", identity.weights_sha256,
+            "--personal-local-library-processor-digest", identity.processor_digest,
+        ],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+        cwd=repo_root,
+    )
+    assert proc.stdin is not None and proc.stdout is not None
+
+    def rpc(request_id: str, operation: str, arguments: dict):
+        proc.stdin.write(json.dumps({
+            "protocol_version": 1,
+            "request_id": request_id,
+            "operation": operation,
+            "arguments": arguments,
+        }, separators=(",", ":")) + "\n")
+        proc.stdin.flush()
+        line = proc.stdout.readline()
+        assert line, f"bridge exited early: stderr={proc.stderr.read() if proc.stderr else ''}"
+        return json.loads(line)
+
+    try:
+        searched = rpc("lib-1", "search_personal_local_library", {"query": "find the leap", "top_k": 1})
+        assert searched["status"] == "OK", searched
+        result = searched["result"]
+        assert set(result) == {"query_id", "snapshot_sha256", "query_sha256", "compatibility_sha256", "hits"}
+        assert len(result["hits"]) == 1
+        hit = result["hits"][0]
+
+        ack = rpc("ack-1", "media_accept_snapshot", {
+            key: result[key] for key in ("query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256")
+        })
+        assert ack["status"] == "OK", ack
+        assert ack["result"] == {"status": "OK", "query_id": result["query_id"], "accepted_hit_count": 1}
+
+        created = rpc("col-1", "collection_create", {"title": "Subprocess saved"})
+        assert created["status"] == "OK", created
+        collection_id = created["result"]["collection"]["collection_id"]
+
+        hit_identity = {key: result[key] for key in (
+            "query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256"
+        )}
+        hit_identity.update({key: hit[key] for key in HitKey.FIELDS - set(hit_identity)})
+        saved = rpc("win-1", "collection_add_window", {"collection_id": collection_id, "hit": hit_identity})
+        assert saved["status"] == "OK", saved
+        selection_id = saved["result"]["reference"]["selection_id"]
+
+        allowed = rpc("seek-allow", "collection_seek_request", {
+            "collection_id": collection_id, "selection_id": selection_id,
+        })
+        assert allowed["status"] == "OK", allowed
+        assert allowed["result"]["seek_request"] == {
+            "selection_kind": "WINDOW",
+            "occurrence_id": occurrence_id,
+            "source_revision_id": member.source_revision_id,
+            "source_sha256": source_sha256,
+            "stream_index": 0,
+            "target_pts": 1001,
+            "end_pts_exclusive": 2003,
+            "timebase_num": 1001,
+            "timebase_den": 30000,
+        }
+
+        write_policy("DENY")
+        denied = rpc("seek-deny", "collection_seek_request", {
+            "collection_id": collection_id, "selection_id": selection_id,
+        })
+        assert denied["status"] == "UNAVAILABLE", denied
+        assert denied["result"] == {
+            "status": "UNAVAILABLE",
+            "error_code": "SOURCE_SEEK_UNAVAILABLE",
+            "source_locator": None,
+        }
+        proc.stdin.close()
+        assert proc.wait(timeout=15) == 0
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=5)

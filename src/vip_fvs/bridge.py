@@ -522,8 +522,13 @@ class BridgeServer:
             from .personal_local_search_transport import search_personal_local_library_b22
             try:
                 return search_personal_local_library_b22(session, executor, query=query, top_k=top_k)
-            except Exception as exc:
-                return {"status": "ERROR", "error_code": type(exc).__name__}
+            except ValueError as exc:
+                code = str(exc).partition(":")[0]
+                if re.fullmatch(r"[A-Z0-9_]{1,64}", code) is None:
+                    code = "PERSONAL_LOCAL_LIBRARY_SEARCH_FAILED"
+                return {"status": "ERROR", "error_code": code, "hits": []}
+            except Exception:
+                return {"status": "ERROR", "error_code": "PERSONAL_LOCAL_LIBRARY_SEARCH_FAILED", "hits": []}
         if operation == "search_by_image":
             reference_id = arguments.get("reference_id")
             top_k = arguments.get("top_k", 10)

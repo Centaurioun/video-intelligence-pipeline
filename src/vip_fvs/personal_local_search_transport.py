@@ -1,6 +1,7 @@
 """One shared, reopen-only startup contract for Personal Local transports."""
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 import hashlib
 import json
 import os
@@ -119,6 +120,85 @@ def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return value
 
 
+def _refuse_fake_library_video_encoding(_windows: object) -> object:
+    raise ValueError("FAKE_LIBRARY_SEARCH_VIDEO_ENCODING_UNSUPPORTED")
+
+
+def _deterministic_fake_library_text_vectors(texts: Sequence[str], *, dimension: int) -> object:
+    import numpy as np
+
+    if not texts or any(type(text) is not str or not text.strip() for text in texts):
+        raise ValueError("EG2_QUERY_TEXT_INVALID")
+    rows: list[np.ndarray] = []
+    for text in texts:
+        chunks = bytearray()
+        counter = 0
+        while len(chunks) < dimension * 4:
+            chunks.extend(
+                hashlib.sha256(
+                    f"vip-fvs-fake:personal-local-library:{text}:{counter}".encode("utf-8")
+                ).digest()
+            )
+            counter += 1
+        raw = np.frombuffer(bytes(chunks[: dimension * 4]), dtype="<u4").astype(np.float64)
+        values = (raw / float(2**32 - 1)) * 2.0 - 1.0
+        norm = float(np.linalg.norm(values))
+        if norm == 0.0:
+            values[0] = 1.0
+            norm = 1.0
+        rows.append(np.ascontiguousarray((values / norm).astype(np.float32), dtype=np.float32))
+    return np.stack(rows, axis=0).astype(np.float32)
+
+
+def _fake_personal_local_library_runtime_loader(**request: object) -> tuple[None, object]:
+    from .eg2_model_loader import _build_direct_modality_eg2_profiles
+    from .local_semantic import DirectModalityEG2Identity, resolve_real_eg2_runtime
+    from .personal_local_library_search import (
+        current_personal_local_library_implementation_sha256,
+        current_personal_local_library_search_implementation_sha256,
+    )
+    from .personal_local_library_session import PersonalLocalLibrarySearchConstructionGate
+
+    gate = request.get("personal_local_library_search_gate")
+    if type(gate) is not PersonalLocalLibrarySearchConstructionGate:
+        raise ValueError("LIBRARY_SEARCH_GATE_INVALID")
+    if request.get("representation_version") != "direct-modality-v2":
+        raise ValueError("LIBRARY_SEARCH_REQUIRES_DIRECT_MODALITY_V2")
+    identity = request.get("direct_modality_identity")
+    if type(identity) is not DirectModalityEG2Identity:
+        raise ValueError("EG2_DIRECT_MODALITY_IDENTITY_REQUIRED")
+    profiles = _build_direct_modality_eg2_profiles(identity)
+    expected_profiles = request.get("expected_profile_fingerprints")
+    if expected_profiles is not None and tuple(expected_profiles) != tuple(
+        profile.profile_fingerprint for profile in profiles
+    ):
+        raise ValueError("EG2_DIRECT_MODALITY_PROFILE_BINDING_MISMATCH")
+    artifact_inventory = request.get("artifact_inventory_sha256")
+    if artifact_inventory is not None and artifact_inventory != identity.model_inventory_sha256:
+        raise ValueError("LIBRARY_MODEL_INVENTORY_COMMITMENT_MISMATCH")
+    if gate.runtime_identity != identity.runtime_identity:
+        raise ValueError("EG2_LIBRARY_SEARCH_RUNTIME_BINDING_MISMATCH")
+    if (
+        gate.query_implementation_sha256 != current_personal_local_library_search_implementation_sha256()
+        or gate.library_implementation_sha256 != current_personal_local_library_implementation_sha256()
+    ):
+        raise ValueError("EG2_LIBRARY_SEARCH_IMPLEMENTATION_MISMATCH")
+
+    gate.claim_constructor()
+    gate.record_constructor_completion()
+
+    video_profile = profiles[1]
+    video_runtime = resolve_real_eg2_runtime(
+        profile=video_profile,
+        text_encoder=lambda texts: _deterministic_fake_library_text_vectors(
+            texts, dimension=video_profile.dimension,
+        ),
+        video_encoder=_refuse_fake_library_video_encoding,
+        is_test_double=True,
+    )
+    return None, video_runtime
+
+
 def open_personal_local_library_search_from_transport_args(
     args: object,
 ) -> tuple[object | None, object | None]:
@@ -127,6 +207,17 @@ def open_personal_local_library_search_from_transport_args(
     This function does not issue authorization or initialize a search session.
     All six arguments must be absent (disabled) or present and valid.
     """
+    fake_embedder = bool(getattr(args, "fake_embedder", False))
+    if fake_embedder and any(
+        getattr(args, name, None) is not None
+        for name in (
+            "real_eg2_model_root",
+            "real_eg2_receipt_json",
+            "expected_real_eg2_receipt_sha256",
+        )
+    ):
+        raise ValueError("FAKE_AND_REAL_EG2_MODE_AMBIGUOUS")
+
     values = tuple(getattr(args, name, None) for name in _LIBRARY_SEARCH_ARGUMENTS)
     if all(value is None for value in values):
         return None, None
@@ -177,17 +268,29 @@ def open_personal_local_library_search_from_transport_args(
         expected_authorization_sha256=authorization_sha256,
     )
     try:
-        from .personal_local_library_search import PersonalLocalLibrarySearchExecutor
-        executor = PersonalLocalLibrarySearchExecutor(
-            state_root=Path(authorization_value["state_root_path"]),
-            loader_request={
-                "model_root": Path(model_root),
-                "model_revision": model_revision,
-                "weights_sha256": weights_sha256,
-                "processor_digest": processor_digest,
-                "direct_modality_identity": identity,
-            },
+        from .personal_local_library_search import (
+            PersonalLocalLibrarySearchExecutor,
+            _sample_process_resources,
         )
+        loader_request = {
+            "model_root": Path(model_root),
+            "model_revision": model_revision,
+            "weights_sha256": weights_sha256,
+            "processor_digest": processor_digest,
+            "direct_modality_identity": identity,
+        }
+        if fake_embedder:
+            executor = PersonalLocalLibrarySearchExecutor(
+                state_root=Path(authorization_value["state_root_path"]),
+                loader_request=loader_request,
+                runtime_loader=_fake_personal_local_library_runtime_loader,
+                resource_sampler=_sample_process_resources,
+            )
+        else:
+            executor = PersonalLocalLibrarySearchExecutor(
+                state_root=Path(authorization_value["state_root_path"]),
+                loader_request=loader_request,
+            )
         return session, executor
     except BaseException:
         try:
@@ -246,6 +349,14 @@ def execute_personal_local_library_search(
     return result
 
 
+def _thaw_json_value(value: object) -> object:
+    if isinstance(value, Mapping):
+        return {key: _thaw_json_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_thaw_json_value(item) for item in value]
+    return value
+
+
 def serialize_personal_local_library_search_b22(result: object) -> dict[str, object]:
     """Serialize the exact B22 VIDEO_WINDOW result payload.
 
@@ -273,8 +384,8 @@ def serialize_personal_local_library_search_b22(result: object) -> dict[str, obj
             "end_pts_exclusive": hit.end_pts_exclusive,
             "timebase_num": hit.timebase_num,
             "timebase_den": hit.timebase_den,
-            "processor_receipt": dict(hit.processor_receipt),
-            "policy": dict(hit.policy),
+            "processor_receipt": _thaw_json_value(hit.processor_receipt),
+            "policy": _thaw_json_value(hit.policy),
             "evidence_class": hit.evidence_class,
             "binding_eligible": hit.binding_eligible,
         }

@@ -269,3 +269,195 @@ def test_aggregate_library_search_crosses_mcp_boundary_and_closes_shared_session
         assert session._closed is True
     finally:
         session.close()
+
+
+def test_mcp_stdio_subprocess_fake_embedder_runs_library_search_end_to_end(monkeypatch, tmp_path):
+    import asyncio
+    import os
+    from pathlib import Path
+    import sys
+
+    import numpy as np
+    from mcp.client.session import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
+
+    from gate0.canonical_json import canonical_bytes
+    from gate0.identity import opaque_id
+    from gate0.inventory import ProbeEvidence, SourceOccurrence, build_inventory
+    from gate0.policy import PolicyDecision
+    from tests.vip_fvs.unit.test_eg2_candidate_identity import _fixed_fake_runtime_inputs
+    from tests.vip_fvs.integration.test_personal_local_library_search import _bounds, _make_member
+    from tests.vip_fvs.unit.test_personal_local_library_session import _authorization
+    from vip_fvs.personal_local_library_artifacts import publish_library_snapshot
+    from vip_fvs.personal_local_library_search import (
+        current_personal_local_library_implementation_sha256,
+        current_personal_local_library_search_implementation_sha256,
+    )
+    from vip_fvs.personal_local_library_session import initialize_new_authorized_library_session
+    from vip_fvs.source_adapter import (
+        MultiSourceManifest,
+        SourceManifestEntry,
+        _canonical_manifest_bytes,
+        _manifest_body,
+    )
+
+    import test_personal_local_video as video_contracts
+    base_preview = video_contracts._preview_payload()
+    monkeypatch.setattr(video_contracts, "_preview_payload", lambda: {
+        **base_preview,
+        "resource_ceilings": {
+            **base_preview["resource_ceilings"],
+            "max_rss_bytes": 2 * 1024 * 1024 * 1024,
+            "max_mps_driver_bytes": 2 * 1024 * 1024 * 1024,
+            "max_temp_bytes": 64 * 1024 * 1024,
+        },
+        "retention_policy": {
+            **base_preview["retention_policy"],
+            "expires_after_days": 3650,
+        },
+    })
+
+    _, model_root, identity, profiles, _, _ = _fixed_fake_runtime_inputs(tmp_path)
+    profile = profiles[1]
+    vector = np.zeros(profile.dimension, dtype=np.float32)
+    vector[0] = 1.0
+    member, compatibility, _startup, _completion, _terminal = _make_member(
+        monkeypatch, tmp_path, attempt_id="mcp-member-a", occurrence_id="occurrence-mcp-a",
+        profile=profile, vector=vector,
+        window_timing={
+            "start_pts": 1001, "end_pts_exclusive": 2003,
+            "timebase_num": 1001, "timebase_den": 30000,
+        },
+    )
+    library_root = tmp_path / "output"
+    snapshot = publish_library_snapshot(
+        state_root=library_root, members=(member,), compatibility=compatibility,
+        preparation_bounds=_bounds(),
+    )
+    direct_path = tmp_path / "direct-modality.json"
+    direct_path.write_bytes(canonical_bytes(identity.canonical_record()))
+    direct_sha = hashlib.sha256(direct_path.read_bytes()).hexdigest()
+    auth_value = _authorization(
+        _root=library_root,
+        _direct_path=direct_path,
+        query_budget=2,
+        constructor_budget=2,
+    )
+    auth_value.update({
+        "members": [member.to_dict()],
+        "snapshot_sha256": snapshot.sha256,
+        "compatibility_sha256": compatibility.sha256,
+        "runtime_identity": identity.runtime_identity,
+        "expires_at": "2030-01-10T12:02:00Z",
+        "direct_modality_identity_sha256": direct_sha,
+        "query_implementation_sha256": current_personal_local_library_search_implementation_sha256(),
+        "library_implementation_sha256": current_personal_local_library_implementation_sha256(),
+        "max_vector_bytes": 20_000,
+        "max_artifact_bytes": 4_000_000,
+        "max_member_artifact_bytes": 2_000_000,
+        "max_window_rows": 10,
+        "max_result_candidates": 10,
+        "max_top_k": 5,
+        "max_rss_bytes": 2 * 1024 * 1024 * 1024,
+        "max_mps_driver_bytes": 2 * 1024 * 1024 * 1024,
+        "max_temp_bytes": 64 * 1024 * 1024,
+    })
+    auth_raw = canonical_bytes(auth_value)
+    auth_sha = hashlib.sha256(auth_raw).hexdigest()
+    auth_path = tmp_path / "library-auth.json"
+    auth_path.write_bytes(auth_raw)
+    preview = {name: auth_value[name] for name in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+    init_session = initialize_new_authorized_library_session(
+        trusted_local_preview=preview,
+        stable_authorization_record=auth_raw,
+        expected_authorization_sha256=auth_sha,
+    )
+    init_session.close()
+
+    # Minimal manifest + index root required by mcp_server.main
+    mcp_dir = tmp_path / "mcp"
+    mcp_dir.mkdir()
+    index_root = mcp_dir / "indexes"
+    index_root.mkdir()
+    dummy_source = mcp_dir / "dummy.mp4"
+    dummy_source.write_bytes(b"synthetic")
+    dummy_sha = hashlib.sha256(b"synthetic").hexdigest()
+    discovery_auth = PolicyDecision(
+        "policy-mcp-1", ("rev-mcp-1",), "DISCOVER", "SYNTHETIC",
+        ("source_manifest", "discovery_authorization"), "LOCAL_ONLY", "LOCAL",
+        "2030-01-01T00:00:00Z", None, "e" * 64, "ALLOW", True,
+    )
+    inventory = build_inventory(
+        (SourceOccurrence("occ-mcp-0", "rev-mcp-1", "content-mcp-0", dummy_source),),
+        {"rev-mcp-1": ProbeEvidence({"streams": [{"index": 0, "codec_type": "video"}]}, (1, 1000))},
+        discovery_auth,
+        now="2026-12-01T00:00:00Z",
+    )
+    sm_doc = {"records": list(inventory.source_records), "revision_ids": ["rev-mcp-1"]}
+    sm_bytes = _canonical_manifest_bytes(sm_doc)
+    sm_digest = hashlib.sha256(sm_bytes).hexdigest()
+    sm_artifact_id = opaque_id("artifact", {"type": "source_manifest.json", "digest": sm_digest})
+    entry = SourceManifestEntry(
+        "rev-mcp-1", "content-mcp-0", dummy_source, dummy_sha, 0, "unique_probe",
+        inventory.inventory_digest, discovery_auth.policy_decision_id, "PRESERVED",
+        sm_artifact_id, sm_digest, "occ-mcp-0", "VERIFIED",
+    )
+    manifest_body = _manifest_body((entry,))
+    manifest_body["manifest_digest"] = hashlib.sha256(_canonical_manifest_bytes(manifest_body)).hexdigest()
+    manifest_path = mcp_dir / "manifest.json"
+    manifest_path.write_bytes(_canonical_manifest_bytes(manifest_body))
+
+    import mcp
+    repo = Path(__file__).resolve().parents[3]
+    env = os.environ.copy()
+    env.pop("VIP_FVS_TRUST_CONFIG", None)
+    env.pop("VIP_FVS_ACTIVATION_SLOT", None)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    mcp_site = str(Path(mcp.__file__).resolve().parent.parent)
+    env["PYTHONPATH"] = os.pathsep.join(
+        item for item in (str(repo / "src"), str(repo / "experiments"), mcp_site)
+    )
+    params = StdioServerParameters(
+        command=sys.executable,
+        args=[
+            "-m", "vip_fvs.mcp_server",
+            "--manifest", str(manifest_path),
+            "--index-root", str(index_root),
+            "--fake-embedder",
+            "--personal-local-library-search-authorization-record", str(auth_path),
+            "--expected-personal-local-library-search-authorization-sha256", auth_sha,
+            "--personal-local-library-model-root", str(model_root),
+            "--personal-local-library-model-revision", identity.model_revision,
+            "--personal-local-library-weights-sha256", identity.weights_sha256,
+            "--personal-local-library-processor-digest", identity.processor_digest,
+        ],
+        cwd=repo,
+        env=env,
+    )
+
+    async def exercise():
+        async with stdio_client(params) as (read_stream, write_stream):
+            async with ClientSession(read_stream, write_stream) as client:
+                await client.initialize()
+                listed = await client.list_tools()
+                assert "search_personal_local_library" in {tool.name for tool in listed.tools}
+                response = _read_json_result(await client.call_tool(
+                    "search_personal_local_library", {"query": "find the leap", "top_k": 2},
+                ))
+                assert response["status"] == "OK", response
+                assert response["snapshot_sha256"] == snapshot.sha256
+                assert response["compatibility_sha256"] == compatibility.sha256
+                assert len(response["hits"]) == 1
+                hit = response["hits"][0]
+                assert hit["occurrence_id"] == "occurrence-mcp-a"
+                assert (hit["start_pts"], hit["end_pts_exclusive"],
+                        hit["timebase_num"], hit["timebase_den"]) == (1001, 2003, 1001, 30000)
+                assert hit["source_availability"] == "UNKNOWN"
+                assert hit["source_availability_evidence"] == "NOT_OBSERVED"
+                assert str(tmp_path) not in json.dumps(response)
+
+    asyncio.run(exercise())
