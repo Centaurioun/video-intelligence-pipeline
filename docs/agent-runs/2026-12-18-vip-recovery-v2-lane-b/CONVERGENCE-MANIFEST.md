@@ -64,6 +64,8 @@ Earlier failures retained for diagnosis:
 
 `git diff --cached --check` passed. `scripts/verify-workspace.sh --feature-worktree --expected-head 78246b60a6dfa66eeadee02918872b866e5f2568` passed with one explicit `SKIPPED / NOT_OBSERVED` check because external reference sources are unavailable. Its high-confidence tracked-file secret scan passed; development source-authorization enforcement was reported `DISABLED_BY_OWNER`; GitHub repository privacy was verified `PRIVATE`. Review: one independent static code review found no definite MCP correctness/security issue; it initially returned `NEEDS SCOPE RECONCILIATION` for the context/test-helper paths. VIP-RUL-282's four conditions were then verified for the context module, and the two helper modules were proven direct, test-only imports with exact accepted D22 blobs. Reviewer did not run tests; the 47-pass result is local execution evidence, not reviewer-reproduced qualification.
 
+Final-tip verifier invocation with abbreviated expected HEAD `3a9de747` failed its input validation (`expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA`). Rerunning with exact HEAD `3a9de747cfa89ec6b8524b2ddca5fb072cdf2746` passed with the same single explicit reference-source skip.
+
 ## Exclusions and publication state
 
 No PRs #383–386 merged. No force-push, canonical-main integration, real-media access, model/provider request, production runtime, native app/Bridge launch, or external-service egress occurred. The branch publication step must fetch/compare the exact remote ref and use a fast-forward-safe non-force push. Canonical `main` is not changed by this lane.
