@@ -3726,4 +3726,124 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(child.requestConfigurations, [cfg1, cfg1, cfg2])
     }
 
+    @MainActor
+    func testCoreCLIStartupDefaultsRemainEmptyWhenFlagsAbsent() {
+        let model = DiscoveryModel(launcherArguments: [])
+        let settings = model.startupSettings
+        XCTAssertEqual(settings.pythonPath, "")
+        XCTAssertEqual(settings.projectRoot, "")
+        XCTAssertEqual(settings.manifestPath, "")
+        XCTAssertEqual(settings.indexRoot, "")
+        XCTAssertEqual(settings.sourceManifestPaths, [])
+        XCTAssertEqual(settings.allowedInventoryRoot, "")
+        XCTAssertEqual(settings.expectedAttestationSHA256, "")
+        XCTAssertEqual(settings.modelProfilePath, "")
+        XCTAssertEqual(settings.hybridConfigPath, "")
+        XCTAssertEqual(settings.videoConfigPath, "")
+        XCTAssertFalse(settings.localV2Selected)
+        XCTAssertEqual(settings.realEG2ModelRoot, "")
+        XCTAssertEqual(settings.realEG2ReceiptPath, "")
+        XCTAssertEqual(settings.expectedRealEG2ReceiptSHA256, "")
+    }
+
+    @MainActor
+    func testCoreCLIStartupFlagsPopulateSettingsAlongsidePersonalLocalAndMediaPresentation() {
+        let attestationSHA = String(repeating: "c", count: 64)
+        let authSHA = String(repeating: "a", count: 64)
+        let weightsSHA = String(repeating: "b", count: 64)
+        let mediaSHA = String(repeating: "d", count: 64)
+        let arguments = [
+            "/Applications/VIPDesktop.app/Contents/MacOS/VIPDesktop",
+            "-NSDocumentRevisionsDebugMode", "YES",
+            "--python-path", "/trusted/bin/python3",
+            "--project-root", "/trusted/project",
+            "--manifest-path", "/trusted/manifest.json",
+            "--index-root", "/trusted/index",
+            "--source-manifest-json", "/trusted/source_a.json",
+            "--source-manifest-json", "/trusted/source_b.json",
+            "--allowed-inventory-root", "/trusted/inventory",
+            "--expected-attestation-sha256", attestationSHA,
+            "--model-profile-json", "/trusted/profile.json",
+            "--hybrid-config-json", "/trusted/hybrid.json",
+            "--video-config-json", "/trusted/video.json",
+            "--personal-local-library-search-authorization-record", "/trusted/record.json",
+            "--expected-personal-local-library-search-authorization-sha256", authSHA,
+            "--personal-local-library-model-root", "/trusted/model",
+            "--personal-local-library-model-revision", "revision-7",
+            "--personal-local-library-weights-sha256", weightsSHA,
+            "--personal-local-library-processor-digest", "processor-digest",
+            "--media-presentation-config", "/trusted/media_presentation.json",
+            "--expected-media-presentation-config-sha256", mediaSHA,
+        ]
+
+        let model = DiscoveryModel(launcherArguments: arguments)
+        let settings = model.startupSettings
+        XCTAssertEqual(settings.pythonPath, "/trusted/bin/python3")
+        XCTAssertEqual(settings.projectRoot, "/trusted/project")
+        XCTAssertEqual(settings.manifestPath, "/trusted/manifest.json")
+        XCTAssertEqual(settings.indexRoot, "/trusted/index")
+        XCTAssertEqual(settings.sourceManifestPaths, ["/trusted/source_a.json", "/trusted/source_b.json"])
+        XCTAssertEqual(settings.allowedInventoryRoot, "/trusted/inventory")
+        XCTAssertEqual(settings.expectedAttestationSHA256, attestationSHA)
+        XCTAssertEqual(settings.modelProfilePath, "/trusted/profile.json")
+        XCTAssertEqual(settings.hybridConfigPath, "/trusted/hybrid.json")
+        XCTAssertEqual(settings.videoConfigPath, "/trusted/video.json")
+        XCTAssertFalse(settings.localV2Selected)
+        XCTAssertEqual(settings.realEG2ModelRoot, "")
+        XCTAssertEqual(settings.mediaPresentationConfigPath, "/trusted/media_presentation.json")
+        XCTAssertEqual(settings.expectedMediaPresentationConfigSHA256, mediaSHA)
+        XCTAssertNotNil(settings.personalLocalLibrarySearchConfiguration)
+
+        let launch = makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: ["PATH": "/usr/bin"])
+        XCTAssertEqual(launch.executable, "/trusted/bin/python3")
+        XCTAssertEqual(launch.environment["PYTHONPATH"], "/trusted/project/src:/trusted/project/experiments")
+        XCTAssertTrue(launch.arguments.contains("--manifest"))
+        XCTAssertTrue(launch.arguments.contains("/trusted/manifest.json"))
+        XCTAssertTrue(launch.arguments.contains("--index-root"))
+        XCTAssertTrue(launch.arguments.contains("/trusted/index"))
+        XCTAssertTrue(launch.arguments.contains("--source-manifest-json"))
+        XCTAssertTrue(launch.arguments.contains("/trusted/source_a.json"))
+        XCTAssertTrue(launch.arguments.contains("/trusted/source_b.json"))
+        XCTAssertTrue(launch.arguments.contains("--allowed-inventory-root"))
+        XCTAssertTrue(launch.arguments.contains("/trusted/inventory"))
+        XCTAssertTrue(launch.arguments.contains("--expected-attestation-sha256"))
+        XCTAssertTrue(launch.arguments.contains(attestationSHA))
+        XCTAssertTrue(launch.arguments.contains("--model-profile-json"))
+        XCTAssertTrue(launch.arguments.contains("/trusted/profile.json"))
+        XCTAssertTrue(launch.arguments.contains("--hybrid-config-json"))
+        XCTAssertTrue(launch.arguments.contains("/trusted/hybrid.json"))
+        XCTAssertTrue(launch.arguments.contains("--video-config-json"))
+        XCTAssertTrue(launch.arguments.contains("/trusted/video.json"))
+        XCTAssertTrue(launch.arguments.contains("--personal-local-library-model-root"))
+        XCTAssertTrue(launch.arguments.contains("--media-presentation-config"))
+    }
+
+    @MainActor
+    func testIncompleteOrMalformedCoreCLIFlagsFailClosedWithoutPartialState() {
+        let invalidCases: [[String]] = [
+            ["--python-path", "/trusted/bin/python3", "--project-root"],
+            ["--python-path", "/trusted/bin/python3", "--manifest-path", "--index-root", "/trusted/index"],
+            ["--python-path", "/trusted/bin/python3", "--source-manifest-json"],
+            ["--python-path", "/trusted/bin/python3", "--index-root", ""],
+            ["--python-path", "/trusted/bin/python3", "--python-path", "/other/python3"],
+            ["--python-path", "/trusted/bin/python3", "--expected-attestation-sha256", "not-a-sha256"],
+        ]
+
+        for arguments in invalidCases {
+            XCTAssertNil(CoreBridgeStartupConfiguration.parse(arguments: arguments))
+            let model = DiscoveryModel(launcherArguments: arguments)
+            let settings = model.startupSettings
+            XCTAssertEqual(settings.pythonPath, "", "Failed parse must not leave partial state for \(arguments)")
+            XCTAssertEqual(settings.projectRoot, "")
+            XCTAssertEqual(settings.manifestPath, "")
+            XCTAssertEqual(settings.indexRoot, "")
+            XCTAssertEqual(settings.sourceManifestPaths, [])
+            XCTAssertEqual(settings.allowedInventoryRoot, "")
+            XCTAssertEqual(settings.expectedAttestationSHA256, "")
+            XCTAssertEqual(settings.modelProfilePath, "")
+            XCTAssertEqual(settings.hybridConfigPath, "")
+            XCTAssertEqual(settings.videoConfigPath, "")
+        }
+    }
+
 }
