@@ -226,6 +226,9 @@ def test_two_member_snapshot_session_reopens_without_rebuilding_and_refuses_stal
             resource_sampler=lambda *_args: SimpleNamespace(
                 peak_rss_bytes=1, mps_driver_bytes=1, temp_bytes=0,
             ),
+            process_resource_sampler=lambda *_args: SimpleNamespace(
+                peak_rss_bytes=1, temp_bytes=0,
+            ),
         )
 
     executor = make_executor(identity)

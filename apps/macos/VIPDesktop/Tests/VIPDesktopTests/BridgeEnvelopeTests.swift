@@ -229,7 +229,13 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
             if let arguments = value["arguments"] as? [String: Any], let query = arguments["query"] {
                 payload["query"] = query
             }
-            if operation == "search_personal_local_library", let arguments = value["arguments"] as? [String: Any],
+            if operation == "media_accept_snapshot" {
+                payload = [
+                    "status": "OK",
+                    "query_id": (value["arguments"] as? [String: Any])?["query_id"] ?? "query",
+                    "accepted_hit_count": 1,
+                ]
+            } else if operation == "search_personal_local_library", let arguments = value["arguments"] as? [String: Any],
                let query = arguments["query"] as? String {
                 let queryHash = SHA256.hash(data: Data(query.utf8)).map { String(format: "%02x", $0) }.joined()
                 payload = [
@@ -2781,18 +2787,28 @@ final class BridgeEnvelopeTests: XCTestCase {
             DispatchQueue.global().async {
                 defer { group.leave() }
                 do {
-                    let (_, data) = try bridge.searchPersonalLocalLibrary(
+                    let (requestID, data) = try bridge.searchPersonalLocalLibrary(
                         query: name, topK: 1, settings: self.aggregateSettings(name)
                     )
                     let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any]
                     let result = envelope?["result"] as? [String: Any]
-                    let row = (result?["query"] as? String ?? "", result?["configuration"] as? String ?? "")
+                    XCTAssertEqual(result?["query_id"] as? String, "query-\(requestID)")
+                    let row = (name, result?["query_sha256"] as? String ?? "")
                     resultLock.lock(); returned.append(row); resultLock.unlock()
                 } catch { XCTFail("Request \(name) failed: \(error)") }
             }
         }
         XCTAssertEqual(group.wait(timeout: .now() + 5), .success)
-        XCTAssertEqual(Set(returned.map { "\($0.0):\($0.1)" }), Set(names.map { "\($0):/fake/\($0)" }))
+        let expectedDigests = Set(names.map { name in
+            let digest = SHA256.hash(data: Data(name.utf8)).map { String(format: "%02x", $0) }.joined()
+            return "\(name):\(digest)"
+        })
+        XCTAssertEqual(Set(returned.map { "\($0.0):\($0.1)" }), expectedDigests)
+        let recorded = zip(child.requests, child.requestConfigurations).map { req, cfg in
+            let q = (req["arguments"] as? [String: Any])?["query"] as? String ?? ""
+            return "\(q):\(cfg.executable)"
+        }
+        XCTAssertEqual(Set(recorded), Set(names.map { "\($0):/fake/\($0)" }))
     }
 
     func testLegacyAndAggregateRequestsRetainTheirConfigurationUnderContention() throws {
@@ -2802,7 +2818,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         let group = DispatchGroup()
         let resultLock = NSLock()
         var legacyResult: String?
-        var aggregateResult: String?
+        var aggregateQueryDigest: String?
         group.enter()
         DispatchQueue.global().async {
             defer { group.leave() }
@@ -2820,18 +2836,28 @@ final class BridgeEnvelopeTests: XCTestCase {
         DispatchQueue.global().async {
             defer { group.leave() }
             do {
-                let (_, data) = try bridge.searchPersonalLocalLibrary(
+                let (requestID, data) = try bridge.searchPersonalLocalLibrary(
                     query: "aggregate-B", topK: 1, settings: self.aggregateSettings("B")
                 )
                 let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any]
                 let result = envelope?["result"] as? [String: Any]
-                resultLock.lock(); aggregateResult = result?["configuration"] as? String; resultLock.unlock()
+                XCTAssertEqual(result?["query_id"] as? String, "query-\(requestID)")
+                resultLock.lock(); aggregateQueryDigest = result?["query_sha256"] as? String; resultLock.unlock()
             } catch { XCTFail("Aggregate bound operation failed: \(error)") }
         }
         child.releaseBlockedExchange()
         XCTAssertEqual(group.wait(timeout: .now() + 5), .success)
         XCTAssertEqual(legacyResult, "/fake/A")
-        XCTAssertEqual(aggregateResult, "/fake/B")
+        XCTAssertEqual(aggregateQueryDigest, SHA256.hash(data: Data("aggregate-B".utf8)).map { String(format: "%02x", $0) }.joined())
+        let recorded = zip(child.requests, child.requestConfigurations).map { req, cfg in
+            let op = req["operation"] as? String ?? ""
+            let q = (req["arguments"] as? [String: Any])?["query"] as? String ?? ""
+            return "\(op):\(q):\(cfg.executable)"
+        }
+        XCTAssertEqual(Set(recorded), Set([
+            "search:legacy-A:/fake/A",
+            "search_personal_local_library:aggregate-B:/fake/B",
+        ]))
     }
 
     @MainActor

@@ -317,6 +317,9 @@ def test_cli_composes_two_sealed_members_and_reopens_one_durable_search_session(
             resource_sampler=lambda *_args: SimpleNamespace(
                 peak_rss_bytes=1, mps_driver_bytes=1, temp_bytes=0,
             ),
+            process_resource_sampler=lambda *_args: SimpleNamespace(
+                peak_rss_bytes=1, temp_bytes=0,
+            ),
         )
 
     monkeypatch.setattr(cli, "PersonalLocalLibrarySearchExecutor", executor_factory)

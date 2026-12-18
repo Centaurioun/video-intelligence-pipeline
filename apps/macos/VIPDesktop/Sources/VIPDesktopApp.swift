@@ -2085,8 +2085,23 @@ final class DiscoveryModel: ObservableObject {
                 livePersonalLocalMediaAcceptance = nil
                 acknowledgedPersonalLocalAcceptance = nil
                 mediaRequestGeneration &+= 1
-                guard let acceptedMediaSnapshot,
-                      await acknowledgePersonalLocalSnapshot(acceptedMediaSnapshot, settings: settings, contextID: contextID) else {
+                if suppliedClient == nil {
+                    guard let acceptedMediaSnapshot,
+                          await acknowledgePersonalLocalSnapshot(acceptedMediaSnapshot, settings: settings, contextID: contextID) else {
+                        guard isCurrentPersonalLocalSearch(
+                            presentationID: presentationID, contextID: contextID, modeContextID: modeContextID,
+                            settings: settings, query: submittedQuery, topK: submittedTopK
+                        ) else {
+                            restorePersonalLocalStatusAfterInvalidatedSearch(
+                                presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery,
+                                inputGeneration: submittedInputGeneration
+                            )
+                            return
+                        }
+                        personalLocalStatus = "Showing previous accepted results. Search acknowledgement failed."
+                        return
+                    }
+                    acknowledgedPersonalLocalAcceptance = acceptedMediaSnapshot
                     guard isCurrentPersonalLocalSearch(
                         presentationID: presentationID, contextID: contextID, modeContextID: modeContextID,
                         settings: settings, query: submittedQuery, topK: submittedTopK
@@ -2097,21 +2112,8 @@ final class DiscoveryModel: ObservableObject {
                         )
                         return
                     }
-                    personalLocalStatus = "Showing previous accepted results. Search acknowledgement failed."
-                    return
+                    livePersonalLocalMediaAcceptance = mediaPresentationStartupConfiguration == nil ? nil : acceptedMediaSnapshot
                 }
-                acknowledgedPersonalLocalAcceptance = acceptedMediaSnapshot
-                guard isCurrentPersonalLocalSearch(
-                    presentationID: presentationID, contextID: contextID, modeContextID: modeContextID,
-                    settings: settings, query: submittedQuery, topK: submittedTopK
-                ) else {
-                    restorePersonalLocalStatusAfterInvalidatedSearch(
-                        presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery,
-                        inputGeneration: submittedInputGeneration
-                    )
-                    return
-                }
-                livePersonalLocalMediaAcceptance = mediaPresentationStartupConfiguration == nil ? nil : acceptedMediaSnapshot
                 selectedPersonalLocalHit = nil
                 clearPlayer()
                 personalLocalAcceptance = acceptedMediaSnapshot

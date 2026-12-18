@@ -631,6 +631,7 @@ def test_generated_batch_reuses_completed_member_and_restarts_interrupted_source
         },
         runtime_loader=deterministic_search_loader,
         resource_sampler=lambda *_args: EG2ResourceSnapshot(0.1, 1, None, None, 0),
+        process_resource_sampler=lambda *_args: EG2ResourceSnapshot(0.1, 1, None, None, 0),
     )
     search_result = search_session.execute_authorized_query(
         "find the generated frame", top_k=2, executor=executor,
@@ -821,6 +822,7 @@ def _resume_generated_batch_in_fresh_process(config_path):
         },
         runtime_loader=deterministic_search_loader,
         resource_sampler=lambda *_args: EG2ResourceSnapshot(0.1, 1, None, None, 0),
+        process_resource_sampler=lambda *_args: EG2ResourceSnapshot(0.1, 1, None, None, 0),
     )
     result = search_session.execute_authorized_query("find the generated frame", top_k=2, executor=executor)
     assert result.snapshot_sha256 == reopened.sha256 and len(result.hits) == 2
