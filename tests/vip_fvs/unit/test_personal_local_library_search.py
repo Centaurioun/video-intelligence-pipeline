@@ -331,8 +331,10 @@ def test_library_executor_consumes_one_authorized_lease_and_ranks_members_global
 
     runtime = Runtime()
     loader_calls = []
+    resource_events = []
 
     def loader(**request):
+        resource_events.append("loader")
         loader_calls.append(request)
         request["personal_local_library_search_gate"].claim_constructor()
         request["personal_local_library_search_gate"].record_constructor_completion()
@@ -346,8 +348,10 @@ def test_library_executor_consumes_one_authorized_lease_and_ranks_members_global
             "direct_modality_identity": identity,
             "expected_profile_fingerprints": tuple(item.profile_fingerprint for item in profiles),
         },
-        resource_sampler=lambda _started, _root: SimpleNamespace(
-            peak_rss_bytes=1, mps_driver_bytes=None, temp_bytes=0,
+        resource_sampler=lambda _started, _root: (
+            resource_events.append("sample") or SimpleNamespace(
+                peak_rss_bytes=1, mps_driver_bytes=1, temp_bytes=0,
+            )
         ),
     )
     read_count = 0
@@ -370,6 +374,8 @@ def test_library_executor_consumes_one_authorized_lease_and_ranks_members_global
     assert first_outcome["disposition"] == "FAILED_BEFORE_CONSTRUCTOR"
     assert not loader_calls
     result = session.execute_authorized_query("find this", top_k=2, executor=executor)
+    assert resource_events.index("sample") < resource_events.index("loader")
+    assert resource_events.index("loader") < resource_events.index("sample", resource_events.index("loader") + 1)
     assert len(loader_calls) == 1
     assert runtime.queries == [("find this",)]
     assert read_count == 4
