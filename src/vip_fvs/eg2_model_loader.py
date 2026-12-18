@@ -11,6 +11,7 @@ import json
 import os
 import resource
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
@@ -99,10 +100,15 @@ def verify_eg2_artifact_inventory(model_root: str | Path) -> list[dict[str, obje
     return inventory
 
 
-def sample_local_mps_resources(start_monotonic: float, temp_root: Path) -> EG2ResourceSnapshot:
+def sample_local_mps_resources(
+    start_monotonic: float, temp_root: Path, *, torch_module: object | None = None,
+) -> EG2ResourceSnapshot:
     """Sample process RSS (bytes), MPS allocated/driver bytes, and temp disk bytes."""
     import time
-    import torch
+    if torch_module is None:
+        import torch
+    else:
+        torch = torch_module
 
     ru = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     peak_rss_bytes = int(ru) if os.uname().sysname == "Darwin" else int(ru) * 1024
@@ -116,6 +122,26 @@ def sample_local_mps_resources(start_monotonic: float, temp_root: Path) -> EG2Re
         mps_driver_bytes=mps_driver,
         temp_bytes=int(temp_bytes),
     )
+
+
+@dataclass(frozen=True, slots=True)
+class _AuthorizedInitialResourceGuard:
+    """Closed limits captured from the validated library-search construction gate."""
+    authority_sha256: str
+    max_rss_bytes: int
+    max_mps_driver_bytes: int
+    max_temp_bytes: int
+
+    def enforce(self, snapshot: EG2ResourceSnapshot, authority_sha256: str) -> None:
+        if authority_sha256 != self.authority_sha256:
+            raise ValueError("EG2_INITIAL_RESOURCE_AUTHORITY_MISMATCH")
+        if type(snapshot) is not EG2ResourceSnapshot:
+            raise ValueError("EG2_INITIAL_RESOURCE_LIMIT_EXCEEDED")
+        values = (snapshot.peak_rss_bytes, snapshot.mps_driver_bytes, snapshot.temp_bytes)
+        limits = (self.max_rss_bytes, self.max_mps_driver_bytes, self.max_temp_bytes)
+        if any(type(value) is not int or value < 0 or value > limit
+               for value, limit in zip(values, limits, strict=True)):
+            raise ValueError("EG2_INITIAL_RESOURCE_LIMIT_EXCEEDED")
 
 
 def _validate_retention_count(num_frames_seq: object, expected_frames: int) -> int:
@@ -363,9 +389,6 @@ def load_controlled_local_eg2_runtime(
     else:
         SentenceTransformer = _sentence_transformer_cls
 
-    if not torch.backends.mps.is_available():
-        raise RuntimeError("EG2_MPS_UNAVAILABLE")
-
     if representation_version == "direct-modality-v2":
         if type(direct_modality_identity) is not DirectModalityEG2Identity:
             raise ValueError("EG2_DIRECT_MODALITY_IDENTITY_REQUIRED")
@@ -566,6 +589,41 @@ def load_controlled_local_eg2_runtime(
             raise ValueError("EG2_PRECALL_BINDING_REQUIRED")
     elif direct_modality_identity is not None or expected_profile_fingerprints is not None:
         raise ValueError("EG2_LEGACY_PROFILE_OVERRIDE_REFUSED")
+
+    controlled_resource_path = (
+        personal_local_library_search_gate is not None
+        or (representation_version == "direct-modality-v2" and precall_binding is not None
+            and type(precall_binding).__name__ == "OrdinaryV2BuildPrecallBinding")
+    )
+    if controlled_resource_path:
+        if not torch.backends.mps.is_available():
+            raise RuntimeError("EG2_MPS_UNAVAILABLE")
+        synchronize = getattr(getattr(torch, "mps", None), "synchronize", None)
+        if not callable(synchronize):
+            raise RuntimeError("EG2_MPS_SYNCHRONIZATION_UNAVAILABLE")
+        synchronize()
+
+    if personal_local_library_search_gate is not None:
+        authorization = personal_local_library_search_gate._session.authorization.to_dict()
+        resource_guard = _AuthorizedInitialResourceGuard(
+            authority_sha256=personal_local_library_search_gate.authorization_sha256,
+            max_rss_bytes=authorization["max_rss_bytes"],
+            max_mps_driver_bytes=authorization["max_mps_driver_bytes"],
+            max_temp_bytes=authorization["max_temp_bytes"],
+        )
+        sampler = sample_local_mps_resources
+        snapshot = sampler(time.monotonic(), Path(tempfile.gettempdir()), torch_module=torch)
+        resource_guard.enforce(snapshot, personal_local_library_search_gate.authorization_sha256)
+    elif controlled_resource_path and precall_binding is not None:
+        limits = expected_binding_values or {}
+        resource_guard = _AuthorizedInitialResourceGuard(
+            authority_sha256=str(expected_binding_digest),
+            max_rss_bytes=int(limits["max_rss_bytes"]),
+            max_mps_driver_bytes=int(limits["max_mps_driver_bytes"]),
+            max_temp_bytes=int(limits["max_temp_bytes"]),
+        )
+        snapshot = sample_local_mps_resources(time.monotonic(), Path(tempfile.gettempdir()), torch_module=torch)
+        resource_guard.enforce(snapshot, str(expected_binding_digest))
 
     if representation_version == "direct-modality-v2" and _before_physical_load is not None:
         _before_physical_load()

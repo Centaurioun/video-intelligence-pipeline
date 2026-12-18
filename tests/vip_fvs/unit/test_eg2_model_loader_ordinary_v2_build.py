@@ -11,6 +11,17 @@ from test_eg2_candidate_identity import _fixed_fake_runtime_inputs
 from test_ordinary_v2_build_authority import _build_scope, _release, _source_rights, _trust
 
 
+@pytest.fixture(autouse=True)
+def _synthetic_torch_fixture(monkeypatch):
+    """Supply only the tensor constructors used by generated identity fixtures."""
+    import sys
+    import types
+    import numpy as np
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
+        zeros=lambda shape: np.zeros(shape), ones=lambda shape: np.ones(shape),
+    ))
+
+
 def _build_loader_fixture(
     monkeypatch, tmp_path, *, source_rights=None, window_fingerprints=None,
     prepared_frame_ids=None, generation_id=None, revision_id=None, output_root=None,
@@ -54,9 +65,25 @@ def _build_loader_fixture(
 def test_actual_shared_loader_constructs_once_with_verified_test_only_build_authority(monkeypatch, tmp_path):
     from vip_fvs import eg2_model_loader
     from vip_fvs.eg2_candidate_identity import _ordinary_v2_build_test_scope
+    import sys
+    import types
+    import numpy as np
+
+    # The shared identity fixture only needs shaped synthetic frame payloads.
+    # Keep this generated test independent of a real Torch installation.
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
+        zeros=lambda shape: np.zeros(shape), ones=lambda shape: np.ones(shape),
+    ))
 
     model_root, identity, profiles, release, reservation, binding, scope = _build_loader_fixture(monkeypatch, tmp_path)
     calls = []
+    from vip_fvs.eg2_runtime import EG2ResourceSnapshot
+    monkeypatch.setattr(eg2_model_loader, "sample_local_mps_resources", lambda *_args, **_kwargs: (
+        calls.append("initial-telemetry") or EG2ResourceSnapshot(
+            elapsed_seconds=0.01, peak_rss_bytes=1, mps_allocated_bytes=1,
+            mps_driver_bytes=1, temp_bytes=1,
+        )
+    ))
 
     class Module:
         def __init__(self):
@@ -79,6 +106,17 @@ def test_actual_shared_loader_constructs_once_with_verified_test_only_build_auth
 
     class Torch:
         bfloat16 = object()
+        class mps:
+            @staticmethod
+            def synchronize():
+                calls.append("mps-synchronize")
+            @staticmethod
+            def current_allocated_memory():
+                calls.append("initial-telemetry")
+                return 0
+            @staticmethod
+            def driver_allocated_memory():
+                return 0
 
         class backends:
             class mps:
@@ -98,11 +136,15 @@ def test_actual_shared_loader_constructs_once_with_verified_test_only_build_auth
             _sentence_transformer_cls=SentenceTransformer, _torch_module=Torch(),
             _offline_override_for_test=True,
         )
-    assert calls == ["physical-constructor"]
+    assert calls == ["mps-synchronize", "initial-telemetry", "physical-constructor"]
+    # Controlled MPS setup and the initial resource sample must precede the
+    # physical constructor (the injected Torch double keeps this generated-only).
+    assert calls.index("mps-synchronize") < calls.index("physical-constructor")
     assert point_runtime.profile.representation_kind == "POINT"
     assert video_runtime.profile.representation_kind == "VIDEO_WINDOW"
     assert point_runtime.is_test_double is True
     assert video_runtime.is_test_double is True
+    calls.clear()
     with pytest.raises(ValueError, match="already claimed"):
         with _ordinary_v2_build_test_scope(release, reservation):
             eg2_model_loader.load_controlled_local_eg2_runtime(
@@ -116,7 +158,170 @@ def test_actual_shared_loader_constructs_once_with_verified_test_only_build_auth
                 _sentence_transformer_cls=SentenceTransformer, _torch_module=Torch(),
                 _offline_override_for_test=True,
             )
-    assert calls == ["physical-constructor"]
+    assert calls == ["mps-synchronize", "initial-telemetry"]
+
+
+def test_controlled_mps_initialization_failure_prevents_physical_constructor(monkeypatch, tmp_path):
+    from vip_fvs import eg2_model_loader
+    from vip_fvs.eg2_candidate_identity import _ordinary_v2_build_test_scope
+    import sys, types, numpy as np
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
+        zeros=lambda shape: np.zeros(shape), ones=lambda shape: np.ones(shape)))
+    model_root, identity, profiles, release, reservation, binding, scope = _build_loader_fixture(monkeypatch, tmp_path)
+    calls = []
+    class Torch:
+        bfloat16 = object()
+        class mps:
+            @staticmethod
+            def synchronize():
+                calls.append("sync")
+                raise RuntimeError("synthetic init failure")
+        class backends:
+            class mps:
+                @staticmethod
+                def is_available(): return True
+    class Constructor:
+        def __new__(cls, *_args, **_kwargs):
+            calls.append("constructor")
+            raise AssertionError("must not construct")
+    with _ordinary_v2_build_test_scope(release, reservation), pytest.raises(RuntimeError, match="synthetic init failure"):
+        eg2_model_loader.load_controlled_local_eg2_runtime(
+            model_root=model_root, model_revision=identity.model_revision,
+            weights_sha256=identity.weights_sha256, processor_digest=identity.processor_digest,
+            processor_observations_out=[], artifact_inventory_sha256=identity.model_inventory_sha256,
+            representation_version="direct-modality-v2", direct_modality_identity=identity,
+            expected_profile_fingerprints=tuple(p.profile_fingerprint for p in profiles),
+            precall_binding=binding, expected_binding_digest=binding.sha256,
+            expected_binding_values=scope.to_dict(), model_entry_observations_out=[],
+            _sentence_transformer_cls=Constructor, _torch_module=Torch(), _offline_override_for_test=True)
+    assert calls == ["sync"]
+
+
+@pytest.mark.parametrize("snapshot, expected", [
+    (None, "EG2_INITIAL_RESOURCE_LIMIT_EXCEEDED"),
+    ("over", "EG2_INITIAL_RESOURCE_LIMIT_EXCEEDED"),
+])
+def test_initial_resource_guard_fails_closed(monkeypatch, tmp_path, snapshot, expected):
+    from vip_fvs import eg2_model_loader
+    from vip_fvs.eg2_candidate_identity import _ordinary_v2_build_test_scope
+    import sys, types, numpy as np
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
+        zeros=lambda shape: np.zeros(shape), ones=lambda shape: np.ones(shape)))
+    model_root, identity, profiles, release, reservation, binding, scope = _build_loader_fixture(monkeypatch, tmp_path)
+    events = []
+    from vip_fvs.eg2_runtime import EG2ResourceSnapshot
+    def sample(*_args, **_kwargs):
+        events.append("sample")
+        if snapshot is None: return None
+        return EG2ResourceSnapshot(elapsed_seconds=0.01,
+            peak_rss_bytes=(scope.max_rss_bytes + 1 if snapshot == "over" else 1),
+            mps_allocated_bytes=1, mps_driver_bytes=1, temp_bytes=1)
+    monkeypatch.setattr(eg2_model_loader, "sample_local_mps_resources", sample)
+    class Torch:
+        bfloat16 = object()
+        class mps:
+            @staticmethod
+            def synchronize(): events.append("sync")
+        class backends:
+            class mps:
+                @staticmethod
+                def is_available(): return True
+    class Constructor:
+        def __new__(cls, *_args, **_kwargs): events.append("constructor"); raise AssertionError
+    with _ordinary_v2_build_test_scope(release, reservation), pytest.raises((ValueError, TypeError), match=expected):
+        eg2_model_loader.load_controlled_local_eg2_runtime(
+            model_root=model_root, model_revision=identity.model_revision,
+            weights_sha256=identity.weights_sha256, processor_digest=identity.processor_digest,
+            processor_observations_out=[], artifact_inventory_sha256=identity.model_inventory_sha256,
+            representation_version="direct-modality-v2", direct_modality_identity=identity,
+            expected_profile_fingerprints=tuple(p.profile_fingerprint for p in profiles),
+            precall_binding=binding, expected_binding_digest=binding.sha256,
+            expected_binding_values=scope.to_dict(), model_entry_observations_out=[],
+            _sentence_transformer_cls=Constructor, _torch_module=Torch(), _offline_override_for_test=True)
+    assert events == ["sync", "sample"]
+
+
+def test_invalid_preflight_binding_fails_before_mps(monkeypatch, tmp_path):
+    from vip_fvs import eg2_model_loader
+    from vip_fvs.eg2_candidate_identity import _ordinary_v2_build_test_scope
+    import sys, types, numpy as np
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
+        zeros=lambda shape: np.zeros(shape), ones=lambda shape: np.ones(shape)))
+    model_root, identity, profiles, release, reservation, binding, scope = _build_loader_fixture(monkeypatch, tmp_path)
+    events=[]
+    class Torch:
+        bfloat16=object()
+        class mps:
+            @staticmethod
+            def synchronize(): events.append("sync")
+        class backends:
+            class mps:
+                @staticmethod
+                def is_available(): events.append("available"); return True
+    with _ordinary_v2_build_test_scope(release,reservation), pytest.raises(ValueError):
+        eg2_model_loader.load_controlled_local_eg2_runtime(
+            model_root=model_root, model_revision=identity.model_revision,
+            weights_sha256=identity.weights_sha256, processor_digest=identity.processor_digest,
+            processor_observations_out=[], artifact_inventory_sha256=identity.model_inventory_sha256,
+            representation_version="direct-modality-v2", direct_modality_identity=identity,
+            expected_profile_fingerprints=tuple(p.profile_fingerprint for p in profiles),
+            precall_binding=binding, expected_binding_digest="0"*64,
+            expected_binding_values=scope.to_dict(), model_entry_observations_out=[],
+            _sentence_transformer_cls=object, _torch_module=Torch(), _offline_override_for_test=True)
+    assert events == []
+
+
+def test_final_authority_revalidation_denial_prevents_construction(monkeypatch, tmp_path):
+    from vip_fvs import eg2_model_loader, eg2_candidate_identity
+    from vip_fvs.eg2_candidate_identity import _ordinary_v2_build_test_scope
+    import sys, types, numpy as np
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
+        zeros=lambda shape: np.zeros(shape), ones=lambda shape: np.ones(shape)))
+    model_root, identity, profiles, release, reservation, binding, scope = _build_loader_fixture(monkeypatch, tmp_path)
+    events=[]; calls={"validate":0}
+    from vip_fvs.eg2_runtime import EG2ResourceSnapshot
+    monkeypatch.setattr(eg2_model_loader, "sample_local_mps_resources", lambda *_a, **_k: (
+        events.append("sample") or EG2ResourceSnapshot(.01, 1, 1, 1, 1)))
+    original=eg2_candidate_identity._validate_ordinary_v2_build_binding_for_test
+    def validate(*args, **kwargs):
+        calls["validate"] += 1
+        if calls["validate"] == 2: raise ValueError("synthetic final authority expiry")
+        return original(*args, **kwargs)
+    monkeypatch.setattr(eg2_candidate_identity,"_validate_ordinary_v2_build_binding_for_test",validate)
+    class Torch:
+        bfloat16=object()
+        class mps:
+            @staticmethod
+            def synchronize(): events.append("sync")
+        class backends:
+            class mps:
+                @staticmethod
+                def is_available(): return True
+    class Constructor:
+        def __new__(cls,*a,**k): events.append("constructor"); raise AssertionError
+    with _ordinary_v2_build_test_scope(release,reservation), pytest.raises(ValueError,match="synthetic final authority expiry"):
+        eg2_model_loader.load_controlled_local_eg2_runtime(
+            model_root=model_root, model_revision=identity.model_revision, weights_sha256=identity.weights_sha256,
+            processor_digest=identity.processor_digest, processor_observations_out=[],
+            artifact_inventory_sha256=identity.model_inventory_sha256, representation_version="direct-modality-v2",
+            direct_modality_identity=identity, expected_profile_fingerprints=tuple(p.profile_fingerprint for p in profiles),
+            precall_binding=binding, expected_binding_digest=binding.sha256, expected_binding_values=scope.to_dict(),
+            model_entry_observations_out=[], _sentence_transformer_cls=Constructor,_torch_module=Torch(),
+            _offline_override_for_test=True)
+    assert events == ["sync", "sample"]
+
+
+def test_library_gate_rejects_callback_override():
+    from vip_fvs import eg2_model_loader
+    from vip_fvs.personal_local_library_session import PersonalLocalLibrarySearchConstructionGate
+    gate = object.__new__(PersonalLocalLibrarySearchConstructionGate)
+    with pytest.raises(ValueError, match="EG2_LIBRARY_SEARCH_CALLBACK_OR_BINDING_OVERRIDE_REFUSED"):
+        eg2_model_loader.load_controlled_local_eg2_runtime(
+            model_root="unused", model_revision="r", weights_sha256="a"*64,
+            processor_digest="b"*64, processor_observations_out=[],
+            representation_version="direct-modality-v2", personal_local_library_search_gate=gate,
+            _before_physical_load=lambda: None, _offline_override_for_test=True,
+            _sentence_transformer_cls=object, _torch_module=object())
 
 
 def test_personal_local_gate_checks_consent_and_identity_before_one_fake_construction(tmp_path):
@@ -238,6 +443,13 @@ def test_personal_local_gate_checks_consent_and_identity_before_one_fake_constru
 
     class Torch:
         bfloat16 = object()
+        class mps:
+            @staticmethod
+            def synchronize(): pass
+            @staticmethod
+            def current_allocated_memory(): return 0
+            @staticmethod
+            def driver_allocated_memory(): return 0
 
         class backends:
             class mps:

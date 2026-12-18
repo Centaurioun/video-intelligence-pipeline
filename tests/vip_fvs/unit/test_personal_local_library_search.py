@@ -3,11 +3,19 @@ from __future__ import annotations
 import copy
 import hashlib
 import inspect
+import sys
+import types
 from fractions import Fraction
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
+
+
+@pytest.fixture(autouse=True)
+def _synthetic_torch_for_generated_fixtures(monkeypatch):
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
+        zeros=lambda shape: np.zeros(shape), ones=lambda shape: np.ones(shape)))
 
 
 def test_library_search_implementation_digest_is_stable_sha256():
