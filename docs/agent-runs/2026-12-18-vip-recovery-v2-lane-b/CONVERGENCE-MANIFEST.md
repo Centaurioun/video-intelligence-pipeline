@@ -9,7 +9,7 @@
 - Integration base: accepted F23 `78246b60a6dfa66eeadee02918872b866e5f2568`, tree `0ba27c95008c17f5250a130e946b0da582a9825d`; this branch was created at that exact commit, without reconstructing F23.
 - Implementation commit: `b627ceedce17673cdb085645e4049ec94fa64a77`, tree `519342a3377ef8fe29cbe3b2abb014ac884bf242`.
 - Scope: restore the accepted MCP stdio service and focused generated-only tests on F23. No canonical-main integration, real-media operation, provider call, protected model/runtime change, native app/Bridge launch, or PR merge.
-- State: implementation and focused verification complete; private integration-branch publication remains authorized after final remote fast-forward check. `mcp_tools.py` and E12 parity bytes are unchanged from the F23 anchor.
+- State: implementation and focused verification complete. The implementation branch checkpoint was published and fetched back at the exact same SHA; this final receipt update is a docs-only descendant. `mcp_tools.py` and E12 parity bytes are unchanged from the F23 anchor.
 
 ## Exact source and blob provenance
 
@@ -68,4 +68,6 @@ Final-tip verifier invocation with abbreviated expected HEAD `3a9de747` failed i
 
 ## Exclusions and publication state
 
-No PRs #383–386 merged. No force-push, canonical-main integration, real-media access, model/provider request, production runtime, native app/Bridge launch, or external-service egress occurred. The branch publication step must fetch/compare the exact remote ref and use a fast-forward-safe non-force push. Canonical `main` is not changed by this lane.
+Published checkpoint: branch `integration/vip-recovery-v2` at `0fb54d06df54e3bf74bafe30105a76cf07f31966`, tree `b91c58bdb120db9f1179ba2447c1340b21f552e2`; after push and exact-ref fetch, local HEAD and `origin/integration/vip-recovery-v2` matched. At that check, local `main` and `origin/main` both remained `4dda87bdc4e90d2b30cfb23280e91827d7b2ae50`. This manifest update is a docs-only descendant and must itself be pushed fast-forward.
+
+No PRs #383–386 merged. No force-push, canonical-main integration, real-media access, model/provider request, production runtime, or native app/Bridge launch occurred. The verifier's GitHub privacy metadata query and Git origin fetch/push were performed under this publication authorization; no model/provider or media egress occurred. Canonical `main` is not changed by this lane.
