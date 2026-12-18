@@ -347,7 +347,7 @@ def test_library_executor_consumes_one_authorized_lease_and_ranks_members_global
             "expected_profile_fingerprints": tuple(item.profile_fingerprint for item in profiles),
         },
         resource_sampler=lambda _started, _root: SimpleNamespace(
-            peak_rss_bytes=1, mps_driver_bytes=1, temp_bytes=0,
+            peak_rss_bytes=1, mps_driver_bytes=None, temp_bytes=0,
         ),
     )
     read_count = 0

@@ -284,9 +284,13 @@ class PersonalLocalLibrarySearchExecutor:
             sample = sampler(time.monotonic(), temp_root)
             values = {
                 "rss_bytes": getattr(sample, "peak_rss_bytes", None),
-                "mps_driver_bytes": getattr(sample, "mps_driver_bytes", None),
                 "temp_bytes": getattr(sample, "temp_bytes", None),
             }
+            # Before the shared loader runs, enforce only process-local limits.
+            # The loader owns controlled MPS initialization and initial MPS
+            # telemetry; None remains unavailable rather than becoming zero.
+            if boundary != "before_constructor":
+                values["mps_driver_bytes"] = getattr(sample, "mps_driver_bytes", None)
             for name, observed in values.items():
                 if observed is not None and (
                     type(observed) is not int or observed < 0 or observed > resource_limits[name]
