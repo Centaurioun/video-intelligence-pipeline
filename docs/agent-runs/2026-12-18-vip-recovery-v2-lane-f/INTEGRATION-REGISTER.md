@@ -82,4 +82,12 @@ This diagnosis does not change the A2/A3 worker dispatch blockers above or autho
 
 No accepted tests or audits were repeated for this checkpoint. The B merge remains unpublished; operational, activation, provider, real-media, native execution, and canonical-main holds remain unchanged.
 
+## RUL-305 material state update
+
+- **D Bridge repair:** conditional repair completed at `dc126b35932966359ba99f2eff99a19cc11f621b`, tree `b51d6ffb48b58d1af93805017ec0857ce62116c7`. The reported fix accepts a validated `HitKey` or dict in `resolve_window_reference`, addressing the exact failing predicate. Generated synthetic end-to-end result: 1 passed. D reports its remote branch matches and worktree is clean. Exact independent review remains pending; B integration stays held until that review/disposition.
+- **A1/B12:** final invocation package submitted to Architect. Final binding and trusted digest are absent; the attempt remains uncreated. Operational activation/execution remains held.
+- **A2/A3:** existing C/E instances were reused for read-only target-worktree preflights. Implementation remains pending access/ownership confirmation. This updates the earlier dispatch state without changing the no-source-change status or authorizing alternate execution.
+
+No code, tests, or operations were performed by Lane F for this update. All model/MPS, media, provider, native app/Bridge operation, B12 activation, and canonical-main integration holds remain in force.
+
 No model or MPS execution, media indexing/decoding/retrieval, native app/Bridge operation, provider/network operation, or actual B12 qualification is authorized by this register. Reserved release remains unactivated; canonical-main integration remains held.
