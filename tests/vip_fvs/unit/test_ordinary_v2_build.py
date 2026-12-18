@@ -74,9 +74,12 @@ def _spawned_test_only_build_child(connection, workdir):
 def _spawned_test_only_build_child_impl(connection, workdir):
     """Build a fixed synthetic TEST_ONLY revision entirely inside a fresh child."""
     import base64
+    import sys
     from pathlib import Path
     from gate0.canonical_json import canonical_bytes
     from persistent_local_index.video_persistence import video_revision_paths
+    from vip_fvs import eg2_model_loader
+    from vip_fvs.eg2_runtime import EG2ResourceSnapshot
     from vip_fvs.ordinary_v2_build import _build_prepared_video_revision_for_test
 
     class ChildPatch:
@@ -84,7 +87,15 @@ def _spawned_test_only_build_child_impl(connection, workdir):
         def setattr(target, name, value):
             setattr(target, name, value)
 
+        @staticmethod
+        def setitem(target, name, value):
+            target[name] = value
+
     root = Path(workdir)
+    ChildPatch.setattr(eg2_model_loader, "sample_local_mps_resources", lambda *_a, **_k: EG2ResourceSnapshot(
+        elapsed_seconds=0.01, peak_rss_bytes=1, mps_allocated_bytes=1,
+        mps_driver_bytes=1, temp_bytes=1,
+    ))
     spec, identity, window, fixture = _prepared_fixture(ChildPatch(), root)
     model_root, direct_identity, profiles, release, reservation, binding, scope = fixture
 
@@ -108,6 +119,19 @@ def _spawned_test_only_build_child_impl(connection, workdir):
 
     class Torch:
         bfloat16 = object()
+
+        class mps:
+            @staticmethod
+            def synchronize():
+                pass
+
+            @staticmethod
+            def current_allocated_memory():
+                return 1
+
+            @staticmethod
+            def driver_allocated_memory():
+                return 1
 
         class backends:
             class mps:
@@ -140,6 +164,12 @@ def _prepared_fixture(monkeypatch, tmp_path):
     from dataclasses import replace
     from vip_fvs.eg2_qualification import prepare_direct_modality_index_identities
     from test_eg2_candidate_identity import _fixed_fake_runtime_inputs
+    import sys
+    import types
+
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
+        zeros=lambda shape: np.zeros(shape), ones=lambda shape: np.ones(shape),
+    ))
 
     revision_id = str(uuid.uuid4())
     _record, _model_root, _direct_identity, profiles, window, _old_identity = _fixed_fake_runtime_inputs(tmp_path)
@@ -161,8 +191,121 @@ def _prepared_fixture(monkeypatch, tmp_path):
     return spec, identity, window, fixture
 
 
+def test_ordinary_v2_build_enforces_process_budget_before_mps_initialization(monkeypatch, tmp_path):
+    import sys
+    import types
+    from types import SimpleNamespace
+    from vip_fvs import eg2_model_loader, ordinary_v2_build
+    from vip_fvs.eg2_runtime import EG2ResourceSnapshot
+    from vip_fvs.ordinary_v2_build import OrdinaryV2BuildDenied, _build_prepared_video_revision_for_test
+
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
+        zeros=lambda shape: np.zeros(shape), ones=lambda shape: np.ones(shape),
+    ))
+    spec, _identity, window, fixture = _prepared_fixture(monkeypatch, tmp_path)
+    model_root, direct_identity, profiles, release, reservation, binding, scope = fixture
+    events = []
+    monkeypatch.setattr(ordinary_v2_build.resource, "getrusage", lambda *_: SimpleNamespace(
+        ru_maxrss=scope.max_rss_bytes + 1 if sys.platform == "darwin"
+        else (scope.max_rss_bytes // 1024) + 1,
+    ))
+    monkeypatch.setattr(eg2_model_loader, "sample_local_mps_resources", lambda *_a, **_k: (
+        events.append("initial-telemetry") or EG2ResourceSnapshot(
+            elapsed_seconds=0.01, peak_rss_bytes=1, mps_allocated_bytes=1,
+            mps_driver_bytes=1, temp_bytes=1,
+        )
+    ))
+
+    class Torch:
+        bfloat16 = object()
+
+        class mps:
+            @staticmethod
+            def synchronize():
+                events.append("sync")
+
+        class backends:
+            class mps:
+                @staticmethod
+                def is_available():
+                    events.append("available")
+                    return True
+
+    class Constructor:
+        def __new__(cls, *_args, **_kwargs):
+            events.append("constructor")
+            raise AssertionError("constructor must not run")
+
+    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_RESOURCE_CEILING_EXCEEDED"):
+        _build_prepared_video_revision_for_test(
+            model_root=model_root, direct_identity=direct_identity, profiles=profiles,
+            release=release, reservation=reservation, binding=binding, expected_scope=scope,
+            video_spec=spec, windows=(window,), sentence_transformer_cls=Constructor,
+            torch_module=Torch(), index_root=tmp_path / "index",
+        )
+
+    assert events == []
+    assert not (tmp_path / "index" / scope.generation_id / scope.revision_id).exists()
+    assert not (tmp_path / "loader-reservations" / f"{reservation.reservation_id}.constructor-claim.json").exists()
+
+
+def test_ordinary_v2_build_refuses_initial_mps_budget_before_constructor(monkeypatch, tmp_path):
+    import sys
+    import types
+    from vip_fvs import eg2_model_loader
+    from vip_fvs.eg2_runtime import EG2ResourceSnapshot
+    from vip_fvs.ordinary_v2_build import _build_prepared_video_revision_for_test
+
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
+        zeros=lambda shape: np.zeros(shape), ones=lambda shape: np.ones(shape),
+    ))
+    spec, _identity, window, fixture = _prepared_fixture(monkeypatch, tmp_path)
+    model_root, direct_identity, profiles, release, reservation, binding, scope = fixture
+    events = []
+    monkeypatch.setattr(eg2_model_loader, "sample_local_mps_resources", lambda *_a, **_k: (
+        events.append("initial-telemetry") or EG2ResourceSnapshot(
+            elapsed_seconds=0.01, peak_rss_bytes=1, mps_allocated_bytes=1,
+            mps_driver_bytes=scope.max_mps_driver_bytes + 1, temp_bytes=1,
+        )
+    ))
+
+    class Torch:
+        bfloat16 = object()
+
+        class mps:
+            @staticmethod
+            def synchronize():
+                events.append("sync")
+
+        class backends:
+            class mps:
+                @staticmethod
+                def is_available():
+                    events.append("available")
+                    return True
+
+    class Constructor:
+        def __new__(cls, *_args, **_kwargs):
+            events.append("constructor")
+            raise AssertionError("constructor must not run")
+
+    with pytest.raises((ValueError, TypeError), match="EG2_INITIAL_RESOURCE_LIMIT_EXCEEDED"):
+        _build_prepared_video_revision_for_test(
+            model_root=model_root, direct_identity=direct_identity, profiles=profiles,
+            release=release, reservation=reservation, binding=binding, expected_scope=scope,
+            video_spec=spec, windows=(window,), sentence_transformer_cls=Constructor,
+            torch_module=Torch(), index_root=tmp_path / "index",
+        )
+
+    assert events == ["available", "sync", "initial-telemetry"]
+    assert not (tmp_path / "index" / scope.generation_id / scope.revision_id).exists()
+    assert not (tmp_path / "loader-reservations" / f"{reservation.reservation_id}.constructor-claim.json").exists()
+
+
 def test_private_build_composes_shared_loader_one_constructor_and_sealed_unadmitted_output(monkeypatch, tmp_path):
     from persistent_local_index.video_persistence import video_revision_paths
+    from vip_fvs import eg2_model_loader
+    from vip_fvs.eg2_runtime import EG2ResourceSnapshot
     from vip_fvs.ordinary_v2_build import _build_prepared_video_revision_for_test
     from vip_fvs.ordinary_v2_output_evidence import inspect_sealed_ordinary_v2_build_output
 
@@ -191,6 +334,19 @@ def test_private_build_composes_shared_loader_one_constructor_and_sealed_unadmit
     class Torch:
         bfloat16 = object()
 
+        class mps:
+            @staticmethod
+            def synchronize():
+                pass
+
+            @staticmethod
+            def current_allocated_memory():
+                return 1
+
+            @staticmethod
+            def driver_allocated_memory():
+                return 1
+
         class backends:
             class mps:
                 @staticmethod
@@ -206,6 +362,10 @@ def test_private_build_composes_shared_loader_one_constructor_and_sealed_unadmit
         return original_inspect(paths, **kwargs)
 
     monkeypatch.setattr(output_inspector, "inspect_sealed_ordinary_v2_build_output", observe_before_publication)
+    monkeypatch.setattr(eg2_model_loader, "sample_local_mps_resources", lambda *_a, **_k: EG2ResourceSnapshot(
+        elapsed_seconds=0.01, peak_rss_bytes=1, mps_allocated_bytes=1,
+        mps_driver_bytes=1, temp_bytes=1,
+    ))
 
     receipt = _build_prepared_video_revision_for_test(
         model_root=model_root, direct_identity=direct_identity, profiles=profiles,
@@ -298,8 +458,28 @@ def test_shared_parent_publisher_refuses_invalid_terminal_state_before_completio
         def __new__(cls, *_args, **_kwargs):
             return Model()
 
+    from vip_fvs import eg2_model_loader
+    from vip_fvs.eg2_runtime import EG2ResourceSnapshot
+    monkeypatch.setattr(eg2_model_loader, "sample_local_mps_resources", lambda *_a, **_k: EG2ResourceSnapshot(
+        elapsed_seconds=0.01, peak_rss_bytes=1, mps_allocated_bytes=1,
+        mps_driver_bytes=1, temp_bytes=1,
+    ))
+
     class Torch:
         bfloat16 = object()
+
+        class mps:
+            @staticmethod
+            def synchronize():
+                pass
+
+            @staticmethod
+            def current_allocated_memory():
+                return 1
+
+            @staticmethod
+            def driver_allocated_memory():
+                return 1
 
         class backends:
             class mps:
@@ -433,12 +613,18 @@ def test_parent_reconciliation_reaches_bounded_lock_before_any_inspector(monkeyp
     import vip_fvs.ordinary_v2_build_authority as authority
     import vip_fvs.eg2_candidate_identity as identity_module
     import vip_fvs.ordinary_v2_output_evidence as output_module
-    from test_local_v2_authority import _captured_trust_helper_runtime
+    import vip_fvs.eg2_model_loader as loader_module
+    from vip_fvs.eg2_runtime import EG2ResourceSnapshot
+    import vip_fvs.local_v2_authority as helper_authority
     from vip_fvs.source_authority.macos_runtime import invoke_helper
     from vip_fvs.source_authority.macos_protocol import NativeAuthorityError
 
     spec, identity, window, fixture = _prepared_fixture(monkeypatch, tmp_path)
     model_root, direct_identity, profiles, release, reservation, binding, scope = fixture
+    monkeypatch.setattr(loader_module, "sample_local_mps_resources", lambda *_a, **_k: EG2ResourceSnapshot(
+        elapsed_seconds=0.01, peak_rss_bytes=1, mps_allocated_bytes=1,
+        mps_driver_bytes=1, temp_bytes=1,
+    ))
 
     class Module:
         def __init__(self):
@@ -460,6 +646,19 @@ def test_parent_reconciliation_reaches_bounded_lock_before_any_inspector(monkeyp
 
     class Torch:
         bfloat16 = object()
+
+        class mps:
+            @staticmethod
+            def synchronize():
+                pass
+
+            @staticmethod
+            def current_allocated_memory():
+                return 1
+
+            @staticmethod
+            def driver_allocated_memory():
+                return 1
 
         class backends:
             class mps:
@@ -499,7 +698,7 @@ def test_parent_reconciliation_reaches_bounded_lock_before_any_inspector(monkeyp
     monkeypatch.setattr(build_module, "_validated_persisted_reservation", lambda **_kwargs: reservation)
     monkeypatch.setattr(identity_module.OrdinaryV2BuildPrecallBinding, "from_verified_authority",
                         classmethod(lambda _cls, *_args: binding))
-    helper_authority, helper_runtime = _captured_trust_helper_runtime(monkeypatch)
+    helper_runtime = SimpleNamespace(runner=helper_authority._run_build_budgeted_helper)
     helper_timeouts = []
 
     def observe_parent_validation(*_args, **_kwargs):
@@ -1088,7 +1287,10 @@ def test_pinned_model_free_runtime_identity_matches_r233_qualification_digests(t
     from pathlib import Path
 
     repository = Path(__file__).resolve().parents[3]
-    preflight = json.loads((repository / "docs/agent-runs/2026-12-09-r193-runtime-readiness/R233_LIVE_IDENTITY_PREFLIGHT.json").read_text())
+    preflight_path = repository / "docs/agent-runs/2026-12-09-r193-runtime-readiness/R233_LIVE_IDENTITY_PREFLIGHT.json"
+    if not preflight_path.is_file():
+        pytest.skip("R233 pinned runtime preflight is not present in this checkout")
+    preflight = json.loads(preflight_path.read_text())
     identity = preflight["live_identity"]
     from vip_fvs.eg2_candidate_identity import _PINNED_MODEL
 
