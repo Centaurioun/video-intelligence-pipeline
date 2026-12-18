@@ -118,6 +118,7 @@ def resume_multi_source_reconciliation(
         space_id=spec.space_id,
         allow_unbound_initial_generation=(
             journal.previous_manifest_digest == journal.current_manifest_digest
+            or not previous_manifest.entries
         ),
     )
     _check_manifest_binding(
