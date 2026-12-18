@@ -839,7 +839,7 @@ class MediaAcceptedHitRegistry:
         from .media_presentation_contracts import HitKey
 
         try:
-            hit_key = HitKey.from_dict(identity)
+            hit_key = identity if type(identity) is HitKey else HitKey.from_dict(identity)
             value = hit_key.to_dict()
             key = (value["query_id"], value["query_sha256"])
             canonical_identity = json.dumps(value, sort_keys=True, separators=(",", ":"))
