@@ -231,6 +231,72 @@ struct MediaPresentationStartupConfiguration: Equatable, Sendable {
     }
 }
 
+struct CoreBridgeStartupConfiguration: Equatable, Sendable {
+    var pythonPath: String = ""
+    var projectRoot: String = ""
+    var manifestPath: String = ""
+    var indexRoot: String = ""
+    var sourceManifestPaths: [String] = []
+    var allowedInventoryRoot: String = ""
+    var expectedAttestationSHA256: String = ""
+    var modelProfilePath: String = ""
+    var hybridConfigPath: String = ""
+    var videoConfigPath: String = ""
+
+    static func parse(arguments: [String]) -> CoreBridgeStartupConfiguration? {
+        let singleFlags: Set<String> = [
+            "--python-path",
+            "--project-root",
+            "--manifest-path",
+            "--index-root",
+            "--allowed-inventory-root",
+            "--expected-attestation-sha256",
+            "--model-profile-json",
+            "--hybrid-config-json",
+            "--video-config-json",
+        ]
+        let sourceManifestFlag = "--source-manifest-json"
+        var singleValues: [String: String] = [:]
+        var sourceManifestPaths: [String] = []
+        var sawRecognizedFlag = false
+        var index = 0
+        while index < arguments.count {
+            let flag = arguments[index]
+            if singleFlags.contains(flag) {
+                sawRecognizedFlag = true
+                guard index + 1 < arguments.count else { return nil }
+                let value = arguments[index + 1]
+                guard !value.isEmpty, !value.hasPrefix("--"), singleValues[flag] == nil else { return nil }
+                if flag == "--expected-attestation-sha256", !isValidSHA256(value) { return nil }
+                singleValues[flag] = value
+                index += 2
+            } else if flag == sourceManifestFlag {
+                sawRecognizedFlag = true
+                guard index + 1 < arguments.count else { return nil }
+                let value = arguments[index + 1]
+                guard !value.isEmpty, !value.hasPrefix("--") else { return nil }
+                sourceManifestPaths.append(value)
+                index += 2
+            } else {
+                index += 1
+            }
+        }
+        guard sawRecognizedFlag else { return nil }
+        return CoreBridgeStartupConfiguration(
+            pythonPath: singleValues["--python-path"] ?? "",
+            projectRoot: singleValues["--project-root"] ?? "",
+            manifestPath: singleValues["--manifest-path"] ?? "",
+            indexRoot: singleValues["--index-root"] ?? "",
+            sourceManifestPaths: sourceManifestPaths,
+            allowedInventoryRoot: singleValues["--allowed-inventory-root"] ?? "",
+            expectedAttestationSHA256: singleValues["--expected-attestation-sha256"] ?? "",
+            modelProfilePath: singleValues["--model-profile-json"] ?? "",
+            hybridConfigPath: singleValues["--hybrid-config-json"] ?? "",
+            videoConfigPath: singleValues["--video-config-json"] ?? ""
+        )
+    }
+}
+
 func makeBridgeLaunchConfiguration(python: String, projectRoot: String, manifest: String,
                                    indexRoot: String, modelProfile: String,
                                    hybridConfigPath: String = "",
@@ -1802,6 +1868,18 @@ final class DiscoveryModel: ObservableObject {
         personalLocalLibrarySearchCapability = PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: launcherArguments)
         personalLocalLibrarySearchStartupConfiguration = personalLocalLibrarySearchCapability.startupConfiguration
         mediaPresentationStartupConfiguration = MediaPresentationStartupConfiguration.parse(arguments: launcherArguments)
+        if let coreStartup = CoreBridgeStartupConfiguration.parse(arguments: launcherArguments) {
+            pythonPath = coreStartup.pythonPath
+            projectRoot = coreStartup.projectRoot
+            manifestPath = coreStartup.manifestPath
+            indexRoot = coreStartup.indexRoot
+            sourceManifestPaths = coreStartup.sourceManifestPaths
+            allowedInventoryRoot = coreStartup.allowedInventoryRoot
+            expectedAttestationSHA256 = coreStartup.expectedAttestationSHA256
+            modelProfilePath = coreStartup.modelProfilePath
+            hybridConfigPath = coreStartup.hybridConfigPath
+            videoConfigPath = coreStartup.videoConfigPath
+        }
     }
 
     var discoveryOperationContextID: UUID { startupContextID }
