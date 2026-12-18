@@ -5,9 +5,12 @@ from dataclasses import dataclass
 from fractions import Fraction
 import hashlib
 import math
+import os
 from pathlib import Path
+import resource
 import tempfile
 import time
+from types import SimpleNamespace
 from typing import Mapping
 
 import numpy as np
@@ -30,6 +33,18 @@ from .personal_local_library_snapshot import (
 )
 from .personal_local_video import PersonalLocalStartupConfig, _attempt_directory
 from .video_retrieval import ProfileNeutralVideoSnapshot, score_video_window_vectors
+
+
+def _sample_process_resources(started_at: float, temp_root: Path):
+    """Sample only process RSS and temporary storage; never imports/probes Torch."""
+    usage = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    rss = int(usage) if os.uname().sysname == "Darwin" else int(usage) * 1024
+    temp_bytes = (sum(path.stat().st_size for path in temp_root.rglob("*") if path.is_file())
+                  if temp_root.exists() else 0)
+    return SimpleNamespace(
+        elapsed_seconds=max(0.0, time.monotonic() - started_at),
+        peak_rss_bytes=rss, temp_bytes=temp_bytes,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -279,8 +294,7 @@ class PersonalLocalLibrarySearchExecutor:
                 raise PersonalLocalLibrarySearchDenied("LIBRARY_QUERY_DEADLINE_EXCEEDED")
             sampler = self._resource_sampler
             if sampler is None:
-                from .eg2_model_loader import sample_local_mps_resources
-                sampler = sample_local_mps_resources
+                sampler = _sample_process_resources
             sample = sampler(time.monotonic(), temp_root)
             values = {
                 "rss_bytes": getattr(sample, "peak_rss_bytes", None),
