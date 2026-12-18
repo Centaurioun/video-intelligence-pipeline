@@ -6,7 +6,7 @@ enum BridgeOperation: String, CaseIterable {
     case candidate_detail, source_playback, cached_preview, similarity
     case library, source_identity_playback, cached_preview_identity
     case collection_list, collection_detail, collection_create, collection_rename
-    case collection_add_candidate, collection_remove_selection
+    case collection_add_candidate, collection_add_window, collection_remove_selection
     case collection_list_references, collection_remove_window
     case collection_seek_request
     case index_manager, index_manager_reconcile
@@ -31,6 +31,7 @@ enum BridgeOperation: String, CaseIterable {
         case .collection_create: ["title"]
         case .collection_rename: ["collection_id", "title"]
         case .collection_add_candidate: ["collection_id", "candidate_ref"]
+        case .collection_add_window: ["collection_id", "hit"]
         case .collection_remove_selection: ["collection_id", "selection_id"]
         case .collection_list_references: ["collection_id", "limit", "offset"]
         case .collection_remove_window: ["collection_id", "selection_id"]
@@ -60,6 +61,7 @@ enum BridgeOperation: String, CaseIterable {
         case .collection_create: ["title"]
         case .collection_rename: ["collection_id", "title"]
         case .collection_add_candidate: ["collection_id", "candidate_ref"]
+        case .collection_add_window: ["collection_id", "hit"]
         case .collection_remove_selection: ["collection_id", "selection_id"]
         case .collection_list_references: ["collection_id"]
         case .collection_remove_window: ["collection_id", "selection_id"]
@@ -98,6 +100,7 @@ enum BridgeOperation: String, CaseIterable {
         case .collection_detail: [["collection": .object, "selections": .array]]
         case .collection_create, .collection_rename: [["collection": .object]]
         case .collection_add_candidate: [["selection": .object]]
+        case .collection_add_window: [["reference": .object]]
         case .collection_remove_selection: [[String: BridgePayloadValueKind]()]
         case .collection_list_references: [["references": .array]]
         case .collection_remove_window: [[String: BridgePayloadValueKind]()]
@@ -107,7 +110,7 @@ enum BridgeOperation: String, CaseIterable {
         case .index_manager_reconcile: [["operation_count": .integer, "complete_count": .integer,
                                          "deferred_count": .integer]]
         case .search_personal_local_library:
-            [["operation": .string, "query_id": .string, "snapshot_sha256": .string,
+            [["query_id": .string, "snapshot_sha256": .string,
               "query_sha256": .string, "compatibility_sha256": .string, "hits": .array]]
         case .media_accept_snapshot: [["query_id": .string, "accepted_hit_count": .integer]]
         case .media_status: [["declared_count": .integer, "presence_counts": .object,
@@ -221,6 +224,13 @@ enum BridgeResponseContract {
         guard let result = envelope.result else { throw BridgeError.invalidPayload }
         guard case .object(let object) = result else {
             throw BridgeError.invalidPayload
+        }
+        if operation == .search_personal_local_library, envelope.status == "OK" {
+            guard Set(object.keys) == Set(["query_id", "snapshot_sha256", "query_sha256",
+                                           "compatibility_sha256", "hits"]) else {
+                throw BridgeError.invalidPayload
+            }
+            return
         }
         guard case .string(let innerStatus)? = object["status"] else { throw BridgeError.invalidPayload }
         let expected: Set<String>

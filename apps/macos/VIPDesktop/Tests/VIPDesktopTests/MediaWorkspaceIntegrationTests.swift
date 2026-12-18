@@ -4,6 +4,7 @@ import CoreGraphics
 import ImageIO
 import Foundation
 import Combine
+import AVKit
 @testable import VIPDesktop
 
 @MainActor
@@ -48,15 +49,16 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         private var streamAwareSourceFixture = false
         private var operations: [String] = []
         private var nextSearchStatus = "OK"
-        private var noMatchQueryIDs = Set<String>()
         private var acknowledgedQueryIDs: [String] = []
         private var acceptedQueryID: String?
         private var manifestCommitments: [String: String] = [:]
         private var samplesByScope: [String: [[String: Any]]] = [:]
         private var imageBytesByDerivative: [String: Data] = [:]
         private var lastCollectionSeekArguments: [String: Any]?
+        private var addedWindowReference: [String: Any]?
         var collectionSeekKind = "POINT"
         var collectionSeekUnavailable = false
+        var playbackUnavailable = false
         var observedCollectionSeekArguments: [String: Any]? { lock.lock(); defer { lock.unlock() }; return lastCollectionSeekArguments }
 
         init(imageData: Data) { self.imageData = imageData }
@@ -173,9 +175,8 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                 let queryDigest = Self.digest(Data(query.utf8))
                 let status = nextSearchStatus
                 nextSearchStatus = "OK"
-                if status == "NO_MATCH" { noMatchQueryIDs.insert("q-\(query)") }
-                let hits: [[String: Any]] = status == "NO_MATCH" ? [] : [[
-                    "rank": 1, "score": 0.8, "generation_id": "g", "revision_id": "r",
+                let hits: [[String: Any]] = [[
+                    "rank": 1, "score": status == "NO_MATCH" ? 0.0 : 0.8, "generation_id": "g", "revision_id": "r",
                     "row_id": query == "A" ? 1 : 2, "expected_ordinal": 1,
                     "window_fingerprint": Self.digest(Data("window-\(query)".utf8)), "occurrence_id": "occ-\(query)",
                     "source_revision_id": "sr", "source_sha256": String(repeating: "a", count: 64),
@@ -185,7 +186,6 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                     "evidence_class": "MATCHED", "binding_eligible": false,
                 ]]
                 result = [
-                    "status": status, "operation": "personal-local-library-search", "query": query,
                     "query_id": "q-\(query)", "snapshot_sha256": String(repeating: "b", count: 64),
                     "query_sha256": queryDigest, "compatibility_sha256": String(repeating: "c", count: 64),
                     "hits": hits,
@@ -200,6 +200,26 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                     if collectionSeekKind == "WINDOW" { request["end_pts_exclusive"] = 18001 }
                     result = ["status": "OK", "resolution_state": "AUTHORIZED_AT_RESOLUTION_TIME", "seek_request": request]
                 }
+            case "collection_add_window":
+                guard let collectionID = arguments["collection_id"] as? String,
+                      let hitKey = arguments["hit"] as? [String: Any] else { throw BridgeError.invalidEnvelope }
+                let reference: [String: Any] = [
+                    "selection_id": "w-1", "collection_id": collectionID, "hit_key": hitKey,
+                    "original_query": "find a window", "original_rank": 1, "score": 0.8,
+                    "evidence_class": "MATCHED", "created_at": "now",
+                ]
+                addedWindowReference = reference
+                result = ["status": "OK", "reference": reference]
+            case "source_identity_playback":
+                if playbackUnavailable {
+                    result = ["status": "UNAVAILABLE", "availability": "UNAVAILABLE", "source_locator": NSNull(),
+                              "error_code": "SYNTHETIC_REFUSAL"]
+                } else {
+                    result = ["status": "OK", "availability": "AVAILABLE", "source_locator": "/synthetic/source.mov",
+                              "occurrence_id": "occ-1", "occurrence_identity_state": "VERIFIED",
+                              "custody_state": "PRESERVED", "source_revision_id": "rev-1",
+                              "playback_identity_continuity": "NOT_ESTABLISHED", "error_code": NSNull()]
+                }
             case "collection_remove_selection", "collection_remove_window":
                 result = ["status": "OK"]
             case "collection_detail":
@@ -207,7 +227,7 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                     "collection_id": "c-1", "title": "Synthetic", "created_at": "now", "updated_at": "now",
                 ], "selections": []]
             case "collection_list_references":
-                result = ["status": "OK", "references": [[
+                let fallbackReference: [String: Any] = [
                     "selection_id": "w-1", "collection_id": "c-1",
                     "hit_key": [
                         "query_id": "q", "query_sha256": "8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf",
@@ -222,15 +242,15 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                     ],
                     "original_query": "q", "original_rank": 1, "score": 0.8,
                     "evidence_class": "MATCHED", "created_at": "now",
-                ]]]
+                ]
+                result = ["status": "OK", "references": [addedWindowReference ?? fallbackReference]]
             case "media_accept_snapshot":
                 guard let queryID = arguments["query_id"] as? String else { throw BridgeError.invalidEnvelope }
                 acknowledgedQueryIDs.append(queryID)
                 acceptedQueryID = queryID
                 let responseQueryID = nextAckResponseQueryID ?? queryID
                 nextAckResponseQueryID = nil
-                result = ["status": "OK", "query_id": queryID,
-                          "accepted_hit_count": noMatchQueryIDs.contains(queryID) ? 0 : 1]
+                result = ["status": "OK", "query_id": queryID, "accepted_hit_count": 1]
                 var ack = result
                 ack["query_id"] = responseQueryID
                 let frame = try Self.frame(requestID: requestID, status: "OK", result: ack)
@@ -1344,11 +1364,18 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         "--personal-local-library-processor-digest", "synthetic-processor",
     ] }
 
-    private func configuredModel(child: AcknowledgementBarrierChild) -> DiscoveryModel {
-        let model = DiscoveryModel(launcherArguments: personalLocalArguments + [
+    private func configuredModel(
+        child: AcknowledgementBarrierChild,
+        seekPlaybackPlayer: @escaping (AVPlayer, CMTime, @escaping (Bool) -> Void) -> Void = { _, _, completion in completion(true) },
+        includeMediaPresentation: Bool = true
+    ) -> DiscoveryModel {
+        let mediaArguments = includeMediaPresentation ? [
             "--media-presentation-config", "/synthetic/config.json",
             "--expected-media-presentation-config-sha256", String(repeating: "d", count: 64),
-        ], bridge: PythonBridge(controller: child))
+        ] : []
+        let model = DiscoveryModel(launcherArguments: personalLocalArguments + mediaArguments,
+           bridge: PythonBridge(controller: child), makePlaybackPlayer: { _ in AVPlayer() },
+           seekPlaybackPlayer: seekPlaybackPlayer)
         model.discoverSearchMode = .personalLocal
         return model
     }
@@ -1380,7 +1407,7 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                                    processorReceipt: String = #"{"processor_id":"fixture"}"#) -> Data {
         let queryHash = digest("q")
         return Data("""
-        {"protocol_version":1,"request_id":"raw-boundary-1","status":"OK","result":{"status":"OK","operation":"personal-local-library-search","query":"q","query_id":"raw-q","snapshot_sha256":"\(String(repeating: "b", count: 64))","query_sha256":"\(queryHash)","compatibility_sha256":"\(String(repeating: "c", count: 64))","hits":[{"rank":1,"score":0.5,"generation_id":"g","revision_id":"r","row_id":0,"expected_ordinal":0,"window_fingerprint":"w","occurrence_id":"o","source_revision_id":"sr","source_sha256":"\(String(repeating: "a", count: 64))","stream_index":0,"start_pts":\(startPTS),"end_pts_exclusive":\(endPTS),"timebase_num":1,"timebase_den":1,"processor_receipt":\(processorReceipt),"policy":{"policy_id":"fixture"},"evidence_class":"MATCHED","binding_eligible":false}]}}
+        {"protocol_version":1,"request_id":"raw-boundary-1","status":"OK","result":{"query_id":"raw-q","snapshot_sha256":"\(String(repeating: "b", count: 64))","query_sha256":"\(queryHash)","compatibility_sha256":"\(String(repeating: "c", count: 64))","hits":[{"rank":1,"score":0.5,"generation_id":"g","revision_id":"r","row_id":0,"expected_ordinal":0,"window_fingerprint":"w","occurrence_id":"o","source_revision_id":"sr","source_sha256":"\(String(repeating: "a", count: 64))","stream_index":0,"start_pts":\(startPTS),"end_pts_exclusive":\(endPTS),"timebase_num":1,"timebase_den":1,"processor_receipt":\(processorReceipt),"policy":{"policy_id":"fixture"},"evidence_class":"MATCHED","binding_eligible":false}]}}
         """.utf8)
     }
 
@@ -1445,6 +1472,86 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         XCTAssertNil(refused.result?.seek_request)
     }
 
+    func testSourceNativePTSConversionUsesRationalTimebaseAndRejectsInvalidClock() throws {
+        let time = try XCTUnwrap(sourcePTSAsCMTime(pts: 9001, timebaseNumerator: 1001, timebaseDenominator: 30000))
+        XCTAssertEqual(CMTimeGetSeconds(time), 9001.0 * 1001.0 / 30000.0, accuracy: 0.000001)
+        XCTAssertNil(sourcePTSAsCMTime(pts: 1, timebaseNumerator: 0, timebaseDenominator: 1))
+        XCTAssertNil(sourcePTSAsCMTime(pts: 1, timebaseNumerator: 1, timebaseDenominator: 0))
+    }
+
+    func testSavedPointPerformsFreshPlaybackAuthorizationAndReportsSeekCompletion() async throws {
+        let child = AcknowledgementBarrierChild(imageData: Data())
+        var observedTime: CMTime?
+        let model = configuredModel(child: child, seekPlaybackPlayer: { _, time, completion in
+            observedTime = time
+            completion(true)
+        })
+        model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+        let selection = try JSONDecoder().decode(BridgeSavedSelection.self, from: Data(#"{"selection_id":"s-1","collection_id":"c-1","occurrence_id":"occ-1","revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"pts":9001,"timebase_num":1001,"timebase_den":30000,"source_availability":"UNAVAILABLE"}"#.utf8))
+        model.savedSelections = [selection]
+        model.resolveSavedSeekAction(selection)()
+        for _ in 0..<300 where model.collectionSeekStatus["s-1"]?.contains("completed") != true { try await Task.sleep(for: .milliseconds(5)) }
+
+        XCTAssertEqual(child.operationCount("source_identity_playback"), 1)
+        XCTAssertEqual(model.collectionSeekStatus["s-1"], "Source seek completed · PTS 9001 · timebase 1001/30000.")
+        XCTAssertEqual(CMTimeGetSeconds(try XCTUnwrap(observedTime)), 9001.0 * 1001.0 / 30000.0, accuracy: 0.000001)
+        XCTAssertNotNil(model.player)
+    }
+
+    func testPlaybackRefusalDoesNotInvokePlayerSeekOrClaimSuccess() async throws {
+        let child = AcknowledgementBarrierChild(imageData: Data()); child.playbackUnavailable = true
+        var seekInvoked = false
+        let model = configuredModel(child: child, seekPlaybackPlayer: { _, _, completion in
+            seekInvoked = true
+            completion(true)
+        })
+        model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+        let selection = try JSONDecoder().decode(BridgeSavedSelection.self, from: Data(#"{"selection_id":"s-1","collection_id":"c-1","occurrence_id":"occ-1","revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"pts":9001,"timebase_num":1001,"timebase_den":30000}"#.utf8))
+        model.savedSelections = [selection]
+        model.resolveSavedSeekAction(selection)()
+        for _ in 0..<300 where model.collectionSeekStatus["s-1"]?.contains("refused") != true { try await Task.sleep(for: .milliseconds(5)) }
+
+        XCTAssertFalse(seekInvoked)
+        XCTAssertNil(model.player)
+        XCTAssertTrue(model.collectionSeekStatus["s-1"]?.contains("refused") == true)
+    }
+
+    func testSearchAcknowledgementAndWindowSaveWorkWithoutMediaPresentationConfig() async throws {
+        let child = AcknowledgementBarrierChild(imageData: Data())
+        let model = configuredModel(child: child, includeMediaPresentation: false)
+        model.personalLocalQuery = "find a window"
+        await model.searchPersonalLocal()
+
+        XCTAssertEqual(model.personalLocalHits.count, 1)
+        XCTAssertTrue(child.observedOperations.contains("media_accept_snapshot"))
+        XCTAssertFalse(child.observedOperations.contains("media_manifest"))
+        model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+        let hit = try XCTUnwrap(model.personalLocalHits.first)
+        XCTAssertTrue(model.canSavePersonalLocalWindow(hit))
+        model.savePersonalLocalWindow(hit)
+        for _ in 0..<300 where !model.status.contains("VIDEO_WINDOW saved") { try await Task.sleep(for: .milliseconds(5)) }
+
+        XCTAssertTrue(child.observedOperations.contains("collection_add_window"))
+        XCTAssertTrue(child.observedOperations.contains("collection_detail"))
+        XCTAssertTrue(child.observedOperations.contains("collection_list_references"))
+        XCTAssertEqual(model.savedWindowReferences.map(\.selection_id), ["w-1"])
+        XCTAssertTrue(model.status.contains("collection evidence refreshed"))
+    }
+
+    func testAuthorizedButUnsuccessfulPlayerSeekIsNotReportedAsCompleted() async throws {
+        let child = AcknowledgementBarrierChild(imageData: Data())
+        let model = configuredModel(child: child, seekPlaybackPlayer: { _, _, completion in completion(false) })
+        model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+        let selection = try JSONDecoder().decode(BridgeSavedSelection.self, from: Data(#"{"selection_id":"s-1","collection_id":"c-1","occurrence_id":"occ-1","revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"pts":9001,"timebase_num":1001,"timebase_den":30000}"#.utf8))
+        model.savedSelections = [selection]
+        model.resolveSavedSeekAction(selection)()
+        for _ in 0..<300 where model.collectionSeekStatus["s-1"]?.contains("source seek failed") != true { try await Task.sleep(for: .milliseconds(5)) }
+
+        XCTAssertEqual(child.operationCount("source_identity_playback"), 1)
+        XCTAssertEqual(model.collectionSeekStatus["s-1"], "Playback authorized · source seek failed.")
+        XCTAssertNil(model.player)
+    }
+
 
     func testSavedPointSeekButtonActionSendsExactIDsAndPublishesResolution() async throws {
         let child = AcknowledgementBarrierChild(imageData: Data())
@@ -1454,7 +1561,7 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         model.savedSelections = [selection]
         let buttonAction = model.resolveSavedSeekAction(selection)
         buttonAction()
-        for _ in 0..<200 where model.collectionSeekStatus["s-1"]?.contains("Resolved only") != true { try await Task.sleep(for: .milliseconds(5)) }
+        for _ in 0..<200 where model.collectionSeekStatus["s-1"]?.contains("completed") != true { try await Task.sleep(for: .milliseconds(5)) }
         XCTAssertEqual(child.observedCollectionSeekArguments?["collection_id"] as? String, "c-1")
         XCTAssertEqual(child.observedCollectionSeekArguments?["selection_id"] as? String, "s-1")
         XCTAssertTrue(model.collectionSeekStatus["s-1"]?.contains("PTS 9001") == true)
@@ -1467,10 +1574,10 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
         let reference = try JSONDecoder().decode(BridgeSavedWindowReference.self, from: Data(#"{"selection_id":"w-1","collection_id":"c-1","hit_key":{"query_id":"q","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","snapshot_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","compatibility_sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","generation_id":"g-1","revision_id":"r-1","row_id":1,"expected_ordinal":0,"window_fingerprint":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","occurrence_id":"occ-1","source_revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"start_pts":9001,"end_pts_exclusive":18001,"timebase_num":1001,"timebase_den":30000},"original_query":"q","original_rank":1,"score":0.8,"evidence_class":"MATCHED","created_at":"now"}"#.utf8))
         model.setSavedWindowReferencesForTesting([reference]); model.resolveSavedSeekAction(reference)()
-        for _ in 0..<200 where model.collectionSeekStatus["w-1"]?.contains("Resolved only") != true { try await Task.sleep(for: .milliseconds(5)) }
+        for _ in 0..<200 where model.collectionSeekStatus["w-1"]?.contains("completed") != true { try await Task.sleep(for: .milliseconds(5)) }
         XCTAssertEqual(child.observedCollectionSeekArguments?["collection_id"] as? String, "c-1")
         XCTAssertEqual(child.observedCollectionSeekArguments?["selection_id"] as? String, "w-1")
-        XCTAssertTrue(model.collectionSeekStatus["w-1"]?.contains("PTS 9001..<18001 · timebase 1001/30000") == true)
+        XCTAssertTrue(model.collectionSeekStatus["w-1"]?.contains("PTS 9001 · timebase 1001/30000") == true)
     }
 
     func testSavedSeekUnavailableResponseFailsClosed() async throws {
@@ -1479,8 +1586,8 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
         let selection = try JSONDecoder().decode(BridgeSavedSelection.self, from: Data(#"{"selection_id":"s-1","collection_id":"c-1","occurrence_id":"occ-1","revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"pts":9001,"timebase_num":1001,"timebase_den":30000}"#.utf8))
         model.savedSelections = [selection]; model.resolveSavedSeekAction(selection)()
-        for _ in 0..<200 where model.collectionSeekStatus["s-1"]?.contains("unavailable") != true { try await Task.sleep(for: .milliseconds(5)) }
-        XCTAssertTrue(model.collectionSeekStatus["s-1"]?.contains("unavailable") == true)
+        for _ in 0..<200 where model.collectionSeekStatus["s-1"]?.contains("could not be resolved") != true { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertTrue(model.collectionSeekStatus["s-1"]?.contains("could not be resolved") == true)
         XCTAssertNil(model.selectedSource)
     }
 

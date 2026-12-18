@@ -15,6 +15,9 @@ def test_aggregate_library_search_uses_shared_executor_and_closes_session(tmp_pa
     from vip_fvs.personal_local_library_session import (
         PersonalLocalLibrarySearchSession, PersonalLocalLibrarySearchSessionAuthorization,
     )
+    from vip_fvs.eg2_runtime import (
+        OrderedVideoFrame, OrderedVideoWindow, ordered_video_window_fingerprint,
+    )
 
     state_root = tmp_path / "state"
     state_root.mkdir()
@@ -28,6 +31,12 @@ def test_aggregate_library_search_uses_shared_executor_and_closes_session(tmp_pa
     session = PersonalLocalLibrarySearchSession(
         authorization=auth, directory=tmp_path / "sessions" / "library", initialize=True,
     )
+    window_fingerprint = ordered_video_window_fingerprint(OrderedVideoWindow(
+        source_sha256="a" * 64, stream_index=0, start_pts=45, end_pts_exclusive=90,
+        timebase_num=1, timebase_den=30, construction_id="fixture-construction-v1",
+        sampling_policy_id="fixture-policy", sampling_policy_version=1,
+        frames=(OrderedVideoFrame("frame-1", 45, "b" * 64, None),),
+    ))
 
     class Executor:
         def execute(self, lease):
@@ -41,7 +50,7 @@ def test_aggregate_library_search_uses_shared_executor_and_closes_session(tmp_pa
                 compatibility_sha256=auth_value["compatibility_sha256"],
                 hits=(PersonalLocalLibrarySearchHit(
                     rank=1, score=.75, generation_id="generation-a", revision_id="revision-a",
-                    row_id=1, expected_ordinal=0, window_fingerprint="window-a",
+                    row_id=1, expected_ordinal=0, window_fingerprint=window_fingerprint,
                     occurrence_id="occurrence-a", source_revision_id="source-revision-a",
                     source_sha256="a" * 64, stream_index=0, start_pts=45,
                     end_pts_exclusive=90, timebase_num=1, timebase_den=30,
@@ -58,12 +67,21 @@ def test_aggregate_library_search_uses_shared_executor_and_closes_session(tmp_pa
     response = json.loads(server.handle_line(request))
     assert response["status"] == "OK"
     result = response["result"]
+    assert set(result) == {"query_id", "snapshot_sha256", "query_sha256", "compatibility_sha256", "hits"}
+    assert response["status"] == "OK"
+    assert "status" not in result and "operation" not in result
     assert result["query_id"] and result["snapshot_sha256"] == auth_value["snapshot_sha256"]
     hit = result["hits"][0]
     assert hit["occurrence_id"] == "occurrence-a"
     assert hit["source_revision_id"] == "source-revision-a"
     assert (hit["start_pts"], hit["end_pts_exclusive"], hit["timebase_num"], hit["timebase_den"]) == (45, 90, 1, 30)
-    assert hit["expected_ordinal"] == 0 and hit["window_fingerprint"] == "window-a"
+    assert hit["expected_ordinal"] == 0 and hit["window_fingerprint"] == window_fingerprint
+    from vip_fvs.media_presentation_contracts import HitKey
+    HitKey.from_dict({**{key: result[key] for key in (
+        "query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256",
+    )}, **{key: hit[key] for key in HitKey.FIELDS - {
+        "query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256",
+    }}})
     assert hit["processor_receipt"] == {"processor_id": "synthetic-processor"}
     assert hit["policy"] == {"sampling_policy_id": "fixture-policy"}
     assert hit["evidence_class"] == "MATCHED" and hit["binding_eligible"] is False
@@ -71,8 +89,53 @@ def test_aggregate_library_search_uses_shared_executor_and_closes_session(tmp_pa
     assert json.loads(payload)["hits"][0] == hit
     assert "source_path" not in payload and str(tmp_path) not in payload
     assert "search_personal_local_library" in server.operations
+    assert "media_accept_snapshot" in server.operations
+    assert "media_manifest" not in server.operations
+    acknowledgement = json.loads(server.handle_line(json.dumps({
+        "protocol_version": 1, "request_id": "aggregate-ack",
+        "operation": "media_accept_snapshot",
+        "arguments": {key: result[key] for key in (
+            "query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256",
+        )},
+    }).encode()))
+    assert acknowledgement["status"] == "OK"
+    assert acknowledgement["result"] == {
+        "status": "OK", "query_id": result["query_id"], "accepted_hit_count": 1,
+    }
     server.close()
     assert session._closed
+
+
+def test_bridge_close_closes_all_owned_sessions_after_workspace_failure():
+    closed = []
+
+    class Resource:
+        def __init__(self, name, *, error=None):
+            self.name = name
+            self.error = error
+
+        def close(self):
+            closed.append(self.name)
+            if self.error is not None:
+                raise self.error
+
+    workspace_error = RuntimeError("workspace close failed")
+    server = BridgeServer(
+        object(),
+        local_v2_session=Resource("local_v2"),
+        personal_local_session=Resource("personal_local"),
+        personal_local_library_search_session=Resource("library_search"),
+    )
+    server._workspace = Resource("workspace", error=workspace_error)
+
+    try:
+        server.close()
+    except RuntimeError as error:
+        assert error is workspace_error
+    else:
+        raise AssertionError("workspace shutdown failure must remain visible")
+
+    assert closed == ["workspace", "local_v2", "personal_local", "library_search"]
 
 
 def test_personal_local_bridge_keeps_session_refusal_and_no_match_states():
@@ -251,8 +314,6 @@ def test_desktop_bridge_generated_discovery_preview_and_selection_lifecycle(tmp_
         context, collections_path=collections_path,
         personal_local_library_search_session=search_session,
         personal_local_library_search_executor=Executor(),
-        media_presentation_service=service,
-        window_reference_verifier=WindowVerifier(),
     )
 
     def exchange(request_id, operation, arguments):

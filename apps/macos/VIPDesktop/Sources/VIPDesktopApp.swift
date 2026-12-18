@@ -421,6 +421,14 @@ private struct BridgeJSONSpanScanner {
     }
 }
 
+private struct PersonalLocalB22SearchPayload: Decodable {
+    let query_id: String
+    let snapshot_sha256: String
+    let query_sha256: String
+    let compatibility_sha256: String
+    let hits: [PersonalLocalSearchHit]
+}
+
 func decodePersonalLocalSearchResponse(
     from data: Data, expectedRequestID: String, submittedQuery: String, requestedTopK: Int? = nil
 ) throws -> PersonalLocalSearchResponse {
@@ -431,7 +439,7 @@ func decodePersonalLocalSearchResponse(
     guard envelope.protocol_version == 1, envelope.request_id == expectedRequestID else {
         throw BridgeError.responseMismatch
     }
-    guard ["OK", "NO_MATCH", "ERROR", "UNAVAILABLE"].contains(envelope.status) else {
+    guard ["OK", "ERROR", "UNAVAILABLE"].contains(envelope.status) else {
         throw BridgeError.invalidEnvelope
     }
     if let errorCode = envelope.error_code { throw BridgeError.transportFailure(errorCode) }
@@ -445,33 +453,33 @@ func decodePersonalLocalSearchResponse(
         throw BridgeError.transportFailure(envelope.status)
     }
     guard let resultSpan else { throw BridgeError.invalidPayload }
-    guard let resultValue = envelope.result,
+    guard envelope.status == "OK",
+          let resultValue = envelope.result,
           case let .object(resultObject) = resultValue,
-          case let .string(operation)? = resultObject["operation"],
-          operation == "personal-local-library-search" else {
-        throw BridgeError.invalidPayload
-    }
+          Set(resultObject.keys) == Set(["query_id", "snapshot_sha256", "query_sha256",
+                                         "compatibility_sha256", "hits"]) else { throw BridgeError.invalidPayload }
     let rawResult = Data(Array(data)[resultSpan])
     try validatePersonalLocalIntegerFields(in: rawResult)
-    let response = try JSONDecoder().decode(PersonalLocalSearchResponse.self, from: rawResult)
+    let payload = try JSONDecoder().decode(PersonalLocalB22SearchPayload.self, from: rawResult)
+    let response = PersonalLocalSearchResponse(
+        status: "OK", error_code: nil, query: nil,
+        query_id: payload.query_id, snapshot_sha256: payload.snapshot_sha256,
+        query_sha256: payload.query_sha256, compatibility_sha256: payload.compatibility_sha256,
+        hits: payload.hits
+    )
     let submittedDigest = SHA256.hash(data: Data(submittedQuery.utf8))
         .map { String(format: "%02x", $0) }.joined()
-    guard response.status == envelope.status,
-          response.status == "OK" || response.status == "NO_MATCH",
-          response.error_code == nil,
-          response.query == nil || response.query == submittedQuery,
+    guard response.status == "OK",
           let queryID = response.query_id, !queryID.isEmpty,
           isValidSHA256(response.snapshot_sha256 ?? ""),
           isValidSHA256(response.compatibility_sha256 ?? ""),
-          response.status != "OK" || !response.hits.isEmpty,
           response.query_sha256 == submittedDigest,
           isValidSHA256(response.query_sha256 ?? ""),
-          response.hits.count <= (requestedTopK ?? 100),
-          response.status != "NO_MATCH" || response.hits.isEmpty else {
+          response.hits.count <= (requestedTopK ?? 100) else {
         throw BridgeError.invalidPayload
     }
     for (index, hit) in response.hits.enumerated() {
-        guard hit.rank == index + 1, hit.score.isFinite, (0...1).contains(hit.score),
+        guard hit.rank == index + 1, hit.score.isFinite, (-1...1).contains(hit.score),
               !hit.generation_id.isEmpty, !hit.revision_id.isEmpty, hit.row_id >= 0,
               hit.expected_ordinal >= 0, !hit.window_fingerprint.isEmpty,
               !hit.occurrence_id.isEmpty, !hit.source_revision_id.isEmpty,
@@ -488,9 +496,16 @@ func decodePersonalLocalSearchResponse(
 private func validatePersonalLocalIntegerFields(in resultData: Data) throws {
     guard let object = try JSONSerialization.jsonObject(with: resultData) as? [String: Any],
           let rawHits = object["hits"] as? [[String: Any]] else { throw BridgeError.invalidPayload }
+    let exactHitFields: Set<String> = [
+        "rank", "score", "generation_id", "revision_id", "row_id", "expected_ordinal",
+        "window_fingerprint", "occurrence_id", "source_revision_id", "source_sha256",
+        "stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den",
+        "processor_receipt", "policy", "evidence_class", "binding_eligible",
+    ]
     let integerFields = ["rank", "row_id", "expected_ordinal", "stream_index", "start_pts",
                          "end_pts_exclusive", "timebase_num", "timebase_den"]
     for hit in rawHits {
+        guard Set(hit.keys) == exactHitFields else { throw BridgeError.invalidPayload }
         for field in integerFields {
             guard let number = hit[field] as? NSNumber,
                   CFGetTypeID(number) != CFBooleanGetTypeID(),
@@ -536,6 +551,22 @@ func decodePersonalLocalPlaybackResponse(
 
 func sourceIdentityPlaybackArguments(occurrenceID: String, sourceRevisionID: String) -> [String: String] {
     ["occurrence_id": occurrenceID, "source_revision_id": sourceRevisionID]
+}
+
+/// Converts source-native PTS to seconds using the declared rational timebase.
+/// This does not infer nominal frame rate or alter the source coordinates.
+func sourcePTSAsCMTime(pts: Int, timebaseNumerator: Int, timebaseDenominator: Int) -> CMTime? {
+    guard timebaseNumerator > 0, timebaseDenominator > 0,
+          timebaseNumerator <= Int(Int32.max), timebaseDenominator <= Int(Int32.max) else { return nil }
+    let ticks = CMTime(value: Int64(pts), timescale: Int32(timebaseDenominator))
+    let time = CMTimeMultiplyByRatio(ticks, multiplier: Int32(timebaseNumerator), divisor: 1)
+    return CMTIME_IS_NUMERIC(time) ? time : nil
+}
+
+private final class PlaybackSeekCompletionBox: @unchecked Sendable {
+    private let completion: (Bool) -> Void
+    init(_ completion: @escaping (Bool) -> Void) { self.completion = completion }
+    func finish(_ completed: Bool) { completion(completed) }
 }
 
 @MainActor
@@ -654,6 +685,7 @@ struct BridgeResult: Decodable {
     let collection: BridgeCollection?
     let selections: [BridgeSavedSelection]?
     let references: [BridgeSavedWindowReference]?
+    let reference: BridgeSavedWindowReference?
     let total: Int?
     let offset: Int?
     let scope: BridgeLibraryScope?
@@ -1014,6 +1046,13 @@ final class PythonBridge: @unchecked Sendable {
     func collectionAddCandidate(collectionID: String, candidateRef: String) throws -> Data {
         try exchange(operation: "collection_add_candidate", arguments: [
             "collection_id": collectionID, "candidate_ref": candidateRef,
+        ])
+    }
+
+    func collectionAddWindowReference(settings: BridgeStartupSettings, collectionID: String,
+                                      hit: [String: Any]) throws -> Data {
+        try run(settings: settings, operation: BridgeOperation.collection_add_window.rawValue, arguments: [
+            "collection_id": collectionID, "hit": hit,
         ])
     }
 
@@ -1569,9 +1608,11 @@ final class DiscoveryModel: ObservableObject {
     private var discoverModeContextID = UUID()
     private var personalLocalInputGeneration: UInt64 = 0
     private let makePlaybackPlayer: (URL) -> AVPlayer
+    private let seekPlaybackPlayer: (AVPlayer, CMTime, @escaping (Bool) -> Void) -> Void
     private let mediaImageCache = MediaImageCache()
     private var mediaRequestGeneration: UInt64 = 0
     private var livePersonalLocalMediaAcceptance: PersonalLocalSearchAcceptance?
+    private var acknowledgedPersonalLocalAcceptance: PersonalLocalSearchAcceptance?
     private var sourceMediaRequestGeneration: UInt64 = 0
     private var sourceMediaManifestCommitments: [LibrarySourcePresentationIdentity: String] = [:]
     private var sourceMediaSampleImageIdentities: [LibrarySourcePresentationIdentity: [String: MediaImageRequestIdentity]] = [:]
@@ -1743,6 +1784,13 @@ final class DiscoveryModel: ObservableObject {
     init(
         launcherArguments: [String] = [], bridge: PythonBridge = PythonBridge(),
         makePlaybackPlayer: @escaping (URL) -> AVPlayer = { AVPlayer(url: $0) },
+        seekPlaybackPlayer: @escaping (AVPlayer, CMTime, @escaping (Bool) -> Void) -> Void = {
+            player, time, completion in
+            let completionBox = PlaybackSeekCompletionBox(completion)
+            player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { completed in
+                completionBox.finish(completed)
+            }
+        },
         workspacePreferenceDefaults: UserDefaults? = nil
     ) {
         self.bridge = bridge
@@ -1750,6 +1798,7 @@ final class DiscoveryModel: ObservableObject {
         self.workspacePreferenceStore = preferenceStore
         self.workspacePresentation = preferenceStore.load()
         self.makePlaybackPlayer = makePlaybackPlayer
+        self.seekPlaybackPlayer = seekPlaybackPlayer
         personalLocalLibrarySearchCapability = PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: launcherArguments)
         personalLocalLibrarySearchStartupConfiguration = personalLocalLibrarySearchCapability.startupConfiguration
         mediaPresentationStartupConfiguration = MediaPresentationStartupConfiguration.parse(arguments: launcherArguments)
@@ -1891,6 +1940,7 @@ final class DiscoveryModel: ObservableObject {
         livePersonalLocalMediaAcceptance = nil
         selectedPersonalLocalHit = nil
         personalLocalAcceptance = nil
+        acknowledgedPersonalLocalAcceptance = nil
         clearPlayer()
         if discoverSearchMode == .workspace {
             personalLocalHits = []
@@ -2030,27 +2080,27 @@ final class DiscoveryModel: ObservableObject {
                         configuration: configuration
                     )
                 }
-                if mediaPresentationStartupConfiguration != nil {
-                    // ACK may replace the server snapshot even if its reply becomes uncertain.
-                    // Keep historical results visible, but revoke their live media eligibility.
-                    livePersonalLocalMediaAcceptance = nil
-                    mediaRequestGeneration &+= 1
-                    guard let acceptedMediaSnapshot,
-                          await acknowledgeMediaSnapshot(acceptedMediaSnapshot, settings: settings, contextID: contextID) else {
-                        guard isCurrentPersonalLocalSearch(
-                            presentationID: presentationID, contextID: contextID, modeContextID: modeContextID,
-                            settings: settings, query: submittedQuery, topK: submittedTopK
-                        ) else {
-                            restorePersonalLocalStatusAfterInvalidatedSearch(
-                                presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery,
-                                inputGeneration: submittedInputGeneration
-                            )
-                            return
-                        }
-                        personalLocalStatus = "Showing previous accepted results. Visual snapshot acknowledgement failed."
+                // Acknowledgement establishes the exact hit set used by collection saves. It is
+                // independent from optional visual presentation and never implies availability.
+                livePersonalLocalMediaAcceptance = nil
+                acknowledgedPersonalLocalAcceptance = nil
+                mediaRequestGeneration &+= 1
+                guard let acceptedMediaSnapshot,
+                      await acknowledgePersonalLocalSnapshot(acceptedMediaSnapshot, settings: settings, contextID: contextID) else {
+                    guard isCurrentPersonalLocalSearch(
+                        presentationID: presentationID, contextID: contextID, modeContextID: modeContextID,
+                        settings: settings, query: submittedQuery, topK: submittedTopK
+                    ) else {
+                        restorePersonalLocalStatusAfterInvalidatedSearch(
+                            presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery,
+                            inputGeneration: submittedInputGeneration
+                        )
                         return
                     }
+                    personalLocalStatus = "Showing previous accepted results. Search acknowledgement failed."
+                    return
                 }
+                acknowledgedPersonalLocalAcceptance = acceptedMediaSnapshot
                 guard isCurrentPersonalLocalSearch(
                     presentationID: presentationID, contextID: contextID, modeContextID: modeContextID,
                     settings: settings, query: submittedQuery, topK: submittedTopK
@@ -2061,8 +2111,7 @@ final class DiscoveryModel: ObservableObject {
                     )
                     return
                 }
-                livePersonalLocalMediaAcceptance = mediaPresentationStartupConfiguration == nil
-                    ? nil : acceptedMediaSnapshot
+                livePersonalLocalMediaAcceptance = mediaPresentationStartupConfiguration == nil ? nil : acceptedMediaSnapshot
                 selectedPersonalLocalHit = nil
                 clearPlayer()
                 personalLocalAcceptance = acceptedMediaSnapshot
@@ -2176,7 +2225,13 @@ final class DiscoveryModel: ObservableObject {
     }
 
     private func mediaScope(for hit: PersonalLocalSearchHit, acceptance: PersonalLocalSearchAcceptance) throws -> MediaScope {
-        let identity: [String: Any] = [
+        let keyData = try JSONSerialization.data(withJSONObject: personalLocalWindowHitIdentity(hit, acceptance: acceptance), options: [.sortedKeys])
+        return .window(try JSONDecoder().decode(HitKey.self, from: keyData))
+    }
+
+    private func personalLocalWindowHitIdentity(_ hit: PersonalLocalSearchHit,
+                                                acceptance: PersonalLocalSearchAcceptance) -> [String: Any] {
+        [
             "query_id": acceptance.queryID, "query_sha256": acceptance.querySHA256,
             "snapshot_sha256": acceptance.snapshotSHA256, "compatibility_sha256": acceptance.compatibilitySHA256,
             "generation_id": hit.generation_id, "revision_id": hit.revision_id,
@@ -2187,14 +2242,11 @@ final class DiscoveryModel: ObservableObject {
             "end_pts_exclusive": hit.end_pts_exclusive, "timebase_num": hit.timebase_num,
             "timebase_den": hit.timebase_den,
         ]
-        let keyData = try JSONSerialization.data(withJSONObject: identity, options: [.sortedKeys])
-        return .window(try JSONDecoder().decode(HitKey.self, from: keyData))
     }
 
-    private func acknowledgeMediaSnapshot(_ acceptance: PersonalLocalSearchAcceptance,
+    private func acknowledgePersonalLocalSnapshot(_ acceptance: PersonalLocalSearchAcceptance,
                                           settings: BridgeStartupSettings, contextID: UUID) async -> Bool {
-        guard let configuration = mediaPresentationStartupConfiguration,
-              contextID == startupContextID, settings == startupSettings else { return false }
+        guard contextID == startupContextID, settings == startupSettings else { return false }
         do {
             let envelope = try await mediaExchange("media_accept_snapshot", arguments: [
                 "query_id": acceptance.queryID, "query_sha256": acceptance.querySHA256,
@@ -2205,7 +2257,6 @@ final class DiscoveryModel: ObservableObject {
                   envelope.result?.query_id == acceptance.queryID,
                   let acceptedCount = envelope.result?.accepted_hit_count,
                   acceptedCount == acceptance.hitCount, acceptance.requestID?.isEmpty == false,
-                  mediaPresentationStartupConfiguration == configuration,
                   contextID == startupContextID else { return false }
             return true
         } catch { return false }
@@ -2469,6 +2520,7 @@ final class DiscoveryModel: ObservableObject {
         personalLocalHits = []
         selectedPersonalLocalHit = nil
         personalLocalAcceptance = nil
+        acknowledgedPersonalLocalAcceptance = nil
         livePersonalLocalMediaAcceptance = nil
         personalLocalStatus = personalLocalLibrarySearchStartupConfiguration == nil
             ? "Personal Local capability is unavailable."
@@ -3277,6 +3329,7 @@ final class DiscoveryModel: ObservableObject {
                                                   contextID: UUID,
                                                   settings: BridgeStartupSettings,
                                                   requiringSelectionID: String? = nil,
+                                                  requiringWindowReferenceID: String? = nil,
                                                   excludingSelectionID: String? = nil) async throws -> Bool {
         let bridge = self.bridge
         let detailData = try await Task.detached { [bridge] in
@@ -3301,6 +3354,9 @@ final class DiscoveryModel: ObservableObject {
         await pauseCollectionResponseForTesting()
         guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return false }
         guard windowReferences.allSatisfy({ $0.collection_id == collection.collection_id }) else {
+            throw BridgeError.invalidPayload
+        }
+        guard requiringWindowReferenceID.map({ id in windowReferences.contains(where: { $0.selection_id == id }) }) ?? true else {
             throw BridgeError.invalidPayload
         }
         selectedCollection = returnedCollection
@@ -3399,6 +3455,65 @@ final class DiscoveryModel: ObservableObject {
         return true
     }
 
+    func canSavePersonalLocalWindow(_ hit: PersonalLocalSearchHit) -> Bool {
+        guard selectedCollection != nil,
+              acknowledgedPersonalLocalAcceptance == personalLocalAcceptance,
+              let acceptance = acknowledgedPersonalLocalAcceptance,
+              acceptance.startupContextID == startupContextID,
+              personalLocalHits.contains(hit), !isWorking else { return false }
+        return (try? mediaScope(for: hit, acceptance: acceptance)) != nil
+    }
+
+    func savePersonalLocalWindow(_ hit: PersonalLocalSearchHit) {
+        guard let collection = selectedCollection,
+              canSavePersonalLocalWindow(hit),
+              let acceptance = acknowledgedPersonalLocalAcceptance,
+              let operation = beginCollectionOperation() else { return }
+        let (operationID, contextID, settings) = operation
+        let hitBox = BridgeRequestArgumentsBox(personalLocalWindowHitIdentity(hit, acceptance: acceptance))
+        Task {
+            defer { finishCollectionOperation(operationID) }
+            var mutationAccepted = false
+            do {
+                let data = try await Task.detached { [bridge] in
+                    try await bridge.performOnIOWorker {
+                        try bridge.collectionAddWindowReference(settings: settings,
+                                                                collectionID: collection.collection_id,
+                                                                hit: hitBox.arguments)
+                    }
+                }.value
+                await pauseCollectionResponseForTesting()
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings),
+                      acknowledgedPersonalLocalAcceptance == acceptance,
+                      personalLocalHits.contains(hit) else { return }
+                let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                guard envelope.status == "OK", let reference = envelope.result?.reference,
+                      reference.collection_id == collection.collection_id,
+                      reference.hit_key.queryID == acceptance.queryID,
+                      reference.hit_key.querySHA256 == acceptance.querySHA256,
+                      reference.hit_key.snapshotSHA256 == acceptance.snapshotSHA256,
+                      reference.hit_key.compatibilitySHA256 == acceptance.compatibilitySHA256,
+                      reference.hit_key.occurrenceID == hit.occurrence_id,
+                      reference.hit_key.sourceRevisionID == hit.source_revision_id,
+                      reference.hit_key.startPTS == Int64(hit.start_pts),
+                      reference.hit_key.endPTSExclusive == Int64(hit.end_pts_exclusive) else {
+                    throw BridgeError.invalidPayload
+                }
+                mutationAccepted = true
+                guard try await refreshSelectedCollectionEvidence(
+                    collection, operationID: operationID, contextID: contextID, settings: settings,
+                    requiringWindowReferenceID: reference.selection_id
+                ) else { return }
+                status = "VIDEO_WINDOW saved; collection evidence refreshed."
+            } catch {
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                status = mutationAccepted
+                    ? "VIDEO_WINDOW saved; mutation accepted, collection refresh unsuccessful."
+                    : "VIDEO_WINDOW could not be saved: \(error.localizedDescription)"
+            }
+        }
+    }
+
     func saveCurrentCandidate() {
         guard let collection = selectedCollection,
               let candidate = selectedCandidate,
@@ -3463,10 +3578,20 @@ final class DiscoveryModel: ObservableObject {
                       seek.selection_kind == "POINT", seek.target_pts == selection.pts,
                       seek.timebase_num == selection.timebase_num, seek.timebase_den == selection.timebase_den,
                       result.source_locator == nil else { throw BridgeError.invalidPayload }
-                collectionSeekStatus[selection.selection_id] = "Resolved only at this time · PTS \(seek.target_pts) · timebase \(seek.timebase_num)/\(seek.timebase_den). Playback requires fresh authorization; no playback started."
+                collectionSeekStatus[selection.selection_id] = "Timing resolved · validating source clock…"
+                try await performCollectionSeekPlayback(
+                    selectionID: selection.selection_id, collectionID: collection.collection_id,
+                    occurrenceID: seek.occurrence_id, sourceRevisionID: seek.source_revision_id,
+                    pts: seek.target_pts, timebaseNumerator: seek.timebase_num,
+                    timebaseDenominator: seek.timebase_den, operationID: operationID,
+                    contextID: contextID, settings: settings
+                )
             } catch {
                 guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
-                collectionSeekStatus[selection.selection_id] = "Seek resolution unavailable: \(error.localizedDescription)"
+                let status = collectionSeekStatus[selection.selection_id] ?? ""
+                collectionSeekStatus[selection.selection_id] = status.contains("requesting fresh playback authorization")
+                    ? "Fresh playback authorization refused: \(error.localizedDescription)"
+                    : "Saved source timing could not be resolved: \(error.localizedDescription)"
             }
         }
     }
@@ -3504,11 +3629,68 @@ final class DiscoveryModel: ObservableObject {
                       let endPTS = seek.end_pts_exclusive, Int64(endPTS) == reference.hit_key.endPTSExclusive,
                       seek.timebase_num == reference.hit_key.timebaseNum, seek.timebase_den == reference.hit_key.timebaseDen,
                       result.source_locator == nil else { throw BridgeError.invalidPayload }
-                collectionSeekStatus[reference.selection_id] = "Resolved only at this time · PTS \(seek.target_pts)..<\(seek.end_pts_exclusive ?? seek.target_pts) · timebase \(seek.timebase_num)/\(seek.timebase_den). No playback started."
+                collectionSeekStatus[reference.selection_id] = "WINDOW timing resolved · validating source clock…"
+                try await performCollectionSeekPlayback(
+                    selectionID: reference.selection_id, collectionID: collection.collection_id,
+                    occurrenceID: seek.occurrence_id, sourceRevisionID: seek.source_revision_id,
+                    pts: seek.target_pts, timebaseNumerator: seek.timebase_num,
+                    timebaseDenominator: seek.timebase_den, operationID: operationID,
+                    contextID: contextID, settings: settings
+                )
             } catch {
                 guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
-                collectionSeekStatus[reference.selection_id] = "Seek resolution unavailable: \(error.localizedDescription)"
+                let status = collectionSeekStatus[reference.selection_id] ?? ""
+                collectionSeekStatus[reference.selection_id] = status.contains("requesting fresh playback authorization")
+                    ? "Fresh playback authorization refused: \(error.localizedDescription)"
+                    : "Saved WINDOW timing could not be resolved: \(error.localizedDescription)"
             }
+        }
+    }
+
+    @MainActor
+    private func performCollectionSeekPlayback(
+        selectionID: String, collectionID: String, occurrenceID: String, sourceRevisionID: String,
+        pts: Int, timebaseNumerator: Int, timebaseDenominator: Int,
+        operationID: UUID, contextID: UUID, settings: BridgeStartupSettings
+    ) async throws {
+        guard let target = sourcePTSAsCMTime(pts: pts, timebaseNumerator: timebaseNumerator,
+                                            timebaseDenominator: timebaseDenominator) else {
+            throw BridgeError.invalidPayload
+        }
+        collectionSeekStatus[selectionID] = "Source timing validated · requesting fresh playback authorization…"
+        let exchange = try await Task.detached { [bridge] in
+            try await bridge.performOnIOWorker {
+                try bridge.sourceIdentityPlayback(occurrenceID: occurrenceID,
+                                                  sourceRevisionID: sourceRevisionID,
+                                                  settings: settings)
+            }
+        }.value
+        let playback = try decodePersonalLocalPlaybackResponse(
+            from: exchange.data, expectedRequestID: exchange.requestID,
+            occurrenceID: occurrenceID, sourceRevisionID: sourceRevisionID
+        )
+        guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings),
+              selectedCollection?.collection_id == collectionID,
+              savedSelections.contains(where: { $0.selection_id == selectionID && $0.collection_id == collectionID })
+                || savedWindowReferences.contains(where: { $0.selection_id == selectionID && $0.collection_id == collectionID }),
+              let locator = playback.source_locator else { throw BridgeError.operationFailure("PLAYBACK_REFUSED") }
+
+        let player = makePlaybackPlayer(URL(fileURLWithPath: locator))
+        let owner = PlaybackPresentationOwner.candidate("collection:\(collectionID):\(selectionID)")
+        bindPlayer(player, to: owner)
+        collectionSeekStatus[selectionID] = "Playback authorized · seeking to source PTS \(pts) at timebase \(timebaseNumerator)/\(timebaseDenominator)…"
+        let completed = await withCheckedContinuation { continuation in
+            seekPlaybackPlayer(player, target) { finished in continuation.resume(returning: finished) }
+        }
+        guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings),
+              selectedCollection?.collection_id == collectionID,
+              playerPresentationOwner == owner else { return }
+        if completed {
+            collectionSeekStatus[selectionID] = "Source seek completed · PTS \(pts) · timebase \(timebaseNumerator)/\(timebaseDenominator)."
+        } else {
+            player.pause()
+            if let currentPlayer = self.player, currentPlayer === player { clearPlayer() }
+            collectionSeekStatus[selectionID] = "Playback authorized · source seek failed."
         }
     }
 
@@ -4425,6 +4607,9 @@ struct DiscoveryView: View {
             player: model.player,
             playerIsOwned: model.ownsPlayer(for: .candidate("personal-local:\(hit.id)")),
             isWorking: model.isWorking,
+            hasSelectedCollection: model.selectedCollection != nil,
+            canSaveWindow: model.canSavePersonalLocalWindow(hit),
+            onSaveWindow: { model.savePersonalLocalWindow(hit) },
             onPlay: { Task { await model.playPersonalLocalSource(for: hit) } }
         )
         .onMoveCommand { direction in
