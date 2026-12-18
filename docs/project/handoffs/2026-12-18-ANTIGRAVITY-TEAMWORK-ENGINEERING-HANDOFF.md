@@ -17,8 +17,8 @@ Bind Teamwork to the existing local project and preserve the current worktrees. 
 | `origin/codex/vip-recovery-v2-composition-test-helper` | `79455d74cb4406b74c268c886caa09851762d2ca`, tree `43d57b6a50bb511650bc0986d7acd096e3d08b6f`; accepted and published composition successor |
 | `origin/codex/vip-recovery-v2-b-integration-candidate` | `62d816997615fac6e8c342885d9d583f2b5397ab`, tree `fe2dd16f412d215e4622a38dbc581b401767b53f`; preservation publication only, not final integration acceptance |
 | `origin/codex/vip-recovery-v2-environment-policy` | `56b61f67efeb783d2a9f82bfe294eb3ec3b39ff6`; published policy and inventory baseline |
-| F register | `origin/codex/vip-fin-26-f-register` at `b8d3e25032acb366eead225442eb5fc6e9e53dc2` |
-| F delivery | `origin/codex/vip-fin-26-f-delivery` at `21dbb57b97ffdf50716bc815ed401174507e07d4` |
+| F register | `origin/codex/vip-recovery-v2-f-rul320-20261218` at `b8d3e25032acb366eead225442eb5fc6e9e53dc2` |
+| F delivery | `origin/codex/vip-recovery-v2-f-delivery-20261218` at `21dbb57b97ffdf50716bc815ed401174507e07d4` |
 | Shared search | `origin/codex/vip-recovery-v2-shared-search` at `cb78562995d774d45fd8c966caf86863b28c1d66` |
 | Media / preview custody | `origin/codex/vip-recovery-v2-media` at `d688e7b879e34166c53a877cf0b8e56aee415cb5`; `origin/codex/vip-recovery-v2-preview` at `a8090f9c18fb927fca615b91b40c6857f24502de` |
 
