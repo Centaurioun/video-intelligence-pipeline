@@ -1920,10 +1920,14 @@ def build_personal_local_playback_link(
     coords = {key: projected_hit.get(key) for key in (
         "stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den",
     )}
+    i64_min, i64_max = -(1 << 63), (1 << 63) - 1
     if (any(type(value) is not int for value in coords.values())
-            or coords["stream_index"] < 0 or coords["start_pts"] < 0
+            or coords["stream_index"] < 0 or coords["stream_index"] > i64_max
+            or not i64_min <= coords["start_pts"] <= i64_max
+            or not i64_min <= coords["end_pts_exclusive"] <= i64_max
             or coords["end_pts_exclusive"] <= coords["start_pts"]
-            or coords["timebase_num"] <= 0 or coords["timebase_den"] <= 0
+            or not 1 <= coords["timebase_num"] <= i64_max
+            or not 1 <= coords["timebase_den"] <= i64_max
             or any(type(source[key]) is not str or not source[key] for key in source)
             or binding.get("source_sha256") != source["source_sha256"]):
         raise PersonalLocalContractError("PERSONAL_LOCAL_PLAYBACK_TEMPORAL_IDENTITY_INVALID")

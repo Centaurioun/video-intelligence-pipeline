@@ -253,7 +253,7 @@ class VideoBuildSpec:
             "temporal_binding_sha256": "0" * 64,
         }
         binding = dict(occurrence)
-        if 0 <= window_start_pts < _I64_MAX - 1:
+        if _I64_MIN <= window_start_pts < _I64_MAX - 1:
             binding["temporal_binding_sha256"] = temporal_binding_sha256(
                 window_fingerprint=fingerprint,
                 occurrence_id=occurrence["occurrence_id"],
@@ -392,7 +392,7 @@ def temporal_binding_sha256(**binding: object) -> str:
     for name in ("window_fingerprint", "source_sha256"):
         _require_digest(obj[name], name.upper())
     for name in ("stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den"):
-        _require_i64(obj[name], name.upper(), minimum=0 if name in ("stream_index", "start_pts") else 1)
+        _require_i64(obj[name], name.upper(), minimum=0 if name == "stream_index" else (_I64_MIN if name in ("start_pts", "end_pts_exclusive") else 1))
     for name in ("occurrence_id", "source_revision_id", "authorization_ref"):
         if type(obj[name]) is not str or not obj[name]:
             raise ValueError(f"{name.upper()}_INVALID")
@@ -410,10 +410,11 @@ def _canonical_array(value: Sequence[Mapping[str, object]], fields: Sequence[str
     return result
 
 
-def _validated_inputs(spec: VideoBuildSpec) -> tuple[dict[str, object], dict[str, object], tuple[dict[str, object], ...], tuple[dict[str, object], ...]]:
+def _validated_inputs(spec: VideoBuildSpec) -> tuple[dict[str, object], dict[str, object], tuple[dict[str, object], ...], tuple[dict[str, object], ...], int]:
     if type(spec.qualification_mode) is not str or spec.qualification_mode not in {"SYNTHETIC", "REAL_EG2", "PERSONAL_LOCAL"}:
         raise ValueError("QUALIFICATION_MODE_INVALID")
-    if _require_i64(spec.video_storage_schema_version, "SCHEMA_VERSION", minimum=1) != 1:
+    requested_schema_version = _require_i64(spec.video_storage_schema_version, "SCHEMA_VERSION", minimum=1)
+    if requested_schema_version not in (1, 2):
         raise ValueError("VIDEO_SCHEMA_VERSION_UNSUPPORTED")
     if (spec.processor_receipt_schema_id != "vip07.video-processor-receipt.v1"
             or spec.seal_receipt_schema_id != "vip07.video-seal-receipt.v1"
@@ -463,7 +464,7 @@ def _validated_inputs(spec: VideoBuildSpec) -> tuple[dict[str, object], dict[str
         for key in ("window_fingerprint", "source_sha256"):
             _require_digest(window[key], f"EXPECTED_{key.upper()}")
         for key in ("stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den", "sampling_policy_version"):
-            _require_i64(window[key], f"EXPECTED_{key.upper()}", minimum=0 if key in ("stream_index", "start_pts") else 1)
+            _require_i64(window[key], f"EXPECTED_{key.upper()}", minimum=0 if key == "stream_index" else (_I64_MIN if key in ("start_pts", "end_pts_exclusive") else 1))
         if window["end_pts_exclusive"] <= window["start_pts"]:
             raise ValueError("EXPECTED_WINDOW_INTERVAL_INVALID")
         for key in ("construction_id", "sampling_policy_id"):
@@ -511,13 +512,16 @@ def _validated_inputs(spec: VideoBuildSpec) -> tuple[dict[str, object], dict[str
         window["occurrence_bindings"] = ordered_bindings
     if seen_occurrences != set(by_occurrence):
         raise ValueError("DECLARED_OCCURRENCE_UNCOVERED")
-    return space, policy, inventory, expected
+    effective_schema_version = 2 if requested_schema_version == 2 or any(
+        entry["start_pts"] < 0 or entry["end_pts_exclusive"] < 0 for entry in expected
+    ) else 1
+    return space, policy, inventory, expected, effective_schema_version
 
 
 def build_video_identity(spec: VideoBuildSpec) -> VideoIdentity:
     if not isinstance(spec, VideoBuildSpec):
         raise ValueError("VIDEO_BUILD_SPEC_REQUIRED")
-    space, policy, inventory, expected = _validated_inputs(spec)
+    space, policy, inventory, expected, storage_schema_version = _validated_inputs(spec)
     space_id = _domain_sha(_VIDEO_SPACE_DOMAIN, canonical_json_bytes(space))
     policy_id = _domain_sha(_VIDEO_POLICY_DOMAIN, canonical_json_bytes(policy))
     inventory_id = _domain_sha(_VIDEO_INVENTORY_DOMAIN, canonical_json_bytes(list(inventory)))
@@ -528,7 +532,7 @@ def build_video_identity(spec: VideoBuildSpec) -> VideoIdentity:
         "video_policy_id": policy_id,
         "runtime_identity": spec.runtime_identity,
         "qualification_mode": spec.qualification_mode,
-        "video_storage_schema_version": 1,
+        "video_storage_schema_version": storage_schema_version,
         "processor_receipt_schema_id": spec.processor_receipt_schema_id,
         "seal_receipt_schema_id": spec.seal_receipt_schema_id,
         "admission_receipt_schema_id": spec.admission_receipt_schema_id,
@@ -585,6 +589,27 @@ _SCHEMA_SQL = (
     "CREATE INDEX video_execution_subject_idx ON video_execution_outcomes(subject_kind,subject_id)",
     "CREATE INDEX video_occurrence_source_idx ON video_window_occurrences(occurrence_id,source_revision_id)",
 )
+
+
+def _schema_sql_for_version(version: int) -> tuple[str, ...]:
+    if version == 1:
+        return _SCHEMA_SQL
+    if version != 2:
+        raise ValueError("VIDEO_SCHEMA_VERSION_UNSUPPORTED")
+    signed = []
+    for statement in _SCHEMA_SQL:
+        statement = statement.replace(
+            "start_pts BETWEEN 0 AND 9223372036854775807",
+            "start_pts BETWEEN -9223372036854775808 AND 9223372036854775807",
+        ).replace(
+            "end_pts_exclusive BETWEEN 1 AND 9223372036854775807",
+            "end_pts_exclusive BETWEEN -9223372036854775808 AND 9223372036854775807",
+        ).replace(
+            "pts BETWEEN 0 AND 9223372036854775807",
+            "pts BETWEEN -9223372036854775808 AND 9223372036854775807",
+        )
+        signed.append(statement)
+    return tuple(signed)
 
 
 @dataclass
@@ -654,7 +679,7 @@ def _connect_video_db(paths: VideoRevisionPaths) -> sqlite3.Connection:
 
 def _initialize_video_db(conn: sqlite3.Connection, identity: VideoIdentity, spec: VideoBuildSpec) -> None:
     with conn:
-        for statement in _SCHEMA_SQL:
+        for statement in _schema_sql_for_version(identity.generation["video_storage_schema_version"]):
             conn.execute(statement)
         conn.execute(
             "INSERT INTO video_generation_state VALUES (1,?,?,?,?,?,?,?,?,?,?,?,'BUILDING',0,0,?)",
@@ -764,6 +789,7 @@ def _spec_from_identity(identity: VideoIdentity) -> VideoBuildSpec:
         expected_coverage=identity.expected_coverage,
         revision_id=identity.video_revision_id,
         qualification_mode=str(identity.generation["qualification_mode"]),
+        video_storage_schema_version=identity.generation["video_storage_schema_version"],
     )
 
 
@@ -832,7 +858,7 @@ def _snapshot_receipt(window: object, receipt: object) -> tuple[dict[str, object
     for ordinal, frame in enumerate(window.frames):
         if type(frame.frame_id) is not str or not frame.frame_id:
             raise ValueError("VIDEO_FRAME_ID_INVALID")
-        pts = _require_i64(frame.pts, "FRAME_PTS", minimum=0)
+        pts = _require_i64(frame.pts, "FRAME_PTS")
         if previous_pts is not None and pts <= previous_pts:
             raise ValueError("VIDEO_FRAME_PTS_NOT_STRICTLY_INCREASING")
         if not window.start_pts <= pts < window.end_pts_exclusive:
