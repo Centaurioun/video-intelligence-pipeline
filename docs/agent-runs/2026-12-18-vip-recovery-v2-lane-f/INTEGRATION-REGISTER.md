@@ -106,4 +106,8 @@ No implementation, tests, runtime, or media operation was performed by Lane F. P
 
 No code or operational actions were performed. The prior RUL-307 checkpoint remains preserved; this section consolidates the RUL-308 delta without changing earlier evidence.
 
+### RUL-308 read-only diagnosis: B merge acknowledgement
+
+B's result and per-hit keysets match. The generated fixture supplies `window_fingerprint='window-a'`; `HitKey.from_dict` requires a lowercase 64-character SHA-256 and raises `MEDIA_WINDOW_FINGERPRINT_INVALID`. `MediaAcceptedHitRegistry.stage_response` catches that `ValueError`, leaves the hit unstaged, and leads to `MEDIA_ACK_NOT_STAGED` / `COLLECTION_WINDOW_HIT_UNACKNOWLEDGED`. This is a distinct fixture-contract violation, not D's typed-`HitKey` issue. The minimum likely repair is fixture-only: use a valid synthetic digest and preserve production registry validation. B made no edits; local merge `3086cbacd5b69fc5a02c4d977fd075d1c844503c` remains unpublished. Source remediation and publication remain held pending Architect ruling. This entry records static diagnosis only; no tests or operations were run.
+
 No model or MPS execution, media indexing/decoding/retrieval, native app/Bridge operation, provider/network operation, or actual B12 qualification is authorized by this register. Reserved release remains unactivated; canonical-main integration remains held.
