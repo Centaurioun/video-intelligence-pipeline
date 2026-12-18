@@ -209,7 +209,11 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
             case "collection_list_references": payload["references"] = []
             case "collection_create", "collection_rename": payload["collection"] = [:]
             case "collection_add_candidate": payload["selection"] = [:]
+            case "collection_add_window": payload["reference"] = [:]
             case "collection_remove_selection", "collection_remove_window": break
+            case "media_accept_snapshot":
+                payload["query_id"] = (value["arguments"] as? [String: Any])?["query_id"] ?? "query"
+                payload["accepted_hit_count"] = 1
             case "index_manager":
                 payload["index_evidence_state"] = "NOT_VERIFIED"; payload["source_count"] = 0
                 payload["activation_state"] = "STATUS_ONLY"; payload["mutation_capability"] = "UNAVAILABLE"
@@ -229,8 +233,6 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
                let query = arguments["query"] as? String {
                 let queryHash = SHA256.hash(data: Data(query.utf8)).map { String(format: "%02x", $0) }.joined()
                 payload = [
-                    "status": "OK", "operation": "personal-local-library-search", "query": query,
-                    "configuration": config.executable,
                     "query_id": "query-\(requestID)", "snapshot_sha256": String(repeating: "b", count: 64),
                     "query_sha256": queryDigestOverride ?? queryHash, "compatibility_sha256": String(repeating: "c", count: 64),
                     "hits": [[
@@ -424,14 +426,12 @@ final class BridgeEnvelopeTests: XCTestCase {
     ) throws -> Data {
         let digest = SHA256.hash(data: Data(submittedQuery.utf8)).map { String(format: "%02x", $0) }.joined()
         var result: [String: Any] = [
-            "status": status,
-            "operation": "personal-local-library-search",
             "query_id": "query-wire",
             "snapshot_sha256": String(repeating: "b", count: 64),
             "query_sha256": digest,
             "compatibility_sha256": String(repeating: "c", count: 64),
-            "hits": status == "OK" ? [[
-                "rank": 1, "score": 0.9, "generation_id": "generation",
+            "hits": [[
+                "rank": 1, "score": status == "NO_MATCH" ? 0.0 : 0.9, "generation_id": "generation",
                 "revision_id": "index-revision", "row_id": 2, "expected_ordinal": 2,
                 "window_fingerprint": "window", "occurrence_id": "occurrence",
                 "source_revision_id": "source-revision",
@@ -441,12 +441,12 @@ final class BridgeEnvelopeTests: XCTestCase {
                 "processor_receipt": ["processor_id": "synthetic"],
                 "policy": ["policy_id": "synthetic"],
                 "evidence_class": "MATCHED", "binding_eligible": false,
-            ]] : [],
+            ]],
         ]
         if let echoedQuery { result["query"] = echoedQuery }
         return try JSONSerialization.data(withJSONObject: [
             "protocol_version": 1, "request_id": "__VIP_REQUEST_ID__",
-            "status": status, "result": result,
+            "status": "OK", "result": result,
         ], options: [.sortedKeys]) + Data([0x0a])
     }
 
@@ -483,12 +483,13 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(model.personalLocalAcceptance?.querySHA256,
                        SHA256.hash(data: Data("turn".utf8)).map { String(format: "%02x", $0) }.joined())
         XCTAssertNotNil(model.personalLocalAcceptance?.requestID)
-        XCTAssertEqual(child.requests.count, 1)
+        XCTAssertEqual(child.requests.count, 2)
         XCTAssertEqual(child.requests.first?["operation"] as? String, "search_personal_local_library")
+        XCTAssertEqual(child.requests.last?["operation"] as? String, "media_accept_snapshot")
     }
 
     @MainActor
-    func testDiscoverModelAcceptsActualTypedNoMatchResponseWithoutQueryEcho() async throws {
+    func testDiscoverModelKeepsZeroScoreAsRankedCandidateWithoutNoMatchSemantics() async throws {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try personalLocalAggregateWireFrame(
             status: "NO_MATCH", submittedQuery: "turn", echoedQuery: nil
@@ -499,14 +500,15 @@ final class BridgeEnvelopeTests: XCTestCase {
 
         await model.searchPersonalLocal()
 
-        XCTAssertEqual(model.personalLocalStatus, "No matching moments were found.")
-        XCTAssertTrue(model.personalLocalHits.isEmpty)
+        XCTAssertEqual(model.personalLocalStatus, "Found 1 source-attributed result(s).")
+        XCTAssertEqual(model.personalLocalHits.count, 1)
+        XCTAssertEqual(model.personalLocalHits.first?.score, 0.0)
         XCTAssertEqual(model.personalLocalAcceptance?.query, "turn")
         XCTAssertEqual(model.personalLocalAcceptance?.queryID, "query-wire")
         XCTAssertEqual(model.personalLocalAcceptance?.snapshotSHA256, String(repeating: "b", count: 64))
         XCTAssertEqual(model.personalLocalAcceptance?.compatibilitySHA256, String(repeating: "c", count: 64))
         XCTAssertNotNil(model.personalLocalAcceptance?.requestID)
-        XCTAssertEqual(child.requests.count, 1)
+        XCTAssertEqual(child.requests.count, 2)
     }
 
     @MainActor
@@ -1327,7 +1329,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     }
 
     func testAggregateResponseDecodesNestedPayloadAndPreservesIntegerPTS() throws {
-        let data = #"{"protocol_version":1,"request_id":"vip-17","status":"OK","result":{"status":"OK","operation":"personal-local-library-search","query_id":"query-17","snapshot_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","query_sha256":"3126006469a2be139d5385823dbd364221a1d55d69266ab320d119e1baf32ddf","compatibility_sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","hits":[{"rank":1,"score":0.9,"generation_id":"gen-1","revision_id":"rev-1","row_id":0,"expected_ordinal":0,"window_fingerprint":"window-1","occurrence_id":"occ-1","source_revision_id":"source-rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":0,"start_pts":9007199254740993,"end_pts_exclusive":9007199254741993,"timebase_num":1001,"timebase_den":30000,"processor_receipt":{"processor_id":"fixture"},"policy":{"sampling_policy_id":"policy-1"},"evidence_class":"MATCHED","binding_eligible":false}]}}"#.data(using: .utf8)!
+        let data = #"{"protocol_version":1,"request_id":"vip-17","status":"OK","result":{"query_id":"query-17","snapshot_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","query_sha256":"3126006469a2be139d5385823dbd364221a1d55d69266ab320d119e1baf32ddf","compatibility_sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","hits":[{"rank":1,"score":0.9,"generation_id":"gen-1","revision_id":"rev-1","row_id":0,"expected_ordinal":0,"window_fingerprint":"window-1","occurrence_id":"occ-1","source_revision_id":"source-rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":0,"start_pts":9007199254740993,"end_pts_exclusive":9007199254741993,"timebase_num":1001,"timebase_den":30000,"processor_receipt":{"processor_id":"fixture"},"policy":{"sampling_policy_id":"policy-1"},"evidence_class":"MATCHED","binding_eligible":false}]}}"#.data(using: .utf8)!
 
         let response = try decodePersonalLocalSearchResponse(
             from: data, expectedRequestID: "vip-17", submittedQuery: "plié"
@@ -1341,30 +1343,30 @@ final class BridgeEnvelopeTests: XCTestCase {
     }
 
     func testAggregateResponseRejectsDuplicateKeysBeforeDecoding() {
-        let data = #"{"protocol_version":1,"request_id":"vip-18","status":"OK","result":{"status":"OK","operation":"personal-local-library-search","operation":"search","query_id":"q","snapshot_sha256":"b","query_sha256":"3126006469a2be139d5385823dbd364221a1d55d69266ab320d119e1baf32ddf","compatibility_sha256":"c","hits":[]}}"#.data(using: .utf8)!
+        let data = #"{"protocol_version":1,"request_id":"vip-18","status":"OK","result":{"query_id":"q","snapshot_sha256":"b","query_sha256":"3126006469a2be139d5385823dbd364221a1d55d69266ab320d119e1baf32ddf","compatibility_sha256":"c","hits":[]}}"#.data(using: .utf8)!
         XCTAssertNoThrow(try JSONDecoder().decode(BridgeEnvelope.self, from: data))
         XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
             from: data, expectedRequestID: "vip-18", submittedQuery: "plié"
         ))
     }
 
-    func testAggregateResponseRejectsRequestIdentityAndNestedOperationMismatch() {
-        let data = #"{"protocol_version":1,"request_id":"vip-other","status":"OK","result":{"status":"OK","operation":"search","query_id":"q","snapshot_sha256":"b","query_sha256":"3126006469a2be139d5385823dbd364221a1d55d69266ab320d119e1baf32ddf","compatibility_sha256":"c","hits":[]}}"#.data(using: .utf8)!
+    func testAggregateResponseRejectsRequestIdentityAndExtraB22Fields() {
+        let data = #"{"protocol_version":1,"request_id":"vip-other","status":"OK","result":{"query_id":"q","snapshot_sha256":"b","query_sha256":"3126006469a2be139d5385823dbd364221a1d55d69266ab320d119e1baf32ddf","compatibility_sha256":"c","hits":[]}}"#.data(using: .utf8)!
         XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
             from: data, expectedRequestID: "vip-19", submittedQuery: "plié"
         ))
-        let wrongOperation = #"{"protocol_version":1,"request_id":"vip-19","status":"OK","result":{"status":"OK","operation":"search","query_id":"q","snapshot_sha256":"b","query_sha256":"3126006469a2be139d5385823dbd364221a1d55d69266ab320d119e1baf32ddf","compatibility_sha256":"c","hits":[]}}"#.data(using: .utf8)!
+        let extraField = #"{"protocol_version":1,"request_id":"vip-19","status":"OK","result":{"query_id":"q","snapshot_sha256":"b","query_sha256":"3126006469a2be139d5385823dbd364221a1d55d69266ab320d119e1baf32ddf","compatibility_sha256":"c","hits":[],"operation":"search"}}"#.data(using: .utf8)!
         XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
-            from: wrongOperation, expectedRequestID: "vip-19", submittedQuery: "plié"
+            from: extraField, expectedRequestID: "vip-19", submittedQuery: "plié"
         ))
     }
 
-    func testAggregateResponseRejectsZeroHitSuccessAndEmbeddedErrorCode() {
-        let zeroHitSuccess = #"{"protocol_version":1,"request_id":"vip-24","status":"OK","result":{"status":"OK","operation":"personal-local-library-search","query_id":"q","snapshot_sha256":"b","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","compatibility_sha256":"c","hits":[]}}"#.data(using: .utf8)!
-        XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
-            from: zeroHitSuccess, expectedRequestID: "vip-24", submittedQuery: "q"
-        ))
-        let embeddedError = #"{"protocol_version":1,"request_id":"vip-24","status":"OK","result":{"status":"OK","operation":"personal-local-library-search","query_id":"q","snapshot_sha256":"b","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","compatibility_sha256":"c","error_code":"SHOULD_NOT_BE_HERE","hits":[{"rank":1,"score":0.9,"generation_id":"g","revision_id":"r","row_id":0,"expected_ordinal":0,"window_fingerprint":"w","occurrence_id":"o","source_revision_id":"s","source_sha256":"a","stream_index":0,"start_pts":1,"end_pts_exclusive":2,"timebase_num":1,"timebase_den":1,"processor_receipt":{},"policy":{},"evidence_class":"MATCHED","binding_eligible":false}]}}"#.data(using: .utf8)!
+    func testAggregateResponseAcceptsZeroScoreCandidateAndRejectsEmbeddedErrorCode() throws {
+        let zeroScore = #"{"protocol_version":1,"request_id":"vip-24","status":"OK","result":{"query_id":"q","snapshot_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","compatibility_sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","hits":[{"rank":1,"score":0.0,"generation_id":"g","revision_id":"r","row_id":0,"expected_ordinal":0,"window_fingerprint":"w","occurrence_id":"o","source_revision_id":"s","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":0,"start_pts":1,"end_pts_exclusive":2,"timebase_num":1,"timebase_den":1,"processor_receipt":{"processor_id":"fixture"},"policy":{"policy_id":"fixture"},"evidence_class":"MATCHED","binding_eligible":false}]}}"#.data(using: .utf8)!
+        XCTAssertEqual(try decodePersonalLocalSearchResponse(
+            from: zeroScore, expectedRequestID: "vip-24", submittedQuery: "q"
+        ).hits.first?.score, 0)
+        let embeddedError = #"{"protocol_version":1,"request_id":"vip-24","status":"OK","result":{"query_id":"q","snapshot_sha256":"b","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","compatibility_sha256":"c","error_code":"SHOULD_NOT_BE_HERE","hits":[{"rank":1,"score":0.9,"generation_id":"g","revision_id":"r","row_id":0,"expected_ordinal":0,"window_fingerprint":"w","occurrence_id":"o","source_revision_id":"s","source_sha256":"a","stream_index":0,"start_pts":1,"end_pts_exclusive":2,"timebase_num":1,"timebase_den":1,"processor_receipt":{},"policy":{},"evidence_class":"MATCHED","binding_eligible":false}]}}"#.data(using: .utf8)!
         XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
             from: embeddedError, expectedRequestID: "vip-24", submittedQuery: "q"
         ))
@@ -1404,7 +1406,7 @@ final class BridgeEnvelopeTests: XCTestCase {
                 "policy": ["policy_id": "p"], "evidence_class": "MATCHED", "binding_eligible": false,
             ]
             let result: [String: Any] = [
-                "status": "OK", "operation": "personal-local-library-search", "query_id": "qid",
+                "query_id": "qid",
                 "snapshot_sha256": String(repeating: "b", count: 64), "query_sha256": hash,
                 "compatibility_sha256": String(repeating: "c", count: 64), "hits": [hit],
             ]
@@ -2582,13 +2584,16 @@ final class BridgeEnvelopeTests: XCTestCase {
             "processor_receipt": ["processor_id": "fixture"], "policy": ["policy_id": "fixture"],
             "evidence_class": "MATCHED", "binding_eligible": false,
         ]
-        func decode(_ hit: [String: Any]) throws -> PersonalLocalSearchResponse {
+        func decode(_ hit: [String: Any], extraResultFields: [String: Any] = [:]) throws -> PersonalLocalSearchResponse {
+            var result: [String: Any] = [
+                "query_id": "query-1", "snapshot_sha256": String(repeating: "b", count: 64),
+                "query_sha256": queryHash, "compatibility_sha256": String(repeating: "c", count: 64),
+                "hits": [hit],
+            ]
+            result.merge(extraResultFields) { _, new in new }
             let response = try JSONSerialization.data(withJSONObject: [
                 "protocol_version": 1, "request_id": "vip-semantic", "status": "OK",
-                "result": ["status": "OK", "operation": "personal-local-library-search", "query": query,
-                           "query_id": "query-1", "snapshot_sha256": String(repeating: "b", count: 64),
-                           "query_sha256": queryHash, "compatibility_sha256": String(repeating: "c", count: 64),
-                           "hits": [hit]],
+                "result": result,
             ], options: [.sortedKeys])
             return try decodePersonalLocalSearchResponse(
                 from: response, expectedRequestID: "vip-semantic", submittedQuery: query
@@ -2596,6 +2601,12 @@ final class BridgeEnvelopeTests: XCTestCase {
         }
 
         XCTAssertEqual(try decode(baseHit).hits.first?.start_pts, -100, "Negative native PTS values can be valid.")
+        var negativeScore = baseHit
+        negativeScore["score"] = -0.5
+        XCTAssertEqual(try decode(negativeScore).hits.first?.score, -0.5)
+        var excessiveScore = baseHit
+        excessiveScore["score"] = 1.01
+        XCTAssertThrowsError(try decode(excessiveScore))
         var reversedInterval = baseHit
         reversedInterval["end_pts_exclusive"] = -100
         XCTAssertThrowsError(try decode(reversedInterval))
@@ -2876,7 +2887,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testDuplicateKeyAggregatePayloadQuarantinesItsGeneration() throws {
         let child = ControlledBridgeChild()
         let bridge = PythonBridge(controller: child)
-        let duplicate = #"{"protocol_version":1,"request_id":"vip-1","status":"OK","result":{"status":"NO_MATCH","operation":"personal-local-library-search","query_id":"q","snapshot_sha256":"b","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","compatibility_sha256":"c","hits":[],"hits":[]}}"#.data(using: .utf8)! + Data([0x0a])
+        let duplicate = #"{"protocol_version":1,"request_id":"vip-1","status":"OK","result":{"query_id":"q","snapshot_sha256":"b","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","compatibility_sha256":"c","hits":[],"hits":[]}}"#.data(using: .utf8)! + Data([0x0a])
         child.setNextResponseChunks([duplicate])
         XCTAssertThrowsError(try bridge.searchPersonalLocalLibrary(
             query: "q", topK: 1, settings: aggregateSettings("A")
@@ -3066,12 +3077,12 @@ final class BridgeEnvelopeTests: XCTestCase {
     }
 
     func testAggregateResponsePreservesThe65536ByteLimitWithoutTruncation() throws {
-        let baseString = #"{"protocol_version":1,"request_id":"vip-23","status":"NO_MATCH","result":{"status":"NO_MATCH","operation":"personal-local-library-search","query_id":"q","snapshot_sha256":""# + String(repeating: "b", count: 64) + #"","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","compatibility_sha256":""# + String(repeating: "c", count: 64) + #"","hits":[]}}"#
+        let baseString = #"{"protocol_version":1,"request_id":"vip-23","status":"OK","result":{"query_id":"q","snapshot_sha256":""# + String(repeating: "b", count: 64) + #"","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","compatibility_sha256":""# + String(repeating: "c", count: 64) + #"","hits":[]}}"#
         let base = Data(baseString.utf8)
         let exactlyAtLimit = base + Data(repeating: 0x20, count: 65_536 - base.count)
         XCTAssertEqual(try decodePersonalLocalSearchResponse(
             from: exactlyAtLimit, expectedRequestID: "vip-23", submittedQuery: "q"
-        ).status, "NO_MATCH")
+        ).status, "OK")
         let overLimit = exactlyAtLimit + Data([0x20])
         XCTAssertThrowsError(try decodePersonalLocalSearchResponse(
             from: overLimit, expectedRequestID: "vip-23", submittedQuery: "q"

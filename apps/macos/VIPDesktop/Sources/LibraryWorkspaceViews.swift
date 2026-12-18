@@ -302,9 +302,12 @@ struct CollectionsWorkspaceView: View {
                                         .font(.caption).foregroundStyle(.secondary)
                                     Text("Historical source identity; current availability and seek eligibility are not established.")
                                         .font(.caption).foregroundStyle(.secondary)
-                                    Button("Resolve saved WINDOW seek", systemImage: "location", action: model.resolveSavedSeekAction(reference)).disabled(model.isWorking)
+                                    Button("Authorize and seek to WINDOW start", systemImage: "location", action: model.resolveSavedSeekAction(reference)).disabled(model.isWorking)
                                         .accessibilityIdentifier("collection-window-resolve-seek-\(reference.selection_id)")
                                     if let seekStatus = model.collectionSeekStatus[reference.selection_id] { Text(seekStatus).font(.caption).foregroundStyle(.secondary) }
+                                    if model.ownsPlayer(for: .candidate("collection:\(reference.collection_id):\(reference.selection_id)")), let player = model.player {
+                                        NativePlayerView(player: player).frame(minHeight: 220)
+                                    }
                                     Button("Remove saved WINDOW reference", systemImage: "bookmark.slash") {
                                         model.removeWindowReference(reference)
                                     }
@@ -320,10 +323,13 @@ struct CollectionsWorkspaceView: View {
                                         .font(.subheadline.weight(.medium))
                                     Text("Source \(selection.source_availability ?? "NOT_OBSERVED") · saved identity \(selection.current_identity_state ?? "NOT_OBSERVED") · index \(selection.index_evidence_state ?? "NOT_OBSERVED")")
                                         .font(.caption).foregroundStyle(.secondary)
-                                    Button("Resolve saved seek", systemImage: "location", action: model.resolveSavedSeekAction(selection)).disabled(model.isWorking)
+                                    Button("Authorize and seek to saved POINT", systemImage: "location", action: model.resolveSavedSeekAction(selection)).disabled(model.isWorking)
                                         .accessibilityIdentifier("collection-point-resolve-seek-\(selection.selection_id)")
                                     if let seekStatus = model.collectionSeekStatus[selection.selection_id] {
                                         Text(seekStatus).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    if model.ownsPlayer(for: .candidate("collection:\(selection.collection_id):\(selection.selection_id)")), let player = model.player {
+                                        NativePlayerView(player: player).frame(minHeight: 220)
                                     }
                                     Button("Remove from collection", systemImage: "bookmark.slash") {
                                         model.removeSelection(selection)
