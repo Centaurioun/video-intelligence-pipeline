@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "project": "video-intelligence-pipeline",
+  "verified_at_utc": "2026-12-18T20:10:07Z",
+  "disposition": "READY_WITH_EXPLICIT_ENVIRONMENT_LIMITATIONS",
+  "engineering_environment": {
+    "status": "VERIFIED",
+    "python": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+    "python_version": "3.13.18",
+    "architecture": "arm64",
+    "pip": "26.2.2",
+    "uv": "0.13.6",
+    "environment_size": "708 MiB",
+    "git_ignored": true,
+    "pip_check": "PASS",
+    "temporary_file_create_remove": "PASS",
+    "synthetic_pytest_smoke": "1 passed",
+    "packages": {
+      "pytest": "8.3.3",
+      "numpy": "2.5.5",
+      "pillow": "13.0.0",
+      "mcp": "2.3.0",
+      "torch": "2.15.0"
+    },
+    "torch_role": "focused generated CPU tensor test support; not a protected model runtime",
+    "torch_install": {
+      "command": "uv pip install --offline --python /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python torch==2.15.0",
+      "source": "existing local uv cache",
+      "network_bytes": 0,
+      "resolved_packages": 10,
+      "installed_packages": 9
+    },
+    "protected_runtime_packages_installed_here": [
+      "torchvision: no",
+      "transformers: no",
+      "sentence-transformers: no",
+      "safetensors: no",
+      "onnxruntime: no"
+    ]
+  },
+  "candidate_local_imports": {
+    "status": "VERIFIED",
+    "candidate_path": "/Users/yusuf/.codex/worktrees/7fdf/video-intelligence-pipeline",
+    "commit": "89abd2215714511826a29d41fbf11c7a7b8a52fd",
+    "tree": "3a476ffadcaa16fccee23993ce4612da936dbd0c",
+    "import_roots": [
+      "/Users/yusuf/.codex/worktrees/7fdf/video-intelligence-pipeline/src",
+      "/Users/yusuf/.codex/worktrees/7fdf/video-intelligence-pipeline/experiments"
+    ],
+    "product_module_origins": "candidate-local",
+    "candidate_mutation": "none observed"
+  },
+  "exact_failed_test_retry": {
+    "status": "FAILED_TEST_HELPER_IMPORT",
+    "historical_aggregate": {
+      "passed": 86,
+      "skipped": 1,
+      "failed": 1
+    },
+    "node": "tests/vip_fvs/unit/test_eg2_candidate_identity.py::test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor",
+    "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=<candidate>/src:<candidate>/experiments <shared-python> -m pytest -q -p no:cacheprovider --basetemp=/tmp/vip-rul351-pytest-tmp <candidate>/tests/vip_fvs/unit/test_eg2_candidate_identity.py::test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor",
+    "result": "1 failed in 1.36s",
+    "failure": "ModuleNotFoundError: No module named 'test_pilot_index'",
+    "failure_location": "tests/vip_fvs/unit/test_eg2_candidate_identity.py::_verified_build_for_video_identity",
+    "torch_fixture_portion": "passed; generated CPU tensors constructed",
+    "additional_retry": "not authorized or performed",
+    "composition_acceptance": "not adjudicated"
+  },
+  "external_tools": {
+    "ffmpeg": {
+      "path": "/opt/homebrew/bin/ffmpeg",
+      "version": "9.0.2",
+      "architecture": "arm64"
+    },
+    "ffprobe": {
+      "path": "/opt/homebrew/bin/ffprobe",
+      "version": "9.0.2",
+      "architecture": "arm64"
+    },
+    "synthetic_h264_encode_and_probe": "PASS; one generated 32x32 frame, reports h264,32,32",
+    "swift": "6.3.3",
+    "xcode": "27.3",
+    "macos_sdk": "27.3",
+    "native_build_or_launch": "not performed"
+  },
+  "protected_assets": {
+    "pytorch_model_root": "/Users/yusuf/VIP-Workspace/runtime/models/embeddinggemma-2/f9972ac22e696a105c482202646979e33e4b5a1e/safetensors",
+    "pytorch_model_file_bytes": 1488915288,
+    "onnx_model_root": "/Users/yusuf/embeddinggemma-2-onnx",
+    "onnx_model_size": "197 MiB",
+    "onnx_manifest_status": "artifact inventory present; prior manifest reports artifact verified",
+    "onnx_vip_route_qualification": "NOT_QUALIFIED_FOR_VIP_ROUTE",
+    "protected_runtime_root": "/Users/yusuf/VIP-Workspace/runtime",
+    "protected_runtime_size": "6.0 GiB",
+    "operational_model_or_mps_readiness": "NOT_OBSERVED",
+    "designated_interpreter_package_inventory": {
+      "torch": "2.15.0",
+      "torchvision": "0.29.2",
+      "transformers": "5.27.0",
+      "sentence-transformers": "6.3.0",
+      "safetensors": "0.8.0",
+      "numpy": "2.5.5",
+      "pillow": "13.0.0",
+      "pip_module": "absent"
+    },
+    "mutation_or_download": "none"
+  },
+  "disk": {
+    "free_before": "38 GiB, rounded df reading",
+    "free_after": "38 GiB, rounded df reading",
+    "uv_cache": "24 GiB",
+    "huggingface_cache": "18 GiB",
+    "pip_cache": "11 MiB",
+    "reference_environment": "73 MiB, preserved",
+    "worktrees_registered": 535,
+    "worktrees_or_caches_removed": 0,
+    "cleanup_reason": "No candidate was proven redundant against active-process, lease, unique-evidence, and remote-durability safeguards."
+  },
+  "network": {
+    "public_package_download_bytes": 0,
+    "model_or_media_download": "none",
+    "provider_or_external_model_call": "none"
+  },
+  "remaining_limitations": [
+    "The authorized exact composition test node fails after the fixture's torch operation because test_pilot_index is missing from the candidate test tree.",
+    "No additional retry was made.",
+    "The 211e reference environment remains preserved pending explicit consumer release.",
+    "Protected model, MPS and B12 operational qualification were not performed.",
+    "No worktree or large cache cleanup was performed because safe redundancy was not established."
+  ]
+}
