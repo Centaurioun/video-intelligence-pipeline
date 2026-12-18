@@ -1473,13 +1473,13 @@ def _build_prepared_video_revision(
     constructor_invocations = 0
     encoded_input_debits = 0
 
-    def sample_budget(paths=None):
+    def sample_budget(paths=None, *, include_mps=True):
         if time.monotonic() - started >= expected_scope.max_wall_clock_seconds:
             raise OrdinaryV2BuildDenied("BUILD_DEADLINE_EXCEEDED")
         rss = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
         rss_bytes = rss if sys.platform == "darwin" else rss * 1024
         observed["rss_bytes"] = max(observed["rss_bytes"], rss_bytes)
-        if not test_fixture:
+        if include_mps and not test_fixture:
             budget_torch = torch_module
             if budget_torch is None:
                 import torch as budget_torch
@@ -1512,9 +1512,10 @@ def _build_prepared_video_revision(
 
     def before_physical_constructor():
         nonlocal constructor_invocations
-        sample_budget()
         constructor_invocations += 1
 
+    # Validate process-owned limits before entering A4, which owns MPS init.
+    sample_budget(paths, include_mps=False)
     with scope_factory(release, reservation):
         _point_runtime, video_runtime = load_controlled_local_eg2_runtime(
             model_root=model_root, model_revision=expected_scope.model_revision,
