@@ -21,6 +21,7 @@ _REQUIRED_FILES = (
     "application/src/vip_fvs/mcp_server.py",
     "application/src/vip_fvs/bridge.py",
     "application/src/gate0/canonical_json.py",
+    "application/src/gate3/authority.py",
     "application/experiments/persistent_local_index/__init__.py",
     "application/config/runtime/eg2-mps-py313-darwin-arm64-v2.json",
     "application/requirements/vip04-mcp.in",
@@ -314,11 +315,17 @@ def verify_release_startup(release_path: Path, python_executable: Path, *, envir
     """Run installed module-origin probes without loading configured model assets."""
     manifest, application = _validate_release(release_path.resolve(strict=True))
     del manifest
-    python = python_executable.expanduser().resolve(strict=True)
+    # Preserve a virtual environment's lexical executable path; resolving its
+    # symlink can bypass the venv prefix and lose its installed distributions.
+    python = python_executable.expanduser()
+    if not python.is_file() or not os.access(python, os.X_OK):
+        raise RuntimeResolutionError(f"Configured Python executable is unavailable or not executable: {python}")
+    python = python.absolute()
     probe = """
 import importlib, json, pathlib
 names = ('vip_fvs', 'vip_fvs.bridge', 'vip_fvs.mcp_server', 'vip_fvs.personal_local_model_worker',
-         'gate0.canonical_json', 'persistent_local_index')
+         'vip_fvs.source_adapter', 'gate0.canonical_json', 'gate3.authority',
+         'persistent_local_index')
 origins = {}
 for name in names:
     module = importlib.import_module(name)
@@ -348,7 +355,9 @@ print(json.dumps(origins, sort_keys=True))
         raise RuntimeResolutionError("Installed runtime import probe returned invalid output") from error
     required_roots = {"vip_fvs": application / "src" / "vip_fvs",
                       "vip_fvs.personal_local_model_worker": application / "src" / "vip_fvs",
+                     "vip_fvs.source_adapter": application / "src" / "vip_fvs",
                       "gate0.canonical_json": application / "src" / "gate0",
+                     "gate3.authority": application / "src" / "gate3",
                       "persistent_local_index": application / "experiments" / "persistent_local_index"}
     for module_name, expected_root in required_roots.items():
         origin = origins.get(module_name)

@@ -23,6 +23,7 @@ def fixture_repo(root: Path) -> tuple[str, str]:
         "src/vip_fvs/mcp_server.py": "MCP = True\n",
         "src/vip_fvs/bridge.py": "BRIDGE = True\n",
         "src/gate0/canonical_json.py": "def canonical(): return True\n",
+        "src/gate3/authority.py": "AUTHORITY = True\n",
         "experiments/persistent_local_index/__init__.py": "\n",
         "scripts/vip_runtime/launch.py": "print('launcher')\n",
         "scripts/vip_runtime/runtime_release.py": "RELEASE = True\n",

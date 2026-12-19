@@ -14,6 +14,9 @@ SCHEMA = "vip-runtime-release.v1"
 ALLOWLIST_PREFIXES = (
     "src/vip_fvs/",
     "src/gate0/",
+    "src/gate1/",
+    "src/gate2/",
+    "src/gate3/",
     "experiments/persistent_local_index/",
     "scripts/vip_runtime/",
 )
@@ -113,7 +116,8 @@ def build_release(repository: Path, commit: str, expected_tree: str, destination
             files[relative] = hashlib.sha256(payload.stdout).hexdigest()
         required = {
             "application/src/vip_fvs/mcp_server.py", "application/src/vip_fvs/bridge.py",
-            "application/src/gate0/canonical_json.py", "application/experiments/persistent_local_index/__init__.py",
+            "application/src/gate0/canonical_json.py", "application/src/gate3/authority.py",
+            "application/experiments/persistent_local_index/__init__.py",
             "application/config/runtime/eg2-mps-py313-darwin-arm64-v2.json",
             "application/schemas/gate0/config.json", "application/requirements/vip04-mcp.in",
             "application/requirements/vip04-mcp.lock",

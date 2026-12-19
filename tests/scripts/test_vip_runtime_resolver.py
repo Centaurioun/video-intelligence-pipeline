@@ -22,7 +22,9 @@ def _release(workspace: Path) -> Path:
         "src/vip_fvs/mcp_server.py": "\n",
         "src/vip_fvs/bridge.py": "\n",
         "src/vip_fvs/personal_local_model_worker.py": "\n",
+        "src/vip_fvs/source_adapter.py": "\n",
         "src/gate0/canonical_json.py": "\n",
+        "src/gate3/authority.py": "\n",
         "experiments/persistent_local_index/__init__.py": "\n",
         "config/runtime/eg2-mps-py313-darwin-arm64-v2.json": "{}\n",
         "requirements/vip04-mcp.lock": "# fixture lock\n",
@@ -168,7 +170,9 @@ def test_activation_pins_old_process_and_rollback_restores_previous(tmp_path: Pa
     stage = store / f".stage-{uuid.uuid4().hex}"
     for path in ("application/src/vip_fvs/mcp_server.py", "application/src/vip_fvs/bridge.py",
                  "application/src/vip_fvs/personal_local_model_worker.py",
-                 "application/src/gate0/canonical_json.py", "application/experiments/persistent_local_index/__init__.py",
+                 "application/src/vip_fvs/source_adapter.py",
+                 "application/src/gate0/canonical_json.py", "application/src/gate3/authority.py",
+                 "application/experiments/persistent_local_index/__init__.py",
                  "application/config/runtime/eg2-mps-py313-darwin-arm64-v2.json",
                  "application/requirements/vip04-mcp.in", "application/requirements/vip04-mcp.lock",
                  "application/requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock"):
@@ -223,7 +227,9 @@ def test_stable_launcher_runs_both_installed_surfaces_without_worktree_paths(tmp
         "vip_fvs/mcp_server.py": "if __name__ == '__main__': print('MCP_RELEASE_OK')\n",
         "vip_fvs/bridge.py": "if __name__ == '__main__': print('DESKTOP_RELEASE_OK')\n",
         "vip_fvs/personal_local_model_worker.py": "\n",
+        "vip_fvs/source_adapter.py": "\n",
         "gate0/canonical_json.py": "\n",
+        "gate3/authority.py": "\n",
     }.items():
         target = app / "src" / name
         target.parent.mkdir(parents=True, exist_ok=True)
