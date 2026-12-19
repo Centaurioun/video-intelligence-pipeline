@@ -35,19 +35,62 @@ public enum AuthorityKeyStore {
     }
 
     public static func sign(message: Data, keyReference: String, purpose: String, grantID: String, scopeSummary: String) throws -> Data {
+        try signInternal(
+            message: message,
+            keyReference: keyReference,
+            purpose: purpose,
+            grantID: grantID,
+            scopeSummary: scopeSummary,
+            confirm: { prompt, expected in try confirmOnTerminal(prompt, expected: expected, ttyPath: "/dev/tty") },
+            loadKey: { ref, reason in try privateKey(keyReference: ref, reason: reason) },
+            createSignature: { key, data in try signWithSecKey(key: key, message: data) }
+        )
+    }
+
+    static func confirmationPrompt(
+        display: AuthorityCrypto.SigningDisplay,
+        digest: String,
+        scopeSummary: String
+    ) -> String {
+        """
+        Sign \(display.domain.rawValue) [\(display.operation)] authority \(display.grantID); message SHA-256 \(digest).
+        Caller summary (untrusted): \(scopeSummary)
+        Exact signed canonical payload follows:
+        \(display.exactPayloadText)
+        Type SIGN \(digest) to continue:
+        """
+    }
+
+    static func signInternal(
+        message: Data,
+        keyReference: String,
+        purpose: String,
+        grantID: String,
+        scopeSummary: String,
+        confirm: (String, String) throws -> Void,
+        loadKey: (String, String) throws -> SecKey,
+        createSignature: (SecKey, Data) throws -> Data
+    ) throws -> Data {
         guard !message.isEmpty, message.count <= AuthorityCrypto.maximumMessageBytes,
-              ["DISCOVER", "PROCESS", "CACHE_READ", "PROJECTION_READ"].contains(purpose),
               validDisplayText(grantID, limit: 128), validDisplayText(scopeSummary, limit: 512) else {
             throw AuthorityRefusal.invalidInput
         }
         let display = try AuthorityCrypto.signingDisplay(message: message)
-        guard display.grantID == grantID, display.purpose == purpose else { throw AuthorityRefusal.invalidInput }
+        guard display.grantID == grantID, display.purpose == purpose else {
+            throw AuthorityRefusal.invalidInput
+        }
         let digest = SHA256.hash(data: message).map { String(format: "%02x", $0) }.joined()
-        try confirmOnTerminal(
-            "Sign \(purpose) grant \(grantID); payload SHA-256 \(digest). Caller summary (untrusted): \(scopeSummary). Exact signed Package 1 payload follows:\n\(display.exactPayloadText)\nType SIGN \(digest) to continue:",
-            expected: "SIGN \(digest)"
-        )
-        let key = try privateKey(keyReference: keyReference, reason: "Sign VIP source-authority grant \(grantID) (\(purpose))")
+        let prompt = confirmationPrompt(display: display, digest: digest, scopeSummary: scopeSummary)
+        try confirm(prompt, "SIGN \(digest)")
+        let key = try loadKey(keyReference, "Sign \(display.domain.rawValue) \(display.operation) \(grantID)")
+        let signature = try createSignature(key, message)
+        guard AuthorityCrypto.isCanonicalDERP256Signature(signature) else {
+            throw AuthorityRefusal.invalidSignatureEncoding
+        }
+        return signature
+    }
+
+    private static func signWithSecKey(key: SecKey, message: Data) throws -> Data {
         let algorithm = SecKeyAlgorithm.ecdsaSignatureMessageX962SHA256
         guard SecKeyIsAlgorithmSupported(key, .sign, algorithm) else { throw AuthorityRefusal.invalidPublicKey }
         var error: Unmanaged<CFError>?
@@ -55,7 +98,6 @@ public enum AuthorityKeyStore {
             if isAuthenticationCancellation(error) { throw AuthorityRefusal.cancelled }
             throw AuthorityRefusal.nativeCryptoFailure
         }
-        guard AuthorityCrypto.isCanonicalDERP256Signature(signature) else { throw AuthorityRefusal.invalidSignatureEncoding }
         return signature
     }
 
@@ -119,7 +161,7 @@ public enum AuthorityKeyStore {
         ]
     }
 
-    private static func validateSecureEnclaveSigningKey(_ key: SecKey) throws {
+    static func validateSecureEnclaveSigningKey(_ key: SecKey) throws {
         guard let attributes = SecKeyCopyAttributes(key) as? [CFString: Any],
               attributes[kSecAttrKeyType] as? String == (kSecAttrKeyTypeECSECPrimeRandom as String),
               (attributes[kSecAttrKeySizeInBits] as? Int) == 256,
@@ -147,8 +189,8 @@ public enum AuthorityKeyStore {
         return status == errSecSuccess || status == errSecItemNotFound
     }
 
-    private static func confirmOnTerminal(_ prompt: String, expected: String) throws {
-        guard let tty = fopen("/dev/tty", "r+") else { throw AuthorityRefusal.interactionRequired }
+    static func confirmOnTerminal(_ prompt: String, expected: String, ttyPath: String = "/dev/tty") throws {
+        guard let tty = fopen(ttyPath, "r+") else { throw AuthorityRefusal.interactionRequired }
         defer { fclose(tty) }
         fputs(prompt + " ", tty)
         fflush(tty)
