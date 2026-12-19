@@ -1,0 +1,9 @@
+
+## VIP-RUL-398 permanent requirements and continuation
+
+RUL-398 accepts Guardian A3 within its generated scope and authorizes Waves B–E plus G06-R1–R7. Add permanent requirements:
+
+- **CP04-R01 `COMBINED_SUPERVISOR_FAILURE_RECOVERY`:** next ordinary startup should recover a verified orphan without requiring Owner PID inspection/termination. Establish prior Controller and Guardian are inactive, supported worker identity and ownership, exclusive recovery ownership, unrelated-process safety, and confirmed old-worker termination before replacement construction. If identity/ownership is uncertain, fail closed with an actionable diagnostic. Never authorize termination from PID file, token, command-line substring or stale socket alone.
+- **CP04-R02 `PLATFORM_PROCESS_IDENTITY_AND_SIGNAL_AUTHORITY`:** evaluate direct child handle/wait-reap, PID plus kernel process-creation identity and its check-to-signal race, process groups, and supported OS supervision. PID/token/`ps` is generated-fixture evidence, not a production identity primitive. Do not claim atomic identity-bound signalling without an OS primitive that provides it. No persistent launch agent installation.
+
+Run G06-R1 subsequent-start detection, R2 competing recovery, R3 unrelated live process identity, R4 generated native-blocked orphan, R5 termination confirmation failure, R6 exactly-one replacement after recovery, and R7 recovery-process death alongside independent B–E work. Continue B with compatible/incompatible release clients and a global resource lock; C with sustained fair competition and queue cleanup; D with conservative RSS, all-phase emergency stop and malformed/partial/oversized/stalled framing while monitoring remains live; E with integrated lifecycle/client/release interactions and broadened G08. CP04 topology selection and production implementation remain pending until the combined failure and process identity contracts are resolved.

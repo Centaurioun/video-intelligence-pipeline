@@ -181,3 +181,27 @@ package_downloads: NOT_AUTHORIZED
 owner_runtime_activation: NOT_AUTHORIZED
 canonical_main_modification: NOT_AUTHORIZED
 ```
+
+## VIP-RUL-398 — A3 acceptance, G06 recovery and B–E continuation
+
+RUL-398 independently verified campaign HEAD `6f15a8234abbd34862f59165842b6181213bbd77`, remote identity, ancestry and A3 evidence preservation; canonical main is unchanged. It accepts G01–G10 smoke within documented scope and the G03, G05b and G09 20/20 repetitions, while retaining all harness failures/inconclusive evidence. It emphasizes that G06 combined Controller+Guardian death leaves a locked orphan: exclusion is safe, ordinary-use availability/recovery is not. Production macOS process identity and broad concurrent termination are unresolved; real EG2/MPS teardown is NOT_OBSERVED.
+
+Binding permanent requirements: CP04-R01 `COMBINED_SUPERVISOR_FAILURE_RECOVERY`, and CP04-R02 `PLATFORM_PROCESS_IDENTITY_AND_SIGNAL_AUTHORITY`. RUL-398 authorizes G06-R1–R7 and remaining Waves B–E. Safe recovery must verify both prior supervisors are inactive, worker ownership and identity with a supported platform mechanism, exclusive recovery ownership, unrelated-process safety, and old worker exit before replacement. Fail closed if identity is uncertain. No manual Owner PID handling; no kill based only on PID file, command-line substring, token or stale socket. Compare direct-child wait/reap, process creation identity/check-to-signal race, process groups and OS supervision; no persistent LaunchAgent installation. Continue B–E independently: compatible/incompatible release identities and global lock, sustained fairness, reliability/protocol/admission cases, and integrated stress. CP05 read-only mapping may continue. CP04 topology and production implementation remain pending.
+
+```yaml
+latest_principal_architect_ruling: VIP-RUL-398
+closed_packages: [CP00, CP01, CP02, CP03]
+active_model_free_prototyping: [CP04]
+active_read_only_investigation: [CP05]
+cp04_a3: ACCEPTED_WITH_LIMITS
+cp04_r01: COMBINED_SUPERVISOR_FAILURE_RECOVERY / ACTIVE
+cp04_r02: PLATFORM_PROCESS_IDENTITY_AND_SIGNAL_AUTHORITY / ACTIVE
+cp04_g06_recovery: G06_R1_R7_AUTHORIZED
+cp04_waves_b_e: AUTHORIZED
+cp04_production_topology: PENDING
+cp04_production_implementation: NOT_AUTHORIZED
+real_model_execution: NOT_AUTHORIZED
+package_downloads: NOT_AUTHORIZED
+owner_runtime_activation: NOT_AUTHORIZED
+canonical_main_modification: NOT_AUTHORIZED
+```
