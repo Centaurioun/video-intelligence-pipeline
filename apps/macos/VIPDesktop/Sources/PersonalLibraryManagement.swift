@@ -1,4 +1,5 @@
 import AppKit
+import AVKit
 import SwiftUI
 
 struct ManagedLibraryEnvelope: Decodable {
@@ -25,13 +26,15 @@ struct ManagedLibraryReply: Decodable {
     let library_id, state, job_id, coverage, availability: String?
     let completed, total, included, excluded: Int?
     let can_index: Bool?
+    let generation, source_path, error_code: String?
+    let relative_pts, timebase_num, timebase_den: Int64?
 
     func validateStatus(for key: String) throws {
         guard status == "OK", library_id == key, let state,
-              ["IDLE", "QUEUED", "RUNNING", "CANCELLING", "CANCELLED", "FAILED",
+              ["IDLE", "PREPARING", "QUEUED", "RUNNING", "CANCELLING", "CANCELLED", "FAILED",
                "COMPLETE", "INTERRUPTED_UNCERTAIN"].contains(state),
               let completed, let total, completed >= 0, completed <= total,
-              state == "IDLE" ? (job_id == nil && total == 0) : (job_id?.isEmpty == false && total > 0),
+              state == "IDLE" ? (job_id == nil && total == 0) : (job_id?.isEmpty == false && (state == "PREPARING" ? total == 0 : total > 0)),
               state != "COMPLETE" || completed == total,
               let availability, ["AVAILABLE", "OFFLINE"].contains(availability),
               let coverage, ["COMPLETE", "PARTIAL", "INVALID", "UNPUBLISHED"].contains(coverage),
@@ -41,7 +44,7 @@ struct ManagedLibraryReply: Decodable {
         can_index == true && availability == "AVAILABLE" &&
             ["IDLE", "COMPLETE", "FAILED", "CANCELLED"].contains(state ?? "")
     }
-    var mayCancel: Bool { state == "RUNNING" || state == "QUEUED" }
+    var mayCancel: Bool { state == "PREPARING" || state == "RUNNING" || state == "QUEUED" }
     var summary: String {
         var parts = [state == "INTERRUPTED_UNCERTAIN" ? "Indexing interrupted. Waiting for worker confirmation."
                      : (state ?? "Idle").capitalized]
@@ -51,6 +54,9 @@ struct ManagedLibraryReply: Decodable {
         if coverage == "PARTIAL" { parts.append("Partial coverage") }
         if let included { parts.append("\(included) indexed") }
         if let excluded { parts.append("\(excluded) excluded") }
+        if let error_code {
+            parts.append(error_code.replacingOccurrences(of: "_", with: " ").capitalized)
+        }
         return parts.joined(separator: " · ")
     }
 }
@@ -63,6 +69,8 @@ struct PersonalLibraryManagementView: View {
     @State private var busy = false
     @State private var query = ""
     @State private var hits: [ManagedLibraryReply.Hit] = []
+    @State private var player: AVPlayer?
+    @State private var generation: String?
     @State private var message = ""
 
     var body: some View {
@@ -75,7 +83,7 @@ struct PersonalLibraryManagementView: View {
                         Picker("Library", selection: $selection) {
                             ForEach(libraries) { Text($0.name).tag($0.id) }
                         }.onChange(of: selection) { _, _ in
-                            hits = []
+                            player?.pause(); player = nil; hits = []
                             detail = nil
                             if !busy && !selection.isEmpty { request(.library_status) }
                         }
@@ -88,9 +96,15 @@ struct PersonalLibraryManagementView: View {
                             Button("Find moments") { request(.library_search) }
                                 .disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         }
+                        if let player { VideoPlayer(player: player).frame(height: 320) }
                         ForEach(hits) { hit in
+                            HStack {
+                                if discoveryWorkspace != nil {
+                                    Button("Play original", systemImage: "play.fill") { play(hit) }
+                                }
                             Text("\(hit.occurrence_id.prefix(12)) · PTS \(hit.start_pts)–\(hit.end_pts_exclusive) · \(hit.timebase_num)/\(hit.timebase_den)")
                                 .font(.caption.monospaced())
+                            }
                         }
                     }
                     Text(detail.summary).font(.callout)
@@ -112,6 +126,44 @@ struct PersonalLibraryManagementView: View {
                 }
                 if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
             }.disabled(busy || model.isWorking)
+                .onAppear { if discoveryWorkspace != nil { request(.library_list) } }
+                .onDisappear { player?.pause(); player = nil }
+        }
+    }
+
+    private func play(_ hit: ManagedLibraryReply.Hit) {
+        player?.pause()
+        player = nil
+        guard let generation else { return }
+        busy = true
+        Task { @MainActor in
+            defer { busy = false }
+            do {
+                let reply = try await model.manageLibrary(.library_playback, [
+                    "library_id": selection, "occurrence_id": hit.occurrence_id,
+                    "window_fingerprint": hit.window_fingerprint, "generation": generation])
+                guard let path = reply.source_path, let pts = reply.relative_pts, pts >= 0,
+                      let n = reply.timebase_num, let d = reply.timebase_den,
+                      let offset = sourcePTSAsCMTime(pts: Int(pts), timebaseNumerator: Int(n),
+                                                     timebaseDenominator: Int(d)) else { throw BridgeError.invalidPayload }
+                let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+                guard let track = try await asset.loadTracks(withMediaType: .video).first else {
+                    throw BridgeError.invalidPayload
+                }
+                let segments = try await track.load(.segments).filter { !$0.isEmpty }
+                guard segments.count == 1 else { throw BridgeError.invalidPayload }
+                let range = segments[0].timeMapping.target
+                let target = CMTimeAdd(range.start, offset)
+                guard CMTimeRangeContainsTime(range, time: target) else { throw BridgeError.invalidPayload }
+                let next = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+                guard await next.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) else {
+                    throw BridgeError.invalidPayload
+                }
+                player = next
+                next.play()
+            } catch {
+                message = "Could not verify or play this source. Refresh the library and search again."
+            }
         }
     }
 
@@ -143,7 +195,7 @@ struct PersonalLibraryManagementView: View {
             defer { busy = false }
             do {
                 let result = try await model.manageLibrary(operation, args)
-                if operation == .library_search { hits = result.hits ?? [] }
+                if operation == .library_search { hits = result.hits ?? []; generation = result.generation }
                 let listing = operation == .library_list ? result : try await model.manageLibrary(.library_list, [:])
                 libraries = listing.libraries ?? []
                 let key = result.library_id ?? selection
@@ -152,7 +204,7 @@ struct PersonalLibraryManagementView: View {
                 let current = try await model.manageLibrary(.library_status, ["library_id": selection])
                 try current.validateStatus(for: selection)
                 detail = current
-                if current.state == "RUNNING" || current.state == "QUEUED" || current.state == "CANCELLING" {
+                if current.state == "PREPARING" || current.state == "RUNNING" || current.state == "QUEUED" || current.state == "CANCELLING" {
                     let observed = current.job_id
                     Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(650))

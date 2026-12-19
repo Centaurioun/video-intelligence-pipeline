@@ -85,7 +85,7 @@ class LibraryManagement:
             result = dict(status="OK", library_id=key,
                           availability="AVAILABLE" if available else "OFFLINE",
                           state=job.state if job else "IDLE", job_id=job.job_id if job else None,
-                          completed=job.completed_units if job else 0, total=job.total_units if job else 0,
+                          completed=job.completed_units if job else 0, total=job.total_units if job and job.state != "PREPARING" else 0,
                           can_index=available and self.enqueue is not None)
             try:
                 manifest, _ = completed_generation(self.index, key, self.jobs)
@@ -102,8 +102,8 @@ class LibraryManagement:
         if scope is not None or ("job_id" in args and (not job or job.job_id != args["job_id"])):
             raise ValueError("LIBRARY_SCOPE_DENIED")
         if op == "library_cancel":
-            if job.state in ("QUEUED", "RUNNING"):
-                state = "CANCELLED" if job.state == "QUEUED" else "CANCELLING"
+            if job.state in ("PREPARING", "QUEUED", "RUNNING"):
+                state = "CANCELLED" if job.state in ("PREPARING", "QUEUED") else "CANCELLING"
                 job = self.jobs.transition(job.job_id, state)
             return dict(status="OK", state=job.state, job_id=job.job_id)
         if not available or self.enqueue is None:

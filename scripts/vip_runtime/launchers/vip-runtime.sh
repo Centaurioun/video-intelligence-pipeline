@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 if [ "$#" -lt 1 ]; then
-    echo "Usage: vip-runtime.sh {desktop|mcp|info} [application arguments...]" >&2
+    echo "Usage: vip-runtime.sh {desktop|mcp|info|personal-desktop|personal-mcp} [application arguments...]" >&2
     exit 64
 fi
 vip_generated=
@@ -13,7 +13,7 @@ fi
 vip_surface=$1
 shift
 case "$vip_surface" in
-    desktop|mcp|info) ;;
+    desktop|mcp|info|personal-desktop|personal-mcp) ;;
     *) echo "Unknown VIP launch surface: $vip_surface" >&2; exit 64 ;;
 esac
 vip_workspace=${VIP_WORKSPACE:-"$HOME/VIP-Workspace"}

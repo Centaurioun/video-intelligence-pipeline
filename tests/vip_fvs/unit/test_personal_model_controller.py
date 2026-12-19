@@ -597,3 +597,24 @@ def test_expired_peer_disconnect_does_not_stop_other_clients():
     finally:
         guardian.release.set()
         scheduler.close()
+
+
+def test_production_queue_pressure_across_clients_and_cancel():
+    release = ReleaseIdentity("personal-rgb-v1-test", "test", "a" * 64)
+    guardian = FakeGuardian()
+    scheduler = FairRequestScheduler(guardian, release, queue_limit_per_client=8)
+    got, add = result_box()
+    try:
+        first = request("a", text="block", release=release)
+        assert scheduler.submit(first, add)
+        assert guardian.entered.wait(2)
+        for client in ("b", "c", "d"):
+            queued = request(client, release=release)
+            assert scheduler.submit(queued, add)
+        assert not scheduler.submit(request("e", release=release), add)
+        assert got[-1].error_code == "QUEUE_FULL"
+        assert scheduler.cancel("d", queued.request_id, queued.cancellation_capability, release)
+        assert scheduler.submit(request("e", release=release), add)
+    finally:
+        guardian.release.set()
+        scheduler.close()

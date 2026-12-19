@@ -73,6 +73,21 @@ def _confirmed_job(job_store: JobStore, job_id: str, owner: ExecutionOwner) -> J
     return job
 
 
+def frame_bytes(frame) -> bytes:
+    payload = frame.payload
+    if type(payload) is not bytes:
+        from .personal_production import StagedFrame
+        if type(payload) is not StagedFrame:
+            raise IndexingError("INDEX_FRAME_DIGEST_MISMATCH")
+        try:
+            payload = payload.read()
+        except (OSError, ValueError) as error:
+            raise IndexingError("INDEX_FRAME_DIGEST_MISMATCH") from error
+    if hashlib.sha256(payload).hexdigest() != frame.decoded_input_sha256:
+        raise IndexingError("INDEX_FRAME_DIGEST_MISMATCH")
+    return payload
+
+
 def _unit_receipt(unit: VideoWindowUnit) -> ProcessorReceipt:
     return ProcessorReceipt(
         window_fingerprint=unit.fingerprint,
@@ -119,7 +134,14 @@ def execute_video_index_job(
         raise IndexingError("JOB_INVENTORY_BINDING_MISMATCH")
 
     if video_store.identity.generation["qualification_mode"] != "SYNTHETIC":
-        raise IndexingError("INDEX_SYNTHETIC_ONLY")
+        from .personal_production import production_release, validate_identity
+        validate_identity(video_store.identity)
+        if (type(execution_owner) is not LiveIndexExecution or type(client) is not PersonalModelExecutionClient
+                or client._release != production_release()):
+            raise IndexingError("INDEX_PRODUCTION_OWNER_REQUIRED")
+        batch_size = 1
+    elif getattr(getattr(client, "_release", None), "production_images", False):
+        raise IndexingError("INDEX_PROFILE_MISMATCH")
     if isinstance(execution_owner, LiveIndexExecution) and (
             execution_owner.client is not client or execution_owner.library_id != job.library_id):
         raise IndexingError("JOB_CLIENT_BINDING_MISMATCH")
@@ -130,9 +152,13 @@ def execute_video_index_job(
     units_by_fingerprint: dict[str, VideoWindowUnit] = {}
     for unit in units:
         for frame in unit.window.frames:
-            if (type(frame.payload) is not bytes
-                    or hashlib.sha256(frame.payload).hexdigest() != frame.decoded_input_sha256):
-                raise IndexingError("INDEX_FRAME_DIGEST_MISMATCH")
+            if type(frame.payload) is bytes:
+                frame_bytes(frame)
+            else:
+                from .personal_production import StagedFrame
+                if type(frame.payload) is not StagedFrame or frame.payload.digest != frame.decoded_input_sha256:
+                    raise IndexingError("INDEX_FRAME_DIGEST_MISMATCH")
+                batch_size = 1
         fingerprint = unit.fingerprint
         if fingerprint in units_by_fingerprint or fingerprint not in expected_by_fingerprint:
             raise IndexingError("INDEX_WINDOW_IDENTITY_INVALID")
@@ -195,7 +221,7 @@ def execute_video_index_job(
         for unit in batch:
             verify_source_revision(inventory_root, unit.entry)
         video_payloads = tuple(
-            tuple(frame.payload for frame in unit.window.frames)
+            tuple(frame_bytes(frame) for frame in unit.window.frames)
             for unit in batch if unit.fingerprint not in reusable
         )
         _confirmed_job(job_store, job_id, execution_owner)
@@ -260,8 +286,10 @@ def finish_video_index_job(paths: VideoRevisionPaths, identity: VideoIdentity,
     from persistent_local_index.video_persistence import resume_video_finalization
 
     job = _confirmed_job(jobs, job_id, owner)
-    if (identity.generation["qualification_mode"] != "SYNTHETIC"
-            or job.library_id != inventory.library_id or root.library_id != job.library_id
+    if identity.generation["qualification_mode"] != "SYNTHETIC":
+        from .personal_production import validate_identity
+        validate_identity(identity)
+    if (job.library_id != inventory.library_id or root.library_id != job.library_id
             or jobs.checkpoint_refs(job_id) != _references(identity)):
         raise IndexingError("JOB_SEAL_BINDING_MISMATCH")
     if paths != video_revision_paths(paths.root.parent.parent.parent, identity.video_generation_id,

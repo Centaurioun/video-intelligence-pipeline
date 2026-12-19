@@ -70,7 +70,8 @@ class FairRequestScheduler:
             if key in self._requests:
                 reply(self._response(request, ResponseStatus.REFUSED, "DUPLICATE_REQUEST_ID"))
                 return False
-            if len(queue) >= self._limit:
+            # Four outstanding production requests bound payloads across all clients.
+            if len(queue) >= self._limit or (request.release.production_images and len(self._requests) >= 4):
                 if not queue:
                     self._queues.pop(request.client_id, None)
                 reply(self._response(request, ResponseStatus.REFUSED, "QUEUE_FULL"))
@@ -228,6 +229,7 @@ class PersonalModelController:
     """Threaded local AF_UNIX endpoint over one Guardian and fair scheduler."""
     def __init__(self, socket_path: str | Path, guardian: WorkerGuardian,
                  release: ReleaseIdentity, *, queue_limit_per_client: int = 8) -> None:
+        self._production = release.production_images
         self.path = Path(socket_path)
         if not self.path.is_absolute(): raise ValueError("SOCKET_PATH_MUST_BE_ABSOLUTE")
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -263,6 +265,9 @@ class PersonalModelController:
             except OSError: return
             thread = threading.Thread(target=self._client, args=(conn,), daemon=True)
             with self._connection_lock:
+                if self._production and len(self._connections) >= 4:
+                    conn.close()
+                    continue
                 self._connections.add(conn)
                 self._clients.add(thread)
             thread.start()
@@ -274,7 +279,7 @@ class PersonalModelController:
             with send_lock: conn.sendall(frame)
         try:
             while not self._closed.is_set():
-                value=read_frame(conn,timeout=3600)
+                value=read_frame(conn, timeout=150 if self._production else 3600, production=self._production)
                 if value.get("kind")=="request":
                     request=Request.from_wire(value)
                     if client_id is None: client_id=request.client_id

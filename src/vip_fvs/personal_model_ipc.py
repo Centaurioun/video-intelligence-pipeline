@@ -21,6 +21,7 @@ import uuid
 
 CURRENT_PROTOCOL_VERSION = 2
 MAX_FRAME_BYTES = 1_048_576
+PRODUCTION_BODY_LIMIT = 6 * 1024 * 1024 - 4
 MAX_TEXTS_PER_REQUEST = 128
 MAX_TEXT_BYTES = 1_024
 MAX_VIDEOS_PER_REQUEST = 4
@@ -44,7 +45,7 @@ def _json_bytes(value: Mapping[str, Any]) -> bytes:
         raise FrameError("PERSONAL_MODEL_IPC_JSON_INVALID") from exc
 
 
-def encode_frame(value: Mapping[str, Any]) -> bytes:
+def encode_frame(value: Mapping[str, Any], *, production: bool = False) -> bytes:
     """Encode one JSON object with a four-byte network-order length prefix."""
     if not isinstance(value, Mapping):
         raise FrameError("PERSONAL_MODEL_IPC_OBJECT_REQUIRED")
@@ -52,7 +53,7 @@ def encode_frame(value: Mapping[str, Any]) -> bytes:
     if type(version) is not int or version != CURRENT_PROTOCOL_VERSION:
         raise FrameError("PERSONAL_MODEL_IPC_VERSION_UNSUPPORTED")
     body = _json_bytes(value)
-    if not body or len(body) > MAX_FRAME_BYTES:
+    if not body or len(body) > (PRODUCTION_BODY_LIMIT if production else MAX_FRAME_BYTES):
         raise FrameError("PERSONAL_MODEL_IPC_FRAME_OVERSIZED")
     return _HEADER.pack(len(body)) + body
 
@@ -104,14 +105,14 @@ def _read_exact(sock: socket.socket, size: int, deadline: float) -> bytes:
     return bytes(chunks)
 
 
-def read_frame(sock: socket.socket, *, timeout: float) -> dict[str, Any]:
+def read_frame(sock: socket.socket, *, timeout: float, production: bool = False) -> dict[str, Any]:
     """Read one frame under a single monotonic deadline, including partial reads."""
     if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("timeout must be a positive finite number")
     deadline = time.monotonic() + float(timeout)
     header = _read_exact(sock, _HEADER.size, deadline)
     (size,) = _HEADER.unpack(header)
-    if size < 1 or size > MAX_FRAME_BYTES:
+    if size < 1 or size > (PRODUCTION_BODY_LIMIT if production else MAX_FRAME_BYTES):
         raise FrameError("PERSONAL_MODEL_IPC_FRAME_OVERSIZED")
     return _parse_json(_read_exact(sock, size, deadline))
 
@@ -135,6 +136,10 @@ class ReleaseIdentity:
         _text(self.revision, "revision", limit=128)
         if type(self.profile_fingerprint) is not str or not _SHA256_RE.fullmatch(self.profile_fingerprint):
             raise ValueError("profile_fingerprint must be lowercase SHA-256")
+
+    @property
+    def production_images(self) -> bool:
+        return self.release_id.startswith("personal-rgb-v1-")
 
     def to_wire(self) -> dict[str, str]:
         return {"release_id": self.release_id, "revision": self.revision,
@@ -202,21 +207,28 @@ class Request:
             _text(item, "text", limit=MAX_TEXT_BYTES)
         if type(self.video_payloads) is not tuple or len(self.video_payloads) > MAX_VIDEOS_PER_REQUEST:
             raise ValueError("video batch is invalid")
+        production = self.release.production_images
+        if production and len(self.video_payloads) > 1:
+            raise ValueError("ONE_WINDOW_REQUIRED")
+        frame_limit = (1 << 20) if production else MAX_FRAME_PAYLOAD_BYTES
         decoded_total = 0
         for video in self.video_payloads:
-            if type(video) is not tuple or not 1 <= len(video) <= MAX_FRAMES_PER_VIDEO:
+            if type(video) is not tuple or not 1 <= len(video) <= (4 if production else MAX_FRAMES_PER_VIDEO):
                 raise ValueError("video frame batch is invalid")
             for encoded in video:
-                if type(encoded) is not str or len(encoded) > ((MAX_FRAME_PAYLOAD_BYTES + 2) // 3) * 4:
+                if type(encoded) is not str or len(encoded) > ((frame_limit + 2) // 3) * 4:
                     raise ValueError("video frame payload is invalid")
                 try:
                     decoded = base64.b64decode(encoded, validate=True)
                 except (ValueError, base64.binascii.Error) as exc:
                     raise ValueError("video frame payload is invalid") from exc
-                if not decoded or len(decoded) > MAX_FRAME_PAYLOAD_BYTES or base64.b64encode(decoded).decode("ascii") != encoded:
+                if not decoded or len(decoded) > frame_limit or base64.b64encode(decoded).decode("ascii") != encoded:
                     raise ValueError("video frame payload is invalid")
                 decoded_total += len(decoded)
-                if decoded_total > MAX_VIDEO_PAYLOAD_BYTES:
+                if production:
+                    from .personal_production import parse_png
+                    parse_png(decoded).close()
+                if decoded_total > (4 << 20 if production else MAX_VIDEO_PAYLOAD_BYTES):
                     raise ValueError("video payload batch is too large")
         if self.operation is Operation.EMBED_TEXTS and not self.texts:
             raise ValueError("EMBED_TEXTS requires text")

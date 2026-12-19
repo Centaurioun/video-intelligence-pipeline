@@ -174,10 +174,22 @@ struct BridgeLaunchConfiguration: Equatable, Sendable {
     let environment: [String: String]
 }
 
+var discoveryWorkspace: String? {
+    Bundle.main.object(forInfoDictionaryKey: "VIPDiscoveryWorkspace") as? String
+}
+
 func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
                                    parentEnvironment: [String: String]) throws -> BridgeLaunchConfiguration {
     if parentEnvironment["VIP_CP05_FIXTURE"] != nil && !settings.developmentRuntimeOverride {
         throw BridgeError.invalidArguments
+    }
+    if let workspace = discoveryWorkspace {
+        guard workspace.hasPrefix("/"), !settings.developmentRuntimeOverride,
+              parentEnvironment["VIP_CP05_FIXTURE"] == nil else { throw BridgeError.invalidArguments }
+        let launcher = workspace + "/runtime/current/launchers/vip-runtime.sh"
+        return BridgeLaunchConfiguration(executable: "/bin/sh", arguments: [launcher, "personal-desktop"],
+            environment: ["VIP_WORKSPACE": workspace, "HOME": NSHomeDirectory(),
+                          "PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8"])
     }
     let collections = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("collections.sqlite3").path
     let previewCache = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("preview-cache").path
@@ -2652,7 +2664,7 @@ final class DiscoveryModel: ObservableObject {
 
     func manageLibrary(_ operation: BridgeOperation, _ arguments: [String: Any]) async throws -> ManagedLibraryReply {
         let settings = startupSettings
-        guard settings.developmentRuntimeOverride, operation.rawValue.hasPrefix("library_") else {
+        guard settings.developmentRuntimeOverride || discoveryWorkspace != nil, operation.rawValue.hasPrefix("library_") else {
             throw BridgeError.unsupportedOperation
         }
         let bridge = self.bridge
@@ -5205,9 +5217,15 @@ struct VIPDesktopApp: App {
 
     var body: some Scene {
         WindowGroup {
-            DiscoveryView(model: model)
-                .frame(minWidth: WorkspacePresentation.minimumWindowWidth,
-                       minHeight: WorkspacePresentation.minimumWindowHeight)
+            if discoveryWorkspace != nil {
+                ScrollView {
+                    PersonalLibraryManagementView(model: model).padding(24)
+                }.frame(minWidth: 800, minHeight: 620)
+            } else {
+                DiscoveryView(model: model)
+                    .frame(minWidth: WorkspacePresentation.minimumWindowWidth,
+                           minHeight: WorkspacePresentation.minimumWindowHeight)
+            }
         }
     }
 }

@@ -11,9 +11,10 @@ from typing import Protocol
 from .personal_library_registry import LibraryId
 
 SCHEMA_VERSION = 1
-_STATES = frozenset({"QUEUED", "RUNNING", "CANCELLING", "INTERRUPTED_UNCERTAIN",
+_STATES = frozenset({"PREPARING", "QUEUED", "RUNNING", "CANCELLING", "INTERRUPTED_UNCERTAIN",
                      "COMPLETE", "CANCELLED", "FAILED"})
 _TRANSITIONS = {
+    "PREPARING": frozenset({"FAILED", "CANCELLED", "INTERRUPTED_UNCERTAIN"}),
     "QUEUED": frozenset({"RUNNING", "CANCELLED"}),
     "RUNNING": frozenset({"CANCELLING", "COMPLETE", "FAILED", "INTERRUPTED_UNCERTAIN"}),
     "CANCELLING": frozenset({"FAILED", "INTERRUPTED_UNCERTAIN"}),
@@ -148,9 +149,38 @@ class JobStore:
     def require_resolved(self, library_id: str) -> None:
         if self._db.execute(
             "SELECT 1 FROM jobs WHERE library_id=? AND state IN "
-            "('RUNNING','CANCELLING','INTERRUPTED_UNCERTAIN') LIMIT 1", (library_id,)
+            "('PREPARING','RUNNING','CANCELLING','INTERRUPTED_UNCERTAIN') LIMIT 1", (library_id,)
         ).fetchone():
             raise JobError("JOB_EXECUTION_UNRESOLVED")
+
+    def begin_preparation(self, library_id: str) -> JobRecord:
+        LibraryId(library_id)
+        job_id = "job_" + uuid.uuid4().hex
+        with self._transaction():
+            self.require_resolved(library_id)
+            latest = self.latest(library_id)
+            if latest and latest.state == "QUEUED":
+                raise JobError("JOB_PENDING")
+            # The schema requires a positive count. No unit rows exist until preparation succeeds.
+            self._db.execute("INSERT INTO jobs(job_id,library_id,state,total_units,execution_id) "
+                             "VALUES(?,?,'PREPARING',1,?)", (job_id, library_id, uuid.uuid4().hex))
+        return self.get(job_id)
+
+    def finish_preparation(self, job_id, execution_id, fingerprints):
+        import re
+        if (type(fingerprints) is not tuple or not fingerprints
+                or any(type(f) is not str or not re.fullmatch("[0-9a-f]{64}", f) for f in fingerprints)
+                or len(set(fingerprints)) != len(fingerprints)):
+            raise JobError("INVALID_FINGERPRINTS")
+        with self._transaction():
+            current = self.get(job_id)
+            if current.state != "PREPARING" or not execution_id or execution_id != current.execution_id:
+                raise JobError("PREPARATION_NOT_ACTIVE")
+            self._db.executemany("INSERT INTO job_units(job_id,unit_id) VALUES(?,?)",
+                                 ((job_id, f) for f in fingerprints))
+            self._db.execute("UPDATE jobs SET total_units=?,state='QUEUED',execution_id=NULL,"
+                             "updated_at=CURRENT_TIMESTAMP WHERE job_id=?", (len(fingerprints), job_id))
+        return self.get(job_id)
 
     def create_job(self, library_id: str, *, unit_ids: tuple[str, ...]) -> JobRecord:
         LibraryId(library_id)

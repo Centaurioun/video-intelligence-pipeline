@@ -93,7 +93,7 @@ class PersonalModelExecutionClient:
                 self._active[request_id] = (connection, capability)
         try:
             connection.connect(str(self._path))
-            connection.sendall(encode_frame(request.to_wire()))
+            connection.sendall(encode_frame(request.to_wire(), production=self._release.production_images))
             response_value = read_frame(connection, timeout=float(timeout))
             response = Response.from_wire(response_value)
             if response.request_id != request_id:
@@ -147,10 +147,10 @@ class PersonalModelExecutionClient:
                 raise ValueError("PERSONAL_MODEL_VIDEO_FRAME_BATCH_INVALID")
             encoded_frames = []
             for frame in video:
-                if type(frame) is not bytes or not frame or len(frame) > MAX_FRAME_PAYLOAD_BYTES:
+                if type(frame) is not bytes or not frame or len(frame) > (1 << 20 if self._release.production_images else MAX_FRAME_PAYLOAD_BYTES):
                     raise ValueError("PERSONAL_MODEL_VIDEO_FRAME_INVALID")
                 total_bytes += len(frame)
-                if total_bytes > MAX_VIDEO_PAYLOAD_BYTES:
+                if total_bytes > (4 << 20 if self._release.production_images else MAX_VIDEO_PAYLOAD_BYTES):
                     raise ValueError("PERSONAL_MODEL_VIDEO_BATCH_TOO_LARGE")
                 encoded_frames.append(base64.b64encode(frame).decode("ascii"))
             encoded_videos.append(tuple(encoded_frames))

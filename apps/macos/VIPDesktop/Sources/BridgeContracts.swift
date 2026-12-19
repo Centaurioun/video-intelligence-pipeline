@@ -4,7 +4,7 @@ enum BridgeOperation: String, CaseIterable {
     case search, search_hybrid, search_video, search_video_v2, search_actual_pilot_video
     case inspect_visual_evidence, search_by_image, search_by_video
     case candidate_detail, source_playback, cached_preview, similarity
-    case library_list, library_status, library_search, library_create, library_relink
+    case library_playback, library_list, library_status, library_search, library_create, library_relink
     case library_index, library_retry, library_cancel
     case library, source_identity_playback, cached_preview_identity
     case collection_list, collection_detail, collection_create, collection_rename
@@ -22,6 +22,7 @@ enum BridgeOperation: String, CaseIterable {
         case .library_relink: ["library_id", "path"]
         case .library_index, .library_status: ["library_id"]
         case .library_cancel, .library_retry: ["library_id", "job_id"]
+        case .library_playback: ["library_id", "occurrence_id", "window_fingerprint", "generation"]
         case .library_search: ["library_id", "query", "top_k"]
         case .search: ["query", "top_k", "metadata_filter"]
         case .search_hybrid: ["query", "top_k", "per_query_top_k"]
@@ -56,7 +57,7 @@ enum BridgeOperation: String, CaseIterable {
     var requiredArguments: Set<String> {
         switch self {
         case .library_list, .library_create, .library_relink, .library_index, .library_status,
-             .library_cancel, .library_retry, .library_search: allowedArguments
+             .library_cancel, .library_retry, .library_search, .library_playback: allowedArguments
         case .search, .search_hybrid, .search_video, .search_video_v2, .search_actual_pilot_video,
              .search_personal_local, .search_personal_local_library:
             ["query"]
@@ -90,6 +91,7 @@ enum BridgeOperation: String, CaseIterable {
         case .library_list: [["libraries": .array]]
         case .library_create, .library_relink: [["library_id": .string]]
         case .library_index, .library_cancel, .library_retry: [["job_id": .string, "state": .string]]
+        case .library_playback: [["source_path": .string, "relative_pts": .integer, "timebase_num": .integer, "timebase_den": .integer]]
         case .library_search: [["hits": .array, "generation": .string]]
         case .library_status: [["library_id": .string, "coverage": .string, "state": .string,
                                 "completed": .integer, "total": .integer, "availability": .string]]

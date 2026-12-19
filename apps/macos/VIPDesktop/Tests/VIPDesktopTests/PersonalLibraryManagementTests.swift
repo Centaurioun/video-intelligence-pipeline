@@ -37,3 +37,14 @@ final class PersonalLibraryManagementTests: XCTestCase {
         XCTAssertEqual(reply.hits?.first?.end_pts_exclusive, 2)
     }
 }
+
+extension PersonalLibraryManagementTests {
+    func testPreparationHasNoWindowCountAndCanCancel() throws {
+        let data = Data(#"{"status":"OK","library_id":"a","state":"PREPARING","job_id":"j","completed":0,"total":0,"coverage":"UNPUBLISHED","availability":"AVAILABLE","can_index":true}"#.utf8)
+        let reply = try JSONDecoder().decode(ManagedLibraryReply.self, from: data)
+        try reply.validateStatus(for: "a")
+        XCTAssertFalse(reply.mayStart)
+        XCTAssertTrue(reply.mayCancel)
+        XCTAssertNotNil(BridgeOperation(rawValue: "library_playback"))
+    }
+}

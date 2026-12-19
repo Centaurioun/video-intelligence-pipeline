@@ -98,7 +98,8 @@ def _generation(index, snapshot, generation, revision, job_id):
         del raw
     identity = _identity_from_persisted(paths, generation, revision)
     if identity.generation["qualification_mode"] != "SYNTHETIC":
-        raise ValueError("PUBLICATION_SYNTHETIC_ONLY")
+        from .personal_production import validate_identity
+        validate_identity(identity)
     _validate_seal_payload(paths, identity, json.loads(_read(paths.seal_receipt)))
     members = {m["occurrence_id"]: (m["source_revision_id"], m["source_sha256"])
                for m in identity.declared_inventory}
@@ -225,19 +226,31 @@ def reusable_windows(index, library_id, jobs, target, prior):
         if key not in prior_rows:
             continue
         old, row = prior_rows[key]
+        if target.generation["qualification_mode"] == "PERSONAL_LOCAL":
+            from .personal_production import validate_identity
+            validate_identity(previous)
+            validate_identity(target)
+            old = dict(old, occurrence_bindings=item["occurrence_bindings"])
         if dict(old, expected_ordinal=item["expected_ordinal"]) == dict(item):
             result[key] = vectors[row]
     return result
 
 
 def search(index, library_id, jobs, client, query, *, top_k):
-    """Rank generated sealed windows using the shared CP04 text client."""
+    """Rank profile-bound sealed windows using the shared CP04 text client."""
     import numpy as np
 
     if (type(query) is not str or not query.strip() or len(query.encode()) > 4096
             or type(top_k) is not int or not 1 <= top_k <= 100):
         raise ValueError("LIBRARY_QUERY_INVALID")
     manifest, identity = completed_generation(index, library_id, jobs)
+    if identity.generation["qualification_mode"] == "PERSONAL_LOCAL":
+        from .personal_production import production_release
+        from .personal_model_client import PersonalModelExecutionClient
+        if type(client) is not PersonalModelExecutionClient or client._release != production_release():
+            raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
+    elif getattr(getattr(client, "_release", None), "production_images", False):
+        raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
     matrix = _matrix(index, manifest, identity)
     text = np.asarray(client.embed_texts([query], timeout=10), dtype=np.float64)
     if (text.shape != (1, matrix.shape[1]) or not np.isfinite(text).all()
