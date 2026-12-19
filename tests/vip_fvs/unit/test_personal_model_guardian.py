@@ -1,0 +1,370 @@
+import os
+import fcntl
+import multiprocessing
+import time
+from pathlib import Path
+
+import pytest
+
+from vip_fvs.personal_model_guardian import GuardianError, WorkerGuardian, _guardian_main
+
+
+def guardian_lock_is_busy(path: Path) -> bool:
+    fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        return False
+    finally:
+        os.close(fd)
+
+
+def _echo_worker(connection, marker_path: str, lifetime: float = 10.0):
+    Path(marker_path).write_text("constructed")
+    connection.send({"kind": "ready"})
+    deadline = time.monotonic() + lifetime
+    while time.monotonic() < deadline:
+        if connection.poll(0.05):
+            message = connection.recv()
+            if message.get("kind") == "close":
+                return
+            connection.send({"kind": "result", "value": message.get("value")})
+
+
+def _startup_wait_worker(connection, marker_path: str, continue_path: str):
+    Path(marker_path).write_text("constructed")
+    while not Path(continue_path).exists():
+        time.sleep(0.01)
+    connection.send({"kind": "ready"})
+    while True:
+        message = connection.recv()
+        if message.get("kind") == "close":
+            return
+
+
+def _short_lived_worker(connection, marker_path: str, lifetime: float = 0.8):
+    Path(marker_path).write_text("constructed")
+    connection.send({"kind": "ready"})
+    time.sleep(lifetime)
+
+
+def _orphan_until_release_worker(connection, marker_path: str, release_path: str):
+    Path(marker_path).write_text("constructed")
+    connection.send({"kind": "ready"})
+    while not Path(release_path).exists():
+        time.sleep(0.02)
+
+
+def _crash_on_command_worker(connection, marker_path: str):
+    Path(marker_path).write_text("constructed")
+    connection.send({"kind": "ready"})
+    while True:
+        message = connection.recv()
+        if message.get("kind") == "close":
+            return
+        if message.get("kind") == "crash":
+            os._exit(17)
+        if message.get("kind") == "slow":
+            time.sleep(1.0)
+        connection.send({"kind": "result", "value": message.get("value")})
+
+
+def _never_ready_worker(connection):
+    while True:
+        message = connection.recv()
+        if message.get("kind") == "close":
+            return
+
+
+def test_global_lock_is_held_before_worker_construction_and_released_after_reap(tmp_path):
+    lock_path = tmp_path / "global-worker.lock"
+    marker_path = tmp_path / "constructed"
+    guardian = WorkerGuardian(lock_path, _echo_worker, (str(marker_path),))
+    try:
+        assert guardian.lifecycle == "READY"
+        assert marker_path.read_text() == "constructed"
+        assert guardian.request({"value": "hello"}, timeout=1) == {
+            "kind": "result", "value": "hello",
+        }
+    finally:
+        guardian.close()
+    replacement = WorkerGuardian(lock_path, _echo_worker, (str(marker_path),))
+    replacement.close()
+
+
+def test_competing_guardian_refuses_busy_lock_before_construction(tmp_path):
+    lock_path = tmp_path / "global-worker.lock"
+    first_marker = tmp_path / "first"
+    second_marker = tmp_path / "second"
+    first = WorkerGuardian(lock_path, _echo_worker, (str(first_marker),))
+    try:
+        with pytest.raises(GuardianError, match="WORKER_LOCK_BUSY"):
+            WorkerGuardian(lock_path, _echo_worker, (str(second_marker),), startup_timeout=2)
+        assert first_marker.exists()
+        assert not second_marker.exists()
+    finally:
+        first.close()
+
+
+def test_guardian_loss_fails_closed_while_orphan_worker_holds_lock(tmp_path):
+    lock_path = tmp_path / "global-worker.lock"
+    orphan_marker = tmp_path / "orphan"
+    release_path = tmp_path / "release-orphan"
+    replacement_marker = tmp_path / "replacement"
+    guardian = WorkerGuardian(lock_path, _orphan_until_release_worker,
+                              (str(orphan_marker), str(release_path)))
+    assert guardian.lifecycle == "READY"
+    guardian._process.terminate()  # Generated fixture: this is the test-owned direct Guardian child.
+    guardian._process.join(timeout=2)
+    guardian._connection.close()
+    try:
+        assert orphan_marker.exists()
+        with pytest.raises(GuardianError, match="WORKER_LOCK_BUSY"):
+            WorkerGuardian(lock_path, _echo_worker, (str(replacement_marker),), startup_timeout=2)
+        assert not replacement_marker.exists()
+        release_path.touch()  # The generated orphan exits naturally; the test never signals its PID.
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            if not guardian_lock_is_busy(lock_path):
+                break
+            time.sleep(0.02)
+        assert not guardian_lock_is_busy(lock_path)
+        replacement = WorkerGuardian(lock_path, _echo_worker, (str(replacement_marker),))
+        replacement.close()
+    finally:
+        if guardian._process.is_alive():
+            guardian._process.join(timeout=2)
+
+
+def test_worker_crash_is_confirmed_before_explicit_restart_and_lock_handoff(tmp_path):
+    lock_path = tmp_path / "global-worker.lock"
+    marker_path = tmp_path / "worker-starts"
+    guardian = WorkerGuardian(lock_path, _crash_on_command_worker, (str(marker_path),))
+    try:
+        with pytest.raises(GuardianError):
+            guardian.request({"kind": "crash"}, timeout=2)
+        guardian.restart(timeout=3)
+        assert guardian.lifecycle == "READY"
+        assert guardian.request({"value": "after-restart"}, timeout=1) == {
+            "kind": "result", "value": "after-restart",
+        }
+    finally:
+        guardian.close()
+
+
+def test_controller_disconnect_causes_guardian_to_stop_and_reap_its_worker(tmp_path):
+    lock_path = tmp_path / "global-worker.lock"
+    marker_path = tmp_path / "worker"
+    guardian = WorkerGuardian(lock_path, _echo_worker, (str(marker_path),))
+    assert guardian.lifecycle == "READY"
+    guardian._connection.close()  # Generated Controller-loss fixture.
+    guardian._process.join(timeout=3)
+    assert not guardian._process.is_alive()
+    assert guardian._process.exitcode == 0
+
+
+def test_controller_disconnect_during_startup_reaps_registered_worker(tmp_path):
+    context = multiprocessing.get_context("spawn")
+    parent, child = context.Pipe(duplex=True)
+    lock_path = tmp_path / "startup-disconnect.lock"
+    marker_path, continue_path = tmp_path / "constructed", tmp_path / "continue"
+    stop_event = context.Event()
+    guardian = context.Process(
+        target=_guardian_main,
+        args=(child, str(lock_path), _startup_wait_worker,
+              (str(marker_path), str(continue_path)), 3.0, 0.2,
+              stop_event, None, 0.1),
+        daemon=False,
+    )
+    guardian.start()
+    child.close()
+    try:
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline and not marker_path.exists():
+            time.sleep(0.01)
+        assert marker_path.exists()
+        parent.close()
+        continue_path.touch()
+        guardian.join(4)
+        assert not guardian.is_alive()
+        assert guardian.exitcode == 0
+        assert not guardian_lock_is_busy(lock_path)
+    finally:
+        if parent.closed is False:
+            parent.close()
+        if guardian.is_alive():
+            guardian.terminate()
+            guardian.join(2)
+
+
+def test_request_timeout_reaps_worker_and_disables_requests_until_restart(tmp_path):
+    lock_path = tmp_path / "global-worker.lock"
+    marker_path = tmp_path / "worker-starts"
+    guardian = WorkerGuardian(lock_path, _crash_on_command_worker, (str(marker_path),))
+    try:
+        with pytest.raises(GuardianError, match="WORKER_REQUEST_TIMEOUT"):
+            guardian.request({"kind": "slow"}, timeout=0.05)
+        assert guardian.lifecycle == "FAILED_WORKER_UNAVAILABLE"
+        with pytest.raises(GuardianError, match="GUARDIAN_UNAVAILABLE"):
+            guardian.request({"value": "must-not-be-replayed"}, timeout=1)
+        guardian.restart(timeout=3)
+        assert guardian.lifecycle == "READY"
+        assert guardian.request({"value": "after-restart"}, timeout=1) == {
+            "kind": "result", "value": "after-restart",
+        }
+    finally:
+        guardian.close()
+
+
+def test_startup_timeout_closes_pipe_and_reaps_guardian_and_worker(tmp_path):
+    before = {child.pid for child in __import__("multiprocessing").active_children()}
+    with pytest.raises(GuardianError, match="GUARDIAN_START_TIMEOUT") as caught:
+        WorkerGuardian(tmp_path / "global-worker.lock", _never_ready_worker,
+                       startup_timeout=0.1, termination_grace=0.1)
+    cleanup = getattr(caught.value, "cleanup", None)
+    if cleanup is not None:
+        assert cleanup.wait(2)
+    active_names = {child.name for child in __import__("multiprocessing").active_children()
+                    if child.pid not in before}
+    assert "vip-personal-model-guardian" not in active_names
+    assert "vip-personal-model-worker" not in active_names
+
+
+def _allocate_then_ready_worker(connection, marker_path: str, size: int):
+    payload=bytearray(size)
+    for index in range(0,size,4096): payload[index]=1
+    Path(marker_path).write_text("allocated")
+    connection.send({"kind":"ready"})
+    while True:
+        message=connection.recv()
+        if message.get("kind")=="close": return
+        connection.send({"kind":"result"})
+
+
+def _allocate_on_request_worker(connection, marker_path: str, size: int):
+    connection.send({"kind":"ready"})
+    while True:
+        message=connection.recv()
+        if message.get("kind")=="close": return
+        if message.get("kind") == "allocate":
+            payload=bytearray(size)
+            for index in range(0,size,4096): payload[index]=1
+            Path(marker_path).write_text("allocated")
+            while True: time.sleep(.05)
+        connection.send({"kind":"result", "value":message.get("value")})
+
+
+def _block_until_close_worker(connection, marker_path: str):
+    Path(marker_path).write_text("started")
+    connection.send({"kind":"ready"})
+    while True:
+        message=connection.recv()
+        if message.get("kind")=="close": return
+
+
+def _block_before_ready_worker(connection, marker_path: str):
+    Path(marker_path).write_text("constructing")
+    while True:
+        time.sleep(.05)
+
+
+def _close_channel_then_block_worker(connection, marker_path: str):
+    Path(marker_path).write_text("started")
+    connection.send({"kind": "ready"})
+    connection.close()
+    while True:
+        time.sleep(.05)
+
+
+def test_emergency_stop_token_during_construction_reaps_worker(tmp_path):
+    from vip_fvs.personal_model_guardian import EmergencyStopToken
+    token=EmergencyStopToken.create(); marker=tmp_path/"constructing"; result=[]
+    def construct():
+        try: WorkerGuardian(tmp_path/"construction.lock",_block_before_ready_worker,
+                            (str(marker),),emergency_stop_token=token)
+        except GuardianError as exc: result.append(str(exc))
+    thread=__import__("threading").Thread(target=construct); thread.start()
+    deadline=time.monotonic()+3
+    while not marker.exists() and time.monotonic()<deadline: time.sleep(.01)
+    assert marker.exists(); token.request_stop(); thread.join(3)
+    assert not thread.is_alive()
+    assert result==["EMERGENCY_STOPPED"]
+    assert not guardian_lock_is_busy(tmp_path/"construction.lock")
+
+
+def test_emergency_stop_token_during_inference_waits_for_worker_reap(tmp_path):
+    from vip_fvs.personal_model_guardian import EmergencyStopToken
+    token=EmergencyStopToken.create(); marker=tmp_path/"infer"; lock=tmp_path/"inference.lock"
+    guardian=WorkerGuardian(lock,_block_until_close_worker,(str(marker),),emergency_stop_token=token)
+    errors=[]
+    request_thread=__import__("threading").Thread(target=lambda: _capture_guardian_error(
+        errors,guardian.request,{"kind":"block"},timeout=10))
+    request_thread.start(); time.sleep(.05)
+    guardian.emergency_stop(timeout=3)
+    request_thread.join(3)
+    assert not request_thread.is_alive()
+    assert errors and errors[0] in {"EMERGENCY_STOPPED","GUARDIAN_UNAVAILABLE"}
+    assert not guardian.guardian_alive
+    assert not guardian_lock_is_busy(lock)
+
+
+def test_emergency_stop_token_while_idle_reaps_worker(tmp_path):
+    from vip_fvs.personal_model_guardian import EmergencyStopToken
+    token=EmergencyStopToken.create(); marker=tmp_path/"idle"; lock=tmp_path/"idle.lock"
+    guardian=WorkerGuardian(lock,_block_until_close_worker,(str(marker),),emergency_stop_token=token)
+    assert guardian.lifecycle == "READY"
+    assert marker.exists()
+    guardian.emergency_stop(timeout=3)
+    assert not guardian.guardian_alive
+    assert not guardian_lock_is_busy(lock)
+
+
+def test_broken_worker_channel_terminates_and_reaps_live_worker_without_replay(tmp_path):
+    marker=tmp_path/"broken-channel"; lock=tmp_path/"broken-channel.lock"
+    guardian=WorkerGuardian(lock,_close_channel_then_block_worker,(str(marker),))
+    try:
+        assert marker.exists()
+        with pytest.raises(GuardianError,match="WORKER_UNAVAILABLE"):
+            guardian.request({"kind":"one-shot"},timeout=2)
+        assert guardian.lifecycle == "FAILED_WORKER_UNAVAILABLE"
+        assert not guardian_lock_is_busy(lock)
+    finally:
+        guardian.emergency_stop(timeout=3)
+
+
+def _capture_guardian_error(errors,call,*args,**kwargs):
+    try: call(*args,**kwargs)
+    except GuardianError as exc: errors.append(str(exc))
+
+
+def test_rss_threshold_during_construction_terminates_and_reaps_worker(tmp_path):
+    marker=tmp_path/"rss-construction"; lock=tmp_path/"rss-construction.lock"
+    with pytest.raises(GuardianError,match="WORKER_RSS_THRESHOLD_EXCEEDED"):
+        WorkerGuardian(lock,_allocate_then_ready_worker,(str(marker),64*1024*1024),
+                       startup_timeout=8,max_rss_bytes=32*1024*1024,rss_sample_interval=.02)
+    assert marker.exists()
+    assert not guardian_lock_is_busy(lock)
+
+
+def test_rss_threshold_during_inference_terminates_worker_without_replay(tmp_path):
+    marker=tmp_path/"rss-inference"; lock=tmp_path/"rss-inference.lock"
+    guardian=WorkerGuardian(lock,_allocate_on_request_worker,(str(marker),192*1024*1024),
+                            max_rss_bytes=128*1024*1024,rss_sample_interval=.02)
+    try:
+        with pytest.raises(GuardianError,match="WORKER_RSS_THRESHOLD_EXCEEDED"):
+            guardian.request({"kind":"allocate"},timeout=8)
+        assert marker.exists()
+        assert guardian.lifecycle == "FAILED_WORKER_UNAVAILABLE"
+        assert not guardian_lock_is_busy(lock)
+        with pytest.raises(GuardianError, match="GUARDIAN_UNAVAILABLE"):
+            guardian.request({"value":"must-not-be-replayed"}, timeout=1)
+        guardian.restart(timeout=3)
+        assert guardian.lifecycle == "READY"
+        assert guardian.request({"value":"after-explicit-restart"}, timeout=1) == {
+            "kind":"result", "value":"after-explicit-restart",
+        }
+    finally:
+        if guardian.guardian_alive: guardian.close()

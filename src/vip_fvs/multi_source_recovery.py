@@ -145,27 +145,32 @@ class MultiSourceRunJournal:
             if record.state == "COMPLETE":
                 continue
             # FAILED/DEFERRED are visible durable outcomes but are eligible for replay.
-            if planned.kind == "UNCHANGED":
-                mark(record, "COMPLETE")
-                continue
-            if planned.kind in {"ADDED", "CHANGED"}:
+            if planned.kind in {"ADDED", "CHANGED", "UNCHANGED"}:
                 mark(record, "PENDING")
                 try:
                     outcome = index_entry(current[planned.locator])
                     disposition = getattr(outcome, "disposition", outcome)
-                    if disposition in {"FAILED", "REFUSED"}:
-                        detail = getattr(outcome, "error", None)
-                        reason = f"{disposition}:{detail}" if detail else str(disposition)
+                    successful = disposition in {"INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE"}
+                    if successful and getattr(outcome, "error", None) is None:
+                        mark(record, "COMPLETE")
+                    elif disposition in {"FAILED", "REFUSED"}:
+                        reason = str(disposition)
+                        mark(record, "FAILED", reason)
+                        errors.append(RuntimeError(reason))
+                    elif successful:
+                        reason = "INDEX_RESULT_ERROR"
                         mark(record, "FAILED", reason)
                         errors.append(RuntimeError(reason))
                     else:
-                        mark(record, "COMPLETE")
+                        reason = "UNKNOWN_INDEX_DISPOSITION"
+                        mark(record, "FAILED", reason)
+                        errors.append(RuntimeError(reason))
                 except Exception as exc:
-                    mark(record, "FAILED", f"{type(exc).__name__}:{exc}")
+                    mark(record, "FAILED", type(exc).__name__)
                     errors.append(exc)
         replacements: dict[str, list[OperationRecord]] = {}
         for planned in plan.operations:
-            if planned.kind in {"ADDED", "CHANGED"} and planned.current_entry is not None:
+            if planned.kind in {"ADDED", "CHANGED", "UNCHANGED"} and planned.current_entry is not None:
                 replacements.setdefault(planned.current_entry.source_sha256, []).append(records[hashlib.sha256(_canonical(_operation_payload(planned.kind, planned.locator, planned.previous_entry, planned.current_entry))).hexdigest()])
         for planned in plan.operations:
             if planned.kind != "REMOVED":
@@ -183,7 +188,7 @@ class MultiSourceRunJournal:
                 remove_location(planned.locator)
                 mark(record, "COMPLETE")
             except Exception as exc:
-                mark(record, "FAILED", f"{type(exc).__name__}:{exc}")
+                mark(record, "FAILED", type(exc).__name__)
                 errors.append(exc)
         if errors:
             raise errors[0]

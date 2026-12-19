@@ -1,0 +1,5 @@
+{
+  "G03_guardian_loss_during_native_inference": {"n": 20, "failures": 0, "median_ms": 9.9760625, "max_ms": 14.8965},
+  "G05b_controller_death_before_construction": {"n": 20, "failures": 0, "median_ms": 3.213917, "max_ms": 3.24075},
+  "G09_replacement_cleanup_handoff": {"n": 20, "failures": 0, "median_ms": 86.1874375, "max_ms": 91.149375}
+}

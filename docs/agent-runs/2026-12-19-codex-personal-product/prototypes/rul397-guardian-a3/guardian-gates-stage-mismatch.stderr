@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/private/tmp/vip-cp04-rul396-waveA/run_guardian_gates.py", line 52, in <module>
+    if __name__=='__main__':result()
+                            ~~~~~~^^
+  File "/private/tmp/vip-cp04-rul396-waveA/run_guardian_gates.py", line 30, in result
+    d,c,x,state,audit,gpid=start('normal',stage);rd=read(c);wr=read(c);st=read(c);os.kill(int(x['guardian_pid']),signal.SIGKILL);fb=read(c);c.wait(timeout=3);r=json.loads(audit.read_text());out.append({'id':ident,'stage':st['stage'],'fallback':fb,'audit':r,'lock_free':lockfree(d/'resource.lock')})
+                                                                          ~~~~^^^
+  File "/private/tmp/vip-cp04-rul396-waveA/run_guardian_gates.py", line 20, in read
+    if not sel.select(timeout): raise TimeoutError('bounded read timed out')
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TimeoutError: bounded read timed out

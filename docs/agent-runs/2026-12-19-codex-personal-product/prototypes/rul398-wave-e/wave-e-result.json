@@ -1,0 +1,239 @@
+{
+  "owner_death_during_concurrent_clients": true,
+  "requests_accepted_before_owner_loss": [
+    [
+      "desktop",
+      {
+        "state": "QUEUED",
+        "rid": "active"
+      }
+    ],
+    [
+      "mcp",
+      {
+        "state": "QUEUED",
+        "rid": "queued"
+      }
+    ]
+  ],
+  "client_transport_loss_outcomes": [
+    "IncompleteReadError",
+    "IncompleteReadError"
+  ],
+  "interrupted_requests_replayed": false,
+  "worker_lock_denied_replacement": true,
+  "lock_recovery_after_worker_exit": true,
+  "release_mismatch_response": [
+    {
+      "state": "INCOMPATIBLE_RELEASE",
+      "client": "old-client",
+      "owner_release": "release-A"
+    }
+  ],
+  "G08_concurrent_stop_races": {
+    "iterations": 20,
+    "all_idempotent": true,
+    "rows": [
+      {
+        "iteration": 0,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 1,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 2,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 3,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 4,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 5,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 6,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 7,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 8,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 9,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 10,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 11,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 12,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 13,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 14,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 15,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 16,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 17,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 18,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      },
+      {
+        "iteration": 19,
+        "worker_exit_status": -15,
+        "sender_exit_codes": [
+          0,
+          0
+        ],
+        "one_terminal_worker": true,
+        "resource_lock_released": true
+      }
+    ]
+  }
+}

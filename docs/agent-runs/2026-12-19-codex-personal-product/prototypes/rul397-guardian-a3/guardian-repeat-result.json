@@ -1,0 +1,595 @@
+{
+  "G03_guardian_loss_during_native_inference": {
+    "summary": {
+      "n": 20,
+      "min_ms": 9.48375,
+      "median_ms": 9.9760625,
+      "max_ms": 14.8965,
+      "all_pass": true
+    },
+    "iterations": [
+      {
+        "iteration": 1,
+        "latency_ms": 9.571583,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91756,
+        "worker_pid": 91757
+      },
+      {
+        "iteration": 2,
+        "latency_ms": 11.9665,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91764,
+        "worker_pid": 91765
+      },
+      {
+        "iteration": 3,
+        "latency_ms": 14.8965,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91772,
+        "worker_pid": 91773
+      },
+      {
+        "iteration": 4,
+        "latency_ms": 10.952667,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91780,
+        "worker_pid": 91781
+      },
+      {
+        "iteration": 5,
+        "latency_ms": 10.322292,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91788,
+        "worker_pid": 91789
+      },
+      {
+        "iteration": 6,
+        "latency_ms": 10.309209,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91796,
+        "worker_pid": 91797
+      },
+      {
+        "iteration": 7,
+        "latency_ms": 9.586833,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91804,
+        "worker_pid": 91805
+      },
+      {
+        "iteration": 8,
+        "latency_ms": 10.00125,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91812,
+        "worker_pid": 91813
+      },
+      {
+        "iteration": 9,
+        "latency_ms": 10.040667,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91820,
+        "worker_pid": 91821
+      },
+      {
+        "iteration": 10,
+        "latency_ms": 9.940625,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91828,
+        "worker_pid": 91829
+      },
+      {
+        "iteration": 11,
+        "latency_ms": 9.954,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91836,
+        "worker_pid": 91837
+      },
+      {
+        "iteration": 12,
+        "latency_ms": 9.971917,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91844,
+        "worker_pid": 91845
+      },
+      {
+        "iteration": 13,
+        "latency_ms": 9.980208,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91852,
+        "worker_pid": 91853
+      },
+      {
+        "iteration": 14,
+        "latency_ms": 9.48375,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91860,
+        "worker_pid": 91861
+      },
+      {
+        "iteration": 15,
+        "latency_ms": 9.6955,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91868,
+        "worker_pid": 91869
+      },
+      {
+        "iteration": 16,
+        "latency_ms": 9.840875,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91878,
+        "worker_pid": 91879
+      },
+      {
+        "iteration": 17,
+        "latency_ms": 11.174958,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91886,
+        "worker_pid": 91887
+      },
+      {
+        "iteration": 18,
+        "latency_ms": 11.306708,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91894,
+        "worker_pid": 91895
+      },
+      {
+        "iteration": 19,
+        "latency_ms": 9.671125,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91902,
+        "worker_pid": 91903
+      },
+      {
+        "iteration": 20,
+        "latency_ms": 9.884333,
+        "stage": "NATIVE-INFERENCE",
+        "worker_terminated": true,
+        "worker_absent": true,
+        "lock_free": true,
+        "guardian_pid": 91910,
+        "worker_pid": 91911
+      }
+    ]
+  },
+  "G05b_controller_death_before_construction": {
+    "summary": {
+      "n": 20,
+      "min_ms": 3.1585,
+      "median_ms": 3.2139170000000004,
+      "max_ms": 3.24075,
+      "all_pass": true
+    },
+    "iterations": [
+      {
+        "iteration": 1,
+        "latency_ms": 3.180334,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 2,
+        "latency_ms": 3.190958,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 3,
+        "latency_ms": 3.228541,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 4,
+        "latency_ms": 3.22075,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 5,
+        "latency_ms": 3.219084,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 6,
+        "latency_ms": 3.203333,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 7,
+        "latency_ms": 3.216958,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 8,
+        "latency_ms": 3.218541,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 9,
+        "latency_ms": 3.232583,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 10,
+        "latency_ms": 3.188791,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 11,
+        "latency_ms": 3.186375,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 12,
+        "latency_ms": 3.222416,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 13,
+        "latency_ms": 3.211542,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 14,
+        "latency_ms": 3.204583,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 15,
+        "latency_ms": 3.218166,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 16,
+        "latency_ms": 3.1585,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 17,
+        "latency_ms": 3.24075,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 18,
+        "latency_ms": 3.216292,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 19,
+        "latency_ms": 3.197584,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      },
+      {
+        "iteration": 20,
+        "latency_ms": 3.179666,
+        "worker_ready": true,
+        "construction_not_started": true,
+        "worker_reaped": true,
+        "lock_free_after_waitpid": true,
+        "guardian_event": "ABORTED_BEFORE_CONSTRUCTION"
+      }
+    ]
+  },
+  "G09_replacement_cleanup_handoff": {
+    "summary": {
+      "n": 20,
+      "min_ms": 83.285875,
+      "median_ms": 86.18743749999999,
+      "max_ms": 91.149375,
+      "all_pass": true
+    },
+    "iterations": [
+      {
+        "iteration": 1,
+        "latency_ms": 88.033833,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 91983
+      },
+      {
+        "iteration": 2,
+        "latency_ms": 84.066167,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 91988
+      },
+      {
+        "iteration": 3,
+        "latency_ms": 84.199917,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 91993
+      },
+      {
+        "iteration": 4,
+        "latency_ms": 89.864583,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 91998
+      },
+      {
+        "iteration": 5,
+        "latency_ms": 83.459291,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 92003
+      },
+      {
+        "iteration": 6,
+        "latency_ms": 86.001583,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 92008
+      },
+      {
+        "iteration": 7,
+        "latency_ms": 89.460125,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 92013
+      },
+      {
+        "iteration": 8,
+        "latency_ms": 86.272708,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 92020
+      },
+      {
+        "iteration": 9,
+        "latency_ms": 89.176208,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 92025
+      },
+      {
+        "iteration": 10,
+        "latency_ms": 91.149375,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 92030
+      },
+      {
+        "iteration": 11,
+        "latency_ms": 84.458709,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 92035
+      },
+      {
+        "iteration": 12,
+        "latency_ms": 84.424375,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 92040
+      },
+      {
+        "iteration": 13,
+        "latency_ms": 88.308042,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 92045
+      },
+      {
+        "iteration": 14,
+        "latency_ms": 86.102167,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 92052
+      },
+      {
+        "iteration": 15,
+        "latency_ms": 86.473667,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 92057
+      },
+      {
+        "iteration": 16,
+        "latency_ms": 83.285875,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 92064
+      },
+      {
+        "iteration": 17,
+        "latency_ms": 83.964833,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 92069
+      },
+      {
+        "iteration": 18,
+        "latency_ms": 84.916833,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 92074
+      },
+      {
+        "iteration": 19,
+        "latency_ms": 90.6275,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 92079
+      },
+      {
+        "iteration": 20,
+        "latency_ms": 89.148,
+        "busy_while_old_worker_alive": true,
+        "guardian_wait_confirmed": true,
+        "lock_free_after_waitpid": true,
+        "lock_free_after_cleanup": true,
+        "worker_pid": 92084
+      }
+    ]
+  }
+}

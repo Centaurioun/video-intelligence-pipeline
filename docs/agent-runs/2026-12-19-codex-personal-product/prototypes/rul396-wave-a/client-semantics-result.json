@@ -1,0 +1,207 @@
+{
+  "results": [
+    {
+      "scenario": "P03",
+      "hello": {
+        "state": "HELLO",
+        "owner_id": "/tmp/vip-client-ts3pi3jy/owner.sock",
+        "worker_id": "generated-model-worker-1",
+        "release": "r1"
+      },
+      "requests": 5,
+      "distinct_worker_ids": 1,
+      "dispatch": [
+        {
+          "event": "RUNNING",
+          "rid": "r0",
+          "client": "desktop",
+          "worker": "generated-model-worker-1"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "r1",
+          "client": "desktop",
+          "worker": "generated-model-worker-1"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "r2",
+          "client": "desktop",
+          "worker": "generated-model-worker-1"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "r3",
+          "client": "desktop",
+          "worker": "generated-model-worker-1"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "r4",
+          "client": "desktop",
+          "worker": "generated-model-worker-1"
+        }
+      ],
+      "terminal_states": {
+        "r0": "COMPLETED",
+        "r1": "COMPLETED",
+        "r2": "COMPLETED",
+        "r3": "COMPLETED",
+        "r4": "COMPLETED"
+      }
+    },
+    {
+      "scenario": "P04",
+      "dispatch_order": [
+        "a1",
+        "b1",
+        "a2",
+        "b2",
+        "a3"
+      ],
+      "dispatch": [
+        {
+          "event": "RUNNING",
+          "rid": "a1",
+          "client": "desktop",
+          "worker": "generated-model-worker-1"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "b1",
+          "client": "mcp",
+          "worker": "generated-model-worker-1"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "a2",
+          "client": "desktop",
+          "worker": "generated-model-worker-1"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "b2",
+          "client": "mcp",
+          "worker": "generated-model-worker-1"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "a3",
+          "client": "desktop",
+          "worker": "generated-model-worker-1"
+        }
+      ],
+      "terminal_states": {
+        "a1": "COMPLETED",
+        "a2": "COMPLETED",
+        "a3": "COMPLETED",
+        "b1": "COMPLETED",
+        "b2": "COMPLETED"
+      }
+    },
+    {
+      "scenario": "P05",
+      "queued_cancel": {
+        "rid": "queued",
+        "state": "CANCELLED_QUEUED"
+      },
+      "active_terminal": {
+        "rid": "active",
+        "state": "COMPLETED",
+        "worker_id": "generated-model-worker-1",
+        "result": "generated"
+      },
+      "events": [
+        "QUEUED",
+        "RUNNING",
+        "QUEUED",
+        "CANCELLED_QUEUED",
+        "COMPLETED"
+      ],
+      "dispatch": [
+        {
+          "event": "RUNNING",
+          "rid": "active",
+          "client": "desktop",
+          "worker": "generated-model-worker-1"
+        }
+      ],
+      "terminal_states": {
+        "active": "COMPLETED",
+        "queued": "CANCELLED_QUEUED"
+      }
+    },
+    {
+      "scenario": "P06",
+      "cancel": {
+        "rid": "active",
+        "state": "CANCELLED_ACTIVE_RESULT_SUPPRESSED"
+      },
+      "request_state": "RESULT_SUPPRESSED",
+      "worker_count": 1,
+      "worker_still_same": true,
+      "dispatch": [
+        {
+          "event": "RUNNING",
+          "rid": "active",
+          "client": "desktop",
+          "worker": "generated-model-worker-1"
+        }
+      ],
+      "terminal_states": {
+        "active": "RESULT_SUPPRESSED"
+      }
+    },
+    {
+      "scenario": "P07",
+      "request_after_idle_disconnect": {
+        "rid": "after-idle-disconnect",
+        "state": "COMPLETED",
+        "worker_id": "generated-model-worker-1",
+        "result": "generated"
+      },
+      "worker_count": 1,
+      "dispatch": [
+        {
+          "event": "RUNNING",
+          "rid": "after-idle-disconnect",
+          "client": "mcp",
+          "worker": "generated-model-worker-1"
+        }
+      ],
+      "terminal_states": {
+        "after-idle-disconnect": "COMPLETED"
+      }
+    },
+    {
+      "scenario": "P08",
+      "other_client_completed": {
+        "rid": "after-client-exit",
+        "state": "COMPLETED",
+        "worker_id": "generated-model-worker-1",
+        "result": "generated"
+      },
+      "active_terminal": "CLIENT_DISCONNECTED_DURING_ACTIVE",
+      "worker_count": 1,
+      "dispatch": [
+        {
+          "event": "RUNNING",
+          "rid": "orphan-active",
+          "client": "desktop",
+          "worker": "generated-model-worker-1"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "after-client-exit",
+          "client": "mcp",
+          "worker": "generated-model-worker-1"
+        }
+      ],
+      "terminal_states": {
+        "orphan-active": "CLIENT_DISCONNECTED_DURING_ACTIVE",
+        "after-client-exit": "COMPLETED"
+      }
+    }
+  ],
+  "failures": 0
+}

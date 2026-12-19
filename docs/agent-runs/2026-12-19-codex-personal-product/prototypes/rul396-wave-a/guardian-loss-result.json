@@ -1,0 +1,47 @@
+{
+  "rows": [
+    {
+      "event": "GUARDIAN_LOST_FALLBACK",
+      "worker_pid": 85556,
+      "process_group": 85556,
+      "kill_sent": true,
+      "process_state": "ABSENT",
+      "process_terminated_independently": true,
+      "lock_free_after_process_observation": true,
+      "fallback_latency_s": 0.0032589169986749766,
+      "iteration": 0,
+      "stage": "cooperative",
+      "lock_held_before_guardian_death": true,
+      "controller_fallback": {
+        "event": "GUARDIAN_LOST_FALLBACK",
+        "worker_pid": 85556,
+        "process_state": "ABSENT",
+        "lock_free": true
+      },
+      "controller_exit": 71,
+      "lock_free_final": true
+    },
+    {
+      "event": "GUARDIAN_LOST_FALLBACK",
+      "worker_pid": 85562,
+      "process_group": 85562,
+      "kill_sent": true,
+      "process_state": "ABSENT",
+      "process_terminated_independently": true,
+      "lock_free_after_process_observation": true,
+      "fallback_latency_s": 0.0025050410004041623,
+      "iteration": 1,
+      "stage": "native-inference",
+      "lock_held_before_guardian_death": true,
+      "controller_fallback": {
+        "event": "GUARDIAN_LOST_FALLBACK",
+        "worker_pid": 85562,
+        "process_state": "ABSENT",
+        "lock_free": true
+      },
+      "controller_exit": 71,
+      "lock_free_final": true
+    }
+  ],
+  "failures": 0
+}
