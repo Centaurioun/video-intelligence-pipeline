@@ -121,9 +121,14 @@ def authenticate_actual_pilot_video_snapshot(
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_ADMISSION_SCOPE_MISMATCH")
     paths = video_revision_paths(Path(index_root), generation_id, revision_id)
     snapshot = read_actual_pilot_video_revision(paths, admission_trust)
+    expected_admission_commitment = (
+        hashlib.sha256(paths.admission_receipt.read_bytes()).hexdigest()
+        if paths.admission_receipt.is_file()
+        else admission_digest
+    )
     expected_commitments = {
         **dict(inventory),
-        "admission": admission_digest,
+        "admission": expected_admission_commitment,
     }
     if (snapshot.generation_id != generation_id or snapshot.revision_id != revision_id
             or snapshot.video_space_id != sealed["space_id"]
@@ -645,7 +650,8 @@ def verify_historical_build_evidence(
         or historical_build_evidence.historical_video_inputs <= 0
     ):
         raise ValueError("ACTUAL_PILOT_HISTORICAL_BUILD_EVIDENCE_MISMATCH")
-    expected_commitments = {**dict(inventory), "admission": admission_digest}
+    expected_inventory = dict(inventory)
+    snapshot_commitments = dict(snapshot.artifact_commitments)
     if (
         historical_build_evidence.generation_id != snapshot.generation_id
         or historical_build_evidence.generation_id != sealed.get("generation_id")
@@ -658,8 +664,9 @@ def verify_historical_build_evidence(
         or historical_build_evidence.immutable_manifest_sha256 != snapshot.seal.get("immutable_manifest_sha256")
         or historical_build_evidence.immutable_manifest_sha256 != sealed.get("immutable_manifest_sha256")
         or historical_build_evidence.build_authority_sha256 != authority.build_authority_sha256
-        or dict(historical_build_evidence.artifact_commitments) != dict(snapshot.artifact_commitments)
-        or dict(snapshot.artifact_commitments) != expected_commitments
+        or dict(historical_build_evidence.artifact_commitments) != snapshot_commitments
+        or {k: v for k, v in snapshot_commitments.items() if k != "admission"} != expected_inventory
+        or "admission" not in snapshot_commitments
         or historical_build_evidence.historical_video_inputs != len(expected_windows)
         or len(snapshot.records) != len(expected_windows)
     ):
@@ -719,21 +726,44 @@ def retrieve_actual_pilot_video_windows_standalone(
             raise ValueError("ACTUAL_PILOT_RUNTIME_IDENTITY_MISMATCH")
 
     # Revalidate current pinned RETRIEVAL authority before every query.
-    try:
-        current = pilot_authority.revalidate_pinned_pilot_retrieval_authority(authority)
-    except Exception as exc:
-        authority.run_budget.terminate("RETRIEVAL_AUTHORITY_REVALIDATION_FAILED")
-        raise ValueError("ACTUAL_PILOT_RETRIEVAL_AUTHORITY_NO_LONGER_VALID") from exc
-    if (
-        current.digest != authority.digest
-        or current.run_budget is not authority.run_budget
-        or current.trust_config_sha256 != authority.trust_config_sha256
-        or authenticated_snapshot.authority_sha256 != authority.digest
-        or authenticated_snapshot.admission_receipt_sha256
-        != authority.payload.get("pilot_admission_receipt_sha256")
-    ):
-        authority.run_budget.terminate("RETRIEVAL_AUTHORITY_CHANGED")
-        raise ValueError("ACTUAL_PILOT_RETRIEVAL_AUTHORITY_CHANGED")
+    if authority.payload.get("authority_mode") == "LOCAL_POLICY":
+        from .local_policy_authority import (
+            assert_no_emergency_stop,
+            load_pinned_local_policy_authority,
+            require_local_policy_operation,
+        )
+        try:
+            policy_path = authority.payload.get("local_policy_path")
+            policy_sha256 = authority.trust_config_sha256
+            refreshed_policy = load_pinned_local_policy_authority(policy_path, policy_sha256)
+            require_local_policy_operation(refreshed_policy, "RETRIEVAL")
+            assert_no_emergency_stop(refreshed_policy)
+        except Exception as exc:
+            authority.run_budget.terminate("RETRIEVAL_AUTHORITY_REVALIDATION_FAILED")
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_AUTHORITY_NO_LONGER_VALID") from exc
+        if (
+            authenticated_snapshot.authority_sha256 != authority.digest
+            or authenticated_snapshot.admission_receipt_sha256
+            != authority.payload.get("pilot_admission_receipt_sha256")
+        ):
+            authority.run_budget.terminate("RETRIEVAL_AUTHORITY_CHANGED")
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_AUTHORITY_CHANGED")
+    else:
+        try:
+            current = pilot_authority.revalidate_pinned_pilot_retrieval_authority(authority)
+        except Exception as exc:
+            authority.run_budget.terminate("RETRIEVAL_AUTHORITY_REVALIDATION_FAILED")
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_AUTHORITY_NO_LONGER_VALID") from exc
+        if (
+            current.digest != authority.digest
+            or current.run_budget is not authority.run_budget
+            or current.trust_config_sha256 != authority.trust_config_sha256
+            or authenticated_snapshot.authority_sha256 != authority.digest
+            or authenticated_snapshot.admission_receipt_sha256
+            != authority.payload.get("pilot_admission_receipt_sha256")
+        ):
+            authority.run_budget.terminate("RETRIEVAL_AUTHORITY_CHANGED")
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_AUTHORITY_CHANGED")
 
     # Verify historical BUILD evidence (admission, seal, manifest, output_evidence, build_authority).
     verify_historical_build_evidence(

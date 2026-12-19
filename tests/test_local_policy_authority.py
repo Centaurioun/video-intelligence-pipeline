@@ -794,3 +794,722 @@ def test_18_audit_ledger_hash_chain_and_standalone_local_policy_session_e2e(tmp_
         session.search(query_text, top_k=5)
 
     session.close()
+
+
+# ---------------------------------------------------------------------------
+# VIP-RUL-380 DECISION 4: REAL ON-DISK ADMISSION + REOPEN + CLI OPENER TESTS
+# ---------------------------------------------------------------------------
+
+def _persist_real_sealed_video_revision(
+    index_root: Path,
+    video_profile: RealEG2Profile,
+    *,
+    source_sha: str,
+    source_rev_id: str,
+    occ_id: str,
+) -> dict[str, Any]:
+    from persistent_local_index.video_persistence import (
+        VideoBuildSpec,
+        append_video_window,
+        begin_video_finalization,
+        build_video_identity,
+        canonical_json_bytes,
+        observed_pilot_artifact_identities,
+        open_video_revision,
+        resume_video_finalization,
+        temporal_binding_sha256,
+        video_revision_paths,
+    )
+    from vip_fvs.eg2_runtime import (
+        OrderedVideoFrame,
+        OrderedVideoWindow,
+        ProcessorReceipt,
+        ordered_video_window_fingerprint,
+    )
+
+    frame_sha = _hex("frame-0")
+    frame = OrderedVideoFrame(
+        frame_id="frame-0",
+        pts=0,
+        decoded_input_sha256=frame_sha,
+        payload=b"frame0",
+    )
+    window = OrderedVideoWindow(
+        source_sha256=source_sha,
+        stream_index=0,
+        start_pts=0,
+        end_pts_exclusive=90000,
+        timebase_num=1,
+        timebase_den=90000,
+        construction_id=video_profile.window_construction_id,
+        sampling_policy_id=video_profile.sampling_policy_id,
+        sampling_policy_version=video_profile.sampling_policy_version,
+        frames=(frame,),
+    )
+    win_fp = ordered_video_window_fingerprint(window)
+    receipt = ProcessorReceipt(
+        window_fingerprint=win_fp,
+        frame_ids=("frame-0",),
+        decoded_input_sha256s=(frame_sha,),
+        retained_frame_count=1,
+        output_frame_ids=("frame-0",),
+        evidence_scope="forward_bound",
+        processor_tensor_sha256=_hex("proc-tensor"),
+        model_consumed_tensor_sha256=_hex("model-tensor"),
+    )
+
+    space = {
+        "schema_id": "vip07.video-space.v1",
+        "representation_kind": "VIDEO_WINDOW",
+        "model_identity": video_profile.model_identity,
+        "processor_identity": video_profile.processor_identity,
+        "encoder_contract_id": video_profile.encoder_contract_id,
+        "d01_fingerprint": "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176",
+        "dimension": video_profile.dimension,
+        "dtype": "<f4",
+        "normalization_tolerance": video_profile.normalization_tolerance,
+    }
+    policy = {
+        "schema_id": "vip07.video-policy.v1",
+        "window_construction_id": video_profile.window_construction_id,
+        "sampling_policy_id": video_profile.sampling_policy_id,
+        "sampling_policy_version": video_profile.sampling_policy_version,
+        "preprocessing_id": video_profile.preprocessing_id,
+        "stream_selection_policy_id": video_profile.stream_selection_policy_id,
+        "source_time_policy_id": video_profile.source_time_policy_id,
+    }
+    tb_sha = temporal_binding_sha256(
+        window_fingerprint=win_fp,
+        occurrence_id=occ_id,
+        source_revision_id=source_rev_id,
+        source_sha256=source_sha,
+        authorization_ref="LOCAL_POLICY:local-policy-001",
+        stream_index=0,
+        start_pts=0,
+        end_pts_exclusive=90000,
+        timebase_num=1,
+        timebase_den=90000,
+    )
+    occ_binding = {
+        "occurrence_id": occ_id,
+        "source_revision_id": source_rev_id,
+        "authorization_ref": "LOCAL_POLICY:local-policy-001",
+        "temporal_binding_sha256": tb_sha,
+    }
+    spec = VideoBuildSpec(
+        runtime_identity=video_profile.profile_fingerprint,
+        qualification_mode="REAL_EG2",
+        space=space,
+        policy=policy,
+        declared_inventory=(
+            {
+                "inventory_ordinal": 0,
+                "source_sha256": source_sha,
+                "source_revision_id": source_rev_id,
+                "occurrence_id": occ_id,
+                "authorization_ref": "LOCAL_POLICY:local-policy-001",
+            },
+        ),
+        expected_coverage=(
+            {
+                "expected_ordinal": 0,
+                "window_fingerprint": win_fp,
+                "source_sha256": source_sha,
+                "stream_index": 0,
+                "start_pts": 0,
+                "end_pts_exclusive": 90000,
+                "timebase_num": 1,
+                "timebase_den": 90000,
+                "construction_id": video_profile.window_construction_id,
+                "sampling_policy_id": video_profile.sampling_policy_id,
+                "sampling_policy_version": video_profile.sampling_policy_version,
+                "occurrence_bindings": (occ_binding,),
+            },
+        ),
+    )
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(index_root, identity.video_generation_id, identity.video_revision_id)
+    vec = np.zeros(video_profile.dimension, dtype=np.float32)
+    vec[0] = 1.0
+    with open_video_revision(paths, identity, create=True) as store:
+        append_video_window(
+            store,
+            window,
+            receipt,
+            (
+                {
+                    "occurrence_id": occ_id,
+                    "source_revision_id": source_rev_id,
+                    "authorization_ref": "LOCAL_POLICY:local-policy-001",
+                    "temporal_binding_sha256": tb_sha,
+                },
+            ),
+            vec,
+        )
+        begin_video_finalization(store)
+    seal = resume_video_finalization(paths, identity)
+    inventory = {
+        name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for name, path in (
+            ("manifest", paths.manifest),
+            ("database", paths.database),
+            ("vectors", paths.vectors),
+            ("seal", paths.seal_receipt),
+        )
+    }
+    observed = observed_pilot_artifact_identities(
+        runtime_identity=str(identity.generation["runtime_identity"]),
+        space=identity.space,
+        policy=identity.policy,
+        declared_inventory=identity.declared_inventory,
+        expected_coverage=identity.expected_coverage,
+        seal=seal,
+        artifact_inventory=inventory,
+    )
+    seal_receipt_sha256 = hashlib.sha256(
+        b"VIP07:VIDEO-SEAL-RECEIPT:v1\x00" + canonical_json_bytes(dict(seal))
+    ).hexdigest()
+    return {
+        "identity": identity,
+        "paths": paths,
+        "seal": seal,
+        "inventory": inventory,
+        "observed": observed,
+        "seal_receipt_sha256": seal_receipt_sha256,
+        "win_fp": win_fp,
+        "vec": vec,
+    }
+
+
+def _make_real_video_profile() -> RealEG2Profile:
+    return RealEG2Profile(
+        profile_id="vip07-real-eg2-video-v2",
+        representation_kind="VIDEO_WINDOW",
+        model_identity="google/embeddinggemma-300m",
+        model_revision="a" * 40,
+        weights_sha256=_hex("weights"),
+        processor_identity="EmbeddingGemma2Processor",
+        processor_digest=_hex("processor"),
+        encoder_contract_id="vip07-real-eg2-video-direct-modality-contract-v2",
+        preprocessing_id="vip07-real-eg2-direct-modality-preprocessing-v2",
+        prompt_name="Retrieval-query",
+        dimension=768,
+        dtype="<f4",
+        normalization_tolerance=1e-6,
+        window_construction_id="ordered-window-v1",
+        sampling_policy_id="uniform-8-v1",
+        sampling_policy_version=1,
+        stream_selection_policy_id="primary-video-v1",
+        source_time_policy_id="native-pts-v1",
+        runtime_identity="vip07-real-eg2-direct-modality-v2",
+    )
+
+
+def test_19_local_policy_admission_read_and_authenticate_pass(tmp_path, monkeypatch):
+    from persistent_local_index.video_persistence import (
+        publish_actual_pilot_video_admission,
+        read_actual_pilot_video_revision,
+    )
+
+    now_utc = datetime.now(timezone.utc).replace(microsecond=0)
+    doc = _make_policy_doc(tmp_path, now_utc=now_utc)
+    policy_path, policy_sha = _write_json(tmp_path / "policy" / "local-policy.json", doc)
+    policy = load_pinned_local_policy_authority(policy_path, policy_sha, now_utc=now_utc)
+
+    video_profile = _make_real_video_profile()
+    source_sha = _hex("source-video-1")
+    index_root = (tmp_path / "workspace" / "index").resolve()
+    built = _persist_real_sealed_video_revision(
+        index_root, video_profile, source_sha=source_sha, source_rev_id="src-rev-1", occ_id="occ-1",
+    )
+    identity = built["identity"]
+    out_sha = built["observed"]["execution_output_evidence_sha256"]
+    seal_sha = built["seal_receipt_sha256"]
+
+    local_att = create_local_policy_output_attestation(
+        policy,
+        generation_id=identity.video_generation_id,
+        revision_id=identity.video_revision_id,
+        output_evidence_sha256=out_sha,
+        seal_sha256=seal_sha,
+        inspection_verdict="PASS",
+        inspector_id="a22-independent-inspector",
+    )
+    verified_att = pilot_authority.issue_local_policy_verified_output_attestation(
+        local_att,
+        policy,
+        execution_identity_sha256=_hex("exec-id"),
+        build_authority_sha256=_hex("build-auth"),
+        source_window_authorization_sha256=_hex("src-win-auth"),
+        runtime_representation_identity_sha256=_hex("rt-repr"),
+        expected_generation_id=identity.video_generation_id,
+        expected_revision_id=identity.video_revision_id,
+        expected_output_evidence_sha256=out_sha,
+        expected_seal_sha256=seal_sha,
+    )
+
+    # 1. REAL publish_actual_pilot_video_admission writes ACTUAL_PILOT_ONLY_ADMITTED receipt!
+    receipt, admission_sha = publish_actual_pilot_video_admission(
+        built["paths"],
+        built["seal"],
+        operational_authorization=verified_att,
+        operational_authority_verifier=pilot_authority.verify_actual_pilot_operational_authority,
+        output_evidence_sha256=out_sha,
+    )
+    assert receipt["decision"] == "ACTUAL_PILOT_ONLY_ADMITTED"
+    assert receipt["operational_authorization"]["authorization_ref"].startswith("LOCAL_POLICY:")
+
+    # 2. REAL read_actual_pilot_video_revision reopens the admitted revision cleanly!
+    trust = ActualPilotAdmissionTrustExpectation(
+        video_generation_id=identity.video_generation_id,
+        video_revision_id=identity.video_revision_id,
+        admission_receipt_sha256=admission_sha,
+        operational_authorization=verified_att,
+        operational_authority_verifier=pilot_authority.verify_actual_pilot_operational_authority,
+    )
+    snapshot = read_actual_pilot_video_revision(built["paths"], trust)
+    assert snapshot.generation_id == identity.video_generation_id
+    assert snapshot.revision_id == identity.video_revision_id
+
+    # 3. REAL authenticate_actual_pilot_video_snapshot authenticates the snapshot cleanly!
+    limits = {"max_queries": 3, "max_assets": 4, "max_windows": 8, "max_runtime_seconds": 120}
+    run_budget = PilotRunBudget("auth-b", _hex("build-auth"), limits, _hex("q"), (source_sha,), _seal=PilotRunBudget._SEAL)
+    build_auth = PilotBuildAuthority(
+        "auth-b", _hex("build-auth"), {"limits": limits}, run_budget,
+        _seal=_VERIFIED_AUTHORITY_SEAL, test_only=False, trust_config_sha256=policy_sha,
+    )
+    ret_auth = PilotRetrievalAuthority(
+        "auth-r", _hex("ret-auth"), _hex("build-auth"),
+        {
+            "sealed_index": {
+                "generation_id": identity.video_generation_id,
+                "revision_id": identity.video_revision_id,
+                "space_id": identity.video_space_id,
+                "immutable_manifest_sha256": built["seal"]["immutable_manifest_sha256"],
+            },
+            "artifact_inventory": built["inventory"],
+            "pilot_admission_receipt_sha256": admission_sha,
+        },
+        build_auth, run_budget,
+        _seal=_VERIFIED_AUTHORITY_SEAL, test_only=False, trust_config_sha256=policy_sha,
+    )
+    authenticated = pilot_retrieval.authenticate_actual_pilot_video_snapshot(index_root, ret_auth, trust)
+    assert authenticated.snapshot.generation_id == identity.video_generation_id
+    assert authenticated.admission_receipt_sha256 == admission_sha
+
+
+def test_20_tampered_local_policy_attestation_fails_closed(tmp_path):
+    now_utc = datetime.now(timezone.utc).replace(microsecond=0)
+    doc = _make_policy_doc(tmp_path, now_utc=now_utc)
+    policy_path, policy_sha = _write_json(tmp_path / "policy" / "local-policy.json", doc)
+    policy = load_pinned_local_policy_authority(policy_path, policy_sha, now_utc=now_utc)
+
+    local_att = create_local_policy_output_attestation(
+        policy,
+        generation_id=_hex("gen-t"),
+        revision_id="11111111-2222-4333-8444-555555555555",
+        output_evidence_sha256=_hex("out-t"),
+        seal_sha256=_hex("seal-t"),
+        inspection_verdict="PASS",
+        inspector_id="inspector-t",
+    )
+    verified_att = pilot_authority.issue_local_policy_verified_output_attestation(
+        local_att,
+        policy,
+        execution_identity_sha256=_hex("exec-t"),
+        build_authority_sha256=_hex("build-t"),
+        source_window_authorization_sha256=_hex("win-t"),
+        runtime_representation_identity_sha256=_hex("repr-t"),
+        expected_generation_id=_hex("gen-t"),
+        expected_revision_id="11111111-2222-4333-8444-555555555555",
+        expected_output_evidence_sha256=_hex("out-t"),
+        expected_seal_sha256=_hex("seal-t"),
+    )
+
+    # Tampering with the policy file on disk after attestation MUST fail closed!
+    policy_path.write_bytes(b'{"tampered":true}')
+    with pytest.raises(pilot_authority.PilotAuthorityError, match="LOCAL_POLICY operational authority invalid"):
+        pilot_authority.verify_actual_pilot_operational_authority(verified_att)
+
+    # Direct LocalPolicyOutputAttestation with tampered verdict fails closed!
+    object.__setattr__(local_att, "inspection_verdict", "FAIL")
+    with pytest.raises(pilot_authority.PilotAuthorityError, match="inspection_verdict must be PASS"):
+        pilot_authority.verify_actual_pilot_operational_authority(local_att)
+
+    # Forged/unsealed LocalPolicyOutputAttestation and tampered digest fail closed!
+    object.__setattr__(local_att, "inspection_verdict", "PASS")
+    object.__setattr__(local_att, "attestation_sha256", "0" * 64)
+    with pytest.raises(pilot_authority.PilotAuthorityError, match="digest mismatch"):
+        pilot_authority.verify_actual_pilot_operational_authority(local_att)
+
+    object.__setattr__(local_att, "_seal", object())
+    with pytest.raises(pilot_authority.PilotAuthorityError, match="unsealed"):
+        pilot_authority.verify_actual_pilot_operational_authority(local_att)
+
+
+def test_21_standalone_cli_local_policy_opener_e2e(tmp_path, monkeypatch):
+    from persistent_local_index.video_persistence import publish_actual_pilot_video_admission
+
+    now_utc = datetime.now(timezone.utc).replace(microsecond=0)
+    test_tmp = tmp_path / "isolated_tmp"
+    test_tmp.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("TMPDIR", str(test_tmp))
+    monkeypatch.setattr(tempfile, "tempdir", str(test_tmp))
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    monkeypatch.setenv("TRANSFORMERS_OFFLINE", "1")
+    monkeypatch.setenv("PYTHONNOUSERSITE", "1")
+    monkeypatch.setattr(
+        actual_pilot_search_transport,
+        "TRUSTED_GLOBAL_MPS_LOCK_DIR",
+        tmp_path / "trusted-locks",
+    )
+
+    doc = _make_policy_doc(tmp_path, now_utc=now_utc)
+    policy_path, policy_sha = _write_json(tmp_path / "policy" / "local-policy.json", doc)
+    policy = load_pinned_local_policy_authority(policy_path, policy_sha, now_utc=now_utc)
+
+    video_profile = _make_real_video_profile()
+    source_sha = _hex("source-video-1")
+    index_root = (tmp_path / "workspace" / "index").resolve()
+    built = _persist_real_sealed_video_revision(
+        index_root, video_profile, source_sha=source_sha, source_rev_id="src-rev-1", occ_id="occ-1",
+    )
+    identity = built["identity"]
+    out_sha = built["observed"]["execution_output_evidence_sha256"]
+    seal_sha = built["seal_receipt_sha256"]
+
+    local_att = create_local_policy_output_attestation(
+        policy,
+        generation_id=identity.video_generation_id,
+        revision_id=identity.video_revision_id,
+        output_evidence_sha256=out_sha,
+        seal_sha256=seal_sha,
+        inspection_verdict="PASS",
+        inspector_id="a22-independent-inspector",
+    )
+    att_path, att_sha = _write_json(tmp_path / "workspace" / "local-att.json", local_att.to_dict())
+
+    exec_sha = _hex("exec-cli")
+    build_sha = _hex("build-cli")
+    win_auth_sha = _hex("win-auth-cli")
+    repr_sha = _hex("repr-cli")
+    verified_att = pilot_authority.issue_local_policy_verified_output_attestation(
+        local_att,
+        policy,
+        execution_identity_sha256=exec_sha,
+        build_authority_sha256=build_sha,
+        source_window_authorization_sha256=win_auth_sha,
+        runtime_representation_identity_sha256=repr_sha,
+        expected_generation_id=identity.video_generation_id,
+        expected_revision_id=identity.video_revision_id,
+        expected_output_evidence_sha256=out_sha,
+        expected_seal_sha256=seal_sha,
+    )
+    _receipt, admission_sha = publish_actual_pilot_video_admission(
+        built["paths"],
+        built["seal"],
+        operational_authorization=verified_att,
+        operational_authority_verifier=pilot_authority.verify_actual_pilot_operational_authority,
+        output_evidence_sha256=out_sha,
+    )
+
+    # Write retrieval authority + reservation record inside allowed workspace
+    query_text = "mountain sunrise"
+    query_sha = hashlib.sha256(query_text.encode("utf-8")).hexdigest()
+    ret_doc = {
+        "authority_id": "local-policy-ret-cli-1",
+        "sealed_index": {
+            "generation_id": identity.video_generation_id,
+            "revision_id": identity.video_revision_id,
+            "space_id": identity.video_space_id,
+            "immutable_manifest_sha256": built["seal"]["immutable_manifest_sha256"],
+        },
+        "artifact_inventory": built["inventory"],
+        "pilot_admission_receipt_sha256": admission_sha,
+        "queries": {"query_sha256": query_sha},
+        "planned_index": {"window_fingerprints": [built["win_fp"]]},
+        "corpus": {"assets": [{"source_sha256": source_sha, "source_revision_id": "src-rev-1"}]},
+        "limits": {"max_queries": 3, "max_assets": 4, "max_windows": 8, "max_runtime_seconds": 120},
+    }
+    ret_path, ret_sha = _write_json(tmp_path / "workspace" / "ret-auth.json", ret_doc)
+
+    res_dir = (tmp_path / "workspace" / "reservations").resolve()
+    res_dir.mkdir(parents=True, exist_ok=True)
+    cmd = ["python", "-m", "vip_fvs.bridge"]
+    ev_ns = str(res_dir.resolve(strict=True))
+    _write_json(res_dir / "att-cli-1.json", {
+        "schema_id": "vip07.pilot-attempt.v1",
+        "attempt_id": "att-cli-1",
+        "status": "RUNNING",
+        "evidence_root_sha256": hashlib.sha256(os.fsencode(ev_ns)).hexdigest(),
+        "input_sha256": ret_sha,
+        "config_sha256": _hex("cfg-cli"),
+        "command_sha256": hashlib.sha256(_canonical_json(cmd)).hexdigest(),
+        "operational_reservation": {
+            "reservation_id": "res-cli-1",
+            "workload_sha256": ret_sha,
+            "release_sha256": policy_sha,
+            "evidence_namespace": ev_ns,
+            "configuration_sha256": _hex("cfg-cli"),
+            "execution_identity_sha256": exec_sha,
+            "build_authority_sha256": build_sha,
+            "runtime_representation_identity_sha256": repr_sha,
+            "execution_command": cmd,
+        },
+    })
+
+    model_root = (tmp_path / "model").resolve()
+    model_root.mkdir(parents=True, exist_ok=True)
+    cfg_doc = {
+        "schema_id": CONFIG_SCHEMA_ID,
+        "authority_mode": "LOCAL_POLICY",
+        "local_policy_path": str(policy_path),
+        "expected_local_policy_sha256": policy_sha,
+        "local_policy_attestation_path": str(att_path),
+        "expected_local_policy_attestation_sha256": att_sha,
+        "model_root": str(model_root),
+        "index_root": str(index_root),
+        "generation_id": identity.video_generation_id,
+        "revision_id": identity.video_revision_id,
+        "video_space_id": identity.video_space_id,
+        "profile_fingerprint": video_profile.profile_fingerprint,
+        "runtime_identity": video_profile.runtime_identity,
+        "admission_receipt_sha256": admission_sha,
+        "retrieval_authority_path": str(ret_path),
+        "expected_retrieval_authority_sha256": ret_sha,
+        "reservation_dir": str(res_dir),
+        "reservation_id": "res-cli-1",
+        "attempt_id": "att-cli-1",
+        "max_queries": 3,
+    }
+    cfg_path, cfg_sha = _write_json(tmp_path / "workspace" / "cli-transport-cfg.json", cfg_doc)
+
+    text_rt = CheckedRealEG2Runtime(
+        profile=video_profile,
+        text_encoder=lambda texts: np.stack([built["vec"] for _ in texts], axis=0),
+        video_encoder=lambda _w: np.zeros((0, 768), dtype=np.float32),
+        is_test_double=False,
+    )
+    args = argparse.Namespace(
+        actual_pilot_retrieval_config=str(cfg_path),
+        expected_actual_pilot_retrieval_config_sha256=cfg_sha,
+    )
+
+    # Open directly via CLI opener with NO supervised_context and NO standalone_context!
+    session = open_actual_pilot_retrieval_from_transport_args(
+        args,
+        _local_policy_runtime_loader_override=lambda: text_rt,
+    )
+    assert type(session) is ActualPilotRetrievalSession
+    payload = session.search(query_text, top_k=5)
+    assert payload["status"] == "OK"
+    assert payload["runtime_mode"] == "REAL_EG2"
+    assert payload["authority_receipt"]["authority_mode"] == "LOCAL_POLICY"
+    assert payload["hits"][0]["window_fingerprint"] == built["win_fp"]
+    assert payload["hits"][0]["start_pts"] == 0
+    assert payload["hits"][0]["end_pts_exclusive"] == 90000
+    session.close()
+
+
+def test_22_default_text_runtime_loader_passes_direct_modality_v2_binding_and_profiles(tmp_path, monkeypatch):
+    from persistent_local_index.video_persistence import publish_actual_pilot_video_admission
+    from vip_fvs import eg2_candidate_identity, eg2_model_loader
+    from vip_fvs.local_semantic import DirectModalityEG2Identity
+
+    now_utc = datetime.now(timezone.utc).replace(microsecond=0)
+    test_tmp = tmp_path / "isolated_tmp"
+    test_tmp.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("TMPDIR", str(test_tmp))
+    monkeypatch.setattr(tempfile, "tempdir", str(test_tmp))
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    monkeypatch.setenv("TRANSFORMERS_OFFLINE", "1")
+    monkeypatch.setenv("PYTHONNOUSERSITE", "1")
+    monkeypatch.setattr(
+        actual_pilot_search_transport,
+        "TRUSTED_GLOBAL_MPS_LOCK_DIR",
+        tmp_path / "trusted-locks",
+    )
+
+    doc = _make_policy_doc(tmp_path, now_utc=now_utc)
+    policy_path, policy_sha = _write_json(tmp_path / "policy" / "local-policy.json", doc)
+    policy = load_pinned_local_policy_authority(policy_path, policy_sha, now_utc=now_utc)
+
+    direct_identity = DirectModalityEG2Identity(
+        representation_id="vip07-real-eg2-point-direct-modality-v2",
+        representation_version=2,
+        model_revision="a" * 40,
+        model_inventory_sha256=_hex("model-inventory"),
+        weights_sha256=_hex("weights"),
+        processor_identity="EmbeddingGemma2Processor",
+        processor_digest=_hex("processor"),
+        tokenizer_inventory_sha256=_hex("tokenizer"),
+        effective_modality_config_sha256=_hex("eff-modality"),
+        runtime_lock_sha256=_hex("runtime-lock"),
+        runtime_identity="vip07-real-eg2-direct-modality-v2",
+        package_set_sha256=_hex("pkg-set"),
+        lexical_interpreter_sha256=_hex("lex-interp"),
+        encoder_contract_id="vip07-real-eg2-point-direct-modality-contract-v2",
+        encoder_implementation_sha256=_hex("impl-model-loader"),
+        prompt_name="Retrieval-query",
+        prompt_task="search result",
+        prompt_text="task: search result | query: ",
+        route_contract_id="vip07-eg2-direct-modality-route-v2",
+        preprocessing_policy_id="vip07-real-eg2-point-direct-modality-preprocessing-v2",
+        capability_kind="POINT",
+    )
+    point_profile, video_profile = eg2_model_loader._build_direct_modality_eg2_profiles(direct_identity)
+    dm_path, dm_sha = _write_json(tmp_path / "workspace" / "dm-id.json", direct_identity.canonical_record())
+
+    source_sha = _hex("source-video-1")
+    index_root = (tmp_path / "workspace" / "index").resolve()
+    built = _persist_real_sealed_video_revision(
+        index_root, video_profile, source_sha=source_sha, source_rev_id="src-rev-1", occ_id="occ-1",
+    )
+    identity = built["identity"]
+    out_sha = built["observed"]["execution_output_evidence_sha256"]
+    seal_sha = built["seal_receipt_sha256"]
+
+    local_att = create_local_policy_output_attestation(
+        policy,
+        generation_id=identity.video_generation_id,
+        revision_id=identity.video_revision_id,
+        output_evidence_sha256=out_sha,
+        seal_sha256=seal_sha,
+        inspection_verdict="PASS",
+        inspector_id="a22-independent-inspector",
+    )
+    att_path, att_sha = _write_json(tmp_path / "workspace" / "local-att.json", local_att.to_dict())
+
+    exec_sha, build_sha, win_auth_sha, repr_sha = (
+        _hex("exec-22"), _hex("build-22"), _hex("win-auth-22"), _hex("repr-22"),
+    )
+    verified_att = pilot_authority.issue_local_policy_verified_output_attestation(
+        local_att, policy,
+        execution_identity_sha256=exec_sha, build_authority_sha256=build_sha,
+        source_window_authorization_sha256=win_auth_sha,
+        runtime_representation_identity_sha256=repr_sha,
+        expected_generation_id=identity.video_generation_id,
+        expected_revision_id=identity.video_revision_id,
+        expected_output_evidence_sha256=out_sha, expected_seal_sha256=seal_sha,
+    )
+    _receipt, admission_sha = publish_actual_pilot_video_admission(
+        built["paths"], built["seal"],
+        operational_authorization=verified_att,
+        operational_authority_verifier=pilot_authority.verify_actual_pilot_operational_authority,
+        output_evidence_sha256=out_sha,
+    )
+
+    query_text = "coastal cliffs"
+    query_sha = hashlib.sha256(query_text.encode("utf-8")).hexdigest()
+    ret_doc = {
+        "authority_id": "local-policy-ret-22",
+        "sealed_index": {
+            "generation_id": identity.video_generation_id,
+            "revision_id": identity.video_revision_id,
+            "space_id": identity.video_space_id,
+            "immutable_manifest_sha256": built["seal"]["immutable_manifest_sha256"],
+        },
+        "artifact_inventory": built["inventory"],
+        "pilot_admission_receipt_sha256": admission_sha,
+        "queries": {"query_sha256": query_sha},
+        "planned_index": {"window_fingerprints": [built["win_fp"]]},
+        "corpus": {"assets": [{"source_sha256": source_sha, "source_revision_id": "src-rev-1"}]},
+        "limits": {"max_queries": 3, "max_assets": 4, "max_windows": 8, "max_runtime_seconds": 120},
+    }
+    ret_path, ret_sha = _write_json(tmp_path / "workspace" / "ret-auth.json", ret_doc)
+
+    res_dir = (tmp_path / "workspace" / "reservations").resolve()
+    res_dir.mkdir(parents=True, exist_ok=True)
+    cmd = ["python", "-m", "vip_fvs.bridge"]
+    ev_ns = str(res_dir.resolve(strict=True))
+    _write_json(res_dir / "att-22.json", {
+        "schema_id": "vip07.pilot-attempt.v1",
+        "attempt_id": "att-22",
+        "status": "RUNNING",
+        "evidence_root_sha256": hashlib.sha256(os.fsencode(ev_ns)).hexdigest(),
+        "input_sha256": ret_sha,
+        "config_sha256": _hex("cfg-22"),
+        "command_sha256": hashlib.sha256(_canonical_json(cmd)).hexdigest(),
+        "operational_reservation": {
+            "reservation_id": "res-22",
+            "workload_sha256": ret_sha,
+            "release_sha256": policy_sha,
+            "evidence_namespace": ev_ns,
+            "configuration_sha256": _hex("cfg-22"),
+            "execution_identity_sha256": exec_sha,
+            "build_authority_sha256": build_sha,
+            "runtime_representation_identity_sha256": repr_sha,
+            "execution_command": cmd,
+        },
+    })
+
+    binding_sha = _hex("fake-binding-sha")
+    binding_path, _ = _write_json(tmp_path / "workspace" / "precall-binding.json", {"binding": "stub"})
+    fake_binding = argparse.Namespace(sha256=binding_sha)
+    monkeypatch.setattr(
+        eg2_candidate_identity.LocalV2ServingPrecallBinding,
+        "from_json",
+        classmethod(lambda cls, _raw: fake_binding),
+    )
+
+    model_root = (tmp_path / "model").resolve()
+    model_root.mkdir(parents=True, exist_ok=True)
+    cfg_doc = {
+        "schema_id": CONFIG_SCHEMA_ID,
+        "authority_mode": "LOCAL_POLICY",
+        "local_policy_path": str(policy_path),
+        "expected_local_policy_sha256": policy_sha,
+        "local_policy_attestation_path": str(att_path),
+        "expected_local_policy_attestation_sha256": att_sha,
+        "direct_modality_identity_path": str(dm_path),
+        "expected_direct_modality_identity_sha256": dm_sha,
+        "precall_binding_path": str(binding_path),
+        "expected_precall_binding_sha256": binding_sha,
+        "model_root": str(model_root),
+        "index_root": str(index_root),
+        "generation_id": identity.video_generation_id,
+        "revision_id": identity.video_revision_id,
+        "video_space_id": identity.video_space_id,
+        "profile_fingerprint": video_profile.profile_fingerprint,
+        "runtime_identity": video_profile.runtime_identity,
+        "admission_receipt_sha256": admission_sha,
+        "retrieval_authority_path": str(ret_path),
+        "expected_retrieval_authority_sha256": ret_sha,
+        "reservation_dir": str(res_dir),
+        "reservation_id": "res-22",
+        "attempt_id": "att-22",
+        "max_queries": 3,
+    }
+    cfg_path, cfg_sha = _write_json(tmp_path / "workspace" / "cli-v2-cfg.json", cfg_doc)
+
+    captured_kwargs: dict[str, Any] = {}
+    text_rt = CheckedRealEG2Runtime(
+        profile=video_profile,
+        text_encoder=lambda texts: np.stack([built["vec"] for _ in texts], axis=0),
+        video_encoder=lambda _w: np.zeros((0, 768), dtype=np.float32),
+        is_test_double=False,
+    )
+
+    def _fake_controlled_loader(**kwargs):
+        captured_kwargs.update(kwargs)
+        return (text_rt, text_rt)
+
+    monkeypatch.setattr(eg2_model_loader, "load_controlled_local_eg2_runtime", _fake_controlled_loader)
+
+    args = argparse.Namespace(
+        actual_pilot_retrieval_config=str(cfg_path),
+        expected_actual_pilot_retrieval_config_sha256=cfg_sha,
+    )
+    # NO _local_policy_runtime_loader_override: exercises REAL _default_text_runtime_loader!
+    session = open_actual_pilot_retrieval_from_transport_args(args)
+    assert type(session) is ActualPilotRetrievalSession
+    payload = session.search(query_text, top_k=5)
+    assert payload["status"] == "OK"
+    assert captured_kwargs["representation_version"] == "direct-modality-v2"
+    assert captured_kwargs["expected_profile_fingerprints"] == (
+        point_profile.profile_fingerprint,
+        video_profile.profile_fingerprint,
+    )
+    assert captured_kwargs["precall_binding"] is fake_binding
+    assert captured_kwargs["expected_binding_digest"] == binding_sha
+    session.close()

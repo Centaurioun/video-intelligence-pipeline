@@ -690,10 +690,173 @@ def verify_operational_release_snapshot(proof: object) -> Mapping[str, Any]:
     return MappingProxyType(_deep_freeze(projection))
 
 
+def issue_local_policy_verified_output_attestation(
+    attestation: object,
+    policy: object,
+    *,
+    execution_identity_sha256: str,
+    build_authority_sha256: str,
+    source_window_authorization_sha256: str,
+    runtime_representation_identity_sha256: str,
+    expected_generation_id: str,
+    expected_revision_id: str,
+    expected_output_evidence_sha256: str,
+    expected_seal_sha256: str,
+) -> VerifiedPilotOutputAttestation:
+    """Wrap a verified LOCAL_POLICY output attestation into a sealed VerifiedPilotOutputAttestation."""
+    from vip_fvs.local_policy_authority import (
+        LocalPolicyOutputAttestation,
+        VerifiedLocalPolicyAuthority,
+        verify_local_policy_output_attestation,
+    )
+
+    if type(policy) is not VerifiedLocalPolicyAuthority:
+        raise PilotAuthorityError("verified LOCAL_POLICY authority required")
+    if type(attestation) is not LocalPolicyOutputAttestation:
+        raise PilotAuthorityError("verified LOCAL_POLICY output attestation required")
+    verified = verify_local_policy_output_attestation(
+        attestation,
+        policy,
+        expected_generation_id=expected_generation_id,
+        expected_revision_id=expected_revision_id,
+        expected_output_evidence_sha256=expected_output_evidence_sha256,
+        expected_seal_sha256=expected_seal_sha256,
+    )
+    for name, value in (
+        ("execution_identity_sha256", execution_identity_sha256),
+        ("build_authority_sha256", build_authority_sha256),
+        ("source_window_authorization_sha256", source_window_authorization_sha256),
+        ("runtime_representation_identity_sha256", runtime_representation_identity_sha256),
+    ):
+        if type(value) is not str or not _DIGEST.fullmatch(value):
+            raise PilotAuthorityError(f"invalid LOCAL_POLICY commitment digest: {name}")
+
+    attestation_ref = f"LOCAL_POLICY:{verified.policy_id}:{verified.inspector_id}"
+    payload = {
+        "schema_id": verified.schema_id,
+        "authority_mode": "LOCAL_POLICY",
+        "attestation_id": attestation_ref,
+        "policy_id": verified.policy_id,
+        "policy_sha256": verified.policy_sha256,
+        "policy_path": str(policy.policy_path),
+        "generation_id": verified.generation_id,
+        "revision_id": verified.revision_id,
+        "output_evidence_sha256": verified.output_evidence_sha256,
+        "seal_sha256": verified.seal_sha256,
+        "inspection_verdict": verified.inspection_verdict,
+        "inspector_id": verified.inspector_id,
+        "inspected_at": verified.inspected_at,
+        "execution_identity_sha256": execution_identity_sha256,
+        "build_authority_sha256": build_authority_sha256,
+        "source_window_authorization_sha256": source_window_authorization_sha256,
+        "runtime_representation_identity_sha256": runtime_representation_identity_sha256,
+    }
+    return VerifiedPilotOutputAttestation(
+        attestation_id=attestation_ref,
+        digest=verified.attestation_sha256,
+        payload=payload,
+        envelope_bytes=canonical_bytes(payload),
+        operational_release=None,  # type: ignore[arg-type]
+        build_authority=None,  # type: ignore[arg-type]
+        observed_output=verified,
+        trust_config_sha256=policy.policy_sha256,
+        expected_payload=dict(payload),
+        _seal=_VERIFIED_OUTPUT_ATTESTATION_SEAL,
+    )
+
+
 def verify_actual_pilot_operational_authority(authorization: object) -> dict[str, object]:
-    """Project a refreshed BUILD release plus separate signed output attestation."""
+    """Project a refreshed BUILD release plus separate signed output attestation (HARDWARE_SE or LOCAL_POLICY)."""
+    from vip_fvs.local_policy_authority import (
+        LocalPolicyOutputAttestation,
+        assert_no_emergency_stop,
+        load_pinned_local_policy_authority,
+        verify_local_policy_output_attestation,
+    )
+
     if type(authorization) is VerifiedPilotOperationalRelease and authorization.test_only:
         raise PilotAuthorityError("test-only operational proof cannot admit actual pilot output")
+
+    # LOCAL_POLICY branch: sealed VerifiedPilotOutputAttestation carrying authority_mode == "LOCAL_POLICY"
+    if (
+        type(authorization) is VerifiedPilotOutputAttestation
+        and authorization._seal is _VERIFIED_OUTPUT_ATTESTATION_SEAL
+        and authorization.payload.get("authority_mode") == "LOCAL_POLICY"
+    ):
+        payload = authorization.payload
+        observed = authorization.observed_output
+        if type(observed) is not LocalPolicyOutputAttestation:
+            raise PilotAuthorityError("LOCAL_POLICY output attestation object required")
+        try:
+            policy = load_pinned_local_policy_authority(
+                payload["policy_path"], payload["policy_sha256"],
+            )
+            assert_no_emergency_stop(policy)
+            verified_att = verify_local_policy_output_attestation(
+                observed,
+                policy,
+                expected_generation_id=payload["generation_id"],
+                expected_revision_id=payload["revision_id"],
+                expected_output_evidence_sha256=payload["output_evidence_sha256"],
+                expected_seal_sha256=payload["seal_sha256"],
+            )
+        except Exception as exc:
+            raise PilotAuthorityError(f"LOCAL_POLICY operational authority invalid: {exc}") from exc
+        if verified_att.attestation_sha256 != authorization.digest:
+            raise PilotAuthorityError("LOCAL_POLICY output attestation digest mismatch")
+        claims = {
+            "authorization_digest": verified_att.attestation_sha256,
+            "authorization_ref": payload["attestation_id"],
+            "execution_identity_sha256": payload["execution_identity_sha256"],
+            "build_authority_sha256": payload["build_authority_sha256"],
+            "source_window_authorization_sha256": payload["source_window_authorization_sha256"],
+            "runtime_representation_identity_sha256": payload["runtime_representation_identity_sha256"],
+            "output_evidence_sha256": verified_att.output_evidence_sha256,
+        }
+        return MappingProxyType(claims)
+
+    # Direct LocalPolicyOutputAttestation verification (outside video_persistence.py)
+    if type(authorization) is LocalPolicyOutputAttestation:
+        from vip_fvs.local_policy_authority import (
+            LOCAL_POLICY_ATTESTATION_SCHEMA_ID,
+            _ATTESTATION_SEAL,
+            _attestation_core_digest,
+        )
+        if (
+            authorization._seal is not _ATTESTATION_SEAL
+            or authorization.schema_id != LOCAL_POLICY_ATTESTATION_SCHEMA_ID
+            or authorization.authority_mode != "LOCAL_POLICY"
+            or authorization.inspection_verdict != "PASS"
+        ):
+            raise PilotAuthorityError("LOCAL_POLICY output attestation is unsealed or inspection_verdict must be PASS")
+        core = {
+            "schema_id": authorization.schema_id,
+            "authority_mode": authorization.authority_mode,
+            "policy_id": authorization.policy_id,
+            "policy_sha256": authorization.policy_sha256,
+            "generation_id": authorization.generation_id,
+            "revision_id": authorization.revision_id,
+            "output_evidence_sha256": authorization.output_evidence_sha256,
+            "seal_sha256": authorization.seal_sha256,
+            "inspection_verdict": authorization.inspection_verdict,
+            "inspector_id": authorization.inspector_id,
+            "inspected_at": authorization.inspected_at,
+        }
+        if _attestation_core_digest(core) != authorization.attestation_sha256:
+            raise PilotAuthorityError("LOCAL_POLICY output attestation digest mismatch")
+        return MappingProxyType({
+            "authority_mode": "LOCAL_POLICY",
+            "authorization_digest": authorization.attestation_sha256,
+            "authorization_ref": f"LOCAL_POLICY:{authorization.policy_id}:{authorization.inspector_id}",
+            "policy_id": authorization.policy_id,
+            "policy_sha256": authorization.policy_sha256,
+            "generation_id": authorization.generation_id,
+            "revision_id": authorization.revision_id,
+            "output_evidence_sha256": authorization.output_evidence_sha256,
+            "seal_sha256": authorization.seal_sha256,
+            "inspection_verdict": authorization.inspection_verdict,
+        })
+
     if type(authorization) is not VerifiedPilotOutputAttestation:
         raise PilotAuthorityError("verified actual-pilot output attestation required")
     proof = revalidate_pinned_pilot_output_attestation(authorization)

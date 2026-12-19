@@ -99,6 +99,13 @@ _OPTIONAL_CONFIG_FIELDS = frozenset({
     "expected_operational_release_sha256",
     "local_policy_path",
     "expected_local_policy_sha256",
+    "local_policy_attestation_path",
+    "expected_local_policy_attestation_sha256",
+    "model_root",
+    "direct_modality_identity_path",
+    "expected_direct_modality_identity_sha256",
+    "precall_binding_path",
+    "expected_precall_binding_sha256",
     "mps_lock_path",
     "allowed_query_sha256s",
 })
@@ -151,6 +158,13 @@ class ActualPilotRetrievalConfig:
     authority_mode: str = "HARDWARE_SE"
     local_policy_path: Path | None = None
     expected_local_policy_sha256: str | None = None
+    local_policy_attestation_path: Path | None = None
+    expected_local_policy_attestation_sha256: str | None = None
+    model_root: Path | None = None
+    direct_modality_identity_path: Path | None = None
+    expected_direct_modality_identity_sha256: str | None = None
+    precall_binding_path: Path | None = None
+    expected_precall_binding_sha256: str | None = None
 
 
 def add_actual_pilot_retrieval_startup_arguments(parser: object) -> None:
@@ -316,6 +330,13 @@ def load_actual_pilot_retrieval_config(
     expected_operational_release_sha256: str | None = None
     local_policy_path: Path | None = None
     expected_local_policy_sha256: str | None = None
+    local_policy_attestation_path: Path | None = None
+    expected_local_policy_attestation_sha256: str | None = None
+    model_root: Path | None = None
+    direct_modality_identity_path: Path | None = None
+    expected_direct_modality_identity_sha256: str | None = None
+    precall_binding_path: Path | None = None
+    expected_precall_binding_sha256: str | None = None
     if authority_mode == "LOCAL_POLICY":
         if "local_policy_path" not in doc or "expected_local_policy_sha256" not in doc:
             raise ValueError("LOCAL_POLICY_CONFIG_INCOMPLETE")
@@ -328,7 +349,57 @@ def load_actual_pilot_retrieval_config(
             or _HEX64.fullmatch(expected_local_policy_sha256) is None
         ):
             raise ValueError("LOCAL_POLICY_SHA256_INVALID")
+        if "local_policy_attestation_path" in doc or "expected_local_policy_attestation_sha256" in doc:
+            if "local_policy_attestation_path" not in doc or "expected_local_policy_attestation_sha256" not in doc:
+                raise ValueError("LOCAL_POLICY_CONFIG_INCOMPLETE")
+            local_policy_attestation_path = _validate_absolute_path_str(
+                doc["local_policy_attestation_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
+            )
+            expected_local_policy_attestation_sha256 = doc["expected_local_policy_attestation_sha256"]
+            if (
+                type(expected_local_policy_attestation_sha256) is not str
+                or _HEX64.fullmatch(expected_local_policy_attestation_sha256) is None
+            ):
+                raise ValueError("LOCAL_POLICY_SHA256_INVALID")
+        if "model_root" in doc and doc["model_root"] is not None:
+            model_root = _validate_absolute_path_str(
+                doc["model_root"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
+            )
+        if "direct_modality_identity_path" in doc or "expected_direct_modality_identity_sha256" in doc:
+            if "direct_modality_identity_path" not in doc or "expected_direct_modality_identity_sha256" not in doc:
+                raise ValueError("LOCAL_POLICY_CONFIG_INCOMPLETE")
+            direct_modality_identity_path = _validate_absolute_path_str(
+                doc["direct_modality_identity_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
+            )
+            expected_direct_modality_identity_sha256 = doc["expected_direct_modality_identity_sha256"]
+            if (
+                type(expected_direct_modality_identity_sha256) is not str
+                or _HEX64.fullmatch(expected_direct_modality_identity_sha256) is None
+            ):
+                raise ValueError("LOCAL_POLICY_SHA256_INVALID")
+        if "precall_binding_path" in doc or "expected_precall_binding_sha256" in doc:
+            if "precall_binding_path" not in doc or "expected_precall_binding_sha256" not in doc:
+                raise ValueError("LOCAL_POLICY_CONFIG_INCOMPLETE")
+            precall_binding_path = _validate_absolute_path_str(
+                doc["precall_binding_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
+            )
+            expected_precall_binding_sha256 = doc["expected_precall_binding_sha256"]
+            if (
+                type(expected_precall_binding_sha256) is not str
+                or _HEX64.fullmatch(expected_precall_binding_sha256) is None
+            ):
+                raise ValueError("LOCAL_POLICY_SHA256_INVALID")
     else:
+        if any(
+            k in doc
+            for k in (
+                "local_policy_attestation_path",
+                "expected_local_policy_attestation_sha256",
+                "precall_binding_path",
+                "expected_precall_binding_sha256",
+            )
+        ):
+            raise ValueError("AUTHORITY_MODE_MIXED_CONFLICT")
         if "operational_release_path" not in doc or "expected_operational_release_sha256" not in doc:
             raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
         operational_release_path = _validate_absolute_path_str(
@@ -385,6 +456,13 @@ def load_actual_pilot_retrieval_config(
         authority_mode=authority_mode,
         local_policy_path=local_policy_path,
         expected_local_policy_sha256=expected_local_policy_sha256,
+        local_policy_attestation_path=local_policy_attestation_path,
+        expected_local_policy_attestation_sha256=expected_local_policy_attestation_sha256,
+        model_root=model_root,
+        direct_modality_identity_path=direct_modality_identity_path,
+        expected_direct_modality_identity_sha256=expected_direct_modality_identity_sha256,
+        precall_binding_path=precall_binding_path,
+        expected_precall_binding_sha256=expected_precall_binding_sha256,
     )
 
 
@@ -1275,11 +1353,280 @@ class ActualPilotStandaloneContext:
     reservation_consumer: Callable[..., bool] | None = None
 
 
+def _open_standalone_local_policy_from_config(
+    config: ActualPilotRetrievalConfig,
+    local_policy: object,
+    authority_raw: bytes,
+    *,
+    runtime_loader_override: Callable[[], object] | None = None,
+) -> ActualPilotRetrievalSession:
+    """Open a standalone LOCAL_POLICY retrieval session directly from pinned disk artifacts."""
+    from persistent_local_index.video_persistence import (
+        ActualPilotAdmissionTrustExpectation,
+        video_revision_paths,
+    )
+    from . import pilot_authority
+    from .local_policy_authority import (
+        create_local_policy_output_attestation,
+        require_local_policy_offline_env,
+    )
+    from .pilot_retrieval import HistoricalBuildEvidence
+    from .source_authority.signature_check import TrustStore
+
+    require_local_policy_offline_env(local_policy)
+    if (
+        config.model_root is None
+        or config.local_policy_attestation_path is None
+        or config.expected_local_policy_attestation_sha256 is None
+    ):
+        raise ValueError("LOCAL_POLICY_STANDALONE_CONFIG_INCOMPLETE")
+
+    try:
+        authority_doc = json.loads(
+            authority_raw.decode("utf-8", "strict"),
+            object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_json_constant,
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_AUTHORITY_INVALID") from exc
+    if type(authority_doc) is not dict:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_AUTHORITY_INVALID")
+
+    att_raw = _read_pinned_regular_file(
+        str(config.local_policy_attestation_path),
+        max_bytes=1_048_576,
+        code="LOCAL_POLICY_ATTESTATION",
+    )
+    if hashlib.sha256(att_raw).hexdigest() != config.expected_local_policy_attestation_sha256:
+        raise ValueError("LOCAL_POLICY_ATTESTATION_SHA256_MISMATCH")
+    try:
+        att_doc = json.loads(
+            att_raw.decode("utf-8", "strict"),
+            object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_json_constant,
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("LOCAL_POLICY_OUTPUT_ATTESTATION_INVALID") from exc
+    if type(att_doc) is not dict:
+        raise ValueError("LOCAL_POLICY_OUTPUT_ATTESTATION_INVALID")
+
+    local_att = create_local_policy_output_attestation(
+        local_policy,
+        generation_id=att_doc.get("generation_id"),
+        revision_id=att_doc.get("revision_id"),
+        output_evidence_sha256=att_doc.get("output_evidence_sha256"),
+        seal_sha256=att_doc.get("seal_sha256"),
+        inspection_verdict=att_doc.get("inspection_verdict"),
+        inspector_id=att_doc.get("inspector_id"),
+        inspected_at=att_doc.get("inspected_at"),
+    )
+    if att_doc.get("attestation_sha256") != local_att.attestation_sha256:
+        raise ValueError("LOCAL_POLICY_OUTPUT_ATTESTATION_INVALID")
+
+    paths = video_revision_paths(config.index_root, config.generation_id, config.revision_id)
+    admission_raw = _read_pinned_regular_file(
+        str(paths.admission_receipt), max_bytes=1_048_576, code="ACTUAL_PILOT_ADMISSION_RECEIPT",
+    )
+    admission_doc = json.loads(
+        admission_raw.decode("utf-8", "strict"),
+        object_pairs_hook=_unique_json_object,
+        parse_constant=_reject_json_constant,
+    )
+    op_auth = admission_doc.get("operational_authorization")
+    if type(op_auth) is not dict:
+        raise ValueError("ACTUAL_PILOT_ADMISSION_RECEIPT_INVALID")
+
+    verified_att = pilot_authority.issue_local_policy_verified_output_attestation(
+        local_att,
+        local_policy,
+        execution_identity_sha256=op_auth["execution_identity_sha256"],
+        build_authority_sha256=op_auth["build_authority_sha256"],
+        source_window_authorization_sha256=op_auth["source_window_authorization_sha256"],
+        runtime_representation_identity_sha256=op_auth["runtime_representation_identity_sha256"],
+        expected_generation_id=config.generation_id,
+        expected_revision_id=config.revision_id,
+        expected_output_evidence_sha256=op_auth["output_evidence_sha256"],
+        expected_seal_sha256=admission_doc["seal_receipt_sha256"],
+    )
+    admission_trust = ActualPilotAdmissionTrustExpectation(
+        video_generation_id=config.generation_id,
+        video_revision_id=config.revision_id,
+        admission_receipt_sha256=config.admission_receipt_sha256,
+        operational_authorization=verified_att,
+        operational_authority_verifier=pilot_authority.verify_actual_pilot_operational_authority,
+    )
+
+    expected_windows = tuple(authority_doc["planned_index"]["window_fingerprints"])
+    artifact_inventory = dict(admission_doc["artifact_inventory"])
+    admission_file_sha256 = hashlib.sha256(admission_raw).hexdigest()
+    historical_build_evidence = HistoricalBuildEvidence(
+        generation_id=config.generation_id,
+        revision_id=config.revision_id,
+        video_space_id=config.video_space_id,
+        admission_receipt_sha256=config.admission_receipt_sha256,
+        seal_receipt_sha256=admission_doc["seal_receipt_sha256"],
+        immutable_manifest_sha256=admission_doc["immutable_manifest_sha256"],
+        output_evidence_sha256=op_auth["output_evidence_sha256"],
+        build_authority_sha256=op_auth["build_authority_sha256"],
+        historical_video_inputs=len(expected_windows),
+        artifact_commitments={**artifact_inventory, "admission": admission_file_sha256},
+        decision=admission_doc["decision"],
+    )
+
+    ceilings = dict(local_policy.payload["resource_ceilings"])
+    trust_snap = pilot_authority.PilotTrustSnapshot(TrustStore(anchors={}), {}, local_policy.policy_sha256)
+    op_release = pilot_authority.VerifiedPilotOperationalRelease(
+        release_id=f"local-policy:{local_policy.policy_id}",
+        digest=local_policy.policy_sha256,
+        envelope_bytes=b"{}",
+        payload={
+            "attempt_id": config.attempt_id,
+            "reservation_id": config.reservation_id,
+            "workload_sha256": authority_doc.get("workload_sha256", config.expected_retrieval_authority_sha256),
+            "evidence_namespace": str(config.reservation_dir.resolve(strict=False)),
+            "execution_identity_sha256": op_auth["execution_identity_sha256"],
+            "runtime_representation_identity_sha256": op_auth["runtime_representation_identity_sha256"],
+            "build_authority_sha256": op_auth["build_authority_sha256"],
+            "resource_ceilings": ceilings,
+        },
+        trust_snapshot=trust_snap,
+        status_revalidator=lambda: trust_snap,
+        test_only=False,
+        current_status=None,
+        trust_config_sha256=local_policy.policy_sha256,
+        _seal=pilot_authority._VERIFIED_OPERATIONAL_RELEASE_SEAL,
+    )
+
+    corpus_assets = authority_doc["corpus"]["assets"]
+    limits = dict(authority_doc["limits"])
+    query_sha = authority_doc["queries"]["query_sha256"]
+    run_budget = pilot_authority.PilotRunBudget(
+        authority_doc.get("authority_id", f"local-policy-ret:{config.attempt_id}"),
+        op_auth["build_authority_sha256"],
+        limits,
+        query_sha,
+        tuple(asset["source_sha256"] for asset in corpus_assets),
+        _seal=pilot_authority.PilotRunBudget._SEAL,
+    )
+    run_budget.bind_assets(
+        tuple((asset["source_sha256"], asset["source_revision_id"]) for asset in corpus_assets)
+    )
+    build_authority = pilot_authority.PilotBuildAuthority(
+        authority_id=f"local-policy-build:{config.attempt_id}",
+        digest=op_auth["build_authority_sha256"],
+        payload={"limits": limits},
+        run_budget=run_budget,
+        _seal=pilot_authority._VERIFIED_AUTHORITY_SEAL,
+        test_only=False,
+        trust_config_sha256=local_policy.policy_sha256,
+        operational_release=op_release,
+    )
+    retrieval_payload = {
+        **authority_doc,
+        "authority_mode": "LOCAL_POLICY",
+        "local_policy_path": str(config.local_policy_path),
+    }
+    retrieval_authority = pilot_authority.PilotRetrievalAuthority(
+        authority_id=authority_doc.get("authority_id", f"local-policy-ret:{config.attempt_id}"),
+        digest=config.expected_retrieval_authority_sha256,
+        build_authority_sha256=op_auth["build_authority_sha256"],
+        payload=retrieval_payload,
+        build_authority=build_authority,
+        run_budget=run_budget,
+        _seal=pilot_authority._VERIFIED_AUTHORITY_SEAL,
+        test_only=False,
+        trust_config_sha256=local_policy.policy_sha256,
+        operational_release=op_release,
+    )
+
+    direct_identity = None
+    if config.direct_modality_identity_path is not None:
+        from .local_semantic import DirectModalityEG2Identity
+
+        dm_raw = _read_pinned_regular_file(
+            str(config.direct_modality_identity_path),
+            max_bytes=1_048_576,
+            code="DIRECT_MODALITY_IDENTITY",
+        )
+        if hashlib.sha256(dm_raw).hexdigest() != config.expected_direct_modality_identity_sha256:
+            raise ValueError("DIRECT_MODALITY_IDENTITY_SHA256_MISMATCH")
+        dm_doc = json.loads(
+            dm_raw.decode("utf-8", "strict"),
+            object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_json_constant,
+        )
+        direct_identity = DirectModalityEG2Identity(**dm_doc)
+
+    def _default_text_runtime_loader() -> object:
+        from .eg2_candidate_identity import (
+            EG2CandidatePrecallBinding,
+            LocalV2ServingPrecallBinding,
+        )
+        from .eg2_model_loader import (
+            _build_direct_modality_eg2_profiles,
+            load_controlled_local_eg2_runtime,
+        )
+
+        ident = local_policy.payload["pinned_identities"]
+        rep_version = ident["representation_version"]
+        expected_fps: tuple[str, str] | None = None
+        binding = None
+        binding_digest: str | None = None
+        if rep_version == "direct-modality-v2":
+            if direct_identity is None:
+                raise ValueError("ACTUAL_PILOT_DIRECT_MODALITY_IDENTITY_REQUIRED")
+            profiles = _build_direct_modality_eg2_profiles(direct_identity)
+            expected_fps = (profiles[0].profile_fingerprint, profiles[1].profile_fingerprint)
+            if expected_fps[1] != config.profile_fingerprint:
+                raise ValueError("ACTUAL_PILOT_IDENTITY_MISMATCH")
+            if (
+                config.precall_binding_path is None
+                or config.expected_precall_binding_sha256 is None
+            ):
+                raise ValueError("EG2_PRECALL_BINDING_REQUIRED")
+            binding_raw = _read_pinned_regular_file(
+                str(config.precall_binding_path),
+                max_bytes=1_048_576,
+                code="ACTUAL_PILOT_PRECALL_BINDING",
+            )
+            try:
+                binding = LocalV2ServingPrecallBinding.from_json(binding_raw)
+            except ValueError:
+                binding = EG2CandidatePrecallBinding.from_json(binding_raw)
+            if binding.sha256 != config.expected_precall_binding_sha256:
+                raise ValueError("ACTUAL_PILOT_PRECALL_BINDING_SHA256_MISMATCH")
+            binding_digest = binding.sha256
+        _point_rt, video_rt = load_controlled_local_eg2_runtime(
+            model_root=config.model_root,
+            model_revision=ident["model_revision"],
+            weights_sha256=ident["weights_sha256"],
+            processor_digest=ident["processor_digest"],
+            processor_observations_out=[],
+            artifact_inventory_sha256=ident["model_inventory_sha256"],
+            representation_version=rep_version,
+            direct_modality_identity=direct_identity,
+            expected_profile_fingerprints=expected_fps,
+            precall_binding=binding,
+            expected_binding_digest=binding_digest,
+        )
+        return video_rt
+
+    return ActualPilotRetrievalSession(
+        config=config,
+        retrieval_authority=retrieval_authority,
+        admission_trust=admission_trust,
+        runtime=None,
+        historical_build_evidence=historical_build_evidence,
+        text_runtime_loader=runtime_loader_override or _default_text_runtime_loader,
+    )
+
+
 def open_actual_pilot_retrieval_from_transport_args(
     args: object,
     *,
     supervised_context: ActualPilotSupervisedContext | None = None,
     standalone_context: ActualPilotStandaloneContext | None = None,
+    _local_policy_runtime_loader_override: Callable[[], object] | None = None,
 ) -> ActualPilotRetrievalSession | None:
     """Validate flags, load pinned config, and open a supervised or standalone session.
 
@@ -1420,6 +1767,13 @@ def open_actual_pilot_retrieval_from_transport_args(
         )
 
     if supervised_context is None:
+        if config.authority_mode == "LOCAL_POLICY":
+            return _open_standalone_local_policy_from_config(
+                config,
+                local_policy,
+                authority_raw,
+                runtime_loader_override=_local_policy_runtime_loader_override,
+            )
         # Verify deployment-rooted trust configuration and live issuer status.
         from .pilot_trust_config import (
             load_pinned_operational_trust_config,
