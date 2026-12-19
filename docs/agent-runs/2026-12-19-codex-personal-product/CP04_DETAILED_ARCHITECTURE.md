@@ -143,3 +143,44 @@ G06-R1–R7 cover subsequent-launch orphan detection, two recovery contenders, s
 CP04-R02 requires a read-only comparison of direct-child handles/waitpid, process creation identity, process groups, and supported OS supervision. Consider PID reuse and the check-to-signal interval explicitly. The current generated `ps`/PID/token checks are prototype test controls only. A pre-signal identity read does not establish atomic identity-bound signalling. Do not install persistent launch agents; a temporary generated experiment or documented design comparison is allowed.
 
 Remaining matrix: B includes compatible/incompatible release clients and one global worker lock across release-specific runtime directories; C must demonstrate round-robin fairness under sustained competing demand and avoid stranded queue capacity; D includes RSS violation, emergency stop across phases, malformed/partial/oversized/stalled frames without blocking lifecycle monitoring; E combines client concurrency, owner loss, cancellation, emergency stop, release mismatch and active/queued shutdown. Expand G08 beyond its narrow STOP/EOF smoke. CP04 production topology and implementation remain pending.
+
+## VIP-RUL-399 — evidence corrections and remaining decision boundary
+
+RUL-399 supersedes any broader interpretation above: P14 is partial, P15 runtime stop injection is NOT_OBSERVED, P17 is a component pass, and Wave E/G08 are component evidence only. The required integrated cases E01–E12 are the acceptance checklist. No existing artifact demonstrates the full Controller–Guardian–single serialized worker–two client topology. In particular, Wave E's owner is itself the socket service, its per-request sleeps execute in independent handlers, and its lock-holder is a separate test child; it cannot be counted as the integrated architecture.
+
+### Process ownership disposition
+
+The evidence supports one safe ordinary termination authority while its parent relationship is live: Guardian directly owns/reaps its worker; a live Controller can request Guardian action; the worker-held global lock prevents replacement until worker exit. `waitpid` establishes/reaps a direct child, while `proc_pidinfo` start time and `kqueue NOTE_EXIT` only observe identity/exit. A later PID-based signal after such observation still has a check-to-signal reuse race. Once both supervisors are dead, the next launcher is not the worker's parent and cannot safely reap it. The G06 recovery fixture's PID/token checks therefore establish feasibility only under controlled conditions, not production-safe termination authority.
+
+No production topology is selected on this evidence. A Guardian topology with fail-closed subsequent-launch recovery avoids killing an unrelated process and preserves lock exclusion, but does not meet seamless recovery: a surviving orphan can block service pending a user-visible actionable refusal. launchd remains an alternative requiring a contract demonstration that its user-level job owns and cleans up the complete descendant set; neither its presence nor its PID tracking alone proves this. Do not install a persistent job to test it. The critical open contract is an OS-supported ownership/termination primitive that remains valid after both application supervisors die, or acceptance of the explicit fail-closed availability limitation by the Architect.
+
+### CP04 acceptance matrix reconciliation
+
+| Evidence family | Current disposition under RUL-399 | Remaining gap |
+|---|---|---|
+| P01–P08 | Component/generated evidence in RUL-396/398 records | Not integrated with real two-client IPC and Guardian topology |
+| P09 | Direct-child crash/reap component PASS | Not a complete worker service crash path |
+| P10–P13, P16, P18 | Guardian A3 / recovery support with stated boundaries | Combined supervisor death leaves orphan; process identity is not production-safe |
+| P14 | PARTIAL (`ru_maxrss` allocation observation) | No independent RSS sampler, threshold trigger, termination or overshoot evidence |
+| P15 | Runtime test NOT_OBSERVED | Must inject stop into actual generated worker during construction-like, inference-like, and idle phases |
+| P17 | AF_UNIX framing/stall component PASS | Not integrated service protocol qualification |
+| G01–G10 | Accepted with limits by RUL-398 | G06 residual remains; G08 component only |
+| Wave E / G08 extension | PARTIAL / component PASS | No unified serialized worker/Guardian lifecycle; no complete E01–E12 execution |
+| E01–E12 | NOT_RUN as an integrated matrix | Build one generated coherent lifecycle, or report exact infeasible cases |
+
+### CP05 read-only capability mapping (source inspection only)
+
+- **CLI single source:** `src/vip_fvs/cli.py` defines `index-local --source ... --index-root ...` (lines 1032–1047) and dispatches it through `_index_local_product` (around 2126 and 2495). It is a command interface, not a Desktop folder acquisition flow. `index-multi` takes an existing manifest and is explicitly fake-embedder/synthetic-only (1049–1065).
+- **Selection command:** `source-select` records literal ROOT/RELATIVE pairs to a proposal JSON (1068–1077; dispatch 2985; handler 2812). Its help explicitly says it does not inspect the sources. No filesystem picker is provided by this CLI command.
+- **Batch/library path:** `cli_personal_local_library.py` describes a trusted composition adapter over published snapshots and existing artifacts. `batch-run` is refused when consent-to-attempt binding, observed producer progress events, or verified producer resume are missing (parser near 161; refusal near 193–203). It does not initiate arbitrary folder scans or video generation. No batch-run was executed.
+- **Desktop:** `IndexManagerWorkspaceView` in `apps/macos/VIPDesktop/Sources/LibraryWorkspaceViews.swift` (line 367 onward) provides refresh/status and only an explicitly authorized synthetic reconcile/resume action. `BridgeContracts.swift` defines `index_manager` and `index_manager_reconcile` with empty argument sets and returns index state/counts; `VIPDesktopApp.swift` bridge methods likewise send empty arguments (1400–1405). Settings expose `allowedInventoryRoot` as a text field (around 5264), not a folder picker. Targeted search found no `fileImporter` or `NSOpenPanel` flow in these Desktop sources.
+- **MCP:** `mcp_server.py` consumes source-manifest paths at server startup (around 271–282); the inspected `mcp_tools.py` handlers are read-only. No MCP tool accepting a new folder and initiating indexing was observed. This mapping does not prove the absence of every possible alternate entry point.
+- **Reusable foundation:** existing multi-source manifest/index and personal-local snapshot/search code provides source identity, immutable provenance, digest/revision checks, and querying of prepared artifacts. It does not yet provide the end-to-end selected-folder → safe inventory → resumable generation workflow needed by CP05.
+
+This was source-only inspection. No user folder was selected, opened, scanned, or indexed; no media or index state was changed. The mapping is ready to inform CP05 design, but CP05 implementation remains governed by its later package.
+
+#### RUL-399 P14/P15 generated follow-up
+
+A disposable process probe is preserved at `prototypes/rul399-resource-stop/`. Its parent sampled a direct child with macOS `ps` every nominal 5 ms and independently terminated it after a generated 32 MiB RSS threshold was crossed; the observed child RSS reached 88,096,768 bytes before SIGTERM. Parent `wait()` then confirmed child exit. This is a narrow P14 generated enforcement demonstration and shows meaningful sampling overshoot; it is not a hard memory ceiling, MPS accounting, or production limit. The same probe injected SIGTERM after explicit construction, inference-like and idle phase markers; all three direct-child waits confirmed exit (one sample per phase). No native model was present. See its README and raw result for limits and reproducibility.
+
+These additions close only the generated component gaps P14/P15. They do not complete E01–E12 or resolve CP04-R01/R02. RUL-399's coherent integration remains NOT_OBSERVED, so no production topology recommendation is evidence-ready.

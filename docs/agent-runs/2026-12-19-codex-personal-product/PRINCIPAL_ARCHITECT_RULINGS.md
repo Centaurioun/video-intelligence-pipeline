@@ -112,3 +112,9 @@ These packages are not blanket implementation authorization. Each package requir
 ## VIP-RUL-398 — Guardian A3 acceptance and continuation
 
 RUL-398 accepts G01–G10 and repeated G03/G05b/G09 evidence with limits. G06 combined Controller+Guardian loss leaves an orphan worker holding its resource lock; resource exclusion is supported, automatic recovery is unresolved. CP04-R01 requires safe subsequent-start recovery; CP04-R02 requires a platform-backed process identity/signal authority. G06-R1–R7 and Waves B–E are authorized; CP05 remains read-only; CP04 production topology and implementation remain pending. See the live ruling in the active Architect conversation and the amended executable plan for the binding details.
+
+## VIP-RUL-399 — Prototype checkpoint and decision-gate clarification
+
+RUL-399 accepts the current prototype anchor while correcting P14 to PARTIAL, P15 to runtime NOT_OBSERVED, P17 to component PASS, and Wave E/G08 to partial/component evidence. It requires a coherent Controller–Guardian–worker–client integrated prototype and focuses remaining work on safe process ownership/termination, integrated behavior, independent RSS threshold enforcement and actual generated emergency-stop injection. It prohibits premature topology freeze and product implementation. CP05 read-only mapping continues. The full ruling was read in the active Principal Architect conversation; the detailed requirements and E01–E12 checklist remain available in that conversation. This file records the disposition, not a substitute for the complete ruling.
+
+Current continuation adds generated P14/P15 component observations and source-only CP05 mapping. It does not establish E01–E12 integration or safe post-double-supervisor termination. The architecture decision remains open; see `CP04_DETAILED_ARCHITECTURE.md`.
