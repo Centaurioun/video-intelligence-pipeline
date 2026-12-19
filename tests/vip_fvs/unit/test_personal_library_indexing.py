@@ -464,6 +464,6 @@ def test_multi_window_indexing_hashes_source_os_not_ows(tmp_path, monkeypatch):
     finally:
         jobs.close()
 
-    # O(S): full-file SHA-256 verification called strictly once for the 1 source, not W=3 times.
-    assert rev_calls == 1
+    # O(S): full-file SHA-256 verification called strictly twice (1× admission + 1× pre-seal), not W=3 times per loop.
+    assert rev_calls == 2
     assert stat_calls > 0

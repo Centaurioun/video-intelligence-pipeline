@@ -288,12 +288,17 @@ def execute_video_index_job(
     job = job_store.get(job_id)
     if job.completed_units != job.total_units:
         raise IndexingError("INDEX_JOB_CHECKPOINTS_INCOMPLETE")
+    preseal_verified: set[str] = set()
     for unit in units:
-        verify_source_stat(
-            inventory_root,
-            unit.entry,
-            expected_stat=stat_by_path.get(unit.entry.relative_path),
-        )
+        if unit.entry.occurrence_id not in preseal_verified:
+            verify_source_revision(inventory_root, unit.entry)
+            preseal_verified.add(unit.entry.occurrence_id)
+        else:
+            verify_source_stat(
+                inventory_root,
+                unit.entry,
+                expected_stat=stat_by_path.get(unit.entry.relative_path),
+            )
     _confirmed_job(job_store, job_id, execution_owner)
     if cancellation_requested():
         raise IndexingCancelled("INDEX_JOB_CANCELLED_BEFORE_FINALIZATION")
