@@ -88,4 +88,54 @@ The application may expose multiple libraries, but one selected library context 
 
 ## Authority and limits
 
-RUL-400 authorizes detailed design only. No code, tests, installation, folder permission grant, media scan, index build, model/provider call or archive use is authorized by this document. Implementation requires a later explicit Architect ruling and test plan. CP04's integrated prototype and topology packet remains independently active.
+RUL-401 accepted this architecture with amendments and authorized executable planning. The implementation plan is [here](../../superpowers/plans/2026-12-19-vip-cp05-library-implementation-plan.md). RUL-400 authorized detailed design only. No code, tests, installation, folder permission grant, media scan, index build, model/provider call or archive use is authorized by this document. Implementation requires a later explicit Architect ruling and test plan. CP04's integrated prototype and topology packet remains independently active.
+
+## VIP-RUL-401 binding amendments
+
+### Folder permission and cross-process access (CP05-F01)
+
+Do not assume that a security-scoped bookmark resolved by Swift conveys authority to an independently launched Python core or MCP process. The inspected Desktop project sources contained no entitlement/plist configuration matching app sandbox, but distribution signing, notarization and shipped packaging were not inspected; therefore sandbox mode and actual filesystem propagation are `NOT_OBSERVED`. The implementation plan must first inspect current packaging/distribution assumptions. Preferred baseline is ordinary user-level filesystem access if the shipped app is nonsandboxed and that matches product intent. Use security-scoped bookmarks only if sandbox/distribution requires them and validate access in each process boundary. Desktop-mediated file access is fallback if permission cannot safely cross the boundary. A privileged helper is rejected. MCP cannot add arbitrary filesystem scope by path argument.
+
+### Identity contract (CP05-F02)
+
+Model four separate IDs: stable user `library_id`; per-library `occurrence_id` for each original location/membership (preserves duplicates and locations); verified `content_id` derived from content digest; and `source_revision_id` for a particular content/stream-relevant revision. A rename/relocation may retain `content_id` and reusable compatible artifacts while updating occurrence location; it must not collapse two distinct occurrences. Same path with changed bytes must create a new revision and never silently reuse old derivations. Artifact identity also includes the exact representation, processing profile and dependency identity.
+
+### Source mutation boundary (CP05-F03)
+
+Inventory fingerprint is provisional until the processing adapter verifies source revision before processing and again before accepting each completed derived artifact. Use stable file identity, opened-handle metadata and content digest checks appropriate to the existing decoder/indexer contract; metadata alone is not proof of unchanged content. A changed source invalidates that attempt's claim, preserves previous verified generation and schedules a new revision. Ambiguous in-flight attempts are not silently replayed.
+
+### Partial coverage with atomic integrity (CP05-F04)
+
+Distinguish structurally incomplete/corrupt generation from a structurally complete generation that covers only a verified subset of the current library. The former cannot publish. The latter may publish when its manifest accurately records indexed occurrences plus explicit `TEMPORARILY_UNAVAILABLE`, `UNSUPPORTED`, `FAILED` or other bounded per-item outcomes and coverage counts. Search can use verified indexed items while the UI exposes omissions. Transient absence never deletes an occurrence/source record. Publication remains atomic and the previous generation remains intact until verification and pointer swap.
+
+### Dependency-aware reuse (CP05-F05)
+
+Use artifact-specific identities rather than one coarse compatibility flag: library rename changes registry metadata; verified file relocation changes occurrence/location metadata; content change invalidates that source's dependent artifacts; embedding model/representation change invalidates dependent embeddings/retrieval structures; preview configuration change invalidates only dependent previews; schema change requires the affected index migration/rebuild. Confirm this dependency graph against actual modules before implementation. The generation metadata uses both content identity and processing identity; digest alone is insufficient.
+
+### Durable job state and shared model boundary
+
+A persisted `RUNNING` row is not proof a process survived restart. Reconcile old execution identity against live CP04 ownership and durable checkpoints, then transition to `INTERRUPTED` when execution cannot be proven. Checkpoints bind source revision, processing profile and complete artifact IDs. Resume only proven completed work; uncertain in-flight work requires source revalidation. Cancellation preserves valid reusable artifacts and never silently resets corrupted state. Progress is counted from completed units. Existing SQLite is preferred candidate for transactional library registry/job state; immutable manifests and generated artifacts remain in generation storage. Compare with append-only journal for crash behavior before freezing schema; do not add a database service.
+
+Search and indexing use the same CP04 model-resource owner. Index work is bounded into embedding batches so interactive search can interleave under simple starvation-free fairness; no second model-loader or complex priority system. CP04's current model-free text-only prototype scope is unchanged.
+
+MCP planning authority: list libraries, inspect library status, search selected library and inspect indexing progress are read-only; requesting index or canceling a job for an existing authorized library is conditional on explicit shared-core contract; add-root by ordinary MCP arguments and source deletion are prohibited. Core enforces scope; UI checks alone are insufficient.
+
+## VIP-RUL-401 executable implementation plan (planning authority only)
+
+This is a dependency-ordered implementation plan, not an implementation grant. The main Architect must separately release one or more build packages before source changes. For each behavior, first add a failing deterministic synthetic test, implement the smallest core change, run targeted test and relevant regression, then independent feature review and exact-candidate verification. No real media, MPS/model or package download is in scope.
+
+| Package | Deliverable / exclusive surface proposal | Dependencies | Verification strategy |
+|---|---|---|---|
+| CP05-A | Library registry, stable `library_id`, schema version/migration, per-library writer lock, metadata-only rename; new `personal_library_registry.py` and isolated tests | CP02 runtime path | TDD SQLite transaction/corruption/migration/lock fixtures; no filesystem root access |
+| CP05-B | Deterministic inventory, `occurrence_id`/`content_id`/`source_revision_id`, revision checks, duplicate/relocation model; new `personal_library_inventory.py` | A | Generated temp files: same bytes/different path, rename, same path changed, symlink escape, permission/missing distinctions, mutation between hashing and processing; source immutability |
+| CP05-C | Job state, execution identity, checkpoint journal, cancellation/restart reconciliation; new `personal_library_jobs.py` | A | State-machine TDD for crash at every transition, uncertain in-flight refusal, actual-completion progress, cancellation retaining completed artifacts, corruption fail-closed |
+| CP05-D | Artifact dependency graph and reuse planner; adapter around persistent local index generation spec/indexer | B | Synthetic manifests prove precise invalidation per content/model/preview/schema changes; match does not collapse occurrence |
+| CP05-E | Index execution adapter over existing indexer, bounded units sent through CP04 resource owner | CP04 contract + B/C/D | Fake decoder/embedder integration; one owner, bounded batch, interactive fairness, queue-full/cancel/disconnect, source revision pre/post checks |
+| CP05-F | Verified partial-coverage generation and atomic publication; manifest/pointer adapter | C/D/E | Fault injection before/after artifacts and pointer swap; old generation remains searchable; partial coverage counts and reasons; corrupt generation never published |
+| CP05-G | Desktop native library workflow: create/select, permission acquisition, job progress/cancel/retry, diagnostics; dedicated Swift bridge/UI files | A–F contracts and CP05-F01 packaging decision | Swift unit/UI tests with generated fixtures; relaunch permission/relink where packaging allows; accessibility and clear denial/offline/partial states |
+| CP05-H | MCP list/status/search and conditional index/cancel existing-library operations, no arbitrary root argument | Shared core contract and G-independent operation schemas | Tool-schema validation, scope denial, same generation as Desktop, client disconnect does not cancel shared work, request limits |
+| CP05-I | Integrated synthetic qualification and receipts | A–H | Full lifecycle integration plus immutable source/index/provenance audit; actual user-folder operation remains separate approved qualification |
+
+Potential safe early packages after release: CP05-A contracts/tests, CP05-B identity model using synthetic temporary files, and CP05-C state machine are independent of CP04 production wiring, but E uses its shared-resource contract. UI and MCP operation schemas should wait for the shared API contract. Execution requires exclusive path ownership, worktree/base binding, and the task-level release; package rows are not grants.
+
+Open plan gates: confirm shipped app sandbox/distribution; verify exact current persistent-index invalidation behavior before selecting adapter; define digest cadence and opened-file race defenses; decide exact partial-coverage semantics and user acknowledgement; select SQLite vs append-only journal based on crash tests; bind MCP job-request/cancel authority to user product expectation; reconcile MCP and Desktop view of active library without hidden mutable global selection.
