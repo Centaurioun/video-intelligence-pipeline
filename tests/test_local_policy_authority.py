@@ -1512,4 +1512,6 @@ def test_22_default_text_runtime_loader_passes_direct_modality_v2_binding_and_pr
     )
     assert captured_kwargs["precall_binding"] is fake_binding
     assert captured_kwargs["expected_binding_digest"] == binding_sha
+    assert type(captured_kwargs["processor_observations_out"]) is list
+    assert type(captured_kwargs["model_entry_observations_out"]) is list
     session.close()

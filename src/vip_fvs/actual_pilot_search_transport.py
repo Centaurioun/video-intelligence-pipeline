@@ -1602,6 +1602,7 @@ def _open_standalone_local_policy_from_config(
             weights_sha256=ident["weights_sha256"],
             processor_digest=ident["processor_digest"],
             processor_observations_out=[],
+            model_entry_observations_out=[],
             artifact_inventory_sha256=ident["model_inventory_sha256"],
             representation_version=rep_version,
             direct_modality_identity=direct_identity,
