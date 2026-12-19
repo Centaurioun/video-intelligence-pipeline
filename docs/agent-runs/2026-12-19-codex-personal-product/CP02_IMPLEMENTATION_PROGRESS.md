@@ -53,31 +53,43 @@ The worktree inventory at reconciliation is: modified `VIPDesktopApp.swift`, `Br
 
 | ID | Status | Current evidence / remaining work |
 |---|---|---|
-| T01 | PASS (synthetic) | Builder accepts exact commit/tree and rejects mismatch; build exact final implementation commit still required. |
-| T02 | PASS (synthetic) | Deterministic file hashes; resolver rejects changed content. |
-| T03 | PARTIAL | Allowlisted first-party packages, locks/config/schema included; actual staged release import closure run still required. |
-| T04 | PARTIAL | Swift builder emits managed launcher configuration; native test blocked by local toolchain mismatch. |
-| T05 | PARTIAL | Fixture launcher passes; combined environment MCP stdio init/tool discovery passes from checkout, but staged installed-release launch remains required. |
-| T06 | PASS (fixture) | Installed probe verifies `vip_fvs` origin; actual release pass pending. |
-| T07 | PASS (fixture) | Installed probe verifies Gate-0 origin; actual release pass pending. |
-| T08 | PASS (fixture) | Installed probe verifies persistent index origin; actual release pass pending. |
-| T09 | PASS (fixture) | Antigravity worktree paths are excluded from child `PYTHONPATH`. |
-| T10 | PASS (fixture) | Codex worktree paths are excluded from child `PYTHONPATH`. |
-| T11 | PASS (environment compatibility) | `uv pip check` reports 65 installed distributions compatible; exact lock drift is documented and installed-release startup remains pending. |
-| T12 | PASS (fixture/static) | Model references are path-only; test verifies no model file copied into release. Actual model/index roots were not modified. |
+| T01 | PASS | Builder used exact source commit `30d235cf0c6d060e20d7ce218c45066078c949e3` and tree `e0eb491c0c4b4d8e6583994b9a0c9164a35a570b`; emitted matching manifest identity. |
+| T02 | PASS | The builder emitted a 259-file hash inventory; activation validated every entry and resolver revalidated the published tree. |
+| T03 | PASS (model-free startup closure) | Activation's installed import probe imports bridge, MCP server, source adapter, worker, Gate-0, Gate-3 and persistent index from release roots. Initial omission of Gate 1–3 was found by actual MCP startup and corrected. |
+| T04 | PASS (model-free entrypoint + Swift suite) | Actual installed Desktop launcher invoked `vip_fvs.bridge --help`; native `xcrun swift test` passed 349 tests with 7 skipped after explicit development-mode test fixtures were corrected. |
+| T05 | PASS (model-free installed integration) | Actual installed stable MCP launcher initialized stdio protocol `2025-11-25` and listed five tools: `search`, `search_intelligence`, `similarity`, `candidate_detail`, `search_hybrid`. |
+| T06 | PASS | Installed release import origin for `vip_fvs` is under release `application/src/vip_fvs`. |
+| T07 | PASS | Installed release import origin for `gate0.canonical_json` is under release `application/src/gate0`. |
+| T08 | PASS | Installed release import origin for `persistent_local_index` is under release `application/experiments/persistent_local_index`. |
+| T09 | PASS (installed launch) | Desktop and MCP were invoked with synthetic Antigravity source paths in inherited `PYTHONPATH`; resolver replaced them with release source roots. |
+| T10 | PASS (installed launch) | Desktop and MCP were invoked with synthetic Codex worktree paths in inherited `PYTHONPATH`; resolver replaced them with release source roots. |
+| T11 | PASS (environment compatibility) | `uv pip check` reports 65 installed distributions compatible; exact MCP-vs-EG2 lock drift is documented. Installed resolver checked 65 profile distributions and used the existing venv Python 3.13.18 arm64. |
+| T12 | PARTIAL | Release contains no model files and resolver supports path-only references; this temporary smoke config declared zero model roots, so configured Owner model identity/path was not exercised. |
 | T13 | PASS (fixture) | Missing module produces interpreter-specific recovery guidance. |
-| T14 | PASS (fixture) | Missing FFmpeg/FFprobe produces actionable error. |
+| T14 | PASS | Installed resolver found `/opt/homebrew/Cellar/ffmpeg/9.0.2/bin/ffmpeg` and matching `ffprobe`; missing-tool actionable error is covered by fixture tests. |
 | T15 | PASS (fixture) | Tamper, missing, unlisted-file and symlink corruption are rejected. |
-| T16 | PASS (fixture) | Failed candidate validation keeps old `current`. |
-| T17 | PASS (fixture) | New selected release resolved after successful activation. |
+| T16 | PASS (fixture) | Failed candidate validation keeps old `current`; the production resolver also rejected an altered release inventory. |
+| T17 | PASS (temporary isolated activation) | The fully staged release was published to a temporary workspace and selected by `current`; no Owner runtime was activated. |
 | T18 | PASS (fixture) | Previously resolved process keeps old immutable release identity/path. |
-| T19 | PASS (fixture) | Rollback returns `current` to retained prior release. |
-| T20 | PARTIAL | No source/library/index writes occurred during this work; a before/after exact identity comparison remains due. |
-| T21 | PARTIAL | RC01 handover was not activated or modified; exact before/after identity comparison remains due. |
-| T22 | PASS (scope observation) | No sudo, privileged install, package download or system mutation occurred. |
-| T23 | PASS (source/test) | Normal Desktop builder path does not use stored checkout; worktree paths scrubbed; actual Swift suite blocked. |
-| T24 | PARTIAL | Fixture origin probe includes `personal_local_model_worker`; actual committed release proof pending. |
-| T25 | PARTIAL | Explicit `--development-runtime` preserves old Python/checkout bridge path in source and has a Swift test; native test blocked. |
+| T19 | PASS (fixture) | Rollback returns `current` to retained prior release; the actual installed release was not rolled back after its activation. |
+| T20 | NOT_OBSERVED | The isolated release workspace is separate from libraries/indexes; no owner library/index before/after digest set was captured. |
+| T21 | PASS (preservation comparison) | The 52-file CP00 RC01 handover preservation manifest verifies; live handover and checkpoint compare equal excluding separately preserved `runtime/` state. No RC01/runtime/index writes occurred. |
+| T22 | PASS | No sudo, privileged install, package download or system mutation occurred; release staging/activation used temporary user-owned directories. |
+| T23 | PASS (model-free runtime) | Normal Desktop bridge launch uses stable current release; no implicit checkout fallback; synthetic worktree import paths are removed. Swift UI test remains unexecuted. |
+| T24 | PASS (installed import probe) | `personal_local_model_worker` origin is under installed release `application/src/vip_fvs`; no model worker/model load was invoked. |
+| T25 | PASS (Swift regression suite) | Explicit `--development-runtime` tests preserve the legacy checkout/Python launch path; historical pilot runtime operation itself was not run. |
+
+### Installed-runtime and preservation evidence (RUL-394 continuation)
+
+Final corrected source-release candidate: commit `30d235cf0c6d060e20d7ce218c45066078c949e3`, tree `e0eb491c0c4b4d8e6583994b9a0c9164a35a570b`. Builder output was staged and activated only at `/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/vip-cp02-release-check-4/workspace`; resulting release `30d235cf0c6d-e0eb491c0c4b` contains 259 inventoried files. Resolver validated the release, 65 installed distributions, Python 3.13.18 arm64, and FFmpeg/FFprobe. The active pointer selected the release in that isolated workspace only.
+
+The actual installed Desktop shell entrypoint was run as `/bin/sh <release>/launchers/vip-runtime.sh desktop --help`; this reached the packaged `vip_fvs.bridge` parser with attacker-like inherited Antigravity/Codex `PYTHONPATH` values. Installed MCP was launched by `/bin/sh <release>/launchers/vip-runtime.sh mcp ...`; a generated, non-media manifest/index plus the deterministic fake embedder completed stdio initialization at protocol `2025-11-25` and tool discovery for five tools. Exact origins were separately observed under the installed release for `vip_fvs`, `gate0.canonical_json`, `gate3.authority`, `persistent_local_index`, and `vip_fvs.personal_local_model_worker`. No actual EG2/model load occurred.
+
+`xcrun swift test` on the candidate completed **349 tests, 7 skipped, 0 failures**. Its first execution exposed eight stale expectations in concurrency tests using fake Python/checkouts; those fixtures now explicitly select development-runtime mode, preserving the intended isolation test contract. The successful rerun still emitted existing Swift concurrency warnings and macOS Contacts/CoreData XPC warnings; neither produced test failures.
+
+The local preservation manifest `/Users/yusuf/VIP-Workspace/preservation/rc01-handover-checkpoint-20261219.sha256` verifies all 52 preserved handover/state files when run from its recorded parent directory. `diff -qr --exclude=runtime` found no difference between the current RC01 handover and the checkpoint's shared app/config paths; the separately preserved owner runtime state exists only in the checkpoint. This is a current handover-to-checkpoint comparison, not a before/after digest of every external library/index root. T20 remains `NOT_OBSERVED`.
+
+Initial real-release attempts found and corrected (a) an incorrect requirement for an EG2 `.in` file absent from the Git tree, (b) missing Gate-1/2/3 source roots that caused MCP adapter imports to fail, and (c) resolving a virtualenv Python symlink to its base interpreter, which lost NumPy. A later direct manifest-generation probe wrote bytecode into an already published temporary release; resolver integrity validation rejected that modified tree. The final run used a fresh temporary release with bytecode writes disabled. Temporary failed workspaces are retained for evidence; none is the Owner's runtime.
 
 ## Remaining gates
 

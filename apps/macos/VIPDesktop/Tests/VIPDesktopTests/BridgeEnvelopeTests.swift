@@ -423,7 +423,8 @@ final class BridgeEnvelopeTests: XCTestCase {
     private func aggregateSettings(_ name: String) -> BridgeStartupSettings {
         BridgeStartupSettings(
             pythonPath: "/fake/\(name)", projectRoot: "/project/\(name)",
-            manifestPath: "/manifest.json", indexRoot: "/index"
+            manifestPath: "/manifest.json", indexRoot: "/index",
+            developmentRuntimeOverride: true
         )
     }
 
