@@ -364,7 +364,8 @@ def verify_release_startup(release_path: Path, python_executable: Path, *, envir
         raise RuntimeResolutionError(f"Configured Python executable is unavailable or not executable: {python}")
     python = python.absolute()
     probe = """
-import importlib, json, pathlib
+import importlib, json, pathlib, sys
+sys.path[:0] = sys.argv[1:]
 names = ('vip_fvs', 'vip_fvs.bridge', 'vip_fvs.mcp_server', 'vip_fvs.personal_local_model_worker',
          'vip_fvs.source_adapter', 'gate0.canonical_json', 'gate3.authority',
          'persistent_local_index')
@@ -384,8 +385,10 @@ print(json.dumps(origins, sort_keys=True))
     env["PYTHONNOUSERSITE"] = "1"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
-        result = subprocess.run([str(python), "-s", "-c", probe], check=False,
-                                capture_output=True, text=True, timeout=45, env=env)
+        result = subprocess.run(
+            [str(python), "-I", "-B", "-c", probe, str(application / "src"), str(application / "experiments")],
+            check=False, capture_output=True, text=True, timeout=45, env=env,
+        )
     except (OSError, subprocess.TimeoutExpired) as error:
         raise RuntimeResolutionError(f"Installed runtime model-free startup probe failed: {error}") from error
     if result.returncode:
@@ -396,6 +399,8 @@ print(json.dumps(origins, sort_keys=True))
     except json.JSONDecodeError as error:
         raise RuntimeResolutionError("Installed runtime import probe returned invalid output") from error
     required_roots = {"vip_fvs": application / "src" / "vip_fvs",
+                      "vip_fvs.bridge": application / "src" / "vip_fvs",
+                      "vip_fvs.mcp_server": application / "src" / "vip_fvs",
                       "vip_fvs.personal_local_model_worker": application / "src" / "vip_fvs",
                      "vip_fvs.source_adapter": application / "src" / "vip_fvs",
                       "gate0.canonical_json": application / "src" / "gate0",

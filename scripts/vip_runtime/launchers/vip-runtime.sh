@@ -28,8 +28,9 @@ if [ -z "${vip_python:-}" ] || [ ! -x "$vip_python" ]; then
     echo "VIP runtime Python is unavailable or not executable: ${vip_python:-<empty>}" >&2
     exit 78
 fi
+unset PYTHONPATH PYTHONHOME PYTHONSTARTUP PYTHONUSERBASE PYTHONINSPECT
 export PYTHONDONTWRITEBYTECODE=1
 if [ -n "$vip_generated" ]; then
-    exec "$vip_python" "$vip_launcher_dir/vip_runtime/launch.py" "$vip_generated" "$vip_surface" "$@"
+    exec "$vip_python" -B -E -s "$vip_launcher_dir/vip_runtime/launch.py" "$vip_generated" "$vip_surface" "$@"
 fi
-exec "$vip_python" "$vip_launcher_dir/vip_runtime/launch.py" "$vip_surface" "$@"
+exec "$vip_python" -B -E -s "$vip_launcher_dir/vip_runtime/launch.py" "$vip_surface" "$@"

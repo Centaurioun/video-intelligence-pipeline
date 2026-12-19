@@ -11,7 +11,13 @@ from pathlib import Path
 
 import pytest
 
-from vip_runtime.runtime_release import RuntimeResolutionError, activate_release, resolve_current, rollback_release
+from vip_runtime.runtime_release import (
+    RuntimeResolutionError,
+    activate_release,
+    resolve_current,
+    rollback_release,
+    verify_release_startup,
+)
 from vip_runtime.runtime_release import _locked_dependencies
 
 
@@ -285,3 +291,114 @@ def test_stable_launcher_runs_both_installed_surfaces_without_worktree_paths(tmp
     assert "MCP_RELEASE_OK" in mcp.stdout
     assert desktop.returncode == 0, desktop.stderr
     assert "DESKTOP_RELEASE_OK" in desktop.stdout
+
+
+def test_launcher_sanitizes_poisoned_python_environment_variables(tmp_path: Path) -> None:
+    workspace = tmp_path / "VIP-Workspace"
+    release = workspace / "runtime/releases/r1"
+    source = Path(__file__).resolve().parents[2] / "scripts/vip_runtime"
+    app = release / "application"
+    for name, content in {
+        "vip_fvs/mcp_server.py": "if __name__ == '__main__': print('MCP_RELEASE_OK')\n",
+        "vip_fvs/bridge.py": "if __name__ == '__main__': print('DESKTOP_RELEASE_OK')\n",
+        "vip_fvs/personal_local_model_worker.py": "\n",
+        "vip_fvs/source_adapter.py": "\n",
+        "gate0/canonical_json.py": "\n",
+        "gate3/authority.py": "\n",
+    }.items():
+        target = app / "src" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+    identity = app / "config/runtime/eg2-mps-py313-darwin-arm64-v2.json"
+    identity.parent.mkdir(parents=True, exist_ok=True)
+    identity.write_text("{}\n", encoding="utf-8")
+    for name in ("vip04-mcp.lock", "vip-eg2-mps-py313-darwin-arm64-v2.lock", "vip04-mcp.in"):
+        target = app / "requirements" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("# fixture\n", encoding="utf-8")
+    persistent = app / "experiments/persistent_local_index/__init__.py"
+    persistent.parent.mkdir(parents=True, exist_ok=True)
+    persistent.write_text("\n", encoding="utf-8")
+    launch_py = release / "launchers/vip_runtime/launch.py"
+    launch_py.parent.mkdir(parents=True, exist_ok=True)
+    launch_py.write_text(
+        "import json, os, sys\n"
+        "print(json.dumps({\n"
+        "    'env': {k: os.environ.get(k) for k in ('PYTHONPATH', 'PYTHONHOME', 'PYTHONSTARTUP', 'PYTHONUSERBASE', 'PYTHONINSPECT')},\n"
+        "    'no_user_site': sys.flags.no_user_site,\n"
+        "    'ignore_environment': sys.flags.ignore_environment,\n"
+        "}))\n",
+        encoding="utf-8",
+    )
+    shell = release / "launchers/vip-runtime.sh"
+    shell.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source / "launchers/vip-runtime.sh", shell)
+    (workspace / "runtime/current").symlink_to(release, target_is_directory=True)
+    (workspace / "config").mkdir(parents=True)
+    (workspace / "config/python-executable").write_text(str(Path(sys.executable).absolute()) + "\n", encoding="utf-8")
+
+    poison = tmp_path / "poison"
+    poison.mkdir()
+    startup_script = poison / "startup.py"
+    startup_script.write_text("raise RuntimeError('PYTHONSTARTUP MUST NOT RUN')\n", encoding="utf-8")
+    env = {
+        "VIP_WORKSPACE": str(workspace),
+        "PATH": "/usr/bin:/bin",
+        "PYTHONPATH": str(poison),
+        "PYTHONHOME": str(poison),
+        "PYTHONSTARTUP": str(startup_script),
+        "PYTHONUSERBASE": str(poison),
+        "PYTHONINSPECT": "1",
+    }
+
+    result = subprocess.run(
+        ["/bin/sh", str(workspace / "runtime/current/launchers/vip-runtime.sh"), "info"],
+        capture_output=True, text=True, env=env, timeout=20,
+    )
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["env"] == {
+        "PYTHONPATH": None,
+        "PYTHONHOME": None,
+        "PYTHONSTARTUP": None,
+        "PYTHONUSERBASE": None,
+        "PYTHONINSPECT": None,
+    }
+    assert payload["no_user_site"] == 1
+    assert payload["ignore_environment"] == 1
+
+
+def test_verify_release_startup_checks_bridge_and_mcp_server_origins(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    release = _release(tmp_path)
+    outside = tmp_path / "outside" / "vip_fvs"
+    outside.mkdir(parents=True)
+    fake_bridge = outside / "bridge.py"
+    fake_bridge.write_text("\n", encoding="utf-8")
+    fake_mcp = outside / "mcp_server.py"
+    fake_mcp.write_text("\n", encoding="utf-8")
+
+    for module_name, bad_origin in (("vip_fvs.bridge", fake_bridge), ("vip_fvs.mcp_server", fake_mcp)):
+        real_run = subprocess.run
+
+        def _fake_run(cmd, *args, **kwargs):
+            if "-c" in cmd:
+                app = release.resolve() / "application"
+                origins = {
+                    "vip_fvs": str(app / "src/vip_fvs"),
+                    "vip_fvs.bridge": str(app / "src/vip_fvs/bridge.py"),
+                    "vip_fvs.mcp_server": str(app / "src/vip_fvs/mcp_server.py"),
+                    "vip_fvs.personal_local_model_worker": str(app / "src/vip_fvs/personal_local_model_worker.py"),
+                    "vip_fvs.source_adapter": str(app / "src/vip_fvs/source_adapter.py"),
+                    "gate0.canonical_json": str(app / "src/gate0/canonical_json.py"),
+                    "gate3.authority": str(app / "src/gate3/authority.py"),
+                    "persistent_local_index": str(app / "experiments/persistent_local_index/__init__.py"),
+                }
+                origins[module_name] = str(bad_origin.resolve())
+                return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(origins), stderr="")
+            return real_run(cmd, *args, **kwargs)
+
+        monkeypatch.setattr(subprocess, "run", _fake_run)
+        with pytest.raises(RuntimeResolutionError, match=f"imports {module_name} outside the release"):
+            verify_release_startup(release, Path(sys.executable))
+
