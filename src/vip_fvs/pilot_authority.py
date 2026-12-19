@@ -1555,3 +1555,19 @@ def _plain_authority_value(value: Any) -> Any:
     if type(value) in (list, tuple):
         return [_plain_authority_value(item) for item in value]
     return value
+
+
+def resolve_pilot_authority_mode(
+    mode: object,
+    *,
+    has_local_policy_inputs: bool = False,
+    has_hardware_se_inputs: bool = False,
+) -> str:
+    """Select explicit authority mode (LOCAL_POLICY or HARDWARE_SE) without fallback."""
+    from vip_fvs.local_policy_authority import resolve_authority_mode
+
+    return resolve_authority_mode(
+        mode,
+        has_local_policy_inputs=has_local_policy_inputs,
+        has_hardware_se_inputs=has_hardware_se_inputs,
+    )

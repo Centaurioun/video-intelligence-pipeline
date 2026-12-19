@@ -87,8 +87,6 @@ _REQUIRED_CONFIG_FIELDS = frozenset({
     "admission_receipt_sha256",
     "retrieval_authority_path",
     "expected_retrieval_authority_sha256",
-    "operational_release_path",
-    "expected_operational_release_sha256",
     "reservation_dir",
     "reservation_id",
     "attempt_id",
@@ -96,6 +94,11 @@ _REQUIRED_CONFIG_FIELDS = frozenset({
 })
 
 _OPTIONAL_CONFIG_FIELDS = frozenset({
+    "authority_mode",
+    "operational_release_path",
+    "expected_operational_release_sha256",
+    "local_policy_path",
+    "expected_local_policy_sha256",
     "mps_lock_path",
     "allowed_query_sha256s",
 })
@@ -137,14 +140,17 @@ class ActualPilotRetrievalConfig:
     admission_receipt_sha256: str
     retrieval_authority_path: Path
     expected_retrieval_authority_sha256: str
-    operational_release_path: Path
-    expected_operational_release_sha256: str
+    operational_release_path: Path | None
+    expected_operational_release_sha256: str | None
     reservation_dir: Path
     reservation_id: str
     attempt_id: str
     max_queries: int
     mps_lock_path: Path
     allowed_query_sha256s: tuple[str, ...] | None = None
+    authority_mode: str = "HARDWARE_SE"
+    local_policy_path: Path | None = None
+    expected_local_policy_sha256: str | None = None
 
 
 def add_actual_pilot_retrieval_startup_arguments(parser: object) -> None:
@@ -276,7 +282,6 @@ def load_actual_pilot_retrieval_config(
         "profile_fingerprint",
         "admission_receipt_sha256",
         "expected_retrieval_authority_sha256",
-        "expected_operational_release_sha256",
     ):
         if type(doc[field_name]) is not str or _HEX64.fullmatch(doc[field_name]) is None:
             raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
@@ -286,15 +291,55 @@ def load_actual_pilot_retrieval_config(
     if type(doc["max_queries"]) is not int or doc["max_queries"] <= 0:
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
 
+    from .local_policy_authority import resolve_authority_mode
+
+    has_local = ("local_policy_path" in doc or "expected_local_policy_sha256" in doc)
+    has_hw = ("operational_release_path" in doc or "expected_operational_release_sha256" in doc)
+    if "authority_mode" in doc:
+        authority_mode = resolve_authority_mode(
+            doc["authority_mode"],
+            has_local_policy_inputs=has_local,
+            has_hardware_se_inputs=has_hw,
+        )
+    else:
+        if has_local and has_hw:
+            raise ValueError("AUTHORITY_MODE_MIXED_CONFLICT")
+        authority_mode = "LOCAL_POLICY" if has_local else "HARDWARE_SE"
+
     index_root = _validate_absolute_path_str(
         doc["index_root"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
     )
     retrieval_authority_path = _validate_absolute_path_str(
         doc["retrieval_authority_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
     )
-    operational_release_path = _validate_absolute_path_str(
-        doc["operational_release_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
-    )
+    operational_release_path: Path | None = None
+    expected_operational_release_sha256: str | None = None
+    local_policy_path: Path | None = None
+    expected_local_policy_sha256: str | None = None
+    if authority_mode == "LOCAL_POLICY":
+        if "local_policy_path" not in doc or "expected_local_policy_sha256" not in doc:
+            raise ValueError("LOCAL_POLICY_CONFIG_INCOMPLETE")
+        local_policy_path = _validate_absolute_path_str(
+            doc["local_policy_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
+        )
+        expected_local_policy_sha256 = doc["expected_local_policy_sha256"]
+        if (
+            type(expected_local_policy_sha256) is not str
+            or _HEX64.fullmatch(expected_local_policy_sha256) is None
+        ):
+            raise ValueError("LOCAL_POLICY_SHA256_INVALID")
+    else:
+        if "operational_release_path" not in doc or "expected_operational_release_sha256" not in doc:
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+        operational_release_path = _validate_absolute_path_str(
+            doc["operational_release_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
+        )
+        expected_operational_release_sha256 = doc["expected_operational_release_sha256"]
+        if (
+            type(expected_operational_release_sha256) is not str
+            or _HEX64.fullmatch(expected_operational_release_sha256) is None
+        ):
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
     reservation_dir = _validate_absolute_path_str(
         doc["reservation_dir"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
     )
@@ -330,13 +375,16 @@ def load_actual_pilot_retrieval_config(
         retrieval_authority_path=retrieval_authority_path,
         expected_retrieval_authority_sha256=doc["expected_retrieval_authority_sha256"],
         operational_release_path=operational_release_path,
-        expected_operational_release_sha256=doc["expected_operational_release_sha256"],
+        expected_operational_release_sha256=expected_operational_release_sha256,
         reservation_dir=reservation_dir,
         reservation_id=doc["reservation_id"],
         attempt_id=doc["attempt_id"],
         max_queries=doc["max_queries"],
         mps_lock_path=mps_lock_path,
         allowed_query_sha256s=allowed_queries,
+        authority_mode=authority_mode,
+        local_policy_path=local_policy_path,
+        expected_local_policy_sha256=expected_local_policy_sha256,
     )
 
 
@@ -693,8 +741,10 @@ def serialize_actual_pilot_retrieval_result(
     result: object,
     *,
     admission_receipt_sha256: str,
-    operational_release_sha256: str,
+    operational_release_sha256: str | None,
     runtime: object,
+    authority_mode: str = "HARDWARE_SE",
+    local_policy_sha256: str | None = None,
 ) -> dict[str, Any]:
     """Serialize one verified actual-pilot retrieval result for Bridge & MCP parity."""
     from .local_semantic import CheckedRealEG2Runtime
@@ -750,6 +800,17 @@ def serialize_actual_pilot_retrieval_result(
             "evidence_class": hit.evidence_class,
         })
 
+    receipt: dict[str, Any] = {
+        "authority_id": result.run_id,
+        "authority_sha256": result.authority_sha256,
+        "admission_receipt_sha256": admission_receipt_sha256,
+        "query_sha256": result.query_sha256,
+        "operational_release_sha256": operational_release_sha256,
+        "limitation_marker": DISCOVERY_LIMITATION_MARKER,
+    }
+    if authority_mode == "LOCAL_POLICY":
+        receipt["authority_mode"] = "LOCAL_POLICY"
+        receipt["local_policy_sha256"] = local_policy_sha256
     return {
         "status": "OK" if hits_payload else "NO_MATCH",
         "generation_id": result.generation_id,
@@ -757,14 +818,7 @@ def serialize_actual_pilot_retrieval_result(
         "video_space_id": result.video_space_id,
         "profile_fingerprint": result.profile_fingerprint,
         "hits": hits_payload,
-        "authority_receipt": {
-            "authority_id": result.run_id,
-            "authority_sha256": result.authority_sha256,
-            "admission_receipt_sha256": admission_receipt_sha256,
-            "query_sha256": result.query_sha256,
-            "operational_release_sha256": operational_release_sha256,
-            "limitation_marker": DISCOVERY_LIMITATION_MARKER,
-        },
+        "authority_receipt": receipt,
         "limitation_marker": DISCOVERY_LIMITATION_MARKER,
         "runtime_mode": "REAL_EG2",
     }
@@ -905,30 +959,54 @@ class ActualPilotRetrievalSession:
             runtime = self._runtime
             _verify_real_eg2_runtime_provenance(runtime)
 
-        # Live operational status revalidation BEFORE EVERY QUERY (and BEFORE any model load).
-        status_checker = self._operational_status_checker
-        if status_checker is None:
-            def _default_status_checker() -> object:
-                return load_current_operational_status(
-                    expected_release_sha256=self._config.expected_operational_release_sha256,
-                    expected_attempt_id=self._config.attempt_id,
-                )
-            status_checker = _default_status_checker
-
-        try:
-            current_status = status_checker()
-            _validate_live_operational_status(
-                current_status,
-                expected_release_sha256=self._config.expected_operational_release_sha256,
-                expected_attempt_id=self._config.attempt_id,
+        # Live authority/status revalidation BEFORE EVERY QUERY (and BEFORE any model load).
+        local_policy = None
+        if self._config.authority_mode == "LOCAL_POLICY":
+            from .local_policy_authority import (
+                append_local_policy_audit_entry,
+                assert_no_emergency_stop,
+                load_pinned_local_policy_authority,
+                require_local_policy_offline_env,
+                require_local_policy_operation,
+                require_local_policy_resource_and_budget,
+                require_local_policy_workspace,
+            )
+            local_policy = load_pinned_local_policy_authority(
+                self._config.local_policy_path,
+                self._config.expected_local_policy_sha256,
                 now_utc=self._now_provider(),
             )
-        except Exception as exc:
-            authority.run_budget.terminate("OPERATIONAL_STATUS_INVALID")
-            code = str(exc).partition(":")[0]
-            if _SAFE_CODE.fullmatch(code) is not None and code.startswith("ACTUAL_PILOT_"):
-                raise ValueError(code) from exc
-            raise ValueError("ACTUAL_PILOT_OPERATIONAL_STATUS_INVALID") from exc
+            require_local_policy_operation(local_policy, "RETRIEVAL")
+            assert_no_emergency_stop(local_policy)
+            require_local_policy_workspace(local_policy, self._config.reservation_dir)
+            require_local_policy_offline_env(
+                local_policy,
+                self._env_provider() if self._env_provider is not None else None,
+            )
+        else:
+            status_checker = self._operational_status_checker
+            if status_checker is None:
+                def _default_status_checker() -> object:
+                    return load_current_operational_status(
+                        expected_release_sha256=self._config.expected_operational_release_sha256,
+                        expected_attempt_id=self._config.attempt_id,
+                    )
+                status_checker = _default_status_checker
+
+            try:
+                current_status = status_checker()
+                _validate_live_operational_status(
+                    current_status,
+                    expected_release_sha256=self._config.expected_operational_release_sha256,
+                    expected_attempt_id=self._config.attempt_id,
+                    now_utc=self._now_provider(),
+                )
+            except Exception as exc:
+                authority.run_budget.terminate("OPERATIONAL_STATUS_INVALID")
+                code = str(exc).partition(":")[0]
+                if _SAFE_CODE.fullmatch(code) is not None and code.startswith("ACTUAL_PILOT_"):
+                    raise ValueError(code) from exc
+                raise ValueError("ACTUAL_PILOT_OPERATIONAL_STATUS_INVALID") from exc
 
         # Exact generation, revision, space, admission, and (same-session) runtime identity checks.
         payload = authority.payload
@@ -970,6 +1048,11 @@ class ActualPilotRetrievalSession:
             raise ValueError("ACTUAL_PILOT_QUERY_NOT_AUTHORIZED")
 
         effective_max_queries = min(self._config.max_queries, authority_max_queries)
+        if local_policy is not None:
+            effective_max_queries = min(
+                effective_max_queries,
+                local_policy.payload["attempt_budget"]["max_queries"],
+            )
         if type(effective_max_queries) is not int or effective_max_queries <= 0:
             raise ValueError("ACTUAL_PILOT_QUERY_BUDGET_EXHAUSTED")
 
@@ -1025,7 +1108,7 @@ class ActualPilotRetrievalSession:
 
             # Durable cumulative query budget reservation surviving restarts.
             ledger = _DurableQueryBudgetLedger(self._config.reservation_dir, authority.digest)
-            ledger.reserve_query_unit(max_queries=effective_max_queries)
+            queries_used = ledger.reserve_query_unit(max_queries=effective_max_queries)
 
             if self._standalone_mode:
                 # Load standalone text encoder ONLY AFTER every pre-load gate has passed.
@@ -1049,6 +1132,19 @@ class ActualPilotRetrievalSession:
                     telemetry = _measure_standalone_session_telemetry(
                         self._session_start_monotonic,
                         self._standalone_text_query_inputs,
+                    )
+
+                if local_policy is not None:
+                    assert_no_emergency_stop(local_policy)
+                    require_local_policy_resource_and_budget(
+                        local_policy,
+                        model_loads=telemetry.model_loads,
+                        encoded_inputs=telemetry.text_query_inputs + 1,
+                        elapsed_seconds=telemetry.elapsed_seconds,
+                        peak_rss_bytes=telemetry.peak_rss_bytes,
+                        mps_driver_bytes=telemetry.mps_driver_bytes,
+                        temp_bytes=telemetry.temp_bytes,
+                        queries_used=queries_used,
                     )
 
                 retriever = self._window_retriever or retrieve_actual_pilot_video_windows_standalone
@@ -1085,12 +1181,29 @@ class ActualPilotRetrievalSession:
         ):
             raise ValueError("ACTUAL_PILOT_RESULT_BINDING_MISMATCH")
 
-        return serialize_actual_pilot_retrieval_result(
+        serialized = serialize_actual_pilot_retrieval_result(
             result,
             admission_receipt_sha256=self._config.admission_receipt_sha256,
             operational_release_sha256=self._config.expected_operational_release_sha256,
             runtime=active_runtime,
+            authority_mode=self._config.authority_mode,
+            local_policy_sha256=local_policy.policy_sha256 if local_policy is not None else None,
         )
+        if local_policy is not None:
+            append_local_policy_audit_entry(
+                local_policy,
+                event_type="RETRIEVAL_QUERY",
+                operation="RETRIEVAL",
+                outcome=serialized["status"],
+                details={
+                    "generation_id": result.generation_id,
+                    "revision_id": result.revision_id,
+                    "query_sha256": query_sha256,
+                    "hit_count": len(result.hits),
+                },
+                now_utc=self._now_provider(),
+            )
+        return serialized
 
 
 def execute_actual_pilot_video_search(
@@ -1187,14 +1300,39 @@ def open_actual_pilot_retrieval_from_transport_args(
         getattr(args, "actual_pilot_retrieval_config"),
         getattr(args, "expected_actual_pilot_retrieval_config_sha256"),
     )
-    # Verify pinned operational release and retrieval authority envelopes on disk.
-    release_raw = _read_pinned_regular_file(
-        str(config.operational_release_path),
-        max_bytes=1_048_576,
-        code="ACTUAL_PILOT_OPERATIONAL_RELEASE",
-    )
-    if hashlib.sha256(release_raw).hexdigest() != config.expected_operational_release_sha256:
-        raise ValueError("ACTUAL_PILOT_OPERATIONAL_RELEASE_SHA256_MISMATCH")
+    # Verify pinned operational release (HARDWARE_SE) or local policy (LOCAL_POLICY) and retrieval authority on disk.
+    if config.authority_mode == "LOCAL_POLICY":
+        from .local_policy_authority import (
+            assert_no_emergency_stop,
+            load_pinned_local_policy_authority,
+            require_local_policy_operation,
+            require_local_policy_workspace,
+        )
+        startup_now = (
+            standalone_context.now_provider()
+            if standalone_context is not None and standalone_context.now_provider is not None
+            else (
+                supervised_context.now_provider()
+                if supervised_context is not None and supervised_context.now_provider is not None
+                else None
+            )
+        )
+        local_policy = load_pinned_local_policy_authority(
+            config.local_policy_path,
+            config.expected_local_policy_sha256,
+            now_utc=startup_now,
+        )
+        require_local_policy_operation(local_policy, "RETRIEVAL")
+        assert_no_emergency_stop(local_policy)
+        require_local_policy_workspace(local_policy, config.reservation_dir)
+    else:
+        release_raw = _read_pinned_regular_file(
+            str(config.operational_release_path),
+            max_bytes=1_048_576,
+            code="ACTUAL_PILOT_OPERATIONAL_RELEASE",
+        )
+        if hashlib.sha256(release_raw).hexdigest() != config.expected_operational_release_sha256:
+            raise ValueError("ACTUAL_PILOT_OPERATIONAL_RELEASE_SHA256_MISMATCH")
     authority_raw = _read_pinned_regular_file(
         str(config.retrieval_authority_path),
         max_bytes=1_048_576,
@@ -1232,21 +1370,22 @@ def open_actual_pilot_retrieval_from_transport_args(
         if type(standalone_context.historical_build_evidence) is not HistoricalBuildEvidence:
             raise ValueError("ACTUAL_PILOT_HISTORICAL_BUILD_EVIDENCE_REQUIRED")
 
-        now_provider = standalone_context.now_provider or (lambda: datetime.now(timezone.utc))
-        status_checker = standalone_context.operational_status_checker
-        if status_checker is None:
-            current_status = load_current_operational_status(
+        if config.authority_mode != "LOCAL_POLICY":
+            now_provider = standalone_context.now_provider or (lambda: datetime.now(timezone.utc))
+            status_checker = standalone_context.operational_status_checker
+            if status_checker is None:
+                current_status = load_current_operational_status(
+                    expected_release_sha256=config.expected_operational_release_sha256,
+                    expected_attempt_id=config.attempt_id,
+                )
+            else:
+                current_status = status_checker()
+            _validate_live_operational_status(
+                current_status,
                 expected_release_sha256=config.expected_operational_release_sha256,
                 expected_attempt_id=config.attempt_id,
+                now_utc=now_provider(),
             )
-        else:
-            current_status = status_checker()
-        _validate_live_operational_status(
-            current_status,
-            expected_release_sha256=config.expected_operational_release_sha256,
-            expected_attempt_id=config.attempt_id,
-            now_utc=now_provider(),
-        )
 
         payload = authority.payload
         try:
