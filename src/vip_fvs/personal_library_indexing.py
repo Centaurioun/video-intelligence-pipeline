@@ -31,6 +31,7 @@ from .personal_library_inventory import (
     InventoryRoot,
     InventorySnapshot,
     verify_source_revision,
+    verify_source_stat,
 )
 from .personal_library_jobs import ExecutionObservation, ExecutionOwner, JobRecord, JobStore
 from .personal_model_client import PersonalModelExecutionClient, PersonalModelExecutionError
@@ -146,6 +147,8 @@ def execute_video_index_job(
             execution_owner.client is not client or execution_owner.library_id != job.library_id):
         raise IndexingError("JOB_CLIENT_BINDING_MISMATCH")
     inventory_by_occurrence = {entry.occurrence_id: entry for entry in inventory.entries}
+    stat_by_path = getattr(inventory, "_stat_by_path", {})
+    verified_members: set[str] = set()
     expected_by_fingerprint = {
         item["window_fingerprint"]: item for item in video_store.identity.expected_coverage
     }
@@ -177,7 +180,15 @@ def execute_video_index_job(
             if (member is None or member.sha256 != entry.sha256
                     or member.source_revision_id != binding["source_revision_id"]):
                 raise IndexingError("INDEX_WINDOW_REVISION_BINDING_MISMATCH")
-            verify_source_revision(inventory_root, member)
+            if member.occurrence_id not in verified_members:
+                verify_source_revision(inventory_root, member)
+                verified_members.add(member.occurrence_id)
+            else:
+                verify_source_stat(
+                    inventory_root,
+                    member,
+                    expected_stat=stat_by_path.get(member.relative_path),
+                )
         units_by_fingerprint[fingerprint] = unit
     ordered_fingerprints = tuple(item["window_fingerprint"] for item in video_store.identity.expected_coverage)
     if set(units_by_fingerprint) != set(ordered_fingerprints):
@@ -201,7 +212,11 @@ def execute_video_index_job(
     remaining: list[VideoWindowUnit] = []
     for fingerprint in ordered_fingerprints:
         unit = units_by_fingerprint[fingerprint]
-        verify_source_revision(inventory_root, unit.entry)
+        verify_source_stat(
+            inventory_root,
+            unit.entry,
+            expected_stat=stat_by_path.get(unit.entry.relative_path),
+        )
         if fingerprint in committed and fingerprint not in job.completed_unit_ids:
             job_store.checkpoint(job_id, fingerprint,
                                  artifact_ref=references[fingerprint])
@@ -219,7 +234,11 @@ def execute_video_index_job(
             raise IndexingCancelled("INDEX_JOB_CANCELLED_AT_BATCH_BOUNDARY")
         batch = remaining[offset:offset + batch_size]
         for unit in batch:
-            verify_source_revision(inventory_root, unit.entry)
+            verify_source_stat(
+                inventory_root,
+                unit.entry,
+                expected_stat=stat_by_path.get(unit.entry.relative_path),
+            )
         video_payloads = tuple(
             tuple(frame_bytes(frame) for frame in unit.window.frames)
             for unit in batch if unit.fingerprint not in reusable
@@ -246,7 +265,11 @@ def execute_video_index_job(
         for unit, vector in zip(batch, vectors, strict=True):
             if cancellation_requested():
                 raise IndexingCancelled("INDEX_JOB_CANCELLED_BEFORE_WINDOW_COMMIT")
-            verify_source_revision(inventory_root, unit.entry)
+            verify_source_stat(
+                inventory_root,
+                unit.entry,
+                expected_stat=stat_by_path.get(unit.entry.relative_path),
+            )
             _confirmed_job(job_store, job_id, execution_owner)
             append_video_window(
                 video_store,
@@ -266,7 +289,11 @@ def execute_video_index_job(
     if job.completed_units != job.total_units:
         raise IndexingError("INDEX_JOB_CHECKPOINTS_INCOMPLETE")
     for unit in units:
-        verify_source_revision(inventory_root, unit.entry)
+        verify_source_stat(
+            inventory_root,
+            unit.entry,
+            expected_stat=stat_by_path.get(unit.entry.relative_path),
+        )
     _confirmed_job(job_store, job_id, execution_owner)
     if cancellation_requested():
         raise IndexingCancelled("INDEX_JOB_CANCELLED_BEFORE_FINALIZATION")

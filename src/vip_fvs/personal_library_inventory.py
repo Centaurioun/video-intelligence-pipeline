@@ -11,7 +11,22 @@ import uuid
 from .personal_library_registry import ContentId, OccurrenceId, SourceRevisionId, LibraryId
 
 SUPPORTED_VIDEO_SUFFIXES = frozenset({".mp4", ".mov", ".m4v", ".mkv", ".avi", ".webm", ".mpg", ".mpeg"})
+IGNORED_METADATA_NAMES = frozenset({".DS_Store", ".AppleDouble", ".Spotlight-V100", ".Trashes", "Thumbs.db"})
 _CHUNK_SIZE = 1024 * 1024
+
+
+def _is_ignored_metadata(name: str) -> bool:
+    return name in IGNORED_METADATA_NAMES or name.startswith("._")
+
+
+def _stat_key(metadata: os.stat_result) -> tuple[int, int, int, int, int]:
+    return (
+        metadata.st_dev,
+        metadata.st_ino,
+        metadata.st_size,
+        metadata.st_mtime_ns,
+        metadata.st_ctime_ns,
+    )
 
 
 class InventoryError(RuntimeError):
@@ -98,8 +113,7 @@ def _stable_file_digest(directory_fd: int, name: str, observed: os.stat_result) 
             total += len(chunk)
             digest.update(chunk)
         after = os.fstat(fd)
-        identity = lambda s: (s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns)
-        if identity(before) != identity(after) or total != after.st_size:
+        if _stat_key(before) != _stat_key(after) or total != after.st_size:
             raise InventoryError("SOURCE_REVISION_CHANGED")
         return digest.hexdigest(), after
     finally:
@@ -124,6 +138,7 @@ def scan_inventory(root: InventoryRoot, *, previous: InventorySnapshot | None = 
         raise InventoryError("INVENTORY_ROOT_INVALID")
     namespace = uuid.uuid5(uuid.NAMESPACE_URL, root.library_id)
     old_by_path = {entry.relative_path: entry for entry in previous.entries} if previous else {}
+    old_stats = getattr(previous, "_stat_by_path", {}) if previous is not None else {}
     old_by_digest: dict[str, list[InventoryEntry]] = {}
     if previous:
         for entry in previous.entries:
@@ -131,6 +146,7 @@ def scan_inventory(root: InventoryRoot, *, previous: InventorySnapshot | None = 
     found: list[InventoryEntry] = []
     issues: list[InventoryIssue] = []
     observed_paths: set[str] = set()
+    stat_map: dict[str, tuple[int, int, int, int, int]] = {}
 
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 
@@ -153,6 +169,8 @@ def scan_inventory(root: InventoryRoot, *, previous: InventorySnapshot | None = 
                 continue
             if stat.S_ISLNK(metadata.st_mode):
                 issues.append(InventoryIssue(relative, "SYMLINK_SKIPPED"))
+                continue
+            if _is_ignored_metadata(child.name):
                 continue
             if child.name.startswith("."):
                 issues.append(InventoryIssue(relative, "HIDDEN_SKIPPED"))
@@ -178,20 +196,28 @@ def scan_inventory(root: InventoryRoot, *, previous: InventorySnapshot | None = 
             if path.suffix.lower() not in SUPPORTED_VIDEO_SUFFIXES:
                 issues.append(InventoryIssue(relative, "UNSUPPORTED_FORMAT"))
                 continue
-            try:
-                digest, final_metadata = _stable_file_digest(directory_fd, child.name, metadata)
-                # Refuse a path swap after opening, including symlink replacement.
-                current = os.stat(child.name, dir_fd=directory_fd, follow_symlinks=False)
-                if stat.S_ISLNK(current.st_mode) or (current.st_dev, current.st_ino) != (final_metadata.st_dev, final_metadata.st_ino):
-                    raise InventoryError("SOURCE_REVISION_CHANGED")
-            except InventoryError as exc:
-                issues.append(InventoryIssue(relative, str(exc)))
-                continue
             previous_entry = old_by_path.get(relative)
+            current_stat = _stat_key(metadata)
+            if previous is not None and previous_entry is not None and old_stats.get(relative) == current_stat:
+                digest = previous_entry.sha256
+                revision_id = previous_entry.source_revision_id
+                final_metadata = metadata
+                stat_map[relative] = current_stat
+            else:
+                try:
+                    digest, final_metadata = _stable_file_digest(directory_fd, child.name, metadata)
+                    # Refuse a path swap after opening, including symlink replacement.
+                    current = os.stat(child.name, dir_fd=directory_fd, follow_symlinks=False)
+                    if stat.S_ISLNK(current.st_mode) or (current.st_dev, current.st_ino) != (final_metadata.st_dev, final_metadata.st_ino):
+                        raise InventoryError("SOURCE_REVISION_CHANGED")
+                except InventoryError as exc:
+                    issues.append(InventoryIssue(relative, str(exc)))
+                    continue
+                stat_map[relative] = _stat_key(final_metadata)
+                revision_id = _revision(namespace, digest, final_metadata)
             occurrence_id = (previous_entry.occurrence_id if previous_entry else
                              _id("occ", namespace, "path:" + relative))
             content_id = _id("cnt", namespace, "sha256:" + digest)
-            revision_id = _revision(namespace, digest, final_metadata)
             relocation = None
             candidates = old_by_digest.get(digest, [])
             if previous_entry is None and len(candidates) == 1:
@@ -226,7 +252,58 @@ def scan_inventory(root: InventoryRoot, *, previous: InventorySnapshot | None = 
         for entry in found
     ]
     issues.sort(key=lambda issue: (issue.path.casefold(), issue.code))
-    return InventorySnapshot(root.library_id, tuple(found), tuple(issues))
+    snapshot = InventorySnapshot(root.library_id, tuple(found), tuple(issues))
+    object.__setattr__(snapshot, "_stat_by_path", stat_map)
+    return snapshot
+
+
+def verify_source_stat(
+    root: InventoryRoot,
+    expected: InventoryEntry,
+    *,
+    expected_stat: tuple[int, int, int, int, int] | None = None,
+) -> InventoryEntry:
+    """Verify source metadata in O(1) via O_DIRECTORY | O_NOFOLLOW traversal and leaf fstat."""
+    from contextlib import ExitStack
+    path = Path(expected.relative_path)
+    if (path.is_absolute() or not path.parts or path.as_posix() != expected.relative_path
+            or any(x.startswith(".") for x in path.parts)
+            or path.suffix.lower() not in SUPPORTED_VIDEO_SUFFIXES or root._selected is None):
+        raise InventoryError("SOURCE_REVISION_CHANGED")
+    dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    leaf_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | os.O_NONBLOCK
+    try:
+        with ExitStack() as stack:
+            fd = os.open(root.path, dir_flags)
+            stack.callback(os.close, fd)
+            if not os.path.samestat(root._selected, os.fstat(fd)):
+                raise InventoryError("SOURCE_REVISION_CHANGED")
+            chain = []
+            for name in path.parts[:-1]:
+                child = os.open(name, dir_flags, dir_fd=fd)
+                stack.callback(os.close, child)
+                chain.append((fd, name, os.fstat(child)))
+                fd = child
+            leaf_fd = os.open(path.name, leaf_flags, dir_fd=fd)
+            stack.callback(os.close, leaf_fd)
+            observed = os.fstat(leaf_fd)
+            if not stat.S_ISREG(observed.st_mode):
+                raise InventoryError("SOURCE_REVISION_CHANGED")
+            if expected_stat is not None and _stat_key(observed) != expected_stat:
+                raise InventoryError("SOURCE_REVISION_CHANGED")
+            if observed.st_size != expected.size_bytes or observed.st_mtime_ns != expected.modified_ns:
+                raise InventoryError("SOURCE_REVISION_CHANGED")
+            current = os.stat(path.name, dir_fd=fd, follow_symlinks=False)
+            if not os.path.samestat(observed, current) or observed.st_ctime_ns != current.st_ctime_ns:
+                raise InventoryError("SOURCE_REVISION_CHANGED")
+            for parent, name, opened in reversed(chain):
+                if not os.path.samestat(opened, os.stat(name, dir_fd=parent, follow_symlinks=False)):
+                    raise InventoryError("SOURCE_REVISION_CHANGED")
+            if not os.path.samestat(root._selected, root.path.lstat()):
+                raise InventoryError("SOURCE_REVISION_CHANGED")
+    except OSError as exc:
+        raise InventoryError("SOURCE_REVISION_CHANGED") from exc
+    return expected
 
 
 def verify_source_revision(root: InventoryRoot, expected: InventoryEntry) -> InventoryEntry:

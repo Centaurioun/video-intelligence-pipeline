@@ -172,3 +172,100 @@ def test_selected_directory_cannot_be_rebound_after_selection(tmp_path):
     outside.rename(selected)
     with pytest.raises(InventoryError):
         scan_inventory(root)
+
+
+def test_ignored_os_metadata_does_not_create_issues_and_asdict_keeps_three_keys(tmp_path):
+    from dataclasses import asdict
+
+    root = tmp_path / "library"
+    root.mkdir()
+    (root / "clip.mp4").write_bytes(b"video bytes")
+    (root / ".DS_Store").write_bytes(b"ds")
+    (root / "._clip.mp4").write_bytes(b"appledouble")
+    (root / "Thumbs.db").write_bytes(b"thumbs")
+    (root / ".AppleDouble").mkdir()
+    (root / ".Spotlight-V100").mkdir()
+    (root / ".Trashes").mkdir()
+    (root / ".AppleDouble" / "ignored.mp4").write_bytes(b"ignored")
+
+    snapshot = scan_inventory(InventoryRoot.create(root, "lib_" + "2" * 32))
+
+    assert [e.relative_path for e in snapshot.entries] == ["clip.mp4"]
+    assert snapshot.issues == ()
+    assert set(asdict(snapshot).keys()) == {"library_id", "entries", "issues"}
+    assert hasattr(snapshot, "_stat_by_path")
+    assert "clip.mp4" in snapshot._stat_by_path
+
+
+def test_scan_inventory_reuses_cached_digest_only_with_matching_previous_stat(tmp_path, monkeypatch):
+    from vip_fvs import personal_library_inventory as inv
+
+    root = tmp_path / "library"
+    root.mkdir()
+    clip = root / "clip.mp4"
+    clip.write_bytes(b"immutable video")
+    capability = InventoryRoot.create(root, "lib_" + "3" * 32)
+
+    digest_calls = 0
+    real_digest = inv._stable_file_digest
+
+    def counted_digest(*args, **kwargs):
+        nonlocal digest_calls
+        digest_calls += 1
+        return real_digest(*args, **kwargs)
+
+    monkeypatch.setattr(inv, "_stable_file_digest", counted_digest)
+
+    first = scan_inventory(capability)
+    assert digest_calls == 1
+
+    reused = scan_inventory(capability, previous=first)
+    assert digest_calls == 1
+    assert reused.entries[0].sha256 == first.entries[0].sha256
+    assert reused.entries[0].source_revision_id == first.entries[0].source_revision_id
+
+    uncached = scan_inventory(capability, previous=None)
+    assert digest_calls == 2
+    assert uncached.entries[0].sha256 == first.entries[0].sha256
+
+    clip.write_bytes(b"mutated video payload")
+    changed = scan_inventory(capability, previous=first)
+    assert digest_calls == 3
+    assert changed.entries[0].sha256 != first.entries[0].sha256
+
+
+def test_hardlinked_user_media_is_accepted(tmp_path):
+    import os
+
+    root = tmp_path / "library"
+    root.mkdir()
+    primary = root / "primary.mp4"
+    primary.write_bytes(b"hardlinked source media")
+    linked = root / "linked.mp4"
+    os.link(primary, linked)
+    assert primary.stat().st_nlink == 2
+
+    snapshot = scan_inventory(InventoryRoot.create(root, "lib_" + "4" * 32))
+
+    assert snapshot.issues == ()
+    assert len(snapshot.entries) == 2
+    assert snapshot.entries[0].sha256 == snapshot.entries[1].sha256
+
+
+def test_verify_source_stat_passes_in_o1_and_detects_mutation(tmp_path):
+    from vip_fvs.personal_library_inventory import verify_source_stat
+
+    root = tmp_path / "library"
+    root.mkdir()
+    clip = root / "clip.mp4"
+    clip.write_bytes(b"stable source")
+    capability = InventoryRoot.create(root, "lib_" + "5" * 32)
+    snapshot = scan_inventory(capability)
+    entry = snapshot.entries[0]
+    expected_stat = snapshot._stat_by_path[entry.relative_path]
+
+    assert verify_source_stat(capability, entry, expected_stat=expected_stat) == entry
+
+    clip.write_bytes(b"mutated source data")
+    with pytest.raises(InventoryError, match="SOURCE_REVISION_CHANGED"):
+        verify_source_stat(capability, entry, expected_stat=expected_stat)

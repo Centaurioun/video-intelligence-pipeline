@@ -348,3 +348,122 @@ def test_concurrent_publisher_and_failed_write_leave_current(sealed_job, monkeyp
     with pytest.raises(OSError, match="disk full"):
         pub.publish(*args, expected_current=current.sha256)
     assert pub.reopen(index, root.library_id) == current
+
+
+def test_multi_window_indexing_hashes_source_os_not_ows(tmp_path, monkeypatch):
+    from vip_fvs import personal_library_indexing as indexing
+    from vip_fvs.personal_library_indexing import VideoWindowUnit, execute_video_index_job
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
+
+    library_id = "lib_" + "6" * 32
+    source_root = tmp_path / "library"
+    source_root.mkdir()
+    source_path = source_root / "clip.mp4"
+    source_path.write_bytes(b"single source with multiple windows")
+    inventory_root = InventoryRoot.create(source_root, library_id)
+    inventory = scan_inventory(inventory_root)
+    entry = inventory.entries[0]
+
+    # Build 3 distinct windows referencing the same source occurrence.
+    spec, base_window, bindings = _generated_video_spec(entry, b"frame-0")
+    units = []
+    expected_coverage = []
+    for idx in range(3):
+        payload = f"frame-{idx}".encode()
+        import hashlib
+        digest = hashlib.sha256(payload).hexdigest()
+        frame = OrderedVideoFrame(
+            frame_id=f"f-{idx}",
+            pts=idx * 1000,
+            decoded_input_sha256=digest,
+            payload=payload,
+        )
+        window = replace(
+            base_window,
+            start_pts=idx * 1000,
+            end_pts_exclusive=(idx + 1) * 1000,
+            frames=(frame,),
+        )
+        from persistent_local_index.video_persistence import temporal_binding_sha256
+        win_bindings = tuple(
+            {
+                **dict(b),
+                "temporal_binding_sha256": temporal_binding_sha256(
+                    window_fingerprint=unit_fp,
+                    occurrence_id=b["occurrence_id"],
+                    source_revision_id=b["source_revision_id"],
+                    source_sha256=window.source_sha256,
+                    authorization_ref=b["authorization_ref"],
+                    stream_index=window.stream_index,
+                    start_pts=window.start_pts,
+                    end_pts_exclusive=window.end_pts_exclusive,
+                    timebase_num=window.timebase_num,
+                    timebase_den=window.timebase_den,
+                ),
+            }
+            for b in bindings
+            for unit_fp in [VideoWindowUnit(entry=entry, window=window, occurrence_bindings=bindings).fingerprint]
+        )
+        unit = VideoWindowUnit(entry=entry, window=window, occurrence_bindings=win_bindings)
+        units.append(unit)
+        cov = dict(spec.expected_coverage[0])
+        cov["expected_ordinal"] = idx
+        cov["window_fingerprint"] = unit.fingerprint
+        cov["start_pts"] = window.start_pts
+        cov["end_pts_exclusive"] = window.end_pts_exclusive
+        cov["occurrence_bindings"] = list(win_bindings)
+        expected_coverage.append(cov)
+    spec = replace(spec, expected_coverage=tuple(expected_coverage))
+    identity = build_video_identity(spec)
+    revision_paths = video_revision_paths(
+        tmp_path / "index", identity.video_generation_id, identity.video_revision_id
+    )
+
+    jobs = JobStore(tmp_path / "jobs.sqlite3")
+    job = jobs.create_job(library_id, unit_ids=tuple(u.fingerprint for u in units))
+    jobs.transition(job.job_id, "RUNNING", execution_id="exec-os-hash")
+
+    rev_calls = 0
+    stat_calls = 0
+    real_rev = indexing.verify_source_revision
+    real_stat = indexing.verify_source_stat
+
+    def counted_rev(*args, **kwargs):
+        nonlocal rev_calls
+        rev_calls += 1
+        return real_rev(*args, **kwargs)
+
+    def counted_stat(*args, **kwargs):
+        nonlocal stat_calls
+        stat_calls += 1
+        return real_stat(*args, **kwargs)
+
+    monkeypatch.setattr(indexing, "verify_source_revision", counted_rev)
+    monkeypatch.setattr(indexing, "verify_source_stat", counted_stat)
+
+    class Owner:
+        def inspect(self, job_id, execution_id):
+            return ExecutionObservation(True, job_id, execution_id, running=True)
+
+        def embed_videos(self, videos, *, timeout):
+            return [[0.6, 0.8] for _ in videos]
+
+    try:
+        with open_video_revision(revision_paths, identity, create=True) as store:
+            execute_video_index_job(
+                inventory_root=inventory_root,
+                inventory=inventory,
+                job_store=jobs,
+                job_id=job.job_id,
+                execution_owner=Owner(),
+                video_store=store,
+                units=tuple(units),
+                client=Owner(),
+                batch_size=1,
+            )
+    finally:
+        jobs.close()
+
+    # O(S): full-file SHA-256 verification called strictly once for the 1 source, not W=3 times.
+    assert rev_calls == 1
+    assert stat_calls > 0
