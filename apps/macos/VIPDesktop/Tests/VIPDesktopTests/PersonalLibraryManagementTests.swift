@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import VIPDesktop
 
@@ -46,5 +47,71 @@ extension PersonalLibraryManagementTests {
         XCTAssertFalse(reply.mayStart)
         XCTAssertTrue(reply.mayCancel)
         XCTAssertNotNil(BridgeOperation(rawValue: "library_playback"))
+    }
+
+    func testPlaybackControllerMapsContiguousMultiSegmentSourceTimes() {
+        let seg1 = PlaybackSegmentMapping(
+            isEmpty: false,
+            source: CMTimeRange(start: CMTime(value: 0, timescale: 30), duration: CMTime(value: 60, timescale: 30)),
+            target: CMTimeRange(start: CMTime(value: 10, timescale: 30), duration: CMTime(value: 60, timescale: 30))
+        )
+        let seg2 = PlaybackSegmentMapping(
+            isEmpty: false,
+            source: CMTimeRange(start: CMTime(value: 60, timescale: 30), duration: CMTime(value: 90, timescale: 30)),
+            target: CMTimeRange(start: CMTime(value: 70, timescale: 30), duration: CMTime(value: 90, timescale: 30))
+        )
+        let mapped1 = PlaybackController.mapSourceOffsetToTarget(CMTime(value: 30, timescale: 30), segments: [seg1, seg2])
+        XCTAssertEqual(mapped1, CMTime(value: 40, timescale: 30))
+        let mapped2 = PlaybackController.mapSourceOffsetToTarget(CMTime(value: 75, timescale: 30), segments: [seg2, seg1])
+        XCTAssertEqual(mapped2, CMTime(value: 85, timescale: 30))
+        // Unmapped time beyond end fails closed
+        XCTAssertNil(PlaybackController.mapSourceOffsetToTarget(CMTime(value: 150, timescale: 30), segments: [seg1, seg2]))
+    }
+
+    func testPlaybackControllerFailsClosedOnGapsEmptyAndOverlappingSegments() {
+        let seg1 = PlaybackSegmentMapping(
+            isEmpty: false,
+            source: CMTimeRange(start: CMTime(value: 0, timescale: 30), duration: CMTime(value: 60, timescale: 30)),
+            target: CMTimeRange(start: CMTime(value: 0, timescale: 30), duration: CMTime(value: 60, timescale: 30))
+        )
+        let gapped = PlaybackSegmentMapping(
+            isEmpty: false,
+            source: CMTimeRange(start: CMTime(value: 61, timescale: 30), duration: CMTime(value: 60, timescale: 30)),
+            target: CMTimeRange(start: CMTime(value: 61, timescale: 30), duration: CMTime(value: 60, timescale: 30))
+        )
+        let overlapping = PlaybackSegmentMapping(
+            isEmpty: false,
+            source: CMTimeRange(start: CMTime(value: 59, timescale: 30), duration: CMTime(value: 60, timescale: 30)),
+            target: CMTimeRange(start: CMTime(value: 59, timescale: 30), duration: CMTime(value: 60, timescale: 30))
+        )
+        let empty = PlaybackSegmentMapping(
+            isEmpty: true,
+            source: CMTimeRange(start: CMTime(value: 60, timescale: 30), duration: CMTime(value: 60, timescale: 30)),
+            target: CMTimeRange(start: CMTime(value: 60, timescale: 30), duration: CMTime(value: 60, timescale: 30))
+        )
+        let probe = CMTime(value: 30, timescale: 30)
+        XCTAssertNil(PlaybackController.mapSourceOffsetToTarget(probe, segments: []))
+        XCTAssertNil(PlaybackController.mapSourceOffsetToTarget(probe, segments: [seg1, gapped]))
+        XCTAssertNil(PlaybackController.mapSourceOffsetToTarget(probe, segments: [seg1, overlapping]))
+        XCTAssertNil(PlaybackController.mapSourceOffsetToTarget(probe, segments: [seg1, empty]))
+    }
+
+    @MainActor
+    func testPlaybackControllerRejectsStaleTokenAndTracksSingleOwner() {
+        let controller = PlaybackController()
+        let ownerA = PlaybackPresentationOwner.candidate("personal-library:lib-1:gen-1:hit-a")
+        let ownerB = PlaybackPresentationOwner.candidate("personal-library:lib-1:gen-1:hit-b")
+
+        let tokenA = controller.beginPlayback(owner: ownerA)
+        XCTAssertTrue(controller.isCurrent(token: tokenA, owner: ownerA))
+
+        let tokenB = controller.beginPlayback(owner: ownerB)
+        XCTAssertGreaterThan(tokenB, tokenA)
+        XCTAssertFalse(controller.isCurrent(token: tokenA, owner: ownerA))
+        XCTAssertTrue(controller.isCurrent(token: tokenB, owner: ownerB))
+
+        controller.invalidate()
+        XCTAssertFalse(controller.isCurrent(token: tokenB, owner: ownerB))
+        XCTAssertNil(controller.currentOwner)
     }
 }

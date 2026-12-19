@@ -189,13 +189,12 @@ struct PersonalLibraryManagementView: View {
                 guard let track = try await asset.loadTracks(withMediaType: .video).first else {
                     throw BridgeError.invalidPayload
                 }
-                let segments = try await track.load(.segments).filter { !$0.isEmpty }
-                guard segments.count == 1 else { throw BridgeError.invalidPayload }
-                let range = segments[0].timeMapping.target
-                let target = CMTimeAdd(range.start, offset)
-                guard CMTimeRangeContainsTime(range, time: target) else { throw BridgeError.invalidPayload }
+                let segments = try await track.load(.segments)
+                guard let target = PlaybackController.mapSourceOffsetToTarget(offset, trackSegments: segments) else {
+                    throw BridgeError.invalidPayload
+                }
                 let next = AVPlayer(playerItem: AVPlayerItem(asset: asset))
-                guard await next.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) else {
+                guard await PlaybackController.seekWhenReady(player: next, to: target) else {
                     throw BridgeError.invalidPayload
                 }
                 guard selection == library,

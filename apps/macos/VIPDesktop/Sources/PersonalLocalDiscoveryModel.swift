@@ -99,6 +99,7 @@ final class PersonalLocalDiscoveryModel: ObservableObject {
     @Published private(set) var status = "Personal Local session is not connected."
     @Published private(set) var playbackStatus = "Original playback not requested."
     @Published private(set) var player: AVPlayer?
+    let playbackController = PlaybackController()
 
     static func validatedPlaybackURL(
         from response: PersonalLocalPlaybackResponse, for occurrenceID: String,
@@ -167,26 +168,46 @@ final class PersonalLocalDiscoveryModel: ObservableObject {
     }
 
     func playOriginalSource(for hit: PersonalLocalSearchHit, using client: PersonalLocalDiscoveryClient) async {
+        guard PlaybackController.isBindingEligible(hit.binding_eligible) else {
+            playbackController.invalidate()
+            player?.pause()
+            player = nil
+            playbackStatus = "Original playback is unavailable because this hit is not eligible for source binding."
+            return
+        }
         guard let occurrence = hit.uniqueOccurrenceBinding else {
+            playbackController.invalidate()
+            player?.pause()
+            player = nil
             playbackStatus = "Original playback is unavailable because source identity is ambiguous."
             return
         }
+        let owner = PlaybackPresentationOwner.candidate(
+            "personal-local:\(occurrence.occurrence_id):\(occurrence.source_revision_id)"
+        )
+        let token = playbackController.beginPlayback(owner: owner)
         do {
             let response = try await client.playOriginalSource(
                 occurrenceID: occurrence.occurrence_id, sourceRevisionID: occurrence.source_revision_id,
             )
+            guard playbackController.isCurrent(token: token, owner: owner) else { return }
             guard let url = Self.validatedPlaybackURL(
                 from: response, for: occurrence.occurrence_id,
                 expectedSourceRevisionID: occurrence.source_revision_id,
             ) else {
+                player?.pause()
                 player = nil
                 playbackStatus = response.error_code ?? "Original source playback unavailable."
                 return
             }
-            player = AVPlayer(url: url)
-            player?.play()
+            let nextPlayer = AVPlayer(url: url)
+            player?.pause()
+            player = nextPlayer
+            nextPlayer.play()
             playbackStatus = "Original source playback requested from the beginning; awaiting player readiness. PTS is shown as a source locator; playback identity continuity is \(response.playback_identity_continuity ?? "NOT_OBSERVED")."
         } catch {
+            guard playbackController.isCurrent(token: token, owner: owner) else { return }
+            player?.pause()
             player = nil
             playbackStatus = "Original source playback unavailable: \(error.localizedDescription)"
         }

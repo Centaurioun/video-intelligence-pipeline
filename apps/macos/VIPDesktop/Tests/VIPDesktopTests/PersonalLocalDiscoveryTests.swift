@@ -445,10 +445,11 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
     }
 
     func testMatchedResultUsesOnlyOriginalIdentityResolverForPlayback() async {
-        let client = StubClient(response: response(status: "OK", query: "turn", hits: [hit()]))
+        let eligibleHit = hit(bindingEligible: true)
+        let client = StubClient(response: response(status: "OK", query: "turn", hits: [eligibleHit]))
         let model = PersonalLocalDiscoveryModel()
 
-        await model.playOriginalSource(for: hit(), using: client)
+        await model.playOriginalSource(for: eligibleHit, using: client)
 
         XCTAssertEqual(client.playbackCalls, ["occurrence-1:source-revision-1"])
         XCTAssertEqual(model.playbackStatus, "SOURCE_PLAYBACK_UNAVAILABLE")
@@ -574,5 +575,29 @@ final class PersonalLocalDiscoveryTests: XCTestCase {
         XCTAssertEqual(decoded.uniqueOccurrenceBinding?.source_revision_id, "source-revision-1")
         XCTAssertEqual(decoded.processor_receipt["attempt"], .integer(1))
         XCTAssertEqual(decoded.policy["enabled"], .boolean(true))
+    }
+
+    func testPlayOriginalSourceEnforcesBindingEligibleAndRejectsStaleToken() async {
+        let model = PersonalLocalDiscoveryModel()
+        let ineligible = hit(bindingEligible: false, occurrenceID: "occ-ineligible", sourceRevisionID: "rev-1")
+        let client = StubClient(response: response(status: "OK", query: "turn", hits: [ineligible]))
+        client.playbackResponse = PersonalLocalPlaybackResponse(
+            status: "OK", availability: "AVAILABLE", occurrence_id: "occ-ineligible",
+            occurrence_identity_state: "VERIFIED", custody_state: "PRESERVED",
+            source_revision_id: "rev-1", source_locator: "/tmp/synthetic-source.mp4",
+            playback_identity_continuity: "NOT_ESTABLISHED", error_code: nil
+        )
+
+        await model.playOriginalSource(for: ineligible, using: client)
+        XCTAssertTrue(client.playbackCalls.isEmpty)
+        XCTAssertNil(model.player)
+        XCTAssertNil(model.playbackController.currentOwner)
+
+        // Verify stale playback token is rejected after invalidation
+        let owner = PlaybackPresentationOwner.candidate("personal-local:occ-1:rev-1")
+        let token = model.playbackController.beginPlayback(owner: owner)
+        XCTAssertTrue(model.playbackController.isCurrent(token: token, owner: owner))
+        model.playbackController.invalidate()
+        XCTAssertFalse(model.playbackController.isCurrent(token: token, owner: owner))
     }
 }
