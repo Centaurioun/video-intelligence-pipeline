@@ -2,8 +2,8 @@
 
 **Campaign Branch:** `antigravity/vip-teamwork-completion-20261219`  
 **Active Principal Architect Thread:** `c/6b25eb7d-43ec-83eb-927d-13e2976eb8c3` (succession handoff snapshot `7ba8d9e3b4ffa463b2872942286ecce5d100937d:docs/project/handoffs/2026-12-19/PRINCIPAL_ARCHITECT_SUCCESSION.md`)  
-**Status:** `INERT_DECISION_PACKET` — prepared from verified host custody and combined-tree checks; creates no operational authority on its own.  
-**Purpose:** Track the consolidated external operational releases / host deployments for TW2 (B12 — **CLOSED / PASSED** via `VIP-RUL-370` + `VIP-RUL-371`), TW3 (A22/B23 — Operational Trust **INSTALLED & VERIFIED** under `VIP-RUL-372` Decision 1; awaiting `VIP-RUL-372` compatibility/Batch-1/serving-seam design review -> A22 operational release -> Owner Batch 1 Secure Enclave signing), TW4 (D24/E21), and TW5 (F22/C22–C24) on this Mac.
+**Status:** `INERT_DECISION_PACKET` — prepared from verified host custody, execution receipts, and combined-tree checks; creates no operational authority on its own.  
+**Purpose:** Track the consolidated external operational releases, host deployments, and verified end-to-end delivery of the **first usable real sample-library discovery slice** on `antigravity/vip-teamwork-completion-20261219` across TW2 (B12 — **CLOSED / PASSED**), TW3 (A22/B23 — **VERIFIED / PASS**), TW4 (D24/E21 — **VERIFIED / PASS**), and TW5 (F22 — **VERIFIED / MEASURED**; C22–C24 — `BLOCKED_HUMAN_EVIDENCE`), while preserving all historical rulings and honest remaining boundaries.
 
 ---
 
@@ -48,22 +48,55 @@
   - **Decision 1:** `TRUST_VERIFICATION_RECEIPT_ACCEPTED` (`090f6703c2537bac67a2003946c1abe0ccdf6f70946243c768f7faa0a4b8f618`); documentation reconciliation approved.
   - **Decision 2:** `PILOT_STRICT_AUTHORITY_SELECTED / A22_RELEASE_PENDING` — Family B Pilot Phase Strict Authority selected; A22 execution held pending compatibility matrix, inert Batch 1 envelope review, and resource bounds.
   - **Decision 3:** `SERVING_SEAM_DESIGN_APPROVED / CODE_CHANGE_PENDING_DESIGN_REVIEW` — D24/E21 serving-seam design and generated-fixture reproducer approved; production code change pending design review.
-- **Current TW3 Status:** Operational Trust **INSTALLED & VERIFIED** (`VIP-RUL-372` `TRUST_VERIFICATION_RECEIPT_ACCEPTED`); awaiting `VIP-RUL-372` compatibility/Batch-1/serving-seam design review -> A22 operational release -> Owner Batch 1 Secure Enclave signing (unlocking TW3 `A22`/`B23`, TW4 `D24`/`E21`, and TW5 `F22`).
+- **Current TW3 Status (Historical `VIP-RUL-372` Gate -> Completed under `VIP-RUL-373`–`VIP-RUL-381`):**
+  - *Verified Engineering Commits (`antigravity/vip-teamwork-completion-20261219`):*
+    - `a2a054490`: `VIP-RUL-372` documentation reconciliation.
+    - `f3299b90f`: `VIP-RUL-373` Option 2B actual-pilot retrieval transport for Python + Swift (`337 passed, 7 skipped, 0 failed` Swift).
+    - `a03003139`: `VIP-RUL-374` standalone post-BUILD retrieval + real telemetry enforcement.
+    - `936812120` & `794b18285`: `VIP-RUL-377` `SourceAuthorityHelper` closed 5-domain Family B signing + `3b5239d80` wrapped-key/`OwnerKeyPin` custody (`45 passed, 0 failed` Swift; signed binary `8b7b05dc...`, re-pinned trust `74c01333...`, live consumer receipt `def0a7f9...` PASS across all 3 Python envs).
+    - `0cf07c7a5`: `VIP-RUL-380` Option 4 `LOCAL_POLICY` authority with optional `HARDWARE_SE` preserved intact.
+    - `a059becf1` & `9fbb51e09`: `VIP-RUL-381` `LOCAL_POLICY` admission & standalone `direct-modality-v2` CLI reopen (`52` Option 2B/`LOCAL_POLICY` + `37` pilot auth + `2480` full `tests/vip_fvs/` sweep with `0` new regressions / `8` documented `d8cf5ab9` baseline exceptions; `0` protected B12 files touched).
+  - **TW3 A22 (Real 8-Video Sample-Library Indexing) — VERIFIED / PASS:**
+    - *Stage 1 Model-Free Decode:* `308/308` PNGs, `77/77` ordered source-native PTS windows (`1/15360` & `1/30000`), receipt `10b7d9d4...`, `workload_sha256 = 47dac9ab...`.
+    - *Live A22 Attempt 2 (`a22-rul376-attempt-02`; Attempt 1 preserved failed/consumed; `LOCAL_POLICY` `74277cad...`, `0cf07c7a5`):* Apple Silicon MPS `bfloat16`, `direct-modality-v2`, `1` model load, `0` additional FFmpeg decodes, **`41.009 s`** wall (`5.122 s` load + `35.717 s` encode), Peak RSS `2.73 GiB`, Peak MPS `2.47 GiB`, `77 × 768` `<f4` unit-norm (`min=1.0, max=1.0`), `PRAGMA quick_check == ok`, `722.6 KiB` index, `0.531 GiB << 2 GiB` cumulative derived, receipt `8163315d...`, independent inspection `d02da692...` PASS, `LOCAL_POLICY` output attestation `8696d021...` PASS, canonical admission `ACTUAL_PILOT_ONLY_ADMITTED` (`7bfcfae2...` / `33333333-4444-4555-8666-777777777777`, raw receipt `98e2c7c3...`, reusing exact `vectors.f32` `bf5300f3...` with `0` re-embedding).
+  - **TW3 B23 (Real Semantic Retrieval) — VERIFIED / PASS:**
+    - Receipt `5e61e273...`: smoke query `"ballet dancer performing a pirouette on stage"` 3/3 deterministic (`max_abs_score_diff = 0.0`), cold `4,076.57 ms` / warm `50.42–52.88 ms`, Top-1 `0.690915` (`IMG_8660.mp4`, `pts=[122880, 245760)` @ `1/15360`); negative control `"cargo ship container port in heavy rain"` Top-1 `0.491220` (`+0.1997` Top-1 / `+0.2024` Top-5 separation; `0` C12 leakage); Peak RSS `0.99 GiB`, Peak MPS `1.44 GiB`.
+  - **Status:** **VERIFIED / PASS** (sample-slice indexing, admission, and retrieval complete; open-query expansion tracked under `DISCOVERY_V1_OPEN_QUERY_AUTHORITY_PENDING`).
 
 ---
 
-## 3. TW4 — E21 Independent MCP + Real EG2 Runtime Environment (`VIP-RUL-363-ENV-01`: COMPLETE & VERIFIED)
+## 3. TW4 — E21 Independent MCP & D24 Real-Media `VIPDesktop.app` (**VERIFIED / PASS**)
 
 - **Observed Dependency Split & Completed `ENV_ADMIN` Build (`VIP-RUL-363-ENV-01`):**
   - **A22, B23, and D24 (`bridge.py` / `VIPDesktop`):** Require **zero** environment changes — `bridge.py` does not import `mcp`, so `VIPDesktop`'s `--python-path` can use the unmodified protected EG2 runtime directly.
   - **E21 (`mcp_server.py` with real EG2):** `mcp_server.py` imports `mcp==2.3.0` at module load AND executes `SentenceTransformer` in-process.
   - **Completed 2-Step Offline `uv` Build (`COMPLETE & VERIFIED`):** Under `VIP-RUL-363-ENV-01`, serialized `ENV_ADMIN` created `/Users/yusuf/VIP-Workspace/environments/vip-eg2-v2-mcp-py313` (CPython `3.13.18` `arm64`, offline `0` network bytes, `65` packages total: `49` `vip-eg2-mps-py313-darwin-arm64-v2.lock` pins from `--cache-dir /Users/yusuf/VIP-Workspace/runtime/cache/uv` + `16` exact MCP-only pins from `vip04-mcp.lock` via `--cache-dir ~/.cache/uv`, retaining EG2's `httpcore2==2.18.1`, `httpx2==2.18.1`, and `idna==3.21`).
   - **Post-Build Verification:** `uv pip check` **PASS**, model-free MCP stdio smoke test **PASS**, `.venv` (`6c0aff86...`) and protected EG2 runtime (`bbb5e24b...`) **100% unchanged**; manifest digest `fce1fe2e...`, resolved lock digest `1615810a...`.
-- **Remaining E21 Gate:** TW2 (`B12`) is **CLOSED / PASSED** (`VIP-RUL-370` + `VIP-RUL-371`), the E21 environment (`VIP-RUL-363-ENV-01`) is **COMPLETE & VERIFIED**, and Operational Trust is **INSTALLED & VERIFIED** (`VIP-RUL-372` Decision 1 `TRUST_VERIFICATION_RECEIPT_ACCEPTED`); real-EG2 E21 serving now awaits `VIP-RUL-372` Decision 3 serving-seam design review (`SERVING_SEAM_DESIGN_APPROVED / CODE_CHANGE_PENDING_DESIGN_REVIEW`) and TW3 (`VIP-RUL-372` compatibility/Batch-1 design review -> A22 operational release -> Owner Batch 1 Secure Enclave signing).
+- **TW4 E21 (Desktop-Independent Real-EG2 stdio MCP) — VERIFIED / PASS:**
+  - Receipt `3419ef60...`: `VIPDesktop.app` closed, `vip-eg2-v2-mcp-py313`, cold `5,947.218 ms` / warm `51.639 ms`, 100% exact B23 ↔ E21 parity across all 10 hits, clean EOF shutdown, `0` survivors.
+- **TW4 D24 (Real-Media Native macOS `VIPDesktop.app`) — VERIFIED / PASS:**
+  - Receipt `b112e1b0...`: bridge cold `4,492.957 ms` / warm `48.291 ms`, **100% bit-for-bit E21 ↔ D24 parity (`max_abs_score_diff = 0.0`)** and 100% B23 ↔ D24 ↔ E21 3-way parity; live `VIPDesktop.app` (`1a6362dd...`) spawned `vip_fvs.bridge` with `--actual-pilot-retrieval-config` (zero `--fake-embedder`), AX search & screenshots (`01_d24_launch.png`, `02_d24_search_results.png`), clean quit (`0` survivors, `8/8` C11 immutability, `19` hash-chained entries in `audit-ledger.jsonl` PASS).
 
 ---
 
-## 4. TW5 — C22–C24 Human Utility Study Prerequisites
+## 4. TW5 — F22 Real-Workload Performance Measurements (**VERIFIED / `MEASURED`**)
 
-- **Observed Status:** `C11` admission and `C12` cumulative protocol freeze (`RUL-249`) exist; `additional_judges` / `SECOND_JUDGE_AUTHORIZATION` remains `PENDING_EXPLICIT_IDENTIFICATION`.
-- **Disposition:** `BLOCKED_HUMAN_EVIDENCE` (non-blocking for first usable local sample slice, per PR #387 §5 TW5). Formal positive utility and full Discovery v1 acceptance remain unclaimed until two independent qualified human judges execute `C23` and `C24` recomputes fixed metrics.
+- **Sample-Library Workload (`MEASURED`, 8 `.mp4` / `590.24 s` / `339.7 MB`):**
+  - **A22 Build (`8163315d...`):** `41.009 s` wall (`5.122 s` model load + `35.717 s` encode), `1` model load, `0` additional FFmpeg decodes, Peak RSS `2.73 GiB`, Peak MPS `2.47 GiB`.
+  - **Storage & Reopen:** `722.6 KiB` index, `0.531 GiB << 2 GiB` cumulative derived artifacts; canonical admission (`7bfcfae2...`) and all retrieval reopens reuse exact `vectors.f32` (`bf5300f3...`) with `0` re-embedding.
+  - **Query Latency & Memory:**
+    - B23 (`5e61e273...`): cold `4,076.57 ms` / warm `50.42–52.88 ms`, Peak RSS `0.99 GiB`, Peak MPS `1.44 GiB`.
+    - E21 (`3419ef60...`): cold `5,947.218 ms` / warm `51.639 ms`.
+    - D24 (`b112e1b0...`): bridge cold `4,492.957 ms` / warm `48.291 ms`.
+- **Archive-Scale Boundary:** 400h archive performance is **`NOT_OBSERVED`**; zero extrapolation from the 8-video sample workload is claimed.
+
+---
+
+## 5. TW5 — C22–C24 Human Utility Study & Honest Remaining Boundaries
+
+- **Observed Status (`C22–C24`):** `C11` admission and `C12` cumulative protocol freeze (`RUL-249`) exist and remain untouched (`0` C12 leakage across B23/D24/E21); `additional_judges` / `SECOND_JUDGE_AUTHORIZATION` remains `PENDING_EXPLICIT_IDENTIFICATION`.
+- **Disposition (`C22–C24`):** `BLOCKED_HUMAN_EVIDENCE` (non-blocking for first usable local sample slice, per PR #387 §5 TW5). Formal positive utility and full Discovery v1 acceptance remain unclaimed until two independent qualified human judges execute `C23` and `C24` recomputes fixed metrics.
+- **Explicit Honest Remaining Boundaries:**
+  1. **`DISCOVERY_V1_OPEN_QUERY_AUTHORITY_PENDING`:** Pilot retrieval currently binds a single fixed `query_sha256` per session; arbitrary open-query serving requires separate authority.
+  2. **`TW5 C22–C24` (`BLOCKED_HUMAN_EVIDENCE`):** `SECOND_JUDGE_AUTHORIZATION` pending; C12 frozen queries untouched.
+  3. **Canonical `main` & Governance Boundaries:** Canonical `main` (`4dda87bdc4`) remains untouched; scientific Gate promotion, F24 Owner acceptance, and canonical `main` integration remain separate Owner decisions.
