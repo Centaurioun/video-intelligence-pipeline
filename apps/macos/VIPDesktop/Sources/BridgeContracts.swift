@@ -5,7 +5,7 @@ enum BridgeOperation: String, CaseIterable {
     case inspect_visual_evidence, search_by_image, search_by_video
     case candidate_detail, source_playback, cached_preview, similarity
     case library_playback, library_list, library_status, library_search, library_create, library_relink
-    case library_index, library_retry, library_cancel
+    case library_index, library_retry, library_cancel, library_reconcile, library_catalog
     case library, source_identity_playback, cached_preview_identity
     case collection_list, collection_detail, collection_create, collection_rename
     case collection_add_candidate, collection_add_window, collection_remove_selection
@@ -20,7 +20,8 @@ enum BridgeOperation: String, CaseIterable {
         case .library_list: []
         case .library_create: ["path"]
         case .library_relink: ["library_id", "path"]
-        case .library_index, .library_status: ["library_id"]
+        case .library_index, .library_status, .library_reconcile: ["library_id"]
+        case .library_catalog: ["library_id", "limit", "offset"]
         case .library_cancel, .library_retry: ["library_id", "job_id"]
         case .library_playback: ["library_id", "occurrence_id", "window_fingerprint", "generation"]
         case .library_search: ["library_id", "query", "top_k"]
@@ -57,7 +58,9 @@ enum BridgeOperation: String, CaseIterable {
     var requiredArguments: Set<String> {
         switch self {
         case .library_list, .library_create, .library_relink, .library_index, .library_status,
-             .library_cancel, .library_retry, .library_search, .library_playback: allowedArguments
+             .library_cancel, .library_retry, .library_search, .library_playback,
+             .library_reconcile: allowedArguments
+        case .library_catalog: ["library_id"]
         case .search, .search_hybrid, .search_video, .search_video_v2, .search_actual_pilot_video,
              .search_personal_local, .search_personal_local_library:
             ["query"]
@@ -95,6 +98,8 @@ enum BridgeOperation: String, CaseIterable {
         case .library_search: [["hits": .array, "generation": .string]]
         case .library_status: [["library_id": .string, "coverage": .string, "state": .string,
                                 "completed": .integer, "total": .integer, "availability": .string]]
+        case .library_reconcile: [["library_id": .string, "state": .string]]
+        case .library_catalog: [["items": .array, "total": .integer, "offset": .integer]]
         case .search, .search_hybrid: [["candidates": .array]]
         case .search_video, .search_video_v2, .search_actual_pilot_video, .search_personal_local,
              .search_by_image, .search_by_video: [["hits": .array], ["candidates": .array]]
@@ -227,16 +232,26 @@ enum BridgeRequestContract {
 }
 
 enum BridgeResponseContract {
+    static func isValidErrorCode(_ code: String) -> Bool {
+        guard (1...64).contains(code.utf8.count) else { return false }
+        return code.utf8.allSatisfy { byte in
+            (byte >= 0x41 && byte <= 0x5A) || // A-Z
+            (byte >= 0x30 && byte <= 0x39) || // 0-9
+            byte == 0x5F                      // _
+        }
+    }
+
     static func validate(_ envelope: RawBridgeTransportEnvelope, operation: BridgeOperation? = nil) throws {
         if operation == .media_status {
             try validateMediaStatus(envelope)
             return
         }
-        guard envelope.error_code == nil || envelope.status == "ERROR" || envelope.status == "UNAVAILABLE" else {
-            throw BridgeError.invalidEnvelope
-        }
-        if envelope.error_code != nil {
-            guard envelope.result == nil || envelope.result == .null else { throw BridgeError.invalidEnvelope }
+        if let code = envelope.error_code {
+            guard (envelope.status == "ERROR" || envelope.status == "UNAVAILABLE"),
+                  isValidErrorCode(code),
+                  envelope.result == nil || envelope.result == .null else {
+                throw BridgeError.invalidEnvelope
+            }
             return
         }
         guard let result = envelope.result else { throw BridgeError.invalidPayload }
@@ -287,7 +302,7 @@ enum BridgeResponseContract {
         }
         if envelope.status != "OK" {
             if let code = envelope.error_code {
-                guard !code.isEmpty, envelope.result == nil || envelope.result == .null else {
+                guard isValidErrorCode(code), envelope.result == nil || envelope.result == .null else {
                     throw BridgeError.invalidEnvelope
                 }
                 return

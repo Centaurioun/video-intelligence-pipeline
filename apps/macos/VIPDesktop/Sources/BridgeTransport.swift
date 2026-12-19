@@ -73,6 +73,80 @@ private func readIncrementalPipeChunk(fd: Int32, maxBytes: Int) throws -> Data {
     }
 }
 
+final class BridgeStderrRingBuffer: @unchecked Sendable {
+    static let defaultCapacityBytes = 8_192
+
+    private let lock = NSLock()
+    private let capacityBytes: Int
+    private var buffer = Data()
+
+    init(capacityBytes: Int = BridgeStderrRingBuffer.defaultCapacityBytes) {
+        self.capacityBytes = max(1, capacityBytes)
+    }
+
+    func append(_ data: Data) {
+        guard !data.isEmpty else { return }
+        lock.lock(); defer { lock.unlock() }
+        if data.count >= capacityBytes {
+            buffer = Data(data.suffix(capacityBytes))
+            return
+        }
+        buffer.append(data)
+        if buffer.count > capacityBytes {
+            buffer.removeFirst(buffer.count - capacityBytes)
+        }
+    }
+
+    var byteCount: Int {
+        lock.lock(); defer { lock.unlock() }
+        return buffer.count
+    }
+
+    func redactedTail() -> String {
+        lock.lock()
+        let snapshot = buffer
+        lock.unlock()
+        guard !snapshot.isEmpty else { return "" }
+        return Self.redact(String(decoding: snapshot, as: UTF8.self))
+    }
+
+    static func redact(_ text: String) -> String {
+        var sanitized = text
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        if !home.isEmpty {
+            sanitized = sanitized.replacingOccurrences(of: home, with: "<HOME>")
+        }
+        let patterns: [(String, String)] = [
+            (#"/Users/[^/\s'\")]+"#, "<HOME>"),
+            (#"(?i)\b(bearer)\s+[A-Za-z0-9._\-]+"#, "$1 <REDACTED>"),
+            (#"(?i)\b(api[_-]?key|token|secret|password|authorization)\s*([:=])\s*[^\s,;\"']+"#, "$1$2<REDACTED>"),
+        ]
+        for (pattern, template) in patterns {
+            if let regex = try? NSRegularExpression(pattern: pattern) {
+                let range = NSRange(sanitized.startIndex..., in: sanitized)
+                sanitized = regex.stringByReplacingMatches(in: sanitized, range: range, withTemplate: template)
+            }
+        }
+        return sanitized
+    }
+}
+
+func validatedShortTmpDir(from environment: [String: String] = ProcessInfo.processInfo.environment) -> String? {
+    guard let candidate = environment["TMPDIR"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !candidate.isEmpty,
+          candidate.hasPrefix("/"),
+          candidate.utf8.count <= 64 else {
+        return nil
+    }
+    var isDirectory: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: candidate, isDirectory: &isDirectory),
+          isDirectory.boolValue,
+          Darwin.access(candidate, W_OK | X_OK) == 0 else {
+        return nil
+    }
+    return candidate
+}
+
 protocol BridgeChildController: AnyObject {
     var isRunning: Bool { get }
     func start(configuration: BridgeLaunchConfiguration, generation: UUID) throws -> UUID
@@ -97,6 +171,7 @@ final class BridgeChildSession: @unchecked Sendable {
     private var cleanupRequested = false
     private var retiring = false
     private var resourcesRetired = false
+    private let stderrBuffer = BridgeStderrRingBuffer()
     private var retirementFailed = false
 
     init(process: Process, input: FileHandle, output: FileHandle, stderr: FileHandle,
@@ -123,6 +198,14 @@ final class BridgeChildSession: @unchecked Sendable {
     var didFailRetirement: Bool {
         condition.lock(); defer { condition.unlock() }
         return retirementFailed
+    }
+
+    func appendStderr(_ data: Data) {
+        stderrBuffer.append(data)
+    }
+
+    func stderrTail() -> String {
+        stderrBuffer.redactedTail()
     }
 
     func beginIO(generation expected: UUID) throws {
@@ -200,6 +283,15 @@ final class ProcessBridgeChildController: BridgeChildController {
     private let lock = NSLock()
     private var session: BridgeChildSession?
     private var retiredGenerations: Set<UUID> = []
+    private var recordedStderrTail: String = ""
+
+    var lastStderrTail: String {
+        lock.lock(); defer { lock.unlock() }
+        if let activeTail = session?.stderrTail(), !activeTail.isEmpty {
+            return activeTail
+        }
+        return recordedStderrTail
+    }
 
     var isRunning: Bool {
         lock.lock(); defer { lock.unlock() }
@@ -217,7 +309,11 @@ final class ProcessBridgeChildController: BridgeChildController {
         let child = Process()
         child.executableURL = URL(fileURLWithPath: configuration.executable)
         child.arguments = configuration.arguments
-        child.environment = configuration.environment
+        var environment = configuration.environment
+        if environment["TMPDIR"] == nil, let tmpDir = validatedShortTmpDir() {
+            environment["TMPDIR"] = tmpDir
+        }
+        child.environment = environment
         let stdin = Pipe(), stdout = Pipe(), stderrPipe = Pipe()
         child.standardInput = stdin
         child.standardOutput = stdout
@@ -253,6 +349,7 @@ final class ProcessBridgeChildController: BridgeChildController {
                 do {
                     let chunk = try readIncrementalPipeChunk(fd: stderrFd, maxBytes: 4_096)
                     guard !chunk.isEmpty else { break }
+                    newSession.appendStderr(chunk)
                 } catch { break }
             }
         }
@@ -325,6 +422,8 @@ final class ProcessBridgeChildController: BridgeChildController {
         guard retiring.isRetired else { return }
         lock.lock()
         if session?.generation == retiring.generation {
+            let tail = retiring.stderrTail()
+            if !tail.isEmpty { recordedStderrTail = tail }
             session = nil
             retiredGenerations.insert(retiring.generation)
         }

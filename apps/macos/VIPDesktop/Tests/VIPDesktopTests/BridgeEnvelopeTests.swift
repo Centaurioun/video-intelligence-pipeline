@@ -3923,4 +3923,95 @@ final class BridgeEnvelopeTests: XCTestCase {
         }
     }
 
+    func testLibraryReconcileAndLibraryCatalogContracts() throws {
+        let reconcileData = try BridgeRequestContract.encode(
+            requestID: "req-reconcile", operation: "library_reconcile",
+            arguments: ["library_id": "lib-1"]
+        )
+        XCTAssertFalse(reconcileData.isEmpty)
+        XCTAssertThrowsError(try BridgeRequestContract.encode(
+            requestID: "req-reconcile-bad", operation: "library_reconcile",
+            arguments: ["library_id": "lib-1", "extra": true]
+        ))
+        let reconcileEnvelope = RawBridgeTransportEnvelope(
+            protocol_version: 1, request_id: "req-reconcile", status: "OK", error_code: nil,
+            result: .object(["status": .string("OK"), "library_id": .string("lib-1"), "state": .string("RECONCILED")])
+        )
+        XCTAssertNoThrow(try BridgeResponseContract.validate(reconcileEnvelope, operation: .library_reconcile))
+
+        let catalogData = try BridgeRequestContract.encode(
+            requestID: "req-catalog", operation: "library_catalog",
+            arguments: ["library_id": "lib-1", "limit": 25, "offset": 0]
+        )
+        XCTAssertFalse(catalogData.isEmpty)
+        let catalogMinimal = try BridgeRequestContract.encode(
+            requestID: "req-catalog-min", operation: "library_catalog",
+            arguments: ["library_id": "lib-1"]
+        )
+        XCTAssertFalse(catalogMinimal.isEmpty)
+        XCTAssertThrowsError(try BridgeRequestContract.encode(
+            requestID: "req-catalog-missing", operation: "library_catalog",
+            arguments: ["limit": 10]
+        ))
+        let catalogEnvelope = RawBridgeTransportEnvelope(
+            protocol_version: 1, request_id: "req-catalog", status: "OK", error_code: nil,
+            result: .object([
+                "status": .string("OK"),
+                "items": .array([]),
+                "total": .integer(0),
+                "offset": .integer(0),
+            ])
+        )
+        XCTAssertNoThrow(try BridgeResponseContract.validate(catalogEnvelope, operation: .library_catalog))
+    }
+
+    func testTopLevelErrorCodeValidationWithOptionalResult() throws {
+        let validOmitted = RawBridgeTransportEnvelope(
+            protocol_version: 1, request_id: "req-err-1", status: "ERROR",
+            error_code: "BRIDGE_OPERATION_FAILED_01", result: nil
+        )
+        XCTAssertNoThrow(try BridgeResponseContract.validate(validOmitted, operation: .library_reconcile))
+
+        let validNull = RawBridgeTransportEnvelope(
+            protocol_version: 1, request_id: "req-err-2", status: "UNAVAILABLE",
+            error_code: "NOT_READY", result: .null
+        )
+        XCTAssertNoThrow(try BridgeResponseContract.validate(validNull, operation: .library_catalog))
+
+        let invalidLowercase = RawBridgeTransportEnvelope(
+            protocol_version: 1, request_id: "req-err-3", status: "ERROR",
+            error_code: "lowercase_not_allowed", result: nil
+        )
+        XCTAssertThrowsError(try BridgeResponseContract.validate(invalidLowercase, operation: .library_reconcile))
+
+        let invalidTooLong = RawBridgeTransportEnvelope(
+            protocol_version: 1, request_id: "req-err-4", status: "ERROR",
+            error_code: String(repeating: "A", count: 65), result: nil
+        )
+        XCTAssertThrowsError(try BridgeResponseContract.validate(invalidTooLong, operation: .library_reconcile))
+    }
+
+    func testStderrRingBufferIsBoundedAndRedactsSecretsAndHomePaths() {
+        let ring = BridgeStderrRingBuffer()
+        let prefix = String(repeating: "x", count: 10_000)
+        let suffix = " path=/Users/alice/secret token=abc123 Bearer eyJhbGciOiJIUzI1NiJ9 api_key:sk-live-999"
+        ring.append(Data((prefix + suffix).utf8))
+
+        XCTAssertEqual(ring.byteCount, 8_192)
+        let tail = ring.redactedTail()
+        XCTAssertFalse(tail.contains("/Users/alice"))
+        XCTAssertTrue(tail.contains("<HOME>"))
+        XCTAssertFalse(tail.contains("abc123"))
+        XCTAssertFalse(tail.contains("eyJhbGciOiJIUzI1NiJ9"))
+        XCTAssertFalse(tail.contains("sk-live-999"))
+        XCTAssertTrue(tail.contains("<REDACTED>"))
+    }
+
+    func testValidatedShortTmpDirRules() throws {
+        XCTAssertNil(validatedShortTmpDir(from: [:]))
+        XCTAssertNil(validatedShortTmpDir(from: ["TMPDIR": "relative/tmp"]))
+        XCTAssertNil(validatedShortTmpDir(from: ["TMPDIR": "/" + String(repeating: "a", count: 70)]))
+        XCTAssertEqual(validatedShortTmpDir(from: ["TMPDIR": "/tmp"]), "/tmp")
+    }
+
 }
