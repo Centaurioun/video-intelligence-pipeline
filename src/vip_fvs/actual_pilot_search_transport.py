@@ -24,6 +24,7 @@ from datetime import datetime, timedelta, timezone
 import errno
 import fcntl
 import hashlib
+import inspect
 import json
 import math
 import os
@@ -40,6 +41,17 @@ from typing import Any
 
 CONFIG_SCHEMA_ID = "vip07.actual-pilot-retrieval-transport-config.v1"
 DISCOVERY_LIMITATION_MARKER = "DISCOVERY_V1_OPEN_QUERY_AUTHORITY_PENDING"
+OPEN_QUERY_LOCAL_POLICY_MARKER = "LOCAL_POLICY_OPEN_QUERY_SESSION"
+VALID_QUERY_SCOPE_MODES = frozenset({"FIXED_QUERY", "OPEN_QUERY"})
+DEFAULT_OPEN_QUERY_MAX_CHARS = 512
+HARD_MAX_OPEN_QUERY_CHARS = 1024
+DEFAULT_OPEN_QUERY_SESSION_TTL_SECONDS = 1800
+HARD_MAX_OPEN_QUERY_SESSION_TTL_SECONDS = 3600
+DEFAULT_MAX_CAMPAIGN_MODEL_LOADS = 16
+HARD_MAX_CAMPAIGN_MODEL_LOADS = 64
+MAX_OPEN_QUERY_TOP_K = 100
+_OPEN_QUERY_LEDGER_SCHEMA_ID = "vip07.actual-pilot-open-query-ledger.v1"
+_OPEN_QUERY_MARKER_SCHEMA_ID = "vip07.actual-pilot-open-query-ledger-marker.v1"
 TRUSTED_GLOBAL_MPS_LOCK_DIR = Path.home() / "Library/Application Support/Centaurioun/VIP"
 GLOBAL_MPS_LOCK_FILENAME = "actual-pilot-mps.lock"
 DEFAULT_GLOBAL_MPS_LOCK_PATH = TRUSTED_GLOBAL_MPS_LOCK_DIR / GLOBAL_MPS_LOCK_FILENAME
@@ -108,6 +120,10 @@ _OPTIONAL_CONFIG_FIELDS = frozenset({
     "expected_precall_binding_sha256",
     "mps_lock_path",
     "allowed_query_sha256s",
+    "query_scope_mode",
+    "max_query_chars",
+    "session_ttl_seconds",
+    "max_campaign_model_loads",
 })
 
 _ALL_CONFIG_FIELDS = _REQUIRED_CONFIG_FIELDS | _OPTIONAL_CONFIG_FIELDS
@@ -165,6 +181,10 @@ class ActualPilotRetrievalConfig:
     expected_direct_modality_identity_sha256: str | None = None
     precall_binding_path: Path | None = None
     expected_precall_binding_sha256: str | None = None
+    query_scope_mode: str = "FIXED_QUERY"
+    max_query_chars: int = DEFAULT_OPEN_QUERY_MAX_CHARS
+    session_ttl_seconds: int = DEFAULT_OPEN_QUERY_SESSION_TTL_SECONDS
+    max_campaign_model_loads: int = DEFAULT_MAX_CAMPAIGN_MODEL_LOADS
 
 
 def add_actual_pilot_retrieval_startup_arguments(parser: object) -> None:
@@ -337,6 +357,10 @@ def load_actual_pilot_retrieval_config(
     expected_direct_modality_identity_sha256: str | None = None
     precall_binding_path: Path | None = None
     expected_precall_binding_sha256: str | None = None
+    query_scope_mode: str = "FIXED_QUERY"
+    max_query_chars: int = DEFAULT_OPEN_QUERY_MAX_CHARS
+    session_ttl_seconds: int = DEFAULT_OPEN_QUERY_SESSION_TTL_SECONDS
+    max_campaign_model_loads: int = DEFAULT_MAX_CAMPAIGN_MODEL_LOADS
     if authority_mode == "LOCAL_POLICY":
         if "local_policy_path" not in doc or "expected_local_policy_sha256" not in doc:
             raise ValueError("LOCAL_POLICY_CONFIG_INCOMPLETE")
@@ -422,6 +446,49 @@ def load_actual_pilot_retrieval_config(
         else DEFAULT_GLOBAL_MPS_LOCK_PATH
     )
 
+    query_scope_mode = "FIXED_QUERY"
+    if "query_scope_mode" in doc:
+        raw_mode = doc["query_scope_mode"]
+        if type(raw_mode) is not str or raw_mode not in VALID_QUERY_SCOPE_MODES:
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+        query_scope_mode = raw_mode
+
+    open_query_only_fields = ("max_query_chars", "session_ttl_seconds", "max_campaign_model_loads")
+    if authority_mode != "LOCAL_POLICY":
+        if query_scope_mode == "OPEN_QUERY" or any(k in doc for k in open_query_only_fields):
+            raise ValueError("OPEN_QUERY_REQUIRES_LOCAL_POLICY")
+
+    max_query_chars = DEFAULT_OPEN_QUERY_MAX_CHARS
+    session_ttl_seconds = DEFAULT_OPEN_QUERY_SESSION_TTL_SECONDS
+    max_campaign_model_loads = DEFAULT_MAX_CAMPAIGN_MODEL_LOADS
+    if query_scope_mode == "OPEN_QUERY":
+        if "allowed_query_sha256s" in doc:
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+        if "max_query_chars" in doc:
+            raw_max_chars = doc["max_query_chars"]
+            if type(raw_max_chars) is not int or not 1 <= raw_max_chars <= HARD_MAX_OPEN_QUERY_CHARS:
+                raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+            max_query_chars = raw_max_chars
+        if "session_ttl_seconds" in doc:
+            raw_ttl = doc["session_ttl_seconds"]
+            if (
+                type(raw_ttl) is not int
+                or not 1 <= raw_ttl <= HARD_MAX_OPEN_QUERY_SESSION_TTL_SECONDS
+            ):
+                raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+            session_ttl_seconds = raw_ttl
+        if "max_campaign_model_loads" in doc:
+            raw_loads = doc["max_campaign_model_loads"]
+            if (
+                type(raw_loads) is not int
+                or not 1 <= raw_loads <= HARD_MAX_CAMPAIGN_MODEL_LOADS
+            ):
+                raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+            max_campaign_model_loads = raw_loads
+    else:
+        if any(k in doc for k in open_query_only_fields):
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+
     allowed_queries: tuple[str, ...] | None = None
     if "allowed_query_sha256s" in doc and doc["allowed_query_sha256s"] is not None:
         raw_queries = doc["allowed_query_sha256s"]
@@ -463,6 +530,10 @@ def load_actual_pilot_retrieval_config(
         expected_direct_modality_identity_sha256=expected_direct_modality_identity_sha256,
         precall_binding_path=precall_binding_path,
         expected_precall_binding_sha256=expected_precall_binding_sha256,
+        query_scope_mode=query_scope_mode,
+        max_query_chars=max_query_chars,
+        session_ttl_seconds=session_ttl_seconds,
+        max_campaign_model_loads=max_campaign_model_loads,
     )
 
 
@@ -496,27 +567,39 @@ class GlobalMPSConcurrencyLock:
             os.close(fd)
             raise
 
+    def acquire_nonblocking_fd(self) -> int:
+        """Acquire non-blocking exclusive MPS lock and return the held file descriptor."""
+        fd = self._open_lock_fd()
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except BlockingIOError as exc:
+            os.close(fd)
+            raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_CONTENTION") from exc
+        except OSError as exc:
+            os.close(fd)
+            if exc.errno in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EACCES):
+                raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_CONTENTION") from exc
+            raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_UNAVAILABLE") from exc
+        except BaseException:
+            os.close(fd)
+            raise
+
+    @staticmethod
+    def release_fd(fd: int) -> None:
+        """Release and close a file descriptor obtained from acquire_nonblocking_fd()."""
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
+
     @contextmanager
     def acquire(self):
-        fd = self._open_lock_fd()
-        acquired = False
+        fd = self.acquire_nonblocking_fd()
         try:
-            try:
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                acquired = True
-            except BlockingIOError as exc:
-                raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_CONTENTION") from exc
-            except OSError as exc:
-                if exc.errno in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EACCES):
-                    raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_CONTENTION") from exc
-                raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_UNAVAILABLE") from exc
             yield self.lock_path
         finally:
-            try:
-                if acquired:
-                    fcntl.flock(fd, fcntl.LOCK_UN)
-            finally:
-                os.close(fd)
+            self.release_fd(fd)
 
 
 class _DurableQueryBudgetLedger:
@@ -620,6 +703,414 @@ class _DurableQueryBudgetLedger:
             os.fsync(dir_fd)
         finally:
             os.close(dir_fd)
+
+
+def _atomic_write_nofollow_0600(directory: Path, target: Path, payload: bytes) -> None:
+    tmp_path = directory / f".{target.name}.{os.getpid()}.{time.monotonic_ns()}.tmp"
+    tmp_flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0)
+    tmp_fd = os.open(tmp_path, tmp_flags, 0o600)
+    try:
+        offset = 0
+        while offset < len(payload):
+            offset += os.write(tmp_fd, payload[offset:])
+        os.fsync(tmp_fd)
+    finally:
+        os.close(tmp_fd)
+    os.replace(tmp_path, target)
+    dir_fd = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(dir_fd)
+    finally:
+        os.close(dir_fd)
+
+
+class _DurableOpenQueryLedger:
+    """Canonical cross-restart ledger bound to (policy_id, retrieval_authority_id, generation_id).
+
+    Tracks cumulative queries_consumed, model_loads_consumed, and sessions_opened
+    with fcntl.flock, O_NOFOLLOW, 0o600 atomic writes, and a companion integrity
+    marker so deletion or external tampering fails closed.
+    """
+
+    _LEDGER_FIELDS = frozenset({
+        "schema_id",
+        "policy_id",
+        "retrieval_authority_id",
+        "generation_id",
+        "binding_sha256",
+        "queries_consumed",
+        "model_loads_consumed",
+        "sessions_opened",
+        "max_queries",
+        "max_campaign_model_loads",
+    })
+    _MARKER_FIELDS = frozenset({
+        "schema_id",
+        "binding_sha256",
+        "ledger_sha256",
+    })
+
+    def __init__(
+        self,
+        state_root: Path,
+        *,
+        policy_id: str,
+        retrieval_authority_id: str,
+        generation_id: str,
+    ) -> None:
+        if (
+            type(policy_id) is not str
+            or not policy_id.strip()
+            or type(retrieval_authority_id) is not str
+            or not retrieval_authority_id.strip()
+            or type(generation_id) is not str
+            or not generation_id.strip()
+        ):
+            raise ValueError("ACTUAL_PILOT_OPEN_QUERY_LEDGER_CORRUPTED")
+        self.state_root = Path(state_root)
+        self.policy_id = policy_id
+        self.retrieval_authority_id = retrieval_authority_id
+        self.generation_id = generation_id
+        binding_raw = f"{policy_id}|{retrieval_authority_id}|{generation_id}".encode("utf-8")
+        self.binding_sha256 = hashlib.sha256(binding_raw).hexdigest()
+        short = self.binding_sha256[:24]
+        self.ledger_path = self.state_root / f"open-query-ledger-{short}.json"
+        self.lock_path = self.state_root / f".open-query-ledger-{short}.lock"
+        self.marker_path = self.state_root / f".open-query-ledger-{short}.established"
+
+    def _prepare_dir(self) -> None:
+        if self.state_root.is_symlink():
+            raise ValueError("ACTUAL_PILOT_OPEN_QUERY_LEDGER_CORRUPTED")
+        if not self.state_root.exists():
+            try:
+                self.state_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+            except OSError as exc:
+                raise ValueError("ACTUAL_PILOT_OPEN_QUERY_LEDGER_CORRUPTED") from exc
+        if self.state_root.is_symlink() or not self.state_root.is_dir():
+            raise ValueError("ACTUAL_PILOT_OPEN_QUERY_LEDGER_CORRUPTED")
+
+    @contextmanager
+    def _locked(self):
+        self._prepare_dir()
+        if self.lock_path.is_symlink():
+            raise ValueError("ACTUAL_PILOT_OPEN_QUERY_LEDGER_CORRUPTED")
+        flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            lock_fd = os.open(self.lock_path, flags, 0o600)
+        except OSError as exc:
+            raise ValueError("ACTUAL_PILOT_OPEN_QUERY_LEDGER_CORRUPTED") from exc
+        try:
+            lock_info = os.fstat(lock_fd)
+            if not stat.S_ISREG(lock_info.st_mode) or lock_info.st_nlink != 1:
+                raise ValueError("ACTUAL_PILOT_OPEN_QUERY_LEDGER_CORRUPTED")
+            fcntl.flock(lock_fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            try:
+                fcntl.flock(lock_fd, fcntl.LOCK_UN)
+            finally:
+                os.close(lock_fd)
+
+    def _read_state_unlocked(self) -> dict[str, int]:
+        if self.ledger_path.is_symlink() or self.marker_path.is_symlink():
+            raise ValueError("ACTUAL_PILOT_OPEN_QUERY_LEDGER_CORRUPTED")
+        ledger_exists = self.ledger_path.exists()
+        marker_exists = self.marker_path.exists()
+        if not ledger_exists and not marker_exists:
+            return {
+                "queries_consumed": 0,
+                "model_loads_consumed": 0,
+                "sessions_opened": 0,
+            }
+        if ledger_exists != marker_exists:
+            raise ValueError("ACTUAL_PILOT_OPEN_QUERY_LEDGER_CORRUPTED")
+        try:
+            raw = _read_pinned_regular_file(
+                str(self.ledger_path), max_bytes=16_384, code="ACTUAL_PILOT_OPEN_QUERY_LEDGER",
+            )
+            marker_raw = _read_pinned_regular_file(
+                str(self.marker_path), max_bytes=4_096, code="ACTUAL_PILOT_OPEN_QUERY_LEDGER",
+            )
+        except ValueError as exc:
+            raise ValueError("ACTUAL_PILOT_OPEN_QUERY_LEDGER_CORRUPTED") from exc
+        try:
+            doc = json.loads(
+                raw.decode("utf-8", "strict"),
+                object_pairs_hook=_unique_json_object,
+                parse_constant=_reject_json_constant,
+            )
+            marker_doc = json.loads(
+                marker_raw.decode("utf-8", "strict"),
+                object_pairs_hook=_unique_json_object,
+                parse_constant=_reject_json_constant,
+            )
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            raise ValueError("ACTUAL_PILOT_OPEN_QUERY_LEDGER_CORRUPTED") from exc
+        if (
+            type(marker_doc) is not dict
+            or set(marker_doc) != self._MARKER_FIELDS
+            or marker_doc["schema_id"] != _OPEN_QUERY_MARKER_SCHEMA_ID
+            or marker_doc["binding_sha256"] != self.binding_sha256
+            or marker_doc["ledger_sha256"] != hashlib.sha256(raw).hexdigest()
+        ):
+            raise ValueError("ACTUAL_PILOT_OPEN_QUERY_LEDGER_CORRUPTED")
+        if (
+            type(doc) is not dict
+            or set(doc) != self._LEDGER_FIELDS
+            or doc["schema_id"] != _OPEN_QUERY_LEDGER_SCHEMA_ID
+            or doc["policy_id"] != self.policy_id
+            or doc["retrieval_authority_id"] != self.retrieval_authority_id
+            or doc["generation_id"] != self.generation_id
+            or doc["binding_sha256"] != self.binding_sha256
+            or type(doc["queries_consumed"]) is not int
+            or doc["queries_consumed"] < 0
+            or type(doc["model_loads_consumed"]) is not int
+            or doc["model_loads_consumed"] < 0
+            or type(doc["sessions_opened"]) is not int
+            or doc["sessions_opened"] < 0
+            or type(doc["max_queries"]) is not int
+            or doc["max_queries"] <= 0
+            or type(doc["max_campaign_model_loads"]) is not int
+            or doc["max_campaign_model_loads"] <= 0
+        ):
+            raise ValueError("ACTUAL_PILOT_OPEN_QUERY_LEDGER_CORRUPTED")
+        return {
+            "queries_consumed": doc["queries_consumed"],
+            "model_loads_consumed": doc["model_loads_consumed"],
+            "sessions_opened": doc["sessions_opened"],
+        }
+
+    def _write_state_unlocked(
+        self,
+        *,
+        queries_consumed: int,
+        model_loads_consumed: int,
+        sessions_opened: int,
+        max_queries: int,
+        max_campaign_model_loads: int,
+    ) -> None:
+        ledger_payload = json.dumps(
+            {
+                "schema_id": _OPEN_QUERY_LEDGER_SCHEMA_ID,
+                "policy_id": self.policy_id,
+                "retrieval_authority_id": self.retrieval_authority_id,
+                "generation_id": self.generation_id,
+                "binding_sha256": self.binding_sha256,
+                "queries_consumed": queries_consumed,
+                "model_loads_consumed": model_loads_consumed,
+                "sessions_opened": sessions_opened,
+                "max_queries": max_queries,
+                "max_campaign_model_loads": max_campaign_model_loads,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=True,
+            allow_nan=False,
+        ).encode("ascii") + b"\n"
+        marker_payload = json.dumps(
+            {
+                "schema_id": _OPEN_QUERY_MARKER_SCHEMA_ID,
+                "binding_sha256": self.binding_sha256,
+                "ledger_sha256": hashlib.sha256(ledger_payload).hexdigest(),
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=True,
+            allow_nan=False,
+        ).encode("ascii") + b"\n"
+        _atomic_write_nofollow_0600(self.state_root, self.ledger_path, ledger_payload)
+        _atomic_write_nofollow_0600(self.state_root, self.marker_path, marker_payload)
+
+    def record_session_opened(
+        self,
+        *,
+        max_queries: int,
+        max_campaign_model_loads: int,
+    ) -> dict[str, int]:
+        if (
+            type(max_queries) is not int
+            or max_queries <= 0
+            or type(max_campaign_model_loads) is not int
+            or max_campaign_model_loads <= 0
+        ):
+            raise ValueError("ACTUAL_PILOT_QUERY_BUDGET_INVALID")
+        with self._locked():
+            state = self._read_state_unlocked()
+            if (
+                state["model_loads_consumed"] >= max_campaign_model_loads
+                or state["sessions_opened"] >= max_campaign_model_loads
+            ):
+                raise ValueError("ACTUAL_PILOT_MODEL_LOAD_BUDGET_EXHAUSTED")
+            next_sessions = state["sessions_opened"] + 1
+            self._write_state_unlocked(
+                queries_consumed=state["queries_consumed"],
+                model_loads_consumed=state["model_loads_consumed"],
+                sessions_opened=next_sessions,
+                max_queries=max_queries,
+                max_campaign_model_loads=max_campaign_model_loads,
+            )
+            return {
+                "queries_consumed": state["queries_consumed"],
+                "model_loads_consumed": state["model_loads_consumed"],
+                "sessions_opened": next_sessions,
+            }
+
+    def reserve_model_load(
+        self,
+        *,
+        max_queries: int,
+        max_campaign_model_loads: int,
+    ) -> int:
+        if (
+            type(max_queries) is not int
+            or max_queries <= 0
+            or type(max_campaign_model_loads) is not int
+            or max_campaign_model_loads <= 0
+        ):
+            raise ValueError("ACTUAL_PILOT_QUERY_BUDGET_INVALID")
+        with self._locked():
+            state = self._read_state_unlocked()
+            if state["model_loads_consumed"] >= max_campaign_model_loads:
+                raise ValueError("ACTUAL_PILOT_MODEL_LOAD_BUDGET_EXHAUSTED")
+            next_loads = state["model_loads_consumed"] + 1
+            self._write_state_unlocked(
+                queries_consumed=state["queries_consumed"],
+                model_loads_consumed=next_loads,
+                sessions_opened=max(state["sessions_opened"], next_loads),
+                max_queries=max_queries,
+                max_campaign_model_loads=max_campaign_model_loads,
+            )
+            return next_loads
+
+    def reserve_query_and_optional_model_load(
+        self,
+        *,
+        need_model_load: bool,
+        max_queries: int,
+        max_campaign_model_loads: int,
+    ) -> int:
+        """Atomically enforce & reserve query budget before/with any campaign model load."""
+        if (
+            type(need_model_load) is not bool
+            or type(max_queries) is not int
+            or max_queries <= 0
+            or type(max_campaign_model_loads) is not int
+            or max_campaign_model_loads <= 0
+        ):
+            raise ValueError("ACTUAL_PILOT_QUERY_BUDGET_INVALID")
+        with self._locked():
+            state = self._read_state_unlocked()
+            if state["queries_consumed"] >= max_queries:
+                raise ValueError("ACTUAL_PILOT_QUERY_BUDGET_EXHAUSTED")
+            if need_model_load and state["model_loads_consumed"] >= max_campaign_model_loads:
+                raise ValueError("ACTUAL_PILOT_MODEL_LOAD_BUDGET_EXHAUSTED")
+            next_used = state["queries_consumed"] + 1
+            next_loads = state["model_loads_consumed"] + (1 if need_model_load else 0)
+            next_sessions = max(state["sessions_opened"], next_loads)
+            self._write_state_unlocked(
+                queries_consumed=next_used,
+                model_loads_consumed=next_loads,
+                sessions_opened=next_sessions,
+                max_queries=max_queries,
+                max_campaign_model_loads=max_campaign_model_loads,
+            )
+            return next_used
+
+
+def _compute_open_query_budgets(
+    config: ActualPilotRetrievalConfig,
+    *,
+    authority_max_queries: int,
+    local_policy: object,
+) -> tuple[int, int]:
+    """Compute effective (max_queries, max_campaign_model_loads) bounded by config/authority/policy."""
+    effective_max_queries = min(
+        config.max_queries,
+        authority_max_queries,
+        local_policy.payload["attempt_budget"]["max_queries"],
+    )
+    if type(effective_max_queries) is not int or effective_max_queries <= 0:
+        raise ValueError("ACTUAL_PILOT_QUERY_BUDGET_EXHAUSTED")
+    campaign_load_candidates = [
+        config.max_campaign_model_loads,
+        effective_max_queries,
+        HARD_MAX_CAMPAIGN_MODEL_LOADS,
+    ]
+    policy_max_attempts = local_policy.payload["attempt_budget"].get("max_attempts")
+    if type(policy_max_attempts) is int and policy_max_attempts > 0:
+        campaign_load_candidates.append(policy_max_attempts)
+    return effective_max_queries, min(campaign_load_candidates)
+
+
+def _callable_accepts_kwarg(fn: Callable[..., Any], kwarg_name: str) -> bool:
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return False
+    for param in sig.parameters.values():
+        if param.kind == inspect.Parameter.VAR_KEYWORD:
+            return True
+        if param.name == kwarg_name and param.kind in (
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect.Parameter.KEYWORD_ONLY,
+        ):
+            return True
+    return False
+
+
+def _validate_open_query_input(query: object, *, max_query_chars: int) -> str:
+    """Validate bounded multilingual natural-language query text and return UTF-8 SHA-256."""
+    if type(query) is not str:
+        raise ValueError("ACTUAL_PILOT_QUERY_INVALID")
+    try:
+        encoded = query.encode("utf-8", "strict")
+    except UnicodeEncodeError as exc:
+        raise ValueError("ACTUAL_PILOT_QUERY_INVALID") from exc
+    if not query.strip():
+        raise ValueError("ACTUAL_PILOT_QUERY_INVALID")
+    for ch in query:
+        code_point = ord(ch)
+        if code_point == 0 or code_point == 0x7F or (code_point < 0x20 and ch not in ("\t", "\n", "\r")):
+            raise ValueError("ACTUAL_PILOT_QUERY_INVALID")
+    if len(query) > max_query_chars or len(encoded) > max_query_chars * 4:
+        raise ValueError("ACTUAL_PILOT_QUERY_TOO_LONG")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _validate_retrieval_authority_query_scope(
+    config: ActualPilotRetrievalConfig,
+    payload: Mapping[str, Any],
+    run_budget: object | None = None,
+) -> tuple[str | None, int | None]:
+    """Validate closed retrieval-authority queries block against config.query_scope_mode."""
+    queries = payload.get("queries")
+    if not isinstance(queries, Mapping):
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID")
+    if config.query_scope_mode == "OPEN_QUERY":
+        if config.authority_mode != "LOCAL_POLICY":
+            raise ValueError("OPEN_QUERY_REQUIRES_LOCAL_POLICY")
+        if (
+            set(queries) != {"mode", "max_query_chars"}
+            or queries.get("mode") != "OPEN_QUERY_LOCAL_POLICY"
+            or type(queries.get("max_query_chars")) is not int
+            or not 1 <= queries["max_query_chars"] <= HARD_MAX_OPEN_QUERY_CHARS
+        ):
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID")
+        if run_budget is not None:
+            if (
+                getattr(run_budget, "allow_open_queries", False) is not True
+                or getattr(run_budget, "query_sha256", None) is not None
+            ):
+                raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID")
+        return None, min(config.max_query_chars, queries["max_query_chars"])
+    if queries.get("mode") == "OPEN_QUERY_LOCAL_POLICY":
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID")
+    expected_query = queries.get("query_sha256")
+    if type(expected_query) is not str or _HEX64.fullmatch(expected_query) is None:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID")
+    if run_budget is not None and getattr(run_budget, "allow_open_queries", False) is not False:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID")
+    return expected_query, None
 
 
 def _parse_utc_timestamp(value: object, *, code: str) -> datetime:
@@ -823,6 +1314,7 @@ def serialize_actual_pilot_retrieval_result(
     runtime: object,
     authority_mode: str = "HARDWARE_SE",
     local_policy_sha256: str | None = None,
+    query_scope_mode: str = "FIXED_QUERY",
 ) -> dict[str, Any]:
     """Serialize one verified actual-pilot retrieval result for Bridge & MCP parity."""
     from .local_semantic import CheckedRealEG2Runtime
@@ -878,17 +1370,22 @@ def serialize_actual_pilot_retrieval_result(
             "evidence_class": hit.evidence_class,
         })
 
+    is_open_query = authority_mode == "LOCAL_POLICY" and query_scope_mode == "OPEN_QUERY"
+    limitation_marker = OPEN_QUERY_LOCAL_POLICY_MARKER if is_open_query else DISCOVERY_LIMITATION_MARKER
+
     receipt: dict[str, Any] = {
         "authority_id": result.run_id,
         "authority_sha256": result.authority_sha256,
         "admission_receipt_sha256": admission_receipt_sha256,
         "query_sha256": result.query_sha256,
         "operational_release_sha256": operational_release_sha256,
-        "limitation_marker": DISCOVERY_LIMITATION_MARKER,
+        "limitation_marker": limitation_marker,
     }
     if authority_mode == "LOCAL_POLICY":
         receipt["authority_mode"] = "LOCAL_POLICY"
         receipt["local_policy_sha256"] = local_policy_sha256
+        if is_open_query:
+            receipt["query_scope_mode"] = "OPEN_QUERY"
     return {
         "status": "OK" if hits_payload else "NO_MATCH",
         "generation_id": result.generation_id,
@@ -897,7 +1394,7 @@ def serialize_actual_pilot_retrieval_result(
         "profile_fingerprint": result.profile_fingerprint,
         "hits": hits_payload,
         "authority_receipt": receipt,
-        "limitation_marker": DISCOVERY_LIMITATION_MARKER,
+        "limitation_marker": limitation_marker,
         "runtime_mode": "REAL_EG2",
     }
 
@@ -920,10 +1417,12 @@ class ActualPilotRetrievalSession:
         worker_handles: Sequence[object] = (),
         worker_termination_grace_seconds: float = 0.5,
         now_provider: Callable[[], datetime] | None = None,
+        monotonic_provider: Callable[[], float] | None = None,
         env_provider: Callable[[], Mapping[str, str]] | None = None,
         snapshot_authenticator: Callable[..., Any] | None = None,
         window_retriever: Callable[..., Any] | None = None,
         reservation_consumer: Callable[..., bool] | None = None,
+        local_policy: object | None = None,
     ) -> None:
         if type(config) is not ActualPilotRetrievalConfig:
             raise TypeError("ACTUAL_PILOT_RETRIEVAL_CONFIG_REQUIRED")
@@ -946,6 +1445,7 @@ class ActualPilotRetrievalSession:
         self._workers: list[object] = list(worker_handles)
         self._worker_grace = float(worker_termination_grace_seconds)
         self._now_provider = now_provider or (lambda: datetime.now(timezone.utc))
+        self._monotonic_provider = monotonic_provider or time.monotonic
         self._env_provider = env_provider
         self._snapshot_authenticator = snapshot_authenticator
         self._window_retriever = window_retriever
@@ -953,10 +1453,17 @@ class ActualPilotRetrievalSession:
         # Always bind to the single common trusted global MPS lock namespace;
         # client-supplied config.mps_lock_path can NEVER bypass global serialization.
         self._mps_lock = GlobalMPSConcurrencyLock(resolve_trusted_global_mps_lock_path())
-        self._session_start_monotonic = time.monotonic()
+        self._resident_mps_lock_fd: int | None = None
+        self._session_start_monotonic = self._monotonic_provider()
         self._session_lock = threading.Lock()
+        self._query_execution_lock = threading.Lock()
+        self._query_execution_owner: int | None = None
         self._reservation_consumed = False
         self._closed = False
+        self._cancelled = False
+        self._cancel_audited = False
+        self._close_audited = False
+        self._cached_local_policy = local_policy
 
     @property
     def config(self) -> ActualPilotRetrievalConfig:
@@ -966,12 +1473,62 @@ class ActualPilotRetrievalSession:
     def closed(self) -> bool:
         return self._closed
 
+    @property
+    def cancelled(self) -> bool:
+        return self._cancelled
+
+    def _is_open_query_mode(self) -> bool:
+        return (
+            self._config.authority_mode == "LOCAL_POLICY"
+            and self._config.query_scope_mode == "OPEN_QUERY"
+        )
+
+    def __enter__(self) -> ActualPilotRetrievalSession:
+        return self
+
+    def __exit__(self, _exc_type, _exc, _tb) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        fd = getattr(self, "_resident_mps_lock_fd", None)
+        if fd is not None:
+            self._resident_mps_lock_fd = None
+            self._loaded_text_runtime = None
+            try:
+                GlobalMPSConcurrencyLock.release_fd(fd)
+            except Exception:
+                pass
+
+    def _release_resident_lock_and_runtime(self) -> None:
+        """Deterministically unload resident text runtime and release the global MPS lock."""
+        with self._session_lock:
+            self._loaded_text_runtime = None
+            fd = self._resident_mps_lock_fd
+            self._resident_mps_lock_fd = None
+        if fd is not None:
+            try:
+                GlobalMPSConcurrencyLock.release_fd(fd)
+            except Exception:
+                pass
+
+    def _terminate_tracked_workers(self) -> list[object]:
+        with self._session_lock:
+            workers = list(self._workers)
+        survivors: list[object] = []
+        for worker in workers:
+            exited = _terminate_worker_fail_closed(worker, grace_seconds=self._worker_grace)
+            if not exited:
+                survivors.append(worker)
+        return survivors
+
     def register_worker(self, worker: object) -> None:
         """Track a spawned model/helper worker for guaranteed teardown on close()."""
         with self._session_lock:
-            if self._closed:
+            if self._closed or self._cancelled:
                 _terminate_worker_fail_closed(worker, grace_seconds=self._worker_grace)
-                raise RuntimeError("ACTUAL_PILOT_SESSION_CLOSED")
+                raise RuntimeError(
+                    "ACTUAL_PILOT_SESSION_CANCELLED" if self._cancelled else "ACTUAL_PILOT_SESSION_CLOSED"
+                )
             self._workers.append(worker)
 
     def surviving_workers(self) -> tuple[object, ...]:
@@ -979,19 +1536,242 @@ class ActualPilotRetrievalSession:
         with self._session_lock:
             return tuple(worker for worker in self._workers if _worker_is_alive(worker))
 
+    def _abort_active_runtime_best_effort(self, runtime: object | None) -> None:
+        if runtime is None:
+            return
+        for hook_name in ("cancel", "abort", "close"):
+            hook = getattr(runtime, hook_name, None)
+            if callable(hook):
+                try:
+                    hook()
+                except Exception:
+                    pass
+                break
+
+    def _release_resident_after_active_execution(self) -> None:
+        """Release resident runtime and MPS lock ONLY after active MPS execution has exited."""
+        if self._query_execution_owner == threading.get_ident():
+            # Re-entrant call from inside search() on the same thread; the enclosing
+            # search() exit will release the resident lock once embed_texts() returns.
+            return
+        with self._query_execution_lock:
+            self._release_resident_lock_and_runtime()
+
+    def cancel(self, reason: str = "CANCELLED_BY_CALLER") -> None:
+        """Cancel this session, wait for active MPS execution to exit, tear down, and audit once."""
+        safe_reason = reason if (type(reason) is str and _SAFE_CODE.fullmatch(reason)) else "CANCELLED_BY_CALLER"
+        with self._session_lock:
+            self._cancelled = True
+            active_runtime = self._loaded_text_runtime
+            workers = list(self._workers)
+            cached_policy = self._cached_local_policy
+            should_audit = self._is_open_query_mode() and not self._cancel_audited and cached_policy is not None
+            if should_audit:
+                self._cancel_audited = True
+        authority = self._retrieval_authority
+        run_budget = getattr(authority, "run_budget", None)
+        if run_budget is not None and callable(getattr(run_budget, "terminate", None)):
+            try:
+                run_budget.terminate("SESSION_CANCELLED")
+            except Exception:
+                pass
+        for worker in workers:
+            _terminate_worker_fail_closed(worker, grace_seconds=self._worker_grace)
+        self._abort_active_runtime_best_effort(active_runtime)
+        # Never release the global MPS lock while another thread is still inside embed_texts().
+        self._release_resident_after_active_execution()
+        if should_audit:
+            try:
+                from .local_policy_authority import append_local_policy_audit_entry
+
+                append_local_policy_audit_entry(
+                    cached_policy,
+                    event_type="RETRIEVAL_SESSION_CANCELLED",
+                    operation="RETRIEVAL",
+                    outcome="CANCELLED",
+                    details={
+                        "reason": safe_reason,
+                        "generation_id": self._config.generation_id,
+                        "revision_id": self._config.revision_id,
+                    },
+                    now_utc=self._now_provider(),
+                )
+            except Exception:
+                pass
+
     def close(self) -> None:
-        """Shut down session and fail closed if any tracked worker survives."""
+        """Shut down session, wait for active MPS execution, terminate workers, and release MPS lock."""
         with self._session_lock:
             self._closed = True
-            self._loaded_text_runtime = None
+            active_runtime = self._loaded_text_runtime
             workers = list(self._workers)
+            cached_policy = self._cached_local_policy
+            should_audit = self._is_open_query_mode() and not self._close_audited and cached_policy is not None
+            if should_audit:
+                self._close_audited = True
         survivors: list[object] = []
         for worker in workers:
             exited = _terminate_worker_fail_closed(worker, grace_seconds=self._worker_grace)
             if not exited:
                 survivors.append(worker)
+        self._abort_active_runtime_best_effort(active_runtime)
+        # Wait for any active MPS execution to exit before releasing the global MPS lock.
+        self._release_resident_after_active_execution()
         if survivors:
             raise RuntimeError("ACTUAL_PILOT_SURVIVING_MODEL_WORKERS_DETECTED")
+        if should_audit:
+            try:
+                from .local_policy_authority import append_local_policy_audit_entry
+
+                append_local_policy_audit_entry(
+                    cached_policy,
+                    event_type="RETRIEVAL_SESSION_CLOSED",
+                    operation="RETRIEVAL",
+                    outcome="CLOSED",
+                    details={
+                        "generation_id": self._config.generation_id,
+                        "revision_id": self._config.revision_id,
+                    },
+                    now_utc=self._now_provider(),
+                )
+            except Exception:
+                pass
+
+    def _effective_session_ttl_seconds(
+        self,
+        *,
+        authority_payload: Mapping[str, Any],
+        local_policy: object | None,
+    ) -> int:
+        candidates = [self._config.session_ttl_seconds]
+        limits = authority_payload.get("limits")
+        if isinstance(limits, Mapping):
+            max_runtime = limits.get("max_runtime_seconds")
+            if type(max_runtime) is int and max_runtime > 0:
+                candidates.append(max_runtime)
+        if local_policy is not None:
+            ceilings = local_policy.payload.get("resource_ceilings", {})
+            max_wall = ceilings.get("max_wall_clock_seconds")
+            if type(max_wall) is int and max_wall > 0:
+                candidates.append(max_wall)
+        return min(candidates)
+
+    def _check_session_ttl(
+        self,
+        *,
+        authority: object,
+        authority_payload: Mapping[str, Any],
+        local_policy: object | None,
+    ) -> None:
+        if not self._is_open_query_mode():
+            return
+        effective_ttl = self._effective_session_ttl_seconds(
+            authority_payload=authority_payload,
+            local_policy=local_policy,
+        )
+        elapsed = self._monotonic_provider() - self._session_start_monotonic
+        if elapsed >= effective_ttl:
+            run_budget = getattr(authority, "run_budget", None)
+            if run_budget is not None and callable(getattr(run_budget, "terminate", None)):
+                run_budget.terminate("SESSION_TTL_EXPIRED")
+            self._release_resident_lock_and_runtime()
+            self._terminate_tracked_workers()
+            raise ValueError("ACTUAL_PILOT_SESSION_EXPIRED")
+
+    def _check_not_closed_or_cancelled(self) -> None:
+        with self._session_lock:
+            if self._closed:
+                raise ValueError("ACTUAL_PILOT_SESSION_CLOSED")
+            if self._cancelled:
+                raise ValueError("ACTUAL_PILOT_SESSION_CANCELLED")
+
+    def _invoke_retriever_with_emergency_containment(
+        self,
+        *,
+        retriever: Callable[..., Any],
+        args: tuple[Any, ...],
+        kwargs: dict[str, Any],
+        local_policy: object | None,
+        authority: object,
+        text_runtime: object | None,
+    ) -> Any:
+        if local_policy is None:
+            return retriever(*args, **kwargs)
+
+        from .local_policy_authority import assert_no_emergency_stop
+
+        # Explicit pre-encode EMERGENCY_STOP check outside any generic wrapper.
+        try:
+            assert_no_emergency_stop(local_policy)
+        except ValueError:
+            authority.run_budget.terminate("LOCAL_POLICY_EMERGENCY_STOP_ACTIVE")
+            self._release_resident_lock_and_runtime()
+            self._terminate_tracked_workers()
+            raise
+
+        stop_event = threading.Event()
+        emergency_triggered = threading.Event()
+
+        def _watch_emergency_stop() -> None:
+            while not stop_event.wait(0.05):
+                try:
+                    assert_no_emergency_stop(local_policy)
+                except ValueError:
+                    emergency_triggered.set()
+                    try:
+                        authority.run_budget.terminate("LOCAL_POLICY_EMERGENCY_STOP_ACTIVE")
+                    except Exception:
+                        pass
+                    self._terminate_tracked_workers()
+                    if text_runtime is not None:
+                        for hook_name in ("cancel", "abort", "close"):
+                            hook = getattr(text_runtime, hook_name, None)
+                            if callable(hook):
+                                try:
+                                    hook()
+                                except Exception:
+                                    pass
+                                break
+                    return
+
+        watcher = threading.Thread(
+            target=_watch_emergency_stop,
+            name="vip-emergency-stop-watcher",
+            daemon=True,
+        )
+        watcher.start()
+        try:
+            result = retriever(*args, **kwargs)
+        except BaseException as exc:
+            stop_event.set()
+            watcher.join(timeout=1.0)
+            is_emergency = emergency_triggered.is_set() or (
+                isinstance(exc, ValueError) and str(exc) == "LOCAL_POLICY_EMERGENCY_STOP_ACTIVE"
+            )
+            if is_emergency:
+                self._release_resident_lock_and_runtime()
+                self._terminate_tracked_workers()
+                if emergency_triggered.is_set():
+                    raise ValueError("LOCAL_POLICY_EMERGENCY_STOP_ACTIVE")
+            raise
+        finally:
+            stop_event.set()
+            watcher.join(timeout=1.0)
+
+        if emergency_triggered.is_set():
+            self._release_resident_lock_and_runtime()
+            self._terminate_tracked_workers()
+            raise ValueError("LOCAL_POLICY_EMERGENCY_STOP_ACTIVE")
+
+        # Explicit post-encode EMERGENCY_STOP check outside any generic wrapper.
+        try:
+            assert_no_emergency_stop(local_policy)
+        except ValueError:
+            authority.run_budget.terminate("LOCAL_POLICY_EMERGENCY_STOP_ACTIVE")
+            self._release_resident_lock_and_runtime()
+            self._terminate_tracked_workers()
+            raise
+        return result
 
     def search(self, query: str, *, top_k: int = 10) -> dict[str, Any]:
         """Execute one fail-closed actual-pilot retrieval query."""
@@ -1000,21 +1780,29 @@ class ActualPilotRetrievalSession:
         from .pilot_execution import consume_operational_reservation
         from .pilot_operational_status import load_current_operational_status
         from .pilot_retrieval import (
-            StandaloneRetrievalSessionTelemetry,
             authenticate_actual_pilot_video_snapshot,
             retrieve_actual_pilot_video_windows,
             retrieve_actual_pilot_video_windows_standalone,
             verify_historical_build_evidence,
         )
 
-        with self._session_lock:
-            if self._closed:
-                raise ValueError("ACTUAL_PILOT_SESSION_CLOSED")
+        self._check_not_closed_or_cancelled()
 
-        if type(query) is not str or not query.strip():
-            raise ValueError("ACTUAL_PILOT_QUERY_INVALID")
-        if type(top_k) is not int or not 1 <= top_k <= 100:
+        # Pre-lock validation of top_k and query bounds (before MPS lock, model load, or budget).
+        if type(top_k) is not int or not 1 <= top_k <= MAX_OPEN_QUERY_TOP_K:
             raise ValueError("ACTUAL_PILOT_TOP_K_INVALID")
+        is_open_query = self._is_open_query_mode()
+        if is_open_query:
+            query_sha256 = _validate_open_query_input(
+                query, max_query_chars=self._config.max_query_chars,
+            )
+        else:
+            if type(query) is not str or not query.strip():
+                raise ValueError("ACTUAL_PILOT_QUERY_INVALID")
+            try:
+                query_sha256 = hashlib.sha256(query.encode("utf-8", "strict")).hexdigest()
+            except UnicodeEncodeError as exc:
+                raise ValueError("ACTUAL_PILOT_QUERY_INVALID") from exc
 
         if self._standalone_mode:
             _require_offline_containment(
@@ -1038,110 +1826,153 @@ class ActualPilotRetrievalSession:
             _verify_real_eg2_runtime_provenance(runtime)
 
         # Live authority/status revalidation BEFORE EVERY QUERY (and BEFORE any model load).
+        # Any failure here when a resident runtime/lock is held must tear down deterministically.
         local_policy = None
-        if self._config.authority_mode == "LOCAL_POLICY":
-            from .local_policy_authority import (
-                append_local_policy_audit_entry,
-                assert_no_emergency_stop,
-                load_pinned_local_policy_authority,
-                require_local_policy_offline_env,
-                require_local_policy_operation,
-                require_local_policy_resource_and_budget,
-                require_local_policy_workspace,
-            )
-            local_policy = load_pinned_local_policy_authority(
-                self._config.local_policy_path,
-                self._config.expected_local_policy_sha256,
-                now_utc=self._now_provider(),
-            )
-            require_local_policy_operation(local_policy, "RETRIEVAL")
-            assert_no_emergency_stop(local_policy)
-            require_local_policy_workspace(local_policy, self._config.reservation_dir)
-            require_local_policy_offline_env(
-                local_policy,
-                self._env_provider() if self._env_provider is not None else None,
-            )
-        else:
-            status_checker = self._operational_status_checker
-            if status_checker is None:
-                def _default_status_checker() -> object:
-                    return load_current_operational_status(
+        now_utc = self._now_provider()
+        try:
+            if self._config.authority_mode == "LOCAL_POLICY":
+                from .local_policy_authority import (
+                    append_local_policy_audit_entry,
+                    assert_no_emergency_stop,
+                    load_pinned_local_policy_authority,
+                    require_local_policy_offline_env,
+                    require_local_policy_operation,
+                    require_local_policy_resource_and_budget,
+                    require_local_policy_workspace,
+                )
+                local_policy = load_pinned_local_policy_authority(
+                    self._config.local_policy_path,
+                    self._config.expected_local_policy_sha256,
+                    now_utc=now_utc,
+                )
+                with self._session_lock:
+                    self._cached_local_policy = local_policy
+                require_local_policy_operation(local_policy, "RETRIEVAL")
+                try:
+                    assert_no_emergency_stop(local_policy)
+                except ValueError:
+                    authority.run_budget.terminate("LOCAL_POLICY_EMERGENCY_STOP_ACTIVE")
+                    raise
+                require_local_policy_workspace(local_policy, self._config.reservation_dir)
+                require_local_policy_offline_env(
+                    local_policy,
+                    self._env_provider() if self._env_provider is not None else None,
+                )
+            else:
+                status_checker = self._operational_status_checker
+                if status_checker is None:
+                    def _default_status_checker() -> object:
+                        return load_current_operational_status(
+                            expected_release_sha256=self._config.expected_operational_release_sha256,
+                            expected_attempt_id=self._config.attempt_id,
+                        )
+                    status_checker = _default_status_checker
+
+                try:
+                    current_status = status_checker()
+                    _validate_live_operational_status(
+                        current_status,
                         expected_release_sha256=self._config.expected_operational_release_sha256,
                         expected_attempt_id=self._config.attempt_id,
+                        now_utc=now_utc,
                     )
-                status_checker = _default_status_checker
+                except Exception as exc:
+                    authority.run_budget.terminate("OPERATIONAL_STATUS_INVALID")
+                    code = str(exc).partition(":")[0]
+                    if _SAFE_CODE.fullmatch(code) is not None and code.startswith("ACTUAL_PILOT_"):
+                        raise ValueError(code) from exc
+                    raise ValueError("ACTUAL_PILOT_OPERATIONAL_STATUS_INVALID") from exc
 
+            # Exact generation, revision, space, admission, and (same-session) runtime identity checks.
+            payload = authority.payload
             try:
-                current_status = status_checker()
-                _validate_live_operational_status(
-                    current_status,
-                    expected_release_sha256=self._config.expected_operational_release_sha256,
-                    expected_attempt_id=self._config.attempt_id,
-                    now_utc=self._now_provider(),
-                )
-            except Exception as exc:
-                authority.run_budget.terminate("OPERATIONAL_STATUS_INVALID")
-                code = str(exc).partition(":")[0]
-                if _SAFE_CODE.fullmatch(code) is not None and code.startswith("ACTUAL_PILOT_"):
-                    raise ValueError(code) from exc
-                raise ValueError("ACTUAL_PILOT_OPERATIONAL_STATUS_INVALID") from exc
+                sealed = payload["sealed_index"]
+                authority_max_queries = payload["limits"]["max_queries"]
+                admission_digest = payload["pilot_admission_receipt_sha256"]
+            except (KeyError, TypeError) as exc:
+                raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID") from exc
 
-        # Exact generation, revision, space, admission, and (same-session) runtime identity checks.
-        payload = authority.payload
-        try:
-            sealed = payload["sealed_index"]
-            expected_query_sha256 = payload["queries"]["query_sha256"]
-            authority_max_queries = payload["limits"]["max_queries"]
-            admission_digest = payload["pilot_admission_receipt_sha256"]
-        except (KeyError, TypeError) as exc:
-            raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID") from exc
-
-        if (
-            sealed.get("generation_id") != self._config.generation_id
-            or sealed.get("revision_id") != self._config.revision_id
-            or sealed.get("space_id") != self._config.video_space_id
-            or admission_digest != self._config.admission_receipt_sha256
-        ):
-            raise ValueError("ACTUAL_PILOT_IDENTITY_MISMATCH")
-
-        if not self._standalone_mode:
-            video_profile = self._runtime.video_runtime.profile
-            runtime_identity = getattr(video_profile, "runtime_identity", None) or getattr(
-                self._runtime.video_runtime, "runtime_identity", None
+            expected_query_sha256, effective_max_query_chars = _validate_retrieval_authority_query_scope(
+                self._config, payload, authority.run_budget,
             )
+            if is_open_query and effective_max_query_chars is not None:
+                query_sha256 = _validate_open_query_input(
+                    query, max_query_chars=effective_max_query_chars,
+                )
+
+            # Pre-lock session TTL check for open-query sessions.
+            self._check_session_ttl(
+                authority=authority,
+                authority_payload=payload,
+                local_policy=local_policy,
+            )
+
             if (
-                getattr(video_profile, "profile_fingerprint", None) != self._config.profile_fingerprint
-                or runtime_identity != self._config.runtime_identity
+                sealed.get("generation_id") != self._config.generation_id
+                or sealed.get("revision_id") != self._config.revision_id
+                or sealed.get("space_id") != self._config.video_space_id
+                or admission_digest != self._config.admission_receipt_sha256
             ):
                 raise ValueError("ACTUAL_PILOT_IDENTITY_MISMATCH")
 
-        # Strict query commitment check (never widen Pilot authority to arbitrary queries).
-        query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
-        if query_sha256 != expected_query_sha256:
-            raise ValueError("ACTUAL_PILOT_QUERY_NOT_AUTHORIZED")
-        if (
-            self._config.allowed_query_sha256s is not None
-            and query_sha256 not in self._config.allowed_query_sha256s
-        ):
-            raise ValueError("ACTUAL_PILOT_QUERY_NOT_AUTHORIZED")
+            if not self._standalone_mode:
+                video_profile = self._runtime.video_runtime.profile
+                runtime_identity = getattr(video_profile, "runtime_identity", None) or getattr(
+                    self._runtime.video_runtime, "runtime_identity", None
+                )
+                if (
+                    getattr(video_profile, "profile_fingerprint", None) != self._config.profile_fingerprint
+                    or runtime_identity != self._config.runtime_identity
+                ):
+                    raise ValueError("ACTUAL_PILOT_IDENTITY_MISMATCH")
 
-        effective_max_queries = min(self._config.max_queries, authority_max_queries)
-        if local_policy is not None:
-            effective_max_queries = min(
-                effective_max_queries,
-                local_policy.payload["attempt_budget"]["max_queries"],
-            )
-        if type(effective_max_queries) is not int or effective_max_queries <= 0:
-            raise ValueError("ACTUAL_PILOT_QUERY_BUDGET_EXHAUSTED")
+            # Strict query commitment check for FIXED_QUERY mode.
+            if not is_open_query:
+                if query_sha256 != expected_query_sha256:
+                    raise ValueError("ACTUAL_PILOT_QUERY_NOT_AUTHORIZED")
+                if (
+                    self._config.allowed_query_sha256s is not None
+                    and query_sha256 not in self._config.allowed_query_sha256s
+                ):
+                    raise ValueError("ACTUAL_PILOT_QUERY_NOT_AUTHORIZED")
+
+            if is_open_query:
+                assert local_policy is not None
+                effective_max_queries, effective_max_campaign_model_loads = _compute_open_query_budgets(
+                    self._config,
+                    authority_max_queries=authority_max_queries,
+                    local_policy=local_policy,
+                )
+            else:
+                effective_max_queries = min(self._config.max_queries, authority_max_queries)
+                if local_policy is not None:
+                    effective_max_queries = min(
+                        effective_max_queries,
+                        local_policy.payload["attempt_budget"]["max_queries"],
+                    )
+                if type(effective_max_queries) is not int or effective_max_queries <= 0:
+                    raise ValueError("ACTUAL_PILOT_QUERY_BUDGET_EXHAUSTED")
+                effective_max_campaign_model_loads = min(
+                    self._config.max_campaign_model_loads,
+                    effective_max_queries,
+                    HARD_MAX_CAMPAIGN_MODEL_LOADS,
+                )
+        except BaseException:
+            if self._resident_mps_lock_fd is not None or self._loaded_text_runtime is not None:
+                self._terminate_tracked_workers()
+                self._release_resident_after_active_execution()
+            raise
 
         authenticator = self._snapshot_authenticator or authenticate_actual_pilot_video_snapshot
         consumer = self._reservation_consumer or consume_operational_reservation
 
-        # Acquire cross-process common trusted global MPS concurrency lock (limit = 1).
-        with self._mps_lock.acquire():
-            with self._session_lock:
-                if self._closed:
-                    raise ValueError("ACTUAL_PILOT_SESSION_CLOSED")
+        def _execute_under_mps_lock() -> tuple[Any, object]:
+            self._check_not_closed_or_cancelled()
+            self._check_session_ttl(
+                authority=authority,
+                authority_payload=payload,
+                local_policy=local_policy,
+            )
 
             # Authenticate exact pilot-admitted snapshot BEFORE consuming reservation or loading model.
             authenticated = authenticator(
@@ -1167,31 +1998,62 @@ class ActualPilotRetrievalSession:
                     historical_build_evidence=self._historical_build_evidence,
                 )
 
-            with self._session_lock:
-                if self._closed:
-                    raise ValueError("ACTUAL_PILOT_SESSION_CLOSED")
-                if not self._reservation_consumed:
-                    reservation_snapshot = (
-                        self._reservation_snapshot
-                        if self._reservation_snapshot is not None
-                        else _reservation_snapshot_from_authority(authority)
-                    )
-                    consumed = consumer(
-                        reservation_snapshot,
-                        reservation_dir=self._config.reservation_dir,
-                    )
-                    if consumed is not True:
-                        raise ValueError("ACTUAL_PILOT_RESERVATION_REPLAY_REFUSED")
-                    self._reservation_consumed = True
+            if not is_open_query:
+                with self._session_lock:
+                    if self._closed:
+                        raise ValueError("ACTUAL_PILOT_SESSION_CLOSED")
+                    if self._cancelled:
+                        raise ValueError("ACTUAL_PILOT_SESSION_CANCELLED")
+                    if not self._reservation_consumed:
+                        reservation_snapshot = (
+                            self._reservation_snapshot
+                            if self._reservation_snapshot is not None
+                            else _reservation_snapshot_from_authority(authority)
+                        )
+                        consumed = consumer(
+                            reservation_snapshot,
+                            reservation_dir=self._config.reservation_dir,
+                        )
+                        if consumed is not True:
+                            raise ValueError("ACTUAL_PILOT_RESERVATION_REPLAY_REFUSED")
+                        self._reservation_consumed = True
 
-            # Durable cumulative query budget reservation surviving restarts.
-            ledger = _DurableQueryBudgetLedger(self._config.reservation_dir, authority.digest)
-            queries_used = ledger.reserve_query_unit(max_queries=effective_max_queries)
+            # Durable cumulative query (& campaign model-load) budget surviving restarts.
+            # Rooted at local_policy.audit_ledger_path.parent (canonical digest-pinned policy
+            # state directory, NEVER client-controlled reservation_dir!).
+            if is_open_query:
+                assert local_policy is not None
+                open_query_ledger = _DurableOpenQueryLedger(
+                    local_policy.audit_ledger_path.parent,
+                    policy_id=local_policy.policy_id,
+                    retrieval_authority_id=authority.authority_id,
+                    generation_id=self._config.generation_id,
+                )
+                queries_used = open_query_ledger.reserve_query_and_optional_model_load(
+                    need_model_load=bool(self._standalone_mode and self._loaded_text_runtime is None),
+                    max_queries=effective_max_queries,
+                    max_campaign_model_loads=effective_max_campaign_model_loads,
+                )
+            else:
+                ledger = _DurableQueryBudgetLedger(self._config.reservation_dir, authority.digest)
+                queries_used = ledger.reserve_query_unit(max_queries=effective_max_queries)
 
             if self._standalone_mode:
-                # Load standalone text encoder ONLY AFTER every pre-load gate has passed.
+                self._check_not_closed_or_cancelled()
+                # Load and verify standalone text encoder BEFORE storing on self._loaded_text_runtime.
                 if self._loaded_text_runtime is None:
-                    self._loaded_text_runtime = self._text_runtime_loader()
+                    candidate_runtime = self._text_runtime_loader()
+                    _verify_standalone_text_runtime_provenance(candidate_runtime)
+                    cand_profile = candidate_runtime.profile
+                    cand_rt_id = getattr(cand_profile, "runtime_identity", None) or getattr(
+                        candidate_runtime, "runtime_identity", None
+                    )
+                    if (
+                        getattr(cand_profile, "profile_fingerprint", None) != self._config.profile_fingerprint
+                        or cand_rt_id != self._config.runtime_identity
+                    ):
+                        raise ValueError("ACTUAL_PILOT_IDENTITY_MISMATCH")
+                    self._loaded_text_runtime = candidate_runtime
                 text_runtime = self._loaded_text_runtime
                 _verify_standalone_text_runtime_provenance(text_runtime)
                 text_profile = text_runtime.profile
@@ -1213,7 +2075,13 @@ class ActualPilotRetrievalSession:
                     )
 
                 if local_policy is not None:
-                    assert_no_emergency_stop(local_policy)
+                    try:
+                        assert_no_emergency_stop(local_policy)
+                    except ValueError:
+                        authority.run_budget.terminate("LOCAL_POLICY_EMERGENCY_STOP_ACTIVE")
+                        self._release_resident_lock_and_runtime()
+                        self._terminate_tracked_workers()
+                        raise
                     require_local_policy_resource_and_budget(
                         local_policy,
                         model_loads=telemetry.model_loads,
@@ -1225,48 +2093,88 @@ class ActualPilotRetrievalSession:
                         queries_used=queries_used,
                     )
 
+                self._check_not_closed_or_cancelled()
                 retriever = self._window_retriever or retrieve_actual_pilot_video_windows_standalone
-                result = retriever(
-                    authenticated,
-                    text_runtime,
-                    query,
-                    authority,
-                    historical_build_evidence=self._historical_build_evidence,
-                    session_telemetry=telemetry,
-                    expected_runtime_identity=self._config.runtime_identity,
-                    top_k=top_k,
+                retriever_kwargs: dict[str, Any] = {
+                    "historical_build_evidence": self._historical_build_evidence,
+                    "session_telemetry": telemetry,
+                    "expected_runtime_identity": self._config.runtime_identity,
+                    "top_k": top_k,
+                }
+                if (
+                    retriever is retrieve_actual_pilot_video_windows_standalone
+                    or _callable_accepts_kwarg(retriever, "now_utc")
+                ):
+                    retriever_kwargs["now_utc"] = now_utc
+                res = self._invoke_retriever_with_emergency_containment(
+                    retriever=retriever,
+                    args=(authenticated, text_runtime, query, authority),
+                    kwargs=retriever_kwargs,
+                    local_policy=local_policy,
+                    authority=authority,
+                    text_runtime=text_runtime,
                 )
                 self._standalone_text_query_inputs += 1
-                active_runtime = text_runtime
-            else:
-                # Same-session retrieval path preserved 100% intact.
-                retriever = self._window_retriever or retrieve_actual_pilot_video_windows
-                result = retriever(
-                    authenticated,
-                    self._runtime,
-                    query,
-                    authority,
-                    top_k=top_k,
-                )
-                active_runtime = self._runtime
+                return res, text_runtime
 
-        if (
-            result.generation_id != self._config.generation_id
-            or result.revision_id != self._config.revision_id
-            or result.profile_fingerprint != self._config.profile_fingerprint
-            or result.query_sha256 != query_sha256
-            or result.authority_sha256 != authority.digest
-        ):
-            raise ValueError("ACTUAL_PILOT_RESULT_BINDING_MISMATCH")
+            # Same-session retrieval path preserved 100% intact.
+            retriever = self._window_retriever or retrieve_actual_pilot_video_windows
+            res = retriever(
+                authenticated,
+                self._runtime,
+                query,
+                authority,
+                top_k=top_k,
+            )
+            return res, self._runtime
 
-        serialized = serialize_actual_pilot_retrieval_result(
-            result,
-            admission_receipt_sha256=self._config.admission_receipt_sha256,
-            operational_release_sha256=self._config.expected_operational_release_sha256,
-            runtime=active_runtime,
-            authority_mode=self._config.authority_mode,
-            local_policy_sha256=local_policy.policy_sha256 if local_policy is not None else None,
-        )
+        if self._standalone_mode:
+            with self._query_execution_lock:
+                self._query_execution_owner = threading.get_ident()
+                try:
+                    self._check_not_closed_or_cancelled()
+                    if self._resident_mps_lock_fd is None:
+                        self._resident_mps_lock_fd = self._mps_lock.acquire_nonblocking_fd()
+                    result, active_runtime = _execute_under_mps_lock()
+                    # If cancel() or close() was signalled while embed_texts() was active,
+                    # tear down deterministically now that MPS execution has exited.
+                    self._check_not_closed_or_cancelled()
+                except BaseException:
+                    self._terminate_tracked_workers()
+                    self._release_resident_lock_and_runtime()
+                    raise
+                finally:
+                    self._query_execution_owner = None
+                # Keep self._resident_mps_lock_fd HELD across the complete lifetime of
+                # self._loaded_text_runtime until close()/cancel()/TTL/EMERGENCY_STOP/failure.
+        else:
+            with self._mps_lock.acquire():
+                result, active_runtime = _execute_under_mps_lock()
+
+        try:
+            if (
+                result.generation_id != self._config.generation_id
+                or result.revision_id != self._config.revision_id
+                or result.profile_fingerprint != self._config.profile_fingerprint
+                or result.query_sha256 != query_sha256
+                or result.authority_sha256 != authority.digest
+            ):
+                raise ValueError("ACTUAL_PILOT_RESULT_BINDING_MISMATCH")
+
+            serialized = serialize_actual_pilot_retrieval_result(
+                result,
+                admission_receipt_sha256=self._config.admission_receipt_sha256,
+                operational_release_sha256=self._config.expected_operational_release_sha256,
+                runtime=active_runtime,
+                authority_mode=self._config.authority_mode,
+                local_policy_sha256=local_policy.policy_sha256 if local_policy is not None else None,
+                query_scope_mode=self._config.query_scope_mode,
+            )
+        except BaseException:
+            if self._resident_mps_lock_fd is not None or self._loaded_text_runtime is not None:
+                self._terminate_tracked_workers()
+                self._release_resident_after_active_execution()
+            raise
         if local_policy is not None:
             append_local_policy_audit_entry(
                 local_policy,
@@ -1348,6 +2256,7 @@ class ActualPilotStandaloneContext:
     worker_handles: Sequence[object] = ()
     worker_termination_grace_seconds: float = 0.5
     now_provider: Callable[[], datetime] | None = None
+    monotonic_provider: Callable[[], float] | None = None
     env_provider: Callable[[], Mapping[str, str]] | None = None
     snapshot_authenticator: Callable[..., Any] | None = None
     reservation_consumer: Callable[..., bool] | None = None
@@ -1499,13 +2408,17 @@ def _open_standalone_local_policy_from_config(
 
     corpus_assets = authority_doc["corpus"]["assets"]
     limits = dict(authority_doc["limits"])
-    query_sha = authority_doc["queries"]["query_sha256"]
+    expected_query_sha, _effective_max_chars = _validate_retrieval_authority_query_scope(
+        config, authority_doc,
+    )
+    is_open_query = config.query_scope_mode == "OPEN_QUERY"
     run_budget = pilot_authority.PilotRunBudget(
         authority_doc.get("authority_id", f"local-policy-ret:{config.attempt_id}"),
         op_auth["build_authority_sha256"],
         limits,
-        query_sha,
+        None if is_open_query else expected_query_sha,
         tuple(asset["source_sha256"] for asset in corpus_assets),
+        allow_open_queries=is_open_query,
         _seal=pilot_authority.PilotRunBudget._SEAL,
     )
     run_budget.bind_assets(
@@ -1612,6 +2525,39 @@ def _open_standalone_local_policy_from_config(
         )
         return video_rt
 
+    if is_open_query:
+        from .local_policy_authority import append_local_policy_audit_entry
+
+        authority_max_queries = limits.get("max_queries")
+        if type(authority_max_queries) is not int or authority_max_queries <= 0:
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID")
+        effective_max_queries, effective_max_campaign_model_loads = _compute_open_query_budgets(
+            config,
+            authority_max_queries=authority_max_queries,
+            local_policy=local_policy,
+        )
+        open_ledger = _DurableOpenQueryLedger(
+            local_policy.audit_ledger_path.parent,
+            policy_id=local_policy.policy_id,
+            retrieval_authority_id=retrieval_authority.authority_id,
+            generation_id=config.generation_id,
+        )
+        open_ledger.record_session_opened(
+            max_queries=effective_max_queries,
+            max_campaign_model_loads=effective_max_campaign_model_loads,
+        )
+        append_local_policy_audit_entry(
+            local_policy,
+            event_type="RETRIEVAL_SESSION_OPENED",
+            operation="RETRIEVAL",
+            outcome="OPENED",
+            details={
+                "generation_id": config.generation_id,
+                "revision_id": config.revision_id,
+                "query_scope_mode": "OPEN_QUERY",
+            },
+        )
+
     return ActualPilotRetrievalSession(
         config=config,
         retrieval_authority=retrieval_authority,
@@ -1619,6 +2565,7 @@ def _open_standalone_local_policy_from_config(
         runtime=None,
         historical_build_evidence=historical_build_evidence,
         text_runtime_loader=runtime_loader_override or _default_text_runtime_loader,
+        local_policy=local_policy,
     )
 
 
@@ -1749,6 +2696,57 @@ def open_actual_pilot_retrieval_from_transport_args(
         ):
             raise ValueError("ACTUAL_PILOT_IDENTITY_MISMATCH")
 
+        _validate_retrieval_authority_query_scope(config, payload, authority.run_budget)
+        if config.authority_mode == "LOCAL_POLICY" and config.query_scope_mode == "OPEN_QUERY":
+            from .local_policy_authority import append_local_policy_audit_entry
+
+            try:
+                disk_authority_doc = json.loads(
+                    authority_raw.decode("utf-8", "strict"),
+                    object_pairs_hook=_unique_json_object,
+                    parse_constant=_reject_json_constant,
+                )
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID") from exc
+            if type(disk_authority_doc) is not dict:
+                raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID")
+            _validate_retrieval_authority_query_scope(config, disk_authority_doc)
+
+            authority_max_queries = payload.get("limits", {}).get("max_queries")
+            if type(authority_max_queries) is not int or authority_max_queries <= 0:
+                raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID")
+            effective_max_queries, effective_max_campaign_model_loads = _compute_open_query_budgets(
+                config,
+                authority_max_queries=authority_max_queries,
+                local_policy=local_policy,
+            )
+            open_ledger = _DurableOpenQueryLedger(
+                local_policy.audit_ledger_path.parent,
+                policy_id=local_policy.policy_id,
+                retrieval_authority_id=authority.authority_id,
+                generation_id=config.generation_id,
+            )
+            open_ledger.record_session_opened(
+                max_queries=effective_max_queries,
+                max_campaign_model_loads=effective_max_campaign_model_loads,
+            )
+            append_local_policy_audit_entry(
+                local_policy,
+                event_type="RETRIEVAL_SESSION_OPENED",
+                operation="RETRIEVAL",
+                outcome="OPENED",
+                details={
+                    "generation_id": config.generation_id,
+                    "revision_id": config.revision_id,
+                    "query_scope_mode": "OPEN_QUERY",
+                },
+                now_utc=(
+                    standalone_context.now_provider()
+                    if standalone_context.now_provider is not None
+                    else None
+                ),
+            )
+
         return ActualPilotRetrievalSession(
             config=config,
             retrieval_authority=authority,
@@ -1762,9 +2760,11 @@ def open_actual_pilot_retrieval_from_transport_args(
             worker_handles=standalone_context.worker_handles,
             worker_termination_grace_seconds=standalone_context.worker_termination_grace_seconds,
             now_provider=standalone_context.now_provider,
+            monotonic_provider=standalone_context.monotonic_provider,
             env_provider=standalone_context.env_provider,
             snapshot_authenticator=standalone_context.snapshot_authenticator,
             reservation_consumer=standalone_context.reservation_consumer,
+            local_policy=local_policy if config.authority_mode == "LOCAL_POLICY" else None,
         )
 
     if supervised_context is None:
@@ -1799,6 +2799,8 @@ def open_actual_pilot_retrieval_from_transport_args(
 
     if type(supervised_context) is not ActualPilotSupervisedContext:
         raise ValueError("ACTUAL_PILOT_SUPERVISED_CONTEXT_INVALID")
+    if config.query_scope_mode == "OPEN_QUERY":
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID")
 
     from persistent_local_index.video_persistence import ActualPilotAdmissionTrustExpectation
     from . import pilot_authority
@@ -1873,10 +2875,19 @@ __all__ = [
     "ActualPilotSupervisedContext",
     "CONFIG_SCHEMA_ID",
     "DEFAULT_GLOBAL_MPS_LOCK_PATH",
+    "DEFAULT_MAX_CAMPAIGN_MODEL_LOADS",
+    "DEFAULT_OPEN_QUERY_MAX_CHARS",
+    "DEFAULT_OPEN_QUERY_SESSION_TTL_SECONDS",
     "DISCOVERY_LIMITATION_MARKER",
     "GLOBAL_MPS_LOCK_FILENAME",
     "GlobalMPSConcurrencyLock",
+    "HARD_MAX_CAMPAIGN_MODEL_LOADS",
+    "HARD_MAX_OPEN_QUERY_CHARS",
+    "HARD_MAX_OPEN_QUERY_SESSION_TTL_SECONDS",
+    "MAX_OPEN_QUERY_TOP_K",
+    "OPEN_QUERY_LOCAL_POLICY_MARKER",
     "TRUSTED_GLOBAL_MPS_LOCK_DIR",
+    "VALID_QUERY_SCOPE_MODES",
     "add_actual_pilot_retrieval_startup_arguments",
     "build_actual_pilot_video_search_handler",
     "execute_actual_pilot_video_search",

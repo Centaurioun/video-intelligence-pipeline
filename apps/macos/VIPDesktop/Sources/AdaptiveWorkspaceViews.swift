@@ -309,17 +309,26 @@ struct VideoHitPresentation: View {
     let hit: BridgeVideoHit
     let isSelected: Bool
     let isWorking: Bool
+    var preview: NSImage? = nil
     let onSelect: () -> Void
 
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 8) {
                 VideoHitRow(hit: hit)
-                Label("VIDEO_WINDOW preview unavailable", systemImage: "lock.slash")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 64)
-                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                if let preview {
+                    Image(nsImage: preview)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: 112)
+                        .accessibilityLabel("Cached visual preview for VIDEO_WINDOW; requested visual offsets are not native media timing")
+                } else {
+                    Label("VIDEO_WINDOW preview unavailable", systemImage: "lock.slash")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)

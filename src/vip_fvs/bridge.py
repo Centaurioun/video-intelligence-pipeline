@@ -230,7 +230,9 @@ class BridgeServer:
             | ({"search_by_video"} if self._search_by_video is not None else set())
             | ({"search_personal_local_library"} if self._personal_local_library_search_session is not None else set())
             | ({"search_actual_pilot_video"} if self._actual_pilot_retrieval_session is not None else set())
-            | ({"media_accept_snapshot"} if self._personal_local_library_search_session is not None else set())
+            | ({"media_accept_snapshot"}
+               if (self._personal_local_library_search_session is not None
+                   or self._actual_pilot_retrieval_session is not None) else set())
             | ({"media_catalog"} if self._workspace is not None else set())
             | ((_MEDIA_OPERATIONS - {"media_accept_snapshot"})
                if self._media_presentation is not None else set())
@@ -326,10 +328,14 @@ class BridgeServer:
                         handler.discard_session_history()
                 except Exception:
                     handler.discard_session_history()
-        if (isinstance(locals().get("request"), dict)
-                and locals()["request"].get("operation") == "search_personal_local_library"):
-            self._accepted_media_hits.stage_response(
-                response, encoded, query=locals()["request"].get("arguments", {}).get("query"))
+        if isinstance(locals().get("request"), dict):
+            req_op = locals()["request"].get("operation")
+            if req_op == "search_personal_local_library":
+                self._accepted_media_hits.stage_response(
+                    response, encoded, query=locals()["request"].get("arguments", {}).get("query"))
+            elif req_op == "search_actual_pilot_video":
+                self._accepted_media_hits.stage_actual_pilot_response(
+                    response, encoded, query=locals()["request"].get("arguments", {}).get("query"))
         return encoded
 
 
@@ -546,7 +552,7 @@ class BridgeServer:
                 return {"status": "UNAVAILABLE", "error_code": "ACTUAL_PILOT_RETRIEVAL_UNAVAILABLE", "hits": []}
             from .actual_pilot_search_transport import execute_actual_pilot_video_search
             try:
-                return execute_actual_pilot_video_search(session, query=query, top_k=top_k)
+                res = execute_actual_pilot_video_search(session, query=query, top_k=top_k)
             except ValueError as exc:
                 code = str(exc).partition(":")[0]
                 if re.fullmatch(r"[A-Z0-9_]{1,64}", code) is None:
@@ -554,6 +560,11 @@ class BridgeServer:
                 return {"status": "ERROR", "error_code": code, "hits": []}
             except Exception:
                 return {"status": "ERROR", "error_code": "ACTUAL_PILOT_RETRIEVAL_FAILED", "hits": []}
+            if isinstance(res, dict) and res.get("status") == "OK":
+                snapshot = _actual_pilot_media_accept_snapshot(res)
+                if snapshot is not None:
+                    res = {**res, "media_accept_snapshot": snapshot}
+            return res
         if operation == "search_by_image":
             reference_id = arguments.get("reference_id")
             top_k = arguments.get("top_k", 10)
@@ -769,6 +780,30 @@ class BridgeServer:
         return encoded + b"\n"
 
 
+def _actual_pilot_media_accept_snapshot(result: dict[str, Any]) -> dict[str, str] | None:
+    """Derive the canonical 4-field media_accept_snapshot envelope for an actual-pilot result."""
+    if result.get("status") != "OK" or result.get("runtime_mode") != "REAL_EG2":
+        return None
+    receipt = result.get("authority_receipt")
+    if type(receipt) is not dict:
+        return None
+    query_id = receipt.get("authority_id")
+    query_sha = receipt.get("query_sha256")
+    snapshot_sha = receipt.get("admission_receipt_sha256")
+    compatibility_sha = result.get("profile_fingerprint")
+    if (type(query_id) is not str or not query_id
+            or any(type(item) is not str or len(item) != 64
+                   or any(ch not in "0123456789abcdef" for ch in item)
+                   for item in (query_sha, snapshot_sha, compatibility_sha))):
+        return None
+    return {
+        "query_id": query_id,
+        "query_sha256": query_sha,
+        "snapshot_sha256": snapshot_sha,
+        "compatibility_sha256": compatibility_sha,
+    }
+
+
 class MediaAcceptedHitRegistry:
     """One staged and one acknowledged aggregate result, with exact media identities."""
     def __init__(self) -> None:
@@ -830,6 +865,95 @@ class MediaAcceptedHitRegistry:
                         or type(hit.get("binding_eligible")) is not bool):
                     return
                 staged_hits[canonical_identity] = {"identity": identity.to_dict(), "provenance": dict(hit)}
+            key = (query_id, query_sha)
+            self._staged = {key: {"query_id": query_id, "query_sha256": query_sha,
+                "snapshot_sha256": snapshot, "compatibility_sha256": compatibility,
+                "query": query, "status": response["status"], "hits": staged_hits}}
+        except (ValueError, TypeError, KeyError):
+            return
+
+    def stage_actual_pilot_response(self, response: dict[str, Any], encoded: bytes, *, query: object) -> None:
+        try:
+            if (type(encoded) is not bytes or len(encoded) > MAX_LINE_BYTES or not encoded.endswith(b"\n")
+                    or type(query) is not str or type(response) is not dict
+                    or response.get("status") != "OK"):
+                return
+            if json.loads(encoded[:-1].decode("utf-8")) != response:
+                return
+            if (set(response) != {"protocol_version", "request_id", "status", "result"}
+                    or response["protocol_version"] != PROTOCOL_VERSION
+                    or type(response["request_id"]) is not str or not response["request_id"]):
+                return
+            result = response.get("result")
+            if (type(result) is not dict or result.get("status") != "OK"
+                    or result.get("runtime_mode") != "REAL_EG2"):
+                return
+            receipt = result.get("authority_receipt")
+            if type(receipt) is not dict:
+                return
+            query_id = receipt.get("authority_id")
+            query_sha = receipt.get("query_sha256")
+            snapshot = receipt.get("admission_receipt_sha256")
+            compatibility = result.get("profile_fingerprint")
+            generation_id = result.get("generation_id")
+            revision_id = result.get("revision_id")
+            hits = result.get("hits")
+            if (any(type(item) is not str or not item for item in (query_id, generation_id, revision_id))
+                    or any(type(item) is not str or len(item) != 64
+                           or any(ch not in "0123456789abcdef" for ch in item)
+                           for item in (query_sha, snapshot, compatibility))
+                    or type(hits) is not list or len(hits) > 100):
+                return
+            if hashlib.sha256(query.encode("utf-8")).hexdigest() != query_sha:
+                return
+            from .media_presentation_contracts import HitKey
+            staged_hits: dict[str, dict[str, Any]] = {}
+            for hit in hits:
+                if type(hit) is not dict:
+                    return
+                if (type(hit.get("rank")) is not int or hit["rank"] < 1
+                        or type(hit.get("score")) not in (int, float)
+                        or not math.isfinite(hit["score"])
+                        or type(hit.get("evidence_class")) is not str
+                        or not hit["evidence_class"]):
+                    return
+                bindings = hit.get("occurrence_bindings")
+                if type(bindings) is not list:
+                    return
+                for binding in bindings:
+                    if type(binding) is not dict:
+                        return
+                    occ_id = binding.get("occurrence_id")
+                    src_rev_id = binding.get("source_revision_id")
+                    auth_ref = binding.get("authorization_ref")
+                    temp_sha = binding.get("temporal_binding_sha256")
+                    if (any(type(item) is not str or not item for item in (occ_id, src_rev_id, auth_ref))
+                            or type(temp_sha) is not str or len(temp_sha) != 64
+                            or any(ch not in "0123456789abcdef" for ch in temp_sha)):
+                        return
+                    identity = HitKey.from_dict({
+                        "query_id": query_id,
+                        "query_sha256": query_sha,
+                        "snapshot_sha256": snapshot,
+                        "compatibility_sha256": compatibility,
+                        "generation_id": generation_id,
+                        "revision_id": revision_id,
+                        "row_id": 0,
+                        "expected_ordinal": 0,
+                        "window_fingerprint": hit["window_fingerprint"],
+                        "occurrence_id": occ_id,
+                        "source_revision_id": src_rev_id,
+                        "source_sha256": hit["source_sha256"],
+                        "stream_index": hit["stream_index"],
+                        "start_pts": hit["start_pts"],
+                        "end_pts_exclusive": hit["end_pts_exclusive"],
+                        "timebase_num": hit["timebase_num"],
+                        "timebase_den": hit["timebase_den"],
+                    })
+                    canonical_identity = json.dumps(identity.to_dict(), sort_keys=True, separators=(",", ":"))
+                    if canonical_identity in staged_hits:
+                        return
+                    staged_hits[canonical_identity] = {"identity": identity.to_dict(), "provenance": dict(hit)}
             key = (query_id, query_sha)
             self._staged = {key: {"query_id": query_id, "query_sha256": query_sha,
                 "snapshot_sha256": snapshot, "compatibility_sha256": compatibility,

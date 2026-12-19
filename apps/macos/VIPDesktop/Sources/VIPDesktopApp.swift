@@ -857,6 +857,21 @@ enum CachedPreviewByteAdmission {
     }
 }
 
+struct BridgeAuthorityReceipt: Decodable, Equatable {
+    let authority_id: String?
+    let authority_sha256: String?
+    let admission_receipt_sha256: String?
+    let query_sha256: String?
+}
+
+struct BridgeMediaAcceptSnapshot: Decodable, Equatable {
+    let query_id: String
+    let query_sha256: String
+    let snapshot_sha256: String
+    let compatibility_sha256: String
+    let accepted_hit_count: Int?
+}
+
 struct BridgeResult: Decodable {
     let status: String?
     let index_availability: String?
@@ -883,6 +898,7 @@ struct BridgeResult: Decodable {
     let index_evidence_state: String?
     let generation_id: String?
     let revision_id: String?
+    let source_revision_id: String?
     let video_space_id: String?
     let semantic_space_id: String?
     let source_count: Int?
@@ -902,6 +918,49 @@ struct BridgeResult: Decodable {
     let selection: BridgeSavedSelection?
     let resolution_state: String?
     let seek_request: BridgeSeekRequest?
+    let query_id: String?
+    let query_sha256: String?
+    let snapshot_sha256: String?
+    let compatibility_sha256: String?
+    let profile_fingerprint: String?
+    let authority_receipt: BridgeAuthorityReceipt?
+    let media_accept_snapshot: BridgeMediaAcceptSnapshot?
+
+    var resolvedMediaAcceptSnapshot: BridgeMediaAcceptSnapshot? {
+        if let nested = media_accept_snapshot,
+           !nested.query_id.isEmpty,
+           isValidSHA256(nested.query_sha256),
+           isValidSHA256(nested.snapshot_sha256),
+           isValidSHA256(nested.compatibility_sha256) {
+            return nested
+        }
+        if let queryID = query_id, !queryID.isEmpty,
+           let querySHA = query_sha256, isValidSHA256(querySHA),
+           let snapshotSHA = snapshot_sha256, isValidSHA256(snapshotSHA),
+           let compatibilitySHA = compatibility_sha256, isValidSHA256(compatibilitySHA) {
+            return BridgeMediaAcceptSnapshot(
+                query_id: queryID,
+                query_sha256: querySHA,
+                snapshot_sha256: snapshotSHA,
+                compatibility_sha256: compatibilitySHA,
+                accepted_hit_count: nil
+            )
+        }
+        if let receipt = authority_receipt,
+           let queryID = receipt.authority_id, !queryID.isEmpty,
+           let querySHA = receipt.query_sha256, isValidSHA256(querySHA),
+           let snapshotSHA = receipt.admission_receipt_sha256, isValidSHA256(snapshotSHA),
+           let compatibilitySHA = profile_fingerprint, isValidSHA256(compatibilitySHA) {
+            return BridgeMediaAcceptSnapshot(
+                query_id: queryID,
+                query_sha256: querySHA,
+                snapshot_sha256: snapshotSHA,
+                compatibility_sha256: compatibilitySHA,
+                accepted_hit_count: nil
+            )
+        }
+        return nil
+    }
 }
 
 private struct MediaStatusBridgeEnvelope: Decodable {
@@ -1766,6 +1825,11 @@ final class DiscoveryModel: ObservableObject {
     @Published var videoConfigPath = "" { didSet { if oldValue != videoConfigPath { handleStartupSettingsChange() } } }
     @Published var videoHits: [BridgeVideoHit] = []
     @Published var selectedVideoHit: BridgeVideoHit?
+    @Published private(set) var acknowledgedActualPilotSnapshot: BridgeMediaAcceptSnapshot?
+    private var acknowledgedActualPilotContextID: UUID?
+    @Published private(set) var videoHitPreviews: [String: NSImage] = [:]
+    @Published private(set) var videoHitPreviewStatuses: [String: String] = [:]
+    private var videoHitPreviewGeneration: UInt64 = 0
     @Published private(set) var personalLocalLibrarySearchCapability: PersonalLocalLibrarySearchCapability = .unconfigured
     @Published var personalLocalQuery = "" {
         didSet { if oldValue != personalLocalQuery { invalidatePersonalLocalResultsForQueryChange() } }
@@ -2121,6 +2185,11 @@ final class DiscoveryModel: ObservableObject {
         videoHits = []
         selectedCandidate = nil
         selectedVideoHit = nil
+        acknowledgedActualPilotSnapshot = nil
+        acknowledgedActualPilotContextID = nil
+        videoHitPreviewGeneration &+= 1
+        videoHitPreviews = [:]
+        videoHitPreviewStatuses = [:]
         hybridTerminology = nil
         hybridLexicalState = nil
         activeRepresentationKind = retrievalMode == .video ? "VIDEO_WINDOW" : "POINT"
@@ -2801,11 +2870,176 @@ final class DiscoveryModel: ObservableObject {
         if section != destination { section = destination }
     }
 
+    private func acknowledgeActualPilotSnapshot(_ snapshot: BridgeMediaAcceptSnapshot,
+                                                settings: BridgeStartupSettings,
+                                                contextID: UUID) async -> Bool {
+        guard contextID == startupContextID, settings == startupSettings else { return false }
+        do {
+            let envelope = try await mediaExchange("media_accept_snapshot", arguments: [
+                "query_id": snapshot.query_id,
+                "query_sha256": snapshot.query_sha256,
+                "snapshot_sha256": snapshot.snapshot_sha256,
+                "compatibility_sha256": snapshot.compatibility_sha256,
+            ], settings: settings, as: MediaAckPayload.self)
+            guard envelope.status == "OK",
+                  envelope.result?.status == "OK",
+                  envelope.result?.query_id == snapshot.query_id,
+                  let acceptedCount = envelope.result?.accepted_hit_count,
+                  acceptedCount >= 0,
+                  contextID == startupContextID,
+                  settings == startupSettings else { return false }
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func videoHitPreviewKey(for hit: BridgeVideoHit) -> String? {
+        guard hit.canRequestOriginalPlayback,
+              let occurrenceID = hit.occurrence_id, !occurrenceID.isEmpty,
+              let sourceRevisionID = hit.source_revision_id, !sourceRevisionID.isEmpty else {
+            return nil
+        }
+        return "\(occurrenceID)|\(sourceRevisionID)"
+    }
+
+    func videoHitPreviewImage(for hit: BridgeVideoHit) -> NSImage? {
+        guard let key = videoHitPreviewKey(for: hit) else { return nil }
+        return videoHitPreviews[key]
+    }
+
+    func videoHitPreviewStatus(for hit: BridgeVideoHit) -> String {
+        guard let key = videoHitPreviewKey(for: hit) else {
+            return "VIDEO_WINDOW preview unavailable"
+        }
+        return videoHitPreviewStatuses[key] ?? "VIDEO_WINDOW preview unavailable"
+    }
+
+    @discardableResult
+    func applyVideoHitPreviewResponse(
+        data: Data,
+        for hit: BridgeVideoHit,
+        requestedKind: String
+    ) -> Bool {
+        guard let key = videoHitPreviewKey(for: hit) else { return false }
+        do {
+            let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+            let result = envelope.result
+            let metadata = LibraryPreviewMetadata.accepted(
+                envelopeStatus: envelope.status,
+                resultStatus: result?.status,
+                availability: result?.availability,
+                requestedKind: requestedKind,
+                responseKind: result?.preview_kind,
+                streamIndex: result?.stream_index,
+                layout: result?.layout,
+                frameCount: result?.frame_count,
+                offsets: result?.requested_sample_offsets_seconds,
+                timingBasis: result?.timing_basis
+            )
+            let revisionMatches = result?.source_revision_id == nil || result?.source_revision_id == hit.source_revision_id
+            if let metadata,
+               metadata.streamIndex == hit.stream_index,
+               revisionMatches,
+               let decodedImage = CachedPreviewByteAdmission.decodedImage(result?.preview_bytes_base64) {
+                videoHitPreviews[key] = decodedImage
+                videoHitPreviewStatuses[key] = "Cached \(requestedKind == "FILMSTRIP" ? "filmstrip" : "contact sheet") · six requested offsets · not native PTS."
+                return true
+            }
+        } catch {}
+        videoHitPreviews[key] = nil
+        videoHitPreviewStatuses[key] = "VIDEO_WINDOW preview unavailable"
+        return false
+    }
+
+    func loadVideoHitPreview(for hit: BridgeVideoHit, kind: String = "CONTACT_SHEET", userInitiated: Bool = true) {
+        guard let key = videoHitPreviewKey(for: hit),
+              let occurrenceID = hit.occurrence_id,
+              !pythonPath.isEmpty, !projectRoot.isEmpty, !manifestPath.isEmpty, !indexRoot.isEmpty else {
+            if let key = videoHitPreviewKey(for: hit) {
+                videoHitPreviews[key] = nil
+                videoHitPreviewStatuses[key] = "VIDEO_WINDOW preview unavailable"
+            }
+            return
+        }
+        if userInitiated && isWorking { return }
+        let generation = videoHitPreviewGeneration
+        let settings = startupSettings
+        let contextID = startupContextID
+        if userInitiated { isWorking = true }
+        videoHitPreviewStatuses[key] = "Loading cached \(kind == "FILMSTRIP" ? "filmstrip" : "contact sheet")…"
+        Task {
+            defer { if userInitiated { isWorking = false } }
+            do {
+                let data = try await Task.detached(priority: .userInitiated) { [bridge] in
+                    try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "cached_preview_identity", arguments: [
+                            "occurrence_id": occurrenceID,
+                            "preview_kind": kind,
+                        ])
+                    }
+                }.value
+                guard generation == videoHitPreviewGeneration,
+                      contextID == startupContextID,
+                      settings == startupSettings else { return }
+                _ = applyVideoHitPreviewResponse(data: data, for: hit, requestedKind: kind)
+            } catch {
+                guard generation == videoHitPreviewGeneration,
+                      contextID == startupContextID,
+                      settings == startupSettings else { return }
+                videoHitPreviews[key] = nil
+                videoHitPreviewStatuses[key] = "VIDEO_WINDOW preview unavailable"
+            }
+        }
+    }
+
+    private func loadVisibleVideoHitPreviews(
+        for hits: [BridgeVideoHit],
+        generation: UInt64,
+        settings: BridgeStartupSettings,
+        contextID: UUID
+    ) async {
+        guard !settings.pythonPath.isEmpty, !settings.projectRoot.isEmpty,
+              !settings.manifestPath.isEmpty, !settings.indexRoot.isEmpty else { return }
+        var seenKeys = Set<String>()
+        for hit in hits {
+            guard generation == videoHitPreviewGeneration,
+                  contextID == startupContextID,
+                  settings == startupSettings else { return }
+            guard let key = videoHitPreviewKey(for: hit),
+                  let occurrenceID = hit.occurrence_id,
+                  seenKeys.insert(key).inserted else { continue }
+            do {
+                let data = try await Task.detached(priority: .utility) { [bridge] in
+                    try await bridge.performOnIOWorker {
+                        try bridge.run(settings: settings, operation: "cached_preview_identity", arguments: [
+                            "occurrence_id": occurrenceID,
+                            "preview_kind": "CONTACT_SHEET",
+                        ])
+                    }
+                }.value
+                guard generation == videoHitPreviewGeneration,
+                      contextID == startupContextID,
+                      settings == startupSettings else { return }
+                _ = applyVideoHitPreviewResponse(data: data, for: hit, requestedKind: "CONTACT_SHEET")
+            } catch {
+                guard generation == videoHitPreviewGeneration,
+                      contextID == startupContextID,
+                      settings == startupSettings else { return }
+                videoHitPreviews[key] = nil
+                videoHitPreviewStatuses[key] = "VIDEO_WINDOW preview unavailable"
+            }
+        }
+    }
+
     func selectVideoHit(_ hit: BridgeVideoHit) {
         guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) else { return }
         selectedVideoHit = hit
         clearPlayer()
         previewStatus = "Preview not requested."
+        if videoHitPreviewImage(for: hit) == nil && hit.canRequestOriginalPlayback {
+            loadVideoHitPreview(for: hit, kind: "CONTACT_SHEET", userInitiated: false)
+        }
     }
 
     func playVideoHitOriginalSource(_ hit: BridgeVideoHit) {
@@ -2892,7 +3126,12 @@ final class DiscoveryModel: ObservableObject {
         owner.owns(playerPresentationOwner)
     }
 
-    func applySearchResponse(_ response: BridgeEnvelope, forMode mode: RetrievalMode, settings: BridgeStartupSettings) {
+    func applySearchResponse(
+        _ response: BridgeEnvelope,
+        forMode mode: RetrievalMode,
+        settings: BridgeStartupSettings,
+        acknowledgedActualPilotSnapshot: BridgeMediaAcceptSnapshot? = nil
+    ) {
         guard retrievalMode == mode, startupSettings == settings else { return }
         let completedEmptyOutcome = response.status == "NO_MATCH"
             && (response.result?.status == "NO_MATCH" || response.result?.status == "ABSTAIN")
@@ -2903,16 +3142,27 @@ final class DiscoveryModel: ObservableObject {
             )
             return
         }
-        applySuccessfulSearchResponse(response, forMode: mode, settings: settings)
+        applySuccessfulSearchResponse(
+            response,
+            forMode: mode,
+            settings: settings,
+            acknowledgedActualPilotSnapshot: acknowledgedActualPilotSnapshot
+        )
     }
 
     private func applySuccessfulSearchResponse(
         _ response: BridgeEnvelope,
         forMode mode: RetrievalMode,
-        settings: BridgeStartupSettings
+        settings: BridgeStartupSettings,
+        acknowledgedActualPilotSnapshot: BridgeMediaAcceptSnapshot? = nil
     ) {
         selectedCandidate = nil
         selectedVideoHit = nil
+        self.acknowledgedActualPilotSnapshot = nil
+        self.acknowledgedActualPilotContextID = nil
+        videoHitPreviewGeneration &+= 1
+        videoHitPreviews = [:]
+        videoHitPreviewStatuses = [:]
         clearPlayer()
         previewStatus = "Preview not requested."
         cachedPreviewImage = nil
@@ -2931,10 +3181,27 @@ final class DiscoveryModel: ObservableObject {
                     videoSpaceID: response.result?.video_space_id
                 )
             }
+            if let snapshot = acknowledgedActualPilotSnapshot, response.status == "OK" {
+                self.acknowledgedActualPilotSnapshot = snapshot
+                self.acknowledgedActualPilotContextID = startupContextID
+            }
             let sessionLabel = settings.actualPilotRetrievalConfiguration != nil
                 ? "actual-pilot retrieval session"
                 : (settings.localV2Selected ? "local V2 session" : "local synthetic runtime")
             status = "\(videoHits.count) VIDEO_WINDOW hits · \(sessionLabel)"
+            let generation = videoHitPreviewGeneration
+            let hitsForPreview = videoHits
+            let contextID = startupContextID
+            if !hitsForPreview.isEmpty {
+                Task {
+                    await loadVisibleVideoHitPreviews(
+                        for: hitsForPreview,
+                        generation: generation,
+                        settings: settings,
+                        contextID: contextID
+                    )
+                }
+            }
         } else {
             videoHits = []
             candidates = response.result?.candidates ?? []
@@ -2946,7 +3213,8 @@ final class DiscoveryModel: ObservableObject {
     func applySearchResponse(
         _ response: BridgeEnvelope,
         submission: DiscoverySubmission,
-        settings: BridgeStartupSettings
+        settings: BridgeStartupSettings,
+        acknowledgedActualPilotSnapshot: BridgeMediaAcceptSnapshot? = nil
     ) -> Bool {
         guard activeSearchSubmissionID == submission.id,
               retrievalMode == submission.mode,
@@ -2973,7 +3241,12 @@ final class DiscoveryModel: ObservableObject {
             return false
         }
 
-        applySuccessfulSearchResponse(response, forMode: submission.mode, settings: settings)
+        applySuccessfulSearchResponse(
+            response,
+            forMode: submission.mode,
+            settings: settings,
+            acknowledgedActualPilotSnapshot: acknowledgedActualPilotSnapshot
+        )
         resultOrigin = .submittedQuery(submission)
         completeDiscoveryOperation(submission.id)
         return true
@@ -3037,6 +3310,11 @@ final class DiscoveryModel: ObservableObject {
         videoHits = []
         selectedCandidate = nil
         selectedVideoHit = nil
+        acknowledgedActualPilotSnapshot = nil
+        acknowledgedActualPilotContextID = nil
+        videoHitPreviewGeneration &+= 1
+        videoHitPreviews = [:]
+        videoHitPreviewStatuses = [:]
         hybridTerminology = nil
         hybridLexicalState = nil
         clearPlayer()
@@ -3072,6 +3350,11 @@ final class DiscoveryModel: ObservableObject {
         videoHits = []
         selectedCandidate = nil
         selectedVideoHit = nil
+        acknowledgedActualPilotSnapshot = nil
+        acknowledgedActualPilotContextID = nil
+        videoHitPreviewGeneration &+= 1
+        videoHitPreviews = [:]
+        videoHitPreviewStatuses = [:]
         activeRepresentationKind = "UNKNOWN"
         activeRepresentationIsExplicit = false
         resultOrigin = nil
@@ -3142,7 +3425,25 @@ final class DiscoveryModel: ObservableObject {
                     }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
-                _ = applySearchResponse(response, submission: submission, settings: settings)
+                var acknowledgedSnapshot: BridgeMediaAcceptSnapshot? = nil
+                if submission.mode == .video,
+                   settings.actualPilotRetrievalConfiguration != nil,
+                   response.status == "OK",
+                   let snapshot = response.result?.resolvedMediaAcceptSnapshot {
+                    if await acknowledgeActualPilotSnapshot(
+                        snapshot,
+                        settings: settings,
+                        contextID: submission.contextID
+                    ) {
+                        acknowledgedSnapshot = snapshot
+                    }
+                }
+                _ = applySearchResponse(
+                    response,
+                    submission: submission,
+                    settings: settings,
+                    acknowledgedActualPilotSnapshot: acknowledgedSnapshot
+                )
             } catch {
                 _ = applySearchFailure(message: error.localizedDescription, submission: submission)
             }
@@ -3777,6 +4078,111 @@ final class DiscoveryModel: ObservableObject {
               selectedCandidate?.id == candidate.id else { return false }
         if activeRepresentationIsExplicit && activeRepresentationKind != "POINT" { return false }
         return true
+    }
+
+    func actualPilotWindowHitIdentity(_ hit: BridgeVideoHit,
+                                      snapshot: BridgeMediaAcceptSnapshot) -> [String: Any]? {
+        guard hit.canRequestOriginalPlayback,
+              let occurrenceID = hit.occurrence_id, !occurrenceID.isEmpty,
+              let sourceRevisionID = hit.source_revision_id, !sourceRevisionID.isEmpty,
+              !snapshot.query_id.isEmpty,
+              isValidSHA256(snapshot.query_sha256),
+              isValidSHA256(snapshot.snapshot_sha256),
+              isValidSHA256(snapshot.compatibility_sha256),
+              !hit.generation_id.isEmpty, !hit.revision_id.isEmpty,
+              isValidSHA256(hit.window_fingerprint),
+              isValidSHA256(hit.source_sha256),
+              hit.vector_row_id >= 0, hit.expected_ordinal >= 0,
+              hit.stream_index >= 0,
+              hit.start_pts < hit.end_pts_exclusive,
+              hit.timebase_num > 0, hit.timebase_den > 0 else {
+            return nil
+        }
+        return [
+            "query_id": snapshot.query_id,
+            "query_sha256": snapshot.query_sha256,
+            "snapshot_sha256": snapshot.snapshot_sha256,
+            "compatibility_sha256": snapshot.compatibility_sha256,
+            "generation_id": hit.generation_id,
+            "revision_id": hit.revision_id,
+            "row_id": hit.vector_row_id,
+            "expected_ordinal": hit.expected_ordinal,
+            "window_fingerprint": hit.window_fingerprint,
+            "occurrence_id": occurrenceID,
+            "source_revision_id": sourceRevisionID,
+            "source_sha256": hit.source_sha256,
+            "stream_index": hit.stream_index,
+            "start_pts": hit.start_pts,
+            "end_pts_exclusive": hit.end_pts_exclusive,
+            "timebase_num": hit.timebase_num,
+            "timebase_den": hit.timebase_den,
+        ]
+    }
+
+    func canSaveActualPilotVideoHit(_ hit: BridgeVideoHit) -> Bool {
+        guard selectedCollection != nil,
+              let snapshot = acknowledgedActualPilotSnapshot,
+              acknowledgedActualPilotContextID == startupContextID,
+              videoHits.contains(hit),
+              actualPilotWindowHitIdentity(hit, snapshot: snapshot) != nil,
+              !isWorking else { return false }
+        return true
+    }
+
+    func saveActualPilotVideoHit(_ hit: BridgeVideoHit) {
+        guard let collection = selectedCollection,
+              canSaveActualPilotVideoHit(hit),
+              let snapshot = acknowledgedActualPilotSnapshot,
+              let hitIdentity = actualPilotWindowHitIdentity(hit, snapshot: snapshot),
+              let operation = beginCollectionOperation() else { return }
+        let (operationID, contextID, settings) = operation
+        let hitBox = BridgeRequestArgumentsBox(hitIdentity)
+        Task {
+            defer { finishCollectionOperation(operationID) }
+            var mutationAccepted = false
+            do {
+                let data = try await Task.detached { [bridge] in
+                    try await bridge.performOnIOWorker {
+                        try bridge.collectionAddWindowReference(
+                            settings: settings,
+                            collectionID: collection.collection_id,
+                            hit: hitBox.arguments
+                        )
+                    }
+                }.value
+                await pauseCollectionResponseForTesting()
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings),
+                      acknowledgedActualPilotSnapshot == snapshot,
+                      videoHits.contains(hit) else { return }
+                let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                guard envelope.status == "OK", let reference = envelope.result?.reference,
+                      reference.collection_id == collection.collection_id,
+                      reference.hit_key.queryID == snapshot.query_id,
+                      reference.hit_key.querySHA256 == snapshot.query_sha256,
+                      reference.hit_key.snapshotSHA256 == snapshot.snapshot_sha256,
+                      reference.hit_key.compatibilitySHA256 == snapshot.compatibility_sha256,
+                      reference.hit_key.occurrenceID == hit.occurrence_id,
+                      reference.hit_key.sourceRevisionID == hit.source_revision_id,
+                      reference.hit_key.streamIndex == Int64(hit.stream_index),
+                      reference.hit_key.startPTS == Int64(hit.start_pts),
+                      reference.hit_key.endPTSExclusive == Int64(hit.end_pts_exclusive),
+                      reference.hit_key.timebaseNum == Int64(hit.timebase_num),
+                      reference.hit_key.timebaseDen == Int64(hit.timebase_den) else {
+                    throw BridgeError.invalidPayload
+                }
+                mutationAccepted = true
+                guard try await refreshSelectedCollectionEvidence(
+                    collection, operationID: operationID, contextID: contextID, settings: settings,
+                    requiringWindowReferenceID: reference.selection_id
+                ) else { return }
+                status = "VIDEO_WINDOW saved; collection evidence refreshed."
+            } catch {
+                guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                status = mutationAccepted
+                    ? "VIDEO_WINDOW saved; mutation accepted, collection refresh unsuccessful."
+                    : "VIDEO_WINDOW could not be saved: \(error.localizedDescription)"
+            }
+        }
     }
 
     func canSavePersonalLocalWindow(_ hit: PersonalLocalSearchHit) -> Bool {
@@ -4916,10 +5322,16 @@ struct DiscoveryView: View {
                             if let hit = model.selectedVideoHit {
                                 VideoHitDetailPanel(
                                     hit: hit,
+                                    previewImage: model.videoHitPreviewImage(for: hit),
+                                    previewStatusText: model.videoHitPreviewStatus(for: hit),
                                     playbackStatus: model.previewStatus,
                                     player: model.player,
                                     playerIsOwned: model.ownsPlayer(for: .candidate("video-hit:\(hit.id)")),
                                     isWorking: model.isWorking,
+                                    hasSelectedCollection: model.selectedCollection != nil,
+                                    canSaveWindow: model.canSaveActualPilotVideoHit(hit),
+                                    onLoadPreview: { kind in model.loadVideoHitPreview(for: hit, kind: kind, userInitiated: true) },
+                                    onSaveWindow: { model.saveActualPilotVideoHit(hit) },
                                     onPlay: { model.playVideoHitOriginalSource(hit) }
                                 )
                             } else {
@@ -4941,10 +5353,16 @@ struct DiscoveryView: View {
                         if let hit = model.selectedVideoHit {
                             VideoHitDetailPanel(
                                 hit: hit,
+                                previewImage: model.videoHitPreviewImage(for: hit),
+                                previewStatusText: model.videoHitPreviewStatus(for: hit),
                                 playbackStatus: model.previewStatus,
                                 player: model.player,
                                 playerIsOwned: model.ownsPlayer(for: .candidate("video-hit:\(hit.id)")),
                                 isWorking: model.isWorking,
+                                hasSelectedCollection: model.selectedCollection != nil,
+                                canSaveWindow: model.canSaveActualPilotVideoHit(hit),
+                                onLoadPreview: { kind in model.loadVideoHitPreview(for: hit, kind: kind, userInitiated: true) },
+                                onSaveWindow: { model.saveActualPilotVideoHit(hit) },
                                 onPlay: { model.playVideoHitOriginalSource(hit) }
                             )
                         } else {
@@ -5022,6 +5440,7 @@ struct DiscoveryView: View {
             hit: hit,
             isSelected: model.selectedVideoHit?.id == hit.id,
             isWorking: model.isWorking,
+            preview: model.videoHitPreviewImage(for: hit),
             onSelect: { model.selectVideoHit(hit) }
         )
     }

@@ -137,19 +137,31 @@ class PilotBudgetSnapshot:
 class PilotRunBudget:
     """One in-memory, authority-bound budget shared by startup and retrieval."""
 
-    __slots__ = ("authority_id", "authority_sha256", "limits", "query_sha256",
+    __slots__ = ("authority_id", "authority_sha256", "limits", "query_sha256", "allow_open_queries",
                  "started_monotonic_ns", "_allowed_sources", "_assets", "_windows", "_queries",
                  "_refusals", "_refusal_reasons", "_terminal_reason", "_lock", "_operation_lock", "_seal")
     _SEAL = object()
 
     def __init__(self, authority_id: str, authority_sha256: str, limits: Mapping[str, Any],
-                 query_sha256: str, source_sha256s: tuple[str, ...], *, _seal=None):
+                 query_sha256: str | None, source_sha256s: tuple[str, ...], *,
+                 allow_open_queries: bool = False, _seal=None):
         if _seal is not self._SEAL:
             raise TypeError("PilotRunBudget is authority-issued")
+        if type(allow_open_queries) is not bool:
+            raise ValueError("PILOT_RUN_BUDGET_QUERY_SCOPE_EXCEEDED")
+        if allow_open_queries:
+            if query_sha256 is not None:
+                raise ValueError("PILOT_RUN_BUDGET_QUERY_SCOPE_EXCEEDED")
+            bound_query_sha256: str | None = None
+        else:
+            if type(query_sha256) is not str or _DIGEST.fullmatch(query_sha256) is None:
+                raise ValueError("PILOT_RUN_BUDGET_QUERY_SCOPE_EXCEEDED")
+            bound_query_sha256 = query_sha256
         object.__setattr__(self, "authority_id", authority_id)
         object.__setattr__(self, "authority_sha256", authority_sha256)
         object.__setattr__(self, "limits", MappingProxyType(dict(limits)))
-        object.__setattr__(self, "query_sha256", query_sha256)
+        object.__setattr__(self, "query_sha256", bound_query_sha256)
+        object.__setattr__(self, "allow_open_queries", allow_open_queries)
         object.__setattr__(self, "started_monotonic_ns", time.monotonic_ns())
         object.__setattr__(self, "_allowed_sources", frozenset(source_sha256s))
         object.__setattr__(self, "_assets", None)
@@ -244,7 +256,13 @@ class PilotRunBudget:
                     if len(self._refusal_reasons) < 128:
                         self._refusal_reasons.append("PILOT_RUN_BUDGET_ASSETS_NOT_BOUND")
                     raise ValueError("PILOT_RUN_BUDGET_ASSETS_NOT_BOUND")
-                if query_sha256 != self.query_sha256:
+                if self.allow_open_queries:
+                    if type(query_sha256) is not str or _DIGEST.fullmatch(query_sha256) is None:
+                        object.__setattr__(self, "_refusals", self._refusals + 1)
+                        if len(self._refusal_reasons) < 128:
+                            self._refusal_reasons.append("PILOT_RUN_BUDGET_QUERY_SCOPE_EXCEEDED")
+                        raise ValueError("PILOT_RUN_BUDGET_QUERY_SCOPE_EXCEEDED")
+                elif query_sha256 != self.query_sha256:
                     object.__setattr__(self, "_refusals", self._refusals + 1)
                     if len(self._refusal_reasons) < 128:
                         self._refusal_reasons.append("PILOT_RUN_BUDGET_QUERY_SCOPE_EXCEEDED")

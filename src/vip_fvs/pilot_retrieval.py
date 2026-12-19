@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 import hashlib
 import json
 import math
@@ -564,6 +565,27 @@ def retrieve_pilot_video_windows(
 
 
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_HARD_MAX_OPEN_QUERY_CHARS = 1024
+_MAX_OPEN_QUERY_TOP_K = 100
+
+
+def _validate_open_query_text(query: object, *, max_query_chars: int) -> str:
+    """Validate bounded multilingual natural-language query text and return UTF-8 SHA-256."""
+    if type(query) is not str:
+        raise ValueError("ACTUAL_PILOT_QUERY_INVALID")
+    try:
+        encoded = query.encode("utf-8", "strict")
+    except UnicodeEncodeError as exc:
+        raise ValueError("ACTUAL_PILOT_QUERY_INVALID") from exc
+    if not query.strip():
+        raise ValueError("ACTUAL_PILOT_QUERY_INVALID")
+    for ch in query:
+        code_point = ord(ch)
+        if code_point == 0 or code_point == 0x7F or (code_point < 0x20 and ch not in ("\t", "\n", "\r")):
+            raise ValueError("ACTUAL_PILOT_QUERY_INVALID")
+    if len(query) > max_query_chars or len(encoded) > max_query_chars * 4:
+        raise ValueError("ACTUAL_PILOT_QUERY_TOO_LONG")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -694,6 +716,7 @@ def retrieve_actual_pilot_video_windows_standalone(
     session_telemetry: StandaloneRetrievalSessionTelemetry,
     expected_runtime_identity: str | None = None,
     top_k: int = 10,
+    now_utc: datetime | None = None,
 ) -> PilotRetrievalResult:
     """Standalone post-BUILD RETRIEVAL over an admitted generation without a live BUILD runtime.
 
@@ -726,21 +749,39 @@ def retrieve_actual_pilot_video_windows_standalone(
             raise ValueError("ACTUAL_PILOT_RUNTIME_IDENTITY_MISMATCH")
 
     # Revalidate current pinned RETRIEVAL authority before every query.
+    refreshed_policy = None
+    assert_no_emergency_stop_fn = None
     if authority.payload.get("authority_mode") == "LOCAL_POLICY":
         from .local_policy_authority import (
             assert_no_emergency_stop,
             load_pinned_local_policy_authority,
             require_local_policy_operation,
         )
+        assert_no_emergency_stop_fn = assert_no_emergency_stop
         try:
             policy_path = authority.payload.get("local_policy_path")
             policy_sha256 = authority.trust_config_sha256
-            refreshed_policy = load_pinned_local_policy_authority(policy_path, policy_sha256)
+            refreshed_policy = load_pinned_local_policy_authority(
+                policy_path,
+                policy_sha256,
+                now_utc=now_utc,
+            )
             require_local_policy_operation(refreshed_policy, "RETRIEVAL")
-            assert_no_emergency_stop(refreshed_policy)
+        except ValueError as exc:
+            if str(exc) == "LOCAL_POLICY_EXPIRED":
+                authority.run_budget.terminate("LOCAL_POLICY_EXPIRED")
+                raise
+            authority.run_budget.terminate("RETRIEVAL_AUTHORITY_REVALIDATION_FAILED")
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_AUTHORITY_NO_LONGER_VALID") from exc
         except Exception as exc:
             authority.run_budget.terminate("RETRIEVAL_AUTHORITY_REVALIDATION_FAILED")
             raise ValueError("ACTUAL_PILOT_RETRIEVAL_AUTHORITY_NO_LONGER_VALID") from exc
+        # Pre-query EMERGENCY_STOP check outside any generic exception remapper.
+        try:
+            assert_no_emergency_stop(refreshed_policy)
+        except ValueError:
+            authority.run_budget.terminate("LOCAL_POLICY_EMERGENCY_STOP_ACTIVE")
+            raise
         if (
             authenticated_snapshot.authority_sha256 != authority.digest
             or authenticated_snapshot.admission_receipt_sha256
@@ -772,8 +813,20 @@ def retrieve_actual_pilot_video_windows_standalone(
 
     snapshot = authenticated_snapshot.snapshot
     payload = authority.payload
+    queries_block = payload.get("queries")
+    is_open_query = (
+        payload.get("authority_mode") == "LOCAL_POLICY"
+        and isinstance(queries_block, Mapping)
+        and queries_block.get("mode") == "OPEN_QUERY_LOCAL_POLICY"
+    )
+    if (
+        not is_open_query
+        and isinstance(queries_block, Mapping)
+        and queries_block.get("mode") == "OPEN_QUERY_LOCAL_POLICY"
+    ):
+        raise ValueError("OPEN_QUERY_REQUIRES_LOCAL_POLICY")
+
     try:
-        expected_query = payload["queries"]["query_sha256"]
         generation = payload["sealed_index"]["generation_id"]
         revision = payload["sealed_index"]["revision_id"]
         space_id = payload["sealed_index"]["space_id"]
@@ -783,20 +836,49 @@ def retrieve_actual_pilot_video_windows_standalone(
     except (KeyError, TypeError) as exc:
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID") from exc
 
-    if (
-        type(query) is not str
-        or not query
-        or hashlib.sha256(query.encode("utf-8")).hexdigest() != expected_query
-        or (snapshot.generation_id, snapshot.revision_id, snapshot.video_space_id)
-        != (generation, revision, space_id)
-        or tuple(record.metadata.get("window_fingerprint") for record in snapshot.records) != expected_windows
-        or {record.metadata.get("source_sha256") for record in snapshot.records} != expected_sources
-    ):
-        raise ValueError("ACTUAL_PILOT_RETRIEVAL_QUERY_OR_CORPUS_SCOPE_MISMATCH")
-
-    _require_compatible_snapshot(snapshot, generation, revision, text_runtime)
-    if type(top_k) is not int or top_k <= 0:
-        raise ValueError("VIDEO_RETRIEVAL_TOP_K_INVALID")
+    if is_open_query:
+        if (
+            set(queries_block) != {"mode", "max_query_chars"}
+            or type(queries_block["max_query_chars"]) is not int
+            or not 1 <= queries_block["max_query_chars"] <= _HARD_MAX_OPEN_QUERY_CHARS
+            or getattr(authority.run_budget, "allow_open_queries", False) is not True
+            or authority.run_budget.query_sha256 is not None
+        ):
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID")
+        query_digest = _validate_open_query_text(
+            query, max_query_chars=queries_block["max_query_chars"],
+        )
+        if (
+            (snapshot.generation_id, snapshot.revision_id, snapshot.video_space_id)
+            != (generation, revision, space_id)
+            or tuple(record.metadata.get("window_fingerprint") for record in snapshot.records) != expected_windows
+            or {record.metadata.get("source_sha256") for record in snapshot.records} != expected_sources
+        ):
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_QUERY_OR_CORPUS_SCOPE_MISMATCH")
+        _require_compatible_snapshot(snapshot, generation, revision, text_runtime)
+        if type(top_k) is not int or not 1 <= top_k <= _MAX_OPEN_QUERY_TOP_K:
+            raise ValueError("ACTUAL_PILOT_TOP_K_INVALID")
+    else:
+        try:
+            expected_query = payload["queries"]["query_sha256"]
+        except (KeyError, TypeError) as exc:
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID") from exc
+        if getattr(authority.run_budget, "allow_open_queries", False) is not False:
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID")
+        if (
+            type(query) is not str
+            or not query
+            or hashlib.sha256(query.encode("utf-8")).hexdigest() != expected_query
+            or (snapshot.generation_id, snapshot.revision_id, snapshot.video_space_id)
+            != (generation, revision, space_id)
+            or tuple(record.metadata.get("window_fingerprint") for record in snapshot.records) != expected_windows
+            or {record.metadata.get("source_sha256") for record in snapshot.records} != expected_sources
+        ):
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_QUERY_OR_CORPUS_SCOPE_MISMATCH")
+        query_digest = hashlib.sha256(query.encode("utf-8")).hexdigest()
+        _require_compatible_snapshot(snapshot, generation, revision, text_runtime)
+        if type(top_k) is not int or top_k <= 0:
+            raise ValueError("VIDEO_RETRIEVAL_TOP_K_INVALID")
 
     # Validate current standalone retrieval-session telemetry against resource ceilings.
     # Historical video_inputs MUST remain 0 in current retrieval telemetry.
@@ -823,11 +905,24 @@ def retrieve_actual_pilot_video_windows_standalone(
         raise ValueError("ACTUAL_PILOT_STANDALONE_RESOURCE_CEILING_EXCEEDED")
 
     budget = authority.run_budget
-    query_digest = hashlib.sha256(query.encode("utf-8")).hexdigest()
     budget.check_runtime("before-standalone-actual-retrieval")
     budget.reserve_query(query_digest)
     try:
+        # Pre-encode EMERGENCY_STOP check outside any generic exception remapper.
+        if refreshed_policy is not None and assert_no_emergency_stop_fn is not None:
+            try:
+                assert_no_emergency_stop_fn(refreshed_policy)
+            except ValueError:
+                budget.terminate("LOCAL_POLICY_EMERGENCY_STOP_ACTIVE")
+                raise
         query_batch = text_runtime.embed_texts((query,))
+        # Post-encode EMERGENCY_STOP check outside any generic exception remapper.
+        if refreshed_policy is not None and assert_no_emergency_stop_fn is not None:
+            try:
+                assert_no_emergency_stop_fn(refreshed_policy)
+            except ValueError:
+                budget.terminate("LOCAL_POLICY_EMERGENCY_STOP_ACTIVE")
+                raise
         budget.check_runtime("after-standalone-actual-query-encoding")
         hits = _score_video_window_snapshot(snapshot, query_batch[0], text_runtime.profile, top_k)
         budget.check_runtime("after-standalone-actual-ranking")

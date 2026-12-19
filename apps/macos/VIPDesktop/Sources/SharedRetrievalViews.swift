@@ -1,5 +1,6 @@
 import SwiftUI
 import AVKit
+import AppKit
 
 enum RetrievalMode: String, CaseIterable, Identifiable {
     case dense = "Dense"
@@ -219,10 +220,16 @@ struct VideoHitRow: View {
 
 struct VideoHitDetailPanel: View {
     let hit: BridgeVideoHit
+    var previewImage: NSImage? = nil
+    var previewStatusText: String? = nil
     var playbackStatus: String? = nil
     var player: AVPlayer? = nil
     var playerIsOwned: Bool = false
     var isWorking: Bool = false
+    var hasSelectedCollection: Bool = false
+    var canSaveWindow: Bool = false
+    var onLoadPreview: ((String) -> Void)? = nil
+    var onSaveWindow: (() -> Void)? = nil
     var onPlay: (() -> Void)? = nil
 
     var body: some View {
@@ -230,6 +237,32 @@ struct VideoHitDetailPanel: View {
             VStack(alignment: .leading, spacing: 14) {
                 Label("VIDEO_WINDOW", systemImage: "film")
                     .font(.title3.weight(.semibold))
+                if let previewImage {
+                    Image(nsImage: previewImage)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: 480, maxHeight: 240)
+                        .accessibilityLabel("Cached visual preview for VIDEO_WINDOW; requested visual offsets are not native media timing")
+                } else if hit.canRequestOriginalPlayback {
+                    Label("VIDEO_WINDOW preview unavailable", systemImage: "lock.slash")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 72)
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                }
+                if let previewStatusText, !previewStatusText.isEmpty {
+                    Text(previewStatusText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if hit.canRequestOriginalPlayback, let onLoadPreview {
+                    HStack(spacing: 8) {
+                        Button("Load cached contact sheet") { onLoadPreview("CONTACT_SHEET") }
+                            .disabled(isWorking)
+                        Button("Load cached filmstrip") { onLoadPreview("FILMSTRIP") }
+                            .disabled(isWorking)
+                    }
+                }
                 LabeledContent("Score", value: String(format: "%.4f", hit.score))
                 LabeledContent("Source timing", value: hit.timingSummary)
                 LabeledContent("Evidence class", value: hit.evidence_class)
@@ -238,17 +271,27 @@ struct VideoHitDetailPanel: View {
                 LabeledContent("Revision", value: hit.revision_id)
                 LabeledContent("Window fingerprint", value: hit.window_fingerprint)
                 Divider()
-                if hit.canRequestOriginalPlayback, let onPlay {
-                    Button("Play & Seek Original Source", systemImage: "play.circle", action: onPlay)
-                        .disabled(isWorking)
-                    if let playbackStatus {
-                        Text(playbackStatus)
+                if hit.canRequestOriginalPlayback {
+                    if hasSelectedCollection, let onSaveWindow {
+                        Button("Save VIDEO_WINDOW to selected collection", systemImage: "bookmark", action: onSaveWindow)
+                            .disabled(isWorking || !canSaveWindow)
+                    } else if onSaveWindow != nil {
+                        Text("Select or create a collection in Collections to save this VIDEO_WINDOW.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    if playerIsOwned, let player {
-                        NativePlayerView(player: player)
-                            .frame(minHeight: 240)
+                    if let onPlay {
+                        Button("Play & Seek Original Source", systemImage: "play.circle", action: onPlay)
+                            .disabled(isWorking)
+                        if let playbackStatus {
+                            Text(playbackStatus)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        if playerIsOwned, let player {
+                            NativePlayerView(player: player)
+                                .frame(minHeight: 240)
+                        }
                     }
                 } else {
                     Label(
