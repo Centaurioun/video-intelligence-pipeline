@@ -109,6 +109,7 @@
   - **Gate 1:** `144/144` targeted Python, `47/47` `test_open_query_local_policy.py`, `2530 passed, 8 failed, 2 skipped, 1 xfailed` full `tests/vip_fvs/` (**0 new regressions** beyond the 8 documented `d8cf5ab9` baseline exceptions), `346 executed / 7 skipped / 0 failures` Swift.
   - **Gate 2:** Code Reviewer **PASS** + Empirical Challenger **PASS**.
 - **Track D (Release-Candidate Documentation Polish) — COMPLETE:** Reconciled `docs/project/LOCAL_DISCOVERY_RUNBOOK.md`, `LEDGER.md`, and `AUTHORITY_AND_RELEASE_DECISION_PACKET.md`.
+- **Final Principal Architect Closure (`VIP-RUL-384`) — ACCEPTED:** Principal Architect issued **`VIP-RUL-384`** (`TRACKS_A_D_ENGINEERING_CLOSURE_ACCEPTED / VIP_DISCOVERY_LOCAL_SAMPLE_RELEASE_CANDIDATE_01_ACCEPTED / OWNER_HANDOVER_PREPARATION_AUTHORIZED`), designating **`VIP-DISCOVERY-LOCAL-SAMPLE-RC01`** on engineering commit `5294050dc` / delivery commit `af73d5ace`, accepting observed ~349 ms warm open-query latency (noted as a future profiling opportunity), and closing the `VIP-RUL-382` / `VIP-RUL-383` engineering campaign while keeping `C22–C24`, 400h archive (`NOT_OBSERVED`), canonical `main` (`4dda87bdc4`), and `F24` Owner acceptance reserved.
 
 ---
 
