@@ -13,13 +13,19 @@ from runtime_release import RuntimeResolutionError, resolve_release
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--generated-qualification", action="store_true")
     parser.add_argument("surface", choices=("desktop", "mcp", "info"))
     parser.add_argument("arguments", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     release_path = Path(__file__).resolve(strict=True).parents[2]
     workspace = Path(os.environ.get("VIP_WORKSPACE", str(Path.home() / "VIP-Workspace"))).expanduser()
     try:
-        runtime = resolve_release(workspace, release_path)
+        if args.generated_qualification:
+            if args.arguments != ([] if args.surface == "info" else ["--help"]):
+                parser.error("Generated qualification allows only info and parser probes")
+            runtime = resolve_release(workspace, release_path, generated=True)
+        else:
+            runtime = resolve_release(workspace, release_path)
     except RuntimeResolutionError as error:
         parser.error(str(error))
     if Path(sys.executable).absolute() != runtime.python_executable:

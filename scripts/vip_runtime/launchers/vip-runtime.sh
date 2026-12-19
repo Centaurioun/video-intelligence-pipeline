@@ -4,6 +4,12 @@ if [ "$#" -lt 1 ]; then
     echo "Usage: vip-runtime.sh {desktop|mcp|info} [application arguments...]" >&2
     exit 64
 fi
+vip_generated=
+if [ "$1" = "--generated-qualification" ]; then
+    vip_generated=--generated-qualification
+    shift
+    [ "$#" -ge 1 ] && [ -n "${VIP_WORKSPACE:-}" ] || exit 64
+fi
 vip_surface=$1
 shift
 case "$vip_surface" in
@@ -23,4 +29,7 @@ if [ -z "${vip_python:-}" ] || [ ! -x "$vip_python" ]; then
     exit 78
 fi
 export PYTHONDONTWRITEBYTECODE=1
+if [ -n "$vip_generated" ]; then
+    exec "$vip_python" "$vip_launcher_dir/vip_runtime/launch.py" "$vip_generated" "$vip_surface" "$@"
+fi
 exec "$vip_python" "$vip_launcher_dir/vip_runtime/launch.py" "$vip_surface" "$@"

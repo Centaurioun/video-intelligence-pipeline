@@ -30,8 +30,8 @@ def _patch_openers(monkeypatch, *, authorization_value, session, executor_factor
     import vip_fvs.personal_local_library_session as library_session
 
     identity_class = type("FakeIdentity", (), {
-        "__init__": lambda self, **values: setattr(self, "marker", values["marker"]),
-        "canonical_record": lambda self: {"marker": self.marker},
+        "__init__": lambda self, **values: setattr(self, "_values", values),
+        "canonical_record": lambda self: self._values,
     })
     monkeypatch.setattr(local_semantic, "DirectModalityEG2Identity", identity_class)
 
@@ -94,6 +94,53 @@ def test_opener_reopens_pinned_authority_and_constructs_only_executor(tmp_path, 
     assert captured["loader_request"]["direct_modality_identity"].canonical_record() == {
         "marker": "generated-test-identity",
     }
+
+
+def test_transport_selects_shared_owner_executor_and_has_no_local_loader_fallback(tmp_path, monkeypatch):
+    identity_value = {
+        "marker": "generated-test-identity", "model_revision": "generated-revision",
+        "weights_sha256": "a" * 64, "processor_digest": "b" * 64,
+    }
+    identity_path = tmp_path / "direct-identity.json"
+    identity_raw = canonical_bytes(identity_value)
+    identity_path.write_bytes(identity_raw)
+    state_root = tmp_path / "state"
+    state_root.mkdir()
+    authorization_value = {
+        "direct_modality_identity_path": str(identity_path),
+        "direct_modality_identity_sha256": hashlib.sha256(identity_raw).hexdigest(),
+        "state_root_path": str(state_root),
+    }
+    authorization_path = tmp_path / "authorization.json"
+    authorization_raw = b"generated authorization record"
+    authorization_path.write_bytes(authorization_raw)
+    auth_sha = hashlib.sha256(authorization_raw).hexdigest()
+    captured = {}
+
+    class ExecutorFactory:
+        def __init__(self, *, state_root, loader_request, runtime_loader, **kwargs):
+            captured.update(state_root=state_root, loader_request=loader_request,
+                            runtime_loader=runtime_loader, kwargs=kwargs)
+
+    session = SimpleNamespace(close=lambda: None)
+    _patch_openers(monkeypatch, authorization_value=authorization_value,
+                   session=session, executor_factory=ExecutorFactory)
+    args = _startup_args(tmp_path, authorization_path, auth_sha)
+    args.personal_local_model_owner_socket = str(tmp_path / "owner.sock")
+    args.personal_local_model_owner_release_json = (
+        '{"profile_fingerprint":"' + "c" * 64 +
+        '","release_id":"vip07-real-eg2-video-direct-modality-v2","revision":"generated-revision"}'
+    )
+    args.fake_embedder = True  # Shared-owner configuration takes precedence; it never falls back locally.
+
+    opened, executor = open_personal_local_library_search_from_transport_args(args)
+
+    assert opened is session and isinstance(executor, ExecutorFactory)
+    assert captured["state_root"] == state_root
+    assert captured["loader_request"]["model_revision"] == "generated-revision"
+    assert captured["loader_request"]["direct_modality_identity"].canonical_record() == identity_value
+    assert captured["runtime_loader"].__name__ == "load"
+    assert captured["runtime_loader"].__closure__
 
 
 def test_opener_rejects_duplicate_identity_keys_before_reopening(tmp_path, monkeypatch):

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+import tempfile
 import hashlib
 import json
 import os
@@ -14,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Mapping
 
+GENERATED_SCHEMA = "vip-runtime-generated-tree.v1"
 MANIFEST_SCHEMA = "vip-runtime-release.v1"
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _GIT_ID = re.compile(r"^[0-9a-f]{40}$")
@@ -66,12 +69,49 @@ def _read_json(path: Path, purpose: str) -> dict[str, object]:
     return value
 
 
-def _validate_release(release_path: Path) -> tuple[dict[str, object], Path]:
+@contextmanager
+def generated_workspace():
+    """Only an isolated, privately created test workspace may receive generated trees."""
+    with tempfile.TemporaryDirectory(prefix="vip-qualification-", dir=Path("/tmp").resolve()) as name:
+        root = Path(name)
+        (root / "runtime/releases").mkdir(parents=True)
+        (root / "config").mkdir()
+        (root / ".generated-only").write_text(root.name)
+        yield root
+
+
+def _generated_root(root: Path) -> Path:
+    marker = root / ".generated-only"
+    if (root.parent != Path("/tmp").resolve() or not re.fullmatch(r"vip-qualification-[a-z0-9_]{8}", root.name)
+            or not root.is_dir() or root.resolve() != root or root.stat().st_uid != os.getuid()
+            or root.stat().st_mode & 0o077 or not marker.is_file() or marker.is_symlink()
+            or marker.read_text() != root.name or any(not child.is_dir() or child.is_symlink()
+                for child in (root / "runtime", root / "runtime/releases", root / "config"))):
+        raise RuntimeResolutionError("Generated qualification requires an isolated private workspace")
+    return root
+
+
+def _generated_destination(path: Path) -> Path:
+    if len(path.parents) < 3:
+        raise RuntimeResolutionError("Generated destination outside isolated release store")
+    root = _generated_root(path.parents[2])
+    if path.parent != root / "runtime/releases" or path.is_symlink() or path.name in ("", ".", ".."):
+        raise RuntimeResolutionError("Generated release destination invalid")
+    return root
+
+
+def _validate_release(release_path: Path, *, generated: bool = False) -> tuple[dict[str, object], Path]:
     manifest = _read_json(release_path / "release-manifest.json", "release manifest")
-    if manifest.get("schema") != MANIFEST_SCHEMA:
+    if generated:
+        _generated_destination(release_path)
+        if (manifest.get("schema") != GENERATED_SCHEMA or "source_commit" in manifest
+                or not _SHA256.fullmatch(str(manifest.get("inventory_sha256", "")))
+                or manifest.get("release_id") != "generated-" + str(manifest.get("source_tree"))):
+            raise RuntimeResolutionError("Invalid generated release schema or binding")
+    elif manifest.get("schema") != MANIFEST_SCHEMA:
         raise RuntimeResolutionError("Unsupported VIP release manifest schema")
     release_id = manifest.get("release_id")
-    commit = manifest.get("source_commit")
+    commit = manifest.get("base_commit" if generated else "source_commit")
     tree = manifest.get("source_tree")
     files = manifest.get("files")
     if (not isinstance(release_id, str) or not release_id
@@ -201,10 +241,11 @@ def resolve_current(
     environment: Mapping[str, str] | None = None,
     require_media_tools: bool = True,
     _pinned_release: Path | None = None,
+    generated: bool = False,
 ) -> ResolvedRuntimeRelease:
     """Resolve active release exactly once and return process-stable settings."""
     env = dict(os.environ if environment is None else environment)
-    root = workspace.expanduser().resolve(strict=False)
+    root = _generated_root(workspace) if generated else workspace.expanduser().resolve(strict=False)
     release_store = root / "runtime" / "releases"
     current = root / "runtime" / "current"
     try:
@@ -214,7 +255,7 @@ def resolve_current(
         raise RuntimeResolutionError(f"Active VIP release is unavailable or outside the managed release store: {current}") from error
     if not selected.is_dir():
         raise RuntimeResolutionError(f"Active VIP release is not a directory: {selected}")
-    manifest, application = _validate_release(selected)
+    manifest, application = _validate_release(selected, generated=generated)
     config = _read_json(root / "config" / "runtime.json", "runtime configuration")
     dependencies = _locked_dependencies(application)
     configured = config.get("dependencies", [])
@@ -305,15 +346,16 @@ def _locked_dependencies(application: Path) -> list[dict[str, str]]:
 
 
 def resolve_release(workspace: Path, release_path: Path, *, environment: Mapping[str, str] | None = None,
-                    require_media_tools: bool = True) -> ResolvedRuntimeRelease:
+                    require_media_tools: bool = True, generated: bool = False) -> ResolvedRuntimeRelease:
     """Validate the exact release selected by a launcher without following current again."""
     return resolve_current(workspace, environment=environment, require_media_tools=require_media_tools,
-                           _pinned_release=release_path)
+                           _pinned_release=release_path, generated=generated)
 
 
-def verify_release_startup(release_path: Path, python_executable: Path, *, environment: Mapping[str, str] | None = None) -> None:
+def verify_release_startup(release_path: Path, python_executable: Path, *, environment: Mapping[str, str] | None = None,
+                           generated: bool = False) -> None:
     """Run installed module-origin probes without loading configured model assets."""
-    manifest, application = _validate_release(release_path.resolve(strict=True))
+    manifest, application = _validate_release(release_path.resolve(strict=True), generated=generated)
     del manifest
     # Preserve a virtual environment's lexical executable path; resolving its
     # symlink can bypass the venv prefix and lose its installed distributions.
@@ -386,14 +428,16 @@ def _replace_current(workspace: Path, target: Path) -> None:
 
 
 def activate_release(workspace: Path, stage: Path, *, python_executable: Path,
-                     environment: Mapping[str, str] | None = None) -> Path:
+                     environment: Mapping[str, str] | None = None, generated: bool = False) -> Path:
     """Publish a validated sibling stage and atomically select it; old releases remain."""
-    root = workspace.expanduser().resolve(strict=True)
+    root = _generated_root(workspace) if generated else workspace.expanduser().resolve(strict=True)
     store = root / "runtime" / "releases"
+    if generated and (_generated_destination(stage) != root or not stage.name.startswith(".stage")):
+        raise RuntimeResolutionError("Generated stage outside isolated workspace")
     candidate = stage.expanduser().resolve(strict=True)
     if candidate.parent != store.resolve(strict=True):
         raise RuntimeResolutionError("Release staging directory must be a sibling inside runtime/releases")
-    manifest, _application = _validate_release(candidate)
+    manifest, _application = _validate_release(candidate, generated=generated)
     release_id = str(manifest["release_id"])
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,96}", release_id):
         raise RuntimeResolutionError("Release identity cannot be used as a safe directory name")
@@ -407,28 +451,28 @@ def activate_release(workspace: Path, stage: Path, *, python_executable: Path,
         raise RuntimeResolutionError("Runtime dependencies must be a list in config/runtime.json")
     _validate_python(str(python_executable), environment or os.environ,
                      required_dependencies + additional_dependencies)
-    verify_release_startup(candidate, python_executable, environment=environment)
+    verify_release_startup(candidate, python_executable, environment=environment, generated=generated)
     try:
         os.rename(candidate, final)
     except OSError as error:
         raise RuntimeResolutionError(f"Could not publish staged VIP release {candidate}: {error}") from error
     # Revalidate the exact published path before changing current.
-    _validate_release(final)
+    _validate_release(final, generated=generated)
     _replace_current(root, final)
     return final
 
 
-def rollback_release(workspace: Path, release_id: str) -> Path:
+def rollback_release(workspace: Path, release_id: str, *, generated: bool = False) -> Path:
     """Explicitly select a previously retained, integrity-checked release."""
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,96}", release_id):
         raise RuntimeResolutionError("Invalid rollback release identity")
-    root = workspace.expanduser().resolve(strict=True)
+    root = _generated_root(workspace) if generated else workspace.expanduser().resolve(strict=True)
     target = (root / "runtime" / "releases" / release_id).resolve(strict=True)
     try:
         target.relative_to((root / "runtime" / "releases").resolve(strict=True))
     except ValueError as error:
         raise RuntimeResolutionError("Rollback target is outside the managed release store") from error
-    manifest, _application = _validate_release(target)
+    manifest, _application = _validate_release(target, generated=generated)
     if manifest.get("release_id") != release_id:
         raise RuntimeResolutionError("Rollback release identity does not match its manifest")
     _replace_current(root, target)

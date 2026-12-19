@@ -1,0 +1,20 @@
+import os
+
+from vip_fvs.personal_model_resources import ProcessRSSMonitor, sample_process_rss_bytes
+
+
+def test_process_rss_is_current_resident_bytes_not_peak_or_mps_telemetry():
+    value=sample_process_rss_bytes(os.getpid())
+    assert type(value) is int and value > 0
+
+
+def test_monitor_reports_sample_and_threshold_as_distinct_rss_values():
+    samples=iter([20_000_000, 40_000_000])
+    monitor=ProcessRSSMonitor(32_000_000, interval=0.0,
+                              sampler=lambda _pid: next(samples))
+    assert monitor.check(123) is None
+    outcome=monitor.check(123)
+    assert outcome.code=="RSS_THRESHOLD_EXCEEDED"
+    assert outcome.sample.rss_bytes==40_000_000
+    assert outcome.sample.process_id==123
+    assert not hasattr(outcome.sample,"mps_bytes")

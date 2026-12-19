@@ -36,6 +36,17 @@ _FILTER_SCHEMA = {"type": "object", "properties": _FILTER_PROPERTIES,
 _TOP_K = {"type": "integer", "minimum": 1, "maximum": 100}
 _READ_ONLY = types.ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 _TOOLS = (
+    types.Tool(name="library_list", description="List authorized personal libraries.", inputSchema={
+        "type": "object", "properties": {}, "required": [], "additionalProperties": False},
+        annotations=_READ_ONLY),
+    types.Tool(name="library_status", description="Check job progress and verified coverage.", inputSchema={
+        "type": "object", "properties": {"library_id": {"type": "string"}},
+        "required": ["library_id"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="library_search", description="Search an authorized library by ID.", inputSchema={
+        "type": "object", "properties": {"library_id": {"type": "string"},
+        "query": {"type": "string"}, "top_k": _TOP_K},
+        "required": ["library_id", "query", "top_k"], "additionalProperties": False},
+        annotations=_READ_ONLY),
     types.Tool(name="search", description="Search the trusted local VIP index.", inputSchema={
         "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K,
         "metadata_filter": _FILTER_SCHEMA}, "required": ["query"], "additionalProperties": False},

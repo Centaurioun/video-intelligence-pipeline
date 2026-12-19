@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import stat
+import uuid
 
 
 _ARGUMENTS = (
@@ -109,6 +110,10 @@ def add_personal_local_library_search_startup_arguments(parser: object) -> None:
     parser.add_argument("--personal-local-library-model-revision", default=None)
     parser.add_argument("--personal-local-library-weights-sha256", default=None)
     parser.add_argument("--personal-local-library-processor-digest", default=None)
+    parser.add_argument("--personal-local-model-owner-socket", default=None,
+                        help="AF_UNIX endpoint for the shared local model owner")
+    parser.add_argument("--personal-local-model-owner-release-json", default=None,
+                        help="canonical pinned release identity used by the shared owner")
 
 
 def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -219,9 +224,18 @@ def open_personal_local_library_search_from_transport_args(
         raise ValueError("FAKE_AND_REAL_EG2_MODE_AMBIGUOUS")
 
     values = tuple(getattr(args, name, None) for name in _LIBRARY_SEARCH_ARGUMENTS)
-    if all(value is None for value in values):
+    owner_values = (getattr(args, "personal_local_model_owner_socket", None),
+                    getattr(args, "personal_local_model_owner_release_json", None))
+    if all(value is None for value in values) and all(value is None for value in owner_values):
         return None, None
-    if any(type(value) is not str or not value for value in values):
+    if any(type(value) is not str or not value for value in values[:2]):
+        raise ValueError("PERSONAL_LOCAL_LIBRARY_STARTUP_ARGUMENTS_INCOMPLETE")
+    if any(value is not None for value in owner_values) and any(
+        type(value) is not str or not value for value in owner_values
+    ):
+        raise ValueError("PERSONAL_LOCAL_MODEL_OWNER_CONFIGURATION_INCOMPLETE")
+    shared_owner = all(type(value) is str and value for value in owner_values)
+    if not shared_owner and any(type(value) is not str or not value for value in values[2:]):
         raise ValueError("PERSONAL_LOCAL_LIBRARY_STARTUP_ARGUMENTS_INCOMPLETE")
 
     (authorization_path, authorization_sha256, model_root, model_revision,
@@ -263,6 +277,21 @@ def open_personal_local_library_search_from_transport_args(
     if canonical_bytes(identity.canonical_record()) != identity_raw:
         raise ValueError("EG2_DIRECT_MODALITY_IDENTITY_NONCANONICAL")
 
+    shared_client = None
+    if shared_owner:
+        from .personal_model_client import PersonalModelExecutionClient
+        from .personal_model_ipc import ReleaseIdentity
+        try:
+            release_value = json.loads(owner_values[1], object_pairs_hook=_unique_json_object)
+            release = ReleaseIdentity.from_wire(release_value)
+            if canonical_bytes(release.to_wire()) != owner_values[1].encode("utf-8"):
+                raise ValueError("PERSONAL_MODEL_RELEASE_IDENTITY_NONCANONICAL")
+        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as exc:
+            raise ValueError("PERSONAL_MODEL_RELEASE_IDENTITY_INVALID") from exc
+        shared_client = PersonalModelExecutionClient(
+            owner_values[0], release, client_id=f"vip-client-{uuid.uuid4().hex}",
+        )
+
     session = open_existing_authorized_library_session(
         stable_authorization_record=authorization_raw,
         expected_authorization_sha256=authorization_sha256,
@@ -273,13 +302,21 @@ def open_personal_local_library_search_from_transport_args(
             _sample_process_resources,
         )
         loader_request = {
-            "model_root": Path(model_root),
-            "model_revision": model_revision,
-            "weights_sha256": weights_sha256,
-            "processor_digest": processor_digest,
+            "model_root": Path(model_root) if model_root else Path("/"),
+            "model_revision": model_revision or identity.model_revision,
+            "weights_sha256": weights_sha256 or identity.weights_sha256,
+            "processor_digest": processor_digest or identity.processor_digest,
             "direct_modality_identity": identity,
         }
-        if fake_embedder:
+        if shared_client is not None:
+            from .personal_model_client import controller_backed_library_runtime_loader
+            executor = PersonalLocalLibrarySearchExecutor(
+                state_root=Path(authorization_value["state_root_path"]),
+                loader_request=loader_request,
+                runtime_loader=controller_backed_library_runtime_loader(shared_client),
+                resource_sampler=_sample_process_resources,
+            )
+        elif fake_embedder:
             executor = PersonalLocalLibrarySearchExecutor(
                 state_root=Path(authorization_value["state_root_path"]),
                 loader_request=loader_request,

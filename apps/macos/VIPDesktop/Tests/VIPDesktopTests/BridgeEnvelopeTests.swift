@@ -3594,6 +3594,29 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertFalse(launch.environment.keys.contains("VIP_FVS_PERSONAL_LOCAL_LIBRARY_SEARCH_AUTHORIZATION_RECORD"))
     }
 
+    func testAggregateStartupCanPinSharedOwnerWithoutRelyingOnAmbientEnvironment() throws {
+        let release = #"{"profile_fingerprint":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","release_id":"vip07-real-eg2-video-direct-modality-v2","revision":"revision-7"}"#
+        let configuration = PersonalLocalLibrarySearchStartupConfiguration(
+            authorizationRecord: "/trusted/authorization.json",
+            authorizationSHA256: String(repeating: "a", count: 64),
+            modelRoot: "/trusted/model", modelRevision: "revision-7",
+            weightsSHA256: String(repeating: "b", count: 64), processorDigest: "processor-digest",
+            modelOwnerSocket: "/private/vip/model-owner.sock", modelOwnerReleaseJSON: release
+        )
+        let launch = try makeBridgeLaunchConfiguration(
+            settings: BridgeStartupSettings(
+                pythonPath: "/usr/bin/python3", projectRoot: "/project",
+                manifestPath: "/manifest.json", indexRoot: "/index",
+                personalLocalLibrarySearchConfiguration: configuration
+            ), parentEnvironment: ["PATH": "/usr/bin"]
+        )
+        XCTAssertTrue(launch.arguments.contains("--personal-local-model-owner-socket"))
+        XCTAssertTrue(launch.arguments.contains("/private/vip/model-owner.sock"))
+        XCTAssertTrue(launch.arguments.contains("--personal-local-model-owner-release-json"))
+        XCTAssertTrue(launch.arguments.contains(release))
+        XCTAssertEqual(PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: launch.arguments), .configured(configuration))
+    }
+
     func testAggregateStartupParserDistinguishesAbsentPartialAndMalformedBindings() throws {
         XCTAssertEqual(PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: []), .unconfigured)
         XCTAssertEqual(
@@ -3622,6 +3645,16 @@ final class BridgeEnvelopeTests: XCTestCase {
             "--personal-local-library-weights-sha256", String(repeating: "b", count: 64),
             "--personal-local-library-processor-digest", "processor-digest",
         ]), .configured(configured))
+
+        XCTAssertEqual(PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: [
+            "--personal-local-library-search-authorization-record", "/trusted/record",
+            "--expected-personal-local-library-search-authorization-sha256", String(repeating: "a", count: 64),
+            "--personal-local-library-model-root", "/trusted/model",
+            "--personal-local-library-model-revision", "revision-7",
+            "--personal-local-library-weights-sha256", String(repeating: "b", count: 64),
+            "--personal-local-library-processor-digest", "processor-digest",
+            "--personal-local-model-owner-socket", "/private/vip/model-owner.sock",
+        ]), .invalid)
 
         let invalidLaunch = try makeBridgeLaunchConfiguration(
             settings: BridgeStartupSettings(

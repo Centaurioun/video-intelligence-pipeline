@@ -64,3 +64,29 @@ Desktop owns a long-lived `vip_fvs.bridge` child; standalone MCP owns a server p
 ## 6. CP00 disposition and recovery
 
 No product code, tests, manifests, model or source-media content were changed. No tests were run. Bootstrap records live under `docs/agent-runs/2026-12-19-codex-personal-product/`. The initial campaign commit/tree `e9af58b4b4248d35b44f4e6a2b4af354e06d7896` / `4d59c64ab470f859acb8afea076d0d37ef7aa9e1` was pushed to `origin/codex/vip-personal-product-completion-20261219` and independently fetched at the same commit/tree. The workspace verifier passed with one unrelated source/map integrity check skipped as `NOT_OBSERVED`; high-confidence secret scan found no tracked-file matches. To resume after interruption, inspect this file and `LEDGER.md`, verify `git -C /Users/yusuf/.codex/worktrees/vip-personal-product-completion-20261219 status --short --branch`, verify branch/base/remote HEAD, and continue only from the next actual ruling in the designated Architect conversation.
+
+## VIP-RUL-411 execution state — PAUSED
+
+This execution state supersedes earlier “continue” instructions until the Owner explicitly resumes the campaign. No operation was in progress at the pause boundary. Preserve all worktrees and do not commit, push, merge, sign, install, activate, or modify canonical main.
+
+| Worktree | HEAD/base | Exact candidate tree | State |
+|---|---|---|---|
+| `/Users/yusuf/.codex/worktrees/vip-rul410-cp04-integrated-20261219` | `96da43e38dce3115d05b1d59770e77d10e69269c` | `3f1a95399ab3dafb97b327dc3f0666b56239c439` | CP04 integrated qualification baseline; checkpoint `/Users/yusuf/.codex/vip-rul410-preservation-20261219-23`; independent receipt-only follow-up PASS. |
+| `/Users/yusuf/.codex/worktrees/vip-rul410-cp05-integrated-20261219` | `96da43e38dce3115d05b1d59770e77d10e69269c` | `2fcde1905c8b69df2131da168cbedaa730d6d522` | CP05 coherent integration baseline; checkpoint `/Users/yusuf/.codex/vip-rul410-preservation-20261219-26`; independent receipt-only review PASS. |
+| `/Users/yusuf/.codex/worktrees/vip-rul410-cp05-e-20261219` | detached at `96da43e38dce3115d05b1d59770e77d10e69269c` | staged tree `2fcde1905c8b69df2131da168cbedaa730d6d522`; pre-ledger working-tree tree `69c4c93e9baa61cbd4637041154f634e831b1c78` | CP05-E partial generated-only implementation; staged baseline plus unstaged tracked edits and two untracked E files. No independent E review. |
+
+The pause overlay at `/Users/yusuf/.codex/vip-rul411-pause-20261219` contains the exact unstaged diff, copies of untracked E source/test files, status snapshot, and SHA-256 inventory. Base it on checkpoint `-26` to reconstruct the pre-ledger working tree. Campaign ledger and this execution-state record are the only files added by the pause update; the primary checkout’s pre-existing `AGENTS.md` modification remains untouched.
+
+Last results before pause: CP05 integrated baseline suite 149 passed; CP05-E combined focused suite 155 passed in 13.77s before the final declared-unit accessor/test change; targeted job/indexing tests 13 passed after that change. These generated tests used the existing Python 3.13 project environment with `PYTHONPATH=src:experiments` and `TMPDIR=/tmp`. No source-media decoding or real model operation occurred. Resume work only after explicit Owner resumption, then establish the final post-ledger working-tree identity before further edits.
+
+## VIP-RUL-412–414 | Single-agent resumption
+
+Owner lifted 411. Verified pause overlay and baseline, reconstructed ab819bbcdd7538a272cbec0d102a74c6e856d2bf. Same detached CP05-E worktree and staged baseline. PA 413/414 allow generated work only. CP05-E dedicated CP04 client and seal completion, F generated single-revision publication and reopening. Focused model/library plus client routes and local search transport passed 165 tests in 14.58s. Self-review found changed evidence during inventory scan, reproduced and added final artifact verification. No independent acceptance. CP05-R01 cross-restart execution reconciliation and CP04-R06 remain open. Uncertain jobs block replacement and publication. Partial coverage tested with unsupported format only. Search, broader failure coverage, G packaging/bridge, H and I remain pending. Signing and remote publication held.
+
+Recover from /Users/yusuf/.codex/vip-rul412-checkpoint-20261219-03. Check SHA256SUMS and STATE.json. In a separate empty checkout at recorded base apply baseline.diff with git apply --index then overlay.diff with git apply without staging. Compare full tree using a temporary index. Preserve all earlier worktrees and checkpoints.
+
+RUL416 generated CP05-I checkpoint /Users/yusuf/.codex/vip-rul412-checkpoint-20261219-06 supersedes -03 for recovery using the same procedure. See LEDGER.md. No operational activation. CP06 planning only.
+
+## VIP-RUL-417–419
+
+See CP06_TRANSITION.md for the single transition packet and D01–D12. Checkpoint /Users/yusuf/.codex/vip-rul412-checkpoint-20261219-12 preserves the checkpoint 11 tested implementation plus evidence. Use the -03 recovery procedure with the new directory. RUL419 conditionally authorizes single-agent CP07 audit and bounded remediation after D and preservation. CP08 held. Never infer permission for signing, publication or operational activity.

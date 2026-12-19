@@ -26,6 +26,9 @@ struct LibraryWorkspaceView: View {
                         Button("Refresh", systemImage: "arrow.clockwise") { model.loadLibraryCatalog(filter: filter) }
                             .disabled(model.isWorking)
                     }
+                    if model.startupSettings.developmentRuntimeOverride, ProcessInfo.processInfo.environment["VIP_CP05_FIXTURE"] != nil {
+                        PersonalLibraryManagementView(model: model)
+                    }
                     Text("Metadata catalog browsing is independent of AI search and does not request media imagery.")
                         .font(.caption).foregroundStyle(.secondary)
                     Text(model.libraryCatalogScope.disclosure)

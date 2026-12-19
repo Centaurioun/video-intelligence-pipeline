@@ -74,9 +74,11 @@ struct PersonalLocalLibrarySearchStartupConfiguration: Equatable, Sendable {
     let modelRevision: String
     let weightsSHA256: String
     let processorDigest: String
+    var modelOwnerSocket: String? = nil
+    var modelOwnerReleaseJSON: String? = nil
 
     fileprivate var arguments: [(String, String)] {
-        [
+        var result = [
             ("--personal-local-library-search-authorization-record", authorizationRecord),
             ("--expected-personal-local-library-search-authorization-sha256", authorizationSHA256),
             ("--personal-local-library-model-root", modelRoot),
@@ -84,6 +86,13 @@ struct PersonalLocalLibrarySearchStartupConfiguration: Equatable, Sendable {
             ("--personal-local-library-weights-sha256", weightsSHA256),
             ("--personal-local-library-processor-digest", processorDigest),
         ]
+        if let modelOwnerSocket, let modelOwnerReleaseJSON {
+            result += [
+                ("--personal-local-model-owner-socket", modelOwnerSocket),
+                ("--personal-local-model-owner-release-json", modelOwnerReleaseJSON),
+            ]
+        }
+        return result
     }
 
     static func parse(arguments: [String]) -> PersonalLocalLibrarySearchCapability {
@@ -94,6 +103,8 @@ struct PersonalLocalLibrarySearchStartupConfiguration: Equatable, Sendable {
             "--personal-local-library-model-revision",
             "--personal-local-library-weights-sha256",
             "--personal-local-library-processor-digest",
+            "--personal-local-model-owner-socket",
+            "--personal-local-model-owner-release-json",
         ]
         var values: [String: String] = [:]
         var index = 0
@@ -106,7 +117,7 @@ struct PersonalLocalLibrarySearchStartupConfiguration: Equatable, Sendable {
             index += 2
         }
         guard !values.isEmpty else { return .unconfigured }
-        guard values.count == recognized.count,
+        guard values.count == 6 || values.count == 8,
               let authorizationRecord = values["--personal-local-library-search-authorization-record"],
               let authorizationSHA256 = values["--expected-personal-local-library-search-authorization-sha256"],
               let modelRoot = values["--personal-local-library-model-root"],
@@ -115,13 +126,19 @@ struct PersonalLocalLibrarySearchStartupConfiguration: Equatable, Sendable {
               let processorDigest = values["--personal-local-library-processor-digest"],
               !authorizationRecord.isEmpty, !modelRoot.isEmpty, !modelRevision.isEmpty, !processorDigest.isEmpty,
               isSHA256(authorizationSHA256), isSHA256(weightsSHA256) else { return .invalid }
+        let ownerSocket = values["--personal-local-model-owner-socket"]
+        let ownerRelease = values["--personal-local-model-owner-release-json"]
+        guard (ownerSocket == nil) == (ownerRelease == nil),
+              ownerSocket?.isEmpty != true, ownerRelease?.isEmpty != true else { return .invalid }
         return .configured(PersonalLocalLibrarySearchStartupConfiguration(
             authorizationRecord: authorizationRecord,
             authorizationSHA256: authorizationSHA256,
             modelRoot: modelRoot,
             modelRevision: modelRevision,
             weightsSHA256: weightsSHA256,
-            processorDigest: processorDigest
+            processorDigest: processorDigest,
+            modelOwnerSocket: ownerSocket,
+            modelOwnerReleaseJSON: ownerRelease
         ))
     }
 
@@ -159,6 +176,9 @@ struct BridgeLaunchConfiguration: Equatable, Sendable {
 
 func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
                                    parentEnvironment: [String: String]) throws -> BridgeLaunchConfiguration {
+    if parentEnvironment["VIP_CP05_FIXTURE"] != nil && !settings.developmentRuntimeOverride {
+        throw BridgeError.invalidArguments
+    }
     let collections = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("collections.sqlite3").path
     let previewCache = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("preview-cache").path
     let playbackPolicy = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("source-playback-policy.json").path
@@ -249,6 +269,14 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
         ]
         for key in ["PATH", "TMPDIR", "LANG", "LC_ALL"] {
             if let value = parentEnvironment[key] { environment[key] = value }
+        }
+        if let fixture = parentEnvironment["VIP_CP05_FIXTURE"] {
+            guard fixture.range(of: #"^/private/tmp/vip-generated-[a-z0-9]+$"#, options: .regularExpression) != nil,
+                  settings.indexRoot.isEmpty, settings.manifestPath.isEmpty else { throw BridgeError.invalidArguments }
+            environment["PYTHONDONTWRITEBYTECODE"] = "1"
+            environment.removeValue(forKey: "PYTHONPATH")
+            arguments = ["-I", "-B", "\(settings.projectRoot)/tests/vip_fvs/integration/personal_library_fixture.py",
+                         "desktop", fixture]
         }
         return BridgeLaunchConfiguration(executable: settings.pythonPath, arguments: arguments, environment: environment)
     }
@@ -2620,6 +2648,26 @@ final class DiscoveryModel: ObservableObject {
                   contextID == startupContextID else { return false }
             return true
         } catch { return false }
+    }
+
+    func manageLibrary(_ operation: BridgeOperation, _ arguments: [String: Any]) async throws -> ManagedLibraryReply {
+        let settings = startupSettings
+        guard settings.developmentRuntimeOverride, operation.rawValue.hasPrefix("library_") else {
+            throw BridgeError.unsupportedOperation
+        }
+        let bridge = self.bridge
+        let box = BridgeRequestArgumentsBox(arguments)
+        let exchange = try await Task.detached {
+            try await bridge.performOnIOWorker {
+                try bridge.runCorrelated(settings: settings, operation: operation.rawValue, arguments: box.arguments)
+            }
+        }.value
+        let envelope = try JSONDecoder().decode(ManagedLibraryEnvelope.self, from: exchange.data)
+        let result = envelope.result
+        guard settings == startupSettings, envelope.protocol_version == 1,
+              envelope.request_id == exchange.requestID, envelope.status == "OK",
+              result.status == "OK" else { throw BridgeError.invalidPayload }
+        return result
     }
 
     private func mediaExchange<Result: Decodable>(_ operation: String, arguments: [String: Any],

@@ -4,6 +4,8 @@ enum BridgeOperation: String, CaseIterable {
     case search, search_hybrid, search_video, search_video_v2, search_actual_pilot_video
     case inspect_visual_evidence, search_by_image, search_by_video
     case candidate_detail, source_playback, cached_preview, similarity
+    case library_list, library_status, library_search, library_create, library_relink
+    case library_index, library_retry, library_cancel
     case library, source_identity_playback, cached_preview_identity
     case collection_list, collection_detail, collection_create, collection_rename
     case collection_add_candidate, collection_add_window, collection_remove_selection
@@ -15,6 +17,12 @@ enum BridgeOperation: String, CaseIterable {
 
     var allowedArguments: Set<String> {
         switch self {
+        case .library_list: []
+        case .library_create: ["path"]
+        case .library_relink: ["library_id", "path"]
+        case .library_index, .library_status: ["library_id"]
+        case .library_cancel, .library_retry: ["library_id", "job_id"]
+        case .library_search: ["library_id", "query", "top_k"]
         case .search: ["query", "top_k", "metadata_filter"]
         case .search_hybrid: ["query", "top_k", "per_query_top_k"]
         case .search_video, .search_video_v2, .search_actual_pilot_video, .search_personal_local, .search_personal_local_library:
@@ -47,6 +55,8 @@ enum BridgeOperation: String, CaseIterable {
 
     var requiredArguments: Set<String> {
         switch self {
+        case .library_list, .library_create, .library_relink, .library_index, .library_status,
+             .library_cancel, .library_retry, .library_search: allowedArguments
         case .search, .search_hybrid, .search_video, .search_video_v2, .search_actual_pilot_video,
              .search_personal_local, .search_personal_local_library:
             ["query"]
@@ -77,6 +87,12 @@ enum BridgeOperation: String, CaseIterable {
 
     var successPayloadGroups: [[String: BridgePayloadValueKind]] {
         switch self {
+        case .library_list: [["libraries": .array]]
+        case .library_create, .library_relink: [["library_id": .string]]
+        case .library_index, .library_cancel, .library_retry: [["job_id": .string, "state": .string]]
+        case .library_search: [["hits": .array, "generation": .string]]
+        case .library_status: [["library_id": .string, "coverage": .string, "state": .string,
+                                "completed": .integer, "total": .integer, "availability": .string]]
         case .search, .search_hybrid: [["candidates": .array]]
         case .search_video, .search_video_v2, .search_actual_pilot_video, .search_personal_local,
              .search_by_image, .search_by_video: [["hits": .array], ["candidates": .array]]
@@ -150,7 +166,7 @@ enum BridgeRequestContract {
               JSONSerialization.isValidJSONObject(arguments) else {
             throw BridgeError.invalidArguments
         }
-        for key in ["query", "reference_id", "candidate_ref", "occurrence_id", "source_revision_id",
+        for key in ["path", "library_id", "job_id", "query", "reference_id", "candidate_ref", "occurrence_id", "source_revision_id",
                     "preview_kind", "collection_id", "selection_id", "title", "mode", "query_id",
                     "query_sha256", "snapshot_sha256", "compatibility_sha256", "derivative_id"] where keys.contains(key) {
             guard let value = arguments[key] as? String,

@@ -97,11 +97,13 @@ class BridgeServer:
                  personal_local_library_search_executor: object | None = None,
                  actual_pilot_retrieval_session: object | None = None,
                  media_presentation_service: object | None = None,
-                 window_reference_verifier: object | None = None) -> None:
+                 window_reference_verifier: object | None = None,
+                 *, library_management: object | None = None) -> None:
         from dataclasses import replace
         from .mcp_tools import build_visual_evidence_tool
         from .visual_rag_evidence import load_server_visual_rag_context
 
+        self._library_management = library_management
         self._context = context
         self._collections_path = str(Path(collections_path).resolve()) if collections_path is not None else None
         self._video_config = dict(video_config) if video_config is not None else None
@@ -227,6 +229,7 @@ class BridgeServer:
         """Operations discoverable for this startup capability snapshot."""
         return frozenset(
             (_OPERATIONS - ({"search_video_v2"} if self._local_v2_session is None else set()))
+            | (self._library_management.operations if self._library_management is not None else set())
             | ({"search_by_video"} if self._search_by_video is not None else set())
             | ({"search_personal_local_library"} if self._personal_local_library_search_session is not None else set())
             | ({"search_actual_pilot_video"} if self._actual_pilot_retrieval_session is not None else set())
@@ -340,6 +343,8 @@ class BridgeServer:
 
 
     def _dispatch(self, operation: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        if self._library_management is not None and operation in self._library_management.operations:
+            return self._library_management.desktop(operation, arguments)
         fields = {
             "search": _SEARCH_FIELDS,
             "search_hybrid": _HYBRID_SEARCH_FIELDS,

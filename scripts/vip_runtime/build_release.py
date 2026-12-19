@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import os
+import tempfile
 import hashlib
 import json
 import re
@@ -84,6 +86,50 @@ def build_release(repository: Path, commit: str, expected_tree: str, destination
     tree = _git(repository, "rev-parse", "--verify", f"{resolved_commit}^{{tree}}")
     if tree != expected_tree:
         raise ReleaseBuildError(f"source tree mismatch: expected {expected_tree}, found {tree}")
+    return _assemble(repository, resolved_commit, tree, destination)
+
+
+def build_generated_release(repository: Path, base_commit: str, expected_tree: str, checkpoint: Path,
+                            inventory_sha256: str, destination: Path) -> dict[str, object]:
+    """Explicit nonoperational assembly from a recoverable immutable tree."""
+    from .runtime_release import _generated_destination
+
+    _generated_destination(destination)
+    if destination.exists() or not destination.name.startswith(".stage"):
+        raise ReleaseBuildError("Fresh generated staging destination required")
+    hashes = (checkpoint / "SHA256SUMS").read_bytes()
+    if hashlib.sha256(hashes).hexdigest() != inventory_sha256:
+        raise ReleaseBuildError("Preservation inventory digest mismatch")
+    names = {"STATE.json", "baseline.diff", "overlay.diff"}
+    payloads = {name: (checkpoint / name).read_bytes() for name in names}
+    if sorted(hashes.decode().splitlines()) != sorted(
+            hashlib.sha256(data).hexdigest() + "  " + name for name, data in payloads.items()):
+        raise ReleaseBuildError("Preserved file digest mismatch")
+    state = json.loads(payloads["STATE.json"])
+    if (state.get("base") != base_commit or state.get("tree") != expected_tree
+            or not all(re.fullmatch("[0-9a-f]{40}", x) for x in (base_commit, expected_tree))
+            or _git(repository, "cat-file", "-t", base_commit) != "commit"
+            or _git(repository, "cat-file", "-t", expected_tree) != "tree"):
+        raise ReleaseBuildError("Generated source binding mismatch")
+    with tempfile.TemporaryDirectory() as temp:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(temp) / "index"))
+        def run(*args, data=None):
+            result = subprocess.run(["git", "-C", str(repository), *args], env=env, input=data,
+                                    capture_output=True)
+            if result.returncode:
+                raise ReleaseBuildError("Cannot reconstruct preserved index")
+            return result.stdout.decode().strip()
+        run("read-tree", base_commit)
+        for name, key in (("baseline.diff", "index"), ("overlay.diff", "tree")):
+            if payloads[name]:
+                run("apply", "--cached", "-", data=payloads[name])
+            if run("write-tree") != state[key]:
+                raise ReleaseBuildError("Reconstructed tree mismatch")
+    return _assemble(repository, base_commit, expected_tree, destination, inventory_sha256)
+
+
+def _assemble(repository, resolved_commit, tree, destination, inventory_sha256=None):
+    source = tree if inventory_sha256 is not None else resolved_commit
     if destination.exists() and any(destination.iterdir()):
         raise ReleaseBuildError("destination must not exist or must be empty")
     destination.mkdir(parents=True, exist_ok=True)
@@ -91,9 +137,9 @@ def build_release(repository: Path, commit: str, expected_tree: str, destination
     application.mkdir()
     files: dict[str, str] = {}
     try:
-        for path in _blob_paths(repository, resolved_commit):
+        for path in _blob_paths(repository, source):
             payload = subprocess.run(
-                ["git", "-C", str(repository), "show", f"{resolved_commit}:{path}"],
+                ["git", "-C", str(repository), "show", f"{source}:{path}"],
                 check=False, capture_output=True,
             )
             if payload.returncode:
@@ -135,6 +181,11 @@ def build_release(repository: Path, commit: str, expected_tree: str, destination
             "application_roots": ["application/src", "application/experiments"],
             "files": dict(sorted(files.items())),
         }
+        if inventory_sha256 is not None:
+            from .runtime_release import GENERATED_SCHEMA
+            del manifest["source_commit"]
+            manifest.update(schema=GENERATED_SCHEMA, base_commit=resolved_commit,
+                            inventory_sha256=inventory_sha256, release_id="generated-" + tree)
         (destination / "release-manifest.json").write_text(
             json.dumps(manifest, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8",
         )

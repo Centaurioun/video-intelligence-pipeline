@@ -231,3 +231,38 @@ CP05 detailed architecture accepted with amendments CP05-F01–F05; executable i
 ## VIP-RUL-402 — CP05 clarification acceptance / CP04 priority
 
 RUL-402 accepts all three CP05 review clarifications: verified partial coverage requires a current complete root inventory; unavailable root retains the previous generation without asserting current coverage; uncertain execution ownership is `INTERRUPTED_UNCERTAIN` and is not replayed; CP05-I is generated-only. No further CP05 architecture cycle. CP05 plan review is pending and no production implementation is authorized. CP04 E01–E12 integrated prototype is the active priority under RUL-400; no new scenario scope was added. Canonical main remains unchanged.
+
+## VIP-RUL-411 — controlled pause checkpoint
+
+Owner-directed development pause. No tests, review, implementation, or other qualification work is to resume until explicit Owner resumption. No process was running when the pause was recorded. Current E worktree: `/Users/yusuf/.codex/worktrees/vip-rul410-cp05-e-20261219`, detached at `96da43e38dce3115d05b1d59770e77d10e69269c`; staged tree `2fcde1905c8b69df2131da168cbedaa730d6d522`; working-tree tree including unstaged and untracked files before this ledger update `69c4c93e9baa61cbd4637041154f634e831b1c78`. Staged baseline is CP04/CP05 integration; unstaged edits affect `src/vip_fvs/personal_library_jobs.py`, `personal_model_client.py`, `personal_model_controller.py`, `personal_model_ipc.py`, and matching job/client/IPC tests. New untracked E files are `src/vip_fvs/personal_library_indexing.py` and `tests/vip_fvs/unit/test_personal_library_indexing.py`.
+
+Recover the pre-ledger E source state from `/Users/yusuf/.codex/vip-rul411-pause-20261219` (unstaged diff and untracked file copies) on top of baseline checkpoint `/Users/yusuf/.codex/vip-rul410-preservation-20261219-26`. Pause snapshot hashes passed. CP04 integrated baseline tree `3f1a95399ab3dafb97b327dc3f0666b56239c439` is preserved at checkpoint `-23` and its corrected F/G receipt-only review passed. CP05 integrated baseline tree `2fcde1905c8b69df2131da168cbedaa730d6d522` is preserved at checkpoint `-26` and its exact baseline review passed.
+
+Completed before pause: CP00–CP03 remain closed per prior ledger; CP04-E capability-bound cancellation review provisionally accepted; CP04-F/G matrix narrowed after review and receipt-only follow-up PASS, with CP04-R06 still open; CP05-E0/F0 provisional evidence recorded; CP05-E generated-only implementation began under RUL-410. E TDD red was observed for the new video IPC operation and declared job units. The last full focused integrated run before the declared-unit accessor change was 155 passed in 13.77s; the last targeted post-change run was 13 passed. No CP05-E independent review has started. Pending: resume CP05-E, finish targeted/integrated verification, exact preservation and independent review; then conditionally proceed CP05-F through CP05-I. Signing/publication remains blocked; actual models, media, installation, activation, canonical-main changes and promotion remain unauthorized.
+
+## VIP-RUL-412–414 | Single-agent resumption
+
+Owner lifted 411. Verified pause overlay and baseline, reconstructed ab819bbcdd7538a272cbec0d102a74c6e856d2bf. Same detached CP05-E worktree and staged baseline. PA 413/414 allow generated work only. CP05-E dedicated CP04 client and seal completion, F generated single-revision publication and reopening. Focused model/library plus client routes and local search transport passed 165 tests in 14.58s. Self-review found changed evidence during inventory scan, reproduced and added final artifact verification. No independent acceptance. CP05-R01 cross-restart execution reconciliation and CP04-R06 remain open. Uncertain jobs block replacement and publication. Partial coverage tested with unsupported format only. Search, broader failure coverage, G packaging/bridge, H and I remain pending. Signing and remote publication held.
+
+Recover from /Users/yusuf/.codex/vip-rul412-checkpoint-20261219-03. Check SHA256SUMS and STATE.json. In a separate empty checkout at recorded base apply baseline.diff with git apply --index then overlay.diff with git apply without staging. Compare full tree using a temporary index. Preserve all earlier worktrees and checkpoints.
+
+## VIP-RUL-415/416 | Generated CP05-I
+
+F checkpoint 04 tree 2026f08cf39ba6ebaa1c59cac3d60ad82f8d323b and G/H 05 tree 79829778ad7b289e937d07a7369d45f60ae8d7c0 provisionally accepted for continued engineering. Generated integration authorized. CP06 planning only. No operational installation or activation.
+
+Checkpoint 06 uses tests/vip_fvs/integration/personal_library_fixture.py with explicit temporary generated roots. Desktop selects by native NSOpenPanel. Independent MCP process receives an explicit startup ID scope and no folder arguments. Existing CP04 controller and one synthetic worker. Real bridge and MCP stdio test covers cancellation at a terminal result, retry, sealer, publication, search, denied second library, source bytes and MCP reopening after bridge exit. Single synthetic worker PID log, no proof of real constructor count or simultaneous cold start. No production decoding. No cross-restart reconciliation. No arbitrary roots or RC01 data. First test attempt exceeded socket pathname length, then SDK error property corrected.
+
+GUI observation on /private/tmp/vip-generated-8db29223, org.centaurioun.vip.fixture8db29223, temporary debug bundle. Selected Clips, observed 0/2 running, cancelling then cancelled, retry, 1/2 then 2/2, 2 included and 1 explicit unsupported exclusion. First GUI search failed despite successful wire response. Reproduced decimal conversion failure and dot product above one. Corrected normalized cosine and dedicated typed Swift decoding. Relaunched rebuilt app, refreshed saved library without reindex, queried fixture. GUI and concurrently open independent MCP agreed on occ_d2a57f6c and occ_09328476 prefixes, PTS [0,2) at 1/30. MCP digest b4ea5c2878ca6269fa03b724c5bff15dd5d07b48fa9b1e0048f10fedd88ef20f matched pointer. Both GUI builds and generated owner exited cleanly. Initial unbundled development process had no visible window and was interrupted. No installed-app or archive claim.
+
+Focused Python 188 passed in 17.65s (personal model/library unit sets, bridge wire fixtures, MCP tools, personal model routes, local search transport and generated library integration). Swift 159 passed in 3.800s (PersonalLibraryManagementTests, BridgeEnvelopeTests, LibraryPageStateTests). Self-review only. Pending incremental reuse/resume and broader fault cases, real packaging, shipped permissions, CP04-F01/F03, CP04-R06 and CP05-R01. Independent review pending.
+
+## VIP-RUL-417–419
+
+See CP06_TRANSITION.md for the single transition packet and D01–D12. Checkpoint /Users/yusuf/.codex/vip-rul412-checkpoint-20261219-12 preserves the checkpoint 11 tested implementation plus evidence. Use the -03 recovery procedure with the new directory. RUL419 conditionally authorizes single-agent CP07 audit and bounded remediation after D and preservation. CP08 held. Never infer permission for signing, publication or operational activity.
+
+## RUL420–421 | CP07 self-audit
+See CP07_AUDIT.md. Tree 15 tested. Checkpoint 16 adds audit records. Apply the checkpoint 03 recovery procedure to 16. R01/R06 operational acceptance, independent review and CP08 release pending.
+
+## RUL422 | CP07 provisionally closed, CP08 submitted
+
+Current matrix in CP08_QUALIFICATION.md. Checkpoint 17 adds only this evidence and ledger to 16. Preserve the original staged split. No signing or publication.
