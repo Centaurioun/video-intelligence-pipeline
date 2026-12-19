@@ -156,3 +156,28 @@ package_downloads: NOT_AUTHORIZED
 owner_runtime_activation: NOT_AUTHORIZED
 canonical_main_modification: NOT_AUTHORIZED
 ```
+
+## VIP-RUL-397 / Guardian A3 evidence checkpoint
+
+RUL-397 was read in the active Architect conversation. It confirms RUL-385 as historical succession authority, keeps CP00 closed, retains RUL-396, rejects Candidate B's standalone worker Python EOF watchdog, and authorizes independent Guardian qualification. The full ruling requires G01–G10 before remaining P01–P18 waves, requires preservation before more experiments, and keeps CP04 production implementation pending.
+
+A3 smoke G01–G10 completed with generated Python/native fixtures using Python 3.13.18 arm64. Corrected assertions passed in the final smoke run. Repeated selected paths passed 20/20 each: G03 Guardian loss during native inference-like blocking (median 9.976 ms, max 14.897 ms), G05b Controller loss after worker lock acquisition but before construction (median 3.214 ms, max 3.241 ms), and G09 replacement/cleanup lock handoff (median 86.187 ms, max 91.149 ms). Full per-iteration output, harness sources, fixture source, initial failures, inconclusive runs and hashes are preserved at [RUL-397 Guardian A3 evidence](prototypes/rul397-guardian-a3/README.md).
+
+G06 records the remaining combined-failure limitation: simultaneous Controller and Guardian death left the generated worker alive; its lock remained held and replacement was denied until the temporary harness cleaned it. Thus the Guardian candidate is promising for single-supervisor loss but does not prevent every orphan. G07 checks generated PID/token refusal only; production macOS process identity remains unresolved. G08 is a narrow stop/EOF idempotence smoke. G01–G10 do not establish real Desktop/MCP multi-process integration, real EG2/MPS behavior, production process identity, or a reliability rate.
+
+Current execution: A3 closed for this generated scope; continue the already authorized CP04 prototype with remaining Wave B–E cases (notably P09, P14, P15, P17 and integrated repetitions), then return the complete consolidated decision packet. CP04 production remains pending; CP05 remains read-only. CP00 stays closed. No Owner action is required. No real model/MPS, service, launchd, privileged setup, download, archive access, folder indexing, Owner activation or canonical-main mutation occurred.
+
+```yaml
+latest_principal_architect_ruling: VIP-RUL-397
+closed_packages: [CP00, CP01, CP02, CP03]
+active_model_free_prototyping: [CP04]
+active_read_only_investigation: [CP05]
+cp04_wave_a3: G01_G10_SMOKE_PASS; G03_G05B_G09_REPEATED_20_OF_20
+cp04_combined_controller_guardian_failure: ORPHAN_WORKER_RETAINS_LOCK; REPLACEMENT_DENIED
+cp04_independent_guardian: PROTOTYPE_CANDIDATE; PRODUCTION_TOPOLOGY_UNSELECTED
+cp04_production_implementation: NOT_AUTHORIZED
+real_model_execution: NOT_AUTHORIZED
+package_downloads: NOT_AUTHORIZED
+owner_runtime_activation: NOT_AUTHORIZED
+canonical_main_modification: NOT_AUTHORIZED
+```

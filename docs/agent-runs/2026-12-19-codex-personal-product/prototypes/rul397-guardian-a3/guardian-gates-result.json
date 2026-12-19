@@ -1,0 +1,212 @@
+{
+  "cases": [
+    {
+      "id": "G01",
+      "guardian_ready": "GUARDIAN_READY",
+      "worker_file_exists": false,
+      "fallback": {
+        "event": "NO_WORKER_FALLBACK",
+        "guardian_lost_before_worker_start": true
+      },
+      "lock_free": true
+    },
+    {
+      "id": "G02",
+      "stage": "NATIVE-STARTUP",
+      "fallback": {
+        "event": "CONTROLLER_TAKEOVER",
+        "worker_pid": 90659,
+        "process_state": "ABSENT",
+        "target_identity_verified": true,
+        "kill_sent": true,
+        "process_terminated": true,
+        "lock_free_after_process_observation": true,
+        "guardian_process_state": "Z"
+      },
+      "audit": {
+        "event": "CONTROLLER_TAKEOVER",
+        "worker_pid": 90659,
+        "process_state": "ABSENT",
+        "target_identity_verified": true,
+        "kill_sent": true,
+        "process_terminated": true,
+        "lock_free_after_process_observation": true,
+        "guardian_process_state": "Z"
+      },
+      "lock_free": true
+    },
+    {
+      "id": "G03",
+      "stage": "NATIVE-INFERENCE",
+      "fallback": {
+        "event": "CONTROLLER_TAKEOVER",
+        "worker_pid": 90667,
+        "process_state": "ABSENT",
+        "target_identity_verified": true,
+        "kill_sent": true,
+        "process_terminated": true,
+        "lock_free_after_process_observation": true,
+        "guardian_process_state": "Z"
+      },
+      "audit": {
+        "event": "CONTROLLER_TAKEOVER",
+        "worker_pid": 90667,
+        "process_state": "ABSENT",
+        "target_identity_verified": true,
+        "kill_sent": true,
+        "process_terminated": true,
+        "lock_free_after_process_observation": true,
+        "guardian_process_state": "Z"
+      },
+      "lock_free": true
+    },
+    {
+      "id": "G04",
+      "stage": "IDLE",
+      "fallback": {
+        "event": "CONTROLLER_TAKEOVER",
+        "worker_pid": 90675,
+        "process_state": "ABSENT",
+        "target_identity_verified": true,
+        "kill_sent": true,
+        "process_terminated": true,
+        "lock_free_after_process_observation": true,
+        "guardian_process_state": "Z"
+      },
+      "audit": {
+        "event": "CONTROLLER_TAKEOVER",
+        "worker_pid": 90675,
+        "process_state": "ABSENT",
+        "target_identity_verified": true,
+        "kill_sent": true,
+        "process_terminated": true,
+        "lock_free_after_process_observation": true,
+        "guardian_process_state": "Z"
+      },
+      "lock_free": true
+    },
+    {
+      "id": "G05a",
+      "controller_exit": -9,
+      "worker_file_exists": false,
+      "guardian_state": "ABSENT",
+      "audit": {
+        "event": "G01_NO_WORKER_STARTED",
+        "command": null,
+        "worker_started": false
+      },
+      "lock_free": true
+    },
+    {
+      "id": "G05b",
+      "ready": {
+        "event": "WORKER_READY",
+        "pid": 90686,
+        "pgid": 90686,
+        "token": "966df919-e6bd-48ba-8e42-1bfd4f3babf9",
+        "guardian_pid": 90685
+      },
+      "state": {
+        "pid": 90686,
+        "pgid": 90686,
+        "token": "966df919-e6bd-48ba-8e42-1bfd4f3babf9",
+        "stage": "LOCKED_WAITING_FOR_GUARDIAN_GO",
+        "at": 15833.397107166
+      },
+      "audit": {
+        "event": "ABORTED_BEFORE_CONSTRUCTION",
+        "worker_pid": 90686,
+        "worker_exit": -15,
+        "wait_confirmed": true,
+        "termination_method": "SIGTERM",
+        "lock_free_after_waitpid": true
+      },
+      "lock_free": true
+    },
+    {
+      "id": "G06",
+      "worker_survived_both_supervisors": true,
+      "lock_held_while_orphan_alive": true,
+      "replacement_denied": true,
+      "precleanup_process_state": "Rs",
+      "postcleanup_state": "ABSENT",
+      "lock_free_after_test_harness_cleanup": true,
+      "recovery_boundary": "worker can outlive simultaneous controller+guardian loss; lock prevents duplicate owner; temporary harness performed cleanup"
+    },
+    {
+      "id": "G07",
+      "identity_refused": true,
+      "unrelated_survived": true,
+      "guardian_abort": {
+        "event": "ABORTED_BEFORE_CONSTRUCTION",
+        "worker_pid": 90698,
+        "worker_exit": -15,
+        "wait_confirmed": true,
+        "termination_method": "SIGTERM",
+        "lock_free_after_waitpid": true
+      },
+      "audit": {
+        "event": "ABORTED_BEFORE_CONSTRUCTION",
+        "worker_pid": 90698,
+        "worker_exit": -15,
+        "wait_confirmed": true,
+        "termination_method": "SIGTERM",
+        "lock_free_after_waitpid": true
+      },
+      "lock_free": true
+    },
+    {
+      "id": "G08",
+      "audit": {
+        "event": "WORKER_STOPPED",
+        "reason": "STOP",
+        "worker_pid": 90703,
+        "worker_exit": -15,
+        "wait_confirmed": true,
+        "termination_method": "SIGTERM",
+        "lock_free_after_waitpid": true,
+        "guardian_pid": 90702,
+        "termination_count": 1,
+        "terminated_at": 15833.85143075
+      },
+      "lock_free": true,
+      "worker_state": "ABSENT"
+    },
+    {
+      "id": "G09",
+      "lock_held_before_cleanup": false,
+      "lock_reacquired_after_guardian_waitpid": true,
+      "guardian_audit": {
+        "event": "WORKER_STOPPED",
+        "reason": "CONTROLLER_EOF",
+        "worker_pid": 90708,
+        "worker_exit": -15,
+        "wait_confirmed": true,
+        "termination_method": "SIGTERM",
+        "lock_free_after_waitpid": true,
+        "guardian_pid": 90707,
+        "termination_count": 1,
+        "terminated_at": 15834.065568583
+      }
+    },
+    {
+      "id": "G10",
+      "stop": {
+        "event": "WORKER_STOPPED",
+        "reason": "STOP",
+        "worker_pid": 90712,
+        "worker_exit": -15,
+        "wait_confirmed": true,
+        "termination_method": "SIGTERM",
+        "lock_free_after_waitpid": true,
+        "guardian_pid": 90711,
+        "termination_count": 1,
+        "terminated_at": 15834.298018708
+      },
+      "controller_exit": 0,
+      "guardian_state": "ABSENT",
+      "worker_state": "ABSENT",
+      "lock_free": true
+    }
+  ]
+}
