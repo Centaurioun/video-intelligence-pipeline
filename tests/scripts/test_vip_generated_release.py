@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import plistlib
 import subprocess
 import sys
 import uuid
@@ -156,3 +157,23 @@ def test_isolated_delivery_and_rollback(monkeypatch):
         assert runtime.rollback_release(root, old_id, generated=True) == old
         assert current.resolve() == old and new.exists()
         assert json.loads(launch(old, "--generated-qualification", "info"))["release_id"] == old_id
+
+
+def test_desktop_bundle_identity_and_qualification_exclusion():
+    desktop_dir = REPO / "apps/macos/VIPDesktop"
+    info_plist_path = desktop_dir / "Resources/Info.plist"
+    raw_plist = info_plist_path.read_text(encoding="utf-8")
+    assert "VIPDiscoveryQualification" not in raw_plist
+    info = plistlib.loads(info_plist_path.read_bytes())
+    assert info["CFBundleName"] == "VIP Discovery"
+    assert info["CFBundleDisplayName"] == "VIP Discovery"
+    assert "VIPDiscoveryWorkspace" not in info
+
+    app_source = (desktop_dir / "Sources/VIPDesktopApp.swift").read_text(encoding="utf-8")
+    assert "#if !DEBUG" in app_source
+
+    build_script = (desktop_dir / "build_app.sh").read_text(encoding="utf-8")
+    for flag in ("--workspace", "--out", "--codesign-identity"):
+        assert flag in build_script
+    assert 'codesign --force --sign "$SIGN_ID" --deep "$APP_BUNDLE"' in build_script
+    assert 'codesign --verify --deep --strict "$APP_BUNDLE"' in build_script
