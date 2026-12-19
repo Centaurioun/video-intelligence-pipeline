@@ -1,15 +1,35 @@
 # VIP-RCS-01 Phase 0 — Independent Non-Authoring Architecture Review (`Gate 2`)
 
 - **Reviewer Role:** Independent Non-Authoring Architecture Reviewer (`teamwork_reviewer`)
-- **Review Basis:** `ORIGINAL_REQUEST.md` (including Additive Principal Architect Clarification `2026-12-19T20:55:06Z`), `orchestrator/SPEC.md`, all 11 Phase 0 deliverables on branch `antigravity/vip-reliability-correctness-scale-20261219` (HEAD `1499b1a5336db42ac6db249c1618f073ad60eb05`), and direct read-only verification against the operational candidate `d63a8e726186c6ef757916504238bc42a481596e`.
+- **Initial Review Basis:** `ORIGINAL_REQUEST.md` (including Additive Principal Architect Clarification `2026-12-19T20:55:06Z`), `orchestrator/SPEC.md`, all 11 Phase 0 deliverables on branch `antigravity/vip-reliability-correctness-scale-20261219` (HEAD `1499b1a5336db42ac6db249c1618f073ad60eb05`), and direct read-only verification against operational candidate `d63a8e726186c6ef757916504238bc42a481596e`.
+- **Re-Verification Basis:** Commit `3020ce569c271f1a6c3f1d324d5c9bf74c2b2479` (reconciled `M1`, `M3`, `M4`, and `M5` deliverables) cross-checked against `d63a8e726` operational code (`bridge.py`, `personal_delivery.py`, `personal_model_guardian.py`, `BridgeContracts.swift`, `PersonalLibraryManagement.swift`).
 - **Reviewer Boundary Compliance:** Read-only code/git inspection only; zero product, test, script, or non-assigned documentation edits.
 - **Privacy & Redaction:** Local user paths and private workspaces are redacted (`<USER_HOME>`, `<VIP_WORKSPACE>`, `<MEDIA_ROOT>`).
 
 ---
 
-## Terminal Review Verdict
+## Gate 2 Re-Verification Addendum & Updated Terminal Verdict (`3020ce569`)
 
-**VERDICT: `CHANGES_REQUIRED`**
+**UPDATED TERMINAL VERDICT: `APPROVED_FOR_ARCHITECT_DECISION_PACKET`** *(Supersedes initial `1499b1a53` `CHANGES_REQUIRED` verdict below, whose full audit trail is preserved verbatim for provenance.)*
+
+Independent re-verification of commit `3020ce569c271f1a6c3f1d324d5c9bf74c2b2479` confirms all prior `Gate 2` blocking, substantive, and minor findings are cleanly resolved with **zero** new regressions or wave-ownership overlaps:
+
+| Prior Finding | Verified Resolution in `3020ce569c271f1a6c3f1d324d5c9bf74c2b2479` | Re-Check Status |
+|---|---|---|
+| **`GATE2-B01`** (`BridgeServer` / `DesktopWorkspace` / `MediaPresentationService` / `BridgeContracts.swift` seam & ownership) | `2026-12-19-vip-rcs01-design.md` (`Contract C3` §3, lines `122-128`) and `2026-12-19-vip-rcs01-implementation-draft.md` (`P-B4:284`, `P-C2:315,327`, `P-D1:366-367`) replace `DesktopWorkspace(object(), ...)` and `set_media_presentation_service()` with explicit `personal_workspace` + `personal_preview_service` seams on `BridgeServer`, stage `library_search` hits in `_accepted_media_hits`, assign full `src/vip_fvs/bridge.py` (`87-105, 200-251, 280-350, 420-430, 633-771`) ownership to `P-C2` (leaving `P-D1` strictly disjoint), and declare both `library_catalog` and `library_reconcile` in `BridgeContracts.swift` (`P-B4`). *(Minor non-blocking observation: `NATIVE_UI_PRESERVATION_AND_INTEGRATION.md:149,156,195` prose refers to `personal_preview_adapter=`/`personal_collections=` while authoritative `Contract C3` / `P-C2` / `P-D1` consistently standardize on `personal_preview_service=` and `personal_workspace=`.)* | **CONFIRMED_RESOLVED** |
+| **`GATE2-B02`** (`AGENTS.md` Rule 5 `subagent-driven-development` violation) | `2026-12-19-vip-rcs01-implementation-draft.md:5` removes `superpowers:subagent-driven-development` and specifies `dispatching-parallel-agents`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`, and `executing-plans` per `AGENTS.md` Rule 5. Repo-wide `rg` confirms zero remaining `subagent-driven-development` directives across all Phase 0 specs/plans/docs. | **CONFIRMED_RESOLVED** |
+| **`GATE2-S01`** (`WorkerGuardian._operation_lock` cancel deadlock hazard) | `Contract C1` §4 (`design.md:109`) and `P-B1` (`implementation-draft.md:203,219`) specify a dedicated out-of-band lock-free cancel `multiprocessing.Event` / abort pipe (distinct from `stop_event`) polled inside `_guardian_main`'s 50ms loop (`personal_model_guardian.py:405-425`), never acquiring `_operation_lock` from `cancel()`/`disconnect()`. | **CONFIRMED_RESOLVED** |
+| **`GATE2-S02`** (`PersonalModelController` temp socket `+10B` `sun_path` hazard) | `Contract C1` §2 (`design.md:103`) and `P-A2` (`implementation-draft.md:131`) adopt `.o{uuid.uuid4().hex[:4]}` (`6` chars, `<= 103B` check) while retaining pre-bind second-owner refusal (`FileExistsError("SOCKET_PATH_ALREADY_EXISTS")`). | **CONFIRMED_RESOLVED** |
+| **`GATE2-S03`** (Redundant `scan_inventory()` passes in `process()`/`publish()`) | `SIX_CYCLE_REFINEMENT_AND_ARCHITECTURE.md:193`, `P-B3:264`, `P-C2:325`, and `P-D1:367` enable `VIP-AUD-C007` `(st_dev, st_ino, st_size, st_mtime_ns, st_ctime_ns)` reuse inside `scan_inventory(..., previous=inventory)` at `personal_delivery.py:121` and `publish()` (`line 184`), while keeping full uncached SHA-256 verification at admission (`line 116`) and final `finish_video_index_job()` pre-seal. | **CONFIRMED_RESOLVED** |
+| **`MINOR_CLARIFICATION #1–#3` & Citation Sync** | `P-A4` (`PersonalLibraryManagement.swift:134-168` `play(_:)` only) vs. `P-E1` handoff clarified; `WindowGroup("VIP Discovery")` placed cleanly in `P-E1`; Probe 5 wording (`valid 2-segment MOV structure vs. segments.count == 1 inspection`) and `B001`/`B012`/`C009`/`M3` citations reconciled cleanly across `AUDIT_TRACEABILITY_AND_TEST_MATRIX.md`, `HANDOVER.md`, and `PRINCIPAL_ARCHITECT_DECISION_PACKET.md`. Privacy scan across all Phase 0 files returns zero raw user paths or sensitive tokens. | **CONFIRMED_RESOLVED** |
+
+**Re-Verification Conclusion:** The reconciled Phase 0 package (`2026-12-19-vip-rcs01-design.md`, `2026-12-19-vip-rcs01-implementation-draft.md`, `PRINCIPAL_ARCHITECT_DECISION_PACKET.md`, and supporting `M1`–`M5` registers) satisfies all 13 Principal Architect Rubric criteria, evidence-tier separation rules, Native UI preservation invariants, and `AGENTS.md` execution constraints, and is **`APPROVED_FOR_ARCHITECT_DECISION_PACKET`** (`M5-Finalize` may proceed to lock the terminal Phase 0 status and run final `Gate 1`).
+
+---
+
+## Initial Gate 2 Review Record (`1499b1a53` — Preserved Historical Audit Trail)
+
+**INITIAL VERDICT: `CHANGES_REQUIRED`** *(All items below subsequently reconciled in `3020ce569` — see Gate 2 Re-Verification Addendum above.)*
 
 The Phase 0 investigation, 52-finding audit adjudication (`M1`), bounded `/tmp` reproductions (`Probes 1–5`), six-cycle refinements (`M2` `D1`–`D4` and `M3` `UI Cycles 1–6`), 9-category RC02 scope prioritization, and 10 Additive Clarification UI deliverables are unusually thorough, evidence-disciplined, and faithful to source-custody invariants. However, independent spot-checking against `d63a8e726` uncovered **two `BLOCKING_FOR_PHASE0_HANDOVER` defects** (one cross-module `BridgeServer` wiring/ownership contradiction in `Contract C3` / `P-C2` / `P-D1` / `P-B4`, and one direct `AGENTS.md` Rule 5 skill-selection violation on line 5 of `2026-12-19-vip-rcs01-implementation-draft.md`), plus **three `SUBSTANTIVE_RECOMMENDED_FIX` items** (`WorkerGuardian._operation_lock` cancel deadlock hazard, `PersonalModelController` temp socket `+10B` `sun_path` hazard, and `O(S)` indexing `scan_inventory` duplication). Resolving the two blocking items in `M5-Finalize` (and updating `2026-12-19-vip-rcs01-design.md`, `2026-12-19-vip-rcs01-implementation-draft.md`, and `PRINCIPAL_ARCHITECT_DECISION_PACKET.md` accordingly) is required before Phase 0 handover can claim `RCS01_PHASE0_DESIGN_READY_FOR_ARCHITECT_APPROVAL`.
 
