@@ -126,3 +126,7 @@ Option B (fail-closed combined-supervisor availability boundary) approved with c
 ## VIP-RUL-401 — CP05 architecture review and planning release
 
 CP05 direction approved with binding amendments: verify sandbox/distribution and cross-process permission before choosing bookmarks; model library/occurrence/content/revision separately; detect source changes around processing; permit structurally verified partial-coverage generations with explicit per-item status; use artifact-specific dependency-aware reuse; reconcile durable job journal against live CP04 ownership; share one model-resource owner and bound embedding batches; restrict MCP root scope. Executable CP05 implementation planning is authorized; production implementation and real-media execution remain pending. CP04 E01–E12 continues. See amended architecture and executable plan for acceptance criteria, package dependencies and TDD/review strategy.
+
+## VIP-RUL-402 — CP05 review remediation / CP04 continuity
+
+RUL-402 accepts the three independent-review clarifications as binding, freezes CP05 architecture amendments, keeps CP05 implementation planning review pending and production implementation held, and prioritizes CP04 final E01–E12 integration. No new experiment scope; preserve RUL-400 stopping rule. Exact status: CP05 review remediation accepted; CP04 integrated execution continues. See the live ruling for its distinction between per-file partial coverage and unavailable root, uncertain execution reconciliation, and synthetic-only CP05-I.

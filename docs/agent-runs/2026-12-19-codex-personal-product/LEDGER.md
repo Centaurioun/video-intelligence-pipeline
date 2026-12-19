@@ -227,3 +227,7 @@ RUL-400 deliberately accepts fail-closed availability after simultaneous Control
 ## VIP-RUL-401 — CP05 design acceptance and planning
 
 CP05 detailed architecture accepted with amendments CP05-F01–F05; executable implementation planning authorized, production implementation and real media remain prohibited. Amendments cover permission propagation, distinct library/occurrence/content/revision identities, mutation checks before and after processing, verified partial-coverage publication, dependency-aware reuse, durable job reconciliation and one shared CP04 model owner. MCP may not add arbitrary roots; existing-library job request/cancel remains conditional. Detailed plan: `docs/superpowers/plans/2026-12-19-vip-cp05-library-implementation-plan.md`; amended architecture: `CP05_DETAILED_ARCHITECTURE.md`. CP04 final E01–E12 integration continues. A native Codex design-thread attempt could not verify binding and no delegate was used.
+
+## VIP-RUL-402 — CP05 clarification acceptance / CP04 priority
+
+RUL-402 accepts all three CP05 review clarifications: verified partial coverage requires a current complete root inventory; unavailable root retains the previous generation without asserting current coverage; uncertain execution ownership is `INTERRUPTED_UNCERTAIN` and is not replayed; CP05-I is generated-only. No further CP05 architecture cycle. CP05 plan review is pending and no production implementation is authorized. CP04 E01–E12 integrated prototype is the active priority under RUL-400; no new scenario scope was added. Canonical main remains unchanged.
