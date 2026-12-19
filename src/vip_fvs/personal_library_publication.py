@@ -272,3 +272,21 @@ def search(index, library_id, jobs, client, query, *, top_k):
             break
     return dict(generation=manifest.sha256, coverage=manifest.coverage_state,
                 excluded=len(manifest.excluded_occurrences), hits=hits[:top_k])
+
+
+def reuse_current(index, root, inventory, jobs, pending):
+    """Reconcile both sides of the existing publication before skipping decoding."""
+    from .personal_production import validate_identity
+    directory = _directory(index, root.library_id)
+    if not os.path.lexists(directory / "current"):
+        return False
+    with WriterLock(directory / ".publisher.lock"):
+        manifest, identity = completed_generation(index, root.library_id, jobs)
+        validate_identity(identity)
+        if (pending.library_id != root.library_id or inventory.library_id != root.library_id
+                or json.loads(manifest.canonical_bytes)["inventory_sha256"] != inventory_snapshot_sha256(inventory)):
+            return False
+        if scan_inventory(root) != inventory or _current(directory) != manifest.sha256:
+            raise ValueError("SOURCE_REVISION_CHANGED")
+        jobs.complete_reuse(pending, _references(identity))
+        return True

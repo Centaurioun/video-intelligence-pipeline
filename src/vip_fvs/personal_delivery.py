@@ -114,6 +114,9 @@ class DeliveryService(LibraryManagement):
                 def cancelled():
                     return jobs.get(key).state != "PREPARING"
                 inventory = scan_inventory(source)
+                from .personal_library_publication import reuse_current
+                if reuse_current(self.index, source, inventory, jobs, job):
+                    return
                 spec, units = prepare_library(source, inventory, Path(tmp), cancelled)
                 if scan_inventory(source) != inventory:
                     raise ValueError("SOURCE_REVISION_CHANGED")

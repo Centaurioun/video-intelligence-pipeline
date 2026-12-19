@@ -166,6 +166,19 @@ class JobStore:
                              "VALUES(?,?,'PREPARING',1,?)", (job_id, library_id, uuid.uuid4().hex))
         return self.get(job_id)
 
+    def complete_reuse(self, pending, references):
+        """Checkpoint authenticated existing units without claiming fresh inference."""
+        with self._transaction():
+            if (not references or pending.state != "PREPARING" or not pending.execution_id
+                    or self.get(pending.job_id) != pending):
+                raise JobError("PREPARATION_NOT_ACTIVE")
+            self._db.executemany("INSERT INTO job_units(job_id,unit_id) VALUES(?,?)",
+                                 ((pending.job_id, unit) for unit in references))
+            self._db.executemany("INSERT INTO job_checkpoints(job_id,unit_id,artifact_ref) VALUES(?,?,?)",
+                                 ((pending.job_id, unit, ref) for unit, ref in references.items()))
+            self._db.execute("UPDATE jobs SET total_units=?,state='COMPLETE',execution_id=NULL,"
+                             "updated_at=CURRENT_TIMESTAMP WHERE job_id=?", (len(references), pending.job_id))
+
     def finish_preparation(self, job_id, execution_id, fingerprints):
         import re
         if (type(fingerprints) is not tuple or not fingerprints

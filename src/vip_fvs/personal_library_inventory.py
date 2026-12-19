@@ -231,8 +231,40 @@ def scan_inventory(root: InventoryRoot, *, previous: InventorySnapshot | None = 
 
 def verify_source_revision(root: InventoryRoot, expected: InventoryEntry) -> InventoryEntry:
     """Re-read and compare a single source immediately before/after derived work."""
-    snapshot = scan_inventory(root)
-    current = next((item for item in snapshot.entries if item.relative_path == expected.relative_path), None)
-    if current is None or (current.sha256, current.source_revision_id) != (expected.sha256, expected.source_revision_id):
+    from contextlib import ExitStack
+    path = Path(expected.relative_path)
+    if (path.is_absolute() or not path.parts or path.as_posix() != expected.relative_path
+            or any(x.startswith(".") for x in path.parts)
+            or path.suffix.lower() not in SUPPORTED_VIDEO_SUFFIXES or root._selected is None):
         raise InventoryError("SOURCE_REVISION_CHANGED")
-    return current
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    try:
+        with ExitStack() as stack:
+            fd = os.open(root.path, flags)
+            stack.callback(os.close, fd)
+            if not os.path.samestat(root._selected, os.fstat(fd)):
+                raise InventoryError("SOURCE_REVISION_CHANGED")
+            chain = []
+            for name in path.parts[:-1]:
+                child = os.open(name, flags, dir_fd=fd)
+                stack.callback(os.close, child)
+                chain.append((fd, name, os.fstat(child)))
+                fd = child
+            before = os.stat(path.name, dir_fd=fd, follow_symlinks=False)
+            if not stat.S_ISREG(before.st_mode):
+                raise InventoryError("SOURCE_REVISION_CHANGED")
+            digest, after = _stable_file_digest(fd, path.name, before)
+            current = os.stat(path.name, dir_fd=fd, follow_symlinks=False)
+            ns = uuid.uuid5(uuid.NAMESPACE_URL, root.library_id)
+            if (not os.path.samestat(after, current) or digest != expected.sha256
+                    or after.st_ctime_ns != current.st_ctime_ns
+                    or _revision(ns, digest, current) != expected.source_revision_id):
+                raise InventoryError("SOURCE_REVISION_CHANGED")
+            for parent, name, opened in reversed(chain):
+                if not os.path.samestat(opened, os.stat(name, dir_fd=parent, follow_symlinks=False)):
+                    raise InventoryError("SOURCE_REVISION_CHANGED")
+            if not os.path.samestat(root._selected, root.path.lstat()):
+                raise InventoryError("SOURCE_REVISION_CHANGED")
+    except OSError as exc:
+        raise InventoryError("SOURCE_REVISION_CHANGED") from exc
+    return expected

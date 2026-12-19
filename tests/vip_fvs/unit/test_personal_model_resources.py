@@ -39,3 +39,16 @@ def test_darwin_sandbox_can_monitor_child_without_ps(monkeypatch):
             child.stdin.close()
     with pytest.raises(ResourceMonitorError):
         sample_process_rss_bytes(child.pid)
+
+
+def test_failed_native_sample_records_status_without_weakening_guard(caplog):
+    import pytest
+    import sys
+    from vip_fvs.personal_model_resources import ResourceMonitorError
+
+    if sys.platform != "darwin":
+        pytest.skip("macOS native RSS API")
+    with pytest.raises(ResourceMonitorError):
+        sample_process_rss_bytes(2147483647)
+    assert "RSS_NATIVE_FAILURE" in caplog.text
+    assert "returned=" in caplog.text and "errno=" in caplog.text

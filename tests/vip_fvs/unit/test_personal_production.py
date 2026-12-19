@@ -155,7 +155,10 @@ def test_production_encoder_contract(monkeypatch, tmp_path):
         prod.open_encoder(ProductionConfig("PERSONAL_LOCAL", tmp_path))
 
 
-def test_profile_duplicate_occurrences_and_revalidation(tmp_path):
+def test_profile_duplicate_occurrences_and_revalidation(tmp_path, monkeypatch):
+    import shutil
+    for tool in ("ffmpeg", "ffprobe"):
+        monkeypatch.setenv("VIP_" + tool.upper(), shutil.which(tool))
     import shutil
     import subprocess
     from dataclasses import replace
@@ -218,6 +221,15 @@ def test_profile_duplicate_occurrences_and_revalidation(tmp_path):
         finally:
             controller.close()
     assert completed_generation(index, key, jobs)[1].video_space_id == identity.video_space_id
+    from vip_fvs.personal_library_publication import reuse_current
+    pending = jobs.begin_preparation(key)
+    assert reuse_current(index, root, inventory, jobs, pending)
+    assert jobs.get(pending.job_id).state == "COMPLETE"
+    assert jobs.checkpoint_refs(pending.job_id) == jobs.checkpoint_refs(job.job_id)
+    pending = jobs.begin_preparation(key)
+    (source / "new.mp4").write_bytes(b"changed")
+    assert not reuse_current(index, root, scan_inventory(root), jobs, pending)
+    assert jobs.get(pending.job_id).state == "PREPARING"
     jobs.close()
 
 
@@ -362,3 +374,34 @@ def test_mps_guard_and_memory_observation():
     mps.current_allocated_memory = lambda: (6<<30)+1
     with pytest.raises(MemoryError):
         prod.guard_mps(mps)
+
+
+def test_revision_reads_only_one_file_and_rejects_swaps(tmp_path, monkeypatch):
+    import os
+    from vip_fvs import personal_library_inventory as inv
+    folder = tmp_path / "clips"
+    folder.mkdir()
+    clip = folder / "a.mp4"
+    clip.write_bytes(b"first")
+    (tmp_path / "z.mp4").write_bytes(b"other")
+    root = inv.InventoryRoot.create(tmp_path, "lib_" + "a"*32)
+    entry = inv.scan_inventory(root).entries[0]
+    reads = []
+    original = inv._stable_file_digest
+
+    def track(fd, name, st):
+        reads.append(name)
+        return original(fd, name, st)
+
+    monkeypatch.setattr(inv, "_stable_file_digest", track)
+    assert inv.verify_source_revision(root, entry) == entry
+    assert reads == ["a.mp4"]
+    prior = clip.stat()
+    clip.write_bytes(b"other")
+    os.utime(clip, ns=(prior.st_atime_ns, prior.st_mtime_ns))
+    with pytest.raises(inv.InventoryError):
+        inv.verify_source_revision(root, entry)
+    folder.rename(tmp_path / "moved")
+    folder.symlink_to(tmp_path / "moved")
+    with pytest.raises(inv.InventoryError):
+        inv.verify_source_revision(root, entry)

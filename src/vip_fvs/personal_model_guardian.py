@@ -9,6 +9,7 @@ import fcntl
 import math
 import multiprocessing
 from multiprocessing.connection import Connection
+import logging
 import os
 from pathlib import Path
 import stat
@@ -84,6 +85,7 @@ def _worker_entry(
         except BlockingIOError as exc:
             connection.send({"kind": "error", "code": "WORKER_LOCK_BUSY"})
             return
+        logging.getLogger(__name__).warning("Worker acquired lock pid=%d t=%d", os.getpid(), time.monotonic_ns())
         connection.send({"kind": "lock_acquired"})
         worker_target(connection, *worker_args)
     except BaseException as exc:
@@ -102,6 +104,7 @@ def _worker_entry(
                 fcntl.flock(lock_fd, fcntl.LOCK_UN)
             finally:
                 os.close(lock_fd)
+                logging.getLogger(__name__).warning("Worker closed lock fd pid=%d t=%d", os.getpid(), time.monotonic_ns())
 
 
 def _stop_owned_worker(
@@ -213,6 +216,8 @@ def _guardian_main(
         try:
             threshold = rss_monitor.check(worker_process.pid)
         except ResourceMonitorError:
+            logging.error("Worker RSS unavailable pid=%d alive=%s exitcode=%s t=%d",
+                          worker_process.pid, worker_process.is_alive(), worker_process.exitcode, time.monotonic_ns())
             return "WORKER_RSS_MONITOR_UNAVAILABLE"
         if threshold is not None:
             return "WORKER_RSS_THRESHOLD_EXCEEDED"

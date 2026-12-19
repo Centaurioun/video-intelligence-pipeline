@@ -6,6 +6,7 @@ telemetry, MPS driver allocation, or a hard memory ceiling.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 import subprocess
 import sys
 import time
@@ -45,13 +46,16 @@ def sample_process_rss_bytes(process_id: int, *, timeout: float = 0.25) -> int:
             raise ValueError("PROCESS_ID_INVALID")
         info = (ctypes.c_uint64 * 12)()
         try:
-            read = ctypes.CDLL("/usr/lib/libproc.dylib").proc_pidinfo
+            read = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True).proc_pidinfo
             read.argtypes = (ctypes.c_int, ctypes.c_int, ctypes.c_uint64,
                              ctypes.c_void_p, ctypes.c_int)
+            ctypes.set_errno(0)
             size = read(process_id, 4, 0, info, ctypes.sizeof(info))
         except (OSError, AttributeError) as exc:
             raise ResourceMonitorError("RSS_SAMPLE_UNAVAILABLE") from exc
         if size != ctypes.sizeof(info) or not info[1]:
+            logging.error("RSS_NATIVE_FAILURE pid=%d returned=%d errno=%d rss=%d monotonic_ns=%d",
+                          process_id, size, ctypes.get_errno(), info[1], time.monotonic_ns())
             raise ResourceMonitorError("RSS_SAMPLE_UNAVAILABLE")
         return info[1]
     try:
