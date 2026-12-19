@@ -35,7 +35,7 @@ final class PersonalLibraryManagementTests: XCTestCase {
     func testGeneratedSearchResponsePreservesNativePTS() throws {
         let data = Data(#"{"protocol_version":1,"request_id":"fixture","status":"OK","result":{"status":"OK","hits":[{"occurrence_id":"occ","window_fingerprint":"win","score":1.0000000238418578,"start_pts":0,"end_pts_exclusive":2,"timebase_num":1,"timebase_den":30}]}}"#.utf8)
         let reply = try JSONDecoder().decode(ManagedLibraryEnvelope.self, from: data).result
-        XCTAssertEqual(reply.hits?.first?.end_pts_exclusive, 2)
+        XCTAssertEqual(reply?.hits?.first?.end_pts_exclusive, 2)
     }
 }
 
@@ -113,5 +113,22 @@ extension PersonalLibraryManagementTests {
         controller.invalidate()
         XCTAssertFalse(controller.isCurrent(token: tokenB, owner: ownerB))
         XCTAssertNil(controller.currentOwner)
+    }
+
+    func testPlaybackControllerStrictBindingEligibilityFailsClosed() {
+        XCTAssertFalse(PlaybackController.isBindingEligible(nil))
+        XCTAssertFalse(PlaybackController.isBindingEligible(false))
+        XCTAssertTrue(PlaybackController.isBindingEligible(true))
+    }
+
+    func testPlaybackControllerAwaitReadyToPlayReturnsFalseWhenCancelled() async {
+        let item = AVPlayerItem(url: URL(fileURLWithPath: "/nonexistent/vip-cancel-probe.mov"))
+        let task = Task {
+            await PlaybackController.awaitReadyToPlay(item)
+        }
+        try? await Task.sleep(for: .milliseconds(20))
+        task.cancel()
+        let ready = await task.value
+        XCTAssertFalse(ready)
     }
 }

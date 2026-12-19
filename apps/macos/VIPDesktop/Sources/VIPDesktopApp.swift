@@ -5215,20 +5215,36 @@ final class DiscoveryModel: ObservableObject {
         }
     }
 
+    func stopBridge() { _ = bridge.stop() }
+
     deinit { _ = bridge.stop() }
+}
+
+@MainActor
+private final class VIPAppDelegate: NSObject, NSApplicationDelegate {
+    var onTerminate: (() -> Void)?
+
+    func applicationWillTerminate(_ notification: Notification) {
+        onTerminate?()
+    }
 }
 
 @main
 struct VIPDesktopApp: App {
+    @NSApplicationDelegateAdaptor(VIPAppDelegate.self) private var appDelegate
     @StateObject private var model: DiscoveryModel
 
     init() {
-        _model = StateObject(wrappedValue: DiscoveryModel(launcherArguments: CommandLine.arguments,
-                                                           workspacePreferenceDefaults: .standard))
+        let model = DiscoveryModel(launcherArguments: CommandLine.arguments,
+                                   workspacePreferenceDefaults: .standard)
+        _model = StateObject(wrappedValue: model)
+        appDelegate.onTerminate = { [weak model] in
+            model?.stopBridge()
+        }
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup("VIP Discovery") {
             if discoveryWorkspace != nil {
                 ScrollView {
                     PersonalLibraryManagementView(model: model).padding(24)

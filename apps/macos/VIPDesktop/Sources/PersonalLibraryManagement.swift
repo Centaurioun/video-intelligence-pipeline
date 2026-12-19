@@ -5,7 +5,8 @@ import SwiftUI
 struct ManagedLibraryEnvelope: Decodable {
     let protocol_version: Int
     let request_id, status: String
-    let result: ManagedLibraryReply
+    let error_code: String?
+    let result: ManagedLibraryReply?
 }
 
 struct ManagedLibraryReply: Decodable {
@@ -66,14 +67,20 @@ func decodeManagedLibraryReply(_ data: Data, requestID: String) throws -> Manage
           envelope.protocol_version == 1, envelope.request_id == requestID else {
         throw BridgeError.invalidPayload
     }
-    guard envelope.status == "OK", envelope.result.status == "OK" else {
-        if ["ERROR", "UNAVAILABLE"].contains(envelope.status),
-           envelope.result.status == envelope.status {
-            throw BridgeError.operationFailure(envelope.result.error_code ?? envelope.status)
+    guard let result = envelope.result else {
+        if ["ERROR", "UNAVAILABLE"].contains(envelope.status) {
+            throw BridgeError.operationFailure(envelope.error_code ?? envelope.status)
         }
         throw BridgeError.invalidPayload
     }
-    return envelope.result
+    guard envelope.status == "OK", result.status == "OK" else {
+        if ["ERROR", "UNAVAILABLE"].contains(envelope.status),
+           result.status == envelope.status {
+            throw BridgeError.operationFailure(result.error_code ?? envelope.error_code ?? envelope.status)
+        }
+        throw BridgeError.invalidPayload
+    }
+    return result
 }
 
 struct PersonalLibraryManagementView: View {
@@ -277,7 +284,6 @@ struct PersonalLibraryManagementView: View {
                     observeStatus(library: selection, job: current.job_id, token: statusToken)
                 }
             } catch {
-                detail = nil
                 message = personalLibraryErrorMessage(error)
             }
         }

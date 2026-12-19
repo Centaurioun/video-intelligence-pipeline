@@ -41,7 +41,7 @@ final class PlaybackController {
     }
 
     nonisolated static func isBindingEligible(_ bindingEligible: Bool?) -> Bool {
-        bindingEligible ?? true
+        bindingEligible == true
     }
 
     /// Maps a source-native offset into a player target time across one or more
@@ -106,36 +106,87 @@ final class PlaybackController {
     }
 
     /// Awaits `AVPlayerItem.status == .readyToPlay` before seeking.
+    ///
+    /// Cancellation-aware and thread-safe: cancels cleanly on `Task` cancellation
+    /// with guaranteed KVO observer invalidation via `NSLock`.
     static func awaitReadyToPlay(_ item: AVPlayerItem) async -> Bool {
+        if Task.isCancelled { return false }
         if item.status == .readyToPlay { return true }
         if item.status == .failed { return false }
-        return await withCheckedContinuation { continuation in
-            var observation: NSKeyValueObservation?
-            var finished = false
-            observation = item.observe(\.status, options: [.new]) { observed, _ in
-                guard !finished else { return }
-                switch observed.status {
-                case .readyToPlay:
-                    finished = true
-                    observation?.invalidate()
-                    observation = nil
-                    continuation.resume(returning: true)
-                case .failed:
-                    finished = true
-                    observation?.invalidate()
-                    observation = nil
+        final class ReadinessBox: @unchecked Sendable {
+            private let lock = NSLock()
+            private var observation: NSKeyValueObservation?
+            private var finished = false
+            private var continuation: CheckedContinuation<Bool, Never>?
+
+            func start(item: AVPlayerItem, continuation: CheckedContinuation<Bool, Never>) {
+                lock.lock()
+                if finished {
+                    lock.unlock()
                     continuation.resume(returning: false)
-                default:
-                    break
+                    return
                 }
+                self.continuation = continuation
+                if item.status == .readyToPlay {
+                    finished = true
+                    self.continuation = nil
+                    lock.unlock()
+                    continuation.resume(returning: true)
+                    return
+                }
+                if item.status == .failed {
+                    finished = true
+                    self.continuation = nil
+                    lock.unlock()
+                    continuation.resume(returning: false)
+                    return
+                }
+                let obs = item.observe(\.status, options: [.new]) { [weak self] observed, _ in
+                    switch observed.status {
+                    case .readyToPlay:
+                        self?.finish(returning: true)
+                    case .failed:
+                        self?.finish(returning: false)
+                    default:
+                        break
+                    }
+                }
+                self.observation = obs
+                lock.unlock()
             }
+
+            func finish(returning value: Bool) {
+                lock.lock()
+                guard !finished else {
+                    lock.unlock()
+                    return
+                }
+                finished = true
+                let obs = observation
+                observation = nil
+                let cont = continuation
+                continuation = nil
+                lock.unlock()
+                obs?.invalidate()
+                cont?.resume(returning: value)
+            }
+        }
+        let box = ReadinessBox()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                box.start(item: item, continuation: continuation)
+            }
+        } onCancel: {
+            box.finish(returning: false)
         }
     }
 
     /// Awaits `AVPlayerItem.status == .readyToPlay`, then performs a zero-tolerance seek.
     static func seekWhenReady(player: AVPlayer, to target: CMTime) async -> Bool {
-        guard let item = player.currentItem,
-              await awaitReadyToPlay(item) else {
+        guard !Task.isCancelled,
+              let item = player.currentItem,
+              await awaitReadyToPlay(item),
+              !Task.isCancelled else {
             return false
         }
         return await player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)

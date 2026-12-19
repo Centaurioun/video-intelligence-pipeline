@@ -75,6 +75,16 @@ final class PersonalDiscoveryStateTests: XCTestCase {
         }
     }
 
+    func testManagedLibraryTopLevelErrorWithNilResultDecodesOperationFailure() throws {
+        let data = Data(#"{"protocol_version":1,"request_id":"req-offline","status":"ERROR","error_code":"LIBRARY_OFFLINE","result":null}"#.utf8)
+        XCTAssertThrowsError(try decodeManagedLibraryReply(data, requestID: "req-offline")) { error in
+            guard case BridgeError.operationFailure(let code) = error else {
+                return XCTFail("Expected BridgeError.operationFailure, got \(error)")
+            }
+            XCTAssertEqual(code, "LIBRARY_OFFLINE")
+        }
+    }
+
 }
 
 extension PersonalDiscoveryStateTests {

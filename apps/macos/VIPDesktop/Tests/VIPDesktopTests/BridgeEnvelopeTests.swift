@@ -3926,12 +3926,16 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testLibraryReconcileAndLibraryCatalogContracts() throws {
         let reconcileData = try BridgeRequestContract.encode(
             requestID: "req-reconcile", operation: "library_reconcile",
-            arguments: ["library_id": "lib-1"]
+            arguments: ["library_id": "lib-1", "job_id": "job-1"]
         )
         XCTAssertFalse(reconcileData.isEmpty)
         XCTAssertThrowsError(try BridgeRequestContract.encode(
+            requestID: "req-reconcile-missing-job", operation: "library_reconcile",
+            arguments: ["library_id": "lib-1"]
+        ))
+        XCTAssertThrowsError(try BridgeRequestContract.encode(
             requestID: "req-reconcile-bad", operation: "library_reconcile",
-            arguments: ["library_id": "lib-1", "extra": true]
+            arguments: ["library_id": "lib-1", "job_id": "job-1", "extra": true]
         ))
         let reconcileEnvelope = RawBridgeTransportEnvelope(
             protocol_version: 1, request_id: "req-reconcile", status: "OK", error_code: nil,
