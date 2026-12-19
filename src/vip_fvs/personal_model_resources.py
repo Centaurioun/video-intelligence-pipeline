@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import subprocess
+import sys
 import time
 from typing import Callable
 
@@ -33,9 +34,26 @@ class RSSThreshold:
 
 
 def sample_process_rss_bytes(process_id: int, *, timeout: float = 0.25) -> int:
-    """Read current RSS for a registered child using the macOS/BSD ps utility."""
+    """Read current RSS for a registered child using native macOS task info or BSD ps."""
     if type(process_id) is not int or process_id <= 0:
         raise ValueError("PROCESS_ID_INVALID")
+    if sys.platform == "darwin":
+        # sys/proc_info.h PROC_PIDTASKINFO, six uint64 and twelve int32.
+        # The second field is pti_resident_size in bytes. Reject ABI drift.
+        import ctypes
+        if process_id > 0x7fffffff:
+            raise ValueError("PROCESS_ID_INVALID")
+        info = (ctypes.c_uint64 * 12)()
+        try:
+            read = ctypes.CDLL("/usr/lib/libproc.dylib").proc_pidinfo
+            read.argtypes = (ctypes.c_int, ctypes.c_int, ctypes.c_uint64,
+                             ctypes.c_void_p, ctypes.c_int)
+            size = read(process_id, 4, 0, info, ctypes.sizeof(info))
+        except (OSError, AttributeError) as exc:
+            raise ResourceMonitorError("RSS_SAMPLE_UNAVAILABLE") from exc
+        if size != ctypes.sizeof(info) or not info[1]:
+            raise ResourceMonitorError("RSS_SAMPLE_UNAVAILABLE")
+        return info[1]
     try:
         result = subprocess.run(
             ["/bin/ps", "-o", "rss=", "-p", str(process_id)],

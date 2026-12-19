@@ -18,3 +18,24 @@ def test_monitor_reports_sample_and_threshold_as_distinct_rss_values():
     assert outcome.sample.rss_bytes==40_000_000
     assert outcome.sample.process_id==123
     assert not hasattr(outcome.sample,"mps_bytes")
+
+
+def test_darwin_sandbox_can_monitor_child_without_ps(monkeypatch):
+    import subprocess
+    import sys
+    import pytest
+    from vip_fvs.personal_model_resources import ResourceMonitorError
+
+    if sys.platform != "darwin":
+        pytest.skip("macOS native RSS API")
+    with subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE) as child:
+        def denied(*args, **kwargs):
+            raise PermissionError()
+        monkeypatch.setattr(subprocess, "run", denied)
+        try:
+            assert sample_process_rss_bytes(child.pid) > 0
+        finally:
+            child.stdin.write(b"\n")
+            child.stdin.close()
+    with pytest.raises(ResourceMonitorError):
+        sample_process_rss_bytes(child.pid)
