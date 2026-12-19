@@ -349,3 +349,16 @@ def test_worker_uses_global_owner_lock(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="probe"):
         service.run_owner(tmp_path, ProductionConfig("PERSONAL_LOCAL", tmp_path))
     assert observed == [resolve_trusted_global_mps_lock_path()]
+
+
+def test_mps_guard_and_memory_observation():
+    from vip_fvs import personal_production as prod
+    from types import SimpleNamespace
+    fractions = []
+    mps = SimpleNamespace(recommended_max_memory=lambda:12<<30, set_per_process_memory_fraction=fractions.append,
+                          current_allocated_memory=lambda:1<<30, driver_allocated_memory=lambda:2<<30)
+    prod.guard_mps(mps, initialize=True)
+    assert fractions == [0.5]
+    mps.current_allocated_memory = lambda: (6<<30)+1
+    with pytest.raises(MemoryError):
+        prod.guard_mps(mps)

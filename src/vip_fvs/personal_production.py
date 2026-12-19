@@ -228,6 +228,20 @@ def decode_windows(root, entry, stage: Path, cancelled=lambda: False):
                  for i in range(0, len(frames), 4))
 
 
+def guard_mps(mps, *, initialize=False):
+    import os
+    import sys
+    import time
+    limit = 6 << 30
+    if initialize:
+        mps.set_per_process_memory_fraction(min(1.0, limit / mps.recommended_max_memory()))
+    allocated = mps.current_allocated_memory()
+    if allocated > limit:
+        raise MemoryError("MPS_BUDGET_EXCEEDED")
+    print("MPS", os.getpid(), time.monotonic_ns(), allocated, mps.driver_allocated_memory(),
+          "constructor" if initialize else "sample", file=sys.stderr, flush=True)
+
+
 def open_encoder(config: ProductionConfig):
     """Use the EG2 direct-modality constructor contract inside the locked worker."""
     import hashlib
@@ -251,6 +265,7 @@ def open_encoder(config: ProductionConfig):
 
     if not torch.backends.mps.is_available():
         raise RuntimeError("MPS_REQUIRED")
+    guard_mps(torch.mps, initialize=True)
     model = SentenceTransformer(str(config.model_root), device="mps", local_files_only=True,
                                 model_kwargs={"torch_dtype": torch.bfloat16})
     modalities = copy.deepcopy(model[0].modality_config)
@@ -308,6 +323,8 @@ def infer(model, request):
 def production_worker(connection, config: ProductionConfig):
     """WorkerGuardian invokes this target after acquiring its worker lock."""
     model = open_encoder(config)
+    import torch
+    guard_mps(torch.mps)
     connection.send({"kind": "ready"})
     while True:
         request = connection.recv()
@@ -315,6 +332,8 @@ def production_worker(connection, config: ProductionConfig):
             return
         try:
             vectors = infer(model, request)
+            torch.mps.synchronize()
+            guard_mps(torch.mps)
         except Exception:
             connection.send({"kind": "error", "code": "PRODUCTION_INFERENCE_FAILED"})
             return
