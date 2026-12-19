@@ -32,6 +32,9 @@ class DeliveryService(LibraryManagement):
         self.allowed = allowed
         self._desktop = desktop
         self.threads = []
+        self._active_lock = threading.Lock()
+        self._active_live: dict[str, object] = {}
+        self.preview_service = None
         super().__init__(registry, jobs, state / "index", (), client=client,
                          enqueue=self.start if desktop else None)
         for item in registry.libraries():
@@ -90,8 +93,16 @@ class DeliveryService(LibraryManagement):
                     for binding in window["occurrence_bindings"]:
                         if binding["occurrence_id"] == arguments["occurrence_id"]:
                             return resolve_playback(root, binding["occurrence_id"],
-                                                    binding["source_revision_id"], window)
+                                                    binding["source_revision_id"], window,
+                                                    stage=self.state / "stage")
             raise ValueError("PLAYBACK_NOT_FOUND")
+        if operation == "library_cancel" and "job_id" in arguments:
+            with self._active_lock:
+                live = self._active_live.get(arguments["job_id"])
+            if live is not None:
+                active_req = getattr(getattr(live, "client", None), "active_request_id", None)
+                if active_req is not None:
+                    live.cancel_request(active_req)
         result = super().desktop(operation, arguments)
         if operation == "library_status":
             job = self.jobs.latest(arguments["library_id"])
@@ -121,8 +132,12 @@ class DeliveryService(LibraryManagement):
                 from .personal_library_publication import reuse_current
                 if reuse_current(self.index, source, inventory, jobs, job):
                     return
-                spec, units = prepare_library(source, inventory, Path(tmp), cancelled)
-                if scan_inventory(source) != inventory:
+                spec, units = prepare_library(
+                    source, inventory, Path(tmp), cancelled,
+                    preview_sink=(self.preview_service.make_sink(job.library_id)
+                                  if self.preview_service is not None else None),
+                )
+                if scan_inventory(source, previous=inventory) != inventory:
                     raise ValueError("SOURCE_REVISION_CHANGED")
                 identity = build_video_identity(spec)
                 paths = video_revision_paths(self.index, identity.video_generation_id, identity.video_revision_id)
@@ -132,6 +147,8 @@ class DeliveryService(LibraryManagement):
                 if queued.state != "QUEUED":
                     return
                 with live_index_execution(jobs, key, self.state / "owner.sock", production_release()) as live:
+                    with self._active_lock:
+                        self._active_live[key] = live
                     try:
                         with open_video_revision(paths, identity, create=True) as store:
                             execute_video_index_job(
@@ -149,6 +166,21 @@ class DeliveryService(LibraryManagement):
                                                             job_id, execution_id, running=False)
                         jobs.complete_cancellation(key, Terminal())
                         return
+                    except Exception as exc:
+                        from .personal_model_client import PersonalModelExecutionError
+                        if (isinstance(exc, PersonalModelExecutionError)
+                                and str(exc) == "WORKER_REQUEST_CANCELED"
+                                and jobs.get(key).state == "CANCELLING"):
+                            class Terminal:
+                                def inspect(self, job_id, execution_id):
+                                    return ExecutionObservation((job_id, execution_id) == (key, live.execution_id),
+                                                                job_id, execution_id, running=False)
+                            jobs.complete_cancellation(key, Terminal())
+                            return
+                        raise
+                    finally:
+                        with self._active_lock:
+                            self._active_live.pop(key, None)
                     finish_video_index_job(paths, identity, source, inventory, jobs, key, live)
                 publish(self.index, source, inventory, jobs, key, identity, expected_current=prior)
         except Exception as exc:
@@ -156,7 +188,7 @@ class DeliveryService(LibraryManagement):
                 code = str(exc)
                 if code not in {"STAGING_EXHAUSTED", "SAMPLE_LIMIT_EXCEEDED", "UNSUPPORTED_STREAM_TIMING",
                                 "SOURCE_REVISION_CHANGED", "CONCURRENT_WRITER", "DECODE_FAILED",
-                                "INVALID_SOURCE_INVENTORY", "UNVERIFIED_NATIVE_TIMING"}:
+                                "DECODE_TIMEOUT", "INVALID_SOURCE_INVENTORY", "UNVERIFIED_NATIVE_TIMING"}:
                     code = "PREPARATION_FAILED"
                 jobs.transition(key, "FAILED", error_code=code)
             else:
@@ -329,6 +361,139 @@ def run_owner(state, config):
         guardian.close()
 
 
+def _open_owner_log(path: Path):
+    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, 0o600)
+    info = os.fstat(fd)
+    if not stat.S_ISREG(info.st_mode):
+        os.close(fd)
+        raise RuntimeError("OWNER_LOG_INVALID")
+    return os.fdopen(fd, "ab")
+
+
+class DeliveryWindowReferenceVerifier:
+    """Verify window references against current sealed generations (UIR-R02)."""
+
+    def __init__(self, service: DeliveryService) -> None:
+        self._service = service
+
+    def verify(self, candidate) -> object:
+        from .collections import VerifiedWindowReference
+        from .personal_library_publication import completed_generation
+        from .personal_production import validate_identity
+
+        hit_key = candidate.hit_key
+        library_id = hit_key.get("library_id")
+        if not isinstance(library_id, str) or not library_id:
+            raise ValueError("INVALID_LIBRARY_ID")
+        item = self._service.registry.get(library_id)
+        if not self._service.restore(item):
+            raise ValueError("LIBRARY_OFFLINE")
+        manifest, identity = completed_generation(self._service.index, library_id, self._service.jobs)
+        validate_identity(identity)
+        target_fp = hit_key.get("window_fingerprint")
+        target_occ = hit_key.get("occurrence_id")
+        target_rev = hit_key.get("source_revision_id")
+        for window in identity.expected_coverage:
+            if window["window_fingerprint"] == target_fp:
+                for binding in window["occurrence_bindings"]:
+                    if binding["occurrence_id"] == target_occ:
+                        if target_rev is not None and binding["source_revision_id"] != target_rev:
+                            raise ValueError("SOURCE_REVISION_DRIFT")
+                        return VerifiedWindowReference(
+                            hit_key=dict(hit_key),
+                            original_query=candidate.original_query,
+                            original_rank=candidate.original_rank,
+                            score=candidate.score,
+                            evidence_class=candidate.evidence_class,
+                        )
+        raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
+
+
+class PersonalCollectionWorkspace:
+    """Collection workspace resolving seek requests across sealed generations (UIR-R02)."""
+
+    def __init__(self, store, service: DeliveryService, verifier: DeliveryWindowReferenceVerifier) -> None:
+        self.store = store
+        self._service = service
+        self._verifier = verifier
+
+    def collection_seek_request(self, selection_id: str, collection_id: str | None = None) -> dict:
+        from .personal_library_publication import completed_generation
+        from .personal_production import validate_identity
+
+        target = None
+        collections = ([self.store.get(collection_id)] if collection_id is not None
+                       else self.store.list_collections())
+        for col in collections:
+            for ref in self.store.list_window_references(col.collection_id):
+                if ref.selection_id == selection_id:
+                    target = ref
+                    break
+            if target is not None:
+                break
+        if target is None:
+            raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
+        hit_key = target.hit_key
+        library_id = hit_key.get("library_id")
+        if not isinstance(library_id, str) or not library_id:
+            raise ValueError("STALE_PLAYBACK_SOURCE")
+        item = self._service.registry.get(library_id)
+        if not self._service.restore(item):
+            raise ValueError("LIBRARY_OFFLINE")
+        manifest, identity = completed_generation(self._service.index, library_id, self._service.jobs)
+        validate_identity(identity)
+        target_fp = hit_key.get("window_fingerprint")
+        target_occ = hit_key.get("occurrence_id")
+        target_rev = hit_key.get("source_revision_id")
+        for window in identity.expected_coverage:
+            if window["window_fingerprint"] == target_fp:
+                for binding in window["occurrence_bindings"]:
+                    if binding["occurrence_id"] == target_occ:
+                        if target_rev is not None and binding["source_revision_id"] != target_rev:
+                            raise ValueError("SOURCE_REVISION_DRIFT")
+                        root = InventoryRoot.create(Path(item.root_path), item.library_id)
+                        if not os.path.samestat(root._selected, self._service._roots[root.path]):
+                            raise ValueError("LIBRARY_OFFLINE")
+                        playback = resolve_playback(
+                            root, binding["occurrence_id"],
+                            binding["source_revision_id"], window,
+                            stage=self._service.state / "stage",
+                        )
+                        playback["generation"] = manifest.sha256
+                        playback["original_hit_key"] = dict(hit_key)
+                        return playback
+        raise ValueError("STALE_PLAYBACK_SOURCE")
+
+
+def reconcile_interrupted_execution(
+    state: Path,
+    library_id: str,
+    job_id: str,
+    execution_id: str,
+    *,
+    owner_healthy_fn=None,
+) -> object:
+    """Reconcile an interrupted job while holding preparation.lock continuously."""
+    with WriterLock(state / "preparation.lock"):
+        jobs = JobStore(state / "jobs")
+        try:
+            job = jobs.get(job_id)
+            if job.library_id != library_id or job.execution_id != execution_id:
+                raise ValueError("EXECUTION_IDENTITY_MISMATCH")
+            if owner_healthy_fn is not None and owner_healthy_fn():
+                observation = ExecutionObservation(
+                    matched=True, job_id=job_id, execution_id=execution_id, running=True
+                )
+                return jobs.reconcile_interrupted(job_id, observation)
+            observation = ExecutionObservation(
+                matched=True, job_id=job_id, execution_id=execution_id, running=False
+            )
+            return jobs.reconcile_interrupted(job_id, observation)
+        finally:
+            jobs.close()
+
+
 def run_surface(mode, state, config, allowed):
     import asyncio
     import subprocess
@@ -339,7 +504,7 @@ def run_surface(mode, state, config, allowed):
     from .personal_library_registry import PersonalLibraryRegistry
 
     def launch():
-        with (state / "owner.log").open("ab") as log:
+        with _open_owner_log(state / "owner.log") as log:
             process = subprocess.Popen([sys.executable, "-P", "-B", "-m", "vip_fvs.personal_delivery", "owner"],
                                        cwd=state, stdin=subprocess.DEVNULL, stdout=log,
                                        stderr=log, start_new_session=True)
@@ -363,11 +528,27 @@ def run_surface(mode, state, config, allowed):
             service = DeliveryService(state, registry, jobs, client, allowed=allowed, desktop=mode=="desktop")
             if mode == "desktop":
                 from .bridge import BridgeServer, run_stdio
-                server = BridgeServer(object(), library_management=service)
+                from .collections import CollectionStore
+                from .personal_preview_adapter import PersonalPreviewService
+                preview_service = PersonalPreviewService(state)
+                service.preview_service = preview_service
+                verifier = DeliveryWindowReferenceVerifier(service)
+                collection_store = CollectionStore(
+                    state / "collections.sqlite3",
+                    window_reference_verifier=verifier,
+                )
+                workspace = PersonalCollectionWorkspace(collection_store, service, verifier)
+                server = BridgeServer(
+                    object(),
+                    library_management=service,
+                    personal_workspace=workspace,
+                    personal_preview_service=preview_service,
+                )
                 try:
                     run_stdio(server)
                 finally:
                     server.close()
+                    collection_store.close()
                     for thread in service.threads:
                         thread.join()
             elif mode == "mcp":

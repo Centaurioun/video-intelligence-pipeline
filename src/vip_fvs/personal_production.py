@@ -506,7 +506,7 @@ def validate_identity(identity):
         raise ValueError("INVALID_PERSONAL_PROFILE")
 
 
-def prepare_library(root, inventory, stage, cancelled=lambda: False):
+def prepare_library(root, inventory, stage, cancelled=lambda: False, *, preview_sink=None):
     from persistent_local_index.video_persistence import VideoBuildSpec, temporal_binding_sha256
     from .personal_library_indexing import VideoWindowUnit
     from .eg2_runtime import ordered_video_window_fingerprint
@@ -544,5 +544,9 @@ def prepare_library(root, inventory, stage, cancelled=lambda: False):
                                  sampling_policy_id=SAMPLING, sampling_policy_version=1,
                                  occurrence_bindings=tuple(bindings), **temporal))
             units.append(VideoWindowUnit(first, window, tuple(bindings)))
+            if preview_sink is not None and window.frames:
+                frame = window.frames[0]
+                raw = frame.payload.read() if hasattr(frame.payload, "read") else frame.payload
+                preview_sink(entry=first, window=window, frame=frame, raw_bytes=raw)
     return VideoBuildSpec(*production_profile(), tuple(declared), tuple(expected),
                           qualification_mode="PERSONAL_LOCAL"), tuple(units)
