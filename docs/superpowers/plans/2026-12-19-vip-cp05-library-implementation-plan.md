@@ -70,6 +70,14 @@ See [CP05 detailed architecture](../../agent-runs/2026-12-19-codex-personal-prod
 
 Exclusive candidate areas: A/C registry+jobs; B/D inventory+reuse; E/F execution+publication; G Swift UI/bridge; H MCP schemas/tools; I integration artifacts. These boundaries need contract fingerprint review before dispatch. No parallel source writers on one path. Default every package READ_ONLY until exact task grant, worktree, branch and base SHA are verified.
 
+## Candidate independent foundation release before CP04 production
+
+For the next Architect ruling, the only source-writing foundation that can proceed without a frozen CP04 IPC implementation is **CP05-A registry schema and identity contracts**, restricted to a new isolated library-registry module and its generated temporary-SQLite tests. It must not start indexing, open user folders, change existing index schemas, or claim live job ownership. Identity types remain `library_id`, `occurrence_id`, `content_id`, `source_revision_id`, and artifact processing identity.
+
+An independent **CP05-G0 read-only packaging and filesystem-authority audit** can inspect the shipped app target, entitlements, signing/distribution configuration, process launch path and current bridge without source changes or folder access. It should return exact observed files/settings and mark runtime permission propagation NOT_OBSERVED. This investigation resolves the CP05-F01 planning gate and has no overlap with CP05-A's writer paths.
+
+CP05-B depends on A and the G0 permission findings; CP05-C may implement pure journal states only after explicit package release but must leave live process ownership as an injected interface until CP04 is frozen. CP05-D depends on B. CP05-E/F/G/H remain downstream of the CP04 resource contract and shared core. CP05-I remains generated-only. This section proposes eligible tasks; it does not release them.
+
 ## Required implementation discipline after release
 
 For behavior changes, TDD with a real failing synthetic test before source changes; import/collection failure is environment, not behavioral RED. Use systematic debugging on unexpected failures. Verify source immutable/digest and provenance. Feature-level independent review before integration. Record exact interpreter/tool versions and generated evidence. No production operation or Owner activation under this plan.
