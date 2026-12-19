@@ -99,8 +99,8 @@ def test_session_authorization_rejects_authority_expansion(changes, reason, tmp_
 
 
 def _session_fixture(monkeypatch, tmp_path, *, query_budget=2, constructor_budget=2):
-    import test_personal_local_search as search_contracts
     import test_personal_local_video as video_contracts
+    from _vip_personal_local_test_helpers import completed_receipt
     from test_ordinary_v2_output_evidence import _personal_local_attempt
     from gate0.canonical_json import canonical_bytes
     from vip_fvs.local_semantic import CheckedSyntheticEG2Runtime, SyntheticEG2Profile
@@ -128,7 +128,7 @@ def _session_fixture(monkeypatch, tmp_path, *, query_budget=2, constructor_budge
     runtime = CheckedSyntheticEG2Runtime(profile=profile, text_encoder=text_encoder, video_encoder=video_encoder)
     (paths, identity, _, startup, preview, consent, reservation, observed, attempt_root,
      _, _, _) = _personal_local_attempt(monkeypatch, tmp_path, "session-search", profile=profile)
-    completion = search_contracts._completed_receipt(
+    completion = completed_receipt(
         video_contracts, preview, consent, reservation, observed,
     )
     completion_raw = completion.to_canonical_bytes()

@@ -26,8 +26,8 @@ def test_protocol_and_adapter_delegate_without_loading_models(monkeypatch):
         calls.append(("build", space))
         return spec
 
-    def index(path, root, got_spec, embedder):
-        calls.append(("index", path, root, got_spec, embedder))
+    def index(path, root, got_spec, embedder, *, expected_source_sha256=None, expected_stream_index=None):
+        calls.append(("index", path, root, got_spec, embedder, expected_source_sha256, expected_stream_index))
         return summary
 
     def query(root, got_spec, texts, embedder, *, top_k):
@@ -42,10 +42,14 @@ def test_protocol_and_adapter_delegate_without_loading_models(monkeypatch):
     text_embedder = object()
 
     assert engine.build_generation_spec(_space()) is spec
-    assert engine.index_source("input", "root", spec, image_embedder) is summary
+    source_sha256 = "a" * 64
+    assert engine.index_source(
+        "input", "root", spec, image_embedder,
+        expected_source_sha256=source_sha256, expected_stream_index=2,
+    ) is summary
     assert engine.query("root", spec, ["q"], text_embedder, top_k=3) is result
     assert [call[0] for call in calls] == ["build", "index", "query"]
-    assert calls[1][1:] == ("input", "root", spec, image_embedder)
+    assert calls[1][1:] == ("input", "root", spec, image_embedder, source_sha256, 2)
     assert calls[2][1:] == ("root", spec, ["q"], text_embedder, 3)
     assert semantic_index.SemanticSpace is SemanticSpace
 

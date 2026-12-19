@@ -1,4 +1,5 @@
 import hashlib
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -10,7 +11,11 @@ def _canonical(value):
 
 
 def _authorization(**overrides):
+    from vip_fvs import personal_local_search
     from vip_fvs.personal_local_search import current_personal_local_search_implementation_sha256
+
+    issued = personal_local_search.datetime.now(timezone.utc).replace(microsecond=0)
+    expires = issued + timedelta(minutes=5)
 
     value = {
         "schema_id": "vip.personal-local.search-authorization.v2",
@@ -31,8 +36,8 @@ def _authorization(**overrides):
         "query_sha256": hashlib.sha256(b"find the blue door").hexdigest(),
         "top_k": 3,
         "query_budget": 1,
-        "issued_at": "2026-12-13T10:00:00Z",
-        "expires_at": "2026-12-13T10:05:00Z",
+        "issued_at": issued.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "expires_at": expires.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "max_wall_clock_seconds": 30,
         "max_rss_bytes": 536870912,
         "max_mps_driver_bytes": 536870912,
@@ -41,6 +46,20 @@ def _authorization(**overrides):
     value.update(overrides)
     raw = _canonical(value)
     return value, raw, hashlib.sha256(raw).hexdigest()
+
+
+@pytest.fixture(autouse=True)
+def freeze_search_authorization_clock(monkeypatch):
+    from vip_fvs import personal_local_search
+
+    fixed_now = datetime(2030, 1, 2, 3, 4, 0, tzinfo=timezone.utc)
+
+    class FrozenDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed_now if tz is not None else fixed_now.replace(tzinfo=None)
+
+    monkeypatch.setattr(personal_local_search, "datetime", FrozenDateTime)
 
 
 def test_query_authorization_requires_independent_digest_and_closed_fields():
@@ -63,6 +82,7 @@ def test_query_authorization_requires_independent_digest_and_closed_fields():
 
 def test_query_authorization_preparation_returns_independently_pinned_stable_record():
     from datetime import datetime, timedelta, timezone
+    from vip_fvs import personal_local_search
     from vip_fvs.personal_local_search import prepare_personal_local_search_authorization
 
     authorization = prepare_personal_local_search_authorization(
@@ -75,7 +95,8 @@ def test_query_authorization_preparation_returns_independently_pinned_stable_rec
         runtime_identity="video-profile-v1", model_identity="model-v1", query="a blue door",
         top_k=2, max_wall_clock_seconds=10, max_rss_bytes=100, max_mps_driver_bytes=100,
         max_temp_bytes=100,
-        expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat().replace("+00:00", "Z"),
+        expires_at=(personal_local_search.datetime.now(timezone.utc) + timedelta(minutes=5))
+        .isoformat().replace("+00:00", "Z"),
     )
     assert authorization.authorization_reference.endswith("prepared-attempt")
     assert authorization.query_sha256 == hashlib.sha256(b"a blue door").hexdigest()

@@ -500,7 +500,8 @@ def test_personal_session_preserves_input_validation_and_cancellation(monkeypatc
     assert calls == []
 
 
-def _personal_stop_session(tmp_path, monkeypatch, marker, *, loader, retriever, monitor=None, telemetry_sampler=None):
+def _personal_stop_session(tmp_path, monkeypatch, marker, *, loader, retriever, monitor=None,
+                           telemetry_sampler=None, worker_handles=(), env_provider=None):
     from contextlib import nullcontext
     from types import MappingProxyType, SimpleNamespace
     from vip_fvs import actual_pilot_search_transport as transport
@@ -536,15 +537,32 @@ def _personal_stop_session(tmp_path, monkeypatch, marker, *, loader, retriever, 
     return transport.ActualPilotRetrievalSession(
         config=config, retrieval_authority=authority, admission_trust=trust,
         text_runtime_loader=loader, window_retriever=retriever,
+        worker_handles=worker_handles,
         snapshot_authenticator=lambda *_: object(),
         telemetry_sampler=telemetry_sampler or (lambda _count: SimpleNamespace(
             model_loads=1, video_inputs=0, image_inputs=0, is_test_double=False,
             terminal_stopped=False, elapsed_seconds=0.0, peak_rss_bytes=1024,
             mps_driver_bytes=0, temp_bytes=0,
         )),
-        env_provider=lambda: {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "PYTHONNOUSERSITE": "1"},
+        env_provider=env_provider or (lambda: {
+            "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "PYTHONNOUSERSITE": "1",
+        }),
         emergency_stop_monitor=monitor or EmergencyStopMonitor.for_personal_local((marker,)),
     )
+
+
+def test_personal_offline_flags_fail_before_model_loader(tmp_path, monkeypatch) -> None:
+    marker = tmp_path / "policy" / "EMERGENCY_STOP"
+    loader_calls = []
+    session = _personal_stop_session(
+        tmp_path, monkeypatch, marker, loader=lambda: loader_calls.append(True),
+        retriever=lambda *_a, **_k: pytest.fail("retrieval must not start"),
+        env_provider=lambda: {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "0", "PYTHONNOUSERSITE": "1"},
+    )
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_OFFLINE_CONTAINMENT_REQUIRED"):
+        session.search("query")
+    assert loader_calls == []
+    session.close()
 
 
 def test_personal_emergency_stop_marker_absent_without_policy_allows_startup(tmp_path, monkeypatch) -> None:
@@ -613,6 +631,147 @@ def test_personal_emergency_stop_during_inference_aborts_and_releases(tmp_path, 
     assert abort_times and len(marker_times) == 1
     assert 0 <= abort_times[0] - marker_times[0] < 1.0
     assert session._resident_mps_lock_fd is None
+
+
+def _blocked_subprocess():
+    import subprocess
+    import sys
+
+    return subprocess.Popen([sys.executable, "-c", "import signal; signal.pause()"])
+
+
+def test_personal_emergency_stop_terminates_blocked_construction_worker(tmp_path, monkeypatch) -> None:
+    import time
+    from threading import Event, Thread
+    from vip_fvs.local_policy_authority import EmergencyStopMonitor
+
+    marker = tmp_path / "policy" / "EMERGENCY_STOP"
+    worker = _blocked_subprocess()
+    loader_started = Event()
+    finished = Event()
+    errors = []
+    stopped_at = []
+
+    class TimedMonitor:
+        def check(self):
+            try:
+                EmergencyStopMonitor.for_personal_local((marker,)).check()
+            except ValueError:
+                if not stopped_at:
+                    stopped_at.append(time.monotonic())
+                raise
+
+    def loader():
+        loader_started.set()
+        worker.wait(timeout=5.0)
+        raise RuntimeError("supervised construction worker terminated")
+
+    session = _personal_stop_session(
+        tmp_path, monkeypatch, marker, loader=loader,
+        retriever=lambda *_a, **_k: pytest.fail("inference must not start"),
+        worker_handles=(worker,), monitor=TimedMonitor(),
+    )
+
+    def search():
+        try:
+            session.search("query")
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            finished.set()
+
+    started = time.monotonic()
+    thread = Thread(target=search)
+    thread.start()
+    try:
+        assert loader_started.wait(1.0)
+        marker.parent.mkdir()
+        marker_time = time.monotonic()
+        marker.write_text("stop", encoding="utf-8")
+        assert finished.wait(2.0)
+        thread.join(timeout=1.0)
+        assert worker.poll() is not None
+        terminated_at = time.monotonic()
+        lock_released_at = time.monotonic() if session._resident_mps_lock_fd is None else None
+        assert errors and "worker terminated" in str(errors[0])
+        assert len(stopped_at) == 1
+        assert 0 <= stopped_at[0] - marker_time < 1.0
+        assert 0 <= terminated_at - marker_time < 2.0
+        assert lock_released_at is not None and lock_released_at - marker_time < 2.0
+        assert time.monotonic() - started < 3.0
+    finally:
+        session.close()
+        if worker.poll() is None:
+            worker.kill()
+            worker.wait(timeout=1.0)
+
+
+def test_personal_emergency_stop_terminates_blocked_inference_worker(tmp_path, monkeypatch) -> None:
+    import time
+    from threading import Event, Thread
+    from types import SimpleNamespace
+    from vip_fvs.local_policy_authority import EmergencyStopMonitor
+
+    marker = tmp_path / "policy" / "EMERGENCY_STOP"
+    worker = _blocked_subprocess()
+    inference_started = Event()
+    finished = Event()
+    errors = []
+    aborted = Event()
+    stopped_at = []
+    runtime = SimpleNamespace(abort=aborted.set)
+
+    class TimedMonitor:
+        def check(self):
+            try:
+                EmergencyStopMonitor.for_personal_local((marker,)).check()
+            except ValueError:
+                if not stopped_at:
+                    stopped_at.append(time.monotonic())
+                raise
+
+    def retriever(*_args, **_kwargs):
+        inference_started.set()
+        worker.wait(timeout=5.0)
+        return object()
+
+    session = _personal_stop_session(
+        tmp_path, monkeypatch, marker, loader=lambda: runtime, retriever=retriever,
+        worker_handles=(worker,), monitor=TimedMonitor(),
+    )
+
+    def search():
+        try:
+            session.search("query")
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            finished.set()
+
+    started = time.monotonic()
+    thread = Thread(target=search)
+    thread.start()
+    try:
+        assert inference_started.wait(1.0)
+        marker.parent.mkdir()
+        marker_time = time.monotonic()
+        marker.write_text("stop", encoding="utf-8")
+        assert finished.wait(2.0)
+        thread.join(timeout=1.0)
+        assert worker.poll() is not None
+        terminated_at = time.monotonic()
+        assert aborted.is_set()
+        assert errors and "EMERGENCY_STOP_ACTIVE" in str(errors[0])
+        assert len(stopped_at) == 1
+        assert 0 <= stopped_at[0] - marker_time < 1.0
+        assert 0 <= terminated_at - marker_time < 2.0
+        assert session._resident_mps_lock_fd is None
+        assert time.monotonic() - started < 3.0
+    finally:
+        session.close()
+        if worker.poll() is None:
+            worker.kill()
+            worker.wait(timeout=1.0)
 
 
 def test_personal_emergency_stop_revokes_idle_session_and_allows_fresh_session_after_removal(tmp_path, monkeypatch) -> None:

@@ -85,3 +85,15 @@ These packages are not blanket implementation authorization. Each package requir
 - Before CP01 submission: investigate and record why session accounting was absent, whether failed attempts were excluded, whether ad hoc scripts bypassed accounting, teardown status of failed sessions, and any other boundary deviation. Future bounded verification must use a pre-execution attempt ledger; do not add a product entitlement system.
 - Complete the T01–T38 matrix with `PASS`, `OBSERVED_WITH_DEVIATION`, `FAIL`, `NOT_OBSERVED` or `NOT_APPLICABLE`; include TDD evidence, broad historical regressions, emergency-stop tests, authority isolation, Desktop/MCP startup, absence of privileges/entitlements, frozen-candidate review, source/index/receipt integrity, CP02 findings, and CP03 root-cause evidence.
 - RUL-390 does not close CP01. Persist the ruling/deviation and submit the consolidated acceptance packet after remaining verification.
+
+## VIP-RUL-391 — Targeted acceptance remediation and parallel CP03 release
+
+**Disposition:** `CP01_TARGETED_REMEDIATION_REQUIRED / CP03_IMPLEMENTATION_AUTHORIZED / CP02_DESIGN_PREPARATION_CONTINUES`.
+
+- Correct the CP01-T01…T17 acceptance matrix to exactly match Architect criteria. The prior table incorrectly reassigned T01…T17; retain any uncovered or unobserved results honestly.
+- Review marker supervision during blocked construction, inference and idle model residency. Add generated subprocess tests using the existing registered-worker termination and lock-release mechanism where needed; measure marker detection, process termination and lock-release latency. No actual EG2 runs, daemon, or shared runtime architecture.
+- Diagnose Xcode/Swift selection, `xcodebuild -version`, `swift --version`, SDKs, `-target-arch-variant` origin and CryptoKit. Reproduce the previously reported MCP/test collection failures against immutable CP00 before classifying them as inherited. Do not download Xcode or use sudo.
+- Permanently record `CP01-DEV-002 — UNAPPROVED_TEST_DEPENDENCY_NETWORK_ACCESS`, including package inventory, versions, available hashes, destination, and data-transmission assessment. Retain the environment, no more registry requests.
+- Offline environment flags alone are insufficient evidence of network isolation. Use static/model-free checks and classify any unmeasured network containment as `NOT_OBSERVED`. No real-model execution.
+- CP03 narrow TDD fixes authorized: deterministic clock-controlled fixtures for the seven expired authorization tests (preserve expiry-negative coverage); update the semantic-index test double to accept and assert source digest/stream identity arguments; narrow helper-import and duplicate-basename test harness corrections only after CP00 baseline reproduction. No production behavior changes for these test harness faults.
+- CP02 remains at design preparation: assess a versioned user-level runtime that reuses existing environment/model assets, supplies one durable release path for Desktop and MCP, avoids worktree dependencies, supports atomic switch/rollback, and needs no sudo or duplicate downloads. No implementation/install launch authorized by this ruling.
