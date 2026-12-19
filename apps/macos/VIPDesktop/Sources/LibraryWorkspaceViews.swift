@@ -227,7 +227,10 @@ struct LibraryWorkspaceView: View {
                     Label("Unavailable", systemImage: "photo")
                         .font(.caption2).frame(maxWidth: .infinity, minHeight: 58)
                 }
-                Text("PTS \(sample.pts) · \(sample.timebaseNum)/\(sample.timebaseDen)")
+                Text(verbatim: SourceTimingFormatting.sampleTiming(
+                    pts: sample.pts, timebaseNumerator: sample.timebaseNum,
+                    timebaseDenominator: sample.timebaseDen, includeTimebaseLabel: false
+                ))
                     .font(.caption2.monospacedDigit())
             }
             .padding(5)
@@ -298,7 +301,13 @@ struct CollectionsWorkspaceView: View {
                                         .font(.subheadline.weight(.medium))
                                     Text("Occurrence \(reference.hit_key.occurrenceID) · revision \(reference.hit_key.sourceRevisionID) · SHA-256 \(reference.hit_key.sourceSHA256) · stream \(reference.hit_key.streamIndex)")
                                         .font(.caption.monospaced()).textSelection(.enabled)
-                                    Text("PTS \(reference.hit_key.startPTS)..<\(reference.hit_key.endPTSExclusive) · timebase \(reference.hit_key.timebaseNum)/\(reference.hit_key.timebaseDen) · \(reference.evidence_class)")
+                                    Text(verbatim: SourceTimingFormatting.windowSummary(
+                                        startPTS: reference.hit_key.startPTS,
+                                        endPTSExclusive: reference.hit_key.endPTSExclusive,
+                                        timebaseNumerator: reference.hit_key.timebaseNum,
+                                        timebaseDenominator: reference.hit_key.timebaseDen,
+                                        evidenceClass: reference.evidence_class
+                                    ))
                                         .font(.caption).foregroundStyle(.secondary)
                                     Text("Historical source identity; current availability and seek eligibility are not established.")
                                         .font(.caption).foregroundStyle(.secondary)
@@ -319,7 +328,12 @@ struct CollectionsWorkspaceView: View {
                         Section("Point selections") {
                             ForEach(model.savedSelections) { selection in
                                 VStack(alignment: .leading, spacing: 5) {
-                                    Text("PTS \(selection.pts) · timebase \(selection.timebase_num)/\(selection.timebase_den) · stream \(selection.stream_index)")
+                                    Text(verbatim: SourceTimingFormatting.pointSummary(
+                                        pts: selection.pts,
+                                        timebaseNumerator: selection.timebase_num,
+                                        timebaseDenominator: selection.timebase_den,
+                                        streamIndex: selection.stream_index
+                                    ))
                                         .font(.subheadline.weight(.medium))
                                     Text("Source \(selection.source_availability ?? "NOT_OBSERVED") · saved identity \(selection.current_identity_state ?? "NOT_OBSERVED") · index \(selection.index_evidence_state ?? "NOT_OBSERVED")")
                                         .font(.caption).foregroundStyle(.secondary)

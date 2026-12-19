@@ -58,6 +58,7 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         private var addedWindowReference: [String: Any]?
         var collectionSeekKind = "POINT"
         var collectionSeekUnavailable = false
+        var collectionSeekUnavailableErrorCode: String?
         var playbackUnavailable = false
         var observedCollectionSeekArguments: [String: Any]? { lock.lock(); defer { lock.unlock() }; return lastCollectionSeekArguments }
 
@@ -192,8 +193,11 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                 ]
             case "collection_seek_request":
                 lastCollectionSeekArguments = arguments
-                if collectionSeekUnavailable { result = ["status": "UNAVAILABLE", "source_locator": NSNull()] }
-                else {
+                if let errorCode = collectionSeekUnavailableErrorCode {
+                    result = ["status": "UNAVAILABLE", "error_code": errorCode, "source_locator": NSNull()]
+                } else if collectionSeekUnavailable {
+                    result = ["status": "UNAVAILABLE", "source_locator": NSNull()]
+                } else {
                     var request: [String: Any] = ["selection_kind": collectionSeekKind, "occurrence_id": "occ-1",
                         "source_revision_id": "rev-1", "source_sha256": String(repeating: "a", count: 64),
                         "stream_index": 2, "target_pts": 9001, "timebase_num": 1001, "timebase_den": 30000]
@@ -355,7 +359,9 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
             }
             let envelopeStatus = operation == "search_personal_local_library"
                 ? result["status"] as? String ?? "OK"
-                : (operation == "media_manifest" && failedManifestResponses > 0 ? "ERROR" : "OK")
+                : (operation == "collection_seek_request" && collectionSeekUnavailableErrorCode != nil
+                    ? "UNAVAILABLE"
+                    : (operation == "media_manifest" && failedManifestResponses > 0 ? "ERROR" : "OK"))
             if operation == "media_manifest", failedManifestResponses > 0 { failedManifestResponses -= 1 }
             nextFrame = try Self.frame(requestID: requestID, status: envelopeStatus, result: result)
         }
@@ -1638,6 +1644,74 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         XCTAssertEqual(model.savedWindowReferences.map(\.selection_id), ["w-1"],
                        "The post-mutation refresh must repopulate retained WINDOW evidence")
         XCTAssertTrue(model.status.contains("collection evidence refreshed"))
+    }
+
+    func testFailedSavedPointReSeekClearsStalePlayerAndSurfacesUnavailableSourceReason() async throws {
+        let child = AcknowledgementBarrierChild(imageData: Data())
+        let model = configuredModel(child: child, seekPlaybackPlayer: { _, _, completion in completion(true) })
+        model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+        let selection = try JSONDecoder().decode(BridgeSavedSelection.self, from: Data(#"{"selection_id":"s-1","collection_id":"c-1","occurrence_id":"occ-1","revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"pts":9001,"timebase_num":1001,"timebase_den":30000}"#.utf8))
+        model.savedSelections = [selection]
+
+        model.resolveSavedSeekAction(selection)()
+        for _ in 0..<300 where model.collectionSeekStatus["s-1"]?.contains("completed") != true { try await Task.sleep(for: .milliseconds(5)) }
+        let owner = PlaybackPresentationOwner.candidate("collection:c-1:s-1")
+        XCTAssertNotNil(model.player)
+        XCTAssertTrue(model.ownsPlayer(for: owner))
+
+        child.collectionSeekUnavailableErrorCode = "SOURCE_SEEK_UNAVAILABLE"
+        model.resolveSavedSeekAction(selection)()
+        for _ in 0..<300 where model.collectionSeekStatus["s-1"]?.contains("SOURCE_SEEK_UNAVAILABLE") != true { try await Task.sleep(for: .milliseconds(5)) }
+
+        XCTAssertNil(model.player, "Stale AVPlayer must be cleared when collection re-seek fails.")
+        XCTAssertFalse(model.ownsPlayer(for: owner))
+        let status = try XCTUnwrap(model.collectionSeekStatus["s-1"])
+        XCTAssertTrue(status.contains("Source is unavailable or could not be verified (SOURCE_SEEK_UNAVAILABLE)."))
+        XCTAssertFalse(status.contains("invalid result"))
+    }
+
+    func testFailedSavedWindowReSeekClearsStalePlayerAndSurfacesUnavailableSourceReason() async throws {
+        let child = AcknowledgementBarrierChild(imageData: Data())
+        child.collectionSeekKind = "WINDOW"
+        let model = configuredModel(child: child, seekPlaybackPlayer: { _, _, completion in completion(true) })
+        model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+        let reference = try JSONDecoder().decode(BridgeSavedWindowReference.self, from: Data(#"{"selection_id":"w-1","collection_id":"c-1","hit_key":{"query_id":"q","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","snapshot_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","compatibility_sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","generation_id":"g-1","revision_id":"r-1","row_id":1,"expected_ordinal":0,"window_fingerprint":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","occurrence_id":"occ-1","source_revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"start_pts":9001,"end_pts_exclusive":18001,"timebase_num":1001,"timebase_den":30000},"original_query":"q","original_rank":1,"score":0.8,"evidence_class":"MATCHED","created_at":"now"}"#.utf8))
+        model.setSavedWindowReferencesForTesting([reference])
+
+        model.resolveSavedSeekAction(reference)()
+        for _ in 0..<300 where model.collectionSeekStatus["w-1"]?.contains("completed") != true { try await Task.sleep(for: .milliseconds(5)) }
+        let owner = PlaybackPresentationOwner.candidate("collection:c-1:w-1")
+        XCTAssertNotNil(model.player)
+        XCTAssertTrue(model.ownsPlayer(for: owner))
+
+        child.collectionSeekUnavailableErrorCode = "SOURCE_SEEK_UNAVAILABLE"
+        model.resolveSavedSeekAction(reference)()
+        for _ in 0..<300 where model.collectionSeekStatus["w-1"]?.contains("SOURCE_SEEK_UNAVAILABLE") != true { try await Task.sleep(for: .milliseconds(5)) }
+
+        XCTAssertNil(model.player, "Stale AVPlayer must be cleared when saved WINDOW re-seek fails.")
+        XCTAssertFalse(model.ownsPlayer(for: owner))
+        let status = try XCTUnwrap(model.collectionSeekStatus["w-1"])
+        XCTAssertTrue(status.contains("Source is unavailable or could not be verified (SOURCE_SEEK_UNAVAILABLE)."))
+        XCTAssertFalse(status.contains("invalid result"))
+    }
+
+    func testFailedPlaybackAuthorizationOnReSeekClearsStalePlayer() async throws {
+        let child = AcknowledgementBarrierChild(imageData: Data())
+        let model = configuredModel(child: child, seekPlaybackPlayer: { _, _, completion in completion(true) })
+        model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+        let selection = try JSONDecoder().decode(BridgeSavedSelection.self, from: Data(#"{"selection_id":"s-1","collection_id":"c-1","occurrence_id":"occ-1","revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"pts":9001,"timebase_num":1001,"timebase_den":30000}"#.utf8))
+        model.savedSelections = [selection]
+
+        model.resolveSavedSeekAction(selection)()
+        for _ in 0..<300 where model.collectionSeekStatus["s-1"]?.contains("completed") != true { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertNotNil(model.player)
+
+        child.playbackUnavailable = true
+        model.resolveSavedSeekAction(selection)()
+        for _ in 0..<300 where model.collectionSeekStatus["s-1"]?.contains("refused") != true { try await Task.sleep(for: .milliseconds(5)) }
+
+        XCTAssertNil(model.player, "Stale AVPlayer must be cleared when fresh playback authorization is refused.")
+        XCTAssertFalse(model.ownsPlayer(for: .candidate("collection:c-1:s-1")))
     }
 
 }

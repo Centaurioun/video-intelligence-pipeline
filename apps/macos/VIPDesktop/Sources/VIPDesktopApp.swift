@@ -3632,11 +3632,32 @@ final class DiscoveryModel: ObservableObject {
         }
     }
 
+    static func collectionSeekResolutionError(from envelope: BridgeEnvelope) -> String? {
+        if envelope.status == "UNAVAILABLE" || envelope.result?.status == "UNAVAILABLE" {
+            let code = envelope.result?.error_code ?? envelope.error_code ?? "SOURCE_SEEK_UNAVAILABLE"
+            if code == "SOURCE_SEEK_UNAVAILABLE" || code == "SOURCE_UNAVAILABLE" {
+                return "Source is unavailable or could not be verified (\(code))."
+            }
+            return "Source seek unavailable (\(code))."
+        }
+        if envelope.status == "ERROR" || envelope.result?.status == "ERROR" {
+            if let code = envelope.result?.error_code ?? envelope.error_code, !code.isEmpty {
+                return "Bridge error (\(code))."
+            }
+            return "Bridge error (ERROR)."
+        }
+        if let code = envelope.error_code, !code.isEmpty {
+            return "Bridge error (\(code))."
+        }
+        return nil
+    }
+
     func resolveSeek(_ selection: BridgeSavedSelection) {
         guard let collection = selectedCollection, collection.collection_id == selection.collection_id,
               savedSelections.contains(where: { $0.selection_id == selection.selection_id }), !isWorking else { return }
         let operationID = UUID(), contextID = startupContextID, settings = startupSettings
         activeCollectionOperationID = operationID; isWorking = true
+        clearPlayer()
         collectionSeekStatus[selection.selection_id] = "Resolving saved source timing…"
         Task {
             defer { finishCollectionOperation(operationID) }
@@ -3651,6 +3672,11 @@ final class DiscoveryModel: ObservableObject {
                       selectedCollection?.collection_id == collection.collection_id,
                       savedSelections.contains(where: { $0.selection_id == selection.selection_id && $0.collection_id == collection.collection_id }) else { return }
                 let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                if let reason = Self.collectionSeekResolutionError(from: envelope) {
+                    clearPlayer()
+                    collectionSeekStatus[selection.selection_id] = "Saved source timing could not be resolved: \(reason)"
+                    return
+                }
                 guard envelope.status == "OK", let result = envelope.result, result.status == "OK",
                       result.resolution_state == "AUTHORIZED_AT_RESOLUTION_TIME", let seek = result.seek_request,
                       seek.occurrence_id == selection.occurrence_id, seek.source_revision_id == selection.revision_id,
@@ -3668,6 +3694,7 @@ final class DiscoveryModel: ObservableObject {
                 )
             } catch {
                 guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                clearPlayer()
                 let status = collectionSeekStatus[selection.selection_id] ?? ""
                 collectionSeekStatus[selection.selection_id] = status.contains("requesting fresh playback authorization")
                     ? "Fresh playback authorization refused: \(error.localizedDescription)"
@@ -3689,6 +3716,7 @@ final class DiscoveryModel: ObservableObject {
               savedWindowReferences.contains(where: { $0.selection_id == reference.selection_id }), !isWorking else { return }
         let operationID = UUID(), contextID = startupContextID, settings = startupSettings
         activeCollectionOperationID = operationID; isWorking = true
+        clearPlayer()
         collectionSeekStatus[reference.selection_id] = "Resolving saved WINDOW timing…"
         Task {
             defer { finishCollectionOperation(operationID) }
@@ -3701,6 +3729,11 @@ final class DiscoveryModel: ObservableObject {
                       selectedCollection?.collection_id == collection.collection_id,
                       savedWindowReferences.contains(where: { $0.selection_id == reference.selection_id && $0.collection_id == collection.collection_id }) else { return }
                 let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                if let reason = Self.collectionSeekResolutionError(from: envelope) {
+                    clearPlayer()
+                    collectionSeekStatus[reference.selection_id] = "Saved WINDOW timing could not be resolved: \(reason)"
+                    return
+                }
                 guard envelope.status == "OK", let result = envelope.result, result.status == "OK",
                       result.resolution_state == "AUTHORIZED_AT_RESOLUTION_TIME", let seek = result.seek_request,
                       seek.selection_kind == "WINDOW", seek.occurrence_id == reference.hit_key.occurrenceID,
@@ -3719,6 +3752,7 @@ final class DiscoveryModel: ObservableObject {
                 )
             } catch {
                 guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
+                clearPlayer()
                 let status = collectionSeekStatus[reference.selection_id] ?? ""
                 collectionSeekStatus[reference.selection_id] = status.contains("requesting fresh playback authorization")
                     ? "Fresh playback authorization refused: \(error.localizedDescription)"
@@ -3758,7 +3792,9 @@ final class DiscoveryModel: ObservableObject {
         let player = makePlaybackPlayer(URL(fileURLWithPath: locator))
         let owner = PlaybackPresentationOwner.candidate("collection:\(collectionID):\(selectionID)")
         bindPlayer(player, to: owner)
-        collectionSeekStatus[selectionID] = "Playback authorized · seeking to source PTS \(pts) at timebase \(timebaseNumerator)/\(timebaseDenominator)…"
+        collectionSeekStatus[selectionID] = SourceTimingFormatting.seekInProgress(
+            pts: pts, timebaseNumerator: timebaseNumerator, timebaseDenominator: timebaseDenominator
+        )
         let completed = await withCheckedContinuation { continuation in
             seekPlaybackPlayer(player, target) { finished in continuation.resume(returning: finished) }
         }
@@ -3766,7 +3802,9 @@ final class DiscoveryModel: ObservableObject {
               selectedCollection?.collection_id == collectionID,
               playerPresentationOwner == owner else { return }
         if completed {
-            collectionSeekStatus[selectionID] = "Source seek completed · PTS \(pts) · timebase \(timebaseNumerator)/\(timebaseDenominator)."
+            collectionSeekStatus[selectionID] = SourceTimingFormatting.seekCompleted(
+                pts: pts, timebaseNumerator: timebaseNumerator, timebaseDenominator: timebaseDenominator
+            )
         } else {
             player.pause()
             if let currentPlayer = self.player, currentPlayer === player { clearPlayer() }

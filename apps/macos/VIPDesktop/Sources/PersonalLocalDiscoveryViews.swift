@@ -91,7 +91,8 @@ struct PersonalLocalHitDetailPanel: View {
                         Button("Previous sample", systemImage: "chevron.left") {
                             onSelectSample(max(0, selectedSampleIndex - 1))
                         }.disabled(selectedSampleIndex <= 0 || isWorking)
-                        Text("Sample \(selectedSampleIndex + 1) of \(samples.count) · PTS \(samples[min(selectedSampleIndex, samples.count - 1)].pts) · \(samples[min(selectedSampleIndex, samples.count - 1)].timebaseNum)/\(samples[min(selectedSampleIndex, samples.count - 1)].timebaseDen)")
+                        let currentSample = samples[min(selectedSampleIndex, samples.count - 1)]
+                        Text(verbatim: "Sample \(selectedSampleIndex + 1) of \(samples.count) · \(SourceTimingFormatting.sampleTiming(pts: currentSample.pts, timebaseNumerator: currentSample.timebaseNum, timebaseDenominator: currentSample.timebaseDen, includeTimebaseLabel: false))")
                             .font(.caption).foregroundStyle(.secondary)
                         Button("Next sample", systemImage: "chevron.right") {
                             onSelectSample(min(samples.count - 1, selectedSampleIndex + 1))

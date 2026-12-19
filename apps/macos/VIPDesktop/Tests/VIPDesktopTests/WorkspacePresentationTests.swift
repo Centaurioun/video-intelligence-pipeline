@@ -737,4 +737,75 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertEqual(model.selectedVideoHit?.window_fingerprint, priorWindow)
         XCTAssertFalse(model.isWorking)
     }
+
+    func testSourceTimingFormattingUsesUngroupedPTSAndTimebaseDigits() {
+        let point = SourceTimingFormatting.pointSummary(
+            pts: 69120, timebaseNumerator: 1, timebaseDenominator: 15360, streamIndex: 0
+        )
+        XCTAssertEqual(point, "PTS 69120 · timebase 1/15360 · stream 0")
+        XCTAssertFalse(point.contains("69.120"))
+        XCTAssertFalse(point.contains("69,120"))
+        XCTAssertFalse(point.contains("15.360"))
+        XCTAssertFalse(point.contains("15,360"))
+
+        let completed = SourceTimingFormatting.seekCompleted(
+            pts: 69120, timebaseNumerator: 1, timebaseDenominator: 15360
+        )
+        XCTAssertEqual(completed, "Source seek completed · PTS 69120 · timebase 1/15360.")
+
+        let inProgress = SourceTimingFormatting.seekInProgress(
+            pts: 69120, timebaseNumerator: 1, timebaseDenominator: 15360
+        )
+        XCTAssertEqual(inProgress, "Playback authorized · seeking to source PTS 69120 at timebase 1/15360…")
+
+        let window = SourceTimingFormatting.windowSummary(
+            startPTS: 9001, endPTSExclusive: 18001,
+            timebaseNumerator: 1001, timebaseDenominator: 30000, evidenceClass: "MATCHED"
+        )
+        XCTAssertEqual(window, "PTS 9001..<18001 · timebase 1001/30000 · MATCHED")
+
+        XCTAssertEqual(
+            SourceTimingFormatting.sampleTiming(pts: 69120, timebaseNumerator: 1, timebaseDenominator: 15360),
+            "PTS 69120 · timebase 1/15360"
+        )
+        XCTAssertEqual(
+            SourceTimingFormatting.sampleTiming(pts: 69120, timebaseNumerator: 1, timebaseDenominator: 15360, includeTimebaseLabel: false),
+            "PTS 69120 · 1/15360"
+        )
+    }
+
+    func testCollectionSeekResolutionErrorSurfacesUnavailableAndErrorCodes() throws {
+        let unavailable = try JSONDecoder().decode(
+            BridgeEnvelope.self,
+            from: Data(#"{"protocol_version":1,"status":"UNAVAILABLE","result":{"status":"UNAVAILABLE","error_code":"SOURCE_SEEK_UNAVAILABLE","source_locator":null}}"#.utf8)
+        )
+        XCTAssertEqual(
+            DiscoveryModel.collectionSeekResolutionError(from: unavailable),
+            "Source is unavailable or could not be verified (SOURCE_SEEK_UNAVAILABLE)."
+        )
+
+        let customUnavailable = try JSONDecoder().decode(
+            BridgeEnvelope.self,
+            from: Data(#"{"protocol_version":1,"status":"UNAVAILABLE","result":{"status":"UNAVAILABLE","error_code":"POLICY_DENIED","source_locator":null}}"#.utf8)
+        )
+        XCTAssertEqual(
+            DiscoveryModel.collectionSeekResolutionError(from: customUnavailable),
+            "Source seek unavailable (POLICY_DENIED)."
+        )
+
+        let bridgeError = try JSONDecoder().decode(
+            BridgeEnvelope.self,
+            from: Data(#"{"protocol_version":1,"status":"ERROR","error_code":"BRIDGE_BUSY","result":null}"#.utf8)
+        )
+        XCTAssertEqual(
+            DiscoveryModel.collectionSeekResolutionError(from: bridgeError),
+            "Bridge error (BRIDGE_BUSY)."
+        )
+
+        let okEnvelope = try JSONDecoder().decode(
+            BridgeEnvelope.self,
+            from: Data(#"{"protocol_version":1,"status":"OK","result":{"status":"OK"}}"#.utf8)
+        )
+        XCTAssertNil(DiscoveryModel.collectionSeekResolutionError(from: okEnvelope))
+    }
 }

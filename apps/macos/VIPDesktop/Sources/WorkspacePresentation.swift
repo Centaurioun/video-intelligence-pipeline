@@ -199,6 +199,42 @@ enum WorkspaceInteractionPolicy {
     static func canChangeIdentity(isWorking: Bool) -> Bool { !isWorking }
 }
 
+/// Formats source-native PTS, rational timebase, and stream integers as plain ungrouped ASCII digits
+/// so SwiftUI `LocalizedStringKey` interpolation never inserts locale grouping separators.
+enum SourceTimingFormatting {
+    static func pointSummary<P: BinaryInteger, N: BinaryInteger, D: BinaryInteger, S: BinaryInteger>(
+        pts: P, timebaseNumerator: N, timebaseDenominator: D, streamIndex: S
+    ) -> String {
+        "PTS \(pts) · timebase \(timebaseNumerator)/\(timebaseDenominator) · stream \(streamIndex)"
+    }
+
+    static func windowSummary<A: BinaryInteger, B: BinaryInteger, N: BinaryInteger, D: BinaryInteger>(
+        startPTS: A, endPTSExclusive: B, timebaseNumerator: N, timebaseDenominator: D, evidenceClass: String
+    ) -> String {
+        "PTS \(startPTS)..<\(endPTSExclusive) · timebase \(timebaseNumerator)/\(timebaseDenominator) · \(evidenceClass)"
+    }
+
+    static func sampleTiming<P: BinaryInteger, N: BinaryInteger, D: BinaryInteger>(
+        pts: P, timebaseNumerator: N, timebaseDenominator: D, includeTimebaseLabel: Bool = true
+    ) -> String {
+        includeTimebaseLabel
+            ? "PTS \(pts) · timebase \(timebaseNumerator)/\(timebaseDenominator)"
+            : "PTS \(pts) · \(timebaseNumerator)/\(timebaseDenominator)"
+    }
+
+    static func seekInProgress<P: BinaryInteger, N: BinaryInteger, D: BinaryInteger>(
+        pts: P, timebaseNumerator: N, timebaseDenominator: D
+    ) -> String {
+        "Playback authorized · seeking to source PTS \(pts) at timebase \(timebaseNumerator)/\(timebaseDenominator)…"
+    }
+
+    static func seekCompleted<P: BinaryInteger, N: BinaryInteger, D: BinaryInteger>(
+        pts: P, timebaseNumerator: N, timebaseDenominator: D
+    ) -> String {
+        "Source seek completed · PTS \(pts) · timebase \(timebaseNumerator)/\(timebaseDenominator)."
+    }
+}
+
 enum WorkspaceLayout: String, CaseIterable, Codable, Identifiable {
     case gallery = "Gallery"
     case discovery = "Discovery"

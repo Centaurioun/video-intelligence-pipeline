@@ -3,43 +3,99 @@ import SwiftUI
 struct WorkspacePresentationControls: View {
     @Binding var presentation: WorkspacePresentation
 
-    var body: some View {
-        HStack(spacing: 14) {
-            Picker("Layout", selection: $presentation.layout) {
-                ForEach(WorkspaceLayout.allCases) { layout in
-                    Text(layout.rawValue).tag(layout)
-                }
+    private var layoutPicker: some View {
+        Picker("Layout", selection: $presentation.layout) {
+            ForEach(WorkspaceLayout.allCases) { layout in
+                Text(layout.rawValue).tag(layout)
             }
-            .pickerStyle(.menu)
+        }
+        .pickerStyle(.menu)
+        .fixedSize()
+    }
 
+    @ViewBuilder
+    private func displayPicker(segmented: Bool) -> some View {
+        if segmented {
             Picker("Display", selection: $presentation.display) {
                 ForEach(WorkspaceDisplay.allCases) { display in
                     Text(display.rawValue).tag(display)
                 }
             }
             .pickerStyle(.segmented)
-            .frame(maxWidth: 180)
-
-            Toggle(isOn: $presentation.inspectorOpen) {
-                Label("Inspector", systemImage: "sidebar.right")
-            }
-            .toggleStyle(.button)
-            .accessibilityValue(presentation.inspectorOpen ? "Shown" : "Hidden")
-
-            Picker("Appearance", selection: $presentation.appearance) {
-                ForEach(WorkspaceAppearance.allCases) { appearance in
-                    Text(appearance.rawValue).tag(appearance)
+            .fixedSize()
+        } else {
+            Picker("Display", selection: $presentation.display) {
+                ForEach(WorkspaceDisplay.allCases) { display in
+                    Text(display.rawValue).tag(display)
                 }
             }
             .pickerStyle(.menu)
-
-            Picker("Density", selection: $presentation.density) {
-                ForEach(WorkspaceDensity.allCases) { density in
-                    Text(density.rawValue).tag(density)
-                }
-            }
-            .pickerStyle(.menu)
+            .fixedSize()
         }
+    }
+
+    private var inspectorToggle: some View {
+        Toggle(isOn: $presentation.inspectorOpen) {
+            Label("Inspector", systemImage: "sidebar.right")
+        }
+        .toggleStyle(.button)
+        .fixedSize()
+        .accessibilityValue(presentation.inspectorOpen ? "Shown" : "Hidden")
+    }
+
+    private var appearancePicker: some View {
+        Picker("Appearance", selection: $presentation.appearance) {
+            ForEach(WorkspaceAppearance.allCases) { appearance in
+                Text(appearance.rawValue).tag(appearance)
+            }
+        }
+        .pickerStyle(.menu)
+        .fixedSize()
+    }
+
+    private var densityPicker: some View {
+        Picker("Density", selection: $presentation.density) {
+            ForEach(WorkspaceDensity.allCases) { density in
+                Text(density.rawValue).tag(density)
+            }
+        }
+        .pickerStyle(.menu)
+        .fixedSize()
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                layoutPicker
+                displayPicker(segmented: true)
+                inspectorToggle
+                appearancePicker
+                densityPicker
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) {
+                    layoutPicker
+                    displayPicker(segmented: true)
+                }
+                HStack(spacing: 12) {
+                    inspectorToggle
+                    appearancePicker
+                    densityPicker
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) {
+                    layoutPicker
+                    displayPicker(segmented: false)
+                }
+                HStack(spacing: 12) {
+                    inspectorToggle
+                    appearancePicker
+                    densityPicker
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
         .environment(\.controlSize, presentation.density == .compact ? .small : .regular)

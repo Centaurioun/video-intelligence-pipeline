@@ -14,7 +14,9 @@ struct MediaHitCardView: View {
                 Text(rankLabel).font(.caption2).foregroundStyle(.secondary)
                 Text(hit.title).font(.headline).lineLimit(2)
                 Text(hit.detail).font(.caption).foregroundStyle(.secondary)
-                Text("PTS \(hit.sample.pts) · timebase \(hit.sample.timebaseNum)/\(hit.sample.timebaseDen)")
+                Text(verbatim: SourceTimingFormatting.sampleTiming(
+                    pts: hit.sample.pts, timebaseNumerator: hit.sample.timebaseNum, timebaseDenominator: hit.sample.timebaseDen
+                ))
                     .font(.caption2).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(10)
@@ -40,7 +42,7 @@ struct MediaHitListRow: View {
                     Text(rankLabel).font(.caption2).foregroundStyle(.secondary)
                     Text(hit.title).font(.headline)
                     Text(hit.detail).font(.caption).foregroundStyle(.secondary)
-                    Text("\(hit.sample.mediaState.rawValue) · PTS \(hit.sample.pts) · \(hit.sample.timebaseNum)/\(hit.sample.timebaseDen)").font(.caption2).foregroundStyle(.secondary)
+                    Text(verbatim: "\(hit.sample.mediaState.rawValue) · \(SourceTimingFormatting.sampleTiming(pts: hit.sample.pts, timebaseNumerator: hit.sample.timebaseNum, timebaseDenominator: hit.sample.timebaseDen, includeTimebaseLabel: false))").font(.caption2).foregroundStyle(.secondary)
                 }
                 Spacer()
             }
