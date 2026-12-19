@@ -64,6 +64,7 @@ struct BridgeStartupSettings: Equatable, Sendable {
     var personalLocalLibrarySearchConfiguration: PersonalLocalLibrarySearchStartupConfiguration?
     var actualPilotRetrievalConfiguration: ActualPilotRetrievalStartupConfiguration? = nil
     var personalLocalRetrievalConfiguration: PersonalLocalRetrievalStartupConfiguration? = nil
+    var developmentRuntimeOverride: Bool = false
 }
 
 struct PersonalLocalLibrarySearchStartupConfiguration: Equatable, Sendable {
@@ -238,8 +239,25 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
     if !settings.videoConfigPath.isEmpty {
         arguments += ["--video-config-json", settings.videoConfigPath]
     }
+    if settings.developmentRuntimeOverride {
+        guard !settings.pythonPath.isEmpty, !settings.projectRoot.isEmpty else { throw BridgeError.invalidArguments }
+        var environment = [
+            "PYTHONPATH": ["\(settings.projectRoot)/src", "\(settings.projectRoot)/experiments"].joined(separator: ":"),
+            "PYTHONNOUSERSITE": "1",
+            "HF_HUB_OFFLINE": "1",
+            "TRANSFORMERS_OFFLINE": "1",
+        ]
+        for key in ["PATH", "TMPDIR", "LANG", "LC_ALL"] {
+            if let value = parentEnvironment[key] { environment[key] = value }
+        }
+        return BridgeLaunchConfiguration(executable: settings.pythonPath, arguments: arguments, environment: environment)
+    }
+    arguments.removeFirst(2)
+    let workspace = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("VIP-Workspace", isDirectory: true)
+    let launcher = workspace.appendingPathComponent("runtime/current/launchers/vip-runtime.sh").path
     var environment = [
-        "PYTHONPATH": ["\(settings.projectRoot)/src", "\(settings.projectRoot)/experiments"].joined(separator: ":"),
+        "VIP_WORKSPACE": workspace.path,
         "PYTHONNOUSERSITE": "1",
         "HF_HUB_OFFLINE": "1",
         "TRANSFORMERS_OFFLINE": "1",
@@ -247,7 +265,8 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
     for key in ["PATH", "TMPDIR", "LANG", "LC_ALL"] {
         if let value = parentEnvironment[key] { environment[key] = value }
     }
-    return BridgeLaunchConfiguration(executable: settings.pythonPath, arguments: arguments, environment: environment)
+    return BridgeLaunchConfiguration(executable: "/bin/sh", arguments: [launcher, "desktop"] + arguments,
+                                     environment: environment)
 }
 
 struct MediaPresentationStartupConfiguration: Equatable, Sendable {
@@ -285,6 +304,7 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
     var videoConfigPath: String = ""
     var actualPilotRetrievalConfiguration: ActualPilotRetrievalStartupConfiguration? = nil
     var personalLocalRetrievalConfiguration: PersonalLocalRetrievalStartupConfiguration? = nil
+    var developmentRuntimeOverride: Bool = false
 
     static func parse(arguments: [String]) -> CoreBridgeStartupConfiguration? {
         let singleFlags: Set<String> = [
@@ -305,10 +325,16 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
         var singleValues: [String: String] = [:]
         var sourceManifestPaths: [String] = []
         var sawRecognizedFlag = false
+        var developmentRuntimeOverride = false
         var index = 0
         while index < arguments.count {
             let flag = arguments[index]
-            if singleFlags.contains(flag) {
+            if flag == "--development-runtime" {
+                guard !developmentRuntimeOverride else { return nil }
+                developmentRuntimeOverride = true
+                sawRecognizedFlag = true
+                index += 1
+            } else if singleFlags.contains(flag) {
                 sawRecognizedFlag = true
                 guard index + 1 < arguments.count else { return nil }
                 let value = arguments[index + 1]
@@ -366,7 +392,8 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
             hybridConfigPath: singleValues["--hybrid-config-json"] ?? "",
             videoConfigPath: singleValues["--video-config-json"] ?? "",
             actualPilotRetrievalConfiguration: actualPilotConfiguration,
-            personalLocalRetrievalConfiguration: personalConfiguration
+            personalLocalRetrievalConfiguration: personalConfiguration,
+            developmentRuntimeOverride: developmentRuntimeOverride
         )
     }
 }
@@ -1779,6 +1806,7 @@ final class DiscoveryModel: ObservableObject {
     }
     @Published var projectRoot = "" { didSet { if oldValue != projectRoot { handleStartupSettingsChange() } } }
     @Published var pythonPath = "" { didSet { if oldValue != pythonPath { handleStartupSettingsChange() } } }
+    private var developmentRuntimeOverride = false
     @Published var manifestPath = "" { didSet { if oldValue != manifestPath { handleStartupSettingsChange() } } }
     @Published var indexRoot = "" { didSet { if oldValue != indexRoot { handleStartupSettingsChange() } } }
     @Published var modelProfilePath = "" { didSet { if oldValue != modelProfilePath { handleStartupSettingsChange() } } }
@@ -2119,6 +2147,7 @@ final class DiscoveryModel: ObservableObject {
             videoConfigPath = coreStartup.videoConfigPath
             actualPilotRetrievalConfiguration = coreStartup.actualPilotRetrievalConfiguration
             personalLocalRetrievalConfiguration = coreStartup.personalLocalRetrievalConfiguration
+            developmentRuntimeOverride = coreStartup.developmentRuntimeOverride
             if actualPilotRetrievalConfiguration != nil || personalLocalRetrievalConfiguration != nil {
                 retrievalMode = .video
             }
@@ -2208,7 +2237,8 @@ final class DiscoveryModel: ObservableObject {
             expectedMediaPresentationConfigSHA256: mediaPresentationStartupConfiguration?.configSHA256 ?? "",
             personalLocalLibrarySearchConfiguration: personalLocalLibrarySearchStartupConfiguration,
             actualPilotRetrievalConfiguration: actualPilotRetrievalConfiguration,
-            personalLocalRetrievalConfiguration: personalLocalRetrievalConfiguration
+            personalLocalRetrievalConfiguration: personalLocalRetrievalConfiguration,
+            developmentRuntimeOverride: developmentRuntimeOverride
         )
     }
 
@@ -5212,8 +5242,9 @@ struct DiscoveryView: View {
         VStack(alignment: .leading, spacing: 10) {
             Divider()
             Text("Trusted local configuration").font(.caption.weight(.semibold))
-            TextField("Project folder", text: $model.projectRoot).textFieldStyle(.roundedBorder)
-            TextField("Python executable", text: $model.pythonPath).textFieldStyle(.roundedBorder)
+            LabeledContent("Runtime release", value: "~/VIP-Workspace/runtime/current")
+            Text("The active release and existing local Python environment are checked before each bridge launch.")
+                .font(.caption2).foregroundStyle(.secondary)
             TextField("Manifest path", text: $model.manifestPath).textFieldStyle(.roundedBorder)
             TextField("Index root", text: $model.indexRoot).textFieldStyle(.roundedBorder)
             TextField("Synthetic profile (optional)", text: $model.modelProfilePath).textFieldStyle(.roundedBorder)

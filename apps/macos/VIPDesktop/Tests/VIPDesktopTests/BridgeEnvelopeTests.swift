@@ -1241,6 +1241,47 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertFalse(cfg.environment.keys.contains("VIP_FVS_VIDEO_CONFIG"))
     }
 
+    func testNormalDesktopBridgeUsesStableManagedRuntimeLauncher() throws {
+        let config = try makeBridgeLaunchConfiguration(
+            settings: BridgeStartupSettings(
+                pythonPath: "/temporary/worktree/bin/python",
+                projectRoot: "/temporary/agent-worktree",
+                manifestPath: "/data/manifest.json",
+                indexRoot: "/data/index"
+            ),
+            parentEnvironment: ["PATH": "/usr/bin", "PYTHONPATH": "/temporary/agent-worktree/src"]
+        )
+        let workspace = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("VIP-Workspace", isDirectory: true)
+        let launcher = workspace.appendingPathComponent("runtime/current/launchers/vip-runtime.sh").path
+        XCTAssertEqual(config.executable, "/bin/sh")
+        XCTAssertEqual(config.arguments.first, launcher)
+        XCTAssertEqual(config.arguments.dropFirst().first, "desktop")
+        XCTAssertFalse(config.arguments.contains("/temporary/worktree/bin/python"))
+        XCTAssertFalse(config.arguments.contains("/temporary/agent-worktree"))
+        XCTAssertNil(config.environment["PYTHONPATH"])
+        XCTAssertEqual(config.environment["VIP_WORKSPACE"], workspace.path)
+    }
+
+    func testExplicitDevelopmentModePreservesCheckoutLaunchPath() throws {
+        let parsed = try XCTUnwrap(CoreBridgeStartupConfiguration.parse(arguments: [
+            "--python-path", "/dev/python", "--project-root", "/dev/checkout",
+            "--manifest-path", "/data/manifest", "--index-root", "/data/index",
+            "--development-runtime",
+        ]))
+        XCTAssertTrue(parsed.developmentRuntimeOverride)
+        let config = try makeBridgeLaunchConfiguration(
+            settings: BridgeStartupSettings(
+                pythonPath: parsed.pythonPath, projectRoot: parsed.projectRoot,
+                manifestPath: parsed.manifestPath, indexRoot: parsed.indexRoot,
+                developmentRuntimeOverride: parsed.developmentRuntimeOverride
+            ), parentEnvironment: [:]
+        )
+        XCTAssertEqual(config.executable, "/dev/python")
+        XCTAssertEqual(config.arguments.prefix(2), ["-m", "vip_fvs.bridge"])
+        XCTAssertEqual(config.environment["PYTHONPATH"], "/dev/checkout/src:/dev/checkout/experiments")
+    }
+
     func testLaunchConfigurationUsesSharedLocalV2StartupContractOnlyWhenSelected() throws {
         let selected = BridgeStartupSettings(
             pythonPath: "/usr/bin/python3",
@@ -3795,8 +3836,10 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertNotNil(settings.personalLocalLibrarySearchConfiguration)
 
         let launch = try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: ["PATH": "/usr/bin"])
-        XCTAssertEqual(launch.executable, "/trusted/bin/python3")
-        XCTAssertEqual(launch.environment["PYTHONPATH"], "/trusted/project/src:/trusted/project/experiments")
+        XCTAssertEqual(launch.executable, "/bin/sh")
+        XCTAssertEqual(launch.arguments.dropFirst().first, "desktop")
+        XCTAssertNil(launch.environment["PYTHONPATH"])
+        XCTAssertFalse(launch.arguments.contains("/trusted/project"))
         XCTAssertTrue(launch.arguments.contains("--manifest"))
         XCTAssertTrue(launch.arguments.contains("/trusted/manifest.json"))
         XCTAssertTrue(launch.arguments.contains("--index-root"))
