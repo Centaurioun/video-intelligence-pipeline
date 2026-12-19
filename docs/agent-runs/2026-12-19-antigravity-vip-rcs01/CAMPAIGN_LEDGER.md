@@ -2,7 +2,7 @@
 
 - **Campaign:** `VIP-RCS-01` — Reliability, Correctness & Scale Readiness (Phase 0 Planning & Architecture)
 - **Campaign Mode:** Documentation-only + selective bounded generated-fixture diagnostics in `/tmp` (Benchmark Integrity Mode)
-- **Ledger Checkpoint:** **Checkpoint 4 — Terminal Phase 0 (`M5-Finalize` Complete: `RCS01_PHASE0_DESIGN_READY_FOR_ARCHITECT_APPROVAL`)** (`2026-12-19`)
+- **Ledger Checkpoint:** **Checkpoint 5 — Phase 0.5 Complete (`VIP-RUL-455`: `RCS01_PHASE0_5_RECONCILED_READY_FOR_ARCHITECT_APPROVAL`)** (`2026-12-20`)
 - **Working Branch:** `antigravity/vip-reliability-correctness-scale-20261219`
 - **Operational Base SHA:** `d63a8e726186c6ef757916504238bc42a481596e` (Tree `7ed9a9a3f78b934727be5525735d56d38fac2ebb`, PR #389)
 - **Target Draft PR:** `VIP Discovery RC02 — Reliability, Correctness & Scale Readiness (Teamwork)` → `codex/vip-operational-delivery-20261219` *(unmerged Draft)*
@@ -26,8 +26,9 @@
 | **Stage 3 — `Gate 2` (Initial Challenge & Repairs)** | Independent Non-Authoring Reviewer + Empirical Challenger | **`CHANGES_REQUIRED` → REPAIRED** | `INDEPENDENT_ARCHITECTURE_REVIEW.md`, `gate2_challenge.md` | Initial Gate 2 review on `1499b1a53` scored `CHANGES_REQUIRED` (`GATE2-B01`, `GATE2-B02`, `GATE2-S01`–`S03`, `MINOR_CLARIFICATION #1–#3`, plus `gate2_challenge.md` `M3` citations & `B012`/`C009` alignment); all repairs applied across `M1`, `M3`, `M4`, and `M5` at `3020ce569c271f1a6c3f1d324d5c9bf74c2b2479`. |
 | **Stage 3 — `Gate 2` Re-Verification** | Independent Non-Authoring Reviewer + Empirical Challenger | **COMPLETE (`APPROVED_FOR_ARCHITECT_DECISION_PACKET`)** | `INDEPENDENT_ARCHITECTURE_REVIEW.md` @ `3020ce569c271f1a6c3f1d324d5c9bf74c2b2479` | Confirmed `GATE2-B01`, `GATE2-B02`, `GATE2-S01`–`S03`, and `MINOR_CLARIFICATION #1–#3` resolved; Empirical Challenger confirmed **0 remaining discrepancies** and **0 intra-wave overlaps across Waves A–G**. |
 | **Wave 3 — `M5-Finalize`** | Campaign Ledger & Decision Packet Lead | **COMPLETE (`RCS01_PHASE0_DESIGN_READY_FOR_ARCHITECT_APPROVAL`)** | Final `README.md`, `CAMPAIGN_LEDGER.md`, `PRINCIPAL_ARCHITECT_DECISION_PACKET.md`, `HANDOVER.md` | Locked terminal Phase 0 status `RCS01_PHASE0_DESIGN_READY_FOR_ARCHITECT_APPROVAL` and cleared all pre-finalization markers. |
-| **Stage 3 — `Gate 1` (Final)** | Orchestrator Verification | **RUNS ON FINAL COMMIT** *(Checkpoint 4)* | Final Git diff / completeness / privacy / Draft PR #391 checks | Runs on the final signed `M5-Finalize` commit prior to pushing Checkpoint 4 to `origin/antigravity/vip-reliability-correctness-scale-20261219`. |
-| **Blocked Items** | — | **NONE** | — | Zero Phase 0 workstreams are `BLOCKED`. *(External Figma `.fig`/PNGs and `<VIP_WORKSPACE>/evidence/` screenshots are documented as unavailable/unobserved design evidence in `M3` §10; live operational canary, Levels 3–6 scale, and EN/TR human judging are appropriately held for post-approval/post-RC02 authorization.)* |
+| **Stage 3 — `Gate 1` (Final Phase 0)** | Orchestrator Verification | **PASS (`a2fed073d`)** | Final Phase 0 Git diff / completeness / privacy / Draft PR #391 checks | Passed on signed Checkpoint 4 (`a2fed073dec019d3abe90959f9db6f7100c895f7`). |
+| **Phase 0.5 — `VIP-RUL-455` Candidate 05 Reconciliation** | Reconciliation Lead + Non-Authoring Reviewer (`50176ffb`) | **COMPLETE (`APPROVED_FOR_ARCHITECT_DECISION_PACKET`)** | `CANDIDATE_05_RECONCILIATION.md`, `PHASE0_5_INDEPENDENT_REVIEW.md`, reconciled `C1–C5` v2 & Waves A–G | Independently verified signed local Candidate 05 (`2d4938e7` / tree `4d1e1e94` / binary `594877e6...`); recommended Option A (`P-00` first); resolved all 9 `VIP-RUL-455` §4 challenges; preserved `UIR-R01`–`09` + `UIR-DEV-001`–`002`; promoted `P-B4` into 5-packet Wave A; non-authoring review `APPROVED_FOR_ARCHITECT_DECISION_PACKET` (`0` blockers, `4/4` minor findings resolved). |
+| **Blocked Items** | — | **NONE** | — | Zero Phase 0 / 0.5 workstreams are `BLOCKED`. *(External Figma `.fig`/PNGs and `<VIP_WORKSPACE>/evidence/` screenshots are documented as unavailable/unobserved design evidence in `M3` §10; live operational canary, Levels 3–6 scale, and EN/TR human judging are appropriately held for post-approval/post-RC02 authorization.)* |
 
 ---
 
@@ -45,10 +46,7 @@ All Wave 1 → Wave 2 reconciliation items are now embedded in `2026-12-19-vip-r
 
 ## 3. Next Gate / Exact Continuation Point (Post-Phase-0 Resumption Contract)
 
-Phase 0 (`VIP-RCS-01`) is **COMPLETE** with terminal status **`RCS01_PHASE0_DESIGN_READY_FOR_ARCHITECT_APPROVAL`** (`Gate 2` **`APPROVED_FOR_ARCHITECT_DECISION_PACKET`** @ `3020ce569c271f1a6c3f1d324d5c9bf74c2b2479`, `0` remaining empirical discrepancies, `0` intra-wave overlaps across Waves A–G):
+Phase 0.5 (`VIP-RCS-01` / `VIP-RUL-455`) is **COMPLETE** with terminal status **`RCS01_PHASE0_5_RECONCILED_READY_FOR_ARCHITECT_APPROVAL`** (`PHASE0_5_INDEPENDENT_REVIEW.md`: **`APPROVED_FOR_ARCHITECT_DECISION_PACKET`**, `0` blockers, `4/4` minor findings resolved):
 
-1. **Terminal Checkpoint 4 & Final `Gate 1` (Orchestrator Exit Check):**
-   - Run final `Gate 1` on the `M5-Finalize` tree (`git diff --name-only d63a8e726186c6ef757916504238bc42a481596e` docs-only, `./scripts/verify-workspace.sh --feature-worktree`, completeness audit, privacy/secret grep), commit signed Checkpoint 4, push `antigravity/vip-reliability-correctness-scale-20261219`, and keep Draft PR #391 open and unmerged.
-2. **Next Gate / Resumption Point:**
-   - **Principal Architect decision on `PRINCIPAL_ARCHITECT_DECISION_PACKET.md` (`Contracts C1–C5` freeze + Wave A generated-only authorization)** covering `P-A1`..`P-A4` (plus optional early `P-B4`), strictly using generated fixtures in `/tmp` and the reconciled Python/Swift/FFmpeg invocation contract (`§2.5`).
-   - All product code edits, operational runtime activation (`SWARM-Q5`), post-RC02 scale refactoring (`RCS-16`/`RCS-17`), and bilingual human-judged retrieval quality runs (`RCS-18`) remain held pending explicit Principal Architect / Owner authorization.
+1. **Terminal Checkpoint 5 (Phase 0.5 Exit):** Signed documentation checkpoint pushed to `origin/antigravity/vip-reliability-correctness-scale-20261219`; Draft PR #391 updated and left open/unmerged.
+2. **Next Gate / Resumption Point:** Principal Architect review of [`PRINCIPAL_ARCHITECT_DECISION_PACKET.md`](./PRINCIPAL_ARCHITECT_DECISION_PACKET.md) to approve **Option A (`P-00` Candidate 05 baseline)**, freeze revised **`Contracts C1–C5` v2**, and release **`P-00` + 5-packet Wave A** (`P-A1`..`P-A4` + `P-B4`) strictly on generated fixtures in `/tmp`.

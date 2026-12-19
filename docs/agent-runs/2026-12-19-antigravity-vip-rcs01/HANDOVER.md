@@ -1,8 +1,10 @@
 # VIP-RCS-01 Phase 0 — Consolidated Handover
 
-- **Campaign:** `VIP-RCS-01` — Reliability, Correctness & Scale Readiness (Phase 0 Planning & Architecture)
-- **Terminal Phase 0 Status:** **`RCS01_PHASE0_DESIGN_READY_FOR_ARCHITECT_APPROVAL`**
-- **Gate 2 Re-Verification Snapshot:** Commit `3020ce569c271f1a6c3f1d324d5c9bf74c2b2479` — **`APPROVED_FOR_ARCHITECT_DECISION_PACKET`** (`0` remaining empirical discrepancies, `0` intra-wave overlaps across Waves A–G)
+- **Campaign:** `VIP-RCS-01` — Reliability, Correctness & Scale Readiness (Phase 0 + Phase 0.5 Candidate 05 Reconciliation)
+- **Terminal Phase 0.5 Status:** **`RCS01_PHASE0_5_RECONCILED_READY_FOR_ARCHITECT_APPROVAL`**
+- **Phase 0.5 Independent Review:** [`PHASE0_5_INDEPENDENT_REVIEW.md`](./PHASE0_5_INDEPENDENT_REVIEW.md) — **`APPROVED_FOR_ARCHITECT_DECISION_PACKET`** (`0` blockers; `4/4` minor findings resolved)
+- **Candidate 05 Verified (Local-Only):** `codex/vip-ui-05-signed` @ `2d4938e75a7395f9f771ceec457f5b8a61f4caa2` (implementation tree `4d1e1e94f8efb5cedcd43506d67cb08c7ad1fe12`, signed executable SHA-256 `594877e616925b9d9a5238ac594877e61673f586c0fed601a8fdbda60715ac2c82`)
+- **Gate 2 Re-Verification Snapshot (Phase 0):** Commit `3020ce569c271f1a6c3f1d324d5c9bf74c2b2479` — **`APPROVED_FOR_ARCHITECT_DECISION_PACKET`** (`0` remaining empirical discrepancies, `0` intra-wave overlaps across Waves A–G)
 - **Branch & Target Draft PR:** `antigravity/vip-reliability-correctness-scale-20261219` → **PR #391** (`VIP Discovery RC02 — Reliability, Correctness & Scale Readiness (Teamwork)`, target `codex/vip-operational-delivery-20261219`, `OPEN`, `isDraft: true`, `MERGEABLE`/`CLEAN`)
 - **Verified Operational Base:** `d63a8e726186c6ef757916504238bc42a481596e` (Tree `7ed9a9a3f78b934727be5525735d56d38fac2ebb`, PR #389)
 - **Privacy & Redaction:** All local user paths, private workspaces, and private media identifiers are redacted (`<USER_HOME>`, `<VIP_WORKSPACE>`, `<MEDIA_ROOT>`, `<PRIVATE_CORPUS>`).
@@ -18,7 +20,8 @@
 | **Wave 2 (`M4`)** | **COMPLETED (`PROPOSED — PRINCIPAL ARCHITECT APPROVAL PENDING`)** | Reconciled `M1` deltas (`C004` client IPC guard, `D004` `bridge.py` overwrite, `A008` exact 3 lockfile diffs, `VIP-RUL-436` honesty, macOS test preconditions); froze candidate shared `Contracts C1–C5`; produced disjoint Waves A–G plan, Antigravity capability assessment, cross-session protocol, `BOOST-01`..`04`, `SWARM-Q1`..`Q5`, and 5 RC02 exit criteria. |
 | **Stage 3 (`Gate 1` Pre-Finalize)** | **PASS (`1499b1a53`)** | Docs-only diff (`11` Phase 0 files), `./scripts/verify-workspace.sh --feature-worktree` clean, `0` privacy leaks, Draft PR #391 `OPEN` & `CLEAN`. |
 | **Stage 3 (`Gate 2` Initial Review + Re-Verification @ `3020ce569c271f1a6c3f1d324d5c9bf74c2b2479`)** | **`APPROVED_FOR_ARCHITECT_DECISION_PACKET`** | Initial `1499b1a53` `CHANGES_REQUIRED` findings (`GATE2-B01`, `GATE2-B02`, `GATE2-S01`–`S03`, `MINOR_CLARIFICATION #1–#3`) and `gate2_challenge.md` discrepancies all confirmed resolved on `3020ce569c271f1a6c3f1d324d5c9bf74c2b2479` (`0` remaining empirical discrepancies, `0` intra-wave overlaps across Waves A–G). |
-| **Wave 3 (`M5-Finalize`)** | **COMPLETED (`RCS01_PHASE0_DESIGN_READY_FOR_ARCHITECT_APPROVAL`)** | Finalized `README.md`, `CAMPAIGN_LEDGER.md`, `PRINCIPAL_ARCHITECT_DECISION_PACKET.md`, and `HANDOVER.md`. Final `Gate 1` deterministic checks and signed Checkpoint 4 push execute on the final commit. |
+| **Wave 3 (`M5-Finalize`)** | **COMPLETED (`RCS01_PHASE0_DESIGN_READY_FOR_ARCHITECT_APPROVAL`)** | Finalized Phase 0 `README.md`, `CAMPAIGN_LEDGER.md`, `PRINCIPAL_ARCHITECT_DECISION_PACKET.md`, and `HANDOVER.md` (Checkpoint 4 `a2fed073d`). |
+| **Phase 0.5 (`VIP-RUL-455`)** | **COMPLETED (`RCS01_PHASE0_5_RECONCILED_READY_FOR_ARCHITECT_APPROVAL`)** | Reconciled Candidate 05 (`2d4938e7` / `4d1e1e94`), recommended **Option A (`P-00` first)**, resolved all 9 `VIP-RUL-455` §4 contract challenges (`C1–C5` v2), preserved `UIR-R01`–`09` + `UIR-DEV-001`–`002`, promoted `P-B4` into 5-packet Wave A, and passed independent non-authoring review (`PHASE0_5_INDEPENDENT_REVIEW.md`). |
 
 ---
 
@@ -37,8 +40,7 @@
 
 ---
 
-## 3. Next Gate (Post-Phase-0 Principal Architect Decision)
+## 3. Next Gate (Post-Phase-0.5 Principal Architect Decision)
 
-1. **Final `Gate 1` & Checkpoint 4 (Orchestrator Terminal Commit):** Re-run `git diff --name-only d63a8e726186c6ef757916504238bc42a481596e` (docs-only), `./scripts/verify-workspace.sh --feature-worktree`, completeness audit, and privacy/secret grep on the final `M5-Finalize` commit, push SSH-signed Checkpoint 4 to `origin/antigravity/vip-reliability-correctness-scale-20261219`, and keep Draft PR #391 open and unmerged.
-2. **Principal Architect Review & Authorization:** Review [`PRINCIPAL_ARCHITECT_DECISION_PACKET.md`](./PRINCIPAL_ARCHITECT_DECISION_PACKET.md) to approve `Contracts C1–C5` freeze, minimum coherent RC02 scope (`RCS-01`..`RCS-11`, `RCS-15`, `RCS-12`/`13` subset, `RCS-14` ad-hoc), retained risk dispositions, and authorize **Wave A generated-only execution** (`P-A1`..`P-A4` + `P-B4` prep).
-3. **Held Authorizations:** Real-media operational canary (`SWARM-Q5` / `Level 1`), post-RC02 scale refactoring & ~400h qualification (`RCS-16`/`RCS-17`), and bilingual retrieval judging (`RCS-18`) remain held pending separate explicit authorizations.
+1. **Principal Architect Review & Authorization:** Review [`PRINCIPAL_ARCHITECT_DECISION_PACKET.md`](./PRINCIPAL_ARCHITECT_DECISION_PACKET.md) and [`CANDIDATE_05_RECONCILIATION.md`](./CANDIDATE_05_RECONCILIATION.md) to approve **Option A (`P-00` Candidate 05 baseline)**, freeze revised **`Contracts C1–C5` v2**, and authorize **`P-00` + 5-packet Wave A generated-only execution** (`P-A1`..`P-A4` + `P-B4`).
+2. **Held Authorizations:** Real-media operational canary (`SWARM-Q5` / `Level 1`), post-RC02 scale refactoring & ~400h qualification (`RCS-16`/`RCS-17`), and bilingual retrieval judging (`RCS-18`) remain held pending separate explicit authorizations.
