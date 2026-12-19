@@ -337,14 +337,32 @@ def test_launcher_routes_only_installed_personal_surface(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("launcher_test", launch)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    import hashlib
+    import json
     monkeypatch.setenv("VIP_WORKSPACE", str(tmp_path))
+    monkeypatch.setenv("PYTORCH_ENABLE_MPS_FALLBACK", "1")
+    tool = tmp_path / "tool"
+    tool.write_bytes(b"original")
+    paths = {"python": Path(sys.executable), "ffmpeg": tool, "ffprobe": tool,
+             "manifest": launch.parent.parent.parent / "release-manifest.json"}
+    pins = {k: hashlib.sha256(v.read_bytes()).hexdigest() for k, v in paths.items() if k != "manifest"}
+    pins["manifest"] = "a"*64
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config/runtime.json").write_text(json.dumps({"delivery_pins": pins}))
+    monkeypatch.setattr(module, "manifest_digest", lambda path: "a"*64, raising=False)
     monkeypatch.setattr(module, "resolve_release", lambda *a, **kw:
-                        SimpleNamespace(python_executable=Path(sys.executable), child_environment={}))
+                        SimpleNamespace(python_executable=Path(sys.executable), ffmpeg_path=tool, ffprobe_path=tool, child_environment=dict(PYTORCH_ENABLE_MPS_FALLBACK="1")))
     calls = []
     monkeypatch.setattr(module.os, "execve", lambda *args: calls.append(args))
     module.main(["personal-desktop"])
     assert calls[0][1][-2:] == ["vip_fvs.personal_delivery", "desktop"]
     assert calls[0][2]["HF_HUB_OFFLINE"] == "1"
+    assert "PYTORCH_ENABLE_MPS_FALLBACK" not in calls[0][2]
+    assert calls[0][0] == "/usr/bin/sandbox-exec"
+    assert "deny network-outbound" in calls[0][1][2]
+    tool.write_bytes(b"changed")
+    with pytest.raises(SystemExit):
+        module.main(["personal-mcp"])
     with pytest.raises(SystemExit):
         module.main(["--generated-qualification", "personal-mcp", "--help"])
     assert len(calls) == 1

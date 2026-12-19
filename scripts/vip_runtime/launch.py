@@ -3,12 +3,34 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
 from pathlib import Path
 
 from runtime_release import RuntimeResolutionError, resolve_release
+
+
+OFFLINE_PROFILE = """(version 1)
+(allow default)
+(deny network-outbound (remote ip "*:*"))
+(deny network-inbound (local ip "*:*"))
+"""
+
+
+def manifest_digest(release):
+    return hashlib.sha256((release / "release-manifest.json").read_bytes()).hexdigest()
+
+
+def verify_delivery(workspace, release, runtime):
+    pins = json.loads((workspace / "config/runtime.json").read_text()).get("delivery_pins")
+    if not isinstance(pins, dict) or pins.get("manifest") != manifest_digest(release):
+        raise ValueError("Restore the pinned Discovery release and configuration before relaunching.")
+    for name, path in (("python", runtime.python_executable), ("ffmpeg", runtime.ffmpeg_path),
+                       ("ffprobe", runtime.ffprobe_path)):
+        if not path or hashlib.sha256(path.read_bytes()).hexdigest() != pins.get(name):
+            raise ValueError(f"Restore the qualified {name} executable before relaunching VIP Discovery.")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -47,11 +69,16 @@ def main(argv: list[str] | None = None) -> int:
         }, sort_keys=True))
         return 0
     if personal:
+        try:
+            verify_delivery(workspace, release_path, runtime)
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
         env = dict(runtime.child_environment)
+        env.pop("PYTORCH_ENABLE_MPS_FALLBACK", None)
         env.update(VIP_WORKSPACE=str(workspace), HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
                    HF_HUB_DISABLE_TELEMETRY="1", DO_NOT_TRACK="1", TOKENIZERS_PARALLELISM="false")
         os.chdir(release_path)
-        command = [str(runtime.python_executable), "-P", "-B", "-m", "vip_fvs.personal_delivery",
+        command = ["/usr/bin/sandbox-exec", "-p", OFFLINE_PROFILE, str(runtime.python_executable), "-P", "-B", "-m", "vip_fvs.personal_delivery",
                    args.surface.removeprefix("personal-")]
         os.execve(command[0], command, env)
         return 127
