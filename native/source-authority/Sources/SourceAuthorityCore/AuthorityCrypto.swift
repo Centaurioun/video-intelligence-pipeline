@@ -13,6 +13,7 @@ public enum AuthorityRefusal: String, Error, Equatable {
     case cancelled = "CANCELLED"
     case interactionRequired = "INTERACTION_REQUIRED"
     case keychainFailure = "KEYCHAIN_FAILURE"
+    case ownerKeyPinInvalid = "OWNER_KEY_PIN_INVALID"
 }
 
 public enum SigningDomain: String, Equatable, CaseIterable, Sendable {
@@ -324,6 +325,8 @@ public enum AuthorityCrypto {
 
     private static let package1Purposes: Set<String> = [
         "DISCOVER", "PROCESS", "CACHE_READ", "PROJECTION_READ",
+        "ORDINARY_V2_SOURCE_RIGHTS", "ORDINARY_V2_BUILD",
+        "ORDINARY_V2_OUTPUT_ATTESTATION", "LOCAL_V2_SERVING",
     ]
 
     private static let pilotPhaseSchemaVersion = "vip_fvs.pilot_phase_authority.v2"
@@ -372,6 +375,7 @@ public enum AuthorityCrypto {
         public let grantID: String
         public let purpose: String
         public let operation: String
+        public let issuerFingerprint: String
         public let exactPayloadText: String
 
         public init(
@@ -379,14 +383,20 @@ public enum AuthorityCrypto {
             grantID: String,
             purpose: String,
             operation: String,
+            issuerFingerprint: String,
             exactPayloadText: String
         ) {
             self.domain = domain
             self.grantID = grantID
             self.purpose = purpose
             self.operation = operation
+            self.issuerFingerprint = issuerFingerprint
             self.exactPayloadText = exactPayloadText
         }
+    }
+
+    private static func isLowercaseSHA256(_ value: String) -> Bool {
+        value.utf8.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
     }
 
     public static func signingDisplay(message: Data) throws -> SigningDisplay {
@@ -422,6 +432,8 @@ public enum AuthorityCrypto {
     ) throws -> SigningDisplay {
         guard let grantID = payload["grant_id"]?.stringValue, !grantID.isEmpty,
               let purpose = payload["purpose"]?.stringValue, package1Purposes.contains(purpose),
+              let issuerFingerprint = payload["issuer_fingerprint"]?.stringValue,
+              isLowercaseSHA256(issuerFingerprint),
               let scope = payload["scope"], scope != .null else {
             throw AuthorityRefusal.invalidInput
         }
@@ -430,6 +442,7 @@ public enum AuthorityCrypto {
             grantID: grantID,
             purpose: purpose,
             operation: purpose,
+            issuerFingerprint: issuerFingerprint,
             exactPayloadText: payloadText
         )
     }
@@ -440,6 +453,8 @@ public enum AuthorityCrypto {
     ) throws -> SigningDisplay {
         guard payload["schema_version"]?.stringValue == pilotPhaseSchemaVersion,
               let authorityID = payload["authority_id"]?.stringValue, !authorityID.isEmpty,
+              let issuerFingerprint = payload["issuer_fingerprint"]?.stringValue,
+              isLowercaseSHA256(issuerFingerprint),
               let phase = payload["phase"]?.stringValue,
               let operation = payload["operation"]?.stringValue else {
             throw AuthorityRefusal.invalidInput
@@ -457,6 +472,7 @@ public enum AuthorityCrypto {
                 grantID: authorityID,
                 purpose: "PILOT_BUILD",
                 operation: "PILOT_BUILD",
+                issuerFingerprint: issuerFingerprint,
                 exactPayloadText: payloadText
             )
         case "RETRIEVAL":
@@ -469,6 +485,7 @@ public enum AuthorityCrypto {
                 grantID: authorityID,
                 purpose: "PILOT_RETRIEVAL",
                 operation: "PILOT_RETRIEVAL",
+                issuerFingerprint: issuerFingerprint,
                 exactPayloadText: payloadText
             )
         default:
@@ -501,7 +518,9 @@ public enum AuthorityCrypto {
         guard Set(payload.keys) == pilotOperationalReleaseFields,
               payload["schema_version"]?.stringValue == pilotOperationalReleaseSchemaVersion,
               payload["operation"]?.stringValue == "BUILD",
-              let releaseID = payload["release_id"]?.stringValue, !releaseID.isEmpty else {
+              let releaseID = payload["release_id"]?.stringValue, !releaseID.isEmpty,
+              let issuerFingerprint = payload["issuer_fingerprint"]?.stringValue,
+              isLowercaseSHA256(issuerFingerprint) else {
             throw AuthorityRefusal.invalidInput
         }
         return SigningDisplay(
@@ -509,6 +528,7 @@ public enum AuthorityCrypto {
             grantID: releaseID,
             purpose: "BUILD",
             operation: "BUILD",
+            issuerFingerprint: issuerFingerprint,
             exactPayloadText: payloadText
         )
     }
@@ -521,6 +541,8 @@ public enum AuthorityCrypto {
               payload["schema_id"]?.stringValue == pilotOperationalStatusSchemaID,
               let status = payload["status"]?.stringValue, pilotOperationalStatusValues.contains(status),
               let statusRef = payload["status_ref"]?.stringValue, !statusRef.isEmpty,
+              let issuerFingerprint = payload["fingerprint"]?.stringValue,
+              isLowercaseSHA256(issuerFingerprint),
               let sequence = payload["sequence"]?.integerValue, sequence > 0 else {
             throw AuthorityRefusal.invalidInput
         }
@@ -529,6 +551,7 @@ public enum AuthorityCrypto {
             grantID: statusRef,
             purpose: "OPERATIONAL_STATUS",
             operation: "OPERATIONAL_STATUS",
+            issuerFingerprint: issuerFingerprint,
             exactPayloadText: payloadText
         )
     }
@@ -539,7 +562,9 @@ public enum AuthorityCrypto {
     ) throws -> SigningDisplay {
         guard Set(payload.keys) == pilotOutputAttestationFields,
               payload["schema_id"]?.stringValue == pilotOutputAttestationSchemaID,
-              let attestationID = payload["attestation_id"]?.stringValue, !attestationID.isEmpty else {
+              let attestationID = payload["attestation_id"]?.stringValue, !attestationID.isEmpty,
+              let issuerFingerprint = payload["issuer_fingerprint"]?.stringValue,
+              isLowercaseSHA256(issuerFingerprint) else {
             throw AuthorityRefusal.invalidInput
         }
         return SigningDisplay(
@@ -547,6 +572,7 @@ public enum AuthorityCrypto {
             grantID: attestationID,
             purpose: "OUTPUT_ATTESTATION",
             operation: "OUTPUT_ATTESTATION",
+            issuerFingerprint: issuerFingerprint,
             exactPayloadText: payloadText
         )
     }

@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import LocalAuthentication
 import Security
 import Testing
 @testable import SourceAuthorityCore
@@ -9,6 +10,7 @@ private let testSHA256B = String(repeating: "b", count: 64)
 private let testSHA256C = String(repeating: "c", count: 64)
 private let testSHA256D = String(repeating: "d", count: 64)
 private let testSHA1 = String(repeating: "1", count: 40)
+private let testKeyReference = "vip.source-authority.owner.123e4567-e89b-12d3-a456-426614174000"
 
 private func makeEphemeralSoftwareP256Key() throws -> SecKey {
     let attributes: [CFString: Any] = [
@@ -21,13 +23,84 @@ private func makeEphemeralSoftwareP256Key() throws -> SecKey {
     return try #require(SecKeyCreateRandomKey(attributes as CFDictionary, &error))
 }
 
+private final class FamilyBTestAuthContext: AuthorityAuthenticationContext {
+    private(set) var invalidated = false
+    func invalidate() { invalidated = true }
+}
+
+private final class EphemeralWrappedSigningKey: AuthorityWrappedSigningKey {
+    let secKey: SecKey
+    let publicKeyX963: Data
+    let dataRepresentation = Data([0xAA, 0xBB, 0xCC, 0xDD])
+    var signatureError: Error?
+
+    init(secKey: SecKey) throws {
+        self.secKey = secKey
+        self.publicKeyX963 = try AuthorityCrypto.externalPublicKey(of: secKey)
+    }
+
+    func signature(for message: Data) throws -> Data {
+        if let signatureError { throw signatureError }
+        var error: Unmanaged<CFError>?
+        guard let sig = SecKeyCreateSignature(secKey, .ecdsaSignatureMessageX962SHA256, message as CFData, &error) as Data? else {
+            throw AuthorityRefusal.nativeCryptoFailure
+        }
+        return sig
+    }
+}
+
+private final class FamilyBTestPlatform: AuthorityKeyStorePlatform {
+    let wrappedKey: EphemeralWrappedSigningKey
+    let fingerprint: String
+    var pin: OwnerKeyPin
+    var confirmCalls = 0
+    var keyLookupCalls = 0
+    var lastPrompt = ""
+    var lastExpected = ""
+    var confirmHandler: ((String, String) throws -> Void)?
+
+    init() throws {
+        let secKey = try makeEphemeralSoftwareP256Key()
+        self.wrappedKey = try EphemeralWrappedSigningKey(secKey: secKey)
+        self.fingerprint = try AuthorityCrypto.fingerprint(publicKeyBytes: wrappedKey.publicKeyX963)
+        self.pin = OwnerKeyPin(
+            schemaID: OwnerKeyPin.schema,
+            keyReference: testKeyReference,
+            fingerprintSHA256: fingerprint
+        )
+    }
+
+    func secureEnclaveAvailable() -> Bool { true }
+    func makeAuthenticationContext(reason: String) -> any AuthorityAuthenticationContext { FamilyBTestAuthContext() }
+    func loadOwnerKeyPin() throws -> OwnerKeyPin { pin }
+    func loadRepresentation(keyReference: String, context: any AuthorityAuthenticationContext) throws -> Data {
+        keyLookupCalls += 1
+        return wrappedKey.dataRepresentation
+    }
+    func createSecureEnclaveKey(context: any AuthorityAuthenticationContext) throws -> any AuthorityWrappedSigningKey { wrappedKey }
+    func reconstructSecureEnclaveKey(representation: Data, context: any AuthorityAuthenticationContext) throws -> any AuthorityWrappedSigningKey { wrappedKey }
+    func requireTerminal() throws {}
+    func confirm(_ prompt: String, expected: String) throws {
+        confirmCalls += 1
+        lastPrompt = prompt
+        lastExpected = expected
+        if let confirmHandler { try confirmHandler(prompt, expected) }
+    }
+    func storeRepresentation(keyReference: String, representation: Data) throws {}
+}
+
 private func canonicalJSONBytes(_ object: [String: Any]) throws -> Data {
     try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])
 }
 
-private func makePackage1Message(grantID: String = "grant-1", purpose: String = "DISCOVER") throws -> Data {
+private func makePackage1Message(
+    fingerprint: String,
+    grantID: String = "grant-1",
+    purpose: String = "DISCOVER"
+) throws -> Data {
     let payload: [String: Any] = [
         "grant_id": grantID,
+        "issuer_fingerprint": fingerprint,
         "purpose": purpose,
         "schema_version": "vip_fvs.source_authority.grant.v1",
         "scope": ["root": "/synthetic/root"],
@@ -35,7 +108,10 @@ private func makePackage1Message(grantID: String = "grant-1", purpose: String = 
     return SigningDomain.sourceAuthorityGrant.prefixBytes + (try canonicalJSONBytes(payload))
 }
 
-private func makePilotPhaseBuildMessage(authorityID: String = "pilot-build-auth-1") throws -> Data {
+private func makePilotPhaseBuildMessage(
+    fingerprint: String,
+    authorityID: String = "pilot-build-auth-1"
+) throws -> Data {
     let payload: [String: Any] = [
         "authority_id": authorityID,
         "corpus": [
@@ -53,7 +129,7 @@ private func makePilotPhaseBuildMessage(authorityID: String = "pilot-build-auth-
             "retention_until": "2026-12-31T00:00:00Z",
         ],
         "issued_at": "2026-12-19T00:00:00Z",
-        "issuer_fingerprint": testSHA256D,
+        "issuer_fingerprint": fingerprint,
         "issuer_ref": "owner-key-1",
         "limits": [
             "max_assets": 1,
@@ -90,9 +166,12 @@ private func makePilotPhaseBuildMessage(authorityID: String = "pilot-build-auth-
     return SigningDomain.pilotPhaseAuthority.prefixBytes + (try canonicalJSONBytes(payload))
 }
 
-private func makePilotPhaseRetrievalMessage(authorityID: String = "pilot-ret-auth-1") throws -> Data {
+private func makePilotPhaseRetrievalMessage(
+    fingerprint: String,
+    authorityID: String = "pilot-ret-auth-1"
+) throws -> Data {
     var payload = try JSONSerialization.jsonObject(
-        with: Data(makePilotPhaseBuildMessage(authorityID: authorityID).dropFirst(SigningDomain.pilotPhaseAuthority.prefixBytes.count))
+        with: Data(makePilotPhaseBuildMessage(fingerprint: fingerprint, authorityID: authorityID).dropFirst(SigningDomain.pilotPhaseAuthority.prefixBytes.count))
     ) as! [String: Any]
     payload["phase"] = "RETRIEVAL"
     payload["operation"] = "PILOT_RETRIEVAL"
@@ -116,7 +195,10 @@ private func makePilotPhaseRetrievalMessage(authorityID: String = "pilot-ret-aut
     return SigningDomain.pilotPhaseAuthority.prefixBytes + (try canonicalJSONBytes(payload))
 }
 
-private func makeOperationalReleaseMessage(releaseID: String = "release-1") throws -> Data {
+private func makeOperationalReleaseMessage(
+    fingerprint: String,
+    releaseID: String = "release-1"
+) throws -> Data {
     let payload: [String: Any] = [
         "attempt_id": "attempt-1",
         "authorization_refs": ["auth-ref-1"],
@@ -126,7 +208,7 @@ private func makeOperationalReleaseMessage(releaseID: String = "release-1") thro
         "execution_identity_sha256": testSHA256B,
         "expires_at": "2026-12-20T00:00:00Z",
         "issued_at": "2026-12-19T00:00:00Z",
-        "issuer_fingerprint": testSHA256C,
+        "issuer_fingerprint": fingerprint,
         "issuer_ref": "owner-key-1",
         "operation": "BUILD",
         "operational_scope_sha256": testSHA256D,
@@ -161,13 +243,17 @@ private func makeOperationalReleaseMessage(releaseID: String = "release-1") thro
     return SigningDomain.pilotOperationalRelease.prefixBytes + (try canonicalJSONBytes(payload))
 }
 
-private func makeOperationalStatusMessage(statusRef: String = "status-1", status: String = "ACTIVE") throws -> Data {
+private func makeOperationalStatusMessage(
+    fingerprint: String,
+    statusRef: String = "status-1",
+    status: String = "ACTIVE"
+) throws -> Data {
     let payload: [String: Any] = [
         "attempt_id": "attempt-1",
         "checked_at": "2026-12-19T00:00:00Z",
         "config_sha256": testSHA256A,
         "expires_at": "2026-12-19T00:15:00Z",
-        "fingerprint": testSHA256B,
+        "fingerprint": fingerprint,
         "issued_at": "2026-12-19T00:00:00Z",
         "issuer_ref": "owner-key-1",
         "release_sha256": testSHA256C,
@@ -179,7 +265,10 @@ private func makeOperationalStatusMessage(statusRef: String = "status-1", status
     return SigningDomain.pilotOperationalStatus.prefixBytes + (try canonicalJSONBytes(payload))
 }
 
-private func makeOutputAttestationMessage(attestationID: String = "attest-1") throws -> Data {
+private func makeOutputAttestationMessage(
+    fingerprint: String,
+    attestationID: String = "attest-1"
+) throws -> Data {
     let payload: [String: Any] = [
         "attempt_id": "attempt-1",
         "attestation_id": attestationID,
@@ -187,7 +276,7 @@ private func makeOutputAttestationMessage(attestationID: String = "attest-1") th
         "build_checkpoint_sha256": testSHA256B,
         "expires_at": "2026-12-20T00:00:00Z",
         "issued_at": "2026-12-19T00:00:00Z",
-        "issuer_fingerprint": testSHA256C,
+        "issuer_fingerprint": fingerprint,
         "issuer_ref": "owner-key-1",
         "output_evidence_sha256": testSHA256D,
         "release_sha256": testSHA256A,
@@ -200,196 +289,187 @@ private func makeOutputAttestationMessage(attestationID: String = "attest-1") th
     return SigningDomain.pilotOutputAttestation.prefixBytes + (try canonicalJSONBytes(payload))
 }
 
-private func signWithEphemeralTestHarness(
-    message: Data,
-    purpose: String,
-    grantID: String,
-    scopeSummary: String = "test summary",
-    softwareKey: SecKey
-) throws -> (signature: Data, prompt: String, expectedConfirmation: String) {
-    var capturedPrompt = ""
-    var capturedExpected = ""
-    let sig = try AuthorityKeyStore.signInternal(
-        message: message,
-        keyReference: "vip.source-authority.owner.test",
-        purpose: purpose,
-        grantID: grantID,
-        scopeSummary: scopeSummary,
-        confirm: { prompt, expected in
-            capturedPrompt = prompt
-            capturedExpected = expected
-        },
-        loadKey: { _, _ in softwareKey },
-        createSignature: { key, data in
-            var error: Unmanaged<CFError>?
-            guard let s = SecKeyCreateSignature(key, .ecdsaSignatureMessageX962SHA256, data as CFData, &error) as Data? else {
-                throw AuthorityRefusal.nativeCryptoFailure
-            }
-            return s
-        }
-    )
-    return (sig, capturedPrompt, capturedExpected)
-}
-
 // MARK: - 1. 4 Package-1 purposes PASS
 
 @Test func allFourPackage1PurposesPassValidationAndSigning() throws {
-    let key = try makeEphemeralSoftwareP256Key()
-    let pub = try AuthorityCrypto.externalPublicKey(of: key)
+    let platform = try FamilyBTestPlatform()
+    let ops = AuthorityKeyStoreOperations(platform: platform)
     for purpose in ["DISCOVER", "PROCESS", "CACHE_READ", "PROJECTION_READ"] {
-        let msg = try makePackage1Message(grantID: "grant-\(purpose)", purpose: purpose)
+        let msg = try makePackage1Message(fingerprint: platform.fingerprint, grantID: "grant-\(purpose)", purpose: purpose)
         let display = try AuthorityCrypto.signingDisplay(message: msg)
         #expect(display.domain == .sourceAuthorityGrant)
         #expect(display.grantID == "grant-\(purpose)")
         #expect(display.purpose == purpose)
         #expect(display.operation == purpose)
-        let result = try signWithEphemeralTestHarness(
-            message: msg, purpose: purpose, grantID: "grant-\(purpose)", softwareKey: key
+        let signature = try ops.sign(
+            message: msg,
+            keyReference: testKeyReference,
+            purpose: purpose,
+            grantID: "grant-\(purpose)",
+            scopeSummary: "test summary"
         )
-        #expect(result.prompt.contains("VIP-SOURCE-AUTHORITY-GRANT/v1"))
-        #expect(result.prompt.contains("Caller summary (untrusted): test summary"))
-        #expect(try AuthorityCrypto.verify(publicKeyBytes: pub, message: msg, signature: result.signature))
+        #expect(platform.lastPrompt.contains("VIP-SOURCE-AUTHORITY-GRANT/v1"))
+        #expect(platform.lastPrompt.contains("Caller summary (untrusted): test summary"))
+        #expect(try AuthorityCrypto.verify(publicKeyBytes: platform.wrappedKey.publicKeyX963, message: msg, signature: signature))
     }
 }
 
 // MARK: - 2-6. Valid Family B domains PASS (BUILD, RETRIEVAL, operational release, operational status, output attestation)
 
 @Test func validFamilyBPilotBuildPhaseAuthorityPasses() throws {
-    let key = try makeEphemeralSoftwareP256Key()
-    let pub = try AuthorityCrypto.externalPublicKey(of: key)
-    let msg = try makePilotPhaseBuildMessage(authorityID: "pilot-build-42")
+    let platform = try FamilyBTestPlatform()
+    let ops = AuthorityKeyStoreOperations(platform: platform)
+    let msg = try makePilotPhaseBuildMessage(fingerprint: platform.fingerprint, authorityID: "pilot-build-42")
     let display = try AuthorityCrypto.signingDisplay(message: msg)
     #expect(display.domain == .pilotPhaseAuthority)
     #expect(display.grantID == "pilot-build-42")
     #expect(display.purpose == "PILOT_BUILD")
     #expect(display.operation == "PILOT_BUILD")
-    let result = try signWithEphemeralTestHarness(
-        message: msg, purpose: "PILOT_BUILD", grantID: "pilot-build-42", softwareKey: key
+    let signature = try ops.sign(
+        message: msg,
+        keyReference: testKeyReference,
+        purpose: "PILOT_BUILD",
+        grantID: "pilot-build-42",
+        scopeSummary: "test summary"
     )
-    #expect(result.prompt.contains("VIP-FVS-PILOT-PHASE-AUTHORITY/v2"))
-    #expect(result.prompt.contains("[PILOT_BUILD]"))
-    #expect(result.prompt.contains("pilot-build-42"))
-    #expect(result.prompt.contains("(untrusted)"))
-    #expect(try AuthorityCrypto.verify(publicKeyBytes: pub, message: msg, signature: result.signature))
+    #expect(platform.lastPrompt.contains("VIP-FVS-PILOT-PHASE-AUTHORITY/v2"))
+    #expect(platform.lastPrompt.contains("[PILOT_BUILD]"))
+    #expect(platform.lastPrompt.contains("pilot-build-42"))
+    #expect(platform.lastPrompt.contains("(untrusted)"))
+    #expect(try AuthorityCrypto.verify(publicKeyBytes: platform.wrappedKey.publicKeyX963, message: msg, signature: signature))
 }
 
 @Test func validFamilyBPilotRetrievalPhaseAuthorityPasses() throws {
-    let key = try makeEphemeralSoftwareP256Key()
-    let pub = try AuthorityCrypto.externalPublicKey(of: key)
-    let msg = try makePilotPhaseRetrievalMessage(authorityID: "pilot-retrieval-99")
+    let platform = try FamilyBTestPlatform()
+    let ops = AuthorityKeyStoreOperations(platform: platform)
+    let msg = try makePilotPhaseRetrievalMessage(fingerprint: platform.fingerprint, authorityID: "pilot-retrieval-99")
     let display = try AuthorityCrypto.signingDisplay(message: msg)
     #expect(display.domain == .pilotPhaseAuthority)
     #expect(display.grantID == "pilot-retrieval-99")
     #expect(display.purpose == "PILOT_RETRIEVAL")
     #expect(display.operation == "PILOT_RETRIEVAL")
-    let result = try signWithEphemeralTestHarness(
-        message: msg, purpose: "PILOT_RETRIEVAL", grantID: "pilot-retrieval-99", softwareKey: key
+    let signature = try ops.sign(
+        message: msg,
+        keyReference: testKeyReference,
+        purpose: "PILOT_RETRIEVAL",
+        grantID: "pilot-retrieval-99",
+        scopeSummary: "test summary"
     )
-    #expect(try AuthorityCrypto.verify(publicKeyBytes: pub, message: msg, signature: result.signature))
+    #expect(try AuthorityCrypto.verify(publicKeyBytes: platform.wrappedKey.publicKeyX963, message: msg, signature: signature))
 }
 
 @Test func validFamilyBOperationalReleasePasses() throws {
-    let key = try makeEphemeralSoftwareP256Key()
-    let pub = try AuthorityCrypto.externalPublicKey(of: key)
-    let msg = try makeOperationalReleaseMessage(releaseID: "rel-2026-1")
+    let platform = try FamilyBTestPlatform()
+    let ops = AuthorityKeyStoreOperations(platform: platform)
+    let msg = try makeOperationalReleaseMessage(fingerprint: platform.fingerprint, releaseID: "rel-2026-1")
     let display = try AuthorityCrypto.signingDisplay(message: msg)
     #expect(display.domain == .pilotOperationalRelease)
     #expect(display.grantID == "rel-2026-1")
     #expect(display.purpose == "BUILD")
     #expect(display.operation == "BUILD")
-    let result = try signWithEphemeralTestHarness(
-        message: msg, purpose: "BUILD", grantID: "rel-2026-1", softwareKey: key
+    let signature = try ops.sign(
+        message: msg,
+        keyReference: testKeyReference,
+        purpose: "BUILD",
+        grantID: "rel-2026-1",
+        scopeSummary: "test summary"
     )
-    #expect(result.prompt.contains("VIP-FVS-PILOT-OPERATIONAL-RELEASE/v1"))
-    #expect(try AuthorityCrypto.verify(publicKeyBytes: pub, message: msg, signature: result.signature))
+    #expect(platform.lastPrompt.contains("VIP-FVS-PILOT-OPERATIONAL-RELEASE/v1"))
+    #expect(try AuthorityCrypto.verify(publicKeyBytes: platform.wrappedKey.publicKeyX963, message: msg, signature: signature))
 }
 
 @Test func validFamilyBOperationalStatusPassesForActiveRevokedSuspended() throws {
-    let key = try makeEphemeralSoftwareP256Key()
-    let pub = try AuthorityCrypto.externalPublicKey(of: key)
+    let platform = try FamilyBTestPlatform()
+    let ops = AuthorityKeyStoreOperations(platform: platform)
     for status in ["ACTIVE", "REVOKED", "SUSPENDED"] {
-        let msg = try makeOperationalStatusMessage(statusRef: "status-\(status)", status: status)
+        let msg = try makeOperationalStatusMessage(fingerprint: platform.fingerprint, statusRef: "status-\(status)", status: status)
         let display = try AuthorityCrypto.signingDisplay(message: msg)
         #expect(display.domain == .pilotOperationalStatus)
         #expect(display.grantID == "status-\(status)")
         #expect(display.purpose == "OPERATIONAL_STATUS")
-        let result = try signWithEphemeralTestHarness(
-            message: msg, purpose: "OPERATIONAL_STATUS", grantID: "status-\(status)", softwareKey: key
+        let signature = try ops.sign(
+            message: msg,
+            keyReference: testKeyReference,
+            purpose: "OPERATIONAL_STATUS",
+            grantID: "status-\(status)",
+            scopeSummary: "test summary"
         )
-        #expect(try AuthorityCrypto.verify(publicKeyBytes: pub, message: msg, signature: result.signature))
+        #expect(try AuthorityCrypto.verify(publicKeyBytes: platform.wrappedKey.publicKeyX963, message: msg, signature: signature))
     }
 }
 
 @Test func validFamilyBOutputAttestationPasses() throws {
-    let key = try makeEphemeralSoftwareP256Key()
-    let pub = try AuthorityCrypto.externalPublicKey(of: key)
-    let msg = try makeOutputAttestationMessage(attestationID: "att-2026-1")
+    let platform = try FamilyBTestPlatform()
+    let ops = AuthorityKeyStoreOperations(platform: platform)
+    let msg = try makeOutputAttestationMessage(fingerprint: platform.fingerprint, attestationID: "att-2026-1")
     let display = try AuthorityCrypto.signingDisplay(message: msg)
     #expect(display.domain == .pilotOutputAttestation)
     #expect(display.grantID == "att-2026-1")
     #expect(display.purpose == "OUTPUT_ATTESTATION")
-    let result = try signWithEphemeralTestHarness(
-        message: msg, purpose: "OUTPUT_ATTESTATION", grantID: "att-2026-1", softwareKey: key
+    let signature = try ops.sign(
+        message: msg,
+        keyReference: testKeyReference,
+        purpose: "OUTPUT_ATTESTATION",
+        grantID: "att-2026-1",
+        scopeSummary: "test summary"
     )
-    #expect(result.prompt.contains("VIP-FVS-PILOT-OUTPUT-ATTESTATION/v1"))
-    #expect(try AuthorityCrypto.verify(publicKeyBytes: pub, message: msg, signature: result.signature))
+    #expect(platform.lastPrompt.contains("VIP-FVS-PILOT-OUTPUT-ATTESTATION/v1"))
+    #expect(try AuthorityCrypto.verify(publicKeyBytes: platform.wrappedKey.publicKeyX963, message: msg, signature: signature))
 }
 
 // MARK: - Helper asserting rejection happens BEFORE confirmation & key lookup
 
 private func expectRejectedBeforeKeyLookup(
+    platform: FamilyBTestPlatform,
     message: Data,
     purpose: String,
     grantID: String,
     expectedRefusal: AuthorityRefusal = .invalidInput
 ) throws {
-    var confirmCalls = 0
-    var keyLookupCalls = 0
+    let beforeConfirm = platform.confirmCalls
+    let beforeKey = platform.keyLookupCalls
+    let ops = AuthorityKeyStoreOperations(platform: platform)
     #expect(throws: expectedRefusal) {
-        _ = try AuthorityKeyStore.signInternal(
+        _ = try ops.sign(
             message: message,
-            keyReference: "vip.source-authority.owner.test",
+            keyReference: testKeyReference,
             purpose: purpose,
             grantID: grantID,
-            scopeSummary: "summary",
-            confirm: { _, _ in confirmCalls += 1 },
-            loadKey: { _, _ in
-                keyLookupCalls += 1
-                throw AuthorityRefusal.missingKey
-            },
-            createSignature: { _, _ in Data() }
+            scopeSummary: "summary"
         )
     }
-    #expect(confirmCalls == 0)
-    #expect(keyLookupCalls == 0)
+    #expect(platform.confirmCalls == beforeConfirm)
+    #expect(platform.keyLookupCalls == beforeKey)
 }
 
 // MARK: - 7. Unknown domain REJECT
 
 @Test func unknownDomainIsRejectedBeforeKeyLookup() throws {
+    let platform = try FamilyBTestPlatform()
     let unknownPrefix = Data("VIP-FVS-UNKNOWN-DOMAIN/v1\0".utf8)
-    let payload = Data(#"{"grant_id":"g","purpose":"DISCOVER","scope":{}}"#.utf8)
-    try expectRejectedBeforeKeyLookup(message: unknownPrefix + payload, purpose: "DISCOVER", grantID: "g")
+    let payload = Data(#"{"grant_id":"g","issuer_fingerprint":"\#(platform.fingerprint)","purpose":"DISCOVER","scope":{}}"#.utf8)
+    try expectRejectedBeforeKeyLookup(platform: platform, message: unknownPrefix + payload, purpose: "DISCOVER", grantID: "g")
 
     // Missing NUL byte separator must also be rejected
     let noNulPrefix = Data("VIP-SOURCE-AUTHORITY-GRANT/v1".utf8)
-    try expectRejectedBeforeKeyLookup(message: noNulPrefix + payload, purpose: "DISCOVER", grantID: "g")
+    try expectRejectedBeforeKeyLookup(platform: platform, message: noNulPrefix + payload, purpose: "DISCOVER", grantID: "g")
 }
 
 // MARK: - 8. Known purpose under wrong domain REJECT
 
 @Test func knownPurposeUnderWrongDomainIsRejectedBeforeKeyLookup() throws {
-    // Package 1 DISCOVER payload placed under Family B Pilot Phase domain
-    let pkg1Payload = Data(try makePackage1Message().dropFirst(SigningDomain.sourceAuthorityGrant.prefixBytes.count))
+    let platform = try FamilyBTestPlatform()
+    let pkg1Payload = Data(try makePackage1Message(fingerprint: platform.fingerprint).dropFirst(SigningDomain.sourceAuthorityGrant.prefixBytes.count))
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: SigningDomain.pilotPhaseAuthority.prefixBytes + pkg1Payload,
         purpose: "DISCOVER",
         grantID: "grant-1"
     )
 
-    // Operational status payload placed under Output Attestation domain
-    let statusPayload = Data(try makeOperationalStatusMessage().dropFirst(SigningDomain.pilotOperationalStatus.prefixBytes.count))
+    let statusPayload = Data(try makeOperationalStatusMessage(fingerprint: platform.fingerprint).dropFirst(SigningDomain.pilotOperationalStatus.prefixBytes.count))
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: SigningDomain.pilotOutputAttestation.prefixBytes + statusPayload,
         purpose: "OPERATIONAL_STATUS",
         grantID: "status-1"
@@ -399,32 +479,33 @@ private func expectRejectedBeforeKeyLookup(
 // MARK: - 9. Wrong phase/operation REJECT
 
 @Test func wrongPhaseOrOperationIsRejectedBeforeKeyLookup() throws {
+    let platform = try FamilyBTestPlatform()
     var buildObj = try JSONSerialization.jsonObject(
-        with: Data(makePilotPhaseBuildMessage().dropFirst(SigningDomain.pilotPhaseAuthority.prefixBytes.count))
+        with: Data(makePilotPhaseBuildMessage(fingerprint: platform.fingerprint).dropFirst(SigningDomain.pilotPhaseAuthority.prefixBytes.count))
     ) as! [String: Any]
-    // phase == BUILD with operation == PILOT_RETRIEVAL
     buildObj["operation"] = "PILOT_RETRIEVAL"
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: SigningDomain.pilotPhaseAuthority.prefixBytes + (try canonicalJSONBytes(buildObj)),
         purpose: "PILOT_RETRIEVAL",
         grantID: "pilot-build-auth-1"
     )
 
-    // Invalid phase name
     buildObj["phase"] = "EXPORT"
     buildObj["operation"] = "PILOT_EXPORT"
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: SigningDomain.pilotPhaseAuthority.prefixBytes + (try canonicalJSONBytes(buildObj)),
         purpose: "PILOT_EXPORT",
         grantID: "pilot-build-auth-1"
     )
 
-    // Operational release with wrong operation
     var relObj = try JSONSerialization.jsonObject(
-        with: Data(makeOperationalReleaseMessage().dropFirst(SigningDomain.pilotOperationalRelease.prefixBytes.count))
+        with: Data(makeOperationalReleaseMessage(fingerprint: platform.fingerprint).dropFirst(SigningDomain.pilotOperationalRelease.prefixBytes.count))
     ) as! [String: Any]
     relObj["operation"] = "RETRIEVAL"
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: SigningDomain.pilotOperationalRelease.prefixBytes + (try canonicalJSONBytes(relObj)),
         purpose: "RETRIEVAL",
         grantID: "release-1"
@@ -434,21 +515,24 @@ private func expectRejectedBeforeKeyLookup(
 // MARK: - 10. Unknown schema REJECT
 
 @Test func unknownSchemaIsRejectedBeforeKeyLookup() throws {
+    let platform = try FamilyBTestPlatform()
     var buildObj = try JSONSerialization.jsonObject(
-        with: Data(makePilotPhaseBuildMessage().dropFirst(SigningDomain.pilotPhaseAuthority.prefixBytes.count))
+        with: Data(makePilotPhaseBuildMessage(fingerprint: platform.fingerprint).dropFirst(SigningDomain.pilotPhaseAuthority.prefixBytes.count))
     ) as! [String: Any]
     buildObj["schema_version"] = "vip_fvs.pilot_phase_authority.v99"
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: SigningDomain.pilotPhaseAuthority.prefixBytes + (try canonicalJSONBytes(buildObj)),
         purpose: "PILOT_BUILD",
         grantID: "pilot-build-auth-1"
     )
 
     var attObj = try JSONSerialization.jsonObject(
-        with: Data(makeOutputAttestationMessage().dropFirst(SigningDomain.pilotOutputAttestation.prefixBytes.count))
+        with: Data(makeOutputAttestationMessage(fingerprint: platform.fingerprint).dropFirst(SigningDomain.pilotOutputAttestation.prefixBytes.count))
     ) as! [String: Any]
     attObj["schema_id"] = "vip_fvs.pilot_output_attestation.v1"
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: SigningDomain.pilotOutputAttestation.prefixBytes + (try canonicalJSONBytes(attObj)),
         purpose: "OUTPUT_ATTESTATION",
         grantID: "attest-1"
@@ -458,37 +542,38 @@ private func expectRejectedBeforeKeyLookup(
 // MARK: - 11. Missing/unexpected fields & BUILD forbidden keys REJECT
 
 @Test func missingUnexpectedAndForbiddenBuildFieldsAreRejectedBeforeKeyLookup() throws {
-    // Missing field in operational status
+    let platform = try FamilyBTestPlatform()
     var statusObj = try JSONSerialization.jsonObject(
-        with: Data(makeOperationalStatusMessage().dropFirst(SigningDomain.pilotOperationalStatus.prefixBytes.count))
+        with: Data(makeOperationalStatusMessage(fingerprint: platform.fingerprint).dropFirst(SigningDomain.pilotOperationalStatus.prefixBytes.count))
     ) as! [String: Any]
     statusObj.removeValue(forKey: "sequence")
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: SigningDomain.pilotOperationalStatus.prefixBytes + (try canonicalJSONBytes(statusObj)),
         purpose: "OPERATIONAL_STATUS",
         grantID: "status-1"
     )
 
-    // Unexpected extra field in output attestation
     var attObj = try JSONSerialization.jsonObject(
-        with: Data(makeOutputAttestationMessage().dropFirst(SigningDomain.pilotOutputAttestation.prefixBytes.count))
+        with: Data(makeOutputAttestationMessage(fingerprint: platform.fingerprint).dropFirst(SigningDomain.pilotOutputAttestation.prefixBytes.count))
     ) as! [String: Any]
     attObj["unexpected_extra"] = "bad"
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: SigningDomain.pilotOutputAttestation.prefixBytes + (try canonicalJSONBytes(attObj)),
         purpose: "OUTPUT_ATTESTATION",
         grantID: "attest-1"
     )
 
-    // BUILD phase containing forbidden token ("seal", "artifact", "admission_receipt", "post_build") in nested object
     for forbiddenKey in ["seal_digest", "artifact_ref", "admission_receipt_sha", "post_build_flag"] {
         var buildObj = try JSONSerialization.jsonObject(
-            with: Data(makePilotPhaseBuildMessage().dropFirst(SigningDomain.pilotPhaseAuthority.prefixBytes.count))
+            with: Data(makePilotPhaseBuildMessage(fingerprint: platform.fingerprint).dropFirst(SigningDomain.pilotPhaseAuthority.prefixBytes.count))
         ) as! [String: Any]
         var queries = buildObj["queries"] as! [String: Any]
         queries[forbiddenKey] = "forbidden"
         buildObj["queries"] = queries
         try expectRejectedBeforeKeyLookup(
+            platform: platform,
             message: SigningDomain.pilotPhaseAuthority.prefixBytes + (try canonicalJSONBytes(buildObj)),
             purpose: "PILOT_BUILD",
             grantID: "pilot-build-auth-1"
@@ -499,33 +584,35 @@ private func expectRejectedBeforeKeyLookup(
 // MARK: - 12. Noncanonical payload bytes REJECT
 
 @Test func noncanonicalPayloadBytesAreRejectedBeforeKeyLookup() throws {
-    // Whitespace
-    let whitespacePayload = Data(#"{ "grant_id": "g", "purpose": "DISCOVER", "scope": {} }"#.utf8)
+    let platform = try FamilyBTestPlatform()
+    let fp = platform.fingerprint
+    let whitespacePayload = Data(#"{ "grant_id": "g", "issuer_fingerprint": "\#(fp)", "purpose": "DISCOVER", "scope": {} }"#.utf8)
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: SigningDomain.sourceAuthorityGrant.prefixBytes + whitespacePayload,
         purpose: "DISCOVER",
         grantID: "g"
     )
 
-    // Unsorted keys
-    let unsortedPayload = Data(#"{"purpose":"DISCOVER","grant_id":"g","scope":{}}"#.utf8)
+    let unsortedPayload = Data(#"{"purpose":"DISCOVER","grant_id":"g","issuer_fingerprint":"\#(fp)","scope":{}}"#.utf8)
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: SigningDomain.sourceAuthorityGrant.prefixBytes + unsortedPayload,
         purpose: "DISCOVER",
         grantID: "g"
     )
 
-    // Non-canonical escape (\/ instead of /)
-    let escapedSlash = Data(#"{"grant_id":"g","purpose":"DISCOVER","scope":{"root":"\/tmp"}}"#.utf8)
+    let escapedSlash = Data(#"{"grant_id":"g","issuer_fingerprint":"\#(fp)","purpose":"DISCOVER","scope":{"root":"\/tmp"}}"#.utf8)
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: SigningDomain.sourceAuthorityGrant.prefixBytes + escapedSlash,
         purpose: "DISCOVER",
         grantID: "g"
     )
 
-    // Float 1.0 instead of integer 1
-    let floatIntDrift = Data(#"{"grant_id":"g","purpose":"DISCOVER","scope":{"n":1.0}}"#.utf8)
+    let floatIntDrift = Data(#"{"grant_id":"g","issuer_fingerprint":"\#(fp)","purpose":"DISCOVER","scope":{"n":1.0}}"#.utf8)
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: SigningDomain.sourceAuthorityGrant.prefixBytes + floatIntDrift,
         purpose: "DISCOVER",
         grantID: "g"
@@ -535,15 +622,19 @@ private func expectRejectedBeforeKeyLookup(
 // MARK: - 13. Duplicate JSON keys REJECT
 
 @Test func duplicateJSONKeysAtTopLevelAndNestedAreRejectedBeforeKeyLookup() throws {
-    let topDup = Data(#"{"grant_id":"g","grant_id":"g","purpose":"DISCOVER","scope":{}}"#.utf8)
+    let platform = try FamilyBTestPlatform()
+    let fp = platform.fingerprint
+    let topDup = Data(#"{"grant_id":"g","grant_id":"g","issuer_fingerprint":"\#(fp)","purpose":"DISCOVER","scope":{}}"#.utf8)
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: SigningDomain.sourceAuthorityGrant.prefixBytes + topDup,
         purpose: "DISCOVER",
         grantID: "g"
     )
 
-    let nestedDup = Data(#"{"grant_id":"g","purpose":"DISCOVER","scope":{"a":1,"a":2}}"#.utf8)
+    let nestedDup = Data(#"{"grant_id":"g","issuer_fingerprint":"\#(fp)","purpose":"DISCOVER","scope":{"a":1,"a":2}}"#.utf8)
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: SigningDomain.sourceAuthorityGrant.prefixBytes + nestedDup,
         purpose: "DISCOVER",
         grantID: "g"
@@ -553,8 +644,10 @@ private func expectRejectedBeforeKeyLookup(
 // MARK: - 14. Caller ID != signed ID REJECT
 
 @Test func callerIDMismatchIsRejectedBeforeKeyLookup() throws {
-    let msg = try makePilotPhaseBuildMessage(authorityID: "signed-id-1")
+    let platform = try FamilyBTestPlatform()
+    let msg = try makePilotPhaseBuildMessage(fingerprint: platform.fingerprint, authorityID: "signed-id-1")
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: msg,
         purpose: "PILOT_BUILD",
         grantID: "different-caller-id"
@@ -564,8 +657,10 @@ private func expectRejectedBeforeKeyLookup(
 // MARK: - 15. Caller purpose != signed purpose REJECT
 
 @Test func callerPurposeMismatchIsRejectedBeforeKeyLookup() throws {
-    let msg = try makePilotPhaseBuildMessage(authorityID: "pilot-build-auth-1")
+    let platform = try FamilyBTestPlatform()
+    let msg = try makePilotPhaseBuildMessage(fingerprint: platform.fingerprint, authorityID: "pilot-build-auth-1")
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: msg,
         purpose: "PILOT_RETRIEVAL",
         grantID: "pilot-build-auth-1"
@@ -575,10 +670,12 @@ private func expectRejectedBeforeKeyLookup(
 // MARK: - 16. Oversized message (> 65,536 B) REJECT
 
 @Test func oversizedMessageIsRejectedBeforeKeyLookup() throws {
+    let platform = try FamilyBTestPlatform()
     let padding = String(repeating: "x", count: AuthorityCrypto.maximumMessageBytes)
-    let oversized = SigningDomain.sourceAuthorityGrant.prefixBytes + Data(#"{"grant_id":"g","purpose":"DISCOVER","scope":{"pad":"\#(padding)"}}"#.utf8)
+    let oversized = SigningDomain.sourceAuthorityGrant.prefixBytes + Data(#"{"grant_id":"g","issuer_fingerprint":"\#(platform.fingerprint)","purpose":"DISCOVER","scope":{"pad":"\#(padding)"}}"#.utf8)
     #expect(oversized.count > AuthorityCrypto.maximumMessageBytes)
     try expectRejectedBeforeKeyLookup(
+        platform: platform,
         message: oversized,
         purpose: "DISCOVER",
         grantID: "g"
@@ -588,26 +685,22 @@ private func expectRejectedBeforeKeyLookup(
 // MARK: - 17. Missing /dev/tty REJECT
 
 @Test func missingTerminalDeviceIsRejectedWithInteractionRequired() throws {
-    let msg = try makePilotPhaseBuildMessage(authorityID: "pilot-build-auth-1")
-    var keyLookupCalls = 0
+    let platform = try FamilyBTestPlatform()
+    platform.confirmHandler = { prompt, expected in
+        try AuthorityKeyStore.confirmOnTerminal(prompt, expected: expected, ttyPath: "/nonexistent/vip-no-tty")
+    }
+    let ops = AuthorityKeyStoreOperations(platform: platform)
+    let msg = try makePilotPhaseBuildMessage(fingerprint: platform.fingerprint, authorityID: "pilot-build-auth-1")
     #expect(throws: AuthorityRefusal.interactionRequired) {
-        _ = try AuthorityKeyStore.signInternal(
+        _ = try ops.sign(
             message: msg,
-            keyReference: "vip.source-authority.owner.test",
+            keyReference: testKeyReference,
             purpose: "PILOT_BUILD",
             grantID: "pilot-build-auth-1",
-            scopeSummary: "summary",
-            confirm: { prompt, expected in
-                try AuthorityKeyStore.confirmOnTerminal(prompt, expected: expected, ttyPath: "/nonexistent/vip-no-tty")
-            },
-            loadKey: { _, _ in
-                keyLookupCalls += 1
-                throw AuthorityRefusal.missingKey
-            },
-            createSignature: { _, _ in Data() }
+            scopeSummary: "summary"
         )
     }
-    #expect(keyLookupCalls == 0)
+    #expect(platform.keyLookupCalls == 0)
 }
 
 // MARK: - 18. Wrong confirmation digest REJECT
@@ -619,43 +712,38 @@ private func expectRejectedBeforeKeyLookup(
     let fakeTTY = tempDir.appendingPathComponent("tty.txt")
     try Data("SIGN 0000000000000000000000000000000000000000000000000000000000000000\n".utf8).write(to: fakeTTY)
 
-    let msg = try makeOperationalReleaseMessage(releaseID: "rel-wrong-confirm")
-    var keyLookupCalls = 0
+    let platform = try FamilyBTestPlatform()
+    platform.confirmHandler = { prompt, expected in
+        try AuthorityKeyStore.confirmOnTerminal(prompt, expected: expected, ttyPath: fakeTTY.path)
+    }
+    let ops = AuthorityKeyStoreOperations(platform: platform)
+    let msg = try makeOperationalReleaseMessage(fingerprint: platform.fingerprint, releaseID: "rel-wrong-confirm")
     #expect(throws: AuthorityRefusal.cancelled) {
-        _ = try AuthorityKeyStore.signInternal(
+        _ = try ops.sign(
             message: msg,
-            keyReference: "vip.source-authority.owner.test",
+            keyReference: testKeyReference,
             purpose: "BUILD",
             grantID: "rel-wrong-confirm",
-            scopeSummary: "summary",
-            confirm: { prompt, expected in
-                try AuthorityKeyStore.confirmOnTerminal(prompt, expected: expected, ttyPath: fakeTTY.path)
-            },
-            loadKey: { _, _ in
-                keyLookupCalls += 1
-                throw AuthorityRefusal.missingKey
-            },
-            createSignature: { _, _ in Data() }
+            scopeSummary: "summary"
         )
     }
-    #expect(keyLookupCalls == 0)
+    #expect(platform.keyLookupCalls == 0)
 }
 
 // MARK: - 19. Cancelled Owner auth REJECT
 
 @Test func cancelledOwnerAuthenticationIsRejectedWithCancelled() throws {
-    let key = try makeEphemeralSoftwareP256Key()
-    let msg = try makeOutputAttestationMessage(attestationID: "att-cancelled")
+    let platform = try FamilyBTestPlatform()
+    platform.wrappedKey.signatureError = NSError(domain: LAError.errorDomain, code: LAError.userCancel.rawValue)
+    let ops = AuthorityKeyStoreOperations(platform: platform)
+    let msg = try makeOutputAttestationMessage(fingerprint: platform.fingerprint, attestationID: "att-cancelled")
     #expect(throws: AuthorityRefusal.cancelled) {
-        _ = try AuthorityKeyStore.signInternal(
+        _ = try ops.sign(
             message: msg,
-            keyReference: "vip.source-authority.owner.test",
+            keyReference: testKeyReference,
             purpose: "OUTPUT_ATTESTATION",
             grantID: "att-cancelled",
-            scopeSummary: "summary",
-            confirm: { _, _ in },
-            loadKey: { _, _ in key },
-            createSignature: { _, _ in throw AuthorityRefusal.cancelled }
+            scopeSummary: "summary"
         )
     }
 }
@@ -672,40 +760,41 @@ private func expectRejectedBeforeKeyLookup(
 // MARK: - 21. Cross-language Swift P-256 DER signature verified cleanly by Python (cryptography + pilot_authority/pilot_operational_status)
 
 @Test func crossLanguageSwiftDERSignatureVerifiesInPythonForAllFamilyBDomains() throws {
-    let key = try makeEphemeralSoftwareP256Key()
-    let pub = try AuthorityCrypto.externalPublicKey(of: key)
+    let platform = try FamilyBTestPlatform()
+    let ops = AuthorityKeyStoreOperations(platform: platform)
+    let pub = platform.wrappedKey.publicKeyX963
 
     let cases: [(name: String, message: Data, purpose: String, grantID: String)] = [
-        ("build", try makePilotPhaseBuildMessage(), "PILOT_BUILD", "pilot-build-auth-1"),
-        ("retrieval", try makePilotPhaseRetrievalMessage(), "PILOT_RETRIEVAL", "pilot-ret-auth-1"),
-        ("release", try makeOperationalReleaseMessage(), "BUILD", "release-1"),
-        ("status", try makeOperationalStatusMessage(), "OPERATIONAL_STATUS", "status-1"),
-        ("attestation", try makeOutputAttestationMessage(), "OUTPUT_ATTESTATION", "attest-1"),
+        ("build", try makePilotPhaseBuildMessage(fingerprint: platform.fingerprint), "PILOT_BUILD", "pilot-build-auth-1"),
+        ("retrieval", try makePilotPhaseRetrievalMessage(fingerprint: platform.fingerprint), "PILOT_RETRIEVAL", "pilot-ret-auth-1"),
+        ("release", try makeOperationalReleaseMessage(fingerprint: platform.fingerprint), "BUILD", "release-1"),
+        ("status", try makeOperationalStatusMessage(fingerprint: platform.fingerprint), "OPERATIONAL_STATUS", "status-1"),
+        ("attestation", try makeOutputAttestationMessage(fingerprint: platform.fingerprint), "OUTPUT_ATTESTATION", "attest-1"),
     ]
 
     var vectors: [[String: String]] = []
     for item in cases {
-        let signed = try signWithEphemeralTestHarness(
+        let signature = try ops.sign(
             message: item.message,
+            keyReference: testKeyReference,
             purpose: item.purpose,
             grantID: item.grantID,
-            softwareKey: key
+            scopeSummary: "cross-language test"
         )
-        #expect(try AuthorityCrypto.verify(publicKeyBytes: pub, message: item.message, signature: signed.signature))
+        #expect(try AuthorityCrypto.verify(publicKeyBytes: pub, message: item.message, signature: signature))
         vectors.append([
             "name": item.name,
             "message_b64": item.message.base64EncodedString(),
-            "signature_b64": signed.signature.base64EncodedString(),
+            "signature_b64": signature.base64EncodedString(),
         ])
     }
 
-    // Locate repo root and Python interpreter with cryptography installed
     let packageRoot = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent() // SourceAuthorityCoreTests
-        .deletingLastPathComponent() // Tests
-        .deletingLastPathComponent() // source-authority
-        .deletingLastPathComponent() // native
-        .deletingLastPathComponent() // repo root
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
 
     let gitCommonProcess = Process()
     gitCommonProcess.executableURL = URL(fileURLWithPath: "/usr/bin/git")
