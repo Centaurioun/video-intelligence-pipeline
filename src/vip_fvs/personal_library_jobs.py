@@ -54,6 +54,7 @@ class ExecutionObservation:
     job_id: str
     execution_id: str
     running: bool
+    controller_lifetime: str | None = None
 
 
 class ExecutionOwner(Protocol):
@@ -272,7 +273,7 @@ class JobStore:
                 if completed != total:
                     raise JobError("JOB_COMPLETION_INCOMPLETE")
             if state == "INTERRUPTED_UNCERTAIN":
-                execution_id = None
+                execution_id = previous_execution
                 error_code = "LIVE_OWNERSHIP_UNCONFIRMED"
             elif state in {"CANCELLING", "CANCELLED", "COMPLETE", "FAILED"}:
                 execution_id = previous_execution
@@ -327,6 +328,78 @@ class JobStore:
                 raise JobError("JOB_CANCELLATION_STALE_OBSERVATION")
             self._db.execute("UPDATE jobs SET state='CANCELLED',updated_at=CURRENT_TIMESTAMP WHERE job_id=?",
                              (job_id,))
+        return self.get(job_id)
+
+    def reconcile_interrupted(
+        self,
+        job_id: str,
+        owner: ExecutionOwner | None,
+        *,
+        library_id: str | None = None,
+        execution_id: str | None = None,
+        controller_lifetime: str | None = None,
+        lock_free_confirmed: bool,
+        preparation_lock_free: bool = True,
+    ) -> JobRecord:
+        """Reconcile an INTERRUPTED_UNCERTAIN job to FAILED with exact authenticated identity."""
+        if (
+            not isinstance(library_id, str)
+            or not library_id
+            or not isinstance(execution_id, str)
+            or not execution_id
+            or not isinstance(controller_lifetime, str)
+            or not controller_lifetime
+        ):
+            raise JobError("RECONCILIATION_IDENTITY_REQUIRED")
+        if lock_free_confirmed is not True or preparation_lock_free is not True:
+            raise JobError("RECONCILIATION_LOCK_NOT_CONFIRMED")
+        if owner is None:
+            raise JobError("RECONCILIATION_OWNER_UNCONFIRMED")
+        try:
+            observation = owner.inspect(job_id, execution_id)
+        except Exception as exc:
+            raise JobError("RECONCILIATION_OWNER_UNCONFIRMED") from exc
+        if (
+            not isinstance(observation, ExecutionObservation)
+            or observation.authority_confirmed is not True
+            or observation.running is not False
+            or observation.job_id != job_id
+            or observation.execution_id != execution_id
+            or observation.controller_lifetime != controller_lifetime
+        ):
+            raise JobError("RECONCILIATION_OWNER_UNCONFIRMED")
+        with self._transaction():
+            row = self._db.execute(
+                "SELECT job_id,library_id,state,total_units,execution_id,error_code "
+                "FROM jobs WHERE job_id=?",
+                (job_id,),
+            ).fetchone()
+            if row is None:
+                raise KeyError("JOB_NOT_FOUND")
+            _, row_library_id, state, total_units, row_execution_id, _ = row
+            if state != "INTERRUPTED_UNCERTAIN":
+                raise JobError("RECONCILIATION_STATE_INVALID")
+            if row_library_id != library_id or row_execution_id != execution_id:
+                raise JobError("RECONCILIATION_IDENTITY_MISMATCH")
+            if self._db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+                raise JobError("JOB_STORE_CORRUPT")
+            if self._db.execute("PRAGMA foreign_key_check").fetchall():
+                raise JobError("JOB_STORE_CORRUPT")
+            unit_count = self._db.execute(
+                "SELECT count(*) FROM job_units WHERE job_id=?", (job_id,)
+            ).fetchone()[0]
+            checkpoint_count = self._db.execute(
+                "SELECT count(*) FROM job_checkpoints WHERE job_id=?", (job_id,)
+            ).fetchone()[0]
+            if unit_count not in (0, total_units) or checkpoint_count > unit_count:
+                raise JobError("JOB_STORE_CORRUPT")
+            if unit_count == 0 and checkpoint_count != 0:
+                raise JobError("JOB_STORE_CORRUPT")
+            self._db.execute(
+                "UPDATE jobs SET state='FAILED',error_code='RECONCILED_AFTER_INTERRUPTION',"
+                "updated_at=CURRENT_TIMESTAMP WHERE job_id=?",
+                (job_id,),
+            )
         return self.get(job_id)
 
 
