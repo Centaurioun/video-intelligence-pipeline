@@ -70,7 +70,7 @@
   - Modify: `apps/macos/VIPDesktop/Sources/PersonalLibraryManagement.swift`
   - Modify: `apps/macos/VIPDesktop/Sources/VIPDesktopApp.swift`
   - Create: `apps/macos/VIPDesktop/Tests/VIPDesktopTests/PersonalDiscoveryStateTests.swift`
-- **Source Provenance:** Signed local checkpoint `2d4938e75a7395f9f771ceec457f5b8a61f4caa2` on `codex/vip-ui-05-signed` (common operational ancestor `d63a8e726186c6ef757916504238bc42a481596e`; implementation tree `4d1e1e94f8efb5cedcd43506d67cb08c7ad1fe12`; signed executable SHA-256 `594877e616925b9d9a5238ac594877e61673f586c0fed601a8fdbda60715ac2c82`).
+- **Source Provenance:** Signed local checkpoint `2d4938e75a7395f9f771ceec457f5b8a61f4caa2` on `codex/vip-ui-05-signed` (common operational ancestor `d63a8e726186c6ef757916504238bc42a481596e`; implementation tree `4d1e1e94f8efb5cedcd43506d67cb08c7ad1fe12`; signed executable SHA-256 `594877e616925b9d9a5238ac3590e91673f586c0fed601a8fdbda60715ac2c82`).
 - **Dependencies:** Principal Architect approval of Option A and revised `Contracts C1–C5`.
 - **Risk:** Low (0 Python/runtime/`BridgeContracts`/`BridgeTransport` overlaps) | **Rollback:** Single-step `git revert <P-00-sha>` cleanly restores `d63a8e726186c6ef757916504238bc42a481596e`. | **Required Auth:** Principal Architect `P-00` + Wave A release. | **Non-Goals:** Mutating `codex/vip-ui-05-signed`, `codex/vip-operational-delivery-20261219`, or `antigravity/vip-reliability-correctness-scale-20261219`; cherry-picking Candidate 05's 7 run-local doc files into the RC02 implementation commit.
 

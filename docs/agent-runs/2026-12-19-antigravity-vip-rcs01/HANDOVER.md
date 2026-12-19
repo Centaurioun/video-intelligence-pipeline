@@ -3,7 +3,7 @@
 - **Campaign:** `VIP-RCS-01` — Reliability, Correctness & Scale Readiness (Phase 0 + Phase 0.5 Candidate 05 Reconciliation)
 - **Terminal Phase 0.5 Status:** **`RCS01_PHASE0_5_RECONCILED_READY_FOR_ARCHITECT_APPROVAL`**
 - **Phase 0.5 Independent Review:** [`PHASE0_5_INDEPENDENT_REVIEW.md`](./PHASE0_5_INDEPENDENT_REVIEW.md) — **`APPROVED_FOR_ARCHITECT_DECISION_PACKET`** (`0` blockers; `4/4` minor findings resolved)
-- **Candidate 05 Verified (Local-Only):** `codex/vip-ui-05-signed` @ `2d4938e75a7395f9f771ceec457f5b8a61f4caa2` (implementation tree `4d1e1e94f8efb5cedcd43506d67cb08c7ad1fe12`, signed executable SHA-256 `594877e616925b9d9a5238ac594877e61673f586c0fed601a8fdbda60715ac2c82`)
+- **Candidate 05 Verified (Local-Only):** `codex/vip-ui-05-signed` @ `2d4938e75a7395f9f771ceec457f5b8a61f4caa2` (implementation tree `4d1e1e94f8efb5cedcd43506d67cb08c7ad1fe12`, signed executable SHA-256 `594877e616925b9d9a5238ac3590e91673f586c0fed601a8fdbda60715ac2c82`)
 - **Gate 2 Re-Verification Snapshot (Phase 0):** Commit `3020ce569c271f1a6c3f1d324d5c9bf74c2b2479` — **`APPROVED_FOR_ARCHITECT_DECISION_PACKET`** (`0` remaining empirical discrepancies, `0` intra-wave overlaps across Waves A–G)
 - **Branch & Target Draft PR:** `antigravity/vip-reliability-correctness-scale-20261219` → **PR #391** (`VIP Discovery RC02 — Reliability, Correctness & Scale Readiness (Teamwork)`, target `codex/vip-operational-delivery-20261219`, `OPEN`, `isDraft: true`, `MERGEABLE`/`CLEAN`)
 - **Verified Operational Base:** `d63a8e726186c6ef757916504238bc42a481596e` (Tree `7ed9a9a3f78b934727be5525735d56d38fac2ebb`, PR #389)

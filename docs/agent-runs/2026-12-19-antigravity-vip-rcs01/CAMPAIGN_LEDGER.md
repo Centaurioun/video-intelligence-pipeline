@@ -2,7 +2,18 @@
 
 - **Campaign:** `VIP-RCS-01` — Reliability, Correctness & Scale Readiness (Phase 0 Planning & Architecture)
 - **Campaign Mode:** Documentation-only + selective bounded generated-fixture diagnostics in `/tmp` (Benchmark Integrity Mode)
-- **Ledger Checkpoint:** **Checkpoint 5 — Phase 0.5 Complete (`VIP-RUL-455`: `RCS01_PHASE0_5_RECONCILED_READY_FOR_ARCHITECT_APPROVAL`)** (`2026-12-20`)
+- **Ledger Checkpoint:** **Checkpoint 6 — `VIP-RUL-456` Approved & Frozen (`C1–C5` v2 + §3 Amendments; `P-00` & Wave A Generated-Only Released)** (`2026-12-20`)
+
+### Frozen `VIP-RUL-456` Contract Fingerprints (`docs/superpowers/specs/2026-12-19-vip-rcs01-design.md`)
+- `design.md`: `70a689539c353a507b1a2a38244bad968a3440838480a4140b48ba57a50d2681`
+- `Contract C1`: `f73c5af03c70e99f71556e7c6a8f759cc8af20f4f3df96dc847eefe168d6e9fa`
+- `Contract C2`: `80b012eeb9b384c4813717c4e764de86f626ee653f5e017817b688c9ddbb8050`
+- `Contract C3`: `94c174172eb94817e9895827e547fcb7d6b76a4f4e270ebbadc9dc8874cb3d10`
+- `Contract C4`: `5f43ecba4421d06ecbd0eb467f51b9662b4a06dfe55089fe2bc9bab3f792535a`
+- `Contract C5`: `484c7e3fe1998262dd50c59180fa38996731fc55ce3ba83ee1076eb4041656b8`
+- **Implementation Branch:** `antigravity/vip-rc02-implementation-20261220` (from operational ancestor `d63a8e726186c6ef757916504238bc42a481596e`)
+- **Authoritative C05 Executable SHA-256:** `594877e616925b9d9a5238ac3590e91673f586c0fed601a8fdbda60715ac2c82`
+- **Note:** `RUL-454` `PASS WITH LIMITATION` / `PARTIAL ACCEPTED` distinctions are preserved verbatim; `UIR-R01–R06` are targeted closure obligations (not already closed).
 - **Working Branch:** `antigravity/vip-reliability-correctness-scale-20261219`
 - **Operational Base SHA:** `d63a8e726186c6ef757916504238bc42a481596e` (Tree `7ed9a9a3f78b934727be5525735d56d38fac2ebb`, PR #389)
 - **Target Draft PR:** `VIP Discovery RC02 — Reliability, Correctness & Scale Readiness (Teamwork)` → `codex/vip-operational-delivery-20261219` *(unmerged Draft)*

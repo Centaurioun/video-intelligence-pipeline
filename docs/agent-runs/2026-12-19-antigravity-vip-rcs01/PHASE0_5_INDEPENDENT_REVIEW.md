@@ -49,7 +49,7 @@
 
 | ID | Finding | Resolution Applied |
 |---|---|---|
-| **Minor #1** | Duplicated 88-char SHA-256 copy-paste in `implementation-draft.md:73`. | Fixed to exact 64-char `594877e616925b9d9a5238ac594877e61673f586c0fed601a8fdbda60715ac2c82`. |
+| **Minor #1** | Duplicated 88-char SHA-256 copy-paste in `implementation-draft.md:73`. | Fixed to exact 64-char `594877e616925b9d9a5238ac3590e91673f586c0fed601a8fdbda60715ac2c82`. |
 | **Minor #2** | Per-file `--stat` vs `--numstat` counts in `CANDIDATE_05_RECONCILIATION.md:20,36,37` and `NATIVE_UI_PRESERVATION_AND_INTEGRATION.md:310,311`. | Updated `PersonalLibraryManagement.swift` to `+98 -32` and `VIPDesktopApp.swift` to `+21 -9` (aggregate `+378 -42` preserved). |
 | **Minor #3** | Challenge #1 (`design.md:126`): explicitly skip `seq is None` startup progress frames (`starting`, `lock_acquired`, `constructing`). | Added explicit skip rule in `Contract C1` §1 (`design.md:126`). |
 | **Minor #4** | Challenge #4 (`design.md:154`): hold `WriterLock(state / "preparation.lock")` continuously across `HEALTH` snapshot check and `JobStore.reconcile_interrupted(...)`. | Updated `Contract C2` §2 (`design.md:154`) to hold `preparation.lock` across the entire check-and-reconcile span. |
