@@ -135,6 +135,63 @@ def stream_timing(stream):
         raise ValueError("UNSUPPORTED_STREAM_TIMING") from error
 
 
+def _open_pinned_source(path: Path) -> tuple[int, tuple[int, int, int, int]]:
+    import os
+    import stat
+
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("INVALID_SOURCE_FILE")
+        return fd, (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+    except Exception:
+        os.close(fd)
+        raise
+
+
+def _assert_source_stable(fd: int, expected: tuple[int, int, int, int]) -> None:
+    import os
+    import stat
+
+    info = os.fstat(fd)
+    if (not stat.S_ISREG(info.st_mode)
+            or (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns) != expected):
+        raise ValueError("SOURCE_REVISION_CHANGED")
+
+
+def _stage_verified_copy(fd: int, stage: Path, expected_sha256: str):
+    import hashlib
+    import os
+    import tempfile
+
+    copy_dir = tempfile.TemporaryDirectory(dir=stage)
+    try:
+        os.chmod(copy_dir.name, 0o700)
+        copy_path = Path(copy_dir.name) / "source"
+        os.lseek(fd, 0, os.SEEK_SET)
+        digest = hashlib.sha256()
+        out_fd = os.open(copy_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            while True:
+                chunk = os.read(fd, 1 << 20)
+                if not chunk:
+                    break
+                digest.update(chunk)
+                view = memoryview(chunk)
+                while view:
+                    written = os.write(out_fd, view)
+                    view = view[written:]
+        finally:
+            os.close(out_fd)
+        if digest.hexdigest() != expected_sha256:
+            raise ValueError("SOURCE_REVISION_CHANGED")
+        return copy_dir, copy_path
+    except Exception:
+        copy_dir.cleanup()
+        raise
+
+
 def decode_windows(root, entry, stage: Path, cancelled=lambda: False):
     """Sample every two seconds. Window ends use next sample or stream duration ticks."""
     import hashlib
@@ -159,73 +216,115 @@ def decode_windows(root, entry, stage: Path, cancelled=lambda: False):
     if not path.is_relative_to(root.path) or ".." in path.parts or stage.is_relative_to(root.path):
         raise ValueError("INVALID_PATH")
     options = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts"]
-    probe = subprocess.run([os.environ["VIP_FFPROBE"], "-v", "error", *options,
-                            "-select_streams", "V:0", "-show_entries",
-                            "stream=index,time_base,start_pts,duration_ts,width,height",
-                            "-of", "json", str(path)], capture_output=True, check=True, timeout=20)
-    stream, = json.loads(probe.stdout)["streams"]
-    if stream["width"] * stream["height"] > 32_000_000:
-        raise ValueError("SOURCE_TOO_LARGE")
-    tb, start, end = stream_timing(stream)
-    limit = sample_budget(stage)
-    index = int(stream["index"])
-    policy = SAMPLING
-    frames = []
-    with tempfile.TemporaryDirectory(dir=stage) as tmp:
-        vf = ("select='isnan(prev_selected_t)+gte(t-prev_selected_t,2)',showinfo,"
-              "scale=w='min(iw,512)':h='min(ih,512)':force_original_aspect_ratio=decrease:"
-              "flags=lanczos,format=rgb24")
-        cmd = [os.environ["VIP_FFMPEG"], "-nostdin", "-hide_banner", "-nostats", "-copyts",
-               *options, "-i", str(path), "-map", f"0:{index}", "-vf", vf,
-               "-fps_mode", "passthrough", "-frames:v", str(limit + 1), "-threads", "1",
-               str(Path(tmp) / "%06d.png")]
-        with subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) as process:
-            try:
-                for _ in range(1200):
-                    if cancelled():
-                        raise InterruptedError
-                    try:
-                        _, log = process.communicate(timeout=.1)
-                        break
-                    except subprocess.TimeoutExpired:
-                        continue
-                else:
-                    raise TimeoutError("DECODE_TIMEOUT")
-            finally:
-                if process.poll() is None:
-                    process.kill()
-                    process.wait()
-        if process.returncode:
-            raise ValueError("DECODE_FAILED")
-        lines = "\n".join(line for line in log.decode(errors="replace").splitlines()
-                          if line.startswith("[Parsed_showinfo_"))
-        bases = SHOWINFO_CONFIG_TIMEBASE.findall(lines)
-        pts = [int(m.group("pts")) for m in SHOWINFO_FRAME_TIMING.finditer(lines)]
-        images = sorted(Path(tmp).glob("*.png"))
-        check_sample_count(len(images), limit)
-        if (not bases or any(Fraction(b) != tb for b in bases) or not 0 < len(images) <= 512
-                or len(images) != len(pts) or pts != sorted(set(pts)) or pts[-1] >= end):
-            raise ValueError("UNVERIFIED_NATIVE_TIMING")
-        for tick, image in zip(pts, images):
-            if cancelled():
-                raise InterruptedError
-            data = prepare_png(image.read_bytes())
-            image.unlink()
-            parse_png(data).close()
-            digest = hashlib.sha256(data).hexdigest()
-            target = stage / digest
-            if not target.exists():
-                with target.open("xb") as output:
-                    output.write(data)
-            staged = StagedFrame(target, digest)
-            staged.read()
-            frames.append(OrderedVideoFrame(f"{index}-{tick}", tick, digest, staged))
-    verify_source_revision(root, entry)
-    return tuple(OrderedVideoWindow(entry.sha256, index, pts[i],
-                                    pts[i+4] if i+4 < len(pts) else end,
-                                    tb.numerator, tb.denominator, CONSTRUCTION,
-                                    policy, 1, tuple(frames[i:i+4]))
-                 for i in range(0, len(frames), 4))
+    source_fd, stat_before = _open_pinned_source(path)
+    stage_copy_dir = None
+    try:
+        use_fd = True
+        input_target = f"/dev/fd/{source_fd}"
+
+        def run_probe(target: str, pass_fd: bool):
+            kwargs = {"pass_fds": (source_fd,)} if pass_fd else {}
+            if pass_fd:
+                os.lseek(source_fd, 0, os.SEEK_SET)
+            return subprocess.run(
+                [os.environ["VIP_FFPROBE"], "-v", "error", *options,
+                 "-select_streams", "V:0", "-show_entries",
+                 "stream=index,time_base,start_pts,duration_ts,width,height",
+                 "-of", "json", target],
+                capture_output=True, check=True, timeout=20, **kwargs,
+            )
+
+        try:
+            probe = run_probe(input_target, True)
+        except subprocess.CalledProcessError:
+            stage_copy_dir, copy_path = _stage_verified_copy(source_fd, stage, entry.sha256)
+            use_fd = False
+            input_target = str(copy_path)
+            probe = run_probe(input_target, False)
+
+        stream, = json.loads(probe.stdout)["streams"]
+        if stream["width"] * stream["height"] > 32_000_000:
+            raise ValueError("SOURCE_TOO_LARGE")
+        tb, start, end = stream_timing(stream)
+        limit = sample_budget(stage)
+        index = int(stream["index"])
+        policy = SAMPLING
+        frames = []
+
+        def run_decode(tmp_dir: str, target: str, pass_fd: bool):
+            vf = ("select='isnan(prev_selected_t)+gte(t-prev_selected_t,2)',showinfo,"
+                  "scale=w='min(iw,512)':h='min(ih,512)':force_original_aspect_ratio=decrease:"
+                  "flags=lanczos,format=rgb24")
+            cmd = [os.environ["VIP_FFMPEG"], "-nostdin", "-hide_banner", "-nostats", "-copyts",
+                   *options, "-i", target, "-map", f"0:{index}", "-vf", vf,
+                   "-fps_mode", "passthrough", "-frames:v", str(limit + 1), "-threads", "1",
+                   str(Path(tmp_dir) / "%06d.png")]
+            kwargs = {"pass_fds": (source_fd,)} if pass_fd else {}
+            if pass_fd:
+                os.lseek(source_fd, 0, os.SEEK_SET)
+            with subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **kwargs) as process:
+                try:
+                    for _ in range(1200):
+                        if cancelled():
+                            raise InterruptedError
+                        try:
+                            _, log = process.communicate(timeout=.1)
+                            break
+                        except subprocess.TimeoutExpired:
+                            continue
+                    else:
+                        raise TimeoutError("DECODE_TIMEOUT")
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                        process.wait()
+            return process.returncode, log
+
+        with tempfile.TemporaryDirectory(dir=stage) as tmp:
+            returncode, log = run_decode(tmp, input_target, use_fd)
+            if returncode and use_fd:
+                for leftover in Path(tmp).glob("*.png"):
+                    leftover.unlink()
+                stage_copy_dir, copy_path = _stage_verified_copy(source_fd, stage, entry.sha256)
+                use_fd = False
+                input_target = str(copy_path)
+                returncode, log = run_decode(tmp, input_target, False)
+            if returncode:
+                raise ValueError("DECODE_FAILED")
+            lines = "\n".join(line for line in log.decode(errors="replace").splitlines()
+                              if line.startswith("[Parsed_showinfo_"))
+            bases = SHOWINFO_CONFIG_TIMEBASE.findall(lines)
+            pts = [int(m.group("pts")) for m in SHOWINFO_FRAME_TIMING.finditer(lines)]
+            images = sorted(Path(tmp).glob("*.png"))
+            check_sample_count(len(images), limit)
+            if (not bases or any(Fraction(b) != tb for b in bases) or not 0 < len(images) <= 512
+                    or len(images) != len(pts) or pts != sorted(set(pts)) or pts[-1] >= end):
+                raise ValueError("UNVERIFIED_NATIVE_TIMING")
+            for tick, image in zip(pts, images):
+                if cancelled():
+                    raise InterruptedError
+                data = prepare_png(image.read_bytes())
+                image.unlink()
+                parse_png(data).close()
+                digest = hashlib.sha256(data).hexdigest()
+                target = stage / digest
+                if not target.exists():
+                    with target.open("xb") as output:
+                        output.write(data)
+                staged = StagedFrame(target, digest)
+                staged.read()
+                frames.append(OrderedVideoFrame(f"{index}-{tick}", tick, digest, staged))
+        _assert_source_stable(source_fd, stat_before)
+        verify_source_revision(root, entry)
+        return tuple(OrderedVideoWindow(entry.sha256, index, pts[i],
+                                        pts[i+4] if i+4 < len(pts) else end,
+                                        tb.numerator, tb.denominator, CONSTRUCTION,
+                                        policy, 1, tuple(frames[i:i+4]))
+                     for i in range(0, len(frames), 4))
+    finally:
+        if stage_copy_dir is not None:
+            stage_copy_dir.cleanup()
+        os.close(source_fd)
 
 
 def guard_mps(mps, *, initialize=False):
@@ -276,18 +375,43 @@ def open_encoder(config: ProductionConfig):
     return model
 
 
+_DETERMINISTIC_INPUT_ERRORS = frozenset({
+    "INVALID_PROTOCOL",
+    "INVALID_TEXT",
+    "PERSONAL_MODEL_TEXT_TOO_LONG",
+    "INVALID_VIDEO",
+    "INVALID_FRAME",
+    "INVALID_FRAME_PROFILE",
+    "INVALID_CHUNK",
+    "UNSUPPORTED_CHUNK",
+    "INCOMPLETE_FRAME",
+    "INVALID_FRAME_LENGTH",
+    "INVALID_PIXELS",
+    "UNSUPPORTED_OPERATION",
+})
+
+
 def infer(model, request):
     import base64
     import numpy as np
+    from .personal_model_ipc import MAX_TEXT_BYTES
 
     if type(request) is not dict or request.get("protocol_version") != 1:
         raise ValueError("INVALID_PROTOCOL")
     opts = dict(convert_to_numpy=True, normalize_embeddings=False, show_progress_bar=False)
     texts = request.get("texts")
     if request.get("operation") == "EMBED_TEXTS":
-        if (type(texts) is not list or not 1 <= len(texts) <= 128 or "video_payloads" in request
-                or any(type(t) is not str or not 0 < len(t.encode()) <= 1024 for t in texts)):
+        if type(texts) is not list or not 1 <= len(texts) <= 128 or "video_payloads" in request:
             raise ValueError("INVALID_TEXT")
+        for t in texts:
+            if type(t) is not str or not t:
+                raise ValueError("INVALID_TEXT")
+            try:
+                encoded_len = len(t.encode("utf-8", "strict"))
+            except UnicodeError as error:
+                raise ValueError("INVALID_TEXT") from error
+            if encoded_len > MAX_TEXT_BYTES:
+                raise ValueError("PERSONAL_MODEL_TEXT_TOO_LONG")
         count = len(texts)
         result = model.encode_query(texts, prompt_name="Retrieval-query", batch_size=1, **opts)
     elif request.get("operation") == "EMBED_VIDEOS":
@@ -334,6 +458,13 @@ def production_worker(connection, config: ProductionConfig):
             vectors = infer(model, request)
             torch.mps.synchronize()
             guard_mps(torch.mps)
+        except ValueError as error:
+            code = str(error)
+            if code in _DETERMINISTIC_INPUT_ERRORS:
+                connection.send({"kind": "error", "seq": request.get("seq"), "code": code})
+                continue
+            connection.send({"kind": "error", "code": "PRODUCTION_INFERENCE_FAILED"})
+            return
         except Exception:
             connection.send({"kind": "error", "code": "PRODUCTION_INFERENCE_FAILED"})
             return

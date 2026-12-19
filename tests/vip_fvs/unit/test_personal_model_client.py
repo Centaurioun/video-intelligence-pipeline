@@ -269,3 +269,23 @@ def test_search_runtime_loader_binds_existing_profile_to_owner_without_local_fal
             artifact_inventory_sha256=identity.model_inventory_sha256,
             representation_version="direct-modality-v2",
         )
+
+
+def test_oversized_turkish_utf8_query_maps_to_typed_error(tmp_path):
+    guardian, controller = _owner(tmp_path)
+    client = PersonalModelExecutionClient(tmp_path / "owner.sock", RELEASE, client_id="desktop")
+    try:
+        turkish_1200b = "ğ" * 600
+        assert len(turkish_1200b) == 600
+        assert len(turkish_1200b.encode("utf-8")) == 1200
+        with pytest.raises(PersonalModelExecutionError, match="PERSONAL_MODEL_TEXT_TOO_LONG") as exc_info:
+            client.embed_texts((turkish_1200b,), timeout=2)
+        assert exc_info.value.code == "PERSONAL_MODEL_TEXT_TOO_LONG"
+        assert client.embed_texts(("a" * 1024,), timeout=2) == [[1.0, 0.0]]
+        with pytest.raises(PersonalModelExecutionError, match="PERSONAL_MODEL_TEXT_TOO_LONG"):
+            client.embed_texts(("a" * 1025,), timeout=2)
+        assert guardian.lifecycle == "READY"
+    finally:
+        client.close()
+        controller.close()
+        guardian.close()

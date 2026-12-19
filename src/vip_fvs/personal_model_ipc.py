@@ -204,7 +204,14 @@ class Request:
                 or not re.fullmatch(r"[0-9a-f]{64}", self.cancellation_capability)):
             raise ValueError("cancellation_capability must be 256-bit lowercase hex")
         for item in self.texts:
-            _text(item, "text", limit=MAX_TEXT_BYTES)
+            if type(item) is not str or not item:
+                raise ValueError("text is invalid")
+            try:
+                encoded_len = len(item.encode("utf-8", "strict"))
+            except UnicodeError as exc:
+                raise ValueError("text is invalid") from exc
+            if encoded_len > MAX_TEXT_BYTES:
+                raise ValueError("PERSONAL_MODEL_TEXT_TOO_LONG")
         if type(self.video_payloads) is not tuple or len(self.video_payloads) > MAX_VIDEOS_PER_REQUEST:
             raise ValueError("video batch is invalid")
         production = self.release.production_images

@@ -423,3 +423,105 @@ def test_revision_reads_only_one_file_and_rejects_swaps(tmp_path, monkeypatch):
     folder.symlink_to(tmp_path / "moved")
     with pytest.raises(inv.InventoryError):
         inv.verify_source_revision(root, entry)
+
+
+def test_infer_and_worker_keep_alive_on_oversized_turkish_utf8_query(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    import numpy as np
+    from vip_fvs import personal_production as prod
+
+    class Encoder:
+        def encode_query(self, texts, **options):
+            return np.ones((len(texts), 768), dtype=np.float32)
+
+    class FakeConnection:
+        def __init__(self, messages):
+            self._messages = list(messages)
+            self.sent = []
+
+        def recv(self):
+            return self._messages.pop(0)
+
+        def send(self, payload):
+            self.sent.append(payload)
+
+    turkish_1200b = "ğ" * 600
+    assert len(turkish_1200b.encode("utf-8")) == 1200
+
+    with pytest.raises(ValueError, match="PERSONAL_MODEL_TEXT_TOO_LONG"):
+        prod.infer(Encoder(), {"protocol_version": 1, "operation": "EMBED_TEXTS", "texts": [turkish_1200b]})
+
+    fake_mps = SimpleNamespace(
+        recommended_max_memory=lambda: 12 << 30,
+        set_per_process_memory_fraction=lambda _f: None,
+        current_allocated_memory=lambda: 1 << 30,
+        driver_allocated_memory=lambda: 2 << 30,
+        synchronize=lambda: None,
+    )
+    monkeypatch.setattr(prod, "open_encoder", lambda _config: Encoder())
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(mps=fake_mps))
+
+    conn = FakeConnection([
+        {"protocol_version": 1, "seq": 7, "operation": "EMBED_TEXTS", "texts": [turkish_1200b]},
+        {"protocol_version": 1, "seq": 8, "operation": "EMBED_TEXTS", "texts": ["ok"]},
+        {"kind": "close"},
+    ])
+    prod.production_worker(conn, ProductionConfig("PERSONAL_LOCAL", tmp_path))
+    assert conn.sent[0] == {"kind": "ready"}
+    assert conn.sent[1] == {"kind": "error", "seq": 7, "code": "PERSONAL_MODEL_TEXT_TOO_LONG"}
+    assert conn.sent[2]["kind"] == "result"
+    assert len(conn.sent[2]["result"]["vectors"]) == 1
+
+
+def test_descriptor_pinned_decode_faststart_tail_moov_and_fallback_cleanup(tmp_path, monkeypatch):
+    import os
+    import shutil
+    import subprocess
+    from vip_fvs import personal_production as prod
+    from vip_fvs.personal_library_inventory import InventoryRoot, scan_inventory
+
+    for tool in ("ffmpeg", "ffprobe"):
+        monkeypatch.setenv("VIP_" + tool.upper(), shutil.which(tool))
+
+    source = tmp_path / "source"
+    source.mkdir()
+    faststart = source / "faststart.mp4"
+    tail_moov = source / "tail_moov.mp4"
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=64x48:rate=3:duration=3",
+        "-c:v", "mpeg4", "-movflags", "+faststart", str(faststart),
+    ], check=True)
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=64x48:rate=3:duration=3",
+        "-c:v", "mpeg4", str(tail_moov),
+    ], check=True)
+
+    # Hardlink to confirm user source media does not require st_nlink == 1.
+    os.link(faststart, tmp_path / "hardlink.mp4")
+
+    root = InventoryRoot.create(source, "lib_" + "d" * 32)
+    entries = {entry.relative_path: entry for entry in scan_inventory(root).entries}
+    stage = tmp_path / "stage"
+    stage.mkdir(mode=0o700)
+
+    for name in ("faststart.mp4", "tail_moov.mp4"):
+        windows = prod.decode_windows(root, entries[name], stage)
+        assert len(windows) == 1
+        assert len(windows[0].frames) >= 1
+        assert not [p for p in stage.iterdir() if p.is_dir()]
+
+    real_run = subprocess.run
+    failed_once = {"done": False}
+
+    def fail_dev_fd_once(cmd, *args, **kwargs):
+        if not failed_once["done"] and any(str(part).startswith("/dev/fd/") for part in cmd):
+            failed_once["done"] = True
+            raise subprocess.CalledProcessError(1, cmd, stderr=b"simulated seek failure")
+        return real_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", fail_dev_fd_once)
+    windows = prod.decode_windows(root, entries["tail_moov.mp4"], stage)
+    assert failed_once["done"] is True
+    assert len(windows) == 1
+    assert not [p for p in stage.iterdir() if p.is_dir()]

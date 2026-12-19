@@ -16,6 +16,7 @@ from .personal_model_ipc import (
     LifecycleState,
     MAX_FRAME_PAYLOAD_BYTES,
     MAX_FRAMES_PER_VIDEO,
+    MAX_TEXT_BYTES,
     MAX_VIDEO_PAYLOAD_BYTES,
     MAX_VIDEOS_PER_REQUEST,
     Operation,
@@ -72,17 +73,22 @@ class PersonalModelExecutionClient:
             raise ValueError("PERSONAL_MODEL_REQUEST_TIMEOUT_INVALID")
         request_id = str(uuid.uuid4())
         capability = cancellation_capability or secrets.token_hex(32)
-        request = Request(
-            request_id=request_id,
-            client_id=self._client_id,
-            release=self._release,
-            operation=operation,
-            deadline_monotonic_ns=time.monotonic_ns() + int(float(timeout) * 1_000_000_000),
-            texts=texts,
-            target_request_id=target_request_id,
-            cancellation_capability=capability,
-            video_payloads=video_payloads,
-        )
+        try:
+            request = Request(
+                request_id=request_id,
+                client_id=self._client_id,
+                release=self._release,
+                operation=operation,
+                deadline_monotonic_ns=time.monotonic_ns() + int(float(timeout) * 1_000_000_000),
+                texts=texts,
+                target_request_id=target_request_id,
+                cancellation_capability=capability,
+                video_payloads=video_payloads,
+            )
+        except ValueError as exc:
+            if str(exc) == "PERSONAL_MODEL_TEXT_TOO_LONG":
+                raise PersonalModelExecutionError("PERSONAL_MODEL_TEXT_TOO_LONG") from exc
+            raise
         connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         connection.settimeout(float(timeout))
         with self._lock:
