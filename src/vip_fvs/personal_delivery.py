@@ -1,9 +1,13 @@
 """Private Personal Local Desktop library operations."""
 from __future__ import annotations
 
+import errno
+import fcntl
 import json
 import os
 from pathlib import Path
+import socket
+import stat
 import tempfile
 import threading
 import uuid
@@ -162,27 +166,47 @@ class DeliveryService(LibraryManagement):
             jobs.close()
 
 
-def resolve_playback(root, occurrence, revision, window):
+def resolve_playback(root, occurrence, revision, window, *, stage: Path | None = None):
     import subprocess
-    from .personal_library_inventory import verify_source_revision
-    from .personal_production import stream_timing
-    entry = next((e for e in scan_inventory(root).entries
-                  if (e.occurrence_id, e.source_revision_id) == (occurrence, revision)), None)
-    if entry is None:
+    from .personal_production import (
+        _assert_source_stable, _open_pinned_source, _stage_verified_copy, stream_timing,
+    )
+    rel = window.get("relative_path")
+    if not isinstance(rel, str) or not rel:
         raise ValueError("STALE_PLAYBACK_SOURCE")
-    path = root.path / entry.relative_path
-    raw = subprocess.check_output([os.environ["VIP_FFPROBE"], "-v", "error",
-        "-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts",
-        "-select_streams", "V:0", "-show_entries", "stream=index,time_base,start_pts,duration_ts",
-        "-of", "json", str(path)], timeout=15)
-    stream, = json.loads(raw)["streams"]
-    tb, start, end = stream_timing(stream)
-    if (stream["index"] != window["stream_index"] or not start <= window["start_pts"] < end
-            or (tb.numerator, tb.denominator) != (window["timebase_num"], window["timebase_den"])):
-        raise ValueError("PLAYBACK_TIMING_MISMATCH")
-    verify_source_revision(root, entry)
-    return dict(status="OK", source_path=str(path), relative_pts=window["start_pts"] - start,
-                timebase_num=tb.numerator, timebase_den=tb.denominator)
+    rel_path = Path(rel)
+    if rel_path.is_absolute() or ".." in rel_path.parts:
+        raise ValueError("STALE_PLAYBACK_SOURCE")
+    path = root.path / rel_path
+    fd, before = _open_pinned_source(path)
+    copy_dir = None
+    try:
+        probe_target = path
+        if stage is not None:
+            expected_sha256 = window.get("source_sha256")
+            if not isinstance(expected_sha256, str) or not expected_sha256:
+                raise ValueError("STALE_PLAYBACK_SOURCE")
+            copy_dir, copy_path = _stage_verified_copy(fd, stage, expected_sha256)
+            staged_stat = os.lstat(copy_path)
+            if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
+                raise ValueError("INVALID_STAGING_FILE")
+            probe_target = copy_path
+        raw = subprocess.check_output([os.environ["VIP_FFPROBE"], "-v", "error",
+            "-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts",
+            "-select_streams", "V:0", "-show_entries", "stream=index,time_base,start_pts,duration_ts",
+            "-of", "json", str(probe_target)], timeout=15)
+        stream, = json.loads(raw)["streams"]
+        tb, start, end = stream_timing(stream)
+        if (stream["index"] != window["stream_index"] or not start <= window["start_pts"] < end
+                or (tb.numerator, tb.denominator) != (window["timebase_num"], window["timebase_den"])):
+            raise ValueError("PLAYBACK_TIMING_MISMATCH")
+        _assert_source_stable(fd, before)
+        return dict(status="OK", source_path=str(path), relative_pts=window["start_pts"] - start,
+                    timebase_num=tb.numerator, timebase_den=tb.denominator)
+    finally:
+        if copy_dir is not None:
+            copy_dir.cleanup()
+        os.close(fd)
 
 
 from contextlib import contextmanager
@@ -212,9 +236,61 @@ def close_if_idle(state, close):
             return False
 
 
-def ensure_owner(state, spawn, healthy):
+def _probe_unix_socket(sock_path: Path, timeout: float = 1.0) -> bool:
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.settimeout(timeout)
+    try:
+        sock.connect(str(sock_path))
+        return True
+    except (FileNotFoundError, ConnectionRefusedError):
+        return False
+    finally:
+        sock.close()
+
+
+def ensure_owner(state, spawn, healthy, *, mps_lock_path: Path | None = None):
     with WriterLock.blocking_exclusive(state / "startup.lock"):
-        if not os.path.lexists(state / "owner.sock"):
+        sock_path = state / "owner.sock"
+        if os.path.lexists(sock_path):
+            info = os.lstat(sock_path)
+            if (stat.S_ISLNK(info.st_mode) or not stat.S_ISSOCK(info.st_mode)
+                    or info.st_uid != os.getuid()):
+                raise RuntimeError("OWNER_SOCKET_INVALID")
+            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            sock.settimeout(1.0)
+            try:
+                sock.connect(str(sock_path))
+            except ConnectionRefusedError:
+                from .actual_pilot_search_transport import resolve_trusted_global_mps_lock_path
+                lock_path = Path(mps_lock_path) if mps_lock_path is not None else resolve_trusted_global_mps_lock_path()
+                flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                try:
+                    lock_fd = os.open(lock_path, flags)
+                except FileNotFoundError:
+                    lock_fd = None
+                except OSError as exc:
+                    if exc.errno == errno.ELOOP:
+                        raise RuntimeError("OWNER_ORPHAN_LOCK_INVALID") from exc
+                    raise
+                if lock_fd is not None:
+                    try:
+                        lock_info = os.fstat(lock_fd)
+                        if not stat.S_ISREG(lock_info.st_mode) or lock_info.st_uid != os.getuid():
+                            raise RuntimeError("OWNER_ORPHAN_LOCK_INVALID")
+                        try:
+                            fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        except BlockingIOError as exc:
+                            raise RuntimeError("OWNER_ORPHAN_LOCK_BUSY") from exc
+                        fcntl.flock(lock_fd, fcntl.LOCK_UN)
+                    finally:
+                        os.close(lock_fd)
+                os.unlink(sock_path)
+                spawn()
+            except OSError as exc:
+                raise RuntimeError("OWNER_UNAVAILABLE") from exc
+            finally:
+                sock.close()
+        else:
             spawn()
         if not healthy():
             raise RuntimeError("OWNER_UNAVAILABLE")
@@ -268,7 +344,9 @@ def run_surface(mode, state, config, allowed):
                                        cwd=state, stdin=subprocess.DEVNULL, stdout=log,
                                        stderr=log, start_new_session=True)
         until = time.monotonic() + 130
-        while not (state / "owner.sock").exists():
+        while True:
+            if _probe_unix_socket(state / "owner.sock", timeout=1.0):
+                return
             if process.poll() is not None or time.monotonic() >= until:
                 raise RuntimeError("OWNER_START_FAILED")
             time.sleep(.05)
