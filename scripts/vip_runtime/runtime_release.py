@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+import errno
+import fcntl
 import tempfile
 import hashlib
 import json
 import os
 import re
 import shutil
+import socket
+import stat
 import subprocess
 import sys
 import uuid
@@ -142,11 +146,17 @@ def _validate_release(release_path: Path, *, generated: bool = False) -> tuple[d
             if cursor.is_symlink():
                 raise RuntimeResolutionError(f"Release path contains a symbolic link: {relative!r}")
         try:
-            target.lstat()
+            file_stat = target.lstat()
         except OSError as error:
             raise RuntimeResolutionError(f"Release file is missing: {relative}") from error
-        if target.is_symlink() or not target.is_file():
+        if target.is_symlink() or not stat.S_ISREG(file_stat.st_mode):
             raise RuntimeResolutionError(f"Release file is not a regular file: {relative}")
+        if file_stat.st_uid != os.getuid():
+            raise RuntimeResolutionError(f"Release file is not owned by the current user: {relative}")
+        if file_stat.st_mode & 0o022:
+            raise RuntimeResolutionError(f"Release file is group/world writable: {relative}")
+        if file_stat.st_nlink != 1:
+            raise RuntimeResolutionError(f"Release file has unexpected hard link count: {relative}")
         digest = hashlib.sha256(target.read_bytes()).hexdigest()
         if digest != expected_digest:
             raise RuntimeResolutionError(f"Release hash mismatch: {relative}")
@@ -154,11 +164,23 @@ def _validate_release(release_path: Path, *, generated: bool = False) -> tuple[d
     missing = sorted(set(_REQUIRED_FILES) - declared)
     if missing:
         raise RuntimeResolutionError(f"Release omits required runtime entrypoints: {', '.join(missing)}")
+    root_manifest = release_path / "release-manifest.json"
     actual: set[str] = set()
     for path in release_path.rglob("*"):
         if path.is_symlink():
             raise RuntimeResolutionError(f"Release contains an unexpected symbolic link: {path.relative_to(release_path)}")
-        if path.is_file() and path.name != "release-manifest.json":
+        if path.name == "release-manifest.json":
+            if path != root_manifest:
+                raise RuntimeResolutionError(f"Release contains nested release-manifest.json: {path.relative_to(release_path)}")
+            continue
+        if path.is_file():
+            file_stat = path.lstat()
+            if file_stat.st_uid != os.getuid():
+                raise RuntimeResolutionError(f"Release file is not owned by the current user: {path.relative_to(release_path)}")
+            if file_stat.st_mode & 0o022:
+                raise RuntimeResolutionError(f"Release file is group/world writable: {path.relative_to(release_path)}")
+            if file_stat.st_nlink != 1:
+                raise RuntimeResolutionError(f"Release file has unexpected hard link count: {path.relative_to(release_path)}")
             actual.add(path.relative_to(release_path).as_posix())
     if actual != declared:
         extra = sorted(actual - declared)
@@ -235,6 +257,16 @@ print(json.dumps({"version": platform.python_version(), "architecture": platform
     return python, metadata["version"], metadata["architecture"], tuple(metadata["dependencies"])
 
 
+def _resolve_media_tool(config: dict[str, object], key: str, binary: str, env: Mapping[str, str]) -> str | None:
+    configured = config.get(key)
+    if isinstance(configured, str) and configured:
+        candidate = Path(configured).expanduser()
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate.resolve())
+        return None
+    return shutil.which(binary, path=env.get("PATH")) if env.get("PATH") else shutil.which(binary)
+
+
 def resolve_current(
     workspace: Path,
     *,
@@ -282,8 +314,8 @@ def resolve_current(
         if not isinstance(item.get("revision", ""), str):
             raise RuntimeResolutionError(f"Invalid model revision reference for {item['name']}")
         model_references.append({"name": item["name"], "path": str(canonical_model), "revision": item.get("revision", "")})
-    ffmpeg = shutil.which("ffmpeg", path=env.get("PATH")) if env.get("PATH") else shutil.which("ffmpeg")
-    ffprobe = shutil.which("ffprobe", path=env.get("PATH")) if env.get("PATH") else shutil.which("ffprobe")
+    ffmpeg = _resolve_media_tool(config, "ffmpeg_path", "ffmpeg", env)
+    ffprobe = _resolve_media_tool(config, "ffprobe_path", "ffprobe", env)
     if require_media_tools and (not ffmpeg or not ffprobe):
         absent = ", ".join(name for name, found in (("FFmpeg", ffmpeg), ("FFprobe", ffprobe)) if not found)
         raise RuntimeResolutionError(f"{absent} is unavailable on PATH; install or configure the existing local tools, then relaunch VIP.")
@@ -416,6 +448,99 @@ print(json.dumps(origins, sort_keys=True))
             raise RuntimeResolutionError(f"Installed runtime imports {module_name} outside the release: {origin}") from error
 
 
+def _fsync_dir(path: Path) -> None:
+    dir_fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(dir_fd)
+    finally:
+        os.close(dir_fd)
+
+
+def _atomic_write_bytes(path: Path, data: bytes) -> None:
+    temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(data)
+                handle.flush()
+                os.fsync(handle.fileno())
+        except Exception:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise
+        os.replace(temporary, path)
+        _fsync_dir(path.parent)
+    except OSError as error:
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise RuntimeResolutionError(f"Could not atomically write {path}: {error}") from error
+
+
+def _require_inactive_owner_and_lock(root: Path, mps_lock_path: Path | None) -> None:
+    owner_sock = root / "personal" / "owner.sock"
+    if owner_sock.is_symlink():
+        raise RuntimeResolutionError("ACTIVE_OWNER_OR_LOCK_BUSY")
+    if owner_sock.exists():
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.settimeout(0.5)
+        try:
+            sock.connect(str(owner_sock))
+        except (FileNotFoundError, ConnectionRefusedError):
+            pass
+        except OSError as error:
+            raise RuntimeResolutionError("ACTIVE_OWNER_OR_LOCK_BUSY") from error
+        else:
+            raise RuntimeResolutionError("ACTIVE_OWNER_OR_LOCK_BUSY")
+        finally:
+            sock.close()
+
+    effective_lock = mps_lock_path
+    if effective_lock is None and (root / "personal").is_dir():
+        from vip_fvs.actual_pilot_search_transport import resolve_trusted_global_mps_lock_path
+        effective_lock = resolve_trusted_global_mps_lock_path()
+    if effective_lock is None:
+        return
+    try:
+        fd = os.open(effective_lock, os.O_RDONLY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        return
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            raise RuntimeResolutionError("ACTIVE_OWNER_OR_LOCK_BUSY") from error
+        raise RuntimeResolutionError(f"Cannot inspect MPS lock {effective_lock}: {error}") from error
+    try:
+        lock_stat = os.fstat(fd)
+        if not stat.S_ISREG(lock_stat.st_mode) or lock_stat.st_uid != os.getuid():
+            raise RuntimeResolutionError("ACTIVE_OWNER_OR_LOCK_BUSY")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            if error.errno in (errno.EAGAIN, errno.EACCES, errno.EWOULDBLOCK):
+                raise RuntimeResolutionError("ACTIVE_OWNER_OR_LOCK_BUSY") from error
+            raise RuntimeResolutionError("ACTIVE_OWNER_OR_LOCK_BUSY") from error
+        fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
+def _apply_release_selection(root: Path, target: Path, config_path: Path, config: dict[str, object]) -> None:
+    backup_data = config_path.read_bytes()
+    _atomic_write_bytes(config_path.with_name("runtime.json.bak"), backup_data)
+    _replace_current(root, target)
+    pins = config.get("delivery_pins")
+    if isinstance(pins, dict):
+        updated = dict(config)
+        updated_pins = dict(pins)
+        updated_pins["manifest"] = hashlib.sha256((target / "release-manifest.json").read_bytes()).hexdigest()
+        updated["delivery_pins"] = updated_pins
+        _atomic_write_bytes(config_path, (json.dumps(updated, indent=2) + "\n").encode("utf-8"))
+
+
 def _replace_current(workspace: Path, target: Path) -> None:
     runtime = workspace / "runtime"
     current = runtime / "current"
@@ -424,6 +549,7 @@ def _replace_current(workspace: Path, target: Path) -> None:
     try:
         temporary.symlink_to(relative_target, target_is_directory=True)
         os.replace(temporary, current)
+        _fsync_dir(runtime)
     except OSError as error:
         try:
             temporary.unlink(missing_ok=True)
@@ -433,9 +559,11 @@ def _replace_current(workspace: Path, target: Path) -> None:
 
 
 def activate_release(workspace: Path, stage: Path, *, python_executable: Path,
-                     environment: Mapping[str, str] | None = None, generated: bool = False) -> Path:
+                     environment: Mapping[str, str] | None = None, generated: bool = False,
+                     mps_lock_path: Path | None = None) -> Path:
     """Publish a validated sibling stage and atomically select it; old releases remain."""
     root = _generated_root(workspace) if generated else workspace.expanduser().resolve(strict=True)
+    _require_inactive_owner_and_lock(root, mps_lock_path)
     store = root / "runtime" / "releases"
     if generated and (_generated_destination(stage) != root or not stage.name.startswith(".stage")):
         raise RuntimeResolutionError("Generated stage outside isolated workspace")
@@ -449,7 +577,8 @@ def activate_release(workspace: Path, stage: Path, *, python_executable: Path,
     final = store / release_id
     if final.exists() or final.is_symlink():
         raise RuntimeResolutionError(f"Immutable release already exists and will not be overwritten: {final}")
-    config = _read_json(root / "config" / "runtime.json", "runtime configuration")
+    config_path = root / "config" / "runtime.json"
+    config = _read_json(config_path, "runtime configuration")
     required_dependencies = _locked_dependencies(candidate / "application")
     additional_dependencies = config.get("dependencies", [])
     if not isinstance(additional_dependencies, list):
@@ -463,22 +592,35 @@ def activate_release(workspace: Path, stage: Path, *, python_executable: Path,
         raise RuntimeResolutionError(f"Could not publish staged VIP release {candidate}: {error}") from error
     # Revalidate the exact published path before changing current.
     _validate_release(final, generated=generated)
-    _replace_current(root, final)
+    _apply_release_selection(root, final, config_path, config)
     return final
 
 
-def rollback_release(workspace: Path, release_id: str, *, generated: bool = False) -> Path:
+def rollback_release(workspace: Path, release_id: str, *, generated: bool = False,
+                     mps_lock_path: Path | None = None) -> Path:
     """Explicitly select a previously retained, integrity-checked release."""
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,96}", release_id):
         raise RuntimeResolutionError("Invalid rollback release identity")
     root = _generated_root(workspace) if generated else workspace.expanduser().resolve(strict=True)
+    _require_inactive_owner_and_lock(root, mps_lock_path)
     target = (root / "runtime" / "releases" / release_id).resolve(strict=True)
     try:
         target.relative_to((root / "runtime" / "releases").resolve(strict=True))
     except ValueError as error:
         raise RuntimeResolutionError("Rollback target is outside the managed release store") from error
-    manifest, _application = _validate_release(target, generated=generated)
+    manifest, application = _validate_release(target, generated=generated)
     if manifest.get("release_id") != release_id:
         raise RuntimeResolutionError("Rollback release identity does not match its manifest")
-    _replace_current(root, target)
+    config_path = root / "config" / "runtime.json"
+    config = _read_json(config_path, "runtime configuration")
+    required_dependencies = _locked_dependencies(application)
+    additional_dependencies = config.get("dependencies", [])
+    if not isinstance(additional_dependencies, list):
+        raise RuntimeResolutionError("Runtime dependencies must be a list in config/runtime.json")
+    python_executable = config.get("python_executable")
+    python, _version, _arch, _checked = _validate_python(
+        python_executable, os.environ, required_dependencies + additional_dependencies
+    )
+    verify_release_startup(target, python, environment=os.environ, generated=generated)
+    _apply_release_selection(root, target, config_path, config)
     return target

@@ -9,7 +9,10 @@ import os
 import sys
 from pathlib import Path
 
-from runtime_release import RuntimeResolutionError, resolve_release
+try:
+    from .runtime_release import RuntimeResolutionError, resolve_release
+except ImportError:  # pragma: no cover - direct script execution
+    from runtime_release import RuntimeResolutionError, resolve_release
 
 
 OFFLINE_PROFILE = """(version 1)
