@@ -1,0 +1,46 @@
+Traceback (most recent call last):
+  File "/tmp/vip-cp04-rul396-waveA/client_semantics.py", line 91, in scenario
+    await c.request(f'r{i}');await c.recv();done=await c.recv();ids.append(done['worker_id'])
+                                                                           ~~~~^^^^^^^^^^^^^
+KeyError: 'worker_id'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/tasks.py", line 514, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "/tmp/vip-cp04-rul396-waveA/client_semantics.py", line 113, in scenario
+    finally:await o.close()
+            ^^^^^^^^^^^^^^^
+  File "/tmp/vip-cp04-rul396-waveA/client_semantics.py", line 22, in close
+    self.server.close();await self.server.wait_closed()
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/base_events.py", line 415, in wait_closed
+    await waiter
+asyncio.exceptions.CancelledError
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/tmp/vip-cp04-rul396-waveA/client_semantics.py", line 122, in <module>
+    if __name__=='__main__':asyncio.run(main())
+                            ~~~~~~~~~~~^^^^^^^^
+  File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/runners.py", line 196, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/tmp/vip-cp04-rul396-waveA/client_semantics.py", line 118, in main
+    try: row=await asyncio.wait_for(scenario(name),5)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/tasks.py", line 513, in wait_for
+    async with timeouts.timeout(timeout):
+               ~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/timeouts.py", line 117, in __aexit__
+    raise TimeoutError from exc_val
+TimeoutError

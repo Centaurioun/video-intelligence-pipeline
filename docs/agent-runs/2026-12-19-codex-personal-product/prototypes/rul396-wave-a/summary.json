@@ -1,0 +1,726 @@
+{
+  "qualified_interpreter": {
+    "path": "/Users/yusuf/VIP-Workspace/environments/vip-eg2-v2-mcp-py313/bin/python",
+    "version": "3.13.18 (main, Oct 26 2026, 13:59:02) [Clang 23.1.3 ]",
+    "machine": "arm64"
+  },
+  "waveA_candidateB": {
+    "python": "3.13.18 (main, Oct 26 2026, 13:59:02) [Clang 23.1.3 ]",
+    "executable": "/Users/yusuf/VIP-Workspace/environments/vip-eg2-v2-mcp-py313/bin/python",
+    "machine": "arm64",
+    "native_fixture": "/tmp/vip-cp04-rul396-waveA/nativeblock.cpython-313-darwin.so",
+    "wave_A": [
+      {
+        "kind": "cooperative",
+        "controller_pid": 83275,
+        "worker_pid": 83276,
+        "lock_held_by_worker_at_ready": true,
+        "controller_kill_to_observation_s": 0.0122,
+        "lock_held_immediately_after_controller_death": true,
+        "worker_present_immediately": true,
+        "worker_present_final": false,
+        "lock_free_final": true,
+        "native_block_s": null
+      },
+      {
+        "kind": "python-loop",
+        "controller_pid": 83277,
+        "worker_pid": 83278,
+        "lock_held_by_worker_at_ready": true,
+        "controller_kill_to_observation_s": 0.0131,
+        "lock_held_immediately_after_controller_death": true,
+        "worker_present_immediately": true,
+        "worker_present_final": false,
+        "lock_free_final": true,
+        "native_block_s": null
+      },
+      {
+        "kind": "native-startup",
+        "controller_pid": 83279,
+        "worker_pid": 83280,
+        "lock_held_by_worker_at_ready": true,
+        "controller_kill_to_observation_s": 1.9932,
+        "lock_held_immediately_after_controller_death": true,
+        "worker_present_immediately": true,
+        "worker_present_final": false,
+        "lock_free_final": true,
+        "native_block_s": 2.0
+      },
+      {
+        "kind": "native-inference",
+        "controller_pid": 83287,
+        "worker_pid": 83288,
+        "lock_held_by_worker_at_ready": true,
+        "controller_kill_to_observation_s": 2.0016,
+        "lock_held_immediately_after_controller_death": true,
+        "worker_present_immediately": true,
+        "worker_present_final": false,
+        "lock_free_final": true,
+        "native_block_s": 2.0
+      }
+    ],
+    "orderly_P18": {
+      "controller_pid": 83295,
+      "worker_pid": 83296,
+      "lock_held_by_worker_at_ready": true,
+      "shutdown": {
+        "event": "STOPPED",
+        "elapsed": 0.0013181670001358725,
+        "worker_exit": -15,
+        "confirmed_exit": true
+      },
+      "lock_free_after_confirmed_exit": true,
+      "controller_exit": 0
+    }
+  },
+  "waveA_parent_guardian": {
+    "runs": 25,
+    "repeated_controller_death": 20,
+    "controller_death_and_lock_handoff_failures": 0,
+    "median_latency_s": 0.06999397899926407,
+    "max_latency_s": 0.07171841699891957,
+    "min_latency_s": 0.06213424999987183,
+    "prelock_P10A": {
+      "stage": "cooperative",
+      "worker_pid": 85403,
+      "worker_exit": -15,
+      "wait_confirmed_child_exit": true,
+      "termination_method": "SIGTERM",
+      "controller_eof_or_stop_observed": 14669.627592708,
+      "worker_exit_at": 14669.699238583,
+      "guardian_termination_latency_s": 0.07164587499937625,
+      "lock_free_after_waitpid": true,
+      "command": null,
+      "orderly": false,
+      "orderly_result": null,
+      "lock_held_before_stop": false,
+      "i": 23,
+      "phase": "PRE_READY",
+      "controller_pid": 85401,
+      "guardian_pid": 85402,
+      "lock_held_after_controller_death": false,
+      "lock_held_during_guardian_grace": false,
+      "replacement_acquired_after_wait": true,
+      "audit_time_s": 14669.722309583,
+      "final_free": true
+    },
+    "native_startup_P11": {
+      "stage": "native-startup",
+      "worker_pid": 85389,
+      "worker_exit": -15,
+      "wait_confirmed_child_exit": true,
+      "termination_method": "SIGTERM",
+      "controller_eof_or_stop_observed": 14669.23046425,
+      "worker_exit_at": 14669.30205625,
+      "guardian_termination_latency_s": 0.07159200000023702,
+      "lock_free_after_waitpid": true,
+      "command": null,
+      "orderly": false,
+      "orderly_result": null,
+      "lock_held_before_stop": true,
+      "i": 20,
+      "phase": "NATIVE",
+      "controller_pid": 85387,
+      "guardian_pid": 85388,
+      "lock_held_after_controller_death": true,
+      "lock_held_during_guardian_grace": true,
+      "replacement_acquired_after_wait": true,
+      "audit_time_s": 14669.319433833,
+      "final_free": true
+    },
+    "native_inference_P12": {
+      "stage": "native-inference",
+      "worker_pid": 85395,
+      "worker_exit": -15,
+      "wait_confirmed_child_exit": true,
+      "termination_method": "SIGTERM",
+      "controller_eof_or_stop_observed": 14669.368613916,
+      "worker_exit_at": 14669.440213916,
+      "guardian_termination_latency_s": 0.07159999999930733,
+      "lock_free_after_waitpid": true,
+      "command": null,
+      "orderly": false,
+      "orderly_result": null,
+      "lock_held_before_stop": true,
+      "i": 21,
+      "phase": "NATIVE",
+      "controller_pid": 85393,
+      "guardian_pid": 85394,
+      "lock_held_after_controller_death": true,
+      "lock_held_during_guardian_grace": true,
+      "replacement_acquired_after_wait": true,
+      "audit_time_s": 14669.457530041,
+      "final_free": true
+    },
+    "python_scheduling_P11": {
+      "stage": "python-loop",
+      "worker_pid": 85399,
+      "worker_exit": -15,
+      "wait_confirmed_child_exit": true,
+      "termination_method": "SIGTERM",
+      "controller_eof_or_stop_observed": 14669.5042555,
+      "worker_exit_at": 14669.575859166,
+      "guardian_termination_latency_s": 0.07160366599964618,
+      "lock_free_after_waitpid": true,
+      "command": null,
+      "orderly": false,
+      "orderly_result": null,
+      "lock_held_before_stop": true,
+      "i": 22,
+      "phase": "PYTHON_LOOP",
+      "controller_pid": 85397,
+      "guardian_pid": 85398,
+      "lock_held_after_controller_death": true,
+      "lock_held_during_guardian_grace": true,
+      "replacement_acquired_after_wait": true,
+      "audit_time_s": 14669.596099833,
+      "final_free": true
+    },
+    "orderly_P18": {
+      "stage": "cooperative",
+      "worker_pid": 85407,
+      "worker_exit": -15,
+      "wait_confirmed_child_exit": true,
+      "termination_method": "SIGTERM",
+      "controller_eof_or_stop_observed": 14669.77103975,
+      "worker_exit_at": 14669.841493958,
+      "guardian_termination_latency_s": 0.07045420800022839,
+      "lock_free_after_waitpid": true,
+      "command": "STOP",
+      "orderly": true,
+      "orderly_result": {
+        "event": "STOPPED",
+        "stage": "cooperative",
+        "worker_pid": 85407,
+        "worker_exit": -15,
+        "wait_confirmed_child_exit": true,
+        "termination_method": "SIGTERM",
+        "controller_eof_or_stop_observed": 14669.77103975,
+        "worker_exit_at": 14669.841493958,
+        "guardian_termination_latency_s": 0.07045420800022839,
+        "lock_free_after_waitpid": true,
+        "command": "STOP"
+      },
+      "lock_held_before_stop": true,
+      "i": 24,
+      "phase": "READY",
+      "controller_pid": 85405,
+      "guardian_pid": 85406,
+      "lock_held_after_controller_death": false,
+      "lock_held_during_guardian_grace": false,
+      "replacement_acquired_after_wait": true,
+      "audit_time_s": 14669.892949916,
+      "final_free": true
+    }
+  },
+  "guardian_loss_fallback": {
+    "rows": [
+      {
+        "event": "GUARDIAN_LOST_FALLBACK",
+        "worker_pid": 85556,
+        "process_group": 85556,
+        "kill_sent": true,
+        "process_state": "ABSENT",
+        "process_terminated_independently": true,
+        "lock_free_after_process_observation": true,
+        "fallback_latency_s": 0.0032589169986749766,
+        "iteration": 0,
+        "stage": "cooperative",
+        "lock_held_before_guardian_death": true,
+        "controller_fallback": {
+          "event": "GUARDIAN_LOST_FALLBACK",
+          "worker_pid": 85556,
+          "process_state": "ABSENT",
+          "lock_free": true
+        },
+        "controller_exit": 71,
+        "lock_free_final": true
+      },
+      {
+        "event": "GUARDIAN_LOST_FALLBACK",
+        "worker_pid": 85562,
+        "process_group": 85562,
+        "kill_sent": true,
+        "process_state": "ABSENT",
+        "process_terminated_independently": true,
+        "lock_free_after_process_observation": true,
+        "fallback_latency_s": 0.0025050410004041623,
+        "iteration": 1,
+        "stage": "native-inference",
+        "lock_held_before_guardian_death": true,
+        "controller_fallback": {
+          "event": "GUARDIAN_LOST_FALLBACK",
+          "worker_pid": 85562,
+          "process_state": "ABSENT",
+          "lock_free": true
+        },
+        "controller_exit": 71,
+        "lock_free_final": true
+      }
+    ],
+    "failures": 0
+  },
+  "waveB_admission": {
+    "iterations": 20,
+    "failures": 0,
+    "results": {
+      "iterations": 20,
+      "failures": [],
+      "rows": [
+        {
+          "i": 0,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 1,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 2,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 3,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 4,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 5,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 6,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 7,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 8,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 9,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 10,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 11,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 12,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 13,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 14,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 15,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 16,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 17,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 18,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        },
+        {
+          "i": 19,
+          "one_owner": true,
+          "client_identity_shared": true,
+          "second_owner_busy": true,
+          "socket_unchanged_while_live": true,
+          "mismatch_status": "INCOMPATIBLE_RELEASE",
+          "stale_socket_removed_after_lock": true,
+          "stale_pid_ignored": true,
+          "runtime_dir_mode": "0o700",
+          "socket_mode": "0o600"
+        }
+      ]
+    }
+  },
+  "waveC_client_semantics": {
+    "results": [
+      {
+        "scenario": "P03",
+        "hello": {
+          "state": "HELLO",
+          "owner_id": "/tmp/vip-client-ts3pi3jy/owner.sock",
+          "worker_id": "generated-model-worker-1",
+          "release": "r1"
+        },
+        "requests": 5,
+        "distinct_worker_ids": 1,
+        "dispatch": [
+          {
+            "event": "RUNNING",
+            "rid": "r0",
+            "client": "desktop",
+            "worker": "generated-model-worker-1"
+          },
+          {
+            "event": "RUNNING",
+            "rid": "r1",
+            "client": "desktop",
+            "worker": "generated-model-worker-1"
+          },
+          {
+            "event": "RUNNING",
+            "rid": "r2",
+            "client": "desktop",
+            "worker": "generated-model-worker-1"
+          },
+          {
+            "event": "RUNNING",
+            "rid": "r3",
+            "client": "desktop",
+            "worker": "generated-model-worker-1"
+          },
+          {
+            "event": "RUNNING",
+            "rid": "r4",
+            "client": "desktop",
+            "worker": "generated-model-worker-1"
+          }
+        ],
+        "terminal_states": {
+          "r0": "COMPLETED",
+          "r1": "COMPLETED",
+          "r2": "COMPLETED",
+          "r3": "COMPLETED",
+          "r4": "COMPLETED"
+        }
+      },
+      {
+        "scenario": "P04",
+        "dispatch_order": [
+          "a1",
+          "b1",
+          "a2",
+          "b2",
+          "a3"
+        ],
+        "dispatch": [
+          {
+            "event": "RUNNING",
+            "rid": "a1",
+            "client": "desktop",
+            "worker": "generated-model-worker-1"
+          },
+          {
+            "event": "RUNNING",
+            "rid": "b1",
+            "client": "mcp",
+            "worker": "generated-model-worker-1"
+          },
+          {
+            "event": "RUNNING",
+            "rid": "a2",
+            "client": "desktop",
+            "worker": "generated-model-worker-1"
+          },
+          {
+            "event": "RUNNING",
+            "rid": "b2",
+            "client": "mcp",
+            "worker": "generated-model-worker-1"
+          },
+          {
+            "event": "RUNNING",
+            "rid": "a3",
+            "client": "desktop",
+            "worker": "generated-model-worker-1"
+          }
+        ],
+        "terminal_states": {
+          "a1": "COMPLETED",
+          "a2": "COMPLETED",
+          "a3": "COMPLETED",
+          "b1": "COMPLETED",
+          "b2": "COMPLETED"
+        }
+      },
+      {
+        "scenario": "P05",
+        "queued_cancel": {
+          "rid": "queued",
+          "state": "CANCELLED_QUEUED"
+        },
+        "active_terminal": {
+          "rid": "active",
+          "state": "COMPLETED",
+          "worker_id": "generated-model-worker-1",
+          "result": "generated"
+        },
+        "events": [
+          "QUEUED",
+          "RUNNING",
+          "QUEUED",
+          "CANCELLED_QUEUED",
+          "COMPLETED"
+        ],
+        "dispatch": [
+          {
+            "event": "RUNNING",
+            "rid": "active",
+            "client": "desktop",
+            "worker": "generated-model-worker-1"
+          }
+        ],
+        "terminal_states": {
+          "active": "COMPLETED",
+          "queued": "CANCELLED_QUEUED"
+        }
+      },
+      {
+        "scenario": "P06",
+        "cancel": {
+          "rid": "active",
+          "state": "CANCELLED_ACTIVE_RESULT_SUPPRESSED"
+        },
+        "request_state": "RESULT_SUPPRESSED",
+        "worker_count": 1,
+        "worker_still_same": true,
+        "dispatch": [
+          {
+            "event": "RUNNING",
+            "rid": "active",
+            "client": "desktop",
+            "worker": "generated-model-worker-1"
+          }
+        ],
+        "terminal_states": {
+          "active": "RESULT_SUPPRESSED"
+        }
+      },
+      {
+        "scenario": "P07",
+        "request_after_idle_disconnect": {
+          "rid": "after-idle-disconnect",
+          "state": "COMPLETED",
+          "worker_id": "generated-model-worker-1",
+          "result": "generated"
+        },
+        "worker_count": 1,
+        "dispatch": [
+          {
+            "event": "RUNNING",
+            "rid": "after-idle-disconnect",
+            "client": "mcp",
+            "worker": "generated-model-worker-1"
+          }
+        ],
+        "terminal_states": {
+          "after-idle-disconnect": "COMPLETED"
+        }
+      },
+      {
+        "scenario": "P08",
+        "other_client_completed": {
+          "rid": "after-client-exit",
+          "state": "COMPLETED",
+          "worker_id": "generated-model-worker-1",
+          "result": "generated"
+        },
+        "active_terminal": "CLIENT_DISCONNECTED_DURING_ACTIVE",
+        "worker_count": 1,
+        "dispatch": [
+          {
+            "event": "RUNNING",
+            "rid": "orphan-active",
+            "client": "desktop",
+            "worker": "generated-model-worker-1"
+          },
+          {
+            "event": "RUNNING",
+            "rid": "after-client-exit",
+            "client": "mcp",
+            "worker": "generated-model-worker-1"
+          }
+        ],
+        "terminal_states": {
+          "orphan-active": "CLIENT_DISCONNECTED_DURING_ACTIVE",
+          "after-client-exit": "COMPLETED"
+        }
+      }
+    ],
+    "failures": 0
+  },
+  "harness_failures": {
+    "waveA_initial_argv": "",
+    "guardian_lockprobe_initial": "Traceback (most recent call last):\n  File \"/tmp/vip-cp04-rul396-waveA/run_parent.py\", line 36, in <module>\n    results=[run(i) for i in range(20)]\n             ~~~^^^\n  File \"/tmp/vip-cp04-rul396-waveA/run_parent.py\", line 33, in run\n    rep=json.loads(replacement.stdout.strip()) if replacement.returncode==0 else {'error':replacement.stderr}\n        ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/json/__init__.py\", line 352, in loads\n    return _default_decoder.decode(s)\n           ~~~~~~~~~~~~~~~~~~~~~~~^^^\n  File \"/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/json/decoder.py\", line 345, in decode\n    obj, end = self.raw_decode(s, idx=_w(s, 0).end())\n               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/json/decoder.py\", line 363, in raw_decode\n    raise JSONDecodeError(\"Expecting value\", s, err.value) from None\njson.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)\n",
+    "client_P03_and_cleanup": "Traceback (most recent call last):\n  File \"/tmp/vip-cp04-rul396-waveA/client_semantics.py\", line 91, in scenario\n    await c.request(f'r{i}');await c.recv();done=await c.recv();ids.append(done['worker_id'])\n                                                                           ~~~~^^^^^^^^^^^^^\nKeyError: 'worker_id'\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/tasks.py\", line 514, in wait_for\n    return await fut\n           ^^^^^^^^^\n  File \"/tmp/vip-cp04-rul396-waveA/client_semantics.py\", line 113, in scenario\n    finally:await o.close()\n            ^^^^^^^^^^^^^^^\n  File \"/tmp/vip-cp04-rul396-waveA/client_semantics.py\", line 22, in close\n    self.server.close();await self.server.wait_closed()\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/base_events.py\", line 415, in wait_closed\n    await waiter\nasyncio.exceptions.CancelledError\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/tmp/vip-cp04-rul396-waveA/client_semantics.py\", line 122, in <module>\n    if __name__=='__main__':asyncio.run(main())\n                            ~~~~~~~~~~~^^^^^^^^\n  File \"/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/runners.py\", line 196, in run\n    return runner.run(main)\n           ~~~~~~~~~~^^^^^^\n  File \"/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/runners.py\", line 119, in run\n    return self._loop.run_until_complete(task)\n           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^\n  File \"/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/base_events.py\", line 726, in run_until_complete\n    return future.result()\n           ~~~~~~~~~~~~~^^\n  File \"/tmp/vip-cp04-rul396-waveA/client_semantics.py\", line 118, in main\n    try: row=await asyncio.wait_for(scenario(name),5)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/tasks.py\", line 513, in wait_for\n    async with timeouts.timeout(timeout):\n               ~~~~~~~~~~~~~~~~^^^^^^^^^\n  File \"/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/asyncio/timeouts.py\", line 117, in __aexit__\n    raise TimeoutError from exc_val\nTimeoutError\n",
+    "client_fairness_initial_failure": "client-semantics-initial-fairness-failure.json; round-robin assertion got ['a1', 'a2', 'b1', 'a3', 'b2']"
+  }
+}

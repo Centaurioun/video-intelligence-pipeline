@@ -1,5 +1,7 @@
 # CP04 Detailed Architecture Decision — Working Draft
 
+> **Authority update — VIP-RUL-396:** CP04 design direction is accepted for model-free experimental development only. Production topology and implementation remain pending. This ruling supersedes the stale CP04 status lines below and in the preceding RUL-395 checkpoint.
+
 **Authority:** VIP-RUL-395 detailed design and model-free prototype authorization. This document is a design investigation, not a production approval. Prototype evidence will be appended without upgrading generated results to live-model claims.
 
 ## Six-cycle decision context
@@ -73,3 +75,49 @@ An ephemeral Python 3.14.9/macOS probe (`/tmp/vip_cp04_lifecycle_probe.py`) used
 This supports the lead topology for further generated experiments: keep the model worker as lock holder; controller supervises and can terminate it while alive; a separate worker watchdog exits the worker if the controller's control channel closes. The watchdog must not release the lock on mere controller death; the OS releases the worker-held lock only when the worker actually exits. On the supported macOS build, validate signal/pipe behavior and process identity under the exact production interpreter before adopting this mechanism. If Python finalization or native code can prevent the watchdog thread from running, prefer a lower-level independent mechanism or reject the topology; do not assume this prototype covers that case.
 
 P01–P10, P13–P17 and full P18 remain `NOT_RUN`. No production IPC server or app service exists. CP05 implementation and actual indexing remain unauthorized.
+
+## VIP-RUL-396 execution contract and evidence
+
+### Ruling and topology gate
+
+The leading experimental candidate is a lifecycle controller supervising one isolated model worker. The worker acquires and retains the exclusive model-resource lock before construction would begin. Controller and clients cannot release that lock; it becomes available only after worker teardown. A worker-side parent-death watchdog is a hypothesis that must be challenged with a generated native operation that prevents Python thread progress. If that fails, report the limitation and evaluate an independent watchdog/user-level supervisor; do not relabel a cooperative wait as equivalent. No topology is selected for production until mandatory ownership, termination, and recovery conditions are demonstrated.
+
+Only one lifecycle authority may terminate the shared worker. Desktop/MCP clients may cancel their own request or report an unresponsive controller, but cannot directly kill shared execution. Worker recovery is separate from request replay: a dispatched request interrupted by worker death gets a typed terminal failure and is never automatically replayed. Never-dispatched queued requests survive only when their deadline is valid, client remains connected, emergency-stop is absent, replacement release is compatible, and old ownership has conclusively ended.
+
+### Interpreter and fixture restrictions
+
+Use `/Users/yusuf/VIP-Workspace/environments/vip-eg2-v2-mcp-py313/bin/python` (Python 3.13.18, arm64), read-only. No dependency changes/downloads, model/MPS use, persistent service, launch agent, privileged configuration, Owner activation, archive path access, or folder indexing. Generated native fixture compilation may use the installed local toolchain only. Record compiler/interpreter identity and fixture hashes.
+
+P11/P12 distinguish: (1) cooperative blocking baseline, (2) non-cooperative blocking while Python scheduling remains available, (3) generated native blocking that prevents Python watchdog-thread progress, (4) controller death during worker startup, and (5) controller death during active work. The worker lock must be acquired before each simulated model construction phase. Record process IDs/ancestry, lock holder, acquisition/readiness states, detection and termination timing, worker exit, lock handoff and recovery. A free lock does not prove process death; independently observe termination.
+
+### Execution waves and extra cases
+
+Run in dependency order, not numeric order:
+
+| Wave | Cases | Decision |
+|---|---|---|
+| A — Ownership | P10, P11, P12, P18 | Topology gate; stop major scheduler/IPC work if ownership/termination fails |
+| B — Admission | P01, P02, P09, P13, P16 | Race, crash, stale state and release safety |
+| C — Client behavior | P03–P08 | Reuse, fairness, cancellation and disconnect |
+| D — Reliability | P14, P15, P17 | Conservative generated RSS, emergency stop, protocol rejection |
+| E — Integrated stress | Repeated selected P01–P18 | Race/lifecycle interactions |
+
+Additional cases: P01-A multiple simultaneous clients; P10-A controller death before worker readiness; P10-B controller death with worker lock held; P11-A native blocking during construction-like phase; P12-A native blocking during inference-like phase; P13-A stale socket with live lock holder; P13-B misleading PID record; P15-A stop marker present before startup; P15-B marker removed before old worker teardown ends; P16-A old owner/new release race; P17-A partial frame then disconnect; P17-B stalled partial frame; P18-A shutdown with queued and active requests; P18-B independently verify zero survivors and lock availability.
+
+Do deterministic smoke passes first. Repeat at least 20 times each for startup race, controller-death recovery and resource-lock handoff on the selected candidate. Preserve every failure. Report sample counts, median, maximum, and suitable timing distributions; do not treat small-sample p95 as production reliability. Add bounded stress only where a concrete risk is identified. P14 uses conservative generated allocations and records sampling interval, threshold detection latency, termination time and maximum overshoot; never create system-wide pressure. RSS sampling is not an absolute ceiling between samples. Exact MPS allocation is worker telemetry only unless independent supported measurement is established.
+
+### Acceptance conditions for the decision packet
+
+The architecture packet is eligible for topology disposition only when it contains all P01–P18 results plus extra cases, exact interpreter/compiler identity, process and lock ownership evidence, native-blocking watchdog findings, repeated distributions, every failure/inconclusive disposition, topology alternatives and rejected triggers, proposed protocol and acceptance matrix, executable implementation plan, expanded CP05 workflow map, and exact frozen Git commit/tree. Any native-blocking watchdog failure must be stated plainly and paired with a narrowly justified alternative. CP04 production implementation remains prohibited until a later explicit ruling.
+
+## VIP-RUL-397 correction and experimental evidence (2026-12-19)
+
+RUL-397 confirms RUL-385 as historical CP00 bootstrap authority but keeps CP00 closed under RUL-386. RUL-396 remains the governing CP04 execution authority, amended by RUL-397. Candidate B's worker-side Python EOF watchdog is rejected as sole orphan defense: the generated GIL-held C fixture delayed its watchdog until the 2 s native call returned in both P11/P12 cases (1.9932 s and 2.0016 s controller-kill-to-final observation). Preserve worker-held lock; do not spend effort trying to optimize this watchdog into a sole supervisor.
+
+A minimal generated Guardian that is direct parent/reaper of the worker and watches the lifecycle controller is now the experimental candidate. Guardian owns the ordinary worker termination path; its controller may take over only if Guardian channel/process loss is detected, using the worker's isolated process group and verifying the target identity. Clients remain unable to kill the shared worker. The worker lock survives Controller death and is released only after Guardian `waitpid` confirms worker exit. Guardian-loss fallback passed two model-free smoke cases, one cooperative and one native-inference-like; failure model and process identity remain under qualification. No production topology is selected.
+
+Durable generated fixtures and machine-readable raw results are in `prototypes/rul396-wave-a/`; exact artifact hashes are in that directory's `SHA256SUMS.txt`. Wave A Guardian run: 20/20 controller-death plus lock handoff cases passed (median 70.94 ms, max 71.72 ms), with separate pre-lock P10-A, native startup P11, native inference P12, Python-scheduling, and orderly P18 cases. No-replacement-before-exit and replacement-after-`waitpid` were observed. The process group used by fallback is experimental and not yet identity-safe against an unrelated/stale target.
+
+Wave B P01/P02/P13/P16 generated AF_UNIX admission checks passed 20/20 barrier-synchronized simultaneous owner starts, shared identity, duplicate owner exclusion, live-socket preservation, stale socket recovery only after lock acquisition, stale PID ignore, private runtime modes and release mismatch. Wave C P03–P08 scheduler semantics passed: single worker identity reuse, fair order `a1,b1,a2,b2,a3`, queued cancellation, active result suppression, idle-client exit and active-client disconnect. This P03–P08 fixture is a single-process asyncio semantics model and does not establish independent Desktop/MCP process integration. Its P04 fairness failure and correction and the initial driver error are preserved in raw artifacts.
+
+Current open matrix: P09, P14, P15, P17 and integrated E remain open; RUL-397 G01–G10 are mandatory before proceeding to the remaining waves. G02/G03 must test Guardian death during native construction/inference while the controller detects and terminates the worker; G06 must characterize simultaneous controller+Guardian death without duplicate ownership or unsafe cleanup; G07 must test stale/incorrect process identity without killing an unrelated process; G08 concurrent termination, G09 replacement race and G10 zero Guardian/worker survivors also remain open. No MPS exact allocation claim. No real model, persistent service, launchd job, privileged configuration, archive media or indexing.

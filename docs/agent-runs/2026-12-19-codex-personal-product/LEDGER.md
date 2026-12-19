@@ -4,10 +4,10 @@
 |---|---|---|---|
 | CP00 — Bootstrap, preservation and repository succession | `VIP-RUL-385`, accepted by `VIP-RUL-386` | Closed | [RECOVERY_AND_BASELINE.md](RECOVERY_AND_BASELINE.md), local preservation checkpoint recorded there |
 | CP01 — Personal-use authority simplification | `VIP-RUL-386` through `VIP-RUL-394` | Closed for engineering scheduling with permanent deviations and transferred reliability requirements; real EG2 runtime remains NOT_OBSERVED | [CP01 plan](../../superpowers/plans/2026-12-19-cp01-personal-runtime-authority.md), [acceptance matrix](CP01_ACCEPTANCE_MATRIX.md), [CP01 F02/CP02 checkpoint](CP01_F02_AND_CP02_DESIGN.md), [CP01-DEV-001](CP01-DEV-001_LIVE_SESSION_BUDGET_EXCEEDED.md), [CP01-DEV-002](CP01-DEV-002_UNAPPROVED_TEST_DEPENDENCY_NETWORK_ACCESS.md) |
-| CP02 — Durable runtime independence | `VIP-RUL-393` and `VIP-RUL-394` | Implementation authorized; interrupted work preserved and being reconciled against CP02-A–E and CP02-T01–T25; CP02-F01 lock investigation active | [CP02 implementation plan](../../superpowers/plans/2026-12-19-vip-cp02-versioned-runtime-implementation.md), [CP02/CP03 preparation](CP02_CP03_PREPARATION.md), [progress matrix](CP02_IMPLEMENTATION_PROGRESS.md) |
+| CP02 — Durable runtime independence | `VIP-RUL-393`–`VIP-RUL-395` | Closed with T12 PARTIAL, T20 NOT_OBSERVED, and lock reproducibility limitation retained | [CP02 implementation plan](../../superpowers/plans/2026-12-19-vip-cp02-versioned-runtime-implementation.md), [progress matrix](CP02_IMPLEMENTATION_PROGRESS.md) |
 | CP03 — Baseline regression remediation | `VIP-RUL-391` and `VIP-RUL-392` | Closed by `VIP-RUL-392`: exact eight 8/8, selected baseline comparison 28F/36P, candidate targeted selection 68/68 with documented `--import-mode=importlib` | [CP02/CP03 preparation](CP02_CP03_PREPARATION.md) |
-| CP04 — Concurrent Desktop and MCP | Read-only investigation under `VIP-RUL-393/394` | Preliminary architecture investigated; no service implementation authorized | [CP04 preliminary architecture](CP04_PRELIMINARY_ARCHITECTURE.md) |
-| CP05 — General-purpose library management | Future ruling required | Not started | — |
+| CP04 — Concurrent Desktop and MCP | `VIP-RUL-395` + `VIP-RUL-396` | Detailed design accepted as hypothesis; complete model-free prototype waves authorized; production implementation pending | [CP04 detailed architecture and prototype evidence](CP04_DETAILED_ARCHITECTURE.md), [executable plan](../../superpowers/plans/2026-12-19-vip-cp04-model-owner-architecture-and-prototype.md) |
+| CP05 — General-purpose library management | `VIP-RUL-395/396` | Read-only capability mapping continues; implementation and actual folder indexing not authorized | [CP04 detailed architecture and CP05 findings](CP04_DETAILED_ARCHITECTURE.md) |
 | CP06 — Durable application delivery | Future ruling required | Not started | — |
 | CP07 — Comprehensive audit | Future ruling required | Not started | — |
 | CP08 — Remediation and integrated qualification | Future ruling required | Not started | — |
@@ -109,4 +109,50 @@ real_model_execution: NOT_AUTHORIZED
 package_downloads: NOT_AUTHORIZED
 owner_runtime_activation: NOT_AUTHORIZED
 production_model_owner: NOT_AUTHORIZED
+```
+
+## VIP-RUL-396 disposition and active execution state
+
+RUL-396 accepts the CP04 design direction for experimental development only: two independent clients over private local IPC, an authoritative lifecycle controller/scheduler, and one isolated resident model worker holding the resource lock. Production topology remains unselected until adversarial lifecycle evidence is complete. The leading candidate is controller + worker-held lock + worker-side parent-death mechanism; if native blocking prevents that watchdog from progressing, evaluate a minimal independent watchdog or supported user-level supervision. A persistent service, launch agent, privileged configuration, actual model/MPS, downloads, Owner-facing activation, archive folder access, and indexing remain unauthorized.
+
+Binding experiment constraints: use `/Users/yusuf/VIP-Workspace/environments/vip-eg2-v2-mcp-py313/bin/python` unchanged; distinguish cooperative blocking, non-cooperative blocking with Python scheduling, native blocking that prevents Python thread progress, startup death and active-work death; verify lock acquisition before construction, descriptor inheritance, controller inability to release the lock, no replacement acquisition before worker death, and independent process termination; one lifecycle termination authority only; no automatic replay of interrupted requests. Run P01–P18 in waves A (ownership: P10–P12/P18), B (admission: P01/P02/P09/P13/P16), C (client: P03–P08), D (reliability: P14/P15/P17), E (selected integrated stress). Add adversarial cases P01-A, P10-A/B, P11-A, P12-A, P13-A/B, P15-A/B, P16-A, P17-A/B and P18-A/B. At least 20 iterations for startup races, controller-death recovery, and lock handoff on the selected topology; retain all failures and report sample counts, median, maximum and relevant distributions. Generated allocation must use a conservative ceiling; no system-wide exhaustion. Exact MPS allocation may remain unobservable.
+
+The campaign branch is `codex/vip-personal-product-completion-20261219`, current accepted pre-experiment anchor `08926d9420a465501e031cac93c4fc697f983ea8` / `5fd418048650e2b8ebe7f56d2bfc708fd6333f6e`. `origin/main` remains `4dda87bdc4e90d2b30cfb23280e91827d7b2ae50`; the pre-existing untracked `apps/macos/VIPDesktop/.build/` is preserved.
+
+```yaml
+latest_principal_architect_ruling: VIP-RUL-396
+accepted_engineering_anchor: 08926d9420a465501e031cac93c4fc697f983ea8
+closed_packages: [CP00, CP01, CP02, CP03]
+active_model_free_prototyping: [CP04]
+active_read_only_investigation: [CP05]
+pending_packages: [CP06, CP07, CP08]
+real_model_execution: NOT_AUTHORIZED
+package_downloads: NOT_AUTHORIZED
+owner_runtime_activation: NOT_AUTHORIZED
+production_model_owner: NOT_AUTHORIZED
+```
+
+The required next submission is the completed prototype decision packet, including experiment failures/inconclusive cases, interpreter identity, topology/lock evidence, native-blocking watchdog results, repetition distributions, protocol/acceptance proposal, executable implementation plan, expanded CP05 mapping, and exact commit/tree.
+
+## VIP-RUL-397 — authority reconciliation and CP04 Guardian prototype
+
+The Architect confirmed RUL-385 as historical succession authority but explicitly ruled that it did not reopen CP00; RUL-386 already closed CP00, and RUL-396 remained binding for current CP04. RUL-397 rejects the standalone worker-side Python EOF watchdog as sole orphan protection after the two generated native-block results (1.9932 s and 2.0016 s), preserves the worker-held resource lock, and authorizes an independent Guardian prototype as revised candidate. CP04 production remains pending. G01–G10 must pass before continuing the remaining P01–P18 waves. No persistent service/launchd, privileged setup, EG2/MPS, protected archive, package download, Owner activation, or canonical-main change is authorized.
+
+Durable fixtures, raw JSON/tracebacks and SHA-256 manifest: [RUL-396 Wave A prototype evidence](prototypes/rul396-wave-a/README.md). Qualified interpreter is `/Users/yusuf/VIP-Workspace/environments/vip-eg2-v2-mcp-py313/bin/python` (Python 3.13.18 arm64). Candidate B native watchdog failure is accepted as an architectural limitation, not a harness failure. The improved Guardian-as-worker-parent prototype produced 20/20 controller-death/resource-lock handoff iterations with no recorded failures (median 70.94 ms, maximum 71.72 ms), plus P10-A pre-lock death, native startup/inference-like termination, Python-scheduling blocking, and orderly P18. Two separate Guardian-loss smoke cases (cooperative and native-inference) passed the live-controller process-group fallback; this is not repetition qualification. Wave B admission race/identity/stale socket/release tests passed 20/20. Wave C generated single-process scheduler semantics P03–P08 passed after correcting the recorded test-driver and fairness failures. P03–P08 are not independent multi-process client integration evidence.
+
+Open before topology selection: mandatory Guardian lifecycle G01–G10, worker crash P09, generated RSS P14, emergency stop P15, protocol adversarial P17, remaining P01–P18 coverage including queued/active shutdown, integrated repetition E, and process identity/combined-failure boundary. No topology is selected for production. CP05 read-only investigation continues; no folder access/indexing.
+
+```yaml
+latest_principal_architect_ruling: VIP-RUL-397
+historical_succession_authority: VIP-RUL-385
+closed_packages: [CP00, CP01, CP02, CP03]
+active_model_free_prototyping: [CP04]
+active_read_only_investigation: [CP05]
+cp04_candidate_b_standalone_watchdog: REJECTED
+cp04_independent_guardian: PROTOTYPE_CANDIDATE / G01_G10_PENDING
+cp04_production_implementation: NOT_AUTHORIZED
+real_model_execution: NOT_AUTHORIZED
+package_downloads: NOT_AUTHORIZED
+owner_runtime_activation: NOT_AUTHORIZED
+canonical_main_modification: NOT_AUTHORIZED
 ```
