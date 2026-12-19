@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from functools import partial
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import stat
@@ -1359,3 +1360,435 @@ def _ordinary_v2_build_test_scope(release: object, reservation: object):
         yield
     finally:
         _ORDINARY_V2_BUILD_LOADER_AUTHORITY.reset(token)
+
+
+B12_SYNTHETIC_QUALIFICATION_BINDING_SCHEMA = "vip07.b12-synthetic-qualification-binding.v1"
+_B12_SYNTHETIC_QUALIFICATION_WORKLOAD_ID = "b12-synthetic-1text-2rgb"
+_B12_SYNTHETIC_QUALIFICATION_BINDING_DOMAIN = b"VIP07:B12-SYNTHETIC-QUALIFICATION-BINDING:v1\x00"
+_B12_QUALIFICATION_SEAL = object()
+_B12_SYNTHETIC_QUALIFICATION_BINDING_FIELDS = frozenset({
+    "schema_id",
+    "release_id",
+    "attempt_id",
+    "authority_binding_sha256",
+    "harness_sha256",
+    "model_revision",
+    "weights_sha256",
+    "processor_digest",
+    "model_inventory_sha256",
+    "representation_version",
+    "point_profile_fingerprint",
+    "video_profile_fingerprint",
+    "workload_id",
+    "real_media",
+    "persistent_index",
+    "network_egress",
+    "containment_profile_sha256",
+    "max_rss_bytes",
+    "max_mps_bytes",
+    "max_scratch_bytes",
+    "deadline_seconds",
+    "attempt_marker_path",
+})
+_B12_DIGEST_FIELDS = (
+    "authority_binding_sha256",
+    "harness_sha256",
+    "weights_sha256",
+    "processor_digest",
+    "model_inventory_sha256",
+    "point_profile_fingerprint",
+    "video_profile_fingerprint",
+    "containment_profile_sha256",
+)
+_B12_AUTHORITY_MATCH_REQUIRED_FIELDS = (
+    "release_id",
+    "attempt_id",
+    "model_revision",
+    "weights_sha256",
+    "processor_digest",
+    "model_inventory_sha256",
+)
+_B12_AUTHORITY_MATCH_OPTIONAL_FIELDS = (
+    "representation_version",
+    "workload_id",
+    "point_profile_fingerprint",
+    "video_profile_fingerprint",
+    "harness_sha256",
+    "containment_profile_sha256",
+    "real_media",
+    "persistent_index",
+    "network_egress",
+)
+
+
+def _validate_b12_fields(record: Mapping[str, object]) -> None:
+    if record.get("schema_id") != B12_SYNTHETIC_QUALIFICATION_BINDING_SCHEMA:
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:SCHEMA_ID")
+    if record.get("representation_version") != "direct-modality-v2":
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:REPRESENTATION_VERSION")
+    if record.get("workload_id") != _B12_SYNTHETIC_QUALIFICATION_WORKLOAD_ID:
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:WORKLOAD_ID")
+    if record.get("real_media") is not False:
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:REAL_MEDIA_FORBIDDEN")
+    if record.get("persistent_index") is not False:
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:PERSISTENT_INDEX_FORBIDDEN")
+    if record.get("network_egress") is not False:
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:NETWORK_EGRESS_FORBIDDEN")
+    for field in ("release_id", "attempt_id", "model_revision"):
+        val = record.get(field)
+        if type(val) is not str or not val.strip() or val != val.strip() or "\x00" in val:
+            raise ValueError(f"EG2_B12_QUALIFICATION_BINDING_INVALID:{field.upper()}")
+    for field in _B12_DIGEST_FIELDS:
+        if not _is_digest(record.get(field)):
+            raise ValueError(f"EG2_B12_QUALIFICATION_BINDING_INVALID:{field.upper()}")
+    for field in ("max_rss_bytes", "max_mps_bytes", "max_scratch_bytes"):
+        val = record.get(field)
+        if type(val) is not int or val <= 0:
+            raise ValueError(f"EG2_B12_QUALIFICATION_BINDING_INVALID:{field.upper()}")
+    deadline = record.get("deadline_seconds")
+    if type(deadline) not in (int, float) or not math.isfinite(deadline) or deadline <= 0:
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:DEADLINE_SECONDS")
+    marker = record.get("attempt_marker_path")
+    if type(marker) is not str or not marker or "\x00" in marker:
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:ATTEMPT_MARKER_PATH")
+    marker_path = Path(marker)
+    if (not marker_path.is_absolute() or str(marker_path) != marker
+            or marker_path == marker_path.parent
+            or any(part in {".", ".."} for part in marker_path.parts)):
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:ATTEMPT_MARKER_PATH")
+
+
+@dataclass(frozen=True)
+class B12SyntheticQualificationPrecallBinding:
+    """Dedicated hardened synthetic-only B12 qualification authority binding."""
+
+    schema_id: str
+    release_id: str
+    attempt_id: str
+    authority_binding_sha256: str
+    harness_sha256: str
+    model_revision: str
+    weights_sha256: str
+    processor_digest: str
+    model_inventory_sha256: str
+    representation_version: str
+    point_profile_fingerprint: str
+    video_profile_fingerprint: str
+    workload_id: str
+    real_media: bool
+    persistent_index: bool
+    network_egress: bool
+    containment_profile_sha256: str
+    max_rss_bytes: int
+    max_mps_bytes: int
+    max_scratch_bytes: int
+    deadline_seconds: int | float
+    attempt_marker_path: str
+
+    def __post_init__(self) -> None:
+        _validate_b12_fields(self.canonical_record())
+
+    def canonical_record(self) -> dict[str, object]:
+        return {
+            "schema_id": self.schema_id,
+            "release_id": self.release_id,
+            "attempt_id": self.attempt_id,
+            "authority_binding_sha256": self.authority_binding_sha256,
+            "harness_sha256": self.harness_sha256,
+            "model_revision": self.model_revision,
+            "weights_sha256": self.weights_sha256,
+            "processor_digest": self.processor_digest,
+            "model_inventory_sha256": self.model_inventory_sha256,
+            "representation_version": self.representation_version,
+            "point_profile_fingerprint": self.point_profile_fingerprint,
+            "video_profile_fingerprint": self.video_profile_fingerprint,
+            "workload_id": self.workload_id,
+            "real_media": self.real_media,
+            "persistent_index": self.persistent_index,
+            "network_egress": self.network_egress,
+            "containment_profile_sha256": self.containment_profile_sha256,
+            "max_rss_bytes": self.max_rss_bytes,
+            "max_mps_bytes": self.max_mps_bytes,
+            "max_scratch_bytes": self.max_scratch_bytes,
+            "deadline_seconds": self.deadline_seconds,
+            "attempt_marker_path": self.attempt_marker_path,
+        }
+
+    @property
+    def sha256(self) -> str:
+        return hashlib.sha256(
+            _B12_SYNTHETIC_QUALIFICATION_BINDING_DOMAIN + canonical_bytes(self.canonical_record())
+        ).hexdigest()
+
+    @classmethod
+    def from_mapping(cls, payload: object) -> "B12SyntheticQualificationPrecallBinding":
+        return validate_b12_synthetic_qualification_binding(payload)
+
+    @classmethod
+    def from_json(cls, raw: str | bytes) -> "B12SyntheticQualificationPrecallBinding":
+        if type(raw) not in (str, bytes):
+            raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:JSON")
+        return validate_b12_synthetic_qualification_binding(raw)
+
+
+def validate_b12_synthetic_qualification_binding(
+    payload: object,
+) -> B12SyntheticQualificationPrecallBinding:
+    """Strict closed-schema JSON/mapping validator for B12 synthetic qualification."""
+    if type(payload) is bytes:
+        try:
+            payload = payload.decode("utf-8", "strict")
+        except UnicodeDecodeError as exc:
+            raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:JSON") from exc
+    if type(payload) is str:
+        try:
+            payload = json.loads(
+                payload,
+                object_pairs_hook=_reject_duplicate_pairs,
+                parse_constant=lambda _value: (_ for _ in ()).throw(
+                    ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:NONFINITE")
+                ),
+            )
+        except (json.JSONDecodeError, RecursionError, TypeError) as exc:
+            raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:JSON") from exc
+        except ValueError as exc:
+            if "DUPLICATE_KEY" in str(exc):
+                raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:DUPLICATE_KEY") from exc
+            raise
+    if not isinstance(payload, Mapping):
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:TYPE")
+    keys = frozenset(payload.keys())
+    if _B12_SYNTHETIC_QUALIFICATION_BINDING_FIELDS - keys:
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:MISSING_FIELDS")
+    if keys - _B12_SYNTHETIC_QUALIFICATION_BINDING_FIELDS:
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:UNKNOWN_FIELDS")
+    _validate_b12_fields(payload)
+    return B12SyntheticQualificationPrecallBinding(**{
+        key: payload[key] for key in _B12_SYNTHETIC_QUALIFICATION_BINDING_FIELDS
+    })
+
+
+def _b12_canonical_json_sha256(obj: Mapping[str, object]) -> str:
+    raw = json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _verify_b12_authority_binding_file(
+    *,
+    binding: B12SyntheticQualificationPrecallBinding,
+    authority_binding_path: Path,
+    expected_trusted_binding_sha256: str,
+) -> dict[str, object]:
+    if not _is_digest(expected_trusted_binding_sha256):
+        raise ValueError("EG2_B12_QUALIFICATION_TRUSTED_DIGEST_INVALID")
+    if binding.authority_binding_sha256 != expected_trusted_binding_sha256:
+        raise ValueError("EG2_B12_QUALIFICATION_AUTHORITY_DIGEST_MISMATCH")
+    try:
+        fd = os.open(authority_binding_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError as exc:
+        raise ValueError("EG2_B12_QUALIFICATION_AUTHORITY_FILE_UNAVAILABLE") from exc
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("EG2_B12_QUALIFICATION_AUTHORITY_FILE_INVALID")
+        raw = stream.read()
+    try:
+        authority_obj = json.loads(
+            raw.decode("utf-8", "strict"),
+            object_pairs_hook=_reject_duplicate_pairs,
+            parse_constant=lambda _value: (_ for _ in ()).throw(
+                ValueError("EG2_B12_QUALIFICATION_AUTHORITY_FILE_NONFINITE")
+            ),
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("EG2_B12_QUALIFICATION_AUTHORITY_FILE_INVALID") from exc
+    if type(authority_obj) is not dict:
+        raise ValueError("EG2_B12_QUALIFICATION_AUTHORITY_FILE_INVALID")
+    computed_digest = _b12_canonical_json_sha256(authority_obj)
+    if computed_digest != expected_trusted_binding_sha256 or computed_digest != binding.authority_binding_sha256:
+        raise ValueError("EG2_B12_QUALIFICATION_AUTHORITY_DIGEST_MISMATCH")
+    binding_record = binding.canonical_record()
+    for field in _B12_AUTHORITY_MATCH_REQUIRED_FIELDS:
+        if field not in authority_obj or authority_obj[field] != binding_record[field]:
+            raise ValueError(f"EG2_B12_QUALIFICATION_AUTHORITY_FIELD_MISMATCH:{field.upper()}")
+    for field in _B12_AUTHORITY_MATCH_OPTIONAL_FIELDS:
+        if field in authority_obj and authority_obj[field] != binding_record[field]:
+            raise ValueError(f"EG2_B12_QUALIFICATION_AUTHORITY_FIELD_MISMATCH:{field.upper()}")
+    return authority_obj
+
+
+@dataclass
+class _B12QualificationScopeState:
+    seal: object
+    binding: B12SyntheticQualificationPrecallBinding
+    authority_binding_path: Path
+    expected_trusted_binding_sha256: str
+    lock: Lock
+    claimed: bool = False
+
+
+_B12_SYNTHETIC_QUALIFICATION_SCOPE: ContextVar[_B12QualificationScopeState | None] = ContextVar(
+    "vip_fvs_b12_synthetic_qualification_scope", default=None,
+)
+
+
+@contextmanager
+def b12_synthetic_qualification_loader_scope(
+    *,
+    binding: B12SyntheticQualificationPrecallBinding,
+    authority_binding_path: str | Path,
+    expected_trusted_binding_sha256: str,
+    release_payload: Mapping[str, object] | None = None,
+):
+    """Sealed one-shot construction scope anchored to an external B12 authority binding file."""
+    if _B12_SYNTHETIC_QUALIFICATION_SCOPE.get() is not None:
+        raise ValueError("EG2_B12_QUALIFICATION_SCOPE_NESTED")
+    if type(binding) is not B12SyntheticQualificationPrecallBinding:
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:TYPE")
+    validate_b12_synthetic_qualification_binding(binding.canonical_record())
+    source_path = Path(authority_binding_path)
+    _verify_b12_authority_binding_file(
+        binding=binding,
+        authority_binding_path=source_path,
+        expected_trusted_binding_sha256=expected_trusted_binding_sha256,
+    )
+    if release_payload is not None:
+        if not isinstance(release_payload, Mapping):
+            raise ValueError("EG2_B12_QUALIFICATION_RELEASE_INVALID")
+        if release_payload.get("release_id") != binding.release_id:
+            raise ValueError("EG2_B12_QUALIFICATION_RELEASE_MISMATCH")
+        if "attempt_id" in release_payload and release_payload.get("attempt_id") != binding.attempt_id:
+            raise ValueError("EG2_B12_QUALIFICATION_RELEASE_MISMATCH")
+        if ("authority_binding_sha256" in release_payload
+                and release_payload.get("authority_binding_sha256") != binding.authority_binding_sha256):
+            raise ValueError("EG2_B12_QUALIFICATION_RELEASE_MISMATCH")
+        if "revoked" in release_payload and release_payload.get("revoked") is not False:
+            raise ValueError("EG2_B12_QUALIFICATION_RELEASE_REVOKED")
+    state = _B12QualificationScopeState(
+        seal=_B12_QUALIFICATION_SEAL,
+        binding=binding,
+        authority_binding_path=source_path,
+        expected_trusted_binding_sha256=expected_trusted_binding_sha256,
+        lock=Lock(),
+        claimed=False,
+    )
+    token = _B12_SYNTHETIC_QUALIFICATION_SCOPE.set(state)
+    try:
+        yield
+    finally:
+        _B12_SYNTHETIC_QUALIFICATION_SCOPE.reset(token)
+
+
+def _validate_b12_claim_state(
+    binding: B12SyntheticQualificationPrecallBinding,
+    *,
+    expected_model_revision: str,
+    expected_weights_sha256: str,
+    expected_processor_digest: str,
+    expected_inventory_sha256: str | None,
+    expected_point_fingerprint: str,
+    expected_video_fingerprint: str,
+) -> _B12QualificationScopeState:
+    if type(binding) is not B12SyntheticQualificationPrecallBinding:
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:TYPE")
+    validate_b12_synthetic_qualification_binding(binding.canonical_record())
+    state = _B12_SYNTHETIC_QUALIFICATION_SCOPE.get()
+    if (state is None or type(state) is not _B12QualificationScopeState
+            or state.seal is not _B12_QUALIFICATION_SEAL):
+        raise ValueError("EG2_B12_QUALIFICATION_AUTHORITY_UNAVAILABLE")
+    if (binding != state.binding or binding.sha256 != state.binding.sha256
+            or binding.authority_binding_sha256 != state.expected_trusted_binding_sha256):
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_MISMATCH")
+    if (binding.model_revision != expected_model_revision
+            or binding.weights_sha256 != expected_weights_sha256
+            or binding.processor_digest != expected_processor_digest
+            or binding.model_inventory_sha256 != expected_inventory_sha256
+            or binding.point_profile_fingerprint != expected_point_fingerprint
+            or binding.video_profile_fingerprint != expected_video_fingerprint):
+        raise ValueError("EG2_B12_QUALIFICATION_RUNTIME_MISMATCH")
+    _verify_b12_authority_binding_file(
+        binding=binding,
+        authority_binding_path=state.authority_binding_path,
+        expected_trusted_binding_sha256=state.expected_trusted_binding_sha256,
+    )
+    return state
+
+
+def validate_b12_synthetic_qualification_claim_ready(
+    binding: B12SyntheticQualificationPrecallBinding,
+    *,
+    expected_model_revision: str,
+    expected_weights_sha256: str,
+    expected_processor_digest: str,
+    expected_inventory_sha256: str | None,
+    expected_point_fingerprint: str,
+    expected_video_fingerprint: str,
+) -> B12SyntheticQualificationPrecallBinding:
+    """Non-consuming pre-construction validation for B12 synthetic qualification."""
+    state = _validate_b12_claim_state(
+        binding,
+        expected_model_revision=expected_model_revision,
+        expected_weights_sha256=expected_weights_sha256,
+        expected_processor_digest=expected_processor_digest,
+        expected_inventory_sha256=expected_inventory_sha256,
+        expected_point_fingerprint=expected_point_fingerprint,
+        expected_video_fingerprint=expected_video_fingerprint,
+    )
+    if state.claimed:
+        raise ValueError("EG2_B12_QUALIFICATION_ALREADY_CLAIMED")
+    if os.path.lexists(binding.attempt_marker_path):
+        raise ValueError("EG2_B12_QUALIFICATION_ATTEMPT_ALREADY_CLAIMED")
+    return binding
+
+
+def consume_b12_synthetic_qualification_claim(
+    binding: B12SyntheticQualificationPrecallBinding,
+    *,
+    expected_model_revision: str,
+    expected_weights_sha256: str,
+    expected_processor_digest: str,
+    expected_inventory_sha256: str | None,
+    expected_point_fingerprint: str,
+    expected_video_fingerprint: str,
+) -> B12SyntheticQualificationPrecallBinding:
+    """Atomically consume in-memory and durable cross-process one-shot B12 claim."""
+    state = _validate_b12_claim_state(
+        binding,
+        expected_model_revision=expected_model_revision,
+        expected_weights_sha256=expected_weights_sha256,
+        expected_processor_digest=expected_processor_digest,
+        expected_inventory_sha256=expected_inventory_sha256,
+        expected_point_fingerprint=expected_point_fingerprint,
+        expected_video_fingerprint=expected_video_fingerprint,
+    )
+    marker_path = Path(binding.attempt_marker_path)
+    with state.lock:
+        if state.claimed:
+            raise ValueError("EG2_B12_QUALIFICATION_ALREADY_CLAIMED")
+        state.claimed = True
+        parent = marker_path.parent
+        if parent.is_symlink():
+            raise ValueError("EG2_B12_QUALIFICATION_MARKER_DIR_INVALID")
+        if not parent.exists():
+            parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if not parent.is_dir():
+            raise ValueError("EG2_B12_QUALIFICATION_MARKER_DIR_INVALID")
+        flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            fd = os.open(marker_path, flags, 0o600)
+        except FileExistsError as exc:
+            raise ValueError("EG2_B12_QUALIFICATION_ATTEMPT_ALREADY_CLAIMED") from exc
+        except OSError as exc:
+            raise ValueError("EG2_B12_QUALIFICATION_MARKER_UNAVAILABLE") from exc
+        payload = _canonical_json({
+            "schema_id": "vip07.b12-synthetic-qualification-claim.v1",
+            "release_id": binding.release_id,
+            "attempt_id": binding.attempt_id,
+            "authority_binding_sha256": binding.authority_binding_sha256,
+            "binding_sha256": binding.sha256,
+        }).encode("utf-8")
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+    return binding

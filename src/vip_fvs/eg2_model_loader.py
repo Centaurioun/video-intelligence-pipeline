@@ -15,7 +15,10 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Callable, Mapping, Sequence
+from typing import TYPE_CHECKING, Callable, Mapping, Sequence
+
+if TYPE_CHECKING:
+    from .eg2_candidate_identity import B12SyntheticQualificationPrecallBinding
 
 import numpy as np
 
@@ -340,6 +343,7 @@ def load_controlled_local_eg2_runtime(
     personal_local_application_identity: str | None = None,
     personal_local_application_version: str | None = None,
     personal_local_application_implementation_sha256: str | None = None,
+    b12_qualification_binding: B12SyntheticQualificationPrecallBinding | None = None,
     model_entry_observations_out: list[dict[str, object]] | None = None,
     _sentence_transformer_cls: object | None = None,
     _torch_module: object | None = None,
@@ -350,13 +354,25 @@ def load_controlled_local_eg2_runtime(
     """Load ONE physical SentenceTransformer on MPS (bf16) and bind POINT + VIDEO_WINDOW runtimes."""
     if representation_version not in {"p13-v1", "direct-modality-v2"}:
         raise ValueError("REAL_EG2_REPRESENTATION_VERSION_INVALID")
+    if b12_qualification_binding is not None:
+        from .eg2_candidate_identity import B12SyntheticQualificationPrecallBinding
+        if type(b12_qualification_binding) is not B12SyntheticQualificationPrecallBinding:
+            raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:TYPE")
+        if representation_version != "direct-modality-v2":
+            raise ValueError("EG2_B12_QUALIFICATION_REQUIRES_DIRECT_MODALITY_V2")
+        if (precall_binding is not None
+                or personal_local_gate is not None
+                or personal_local_search_gate is not None
+                or personal_local_library_search_gate is not None):
+            raise ValueError("EG2_B12_QUALIFICATION_AUTHORITY_COMBINATION_REFUSED")
     if personal_local_library_search_gate is not None:
         from .personal_local_library_session import PersonalLocalLibrarySearchConstructionGate
         if type(personal_local_library_search_gate) is not PersonalLocalLibrarySearchConstructionGate:
             raise ValueError("LIBRARY_SEARCH_GATE_INVALID")
         if representation_version != "direct-modality-v2":
             raise ValueError("LIBRARY_SEARCH_REQUIRES_DIRECT_MODALITY_V2")
-        if personal_local_gate is not None or personal_local_search_gate is not None or precall_binding is not None:
+        if (personal_local_gate is not None or personal_local_search_gate is not None
+                or precall_binding is not None or b12_qualification_binding is not None):
             raise ValueError("EG2_LIBRARY_SEARCH_AUTHORITY_COMBINATION_REFUSED")
         if (_before_physical_load is not None or _after_physical_load is not None
                 or expected_binding_digest is not None or expected_binding_values is not None):
@@ -518,11 +534,14 @@ def load_controlled_local_eg2_runtime(
             _before_physical_load = claim_library_search_constructor
             _after_physical_load = observe_library_search_constructor
         from .eg2_candidate_identity import (
+            B12SyntheticQualificationPrecallBinding,
             EG2CandidatePrecallBinding,
             LocalV2ServingPrecallBinding,
             OrdinaryV2BuildPrecallBinding,
             _current_ordinary_v2_build_loader_authority,
             _validate_ordinary_v2_build_binding_for_test,
+            consume_b12_synthetic_qualification_claim,
+            validate_b12_synthetic_qualification_claim_ready,
             validate_local_v2_serving_binding,
             validate_ordinary_v2_build_binding,
             validate_trusted_precall_binding,
@@ -591,6 +610,36 @@ def load_controlled_local_eg2_runtime(
                     before_physical_load_callback()
 
             _before_physical_load = validate_immediately_before_constructor
+        elif type(b12_qualification_binding) is B12SyntheticQualificationPrecallBinding:
+            def validate_b12_boundary() -> None:
+                validate_b12_synthetic_qualification_claim_ready(
+                    b12_qualification_binding,
+                    expected_model_revision=model_revision,
+                    expected_weights_sha256=weights_sha256,
+                    expected_processor_digest=processor_digest,
+                    expected_inventory_sha256=artifact_inventory_sha256,
+                    expected_point_fingerprint=profiles[0].profile_fingerprint,
+                    expected_video_fingerprint=profiles[1].profile_fingerprint,
+                )
+
+            validate_b12_boundary()
+            before_physical_load_callback = _before_physical_load
+
+            def consume_b12_immediately_before_constructor() -> None:
+                validate_b12_boundary()
+                if before_physical_load_callback is not None:
+                    before_physical_load_callback()
+                consume_b12_synthetic_qualification_claim(
+                    b12_qualification_binding,
+                    expected_model_revision=model_revision,
+                    expected_weights_sha256=weights_sha256,
+                    expected_processor_digest=processor_digest,
+                    expected_inventory_sha256=artifact_inventory_sha256,
+                    expected_point_fingerprint=profiles[0].profile_fingerprint,
+                    expected_video_fingerprint=profiles[1].profile_fingerprint,
+                )
+
+            _before_physical_load = consume_b12_immediately_before_constructor
         elif (personal_local_gate is None and personal_local_search_gate is None
               and personal_local_library_search_gate is None):
             raise ValueError("EG2_PRECALL_BINDING_REQUIRED")
