@@ -1,0 +1,2070 @@
+{
+  "integrated_repetition_matrix": [
+    {
+      "case": "E01",
+      "iterations": 20,
+      "passed": 20,
+      "all_passed": true,
+      "rows": [
+        {
+          "iteration": 1,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER_EXISTS",
+              "OWNER"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14620"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 2,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER",
+              "OWNER_EXISTS"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14625"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 3,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER_EXISTS",
+              "OWNER"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14628"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 4,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER",
+              "OWNER_EXISTS"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14631"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 5,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER",
+              "OWNER_EXISTS"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14634"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 6,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER",
+              "OWNER_EXISTS"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14637"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 7,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER_EXISTS",
+              "OWNER"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14642"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 8,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER_EXISTS",
+              "OWNER"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14645"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 9,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER_EXISTS",
+              "OWNER"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14648"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 10,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER_EXISTS",
+              "OWNER"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14651"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 11,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER",
+              "OWNER_EXISTS"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14654"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 12,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER_EXISTS",
+              "OWNER"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14657"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 13,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER_EXISTS",
+              "OWNER"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14660"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 14,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER_EXISTS",
+              "OWNER"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14663"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 15,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER_EXISTS",
+              "OWNER"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14666"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 16,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER",
+              "OWNER_EXISTS"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14669"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 17,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER",
+              "OWNER_EXISTS"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14673"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 18,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER",
+              "OWNER_EXISTS"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14677"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 19,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER_EXISTS",
+              "OWNER"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14680"
+            ],
+            "both_owners_created": false
+          }
+        },
+        {
+          "iteration": 20,
+          "pass": true,
+          "result": {
+            "case": "E01",
+            "startup_results": [
+              "OWNER_EXISTS",
+              "OWNER"
+            ],
+            "one_owner_admitted": true,
+            "rejected_owner_count": 1,
+            "owner_worker_pids": [
+              "14683"
+            ],
+            "both_owners_created": false
+          }
+        }
+      ]
+    },
+    {
+      "case": "E03",
+      "iterations": 5,
+      "passed": 5,
+      "all_passed": true,
+      "rows": [
+        {
+          "iteration": 1,
+          "pass": true,
+          "result": {
+            "case": "E03",
+            "completed": 60,
+            "distinct_workers": 1,
+            "max_consecutive_same_client_dispatches": 1,
+            "first_12_dispatches": [
+              "a0",
+              "b0",
+              "a1",
+              "b1",
+              "a2",
+              "b2",
+              "a3",
+              "b3",
+              "a4",
+              "b4",
+              "a5",
+              "b5"
+            ],
+            "max_cross_client_wait_requests": 1
+          }
+        },
+        {
+          "iteration": 2,
+          "pass": true,
+          "result": {
+            "case": "E03",
+            "completed": 60,
+            "distinct_workers": 1,
+            "max_consecutive_same_client_dispatches": 1,
+            "first_12_dispatches": [
+              "a0",
+              "b0",
+              "a1",
+              "b1",
+              "a2",
+              "b2",
+              "a3",
+              "b3",
+              "a4",
+              "b4",
+              "a5",
+              "b5"
+            ],
+            "max_cross_client_wait_requests": 1
+          }
+        },
+        {
+          "iteration": 3,
+          "pass": true,
+          "result": {
+            "case": "E03",
+            "completed": 60,
+            "distinct_workers": 1,
+            "max_consecutive_same_client_dispatches": 1,
+            "first_12_dispatches": [
+              "a0",
+              "b0",
+              "a1",
+              "b1",
+              "a2",
+              "b2",
+              "a3",
+              "b3",
+              "a4",
+              "b4",
+              "a5",
+              "b5"
+            ],
+            "max_cross_client_wait_requests": 1
+          }
+        },
+        {
+          "iteration": 4,
+          "pass": true,
+          "result": {
+            "case": "E03",
+            "completed": 60,
+            "distinct_workers": 1,
+            "max_consecutive_same_client_dispatches": 1,
+            "first_12_dispatches": [
+              "a0",
+              "b0",
+              "a1",
+              "b1",
+              "a2",
+              "b2",
+              "a3",
+              "b3",
+              "a4",
+              "b4",
+              "a5",
+              "b5"
+            ],
+            "max_cross_client_wait_requests": 1
+          }
+        },
+        {
+          "iteration": 5,
+          "pass": true,
+          "result": {
+            "case": "E03",
+            "completed": 60,
+            "distinct_workers": 1,
+            "max_consecutive_same_client_dispatches": 1,
+            "first_12_dispatches": [
+              "a0",
+              "b0",
+              "a1",
+              "b1",
+              "a2",
+              "b2",
+              "a3",
+              "b3",
+              "a4",
+              "b4",
+              "a5",
+              "b5"
+            ],
+            "max_cross_client_wait_requests": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "E05",
+      "iterations": 5,
+      "passed": 5,
+      "all_passed": true,
+      "rows": [
+        {
+          "iteration": 1,
+          "pass": true,
+          "result": {
+            "case": "E05",
+            "disconnected_active_state": "CLIENT_DISCONNECTED_DURING_ACTIVE",
+            "other_client_completed": true,
+            "same_worker_pid": true,
+            "active_work_was_killed": false,
+            "block_type": "generated GIL-held C native spin; no model call"
+          }
+        },
+        {
+          "iteration": 2,
+          "pass": true,
+          "result": {
+            "case": "E05",
+            "disconnected_active_state": "CLIENT_DISCONNECTED_DURING_ACTIVE",
+            "other_client_completed": true,
+            "same_worker_pid": true,
+            "active_work_was_killed": false,
+            "block_type": "generated GIL-held C native spin; no model call"
+          }
+        },
+        {
+          "iteration": 3,
+          "pass": true,
+          "result": {
+            "case": "E05",
+            "disconnected_active_state": "CLIENT_DISCONNECTED_DURING_ACTIVE",
+            "other_client_completed": true,
+            "same_worker_pid": true,
+            "active_work_was_killed": false,
+            "block_type": "generated GIL-held C native spin; no model call"
+          }
+        },
+        {
+          "iteration": 4,
+          "pass": true,
+          "result": {
+            "case": "E05",
+            "disconnected_active_state": "CLIENT_DISCONNECTED_DURING_ACTIVE",
+            "other_client_completed": true,
+            "same_worker_pid": true,
+            "active_work_was_killed": false,
+            "block_type": "generated GIL-held C native spin; no model call"
+          }
+        },
+        {
+          "iteration": 5,
+          "pass": true,
+          "result": {
+            "case": "E05",
+            "disconnected_active_state": "CLIENT_DISCONNECTED_DURING_ACTIVE",
+            "other_client_completed": true,
+            "same_worker_pid": true,
+            "active_work_was_killed": false,
+            "block_type": "generated GIL-held C native spin; no model call"
+          }
+        }
+      ]
+    },
+    {
+      "case": "E06",
+      "iterations": 20,
+      "passed": 20,
+      "all_passed": true,
+      "rows": [
+        {
+          "iteration": 1,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14723,
+            "worker_pid": 14724,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 4.121458001463907
+          }
+        },
+        {
+          "iteration": 2,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14727,
+            "worker_pid": 14728,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 4.901749998680316
+          }
+        },
+        {
+          "iteration": 3,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14733,
+            "worker_pid": 14734,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 4.342333002568921
+          }
+        },
+        {
+          "iteration": 4,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14737,
+            "worker_pid": 14738,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 4.472125001484528
+          }
+        },
+        {
+          "iteration": 5,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14741,
+            "worker_pid": 14742,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 3.966958000091836
+          }
+        },
+        {
+          "iteration": 6,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14745,
+            "worker_pid": 14746,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 3.9964579991647042
+          }
+        },
+        {
+          "iteration": 7,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14749,
+            "worker_pid": 14750,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 3.8468749989988282
+          }
+        },
+        {
+          "iteration": 8,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14753,
+            "worker_pid": 14756,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 4.267459000402596
+          }
+        },
+        {
+          "iteration": 9,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14760,
+            "worker_pid": 14761,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 4.0371670002059545
+          }
+        },
+        {
+          "iteration": 10,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14764,
+            "worker_pid": 14765,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 4.050999999890337
+          }
+        },
+        {
+          "iteration": 11,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14768,
+            "worker_pid": 14769,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 4.211167000903515
+          }
+        },
+        {
+          "iteration": 12,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14772,
+            "worker_pid": 14773,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 4.202290998364333
+          }
+        },
+        {
+          "iteration": 13,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14776,
+            "worker_pid": 14777,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 3.9810829985071905
+          }
+        },
+        {
+          "iteration": 14,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14780,
+            "worker_pid": 14781,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 4.072333002113737
+          }
+        },
+        {
+          "iteration": 15,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14785,
+            "worker_pid": 14786,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 4.545374998997431
+          }
+        },
+        {
+          "iteration": 16,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14789,
+            "worker_pid": 14790,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 4.024374997243285
+          }
+        },
+        {
+          "iteration": 17,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14793,
+            "worker_pid": 14794,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 4.028749997814884
+          }
+        },
+        {
+          "iteration": 18,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14797,
+            "worker_pid": 14798,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 4.038250001030974
+          }
+        },
+        {
+          "iteration": 19,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14801,
+            "worker_pid": 14802,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 4.0579159976914525
+          }
+        },
+        {
+          "iteration": 20,
+          "pass": true,
+          "result": {
+            "case": "E06",
+            "controller_exit": -9,
+            "guardian_pid": 14807,
+            "worker_pid": 14808,
+            "worker_state_after_controller_death": "ABSENT",
+            "worker_exit_independently_observed": true,
+            "resource_lock_free_after_guardian_wait": true,
+            "native_block_fixture": "GIL-held generated C extension; no model call",
+            "termination_to_observation_ms": 4.026999999041436
+          }
+        }
+      ]
+    },
+    {
+      "case": "E07",
+      "iterations": 20,
+      "passed": 20,
+      "all_passed": true,
+      "rows": [
+        {
+          "iteration": 1,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 2,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 3,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 4,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 5,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 6,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 7,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 8,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 9,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 10,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 11,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 12,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 13,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 14,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 15,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 16,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 17,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 18,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 19,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        },
+        {
+          "iteration": 20,
+          "pass": true,
+          "result": {
+            "case": "E07",
+            "guardian_exit": -9,
+            "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "new_owner_admitted": false,
+            "worker_after_guardian_death": "R",
+            "resource_lock_remained_owned": true,
+            "application_signaled_uncertain_worker": false,
+            "cleanup_scope": "generated fixture worker only"
+          }
+        }
+      ]
+    },
+    {
+      "case": "E08",
+      "iterations": 20,
+      "passed": 20,
+      "all_passed": true,
+      "rows": [
+        {
+          "iteration": 1,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14895",
+            "replacement_worker_pid": "14896",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 2,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14898",
+            "replacement_worker_pid": "14899",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 3,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14901",
+            "replacement_worker_pid": "14902",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 4,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14904",
+            "replacement_worker_pid": "14905",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 5,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14907",
+            "replacement_worker_pid": "14908",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 6,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14910",
+            "replacement_worker_pid": "14911",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 7,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14913",
+            "replacement_worker_pid": "14914",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 8,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14918",
+            "replacement_worker_pid": "14919",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 9,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14923",
+            "replacement_worker_pid": "14924",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 10,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14926",
+            "replacement_worker_pid": "14927",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 11,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14929",
+            "replacement_worker_pid": "14930",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 12,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14932",
+            "replacement_worker_pid": "14933",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 13,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14935",
+            "replacement_worker_pid": "14936",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 14,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14938",
+            "replacement_worker_pid": "14939",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 15,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14941",
+            "replacement_worker_pid": "14942",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 16,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14944",
+            "replacement_worker_pid": "14945",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 17,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14947",
+            "replacement_worker_pid": "14950",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 18,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14952",
+            "replacement_worker_pid": "14953",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 19,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14955",
+            "replacement_worker_pid": "14956",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        },
+        {
+          "iteration": 20,
+          "pass": true,
+          "result": {
+            "case": "E08",
+            "crashed_request_state": "FAILED",
+            "pending_request_state": "COMPLETED",
+            "crashed_worker_pid": "14958",
+            "replacement_worker_pid": "14959",
+            "replacement_distinct": true,
+            "recovery_after_wait_confirmed": true,
+            "request_replayed": false
+          }
+        }
+      ]
+    },
+    {
+      "case": "E09",
+      "iterations": 5,
+      "passed": 5,
+      "all_passed": true,
+      "rows": [
+        {
+          "iteration": 1,
+          "pass": true,
+          "result": {
+            "case": "E09",
+            "phases": [
+              {
+                "phase": "construct",
+                "request_state": "FAILED_SHUTDOWN",
+                "worker_wait_confirmed": true,
+                "worker_exit": -15
+              },
+              {
+                "phase": "infer",
+                "request_state": "FAILED_SHUTDOWN",
+                "worker_wait_confirmed": true,
+                "worker_exit": -15
+              },
+              {
+                "phase": "idle",
+                "worker_wait_confirmed": true,
+                "worker_exit": -15
+              }
+            ],
+            "all_exited": true
+          }
+        },
+        {
+          "iteration": 2,
+          "pass": true,
+          "result": {
+            "case": "E09",
+            "phases": [
+              {
+                "phase": "construct",
+                "request_state": "FAILED_SHUTDOWN",
+                "worker_wait_confirmed": true,
+                "worker_exit": -15
+              },
+              {
+                "phase": "infer",
+                "request_state": "FAILED_SHUTDOWN",
+                "worker_wait_confirmed": true,
+                "worker_exit": -15
+              },
+              {
+                "phase": "idle",
+                "worker_wait_confirmed": true,
+                "worker_exit": -15
+              }
+            ],
+            "all_exited": true
+          }
+        },
+        {
+          "iteration": 3,
+          "pass": true,
+          "result": {
+            "case": "E09",
+            "phases": [
+              {
+                "phase": "construct",
+                "request_state": "FAILED_SHUTDOWN",
+                "worker_wait_confirmed": true,
+                "worker_exit": -15
+              },
+              {
+                "phase": "infer",
+                "request_state": "FAILED_SHUTDOWN",
+                "worker_wait_confirmed": true,
+                "worker_exit": -15
+              },
+              {
+                "phase": "idle",
+                "worker_wait_confirmed": true,
+                "worker_exit": -15
+              }
+            ],
+            "all_exited": true
+          }
+        },
+        {
+          "iteration": 4,
+          "pass": true,
+          "result": {
+            "case": "E09",
+            "phases": [
+              {
+                "phase": "construct",
+                "request_state": "FAILED_SHUTDOWN",
+                "worker_wait_confirmed": true,
+                "worker_exit": -15
+              },
+              {
+                "phase": "infer",
+                "request_state": "FAILED_SHUTDOWN",
+                "worker_wait_confirmed": true,
+                "worker_exit": -15
+              },
+              {
+                "phase": "idle",
+                "worker_wait_confirmed": true,
+                "worker_exit": -15
+              }
+            ],
+            "all_exited": true
+          }
+        },
+        {
+          "iteration": 5,
+          "pass": true,
+          "result": {
+            "case": "E09",
+            "phases": [
+              {
+                "phase": "construct",
+                "request_state": "FAILED_SHUTDOWN",
+                "worker_wait_confirmed": true,
+                "worker_exit": -15
+              },
+              {
+                "phase": "infer",
+                "request_state": "FAILED_SHUTDOWN",
+                "worker_wait_confirmed": true,
+                "worker_exit": -15
+              },
+              {
+                "phase": "idle",
+                "worker_wait_confirmed": true,
+                "worker_exit": -15
+              }
+            ],
+            "all_exited": true
+          }
+        }
+      ]
+    },
+    {
+      "case": "E10",
+      "iterations": 5,
+      "passed": 5,
+      "all_passed": true,
+      "rows": [
+        {
+          "iteration": 1,
+          "pass": true,
+          "result": {
+            "case": "E10",
+            "worker_pid": 14995,
+            "independent_ps_samples": 1,
+            "peak_sampled_rss_bytes": 63340544,
+            "threshold_bytes": 33554432,
+            "threshold_triggered": true,
+            "worker_wait_confirmed": true,
+            "terminal_state": "FAILED_SHUTDOWN",
+            "termination_trigger": "independent RSS threshold crossing",
+            "measurement": "independent /bin/ps sampling, generated payload"
+          }
+        },
+        {
+          "iteration": 2,
+          "pass": true,
+          "result": {
+            "case": "E10",
+            "worker_pid": 14998,
+            "independent_ps_samples": 1,
+            "peak_sampled_rss_bytes": 63258624,
+            "threshold_bytes": 33554432,
+            "threshold_triggered": true,
+            "worker_wait_confirmed": true,
+            "terminal_state": "FAILED_SHUTDOWN",
+            "termination_trigger": "independent RSS threshold crossing",
+            "measurement": "independent /bin/ps sampling, generated payload"
+          }
+        },
+        {
+          "iteration": 3,
+          "pass": true,
+          "result": {
+            "case": "E10",
+            "worker_pid": 15001,
+            "independent_ps_samples": 1,
+            "peak_sampled_rss_bytes": 63340544,
+            "threshold_bytes": 33554432,
+            "threshold_triggered": true,
+            "worker_wait_confirmed": true,
+            "terminal_state": "FAILED_SHUTDOWN",
+            "termination_trigger": "independent RSS threshold crossing",
+            "measurement": "independent /bin/ps sampling, generated payload"
+          }
+        },
+        {
+          "iteration": 4,
+          "pass": true,
+          "result": {
+            "case": "E10",
+            "worker_pid": 15004,
+            "independent_ps_samples": 1,
+            "peak_sampled_rss_bytes": 63209472,
+            "threshold_bytes": 33554432,
+            "threshold_triggered": true,
+            "worker_wait_confirmed": true,
+            "terminal_state": "FAILED_SHUTDOWN",
+            "termination_trigger": "independent RSS threshold crossing",
+            "measurement": "independent /bin/ps sampling, generated payload"
+          }
+        },
+        {
+          "iteration": 5,
+          "pass": true,
+          "result": {
+            "case": "E10",
+            "worker_pid": 15007,
+            "independent_ps_samples": 1,
+            "peak_sampled_rss_bytes": 63078400,
+            "threshold_bytes": 33554432,
+            "threshold_triggered": true,
+            "worker_wait_confirmed": true,
+            "terminal_state": "FAILED_SHUTDOWN",
+            "termination_trigger": "independent RSS threshold crossing",
+            "measurement": "independent /bin/ps sampling, generated payload"
+          }
+        }
+      ]
+    },
+    {
+      "case": "E11",
+      "iterations": 20,
+      "passed": 20,
+      "all_passed": true,
+      "rows": [
+        {
+          "iteration": 1,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 2,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 3,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 4,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 5,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 6,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 7,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 8,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 9,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 10,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 11,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 12,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 13,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 14,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 15,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 16,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 17,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 18,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 19,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        },
+        {
+          "iteration": 20,
+          "pass": true,
+          "result": {
+            "case": "E11",
+            "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+            "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+            "queued_work_replayed": false,
+            "worker_exit_confirmed": true,
+            "observed_release": "stale-release",
+            "expected_release": "r1"
+          }
+        }
+      ]
+    },
+    {
+      "case": "E12",
+      "iterations": 5,
+      "passed": 5,
+      "all_passed": true,
+      "rows": [
+        {
+          "iteration": 1,
+          "pass": true,
+          "result": {
+            "case": "E12",
+            "active_state": "FAILED_SHUTDOWN",
+            "queued_state": "FAILED_SHUTDOWN",
+            "guardian_stop": {
+              "guardian_pid": 15053,
+              "worker_pid": 15054,
+              "worker_exit": -15,
+              "wait_confirmed": true,
+              "state": "STOPPED"
+            },
+            "worker_wait_confirmed": true
+          }
+        },
+        {
+          "iteration": 2,
+          "pass": true,
+          "result": {
+            "case": "E12",
+            "active_state": "FAILED_SHUTDOWN",
+            "queued_state": "FAILED_SHUTDOWN",
+            "guardian_stop": {
+              "guardian_pid": 15055,
+              "worker_pid": 15057,
+              "worker_exit": -15,
+              "wait_confirmed": true,
+              "state": "STOPPED"
+            },
+            "worker_wait_confirmed": true
+          }
+        },
+        {
+          "iteration": 3,
+          "pass": true,
+          "result": {
+            "case": "E12",
+            "active_state": "FAILED_SHUTDOWN",
+            "queued_state": "FAILED_SHUTDOWN",
+            "guardian_stop": {
+              "guardian_pid": 15059,
+              "worker_pid": 15060,
+              "worker_exit": -15,
+              "wait_confirmed": true,
+              "state": "STOPPED"
+            },
+            "worker_wait_confirmed": true
+          }
+        },
+        {
+          "iteration": 4,
+          "pass": true,
+          "result": {
+            "case": "E12",
+            "active_state": "FAILED_SHUTDOWN",
+            "queued_state": "FAILED_SHUTDOWN",
+            "guardian_stop": {
+              "guardian_pid": 15061,
+              "worker_pid": 15062,
+              "worker_exit": -15,
+              "wait_confirmed": true,
+              "state": "STOPPED"
+            },
+            "worker_wait_confirmed": true
+          }
+        },
+        {
+          "iteration": 5,
+          "pass": true,
+          "result": {
+            "case": "E12",
+            "active_state": "FAILED_SHUTDOWN",
+            "queued_state": "FAILED_SHUTDOWN",
+            "guardian_stop": {
+              "guardian_pid": 15063,
+              "worker_pid": 15064,
+              "worker_exit": -15,
+              "wait_confirmed": true,
+              "state": "STOPPED"
+            },
+            "worker_wait_confirmed": true
+          }
+        }
+      ]
+    }
+  ],
+  "all_cases_passed": true
+}

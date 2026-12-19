@@ -12,6 +12,17 @@ import Testing
     #expect(AuthorityRefusal.keychainFailure.rawValue == "KEYCHAIN_FAILURE")
 }
 
+@Test func signingPurposeAllowlistIncludesOrdinaryV2WithoutAcceptingUnknownPurposes() {
+    for purpose in ["DISCOVER", "PROCESS", "CACHE_READ", "PROJECTION_READ",
+                    "ORDINARY_V2_SOURCE_RIGHTS", "ORDINARY_V2_BUILD",
+                    "ORDINARY_V2_OUTPUT_ATTESTATION", "LOCAL_V2_SERVING"] {
+        #expect(AuthorityKeyStore.supportsSigningPurpose(purpose))
+    }
+    #expect(!AuthorityKeyStore.supportsSigningPurpose("TEST_ONLY"))
+    #expect(!AuthorityKeyStore.supportsSigningPurpose("ORDINARY_V2_BUILD "))
+    #expect(!AuthorityKeyStore.supportsSigningPurpose("DISCOVER\n"))
+}
+
 @Test func ephemeralSoftwareFixtureSignsAndVerifiesExactMessage() throws {
     let attributes: [CFString: Any] = [
         kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
@@ -52,6 +63,7 @@ import Testing
     let display = try AuthorityCrypto.signingDisplay(message: message)
     #expect(display.grantID == "grant-vector-1")
     #expect(display.purpose == "DISCOVER")
+    #expect(display.issuerFingerprint == "64aa35ec7861e7c2f9cc6f491a03e26b70e7a89915fb54ff3ef89736286f5c97")
     #expect(display.exactPayloadText == payload)
 }
 
@@ -61,6 +73,10 @@ import Testing
     #expect(throws: AuthorityRefusal.invalidInput) { try AuthorityCrypto.signingDisplay(message: duplicate) }
     let noScope = prefix + Data(#"{"grant_id":"g","purpose":"DISCOVER"}"#.utf8)
     #expect(throws: AuthorityRefusal.invalidInput) { try AuthorityCrypto.signingDisplay(message: noScope) }
+    let noFingerprint = prefix + Data(#"{"grant_id":"g","purpose":"DISCOVER","scope":{}}"#.utf8)
+    #expect(throws: AuthorityRefusal.invalidInput) { try AuthorityCrypto.signingDisplay(message: noFingerprint) }
+    let malformedFingerprint = prefix + Data(#"{"grant_id":"g","issuer_fingerprint":"ABC","purpose":"DISCOVER","scope":{}}"#.utf8)
+    #expect(throws: AuthorityRefusal.invalidInput) { try AuthorityCrypto.signingDisplay(message: malformedFingerprint) }
 }
 
 @Test func rawRSFormIsRejectedInsteadOfTreatedAsDER() throws {

@@ -1,0 +1,432 @@
+BEGIN P03
+DONE P03
+BEGIN P04
+DONE P04
+BEGIN P05
+DONE P05
+BEGIN P06
+DONE P06
+BEGIN P07
+DONE P07
+BEGIN P08
+DONE P08
+{
+  "results": [
+    {
+      "scenario": "P03",
+      "hello": {
+        "state": "HELLO",
+        "owner_id": "/tmp/vip-client-70v_vcqb/owner.sock",
+        "worker_id": "generated-model-worker-1",
+        "release": "r1"
+      },
+      "requests": 5,
+      "distinct_worker_ids": 1,
+      "dispatch": [
+        {
+          "event": "RUNNING",
+          "rid": "r0",
+          "client": "desktop",
+          "worker": "15120"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "r1",
+          "client": "desktop",
+          "worker": "15120"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "r2",
+          "client": "desktop",
+          "worker": "15120"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "r3",
+          "client": "desktop",
+          "worker": "15120"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "r4",
+          "client": "desktop",
+          "worker": "15120"
+        }
+      ],
+      "terminal_states": {
+        "r0": "COMPLETED",
+        "r1": "COMPLETED",
+        "r2": "COMPLETED",
+        "r3": "COMPLETED",
+        "r4": "COMPLETED"
+      }
+    },
+    {
+      "scenario": "P04",
+      "dispatch_order": [
+        "a1",
+        "b1",
+        "a2",
+        "b2",
+        "a3"
+      ],
+      "dispatch": [
+        {
+          "event": "RUNNING",
+          "rid": "a1",
+          "client": "desktop",
+          "worker": "15124"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "b1",
+          "client": "mcp",
+          "worker": "15124"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "a2",
+          "client": "desktop",
+          "worker": "15124"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "b2",
+          "client": "mcp",
+          "worker": "15124"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "a3",
+          "client": "desktop",
+          "worker": "15124"
+        }
+      ],
+      "terminal_states": {
+        "a1": "COMPLETED",
+        "a2": "COMPLETED",
+        "a3": "COMPLETED",
+        "b1": "COMPLETED",
+        "b2": "COMPLETED"
+      }
+    },
+    {
+      "scenario": "P05",
+      "queued_cancel": {
+        "rid": "queued",
+        "state": "CANCELLED_QUEUED"
+      },
+      "active_terminal": {
+        "rid": "active",
+        "state": "COMPLETED",
+        "worker_id": "15126",
+        "result": {
+          "event": "DONE",
+          "worker_pid": 15126,
+          "request_id": "active",
+          "release": "r1"
+        },
+        "retryable": null
+      },
+      "events": [
+        "QUEUED",
+        "RUNNING",
+        "QUEUED",
+        "CANCELLED_QUEUED"
+      ],
+      "dispatch": [
+        {
+          "event": "RUNNING",
+          "rid": "active",
+          "client": "desktop",
+          "worker": "15126"
+        }
+      ],
+      "terminal_states": {
+        "active": "COMPLETED",
+        "queued": "CANCELLED_QUEUED"
+      }
+    },
+    {
+      "scenario": "P06",
+      "cancel": {
+        "rid": "active",
+        "state": "CANCELLED_ACTIVE_RESULT_SUPPRESSED"
+      },
+      "request_state": "RESULT_SUPPRESSED",
+      "worker_count": 1,
+      "worker_still_same": true,
+      "dispatch": [
+        {
+          "event": "RUNNING",
+          "rid": "active",
+          "client": "desktop",
+          "worker": "15132"
+        }
+      ],
+      "terminal_states": {
+        "active": "RESULT_SUPPRESSED"
+      }
+    },
+    {
+      "scenario": "P07",
+      "request_after_idle_disconnect": {
+        "rid": "after-idle-disconnect",
+        "state": "COMPLETED",
+        "worker_id": "15134",
+        "result": {
+          "event": "DONE",
+          "worker_pid": 15134,
+          "request_id": "after-idle-disconnect",
+          "release": "r1"
+        },
+        "retryable": null
+      },
+      "worker_count": 1,
+      "dispatch": [
+        {
+          "event": "RUNNING",
+          "rid": "after-idle-disconnect",
+          "client": "mcp",
+          "worker": "15134"
+        }
+      ],
+      "terminal_states": {
+        "after-idle-disconnect": "COMPLETED"
+      }
+    },
+    {
+      "scenario": "P08",
+      "other_client_completed": {
+        "rid": "after-client-exit",
+        "state": "COMPLETED",
+        "worker_id": "15136",
+        "result": {
+          "event": "DONE",
+          "worker_pid": 15136,
+          "request_id": "after-client-exit",
+          "release": "r1"
+        },
+        "retryable": null
+      },
+      "active_terminal": "CLIENT_DISCONNECTED_DURING_ACTIVE",
+      "worker_count": 1,
+      "dispatch": [
+        {
+          "event": "RUNNING",
+          "rid": "orphan-active",
+          "client": "desktop",
+          "worker": "15136"
+        },
+        {
+          "event": "RUNNING",
+          "rid": "after-client-exit",
+          "client": "mcp",
+          "worker": "15136"
+        }
+      ],
+      "terminal_states": {
+        "orphan-active": "CLIENT_DISCONNECTED_DURING_ACTIVE",
+        "after-client-exit": "COMPLETED"
+      }
+    }
+  ],
+  "failures": 0
+}
+{
+  "integrated_additional_case": {
+    "case": "E04",
+    "active_cancel_ack": {
+      "rid": "active-cancel",
+      "state": "CANCELLED_ACTIVE_RESULT_SUPPRESSED"
+    },
+    "active_terminal_state": "RESULT_SUPPRESSED",
+    "queued_other_client_completed": {
+      "rid": "other-client-queued",
+      "state": "COMPLETED",
+      "worker_id": "15138",
+      "result": {
+        "event": "DONE",
+        "worker_pid": 15138,
+        "request_id": "other-client-queued",
+        "release": "r1"
+      },
+      "retryable": null
+    },
+    "same_worker_pid": "15138",
+    "serialized_worker": true,
+    "active_native_work_was_terminated": false
+  }
+}
+{
+  "integrated_disconnect_case": {
+    "case": "E05",
+    "disconnected_active_state": "CLIENT_DISCONNECTED_DURING_ACTIVE",
+    "other_client_completed": true,
+    "same_worker_pid": true,
+    "active_work_was_killed": false,
+    "block_type": "generated GIL-held C native spin; no model call"
+  }
+}
+{
+  "integrated_shutdown_case": {
+    "case": "E12",
+    "active_state": "FAILED_SHUTDOWN",
+    "queued_state": "FAILED_SHUTDOWN",
+    "guardian_stop": {
+      "guardian_pid": 15146,
+      "worker_pid": 15148,
+      "worker_exit": -15,
+      "wait_confirmed": true,
+      "state": "STOPPED"
+    },
+    "worker_wait_confirmed": true
+  }
+}
+{
+  "integrated_controller_loss_case": {
+    "case": "E06",
+    "controller_exit": -9,
+    "guardian_pid": 15150,
+    "worker_pid": 15151,
+    "worker_state_after_controller_death": "ABSENT",
+    "worker_exit_independently_observed": true,
+    "resource_lock_free_after_guardian_wait": true,
+    "native_block_fixture": "GIL-held generated C extension; no model call",
+    "termination_to_observation_ms": 4.136125000513857
+  }
+}
+{
+  "integrated_guardian_loss_case": {
+    "case": "E07",
+    "guardian_exit": -9,
+    "active_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+    "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+    "queued_work_replayed": false,
+    "new_owner_admitted": false,
+    "worker_after_guardian_death": "R",
+    "resource_lock_remained_owned": true,
+    "application_signaled_uncertain_worker": false,
+    "cleanup_scope": "generated fixture worker only"
+  }
+}
+{
+  "integrated_fairness_case": {
+    "case": "E03",
+    "completed": 60,
+    "distinct_workers": 1,
+    "max_consecutive_same_client_dispatches": 1,
+    "first_12_dispatches": [
+      "a0",
+      "b0",
+      "a1",
+      "b1",
+      "a2",
+      "b2",
+      "a3",
+      "b3",
+      "a4",
+      "b4",
+      "a5",
+      "b5"
+    ],
+    "max_cross_client_wait_requests": 1
+  }
+}
+{
+  "integrated_worker_crash_case": {
+    "case": "E08",
+    "crashed_request_state": "FAILED",
+    "pending_request_state": "COMPLETED",
+    "crashed_worker_pid": "15160",
+    "replacement_worker_pid": "15161",
+    "replacement_distinct": true,
+    "recovery_after_wait_confirmed": true,
+    "request_replayed": false
+  }
+}
+{
+  "integrated_independent_clients_case": {
+    "case": "E02",
+    "client_process_pids": [
+      15164,
+      15165
+    ],
+    "independent_processes": true,
+    "completed_requests": [
+      "desktop-independent",
+      "mcp-independent"
+    ],
+    "distinct_workers": 1,
+    "worker_pids": [
+      "15163"
+    ],
+    "one_serialized_worker": true
+  }
+}
+{
+  "integrated_owner_admission_case": {
+    "case": "E01",
+    "startup_results": [
+      "OWNER",
+      "OWNER_EXISTS"
+    ],
+    "one_owner_admitted": true,
+    "rejected_owner_count": 1,
+    "owner_worker_pids": [
+      "15168"
+    ],
+    "both_owners_created": false
+  }
+}
+{
+  "integrated_rss_case": {
+    "case": "E10",
+    "worker_pid": 15170,
+    "independent_ps_samples": 1,
+    "peak_sampled_rss_bytes": 63045632,
+    "threshold_bytes": 33554432,
+    "threshold_triggered": true,
+    "worker_wait_confirmed": true,
+    "terminal_state": "FAILED_SHUTDOWN",
+    "termination_trigger": "independent RSS threshold crossing",
+    "measurement": "independent /bin/ps sampling, generated payload"
+  }
+}
+{
+  "integrated_emergency_stop_case": {
+    "case": "E09",
+    "phases": [
+      {
+        "phase": "construct",
+        "request_state": "FAILED_SHUTDOWN",
+        "worker_wait_confirmed": true,
+        "worker_exit": -15
+      },
+      {
+        "phase": "infer",
+        "request_state": "FAILED_SHUTDOWN",
+        "worker_wait_confirmed": true,
+        "worker_exit": -15
+      },
+      {
+        "phase": "idle",
+        "worker_wait_confirmed": true,
+        "worker_exit": -15
+      }
+    ],
+    "all_exited": true
+  }
+}
+{
+  "integrated_release_mismatch_case": {
+    "case": "E11",
+    "active_diagnostic": "FAILED_RELEASE_MISMATCH",
+    "queued_diagnostic": "FAILED_OWNER_UNAVAILABLE",
+    "queued_work_replayed": false,
+    "worker_exit_confirmed": true,
+    "observed_release": "stale-release",
+    "expected_release": "r1"
+  }
+}

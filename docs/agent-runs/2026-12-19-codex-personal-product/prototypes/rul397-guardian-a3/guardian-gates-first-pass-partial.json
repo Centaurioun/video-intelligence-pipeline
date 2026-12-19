@@ -1,0 +1,89 @@
+{
+  "cases": [
+    {
+      "id": "G01",
+      "guardian_ready": "GUARDIAN_READY",
+      "worker_file_exists": false,
+      "fallback": {
+        "event": "NO_WORKER_FALLBACK",
+        "guardian_lost_before_worker_start": true
+      },
+      "lock_free": true
+    },
+    {
+      "id": "G02",
+      "stage": "NATIVE-STARTUP",
+      "fallback": {
+        "event": "CONTROLLER_TAKEOVER",
+        "worker_pid": 90569,
+        "process_state": "ABSENT",
+        "target_identity_verified": true,
+        "kill_sent": true,
+        "process_terminated": true,
+        "lock_free_after_process_observation": true,
+        "guardian_process_state": "Z"
+      },
+      "audit": {
+        "event": "CONTROLLER_TAKEOVER",
+        "worker_pid": 90569,
+        "process_state": "ABSENT",
+        "target_identity_verified": true,
+        "kill_sent": true,
+        "process_terminated": true,
+        "lock_free_after_process_observation": true,
+        "guardian_process_state": "Z"
+      },
+      "lock_free": true
+    },
+    {
+      "id": "G03",
+      "stage": "NATIVE-INFERENCE",
+      "fallback": {
+        "event": "CONTROLLER_TAKEOVER",
+        "worker_pid": 90577,
+        "process_state": "ABSENT",
+        "target_identity_verified": true,
+        "kill_sent": true,
+        "process_terminated": true,
+        "lock_free_after_process_observation": true,
+        "guardian_process_state": "Z"
+      },
+      "audit": {
+        "event": "CONTROLLER_TAKEOVER",
+        "worker_pid": 90577,
+        "process_state": "ABSENT",
+        "target_identity_verified": true,
+        "kill_sent": true,
+        "process_terminated": true,
+        "lock_free_after_process_observation": true,
+        "guardian_process_state": "Z"
+      },
+      "lock_free": true
+    },
+    {
+      "id": "G04",
+      "stage": "IDLE",
+      "fallback": {
+        "event": "CONTROLLER_TAKEOVER",
+        "worker_pid": 90585,
+        "process_state": "ABSENT",
+        "target_identity_verified": true,
+        "kill_sent": true,
+        "process_terminated": true,
+        "lock_free_after_process_observation": true,
+        "guardian_process_state": "Z"
+      },
+      "audit": {
+        "event": "CONTROLLER_TAKEOVER",
+        "worker_pid": 90585,
+        "process_state": "ABSENT",
+        "target_identity_verified": true,
+        "kill_sent": true,
+        "process_terminated": true,
+        "lock_free_after_process_observation": true,
+        "guardian_process_state": "Z"
+      },
+      "lock_free": true
+    }
+  ]
+}

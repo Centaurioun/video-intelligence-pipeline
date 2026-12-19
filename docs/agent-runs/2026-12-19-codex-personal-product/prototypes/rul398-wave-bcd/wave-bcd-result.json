@@ -1,0 +1,114 @@
+[
+  {
+    "case": "B-global-lock-and-P09",
+    "runtime_dirs": [
+      "/tmp/vip-rul398-bcd-4_syw__f/global/release-A",
+      "/tmp/vip-rul398-bcd-4_syw__f/global/release-B"
+    ],
+    "lock_path": "/tmp/vip-rul398-bcd-4_syw__f/global/model-resource.lock",
+    "admissions": [
+      {
+        "release": "A",
+        "admitted": true,
+        "pid": 97220
+      },
+      {
+        "release": "B",
+        "admitted": false,
+        "pid": 97221
+      }
+    ],
+    "exactly_one_owner": true,
+    "compatible_release": {
+      "owner": "release-A",
+      "client": "release-A",
+      "accepted": true
+    },
+    "incompatible_release": {
+      "owner": "release-A",
+      "client": "release-B",
+      "accepted": false
+    },
+    "crash_worker_ready": true,
+    "crash_exit_status": 77,
+    "parent_reaped_child": true,
+    "lock_available_after_reap": true
+  },
+  {
+    "case": "C-sustained-fairness-and-capacity",
+    "dispatch_count": 60,
+    "dispatch_prefix": [
+      "desktop",
+      "mcp",
+      "desktop",
+      "mcp",
+      "desktop",
+      "mcp",
+      "desktop",
+      "mcp",
+      "desktop",
+      "mcp",
+      "desktop",
+      "mcp"
+    ],
+    "client_counts": {
+      "desktop": 30,
+      "mcp": 30
+    },
+    "max_intervening_other_client_requests": {
+      "desktop": 1,
+      "mcp": 1
+    },
+    "fairness_pass": true,
+    "cancel_reopens_capacity": true,
+    "disconnect_drops_queued_count": 8,
+    "capacity_reusable_after_disconnect": true,
+    "active_request_replayed": false
+  },
+  {
+    "case": "D-resource-protocol-stop",
+    "protocol_events": [
+      "MALFORMED_JSON_REJECTED",
+      "LIFECYCLE_TICK",
+      "STALLED_FRAME_TIMEOUT",
+      "OVERSIZED_REJECTED",
+      "STALLED_FRAME_TIMEOUT"
+    ],
+    "lifecycle_progress_during_stalled_client": true,
+    "generated_allocation_bytes": 25165824,
+    "ru_maxrss_platform_units": 52658176,
+    "emergency_stop_phases": [
+      {
+        "phase": "construction",
+        "ready": true,
+        "admission_revoked": true,
+        "old_lock_held_until_exit": true,
+        "replacement_allowed_before_exit": false,
+        "exit_confirmed": true,
+        "exit_status": 0,
+        "lock_released": true
+      },
+      {
+        "phase": "inference",
+        "ready": true,
+        "admission_revoked": true,
+        "old_lock_held_until_exit": true,
+        "replacement_allowed_before_exit": false,
+        "exit_confirmed": true,
+        "exit_status": 0,
+        "lock_released": true
+      },
+      {
+        "phase": "idle",
+        "ready": true,
+        "admission_revoked": true,
+        "old_lock_held_until_exit": true,
+        "replacement_allowed_before_exit": false,
+        "exit_confirmed": true,
+        "exit_status": 0,
+        "lock_released": true
+      }
+    ],
+    "stop_assertions_pass": true
+  }
+]

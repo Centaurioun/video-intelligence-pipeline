@@ -1,0 +1,10 @@
+5526f0e5079fca2ab464caf94997531e028bb6cc10bdb786720ff25ecf5bad83  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-g06-recovery/runner.stdout.json
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-g06-recovery/runner.stderr.log
+d3bc2b6998c28206053f86576fc54eb0853aab3b00dbe95705df4ac043b02b03  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-g06-recovery/result.json
+b5723a30ef25dded4c78ccccb3f627eb2a7a5352080b07b64366f2fd58dc2e99  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-g06-recovery/recovery_probe.py
+72aec8d98bc0be5ae0caa00d5c0468e004e566890a88a58bf72dedb0615db3b5  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-g06-recovery/proc_identity.c
+48bdfae699852d90bf925b214f633acdfa7abb98b5d09bc07cf0ac0acf177287  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-g06-recovery/README.md
+047c12feb011a551241154724873837532046fd310b791e5efe79b883334aa91  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-g06-recovery/proc_watch.c
+64451f830278124020b7aed4aba43605c32d1a50d82454100b9bd046ca29bbbf  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-g06-recovery/compiler.txt
+12162c47c88cf7ca169474b404c0d8bf22203099f01452797ab5d96e71a148aa  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-g06-recovery/interpreter.txt
+670dcb813abfef797b45e8e02252d6d4d62430c47016384810f532652ec5bf55  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-g06-recovery/nativeblock.c

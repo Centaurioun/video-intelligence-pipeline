@@ -1,0 +1,523 @@
+[
+  {
+    "case": "R1",
+    "runtime_mode": "0o700",
+    "old_state": {
+      "pre_recovery_worker": {
+        "pid": 95481,
+        "ppid": 1,
+        "pgid": 95481,
+        "uid": 501,
+        "status": 2,
+        "start_sec": 1797687884,
+        "start_usec": 330152
+      },
+      "lock_busy": true,
+      "controller_pid": 95478,
+      "guardian_pid": 95479,
+      "worker_pid": 95481,
+      "stage": "NATIVE_BLOCKING"
+    },
+    "recovery": [
+      {
+        "event": "RECOVERY_IDENTITY_CHECK",
+        "recovery_pid": 95487,
+        "checks": {
+          "worker_present": true,
+          "worker_start_matches": true,
+          "uid_matches": true,
+          "pid_matches": true,
+          "worker_reparented": true,
+          "old_controller_inactive_or_reused": true,
+          "old_guardian_inactive_or_reused": true,
+          "resource_lock_busy": true,
+          "owner_id_matches_record": true
+        },
+        "identity": {
+          "pid": 95481,
+          "ppid": 1,
+          "pgid": 95481,
+          "uid": 501,
+          "status": 2,
+          "start_sec": 1797687884,
+          "start_usec": 330152
+        },
+        "expected_start": [
+          1797687884,
+          330152
+        ],
+        "guardian_pid": 95479,
+        "worker_pid": 95481,
+        "recovery_lock_owned": true,
+        "action": "hold"
+      },
+      {
+        "event": "RECOVERY_OBSERVATION_ONLY",
+        "replacement_admitted": false,
+        "resource_lock_busy": true
+      }
+    ],
+    "stderr": "",
+    "worker_still_alive": true,
+    "lock_still_busy": true,
+    "harness_cleanup_lock_free": true
+  },
+  {
+    "case": "R2",
+    "runtime_mode": "0o700",
+    "old_state": {
+      "pre_recovery_worker": {
+        "pid": 95496,
+        "ppid": 1,
+        "pgid": 95496,
+        "uid": 501,
+        "status": 2,
+        "start_sec": 1797687884,
+        "start_usec": 497444
+      },
+      "lock_busy": true,
+      "controller_pid": 95493,
+      "guardian_pid": 95494,
+      "worker_pid": 95496,
+      "stage": "NATIVE_BLOCKING"
+    },
+    "attempt1": [
+      {
+        "event": "RECOVERY_IDENTITY_CHECK",
+        "recovery_pid": 95502,
+        "checks": {
+          "worker_present": true,
+          "worker_start_matches": true,
+          "uid_matches": true,
+          "pid_matches": true,
+          "worker_reparented": true,
+          "old_controller_inactive_or_reused": true,
+          "old_guardian_inactive_or_reused": true,
+          "resource_lock_busy": true,
+          "owner_id_matches_record": true
+        },
+        "identity": {
+          "pid": 95496,
+          "ppid": 1,
+          "pgid": 95496,
+          "uid": 501,
+          "status": 2,
+          "start_sec": 1797687884,
+          "start_usec": 497444
+        },
+        "expected_start": [
+          1797687884,
+          497444
+        ],
+        "guardian_pid": 95494,
+        "worker_pid": 95496,
+        "recovery_lock_owned": true,
+        "action": "hold"
+      },
+      {
+        "event": "RECOVERY_HOLDING_LOCK",
+        "valid": true
+      },
+      {
+        "event": "RECOVERY_OBSERVATION_ONLY",
+        "replacement_admitted": false,
+        "resource_lock_busy": true
+      }
+    ],
+    "attempt2": [
+      {
+        "event": "RECOVERY_DENIED_BUSY",
+        "recovery_pid": 95506
+      }
+    ],
+    "stderr": [
+      "",
+      ""
+    ],
+    "exactly_one_recovery_lock_winner": true,
+    "harness_cleanup_lock_free": true
+  },
+  {
+    "case": "R3",
+    "runtime_mode": "0o700",
+    "old_state": {
+      "pre_recovery_worker": {
+        "pid": 95511,
+        "ppid": 1,
+        "pgid": 95511,
+        "uid": 501,
+        "status": 2,
+        "start_sec": 1797687884,
+        "start_usec": 874340
+      },
+      "lock_busy": true,
+      "controller_pid": 95508,
+      "guardian_pid": 95509,
+      "worker_pid": 95511,
+      "stage": "NATIVE_BLOCKING"
+    },
+    "unrelated_pid": 95517,
+    "unrelated_start": {
+      "pid": 95517,
+      "ppid": 95470,
+      "pgid": 95517,
+      "uid": 501,
+      "status": 2,
+      "start_sec": 1797687884,
+      "start_usec": 964746
+    },
+    "stale_record_start": [
+      1797687884,
+      964745
+    ],
+    "recovery": [
+      {
+        "event": "RECOVERY_IDENTITY_CHECK",
+        "recovery_pid": 95519,
+        "checks": {
+          "worker_present": true,
+          "worker_start_matches": false,
+          "uid_matches": true,
+          "pid_matches": true,
+          "worker_reparented": true,
+          "old_controller_inactive_or_reused": true,
+          "old_guardian_inactive_or_reused": true,
+          "resource_lock_busy": true,
+          "owner_id_matches_record": true
+        },
+        "identity": {
+          "pid": 95517,
+          "ppid": 95470,
+          "pgid": 95517,
+          "uid": 501,
+          "status": 2,
+          "start_sec": 1797687884,
+          "start_usec": 964746
+        },
+        "expected_start": [
+          1797687884,
+          964745
+        ],
+        "guardian_pid": 95509,
+        "worker_pid": 95517,
+        "recovery_lock_owned": true,
+        "action": "kill"
+      },
+      {
+        "event": "RECOVERY_FAIL_CLOSED",
+        "replacement_admitted": false,
+        "resource_lock_busy": true
+      }
+    ],
+    "stderr": "",
+    "unrelated_alive": true,
+    "resource_lock_still_busy": true,
+    "harness_cleanup_lock_free": true
+  },
+  {
+    "case": "R4",
+    "runtime_mode": "0o700",
+    "old_state": {
+      "pre_recovery_worker": {
+        "pid": 95528,
+        "ppid": 1,
+        "pgid": 95528,
+        "uid": 501,
+        "status": 2,
+        "start_sec": 1797687885,
+        "start_usec": 45914
+      },
+      "lock_busy": true,
+      "controller_pid": 95525,
+      "guardian_pid": 95526,
+      "worker_pid": 95528,
+      "stage": "NATIVE_BLOCKING"
+    },
+    "recovery": [
+      {
+        "event": "RECOVERY_IDENTITY_CHECK",
+        "recovery_pid": 95534,
+        "checks": {
+          "worker_present": true,
+          "worker_start_matches": true,
+          "uid_matches": true,
+          "pid_matches": true,
+          "worker_reparented": true,
+          "old_controller_inactive_or_reused": true,
+          "old_guardian_inactive_or_reused": true,
+          "resource_lock_busy": true,
+          "owner_id_matches_record": true
+        },
+        "identity": {
+          "pid": 95528,
+          "ppid": 1,
+          "pgid": 95528,
+          "uid": 501,
+          "status": 2,
+          "start_sec": 1797687885,
+          "start_usec": 45914
+        },
+        "expected_start": [
+          1797687885,
+          45914
+        ],
+        "guardian_pid": 95526,
+        "worker_pid": 95528,
+        "recovery_lock_owned": true,
+        "action": "kill"
+      },
+      {
+        "event": "RECOVERY_TERMINATION_RESULT",
+        "signal": "SIGKILL",
+        "before": {
+          "pid": 95528,
+          "ppid": 1,
+          "pgid": 95528,
+          "uid": 501,
+          "status": 2,
+          "start_sec": 1797687885,
+          "start_usec": 45914
+        },
+        "after": null,
+        "termination_confirmed": true,
+        "lock_free": true,
+        "replacement_admitted": false,
+        "identity_signal_atomicity": "NOT_PROVIDED_BY_EXPERIMENT"
+      }
+    ],
+    "stderr": "",
+    "worker_after": null,
+    "resource_lock_busy_after": false,
+    "harness_cleanup_lock_free": true
+  },
+  {
+    "case": "R5",
+    "runtime_mode": "0o700",
+    "old_state": {
+      "pre_recovery_worker": {
+        "pid": 95545,
+        "ppid": 1,
+        "pgid": 95545,
+        "uid": 501,
+        "status": 2,
+        "start_sec": 1797687885,
+        "start_usec": 209177
+      },
+      "lock_busy": true,
+      "controller_pid": 95542,
+      "guardian_pid": 95543,
+      "worker_pid": 95545,
+      "stage": "NATIVE_BLOCKING"
+    },
+    "recovery": [
+      {
+        "event": "RECOVERY_IDENTITY_CHECK",
+        "recovery_pid": 95551,
+        "checks": {
+          "worker_present": true,
+          "worker_start_matches": true,
+          "uid_matches": true,
+          "pid_matches": true,
+          "worker_reparented": true,
+          "old_controller_inactive_or_reused": true,
+          "old_guardian_inactive_or_reused": true,
+          "resource_lock_busy": true,
+          "owner_id_matches_record": true
+        },
+        "identity": {
+          "pid": 95545,
+          "ppid": 1,
+          "pgid": 95545,
+          "uid": 501,
+          "status": 2,
+          "start_sec": 1797687885,
+          "start_usec": 209177
+        },
+        "expected_start": [
+          1797687885,
+          209177
+        ],
+        "guardian_pid": 95543,
+        "worker_pid": 95545,
+        "recovery_lock_owned": true,
+        "action": "simulate-unconfirmed"
+      },
+      {
+        "event": "RECOVERY_TERMINATION_UNCONFIRMED",
+        "replacement_admitted": false,
+        "worker_still_present": true,
+        "resource_lock_busy": true
+      }
+    ],
+    "stderr": "",
+    "replacement_denied": true,
+    "worker_alive": true,
+    "lock_busy": true,
+    "harness_cleanup_lock_free": true
+  },
+  {
+    "case": "R6",
+    "runtime_mode": "0o700",
+    "old_state": {
+      "pre_recovery_worker": {
+        "pid": 95563,
+        "ppid": 1,
+        "pgid": 95563,
+        "uid": 501,
+        "status": 2,
+        "start_sec": 1797687885,
+        "start_usec": 445148
+      },
+      "lock_busy": true,
+      "controller_pid": 95560,
+      "guardian_pid": 95561,
+      "worker_pid": 95563,
+      "stage": "NATIVE_BLOCKING"
+    },
+    "recovery": [
+      {
+        "event": "RECOVERY_IDENTITY_CHECK",
+        "recovery_pid": 95571,
+        "checks": {
+          "worker_present": true,
+          "worker_start_matches": true,
+          "uid_matches": true,
+          "pid_matches": true,
+          "worker_reparented": true,
+          "old_controller_inactive_or_reused": true,
+          "old_guardian_inactive_or_reused": true,
+          "resource_lock_busy": true,
+          "owner_id_matches_record": true
+        },
+        "identity": {
+          "pid": 95563,
+          "ppid": 1,
+          "pgid": 95563,
+          "uid": 501,
+          "status": 2,
+          "start_sec": 1797687885,
+          "start_usec": 445148
+        },
+        "expected_start": [
+          1797687885,
+          445148
+        ],
+        "guardian_pid": 95561,
+        "worker_pid": 95563,
+        "recovery_lock_owned": true,
+        "action": "kill"
+      },
+      {
+        "event": "RECOVERY_TERMINATION_RESULT",
+        "signal": "SIGKILL",
+        "before": {
+          "pid": 95563,
+          "ppid": 1,
+          "pgid": 95563,
+          "uid": 501,
+          "status": 2,
+          "start_sec": 1797687885,
+          "start_usec": 445148
+        },
+        "after": null,
+        "termination_confirmed": true,
+        "lock_free": true,
+        "replacement_admitted": false,
+        "identity_signal_atomicity": "NOT_PROVIDED_BY_EXPERIMENT"
+      }
+    ],
+    "stderr": "",
+    "lock_free_before_replacement": true,
+    "replacement_contenders": [
+      {
+        "pid": 95577,
+        "admitted": true
+      },
+      {
+        "pid": 95578,
+        "admitted": false
+      }
+    ],
+    "exactly_one_replacement_admitted": true,
+    "old_worker_termination_confirmed": true,
+    "harness_cleanup_lock_free": true
+  },
+  {
+    "case": "R7",
+    "runtime_mode": "0o700",
+    "old_state": {
+      "pre_recovery_worker": {
+        "pid": 95583,
+        "ppid": 1,
+        "pgid": 95583,
+        "uid": 501,
+        "status": 2,
+        "start_sec": 1797687885,
+        "start_usec": 773905
+      },
+      "lock_busy": true,
+      "controller_pid": 95580,
+      "guardian_pid": 95581,
+      "worker_pid": 95583,
+      "stage": "NATIVE_BLOCKING"
+    },
+    "killed_recovery_pid": 95589,
+    "orphan_alive": true,
+    "resource_lock_still_busy": true,
+    "second_recovery": [
+      {
+        "event": "RECOVERY_IDENTITY_CHECK",
+        "recovery_pid": 95594,
+        "checks": {
+          "worker_present": true,
+          "worker_start_matches": true,
+          "uid_matches": true,
+          "pid_matches": true,
+          "worker_reparented": true,
+          "old_controller_inactive_or_reused": true,
+          "old_guardian_inactive_or_reused": true,
+          "resource_lock_busy": true,
+          "owner_id_matches_record": true
+        },
+        "identity": {
+          "pid": 95583,
+          "ppid": 1,
+          "pgid": 95583,
+          "uid": 501,
+          "status": 2,
+          "start_sec": 1797687885,
+          "start_usec": 773905
+        },
+        "expected_start": [
+          1797687885,
+          773905
+        ],
+        "guardian_pid": 95581,
+        "worker_pid": 95583,
+        "recovery_lock_owned": true,
+        "action": "kill"
+      },
+      {
+        "event": "RECOVERY_TERMINATION_RESULT",
+        "signal": "SIGKILL",
+        "before": {
+          "pid": 95583,
+          "ppid": 1,
+          "pgid": 95583,
+          "uid": 501,
+          "status": 2,
+          "start_sec": 1797687885,
+          "start_usec": 773905
+        },
+        "after": null,
+        "termination_confirmed": true,
+        "lock_free": true,
+        "replacement_admitted": false,
+        "identity_signal_atomicity": "NOT_PROVIDED_BY_EXPERIMENT"
+      }
+    ],
+    "stderr": "",
+    "worker_after": null,
+    "harness_cleanup_lock_free": true
+  }
+]

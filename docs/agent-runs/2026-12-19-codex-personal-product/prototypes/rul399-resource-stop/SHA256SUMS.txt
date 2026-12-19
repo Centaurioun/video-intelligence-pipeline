@@ -1,0 +1,4 @@
+c1b89c452ce82c2a71a2a9ca698a2de9728e995483c357caf25bf65c4fef7900  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul399-resource-stop/resource_stop.py
+33c5a24e189fa77f549ba3f92061789cbaa75740ce2bb0061737c1f7d7a47fd4  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul399-resource-stop/result.json
+738711dcfa15c7a027c8d52b085c6c5dd7050b50f4e2863cd76d77129518a141  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul399-resource-stop/README.md
+8346d16d69a50091b5764fc1f9e6d583302081d541ac5691d8fc8a097c348ff2  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul399-resource-stop/interpreter.txt

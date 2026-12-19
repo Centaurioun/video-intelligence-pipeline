@@ -1,0 +1,7 @@
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-wave-bcd/wave-bcd.stderr
+0907397498e19b88fce543f798e86dd04d4ead7db4b96cfd0df395c9f962a4b3  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-wave-bcd/wave-bcd-result.json
+631c0bd1a566868e09d9ad134d6212f7e57898fed1a1e89c78bc5aa4bb321747  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-wave-bcd/README.md
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-wave-bcd/clients.stderr
+b5f2ecccc70c0b37fc5e833ff1fb515f63f5ac6354d2192b0ac8aea2566bdcac  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-wave-bcd/wave_bcd.py
+d5cddf35fbeb8d4846aa951a9ce76026b01121ff193e49f2f1f47ef625cfda4b  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-wave-bcd/client_semantics.py
+806d3dcf027129c86cc78948b13245c2300c14eb133d3de4273887989686db9f  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-wave-bcd/clients-result.json

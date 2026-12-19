@@ -24,7 +24,7 @@ class EnrolledPublicKey:
 
 
 class MacOSSignatureVerifier:
-    """P-256 verifier whose helper must satisfy a pinned Developer ID requirement."""
+    """P-256 verifier whose helper must satisfy its pinned deployment signer profile."""
 
     def __init__(self, runtime: HelperRuntime) -> None:
         self.runtime = runtime

@@ -1,0 +1,31 @@
+Traceback (most recent call last):
+  File "/private/tmp/vip-cp04-rul396-waveA/run_guardian_gates.py", line 56, in <module>
+    if __name__=='__main__':result()
+                            ~~~~~~^^
+  File "/private/tmp/vip-cp04-rul396-waveA/run_guardian_gates.py", line 36, in result
+    d,c,x,state,audit,gpid=start('die-before-ready');time.sleep(.03);c.kill();c.wait(timeout=2);time.sleep(.08);record({'id':'G05a','controller_exit':c.returncode,'worker_file_exists':state.exists(),'guardian_state':subprocess.run(['/bin/ps','-p',x['guardian_pid'],'-o','stat='],capture_output=True,text=True).stdout.strip() or 'ABSENT','audit':json.loads(audit.read_text()) if audit.exists() else None,'lock_free':lockfree(d/'resource.lock')})
+                                                                                                                                                                                                                        ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/subprocess.py", line 555, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/subprocess.py", line 1040, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        pass_fds, cwd, env,
+                        ^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+                        gid, gids, uid, umask,
+                        ^^^^^^^^^^^^^^^^^^^^^^
+                        start_new_session, process_group)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yusuf/.local/share/uv/python/cpython-3.13.18-macos-aarch64-none/lib/python3.13/subprocess.py", line 1922, in _execute_child
+    self.pid = _fork_exec(
+               ~~~~~~~~~~^
+            args, executable_list,
+            ^^^^^^^^^^^^^^^^^^^^^^
+    ...<6 lines>...
+            process_group, gid, gids, uid, umask,
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            preexec_fn, _USE_VFORK)
+            ^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: expected str, bytes or os.PathLike object, not int

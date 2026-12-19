@@ -1,0 +1,65 @@
+import json
+
+import pytest
+
+from vip_fvs.personal_library_registry import PersonalLibraryRegistry
+from vip_fvs.personal_library_jobs import JobStore
+
+
+@pytest.fixture
+def management(tmp_path):
+    from vip_fvs.personal_library_management import LibraryManagement
+    registry = PersonalLibraryRegistry(tmp_path / "registry")
+    jobs = JobStore(tmp_path / "jobs")
+    folder = tmp_path / "generated"
+    folder.mkdir()
+    other = tmp_path / "relinked"
+    other.mkdir()
+    try:
+        yield LibraryManagement(registry, jobs, tmp_path / "index", (folder, other)), folder
+    finally:
+        registry.close()
+        jobs.close()
+
+
+def test_desktop_scope_relink_progress_cancel_and_retry(management):
+    from vip_fvs.bridge import BridgeServer
+    service, folder = management
+    assert "library_create" not in BridgeServer(object()).operations
+    bridge = BridgeServer(object(), library_management=service)
+    def call(op, **args):
+        request = dict(protocol_version=1, request_id="test", operation="library_" + op, arguments=args)
+        return json.loads(bridge.handle_line(json.dumps(request).encode()))
+    assert call("create", path=str(folder.parent))["status"] == "ERROR"
+    library = call("create", path=str(folder))["result"]
+    key = library["library_id"]
+    assert str(folder) not in json.dumps(call("list"))
+    assert call("list")["result"]["libraries"] == [dict(library_id=key, name="generated")]
+    assert call("status", library_id=key)["result"]["coverage"] == "UNPUBLISHED"
+    job = service.jobs.create_job(key, unit_ids=("u",))
+    assert call("status", library_id=key)["result"]["job_id"] == job.job_id
+    args = dict(library_id=key, job_id=job.job_id)
+    assert call("cancel", **args)["result"]["state"] == "CANCELLED"
+    assert call("retry", **args)["status"] == "ERROR"
+    folder.rename(folder.parent / "offline")
+    assert call("status", library_id=key)["result"]["availability"] == "OFFLINE"
+    assert call("relink", library_id=key, path=str(folder.parent / "relinked"))["status"] == "OK"
+    assert call("status", library_id=key)["result"]["availability"] == "AVAILABLE"
+    bridge.close()
+
+
+def test_mcp_scope_and_closed_schema(management):
+    from vip_fvs import mcp_server
+    service, folder = management
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+    handlers = service.mcp_handlers(frozenset({key}))
+    assert {t.name for t in mcp_server._enabled_tool_specs(handlers)} == {
+        "library_list", "library_status", "library_search"}
+    assert not mcp_server._valid_arguments("library_status", {"library_id": key, "path": str(folder)})
+    assert not mcp_server._valid_arguments("library_search", {"library_id": key, "query": "x", "top_k": True})
+    assert handlers["library_status"](library_id=key)["coverage"] == "UNPUBLISHED"
+    assert service.mcp_handlers(frozenset())["library_list"]()["libraries"] == []
+    with pytest.raises(ValueError):
+        service.mcp_handlers(frozenset())["library_status"](library_id=key)
+    with pytest.raises((TypeError, ValueError)):
+        handlers["library_list"](path=str(folder))
