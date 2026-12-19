@@ -96,7 +96,7 @@ def test_generated_decode_native_offset_and_staging(tmp_path, monkeypatch):
     assert window.end_pts_exclusive == 63000
     from vip_fvs.personal_delivery import resolve_playback
     reply = resolve_playback(root, entry.occurrence_id, entry.source_revision_id,
-                             dict(stream_index=0, timebase_num=1, timebase_den=9000, start_pts=36000))
+                             dict(relative_path=entry.relative_path, stream_index=0, timebase_num=1, timebase_den=9000, start_pts=36000))
     assert reply["relative_pts"] == 18000 and reply["source_path"] == str(clip)
     with pytest.raises(ValueError):
         resolve_playback(root, entry.occurrence_id, "wrong", {})
@@ -315,12 +315,21 @@ def test_shared_start_serialized(tmp_path):
     import time
 
     starts = []
+    import socket
+    servers = []
     def spawn():
         starts.append(True)
         time.sleep(.08)
-        (tmp_path / "owner.sock").touch()
-    with ThreadPoolExecutor(2) as pool:
-        list(pool.map(lambda _: delivery.ensure_owner(tmp_path, spawn, lambda: True), range(2)))
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        srv.bind(str(tmp_path / "owner.sock"))
+        srv.listen(4)
+        servers.append(srv)
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(lambda _: delivery.ensure_owner(tmp_path, spawn, lambda: True), range(2)))
+    finally:
+        for srv in servers:
+            srv.close()
     assert len(starts) == 1
     with pytest.raises(RuntimeError):
         delivery.ensure_owner(tmp_path, spawn, lambda: False)
