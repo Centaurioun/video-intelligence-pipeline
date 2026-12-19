@@ -87,4 +87,26 @@ The CP02 fixture subset passed 17 tests; `xcrun swift test` passed 349 tests wit
 
 Independent native source review lane `01a28e50-7455-7ae3-8761-08e8544e124f` (GPT-6 Luna Medium; isolated detached worktree at exact `b94fc0ed`/`ed346029`) completed targeted follow-up inspection. It found no confirmed must-fix defect in the reviewed release runtime/launcher/Desktop source slice and withdrew its initial activation finding. Same-UID staging/store custody risks and injected pointer-replacement failure remain NOT_OBSERVED. See [CP02_INDEPENDENT_REVIEW.md](CP02_INDEPENDENT_REVIEW.md); no review files were authored by the reviewer.
 
-Controller state remains RUL-394: CP02 active; CP04 read-only; CP05–08 pending; model execution, package downloads and Owner activation not authorized. Candidate commit `b94fc0ed` is not yet the final CP02 acceptance decision. Execution-branch remote synchronization is pending the next commit/push checkpoint.
+## VIP-RUL-395 disposition
+
+RUL-395 accepts CP02 for engineering scheduling with T12 PARTIAL and T20 NOT_OBSERVED retained, accepts reuse of the existing combined Python environment with lock reproducibility drift, and records that the installed native GUI and retrieval workflow were not observed. CP02-R01 (model references) and CP02-R02 (library/index preservation) transfer to CP06/CP08; CP02-R03 (GUI workflow) to CP06; CP02-R04 requires CP06 to build and verify from its exact frozen candidate; CP02-R05 pointer-replacement failure injection goes to CP06 or CP07. The contradictory historical CP02 status in `CP02_IMPLEMENTATION_PROGRESS.md` must be superseded by its appended RUL-395 closure section.
+
+CP04 is active. RUL-395 authorizes detailed architecture design and bounded reversible model-free local IPC prototypes in isolated temporary user-owned directories, including P01–P18, but does not authorize a persistent product service. No real EG2/MPS, package downloads, protected archive access, Owner activation, RC01 modification, client-config automation, privileged launchd, TCP or external service. The design must resolve both orphan prevention and independent termination of blocked native work. CP05 has read-only architecture investigation authorization only; no production implementation or real folder indexing.
+
+CP04 detailed-design packet and executable prototype plan are in [CP04_DETAILED_ARCHITECTURE.md](CP04_DETAILED_ARCHITECTURE.md) and [CP04 model-owner plan](../../superpowers/plans/2026-12-19-vip-cp04-model-owner-architecture-and-prototype.md). Initial generated P11/P12 lifecycle probe: `/tmp/vip_cp04_lifecycle_probe.py`, SHA-256 `9b05dd7dedb224a476066d907b6cede80fff32c353085f6e087056303b3e7bf0`; worker-held `flock` remained held during blocked fake work, was released after live-controller termination, and an independently watched controller pipe EOF caused an orphaned generated worker to exit after controller SIGKILL. No real/native/MPS operation. P01–P10, P13–P17 and full P18 remain NOT_RUN. Targeted CP05 findings distinguish immutable snapshot/search from missing folder-to-index UI/acquisition; no folder was accessed.
+
+This checkpoint's source is documentation and generated-workflow evidence only. `git diff --check` passed. `scripts/verify-workspace.sh --feature-worktree` passed with one external reference-pack source/map check SKIPPED/NOT_OBSERVED; source-authorization enforcement was DISABLED_BY_OWNER; high-confidence tracked secret scan had no matches. The exact accepted anchor for this turn was `692ad916615877d9ca98a690f6fc32cdd231aaba` / `f9d0bc27200ec4c0c5cce9e39acf6be8e7ad6696`; local campaign, fetched remote campaign and trees matched at start; canonical local/origin `main` both remained `4dda87bdc4e90d2b30cfb23280e91827d7b2ae50`.
+
+```yaml
+latest_principal_architect_ruling: VIP-RUL-395
+accepted_engineering_anchor: 692ad916615877d9ca98a690f6fc32cdd231aaba
+closed_packages: [CP00, CP01, CP02, CP03]
+active_implementation: []
+active_architecture_and_model_free_prototyping: [CP04]
+active_read_only_investigation: [CP05]
+pending_packages: [CP06, CP07, CP08]
+real_model_execution: NOT_AUTHORIZED
+package_downloads: NOT_AUTHORIZED
+owner_runtime_activation: NOT_AUTHORIZED
+production_model_owner: NOT_AUTHORIZED
+```
