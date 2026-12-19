@@ -27,7 +27,6 @@ def _release(workspace: Path) -> Path:
         "config/runtime/eg2-mps-py313-darwin-arm64-v2.json": "{}\n",
         "requirements/vip04-mcp.lock": "# fixture lock\n",
         "requirements/vip04-mcp.in": "# fixture direct requirements\n",
-        "requirements/vip-eg2-mps-py313-darwin-arm64-v2.in": "# fixture direct requirements\n",
         "requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock": "# fixture lock\n",
     }.items():
         target = application / name
@@ -172,7 +171,6 @@ def test_activation_pins_old_process_and_rollback_restores_previous(tmp_path: Pa
                  "application/src/gate0/canonical_json.py", "application/experiments/persistent_local_index/__init__.py",
                  "application/config/runtime/eg2-mps-py313-darwin-arm64-v2.json",
                  "application/requirements/vip04-mcp.in", "application/requirements/vip04-mcp.lock",
-                 "application/requirements/vip-eg2-mps-py313-darwin-arm64-v2.in",
                  "application/requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock"):
         target = stage / path
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -237,7 +235,7 @@ def test_stable_launcher_runs_both_installed_surfaces_without_worktree_paths(tmp
         target = app / "requirements" / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text("# fixture lock\n", encoding="utf-8")
-    for name in ("vip04-mcp.in", "vip-eg2-mps-py313-darwin-arm64-v2.in"):
+    for name in ("vip04-mcp.in",):
         target = app / "requirements" / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text("# fixture requirements\n", encoding="utf-8")

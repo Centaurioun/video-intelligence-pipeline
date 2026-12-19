@@ -31,7 +31,6 @@ def fixture_repo(root: Path) -> tuple[str, str]:
         "config/runtime/eg2-mps-py313-darwin-arm64-v2.json": "{}\n",
         "requirements/vip04-mcp.lock": "mcp==0\n",
         "requirements/vip04-mcp.in": "mcp==0\n",
-        "requirements/vip-eg2-mps-py313-darwin-arm64-v2.in": "torch==0\n",
         "requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock": "torch==0\n",
         "src/vip_fvs/fixtures/secret.py": "DO_NOT_SHIP = True\n",
         "src/vip_fvs/tests/test_only.py": "DO_NOT_SHIP = True\n",
