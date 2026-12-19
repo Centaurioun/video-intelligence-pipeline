@@ -618,3 +618,40 @@ def test_production_queue_pressure_across_clients_and_cancel():
     finally:
         guardian.release.set()
         scheduler.close()
+
+
+def test_atomic_socket_publication_and_second_owner_refusal(tmp_path):
+    import stat
+    path = tmp_path / "atomic.sock"
+    guardian = FakeGuardian()
+    controller = PersonalModelController(path, guardian, RELEASE)
+    try:
+        assert path.exists()
+        assert stat.S_IMODE(path.lstat().st_mode) == 0o600
+        leftovers = [p.name for p in tmp_path.iterdir() if p.name.startswith(".o")]
+        assert leftovers == []
+        with pytest.raises(FileExistsError, match="SOCKET_PATH_ALREADY_EXISTS"):
+            PersonalModelController(path, guardian, RELEASE)
+    finally:
+        controller.close()
+    assert not path.exists()
+
+
+def test_health_fast_path_answers_immediately_under_blocked_lane():
+    guardian = FakeGuardian()
+    scheduler = FairRequestScheduler(guardian, RELEASE, queue_limit_per_client=2)
+    got, add = result_box()
+    try:
+        assert scheduler.submit(request("a", text="block"), add)
+        assert guardian.entered.wait(2)
+        assert scheduler.submit(request("b", text="queued"), add)
+        health = request("c", operation=Operation.HEALTH)
+        assert scheduler.submit(health, add)
+        health_resp = next(r for r in got if r.request_id == health.request_id)
+        assert health_resp.status is ResponseStatus.OK
+        assert health_resp.lifecycle is LifecycleState.READY
+        assert health_resp.result["active_client_id"] == "a"
+        assert "b" in health_resp.result["queued_client_ids"]
+    finally:
+        guardian.release.set()
+        scheduler.close()

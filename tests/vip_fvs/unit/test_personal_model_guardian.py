@@ -418,3 +418,109 @@ def test_rapid_generated_handoffs(tmp_path):
         finally:
             guardian.close()
         assert not guardian_lock_is_busy(lock)
+
+
+def test_receive_discards_stale_seq_reply_and_skips_progress_frames():
+    from collections import deque
+
+    class FakeConn:
+        def __init__(self, items):
+            self._items = deque(items)
+        def poll(self, timeout):
+            return bool(self._items)
+        def recv(self):
+            return self._items.popleft()
+
+    g = WorkerGuardian.__new__(WorkerGuardian)
+    g._state = "READY"
+    g._failed = False
+    g._connection = FakeConn([
+        {"kind": "starting", "seq": None},
+        {"kind": "lock_acquired", "seq": None},
+        {"kind": "constructing", "seq": None},
+        {"kind": "result", "value": "stale", "seq": 1},
+        {"kind": "worker_exited", "exitcode": -9, "seq": None},
+        {"kind": "result", "value": "fresh", "seq": 2},
+    ])
+    resp = g._receive(1.0, expected_seq=2)
+    assert resp == {"kind": "result", "value": "fresh", "seq": 2}
+    assert g._state == "FAILED_WORKER_UNAVAILABLE"
+
+
+def test_restart_drains_unsolicited_worker_exited_and_progress_frames():
+    import threading
+    from collections import deque
+
+    class FakeConn:
+        def __init__(self, stale_items, reply_items):
+            self._stale = deque(stale_items)
+            self._replies = deque(reply_items)
+            self.sent = []
+        def poll(self, timeout):
+            if timeout == 0:
+                return bool(self._stale)
+            return bool(self._stale or self._replies)
+        def recv(self):
+            if self._stale:
+                return self._stale.popleft()
+            return self._replies.popleft()
+        def send(self, msg):
+            self.sent.append(msg)
+
+    g = WorkerGuardian.__new__(WorkerGuardian)
+    g._closed = False
+    g._failed = False
+    g._state = "FAILED_WORKER_UNAVAILABLE"
+    g._seq = 5
+    g._operation_lock = threading.Lock()
+    g._connection = FakeConn(
+        stale_items=[
+            {"kind": "worker_exited", "exitcode": 1, "seq": None},
+            {"kind": "result", "value": "stale", "seq": 5},
+        ],
+        reply_items=[
+            {"kind": "worker_exited", "exitcode": 1, "seq": None},
+            {"kind": "starting", "seq": None},
+            {"kind": "result", "value": "stale", "seq": 5},
+            {"kind": "ready", "seq": 6},
+        ],
+    )
+    g.restart(timeout=1.0)
+    assert g._state == "READY"
+    assert g._connection.sent == [{"kind": "restart", "seq": 6}]
+
+
+def test_abort_active_pipe_cancels_in_flight_request_after_worker_exit(tmp_path):
+    import threading
+    lock = tmp_path / "abort.lock"
+    marker = tmp_path / "abort-worker"
+    guardian = WorkerGuardian(lock, _block_until_close_worker, (str(marker),))
+    errors = []
+    req_id = "req-abort-1"
+
+    def run_req():
+        try:
+            guardian.request({"request_id": req_id, "kind": "block"}, timeout=10.0)
+        except GuardianError as exc:
+            errors.append(str(exc))
+
+    try:
+        t = threading.Thread(target=run_req)
+        t.start()
+        deadline = time.monotonic() + 2.0
+        aborted = False
+        while time.monotonic() < deadline:
+            if guardian.abort_active(req_id):
+                aborted = True
+                break
+            time.sleep(0.01)
+        assert aborted
+        t.join(5.0)
+        assert not t.is_alive()
+        assert errors == ["WORKER_REQUEST_CANCELED"]
+        assert guardian.lifecycle == "FAILED_WORKER_UNAVAILABLE"
+        assert not guardian_lock_is_busy(lock)
+        assert not guardian.abort_active(req_id)
+    finally:
+        if guardian.guardian_alive:
+            guardian.close()

@@ -58,7 +58,26 @@ class FairRequestScheduler:
             reply(self._response(request, ResponseStatus.OK if canceled else ResponseStatus.REFUSED,
                                  code, {"target_request_id": request.target_request_id}))
             return canceled
-        if request.operation not in {Operation.EMBED_TEXTS, Operation.EMBED_VIDEOS, Operation.HEALTH}:
+        if request.operation is Operation.HEALTH:
+            with self._condition:
+                if self._stopping:
+                    reply(self._response(request, ResponseStatus.REFUSED, "CONTROLLER_DRAINING"))
+                    return False
+                active_client = self._active.request.client_id if self._active is not None else None
+                queued_clients = list(self._order)
+            if not self._guardian.guardian_alive:
+                reply(self._response(request, ResponseStatus.ERROR, "GUARDIAN_UNAVAILABLE"))
+                return False
+            if self._guardian.lifecycle != "READY":
+                reply(self._response(request, ResponseStatus.ERROR, "WORKER_UNAVAILABLE"))
+                return False
+            reply(self._response(request, ResponseStatus.OK, result={
+                "lifecycle": "READY",
+                "active_client_id": active_client,
+                "queued_client_ids": queued_clients,
+            }))
+            return True
+        if request.operation not in {Operation.EMBED_TEXTS, Operation.EMBED_VIDEOS}:
             reply(self._response(request, ResponseStatus.REFUSED, "OPERATION_UNSUPPORTED"))
             return False
         key = (request.client_id, request.request_id)
@@ -214,6 +233,11 @@ class FairRequestScheduler:
                 response = self._response(pending.request, ResponseStatus.OK, result=raw.get("result", raw))
             except GuardianError as exc:
                 response = self._response(pending.request, ResponseStatus.ERROR, str(exc))
+                if self._guardian.lifecycle == "FAILED_WORKER_UNAVAILABLE":
+                    try:
+                        self._guardian.restart(timeout=30.0)
+                    except (GuardianError, Exception):
+                        pass
             except Exception:
                 response = self._response(pending.request, ResponseStatus.ERROR, "WORKER_RESPONSE_INVALID")
             with self._condition:
@@ -236,17 +260,38 @@ class PersonalModelController:
         if self.path.exists() or self.path.is_symlink(): raise FileExistsError("SOCKET_PATH_ALREADY_EXISTS")
         self._scheduler = FairRequestScheduler(guardian, release, queue_limit_per_client=queue_limit_per_client)
         self._server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        bound = False
+        tmp_sock = self.path.parent / f".o{uuid.uuid4().hex[:4]}"
+        if len(str(tmp_sock).encode("utf-8")) > 103:
+            self._server.close()
+            self._scheduler.close()
+            raise ValueError("SOCKET_TMP_PATH_TOO_LONG")
+        tmp_bound = False
+        published = False
         try:
-            self._server.bind(str(self.path))
+            self._server.bind(str(tmp_sock))
+            tmp_bound = True
+            os.chmod(tmp_sock, 0o600)
+            self._server.listen(16)
+            self._server.settimeout(.1)
+            try:
+                os.link(tmp_sock, self.path)
+            except FileExistsError:
+                raise FileExistsError("SOCKET_PATH_ALREADY_EXISTS")
+            published = True
             self._endpoint = self.path.lstat()
-            bound = True
-            os.chmod(self.path,0o600); self._server.listen(16); self._server.settimeout(.1)
+            tmp_sock.unlink()
+            tmp_bound = False
         except BaseException:
             self._server.close()
-            if bound:
+            if tmp_bound and not published:
+                try:
+                    tmp_sock.unlink()
+                except FileNotFoundError:
+                    pass
+            if published:
                 self._remove_endpoint()
-            self._scheduler.close(); raise
+            self._scheduler.close()
+            raise
         self._closed=threading.Event(); self._clients:set[threading.Thread]=set()
         self._connections:set[socket.socket]=set(); self._connection_lock=threading.Lock()
         self._accept_thread=threading.Thread(target=self._accept,name="vip-model-controller-accept",daemon=True); self._accept_thread.start()
