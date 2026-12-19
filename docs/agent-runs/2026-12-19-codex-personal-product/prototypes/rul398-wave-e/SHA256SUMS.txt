@@ -1,0 +1,4 @@
+1388caacb2e870d93527ab6828094dc1db34f2cb54aeaec4466626258b25517d  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-wave-e/wave_e.py
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-wave-e/wave-e.stderr
+a5843199136406dc65db453b1ee6e1b47385cb87b6577318ee3b5bd242927e51  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-wave-e/README.md
+b5c55700a4eb6443b78d573dd62c2675fdd6e1752212f16e0ff40b0a7030b2ce  docs/agent-runs/2026-12-19-codex-personal-product/prototypes/rul398-wave-e/wave-e-result.json

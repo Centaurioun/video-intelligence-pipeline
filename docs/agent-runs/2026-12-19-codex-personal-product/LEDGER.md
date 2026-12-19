@@ -205,3 +205,13 @@ package_downloads: NOT_AUTHORIZED
 owner_runtime_activation: NOT_AUTHORIZED
 canonical_main_modification: NOT_AUTHORIZED
 ```
+
+## VIP-RUL-398 continuation — G06 recovery and Wave B/C/D evidence
+
+RUL-398 supersedes earlier CP04 prototype status: G06-R1–R7 and Waves B–E are authorized; CP04 production topology remains pending. G06-R evidence is preserved in [recovery packet](prototypes/rul398-g06-recovery/README.md). Generated checks characterize orphan detection, exclusive recovery locking, stale unrelated identity refusal, native-blocked worker termination, denied replacement when termination is unconfirmed, exactly-one contender after recovery, and recovery-process death. The prototype's check-to-signal race is unresolved and explicitly disqualifies the fixture as a production process-identity mechanism.
+
+Generated Wave B/C/D observations and source are in [RUL-398 Wave B/C/D](prototypes/rul398-wave-bcd/README.md). These include one global lock across two release runtime directories, a direct-child crash/reap lock-release path, a sustained fairness trace, and a separate asynchronous framing/lifecycle probe. P14 is only a process-local allocation sample; P15 phases are minimal generated child stop fixtures. P17 coverage remains bounded. No production runtime or integrated Desktop/MCP execution is established. Wave E and full P01–P18 / G01–G10 consolidation remain open.
+
+RUL-398 Wave E has an initial integrated generated trace: two compatible clients received queued acknowledgements before owner loss; both transport streams then terminated, no request replay was observed, a worker-held global lock denied replacement, and release mismatch was rejected. This is not sufficient for integrated acceptance: see [Wave E evidence](prototypes/rul398-wave-e/README.md). Broad G08 concurrency and repeated integrated stress remain open.
+
+Wave E was extended with 20 generated concurrent G08 stop-request races. All 20 direct-child workers reached a terminal state and released their lock; this is a narrow signal-race fixture, not two complete supervisors or production identity. See the detailed per-iteration rows in [Wave E evidence](prototypes/rul398-wave-e/README.md).

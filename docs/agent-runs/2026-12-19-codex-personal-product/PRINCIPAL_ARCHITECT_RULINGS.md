@@ -108,3 +108,7 @@ These packages are not blanket implementation authorization. Each package requir
 - CP02 design is released. Prefer a versioned user-owned runtime; inspect and ship the complete `src` plus necessary `experiments` import closure, resolve the same immutable release for Desktop/MCP, reuse the compatible Python environment and existing models, support atomic activation/rollback, and require no sudo. Package alternatives and implementation acceptance tests are recorded in `CP02_CP03_PREPARATION.md`. Production installation changes remain pending design review.
 - No further real-model execution or package downloads are authorized. The new process architecture cannot inherit live qualification from the prior in-process implementation.
 - Next sequence: complete F02 and CP02 design evidence, submit to the Architect, then close CP01 only after evidence review; proceed to CP02 implementation after design approval.
+
+## VIP-RUL-398 — Guardian A3 acceptance and continuation
+
+RUL-398 accepts G01–G10 and repeated G03/G05b/G09 evidence with limits. G06 combined Controller+Guardian loss leaves an orphan worker holding its resource lock; resource exclusion is supported, automatic recovery is unresolved. CP04-R01 requires safe subsequent-start recovery; CP04-R02 requires a platform-backed process identity/signal authority. G06-R1–R7 and Waves B–E are authorized; CP05 remains read-only; CP04 production topology and implementation remain pending. See the live ruling in the active Architect conversation and the amended executable plan for the binding details.
