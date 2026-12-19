@@ -2,7 +2,9 @@
 
 - **Campaign:** `VIP-RCS-01` — Reliability, Correctness & Scale Readiness (Phase 0 Planning & Architecture)
 - **Campaign Mode:** Documentation-only + selective bounded generated-fixture diagnostics in `/tmp` (Benchmark Integrity Mode)
-- **Ledger Checkpoint:** **Checkpoint 6 — `VIP-RUL-456` Approved & Frozen (`C1–C5` v2 + §3 Amendments; `P-00` & Wave A Generated-Only Released)** (`2026-12-20`)
+- **Ledger Checkpoint:** **Checkpoint 7 — `VIP-RUL-458` Complete: `RC02_GENERATED_QUALIFIED`** (`2026-12-20`)
+- **Frozen Qualified Candidate:** `antigravity/vip-rc02-implementation-20261220` @ **`521996a394a572f48d569f622eeef1181b7abdb9`** (tree `6fcf82d06da3dcebcee569ac8ed0bc0eaf788a93`; RSA-signed; `214 passed, 1 skipped` single-run Python; `373 executed, 366 passed, 7 skipped, 0 failures` Swift Debug; Release `codesign --verify --deep --strict` valid; `SWARM-Q1–Q4` all `PASS_WITH_LIMITATIONS`).
+- **Final Certification Packet:** [`RC02_GENERATED_QUALIFICATION_PACKET.md`](./RC02_GENERATED_QUALIFICATION_PACKET.md) *(operational acceptance `SWARM-Q5` and `Wave G` remain held)*.
 
 ### Frozen `VIP-RUL-456` Contract Fingerprints (`docs/superpowers/specs/2026-12-19-vip-rcs01-design.md`)
 - `design.md`: `70a689539c353a507b1a2a38244bad968a3440838480a4140b48ba57a50d2681`
