@@ -141,6 +141,95 @@ def authenticate_actual_pilot_video_snapshot(
     )
 
 
+def authenticate_personal_local_video_snapshot(
+    index_root: str | Path,
+    authority: object,
+    admission_trust: object,
+):
+    """Authenticate the explicitly pinned personal-local admitted generation."""
+    from persistent_local_index.video_persistence import read_personal_local_video_revision, video_revision_paths
+    from .personal_local_retrieval import (
+        AuthenticatedPersonalLocalVideoSnapshot, PersonalLocalAdmissionTrustExpectation,
+        PersonalLocalRetrievalAuthority, _SEAL as _PERSONAL_RETRIEVAL_SEAL,
+    )
+
+    if (type(authority) is not PersonalLocalRetrievalAuthority
+            or authority._seal is not _PERSONAL_RETRIEVAL_SEAL
+            or authority.mode != "PERSONAL_LOCAL"
+            or type(admission_trust) is not PersonalLocalAdmissionTrustExpectation):
+        raise ValueError("PERSONAL_LOCAL_RETRIEVAL_CAPABILITY_REQUIRED")
+    if (authority.generation_id, authority.revision_id, authority.admission_receipt_sha256) != (
+        admission_trust.video_generation_id, admission_trust.video_revision_id,
+        admission_trust.admission_receipt_sha256,
+    ):
+        raise ValueError("PERSONAL_LOCAL_INDEX_SCOPE_MISMATCH")
+    paths = video_revision_paths(Path(index_root), authority.generation_id, authority.revision_id)
+    snapshot = read_personal_local_video_revision(paths, admission_trust)
+    if (snapshot.generation_id, snapshot.revision_id, snapshot.video_space_id, snapshot.runtime_identity) != (
+        authority.generation_id, authority.revision_id, authority.video_space_id,
+        authority.profile_fingerprint,
+    ):
+        raise ValueError("PERSONAL_LOCAL_INDEX_IDENTITY_MISMATCH")
+    return AuthenticatedPersonalLocalVideoSnapshot(
+        snapshot, authority.admission_receipt_sha256,
+        _seal=AuthenticatedPersonalLocalVideoSnapshot._SNAPSHOT_SEAL,
+    )
+
+
+def retrieve_personal_local_video_windows(
+    authenticated_snapshot: object,
+    text_runtime: object,
+    query: str,
+    authority: object,
+    *,
+    top_k: int = 10,
+):
+    """Run the shared embedding/scoring path without pilot authority or budgets."""
+    import math
+    import numpy as np
+    from .personal_local_retrieval import (
+        AuthenticatedPersonalLocalVideoSnapshot, PersonalLocalRetrievalAuthority,
+        PersonalLocalRetrievalResult, _SEAL as _PERSONAL_RETRIEVAL_SEAL,
+    )
+    from .video_retrieval import _require_compatible_snapshot, _score_video_window_snapshot
+
+    if (type(authenticated_snapshot) is not AuthenticatedPersonalLocalVideoSnapshot
+            or type(authority) is not PersonalLocalRetrievalAuthority
+            or authority._seal is not _PERSONAL_RETRIEVAL_SEAL):
+        raise ValueError("PERSONAL_LOCAL_RETRIEVAL_INPUTS_REQUIRED")
+    if type(query) is not str or not query.strip() or type(top_k) is not int or not 1 <= top_k <= 100:
+        raise ValueError("PERSONAL_LOCAL_QUERY_INVALID")
+    snapshot = authenticated_snapshot.snapshot
+    if (authenticated_snapshot.admission_receipt_sha256 != authority.admission_receipt_sha256
+            or (snapshot.generation_id, snapshot.revision_id, snapshot.video_space_id,
+                snapshot.runtime_identity) != (authority.generation_id, authority.revision_id,
+                                                authority.video_space_id, authority.profile_fingerprint)):
+        raise ValueError("PERSONAL_LOCAL_INDEX_SCOPE_MISMATCH")
+    runtime_identity = getattr(text_runtime.profile, "runtime_identity", None)
+    profile_fingerprint = getattr(text_runtime.profile, "profile_fingerprint", None)
+    if (runtime_identity != authority.runtime_identity
+            or profile_fingerprint != authority.profile_fingerprint):
+        raise ValueError("PERSONAL_LOCAL_RUNTIME_IDENTITY_MISMATCH")
+    _require_compatible_snapshot(snapshot, authority.generation_id, authority.revision_id, text_runtime)
+    batch = text_runtime.embed_texts((query,))
+    if type(batch) not in (tuple, list, np.ndarray) or len(batch) != 1:
+        raise ValueError("PERSONAL_LOCAL_QUERY_EMBEDDING_INVALID")
+    try:
+        vector = batch[0]
+        if len(vector) == 0 or not all(math.isfinite(float(value)) for value in vector):
+            raise ValueError("PERSONAL_LOCAL_QUERY_EMBEDDING_INVALID")
+    except (TypeError, ValueError, OverflowError) as exc:
+        if isinstance(exc, ValueError) and str(exc) == "PERSONAL_LOCAL_QUERY_EMBEDDING_INVALID":
+            raise
+        raise ValueError("PERSONAL_LOCAL_QUERY_EMBEDDING_INVALID")
+    hits = _score_video_window_snapshot(snapshot, vector, text_runtime.profile, top_k)
+    return PersonalLocalRetrievalResult(
+        hashlib.sha256(query.encode("utf-8", "strict")).hexdigest(),
+        snapshot.generation_id, snapshot.revision_id, snapshot.video_space_id,
+        profile_fingerprint, hits,
+    )
+
+
 def retrieve_actual_pilot_video_windows(
     authenticated_snapshot: AuthenticatedPilotVideoSnapshot,
     runtime: PilotRuntime,

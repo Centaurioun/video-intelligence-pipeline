@@ -34,6 +34,13 @@ struct ActualPilotRetrievalStartupConfiguration: Equatable, Sendable {
     }
 }
 
+struct PersonalLocalRetrievalStartupConfiguration: Equatable, Sendable {
+    let configPath: String
+    fileprivate var arguments: [(String, String)] {
+        [("--personal-local-retrieval-config", configPath)]
+    }
+}
+
 struct BridgeStartupSettings: Equatable, Sendable {
     var pythonPath: String = ""
     var projectRoot: String = ""
@@ -56,6 +63,7 @@ struct BridgeStartupSettings: Equatable, Sendable {
     var expectedMediaPresentationConfigSHA256: String = ""
     var personalLocalLibrarySearchConfiguration: PersonalLocalLibrarySearchStartupConfiguration?
     var actualPilotRetrievalConfiguration: ActualPilotRetrievalStartupConfiguration? = nil
+    var personalLocalRetrievalConfiguration: PersonalLocalRetrievalStartupConfiguration? = nil
 }
 
 struct PersonalLocalLibrarySearchStartupConfiguration: Equatable, Sendable {
@@ -165,12 +173,19 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
     if let actualPilot = settings.actualPilotRetrievalConfiguration {
         guard !actualPilot.configPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               isValidSHA256(actualPilot.expectedConfigSHA256),
+              settings.personalLocalRetrievalConfiguration == nil,
               !usesRealEG2,
               !usesLocalV2,
               !usesPersonalLocalLibrary else {
             throw BridgeError.invalidArguments
         }
         for (name, value) in actualPilot.arguments { arguments += [name, value] }
+    } else if let personalLocal = settings.personalLocalRetrievalConfiguration {
+        guard !personalLocal.configPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !usesRealEG2, !usesLocalV2, !usesPersonalLocalLibrary else {
+            throw BridgeError.invalidArguments
+        }
+        for (name, value) in personalLocal.arguments { arguments += [name, value] }
     } else if usesRealEG2 {
         if !settings.realEG2ModelRoot.isEmpty {
             arguments += ["--real-eg2-model-root", settings.realEG2ModelRoot]
@@ -269,6 +284,7 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
     var hybridConfigPath: String = ""
     var videoConfigPath: String = ""
     var actualPilotRetrievalConfiguration: ActualPilotRetrievalStartupConfiguration? = nil
+    var personalLocalRetrievalConfiguration: PersonalLocalRetrievalStartupConfiguration? = nil
 
     static func parse(arguments: [String]) -> CoreBridgeStartupConfiguration? {
         let singleFlags: Set<String> = [
@@ -283,6 +299,7 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
             "--video-config-json",
             "--actual-pilot-retrieval-config",
             "--expected-actual-pilot-retrieval-config-sha256",
+            "--personal-local-retrieval-config",
         ]
         let sourceManifestFlag = "--source-manifest-json"
         var singleValues: [String: String] = [:]
@@ -328,6 +345,15 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
         default:
             return nil
         }
+        let personalPath = singleValues["--personal-local-retrieval-config"]
+        let personalConfiguration: PersonalLocalRetrievalStartupConfiguration?
+        if let personalPath {
+            guard actualPilotConfiguration == nil,
+                  !personalPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            personalConfiguration = PersonalLocalRetrievalStartupConfiguration(configPath: personalPath)
+        } else {
+            personalConfiguration = nil
+        }
         return CoreBridgeStartupConfiguration(
             pythonPath: singleValues["--python-path"] ?? "",
             projectRoot: singleValues["--project-root"] ?? "",
@@ -339,7 +365,8 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
             modelProfilePath: singleValues["--model-profile-json"] ?? "",
             hybridConfigPath: singleValues["--hybrid-config-json"] ?? "",
             videoConfigPath: singleValues["--video-config-json"] ?? "",
-            actualPilotRetrievalConfiguration: actualPilotConfiguration
+            actualPilotRetrievalConfiguration: actualPilotConfiguration,
+            personalLocalRetrievalConfiguration: personalConfiguration
         )
     }
 }
@@ -1765,6 +1792,9 @@ final class DiscoveryModel: ObservableObject {
     @Published var actualPilotRetrievalConfiguration: ActualPilotRetrievalStartupConfiguration? = nil {
         didSet { if oldValue != actualPilotRetrievalConfiguration { handleStartupSettingsChange() } }
     }
+    @Published var personalLocalRetrievalConfiguration: PersonalLocalRetrievalStartupConfiguration? = nil {
+        didSet { if oldValue != personalLocalRetrievalConfiguration { handleStartupSettingsChange() } }
+    }
     @Published var query = ""
     @Published var candidates: [BridgeCandidate] = []
     @Published var selectedCandidate: BridgeCandidate?
@@ -2088,7 +2118,8 @@ final class DiscoveryModel: ObservableObject {
             hybridConfigPath = coreStartup.hybridConfigPath
             videoConfigPath = coreStartup.videoConfigPath
             actualPilotRetrievalConfiguration = coreStartup.actualPilotRetrievalConfiguration
-            if actualPilotRetrievalConfiguration != nil {
+            personalLocalRetrievalConfiguration = coreStartup.personalLocalRetrievalConfiguration
+            if actualPilotRetrievalConfiguration != nil || personalLocalRetrievalConfiguration != nil {
                 retrievalMode = .video
             }
         }
@@ -2176,7 +2207,8 @@ final class DiscoveryModel: ObservableObject {
             mediaPresentationConfigPath: mediaPresentationStartupConfiguration?.configPath ?? "",
             expectedMediaPresentationConfigSHA256: mediaPresentationStartupConfiguration?.configSHA256 ?? "",
             personalLocalLibrarySearchConfiguration: personalLocalLibrarySearchStartupConfiguration,
-            actualPilotRetrievalConfiguration: actualPilotRetrievalConfiguration
+            actualPilotRetrievalConfiguration: actualPilotRetrievalConfiguration,
+            personalLocalRetrievalConfiguration: personalLocalRetrievalConfiguration
         )
     }
 
@@ -3185,9 +3217,12 @@ final class DiscoveryModel: ObservableObject {
                 self.acknowledgedActualPilotSnapshot = snapshot
                 self.acknowledgedActualPilotContextID = startupContextID
             }
-            let sessionLabel = settings.actualPilotRetrievalConfiguration != nil
+            let sessionLabel = settings.personalLocalRetrievalConfiguration != nil
+                ? "personal local retrieval session"
+                : (settings.actualPilotRetrievalConfiguration != nil
                 ? "actual-pilot retrieval session"
                 : (settings.localV2Selected ? "local V2 session" : "local synthetic runtime")
+                )
             status = "\(videoHits.count) VIDEO_WINDOW hits · \(sessionLabel)"
             let generation = videoHitPreviewGeneration
             let hitsForPreview = videoHits
@@ -3414,7 +3449,8 @@ final class DiscoveryModel: ObservableObject {
                                 "query": submission.query, "top_k": 20, "per_query_top_k": 10,
                             ])
                         case .video:
-                            if settings.actualPilotRetrievalConfiguration != nil {
+                            if settings.actualPilotRetrievalConfiguration != nil
+                                || settings.personalLocalRetrievalConfiguration != nil {
                                 return try bridge.run(settings: settings, operation: "search_actual_pilot_video", arguments: ["query": submission.query, "top_k": 20])
                             }
                             if settings.localV2Selected {

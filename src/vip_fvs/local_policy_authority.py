@@ -370,8 +370,23 @@ def assert_no_emergency_stop(policy: VerifiedLocalPolicyAuthority) -> None:
     if type(policy) is not VerifiedLocalPolicyAuthority:
         raise ValueError("LOCAL_POLICY_VERIFIED_AUTHORITY_REQUIRED")
     candidates = tuple(dict.fromkeys((*policy.emergency_stop_paths, *DEFAULT_EMERGENCY_STOP_PATHS)))
+    assert_no_emergency_stop_paths(candidates)
+
+
+def assert_no_emergency_stop_paths(paths: Sequence[str | Path] = DEFAULT_EMERGENCY_STOP_PATHS) -> None:
+    """Check stop markers without loading or validating an authority policy."""
+    try:
+        candidates = tuple(dict.fromkeys(Path(path) for path in paths))
+    except (OSError, TypeError, ValueError) as exc:
+        raise ValueError("LOCAL_POLICY_EMERGENCY_STOP_INSPECTION_FAILED") from exc
     for stop_path in candidates:
-        if os.path.lexists(stop_path):
+        try:
+            stop_path.lstat()
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            raise ValueError("LOCAL_POLICY_EMERGENCY_STOP_INSPECTION_FAILED") from exc
+        else:
             raise ValueError("LOCAL_POLICY_EMERGENCY_STOP_ACTIVE")
 
 
@@ -382,9 +397,23 @@ class EmergencyStopMonitor:
         if type(policy) is not VerifiedLocalPolicyAuthority:
             raise TypeError("LOCAL_POLICY_VERIFIED_AUTHORITY_REQUIRED")
         self._policy = policy
+        self._paths: tuple[Path, ...] | None = None
+
+    @classmethod
+    def for_personal_local(
+        cls, paths: Sequence[str | Path] = DEFAULT_EMERGENCY_STOP_PATHS,
+    ) -> "EmergencyStopMonitor":
+        """Monitor the canonical local marker without constructing a policy authority."""
+        monitor = cls.__new__(cls)
+        monitor._policy = None
+        monitor._paths = tuple(Path(path) for path in paths)
+        return monitor
 
     def check(self) -> None:
-        assert_no_emergency_stop(self._policy)
+        if self._paths is not None:
+            assert_no_emergency_stop_paths(self._paths)
+        else:
+            assert_no_emergency_stop(self._policy)
 
 
 def require_local_policy_operation(policy: VerifiedLocalPolicyAuthority, operation: str) -> None:

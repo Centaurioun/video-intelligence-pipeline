@@ -50,6 +50,10 @@ HARD_MAX_OPEN_QUERY_SESSION_TTL_SECONDS = 3600
 DEFAULT_MAX_CAMPAIGN_MODEL_LOADS = 16
 HARD_MAX_CAMPAIGN_MODEL_LOADS = 64
 MAX_OPEN_QUERY_TOP_K = 100
+PERSONAL_LOCAL_MAX_QUERY_SECONDS = 300.0
+PERSONAL_LOCAL_MAX_RSS_BYTES = 12 * 1024 * 1024 * 1024
+PERSONAL_LOCAL_MAX_MPS_BYTES = 12 * 1024 * 1024 * 1024
+PERSONAL_LOCAL_MAX_TEMP_BYTES = 8 * 1024 * 1024 * 1024
 _OPEN_QUERY_LEDGER_SCHEMA_ID = "vip07.actual-pilot-open-query-ledger.v1"
 _OPEN_QUERY_MARKER_SCHEMA_ID = "vip07.actual-pilot-open-query-ledger-marker.v1"
 TRUSTED_GLOBAL_MPS_LOCK_DIR = Path.home() / "Library/Application Support/Centaurioun/VIP"
@@ -199,6 +203,10 @@ def add_actual_pilot_retrieval_startup_arguments(parser: object) -> None:
         default=None,
         help="expected lowercase SHA-256 hex digest of --actual-pilot-retrieval-config",
     )
+    parser.add_argument(
+        "--personal-local-retrieval-config", default=None,
+        help="explicit local PERSONAL_LOCAL retrieval configuration",
+    )
 
 
 def validate_actual_pilot_retrieval_ambiguity(args: object) -> bool:
@@ -209,6 +217,19 @@ def validate_actual_pilot_retrieval_ambiguity(args: object) -> bool:
     """
     config_path = getattr(args, "actual_pilot_retrieval_config", None)
     expected_sha256 = getattr(args, "expected_actual_pilot_retrieval_config_sha256", None)
+    personal_config_path = getattr(args, "personal_local_retrieval_config", None)
+    if personal_config_path is not None:
+        if config_path is not None or expected_sha256 is not None:
+            raise ValueError("PERSONAL_LOCAL_AND_PILOT_CONFIG_AMBIGUOUS")
+        if type(personal_config_path) is not str or not personal_config_path.strip():
+            raise ValueError("PERSONAL_LOCAL_CONFIG_PATH_INVALID")
+        if bool(getattr(args, "fake_embedder", False)) or any(
+            getattr(args, name, None) is not None for name in _LEGACY_REAL_EG2_ARGS
+        ) or bool(getattr(args, "local_v2_selected", False)) or any(
+            getattr(args, name, None) is not None for name in _PERSONAL_LOCAL_ARGS
+        ):
+            raise ValueError("PERSONAL_LOCAL_STARTUP_MODE_AMBIGUOUS")
+        return True
     if config_path is None and expected_sha256 is None:
         return False
     if (
@@ -300,6 +321,9 @@ def load_actual_pilot_retrieval_config(
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID") from exc
     if type(doc) is not dict:
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+    if doc.get("schema_id") == "vip07.personal-local-retrieval-config.v1":
+        from .personal_local_retrieval import load_personal_local_retrieval_config
+        return load_personal_local_retrieval_config(config_path, expected_sha256)  # type: ignore[return-value]
     unknown = set(doc) - _ALL_CONFIG_FIELDS
     if unknown:
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_UNKNOWN_FIELDS")
@@ -1405,7 +1429,7 @@ class ActualPilotRetrievalSession:
     def __init__(
         self,
         *,
-        config: ActualPilotRetrievalConfig,
+        config: object,
         retrieval_authority: object | None,
         admission_trust: object | None,
         runtime: object | None = None,
@@ -1423,12 +1447,25 @@ class ActualPilotRetrievalSession:
         window_retriever: Callable[..., Any] | None = None,
         reservation_consumer: Callable[..., bool] | None = None,
         local_policy: object | None = None,
+        emergency_stop_monitor: object | None = None,
     ) -> None:
-        if type(config) is not ActualPilotRetrievalConfig:
+        from .personal_local_retrieval import (
+            PersonalLocalAdmissionTrustExpectation, PersonalLocalRetrievalAuthority,
+            PersonalLocalRetrievalConfig,
+        )
+
+        is_personal_local = type(config) is PersonalLocalRetrievalConfig
+        if type(config) is not ActualPilotRetrievalConfig and not is_personal_local:
             raise TypeError("ACTUAL_PILOT_RETRIEVAL_CONFIG_REQUIRED")
         if runtime is not None and text_runtime_loader is not None:
             raise ValueError("ACTUAL_PILOT_RUNTIME_MODE_AMBIGUOUS")
         self._config = config
+        self._personal_local_mode = is_personal_local
+        if is_personal_local:
+            if (type(retrieval_authority) is not PersonalLocalRetrievalAuthority
+                    or type(admission_trust) is not PersonalLocalAdmissionTrustExpectation
+                    or retrieval_authority.mode != "PERSONAL_LOCAL"):
+                raise ValueError("PERSONAL_LOCAL_SESSION_CAPABILITIES_REQUIRED")
         self._retrieval_authority = retrieval_authority
         self._admission_trust = admission_trust
         self._runtime = runtime
@@ -1464,9 +1501,48 @@ class ActualPilotRetrievalSession:
         self._cancel_audited = False
         self._close_audited = False
         self._cached_local_policy = local_policy
+        self._personal_stop_monitor = None
+        self._personal_stop_event: threading.Event | None = None
+        self._personal_stop_thread: threading.Thread | None = None
+        if is_personal_local:
+            from .local_policy_authority import EmergencyStopMonitor
+
+            self._personal_stop_monitor = emergency_stop_monitor or EmergencyStopMonitor.for_personal_local()
+            self._personal_stop_monitor.check()
+            self._personal_stop_event = threading.Event()
+            self._personal_stop_thread = threading.Thread(
+                target=self._watch_personal_emergency_stop,
+                name="vip-personal-emergency-stop-watcher",
+                daemon=True,
+            )
+            self._personal_stop_thread.start()
+
+    def _watch_personal_emergency_stop(self) -> None:
+        event = self._personal_stop_event
+        if event is None:
+            return
+        while not event.wait(0.05):
+            try:
+                self._personal_stop_monitor.check()
+            except ValueError:
+                with self._session_lock:
+                    self._cancelled = True
+                    active_runtime = self._loaded_text_runtime
+                self._abort_active_runtime_best_effort(active_runtime)
+                self._terminate_tracked_workers()
+                self._release_resident_after_active_execution()
+                return
+
+    def _stop_personal_emergency_stop_monitor(self) -> None:
+        event = self._personal_stop_event
+        thread = self._personal_stop_thread
+        if event is not None:
+            event.set()
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=1.0)
 
     @property
-    def config(self) -> ActualPilotRetrievalConfig:
+    def config(self) -> object:
         return self._config
 
     @property
@@ -1479,9 +1555,146 @@ class ActualPilotRetrievalSession:
 
     def _is_open_query_mode(self) -> bool:
         return (
+            not self._personal_local_mode
+            and
             self._config.authority_mode == "LOCAL_POLICY"
             and self._config.query_scope_mode == "OPEN_QUERY"
         )
+
+    def _search_personal_local(self, query: str, *, top_k: int) -> dict[str, Any]:
+        from .personal_local_retrieval import (
+            PersonalLocalRetrievalConfig, PersonalLocalRetrievalResult,
+            PersonalLocalRetrievalAuthority,
+        )
+        from .pilot_retrieval import (
+            authenticate_personal_local_video_snapshot,
+            retrieve_personal_local_video_windows,
+        )
+
+        cfg = self._config
+        authority = self._retrieval_authority
+        if type(cfg) is not PersonalLocalRetrievalConfig or type(authority) is not PersonalLocalRetrievalAuthority:
+            raise ValueError("PERSONAL_LOCAL_SESSION_CONFIGURATION_REQUIRED")
+        self._check_not_closed_or_cancelled()
+        if type(top_k) is not int or not 1 <= top_k <= MAX_OPEN_QUERY_TOP_K:
+            raise ValueError("PERSONAL_LOCAL_TOP_K_INVALID")
+        if type(query) is not str or not query.strip() or len(query) > cfg.max_query_chars:
+            raise ValueError("PERSONAL_LOCAL_QUERY_INVALID")
+        self._personal_stop_monitor.check()
+        if self._standalone_mode:
+            _require_offline_containment(self._env_provider() if self._env_provider is not None else None)
+
+        def execute() -> tuple[PersonalLocalRetrievalResult, object]:
+            self._check_not_closed_or_cancelled()
+            authenticated = (self._snapshot_authenticator or authenticate_personal_local_video_snapshot)(
+                cfg.index_root, authority, self._admission_trust,
+            )
+            if self._standalone_mode:
+                if self._loaded_text_runtime is None:
+                    runtime = self._text_runtime_loader()
+                    try:
+                        self._personal_stop_monitor.check()
+                    except ValueError:
+                        self._abort_active_runtime_best_effort(runtime)
+                        raise
+                    if self._cancelled:
+                        self._abort_active_runtime_best_effort(runtime)
+                        raise ValueError("LOCAL_POLICY_EMERGENCY_STOP_ACTIVE")
+                    _verify_standalone_text_runtime_provenance(runtime)
+                    self._loaded_text_runtime = runtime
+                active_runtime = self._loaded_text_runtime
+            else:
+                active_runtime = self._runtime
+            _verify_standalone_text_runtime_provenance(active_runtime)
+            telemetry_before = (
+                self._telemetry_sampler(self._standalone_text_query_inputs)
+                if self._telemetry_sampler is not None
+                else _measure_standalone_session_telemetry(
+                    self._session_start_monotonic, self._standalone_text_query_inputs,
+                )
+            )
+            result = (self._window_retriever or retrieve_personal_local_video_windows)(
+                authenticated, active_runtime, query, authority, top_k=top_k,
+            )
+            self._personal_stop_monitor.check()
+            if type(result) is not PersonalLocalRetrievalResult:
+                raise ValueError("PERSONAL_LOCAL_RESULT_INVALID")
+            telemetry_after = (
+                self._telemetry_sampler(self._standalone_text_query_inputs + 1)
+                if self._telemetry_sampler is not None
+                else _measure_standalone_session_telemetry(
+                    self._session_start_monotonic, self._standalone_text_query_inputs + 1,
+                )
+            )
+            elapsed = getattr(telemetry_after, "elapsed_seconds", 0) - getattr(
+                telemetry_before, "elapsed_seconds", 0
+            )
+            if (getattr(telemetry_after, "model_loads", None) != 1
+                    or getattr(telemetry_after, "video_inputs", None) != 0
+                    or getattr(telemetry_after, "image_inputs", None) != 0
+                    or getattr(telemetry_after, "is_test_double", True) is not False
+                    or getattr(telemetry_after, "terminal_stopped", True) is not False
+                    or type(elapsed) not in (int, float) or not math.isfinite(elapsed)
+                    or elapsed < 0 or elapsed > PERSONAL_LOCAL_MAX_QUERY_SECONDS
+                    or getattr(telemetry_after, "peak_rss_bytes", PERSONAL_LOCAL_MAX_RSS_BYTES + 1)
+                    > PERSONAL_LOCAL_MAX_RSS_BYTES
+                    or getattr(telemetry_after, "mps_driver_bytes", PERSONAL_LOCAL_MAX_MPS_BYTES + 1)
+                    > PERSONAL_LOCAL_MAX_MPS_BYTES
+                    or getattr(telemetry_after, "temp_bytes", PERSONAL_LOCAL_MAX_TEMP_BYTES + 1)
+                    > PERSONAL_LOCAL_MAX_TEMP_BYTES):
+                raise ValueError("PERSONAL_LOCAL_RESOURCE_CEILING_EXCEEDED")
+            if self._standalone_mode:
+                self._standalone_text_query_inputs += 1
+            return result, active_runtime
+
+        try:
+            with self._query_execution_lock:
+                self._query_execution_owner = threading.get_ident()
+                try:
+                    if self._standalone_mode and self._resident_mps_lock_fd is None:
+                        self._resident_mps_lock_fd = self._mps_lock.acquire_nonblocking_fd()
+                    if self._standalone_mode:
+                        result, active_runtime = execute()
+                    else:
+                        with self._mps_lock.acquire():
+                            result, active_runtime = execute()
+                    self._check_not_closed_or_cancelled()
+                finally:
+                    self._query_execution_owner = None
+        except BaseException:
+            if self._personal_local_mode:
+                self._abort_active_runtime_best_effort(self._loaded_text_runtime)
+            self._terminate_tracked_workers()
+            self._release_resident_lock_and_runtime()
+            raise
+        receipt = {
+            "runtime_mode": "PERSONAL_LOCAL",
+            "admission_receipt_sha256": cfg.admission_receipt_sha256,
+            "query_sha256": result.query_sha256,
+        }
+        hits: list[dict[str, Any]] = []
+        for hit in result.hits:
+            hits.append({
+                "rank": hit.rank, "score": float(hit.score),
+                "window_fingerprint": hit.window_fingerprint,
+                "source_sha256": hit.source_sha256,
+                "occurrence_bindings": [{
+                    "occurrence_id": b.occurrence_id,
+                    "source_revision_id": b.source_revision_id,
+                    "authorization_ref": b.authorization_ref,
+                    "temporal_binding_sha256": b.temporal_binding_sha256,
+                } for b in hit.occurrence_bindings],
+                "stream_index": hit.stream_index, "start_pts": hit.start_pts,
+                "end_pts_exclusive": hit.end_pts_exclusive,
+                "timebase_num": hit.timebase_num, "timebase_den": hit.timebase_den,
+                "evidence_class": hit.evidence_class,
+            })
+        return {
+            "status": "OK" if hits else "NO_MATCH", "generation_id": result.generation_id,
+            "revision_id": result.revision_id, "video_space_id": result.video_space_id,
+            "profile_fingerprint": result.profile_fingerprint, "hits": hits,
+            "runtime_mode": "PERSONAL_LOCAL", "authority_receipt": receipt,
+        }
 
     def __enter__(self) -> ActualPilotRetrievalSession:
         return self
@@ -1568,6 +1781,8 @@ class ActualPilotRetrievalSession:
             should_audit = self._is_open_query_mode() and not self._cancel_audited and cached_policy is not None
             if should_audit:
                 self._cancel_audited = True
+        if self._personal_local_mode:
+            self._stop_personal_emergency_stop_monitor()
         authority = self._retrieval_authority
         run_budget = getattr(authority, "run_budget", None)
         if run_budget is not None and callable(getattr(run_budget, "terminate", None)):
@@ -1609,6 +1824,8 @@ class ActualPilotRetrievalSession:
             should_audit = self._is_open_query_mode() and not self._close_audited and cached_policy is not None
             if should_audit:
                 self._close_audited = True
+        if self._personal_local_mode:
+            self._stop_personal_emergency_stop_monitor()
         survivors: list[object] = []
         for worker in workers:
             exited = _terminate_worker_fail_closed(worker, grace_seconds=self._worker_grace)
@@ -1775,6 +1992,8 @@ class ActualPilotRetrievalSession:
 
     def search(self, query: str, *, top_k: int = 10) -> dict[str, Any]:
         """Execute one fail-closed actual-pilot retrieval query."""
+        if self._personal_local_mode:
+            return self._search_personal_local(query, top_k=top_k)
         from persistent_local_index.video_persistence import ActualPilotAdmissionTrustExpectation
         from . import pilot_authority
         from .pilot_execution import consume_operational_reservation
@@ -2591,10 +2810,93 @@ def open_actual_pilot_retrieval_from_transport_args(
         return None
     if supervised_context is not None and standalone_context is not None:
         raise ValueError("ACTUAL_PILOT_CONTEXT_AMBIGUOUS")
-    config = load_actual_pilot_retrieval_config(
-        getattr(args, "actual_pilot_retrieval_config"),
-        getattr(args, "expected_actual_pilot_retrieval_config_sha256"),
+    personal_config_path = getattr(args, "personal_local_retrieval_config", None)
+    if personal_config_path is not None:
+        from .personal_local_retrieval import load_personal_local_retrieval_config
+        config = load_personal_local_retrieval_config(personal_config_path)
+    else:
+        config = load_actual_pilot_retrieval_config(
+            getattr(args, "actual_pilot_retrieval_config"),
+            getattr(args, "expected_actual_pilot_retrieval_config_sha256"),
+        )
+    from .personal_local_retrieval import (
+        PersonalLocalRetrievalConfig,
+        issue_personal_local_admission_trust_expectation,
+        issue_personal_local_retrieval_authority,
     )
+    if type(config) is PersonalLocalRetrievalConfig:
+        if supervised_context is not None or standalone_context is not None:
+            raise ValueError("PERSONAL_LOCAL_CONTEXT_AMBIGUOUS")
+        _require_offline_containment()
+        authority = issue_personal_local_retrieval_authority(
+            generation_id=config.generation_id, revision_id=config.revision_id,
+            video_space_id=config.video_space_id, profile_fingerprint=config.profile_fingerprint,
+            runtime_identity=config.runtime_identity,
+            admission_receipt_sha256=config.admission_receipt_sha256,
+        )
+        trust = issue_personal_local_admission_trust_expectation(
+            generation_id=config.generation_id, revision_id=config.revision_id,
+            admission_receipt_sha256=config.admission_receipt_sha256,
+            manifest_sha256=config.artifact_commitments["manifest"],
+            database_sha256=config.artifact_commitments["database"],
+            vectors_sha256=config.artifact_commitments["vectors"],
+            seal_sha256=config.artifact_commitments["seal"],
+            model_identity=config.profile_fingerprint,
+        )
+
+        def personal_runtime_loader() -> object:
+            from .eg2_candidate_identity import EG2CandidatePrecallBinding, LocalV2ServingPrecallBinding
+            from .eg2_model_loader import _build_direct_modality_eg2_profiles, load_controlled_local_eg2_runtime
+            from .local_semantic import DirectModalityEG2Identity
+
+            direct_identity = None
+            if config.direct_modality_identity_path is not None:
+                raw = _read_pinned_regular_file(
+                    str(config.direct_modality_identity_path), max_bytes=1_048_576,
+                    code="PERSONAL_LOCAL_DIRECT_MODALITY_IDENTITY",
+                )
+                if hashlib.sha256(raw).hexdigest() != config.expected_direct_modality_identity_sha256:
+                    raise ValueError("PERSONAL_LOCAL_DIRECT_MODALITY_IDENTITY_SHA256_MISMATCH")
+                direct_identity = DirectModalityEG2Identity(**json.loads(raw.decode("utf-8", "strict")))
+            expected_profiles = None
+            binding = None
+            if config.representation_version == "direct-modality-v2":
+                if direct_identity is None or config.precall_binding_path is None:
+                    raise ValueError("PERSONAL_LOCAL_RUNTIME_CONFIG_INCOMPLETE")
+                profiles = _build_direct_modality_eg2_profiles(direct_identity)
+                expected_profiles = (profiles[0].profile_fingerprint, profiles[1].profile_fingerprint)
+                if expected_profiles[1] != config.profile_fingerprint:
+                    raise ValueError("PERSONAL_LOCAL_RUNTIME_IDENTITY_MISMATCH")
+                binding_raw = _read_pinned_regular_file(
+                    str(config.precall_binding_path), max_bytes=1_048_576,
+                    code="PERSONAL_LOCAL_PRECALL_BINDING",
+                )
+                try:
+                    binding = LocalV2ServingPrecallBinding.from_json(binding_raw)
+                except ValueError:
+                    binding = EG2CandidatePrecallBinding.from_json(binding_raw)
+                if binding.sha256 != config.expected_precall_binding_sha256:
+                    raise ValueError("PERSONAL_LOCAL_PRECALL_BINDING_SHA256_MISMATCH")
+            _point_runtime, video_runtime = load_controlled_local_eg2_runtime(
+                model_root=config.model_root, model_revision=config.model_revision,
+                weights_sha256=config.weights_sha256, processor_digest=config.processor_digest,
+                processor_observations_out=[], model_entry_observations_out=[],
+                artifact_inventory_sha256=config.model_inventory_sha256,
+                representation_version=config.representation_version,
+                direct_modality_identity=direct_identity,
+                expected_profile_fingerprints=expected_profiles,
+                precall_binding=binding,
+                expected_binding_digest=config.expected_precall_binding_sha256,
+            )
+            if (getattr(video_runtime.profile, "runtime_identity", None) != config.runtime_identity
+                    or video_runtime.profile.profile_fingerprint != config.profile_fingerprint):
+                raise ValueError("PERSONAL_LOCAL_RUNTIME_IDENTITY_MISMATCH")
+            return video_runtime
+
+        return ActualPilotRetrievalSession(
+            config=config, retrieval_authority=authority, admission_trust=trust,
+            runtime=None, text_runtime_loader=personal_runtime_loader,
+        )
     # Verify pinned operational release (HARDWARE_SE) or local policy (LOCAL_POLICY) and retrieval authority on disk.
     if config.authority_mode == "LOCAL_POLICY":
         from .local_policy_authority import (

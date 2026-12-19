@@ -29,3 +29,59 @@
 - CP08: confirmed-defect remediation and final integrated qualification.
 
 These packages are not blanket implementation authorization. Each package requires its own actual ruling.
+
+## VIP-RUL-386 — CP00 acceptance and CP01 personal-use authority simplification
+
+**Disposition:** `CP00_ACCEPTED / CP01_DESIGN_FRONTIER_APPROVED / BOUNDED_IMPLEMENTATION_AUTHORIZED`.
+
+- Accepted immutable CP00 anchor `e65ab0646f10cce21e588e0d331049effad1046a`; CP00 is closed.
+- CP01 adds a separate explicit personal mode (provisional `PERSONAL_LOCAL`), without cumulative query/session/model-load entitlements, pilot expiry, mandatory Secure Enclave, signing, root trust, privileged helper or sudo. Historical pilot contracts stay unchanged.
+- Keep resource/input safeguards, bounded active model ownership, cancellation, emergency stop, offline containment, integrity/provenance and teardown.
+- Reuse existing retrieval and model-loading infrastructure; do not create a second retrieval engine, daemon, auth system, model or broad UI rewrite.
+- TDD must cover CP01-T01…T17. Generated fixtures and deterministic clocks for quotas/expiry; do not burn 65 live queries or wait 30 minutes.
+- Conditional live verification after generated acceptance passes: existing C11 8-video generation and EG2 environment; maximum 3 serialized sessions and 12 total real text queries; one resident model/session; no embedding, rebuild, source mutation, network or downloads. These are verification-exercise limits, not product entitlements. Do not consume RC01 Owner-evaluation budget.
+- CP02 runtime dependency mapping and CP03 reproduction of eight F23 nodes are authorized as preparation/investigation only; CP02 implementation and CP03 fixes await further ruling.
+
+## VIP-RUL-387 — CP01 implementation seam confirmation
+
+**Disposition:** `OPTION_A_APPROVED / CP01_IMPLEMENTATION_CONTINUATION_AUTHORIZED`.
+
+- Use Option A: extend existing `ActualPilotRetrievalSession` with explicit `PERSONAL_LOCAL` mode, preserving `LOCAL_POLICY` and `HARDWARE_SE` contracts. Do not implement Option B (aggregate PersonalLocalLibrarySearchSession) during CP01.
+- Closed startup selection; no implicit personal activation or fallback. Separate authority semantics from shared retrieval/session execution; do not scatter bypasses through historical validators.
+- No personal dependency on active/expired pilot grant, remaining pilot entitlements, hardware signature or root-owned trust. Preserve historical BUILD/admission/seal/provenance evidence and verify the admitted generation under personal mode without reinterpreting pilot authorization as personal authorization.
+- No cumulative personal query/session/model-load entitlements; diagnostic counters may remain. Preserve exclusive resident-model MPS ownership in CP01.
+- Add explicit personal-runtime result marker while preserving hit identities, source-native PTS, rational timebases and scoring. Document CP05 future convergence seam without implementing it.
+- The architect inspected campaign `actual_pilot_search_transport.py` and `pilot_authority.py`. Proceed with CP01 acceptance/live-verification requirements from RUL-386. No more general design review is requested; further design ruling only if implementation finds a material incompatibility with index integrity, historical admission verification or resource containment.
+
+## VIP-RUL-388 — Personal index integrity and retrieval capability separation
+
+**Disposition:** `MATERIAL_COMPATIBILITY_FINDING_ACCEPTED / CAPABILITY_AND_READER_SPLIT_APPROVED / CP01_CONTINUATION_AUTHORIZED`.
+
+- Approved sealed `PersonalLocalRetrievalAuthority` and `PersonalLocalAdmissionTrustExpectation` as distinct capabilities; personal authority must never masquerade as `PilotRetrievalAuthority`, manufacture `PilotRunBudget`, or synthesize `VerifiedPilotOperationalRelease`.
+- Keep three separate duties: historical BUILD/admission evidence unchanged; personal index integrity verification over pinned local generation/revision + manifest/artifact/SQLite/vector/seal/admission digests and original BUILD/admission/model/source/timebase identities; explicit personal retrieval capability with ordinary permissions/safeguards; then existing shared retrieval/scoring/result projection.
+- Personal integrity checks may trust a digest chain relative to selected local expected anchors. This does not provide cryptographic authenticity against an adversary who modifies both artifacts and anchors; this limitation is acceptable in the single-owner threat model. Do not add security infrastructure for it.
+- No active or expired pilot grant, current pilot policy, hardware signature, remaining entitlement or root-owned trust required. Preserve all historical reader/authority behavior. Use explicit variants and closed dispatch; do not add optional bypass booleans to mandatory historical validators.
+- Additional CP01-T18…T30: valid generation without active grant; expired operational release and exhausted pilot budget remain searchable; missing hardware trust okay; integrity/generation/model mismatches fail closed; no capability crossing into historical entry; no fallback; no receipt mutation; equivalent results/provenance; explicit personal provenance without fabricated pilot authority.
+- Prepared explicitly selected config is acceptable for CP01; automated generation/ordinary library selection remain CP05/06. Do not create a replacement signing system, authorization DB, manual hashing ceremony, new policy, fictional release, rebuild/re-embed or second scoring engine.
+- RUL-386 live verification bounds remain unchanged. CP01 stays active until verified and returned.
+
+## VIP-RUL-389 — PERSONAL_LOCAL emergency stop semantics
+
+**Disposition:** `EXISTING_LOCAL_STOP_MARKER_REUSE_APPROVED / CP01_CONTINUATION_AUTHORIZED`.
+
+- Use the existing canonical stop marker at `Path.home() / "VIP-Workspace/policy/EMERGENCY_STOP"` through existing path conventions. Check it independently of LOCAL_POLICY authority loading/validation; ordinary personal startup remains available without historical policy.
+- Marker present before startup blocks model construction. A marker appearing during model construction, active inference or idle model residency revokes the session and releases resources. If marker inspection is unreliable, fail closed. Removing the marker permits a subsequent fresh ordinary session; do not resurrect a revoked session.
+- Keep query cancellation, session closure and global emergency stop distinct. Reuse bounded worker teardown, model abort hooks, and MPS lock release; do not claim instant cancellation of blocked native work. No daemon, new policy system, sudo, signing, or Secure Enclave.
+- Add CP01-T31…T38: no marker/no historical policy; pre-start marker; marker during construction; during inference; during idle residency; fresh session after removal; inspection failure; and historical behavior regression. Use only temporary marker fixtures in tests.
+- RUL-389 accepts the finding and grants the adaptation; implementation acceptance remains pending.
+
+## VIP-RUL-390 — CP01 live verification deviation and acceptance disposition
+
+**Disposition:** `EXECUTION_DEVIATION_RECORDED / LIVE_EVIDENCE_RETAINED / CP01_ACCEPTANCE_PENDING / NO_FURTHER_LIVE_EXECUTION_AUTHORIZED`.
+
+- Permanently record `CP01-DEV-001 — LIVE_SESSION_BUDGET_EXCEEDED`. Actual: 5 live session attempts (maximum 3), 4 sessions reaching model load (maximum 3), 5 text embeddings (maximum 12), 3 successful sessions and 2 failed sessions. Two sessions exceeded the authorization by attempt count; one exceeded model-load count. Failed attempts count.
+- The observed functional results remain valid empirical observations, but the live exercise cannot be called compliant. A new live run is not automatically required. Engineering acceptance remains possible after all implementation/regression evidence is reviewed, with intended disposition `CP01_ENGINEERING_ACCEPTED_WITH_DOCUMENTED_QUALIFICATION_DEVIATION`; do not claim `CP01_FULLY_COMPLIANT_LIVE_QUALIFICATION_PASS`.
+- No more real-model sessions, retries or supplementary live verification are authorized under RUL-386. Generated fixtures, model doubles, static checks, model-free regressions and independent review remain authorized.
+- Before CP01 submission: investigate and record why session accounting was absent, whether failed attempts were excluded, whether ad hoc scripts bypassed accounting, teardown status of failed sessions, and any other boundary deviation. Future bounded verification must use a pre-execution attempt ledger; do not add a product entitlement system.
+- Complete the T01–T38 matrix with `PASS`, `OBSERVED_WITH_DEVIATION`, `FAIL`, `NOT_OBSERVED` or `NOT_APPLICABLE`; include TDD evidence, broad historical regressions, emergency-stop tests, authority isolation, Desktop/MCP startup, absence of privileges/entitlements, frozen-candidate review, source/index/receipt integrity, CP02 findings, and CP03 root-cause evidence.
+- RUL-390 does not close CP01. Persist the ruling/deviation and submit the consolidated acceptance packet after remaining verification.

@@ -2281,11 +2281,15 @@ def _verify_admitted_video_revision_snapshot(
     allow_actual_pilot: bool = False,
     allow_ordinary_v2: bool = False,
 ) -> dict[str, object]:
+    from vip_fvs.personal_local_retrieval import PersonalLocalAdmissionTrustExpectation
+
     pilot = type(expected_trust) is PilotAdmissionTrustExpectation
     actual_pilot = type(expected_trust) is ActualPilotAdmissionTrustExpectation
+    personal_local = type(expected_trust) is PersonalLocalAdmissionTrustExpectation
     if (type(expected_trust) is not AdmissionTrustExpectation
             and not (allow_pilot and pilot)
-            and not (allow_actual_pilot and actual_pilot)):
+            and not (allow_actual_pilot and actual_pilot)
+            and not personal_local):
         raise ValueError("VIDEO_ADMISSION_TRUST_EXPECTATION_REQUIRED")
     if (type(expected_trust.video_generation_id) is not str
             or type(expected_trust.video_revision_id) is not str):
@@ -2315,12 +2319,12 @@ def _verify_admitted_video_revision_snapshot(
     except ValueError as exc:
         raise ValueError("VIDEO_ADMISSION_RECORD_INVALID") from exc
     receipt_digest = (hashlib.sha256(canonical_json_bytes(admission)).hexdigest() if allow_ordinary_v2 else
-                      _actual_pilot_admission_receipt_sha256(admission) if actual_pilot else
+                      _actual_pilot_admission_receipt_sha256(admission) if actual_pilot or personal_local else
                       _pilot_admission_receipt_sha256(admission) if pilot else
                       _admission_receipt_sha256(admission))
     if receipt_digest != expected_trust.admission_receipt_sha256:
         raise ValueError("VIDEO_ADMISSION_TRUST_DIGEST_MISMATCH")
-    expected_mode = ("REAL_EG2" if allow_ordinary_v2 or actual_pilot else "SYNTHETIC" if pilot else
+    expected_mode = ("REAL_EG2" if allow_ordinary_v2 or actual_pilot or personal_local else "SYNTHETIC" if pilot else
                      "REAL_EG2" if allow_provisional else
                      getattr(expected_trust, "expected_qualification_mode", "SYNTHETIC"))
     if expected_mode not in {"SYNTHETIC", "REAL_EG2"}:
@@ -2329,7 +2333,7 @@ def _verify_admitted_video_revision_snapshot(
         raise ValueError("VIDEO_PROVISIONAL_QUALIFICATION_NOT_ADMITTED")
     expected_admission_keys = (_ORDINARY_V2_ADMISSION_RECEIPT_FIELDS if allow_ordinary_v2 else {
         *_ACTUAL_PILOT_ADMISSION_RECEIPT_FIELDS,
-    } if actual_pilot else {
+    } if actual_pilot or personal_local else {
         "schema_id", "generation_id", "revision_id", "build_authority_sha256", "artifact_inventory",
         "seal_receipt_sha256", "immutable_manifest_sha256", "logical_records_sha256",
         "coverage_state", "decision", "trusted_authorization_ref",
@@ -2337,7 +2341,8 @@ def _verify_admitted_video_revision_snapshot(
         "schema_id", "generation_id", "revision_id", "seal_receipt_sha256", "immutable_manifest_sha256",
         "logical_records_sha256", "coverage_state", "decision", "trusted_authorization_ref",
     })
-    if not actual_pilot and not allow_provisional and not allow_ordinary_v2 and expected_mode == "REAL_EG2":
+    if (not actual_pilot and not personal_local and not allow_provisional
+            and not allow_ordinary_v2 and expected_mode == "REAL_EG2"):
         expected_admission_keys = expected_admission_keys | {
             "qualification_mode", "profile_fingerprint", "qualification_receipt_sha256",
         }
@@ -2365,6 +2370,33 @@ def _verify_admitted_video_revision_snapshot(
         _require_digest(admission.get("output_evidence_sha256"), "ACTUAL_PILOT_OUTPUT_EVIDENCE_SHA256")
         _require_digest(admission.get("execution_output_evidence_sha256"),
                         "ACTUAL_PILOT_EXECUTION_OUTPUT_EVIDENCE_SHA256")
+    elif personal_local:
+        operational_identity = admission.get("operational_authorization")
+        expected_operational_identity_fields = {
+            "authorization_digest", "authorization_ref", "build_authority_sha256",
+            "execution_identity_sha256", "output_evidence_sha256",
+            "runtime_representation_identity_sha256", "source_window_authorization_sha256",
+        }
+        if (admission.get("schema_id") != "vip07.actual-pilot-video-admission-receipt.v1"
+                or admission.get("decision") != "ACTUAL_PILOT_ONLY_ADMITTED"
+                or admission.get("coverage_state") != "COMPLETE"
+                or type(operational_identity) is not dict
+                or set(operational_identity) != expected_operational_identity_fields):
+            raise ValueError("PERSONAL_LOCAL_HISTORICAL_ADMISSION_INVALID")
+        for key in ("output_evidence_sha256", "execution_output_evidence_sha256",
+                    "runtime_representation_identity_sha256", "source_window_authorization_sha256"):
+            _require_digest(admission.get(key), "PERSONAL_LOCAL_" + key.upper())
+        for key in ("authorization_digest", "build_authority_sha256", "execution_identity_sha256",
+                    "output_evidence_sha256", "runtime_representation_identity_sha256",
+                    "source_window_authorization_sha256"):
+            _require_digest(operational_identity.get(key), "PERSONAL_LOCAL_ORIGINAL_" + key.upper())
+        if (operational_identity.get("output_evidence_sha256") != admission.get("output_evidence_sha256")
+                or admission.get("execution_output_evidence_sha256") != admission.get("output_evidence_sha256")
+                or operational_identity.get("runtime_representation_identity_sha256")
+                != admission.get("runtime_representation_identity_sha256")
+                or operational_identity.get("source_window_authorization_sha256")
+                != admission.get("source_window_authorization_sha256")):
+            raise ValueError("PERSONAL_LOCAL_HISTORICAL_EVIDENCE_IDENTITY_MISMATCH")
     elif pilot:
         if (admission.get("schema_id") != "vip07.pilot-video-admission-receipt.v1"
                 or admission.get("decision") != "PILOT_ONLY_ADMITTED"
@@ -2390,7 +2422,7 @@ def _verify_admitted_video_revision_snapshot(
         raise ValueError("VIDEO_ADMISSION_RECEIPT_INVALID")
     elif expected_mode == "REAL_EG2" and admission.get("qualification_mode") != "REAL_EG2":
         raise ValueError("VIDEO_ADMISSION_RECEIPT_INVALID")
-    if ((not actual_pilot and not allow_ordinary_v2
+    if ((not actual_pilot and not personal_local and not allow_ordinary_v2
          and type(admission.get("trusted_authorization_ref")) is not str)
             or type(admission.get("decision")) is not str or type(admission.get("coverage_state")) is not str):
         raise ValueError("VIDEO_ADMISSION_RECEIPT_FIELDS_INVALID")
@@ -2411,7 +2443,7 @@ def _verify_admitted_video_revision_snapshot(
     )
     if identity.generation.get("qualification_mode") != expected_mode:
         raise ValueError("VIDEO_GENERATION_MODE_MISMATCH")
-    if not allow_provisional and expected_mode == "REAL_EG2" and not actual_pilot:
+    if not allow_provisional and expected_mode == "REAL_EG2" and not actual_pilot and not personal_local:
         _require_digest(admission.get("profile_fingerprint"), "REAL_EG2_PROFILE_FINGERPRINT")
         if identity.generation.get("runtime_identity") != admission.get("profile_fingerprint"):
             raise ValueError("VIDEO_REAL_EG2_PROFILE_FINGERPRINT_MISMATCH")
@@ -2463,7 +2495,7 @@ def _verify_admitted_video_revision_snapshot(
         raise ValueError("VIDEO_SEAL_RECEIPT_DIGEST_MISMATCH")
     if hashlib.sha256(database_bytes).hexdigest() != seal.get("sqlite_file_sha256") or hashlib.sha256(vector_bytes).hexdigest() != seal.get("vector_file_sha256"):
         raise ValueError("VIDEO_SEALED_PAYLOAD_DIGEST_MISMATCH")
-    if pilot or actual_pilot or allow_ordinary_v2:
+    if pilot or actual_pilot or personal_local or allow_ordinary_v2:
         inventory = admission.get("artifact_inventory")
         actual_inventory = {
             "manifest": hashlib.sha256(manifest_bytes).hexdigest(),
@@ -2477,6 +2509,14 @@ def _verify_admitted_video_revision_snapshot(
             # The scope is verified by the independent output verifier; its
             # output inventory digest binds this exact sealed artifact set.
             raise ValueError("VIDEO_ORDINARY_V2_OUTPUT_INVENTORY_MISMATCH")
+    if personal_local:
+        expected_commitments = expected_trust.artifact_commitments
+        if (actual_inventory != expected_commitments
+                or expected_trust.video_generation_id != identity.video_generation_id
+                or expected_trust.video_revision_id != identity.video_revision_id
+                or expected_trust.model_identity != identity.generation.get("runtime_identity")
+                or admission.get("runtime_representation_identity_sha256") != expected_trust.model_identity):
+            raise ValueError("PERSONAL_LOCAL_INDEX_ANCHOR_MISMATCH")
     if actual_pilot:
         observed = observed_pilot_artifact_identities(
             runtime_identity=str(identity.generation["runtime_identity"]),
@@ -2726,6 +2766,24 @@ def read_actual_pilot_video_revision(
         raise ValueError("ACTUAL_PILOT_ADMISSION_TRUST_EXPECTATION_REQUIRED")
     return _read_verified_video_revision_snapshot(
         paths, expected_trust, allow_provisional=False, allow_actual_pilot=True
+    )
+
+
+def read_personal_local_video_revision(
+    paths: VideoRevisionPaths,
+    expected_trust: object,
+) -> AdmittedVideoRevisionSnapshot:
+    """Read the pinned RC01 generation using local integrity anchors only.
+
+    This dedicated entry point preserves the historic admission receipt and
+    verifies its digest chain without revalidating the pilot's current grant.
+    """
+    from vip_fvs.personal_local_retrieval import PersonalLocalAdmissionTrustExpectation
+
+    if type(expected_trust) is not PersonalLocalAdmissionTrustExpectation:
+        raise ValueError("PERSONAL_LOCAL_ADMISSION_TRUST_EXPECTATION_REQUIRED")
+    return _read_verified_video_revision_snapshot(
+        paths, expected_trust, allow_provisional=False,
     )
 
 

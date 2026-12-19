@@ -2,10 +2,10 @@
 
 | Package | Authorization | Status | Evidence pointer |
 |---|---|---|---|
-| CP00 — Bootstrap, preservation and repository succession | `VIP-RUL-385` | Execution complete; return packet pending architect review | [RECOVERY_AND_BASELINE.md](RECOVERY_AND_BASELINE.md), local preservation checkpoint recorded there |
-| CP01 — Personal-use authority simplification | Future ruling required | Not started | — |
-| CP02 — Durable runtime independence | Future ruling required | Not started | — |
-| CP03 — Baseline regression remediation | Future ruling required | Not started | — |
+| CP00 — Bootstrap, preservation and repository succession | `VIP-RUL-385`, accepted by `VIP-RUL-386` | Closed | [RECOVERY_AND_BASELINE.md](RECOVERY_AND_BASELINE.md), local preservation checkpoint recorded there |
+| CP01 — Personal-use authority simplification | `VIP-RUL-386` through `VIP-RUL-390` | Candidate evidence assembled: 131 focused tests passed; live functionality retained with documented session-cap deviation; Architect acceptance pending | [CP01 plan](../../superpowers/plans/2026-12-19-cp01-personal-runtime-authority.md), [acceptance matrix](CP01_ACCEPTANCE_MATRIX.md), [CP01-DEV-001](CP01-DEV-001_LIVE_SESSION_BUDGET_EXCEEDED.md) |
+| CP02 — Durable runtime independence | Preparation authorized by `VIP-RUL-386` | Read-only dependency mapping in progress; implementation not authorized | [CP02/CP03 preparation](CP02_CP03_PREPARATION.md) |
+| CP03 — Baseline regression remediation | Test reproduction authorized by `VIP-RUL-386`; fixes await separate authorization | Eight exact nodes reproduced; root causes documented | [CP02/CP03 preparation](CP02_CP03_PREPARATION.md) |
 | CP04 — Concurrent Desktop and MCP | Future ruling required | Not started | — |
 | CP05 — General-purpose library management | Future ruling required | Not started | — |
 | CP06 — Durable application delivery | Future ruling required | Not started | — |
@@ -38,3 +38,7 @@ CP00 is documentation-only on the campaign branch. Before push, the main-agent s
 - No implementation blocker is currently known. CP01 implementation scope and acceptance criteria await the Principal Architect's ruling.
 - Native independent-thread launch could not be confirmed as compatible with the repository's required exact project/worktree/base binding. CP00 investigations were performed read-only by the controller; no subagent was substituted for a native Portfolio root.
 - The local RC01 launcher currently refers to the historical Antigravity worktree. This is a confirmed CP02 target, not a production change authorized by CP00.
+
+## VIP-RUL-386 disposition
+
+CP00 accepted and closed. CP01 is authorized under an explicit `PERSONAL_LOCAL` mode, preserving historical contracts; RUL-388 extended acceptance through T30 and RUL-389 through T38. RUL-390 recorded `CP01-DEV-001`: 5 session attempts (maximum 3), 4 model loads (maximum 3), 5 text embeddings (maximum 12), 3 successful sessions, 2 failed sessions. Failed-session post-close worker/model/lock telemetry is `NOT_OBSERVED`; live dependent checks are `OBSERVED_WITH_DEVIATION`, not compliant qualification. The focused synthetic/historical suite passed 131 tests, and a frozen candidate evidence packet is ready for Architect review; CP01 closure and acceptance remain pending. No further real-model sessions are authorized. CP02 dependency mapping and CP03 eight-test reproduction were authorized; CP02 implementation and CP03 fixes await later rulings.

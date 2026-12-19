@@ -127,6 +127,32 @@ final class ActualPilotRetrievalTests: XCTestCase {
         XCTAssertFalse(syntheticLaunch.arguments.contains("--actual-pilot-retrieval-config"))
     }
 
+    func testPersonalLocalConfigurationParsesAndLaunchesWithoutPilotDigest() throws {
+        let parsed = try XCTUnwrap(CoreBridgeStartupConfiguration.parse(arguments: [
+            "--python-path", "/trusted/bin/python3",
+            "--project-root", "/trusted/project",
+            "--manifest-path", "/trusted/manifest.json",
+            "--index-root", "/trusted/index",
+            "--personal-local-retrieval-config", "/trusted/personal-local.json",
+        ]))
+        XCTAssertEqual(parsed.personalLocalRetrievalConfiguration,
+                       PersonalLocalRetrievalStartupConfiguration(configPath: "/trusted/personal-local.json"))
+        XCTAssertNil(parsed.actualPilotRetrievalConfiguration)
+
+        let settings = BridgeStartupSettings(
+            pythonPath: "/trusted/bin/python3", projectRoot: "/trusted/project",
+            manifestPath: "/trusted/manifest.json", indexRoot: "/trusted/index",
+            personalLocalRetrievalConfiguration: PersonalLocalRetrievalStartupConfiguration(
+                configPath: "/trusted/personal-local.json"
+            )
+        )
+        let launch = try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: [:])
+        XCTAssertTrue(launch.arguments.contains("--personal-local-retrieval-config"))
+        XCTAssertTrue(launch.arguments.contains("/trusted/personal-local.json"))
+        XCTAssertFalse(launch.arguments.contains("--expected-actual-pilot-retrieval-config-sha256"))
+        XCTAssertFalse(launch.arguments.contains("--fake-embedder"))
+    }
+
     func testMakeBridgeLaunchConfigurationRejectsMutualExclusivityViolations() {
         let actualPilot = ActualPilotRetrievalStartupConfiguration(
             configPath: "/trusted/actual-pilot-config.json",

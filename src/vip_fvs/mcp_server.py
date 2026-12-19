@@ -67,7 +67,7 @@ _TOOLS = (
     types.Tool(name="search_personal_local_library", description="Search the already authorized Personal Local library snapshot.", inputSchema={
         "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
         "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
-    types.Tool(name="search_actual_pilot_video", description="Search the authorized actual-pilot REAL_EG2 video index.", inputSchema={
+    types.Tool(name="search_actual_pilot_video", description="Search the explicitly configured local video index (personal or historical pilot mode).", inputSchema={
         "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
         "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
     types.Tool(name="search_by_image", description="Find POINT candidates for a registered image reference.", inputSchema={
