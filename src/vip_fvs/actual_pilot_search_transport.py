@@ -1,0 +1,1110 @@
+"""Direct read-only actual-pilot retrieval transport for Bridge and MCP servers.
+
+Implements VIP-RUL-373 Decision 1 (Option 2B):
+- Closed, digest-pinned startup flags (--actual-pilot-retrieval-config and
+  --expected-actual-pilot-retrieval-config-sha256).
+- Strict ambiguity guards rejecting combination with fake-embedder, legacy
+  real-eg2, local-v2, or personal-local startup modes.
+- Reuses the complete authorized retrieval path in ``pilot_retrieval.py``
+  (``authenticate_actual_pilot_video_snapshot`` and
+  ``retrieve_actual_pilot_video_windows``), ``pilot_execution.py``
+  (``consume_operational_reservation``), and ``pilot_operational_status.py``
+  without bypassing authority, query commitment, budget, or resource checks.
+- Cross-process global MPS concurrency lock (``fcntl.flock``) failing closed
+  with ``ACTUAL_PILOT_GLOBAL_MPS_LOCK_CONTENTION``.
+- Strict REAL_EG2 runtime provenance enforcement and fail-closed worker
+  lifecycle teardown.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+import errno
+import fcntl
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import stat
+import threading
+import time
+from typing import Any
+
+
+CONFIG_SCHEMA_ID = "vip07.actual-pilot-retrieval-transport-config.v1"
+DEFAULT_GLOBAL_MPS_LOCK_PATH = (
+    Path.home() / "Library/Application Support/Centaurioun/VIP/actual-pilot-mps.lock"
+)
+_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_ATTEMPT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+_SAFE_CODE = re.compile(r"^[A-Z0-9_]{1,64}$")
+_ISO_UTC = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+_APPROVED_EVIDENCE_CLASSES = frozenset({
+    "MEASURED",
+    "MATCHED",
+    "VISUALLY_OBSERVED",
+    "AUDIO_OBSERVED",
+    "EDITORIAL_INFERENCE",
+})
+
+_STARTUP_ARGUMENTS = (
+    "actual_pilot_retrieval_config",
+    "expected_actual_pilot_retrieval_config_sha256",
+)
+
+_REQUIRED_CONFIG_FIELDS = frozenset({
+    "schema_id",
+    "index_root",
+    "generation_id",
+    "revision_id",
+    "video_space_id",
+    "profile_fingerprint",
+    "runtime_identity",
+    "admission_receipt_sha256",
+    "retrieval_authority_path",
+    "expected_retrieval_authority_sha256",
+    "operational_release_path",
+    "expected_operational_release_sha256",
+    "reservation_dir",
+    "reservation_id",
+    "attempt_id",
+    "max_queries",
+})
+
+_OPTIONAL_CONFIG_FIELDS = frozenset({
+    "mps_lock_path",
+    "allowed_query_sha256s",
+})
+
+_ALL_CONFIG_FIELDS = _REQUIRED_CONFIG_FIELDS | _OPTIONAL_CONFIG_FIELDS
+
+_LEGACY_REAL_EG2_ARGS = (
+    "real_eg2_model_root",
+    "real_eg2_receipt_json",
+    "expected_real_eg2_receipt_sha256",
+)
+
+_PERSONAL_LOCAL_ARGS = (
+    "personal_local_search_session_authorization",
+    "expected_personal_local_search_session_authorization_sha256",
+    "personal_local_search_startup",
+    "personal_local_search_completion",
+    "personal_local_library_search_authorization_record",
+    "expected_personal_local_library_search_authorization_sha256",
+    "personal_local_library_model_root",
+    "personal_local_library_model_revision",
+    "personal_local_library_weights_sha256",
+    "personal_local_library_processor_digest",
+)
+
+
+@dataclass(frozen=True)
+class ActualPilotRetrievalConfig:
+    """Validated, digest-pinned actual-pilot retrieval transport configuration."""
+
+    config_path: Path
+    config_sha256: str
+    index_root: Path
+    generation_id: str
+    revision_id: str
+    video_space_id: str
+    profile_fingerprint: str
+    runtime_identity: str
+    admission_receipt_sha256: str
+    retrieval_authority_path: Path
+    expected_retrieval_authority_sha256: str
+    operational_release_path: Path
+    expected_operational_release_sha256: str
+    reservation_dir: Path
+    reservation_id: str
+    attempt_id: str
+    max_queries: int
+    mps_lock_path: Path
+    allowed_query_sha256s: tuple[str, ...] | None = None
+
+
+def add_actual_pilot_retrieval_startup_arguments(parser: object) -> None:
+    """Add closed, digest-pinned actual-pilot retrieval flags to CLI parsers."""
+    parser.add_argument(
+        "--actual-pilot-retrieval-config",
+        default=None,
+        help="digest-pinned actual-pilot retrieval transport configuration JSON path",
+    )
+    parser.add_argument(
+        "--expected-actual-pilot-retrieval-config-sha256",
+        default=None,
+        help="expected lowercase SHA-256 hex digest of --actual-pilot-retrieval-config",
+    )
+
+
+def validate_actual_pilot_retrieval_ambiguity(args: object) -> bool:
+    """Validate actual-pilot startup flag completeness and mutual exclusion.
+
+    Returns ``True`` when actual-pilot retrieval mode is explicitly selected,
+    ``False`` when neither actual-pilot flag is supplied.
+    """
+    config_path = getattr(args, "actual_pilot_retrieval_config", None)
+    expected_sha256 = getattr(args, "expected_actual_pilot_retrieval_config_sha256", None)
+    if config_path is None and expected_sha256 is None:
+        return False
+    if (
+        type(config_path) is not str
+        or not config_path.strip()
+        or type(expected_sha256) is not str
+        or not expected_sha256.strip()
+    ):
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_STARTUP_ARGUMENTS_INCOMPLETE")
+
+    if bool(getattr(args, "fake_embedder", False)):
+        raise ValueError("ACTUAL_PILOT_AND_FAKE_EMBEDDER_AMBIGUOUS")
+    if any(getattr(args, name, None) is not None for name in _LEGACY_REAL_EG2_ARGS):
+        raise ValueError("ACTUAL_PILOT_AND_LEGACY_REAL_EG2_AMBIGUOUS")
+    if bool(getattr(args, "local_v2_selected", False)):
+        raise ValueError("ACTUAL_PILOT_AND_LOCAL_V2_AMBIGUOUS")
+    if any(getattr(args, name, None) is not None for name in _PERSONAL_LOCAL_ARGS):
+        raise ValueError("ACTUAL_PILOT_AND_PERSONAL_LOCAL_AMBIGUOUS")
+    return True
+
+
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    parsed: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in parsed:
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_DUPLICATE_FIELD")
+        parsed[key] = value
+    return parsed
+
+
+def _reject_json_constant(_value: str) -> Any:
+    raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+
+
+def _validate_absolute_path_str(value: object, *, code: str) -> Path:
+    if type(value) is not str or not value or "\x00" in value:
+        raise ValueError(code)
+    path = Path(value)
+    if not path.is_absolute() or ".." in path.parts:
+        raise ValueError(code)
+    return path
+
+
+def _read_pinned_regular_file(path: object, *, max_bytes: int, code: str) -> bytes:
+    file_path = _validate_absolute_path_str(path, code=f"{code}_PATH_INVALID")
+    fd = -1
+    try:
+        fd = os.open(file_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > max_bytes:
+            raise ValueError(f"{code}_FILE_INVALID")
+        with os.fdopen(fd, "rb", closefd=True) as stream:
+            fd = -1
+            raw = stream.read(max_bytes + 1)
+        if len(raw) > max_bytes:
+            raise ValueError(f"{code}_FILE_TOO_LARGE")
+        return raw
+    except ValueError:
+        raise
+    except OSError as exc:
+        raise ValueError(f"{code}_FILE_UNAVAILABLE") from exc
+    finally:
+        if fd >= 0:
+            os.close(fd)
+
+
+def load_actual_pilot_retrieval_config(
+    config_path: str | Path,
+    expected_sha256: str,
+) -> ActualPilotRetrievalConfig:
+    """Load and verify a closed, digest-pinned actual-pilot retrieval config."""
+    if type(expected_sha256) is not str or _HEX64.fullmatch(expected_sha256) is None:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_SHA256_INVALID")
+    raw = _read_pinned_regular_file(
+        os.fspath(config_path),
+        max_bytes=1_048_576,
+        code="ACTUAL_PILOT_RETRIEVAL_CONFIG",
+    )
+    actual_sha256 = hashlib.sha256(raw).hexdigest()
+    if actual_sha256 != expected_sha256:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_SHA256_MISMATCH")
+    try:
+        doc = json.loads(
+            raw.decode("utf-8", "strict"),
+            object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_json_constant,
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID") from exc
+    if type(doc) is not dict:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+    unknown = set(doc) - _ALL_CONFIG_FIELDS
+    if unknown:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_UNKNOWN_FIELDS")
+    missing = _REQUIRED_CONFIG_FIELDS - set(doc)
+    if missing:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+    if doc["schema_id"] != CONFIG_SCHEMA_ID:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_SCHEMA_INVALID")
+
+    for field_name in ("generation_id", "revision_id", "video_space_id", "runtime_identity"):
+        if type(doc[field_name]) is not str or not doc[field_name].strip():
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+    for field_name in (
+        "profile_fingerprint",
+        "admission_receipt_sha256",
+        "expected_retrieval_authority_sha256",
+        "expected_operational_release_sha256",
+    ):
+        if type(doc[field_name]) is not str or _HEX64.fullmatch(doc[field_name]) is None:
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+    for field_name in ("reservation_id", "attempt_id"):
+        if type(doc[field_name]) is not str or _ATTEMPT_ID.fullmatch(doc[field_name]) is None:
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+    if type(doc["max_queries"]) is not int or doc["max_queries"] <= 0:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+
+    index_root = _validate_absolute_path_str(
+        doc["index_root"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
+    )
+    retrieval_authority_path = _validate_absolute_path_str(
+        doc["retrieval_authority_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
+    )
+    operational_release_path = _validate_absolute_path_str(
+        doc["operational_release_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
+    )
+    reservation_dir = _validate_absolute_path_str(
+        doc["reservation_dir"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
+    )
+    mps_lock_path = (
+        _validate_absolute_path_str(
+            doc["mps_lock_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
+        )
+        if "mps_lock_path" in doc and doc["mps_lock_path"] is not None
+        else DEFAULT_GLOBAL_MPS_LOCK_PATH
+    )
+
+    allowed_queries: tuple[str, ...] | None = None
+    if "allowed_query_sha256s" in doc and doc["allowed_query_sha256s"] is not None:
+        raw_queries = doc["allowed_query_sha256s"]
+        if (
+            type(raw_queries) is not list
+            or not raw_queries
+            or any(type(q) is not str or _HEX64.fullmatch(q) is None for q in raw_queries)
+        ):
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+        allowed_queries = tuple(raw_queries)
+
+    return ActualPilotRetrievalConfig(
+        config_path=Path(os.fspath(config_path)),
+        config_sha256=actual_sha256,
+        index_root=index_root,
+        generation_id=doc["generation_id"],
+        revision_id=doc["revision_id"],
+        video_space_id=doc["video_space_id"],
+        profile_fingerprint=doc["profile_fingerprint"],
+        runtime_identity=doc["runtime_identity"],
+        admission_receipt_sha256=doc["admission_receipt_sha256"],
+        retrieval_authority_path=retrieval_authority_path,
+        expected_retrieval_authority_sha256=doc["expected_retrieval_authority_sha256"],
+        operational_release_path=operational_release_path,
+        expected_operational_release_sha256=doc["expected_operational_release_sha256"],
+        reservation_dir=reservation_dir,
+        reservation_id=doc["reservation_id"],
+        attempt_id=doc["attempt_id"],
+        max_queries=doc["max_queries"],
+        mps_lock_path=mps_lock_path,
+        allowed_query_sha256s=allowed_queries,
+    )
+
+
+class GlobalMPSConcurrencyLock:
+    """Cross-process non-blocking exclusive lock enforcing global MPS limit = 1."""
+
+    def __init__(self, lock_path: str | Path = DEFAULT_GLOBAL_MPS_LOCK_PATH) -> None:
+        self.lock_path = Path(lock_path)
+
+    def _open_lock_fd(self) -> int:
+        parent = self.lock_path.parent
+        if parent.is_symlink():
+            raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_INVALID")
+        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        parent_meta = parent.lstat()
+        if not stat.S_ISDIR(parent_meta.st_mode):
+            raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_INVALID")
+        if self.lock_path.is_symlink():
+            raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_INVALID")
+        flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            fd = os.open(self.lock_path, flags, 0o600)
+        except OSError as exc:
+            raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_UNAVAILABLE") from exc
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_INVALID")
+            return fd
+        except Exception:
+            os.close(fd)
+            raise
+
+    @contextmanager
+    def acquire(self):
+        fd = self._open_lock_fd()
+        acquired = False
+        try:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                acquired = True
+            except BlockingIOError as exc:
+                raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_CONTENTION") from exc
+            except OSError as exc:
+                if exc.errno in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EACCES):
+                    raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_CONTENTION") from exc
+                raise ValueError("ACTUAL_PILOT_GLOBAL_MPS_LOCK_UNAVAILABLE") from exc
+            yield self.lock_path
+        finally:
+            try:
+                if acquired:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+            finally:
+                os.close(fd)
+
+
+class _DurableQueryBudgetLedger:
+    """Durable, locked cumulative query counter surviving process restarts."""
+
+    def __init__(self, reservation_dir: Path, authority_sha256: str) -> None:
+        if _HEX64.fullmatch(authority_sha256) is None:
+            raise ValueError("ACTUAL_PILOT_AUTHORITY_DIGEST_INVALID")
+        self.reservation_dir = Path(reservation_dir)
+        self.authority_sha256 = authority_sha256
+        self.ledger_path = self.reservation_dir / f"actual-pilot-query-ledger-{authority_sha256}.json"
+        self.lock_path = self.reservation_dir / f".actual-pilot-query-ledger-{authority_sha256}.lock"
+
+    def _prepare_dir(self) -> None:
+        if self.reservation_dir.is_symlink() or not self.reservation_dir.is_dir():
+            raise ValueError("ACTUAL_PILOT_RESERVATION_DIRECTORY_INVALID")
+
+    def reserve_query_unit(self, *, max_queries: int) -> int:
+        if type(max_queries) is not int or max_queries <= 0:
+            raise ValueError("ACTUAL_PILOT_QUERY_BUDGET_INVALID")
+        self._prepare_dir()
+        if self.lock_path.is_symlink():
+            raise ValueError("ACTUAL_PILOT_QUERY_LEDGER_INVALID")
+        flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        lock_fd = os.open(self.lock_path, flags, 0o600)
+        try:
+            lock_info = os.fstat(lock_fd)
+            if not stat.S_ISREG(lock_info.st_mode) or lock_info.st_nlink != 1:
+                raise ValueError("ACTUAL_PILOT_QUERY_LEDGER_INVALID")
+            fcntl.flock(lock_fd, fcntl.LOCK_EX)
+            used = self._read_used_unlocked()
+            if used >= max_queries:
+                raise ValueError("ACTUAL_PILOT_QUERY_BUDGET_EXHAUSTED")
+            next_used = used + 1
+            self._write_used_unlocked(next_used, max_queries=max_queries)
+            return next_used
+        finally:
+            try:
+                fcntl.flock(lock_fd, fcntl.LOCK_UN)
+            finally:
+                os.close(lock_fd)
+
+    def _read_used_unlocked(self) -> int:
+        if self.ledger_path.is_symlink():
+            raise ValueError("ACTUAL_PILOT_QUERY_LEDGER_INVALID")
+        if not self.ledger_path.exists():
+            return 0
+        raw = _read_pinned_regular_file(
+            str(self.ledger_path), max_bytes=16_384, code="ACTUAL_PILOT_QUERY_LEDGER",
+        )
+        try:
+            doc = json.loads(
+                raw.decode("utf-8", "strict"),
+                object_pairs_hook=_unique_json_object,
+                parse_constant=_reject_json_constant,
+            )
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("ACTUAL_PILOT_QUERY_LEDGER_INVALID") from exc
+        if (
+            type(doc) is not dict
+            or set(doc) != {"schema_id", "authority_sha256", "queries_used", "max_queries"}
+            or doc["schema_id"] != "vip07.actual-pilot-query-ledger.v1"
+            or doc["authority_sha256"] != self.authority_sha256
+            or type(doc["queries_used"]) is not int
+            or doc["queries_used"] < 0
+            or type(doc["max_queries"]) is not int
+            or doc["max_queries"] <= 0
+        ):
+            raise ValueError("ACTUAL_PILOT_QUERY_LEDGER_INVALID")
+        return doc["queries_used"]
+
+    def _write_used_unlocked(self, queries_used: int, *, max_queries: int) -> None:
+        payload = json.dumps(
+            {
+                "schema_id": "vip07.actual-pilot-query-ledger.v1",
+                "authority_sha256": self.authority_sha256,
+                "queries_used": queries_used,
+                "max_queries": max_queries,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=True,
+            allow_nan=False,
+        ).encode("ascii") + b"\n"
+        tmp_path = (
+            self.reservation_dir
+            / f".{self.ledger_path.name}.{os.getpid()}.{time.monotonic_ns()}.tmp"
+        )
+        tmp_flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0)
+        tmp_fd = os.open(tmp_path, tmp_flags, 0o600)
+        try:
+            offset = 0
+            while offset < len(payload):
+                offset += os.write(tmp_fd, payload[offset:])
+            os.fsync(tmp_fd)
+        finally:
+            os.close(tmp_fd)
+        os.replace(tmp_path, self.ledger_path)
+        dir_fd = os.open(self.reservation_dir, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+
+
+def _parse_utc_timestamp(value: object, *, code: str) -> datetime:
+    if type(value) is not str or _ISO_UTC.fullmatch(value) is None:
+        raise ValueError(code)
+    try:
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError as exc:
+        raise ValueError(code) from exc
+
+
+def _validate_live_operational_status(
+    status: object,
+    *,
+    expected_release_sha256: str,
+    expected_attempt_id: str,
+    now_utc: datetime | None = None,
+) -> None:
+    """Enforce pilot_operational_status validity, freshness, and active state."""
+    from .pilot_operational_status import VerifiedOperationalStatus
+
+    if type(status) is not VerifiedOperationalStatus:
+        raise ValueError("ACTUAL_PILOT_OPERATIONAL_STATUS_INVALID")
+    if status.test_only is not False:
+        raise ValueError("ACTUAL_PILOT_OPERATIONAL_STATUS_INVALID")
+    if status.status != "ACTIVE":
+        raise ValueError("ACTUAL_PILOT_OPERATIONAL_STATUS_REVOKED")
+    if status.release_sha256 != expected_release_sha256 or status.attempt_id != expected_attempt_id:
+        raise ValueError("ACTUAL_PILOT_OPERATIONAL_STATUS_MISMATCH")
+    now = (now_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    issued = _parse_utc_timestamp(status.issued_at, code="ACTUAL_PILOT_OPERATIONAL_STATUS_INVALID")
+    expires = _parse_utc_timestamp(status.expires_at, code="ACTUAL_PILOT_OPERATIONAL_STATUS_INVALID")
+    if expires <= issued or expires - issued > timedelta(minutes=15):
+        raise ValueError("ACTUAL_PILOT_OPERATIONAL_STATUS_INVALID")
+    if issued > now + timedelta(seconds=60):
+        raise ValueError("ACTUAL_PILOT_OPERATIONAL_STATUS_INVALID")
+    if now - issued > timedelta(minutes=5):
+        raise ValueError("ACTUAL_PILOT_OPERATIONAL_STATUS_EXPIRED")
+    if expires <= now:
+        raise ValueError("ACTUAL_PILOT_OPERATIONAL_STATUS_EXPIRED")
+
+
+def _verify_real_eg2_runtime_provenance(runtime: object) -> None:
+    """Fail closed if runtime is missing, synthetic, fake, or a test double."""
+    from .local_semantic import CheckedRealEG2Runtime
+    from .pilot_runtime import PilotRuntime
+
+    if type(runtime) is not PilotRuntime:
+        raise ValueError("ACTUAL_PILOT_FAKE_RUNTIME_REFUSED")
+    point_rt = getattr(runtime, "point_runtime", None)
+    video_rt = getattr(runtime, "video_runtime", None)
+    if (
+        type(point_rt) is not CheckedRealEG2Runtime
+        or type(video_rt) is not CheckedRealEG2Runtime
+        or getattr(point_rt, "is_test_double", True) is not False
+        or getattr(video_rt, "is_test_double", True) is not False
+        or getattr(point_rt, "fake", False) is True
+        or getattr(video_rt, "fake", False) is True
+    ):
+        raise ValueError("ACTUAL_PILOT_FAKE_RUNTIME_REFUSED")
+
+
+def _reservation_snapshot_from_authority(authority: object) -> dict[str, object]:
+    release = getattr(authority, "operational_release", None)
+    payload = getattr(release, "payload", None)
+    if release is None or not isinstance(payload, Mapping):
+        raise ValueError("ACTUAL_PILOT_OPERATIONAL_RELEASE_REQUIRED")
+    return {
+        "release_sha256": release.digest,
+        "attempt_id": payload.get("attempt_id"),
+        "workload_sha256": payload.get("workload_sha256"),
+        "reservation_id": payload.get("reservation_id"),
+        "evidence_namespace": payload.get("evidence_namespace"),
+        "execution_identity_sha256": payload.get("execution_identity_sha256"),
+        "runtime_representation_identity_sha256": payload.get(
+            "runtime_representation_identity_sha256"
+        ),
+        "build_authority_sha256": payload.get("build_authority_sha256"),
+    }
+
+
+def _worker_is_alive(worker: object) -> bool:
+    poll = getattr(worker, "poll", None)
+    if callable(poll):
+        return poll() is None
+    is_alive = getattr(worker, "is_alive", None)
+    if callable(is_alive):
+        return bool(is_alive())
+    return False
+
+
+def _terminate_worker_fail_closed(worker: object, *, grace_seconds: float) -> bool:
+    """Attempt clean shutdown then forceful kill; return True iff worker exited."""
+    if not _worker_is_alive(worker):
+        return True
+    for action_name in ("close", "terminate"):
+        action = getattr(worker, action_name, None)
+        if callable(action):
+            try:
+                action()
+            except Exception:
+                pass
+            break
+    wait = getattr(worker, "wait", None)
+    if callable(wait):
+        try:
+            wait(timeout=grace_seconds)
+        except Exception:
+            pass
+    if not _worker_is_alive(worker):
+        return True
+    kill = getattr(worker, "kill", None)
+    if callable(kill):
+        try:
+            kill()
+        except Exception:
+            pass
+    if callable(wait):
+        try:
+            wait(timeout=grace_seconds)
+        except Exception:
+            pass
+    return not _worker_is_alive(worker)
+
+
+def serialize_actual_pilot_retrieval_result(
+    result: object,
+    *,
+    admission_receipt_sha256: str,
+    operational_release_sha256: str,
+    runtime: object,
+) -> dict[str, Any]:
+    """Serialize one verified actual-pilot retrieval result for Bridge & MCP parity."""
+    from .pilot_retrieval import PilotRetrievalResult
+
+    _verify_real_eg2_runtime_provenance(runtime)
+    if type(result) is not PilotRetrievalResult:
+        raise ValueError("ACTUAL_PILOT_RESULT_INVALID")
+
+    hits_payload: list[dict[str, Any]] = []
+    for hit in result.hits:
+        if (
+            type(hit.rank) is not int
+            or hit.rank < 1
+            or type(hit.stream_index) is not int
+            or hit.stream_index < 0
+            or type(hit.start_pts) is not int
+            or type(hit.end_pts_exclusive) is not int
+            or hit.end_pts_exclusive <= hit.start_pts
+            or type(hit.timebase_num) is not int
+            or hit.timebase_num <= 0
+            or type(hit.timebase_den) is not int
+            or hit.timebase_den <= 0
+            or not isinstance(hit.score, (int, float))
+            or isinstance(hit.score, bool)
+            or not math.isfinite(float(hit.score))
+            or hit.evidence_class not in _APPROVED_EVIDENCE_CLASSES
+        ):
+            raise ValueError("ACTUAL_PILOT_HIT_PROVENANCE_INVALID")
+        bindings = [
+            {
+                "occurrence_id": binding.occurrence_id,
+                "source_revision_id": binding.source_revision_id,
+                "authorization_ref": binding.authorization_ref,
+                "temporal_binding_sha256": binding.temporal_binding_sha256,
+            }
+            for binding in hit.occurrence_bindings
+        ]
+        hits_payload.append({
+            "rank": hit.rank,
+            "score": float(hit.score),
+            "window_fingerprint": hit.window_fingerprint,
+            "source_sha256": hit.source_sha256,
+            "occurrence_bindings": bindings,
+            "stream_index": hit.stream_index,
+            "start_pts": hit.start_pts,
+            "end_pts_exclusive": hit.end_pts_exclusive,
+            "timebase_num": hit.timebase_num,
+            "timebase_den": hit.timebase_den,
+            "evidence_class": hit.evidence_class,
+        })
+
+    return {
+        "status": "OK" if hits_payload else "NO_MATCH",
+        "generation_id": result.generation_id,
+        "revision_id": result.revision_id,
+        "video_space_id": result.video_space_id,
+        "profile_fingerprint": result.profile_fingerprint,
+        "hits": hits_payload,
+        "authority_receipt": {
+            "authority_id": result.run_id,
+            "authority_sha256": result.authority_sha256,
+            "admission_receipt_sha256": admission_receipt_sha256,
+            "query_sha256": result.query_sha256,
+            "operational_release_sha256": operational_release_sha256,
+        },
+        "runtime_mode": "REAL_EG2",
+    }
+
+
+class ActualPilotRetrievalSession:
+    """Authorized, fail-closed read-only actual-pilot retrieval session."""
+
+    def __init__(
+        self,
+        *,
+        config: ActualPilotRetrievalConfig,
+        retrieval_authority: object | None,
+        admission_trust: object | None,
+        runtime: object | None,
+        operational_status_checker: Callable[[], object] | None = None,
+        reservation_snapshot: Mapping[str, object] | None = None,
+        worker_handles: Sequence[object] = (),
+        worker_termination_grace_seconds: float = 0.5,
+        now_provider: Callable[[], datetime] | None = None,
+        snapshot_authenticator: Callable[..., Any] | None = None,
+        window_retriever: Callable[..., Any] | None = None,
+        reservation_consumer: Callable[..., bool] | None = None,
+    ) -> None:
+        if type(config) is not ActualPilotRetrievalConfig:
+            raise TypeError("ACTUAL_PILOT_RETRIEVAL_CONFIG_REQUIRED")
+        self._config = config
+        self._retrieval_authority = retrieval_authority
+        self._admission_trust = admission_trust
+        self._runtime = runtime
+        self._operational_status_checker = operational_status_checker
+        self._reservation_snapshot = (
+            dict(reservation_snapshot) if reservation_snapshot is not None else None
+        )
+        self._workers: list[object] = list(worker_handles)
+        self._worker_grace = float(worker_termination_grace_seconds)
+        self._now_provider = now_provider or (lambda: datetime.now(timezone.utc))
+        self._snapshot_authenticator = snapshot_authenticator
+        self._window_retriever = window_retriever
+        self._reservation_consumer = reservation_consumer
+        self._mps_lock = GlobalMPSConcurrencyLock(config.mps_lock_path)
+        self._session_lock = threading.Lock()
+        self._reservation_consumed = False
+        self._closed = False
+
+    @property
+    def config(self) -> ActualPilotRetrievalConfig:
+        return self._config
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def register_worker(self, worker: object) -> None:
+        """Track a spawned model/helper worker for guaranteed teardown on close()."""
+        with self._session_lock:
+            if self._closed:
+                _terminate_worker_fail_closed(worker, grace_seconds=self._worker_grace)
+                raise RuntimeError("ACTUAL_PILOT_SESSION_CLOSED")
+            self._workers.append(worker)
+
+    def surviving_workers(self) -> tuple[object, ...]:
+        """Return any tracked worker handles that are still alive."""
+        with self._session_lock:
+            return tuple(worker for worker in self._workers if _worker_is_alive(worker))
+
+    def close(self) -> None:
+        """Shut down session and fail closed if any tracked worker survives."""
+        with self._session_lock:
+            self._closed = True
+            workers = list(self._workers)
+        survivors: list[object] = []
+        for worker in workers:
+            exited = _terminate_worker_fail_closed(worker, grace_seconds=self._worker_grace)
+            if not exited:
+                survivors.append(worker)
+        if survivors:
+            raise RuntimeError("ACTUAL_PILOT_SURVIVING_MODEL_WORKERS_DETECTED")
+
+    def search(self, query: str, *, top_k: int = 10) -> dict[str, Any]:
+        """Execute one fail-closed actual-pilot retrieval query."""
+        from persistent_local_index.video_persistence import ActualPilotAdmissionTrustExpectation
+        from . import pilot_authority
+        from .pilot_execution import consume_operational_reservation
+        from .pilot_operational_status import load_current_operational_status
+        from .pilot_retrieval import (
+            authenticate_actual_pilot_video_snapshot,
+            retrieve_actual_pilot_video_windows,
+        )
+
+        with self._session_lock:
+            if self._closed:
+                raise ValueError("ACTUAL_PILOT_SESSION_CLOSED")
+
+        if type(query) is not str or not query.strip():
+            raise ValueError("ACTUAL_PILOT_QUERY_INVALID")
+        if type(top_k) is not int or not 1 <= top_k <= 100:
+            raise ValueError("ACTUAL_PILOT_TOP_K_INVALID")
+
+        authority = self._retrieval_authority
+        if (
+            type(authority) is not pilot_authority.PilotRetrievalAuthority
+            or authority._seal is not pilot_authority._VERIFIED_AUTHORITY_SEAL
+            or authority.test_only
+        ):
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_GRANT_REQUIRED")
+
+        admission_trust = self._admission_trust
+        if type(admission_trust) is not ActualPilotAdmissionTrustExpectation:
+            raise ValueError("ACTUAL_PILOT_ADMISSION_TRUST_REQUIRED")
+
+        runtime = self._runtime
+        _verify_real_eg2_runtime_provenance(runtime)
+
+        # Live operational status revalidation BEFORE EVERY QUERY.
+        status_checker = self._operational_status_checker
+        if status_checker is None:
+            def _default_status_checker() -> object:
+                return load_current_operational_status(
+                    expected_release_sha256=self._config.expected_operational_release_sha256,
+                    expected_attempt_id=self._config.attempt_id,
+                )
+            status_checker = _default_status_checker
+
+        try:
+            current_status = status_checker()
+            _validate_live_operational_status(
+                current_status,
+                expected_release_sha256=self._config.expected_operational_release_sha256,
+                expected_attempt_id=self._config.attempt_id,
+                now_utc=self._now_provider(),
+            )
+        except Exception as exc:
+            authority.run_budget.terminate("OPERATIONAL_STATUS_INVALID")
+            code = str(exc).partition(":")[0]
+            if _SAFE_CODE.fullmatch(code) is not None and code.startswith("ACTUAL_PILOT_"):
+                raise ValueError(code) from exc
+            raise ValueError("ACTUAL_PILOT_OPERATIONAL_STATUS_INVALID") from exc
+
+        # Exact generation, revision, space, admission, and runtime identity checks.
+        payload = authority.payload
+        try:
+            sealed = payload["sealed_index"]
+            expected_query_sha256 = payload["queries"]["query_sha256"]
+            authority_max_queries = payload["limits"]["max_queries"]
+            admission_digest = payload["pilot_admission_receipt_sha256"]
+        except (KeyError, TypeError) as exc:
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID") from exc
+
+        video_profile = runtime.video_runtime.profile
+        runtime_identity = getattr(video_profile, "runtime_identity", None) or getattr(
+            runtime.video_runtime, "runtime_identity", None
+        )
+        if (
+            sealed.get("generation_id") != self._config.generation_id
+            or sealed.get("revision_id") != self._config.revision_id
+            or sealed.get("space_id") != self._config.video_space_id
+            or admission_digest != self._config.admission_receipt_sha256
+            or getattr(video_profile, "profile_fingerprint", None) != self._config.profile_fingerprint
+            or runtime_identity != self._config.runtime_identity
+        ):
+            raise ValueError("ACTUAL_PILOT_IDENTITY_MISMATCH")
+
+        # Strict query commitment check (never widen Pilot authority to arbitrary queries).
+        query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
+        if query_sha256 != expected_query_sha256:
+            raise ValueError("ACTUAL_PILOT_QUERY_NOT_AUTHORIZED")
+        if (
+            self._config.allowed_query_sha256s is not None
+            and query_sha256 not in self._config.allowed_query_sha256s
+        ):
+            raise ValueError("ACTUAL_PILOT_QUERY_NOT_AUTHORIZED")
+
+        effective_max_queries = min(self._config.max_queries, authority_max_queries)
+        if type(effective_max_queries) is not int or effective_max_queries <= 0:
+            raise ValueError("ACTUAL_PILOT_QUERY_BUDGET_EXHAUSTED")
+
+        authenticator = self._snapshot_authenticator or authenticate_actual_pilot_video_snapshot
+        retriever = self._window_retriever or retrieve_actual_pilot_video_windows
+        consumer = self._reservation_consumer or consume_operational_reservation
+
+        # Acquire cross-process global MPS concurrency lock (limit = 1).
+        with self._mps_lock.acquire():
+            with self._session_lock:
+                if self._closed:
+                    raise ValueError("ACTUAL_PILOT_SESSION_CLOSED")
+                if not self._reservation_consumed:
+                    reservation_snapshot = (
+                        self._reservation_snapshot
+                        if self._reservation_snapshot is not None
+                        else _reservation_snapshot_from_authority(authority)
+                    )
+                    consumed = consumer(
+                        reservation_snapshot,
+                        reservation_dir=self._config.reservation_dir,
+                    )
+                    if consumed is not True:
+                        raise ValueError("ACTUAL_PILOT_RESERVATION_REPLAY_REFUSED")
+                    self._reservation_consumed = True
+
+            # Durable cumulative query budget reservation surviving restarts.
+            ledger = _DurableQueryBudgetLedger(self._config.reservation_dir, authority.digest)
+            ledger.reserve_query_unit(max_queries=effective_max_queries)
+
+            # Authenticate exact pilot-admitted snapshot through pilot_retrieval.py.
+            authenticated = authenticator(
+                self._config.index_root,
+                authority,
+                admission_trust,
+            )
+            snapshot = getattr(authenticated, "snapshot", None)
+            if (
+                snapshot is None
+                or getattr(snapshot, "generation_id", None) != self._config.generation_id
+                or getattr(snapshot, "revision_id", None) != self._config.revision_id
+                or getattr(snapshot, "video_space_id", None) != self._config.video_space_id
+                or getattr(snapshot, "runtime_identity", None) != self._config.profile_fingerprint
+            ):
+                raise ValueError("ACTUAL_PILOT_IDENTITY_MISMATCH")
+
+            # Execute through the complete authorized retrieval path in pilot_retrieval.py.
+            result = retriever(
+                authenticated,
+                runtime,
+                query,
+                authority,
+                top_k=top_k,
+            )
+
+        if (
+            result.generation_id != self._config.generation_id
+            or result.revision_id != self._config.revision_id
+            or result.profile_fingerprint != self._config.profile_fingerprint
+            or result.query_sha256 != query_sha256
+            or result.authority_sha256 != authority.digest
+        ):
+            raise ValueError("ACTUAL_PILOT_RESULT_BINDING_MISMATCH")
+
+        return serialize_actual_pilot_retrieval_result(
+            result,
+            admission_receipt_sha256=self._config.admission_receipt_sha256,
+            operational_release_sha256=self._config.expected_operational_release_sha256,
+            runtime=runtime,
+        )
+
+
+def execute_actual_pilot_video_search(
+    session: object,
+    *,
+    query: str,
+    top_k: int = 10,
+) -> dict[str, Any]:
+    """Execute one authorized actual-pilot search through a verified session."""
+    if type(session) is not ActualPilotRetrievalSession:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_SESSION_REQUIRED")
+    return session.search(query, top_k=top_k)
+
+
+def build_actual_pilot_video_search_handler(
+    session: object,
+) -> Callable[..., dict[str, Any]]:
+    """Build an MCP/Bridge-compatible handler wrapping an ActualPilotRetrievalSession."""
+    if type(session) is not ActualPilotRetrievalSession:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_SESSION_REQUIRED")
+
+    def search_actual_pilot_video(query: str, top_k: int = 10) -> dict[str, Any]:
+        try:
+            return execute_actual_pilot_video_search(session, query=query, top_k=top_k)
+        except ValueError as exc:
+            code = str(exc).partition(":")[0]
+            if _SAFE_CODE.fullmatch(code) is None:
+                code = "ACTUAL_PILOT_RETRIEVAL_FAILED"
+            return {"status": "ERROR", "error_code": code, "hits": []}
+        except Exception:
+            return {"status": "ERROR", "error_code": "ACTUAL_PILOT_RETRIEVAL_FAILED", "hits": []}
+
+    return search_actual_pilot_video
+
+
+@dataclass(frozen=True)
+class ActualPilotSupervisedContext:
+    """Live BUILD-bound operational context supplied by a supervised runner."""
+
+    retrieval_authority: object
+    admission_trust: object
+    runtime: object
+    operational_status_checker: Callable[[], object] | None = None
+    reservation_snapshot: Mapping[str, object] | None = None
+    worker_handles: Sequence[object] = ()
+    worker_termination_grace_seconds: float = 0.5
+    now_provider: Callable[[], datetime] | None = None
+    snapshot_authenticator: Callable[..., Any] | None = None
+    window_retriever: Callable[..., Any] | None = None
+    reservation_consumer: Callable[..., bool] | None = None
+
+
+def open_actual_pilot_retrieval_from_transport_args(
+    args: object,
+    *,
+    supervised_context: ActualPilotSupervisedContext | None = None,
+) -> ActualPilotRetrievalSession | None:
+    """Validate flags, load pinned config, and open a supervised actual-pilot session.
+
+    Standalone launches without ``supervised_context`` validate all pinned
+    config, envelope, trust-role, and operational-status preconditions and then
+    fail closed with ``ACTUAL_PILOT_LIVE_SUPERVISED_SESSION_REQUIRED`` because
+    ``pilot_retrieval.py`` requires a live BUILD-bound ``PilotRuntime`` session.
+    """
+    if not validate_actual_pilot_retrieval_ambiguity(args):
+        return None
+    config = load_actual_pilot_retrieval_config(
+        getattr(args, "actual_pilot_retrieval_config"),
+        getattr(args, "expected_actual_pilot_retrieval_config_sha256"),
+    )
+    # Verify pinned operational release and retrieval authority envelopes on disk.
+    release_raw = _read_pinned_regular_file(
+        str(config.operational_release_path),
+        max_bytes=1_048_576,
+        code="ACTUAL_PILOT_OPERATIONAL_RELEASE",
+    )
+    if hashlib.sha256(release_raw).hexdigest() != config.expected_operational_release_sha256:
+        raise ValueError("ACTUAL_PILOT_OPERATIONAL_RELEASE_SHA256_MISMATCH")
+    authority_raw = _read_pinned_regular_file(
+        str(config.retrieval_authority_path),
+        max_bytes=1_048_576,
+        code="ACTUAL_PILOT_RETRIEVAL_AUTHORITY",
+    )
+    if hashlib.sha256(authority_raw).hexdigest() != config.expected_retrieval_authority_sha256:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_AUTHORITY_SHA256_MISMATCH")
+
+    from .pilot_operational_status import load_current_operational_status
+
+    if supervised_context is None:
+        # Verify deployment-rooted trust configuration and live issuer status.
+        from .pilot_trust_config import (
+            load_pinned_operational_trust_config,
+            require_pinned_operational_role,
+        )
+
+        trust_config = load_pinned_operational_trust_config()
+        require_pinned_operational_role(trust_config, "RETRIEVAL")
+        current_status = load_current_operational_status(
+            expected_release_sha256=config.expected_operational_release_sha256,
+            expected_attempt_id=config.attempt_id,
+        )
+        _validate_live_operational_status(
+            current_status,
+            expected_release_sha256=config.expected_operational_release_sha256,
+            expected_attempt_id=config.attempt_id,
+        )
+        # Actual-pilot retrieval requires the live BUILD-bound PilotRuntime and
+        # VerifiedPilotOutputAttestation from the supervised operational runner;
+        # a standalone process cannot fabricate them without live operational proofs.
+        raise ValueError("ACTUAL_PILOT_LIVE_SUPERVISED_SESSION_REQUIRED")
+
+    if type(supervised_context) is not ActualPilotSupervisedContext:
+        raise ValueError("ACTUAL_PILOT_SUPERVISED_CONTEXT_INVALID")
+
+    from persistent_local_index.video_persistence import ActualPilotAdmissionTrustExpectation
+    from . import pilot_authority
+
+    authority = supervised_context.retrieval_authority
+    if (
+        type(authority) is not pilot_authority.PilotRetrievalAuthority
+        or authority._seal is not pilot_authority._VERIFIED_AUTHORITY_SEAL
+        or authority.test_only
+    ):
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_GRANT_REQUIRED")
+    if type(supervised_context.admission_trust) is not ActualPilotAdmissionTrustExpectation:
+        raise ValueError("ACTUAL_PILOT_ADMISSION_TRUST_REQUIRED")
+    _verify_real_eg2_runtime_provenance(supervised_context.runtime)
+
+    now_provider = supervised_context.now_provider or (lambda: datetime.now(timezone.utc))
+    status_checker = supervised_context.operational_status_checker
+    if status_checker is None:
+        current_status = load_current_operational_status(
+            expected_release_sha256=config.expected_operational_release_sha256,
+            expected_attempt_id=config.attempt_id,
+        )
+    else:
+        current_status = status_checker()
+    _validate_live_operational_status(
+        current_status,
+        expected_release_sha256=config.expected_operational_release_sha256,
+        expected_attempt_id=config.attempt_id,
+        now_utc=now_provider(),
+    )
+
+    payload = authority.payload
+    try:
+        sealed = payload["sealed_index"]
+        admission_digest = payload["pilot_admission_receipt_sha256"]
+    except (KeyError, TypeError) as exc:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID") from exc
+    video_profile = supervised_context.runtime.video_runtime.profile
+    runtime_identity = getattr(video_profile, "runtime_identity", None) or getattr(
+        supervised_context.runtime.video_runtime, "runtime_identity", None
+    )
+    if (
+        sealed.get("generation_id") != config.generation_id
+        or sealed.get("revision_id") != config.revision_id
+        or sealed.get("space_id") != config.video_space_id
+        or admission_digest != config.admission_receipt_sha256
+        or getattr(video_profile, "profile_fingerprint", None) != config.profile_fingerprint
+        or runtime_identity != config.runtime_identity
+    ):
+        raise ValueError("ACTUAL_PILOT_IDENTITY_MISMATCH")
+
+    return ActualPilotRetrievalSession(
+        config=config,
+        retrieval_authority=authority,
+        admission_trust=supervised_context.admission_trust,
+        runtime=supervised_context.runtime,
+        operational_status_checker=supervised_context.operational_status_checker,
+        reservation_snapshot=supervised_context.reservation_snapshot,
+        worker_handles=supervised_context.worker_handles,
+        worker_termination_grace_seconds=supervised_context.worker_termination_grace_seconds,
+        now_provider=supervised_context.now_provider,
+        snapshot_authenticator=supervised_context.snapshot_authenticator,
+        window_retriever=supervised_context.window_retriever,
+        reservation_consumer=supervised_context.reservation_consumer,
+    )
+
+
+__all__ = [
+    "ActualPilotRetrievalConfig",
+    "ActualPilotRetrievalSession",
+    "ActualPilotSupervisedContext",
+    "CONFIG_SCHEMA_ID",
+    "DEFAULT_GLOBAL_MPS_LOCK_PATH",
+    "GlobalMPSConcurrencyLock",
+    "add_actual_pilot_retrieval_startup_arguments",
+    "build_actual_pilot_video_search_handler",
+    "execute_actual_pilot_video_search",
+    "load_actual_pilot_retrieval_config",
+    "open_actual_pilot_retrieval_from_transport_args",
+    "serialize_actual_pilot_retrieval_result",
+    "validate_actual_pilot_retrieval_ambiguity",
+]

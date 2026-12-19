@@ -1386,7 +1386,7 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         return model
     }
 
-    func testMediaStartupConfigurationRequiresPairedDigestAndPreservesOfflineBridgeFlags() {
+    func testMediaStartupConfigurationRequiresPairedDigestAndPreservesOfflineBridgeFlags() throws {
         let digest = String(repeating: "d", count: 64)
         XCTAssertNil(MediaPresentationStartupConfiguration.parse(arguments: ["--media-presentation-config", "/synthetic/config.json"]))
         XCTAssertNil(MediaPresentationStartupConfiguration.parse(arguments: ["--expected-media-presentation-config-sha256", digest]))
@@ -1402,7 +1402,7 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         settings.indexRoot = "/synthetic/index"
         settings.mediaPresentationConfigPath = "/synthetic/config.json"
         settings.expectedMediaPresentationConfigSHA256 = digest
-        let launch = makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: [:])
+        let launch = try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: [:])
         XCTAssertEqual(launch.environment["HF_HUB_OFFLINE"], "1")
         XCTAssertEqual(launch.environment["TRANSFORMERS_OFFLINE"], "1")
         XCTAssertTrue(launch.arguments.contains("--media-presentation-config"))

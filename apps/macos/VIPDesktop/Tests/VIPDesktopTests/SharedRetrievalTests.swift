@@ -83,7 +83,7 @@ final class SharedRetrievalTests: XCTestCase {
         XCTAssertTrue(model.status.hasPrefix("0 results"))
     }
 
-    func testRealEG2StartupConfigurationOmitsFakeEmbedder() {
+    func testRealEG2StartupConfigurationOmitsFakeEmbedder() throws {
         let settings = BridgeStartupSettings(
             pythonPath: "/usr/bin/python3",
             projectRoot: "/tmp/project",
@@ -93,7 +93,7 @@ final class SharedRetrievalTests: XCTestCase {
             realEG2ReceiptPath: "/tmp/eg2_receipt.json",
             expectedRealEG2ReceiptSHA256: String(repeating: "a", count: 64)
         )
-        let config = makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: [:])
+        let config = try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: [:])
         XCTAssertFalse(config.arguments.contains("--fake-embedder"))
         XCTAssertTrue(config.arguments.contains("--real-eg2-model-root"))
         XCTAssertTrue(config.arguments.contains("--real-eg2-receipt-json"))

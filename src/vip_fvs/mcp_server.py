@@ -67,6 +67,9 @@ _TOOLS = (
     types.Tool(name="search_personal_local_library", description="Search the already authorized Personal Local library snapshot.", inputSchema={
         "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
         "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="search_actual_pilot_video", description="Search the authorized actual-pilot REAL_EG2 video index.", inputSchema={
+        "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
+        "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
     types.Tool(name="search_by_image", description="Find POINT candidates for a registered image reference.", inputSchema={
         "type": "object", "properties": {"reference_id": {"type": "string"}, "top_k": _TOP_K},
         "required": ["reference_id"], "additionalProperties": False}, annotations=_READ_ONLY),
@@ -139,6 +142,7 @@ def _make_server(
     session_transport: str | None = None,
     personal_local_search_session: object | None = None,
     personal_local_library_search_session: object | None = None,
+    actual_pilot_retrieval_session: object | None = None,
 ) -> Server:
     """Construct MCP dispatch, disabling shared history outside one-peer stdio."""
     active_handlers = dict(handlers)
@@ -192,6 +196,9 @@ def _make_server(
             close_library = getattr(personal_local_library_search_session, "close", None)
             if callable(close_library):
                 close_library()
+            close_actual_pilot = getattr(actual_pilot_retrieval_session, "close", None)
+            if callable(close_actual_pilot):
+                close_actual_pilot()
 
     return Server(
         "vip-fvs", version="1", on_list_tools=list_tools, on_call_tool=call_tool,
@@ -252,6 +259,7 @@ def _build_server(
     personal_local_search_session: object | None = None,
     personal_local_library_search_session: object | None = None,
     personal_local_library_search_executor: object | None = None,
+    actual_pilot_retrieval_session: object | None = None,
 ) -> Server:
     from .cli import (
         _load_cli_video_reference_context,
@@ -280,6 +288,11 @@ def _build_server(
         validate_real_eg2_startup_flags,
     )
 
+    from .actual_pilot_search_transport import (
+        build_actual_pilot_video_search_handler,
+        validate_actual_pilot_retrieval_ambiguity,
+    )
+    actual_pilot_selected = validate_actual_pilot_retrieval_ambiguity(args)
     local_v2_selected = bool(getattr(args, "local_v2_selected", False))
     if local_v2_selected and any(getattr(args, name, None) is not None for name in (
         "real_eg2_model_root", "real_eg2_receipt_json", "expected_real_eg2_receipt_sha256",
@@ -290,10 +303,14 @@ def _build_server(
         receipt_path=getattr(args, "real_eg2_receipt_json", None),
         expected_receipt_sha256=getattr(args, "expected_real_eg2_receipt_sha256", None),
     )
-    fake_embedder = (bool(args.fake_embedder) or local_v2_selected) if hasattr(args, "fake_embedder") else (real_eg2_cfg is None)
-    if fake_embedder and real_eg2_cfg is not None:
+    legacy_fake_embedder = (
+        (bool(args.fake_embedder) or local_v2_selected or actual_pilot_selected)
+        if hasattr(args, "fake_embedder")
+        else (real_eg2_cfg is None)
+    )
+    if legacy_fake_embedder and real_eg2_cfg is not None:
         raise ValueError("FAKE_AND_REAL_EG2_MODE_AMBIGUOUS")
-    if not fake_embedder and real_eg2_cfg is None:
+    if not legacy_fake_embedder and real_eg2_cfg is None:
         raise ValueError("RUNTIME_MODE_REQUIRED")
     if real_eg2_cfg is not None and profile_path is not None:
         raise ValueError("FAKE_AND_REAL_EG2_MODE_AMBIGUOUS")
@@ -319,7 +336,7 @@ def _build_server(
         else getattr(args, "video_reference_context", None)
     )
     if (resolved_video_reference_context is None and real_eg2_cfg is None
-            and fake_embedder and getattr(runtime, "fake", False)):
+            and legacy_fake_embedder and getattr(runtime, "fake", False)):
         resolved_video_reference_context = _load_cli_video_reference_context()
     active_generation_spec = None
     semantic_space = runtime.semantic_space
@@ -356,10 +373,15 @@ def _build_server(
         personal_local_library_search_session=personal_local_library_search_session,
         personal_local_library_search_executor=personal_local_library_search_executor,
     )
+    if actual_pilot_retrieval_session is not None:
+        handlers["search_actual_pilot_video"] = build_actual_pilot_video_search_handler(
+            actual_pilot_retrieval_session,
+        )
     return _make_server(
         handlers, session_transport=_SUPPORTED_HISTORY_TRANSPORT,
         personal_local_search_session=personal_local_search_session,
         personal_local_library_search_session=personal_local_library_search_session,
+        actual_pilot_retrieval_session=actual_pilot_retrieval_session,
     )
 
 
@@ -401,23 +423,31 @@ def main(argv: list[str] | None = None) -> int:
         add_personal_local_search_startup_arguments,
         open_personal_local_search_from_transport_args,
     )
+    from .actual_pilot_search_transport import (
+        add_actual_pilot_retrieval_startup_arguments,
+        open_actual_pilot_retrieval_from_transport_args,
+    )
     add_local_v2_startup_arguments(parser)
     add_personal_local_search_startup_arguments(parser)
     add_personal_local_library_search_startup_arguments(parser)
+    add_actual_pilot_retrieval_startup_arguments(parser)
     args = parser.parse_args(argv)
     local_v2_session = None
     personal_local_search_session = None
     personal_local_library_search_session = None
+    actual_pilot_retrieval_session = None
     try:
         local_v2_session = open_local_v2_from_transport_args(args)
         personal_local_search_session = open_personal_local_search_from_transport_args(args)
         (personal_local_library_search_session,
          personal_local_library_search_executor) = _open_personal_local_library_search_from_transport_args(args)
+        actual_pilot_retrieval_session = open_actual_pilot_retrieval_from_transport_args(args)
         asyncio.run(_serve(_build_server(
             args, local_v2_session=local_v2_session,
             personal_local_search_session=personal_local_search_session,
             personal_local_library_search_session=personal_local_library_search_session,
             personal_local_library_search_executor=personal_local_library_search_executor,
+            actual_pilot_retrieval_session=actual_pilot_retrieval_session,
         )))
         return 0
     except Exception:
@@ -431,6 +461,8 @@ def main(argv: list[str] | None = None) -> int:
             personal_local_search_session.close()
         if personal_local_library_search_session is not None:
             personal_local_library_search_session.close()
+        if actual_pilot_retrieval_session is not None:
+            actual_pilot_retrieval_session.close()
 
 
 if __name__ == "__main__":

@@ -1241,7 +1241,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertFalse(cfg.environment.keys.contains("VIP_FVS_VIDEO_CONFIG"))
     }
 
-    func testLaunchConfigurationUsesSharedLocalV2StartupContractOnlyWhenSelected() {
+    func testLaunchConfigurationUsesSharedLocalV2StartupContractOnlyWhenSelected() throws {
         let selected = BridgeStartupSettings(
             pythonPath: "/usr/bin/python3",
             projectRoot: "/tmp/project",
@@ -1251,14 +1251,14 @@ final class BridgeEnvelopeTests: XCTestCase {
             localV2ConfigPath: "/trusted/local-v2.json",
             expectedLocalV2ConfigSHA256: String(repeating: "a", count: 64)
         )
-        let config = makeBridgeLaunchConfiguration(settings: selected, parentEnvironment: [:])
+        let config = try makeBridgeLaunchConfiguration(settings: selected, parentEnvironment: [:])
         XCTAssertTrue(config.arguments.contains("--local-v2-selected"))
         XCTAssertTrue(config.arguments.contains("--local-v2-config"))
         XCTAssertTrue(config.arguments.contains("/trusted/local-v2.json"))
         XCTAssertTrue(config.arguments.contains("--expected-local-v2-config-sha256"))
         XCTAssertTrue(config.arguments.contains(String(repeating: "a", count: 64)))
 
-        let ordinary = makeBridgeLaunchConfiguration(
+        let ordinary = try makeBridgeLaunchConfiguration(
             settings: BridgeStartupSettings(
                 pythonPath: "/usr/bin/python3", projectRoot: "/tmp/project",
                 manifestPath: "/tmp/manifest.json", indexRoot: "/tmp/index"
@@ -1290,7 +1290,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertFalse(hit.binding_eligible)
     }
 
-    func testStartupSettingsCarryFullQualifiedTrustContextWithoutAmbientOverride() {
+    func testStartupSettingsCarryFullQualifiedTrustContextWithoutAmbientOverride() throws {
         let parent = [
             "PATH": "/usr/bin",
             "TMPDIR": "/tmp",
@@ -1313,7 +1313,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             hybridConfigPath: "/trusted/hybrid.json",
             videoConfigPath: "/trusted/video.json"
         )
-        let cfg = makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: parent)
+        let cfg = try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: parent)
         XCTAssertTrue(cfg.arguments.contains("--source-manifest-json"))
         XCTAssertTrue(cfg.arguments.contains("/trusted/src1.json"))
         XCTAssertTrue(cfg.arguments.contains("/trusted/src2.json"))
@@ -2706,7 +2706,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         let child = ControlledBridgeChild()
         let bridge = PythonBridge(controller: child)
         let callerSettings = aggregateSettings("A")
-        let callerConfiguration = makeBridgeLaunchConfiguration(
+        let callerConfiguration = try makeBridgeLaunchConfiguration(
             settings: callerSettings, parentEnvironment: ProcessInfo.processInfo.environment
         )
         try bridge.start(configuration: configuration("B"))
@@ -3253,7 +3253,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         let child = StartupRaceChild(blockFirstStart: false)
         let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.2)
         let settings = aggregateSettings("A")
-        try bridge.start(configuration: makeBridgeLaunchConfiguration(
+        try bridge.start(configuration: try makeBridgeLaunchConfiguration(
             settings: settings, parentEnvironment: ProcessInfo.processInfo.environment
         ))
         child.blockNextInterrupt()
@@ -3518,7 +3518,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         }
     }
 
-    func testAggregateStartupArgumentsAreExplicitAndExcludeAmbientEnvironment() {
+    func testAggregateStartupArgumentsAreExplicitAndExcludeAmbientEnvironment() throws {
         let aggregate = PersonalLocalLibrarySearchStartupConfiguration(
             authorizationRecord: "/trusted/authorization.json",
             authorizationSHA256: String(repeating: "a", count: 64),
@@ -3527,7 +3527,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             weightsSHA256: String(repeating: "b", count: 64),
             processorDigest: "processor-sha256:fixture"
         )
-        let launch = makeBridgeLaunchConfiguration(
+        let launch = try makeBridgeLaunchConfiguration(
             settings: BridgeStartupSettings(
                 pythonPath: "/usr/bin/python3", projectRoot: "/project",
                 manifestPath: "/manifest.json", indexRoot: "/index",
@@ -3552,7 +3552,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertFalse(launch.environment.keys.contains("VIP_FVS_PERSONAL_LOCAL_LIBRARY_SEARCH_AUTHORIZATION_RECORD"))
     }
 
-    func testAggregateStartupParserDistinguishesAbsentPartialAndMalformedBindings() {
+    func testAggregateStartupParserDistinguishesAbsentPartialAndMalformedBindings() throws {
         XCTAssertEqual(PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: []), .unconfigured)
         XCTAssertEqual(
             PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: [
@@ -3581,7 +3581,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             "--personal-local-library-processor-digest", "processor-digest",
         ]), .configured(configured))
 
-        let invalidLaunch = makeBridgeLaunchConfiguration(
+        let invalidLaunch = try makeBridgeLaunchConfiguration(
             settings: BridgeStartupSettings(
                 pythonPath: "/usr/bin/python3", projectRoot: "/project",
                 manifestPath: "/manifest.json", indexRoot: "/index",
@@ -3747,7 +3747,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     }
 
     @MainActor
-    func testCoreCLIStartupFlagsPopulateSettingsAlongsidePersonalLocalAndMediaPresentation() {
+    func testCoreCLIStartupFlagsPopulateSettingsAlongsidePersonalLocalAndMediaPresentation() throws {
         let attestationSHA = String(repeating: "c", count: 64)
         let authSHA = String(repeating: "a", count: 64)
         let weightsSHA = String(repeating: "b", count: 64)
@@ -3794,7 +3794,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(settings.expectedMediaPresentationConfigSHA256, mediaSHA)
         XCTAssertNotNil(settings.personalLocalLibrarySearchConfiguration)
 
-        let launch = makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: ["PATH": "/usr/bin"])
+        let launch = try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: ["PATH": "/usr/bin"])
         XCTAssertEqual(launch.executable, "/trusted/bin/python3")
         XCTAssertEqual(launch.environment["PYTHONPATH"], "/trusted/project/src:/trusted/project/experiments")
         XCTAssertTrue(launch.arguments.contains("--manifest"))

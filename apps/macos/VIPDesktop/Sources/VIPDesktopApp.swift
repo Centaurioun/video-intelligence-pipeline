@@ -22,6 +22,18 @@ private final class BridgeRequestArgumentsBox: @unchecked Sendable {
     init(_ arguments: [String: Any]) { self.arguments = arguments }
 }
 
+struct ActualPilotRetrievalStartupConfiguration: Equatable, Sendable {
+    let configPath: String
+    let expectedConfigSHA256: String
+
+    fileprivate var arguments: [(String, String)] {
+        [
+            ("--actual-pilot-retrieval-config", configPath),
+            ("--expected-actual-pilot-retrieval-config-sha256", expectedConfigSHA256),
+        ]
+    }
+}
+
 struct BridgeStartupSettings: Equatable, Sendable {
     var pythonPath: String = ""
     var projectRoot: String = ""
@@ -43,6 +55,7 @@ struct BridgeStartupSettings: Equatable, Sendable {
     var mediaPresentationConfigPath: String = ""
     var expectedMediaPresentationConfigSHA256: String = ""
     var personalLocalLibrarySearchConfiguration: PersonalLocalLibrarySearchStartupConfiguration?
+    var actualPilotRetrievalConfiguration: ActualPilotRetrievalStartupConfiguration? = nil
 }
 
 struct PersonalLocalLibrarySearchStartupConfiguration: Equatable, Sendable {
@@ -136,7 +149,7 @@ struct BridgeLaunchConfiguration: Equatable, Sendable {
 }
 
 func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
-                                   parentEnvironment: [String: String]) -> BridgeLaunchConfiguration {
+                                   parentEnvironment: [String: String]) throws -> BridgeLaunchConfiguration {
     let collections = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("collections.sqlite3").path
     let previewCache = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("preview-cache").path
     let playbackPolicy = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("source-playback-policy.json").path
@@ -145,7 +158,20 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
     let usesRealEG2 = !settings.realEG2ModelRoot.isEmpty
         || !settings.realEG2ReceiptPath.isEmpty
         || !settings.expectedRealEG2ReceiptSHA256.isEmpty
-    if usesRealEG2 {
+    let usesLocalV2 = settings.localV2Selected
+        || !settings.localV2ConfigPath.isEmpty
+        || !settings.expectedLocalV2ConfigSHA256.isEmpty
+    let usesPersonalLocalLibrary = settings.personalLocalLibrarySearchConfiguration != nil
+    if let actualPilot = settings.actualPilotRetrievalConfiguration {
+        guard !actualPilot.configPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              isValidSHA256(actualPilot.expectedConfigSHA256),
+              !usesRealEG2,
+              !usesLocalV2,
+              !usesPersonalLocalLibrary else {
+            throw BridgeError.invalidArguments
+        }
+        for (name, value) in actualPilot.arguments { arguments += [name, value] }
+    } else if usesRealEG2 {
         if !settings.realEG2ModelRoot.isEmpty {
             arguments += ["--real-eg2-model-root", settings.realEG2ModelRoot]
         }
@@ -242,6 +268,7 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
     var modelProfilePath: String = ""
     var hybridConfigPath: String = ""
     var videoConfigPath: String = ""
+    var actualPilotRetrievalConfiguration: ActualPilotRetrievalStartupConfiguration? = nil
 
     static func parse(arguments: [String]) -> CoreBridgeStartupConfiguration? {
         let singleFlags: Set<String> = [
@@ -254,6 +281,8 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
             "--model-profile-json",
             "--hybrid-config-json",
             "--video-config-json",
+            "--actual-pilot-retrieval-config",
+            "--expected-actual-pilot-retrieval-config-sha256",
         ]
         let sourceManifestFlag = "--source-manifest-json"
         var singleValues: [String: String] = [:]
@@ -267,7 +296,8 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
                 guard index + 1 < arguments.count else { return nil }
                 let value = arguments[index + 1]
                 guard !value.isEmpty, !value.hasPrefix("--"), singleValues[flag] == nil else { return nil }
-                if flag == "--expected-attestation-sha256", !isValidSHA256(value) { return nil }
+                if (flag == "--expected-attestation-sha256" || flag == "--expected-actual-pilot-retrieval-config-sha256"),
+                   !isValidSHA256(value) { return nil }
                 singleValues[flag] = value
                 index += 2
             } else if flag == sourceManifestFlag {
@@ -282,6 +312,22 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
             }
         }
         guard sawRecognizedFlag else { return nil }
+        let actualPilotConfigPath = singleValues["--actual-pilot-retrieval-config"]
+        let actualPilotConfigSHA256 = singleValues["--expected-actual-pilot-retrieval-config-sha256"]
+        let actualPilotConfiguration: ActualPilotRetrievalStartupConfiguration?
+        switch (actualPilotConfigPath, actualPilotConfigSHA256) {
+        case (nil, nil):
+            actualPilotConfiguration = nil
+        case let (path?, digest?):
+            guard !path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  isValidSHA256(digest) else { return nil }
+            actualPilotConfiguration = ActualPilotRetrievalStartupConfiguration(
+                configPath: path,
+                expectedConfigSHA256: digest
+            )
+        default:
+            return nil
+        }
         return CoreBridgeStartupConfiguration(
             pythonPath: singleValues["--python-path"] ?? "",
             projectRoot: singleValues["--project-root"] ?? "",
@@ -292,7 +338,8 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
             expectedAttestationSHA256: singleValues["--expected-attestation-sha256"] ?? "",
             modelProfilePath: singleValues["--model-profile-json"] ?? "",
             hybridConfigPath: singleValues["--hybrid-config-json"] ?? "",
-            videoConfigPath: singleValues["--video-config-json"] ?? ""
+            videoConfigPath: singleValues["--video-config-json"] ?? "",
+            actualPilotRetrievalConfiguration: actualPilotConfiguration
         )
     }
 }
@@ -302,7 +349,7 @@ func makeBridgeLaunchConfiguration(python: String, projectRoot: String, manifest
                                    hybridConfigPath: String = "",
                                    videoConfigPath: String = "",
                                    parentEnvironment: [String: String]) -> BridgeLaunchConfiguration {
-    makeBridgeLaunchConfiguration(
+    try! makeBridgeLaunchConfiguration(
         settings: BridgeStartupSettings(
             pythonPath: python,
             projectRoot: projectRoot,
@@ -582,6 +629,84 @@ private func validatePersonalLocalIntegerFields(in resultData: Data) throws {
     }
 }
 
+func decodeActualPilotVideoSearchResponse(
+    from data: Data, expectedRequestID: String, requestedTopK: Int? = nil
+) throws -> BridgeEnvelope {
+    guard data.count <= maximumBridgeLineBytes else { throw BridgeError.responseTooLarge }
+    var scanner = BridgeJSONSpanScanner(data)
+    let resultSpan = try scanner.resultSpan(required: false)
+    let rawEnvelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: data)
+    guard rawEnvelope.protocol_version == 1, rawEnvelope.request_id == expectedRequestID,
+          ["OK", "NO_MATCH", "ERROR", "UNAVAILABLE"].contains(rawEnvelope.status) else {
+        throw BridgeError.responseMismatch
+    }
+    if let errorCode = rawEnvelope.error_code { throw BridgeError.transportFailure(errorCode) }
+    if rawEnvelope.status == "ERROR" || rawEnvelope.status == "UNAVAILABLE" {
+        if case let .object(resultObject)? = rawEnvelope.result,
+           case let .string(operationStatus)? = resultObject["status"],
+           operationStatus == rawEnvelope.status {
+            if case let .string(code)? = resultObject["error_code"], !code.isEmpty {
+                throw BridgeError.operationFailure(code)
+            }
+            throw BridgeError.operationFailure(operationStatus)
+        }
+        throw BridgeError.transportFailure(rawEnvelope.status)
+    }
+    guard let resultSpan else { throw BridgeError.invalidPayload }
+    let rawResult = Data(Array(data)[resultSpan])
+    try validateActualPilotVideoIntegerFields(in: rawResult)
+    let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+    guard let hits = envelope.result?.hits, hits.count <= (requestedTopK ?? 100) else {
+        throw BridgeError.invalidPayload
+    }
+    let validEvidenceClasses: Set<String> = [
+        "MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE",
+    ]
+    for (index, hit) in hits.enumerated() {
+        let effectiveGenerationID = hit.generation_id.isEmpty ? (envelope.result?.generation_id ?? "") : hit.generation_id
+        let effectiveRevisionID = hit.revision_id.isEmpty ? (envelope.result?.revision_id ?? "") : hit.revision_id
+        guard hit.rank == index + 1,
+              hit.score.isFinite,
+              !effectiveGenerationID.isEmpty,
+              !effectiveRevisionID.isEmpty,
+              !hit.window_fingerprint.isEmpty,
+              isValidSHA256(hit.source_sha256),
+              hit.stream_index >= 0,
+              hit.start_pts < hit.end_pts_exclusive,
+              hit.timebase_num > 0,
+              hit.timebase_den > 0,
+              validEvidenceClasses.contains(hit.evidence_class) else {
+            throw BridgeError.invalidPayload
+        }
+    }
+    return envelope
+}
+
+private func validateActualPilotVideoIntegerFields(in resultData: Data) throws {
+    guard let object = try JSONSerialization.jsonObject(with: resultData) as? [String: Any],
+          let rawHits = object["hits"] as? [[String: Any]] else { throw BridgeError.invalidPayload }
+    let requiredIntegerFields = [
+        "rank", "stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den",
+    ]
+    let optionalIntegerFields = ["vector_row_id", "row_id", "expected_ordinal"]
+    for hit in rawHits {
+        for field in requiredIntegerFields {
+            guard let number = hit[field] as? NSNumber,
+                  CFGetTypeID(number) != CFBooleanGetTypeID(),
+                  !["f", "d"].contains(String(cString: number.objCType)) else {
+                throw BridgeError.invalidPayload
+            }
+        }
+        for field in optionalIntegerFields where hit[field] != nil {
+            guard let number = hit[field] as? NSNumber,
+                  CFGetTypeID(number) != CFBooleanGetTypeID(),
+                  !["f", "d"].contains(String(cString: number.objCType)) else {
+                throw BridgeError.invalidPayload
+            }
+        }
+    }
+}
+
 func decodePersonalLocalPlaybackResponse(
     from data: Data, expectedRequestID: String, occurrenceID: String, sourceRevisionID: String
 ) throws -> PersonalLocalPlaybackResponse {
@@ -757,6 +882,8 @@ struct BridgeResult: Decodable {
     let scope: BridgeLibraryScope?
     let index_evidence_state: String?
     let generation_id: String?
+    let revision_id: String?
+    let video_space_id: String?
     let semantic_space_id: String?
     let source_count: Int?
     let reconciliation_preview: [[String: String]]?
@@ -1011,7 +1138,7 @@ final class PythonBridge: @unchecked Sendable {
     }
 
     func start(settings: BridgeStartupSettings) throws {
-        let configuration = makeBridgeLaunchConfiguration(
+        let configuration = try makeBridgeLaunchConfiguration(
             settings: settings,
             parentEnvironment: ProcessInfo.processInfo.environment
         )
@@ -1067,6 +1194,14 @@ final class PythonBridge: @unchecked Sendable {
 
     func searchVideoV2(query: String, topK: Int = 10) throws -> Data {
         try exchange(operation: "search_video_v2", arguments: ["query": query, "top_k": topK])
+    }
+
+    func searchActualPilotVideo(query: String, topK: Int = 10) throws -> Data {
+        try exchange(operation: "search_actual_pilot_video", arguments: ["query": query, "top_k": topK])
+    }
+
+    func searchActualPilotVideo(query: String, topK: Int = 10, settings: BridgeStartupSettings) throws -> Data {
+        try run(settings: settings, operation: "search_actual_pilot_video", arguments: ["query": query, "top_k": topK])
     }
 
     func detail(candidateRef: String) throws -> Data {
@@ -1248,7 +1383,7 @@ final class PythonBridge: @unchecked Sendable {
         operation: String,
         arguments: [String: Any]
     ) throws -> (requestID: String, data: Data) {
-        let configuration = makeBridgeLaunchConfiguration(
+        let configuration = try makeBridgeLaunchConfiguration(
             settings: settings, parentEnvironment: ProcessInfo.processInfo.environment
         )
         let transition = try beginTransition()
@@ -1377,6 +1512,12 @@ final class PythonBridge: @unchecked Sendable {
             guard let query = arguments["query"] as? String else { throw BridgeError.invalidPayload }
             _ = try decodePersonalLocalSearchResponse(
                 from: response, expectedRequestID: requestID, submittedQuery: query,
+                requestedTopK: arguments["top_k"] as? Int
+            )
+        }
+        if operation == "search_actual_pilot_video" {
+            _ = try decodeActualPilotVideoSearchResponse(
+                from: response, expectedRequestID: requestID,
                 requestedTopK: arguments["top_k"] as? Int
             )
         }
@@ -1562,6 +1703,9 @@ final class DiscoveryModel: ObservableObject {
     @Published var localV2Selected = false { didSet { if oldValue != localV2Selected { handleStartupSettingsChange() } } }
     @Published var localV2ConfigPath = "" { didSet { if oldValue != localV2ConfigPath { handleStartupSettingsChange() } } }
     @Published var expectedLocalV2ConfigSHA256 = "" { didSet { if oldValue != expectedLocalV2ConfigSHA256 { handleStartupSettingsChange() } } }
+    @Published var actualPilotRetrievalConfiguration: ActualPilotRetrievalStartupConfiguration? = nil {
+        didSet { if oldValue != actualPilotRetrievalConfiguration { handleStartupSettingsChange() } }
+    }
     @Published var query = ""
     @Published var candidates: [BridgeCandidate] = []
     @Published var selectedCandidate: BridgeCandidate?
@@ -1879,6 +2023,10 @@ final class DiscoveryModel: ObservableObject {
             modelProfilePath = coreStartup.modelProfilePath
             hybridConfigPath = coreStartup.hybridConfigPath
             videoConfigPath = coreStartup.videoConfigPath
+            actualPilotRetrievalConfiguration = coreStartup.actualPilotRetrievalConfiguration
+            if actualPilotRetrievalConfiguration != nil {
+                retrievalMode = .video
+            }
         }
     }
 
@@ -1963,7 +2111,8 @@ final class DiscoveryModel: ObservableObject {
             expectedLocalV2ConfigSHA256: expectedLocalV2ConfigSHA256,
             mediaPresentationConfigPath: mediaPresentationStartupConfiguration?.configPath ?? "",
             expectedMediaPresentationConfigSHA256: mediaPresentationStartupConfiguration?.configSHA256 ?? "",
-            personalLocalLibrarySearchConfiguration: personalLocalLibrarySearchStartupConfiguration
+            personalLocalLibrarySearchConfiguration: personalLocalLibrarySearchStartupConfiguration,
+            actualPilotRetrievalConfiguration: actualPilotRetrievalConfiguration
         )
     }
 
@@ -2655,6 +2804,88 @@ final class DiscoveryModel: ObservableObject {
     func selectVideoHit(_ hit: BridgeVideoHit) {
         guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) else { return }
         selectedVideoHit = hit
+        clearPlayer()
+        previewStatus = "Preview not requested."
+    }
+
+    func playVideoHitOriginalSource(_ hit: BridgeVideoHit) {
+        guard selectedVideoHit?.id == hit.id,
+              hit.canRequestOriginalPlayback,
+              let occurrenceID = hit.occurrence_id,
+              let sourceRevisionID = hit.source_revision_id,
+              !isWorking else {
+            previewStatus = "Original playback is unavailable because this result is not binding eligible or source identity is unavailable."
+            return
+        }
+        guard let target = sourcePTSAsCMTime(
+            pts: hit.start_pts,
+            timebaseNumerator: hit.timebase_num,
+            timebaseDenominator: hit.timebase_den
+        ) else {
+            previewStatus = "Original source timing could not be converted to a valid playback clock."
+            return
+        }
+        let owner = PlaybackPresentationOwner.candidate("video-hit:\(hit.id)")
+        preparePlayback(for: owner)
+        isWorking = true
+        previewStatus = "Checking original source playback authorization…"
+        let settings = startupSettings
+        let requestContextID = startupContextID
+        Task {
+            defer { isWorking = false }
+            do {
+                let exchange = try await Task.detached(priority: .userInitiated) { [bridge] in
+                    try await bridge.performOnIOWorker {
+                        try bridge.sourceIdentityPlayback(
+                            occurrenceID: occurrenceID,
+                            sourceRevisionID: sourceRevisionID,
+                            settings: settings
+                        )
+                    }
+                }.value
+                let playback = try decodePersonalLocalPlaybackResponse(
+                    from: exchange.data,
+                    expectedRequestID: exchange.requestID,
+                    occurrenceID: occurrenceID,
+                    sourceRevisionID: sourceRevisionID
+                )
+                guard startupContextID == requestContextID,
+                      startupSettings == settings,
+                      selectedVideoHit?.id == hit.id,
+                      let locator = playback.source_locator else {
+                    setPlaybackFailure("Original source playback unavailable.", for: owner)
+                    return
+                }
+                let player = makePlaybackPlayer(URL(fileURLWithPath: locator))
+                bindPlayer(player, to: owner)
+                previewStatus = SourceTimingFormatting.seekInProgress(
+                    pts: hit.start_pts,
+                    timebaseNumerator: hit.timebase_num,
+                    timebaseDenominator: hit.timebase_den
+                )
+                let completed = await withCheckedContinuation { continuation in
+                    seekPlaybackPlayer(player, target) { finished in continuation.resume(returning: finished) }
+                }
+                guard startupContextID == requestContextID,
+                      selectedVideoHit?.id == hit.id,
+                      playerPresentationOwner == owner else { return }
+                if completed {
+                    previewStatus = SourceTimingFormatting.seekCompleted(
+                        pts: hit.start_pts,
+                        timebaseNumerator: hit.timebase_num,
+                        timebaseDenominator: hit.timebase_den
+                    )
+                } else {
+                    player.pause()
+                    if let currentPlayer = self.player, currentPlayer === player { clearPlayer() }
+                    previewStatus = "Playback authorized · source seek failed."
+                }
+            } catch {
+                guard startupContextID == requestContextID,
+                      selectedVideoHit?.id == hit.id else { return }
+                setPlaybackFailure("Original source playback unavailable: \(error.localizedDescription)", for: owner)
+            }
+        }
     }
 
     func ownsPlayer(for owner: PlaybackPresentationOwner) -> Bool {
@@ -2692,8 +2923,18 @@ final class DiscoveryModel: ObservableObject {
         activeRepresentationIsExplicit = response.result?.representation_kind != nil
         if mode == .video {
             candidates = []
-            videoHits = response.result?.hits ?? []
-            status = "\(videoHits.count) VIDEO_WINDOW hits · \(settings.localV2Selected ? "local V2 session" : "local synthetic runtime")"
+            let rawHits = response.result?.hits ?? []
+            videoHits = rawHits.map {
+                $0.withProvenanceDefaults(
+                    generationID: response.result?.generation_id,
+                    revisionID: response.result?.revision_id,
+                    videoSpaceID: response.result?.video_space_id
+                )
+            }
+            let sessionLabel = settings.actualPilotRetrievalConfiguration != nil
+                ? "actual-pilot retrieval session"
+                : (settings.localV2Selected ? "local V2 session" : "local synthetic runtime")
+            status = "\(videoHits.count) VIDEO_WINDOW hits · \(sessionLabel)"
         } else {
             videoHits = []
             candidates = response.result?.candidates ?? []
@@ -2890,6 +3131,9 @@ final class DiscoveryModel: ObservableObject {
                                 "query": submission.query, "top_k": 20, "per_query_top_k": 10,
                             ])
                         case .video:
+                            if settings.actualPilotRetrievalConfiguration != nil {
+                                return try bridge.run(settings: settings, operation: "search_actual_pilot_video", arguments: ["query": submission.query, "top_k": 20])
+                            }
                             if settings.localV2Selected {
                                 return try bridge.run(settings: settings, operation: "search_video_v2", arguments: ["query": submission.query, "top_k": 20])
                             }
@@ -4670,7 +4914,14 @@ struct DiscoveryView: View {
                             }
                         } else if model.retrievalMode == .video {
                             if let hit = model.selectedVideoHit {
-                                VideoHitDetailPanel(hit: hit)
+                                VideoHitDetailPanel(
+                                    hit: hit,
+                                    playbackStatus: model.previewStatus,
+                                    player: model.player,
+                                    playerIsOwned: model.ownsPlayer(for: .candidate("video-hit:\(hit.id)")),
+                                    isWorking: model.isWorking,
+                                    onPlay: { model.playVideoHitOriginalSource(hit) }
+                                )
                             } else {
                                 ContentUnavailableView("Select a VIDEO_WINDOW hit", systemImage: "film", description: Text("Ordered-video hits are matched candidate windows."))
                             }
@@ -4688,7 +4939,14 @@ struct DiscoveryView: View {
                         }
                     } else if model.retrievalMode == .video {
                         if let hit = model.selectedVideoHit {
-                            VideoHitDetailPanel(hit: hit)
+                            VideoHitDetailPanel(
+                                hit: hit,
+                                playbackStatus: model.previewStatus,
+                                player: model.player,
+                                playerIsOwned: model.ownsPlayer(for: .candidate("video-hit:\(hit.id)")),
+                                isWorking: model.isWorking,
+                                onPlay: { model.playVideoHitOriginalSource(hit) }
+                            )
                         } else {
                             ContentUnavailableView("No selection", systemImage: "scope", description: Text("Select a VIDEO_WINDOW hit to focus its details."))
                         }

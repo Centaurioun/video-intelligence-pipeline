@@ -1,7 +1,7 @@
 import Foundation
 
 enum BridgeOperation: String, CaseIterable {
-    case search, search_hybrid, search_video, search_video_v2
+    case search, search_hybrid, search_video, search_video_v2, search_actual_pilot_video
     case inspect_visual_evidence, search_by_image, search_by_video
     case candidate_detail, source_playback, cached_preview, similarity
     case library, source_identity_playback, cached_preview_identity
@@ -17,7 +17,7 @@ enum BridgeOperation: String, CaseIterable {
         switch self {
         case .search: ["query", "top_k", "metadata_filter"]
         case .search_hybrid: ["query", "top_k", "per_query_top_k"]
-        case .search_video, .search_video_v2, .search_personal_local, .search_personal_local_library:
+        case .search_video, .search_video_v2, .search_actual_pilot_video, .search_personal_local, .search_personal_local_library:
             ["query", "top_k"]
         case .inspect_visual_evidence: ["candidates", "include_images", "request_source_context_preview"]
         case .search_by_image, .search_by_video: ["reference_id", "top_k"]
@@ -47,7 +47,7 @@ enum BridgeOperation: String, CaseIterable {
 
     var requiredArguments: Set<String> {
         switch self {
-        case .search, .search_hybrid, .search_video, .search_video_v2,
+        case .search, .search_hybrid, .search_video, .search_video_v2, .search_actual_pilot_video,
              .search_personal_local, .search_personal_local_library:
             ["query"]
         case .inspect_visual_evidence: ["candidates"]
@@ -78,7 +78,7 @@ enum BridgeOperation: String, CaseIterable {
     var successPayloadGroups: [[String: BridgePayloadValueKind]] {
         switch self {
         case .search, .search_hybrid: [["candidates": .array]]
-        case .search_video, .search_video_v2, .search_personal_local,
+        case .search_video, .search_video_v2, .search_actual_pilot_video, .search_personal_local,
              .search_by_image, .search_by_video: [["hits": .array], ["candidates": .array]]
         case .inspect_visual_evidence: [["bundle": .object, "images": .array]]
         case .candidate_detail: [["candidate": .object]]

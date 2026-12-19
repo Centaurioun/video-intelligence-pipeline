@@ -1,4 +1,5 @@
 import SwiftUI
+import AVKit
 
 enum RetrievalMode: String, CaseIterable, Identifiable {
     case dense = "Dense"
@@ -14,7 +15,12 @@ struct BridgeTerminology: Decodable {
     let status: String?
 }
 
-struct BridgeVideoHit: Decodable, Identifiable {
+struct BridgeVideoOccurrenceBinding: Decodable, Equatable {
+    let occurrence_id: String
+    let source_revision_id: String
+}
+
+struct BridgeVideoHit: Decodable, Identifiable, Equatable {
     let rank: Int
     let score: Double
     let representation_kind: String
@@ -32,6 +38,111 @@ struct BridgeVideoHit: Decodable, Identifiable {
     let timebase_den: Int
     let evidence_class: String
     let binding_eligible: Bool
+    let occurrence_id: String?
+    let source_revision_id: String?
+    let occurrence_bindings: [BridgeVideoOccurrenceBinding]?
+
+    private enum CodingKeys: String, CodingKey {
+        case rank, score, representation_kind, generation_id, revision_id, video_space_id
+        case vector_row_id, row_id, expected_ordinal, window_fingerprint, source_sha256
+        case stream_index, start_pts, end_pts_exclusive, timebase_num, timebase_den
+        case evidence_class, binding_eligible, occurrence_id, source_revision_id, occurrence_bindings
+    }
+
+    init(
+        rank: Int, score: Double, representation_kind: String, generation_id: String, revision_id: String,
+        video_space_id: String, vector_row_id: Int, expected_ordinal: Int, window_fingerprint: String,
+        source_sha256: String, stream_index: Int, start_pts: Int, end_pts_exclusive: Int,
+        timebase_num: Int, timebase_den: Int, evidence_class: String, binding_eligible: Bool,
+        occurrence_id: String?, source_revision_id: String?,
+        occurrence_bindings: [BridgeVideoOccurrenceBinding]?
+    ) {
+        self.rank = rank
+        self.score = score
+        self.representation_kind = representation_kind
+        self.generation_id = generation_id
+        self.revision_id = revision_id
+        self.video_space_id = video_space_id
+        self.vector_row_id = vector_row_id
+        self.expected_ordinal = expected_ordinal
+        self.window_fingerprint = window_fingerprint
+        self.source_sha256 = source_sha256
+        self.stream_index = stream_index
+        self.start_pts = start_pts
+        self.end_pts_exclusive = end_pts_exclusive
+        self.timebase_num = timebase_num
+        self.timebase_den = timebase_den
+        self.evidence_class = evidence_class
+        self.binding_eligible = binding_eligible
+        self.occurrence_id = occurrence_id
+        self.source_revision_id = source_revision_id
+        self.occurrence_bindings = occurrence_bindings
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        rank = try container.decode(Int.self, forKey: .rank)
+        score = try container.decode(Double.self, forKey: .score)
+        representation_kind = try container.decodeIfPresent(String.self, forKey: .representation_kind) ?? "VIDEO_WINDOW"
+        generation_id = try container.decodeIfPresent(String.self, forKey: .generation_id) ?? ""
+        revision_id = try container.decodeIfPresent(String.self, forKey: .revision_id) ?? ""
+        video_space_id = try container.decodeIfPresent(String.self, forKey: .video_space_id) ?? ""
+        if let rowID = try container.decodeIfPresent(Int.self, forKey: .vector_row_id) {
+            vector_row_id = rowID
+        } else {
+            vector_row_id = try container.decodeIfPresent(Int.self, forKey: .row_id) ?? 0
+        }
+        expected_ordinal = try container.decodeIfPresent(Int.self, forKey: .expected_ordinal) ?? 0
+        window_fingerprint = try container.decode(String.self, forKey: .window_fingerprint)
+        source_sha256 = try container.decode(String.self, forKey: .source_sha256)
+        stream_index = try container.decode(Int.self, forKey: .stream_index)
+        start_pts = try container.decode(Int.self, forKey: .start_pts)
+        end_pts_exclusive = try container.decode(Int.self, forKey: .end_pts_exclusive)
+        timebase_num = try container.decode(Int.self, forKey: .timebase_num)
+        timebase_den = try container.decode(Int.self, forKey: .timebase_den)
+        evidence_class = try container.decode(String.self, forKey: .evidence_class)
+        let bindings = try container.decodeIfPresent([BridgeVideoOccurrenceBinding].self, forKey: .occurrence_bindings)
+        occurrence_bindings = bindings
+        let directOccurrence = try container.decodeIfPresent(String.self, forKey: .occurrence_id)
+        let directRevision = try container.decodeIfPresent(String.self, forKey: .source_revision_id)
+        if let directOccurrence, let directRevision {
+            occurrence_id = directOccurrence
+            source_revision_id = directRevision
+        } else if let bindings, bindings.count == 1 {
+            occurrence_id = bindings[0].occurrence_id
+            source_revision_id = bindings[0].source_revision_id
+        } else {
+            occurrence_id = directOccurrence
+            source_revision_id = directRevision
+        }
+        binding_eligible = try container.decodeIfPresent(Bool.self, forKey: .binding_eligible)
+            ?? (bindings?.count == 1)
+    }
+
+    func withProvenanceDefaults(generationID: String?, revisionID: String?, videoSpaceID: String?) -> BridgeVideoHit {
+        BridgeVideoHit(
+            rank: rank,
+            score: score,
+            representation_kind: representation_kind,
+            generation_id: generation_id.isEmpty ? (generationID ?? "") : generation_id,
+            revision_id: revision_id.isEmpty ? (revisionID ?? "") : revision_id,
+            video_space_id: video_space_id.isEmpty ? (videoSpaceID ?? "") : video_space_id,
+            vector_row_id: vector_row_id,
+            expected_ordinal: expected_ordinal,
+            window_fingerprint: window_fingerprint,
+            source_sha256: source_sha256,
+            stream_index: stream_index,
+            start_pts: start_pts,
+            end_pts_exclusive: end_pts_exclusive,
+            timebase_num: timebase_num,
+            timebase_den: timebase_den,
+            evidence_class: evidence_class,
+            binding_eligible: binding_eligible,
+            occurrence_id: occurrence_id,
+            source_revision_id: source_revision_id,
+            occurrence_bindings: occurrence_bindings
+        )
+    }
 
     var id: String { "\(window_fingerprint)-\(rank)" }
 
@@ -41,6 +152,10 @@ struct BridgeVideoHit: Decodable, Identifiable {
 
     var timingSummary: String {
         "PTS \(start_pts)..<\(end_pts_exclusive) · \(timebase_num)/\(timebase_den) s · stream \(stream_index)"
+    }
+
+    var canRequestOriginalPlayback: Bool {
+        binding_eligible && !(occurrence_id ?? "").isEmpty && !(source_revision_id ?? "").isEmpty
     }
 }
 
@@ -104,6 +219,11 @@ struct VideoHitRow: View {
 
 struct VideoHitDetailPanel: View {
     let hit: BridgeVideoHit
+    var playbackStatus: String? = nil
+    var player: AVPlayer? = nil
+    var playerIsOwned: Bool = false
+    var isWorking: Bool = false
+    var onPlay: (() -> Void)? = nil
 
     var body: some View {
         ScrollView {
@@ -118,12 +238,26 @@ struct VideoHitDetailPanel: View {
                 LabeledContent("Revision", value: hit.revision_id)
                 LabeledContent("Window fingerprint", value: hit.window_fingerprint)
                 Divider()
-                Label(
-                    "Playback, preview, similarity, and collection actions are unavailable for VIDEO_WINDOW results.",
-                    systemImage: "lock.slash"
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                if hit.canRequestOriginalPlayback, let onPlay {
+                    Button("Play & Seek Original Source", systemImage: "play.circle", action: onPlay)
+                        .disabled(isWorking)
+                    if let playbackStatus {
+                        Text(playbackStatus)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    if playerIsOwned, let player {
+                        NativePlayerView(player: player)
+                            .frame(minHeight: 240)
+                    }
+                } else {
+                    Label(
+                        "Playback, preview, similarity, and collection actions are unavailable for VIDEO_WINDOW results.",
+                        systemImage: "lock.slash"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
             }
             .padding(24)
         }

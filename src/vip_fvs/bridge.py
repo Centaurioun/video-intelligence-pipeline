@@ -43,6 +43,7 @@ _HYBRID_SEARCH_FIELDS = {"query", "top_k", "per_query_top_k"}
 _VIDEO_SEARCH_FIELDS = {"query", "top_k"}
 _LOCAL_V2_VIDEO_SEARCH_FIELDS = {"query", "top_k"}
 _PERSONAL_LOCAL_SEARCH_FIELDS = {"query", "top_k"}
+_ACTUAL_PILOT_VIDEO_SEARCH_FIELDS = {"query", "top_k"}
 _SEARCH_BY_IMAGE_FIELDS = {"reference_id", "top_k"}
 _SEARCH_BY_VIDEO_FIELDS = {"reference_id", "top_k"}
 _VISUAL_EVIDENCE_FIELDS = {"candidates", "include_images", "request_source_context_preview"}
@@ -94,6 +95,7 @@ class BridgeServer:
                  personal_local_session: object | None = None,
                  personal_local_library_search_session: object | None = None,
                  personal_local_library_search_executor: object | None = None,
+                 actual_pilot_retrieval_session: object | None = None,
                  media_presentation_service: object | None = None,
                  window_reference_verifier: object | None = None) -> None:
         from dataclasses import replace
@@ -111,6 +113,7 @@ class BridgeServer:
         self._personal_local_session = personal_local_session
         self._personal_local_library_search_session = personal_local_library_search_session
         self._personal_local_library_search_executor = personal_local_library_search_executor
+        self._actual_pilot_retrieval_session = actual_pilot_retrieval_session
         self._media_presentation = None
         self._accepted_media_hits = MediaAcceptedHitRegistry()
         self.set_media_presentation_service(media_presentation_service)
@@ -207,6 +210,7 @@ class BridgeServer:
             self._local_v2_session,
             self._personal_local_session,
             self._personal_local_library_search_session,
+            self._actual_pilot_retrieval_session,
         ):
             if resource is None:
                 continue
@@ -225,6 +229,7 @@ class BridgeServer:
             (_OPERATIONS - ({"search_video_v2"} if self._local_v2_session is None else set()))
             | ({"search_by_video"} if self._search_by_video is not None else set())
             | ({"search_personal_local_library"} if self._personal_local_library_search_session is not None else set())
+            | ({"search_actual_pilot_video"} if self._actual_pilot_retrieval_session is not None else set())
             | ({"media_accept_snapshot"} if self._personal_local_library_search_session is not None else set())
             | ({"media_catalog"} if self._workspace is not None else set())
             | ((_MEDIA_OPERATIONS - {"media_accept_snapshot"})
@@ -336,6 +341,7 @@ class BridgeServer:
             "search_video_v2": _LOCAL_V2_VIDEO_SEARCH_FIELDS,
             "search_personal_local": _PERSONAL_LOCAL_SEARCH_FIELDS,
             "search_personal_local_library": _PERSONAL_LOCAL_SEARCH_FIELDS,
+            "search_actual_pilot_video": _ACTUAL_PILOT_VIDEO_SEARCH_FIELDS,
             "search_by_image": _SEARCH_BY_IMAGE_FIELDS,
             "search_by_video": _SEARCH_BY_VIDEO_FIELDS,
             "inspect_visual_evidence": _VISUAL_EVIDENCE_FIELDS,
@@ -373,6 +379,7 @@ class BridgeServer:
             "search_video_v2": {"query"},
             "search_personal_local": {"query"},
             "search_personal_local_library": {"query"},
+            "search_actual_pilot_video": {"query"},
             "search_by_image": {"reference_id"},
             "search_by_video": {"reference_id"},
             "inspect_visual_evidence": {"candidates"},
@@ -529,6 +536,24 @@ class BridgeServer:
                 return {"status": "ERROR", "error_code": code, "hits": []}
             except Exception:
                 return {"status": "ERROR", "error_code": "PERSONAL_LOCAL_LIBRARY_SEARCH_FAILED", "hits": []}
+        if operation == "search_actual_pilot_video":
+            query = arguments.get("query")
+            top_k = arguments.get("top_k", 10)
+            if type(query) is not str or type(top_k) is not int or not 1 <= top_k <= 100:
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            session = self._actual_pilot_retrieval_session
+            if session is None:
+                return {"status": "UNAVAILABLE", "error_code": "ACTUAL_PILOT_RETRIEVAL_UNAVAILABLE", "hits": []}
+            from .actual_pilot_search_transport import execute_actual_pilot_video_search
+            try:
+                return execute_actual_pilot_video_search(session, query=query, top_k=top_k)
+            except ValueError as exc:
+                code = str(exc).partition(":")[0]
+                if re.fullmatch(r"[A-Z0-9_]{1,64}", code) is None:
+                    code = "ACTUAL_PILOT_RETRIEVAL_FAILED"
+                return {"status": "ERROR", "error_code": code, "hits": []}
+            except Exception:
+                return {"status": "ERROR", "error_code": "ACTUAL_PILOT_RETRIEVAL_FAILED", "hits": []}
         if operation == "search_by_image":
             reference_id = arguments.get("reference_id")
             top_k = arguments.get("top_k", 10)
@@ -1116,7 +1141,12 @@ def _load_media_presentation_startup(config_path: str | Path | None,
     return load_media_presentation(raw, expected_sha256=expected_sha256, authority=authority)
 
 
-def _build_server(args: argparse.Namespace, *, media_presentation_authority: object | None = None) -> BridgeServer:
+def _build_server(
+    args: argparse.Namespace,
+    *,
+    media_presentation_authority: object | None = None,
+    actual_pilot_retrieval_session: object | None = None,
+) -> BridgeServer:
     """Construct an explicitly synthetic bridge without loading any model."""
     from .cli import (
         _product_runtime,
@@ -1186,6 +1216,11 @@ def _build_server(args: argparse.Namespace, *, media_presentation_authority: obj
                     return None
 
             policy_resolver = resolve_playback_policy
+    from .actual_pilot_search_transport import (
+        open_actual_pilot_retrieval_from_transport_args,
+        validate_actual_pilot_retrieval_ambiguity,
+    )
+    actual_pilot_selected = validate_actual_pilot_retrieval_ambiguity(args)
     local_v2_selected = bool(getattr(args, "local_v2_selected", False))
     if local_v2_selected and any(getattr(args, name, None) is not None for name in (
         "real_eg2_model_root", "real_eg2_receipt_json", "expected_real_eg2_receipt_sha256",
@@ -1196,10 +1231,14 @@ def _build_server(args: argparse.Namespace, *, media_presentation_authority: obj
         receipt_path=getattr(args, "real_eg2_receipt_json", None),
         expected_receipt_sha256=getattr(args, "expected_real_eg2_receipt_sha256", None),
     )
-    fake_embedder = (bool(args.fake_embedder) or local_v2_selected) if hasattr(args, "fake_embedder") else (real_eg2_cfg is None)
-    if fake_embedder and real_eg2_cfg is not None:
+    legacy_fake_embedder = (
+        (bool(args.fake_embedder) or local_v2_selected or actual_pilot_selected)
+        if hasattr(args, "fake_embedder")
+        else (real_eg2_cfg is None)
+    )
+    if legacy_fake_embedder and real_eg2_cfg is not None:
         raise ValueError("FAKE_AND_REAL_EG2_MODE_AMBIGUOUS")
-    if not fake_embedder and real_eg2_cfg is None:
+    if not legacy_fake_embedder and real_eg2_cfg is None:
         raise ValueError("RUNTIME_MODE_REQUIRED")
     if real_eg2_cfg is not None and profile_path is not None:
         raise ValueError("FAKE_AND_REAL_EG2_MODE_AMBIGUOUS")
@@ -1268,6 +1307,7 @@ def _build_server(args: argparse.Namespace, *, media_presentation_authority: obj
     local_v2_session = open_local_v2_from_transport_args(args)
     personal_local_session = None
     personal_local_library_search_session = None
+    opened_actual_pilot_session = actual_pilot_retrieval_session
     try:
         from .personal_local_search_transport import (
             open_personal_local_library_search_from_transport_args,
@@ -1277,6 +1317,8 @@ def _build_server(args: argparse.Namespace, *, media_presentation_authority: obj
         personal_local_library_search_session, personal_local_library_search_executor = (
             open_personal_local_library_search_from_transport_args(args)
         )
+        if opened_actual_pilot_session is None and actual_pilot_selected:
+            opened_actual_pilot_session = open_actual_pilot_retrieval_from_transport_args(args)
         return BridgeServer(
             context,
             collection_path,
@@ -1289,10 +1331,16 @@ def _build_server(args: argparse.Namespace, *, media_presentation_authority: obj
             personal_local_session=personal_local_session,
             personal_local_library_search_session=personal_local_library_search_session,
             personal_local_library_search_executor=personal_local_library_search_executor,
+            actual_pilot_retrieval_session=opened_actual_pilot_session,
             media_presentation_service=media_presentation_service,
         )
     except Exception:
-        for session in (personal_local_session, local_v2_session, personal_local_library_search_session):
+        for session in (
+            personal_local_session,
+            local_v2_session,
+            personal_local_library_search_session,
+            opened_actual_pilot_session if actual_pilot_retrieval_session is None else None,
+        ):
             if session is not None:
                 try:
                     session.close()
@@ -1338,6 +1386,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     add_personal_local_search_startup_arguments(parser)
     add_personal_local_library_search_startup_arguments(parser)
+    from .actual_pilot_search_transport import add_actual_pilot_retrieval_startup_arguments
+    add_actual_pilot_retrieval_startup_arguments(parser)
     args = parser.parse_args(argv)
     server = None
     try:
