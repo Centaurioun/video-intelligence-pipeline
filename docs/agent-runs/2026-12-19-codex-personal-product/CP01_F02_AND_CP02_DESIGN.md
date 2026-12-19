@@ -1,7 +1,7 @@
 # VIP-RUL-392 — F02 implementation and CP02 design checkpoint
 
 **Authority:** `VIP-RUL-392`; F02 implementation authorized, CP03 closed, CP02 design authorized.
-**Candidate base:** `2a533a089e3d451f9e65ee5b34404be4fe4e83d5` / `c7f3ea62751a1d2585c476a074729375c00c8349`.
+**Candidate:** `17437d00760f03a8c98f02ebc4e7acbb0fbff48c` / tree `a0f391fc9b4cfe849d42bcc167bbbe3af3597f97`, descended from the RUL-392 design candidate `2a533a089e3d451f9e65ee5b34404be4fe4e83d5` / tree `c7f3ea62751a1d2585c476a074729375c00c8349`. Local `HEAD` and `origin/codex/vip-personal-product-completion-20261219` agree at `17437d0`.
 
 ## CP02 design decision packet
 
@@ -18,26 +18,30 @@ The previous parent-created direct-modality profile is reconstructed from the se
 Command (local Python 3.13.18, existing retained test environments; no package/network activity):
 
 ```text
-PYTHONPATH=/Users/yusuf/VIP-Workspace/environments/vip-eg2-v2-mcp-py313/lib/python3.13/site-packages:src:experiments:tests/vip_fvs/integration:tests/vip_fvs/unit /Users/yusuf/VIP-Workspace/environments/vip-codex-cp01-py313/bin/python -m pytest -q --import-mode=importlib --tb=short tests/vip_fvs/unit/test_personal_local_model_worker.py tests/vip_fvs/unit/test_personal_local_retrieval_capability.py tests/test_actual_pilot_search_transport.py tests/test_local_policy_authority.py
+PYTHONPATH=src:experiments:tests/vip_fvs/unit:/Users/yusuf/VIP-Workspace/environments/vip-eg2-v2-mcp-py313/lib/python3.13/site-packages /Users/yusuf/VIP-Workspace/environments/vip-codex-cp01-py313/bin/python -m pytest -q --import-mode=importlib tests/vip_fvs/unit/test_personal_local_model_worker.py tests/vip_fvs/unit/test_personal_local_search_session.py tests/vip_fvs/unit/test_personal_local_retrieval_capability.py
 ```
 
-Latest combined candidate selection: **166 passed** (selected CP01, transport, local policy, CP03/MCP/search/semantic regressions plus worker dispatch, blocked-stage, production opener route, crash invalidation, retained MPS lock, idle stop-marker revocation, clean session shutdown, fresh worker, malformed telemetry and embedding validation cases). One preceding combined rerun had a single transient subprocess failure in `test_concurrent_processes_cannot_overspend_final_parent_budget`; the exact node passed alone and subsequent complete combined selections passed. `compileall`, `git diff --check` and `scripts/verify-workspace.sh --feature-worktree` passed; verifier reported one external reference-pack check skipped/NOT_OBSERVED, source authorization enforcement DISABLED_BY_OWNER, and no high-confidence tracked secret matches.
+Focused rerun on the current checkout passed **65 tests** across the worker, personal search-session and personal retrieval-capability suites. The worker file alone passed **7 tests**. Generated subprocess cases cover blocked construction/inference, worker reuse and malformed replies. The retrieval-capability cases cover the production opener's real process adapter, crash invalidation/no retry, an idle stop-marker revocation, normal parent/session shutdown, stop-marker removal followed by a fresh worker, a stubborn worker that retains the MPS lock, and bounded termination. The production-opener test confirms lock release occurs only after its registered child is dead. No EG2 model was loaded. This local rerun does not independently reproduce the Architect-reported combined 166-test selection.
 
 ## F02 acceptance coverage status
 
 | ID | Current evidence / disposition |
 |---|---|
-| F02-A production personal startup selects supervised execution | Production opener test constructs the production personal session with no in-process runtime, invokes its loader using a generated worker double, and verifies the checked embedding adapter; pass |
-| F02-B blocked construction terminates | Generated process target blocked before ready; parent registered process is terminated; covered |
-| F02-C blocked inference terminates | Generated process target blocks after ready; registered process is terminated; covered |
-| F02-D idle resident worker terminates | Generated idle worker plus stop marker; marker watcher terminates it |
-| F02-E parent exit leaves no orphan | Generated idle worker is reaped on normal session shutdown; abrupt OS-level parent crash remains NOT_OBSERVED |
-| F02-F worker crash invalidates session | Generated crash fails IPC closed, marks session cancelled, releases lock after child exit, and rejects a subsequent query; covered |
-| F02-G MPS lock held until confirmed worker termination | Stubborn-worker close test confirms lock descriptor remains held when termination is unconfirmed; normal teardown releases after confirmed exit |
-| F02-H multiple queries reuse one worker | Generated worker answers two requests; exactly one registered process; covered |
-| F02-I malformed worker response fails closed | Malformed telemetry response fails closed; covered |
-| F02-J pilot mode unchanged | Pilot-mode production code path was not modified; transport regression suite passes, but no full pilot integration run after final changes yet |
-| F02-K shape, dtype and finite validation | Generated malformed shape, dtype and NaN vectors are rejected by existing parent `CheckedRealEG2Runtime`; covered |
-| F02-L stop-marker removal permits fresh session | Idle supervised worker is revoked; after marker removal a fresh generated worker starts; covered |
+| F02-A production personal startup selects supervised execution | Production opener test invokes its loader with a generated worker factory backed by the actual `PersonalLocalModelWorker` process adapter; one process is registered and its embedding is validated; PASS (model-free) |
+| F02-B blocked construction terminates | Generated process blocks before readiness; registered process is terminated; PASS (model-free) |
+| F02-C blocked inference terminates | Generated process blocks after readiness during inference; registered process is terminated; PASS (model-free) |
+| F02-D idle resident worker terminates | Idle marker watcher revokes the registered worker; child exit is confirmed; PASS (model-free). |
+| F02-E parent/session shutdown leaves no surviving worker | Generated idle worker is reaped on normal session shutdown; child is dead after close returns; PASS for orderly shutdown. Abrupt OS-level parent crash is outside this case. |
+| F02-F worker crash invalidates the session | Generated worker crash cancels the session; a subsequent query is refused and no automatic retry occurs; PASS. |
+| F02-G MPS lock held until confirmed worker termination | Production-opener test proves release follows confirmed worker exit; separate stubborn-worker test proves unconfirmed termination retains the lock; PASS. |
+| F02-H multiple queries reuse one worker | Generated worker answers multiple requests; one registered process; PASS. |
+| F02-I malformed worker response fails closed | Malformed telemetry response fails closed; PASS. |
+| F02-J pilot mode unchanged | F02 diff adds the personal worker branch; pilot-mode change disposition requires broader transport regression evidence; not independently rerun in this turn. |
+| F02-K embedding shape, dtype and finite validation | Wrong dimensions, non-float32 dtype, and NaN vectors are rejected by `CheckedRealEG2Runtime`; PASS. |
+| F02-L stop-marker removal permits a fresh session | Generated idle worker is revoked; after marker removal a fresh supervised worker starts; PASS (model-free). |
 
-**Not qualified:** actual EG2 construction/inference, an actual production-opener end-to-end model-free query (the EG2 loader is not replaced by a runtime double at the opener boundary), abrupt parent crash orphan behavior, and full test-suite qualification. Child RSS/MPS telemetry is returned and checked after construction and inference; behavior under live MPS pressure remains NOT_OBSERVED. No model invocation was made. F02 completion still depends on final review of lifecycle and resource bounds.
+**Not qualified:** actual EG2 construction/inference, abrupt OS-level parent crash behavior, pilot-mode regression rerun in this turn, continuous RSS/MPS pressure enforcement, and full test-suite qualification. Child RSS/MPS telemetry is returned and checked after construction and inference; behavior under live MPS pressure remains NOT_OBSERVED. No model invocation was made. F02 engineering acceptance remains subject to Architect review; live qualification of the new worker architecture remains separate.
+
+## CP02 implementation boundary
+
+VIP-RUL-392 authorizes the bounded CP02 architecture design only. Production installation, resolver, packaging, launcher, or activation changes remain pending design review and a separate implementation release. The packet in `CP02_CP03_PREPARATION.md` is the submitted design basis, not implementation authority. No change to canonical `main`, RC01, or user installation was made.

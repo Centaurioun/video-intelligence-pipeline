@@ -39,6 +39,13 @@ def _generated_worker(connection: Connection, config_path: str, config_sha256: s
             return
         if config_path == "crash":
             raise SystemExit(17)
+        if config_path == "production-double":
+            connection.send({
+                "kind": "vectors",
+                "vectors": np.full((len(message["queries"]), 768), 768 ** -0.5, dtype=np.float32),
+                "telemetry": {"peak_rss_bytes": 1024, "mps_driver_bytes": 0},
+            })
+            continue
         telemetry = "malformed" if config_path == "malformed" else {
             "peak_rss_bytes": 1024, "mps_driver_bytes": 0,
         }
@@ -177,12 +184,16 @@ def test_production_personal_opener_constructs_supervised_runtime_adapter(monkey
     config_path.write_text(json.dumps(doc))
     monkeypatch.setattr(transport, "_require_offline_containment", lambda *_a, **_k: None)
 
-    class FakeWorker:
-        last_telemetry = {"peak_rss_bytes": 1024, "mps_driver_bytes": 0}
-        def __init__(self, session, config): self.session = session; self.config = config
-        def embed_texts(self, queries): return np.full((len(queries), 768), 768 ** -0.5, dtype=np.float32)
+    def generated_worker_factory(session, config):
+        return PersonalLocalModelWorker(
+            session,
+            SimpleNamespace(config_path="production-double", config_sha256="generated"),
+            _test_worker_target=_generated_worker,
+        )
 
-    monkeypatch.setattr("vip_fvs.personal_local_model_worker.PersonalLocalModelWorker", FakeWorker)
+    monkeypatch.setattr(
+        "vip_fvs.personal_local_model_worker.PersonalLocalModelWorker", generated_worker_factory,
+    )
     args = SimpleNamespace(
         personal_local_retrieval_config=str(config_path), actual_pilot_retrieval_config=None,
         expected_actual_pilot_retrieval_config_sha256=None,
@@ -192,4 +203,19 @@ def test_production_personal_opener_constructs_supervised_runtime_adapter(monkey
     runtime = session._text_runtime_loader()
     assert isinstance(runtime, __import__("vip_fvs.local_semantic", fromlist=["CheckedRealEG2Runtime"]).CheckedRealEG2Runtime)
     assert runtime.embed_texts(("generated",)).shape == (1, 768)
+
+    # Exercise the production opener's real process adapter and verify that the
+    # registered worker is confirmed dead before the resident MPS lane is released.
+    assert len(session._workers) == 1
+    worker_handle = session._workers[0]
+    assert worker_handle.is_alive()
+    release_observations = []
+
+    def record_release(fd):
+        release_observations.append((fd, worker_handle.is_alive()))
+
+    monkeypatch.setattr(transport.GlobalMPSConcurrencyLock, "release_fd", staticmethod(record_release))
+    session._resident_mps_lock_fd = 12345
     session.close()
+    assert not worker_handle.is_alive()
+    assert release_observations == [(12345, False)]

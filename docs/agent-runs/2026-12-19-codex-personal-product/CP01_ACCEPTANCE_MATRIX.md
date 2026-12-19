@@ -1,7 +1,7 @@
 # CP01 Acceptance Matrix (Controller Verification)
 
 **Candidate:** this evidence commit is the frozen CP01 review candidate; its exact commit and tree are recorded in Git and the review handoff.
-**Rulings:** VIP-RUL-386 through VIP-RUL-391.
+**Rulings:** VIP-RUL-386 through VIP-RUL-392.
 **Evidence level:** controller-run tests and local runtime checks. Architect acceptance is pending. The live-check evidence includes a controller-reported session-cap deviation and is not a compliant qualification exercise.
 
 ## CP01-T01–T17 — Exact RUL-386 contract
@@ -16,7 +16,7 @@
 | T06 | Continued use beyond historical policy expiry | Personal config/session has no policy dependency; expired pilot state present in generated fixture | PASS (runtime doubles) |
 | T07 | Operation without Secure Enclave/helper/trust configuration | Closed personal config, bridge opener test, and reported live startup | PASS (synthetic); OBSERVED_WITH_DEVIATION (live session cap) |
 | T08 | Invalid parameters rejected before expensive work | Invalid query/top-k tests assert retriever not called | PASS |
-| T09 | Emergency-stop revocation and bounded teardown | T31–T38 marker tests and blocked-child subprocess tests measure stop detection, child exit and lock release. The PERSONAL_LOCAL production opener currently creates no registered model worker; blocked native construction is therefore not proven in the integrated path. | PASS (registered child supervision); NOT_OBSERVED (production path blocked native termination) |
+| T09 | Emergency-stop revocation and bounded teardown | T31–T38 marker tests plus RUL-392 F02-A–L model-free worker-path tests; the production PERSONAL_LOCAL opener selects a registered, process-isolated worker. Generated construction/inference blocking is terminated through the existing supervisor mechanism. | PASS (generated production dispatch/supervisor); NOT_OBSERVED (native EG2 runtime) |
 | T10 | Resource-ceiling enforcement | Generated telemetry exceeds configured ceiling and verifies abort, unload and MPS release | PASS |
 | T11 | Corrupted or invalid index fails closed | Generated digest, revision, SQLite, vector and model-identity corruption cases | PASS |
 | T12 | Historical fixed-query restrictions preserved | Historical LOCAL_POLICY / HARDWARE_SE regression suites | PASS within focused tested scope |
@@ -61,7 +61,7 @@
 
 ### RUL-392 F02 lifecycle addendum
 
-Initial process-isolated replacement runtime wiring was added after the earlier candidate matrix and is being verified against F02-A through F02-L. Earlier live observations refer to the old in-process runtime and do not qualify the new worker. See [CP01 F02 and CP02 design checkpoint](CP01_F02_AND_CP02_DESIGN.md) for exact evidence and unobserved cases. CP01 remains open pending F02 acceptance review.
+RUL-392 authorized process-isolated PERSONAL_LOCAL model execution using the existing qualified supervisor and closed CP03. F02 verification covers generated model-free workers, not EG2 model behavior. No actual model execution was performed for this addendum. See [CP01 F02 and CP02 design checkpoint](CP01_F02_AND_CP02_DESIGN.md) for exact evidence and dispositions.
 
 - Focused Python verification, existing compatible Python 3.13 environment: **134 passed** across `test_personal_local_retrieval_capability.py`, `test_open_query_local_policy.py`, `test_actual_pilot_search_transport.py`, and `test_local_policy_authority.py` after RUL-391 subprocess-stop and offline-flag tests.
 - Exact eight CP03 baseline nodes reproduced before code changes: **8 failures**, recorded separately in `CP02_CP03_PREPARATION.md`; CP03 fixes are not authorized by CP01.
