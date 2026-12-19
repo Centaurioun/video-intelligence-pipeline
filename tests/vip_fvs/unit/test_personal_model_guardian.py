@@ -343,8 +343,10 @@ def _capture_guardian_error(errors,call,*args,**kwargs):
 def test_rss_threshold_during_construction_terminates_and_reaps_worker(tmp_path):
     marker=tmp_path/"rss-construction"; lock=tmp_path/"rss-construction.lock"
     with pytest.raises(GuardianError,match="WORKER_RSS_THRESHOLD_EXCEEDED"):
-        WorkerGuardian(lock,_allocate_then_ready_worker,(str(marker),64*1024*1024),
-                       startup_timeout=8,max_rss_bytes=32*1024*1024,rss_sample_interval=.02)
+        # Leave room for the spawned test interpreter before the allocation.
+        # The separate 1-byte test covers refusal before constructor permission.
+        WorkerGuardian(lock,_allocate_then_ready_worker,(str(marker),192*1024*1024),
+                       startup_timeout=8,max_rss_bytes=128*1024*1024,rss_sample_interval=.02)
     assert marker.exists()
     assert not guardian_lock_is_busy(lock)
 
@@ -368,3 +370,51 @@ def test_rss_threshold_during_inference_terminates_worker_without_replay(tmp_pat
         }
     finally:
         if guardian.guardian_alive: guardian.close()
+
+
+@pytest.mark.parametrize("permission", ["allow", "disconnect", "wrong", "stopped", "expired"])
+def test_constructor_requires_live_permission(tmp_path, permission):
+    from vip_fvs.personal_model_guardian import _worker_entry
+    from threading import Event
+    constructed = []
+    stop = Event()
+
+    class Channel:
+        def send(self, message):
+            self.challenge = message
+        def poll(self, timeout):
+            assert not constructed
+            return True
+        def recv(self):
+            if permission == "disconnect":
+                raise EOFError
+            if permission == "stopped":
+                stop.set()
+            return {"kind": "construct", "nonce": "bad" if permission == "wrong" else self.challenge["nonce"]}
+        def close(self):
+            pass
+
+    channel = Channel()
+    deadline = time.monotonic() + (-1 if permission == "expired" else 2)
+    _worker_entry(channel, str(tmp_path / "lock"), lambda c: constructed.append(True), (), stop, deadline)
+    assert constructed == ([True] if permission == "allow" else [])
+
+
+def test_no_construction_when_initial_rss_excessive(tmp_path):
+    marker = tmp_path / "constructed"
+    with pytest.raises(GuardianError, match="WORKER_RSS_THRESHOLD_EXCEEDED"):
+        WorkerGuardian(tmp_path / "lock", _echo_worker, (str(marker),), max_rss_bytes=1)
+    assert not marker.exists()
+
+
+def test_rapid_generated_handoffs(tmp_path):
+    lock = tmp_path / "lock"
+    for i in range(20):
+        marker = tmp_path / str(i)
+        guardian = WorkerGuardian(lock, _echo_worker, (str(marker),), max_rss_bytes=256*1024**2)
+        try:
+            assert marker.exists() and guardian_lock_is_busy(lock)
+            assert guardian.request({"value": i}, timeout=2)["value"] == i
+        finally:
+            guardian.close()
+        assert not guardian_lock_is_busy(lock)

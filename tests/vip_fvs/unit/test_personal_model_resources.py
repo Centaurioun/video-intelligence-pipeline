@@ -52,3 +52,14 @@ def test_failed_native_sample_records_status_without_weakening_guard(caplog):
         sample_process_rss_bytes(2147483647)
     assert "RSS_NATIVE_FAILURE" in caplog.text
     assert "returned=" in caplog.text and "errno=" in caplog.text
+
+
+def test_invalid_initial_sample_never_produces_permission_evidence():
+    import pytest
+    from vip_fvs.personal_model_resources import ResourceMonitorError
+
+    for invalid in (0, -1, None, True, 1.2):
+        monitor = ProcessRSSMonitor(1024, sampler=lambda pid: invalid)
+        with pytest.raises(ResourceMonitorError):
+            monitor.check(os.getpid())
+        assert monitor.latest is None

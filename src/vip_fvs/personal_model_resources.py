@@ -91,9 +91,9 @@ class ProcessRSSMonitor:
         self._last_sample_ns = 0
         self.latest: RSSSample | None = None
 
-    def check(self, process_id: int) -> RSSThreshold | None:
+    def check(self, process_id: int, *, force: bool = False) -> RSSThreshold | None:
         now = time.monotonic_ns()
-        if self._last_sample_ns and now - self._last_sample_ns < self.interval * 1e9:
+        if not force and self._last_sample_ns and now - self._last_sample_ns < self.interval * 1e9:
             return None
         value = self._sampler(process_id)
         if type(value) is not int or value <= 0:

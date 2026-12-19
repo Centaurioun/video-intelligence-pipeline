@@ -71,6 +71,8 @@ def _worker_entry(
     lock_path: str,
     worker_target: Callable[..., Any],
     worker_args: tuple[Any, ...],
+    stop_event: Any,
+    deadline: float,
 ) -> None:
     """Acquire the global lock before any injected construction code runs."""
     lock_fd: int | None = None
@@ -86,7 +88,14 @@ def _worker_entry(
             connection.send({"kind": "error", "code": "WORKER_LOCK_BUSY"})
             return
         logging.getLogger(__name__).warning("Worker acquired lock pid=%d t=%d", os.getpid(), time.monotonic_ns())
-        connection.send({"kind": "lock_acquired"})
+        nonce = os.urandom(16).hex()
+        connection.send({"kind": "lock_acquired", "nonce": nonce})
+        if not connection.poll(max(0.0, deadline - time.monotonic())):
+            return
+        permission = connection.recv()
+        if (permission != {"kind": "construct", "nonce": nonce}
+                or stop_event.is_set() or time.monotonic() >= deadline):
+            return
         worker_target(connection, *worker_args)
     except BaseException as exc:
         code = str(exc) if isinstance(exc, GuardianError) else "WORKER_START_FAILED"
@@ -140,11 +149,13 @@ def _start_worker(
     lock_path: str,
     worker_target: Callable[..., Any],
     worker_args: tuple[Any, ...],
+    stop_event: Any,
+    deadline: float,
 ) -> tuple[multiprocessing.Process, Connection, dict[str, Any]]:
     guardian_end, worker_end = context.Pipe(duplex=True)
     process = context.Process(
         target=_worker_entry,
-        args=(worker_end, lock_path, worker_target, worker_args),
+        args=(worker_end, lock_path, worker_target, worker_args, stop_event, deadline),
         daemon=False,
         name="vip-personal-model-worker",
     )
@@ -174,8 +185,7 @@ def _guardian_main(
     worker_process: multiprocessing.Process | None = None
     worker_connection: Connection | None = None
     worker_failure_code: str | None = None
-    rss_monitor = (ProcessRSSMonitor(max_rss_bytes, interval=rss_sample_interval)
-                   if max_rss_bytes is not None else None)
+    rss_monitor = None
 
     def stop_owned_worker() -> bool:
         nonlocal worker_process, worker_connection
@@ -208,13 +218,13 @@ def _guardian_main(
         worker_process = None
         worker_connection = None
 
-    def resource_failure() -> str | None:
+    def resource_failure(*, force=False) -> str | None:
         if worker_process is None or not worker_process.is_alive() or rss_monitor is None:
             return None
         if stop_event.is_set():
             return None
         try:
-            threshold = rss_monitor.check(worker_process.pid)
+            threshold = rss_monitor.check(worker_process.pid, force=force)
         except ResourceMonitorError:
             logging.error("Worker RSS unavailable pid=%d alive=%s exitcode=%s t=%d",
                           worker_process.pid, worker_process.is_alive(), worker_process.exitcode, time.monotonic_ns())
@@ -231,11 +241,12 @@ def _guardian_main(
             return False
 
     def start_worker() -> dict[str, Any]:
-        nonlocal worker_process, worker_connection, worker_failure_code
-        worker_process, worker_connection, _ = _start_worker(
-            context, lock_path, worker_target, worker_args,
-        )
+        nonlocal worker_process, worker_connection, worker_failure_code, rss_monitor
+        rss_monitor = None
         deadline = time.monotonic() + startup_timeout
+        worker_process, worker_connection, _ = _start_worker(
+            context, lock_path, worker_target, worker_args, stop_event, deadline,
+        )
         while time.monotonic() < deadline:
             if stop_event.is_set():
                 stopped = stop_owned_worker()
@@ -259,12 +270,33 @@ def _guardian_main(
                 if status.get("kind") == "error":
                     worker_process.join(termination_grace)
                     return status
+                if rss_monitor is None:
+                    nonce = status.get("nonce")
+                    if status.get("kind") != "lock_acquired" or not isinstance(nonce, str) or len(nonce) != 32:
+                        return {"kind": "error", "code": "WORKER_PROTOCOL_INVALID"}
+                    rss_monitor = ProcessRSSMonitor(max_rss_bytes or (2**63 - 1), interval=rss_sample_interval)
+                    error = resource_failure()
+                    if error:
+                        return {"kind": "error", "code": error}
+                    if (stop_event.is_set() or time.monotonic() >= deadline or not worker_process.is_alive()
+                            or rss_monitor.latest is None or rss_monitor.latest.process_id != worker_process.pid):
+                        return {"kind": "error", "code": "WORKER_CONSTRUCTION_BLOCKED"}
+                    try:
+                        worker_connection.send({"kind": "construct", "nonce": nonce})
+                    except (EOFError, OSError):
+                        return {"kind": "error", "code": "WORKER_START_FAILED"}
+                    continue
                 if status.get("kind") == "ready":
+                    # Fast construction may finish inside a periodic sample interval.
+                    error = resource_failure(force=True)
+                    if error:
+                        return {"kind": "error", "code": error}
+                    if stop_event.is_set() or not worker_process.is_alive() or time.monotonic() >= deadline:
+                        return {"kind": "error", "code": "WORKER_START_FAILED"}
                     worker_failure_code = None
                     return status
                 if status.get("kind") == "lock_acquired":
-                    # The exclusive lease is confirmed before target construction.
-                    continue
+                    return {"kind": "error", "code": "WORKER_PROTOCOL_INVALID"}
                 if not send(status):
                     return {"kind": "error", "code": "CONTROLLER_DISCONNECTED"}
             elif not worker_process.is_alive():
