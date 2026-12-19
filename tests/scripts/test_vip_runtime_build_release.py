@@ -110,7 +110,8 @@ def test_credential_like_source_is_rejected(tmp_path: Path) -> None:
     repo.mkdir()
     commit, tree = fixture_repo(repo)
     target = repo / "src/vip_fvs/credential.py"
-    target.write_text("TOKEN = 'sk-123456789012345678901234567890'\n", encoding="utf-8")
+    synthetic_token = "sk" + "-" + ("1" * 30)
+    target.write_text(f"TOKEN = '{synthetic_token}'\n", encoding="utf-8")
     git(repo, "add", "src/vip_fvs/credential.py")
     git(repo, "commit", "-qm", "add credential fixture")
     commit = git(repo, "rev-parse", "HEAD")

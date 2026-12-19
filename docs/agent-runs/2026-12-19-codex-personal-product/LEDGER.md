@@ -78,3 +78,13 @@ owner_runtime_activation: NOT_AUTHORIZED
 ```
 
 On every resume, reconcile this record with the live Architect conversation and remote Git checkpoint before proceeding.
+
+## CP02 implementation checkpoint (candidate `b94fc0ed`)
+
+CP02 implementation commits on the authorized campaign branch are `16c802392ba732c29cef104266ed2ae4b97445a1`, `ad7bd68597872f331eff995e51e71858be2ae2c9`, `30d235cf0c6d060e20d7ce218c45066078c949e3`, and `b94fc0edcef2b6058a00dc29995327165899fee3` (tree `ed3460292c1c5917b6f33b2618b6984850ea0224`). The source-release candidate was built from `30d235cf` / tree `e0eb491c0c4b4d8e6583994b9a0c9164a35a570b`; exact inventory, staged launch, dependency and preservation evidence is in [CP02_IMPLEMENTATION_PROGRESS.md](CP02_IMPLEMENTATION_PROGRESS.md). A generated environment fingerprint is [CP02_ENVIRONMENT_FINGERPRINT.json](CP02_ENVIRONMENT_FINGERPRINT.json).
+
+The CP02 fixture subset passed 17 tests; `xcrun swift test` passed 349 tests with 7 skipped and 0 failures. The release was activated and then rolled back in isolated temporary workspaces; Desktop bridge help and full model-free MCP stdio initialization/tool discovery succeeded from an installed release. No Owner runtime activation, RC01 modification, model load, package install/download or privilege use occurred. T20 existing library/index before-after identity remains NOT_OBSERVED. Native historical pilot launch and actual model loading remain NOT_OBSERVED.
+
+Independent native source review lane `01a28e50-7455-7ae3-8761-08e8544e124f` (GPT-6 Luna Medium; isolated detached worktree at exact `b94fc0ed`/`ed346029`) completed targeted follow-up inspection. It found no confirmed must-fix defect in the reviewed release runtime/launcher/Desktop source slice and withdrew its initial activation finding. Same-UID staging/store custody risks and injected pointer-replacement failure remain NOT_OBSERVED. See [CP02_INDEPENDENT_REVIEW.md](CP02_INDEPENDENT_REVIEW.md); no review files were authored by the reviewer.
+
+Controller state remains RUL-394: CP02 active; CP04 read-only; CP05–08 pending; model execution, package downloads and Owner activation not authorized. Candidate commit `b94fc0ed` is not yet the final CP02 acceptance decision. Execution-branch remote synchronization is pending the next commit/push checkpoint.
