@@ -29,16 +29,36 @@ import math
 import os
 from pathlib import Path
 import re
+import resource
 import stat
+import sys
+import tempfile
 import threading
 import time
 from typing import Any
 
 
 CONFIG_SCHEMA_ID = "vip07.actual-pilot-retrieval-transport-config.v1"
-DEFAULT_GLOBAL_MPS_LOCK_PATH = (
-    Path.home() / "Library/Application Support/Centaurioun/VIP/actual-pilot-mps.lock"
-)
+DISCOVERY_LIMITATION_MARKER = "DISCOVERY_V1_OPEN_QUERY_AUTHORITY_PENDING"
+TRUSTED_GLOBAL_MPS_LOCK_DIR = Path.home() / "Library/Application Support/Centaurioun/VIP"
+GLOBAL_MPS_LOCK_FILENAME = "actual-pilot-mps.lock"
+DEFAULT_GLOBAL_MPS_LOCK_PATH = TRUSTED_GLOBAL_MPS_LOCK_DIR / GLOBAL_MPS_LOCK_FILENAME
+
+
+def resolve_trusted_global_mps_lock_path() -> Path:
+    """Return the single common trusted global MPS lock path (ignores client config overrides)."""
+    return Path(TRUSTED_GLOBAL_MPS_LOCK_DIR) / GLOBAL_MPS_LOCK_FILENAME
+
+
+def _require_offline_containment(env: Mapping[str, str] | None = None) -> None:
+    """Enforce mandatory offline containment flags before loading any text encoder."""
+    source = os.environ if env is None else env
+    if (
+        source.get("HF_HUB_OFFLINE") != "1"
+        or source.get("TRANSFORMERS_OFFLINE") != "1"
+        or source.get("PYTHONNOUSERSITE") != "1"
+    ):
+        raise ValueError("ACTUAL_PILOT_OFFLINE_CONTAINMENT_REQUIRED")
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _ATTEMPT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _SAFE_CODE = re.compile(r"^[A-Z0-9_]{1,64}$")
@@ -516,6 +536,64 @@ def _validate_live_operational_status(
         raise ValueError("ACTUAL_PILOT_OPERATIONAL_STATUS_EXPIRED")
 
 
+def _measure_temp_dir_bytes(temp_dir: Path) -> int:
+    """Measure regular-file bytes under temp_dir safely without following symlinks."""
+    if not temp_dir.exists() or temp_dir.is_symlink():
+        return 0
+    total = 0
+    for root, _dirs, files in os.walk(temp_dir, followlinks=False):
+        for name in files:
+            try:
+                info = os.lstat(os.path.join(root, name))
+                if stat.S_ISREG(info.st_mode):
+                    total += int(info.st_size)
+            except OSError:
+                continue
+    return total
+
+
+def _measure_standalone_session_telemetry(
+    started_monotonic: float,
+    text_query_inputs: int,
+    *,
+    temp_root: Path | None = None,
+) -> object:
+    """Measure real local process/session telemetry without importing torch."""
+    from .pilot_retrieval import StandaloneRetrievalSessionTelemetry
+
+    elapsed_seconds = max(0.0, time.monotonic() - started_monotonic)
+    usage = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    peak_rss_bytes = int(usage) if sys.platform == "darwin" else int(usage) * 1024
+    temp_dir = Path(temp_root) if temp_root is not None else Path(tempfile.gettempdir())
+    temp_bytes = _measure_temp_dir_bytes(temp_dir)
+    mps_driver_bytes = 0
+    torch_mod = sys.modules.get("torch")
+    if torch_mod is not None:
+        backends = getattr(torch_mod, "backends", None)
+        mps_backend = getattr(backends, "mps", None)
+        mps_mod = getattr(torch_mod, "mps", None)
+        if (
+            mps_backend is not None
+            and callable(getattr(mps_backend, "is_available", None))
+            and mps_backend.is_available()
+            and mps_mod is not None
+            and callable(getattr(mps_mod, "driver_allocated_memory", None))
+        ):
+            mps_driver_bytes = int(mps_mod.driver_allocated_memory())
+    return StandaloneRetrievalSessionTelemetry(
+        model_loads=1,
+        video_inputs=0,
+        image_inputs=0,
+        text_query_inputs=text_query_inputs,
+        is_test_double=False,
+        terminal_stopped=False,
+        elapsed_seconds=elapsed_seconds,
+        peak_rss_bytes=peak_rss_bytes,
+        mps_driver_bytes=mps_driver_bytes,
+        temp_bytes=temp_bytes,
+    )
+
+
 def _verify_real_eg2_runtime_provenance(runtime: object) -> None:
     """Fail closed if runtime is missing, synthetic, fake, or a test double."""
     from .local_semantic import CheckedRealEG2Runtime
@@ -532,6 +610,18 @@ def _verify_real_eg2_runtime_provenance(runtime: object) -> None:
         or getattr(video_rt, "is_test_double", True) is not False
         or getattr(point_rt, "fake", False) is True
         or getattr(video_rt, "fake", False) is True
+    ):
+        raise ValueError("ACTUAL_PILOT_FAKE_RUNTIME_REFUSED")
+
+
+def _verify_standalone_text_runtime_provenance(text_runtime: object) -> None:
+    """Fail closed if standalone text runtime is missing, synthetic, fake, or a test double."""
+    from .local_semantic import CheckedRealEG2Runtime
+
+    if (
+        type(text_runtime) is not CheckedRealEG2Runtime
+        or getattr(text_runtime, "is_test_double", True) is not False
+        or getattr(text_runtime, "fake", False) is True
     ):
         raise ValueError("ACTUAL_PILOT_FAKE_RUNTIME_REFUSED")
 
@@ -607,9 +697,13 @@ def serialize_actual_pilot_retrieval_result(
     runtime: object,
 ) -> dict[str, Any]:
     """Serialize one verified actual-pilot retrieval result for Bridge & MCP parity."""
+    from .local_semantic import CheckedRealEG2Runtime
     from .pilot_retrieval import PilotRetrievalResult
 
-    _verify_real_eg2_runtime_provenance(runtime)
+    if type(runtime) is CheckedRealEG2Runtime:
+        _verify_standalone_text_runtime_provenance(runtime)
+    else:
+        _verify_real_eg2_runtime_provenance(runtime)
     if type(result) is not PilotRetrievalResult:
         raise ValueError("ACTUAL_PILOT_RESULT_INVALID")
 
@@ -669,7 +763,9 @@ def serialize_actual_pilot_retrieval_result(
             "admission_receipt_sha256": admission_receipt_sha256,
             "query_sha256": result.query_sha256,
             "operational_release_sha256": operational_release_sha256,
+            "limitation_marker": DISCOVERY_LIMITATION_MARKER,
         },
+        "limitation_marker": DISCOVERY_LIMITATION_MARKER,
         "runtime_mode": "REAL_EG2",
     }
 
@@ -683,22 +779,34 @@ class ActualPilotRetrievalSession:
         config: ActualPilotRetrievalConfig,
         retrieval_authority: object | None,
         admission_trust: object | None,
-        runtime: object | None,
+        runtime: object | None = None,
+        historical_build_evidence: object | None = None,
+        text_runtime_loader: Callable[[], object] | None = None,
+        telemetry_sampler: Callable[[int], object] | None = None,
         operational_status_checker: Callable[[], object] | None = None,
         reservation_snapshot: Mapping[str, object] | None = None,
         worker_handles: Sequence[object] = (),
         worker_termination_grace_seconds: float = 0.5,
         now_provider: Callable[[], datetime] | None = None,
+        env_provider: Callable[[], Mapping[str, str]] | None = None,
         snapshot_authenticator: Callable[..., Any] | None = None,
         window_retriever: Callable[..., Any] | None = None,
         reservation_consumer: Callable[..., bool] | None = None,
     ) -> None:
         if type(config) is not ActualPilotRetrievalConfig:
             raise TypeError("ACTUAL_PILOT_RETRIEVAL_CONFIG_REQUIRED")
+        if runtime is not None and text_runtime_loader is not None:
+            raise ValueError("ACTUAL_PILOT_RUNTIME_MODE_AMBIGUOUS")
         self._config = config
         self._retrieval_authority = retrieval_authority
         self._admission_trust = admission_trust
         self._runtime = runtime
+        self._standalone_mode = text_runtime_loader is not None
+        self._historical_build_evidence = historical_build_evidence
+        self._text_runtime_loader = text_runtime_loader
+        self._loaded_text_runtime: object | None = None
+        self._standalone_text_query_inputs = 0
+        self._telemetry_sampler = telemetry_sampler
         self._operational_status_checker = operational_status_checker
         self._reservation_snapshot = (
             dict(reservation_snapshot) if reservation_snapshot is not None else None
@@ -706,10 +814,14 @@ class ActualPilotRetrievalSession:
         self._workers: list[object] = list(worker_handles)
         self._worker_grace = float(worker_termination_grace_seconds)
         self._now_provider = now_provider or (lambda: datetime.now(timezone.utc))
+        self._env_provider = env_provider
         self._snapshot_authenticator = snapshot_authenticator
         self._window_retriever = window_retriever
         self._reservation_consumer = reservation_consumer
-        self._mps_lock = GlobalMPSConcurrencyLock(config.mps_lock_path)
+        # Always bind to the single common trusted global MPS lock namespace;
+        # client-supplied config.mps_lock_path can NEVER bypass global serialization.
+        self._mps_lock = GlobalMPSConcurrencyLock(resolve_trusted_global_mps_lock_path())
+        self._session_start_monotonic = time.monotonic()
         self._session_lock = threading.Lock()
         self._reservation_consumed = False
         self._closed = False
@@ -739,6 +851,7 @@ class ActualPilotRetrievalSession:
         """Shut down session and fail closed if any tracked worker survives."""
         with self._session_lock:
             self._closed = True
+            self._loaded_text_runtime = None
             workers = list(self._workers)
         survivors: list[object] = []
         for worker in workers:
@@ -755,8 +868,11 @@ class ActualPilotRetrievalSession:
         from .pilot_execution import consume_operational_reservation
         from .pilot_operational_status import load_current_operational_status
         from .pilot_retrieval import (
+            StandaloneRetrievalSessionTelemetry,
             authenticate_actual_pilot_video_snapshot,
             retrieve_actual_pilot_video_windows,
+            retrieve_actual_pilot_video_windows_standalone,
+            verify_historical_build_evidence,
         )
 
         with self._session_lock:
@@ -767,6 +883,11 @@ class ActualPilotRetrievalSession:
             raise ValueError("ACTUAL_PILOT_QUERY_INVALID")
         if type(top_k) is not int or not 1 <= top_k <= 100:
             raise ValueError("ACTUAL_PILOT_TOP_K_INVALID")
+
+        if self._standalone_mode:
+            _require_offline_containment(
+                self._env_provider() if self._env_provider is not None else None
+            )
 
         authority = self._retrieval_authority
         if (
@@ -780,10 +901,11 @@ class ActualPilotRetrievalSession:
         if type(admission_trust) is not ActualPilotAdmissionTrustExpectation:
             raise ValueError("ACTUAL_PILOT_ADMISSION_TRUST_REQUIRED")
 
-        runtime = self._runtime
-        _verify_real_eg2_runtime_provenance(runtime)
+        if not self._standalone_mode:
+            runtime = self._runtime
+            _verify_real_eg2_runtime_provenance(runtime)
 
-        # Live operational status revalidation BEFORE EVERY QUERY.
+        # Live operational status revalidation BEFORE EVERY QUERY (and BEFORE any model load).
         status_checker = self._operational_status_checker
         if status_checker is None:
             def _default_status_checker() -> object:
@@ -808,7 +930,7 @@ class ActualPilotRetrievalSession:
                 raise ValueError(code) from exc
             raise ValueError("ACTUAL_PILOT_OPERATIONAL_STATUS_INVALID") from exc
 
-        # Exact generation, revision, space, admission, and runtime identity checks.
+        # Exact generation, revision, space, admission, and (same-session) runtime identity checks.
         payload = authority.payload
         try:
             sealed = payload["sealed_index"]
@@ -818,19 +940,24 @@ class ActualPilotRetrievalSession:
         except (KeyError, TypeError) as exc:
             raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID") from exc
 
-        video_profile = runtime.video_runtime.profile
-        runtime_identity = getattr(video_profile, "runtime_identity", None) or getattr(
-            runtime.video_runtime, "runtime_identity", None
-        )
         if (
             sealed.get("generation_id") != self._config.generation_id
             or sealed.get("revision_id") != self._config.revision_id
             or sealed.get("space_id") != self._config.video_space_id
             or admission_digest != self._config.admission_receipt_sha256
-            or getattr(video_profile, "profile_fingerprint", None) != self._config.profile_fingerprint
-            or runtime_identity != self._config.runtime_identity
         ):
             raise ValueError("ACTUAL_PILOT_IDENTITY_MISMATCH")
+
+        if not self._standalone_mode:
+            video_profile = self._runtime.video_runtime.profile
+            runtime_identity = getattr(video_profile, "runtime_identity", None) or getattr(
+                self._runtime.video_runtime, "runtime_identity", None
+            )
+            if (
+                getattr(video_profile, "profile_fingerprint", None) != self._config.profile_fingerprint
+                or runtime_identity != self._config.runtime_identity
+            ):
+                raise ValueError("ACTUAL_PILOT_IDENTITY_MISMATCH")
 
         # Strict query commitment check (never widen Pilot authority to arbitrary queries).
         query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
@@ -847,11 +974,38 @@ class ActualPilotRetrievalSession:
             raise ValueError("ACTUAL_PILOT_QUERY_BUDGET_EXHAUSTED")
 
         authenticator = self._snapshot_authenticator or authenticate_actual_pilot_video_snapshot
-        retriever = self._window_retriever or retrieve_actual_pilot_video_windows
         consumer = self._reservation_consumer or consume_operational_reservation
 
-        # Acquire cross-process global MPS concurrency lock (limit = 1).
+        # Acquire cross-process common trusted global MPS concurrency lock (limit = 1).
         with self._mps_lock.acquire():
+            with self._session_lock:
+                if self._closed:
+                    raise ValueError("ACTUAL_PILOT_SESSION_CLOSED")
+
+            # Authenticate exact pilot-admitted snapshot BEFORE consuming reservation or loading model.
+            authenticated = authenticator(
+                self._config.index_root,
+                authority,
+                admission_trust,
+            )
+            snapshot = getattr(authenticated, "snapshot", None)
+            if (
+                snapshot is None
+                or getattr(snapshot, "generation_id", None) != self._config.generation_id
+                or getattr(snapshot, "revision_id", None) != self._config.revision_id
+                or getattr(snapshot, "video_space_id", None) != self._config.video_space_id
+                or getattr(snapshot, "runtime_identity", None) != self._config.profile_fingerprint
+            ):
+                raise ValueError("ACTUAL_PILOT_IDENTITY_MISMATCH")
+
+            if self._standalone_mode:
+                # Verify historical BUILD evidence BEFORE loading any text encoder!
+                verify_historical_build_evidence(
+                    authenticated,
+                    authority,
+                    historical_build_evidence=self._historical_build_evidence,
+                )
+
             with self._session_lock:
                 if self._closed:
                     raise ValueError("ACTUAL_PILOT_SESSION_CLOSED")
@@ -873,30 +1027,54 @@ class ActualPilotRetrievalSession:
             ledger = _DurableQueryBudgetLedger(self._config.reservation_dir, authority.digest)
             ledger.reserve_query_unit(max_queries=effective_max_queries)
 
-            # Authenticate exact pilot-admitted snapshot through pilot_retrieval.py.
-            authenticated = authenticator(
-                self._config.index_root,
-                authority,
-                admission_trust,
-            )
-            snapshot = getattr(authenticated, "snapshot", None)
-            if (
-                snapshot is None
-                or getattr(snapshot, "generation_id", None) != self._config.generation_id
-                or getattr(snapshot, "revision_id", None) != self._config.revision_id
-                or getattr(snapshot, "video_space_id", None) != self._config.video_space_id
-                or getattr(snapshot, "runtime_identity", None) != self._config.profile_fingerprint
-            ):
-                raise ValueError("ACTUAL_PILOT_IDENTITY_MISMATCH")
+            if self._standalone_mode:
+                # Load standalone text encoder ONLY AFTER every pre-load gate has passed.
+                if self._loaded_text_runtime is None:
+                    self._loaded_text_runtime = self._text_runtime_loader()
+                text_runtime = self._loaded_text_runtime
+                _verify_standalone_text_runtime_provenance(text_runtime)
+                text_profile = text_runtime.profile
+                current_rt_id = getattr(text_profile, "runtime_identity", None) or getattr(
+                    text_runtime, "runtime_identity", None
+                )
+                if (
+                    getattr(text_profile, "profile_fingerprint", None) != self._config.profile_fingerprint
+                    or current_rt_id != self._config.runtime_identity
+                ):
+                    raise ValueError("ACTUAL_PILOT_IDENTITY_MISMATCH")
 
-            # Execute through the complete authorized retrieval path in pilot_retrieval.py.
-            result = retriever(
-                authenticated,
-                runtime,
-                query,
-                authority,
-                top_k=top_k,
-            )
+                if self._telemetry_sampler is not None:
+                    telemetry = self._telemetry_sampler(self._standalone_text_query_inputs)
+                else:
+                    telemetry = _measure_standalone_session_telemetry(
+                        self._session_start_monotonic,
+                        self._standalone_text_query_inputs,
+                    )
+
+                retriever = self._window_retriever or retrieve_actual_pilot_video_windows_standalone
+                result = retriever(
+                    authenticated,
+                    text_runtime,
+                    query,
+                    authority,
+                    historical_build_evidence=self._historical_build_evidence,
+                    session_telemetry=telemetry,
+                    expected_runtime_identity=self._config.runtime_identity,
+                    top_k=top_k,
+                )
+                self._standalone_text_query_inputs += 1
+                active_runtime = text_runtime
+            else:
+                # Same-session retrieval path preserved 100% intact.
+                retriever = self._window_retriever or retrieve_actual_pilot_video_windows
+                result = retriever(
+                    authenticated,
+                    self._runtime,
+                    query,
+                    authority,
+                    top_k=top_k,
+                )
+                active_runtime = self._runtime
 
         if (
             result.generation_id != self._config.generation_id
@@ -911,7 +1089,7 @@ class ActualPilotRetrievalSession:
             result,
             admission_receipt_sha256=self._config.admission_receipt_sha256,
             operational_release_sha256=self._config.expected_operational_release_sha256,
-            runtime=runtime,
+            runtime=active_runtime,
         )
 
 
@@ -965,20 +1143,46 @@ class ActualPilotSupervisedContext:
     reservation_consumer: Callable[..., bool] | None = None
 
 
+@dataclass(frozen=True)
+class ActualPilotStandaloneContext:
+    """Standalone post-BUILD RETRIEVAL context requiring no live BUILD runtime."""
+
+    retrieval_authority: object | None
+    admission_trust: object | None
+    historical_build_evidence: object
+    text_runtime_loader: Callable[[], object]
+    telemetry_sampler: Callable[[int], object] | None = None
+    operational_status_checker: Callable[[], object] | None = None
+    reservation_snapshot: Mapping[str, object] | None = None
+    worker_handles: Sequence[object] = ()
+    worker_termination_grace_seconds: float = 0.5
+    now_provider: Callable[[], datetime] | None = None
+    env_provider: Callable[[], Mapping[str, str]] | None = None
+    snapshot_authenticator: Callable[..., Any] | None = None
+    reservation_consumer: Callable[..., bool] | None = None
+
+
 def open_actual_pilot_retrieval_from_transport_args(
     args: object,
     *,
     supervised_context: ActualPilotSupervisedContext | None = None,
+    standalone_context: ActualPilotStandaloneContext | None = None,
 ) -> ActualPilotRetrievalSession | None:
-    """Validate flags, load pinned config, and open a supervised actual-pilot session.
+    """Validate flags, load pinned config, and open a supervised or standalone session.
 
-    Standalone launches without ``supervised_context`` validate all pinned
-    config, envelope, trust-role, and operational-status preconditions and then
-    fail closed with ``ACTUAL_PILOT_LIVE_SUPERVISED_SESSION_REQUIRED`` because
-    ``pilot_retrieval.py`` requires a live BUILD-bound ``PilotRuntime`` session.
+    - ``standalone_context`` opens a post-BUILD RETRIEVAL-role session without
+      a live BUILD runtime, enforcing all pre-load gates (offline containment,
+      signed RETRIEVAL grant, live operational status, admitted snapshot &
+      historical BUILD evidence) BEFORE calling ``text_runtime_loader``.
+    - ``supervised_context`` opens a same-session BUILD+RETRIEVAL session.
+    - When neither is provided, validates all pinned config, envelope, trust,
+      and operational status preconditions and fails closed with
+      ``ACTUAL_PILOT_LIVE_SUPERVISED_SESSION_REQUIRED``.
     """
     if not validate_actual_pilot_retrieval_ambiguity(args):
         return None
+    if supervised_context is not None and standalone_context is not None:
+        raise ValueError("ACTUAL_PILOT_CONTEXT_AMBIGUOUS")
     config = load_actual_pilot_retrieval_config(
         getattr(args, "actual_pilot_retrieval_config"),
         getattr(args, "expected_actual_pilot_retrieval_config_sha256"),
@@ -1000,6 +1204,81 @@ def open_actual_pilot_retrieval_from_transport_args(
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_AUTHORITY_SHA256_MISMATCH")
 
     from .pilot_operational_status import load_current_operational_status
+
+    if standalone_context is not None:
+        if type(standalone_context) is not ActualPilotStandaloneContext:
+            raise ValueError("ACTUAL_PILOT_STANDALONE_CONTEXT_INVALID")
+        if not callable(standalone_context.text_runtime_loader):
+            raise ValueError("ACTUAL_PILOT_TEXT_RUNTIME_LOADER_REQUIRED")
+
+        # Enforce offline containment BEFORE any authority or model activity.
+        _require_offline_containment(
+            standalone_context.env_provider() if standalone_context.env_provider is not None else None
+        )
+
+        from persistent_local_index.video_persistence import ActualPilotAdmissionTrustExpectation
+        from . import pilot_authority
+        from .pilot_retrieval import HistoricalBuildEvidence
+
+        authority = standalone_context.retrieval_authority
+        if (
+            type(authority) is not pilot_authority.PilotRetrievalAuthority
+            or authority._seal is not pilot_authority._VERIFIED_AUTHORITY_SEAL
+            or authority.test_only
+        ):
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_GRANT_REQUIRED")
+        if type(standalone_context.admission_trust) is not ActualPilotAdmissionTrustExpectation:
+            raise ValueError("ACTUAL_PILOT_ADMISSION_TRUST_REQUIRED")
+        if type(standalone_context.historical_build_evidence) is not HistoricalBuildEvidence:
+            raise ValueError("ACTUAL_PILOT_HISTORICAL_BUILD_EVIDENCE_REQUIRED")
+
+        now_provider = standalone_context.now_provider or (lambda: datetime.now(timezone.utc))
+        status_checker = standalone_context.operational_status_checker
+        if status_checker is None:
+            current_status = load_current_operational_status(
+                expected_release_sha256=config.expected_operational_release_sha256,
+                expected_attempt_id=config.attempt_id,
+            )
+        else:
+            current_status = status_checker()
+        _validate_live_operational_status(
+            current_status,
+            expected_release_sha256=config.expected_operational_release_sha256,
+            expected_attempt_id=config.attempt_id,
+            now_utc=now_provider(),
+        )
+
+        payload = authority.payload
+        try:
+            sealed = payload["sealed_index"]
+            admission_digest = payload["pilot_admission_receipt_sha256"]
+        except (KeyError, TypeError) as exc:
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_SCOPE_INVALID") from exc
+        if (
+            sealed.get("generation_id") != config.generation_id
+            or sealed.get("revision_id") != config.revision_id
+            or sealed.get("space_id") != config.video_space_id
+            or admission_digest != config.admission_receipt_sha256
+        ):
+            raise ValueError("ACTUAL_PILOT_IDENTITY_MISMATCH")
+
+        return ActualPilotRetrievalSession(
+            config=config,
+            retrieval_authority=authority,
+            admission_trust=standalone_context.admission_trust,
+            runtime=None,
+            historical_build_evidence=standalone_context.historical_build_evidence,
+            text_runtime_loader=standalone_context.text_runtime_loader,
+            telemetry_sampler=standalone_context.telemetry_sampler,
+            operational_status_checker=standalone_context.operational_status_checker,
+            reservation_snapshot=standalone_context.reservation_snapshot,
+            worker_handles=standalone_context.worker_handles,
+            worker_termination_grace_seconds=standalone_context.worker_termination_grace_seconds,
+            now_provider=standalone_context.now_provider,
+            env_provider=standalone_context.env_provider,
+            snapshot_authenticator=standalone_context.snapshot_authenticator,
+            reservation_consumer=standalone_context.reservation_consumer,
+        )
 
     if supervised_context is None:
         # Verify deployment-rooted trust configuration and live issuer status.
@@ -1096,15 +1375,20 @@ def open_actual_pilot_retrieval_from_transport_args(
 __all__ = [
     "ActualPilotRetrievalConfig",
     "ActualPilotRetrievalSession",
+    "ActualPilotStandaloneContext",
     "ActualPilotSupervisedContext",
     "CONFIG_SCHEMA_ID",
     "DEFAULT_GLOBAL_MPS_LOCK_PATH",
+    "DISCOVERY_LIMITATION_MARKER",
+    "GLOBAL_MPS_LOCK_FILENAME",
     "GlobalMPSConcurrencyLock",
+    "TRUSTED_GLOBAL_MPS_LOCK_DIR",
     "add_actual_pilot_retrieval_startup_arguments",
     "build_actual_pilot_video_search_handler",
     "execute_actual_pilot_video_search",
     "load_actual_pilot_retrieval_config",
     "open_actual_pilot_retrieval_from_transport_args",
+    "resolve_trusted_global_mps_lock_path",
     "serialize_actual_pilot_retrieval_result",
     "validate_actual_pilot_retrieval_ambiguity",
 ]

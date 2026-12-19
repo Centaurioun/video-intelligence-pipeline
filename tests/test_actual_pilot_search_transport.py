@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import tempfile
 import threading
 import time
 from types import MappingProxyType
@@ -29,12 +30,14 @@ from persistent_local_index.video_persistence import (
     VideoWindowOccurrence,
     _ADMITTED_VIDEO_SNAPSHOT_SEAL,
 )
-from vip_fvs import bridge, mcp_server, pilot_authority, pilot_operational_status, pilot_retrieval, pilot_trust_config
+from vip_fvs import actual_pilot_search_transport, bridge, mcp_server, pilot_authority, pilot_operational_status, pilot_retrieval, pilot_trust_config
 from vip_fvs.actual_pilot_search_transport import (
     ActualPilotRetrievalConfig,
     ActualPilotRetrievalSession,
+    ActualPilotStandaloneContext,
     ActualPilotSupervisedContext,
     CONFIG_SCHEMA_ID,
+    DISCOVERY_LIMITATION_MARKER,
     GlobalMPSConcurrencyLock,
     add_actual_pilot_retrieval_startup_arguments,
     build_actual_pilot_video_search_handler,
@@ -63,7 +66,11 @@ from vip_fvs.pilot_operational_status import (
     VerifiedOperationalStatus,
     _VERIFIED_STATUS_SEAL,
 )
-from vip_fvs.pilot_retrieval import AuthenticatedPilotVideoSnapshot
+from vip_fvs.pilot_retrieval import (
+    AuthenticatedPilotVideoSnapshot,
+    HistoricalBuildEvidence,
+    StandaloneRetrievalSessionTelemetry,
+)
 from vip_fvs.pilot_runtime import (
     PilotRuntime,
     VerifiedPilotBuildPreconstruction,
@@ -246,7 +253,12 @@ def _build_fixture_bundle(
     attempt_id: str = "attempt-pilot-001",
     mps_lock_path: Path | None = None,
     allow_revalidation: bool = True,
+    resource_ceilings_override: dict[str, int] | None = None,
 ) -> dict[str, Any]:
+    test_tmp = tmp_path / "isolated_tmp"
+    test_tmp.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("TMPDIR", str(test_tmp))
+    monkeypatch.setattr(tempfile, "tempdir", str(test_tmp))
     now_utc = datetime.now(timezone.utc).replace(microsecond=0)
     point_profile, video_profile = _make_profiles()
 
@@ -287,7 +299,9 @@ def _build_fixture_bundle(
     )
     index_root = tmp_path / "index-root"
     index_root.mkdir(parents=True, exist_ok=True)
-    lock_file = mps_lock_path or (tmp_path / "locks" / "global-mps.lock")
+    trusted_lock_dir = (mps_lock_path.parent if mps_lock_path is not None else (tmp_path / "trusted-locks"))
+    monkeypatch.setattr(actual_pilot_search_transport, "TRUSTED_GLOBAL_MPS_LOCK_DIR", trusted_lock_dir)
+    lock_file = mps_lock_path or (trusted_lock_dir / "actual-pilot-mps.lock")
 
     config_doc = {
         "schema_id": CONFIG_SCHEMA_ID,
@@ -342,6 +356,7 @@ def _build_fixture_bundle(
             "max_rss_bytes": 8 * 1024 * 1024 * 1024,
             "max_mps_driver_bytes": 8 * 1024 * 1024 * 1024,
             "max_temp_bytes": 1024 * 1024 * 1024,
+            **(resource_ceilings_override or {}),
         },
     }
     operational_release = VerifiedPilotOperationalRelease(
@@ -542,7 +557,11 @@ def _build_fixture_bundle(
         policy=MappingProxyType(policy_dict),
         records=(rec_1, rec_2),
         vectors=(vec_1.tobytes(), vec_2.tobytes()),
-        seal=MappingProxyType({"immutable_manifest_sha256": _hex("manifest-seal")}),
+        seal=MappingProxyType({
+            "immutable_manifest_sha256": _hex("manifest-seal"),
+            "seal_receipt_sha256": _hex("seal-receipt"),
+            "output_evidence_sha256": _hex("output-evidence"),
+        }),
         artifact_commitments=MappingProxyType({"manifest": _hex("manifest"), "admission": admission_digest}),
         authentication_sha256=_hex("snap-auth"),
         _seal=_ADMITTED_VIDEO_SNAPSHOT_SEAL,
@@ -608,6 +627,20 @@ def _build_fixture_bundle(
         reservation_consumer=consume_operational_reservation,
     )
 
+    historical_build_evidence = HistoricalBuildEvidence(
+        generation_id=generation_id,
+        revision_id=revision_id,
+        video_space_id=video_space_id,
+        admission_receipt_sha256=admission_digest,
+        seal_receipt_sha256=_hex("seal-receipt"),
+        immutable_manifest_sha256=_hex("manifest-seal"),
+        output_evidence_sha256=_hex("output-evidence"),
+        build_authority_sha256=build_digest,
+        historical_video_inputs=2,
+        artifact_commitments={"manifest": _hex("manifest"), "admission": admission_digest},
+        decision="ACTUAL_PILOT_ONLY_ADMITTED",
+    )
+
     return {
         "config": config,
         "config_path": config_path,
@@ -620,6 +653,9 @@ def _build_fixture_bundle(
         "retrieval_authority": retrieval_authority,
         "admission_trust": admission_trust,
         "runtime": pilot_runtime,
+        "video_runtime": video_rt,
+        "video_profile": video_profile,
+        "historical_build_evidence": historical_build_evidence,
         "snapshot": snapshot,
         "authenticated": authenticated,
         "snapshot_auth": pilot_retrieval.authenticate_actual_pilot_video_snapshot,
@@ -634,6 +670,7 @@ def _build_fixture_bundle(
         "win_fp_1": win_fp_1,
         "win_fp_2": win_fp_2,
         "lock_file": lock_file,
+        "test_tmp": test_tmp,
     }
 
 
@@ -1213,7 +1250,447 @@ def test_opener_validates_digests_status_standalone_and_supervised_context(tmp_p
     payload = opened.search(fx["authorized_query"], top_k=5)
     assert payload["status"] == "OK"
     assert payload["runtime_mode"] == "REAL_EG2"
+    assert payload["limitation_marker"] == DISCOVERY_LIMITATION_MARKER
+    assert payload["authority_receipt"]["limitation_marker"] == DISCOVERY_LIMITATION_MARKER
     assert len(payload["hits"]) == 2
     assert payload["hits"][0]["window_fingerprint"] == fx["win_fp_1"]
     opened.close()
     assert opened.closed is True
+
+
+# ---------------------------------------------------------------------------
+# VIP-RUL-374 DECISION 3: 14 MANDATORY STANDALONE POST-BUILD ACCEPTANCE TESTS
+# ---------------------------------------------------------------------------
+
+_OFFLINE_ENV = {
+    "HF_HUB_OFFLINE": "1",
+    "TRANSFORMERS_OFFLINE": "1",
+    "PYTHONNOUSERSITE": "1",
+}
+
+
+def _make_standalone_session(
+    fx: dict[str, Any],
+    *,
+    retrieval_authority: object = "DEFAULT",
+    historical_build_evidence: object = "DEFAULT",
+    text_runtime_override: object | None = None,
+    env: dict[str, str] | None = None,
+    telemetry_sampler=None,
+) -> tuple[ActualPilotRetrievalSession, dict[str, int]]:
+    loader_calls = {"count": 0}
+
+    def _loader():
+        loader_calls["count"] += 1
+        return text_runtime_override if text_runtime_override is not None else fx["video_runtime"]
+
+    auth = fx["retrieval_authority"] if retrieval_authority == "DEFAULT" else retrieval_authority
+    hist = fx["historical_build_evidence"] if historical_build_evidence == "DEFAULT" else historical_build_evidence
+    args = argparse.Namespace(
+        actual_pilot_retrieval_config=str(fx["config_path"]),
+        expected_actual_pilot_retrieval_config_sha256=fx["config_sha"],
+    )
+    ctx = ActualPilotStandaloneContext(
+        retrieval_authority=auth,
+        admission_trust=fx["admission_trust"],
+        historical_build_evidence=hist,
+        text_runtime_loader=_loader,
+        telemetry_sampler=telemetry_sampler,
+        operational_status_checker=fx["status_checker"],
+        reservation_snapshot=fx["reservation_snapshot"],
+        now_provider=lambda: fx["now_utc"],
+        env_provider=lambda: dict(_OFFLINE_ENV if env is None else env),
+        snapshot_authenticator=pilot_retrieval.authenticate_actual_pilot_video_snapshot,
+        reservation_consumer=consume_operational_reservation,
+    )
+    session = open_actual_pilot_retrieval_from_transport_args(args, standalone_context=ctx)
+    assert type(session) is ActualPilotRetrievalSession
+    return session, loader_calls
+
+
+def test_s34_01_fresh_process_opens_admitted_generation_pass(tmp_path, monkeypatch):
+    fx = _build_fixture_bundle(tmp_path / "s01", monkeypatch)
+    session, loader_calls = _make_standalone_session(fx)
+    assert loader_calls["count"] == 0  # Lazy load only on authorized query!
+    payload = session.search(fx["authorized_query"], top_k=5)
+    assert loader_calls["count"] == 1
+    assert payload["status"] == "OK"
+    assert payload["runtime_mode"] == "REAL_EG2"
+    assert payload["limitation_marker"] == DISCOVERY_LIMITATION_MARKER
+    assert payload["authority_receipt"]["limitation_marker"] == DISCOVERY_LIMITATION_MARKER
+    assert len(payload["hits"]) == 2
+    assert payload["hits"][0]["window_fingerprint"] == fx["win_fp_1"]
+    assert payload["hits"][0]["start_pts"] == 90000
+    assert payload["hits"][0]["timebase_den"] == 90000
+    session.close()
+
+
+def test_s34_02_no_live_build_runtime_pass(tmp_path, monkeypatch):
+    fx = _build_fixture_bundle(tmp_path / "s02", monkeypatch)
+    observed_telemetry: list[StandaloneRetrievalSessionTelemetry] = []
+
+    def _sampler(text_inputs: int) -> StandaloneRetrievalSessionTelemetry:
+        t = StandaloneRetrievalSessionTelemetry(
+            model_loads=1,
+            video_inputs=0,  # NEVER fabricates historical video_inputs!
+            image_inputs=0,
+            text_query_inputs=text_inputs,
+            is_test_double=False,
+            terminal_stopped=False,
+            elapsed_seconds=0.05,
+            peak_rss_bytes=200 * 1024 * 1024,
+            mps_driver_bytes=200 * 1024 * 1024,
+            temp_bytes=1024 * 1024,
+        )
+        observed_telemetry.append(t)
+        return t
+
+    session, _ = _make_standalone_session(fx, telemetry_sampler=_sampler)
+    assert session._runtime is None  # Zero live BUILD PilotRuntime!
+    payload = session.search(fx["authorized_query"], top_k=5)
+    assert payload["status"] == "OK"
+    assert len(observed_telemetry) == 1
+    assert observed_telemetry[0].video_inputs == 0
+    assert observed_telemetry[0].model_loads == 1
+    session.close()
+
+    # Fabricating historical video_inputs > 0 in standalone telemetry is rejected!
+    fx_fab = _build_fixture_bundle(
+        tmp_path / "s02_fab", monkeypatch, reservation_id="res-s02-fab", attempt_id="att-s02-fab",
+    )
+    bad_session, _ = _make_standalone_session(
+        fx_fab,
+        telemetry_sampler=lambda n: StandaloneRetrievalSessionTelemetry(
+            model_loads=1, video_inputs=2, image_inputs=0, text_query_inputs=n,
+            is_test_double=False, terminal_stopped=False, elapsed_seconds=0.05,
+            peak_rss_bytes=200 * 1024 * 1024, mps_driver_bytes=200 * 1024 * 1024,
+            temp_bytes=1024 * 1024,
+        ),
+    )
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_STANDALONE_RESOURCE_CEILING_EXCEEDED"):
+        bad_session.search(fx_fab["authorized_query"], top_k=5)
+
+
+def test_s34_03_missing_retrieval_grant_and_offline_containment_rejected_before_model_load(tmp_path, monkeypatch):
+    fx = _build_fixture_bundle(tmp_path / "s03", monkeypatch)
+    loader_calls = {"count": 0}
+
+    def _loader():
+        loader_calls["count"] += 1
+        return fx["video_runtime"]
+
+    args = argparse.Namespace(
+        actual_pilot_retrieval_config=str(fx["config_path"]),
+        expected_actual_pilot_retrieval_config_sha256=fx["config_sha"],
+    )
+    # Missing RETRIEVAL grant -> rejected at opener AND session BEFORE model load!
+    ctx_no_grant = ActualPilotStandaloneContext(
+        retrieval_authority=None,
+        admission_trust=fx["admission_trust"],
+        historical_build_evidence=fx["historical_build_evidence"],
+        text_runtime_loader=_loader,
+        operational_status_checker=fx["status_checker"],
+        reservation_snapshot=fx["reservation_snapshot"],
+        now_provider=lambda: fx["now_utc"],
+        env_provider=lambda: dict(_OFFLINE_ENV),
+    )
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_RETRIEVAL_GRANT_REQUIRED"):
+        open_actual_pilot_retrieval_from_transport_args(args, standalone_context=ctx_no_grant)
+    assert loader_calls["count"] == 0
+
+    # Missing offline containment -> rejected BEFORE model load!
+    ctx_online = ActualPilotStandaloneContext(
+        retrieval_authority=fx["retrieval_authority"],
+        admission_trust=fx["admission_trust"],
+        historical_build_evidence=fx["historical_build_evidence"],
+        text_runtime_loader=_loader,
+        operational_status_checker=fx["status_checker"],
+        reservation_snapshot=fx["reservation_snapshot"],
+        now_provider=lambda: fx["now_utc"],
+        env_provider=lambda: {"HF_HUB_OFFLINE": "0", "TRANSFORMERS_OFFLINE": "1", "PYTHONNOUSERSITE": "1"},
+    )
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_OFFLINE_CONTAINMENT_REQUIRED"):
+        open_actual_pilot_retrieval_from_transport_args(args, standalone_context=ctx_online)
+    assert loader_calls["count"] == 0
+
+
+def test_s34_04_altered_historical_build_evidence_rejected_before_model_load(tmp_path, monkeypatch):
+    fx = _build_fixture_bundle(tmp_path / "s04", monkeypatch)
+    tampered_hist = HistoricalBuildEvidence(
+        generation_id=fx["historical_build_evidence"].generation_id,
+        revision_id=fx["historical_build_evidence"].revision_id,
+        video_space_id=fx["historical_build_evidence"].video_space_id,
+        admission_receipt_sha256=fx["historical_build_evidence"].admission_receipt_sha256,
+        seal_receipt_sha256=_hex("tampered-seal-receipt"),
+        immutable_manifest_sha256=fx["historical_build_evidence"].immutable_manifest_sha256,
+        output_evidence_sha256=fx["historical_build_evidence"].output_evidence_sha256,
+        build_authority_sha256=fx["historical_build_evidence"].build_authority_sha256,
+        historical_video_inputs=fx["historical_build_evidence"].historical_video_inputs,
+        artifact_commitments=fx["historical_build_evidence"].artifact_commitments,
+        decision="ACTUAL_PILOT_ONLY_ADMITTED",
+    )
+    session, loader_calls = _make_standalone_session(fx, historical_build_evidence=tampered_hist)
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_HISTORICAL_BUILD_EVIDENCE_MISMATCH"):
+        session.search(fx["authorized_query"], top_k=5)
+    assert loader_calls["count"] == 0
+
+
+def test_s34_05_different_current_runtime_identity_rejected(tmp_path, monkeypatch):
+    fx = _build_fixture_bundle(
+        tmp_path / "s05", monkeypatch, config_runtime_identity_override="different-runtime-v99",
+    )
+    session, _ = _make_standalone_session(fx)
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_IDENTITY_MISMATCH"):
+        session.search(fx["authorized_query"], top_k=5)
+
+
+def test_s34_06_unauthorized_query_rejected_before_model_load(tmp_path, monkeypatch):
+    fx = _build_fixture_bundle(tmp_path / "s06", monkeypatch)
+    session, loader_calls = _make_standalone_session(fx)
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_QUERY_NOT_AUTHORIZED"):
+        session.search("arbitrary unauthorized natural language query", top_k=5)
+    assert loader_calls["count"] == 0
+
+
+def test_s34_07_reservation_replay_after_restart_rejected_before_model_load(tmp_path, monkeypatch):
+    fx = _build_fixture_bundle(tmp_path / "s07", monkeypatch, max_queries=3)
+    session1, calls1 = _make_standalone_session(fx)
+    assert session1.search(fx["authorized_query"], top_k=5)["status"] == "OK"
+    assert calls1["count"] == 1
+    session1.close()
+
+    # Fresh restarted process attempting to replay the same reservation_id fails BEFORE model load.
+    session2, calls2 = _make_standalone_session(fx)
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_RESERVATION_REPLAY_REFUSED"):
+        session2.search(fx["authorized_query"], top_k=5)
+    assert calls2["count"] == 0
+
+
+def test_s34_08_exhausted_query_budget_rejected_before_model_load(tmp_path, monkeypatch):
+    fx = _build_fixture_bundle(tmp_path / "s08", monkeypatch, max_queries=1)
+    session, calls = _make_standalone_session(fx)
+    assert session.search(fx["authorized_query"], top_k=5)["status"] == "OK"
+    assert calls["count"] == 1
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_QUERY_BUDGET_EXHAUSTED"):
+        session.search(fx["authorized_query"], top_k=5)
+    assert calls["count"] == 1  # No second load
+
+
+def test_s34_09_different_client_lock_paths_cannot_bypass_global_concurrency(tmp_path, monkeypatch):
+    trusted_dir = tmp_path / "common-trusted-lock-ns"
+    # Client A and Client B specify COMPLETELY DIFFERENT mps_lock_path values in their configs!
+    fx_a = _build_fixture_bundle(
+        tmp_path / "client_a", monkeypatch,
+        mps_lock_path=tmp_path / "client_a_custom" / "a.lock",
+        reservation_id="res-s09-a", attempt_id="att-s09-a",
+    )
+    fx_b = _build_fixture_bundle(
+        tmp_path / "client_b", monkeypatch,
+        mps_lock_path=tmp_path / "client_b_custom" / "b.lock",
+        reservation_id="res-s09-b", attempt_id="att-s09-b",
+    )
+    # Pin common trusted namespace AFTER building both fixtures (confirming config paths differ!)
+    assert fx_a["config"].mps_lock_path != fx_b["config"].mps_lock_path
+    monkeypatch.setattr(actual_pilot_search_transport, "TRUSTED_GLOBAL_MPS_LOCK_DIR", trusted_dir)
+
+    session_a, _ = _make_standalone_session(fx_a)
+    session_b, calls_b = _make_standalone_session(fx_b)
+
+    entered = threading.Event()
+    release = threading.Event()
+    result_a: dict[str, Any] = {}
+    orig_standalone = pilot_retrieval.retrieve_actual_pilot_video_windows_standalone
+
+    def _blocking_standalone(*args, **kwargs):
+        entered.set()
+        assert release.wait(timeout=5.0)
+        return orig_standalone(*args, **kwargs)
+
+    session_a._window_retriever = _blocking_standalone
+
+    t = threading.Thread(target=lambda: result_a.setdefault("p", session_a.search(fx_a["authorized_query"], top_k=5)))
+    t.start()
+    assert entered.wait(timeout=5.0)
+    try:
+        # Even though Client B's config had a different mps_lock_path, it MUST contend on trusted_dir!
+        with pytest.raises(ValueError, match="ACTUAL_PILOT_GLOBAL_MPS_LOCK_CONTENTION"):
+            session_b.search(fx_b["authorized_query"], top_k=5)
+        assert calls_b["count"] == 0
+    finally:
+        release.set()
+        t.join(timeout=5.0)
+    assert result_a["p"]["status"] == "OK"
+
+
+def test_s34_10_expired_or_revoked_status_rejected_before_model_load(tmp_path, monkeypatch):
+    fx_rev = _build_fixture_bundle(tmp_path / "s10_rev", monkeypatch, status_state="REVOKED")
+    loader_calls = {"count": 0}
+    args = argparse.Namespace(
+        actual_pilot_retrieval_config=str(fx_rev["config_path"]),
+        expected_actual_pilot_retrieval_config_sha256=fx_rev["config_sha"],
+    )
+    ctx_rev = ActualPilotStandaloneContext(
+        retrieval_authority=fx_rev["retrieval_authority"],
+        admission_trust=fx_rev["admission_trust"],
+        historical_build_evidence=fx_rev["historical_build_evidence"],
+        text_runtime_loader=lambda: loader_calls.__setitem__("count", loader_calls["count"] + 1),
+        operational_status_checker=fx_rev["status_checker"],
+        reservation_snapshot=fx_rev["reservation_snapshot"],
+        now_provider=lambda: fx_rev["now_utc"],
+        env_provider=lambda: dict(_OFFLINE_ENV),
+    )
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_OPERATIONAL_STATUS_REVOKED"):
+        open_actual_pilot_retrieval_from_transport_args(args, standalone_context=ctx_rev)
+    assert loader_calls["count"] == 0
+
+    fx_exp = _build_fixture_bundle(
+        tmp_path / "s10_exp", monkeypatch,
+        status_issued_offset_seconds=-120, status_expires_offset_seconds=-5,
+    )
+    args_exp = argparse.Namespace(
+        actual_pilot_retrieval_config=str(fx_exp["config_path"]),
+        expected_actual_pilot_retrieval_config_sha256=fx_exp["config_sha"],
+    )
+    ctx_exp = ActualPilotStandaloneContext(
+        retrieval_authority=fx_exp["retrieval_authority"],
+        admission_trust=fx_exp["admission_trust"],
+        historical_build_evidence=fx_exp["historical_build_evidence"],
+        text_runtime_loader=lambda: loader_calls.__setitem__("count", loader_calls["count"] + 1),
+        operational_status_checker=fx_exp["status_checker"],
+        reservation_snapshot=fx_exp["reservation_snapshot"],
+        now_provider=lambda: fx_exp["now_utc"],
+        env_provider=lambda: dict(_OFFLINE_ENV),
+    )
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_OPERATIONAL_STATUS_EXPIRED"):
+        open_actual_pilot_retrieval_from_transport_args(args_exp, standalone_context=ctx_exp)
+    assert loader_calls["count"] == 0
+
+
+def test_s34_11_partial_or_unsealed_generation_rejected_before_model_load(tmp_path, monkeypatch):
+    fx = _build_fixture_bundle(tmp_path / "s11", monkeypatch)
+    # Tamper snapshot to be unsealed (empty seal dict)
+    unsealed = AdmittedVideoRevisionSnapshot(
+        generation_id=fx["snapshot"].generation_id,
+        revision_id=fx["snapshot"].revision_id,
+        video_space_id=fx["snapshot"].video_space_id,
+        runtime_identity=fx["snapshot"].runtime_identity,
+        space=fx["snapshot"].space,
+        policy=fx["snapshot"].policy,
+        records=fx["snapshot"].records,
+        vectors=fx["snapshot"].vectors,
+        seal=MappingProxyType({}),  # Unsealed!
+        artifact_commitments=fx["snapshot"].artifact_commitments,
+        authentication_sha256=fx["snapshot"].authentication_sha256,
+        _seal=_ADMITTED_VIDEO_SNAPSHOT_SEAL,
+    )
+    monkeypatch.setattr(pilot_retrieval, "read_actual_pilot_video_revision", lambda _p, _t: unsealed)
+    session, loader_calls = _make_standalone_session(fx)
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_RETRIEVAL_SEALED_OUTPUT_MISMATCH"):
+        session.search(fx["authorized_query"], top_k=5)
+    assert loader_calls["count"] == 0
+
+
+def test_s34_12_existing_same_session_retrieval_has_no_regression(tmp_path, monkeypatch):
+    fx = _build_fixture_bundle(tmp_path / "s12", monkeypatch)
+    authenticated = pilot_retrieval.authenticate_actual_pilot_video_snapshot(
+        fx["config"].index_root, fx["retrieval_authority"], fx["admission_trust"],
+    )
+    result = pilot_retrieval.retrieve_actual_pilot_video_windows(
+        authenticated, fx["runtime"], fx["authorized_query"], fx["retrieval_authority"], top_k=5,
+    )
+    assert len(result.hits) == 2
+    assert result.hits[0].window_fingerprint == fx["win_fp_1"]
+    assert result.generation_id == fx["config"].generation_id
+
+
+def test_s34_13_desktop_closed_then_mcp_launched_independently_pass(tmp_path, monkeypatch):
+    trusted_dir = tmp_path / "shared-trusted-lock"
+    fx_desktop = _build_fixture_bundle(
+        tmp_path / "desktop", monkeypatch,
+        mps_lock_path=trusted_dir / "actual-pilot-mps.lock",
+        reservation_id="res-s13-desktop", attempt_id="att-s13-desktop",
+    )
+    fx_mcp = _build_fixture_bundle(
+        tmp_path / "mcp", monkeypatch,
+        mps_lock_path=trusted_dir / "actual-pilot-mps.lock",
+        reservation_id="res-s13-mcp", attempt_id="att-s13-mcp",
+    )
+    monkeypatch.setattr(actual_pilot_search_transport, "TRUSTED_GLOBAL_MPS_LOCK_DIR", trusted_dir)
+
+    # 1. Desktop opens standalone session, runs query via BridgeServer, and closes cleanly.
+    desktop_session, _ = _make_standalone_session(fx_desktop)
+    dummy_context = argparse.Namespace(
+        manifest=None, index_root=tmp_path, runtime=None, semantic_space=None,
+        engine=None, point_metadata_snapshot=None, expected_point_snapshot_sha256=None,
+    )
+    bridge_server = bridge.BridgeServer(dummy_context, actual_pilot_retrieval_session=desktop_session)
+    req_line = json.dumps({
+        "protocol_version": 1,
+        "request_id": "req-s13-1",
+        "operation": "search_actual_pilot_video",
+        "arguments": {"query": fx_desktop["authorized_query"], "top_k": 5},
+    }).encode("utf-8")
+    desktop_resp = json.loads(bridge_server.handle_line(req_line).decode("utf-8"))
+    assert desktop_resp["status"] == "OK"
+    bridge_server.close()
+    assert desktop_session.closed is True
+
+    # 2. Independent MCP launches after Desktop closed and queries the admitted generation cleanly!
+    mcp_session, _ = _make_standalone_session(fx_mcp)
+    mcp_handler = build_actual_pilot_video_search_handler(mcp_session)
+    mcp_payload = mcp_handler(query=fx_mcp["authorized_query"], top_k=5)
+    assert mcp_payload["status"] == "OK"
+    assert mcp_payload["hits"] == desktop_resp["result"]["hits"]
+    mcp_session.close()
+    assert mcp_session.closed is True
+
+
+def test_s34_14_client_termination_leaves_zero_surviving_workers(tmp_path, monkeypatch):
+    class _TrackedWorker:
+        def __init__(self):
+            self.alive = True
+
+        def poll(self):
+            return None if self.alive else 0
+
+        def terminate(self):
+            self.alive = False
+
+        def wait(self, timeout=None):
+            return 0
+
+    fx = _build_fixture_bundle(tmp_path / "s14", monkeypatch)
+    session, _ = _make_standalone_session(fx)
+    worker = _TrackedWorker()
+    session.register_worker(worker)
+    assert len(session.surviving_workers()) == 1
+    session.close()
+    assert session.surviving_workers() == ()
+    assert worker.alive is False
+
+
+def test_s34_default_real_telemetry_sampler_catches_ceiling_breaches(tmp_path, monkeypatch):
+    # Case 1: Real process RSS exceeds max_rss_bytes=1 with default telemetry_sampler=None
+    fx_rss = _build_fixture_bundle(
+        tmp_path / "rss_breach",
+        monkeypatch,
+        reservation_id="res-rss-1",
+        attempt_id="att-rss-1",
+        resource_ceilings_override={"max_rss_bytes": 1},
+    )
+    session_rss, _ = _make_standalone_session(fx_rss, telemetry_sampler=None)
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_STANDALONE_RESOURCE_CEILING_EXCEEDED"):
+        session_rss.search(fx_rss["authorized_query"], top_k=5)
+
+    # Case 2: Real TMPDIR bytes exceed max_temp_bytes with default telemetry_sampler=None
+    fx_tmp = _build_fixture_bundle(
+        tmp_path / "tmp_breach",
+        monkeypatch,
+        reservation_id="res-tmp-1",
+        attempt_id="att-tmp-1",
+        resource_ceilings_override={"max_temp_bytes": 1024},
+    )
+    (fx_tmp["test_tmp"] / "oversized.bin").write_bytes(b"x" * 2048)
+    session_tmp, _ = _make_standalone_session(fx_tmp, telemetry_sampler=None)
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_STANDALONE_RESOURCE_CEILING_EXCEEDED"):
+        session_tmp.search(fx_tmp["authorized_query"], top_k=5)
