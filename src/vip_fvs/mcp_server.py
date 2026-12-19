@@ -5,6 +5,7 @@ import argparse
 import asyncio
 from contextlib import asynccontextmanager
 import json
+import logging
 import os
 import sys
 from pathlib import Path
@@ -35,6 +36,10 @@ _FILTER_SCHEMA = {"type": "object", "properties": _FILTER_PROPERTIES,
                   "additionalProperties": False}
 _TOP_K = {"type": "integer", "minimum": 1, "maximum": 100}
 _READ_ONLY = types.ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
+_LOGGER = logging.getLogger(__name__)
+_MAX_QUERY_BYTES = 1024
+_MAX_ID_BYTES = 256
+_ID_ARGUMENT_KEYS = frozenset({"library_id", "candidate_ref", "reference_id"})
 _TOOLS = (
     types.Tool(name="library_list", description="List authorized personal libraries.", inputSchema={
         "type": "object", "properties": {}, "required": [], "additionalProperties": False},
@@ -134,6 +139,12 @@ def _valid_arguments(name: str, args: object) -> bool:
         elif key == "request_source_context_preview":
             if value is not None and type(value) is not str:
                 return False
+        elif key == "query":
+            if type(value) is not str or len(value.encode("utf-8")) > _MAX_QUERY_BYTES:
+                return False
+        elif key in _ID_ARGUMENT_KEYS:
+            if type(value) is not str or len(value.encode("utf-8")) > _MAX_ID_BYTES:
+                return False
         elif type(value) is not str:
             return False
     return True
@@ -193,7 +204,7 @@ def _make_server(
                 try:
                     commit()
                 except Exception:
-                    pass
+                    _LOGGER.warning("commit_session_history failed for tool %s", name, exc_info=True)
             return types.CallToolResult(content=content, isError=is_err)
 
     @asynccontextmanager
@@ -327,6 +338,17 @@ def _build_server(
         raise ValueError("FAKE_AND_REAL_EG2_MODE_AMBIGUOUS")
 
     video_cfg_path = getattr(args, "video_config_json", None) or os.environ.get("VIP_FVS_VIDEO_CONFIG")
+    hybrid_config_path = getattr(args, "hybrid_config_json", None)
+    visual_rag_config_path = getattr(args, "visual_rag_config_json", None)
+    image_reference_config_path = getattr(args, "image_reference_config_json", None)
+    if video_cfg_path:
+        _validate_cli_input_file_nofollow(Path(video_cfg_path), "VIDEO_CONFIG")
+    if hybrid_config_path:
+        _validate_cli_input_file_nofollow(Path(hybrid_config_path), "HYBRID_CONFIG")
+    if visual_rag_config_path:
+        _validate_cli_input_file_nofollow(Path(visual_rag_config_path), "VISUAL_RAG_CONFIG")
+    if image_reference_config_path:
+        _validate_cli_input_file_nofollow(Path(image_reference_config_path), "IMAGE_REFERENCE_CONFIG")
     hybrid_runtime = None
     real_video_runtime = None
     if real_eg2_cfg is not None:

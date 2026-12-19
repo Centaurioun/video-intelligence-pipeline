@@ -5,8 +5,10 @@ This module records library metadata only; it never accesses library roots.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 import re
 import sqlite3
+import stat
 import uuid
 from pathlib import Path
 
@@ -53,6 +55,18 @@ class PersonalLibraryRegistry:
 
     def __init__(self, database: str | Path):
         self.database = str(database)
+        if self.database != ":memory:":
+            try:
+                st = os.lstat(self.database)
+            except FileNotFoundError:
+                pass
+            else:
+                if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode):
+                    raise RegistryError("REGISTRY_PATH_UNSAFE")
+                if st.st_uid != os.getuid():
+                    raise RegistryError("REGISTRY_OWNER_MISMATCH")
+                if stat.S_IMODE(st.st_mode) & 0o077 != 0:
+                    raise RegistryError("REGISTRY_PERMISSIONS_TOO_OPEN")
         self._db = sqlite3.connect(self.database, timeout=5, isolation_level=None)
         self._db.execute("PRAGMA foreign_keys=ON")
         self._db.execute("PRAGMA busy_timeout=5000")
