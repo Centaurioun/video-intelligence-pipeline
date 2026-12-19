@@ -98,12 +98,16 @@ class BridgeServer:
                  actual_pilot_retrieval_session: object | None = None,
                  media_presentation_service: object | None = None,
                  window_reference_verifier: object | None = None,
-                 *, library_management: object | None = None) -> None:
+                 *, library_management: object | None = None,
+                 personal_workspace: object | None = None,
+                 personal_preview_service: object | None = None) -> None:
         from dataclasses import replace
         from .mcp_tools import build_visual_evidence_tool
         from .visual_rag_evidence import load_server_visual_rag_context
 
         self._library_management = library_management
+        self._personal_workspace = personal_workspace
+        self._personal_preview_service = personal_preview_service
         self._context = context
         self._collections_path = str(Path(collections_path).resolve()) if collections_path is not None else None
         self._video_config = dict(video_config) if video_config is not None else None
@@ -198,12 +202,16 @@ class BridgeServer:
             resolve_candidate_cached_preview, context, candidate_ref, preview_kind
         )
         self._workspace = None
-        if collections_path is not None:
+        if personal_workspace is not None:
+            self._workspace = personal_workspace
+        elif collections_path is not None and library_management is None:
             from .desktop_workspace import DesktopWorkspace
             self._workspace = DesktopWorkspace(
                 context, collections_path, recovery_startup,
                 window_reference_verifier=window_reference_verifier or self._accepted_media_hits,
             )
+        if self._media_presentation is None and personal_preview_service is not None:
+            self._media_presentation = personal_preview_service
 
     def close(self) -> None:
         first_error: Exception | None = None
@@ -296,11 +304,7 @@ class BridgeServer:
             response = self._error(request_id, "BRIDGE_REQUEST_INVALID")
         except ValueError as exc:
             code = str(exc).partition(":")[0]
-            if code not in {
-                "BRIDGE_REQUEST_TOO_LARGE", "BRIDGE_REQUEST_INVALID",
-                "BRIDGE_REQUEST_ID_INVALID", "BRIDGE_PROTOCOL_VERSION_UNSUPPORTED",
-                "BRIDGE_OPERATION_UNSUPPORTED", "BRIDGE_ARGUMENTS_INVALID",
-            }:
+            if re.fullmatch(r"[A-Z0-9_]{1,64}", code) is None:
                 code = "BRIDGE_REQUEST_INVALID"
             response = self._error(request_id, code)
         except Exception:
@@ -334,6 +338,9 @@ class BridgeServer:
         if isinstance(locals().get("request"), dict):
             req_op = locals()["request"].get("operation")
             if req_op == "search_personal_local_library":
+                self._accepted_media_hits.stage_response(
+                    response, encoded, query=locals()["request"].get("arguments", {}).get("query"))
+            elif req_op == "library_search":
                 self._accepted_media_hits.stage_response(
                     response, encoded, query=locals()["request"].get("arguments", {}).get("query"))
             elif req_op == "search_actual_pilot_video":

@@ -63,3 +63,32 @@ def test_mcp_scope_and_closed_schema(management):
         service.mcp_handlers(frozenset())["library_status"](library_id=key)
     with pytest.raises((TypeError, ValueError)):
         handlers["library_list"](path=str(folder))
+
+
+def test_library_catalog_reconcile_and_error_code_preservation(management):
+    from vip_fvs.bridge import BridgeServer
+
+    service, folder = management
+    bridge = BridgeServer(object(), library_management=service)
+
+    def call(op, **args):
+        request = dict(protocol_version=1, request_id="test", operation="library_" + op, arguments=args)
+        return json.loads(bridge.handle_line(json.dumps(request).encode()))
+
+    key = call("create", path=str(folder))["result"]["library_id"]
+    cat = call("catalog", library_id=key, limit=10, offset=0)
+    assert cat["status"] == "OK"
+    assert cat["result"]["items"] == []
+    assert cat["result"]["total"] == 0
+    assert cat["result"]["offset"] == 0
+
+    job = service.jobs.create_job(key, unit_ids=("u",))
+    denied = call("reconcile", library_id=key, job_id="wrong-job-id")
+    assert denied["status"] == "ERROR"
+    assert denied["error_code"] == "LIBRARY_RECONCILE_DENIED"
+
+    ok = call("reconcile", library_id=key, job_id=job.job_id)
+    assert ok["status"] == "OK"
+    assert ok["result"]["job_id"] == job.job_id
+    assert ok["result"]["state"] == job.state
+    bridge.close()

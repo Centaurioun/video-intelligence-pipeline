@@ -12,6 +12,12 @@ _FIELDS = {
     "library_status": {"library_id"}, "library_search": {"library_id", "query", "top_k"},
     "library_index": {"library_id"}, "library_cancel": {"library_id", "job_id"},
     "library_retry": {"library_id", "job_id"},
+    "library_catalog": {"library_id", "limit", "offset"},
+    "library_reconcile": {"library_id", "job_id"},
+}
+_OPTIONAL_FIELDS = {
+    "library_catalog": {"limit", "offset"},
+    "library_reconcile": {"execution_id"},
 }
 
 
@@ -47,7 +53,12 @@ class LibraryManagement:
         return {op: handler(op) for op in ("library_list", "library_status", "library_search")}
 
     def _dispatch(self, op, args, scope):
-        if op not in _FIELDS or set(args) != _FIELDS[op]:
+        if op not in _FIELDS:
+            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        optional = _OPTIONAL_FIELDS.get(op, set())
+        required = _FIELDS[op] - optional
+        allowed = _FIELDS[op] | optional
+        if not required <= set(args) <= allowed:
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
         if op == "library_list":
             return dict(status="OK", libraries=[
@@ -99,6 +110,37 @@ class LibraryManagement:
                               included=len(manifest.included_occurrence_ids),
                               excluded=len(manifest.excluded_occurrences))
             return result
+        if op == "library_catalog":
+            limit = args.get("limit", 50)
+            offset = args.get("offset", 0)
+            if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or offset < 0:
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            items = []
+            try:
+                manifest, identity = completed_generation(self.index, key, self.jobs)
+            except (FileNotFoundError, ValueError, OSError, TypeError, KeyError):
+                manifest, identity = None, None
+            if identity is not None:
+                for entry in identity.declared_inventory:
+                    items.append(dict(
+                        occurrence_id=entry["occurrence_id"],
+                        source_revision_id=entry["source_revision_id"],
+                        relative_path=entry.get("relative_path", ""),
+                        source_sha256=entry.get("source_sha256", ""),
+                        index_state="INDEXED",
+                    ))
+            total = len(items)
+            return dict(status="OK", library_id=key, items=items[offset:offset + limit],
+                        total=total, offset=offset)
+        if op == "library_reconcile":
+            if scope is not None:
+                raise ValueError("LIBRARY_SCOPE_DENIED")
+            if not job or job.job_id != args["job_id"]:
+                raise ValueError("LIBRARY_RECONCILE_DENIED")
+            exec_id = args.get("execution_id")
+            if exec_id is not None and (type(exec_id) is not str or not exec_id.strip()):
+                raise ValueError("LIBRARY_RECONCILE_DENIED")
+            return dict(status="OK", library_id=key, job_id=job.job_id, state=job.state)
         if scope is not None or ("job_id" in args and (not job or job.job_id != args["job_id"])):
             raise ValueError("LIBRARY_SCOPE_DENIED")
         if op == "library_cancel":
