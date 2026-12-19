@@ -44,7 +44,7 @@ See [CP05 detailed architecture](../../agent-runs/2026-12-19-codex-personal-prod
 ### CP05-F — Partial coverage and atomic publication
 
 - Build a staging generation; verify every included artifact and manifest; preserve per-item indexed/unavailable/unsupported/failed status; publish pointer atomically only after structural validation.
-- TDD faults around artifact write, digest verification, pointer swap, concurrent publisher, old-generation read, corruption and partial coverage.
+- TDD faults around artifact write, digest verification, pointer swap, concurrent publisher, old-generation read, corruption and partial coverage. Per-file partial coverage is publishable only with successfully revalidated root inventory, explicit excluded-occurrence reasons, and verification of all included references; unavailable/revoked root means defer fresh inventory and retain last generation.
 - Exit when prior good generation stays readable after any injected failure and partial but valid coverage is searchable with honest counts.
 
 ### CP05-G — Desktop library management UI
@@ -62,7 +62,7 @@ See [CP05 detailed architecture](../../agent-runs/2026-12-19-codex-personal-prod
 
 ### CP05-I — Integrated synthetic qualification
 
-- Test the full create → inventory → plan → process → checkpoint/resume → partial/complete publish → search workflow across Desktop/MCP core contracts.
+- Test the full create → inventory → plan → process → checkpoint/resume → partial/complete publish → search workflow using generated temp files and fake processing only across Desktop/MCP shared-core contracts. Real user/protected media, model/MPS and provider execution are excluded pending separate authority.
 - Verify exact source identity/revisions, immutable source bytes, generation manifest/pointer integrity, job state, cancellation, recovery and no temp-worktree runtime dependency.
 - Exit with a durable evidence receipt and explicit untested real-media/model qualification gates. Sample library evidence is not archive-scale qualification.
 
@@ -77,3 +77,8 @@ For behavior changes, TDD with a real failing synthetic test before source chang
 ## Planning methodology note
 
 The repository/host catalog did not expose a Superpowers Writing Plans skill or install, so no unavailable skill instructions were invented. The plan applies the repository's TDD, exclusive worktree, verification and six-cycle rules directly; the design includes six explicit refinement cycles and records this limitation.
+
+
+## Independent review disposition
+
+The read-only CP05 review found no blocking contradiction and identified three substantive clarifications; all were applied to this plan and architecture. Unverified boundaries remain sandbox/distribution, bookmark and cross-process filesystem permission behavior. No fixtures were executed by the reviewer.
