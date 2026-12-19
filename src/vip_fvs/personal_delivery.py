@@ -401,7 +401,7 @@ class DeliveryWindowReferenceVerifier:
                         if target_rev is not None and binding["source_revision_id"] != target_rev:
                             raise ValueError("SOURCE_REVISION_DRIFT")
                         return VerifiedWindowReference(
-                            hit_key=dict(hit_key),
+                            hit_key=candidate.hit_key,
                             original_query=candidate.original_query,
                             original_rank=candidate.original_rank,
                             score=candidate.score,
