@@ -61,21 +61,36 @@ struct ManagedLibraryReply: Decodable {
     }
 }
 
+func decodeManagedLibraryReply(_ data: Data, requestID: String) throws -> ManagedLibraryReply {
+    guard let envelope = try? JSONDecoder().decode(ManagedLibraryEnvelope.self, from: data),
+          envelope.protocol_version == 1, envelope.request_id == requestID else {
+        throw BridgeError.invalidPayload
+    }
+    guard envelope.status == "OK", envelope.result.status == "OK" else {
+        if ["ERROR", "UNAVAILABLE"].contains(envelope.status),
+           envelope.result.status == envelope.status {
+            throw BridgeError.operationFailure(envelope.result.error_code ?? envelope.status)
+        }
+        throw BridgeError.invalidPayload
+    }
+    return envelope.result
+}
+
 struct PersonalLibraryManagementView: View {
     @ObservedObject var model: DiscoveryModel
+    @State private var presentationState = PersonalDiscoveryState()
     @State private var libraries: [ManagedLibraryReply.Item] = []
     @State private var selection = ""
     @State private var detail: ManagedLibraryReply?
     @State private var busy = false
-    @State private var query = ""
-    @State private var hits: [ManagedLibraryReply.Hit] = []
     @State private var player: AVPlayer?
-    @State private var generation: String?
     @State private var message = ""
+    @State private var statusObservation = PersonalStatusObservation()
 
     var body: some View {
         GroupBox("Personal libraries") {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 12) {
+                WorkspacePresentationControls(presentation: $model.workspacePresentation)
                 HStack {
                     Button("Add folder…") { choose(.library_create) }
                     Button("Refresh libraries") { request(.library_list) }
@@ -83,29 +98,52 @@ struct PersonalLibraryManagementView: View {
                         Picker("Library", selection: $selection) {
                             ForEach(libraries) { Text($0.name).tag($0.id) }
                         }.onChange(of: selection) { _, _ in
-                            player?.pause(); player = nil; hits = []
+                            _ = statusObservation.beginRequest()
+                            presentationState.selectLibrary(selection)
+                            player?.pause(); player = nil
                             detail = nil
                             if !busy && !selection.isEmpty { request(.library_status) }
                         }
                     }
-                }
+                }.disabled(busy || model.isWorking)
                 if let detail, detail.library_id == selection {
                     if ["COMPLETE", "PARTIAL"].contains(detail.coverage ?? "") {
                         HStack {
-                            TextField("Search this library", text: $query).textFieldStyle(.roundedBorder)
-                            Button("Find moments") { request(.library_search) }
-                                .disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        }
-                        if let player { VideoPlayer(player: player).frame(height: 320) }
-                        ForEach(hits) { hit in
-                            HStack {
-                                if discoveryWorkspace != nil {
-                                    Button("Play original", systemImage: "play.fill") { play(hit) }
+                            TextField("Search this library", text: Binding(get: { presentationState.query }, set: {
+                                if $0 != presentationState.query {
+                                    player?.pause(); player = nil
+                                    presentationState.setQuery($0)
                                 }
-                            Text("\(hit.occurrence_id.prefix(12)) · PTS \(hit.start_pts)–\(hit.end_pts_exclusive) · \(hit.timebase_num)/\(hit.timebase_den)")
-                                .font(.caption.monospaced())
-                            }
-                        }
+                            })).textFieldStyle(.roundedBorder)
+                            Button("Find moments") { request(.library_search) }
+                                .disabled(presentationState.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        }.disabled(busy || model.isWorking)
+                        AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
+                            PersonalDiscoveryResults(
+                                hits: presentationState.hits, presentation: model.workspacePresentation,
+                                selected: presentationState.selectedHit, hasSearched: presentationState.generation != nil,
+                                onSelect: {
+                                    if $0 != presentationState.selectedHit {
+                                        player?.pause(); player = nil
+                                        presentationState.selectHit($0)
+                                    }
+                                },
+                                onPlay: { hit in
+                                    presentationState.selectHit(hit.id)
+                                    play(hit)
+                                })
+                        } inspection: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Inspector").font(.headline)
+                                if let hit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }) {
+                                    Text("Occurrence \(hit.occurrence_id)")
+                                    Text("Generation \(presentationState.generation ?? "Unavailable")").font(.caption.monospaced())
+                                    Text("PTS \(hit.start_pts)–\(hit.end_pts_exclusive) · \(hit.timebase_num)/\(hit.timebase_den)")
+                                        .font(.caption.monospaced())
+                                }
+                            }.padding(12)
+                        }.frame(height: 300).disabled(busy || model.isWorking)
+                        if let player { VideoPlayer(player: player).frame(height: 320) }
                     }
                     Text(detail.summary).font(.callout)
                     if let total = detail.total, total > 0 {
@@ -122,25 +160,26 @@ struct PersonalLibraryManagementView: View {
                         Button("Relink folder…") { choose(.library_relink) }
                             .disabled(detail.mayCancel || detail.state == "CANCELLING" ||
                                       detail.state == "INTERRUPTED_UNCERTAIN")
-                    }
+                    }.disabled(busy || model.isWorking)
                 }
                 if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
-            }.disabled(busy || model.isWorking)
+            }.preferredColorScheme(model.workspacePresentation.appearance.colorScheme)
                 .onAppear { if discoveryWorkspace != nil { request(.library_list) } }
-                .onDisappear { player?.pause(); player = nil }
+                .onDisappear { _ = statusObservation.beginRequest(); player?.pause(); player = nil }
         }
     }
 
     private func play(_ hit: ManagedLibraryReply.Hit) {
         player?.pause()
         player = nil
-        guard let generation else { return }
+        guard let generation = presentationState.generation else { return }
+        let library = selection
         busy = true
         Task { @MainActor in
             defer { busy = false }
             do {
                 let reply = try await model.manageLibrary(.library_playback, [
-                    "library_id": selection, "occurrence_id": hit.occurrence_id,
+                    "library_id": library, "occurrence_id": hit.occurrence_id,
                     "window_fingerprint": hit.window_fingerprint, "generation": generation])
                 guard let path = reply.source_path, let pts = reply.relative_pts, pts >= 0,
                       let n = reply.timebase_num, let d = reply.timebase_den,
@@ -159,6 +198,8 @@ struct PersonalLibraryManagementView: View {
                 guard await next.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) else {
                     throw BridgeError.invalidPayload
                 }
+                guard selection == library,
+                      presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
                 player = next
                 next.play()
             } catch {
@@ -169,7 +210,7 @@ struct PersonalLibraryManagementView: View {
 
     private func choose(_ operation: BridgeOperation) {
         let panel = NSOpenPanel()
-        if let fixture = ProcessInfo.processInfo.environment["VIP_CP05_FIXTURE"] {
+        if let fixture = generatedQualificationFixture(in: ProcessInfo.processInfo.environment) {
             panel.directoryURL = URL(fileURLWithPath: fixture)
         }
         panel.canChooseDirectories = true
@@ -179,13 +220,39 @@ struct PersonalLibraryManagementView: View {
         if panel.runModal() == .OK, let url = panel.url { request(operation, path: url.path) }
     }
 
+    private func observeStatus(library: String, job: String?, token: UUID) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(650))
+            guard statusObservation.matches(token, library: library, job: job,
+                currentLibrary: selection, currentJob: detail?.job_id), !busy else { return }
+            do {
+                let current = try await model.manageLibrary(.library_status, ["library_id": library])
+                try current.validateStatus(for: library)
+                guard statusObservation.matches(token, library: library, job: job,
+                    currentLibrary: selection, currentJob: detail?.job_id), !busy,
+                    current.job_id == job else { return }
+                detail = current
+                if ["PREPARING", "RUNNING", "QUEUED", "CANCELLING"].contains(current.state ?? "") {
+                    observeStatus(library: library, job: job, token: token)
+                }
+            } catch {
+                guard statusObservation.matches(token, library: library, job: job,
+                    currentLibrary: selection, currentJob: detail?.job_id), !busy else { return }
+                message = personalLibraryErrorMessage(error)
+            }
+        }
+    }
+
     private func request(_ operation: BridgeOperation, path: String? = nil) {
         guard !busy else { return }
         busy = true
+        let statusToken = statusObservation.beginRequest()
         message = ""
         var args: [String: Any] = [:]
+        presentationState.selectLibrary(selection)
+        let searchToken = operation == .library_search ? presentationState.beginSearch() : nil
         if operation == .library_search {
-            args["query"] = query
+            args["query"] = presentationState.query
             args["top_k"] = 10
         }
         if let path { args["path"] = path }
@@ -195,7 +262,10 @@ struct PersonalLibraryManagementView: View {
             defer { busy = false }
             do {
                 let result = try await model.manageLibrary(operation, args)
-                if operation == .library_search { hits = result.hits ?? []; generation = result.generation }
+                if let searchToken, let generationID = result.generation {
+                    let found = result.hits ?? []
+                    _ = presentationState.accept(searchToken, generation: generationID, hits: found)
+                }
                 let listing = operation == .library_list ? result : try await model.manageLibrary(.library_list, [:])
                 libraries = listing.libraries ?? []
                 let key = result.library_id ?? selection
@@ -205,15 +275,11 @@ struct PersonalLibraryManagementView: View {
                 try current.validateStatus(for: selection)
                 detail = current
                 if current.state == "PREPARING" || current.state == "RUNNING" || current.state == "QUEUED" || current.state == "CANCELLING" {
-                    let observed = current.job_id
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(650))
-                        if !busy && detail?.job_id == observed { request(.library_status) }
-                    }
+                    observeStatus(library: selection, job: current.job_id, token: statusToken)
                 }
             } catch {
                 detail = nil
-                message = "Library unavailable. Check folder access and refresh before trying again."
+                message = personalLibraryErrorMessage(error)
             }
         }
     }

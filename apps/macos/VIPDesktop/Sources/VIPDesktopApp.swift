@@ -178,19 +178,32 @@ var discoveryWorkspace: String? {
     Bundle.main.object(forInfoDictionaryKey: "VIPDiscoveryWorkspace") as? String
 }
 
+// Generated qualification is available only in debug builds.
+func generatedQualificationFixture(in environment: [String: String]) -> String? {
+    #if DEBUG
+    return environment["VIP_CP05_FIXTURE"]
+    #else
+    return nil
+    #endif
+}
+
 func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
                                    parentEnvironment: [String: String]) throws -> BridgeLaunchConfiguration {
-    if parentEnvironment["VIP_CP05_FIXTURE"] != nil && !settings.developmentRuntimeOverride {
+    if generatedQualificationFixture(in: parentEnvironment) != nil && !settings.developmentRuntimeOverride {
         throw BridgeError.invalidArguments
     }
     if let workspace = discoveryWorkspace {
         guard workspace.hasPrefix("/"), !settings.developmentRuntimeOverride,
-              parentEnvironment["VIP_CP05_FIXTURE"] == nil else { throw BridgeError.invalidArguments }
+              generatedQualificationFixture(in: parentEnvironment) == nil else { throw BridgeError.invalidArguments }
         let launcher = workspace + "/runtime/current/launchers/vip-runtime.sh"
         return BridgeLaunchConfiguration(executable: "/bin/sh", arguments: [launcher, "personal-desktop"],
             environment: ["VIP_WORKSPACE": workspace, "HOME": NSHomeDirectory(),
                           "PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8"])
     }
+    #if !DEBUG
+    // A release without its production workspace must never select a legacy runtime.
+    throw BridgeError.invalidArguments
+    #else
     let collections = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("collections.sqlite3").path
     let previewCache = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("preview-cache").path
     let playbackPolicy = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("source-playback-policy.json").path
@@ -282,7 +295,8 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
         for key in ["PATH", "TMPDIR", "LANG", "LC_ALL"] {
             if let value = parentEnvironment[key] { environment[key] = value }
         }
-        if let fixture = parentEnvironment["VIP_CP05_FIXTURE"] {
+        #if DEBUG
+        if let fixture = generatedQualificationFixture(in: parentEnvironment) {
             guard fixture.range(of: #"^/private/tmp/vip-generated-[a-z0-9]+$"#, options: .regularExpression) != nil,
                   settings.indexRoot.isEmpty, settings.manifestPath.isEmpty else { throw BridgeError.invalidArguments }
             environment["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -290,6 +304,7 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
             arguments = ["-I", "-B", "\(settings.projectRoot)/tests/vip_fvs/integration/personal_library_fixture.py",
                          "desktop", fixture]
         }
+        #endif
         return BridgeLaunchConfiguration(executable: settings.pythonPath, arguments: arguments, environment: environment)
     }
     arguments.removeFirst(2)
@@ -307,6 +322,7 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
     }
     return BridgeLaunchConfiguration(executable: "/bin/sh", arguments: [launcher, "desktop"] + arguments,
                                      environment: environment)
+    #endif
 }
 
 struct MediaPresentationStartupConfiguration: Equatable, Sendable {
@@ -2674,12 +2690,8 @@ final class DiscoveryModel: ObservableObject {
                 try bridge.runCorrelated(settings: settings, operation: operation.rawValue, arguments: box.arguments)
             }
         }.value
-        let envelope = try JSONDecoder().decode(ManagedLibraryEnvelope.self, from: exchange.data)
-        let result = envelope.result
-        guard settings == startupSettings, envelope.protocol_version == 1,
-              envelope.request_id == exchange.requestID, envelope.status == "OK",
-              result.status == "OK" else { throw BridgeError.invalidPayload }
-        return result
+        guard settings == startupSettings else { throw BridgeError.staleOperation }
+        return try decodeManagedLibraryReply(exchange.data, requestID: exchange.requestID)
     }
 
     private func mediaExchange<Result: Decodable>(_ operation: String, arguments: [String: Any],

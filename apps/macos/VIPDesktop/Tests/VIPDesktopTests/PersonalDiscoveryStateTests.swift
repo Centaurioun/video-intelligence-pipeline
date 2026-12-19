@@ -1,0 +1,89 @@
+import XCTest
+@testable import VIPDesktop
+
+final class PersonalDiscoveryStateTests: XCTestCase {
+    private func hit() throws -> ManagedLibraryReply.Hit {
+        try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"one","window_fingerprint":"window","score":0.8,"start_pts":1,"end_pts_exclusive":2,"timebase_num":1,"timebase_den":30}
+        """.utf8))
+    }
+
+    func testLayoutChangesPreserveSelectionAndGeneration() throws {
+        var state = PersonalDiscoveryState()
+        state.selectLibrary("library")
+        state.setQuery("dance")
+        let token = state.beginSearch()
+        let result = try hit()
+        XCTAssertTrue(state.accept(token, generation: "generation", hits: [result]))
+        var layout = WorkspacePresentation()
+        for value in WorkspaceLayout.allCases {
+            layout.layout = value
+            XCTAssertEqual(state.selectedHit, result.id)
+            XCTAssertEqual(state.generation, "generation")
+            XCTAssertEqual(state.query, "dance")
+        }
+    }
+
+    func testStaleSearchCannotReplaceCurrentLibraryOrQuery() throws {
+        var state = PersonalDiscoveryState()
+        state.selectLibrary("one")
+        state.setQuery("dance")
+        let token = state.beginSearch()
+        state.setQuery("music")
+        XCTAssertFalse(state.accept(token, generation: "old", hits: [try hit()]))
+        let next = state.beginSearch()
+        state.selectLibrary("two")
+        XCTAssertFalse(state.accept(next, generation: "old", hits: [try hit()]))
+        XCTAssertNil(state.generation)
+    }
+    func testStructuredErrorsRemainDistinguishable() {
+        XCTAssertEqual(personalLibraryErrorMessage(BridgeError.operationFailure("STALE_PLAYBACK_SOURCE")),
+                       "Local operation failed (STALE_PLAYBACK_SOURCE). Refresh the library and try again.")
+        XCTAssertNotEqual(personalLibraryErrorMessage(BridgeError.invalidPayload),
+                          personalLibraryErrorMessage(BridgeError.processExited))
+    }
+
+    func testNewSearchInvalidatesEarlierGenerationAndSelection() throws {
+        var state = PersonalDiscoveryState()
+        state.selectLibrary("one")
+        state.setQuery("dance")
+        let first = state.beginSearch()
+        XCTAssertTrue(state.accept(first, generation: "g1", hits: [try hit()]))
+        let second = state.beginSearch()
+        XCTAssertNil(state.selectedHit)
+        XCTAssertFalse(state.accept(first, generation: "g1", hits: [try hit()]))
+        XCTAssertTrue(state.accept(second, generation: "g2", hits: []))
+        XCTAssertEqual(state.generation, "g2")
+        XCTAssertNil(state.selectedHit)
+    }
+    func testPlaybackRequiresCurrentSelectionAndGeneration() throws {
+        var state = PersonalDiscoveryState()
+        state.selectLibrary("one")
+        state.setQuery("dance")
+        let result = try hit()
+        let token = state.beginSearch()
+        XCTAssertTrue(state.accept(token, generation: "g1", hits: [result]))
+        XCTAssertTrue(state.isCurrentPlayback(library: "one", generation: "g1", hit: result.id))
+        state.setQuery("music")
+        XCTAssertFalse(state.isCurrentPlayback(library: "one", generation: "g1", hit: result.id))
+    }
+    func testManagedLibraryErrorPreservesBackendCode() throws {
+        let data = Data(#"{"protocol_version":1,"request_id":"request","status":"ERROR","result":{"status":"ERROR","error_code":"FIXTURE_SOURCE_UNAVAILABLE"}}"#.utf8)
+        XCTAssertThrowsError(try decodeManagedLibraryReply(data, requestID: "request")) { error in
+            XCTAssertEqual(personalLibraryErrorMessage(error),
+                "Local operation failed (FIXTURE_SOURCE_UNAVAILABLE). Refresh the library and try again.")
+        }
+    }
+
+}
+
+extension PersonalDiscoveryStateTests {
+    func testStatusObservationRejectsSupersededJobAndRequest() {
+        var observation = PersonalStatusObservation()
+        let token = observation.beginRequest()
+        XCTAssertTrue(observation.matches(token, library: "a", job: "j", currentLibrary: "a", currentJob: "j"))
+        XCTAssertFalse(observation.matches(token, library: "a", job: "j", currentLibrary: "a", currentJob: "other"))
+        _ = observation.beginRequest()
+        XCTAssertFalse(observation.matches(token, library: "a", job: "j", currentLibrary: "a", currentJob: "j"))
+    }
+}
