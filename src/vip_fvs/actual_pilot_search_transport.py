@@ -1529,8 +1529,9 @@ class ActualPilotRetrievalSession:
                     self._cancelled = True
                     active_runtime = self._loaded_text_runtime
                 self._abort_active_runtime_best_effort(active_runtime)
-                self._terminate_tracked_workers()
-                self._release_resident_after_active_execution()
+                survivors = self._terminate_tracked_workers()
+                if not survivors:
+                    self._release_resident_after_active_execution()
                 return
 
     def _stop_personal_emergency_stop_monitor(self) -> None:
@@ -1619,6 +1620,15 @@ class ActualPilotRetrievalSession:
             self._personal_stop_monitor.check()
             if type(result) is not PersonalLocalRetrievalResult:
                 raise ValueError("PERSONAL_LOCAL_RESULT_INVALID")
+            worker_telemetry = None
+            if self._standalone_mode:
+                encoder = getattr(active_runtime, "text_encoder", None)
+                worker = getattr(encoder, "__self__", None)
+                from .personal_local_model_worker import PersonalLocalModelWorker
+                if isinstance(worker, PersonalLocalModelWorker):
+                    worker_telemetry = worker.last_telemetry
+                    if type(worker_telemetry) is not dict:
+                        raise ValueError("PERSONAL_LOCAL_WORKER_TELEMETRY_INVALID")
             telemetry_after = (
                 self._telemetry_sampler(self._standalone_text_query_inputs + 1)
                 if self._telemetry_sampler is not None
@@ -1640,6 +1650,11 @@ class ActualPilotRetrievalSession:
                     > PERSONAL_LOCAL_MAX_RSS_BYTES
                     or getattr(telemetry_after, "mps_driver_bytes", PERSONAL_LOCAL_MAX_MPS_BYTES + 1)
                     > PERSONAL_LOCAL_MAX_MPS_BYTES
+                    or (worker_telemetry is not None
+                        and (worker_telemetry.get("peak_rss_bytes", PERSONAL_LOCAL_MAX_RSS_BYTES + 1)
+                             > PERSONAL_LOCAL_MAX_RSS_BYTES
+                             or worker_telemetry.get("mps_driver_bytes", PERSONAL_LOCAL_MAX_MPS_BYTES + 1)
+                             > PERSONAL_LOCAL_MAX_MPS_BYTES))
                     or getattr(telemetry_after, "temp_bytes", PERSONAL_LOCAL_MAX_TEMP_BYTES + 1)
                     > PERSONAL_LOCAL_MAX_TEMP_BYTES):
                 raise ValueError("PERSONAL_LOCAL_RESOURCE_CEILING_EXCEEDED")
@@ -1663,9 +1678,13 @@ class ActualPilotRetrievalSession:
                     self._query_execution_owner = None
         except BaseException:
             if self._personal_local_mode:
+                if self._standalone_mode and self._workers:
+                    with self._session_lock:
+                        self._cancelled = True
                 self._abort_active_runtime_best_effort(self._loaded_text_runtime)
-            self._terminate_tracked_workers()
-            self._release_resident_lock_and_runtime()
+            survivors = self._terminate_tracked_workers()
+            if not survivors:
+                self._release_resident_lock_and_runtime()
             raise
         receipt = {
             "runtime_mode": "PERSONAL_LOCAL",
@@ -1776,7 +1795,6 @@ class ActualPilotRetrievalSession:
         with self._session_lock:
             self._cancelled = True
             active_runtime = self._loaded_text_runtime
-            workers = list(self._workers)
             cached_policy = self._cached_local_policy
             should_audit = self._is_open_query_mode() and not self._cancel_audited and cached_policy is not None
             if should_audit:
@@ -1790,11 +1808,8 @@ class ActualPilotRetrievalSession:
                 run_budget.terminate("SESSION_CANCELLED")
             except Exception:
                 pass
-        for worker in workers:
-            _terminate_worker_fail_closed(worker, grace_seconds=self._worker_grace)
         self._abort_active_runtime_best_effort(active_runtime)
         # Never release the global MPS lock while another thread is still inside embed_texts().
-        self._release_resident_after_active_execution()
         if should_audit:
             try:
                 from .local_policy_authority import append_local_policy_audit_entry
@@ -1813,6 +1828,10 @@ class ActualPilotRetrievalSession:
                 )
             except Exception:
                 pass
+        survivors = self._terminate_tracked_workers()
+        if survivors:
+            raise RuntimeError("ACTUAL_PILOT_SURVIVING_MODEL_WORKERS_DETECTED")
+        self._release_resident_after_active_execution()
 
     def close(self) -> None:
         """Shut down session, wait for active MPS execution, terminate workers, and release MPS lock."""
@@ -1832,10 +1851,11 @@ class ActualPilotRetrievalSession:
             if not exited:
                 survivors.append(worker)
         self._abort_active_runtime_best_effort(active_runtime)
-        # Wait for any active MPS execution to exit before releasing the global MPS lock.
-        self._release_resident_after_active_execution()
         if survivors:
             raise RuntimeError("ACTUAL_PILOT_SURVIVING_MODEL_WORKERS_DETECTED")
+        # Release the exclusive lane only after every process that may own model
+        # resources has been confirmed dead and active parent execution unwound.
+        self._release_resident_after_active_execution()
         if should_audit:
             try:
                 from .local_policy_authority import append_local_policy_audit_entry
@@ -2844,59 +2864,45 @@ def open_actual_pilot_retrieval_from_transport_args(
             model_identity=config.profile_fingerprint,
         )
 
+        session_holder: dict[str, ActualPilotRetrievalSession] = {}
         def personal_runtime_loader() -> object:
-            from .eg2_candidate_identity import EG2CandidatePrecallBinding, LocalV2ServingPrecallBinding
-            from .eg2_model_loader import _build_direct_modality_eg2_profiles, load_controlled_local_eg2_runtime
-            from .local_semantic import DirectModalityEG2Identity
+            from .eg2_model_loader import _build_direct_modality_eg2_profiles
+            from .local_semantic import CheckedRealEG2Runtime, DirectModalityEG2Identity
+            from .personal_local_model_worker import PersonalLocalModelWorker
 
-            direct_identity = None
-            if config.direct_modality_identity_path is not None:
-                raw = _read_pinned_regular_file(
-                    str(config.direct_modality_identity_path), max_bytes=1_048_576,
-                    code="PERSONAL_LOCAL_DIRECT_MODALITY_IDENTITY",
-                )
-                if hashlib.sha256(raw).hexdigest() != config.expected_direct_modality_identity_sha256:
-                    raise ValueError("PERSONAL_LOCAL_DIRECT_MODALITY_IDENTITY_SHA256_MISMATCH")
-                direct_identity = DirectModalityEG2Identity(**json.loads(raw.decode("utf-8", "strict")))
-            expected_profiles = None
-            binding = None
-            if config.representation_version == "direct-modality-v2":
-                if direct_identity is None or config.precall_binding_path is None:
-                    raise ValueError("PERSONAL_LOCAL_RUNTIME_CONFIG_INCOMPLETE")
-                profiles = _build_direct_modality_eg2_profiles(direct_identity)
-                expected_profiles = (profiles[0].profile_fingerprint, profiles[1].profile_fingerprint)
-                if expected_profiles[1] != config.profile_fingerprint:
-                    raise ValueError("PERSONAL_LOCAL_RUNTIME_IDENTITY_MISMATCH")
-                binding_raw = _read_pinned_regular_file(
-                    str(config.precall_binding_path), max_bytes=1_048_576,
-                    code="PERSONAL_LOCAL_PRECALL_BINDING",
-                )
-                try:
-                    binding = LocalV2ServingPrecallBinding.from_json(binding_raw)
-                except ValueError:
-                    binding = EG2CandidatePrecallBinding.from_json(binding_raw)
-                if binding.sha256 != config.expected_precall_binding_sha256:
-                    raise ValueError("PERSONAL_LOCAL_PRECALL_BINDING_SHA256_MISMATCH")
-            _point_runtime, video_runtime = load_controlled_local_eg2_runtime(
-                model_root=config.model_root, model_revision=config.model_revision,
-                weights_sha256=config.weights_sha256, processor_digest=config.processor_digest,
-                processor_observations_out=[], model_entry_observations_out=[],
-                artifact_inventory_sha256=config.model_inventory_sha256,
-                representation_version=config.representation_version,
-                direct_modality_identity=direct_identity,
-                expected_profile_fingerprints=expected_profiles,
-                precall_binding=binding,
-                expected_binding_digest=config.expected_precall_binding_sha256,
+            raw = _read_pinned_regular_file(
+                str(config.direct_modality_identity_path), max_bytes=1_048_576,
+                code="PERSONAL_LOCAL_DIRECT_MODALITY_IDENTITY",
             )
-            if (getattr(video_runtime.profile, "runtime_identity", None) != config.runtime_identity
-                    or video_runtime.profile.profile_fingerprint != config.profile_fingerprint):
+            if hashlib.sha256(raw).hexdigest() != config.expected_direct_modality_identity_sha256:
+                raise ValueError("PERSONAL_LOCAL_DIRECT_MODALITY_IDENTITY_SHA256_MISMATCH")
+            identity = DirectModalityEG2Identity(**json.loads(raw.decode("utf-8", "strict")))
+            profiles = _build_direct_modality_eg2_profiles(identity)
+            profile = profiles[1]
+            if profile.profile_fingerprint != config.profile_fingerprint:
                 raise ValueError("PERSONAL_LOCAL_RUNTIME_IDENTITY_MISMATCH")
-            return video_runtime
+            worker = PersonalLocalModelWorker(session_holder["session"], config)
+            telemetry = worker.last_telemetry or {}
+            if (telemetry.get("peak_rss_bytes", PERSONAL_LOCAL_MAX_RSS_BYTES + 1) > PERSONAL_LOCAL_MAX_RSS_BYTES
+                    or telemetry.get("mps_driver_bytes", PERSONAL_LOCAL_MAX_MPS_BYTES + 1)
+                    > PERSONAL_LOCAL_MAX_MPS_BYTES):
+                raise ValueError("PERSONAL_LOCAL_RESOURCE_CEILING_EXCEEDED")
+            return CheckedRealEG2Runtime(
+                profile=profile,
+                text_encoder=worker.embed_texts,
+                video_encoder=lambda _windows: (_ for _ in ()).throw(
+                    ValueError("PERSONAL_LOCAL_VIDEO_ENCODER_NOT_AVAILABLE")
+                ),
+                image_encoder=None,
+                is_test_double=False,
+            )
 
-        return ActualPilotRetrievalSession(
+        session = ActualPilotRetrievalSession(
             config=config, retrieval_authority=authority, admission_trust=trust,
             runtime=None, text_runtime_loader=personal_runtime_loader,
         )
+        session_holder["session"] = session
+        return session
     # Verify pinned operational release (HARDWARE_SE) or local policy (LOCAL_POLICY) and retrieval authority on disk.
     if config.authority_mode == "LOCAL_POLICY":
         from .local_policy_authority import (

@@ -294,12 +294,17 @@ try:
 except Exception as exc:
     print("DENIED:" + str(exc))
 '''
-    return subprocess.run(
+    completed = subprocess.run(
         [sys.executable, "-c", code, str(auth_path), str(startup_path), str(completion_path),
          str(state_root), str(identity_path), query],
-        check=True, capture_output=True, text=True,
+        check=False, capture_output=True, text=True,
         env={**os.environ, "PYTHONPATH": os.environ["PYTHONPATH"]},
-    ).stdout.strip()
+    )
+    if completed.returncode != 0:
+        raise AssertionError(
+            f"reservation subprocess failed ({completed.returncode}): {completed.stderr.strip()}"
+        )
+    return completed.stdout.strip()
 
 
 def test_concurrent_processes_cannot_overspend_final_parent_budget(monkeypatch, tmp_path):

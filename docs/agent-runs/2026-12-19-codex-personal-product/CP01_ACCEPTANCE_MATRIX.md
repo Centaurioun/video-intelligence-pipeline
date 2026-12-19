@@ -59,6 +59,10 @@
 
 ## Commands and results
 
+### RUL-392 F02 lifecycle addendum
+
+Initial process-isolated replacement runtime wiring was added after the earlier candidate matrix and is being verified against F02-A through F02-L. Earlier live observations refer to the old in-process runtime and do not qualify the new worker. See [CP01 F02 and CP02 design checkpoint](CP01_F02_AND_CP02_DESIGN.md) for exact evidence and unobserved cases. CP01 remains open pending F02 acceptance review.
+
 - Focused Python verification, existing compatible Python 3.13 environment: **134 passed** across `test_personal_local_retrieval_capability.py`, `test_open_query_local_policy.py`, `test_actual_pilot_search_transport.py`, and `test_local_policy_authority.py` after RUL-391 subprocess-stop and offline-flag tests.
 - Exact eight CP03 baseline nodes reproduced before code changes: **8 failures**, recorded separately in `CP02_CP03_PREPARATION.md`; CP03 fixes are not authorized by CP01.
 - `swift test` through Swiftly 6.3.3 fails during module emission: the Xcode 27.3 SDK CryptoKit interface requires `-target-arch-variant`, unsupported by the Swiftly compiler; CryptoKit is consequently unimportable. `xcrun swift test` uses selected Xcode Swift 6.4.4 and macOS SDK 27.3 and **passed 347 tests, 7 skipped, 0 failures** with isolated scratch output. This is unit/integration test evidence, not actual app launch verification.

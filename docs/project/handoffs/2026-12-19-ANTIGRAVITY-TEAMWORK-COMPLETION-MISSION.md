@@ -74,6 +74,8 @@ Before a worker's first test, perform one actual-context interpreter/import-orig
 PY=/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/src:$PWD/experiments:$PWD" \
 "$PY" -m pytest -q -p no:cacheprovider --import-mode=importlib <focused-safe-test-selector>
+
+Keep `--import-mode=importlib` for selections that collect both unit and integration files with duplicate basenames (including `test_personal_local_mcp.py`); default import mode can stop at pytest's import-file mismatch before executing tests.
 ```
 Use the real selector and candidate-specific import roots; set a unique writable private basetemp if needed. Verify gate0/vip_fvs/experiments/test dependencies import from the assigned source, not stale installed code. Never interpret missing package/import roots, denied temp writes or signing authentication as failing product behavior. Use only appropriate generated fixtures outside operational releases. Check exactly what tests execute before broad selection. Existing FFmpeg/FFprobe paths `/opt/homebrew/bin/ffmpeg`, `/opt/homebrew/bin/ffprobe` (9.0.2); Swift 6.3.3/Xcode 27.3/SDK 27.3 recorded. Protected runtime and model paths are in the pinned environment policy. Preserve local ONNX `/Users/yusuf/embeddinggemma-2-onnx` as unqualified for VIP; no substitution. Existing PyTorch EG2 model revision f9972ac22e696a105c482202646979e33e4b5a1e is selected, not a new download. Static inventories are not execution evidence.
 

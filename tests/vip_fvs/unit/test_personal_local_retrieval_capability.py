@@ -124,6 +124,9 @@ def test_shared_bridge_opener_selects_personal_session_without_pilot_startup(mon
     assert session._personal_local_mode is True
     assert session._retrieval_authority.mode == "PERSONAL_LOCAL"
     assert not hasattr(session._retrieval_authority, "run_budget")
+    assert session._runtime is None
+    assert session._text_runtime_loader is not None
+    assert "PersonalLocalModelWorker" in session._text_runtime_loader.__code__.co_names
 
 
 @pytest.mark.parametrize("field,value", [
@@ -799,6 +802,124 @@ def test_personal_emergency_stop_revokes_idle_session_and_allows_fresh_session_a
         retriever=lambda *_a, **_k: PersonalLocalRetrievalResult("c" * 64, "g", "r", "space", "a" * 64, ()),
     )
     fresh.close()
+
+
+def test_personal_session_retains_mps_lock_when_worker_termination_is_unconfirmed(tmp_path, monkeypatch) -> None:
+    class StuckWorker:
+        def is_alive(self): return True
+        def close(self): pass
+        def terminate(self): pass
+        def kill(self): pass
+        def wait(self, timeout=None): pass
+
+    session = _personal_stop_session(
+        tmp_path, monkeypatch, tmp_path / "stop", loader=lambda: None,
+        retriever=lambda *_args, **_kwargs: None, worker_handles=(StuckWorker(),),
+    )
+    session._resident_mps_lock_fd = 123
+    with pytest.raises(RuntimeError, match="SURVIVING_MODEL_WORKERS"):
+        session.close()
+    assert session._resident_mps_lock_fd == 123
+
+
+def _crash_after_ready(connection, _config_path, _config_sha256):
+    connection.send({"kind": "ready", "profile_fingerprint": "generated",
+                     "telemetry": {"peak_rss_bytes": 1024, "mps_driver_bytes": 0}})
+    connection.recv()
+    raise SystemExit(17)
+
+
+def _generated_idle_worker(connection, _config_path, _config_sha256):
+    connection.send({"kind": "ready", "profile_fingerprint": "generated",
+                     "telemetry": {"peak_rss_bytes": 1024, "mps_driver_bytes": 0}})
+    while True:
+        message = connection.recv()
+        if message.get("kind") == "close":
+            return
+        connection.send({"kind": "vectors", "vectors": (),
+                         "telemetry": {"peak_rss_bytes": 1024, "mps_driver_bytes": 0}})
+
+
+def test_personal_worker_crash_invalidates_session_without_automatic_retry(tmp_path, monkeypatch) -> None:
+    from types import SimpleNamespace
+    from vip_fvs.personal_local_model_worker import PersonalLocalModelWorker
+
+    worker_session = SimpleNamespace(workers=[], register_worker=lambda item: worker_session.workers.append(item))
+    worker = PersonalLocalModelWorker(
+        worker_session, SimpleNamespace(config_path="crash", config_sha256="unused"),
+        _test_worker_target=_crash_after_ready,
+    )
+    calls = []
+    session = _personal_stop_session(
+        tmp_path, monkeypatch, tmp_path / "stop", loader=lambda: calls.append(1) or SimpleNamespace(),
+        retriever=lambda *_args, **_kwargs: worker.embed_texts(("crash",)),
+        worker_handles=worker_session.workers,
+    )
+    from vip_fvs.personal_local_retrieval import PersonalLocalRetrievalResult
+    session._window_retriever = lambda *_args, **_kwargs: (
+        worker.embed_texts(("crash",)) and PersonalLocalRetrievalResult("c" * 64, "g", "r", "space", "a" * 64, ())
+    )
+    with pytest.raises(RuntimeError):
+        session.search("query")
+    assert session.cancelled is True
+    assert session._resident_mps_lock_fd is None
+    with pytest.raises(ValueError, match="ACTUAL_PILOT_SESSION_CANCELLED"):
+        session.search("query")
+    assert calls == [1]
+
+
+def test_personal_idle_worker_is_revoked_and_fresh_worker_starts_after_marker_removal(tmp_path, monkeypatch) -> None:
+    from types import SimpleNamespace
+    from vip_fvs.actual_pilot_search_transport import _terminate_worker_fail_closed
+    from vip_fvs.personal_local_model_worker import PersonalLocalModelWorker
+
+    marker = tmp_path / "stop"
+    registered = SimpleNamespace(workers=[], register_worker=lambda item: registered.workers.append(item))
+    first = PersonalLocalModelWorker(
+        registered, SimpleNamespace(config_path="normal", config_sha256="unused"),
+        _test_worker_target=_generated_idle_worker,
+    )
+    session = _personal_stop_session(
+        tmp_path, monkeypatch, marker, loader=lambda: None,
+        retriever=lambda *_a, **_k: None, worker_handles=registered.workers,
+    )
+    session._resident_mps_lock_fd = 123
+    marker.write_text("stop", encoding="utf-8")
+    deadline = __import__("time").monotonic() + 3
+    while not session.cancelled and __import__("time").monotonic() < deadline:
+        __import__("time").sleep(0.01)
+    assert session.cancelled is True
+    while first.handle.is_alive() and __import__("time").monotonic() < deadline:
+        __import__("time").sleep(0.01)
+    assert not first.handle.is_alive()
+    assert session._resident_mps_lock_fd is None
+    session.close()
+    marker.unlink()
+    fresh = PersonalLocalModelWorker(
+        SimpleNamespace(workers=[], register_worker=lambda item: None),
+        SimpleNamespace(config_path="normal", config_sha256="unused"),
+        _test_worker_target=_generated_idle_worker,
+    )
+    assert _terminate_worker_fail_closed(fresh.handle, grace_seconds=0.5)
+
+
+def test_personal_parent_session_shutdown_reaps_idle_worker(tmp_path, monkeypatch) -> None:
+    from types import SimpleNamespace
+    from vip_fvs.personal_local_model_worker import PersonalLocalModelWorker
+
+    registered = SimpleNamespace(workers=[], register_worker=lambda item: registered.workers.append(item))
+    worker = PersonalLocalModelWorker(
+        registered, SimpleNamespace(config_path="normal", config_sha256="unused"),
+        _test_worker_target=_generated_idle_worker,
+    )
+    session = _personal_stop_session(
+        tmp_path, monkeypatch, tmp_path / "stop", loader=lambda: None,
+        retriever=lambda *_a, **_k: None, worker_handles=registered.workers,
+    )
+    session._resident_mps_lock_fd = 123
+    session.close()
+    assert not worker.handle.is_alive()
+    assert session._resident_mps_lock_fd is None
 
 
 def test_personal_emergency_stop_inspection_failure_fails_closed(tmp_path, monkeypatch) -> None:

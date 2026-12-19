@@ -82,3 +82,46 @@ This is design preparation only. No production edits, application launch, instal
 - Broader targeted command (unit + integration MCP and session/search files, plus semantic-index unit file) used `--import-mode=importlib`: baseline **28 failed, 36 passed**; candidate **68 passed**. On default pytest import mode, explicitly collecting the two files both named `test_personal_local_mcp.py` fails before tests with `import file mismatch`.
 - The inherited `_completed_receipt` helper collision is corrected by importing a uniquely named helper module from the unit test directory, rather than relying on whichever `test_personal_local_search` module wins `sys.path` ordering. This is a narrow helper extraction, not a general test package reorganization.
 - No production code changed for these three inherited CP03 failure families. Expiry validation remains untouched; the semantic-index test asserts both forwarded source identity kwargs; helper data remains structurally identical.
+
+## VIP-RUL-392 CP02 release design packet (2026-12-19)
+
+### Observed import and launch graph
+
+The Desktop bridge launch builder in `apps/macos/VIPDesktop/Sources/VIPDesktopApp.swift` currently receives `pythonPath` and `projectRoot` from persisted startup settings and sets `PYTHONPATH` to `<projectRoot>/src:<projectRoot>/experiments`. The transport then launches `vip_fvs` Python modules. That contract makes any configured checkout a runtime dependency. The code import roots are split: application modules live under `src/vip_fvs` and `src/gate0`; persistent index support is imported as `persistent_local_index` from `experiments/persistent_local_index`. Retrieval also reaches `ordinary_v2_output_evidence`, model loader/identity/runtime modules, and admission/authority modules. MCP is an independent Python process using `vip_fvs.mcp_server`; it has no Desktop process sharing and needs the same stable source roots, Python environment and model assets. The import contract therefore includes both `src` and `experiments`; shipping only the `vip_fvs` package is insufficient unless the `persistent_local_index` dependency is separately packaged.
+
+### Packaging alternatives
+
+| Alternative | Advantages | Costs / risks | Disposition |
+|---|---|---|---|
+| Versioned source tree (`application/src`, `application/experiments`) | Minimal build transformation; naturally preserves namespace roots and licenses; easiest parity with repository imports | Runtime remains a source checkout layout; must include the complete runtime dependency closure; manifests must cover all shipped files | Viable fallback and best first implementation if wheel boundaries fail |
+| Wheel(s) | Standard Python install/metadata; content hashes and dependency metadata are straightforward | No repository packaging metadata currently defines VIP and `persistent_local_index`; creating that boundary risks missing experiment modules or widening packaging scope | Preferred only after proving a narrow, reproducible package boundary, otherwise not selected |
+| Fully bundled standalone application | Self-contained Python/dependencies; strongest interpreter stability | Duplicates large ML/runtime dependencies, complicates notarization/native libraries, adds updates and storage costs, and conflicts with reusing existing qualified environment | Reject for this personal runtime iteration |
+
+Recommendation: ship a versioned immutable source release under `~/VIP-Workspace/runtime/releases/<release-id>/application/{src,experiments}` and use the already-qualified Python environment by explicit path. Keep existing model assets, indexes, configs and user state outside releases. This is not a full clone: CP02 must materialize an allowlisted source/runtime closure and hash every copied file. Reconsider wheels only if a local packaging experiment demonstrates a clean import-complete boundary without broad package refactors or downloads.
+
+### Runtime selection, lifecycle and rollback
+
+Use a small user-owned runtime locator/configuration shared by Desktop and MCP. It resolves `current` once at launch to a canonical immutable release directory, validates the release manifest and required entrypoints, then passes that absolute resolved path to child processes. Desktop's stable launcher must derive Python, source roots and `projectRoot` from this resolver; MCP's documented invocation must call the same resolver and retain its resolved release for process lifetime. Neither launch surface may import from a repository checkout. Preserve the existing configured Python 3.13 environment and local model root by reference; verify their versions and required imports before activation. Resolve FFmpeg/FFprobe from configured or standard user PATH candidates, fail with actionable diagnostics when unavailable, and avoid embedding `/opt/homebrew` as a runtime assumption.
+
+Stage a new release in a unique sibling temporary directory, verify its manifest and import/startup smoke checks, then atomically replace the `current` symlink/pointer on the same filesystem. Existing processes keep their resolved old release. Rollback atomically restores the prior target; retain old releases until a later explicit cleanup mechanism can establish that no processes use them. Never edit an activated release in place. Runtime directories remain user-owned; no sudo or privileged installation. The manifest should bind source commit/tree, complete source-file inventory hashes, release ID, Python executable/version/architecture, imported dependency names/versions/origins, model reference and expected identity, app build/version, runtime config schema, launcher versions and FFmpeg/FFprobe resolution. Do not commit machine-private absolute paths in source or release metadata; runtime-generated manifests may contain local paths with user consent implied by local operation.
+
+### CP04 coexistence and verification plan
+
+Desktop and MCP remain independent processes, so a model-free runtime can serve both concurrently. F02 retains the existing global exclusive MPS lock around active model ownership. CP04, not CP02 or F02, will decide any shared model service or coordinated concurrency architecture. CP02 verification should stage two temporary releases, resolve the same release from both launchers, run model-free imports with the Antigravity and Codex worktrees omitted from `PYTHONPATH`, verify each imports `persistent_local_index` from the active release, prove already-started processes keep the old immutable path after pointer switch, and prove rollback selects the old release. Confirm index/config/model roots remain outside the release and unchanged. No actual application install, RC01 modification, model call, package download or archive operation is part of this design packet.
+
+### Open CP02 implementation decisions
+
+The repo has no root `pyproject.toml`, `setup.py` or `setup.cfg`; `apps/macos/VIPDesktop/Package.swift` only packages the native app. A versioned source release is therefore the lowest-risk initial shape. The native UI currently presents editable Project folder and Python executable fields; CP02 implementation must decide whether these remain as advanced overrides or become resolved diagnostics, while ensuring normal launches always use the durable runtime. Stable launcher/API details and build artifact ownership are to be frozen in CP02 implementation plan before edits.
+
+### CP02 implementation acceptance sequence
+
+1. Freeze an allowlisted runtime source manifest from the approved campaign commit/tree; prove it contains every application and `experiments/` import used by the Desktop and MCP production entrypoints.
+2. Stage one model-free release under a temporary user-owned directory. Verify the source manifest hashes and release manifest identity without touching the existing RC01 installation.
+3. Resolve one immutable release via the common locator from both Desktop and MCP launch construction, with the worktree roots excluded from `PYTHONPATH`, PATH and project-root selection.
+4. Launch model-free import probes through each actual installed entrypoint and assert module `__file__` origins for `vip_fvs`, `gate0` and `persistent_local_index` point inside that release.
+5. Confirm runtime Python executable/version/architecture and imported dependency origins match the existing compatible environment; confirm model identity is referenced without copying or loading model files.
+6. Stage a successor release, atomically switch `current`, verify new launches resolve the successor while an already-started probe keeps the original immutable release, then atomically roll back and verify old release selection.
+7. Inject missing Python/dependency/FFmpeg/FFprobe cases and verify actionable diagnostics and that activation leaves the previous selection intact.
+8. Compare library/index/config/model roots and preserved RC01 handover identities before/after model-free staging; no file content under those roots may change.
+
+These are design acceptance criteria only. No runtime staging, app launch or RC01 operation has been performed under CP02 yet.
